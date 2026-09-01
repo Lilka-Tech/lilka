@@ -53,15 +53,9 @@ const GROUPS = [
   },
   { name: 'AI', slug: 'ai', description: 'Ferramentas de inteligência artificial', icon: 'brain' },
   {
-    name: 'Browse CLI',
-    slug: 'browser_cli',
-    description: 'Ferramentas de automação de navegador via browse CLI com sessões persistidas',
-    icon: 'globe',
-  },
-  {
     name: 'Conectores de Serviço',
     slug: 'connectors',
-    description: 'Ferramentas de serviços externos conectados via browser (Slack, Gmail, Notion, WhatsApp, etc.)',
+    description: 'Ferramentas de serviços externos conectados por APIs e MCPs',
     icon: 'plug',
   },
   {

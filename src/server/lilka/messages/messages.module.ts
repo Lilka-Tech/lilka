@@ -13,6 +13,7 @@ import { OAuthProviderAdapter } from '@/server/lilka/oauth-connections/outbound/
 import { SchedulerModule } from '@/server/lilka/scheduler/scheduler.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
 import { StepsModule } from '@/server/lilka/steps/steps.module';
+import { SystemBehaviorsModule } from '@/server/lilka/system-behaviors/system-behaviors.module';
 import { TaskCommentsModule } from '@/server/lilka/task-comments/task-comments.module';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
@@ -93,6 +94,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     FilesystemModule,
     ConversationsModule,
     StepsModule,
+    SystemBehaviorsModule,
     MemoriesModule,
     KnowledgeLabsModule,
     OAuthConnectionsModule,

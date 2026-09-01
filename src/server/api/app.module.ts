@@ -40,8 +40,7 @@ const LogModule = LoggerModule.forRoot({
   },
 });
 
-const trpcLogger =
-  process.env.LILKA_COMPACT_LOGS === 'true' ? new ConsoleLogger('TRPC', { logLevels: ['error', 'warn'] }) : undefined;
+const trpcLogger = process.env.LILKA_COMPACT_LOGS === 'true' ? new ConsoleLogger('TRPC', { logLevels: ['error', 'warn'] }) : undefined;
 
 @Module({
   imports: [

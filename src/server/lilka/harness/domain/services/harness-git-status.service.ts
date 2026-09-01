@@ -31,15 +31,26 @@ export class HarnessGitStatusService {
     }
 
     const harnessRoot = this.filesystem.root(projectRoot);
-    const dedicated = await access(join(harnessRoot, '.git')).then(() => true).catch(() => false);
+    const dedicated = await access(join(harnessRoot, '.git'))
+      .then(() => true)
+      .catch(() => false);
     const repositoryPath = dedicated ? harnessRoot : projectRoot;
-    const args = dedicated ? ['status', '--porcelain=v1', '--untracked-files=all'] : ['status', '--porcelain=v1', '--untracked-files=all', '--', HARNESS_DIRECTORY_NAME];
+    const args = dedicated
+      ? ['status', '--porcelain=v1', '--untracked-files=all']
+      : ['status', '--porcelain=v1', '--untracked-files=all', '--', HARNESS_DIRECTORY_NAME];
     try {
       const { stdout } = await execFileAsync('git', args, { cwd: repositoryPath, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 });
       const lines = stdout.split('\n').filter(Boolean);
       const changedPaths = lines.map((line) => line.slice(3).trim()).filter(Boolean);
       const conflicted = lines.some((line) => /^(?:DD|AU|UD|UA|DU|AA|UU)/.test(line));
-      return this.result(conflicted ? 'conflicted' : lines.length ? 'dirty' : 'valid', true, dedicated ? 'dedicated' : 'project', repositoryPath, changedPaths, null);
+      return this.result(
+        conflicted ? 'conflicted' : lines.length ? 'dirty' : 'valid',
+        true,
+        dedicated ? 'dedicated' : 'project',
+        repositoryPath,
+        changedPaths,
+        null,
+      );
     } catch (error) {
       return this.result('incompatible', true, dedicated ? 'dedicated' : 'project', repositoryPath, [], error instanceof Error ? error.message : String(error));
     }

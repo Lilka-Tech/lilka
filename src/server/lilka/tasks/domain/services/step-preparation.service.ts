@@ -39,7 +39,7 @@ export class StepPreparationService {
 
     return [...byId.values()].map((step) => ({
       ...step,
-      parallelChildren: step.parallelChildren?.filter((child) => child.id !== step.id).sort((a, b) => a.order - b.order),
+      parallelChildren: step.parallelChildren?.filter((child) => child.id !== step.id).sort((a, b) => a.id.localeCompare(b.id)),
     }));
   }
 
@@ -47,7 +47,7 @@ export class StepPreparationService {
     return steps
       .filter((step) => !step.parentId)
       .filter((step) => this.isExecutableStep(step))
-      .sort((a, b) => a.order - b.order);
+      .sort((a, b) => a.id.localeCompare(b.id));
   }
 
   flattenSteps(steps: ExecutableAgencyStep[]): ExecutableAgencyStep[] {

@@ -29,7 +29,6 @@ export const HARNESS_SECTIONS: HarnessSectionDef[] = [
   { id: 'conversations', label: 'Conversas', icon: 'Chat', category: 'resources', path: 'resources/conversations' },
   { id: 'commands', label: 'Comandos', icon: 'Terminal', category: 'resources', path: 'resources/commands' },
   { id: 'memories', label: 'Memórias', icon: 'Brain', category: 'resources', path: 'resources/memories' },
-  { id: 'browser', label: 'Sessões Browser', icon: 'Globe', category: 'resources', path: 'resources/browser' },
   { id: 'recordings', label: 'Gravações', icon: 'PlayO', category: 'resources', path: 'resources/recordings' },
   { id: 'triggers', label: 'Triggers', icon: 'Zap', category: 'resources', path: 'resources/triggers' },
   { id: 'improvements', label: 'Melhorias', icon: 'Sparkles', category: 'resources', path: 'resources/improvements' },

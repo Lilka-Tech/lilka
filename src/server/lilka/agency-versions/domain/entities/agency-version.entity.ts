@@ -1,9 +1,9 @@
-import type { UUID } from '@/server/shared/types/uuid';
 import { Entity, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
-import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
 import { type AgencySnapshot, AgencySnapshotSchema } from '@/server/lilka/agencies/domain/dtos/agency.dto';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
+import type { UUID } from '@/server/shared/types/uuid';
+import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 
 @Entity()

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { DataSource } from 'typeorm';
 import { ExecutionJournalMigrationSeed } from '@/server/lilka/execution-traces/outbound/seed/execution-journal-migration.seed';
+import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('ExecutionJournalMigrationSeed', () => {
@@ -19,7 +20,9 @@ describe('ExecutionJournalMigrationSeed', () => {
       await dataSource.query("INSERT INTO execution_trace_entity VALUES ('e1','c1',NULL,NULL,NULL,'2026-01-01',NULL,1,NULL)");
       await dataSource.query("INSERT INTO trace_event_entity VALUES ('v1','e1',1,NULL,'2026-01-01',NULL,1)");
       await dataSource.query("INSERT INTO message_entity VALUES ('m1',NULL,'2026-01-01',NULL,NULL)");
-      const journal = { recoverOpenLifecycles: async () => 0 };
+      // Production recovery takes the same serialized SQLite write slot. This
+      // must execute after the migration releases its slot, not deadlock inside it.
+      const journal = { recoverOpenLifecycles: async () => serializeDataSourceWrite(dataSource, async () => 0) };
       const migration = new ExecutionJournalMigrationSeed(dataSource, createPinoLoggerMock() as never, journal as never);
       await migration.onApplicationBootstrap();
       await migration.onApplicationBootstrap();

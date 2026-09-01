@@ -38,7 +38,7 @@ export function sanitizeGitBranchName(input: string): string {
   // Collapse repeated separators.
   value = value.replace(/-{2,}/g, '-').replace(/\/{2,}/g, '/');
   // Trim separators at the edges (leading `-` would also be read as a git option).
-  value = value.replace(/^[/.\-]+/, '').replace(/[/.-]+$/, '');
+  value = value.replace(/^[/.-]+/, '').replace(/[/.-]+$/, '');
   // Per-segment rules: a segment may not start with `.` nor end with `.lock`,
   // and empty segments (from collapsed separators) are dropped.
   value = value

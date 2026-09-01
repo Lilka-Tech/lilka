@@ -153,7 +153,6 @@ export class StepRepositoryAdapter implements StepRepository {
         'parallelChildren.agent.model',
         'parallelChildren.agent.model.provider',
       ],
-      order: { order: 'ASC' },
     });
     this.logger.debug('completed');
     return result.sort(compareAgencySteps);
@@ -167,7 +166,6 @@ export class StepRepositoryAdapter implements StepRepository {
       subAgencyId: data.subAgencyId as UUID | undefined,
       name: data.name,
       description: data.description,
-      order: data.order ?? 0,
       parentId: data.parentId as UUID | undefined,
       numberOfReexecutions: data.numberOfReexecutions,
       allowedNextStepIds: data.allowedNextStepIds ?? [],
@@ -206,7 +204,6 @@ export class StepRepositoryAdapter implements StepRepository {
     const result = await this.repository.find({
       where: { agencyId: agencyId as UUID },
       relations: deep ? ['agent', 'subAgency', 'parallelChildren', 'parallelChildren.agent', 'parallelChildren.subAgency'] : [],
-      order: { order: 'ASC' },
     });
     this.logger.debug('completed');
     return result.sort(compareAgencySteps);
@@ -217,7 +214,6 @@ export class StepRepositoryAdapter implements StepRepository {
     if (agencyIds.length === 0) return [];
     const result = await this.repository.find({
       where: { agencyId: In(agencyIds as UUID[]) },
-      order: { order: 'ASC' },
     });
     this.logger.debug('completed');
     return result.sort((left, right) => left.agencyId.localeCompare(right.agencyId) || compareAgencySteps(left, right));
@@ -228,7 +224,6 @@ export class StepRepositoryAdapter implements StepRepository {
     const result = await this.repository.find({
       where: { agencyId: agencyId as UUID, parentId: IsNull() },
       relations: ['agent', 'subAgency', 'parent'],
-      order: { order: 'ASC' },
     });
     this.logger.debug(`completed`);
     return result.sort(compareAgencySteps);
@@ -239,7 +234,6 @@ export class StepRepositoryAdapter implements StepRepository {
     const result = await this.repository.find({
       where: { parentId: parentId as UUID },
       relations: ['agent', 'subAgency', 'parent'],
-      order: { order: 'ASC' },
     });
     this.logger.debug(`completed`);
     return result.sort(compareAgencySteps);

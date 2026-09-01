@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { StepPreparationService } from '@/server/lilka/tasks/domain/services/step-preparation.service';
 import { resolveExecutionCheckpoint } from '@/server/lilka/tasks/domain/services/task-execution-checkpoint.service';
 import type { ExecutableAgencyStep } from '@/server/lilka/tasks/domain/use-cases/types';
-
-const prep = new StepPreparationService();
 
 const steps: ExecutableAgencyStep[] = [
   { id: 'plan', name: 'Plan', order: 0, stepKind: 'normal', agent: { id: 'a1' }, allowedNextStepIds: ['exec'] } as ExecutableAgencyStep,
@@ -14,8 +11,17 @@ const steps: ExecutableAgencyStep[] = [
 
 describe('resolveExecutionCheckpoint', () => {
   it('starts from the first executable step on a fresh task', () => {
-    const checkpoint = resolveExecutionCheckpoint(steps, [], 'initial mission', prep);
+    const checkpoint = resolveExecutionCheckpoint(steps, [], 'initial mission', { entryStepId: 'plan' });
     expect(checkpoint).toEqual({ stepIndex: 0, input: 'initial mission' });
+  });
+
+  it('starts from the graph entry even when display order puts a downstream step first', () => {
+    const evaluator = { id: 'evaluator', name: 'Evaluator', order: 0, agent: { id: 'a1' }, allowedNextStepIds: [] } as ExecutableAgencyStep;
+    const executor = { id: 'executor', name: 'Executor', order: 1, agent: { id: 'a2' }, allowedNextStepIds: ['evaluator'] } as ExecutableAgencyStep;
+
+    const checkpoint = resolveExecutionCheckpoint([evaluator, executor], [], 'mission', { entryStepId: 'executor' });
+
+    expect(checkpoint).toEqual({ stepIndex: 1, input: 'mission' });
   });
 
   it('continues from the next step after the last completed execution', () => {
@@ -33,7 +39,7 @@ describe('resolveExecutionCheckpoint', () => {
         },
       ],
       'initial mission',
-      prep,
+      { entryStepId: 'plan', resumeStepId: 'exec' },
     );
 
     expect(checkpoint).toEqual({ stepIndex: 1, input: 'plan output' });
@@ -52,7 +58,7 @@ describe('resolveExecutionCheckpoint', () => {
         },
       ],
       'initial mission',
-      prep,
+      { entryStepId: 'plan' },
     );
 
     expect(checkpoint).toEqual({ stepIndex: 1, input: 'plan output' });

@@ -1,4 +1,5 @@
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import type { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
@@ -75,7 +76,9 @@ export type AcpGenerateStreamParams = {
   skills?: SkillWithFiles[];
   permissions?: ToolCallPermissionEntity[];
   permittedMcps?: AcpPermittedMcp[];
-  memoryContext?: string;
+  agencyContext?: string;
+  memoryContext?: MemoryContextBundle;
+  knowledgeContext?: string;
   conversationContext?: string;
   conversationId?: string;
   autoApprove?: boolean;

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { WORKSPACE_TOOL_GROUP } from '@server/lilka/tools/domain/types/tool.types';
 import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import { MemoryRepository } from '@/server/lilka/memories/domain/repositories/memory.repository';
+import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
 import { CreateMemoryUseCase } from '@/server/lilka/memories/domain/use-cases/create-memory.use-case';
 import { QueryMemoriesUseCase } from '@/server/lilka/memories/domain/use-cases/query-memories.use-case';
 import { QueryMemoryProfilesUseCase } from '@/server/lilka/memories/domain/use-cases/query-memory-profiles.use-case';
@@ -42,9 +43,8 @@ export class MemoryTools {
     activeProjectId?: string | null,
   ): Promise<{ scopeType: MemoryScopeType; scopeId: string }> {
     if (scopeType === MemoryScopeType.USER) {
-      const { activeAccountId } = await this.getUserSettings.execute();
-      if (!activeAccountId) throw new Error('Sign in to access private user memory');
-      return { scopeType, scopeId: activeAccountId };
+      const settings = await this.getUserSettings.execute();
+      return { scopeType, scopeId: resolvePrivateMemoryPrincipal(settings) };
     }
     if (!activeProjectId) throw new Error('Project memory is unavailable without an active project');
     return { scopeType: MemoryScopeType.PROJECT, scopeId: activeProjectId };

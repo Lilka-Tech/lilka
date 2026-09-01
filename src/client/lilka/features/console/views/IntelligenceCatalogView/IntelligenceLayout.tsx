@@ -11,12 +11,14 @@ import {
 } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
 import { trpc } from '@/client/lilka/service';
 import { type CatalogItem, IntelligenceDetailPanel } from './IntelligenceDetailPanel';
+import { SystemBehaviorDetailPanel } from './SystemBehaviorDetailPanel';
 
-type CatalogEntityType = 'agent' | 'agency' | 'command';
-type IntelligenceCategory = 'by-project' | 'agents' | 'agencies' | 'commands';
+type CatalogEntityType = 'agent' | 'agency' | 'command' | 'system-behavior';
+type IntelligenceCategory = 'by-project' | 'system-behaviors' | 'agents' | 'agencies' | 'commands';
 
 const INTELLIGENCE_CATEGORIES: ContextNavItem[] = [
   { id: 'by-project', label: 'Por projeto', icon: 'FolderOpen' },
+  { id: 'system-behaviors', label: 'Comportamentos do sistema', icon: 'Bolt' },
   { id: 'agents', label: 'Agentes', icon: 'Agents' },
   { id: 'agencies', label: 'Agências', icon: 'Agency' },
   { id: 'commands', label: 'Comandos', icon: 'Terminal' },
@@ -30,6 +32,8 @@ function typeLabel(type: CatalogEntityType): string {
       return 'Agência';
     case 'command':
       return 'Comando';
+    case 'system-behavior':
+      return 'Comportamento do sistema';
   }
 }
 
@@ -41,6 +45,8 @@ function typeIcon(type: CatalogEntityType): ConsoleCatalogGridItem['icon'] {
       return 'Agency';
     case 'command':
       return 'Terminal';
+    case 'system-behavior':
+      return 'Bolt';
   }
 }
 
@@ -54,6 +60,8 @@ function categoryTitle(category: IntelligenceCategory): string {
       return 'Comandos';
     case 'by-project':
       return 'Por projeto';
+    case 'system-behaviors':
+      return 'Comportamentos do sistema';
   }
 }
 
@@ -76,6 +84,7 @@ export function IntelligenceLayout() {
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { staleTime: 30_000 });
   const projectsQuery = trpc.projectRouter.queryProjects.useQuery(undefined, { staleTime: 30_000 });
+  const behaviorsQuery = trpc.systemBehaviorRouter.querySystemBehaviors.useQuery(undefined, { staleTime: 30_000 });
 
   const projectsById = useMemo(() => {
     const map = new Map<string, { name: string; emoji: string | null }>();
@@ -122,6 +131,10 @@ export function IntelligenceLayout() {
   const catalogItems: CatalogItem[] = useMemo(() => {
     const items: CatalogItem[] = [];
 
+    for (const behavior of behaviorsQuery.data ?? []) {
+      items.push({ id: behavior.key, name: behavior.name, description: behavior.description, type: 'system-behavior', projectId: null, projectName: null, projectEmoji: null });
+    }
+
     for (const agent of agentsQuery.data ?? []) {
       const projectId = entityToProject.get(agent.id) ?? null;
       const project = projectId ? projectsById.get(projectId) : null;
@@ -166,7 +179,7 @@ export function IntelligenceLayout() {
     }
 
     return items;
-  }, [agentsQuery.data, agenciesQuery.data, entityToProject, projectsById, projectsQuery.data, commandsByProject]);
+  }, [agentsQuery.data, agenciesQuery.data, behaviorsQuery.data, entityToProject, projectsById, projectsQuery.data, commandsByProject]);
 
   const categoryFilteredItems = useMemo(() => {
     switch (category) {
@@ -177,7 +190,9 @@ export function IntelligenceLayout() {
       case 'commands':
         return catalogItems.filter((i) => i.type === 'command');
       case 'by-project':
-        return catalogItems;
+        return catalogItems.filter((i) => i.type !== 'system-behavior');
+      case 'system-behaviors':
+        return catalogItems.filter((i) => i.type === 'system-behavior');
     }
   }, [catalogItems, category]);
 
@@ -207,6 +222,7 @@ export function IntelligenceLayout() {
     () =>
       ({
         'by-project': catalogItems.length,
+        'system-behaviors': catalogItems.filter((i) => i.type === 'system-behavior').length,
         agents: catalogItems.filter((i) => i.type === 'agent').length,
         agencies: catalogItems.filter((i) => i.type === 'agency').length,
         commands: catalogItems.filter((i) => i.type === 'command').length,
@@ -219,8 +235,8 @@ export function IntelligenceLayout() {
     [categoryCounts],
   );
 
-  const isLoading = agentsQuery.isLoading || agenciesQuery.isLoading || projectsQuery.isLoading || commandQueries.some((q) => q?.isLoading);
-  const hasError = agentsQuery.isError || agenciesQuery.isError || projectsQuery.isError || commandQueries.some((query) => query?.isError);
+  const isLoading = agentsQuery.isLoading || agenciesQuery.isLoading || behaviorsQuery.isLoading || projectsQuery.isLoading || commandQueries.some((q) => q?.isLoading);
+  const hasError = agentsQuery.isError || agenciesQuery.isError || behaviorsQuery.isError || projectsQuery.isError || commandQueries.some((query) => query?.isError);
 
   const selectedItem = useMemo(() => {
     if (!selectedId) return null;
@@ -249,7 +265,7 @@ export function IntelligenceLayout() {
           icon={typeIcon(selectedItem.type)}
           headerActions={<ConsoleBackButton onClick={() => setSelectedId(null)} />}
         >
-          <IntelligenceDetailPanel item={selectedItem} />
+          {selectedItem.type === 'system-behavior' ? <SystemBehaviorDetailPanel behaviorKey={selectedItem.id as never} /> : <IntelligenceDetailPanel item={selectedItem} />}
         </ContentShell>
       </WorkspaceShell>
     );

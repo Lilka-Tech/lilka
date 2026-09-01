@@ -1,4 +1,5 @@
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { AuthFieldTarget } from '@/server/shared/enums/auth/auth-field-target.enum';
 
@@ -21,6 +22,9 @@ export class ProviderEntity {
 
   @Column({ default: false })
   configurationRequired!: boolean;
+
+  @Column({ type: 'varchar', default: ProviderBillingMode.UNKNOWN })
+  billingMode!: ProviderBillingMode;
 }
 
 export type ProviderAuthFieldTarget = AuthFieldTarget;

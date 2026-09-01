@@ -5,7 +5,6 @@ import { ProjectAgencyLinkContract } from '../agencies/domain/contracts/project-
 import { AgencyVersionsModule } from '../agency-versions/agency-versions.module';
 import { AgentsModule } from '../agents/agents.module';
 import { ProjectLinkContract } from '../agents/domain/contracts/project-link.contract';
-import { BrowseSessionEntity } from '../browse-sessions/domain/entities/browse-session.entity';
 import { CommandsModule } from '../commands/commands.module';
 import { ConversationsModule } from '../conversations/conversations.module';
 import { ExecutionTraceEntity } from '../execution-traces/domain/entities/execution-trace.entity';
@@ -14,8 +13,8 @@ import { McpsModule } from '../mcps/mcps.module';
 import { MemoriesModule } from '../memories/memories.module';
 import { MessageEntity } from '../messages/domain/entities/message.entity';
 import { ModelsModule } from '../models/models.module';
-import { ProvidersModule } from '../providers/providers.module';
 import { PluginsModule } from '../plugins/plugins.module';
+import { ProvidersModule } from '../providers/providers.module';
 import { RecordingEntity } from '../recordings/domain/entities/recording.entity';
 import { SkillEntity } from '../skills/domain/entities/skill.entity';
 import { SkillFileEntity } from '../skills/domain/entities/skill-file.entity';
@@ -77,7 +76,6 @@ import { ProjectRtkPreferenceSeed } from './outbound/seed/project-rtk-preference
       TaskEntity,
       TaskCommentEntity,
       ExecutionTraceEntity,
-      BrowseSessionEntity,
       RecordingEntity,
       TriggerEntity,
       ImprovementProposalEntity,

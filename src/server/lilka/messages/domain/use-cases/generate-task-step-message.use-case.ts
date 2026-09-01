@@ -5,6 +5,7 @@ import type { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/d
 import { ExecutionJournalService } from '@/server/lilka/execution-traces/domain/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
 import { JournalPartBuffer } from '@/server/lilka/execution-traces/domain/services/journal-part-buffer';
+import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
 import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
@@ -230,6 +231,7 @@ export class GenerateTaskStepMessageUseCase {
     ];
 
     const activeAccountId = userSettings.activeAccountId ?? null;
+    const privateMemoryPrincipal = resolvePrivateMemoryPrincipal(userSettings);
     const userTaskMessage = await this.messagesRepository.createUserTaskMessage(
       input.taskId as UUID,
       persistedStepId,
@@ -247,28 +249,24 @@ export class GenerateTaskStepMessageUseCase {
       })}`,
     );
 
-    const systemPrompt = [
-      agent.systemPrompt?.trim(),
-      this.formatAgencySystemContext({
-        baseSystemPrompt: agent.systemPrompt,
-        stepName: step.name,
-        stepDescription: step.description,
-        agencyWorkflow: step.agencyWorkflow,
-        allowedNextStepIds: step.allowedNextStepIds,
-        finalStepId: step.finalStepId,
-        failStepId: step.failStepId,
-        terminalStep: input.terminalStep ?? false,
-        parallelBranch: Boolean(step.parallelParentId),
-      }),
-    ]
-      .filter(Boolean)
-      .join('\n\n');
+    const systemPrompt = agent.systemPrompt?.trim() ?? '';
+    const agencyContext = this.formatAgencySystemContext({
+      baseSystemPrompt: agent.systemPrompt,
+      stepName: step.name,
+      stepDescription: step.description,
+      agencyWorkflow: step.agencyWorkflow,
+      allowedNextStepIds: step.allowedNextStepIds,
+      finalStepId: step.finalStepId,
+      failStepId: step.failStepId,
+      terminalStep: input.terminalStep ?? false,
+      parallelBranch: Boolean(step.parallelParentId),
+    });
 
     // Memory context is built for every agent, ACP included — ACP is an execution backend, not a
     // memory boundary.
-    const [memoryOnlyContext, linkedKnowledgeContext] = await Promise.all([
+    const [memoryContext, linkedKnowledgeContext] = await Promise.all([
       this.memoryContext.buildContext({
-        userProfileId: activeAccountId,
+        userProfileId: privateMemoryPrincipal,
         projectId: (input.projectId ?? null) as UUID | null,
         conversationId: null,
         query: input.input,
@@ -279,8 +277,6 @@ export class GenerateTaskStepMessageUseCase {
         query: input.input,
       }) ?? Promise.resolve(''),
     ]);
-    const memoryContext = [memoryOnlyContext, linkedKnowledgeContext].filter(Boolean).join('\n\n');
-
     const taskTrace = await this.executionTraces?.ensureTaskTrace(input.taskId);
     const startJournalAttempt = async (backendAttempt: number, providerKind: string, modelId?: string | null) => {
       if (!taskTrace || !this.executionJournal) return null;
@@ -322,24 +318,6 @@ export class GenerateTaskStepMessageUseCase {
           try {
             await startJournalAttempt(index + 1, entry.type, entry.type === 'model' ? entry.entity.id : entry.entity.name);
             if (entry.type === 'acp') {
-              await this.captureTraceContext(input.taskId, persistedStepId, {
-                systemPrompt,
-                messages: [{ role: 'user', content: taskPrompt }],
-                canonicalMessageIds: [userTaskMessage.id],
-                memoryContext,
-                knowledgeContext: linkedKnowledgeContext,
-                skills,
-                tools: this.resolvePermittedMcps(agent),
-                modelConfig: {
-                  provider: entry.entity.name,
-                  command: entry.entity.command,
-                  args: entry.entity.args ?? [],
-                  workspaceCwd: input.context?.currentPath ?? null,
-                },
-                workspace: input.context ?? null,
-                attachments: input.attachments ?? [],
-                timestamp: new Date().toISOString(),
-              });
               resultStream = this.acpStream.generateStream({
                 agent: { ...agent, systemPrompt },
                 history: [],
@@ -349,7 +327,9 @@ export class GenerateTaskStepMessageUseCase {
                 abortSignal: input.abortSignal,
                 skills,
                 permittedMcps: this.resolvePermittedMcps(agent),
+                agencyContext,
                 memoryContext,
+                knowledgeContext: linkedKnowledgeContext,
                 orchestration: {
                   canExitSubagency: input.canExitSubagency ?? false,
                   terminalStep: input.terminalStep ?? false,
@@ -408,7 +388,9 @@ export class GenerateTaskStepMessageUseCase {
                 history: [],
                 model: entry.entity,
                 context: input.context,
+                agencyContext,
                 memoryContext,
+                knowledgeContext: linkedKnowledgeContext,
                 taskId: input.taskId,
                 taskContext: {
                   taskId: input.taskId,
@@ -433,11 +415,11 @@ export class GenerateTaskStepMessageUseCase {
                 onContextReady: async (contextSnapshot) => {
                   await this.captureTraceContext(input.taskId, persistedStepId, {
                     ...contextSnapshot,
-                    canonicalMessageIds: [userTaskMessage.id],
-                    memoryContext,
-                    knowledgeContext: linkedKnowledgeContext,
-                    workspace: input.context ?? null,
-                    attachments: input.attachments ?? [],
+                    requestMetadata: {
+                      ...((contextSnapshot.requestMetadata as Record<string, unknown> | undefined) ?? {}),
+                      ...(input.context ? { workspace: input.context } : {}),
+                      ...(input.attachments?.length ? { attachments: input.attachments } : {}),
+                    },
                   });
                   if (persistedStepId) {
                     try {
@@ -485,24 +467,6 @@ export class GenerateTaskStepMessageUseCase {
         for (const [acpIndex, acpProvider] of acpProviders.entries()) {
           try {
             await startJournalAttempt(acpIndex + 1, 'acp', acpProvider.name);
-            await this.captureTraceContext(input.taskId, persistedStepId, {
-              systemPrompt,
-              messages: [{ role: 'user', content: taskPrompt }],
-              canonicalMessageIds: [userTaskMessage.id],
-              memoryContext,
-              knowledgeContext: linkedKnowledgeContext,
-              skills,
-              tools: this.resolvePermittedMcps(agent),
-              modelConfig: {
-                provider: acpProvider.name,
-                command: acpProvider.command,
-                args: acpProvider.args ?? [],
-                workspaceCwd: input.context?.currentPath ?? null,
-              },
-              workspace: input.context ?? null,
-              attachments: input.attachments ?? [],
-              timestamp: new Date().toISOString(),
-            });
             resultStream = this.acpStream.generateStream({
               agent: { ...agent, systemPrompt },
               history: [],
@@ -512,7 +476,9 @@ export class GenerateTaskStepMessageUseCase {
               abortSignal: input.abortSignal,
               skills,
               permittedMcps: this.resolvePermittedMcps(agent),
+              agencyContext,
               memoryContext,
+              knowledgeContext: linkedKnowledgeContext,
               orchestration: {
                 canExitSubagency: input.canExitSubagency ?? false,
                 terminalStep: input.terminalStep ?? false,
@@ -591,7 +557,9 @@ export class GenerateTaskStepMessageUseCase {
           history: [],
           model: effectiveModel,
           context: input.context,
+          agencyContext,
           memoryContext,
+          knowledgeContext: linkedKnowledgeContext,
           taskId: input.taskId,
           taskContext: {
             taskId: input.taskId,
@@ -616,11 +584,11 @@ export class GenerateTaskStepMessageUseCase {
           onContextReady: async (contextSnapshot) => {
             await this.captureTraceContext(input.taskId, persistedStepId, {
               ...contextSnapshot,
-              canonicalMessageIds: [userTaskMessage.id],
-              memoryContext,
-              knowledgeContext: linkedKnowledgeContext,
-              workspace: input.context ?? null,
-              attachments: input.attachments ?? [],
+              requestMetadata: {
+                ...((contextSnapshot.requestMetadata as Record<string, unknown> | undefined) ?? {}),
+                ...(input.context ? { workspace: input.context } : {}),
+                ...(input.attachments?.length ? { attachments: input.attachments } : {}),
+              },
             });
             if (persistedStepId) {
               try {
@@ -667,12 +635,20 @@ export class GenerateTaskStepMessageUseCase {
       // Use the model that actually ran for cost calculation
       const costModel = usedModelEntity ?? agent.model;
       if (generation.usage && costModel) {
-        generation.usage.costUsd = LanguageModelUsageHelper.calculateCost({
+        const cost = LanguageModelUsageHelper.calculateCost({
+          billingMode: costModel.provider?.billingMode,
           inputTokens: generation.usage.inputTokens,
           outputTokens: generation.usage.outputTokens,
+          totalTokens: generation.usage.totalTokens,
+          promptTokens: generation.usage.promptTokens,
+          completionTokens: generation.usage.completionTokens,
+          cachedInputTokens: generation.usage.cachedInputTokens,
           pricePerMTokensIn: costModel.pricePerMTokensIn,
           pricePerMTokensOut: costModel.pricePerMTokensOut,
+          pricePerMTokensCachedIn: costModel.pricePerMTokensCachedIn,
         });
+        generation.usage.costStatus = cost.status;
+        generation.usage.costUsd = cost.amountUsd ?? undefined;
         generation.usage.contextWindow = costModel.contextWindow ?? undefined;
       }
 
@@ -767,7 +743,15 @@ export class GenerateTaskStepMessageUseCase {
   private async captureTraceContext(taskId: string, stepId: UUID | null, context: unknown): Promise<void> {
     if (!this.executionTraces) return;
     try {
-      await this.executionTraces.captureTaskContext(taskId, { stepId, context });
+      const compactContext =
+        context && typeof context === 'object' && !Array.isArray(context)
+          ? Object.fromEntries(
+              Object.entries(context).filter(
+                ([, value]) => value !== null && value !== undefined && value !== '' && (!Array.isArray(value) || value.length > 0),
+              ),
+            )
+          : context;
+      await this.executionTraces.captureTaskContext(taskId, { stepId, context: compactContext });
     } catch (error) {
       this.logger.warn(`Failed to persist context snapshot for task ${taskId}: ${this.errorMessage(error)}`);
     }
@@ -828,10 +812,11 @@ export class GenerateTaskStepMessageUseCase {
     const includeRoleInstructions = Boolean(roleInstructions) && !normalizedBasePrompt.includes(normalizedRoleInstructions);
 
     if (!input.agencyWorkflow)
-      return roleInstructions ? `[Role]\nname: ${input.stepName ?? 'Agent'}${includeRoleInstructions ? `\ninstructions: ${roleInstructions}` : ''}` : '';
+      return roleInstructions ? `Role: ${input.stepName ?? 'Agent'}${includeRoleInstructions ? `\nInstructions: ${roleInstructions}` : ''}` : '';
 
     const workflowFanOut = !input.terminalStep && (input.allowedNextStepIds?.length ?? 0) > 1;
-    const nextSteps = (input.allowedNextStepIds ?? []).map((id) => {
+    const exposeNextSteps = !input.terminalStep && !input.parallelBranch && !workflowFanOut;
+    const nextSteps = (exposeNextSteps ? (input.allowedNextStepIds ?? []) : []).map((id) => {
       const member = input.agencyWorkflow?.members.find((candidate) => candidate.stepId === id);
       return `- ${id}: ${member?.stepName ?? 'Unknown step'}`;
     });
@@ -844,19 +829,13 @@ export class GenerateTaskStepMessageUseCase {
           : 'After completing this role, call send_task for the configured next step. Do not call finish_task_with_status.';
 
     return [
-      '[Agency membership]',
-      `agency: ${input.agencyWorkflow.name}`,
-      `shared_goal: ${input.agencyWorkflow.description}`,
-      `role: ${input.stepName ?? 'Agent'}`,
-      ...(includeRoleInstructions && roleInstructions ? [`role_instructions: ${roleInstructions}`] : []),
-      'collaborators:',
-      ...input.agencyWorkflow.members.map((member) => `- ${member.agentName} | role=${member.stepName} | stepId=${member.stepId}`),
-      'workflow:',
-      `- ${workflowInstruction}`,
-      '- Use post_task_comment for durable findings, decisions, risks, validation, summaries, and handoffs.',
-      ...(nextSteps.length > 0 ? [`- configured_next_steps:\n  ${nextSteps.join('\n  ')}`] : []),
-      `- terminal_step_ids: final=${input.finalStepId ?? 'unknown'}, fail=${input.failStepId ?? 'unknown'}`,
-      '- Use list_task_comments, list_executions, and read_execution only when the concise context is insufficient.',
+      'Agency task',
+      `Goal: ${input.agencyWorkflow.description}`,
+      `Role: ${input.stepName ?? 'Agent'}`,
+      ...(includeRoleInstructions && roleInstructions ? [`Instructions: ${roleInstructions}`] : []),
+      `Completion: ${workflowInstruction}`,
+      'Record durable results with post_task_comment when relevant.',
+      ...(nextSteps.length > 0 ? [`Next step:\n${nextSteps.join('\n')}`] : []),
     ].join('\n');
   }
 

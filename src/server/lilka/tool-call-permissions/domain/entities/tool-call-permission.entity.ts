@@ -1,11 +1,11 @@
-import type { UUID } from '@/server/shared/types/uuid';
 import { Entity, ManyToOne, PrimaryGeneratedColumn, type Relation, Unique } from 'typeorm';
-import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
+import type { UUID } from '@/server/shared/types/uuid';
+import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableUuidSchema } from '@/server/shared/zod/zod.schema';
 import { ToolCallPermissionKind } from '../../../../shared/enums/tools/tool-call-permission-kind.enum';

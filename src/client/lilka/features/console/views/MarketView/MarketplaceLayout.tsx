@@ -190,14 +190,7 @@ export function MarketplaceLayout() {
     if (category === 'installed') return allItems.filter((i) => i.installed || i.active);
     if (category === 'published') return allItems.filter((i) => i.sellerId !== null);
     return allItems;
-  }, [
-    catalogQuery.data,
-    category,
-    filter,
-    localInstallState,
-    search,
-    sort,
-  ]);
+  }, [catalogQuery.data, category, filter, localInstallState, sort]);
 
   const selectedItem = useMemo(() => items.find((i) => i.id === selectedId) ?? null, [items, selectedId]);
 

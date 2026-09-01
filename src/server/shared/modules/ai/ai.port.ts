@@ -37,15 +37,28 @@ export class AiPort {
     const { apiKey, baseUrl } = model.provider;
     switch (providerName) {
       case ProviderName.OPENAI:
-      case ProviderName.LMSTUDIO:
-      case ProviderName.LLAMACPP:
-      case ProviderName.VLLM:
       case ProviderName.OPENCODE:
       case ProviderName.APPLE_INTELLIGENCE: {
         const { createOpenAI } = await import('@ai-sdk/openai');
         const resolvedApiKey = providerName === ProviderName.APPLE_INTELLIGENCE ? 'apple-intelligence-local' : apiKey;
         const provider = createOpenAI({ apiKey: resolvedApiKey, baseURL: baseUrl });
         return providerName === ProviderName.OPENAI ? provider(model.name) : provider.chat(model.name);
+      }
+      case ProviderName.LMSTUDIO:
+      case ProviderName.LLAMACPP:
+      case ProviderName.VLLM: {
+        // Local OpenAI-compatible servers commonly stream chain-of-thought in
+        // `delta.reasoning_content`. The official OpenAI adapter discards that
+        // extension, which makes an active local generation look completely
+        // idle until visible text arrives. The compatibility adapter maps it to
+        // reasoning events and can request the final usage chunk.
+        const { createOpenAICompatible } = await import('@ai-sdk/openai-compatible');
+        return createOpenAICompatible({
+          name: providerName,
+          apiKey: apiKey || undefined,
+          baseURL: baseUrl,
+          includeUsage: true,
+        }).chatModel(model.name);
       }
       case ProviderName.ANTHROPIC:
         return (await import('@ai-sdk/anthropic')).createAnthropic({ apiKey })(model.name);
@@ -106,5 +119,4 @@ export class AiPort {
       throw new Error(`Provider ${model.provider.name} was imported without credentials. Configure its local authentication before running this model.`);
     }
   }
-
 }

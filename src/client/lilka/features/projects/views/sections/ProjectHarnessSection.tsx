@@ -38,7 +38,6 @@ import {
 } from '../../harnessUiShared';
 import { projectAgenciesPath, projectHarnessWorkshopPath, projectWorkspacePath } from '../../projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from '../../types';
-import { ProjectBrowserSessionsSection } from './ProjectBrowserSessionsSection';
 import { ProjectCommandsSection } from './ProjectCommandsSection';
 import { ProjectConfigSection } from './ProjectConfigSection';
 import { ProjectDangerSection } from './ProjectDangerSection';
@@ -74,7 +73,6 @@ const HARNESS_SCOPE_SURFACES = ['Broker', 'Cowork', 'Tasks', 'Memórias', 'Brows
 const sharedBoundaryItems = [
   'Prompts, Commands, skills e requisitos de modelo',
   'Conversas, tasks, comentários e traces',
-  'Sessões Browser sem cookies autenticados',
   'Metadados de gravações e memórias',
   'Triggers e melhorias para revisão local',
 ] as const;
@@ -82,7 +80,6 @@ const sharedBoundaryItems = [
 const privateBoundaryItems = [
   'Providers e API keys',
   'Conexões OAuth e tokens',
-  'Cookies e sessões Browser autenticadas',
   'Arquivos e caminhos locais',
 ] as const;
 
@@ -95,7 +92,6 @@ const harnessTocItems = [
   { id: 'harness-plugins', label: 'Plugins', level: 1 },
   { id: 'harness-commands', label: 'Comandos', level: 1 },
   { id: 'harness-memories', label: 'Memórias', level: 1 },
-  { id: 'harness-browser', label: 'Sessões Browser', level: 1 },
   { id: 'harness-triggers', label: 'Triggers', level: 1 },
   { id: 'harness-settings', label: 'Configuração', level: 0 },
 ] as const;
@@ -337,7 +333,6 @@ export function ProjectHarnessSection() {
       'harness-conversations': conversations.length,
       'harness-plugins': snapshot?.harness.plugins.length,
       'harness-commands': commandsQuery.data?.length,
-      'harness-browser': snapshot?.browserSessions.length,
       'harness-memories': undefined,
       'harness-triggers': undefined,
     }),
@@ -346,7 +341,6 @@ export function ProjectHarnessSection() {
       linkedAgencies.length,
       conversations.length,
       commandsQuery.data?.length,
-      snapshot?.browserSessions.length,
       snapshot?.harness.plugins.length,
     ],
   );
@@ -457,21 +451,6 @@ export function ProjectHarnessSection() {
                   <div style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>Tasks e execuções</div>
                 </div>
                 <div style={harnessMetricValueStyle}>{snapshot?.tasks.items.length ?? '—'}</div>
-              </div>
-              <div style={harnessMetricStyle}>
-                <div style={harnessMetricIconStyle}>
-                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-                    <circle cx="7" cy="7" r="4.5" stroke={harnessMetricIconColors.browser} strokeWidth="1.3" />
-                    <path
-                      d="M2.5 7h9M7 2.5c-1.5 1.5-1.5 7.5 0 9M7 2.5c1.5 1.5 1.5 7.5 0 9"
-                      stroke={harnessMetricIconColors.browser}
-                      strokeWidth="1.1"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                  <div style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>Sessões Browser</div>
-                </div>
-                <div style={harnessMetricValueStyle}>{snapshot?.browserSessions.length ?? '—'}</div>
               </div>
               <div style={harnessMetricStyle}>
                 <div style={harnessMetricIconStyle}>
@@ -748,7 +727,6 @@ export function ProjectHarnessSection() {
           <ProjectMemoriesSection />
           <ProjectCommandsSection />
           <ProjectRecordingsSection />
-          <ProjectBrowserSessionsSection />
           <ProjectImprovementsSection />
           <ProjectTriggersSection />
         </HarnessPageGroup>

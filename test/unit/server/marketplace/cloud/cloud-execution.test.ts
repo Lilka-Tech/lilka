@@ -11,7 +11,7 @@ import { InMemoryCloudStore } from '@/server/api/cloud/domain/cloud-store';
 import { CloudWorkerService } from '@/server/api/cloud/domain/cloud-worker.service';
 
 const manifest = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   runtime: { name: 'lilka', version: '1.0.0', entrypoint: 'runtime/main.ts' },
   target: { kind: 'agency', id: 'agency:incident' },
   tools: ['tool:datadog'],
@@ -68,7 +68,7 @@ describe('cloud package and execution plane', () => {
     expect(() => createCloudSnapshot({ ...input, target: { prompt: 'read /Users/person/.env' } })).toThrow('local path');
   });
 
-  test('validator inventories capabilities and cloud runtime preserves agency order and quality retries', async () => {
+  test('validator inventories capabilities and cloud runtime follows graph routes with quality retries', async () => {
     const artifact = createCloudSnapshot({
       manifest,
       target: { id: 'agency:incident' },
@@ -90,9 +90,10 @@ describe('cloud package and execution plane', () => {
       {
         kind: 'agency',
         systemPrompt: 'incident agency',
+        entryStepId: 'triage',
         steps: [
-          { id: 'triage', prompt: 'triage', qualityGate: { includes: 'PASS' }, maxAttempts: 2 },
-          { id: 'report', prompt: 'report' },
+          { id: 'report', prompt: 'report', allowedNextStepIds: [] },
+          { id: 'triage', prompt: 'triage', allowedNextStepIds: ['report'], qualityGate: { includes: 'PASS' }, maxAttempts: 2 },
         ],
       },
       { alert: 1 },
@@ -101,7 +102,7 @@ describe('cloud package and execution plane', () => {
     expect(result.trace.map((item) => item.stepId)).toEqual(['triage', 'triage', 'report']);
   });
 
-  test('builds complete agent and ordered agency snapshots without embedding secret values', () => {
+  test('builds complete agent and canonical graph snapshots without embedding secret values', () => {
     const builder = new CloudSnapshotBuilder();
     const agent = {
       id: 'agent:triage',
@@ -119,15 +120,16 @@ describe('cloud package and execution plane', () => {
         id: 'agency:incident',
         name: 'Incident',
         description: 'Handle incidents',
+        entryStepId: 'triage',
         steps: [
-          { id: 'report', order: 2, name: 'Report', prompt: 'Report', agent },
-          { id: 'triage', order: 1, name: 'Triage', prompt: 'Triage', agent, qualityGate: { includes: 'PASS' }, maxAttempts: 2 },
+          { id: 'report', name: 'Report', prompt: 'Report', agent, allowedNextStepIds: [] },
+          { id: 'triage', name: 'Triage', prompt: 'Triage', agent, allowedNextStepIds: ['report'], qualityGate: { includes: 'PASS' }, maxAttempts: 2 },
         ],
       },
       { publisherId: 'tenant:a', sourceVersion: '1', createdAt: 'fixed' },
     );
     const target = snapshot.snapshot.target as { steps: Array<{ id: string }> };
-    expect(target.steps.map((step) => step.id)).toEqual(['triage', 'report']);
+    expect(target.steps.map((step) => step.id)).toEqual(['report', 'triage']);
     expect(snapshot.snapshot.dependencies['skill:incident']).toMatchObject({ kind: 'skill', content: 'safe content' });
     expect(snapshot.canonicalJson).not.toContain('canary-secret-value');
   });

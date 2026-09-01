@@ -72,10 +72,14 @@ describe('ExecutionJournalService', () => {
           await journal.closeModelCall(call.id, 'completed');
         }),
       );
-      expect(await first.getRepository(ExecutionModelCallEntity).count()).toBe(2);
+      const preparationFailure = await journals[0].startModelCall({ executionId: trace.id, idempotencyKey: 'preflight-budget' });
+      await journals[0].closeModelCall(preparationFailure.id, 'failed', { error: { name: 'LilkaContextPreparationError' } });
+
+      expect(await first.getRepository(ExecutionModelCallEntity).count()).toBe(3);
       expect(await first.getRepository(ResponsePartBatchEntity).count()).toBe(2);
       const events = await first.getRepository(TraceEventEntity).find({ order: { sequence: 'ASC' } });
-      expect(events.map((event) => event.sequence)).toEqual(Array.from({ length: 8 }, (_, index) => index + 1));
+      expect(events.map((event) => event.sequence)).toEqual(Array.from({ length: 10 }, (_, index) => index + 1));
+      expect(events.at(-1)).toMatchObject({ type: 'lilka.generation.preparation.failed', source: 'system' });
     } finally {
       await Promise.all([first.destroy(), second.destroy()]);
       rmSync(directory, { recursive: true, force: true });

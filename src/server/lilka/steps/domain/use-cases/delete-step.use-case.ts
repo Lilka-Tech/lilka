@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { DeleteResult } from 'typeorm';
+import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
 
 import { StepRepository } from '../repositories/step.repository';
 
@@ -10,6 +11,7 @@ export class DeleteStepUseCase {
     @InjectPinoLogger(DeleteStepUseCase.name)
     private readonly logger: PinoLogger,
     private readonly stepRepository: StepRepository,
+    private readonly agencyRepository: AgencyRepository,
   ) {}
 
   async execute(id: string): Promise<DeleteResult> {
@@ -25,6 +27,15 @@ export class DeleteStepUseCase {
       // self-referential parentId foreign key.
       const children = await this.stepRepository.findChildrenByParentId(id);
       await Promise.all(children.map((child) => this.stepRepository.update({ id: child.id, parentId: null })));
+
+      if (step) {
+        const agency = await this.agencyRepository.findById(step.agencyId);
+        if (agency.entryStepId === step.id) await this.agencyRepository.update(step.agencyId, { entryStepId: null });
+        for (const source of agency.steps ?? []) {
+          if (!(source.allowedNextStepIds ?? []).includes(step.id)) continue;
+          await this.stepRepository.update({ id: source.id, allowedNextStepIds: source.allowedNextStepIds.filter((targetId) => targetId !== step.id) });
+        }
+      }
 
       const result = await this.stepRepository.delete(id);
       this.logger.debug(`completed`);

@@ -18,7 +18,6 @@ import { HarnessSectionExplorer } from './HarnessSectionExplorer';
 import { getSectionsForCategory, HARNESS_SECTIONS, type HarnessCategory, type HarnessSectionDef } from './harness.types';
 import { HarnessAgenciesContent } from './sections/HarnessAgenciesContent';
 import { HarnessAgentsContent } from './sections/HarnessAgentsContent';
-import { HarnessBrowserContent } from './sections/HarnessBrowserContent';
 import { HarnessCommandsContent } from './sections/HarnessCommandsContent';
 import { HarnessConversationsContent } from './sections/HarnessConversationsContent';
 import { HarnessGeneralContent } from './sections/HarnessGeneralContent';
@@ -141,6 +140,10 @@ function HarnessWorkshopShell({ toast }: HarnessWorkshopShellProps) {
   };
 
   const handleResourceSelect = (id: string) => {
+    if (!id) {
+      navigate(`/projects/${projectId}/harness/workshop/${activeType}`, { replace: true });
+      return;
+    }
     const targetSection = section ?? (activeType === 'agencies' ? 'flow' : 'overview');
     navigate(`/projects/${projectId}/harness/workshop/${activeType}/${id}/${targetSection}`);
   };
@@ -271,7 +274,6 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
   conversations: 'Histórico de conversas do Broker e do Cowork que usam o harness deste projeto.',
   commands: 'Comandos disponíveis neste projeto para agentes e automações.',
   memories: 'Memórias persistentes e contexto do projeto.',
-  browser: 'Sessões de navegação mantidas pelos agentes deste projeto.',
   recordings: 'Vídeos capturados e salvos neste projeto. Inicie novas gravações e gerencie o histórico em um só lugar.',
   triggers: 'Automações e gatilhos configurados para o projeto.',
   improvements: 'Propostas do Improvement Manager, aprovação automática e agendamento via Self Improvement.',
@@ -324,8 +326,6 @@ function renderSectionContent(sectionId: string, toast: ContentAreaProps['toast'
       return <HarnessCommandsContent />;
     case 'memories':
       return <HarnessMemoriesContent />;
-    case 'browser':
-      return <HarnessBrowserContent />;
     case 'recordings':
       return <ProjectRecordingsSection embedded />;
     case 'triggers':

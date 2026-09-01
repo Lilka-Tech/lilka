@@ -30,6 +30,7 @@ export const AGENT_SECTIONS: ResourceSectionDef[] = [
 
 export const AGENCY_SECTIONS: ResourceSectionDef[] = [
   { id: 'overview', label: 'Overview', icon: 'Home', group: 'Geral' },
+  { id: 'details', label: 'Detalhes', icon: 'Settings', group: 'Geral' },
   { id: 'flow', label: 'Fluxo', icon: 'Split', group: 'Design' },
   { id: 'participants', label: 'Participantes', icon: 'Agents', group: 'Design' },
   { id: 'variables', label: 'Variáveis', icon: 'Settings', group: 'Configuração' },

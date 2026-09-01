@@ -11,7 +11,7 @@ function createStreamCollector() {
   return new AssistantStreamCollectorService();
 }
 
-function createMemoryContext(context = '') {
+function createMemoryContext(context: any = {}) {
   return { buildContext: async () => context } as any;
 }
 
@@ -55,8 +55,10 @@ describe('GenerateTaskStepMessageUseCase', () => {
   it('puts the agent role in system context and keeps the current input in the user message', async () => {
     let capturedParsedPrompt: any = null;
     let capturedHistory: any[] = [];
-    let capturedMemoryContext: string | undefined;
+    let capturedMemoryContext: any;
+    let capturedMemoryBuildInput: any;
     let capturedSystemPrompt: string | undefined;
+    let capturedAgencyContext: string | undefined;
     const logger = createLogger();
 
     const useCase = new GenerateTaskStepMessageUseCase(
@@ -69,13 +71,14 @@ describe('GenerateTaskStepMessageUseCase', () => {
           capturedHistory = data.history;
           capturedMemoryContext = data.memoryContext;
           capturedSystemPrompt = data.agent.systemPrompt;
+          capturedAgencyContext = data.agencyContext;
           yield { type: 'text-delta', text: '' } as any;
           return { text: 'assistant output', streamParts: [] };
         },
       } as any,
       createAcpStream(),
       {
-        getOrCreateDefault: async () => ({ defaultTemperature: 0 }),
+        getOrCreateDefault: async () => ({ id: 'local-settings-1', activeAccountId: null, defaultTemperature: 0 }),
       } as any,
       {
         createUserTaskMessage: async () => ({}),
@@ -104,7 +107,18 @@ describe('GenerateTaskStepMessageUseCase', () => {
       { resolve: async () => [] } as any,
       createStreamCollector(),
       { publishTaskChunk: () => {} } as any,
-      createMemoryContext('Use focused tests.'),
+      {
+        buildContext: async (input: any) => {
+          capturedMemoryBuildInput = input;
+          return {
+            userMemory: {
+              scopeType: 'user',
+              scopeId: 'local-settings-1',
+              entries: [{ id: 'memory-1', title: 'Testing', content: 'Use focused tests.' }],
+            },
+          };
+        },
+      } as any,
       { execute: async () => ({}) } as any,
       { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
       logger,
@@ -121,13 +135,15 @@ describe('GenerateTaskStepMessageUseCase', () => {
     expect(capturedParsedPrompt[0].text).not.toContain('Task step:');
     expect(capturedParsedPrompt[0].text).not.toContain('Step description:');
     expect(capturedParsedPrompt[0].text).toContain('Input:\nnew prompt');
-    expect(capturedSystemPrompt).toContain('[Agency membership]');
-    expect(capturedSystemPrompt).toContain('role: Draft');
-    expect(capturedSystemPrompt).toContain('- Reviewer | role=Review | stepId=step-2');
-    expect(capturedSystemPrompt).not.toContain('role_instructions: Write the response');
-    expect(capturedSystemPrompt?.match(/Write the response/g)).toHaveLength(1);
+    expect(capturedSystemPrompt).toBe('Write the response');
+    expect(capturedAgencyContext).toContain('Agency task');
+    expect(capturedAgencyContext).toContain('Role: Draft');
+    expect(capturedAgencyContext).toContain('- step-2: Review');
+    expect(capturedAgencyContext).not.toContain('Reviewer');
+    expect(capturedAgencyContext).not.toContain('Instructions: Write the response');
     expect(capturedHistory).toEqual([]);
-    expect(capturedMemoryContext).toBe('Use focused tests.');
+    expect(capturedMemoryContext.userMemory.entries[0].content).toBe('Use focused tests.');
+    expect(capturedMemoryBuildInput.userProfileId).toBe('local-settings-1');
   });
 
   it('sends slash commands, explicit SKILL.md and file mentions to the LLM payload', async () => {
@@ -238,7 +254,7 @@ describe('GenerateTaskStepMessageUseCase', () => {
       delivery: 'text',
     });
     expect(captured.agent.systemPrompt).toContain('Base system prompt');
-    expect(captured.agent.systemPrompt).toContain('[Role]\nname: Draft\ninstructions: Write the response');
+    expect(captured.agencyContext).toContain('Role: Draft\nInstructions: Write the response');
     expect(captured.agent.systemPrompt).not.toContain('Full SKILL.md instructions');
   });
 

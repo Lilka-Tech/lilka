@@ -16,6 +16,7 @@ export interface AgencyDagViewProps {
   columns?: RunColumnData[];
   onOpenExecution?: (execution: StepExecutionCardData) => void;
   activeStepId?: string | null;
+  entryStepId?: string | null;
   onStepClick?: (stepId: string | null) => void;
   onAddStep?: () => void;
   onConnect?: (sourceId: string, targetId: string) => void;
@@ -32,6 +33,7 @@ export interface AgencyDagViewProps {
     },
   ) => void;
   onDeleteStep?: (id: string) => void;
+  onSetEntryStep?: (id: string) => void;
   isSaving?: boolean;
 }
 
@@ -262,8 +264,8 @@ export function buildAgencyFlowLayout(
     layerSteps.sort((left, right) => {
       const parentRank = (step: StepResponse) => {
         const parents = visibleSteps.filter((candidate) => (candidate.allowedNextStepIds ?? []).includes(step.id));
-        if (parents.length === 0) return step.order;
-        return parents.reduce((sum, parent) => sum + (previousRanks.get(parent.id) ?? parent.order), 0) / parents.length;
+        if (parents.length === 0) return 0;
+        return parents.reduce((sum, parent) => sum + (previousRanks.get(parent.id) ?? 0), 0) / parents.length;
       };
       return parentRank(left) - parentRank(right) || compareAgencySteps(left, right) || left.name.localeCompare(right.name);
     });
@@ -402,6 +404,8 @@ function StepCard({
   parallelSteps,
   onUpdateStep,
   onDeleteStep,
+  isEntry,
+  onSetEntryStep,
   isSaving,
 }: {
   node: FlowNode;
@@ -415,6 +419,8 @@ function StepCard({
   parallelSteps: StepResponse[];
   onUpdateStep: NonNullable<AgencyDagViewProps['onUpdateStep']>;
   onDeleteStep: (id: string) => void;
+  isEntry: boolean;
+  onSetEntryStep: (id: string) => void;
   isSaving?: boolean;
 }) {
   const terminal = isTerminal(node.step);
@@ -486,7 +492,9 @@ function StepCard({
             letterSpacing: 0.4,
           }}
         >
-          {terminal
+          {isEntry
+            ? 'Entrada'
+            : terminal
             ? 'Conclusão'
             : kind === 'parallel'
               ? `Execução paralela · ${parallelTasks.length} tarefas`
@@ -747,6 +755,11 @@ function StepCard({
             <Button variant="ghost" size="sm" onClick={() => onDeleteStep(node.step.id)} disabled={isSaving}>
               Excluir passo
             </Button>
+            {!terminal && !isEntry ? (
+              <Button variant="ghost" size="sm" onClick={() => onSetEntryStep(node.step.id)} disabled={isSaving}>
+                Tornar entrada
+              </Button>
+            ) : null}
             <Button variant="primary" size="sm" onClick={save} disabled={isSaving || invalidParallelTasks}>
               {isSaving ? 'Salvando...' : 'Salvar passo'}
             </Button>
@@ -860,12 +873,14 @@ export function AgencyDagView({
   columns = [],
   onOpenExecution,
   activeStepId,
+  entryStepId,
   onStepClick,
   onAddStep,
   onConnect,
   onDisconnect,
   onUpdateStep = () => undefined,
   onDeleteStep = () => undefined,
+  onSetEntryStep = () => undefined,
   isSaving,
 }: AgencyDagViewProps) {
   const [zoom, setZoom] = useState(0.85);
@@ -1098,6 +1113,8 @@ export function AgencyDagView({
                   parallelSteps={steps.filter((step) => step.parentId === node.step.id)}
                   onUpdateStep={onUpdateStep}
                   onDeleteStep={onDeleteStep}
+                  isEntry={entryStepId === node.step.id}
+                  onSetEntryStep={onSetEntryStep}
                   isSaving={isSaving}
                 />
               ))

@@ -1,8 +1,8 @@
-import type { UUID } from '@/server/shared/types/uuid';
 import { CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
-import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
 import { McpTransport, normalizeMcpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
+import type { UUID } from '@/server/shared/types/uuid';
+import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { JsonObjectSchema } from '@/server/shared/zod/zod.schema';
 

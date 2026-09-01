@@ -173,5 +173,4 @@ export class GitServiceAdapter implements GitServiceContract {
     });
     return result ?? null;
   }
-
 }

@@ -11,6 +11,7 @@ describe('CreateCommandUseCase', () => {
     let savedData: any;
 
     const useCase = new CreateCommandUseCase(loggerStub, {
+      findAllCommands: async () => [],
       createCommand: async (data: any) => {
         savedData = data;
         return { ...data, id: commandId };
@@ -26,5 +27,13 @@ describe('CreateCommandUseCase', () => {
     expect(savedData.name).toBe('Test');
     expect(savedData.projectId).toBe(projectId);
     expect(result.id).toBe(commandId);
+  });
+
+  it('rejects a duplicate name in the same project', async () => {
+    const useCase = new CreateCommandUseCase(loggerStub, {
+      findAllCommands: async () => [{ id: commandId, name: 'Deploy' }],
+    } as any);
+
+    await expect(useCase.execute({ name: ' deploy ', description: 'desc', projectId })).rejects.toThrow(/already exists/i);
   });
 });

@@ -6,9 +6,8 @@ import { AgentsModule } from '../agents/agents.module';
 import { StepEntity } from './domain/entities/step.entity';
 import { StepRepository } from './domain/repositories/step.repository';
 import { AgencyFinalStepService } from './domain/services/agency-final-step.service';
-import { AgencyStepOrderService } from './domain/services/agency-step-order.service';
+import { AgencyGraphTopologyService } from './domain/services/agency-graph-topology.service';
 import { ParallelStepTopologyService } from './domain/services/parallel-step-topology.service';
-import { SequentialAgencyFlowService } from './domain/services/sequential-agency-flow.service';
 import { ApplyModelConfigToAgencyAgentsUseCase } from './domain/use-cases/apply-model-config-to-agency-agents.use-case';
 import { CreateStepUseCase } from './domain/use-cases/create-step.use-case';
 import { DeleteStepUseCase } from './domain/use-cases/delete-step.use-case';
@@ -20,7 +19,7 @@ import { StepReferenceValidator } from './domain/validators/step-reference.valid
 import { StepRouter } from './inbound/routers/step.router';
 
 import { StepRepositoryAdapter } from './outbound/adapters/step.repository.adapter';
-import { AgencyStepOrderMigrationSeed } from './outbound/seed/agency-step-order-migration.seed';
+import { AgencyGraphMigrationSeed } from './outbound/seed/agency-graph-migration.seed';
 
 @Module({
   imports: [TypeOrmModule.forFeature([StepEntity]), forwardRef(() => AgencyCoreModule), forwardRef(() => AgentsModule)],
@@ -28,9 +27,8 @@ import { AgencyStepOrderMigrationSeed } from './outbound/seed/agency-step-order-
     StepRouter,
     { provide: StepRepository, useClass: StepRepositoryAdapter },
     AgencyFinalStepService,
-    AgencyStepOrderService,
+    AgencyGraphTopologyService,
     ParallelStepTopologyService,
-    SequentialAgencyFlowService,
     StepReferenceValidator,
     QueryStepsUseCase,
     QueryStepByIdUseCase,
@@ -39,7 +37,7 @@ import { AgencyStepOrderMigrationSeed } from './outbound/seed/agency-step-order-
     UpdateStepUseCase,
     DeleteStepUseCase,
     ApplyModelConfigToAgencyAgentsUseCase,
-    AgencyStepOrderMigrationSeed,
+    AgencyGraphMigrationSeed,
   ],
   exports: [
     QueryStepByIdUseCase,
@@ -50,8 +48,7 @@ import { AgencyStepOrderMigrationSeed } from './outbound/seed/agency-step-order-
     StepRepository,
     ApplyModelConfigToAgencyAgentsUseCase,
     AgencyFinalStepService,
-    AgencyStepOrderService,
-    SequentialAgencyFlowService,
+    AgencyGraphTopologyService,
   ],
 })
 export class StepsModule {}

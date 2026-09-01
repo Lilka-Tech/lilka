@@ -4,10 +4,7 @@ const REDUNDANT_INFO_CONTEXT = /(?:Repository|Router|Seed)$|^(?:RouterExplorer|R
 const READ_ONLY_USE_CASE_CONTEXT = /^(?:Browse|Find|Get|List|Query|Read|Resolve|Search).+UseCase$/;
 
 function logContext(args: Parameters<LogFn>): string | undefined {
-  const record = args.find(
-    (argument): argument is Record<string, unknown> =>
-      typeof argument === 'object' && argument !== null && !Array.isArray(argument),
-  );
+  const record = args.find((argument): argument is Record<string, unknown> => typeof argument === 'object' && argument !== null && !Array.isArray(argument));
   return typeof record?.context === 'string' ? record.context : undefined;
 }
 

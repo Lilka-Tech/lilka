@@ -31,7 +31,6 @@ const RESOURCE_LAYOUT: Array<{ type: HarnessResourceType; directory: string; val
     ],
   },
   { type: 'recording', directory: 'recordings', values: (snapshot) => snapshot.recordings },
-  { type: 'browser-session', directory: 'browser-sessions', values: (snapshot) => snapshot.browserSessions },
 ];
 
 @Injectable()

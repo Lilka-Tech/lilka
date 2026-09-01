@@ -5,9 +5,9 @@ import type { Event as ElectronEvent, WebContents } from 'electron';
 import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, screen, session, shell, systemPreferences, webContents } from 'electron';
 import type { AutoUpdateState, BrowserCookie, BrowserCookieImportRequest } from '../types/electron';
 import { type AutoUpdateController, startAutoUpdates } from './auto-update';
-import { type DesktopRuntimeController, startDesktopRuntime } from './desktop-runtime';
 import { CursorOverlay } from './cursor-overlay';
 import { startCursorOverlayBridge } from './cursor-overlay-bridge';
+import { type DesktopRuntimeController, startDesktopRuntime } from './desktop-runtime';
 
 // Electron 39+/macOS 14.2+ defaults to CoreAudio Tap loopback, which currently yields
 // an immediately-ended "System audio" track and silent WebM output. Force the legacy
@@ -129,7 +129,6 @@ function createWindow(): BrowserWindow {
   return win;
 }
 
-
 /**
  * Wire up the Computer Use virtual cursor overlay: create the transparent
  * click-through window, register `overlay:*` IPC, start the token-protected
@@ -163,7 +162,9 @@ async function setupComputerUseOverlay(): Promise<CursorOverlay | null> {
 
     const baseDir = path.join(homedir(), '.lilka');
     mkdirSync(baseDir, { recursive: true });
-    writeFileSync(path.join(baseDir, 'cursor-overlay-bridge.json'), JSON.stringify({ host: bridge.host, port: bridge.port, token: bridge.token }), { mode: 0o600 });
+    writeFileSync(path.join(baseDir, 'cursor-overlay-bridge.json'), JSON.stringify({ host: bridge.host, port: bridge.port, token: bridge.token }), {
+      mode: 0o600,
+    });
 
     app.on('before-quit', () => bridge.close());
     return overlay;

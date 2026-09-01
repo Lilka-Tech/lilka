@@ -178,7 +178,10 @@ export function executeStream({ input, onChunk, onError, onSubagentEvent, onStre
               part.type === 'tool-error' ||
               part.type === 'tool-output-available' ||
               part.type === 'tool-output-error' ||
-              part.type === 'tool-output-denied'
+              part.type === 'tool-output-denied' ||
+              part.type === 'context-compaction-started' ||
+              part.type === 'context-compaction-completed' ||
+              part.type === 'context-compaction-failed'
             ) {
               onStreamEvent?.(part as unknown as StreamEvent);
             } else if (typeof part.type === 'string' && part.type.startsWith('subagent-')) {

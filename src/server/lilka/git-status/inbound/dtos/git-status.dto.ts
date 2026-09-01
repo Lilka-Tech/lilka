@@ -1,5 +1,5 @@
-import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
+import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { GitStatusEntity } from '../../domain/entities/git-status.entity';
 
 export const GitStatusSchemas = createEntitySchemas(GitStatusEntity, {

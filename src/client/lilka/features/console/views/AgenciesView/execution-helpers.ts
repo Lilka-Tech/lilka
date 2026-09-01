@@ -465,7 +465,6 @@ export function buildColumns(tasks: TaskLike[], steps: StepResponse[], agentMap:
     return {
       stepId: step.id,
       stepName: step.name,
-      order: step.order,
       agentName: agent?.name ?? null,
       agentId: step.agentId ?? null,
       agentDescription: agent?.description ?? null,

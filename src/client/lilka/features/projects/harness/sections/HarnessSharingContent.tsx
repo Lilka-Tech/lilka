@@ -4,7 +4,6 @@ import { harnessEntityGridStyle, harnessEntityItemStyle } from '../../harnessUiS
 const sharedBoundaryItems = [
   'Prompts, Commands, skills e requisitos de modelo',
   'Conversas, tasks, comentários e traces',
-  'Sessões Browser sem cookies autenticados',
   'Metadados de gravações e memórias',
   'Triggers e melhorias para revisão local',
 ] as const;
@@ -12,7 +11,6 @@ const sharedBoundaryItems = [
 const privateBoundaryItems = [
   'Providers e API keys',
   'Conexões OAuth e tokens',
-  'Cookies e sessões Browser autenticadas',
   'Arquivos e caminhos locais',
 ] as const;
 

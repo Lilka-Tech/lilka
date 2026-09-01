@@ -102,6 +102,27 @@ describe('ConversationGenerationRunService', () => {
     expect(await observer.next()).toEqual({ done: true, value: undefined });
   });
 
+  it('continues from replay into live events without duplicating the replay boundary', async () => {
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const service = createService(async function* () {
+      yield { type: 'text-delta', text: 'replayed' };
+      await released;
+      yield { type: 'text-delta', text: 'live' };
+      return 'done';
+    });
+
+    const run = await service.start({ conversationId: CONVERSATION_ID, agentId: AGENT_ID, userPrompt: 'hello' } as any);
+    const observer = service.subscribe(run.runId) as AsyncIterator<Record<string, unknown>>;
+
+    expect(await observer.next()).toEqual({ done: false, value: { type: 'text-delta', text: 'replayed' } });
+    release();
+    expect(await observer.next()).toEqual({ done: false, value: { type: 'text-delta', text: 'live' } });
+    expect(await observer.next()).toEqual({ done: true, value: undefined });
+  });
+
   it('rejects a second active run for the same conversation', async () => {
     const service = createService(async function* () {
       await new Promise((resolve) => setTimeout(resolve, 50));

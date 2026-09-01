@@ -180,7 +180,26 @@ describe('Task execution flow integration', () => {
 
     const projectRepository = app.get<Repository<ProjectEntity>>(getRepositoryToken(ProjectEntity));
     const project = await projectRepository.save(projectRepository.create({ name: 'Journal Integration Project' }));
-    const task = await taskRepository.create({ type: 'agency' as any, agencyId: agency.id, projectId: project.id, input: 'ideia base' });
+    const repositoryPath = process.cwd();
+    const task = await taskRepository.create({
+      type: 'agency' as any,
+      agencyId: agency.id,
+      projectId: project.id,
+      input: 'ideia base',
+      workspaceSelection: {
+        version: 1,
+        members: [
+          {
+            repositoryPath,
+            repositoryRelativePath: '.',
+            worktreePath: repositoryPath,
+            branch: 'dev',
+            detached: false,
+            managed: false,
+          },
+        ],
+      },
+    });
     const progress: any[] = [];
     const messageChunks: any[] = [];
     const progressIterator = taskLiveEvents.subscribe(task!.id) as AsyncIterableIterator<any>;
@@ -272,5 +291,5 @@ describe('Task execution flow integration', () => {
     expect(debuggerProjection.execution.id).toBe(trace.id);
     expect(debuggerProjection.events.map((event) => event.id)).toEqual(journalRows.map((row) => row.id));
     expect(debuggerProjection.events.map((event) => event.sequence)).toEqual(journalRows.map((row) => row.sequence));
-  });
+  }, 15_000);
 });

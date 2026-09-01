@@ -166,6 +166,9 @@ export class TaskEntity {
   @Column('real', { nullable: true })
   costUsd?: number | null;
 
+  @Column({ type: 'varchar', nullable: true })
+  costStatus?: 'local' | 'calculated' | 'unavailable' | null;
+
   @Column('integer', { nullable: true })
   durationMs?: number | null;
 

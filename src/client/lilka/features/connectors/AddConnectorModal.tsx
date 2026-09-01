@@ -1,4 +1,4 @@
-import { type CSSProperties, useCallback, useEffect, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { getProviderLabel, ProviderIcon } from './ProviderIcon';
 
@@ -11,12 +11,11 @@ export interface ProviderInfo {
 interface AddConnectorModalProps {
   open: boolean;
   onClose: () => void;
-  onConnect: (slug: string, browseSessionId?: string) => void;
+  onConnect: (slug: string) => void;
   providers: ProviderInfo[];
-  browseSessions?: Array<{ id: string; name: string; status: string }>;
 }
 
-const V1_SLUGS = new Set(['notion', 'gmail', 'slack', 'whatsapp', 'outlook', 'teams', 'trello', 'jira', 'asana']);
+const V1_SLUGS = new Set(['notion', 'gmail', 'slack', 'outlook', 'teams', 'trello', 'jira', 'asana']);
 
 /* ── Styles ──────────────────────────────────────────────────── */
 
@@ -152,19 +151,7 @@ const soonBadgeStyle: CSSProperties = {
   color: 'var(--lk-fg-4)',
 };
 
-const selectStyle: CSSProperties = {
-  width: '100%',
-  height: 28,
-  border: '1px solid var(--lk-border)',
-  borderRadius: 6,
-  background: 'var(--lk-bg)',
-  color: 'var(--lk-fg)',
-  fontSize: 11,
-  padding: '0 7px',
-};
-
-export function AddConnectorModal({ open, onClose, onConnect, providers, browseSessions = [] }: AddConnectorModalProps) {
-  const [selectedBrowseSessionId, setSelectedBrowseSessionId] = useState('');
+export function AddConnectorModal({ open, onClose, onConnect, providers }: AddConnectorModalProps) {
   // Close on Escape
   useEffect(() => {
     if (!open) return;
@@ -214,25 +201,13 @@ export function AddConnectorModal({ open, onClose, onConnect, providers, browseS
           <div style={gridStyle}>
             {sorted.map((p) => {
               const available = V1_SLUGS.has(p.slug);
-              const normalizedAuthMethod = p.authMethod.toLowerCase();
-              const usesBrowser = normalizedAuthMethod === 'browser' || normalizedAuthMethod === 'browser_session';
-              const disabled = !available || (usesBrowser && !selectedBrowseSessionId);
+              const disabled = !available;
               return (
                 <div key={p.slug} style={disabled ? cardDisabledStyle : cardBaseStyle}>
                   <ProviderIcon slug={p.slug} size="md" />
                   <div style={cardTextStyle}>
                     <span style={cardNameStyle}>{getProviderLabel(p.slug)}</span>
                     <span style={cardMetaStyle}>{p.category}</span>
-                    {usesBrowser && (
-                      <select value={selectedBrowseSessionId} onChange={(event) => setSelectedBrowseSessionId(event.target.value)} style={selectStyle}>
-                        <option value="">Sessão browse</option>
-                        {browseSessions.map((session) => (
-                          <option key={session.id} value={session.id}>
-                            {session.name} ({session.status})
-                          </option>
-                        ))}
-                      </select>
-                    )}
                   </div>
                   {available ? (
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
@@ -241,7 +216,7 @@ export function AddConnectorModal({ open, onClose, onConnect, providers, browseS
                         type="button"
                         style={connectButtonStyle}
                         disabled={disabled}
-                        onClick={() => onConnect(p.slug, usesBrowser ? selectedBrowseSessionId : undefined)}
+                        onClick={() => onConnect(p.slug)}
                       >
                         Conectar
                       </button>

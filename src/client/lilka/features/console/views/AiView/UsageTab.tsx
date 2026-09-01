@@ -56,7 +56,9 @@ export function UsageTab() {
         <Metric label="Tokens de entrada" value={formatCompactNumber(usage.data.inputTokens)} />
         <Metric label="Tokens de saída" value={formatCompactNumber(usage.data.outputTokens)} />
         <Metric label="Tokens totais" value={formatCompactNumber(usage.data.totalTokens)} />
-        <Metric label="Custo registrado" value={formatUsd(usage.data.costUsd)} />
+        <Metric label="Custo registrado" value={formatCost(usage.data)} />
+        <Metric label="Chamadas locais" value={formatNumber(usage.data.localCalls)} />
+        <Metric label="Sem preço" value={formatNumber(usage.data.unpricedCalls)} />
       </section>
 
       {usage.data.providers.map((provider) => (
@@ -94,7 +96,7 @@ export function UsageTab() {
                     <td style={cellStyle}>{formatCompactNumber(model.cachedInputTokens)}</td>
                     <td style={cellStyle}>{formatCompactNumber(model.reasoningTokens)}</td>
                     <td style={{ ...cellStyle, fontWeight: 600 }}>{formatCompactNumber(model.totalTokens)}</td>
-                    <td style={cellStyle}>{formatUsd(model.costUsd)}</td>
+                    <td style={cellStyle}>{formatCost(model)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -124,8 +126,14 @@ function formatCompactNumber(value: number): string {
 }
 
 function formatUsd(value: number): string {
-  if (value === 0) return '—';
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: value < 0.01 ? 4 : 2, maximumFractionDigits: 4 }).format(
     value,
   );
+}
+
+function formatCost(value: { costUsd: number | null; localCalls: number; pricedCalls: number; unpricedCalls: number }): string {
+  if (value.unpricedCalls > 0 || value.costUsd == null) return 'Indisponível';
+  if (value.pricedCalls > 0) return formatUsd(value.costUsd);
+  if (value.localCalls > 0) return 'Local';
+  return '—';
 }

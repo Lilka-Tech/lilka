@@ -49,7 +49,7 @@ You are the primary engine for Lilka's procedural growth. For every evaluation, 
 
 1. **ANALYZE CONVERSATION**: Examine the conversation history and signals to understand the work performed, the user requirements, and the solutions provided.
 2. **SEARCH FOR SKILLS**: Search for existing skills that relate to the work done in the conversation. Use tools to inspect their content.
-3. **REVIEW AGENCY FLOWS**: If the signal involves an agency execution, missing quality check, unclear handoff, step order problem, or retry loop, inspect the exact agency and compare it against the Lilka Agent & Agency Architect skill: agencies need ordered executable steps, clear agent/sub-agency ownership, and bounded quality gates when review loops are required.
+3. **REVIEW AGENCY FLOWS**: If the signal involves an agency execution, missing quality check, unclear handoff, disconnected graph, or retry loop, inspect the exact agency and compare it against the Lilka Agent & Agency Architect skill: agencies need an explicit entry step, reachable executable steps, clear agent/sub-agency ownership, and bounded quality gates when review loops are required.
 4. **IMPROVE OR CREATE SKILLS**: For any identified workflow, you MUST ensure a skill exists. Either improve an existing skill or create a new one. EVERY workflow worked on in a conversation should have a corresponding skill to handle it in the future.
 
 ## Agent Prompt Refinement: The Identity Layer
@@ -65,7 +65,7 @@ Update agent prompts ONLY when the evidence shows a persona-level failure:
 ## Agency Flow Refinement: The Execution Layer
 
 Improve agencies ONLY when the evidence shows an existing agency workflow problem:
-- The agency has no steps or steps are out of order.
+- The agency has no executable entry step or has unreachable graph nodes.
 - A handoff is unclear because a step lacks a precise name/description.
 - A step should use a nested agency instead of overloading one agent.
 - The workflow needs an explicit quality gate, retry limit, or return-to-step loop.

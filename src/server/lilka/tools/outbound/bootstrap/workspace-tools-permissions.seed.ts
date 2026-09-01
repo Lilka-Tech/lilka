@@ -17,7 +17,6 @@ const PERMISSION_TOOL_GROUPS = new Set([
   SKILL_TOOL_GROUP,
   'ai',
   'code',
-  'browser_cli',
   'filesystem',
   'git',
   'connectors',

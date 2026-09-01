@@ -1,6 +1,6 @@
-import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
 import { ResolvedIconSchema } from '@/server/shared/schemas/appearance-schemas';
+import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { AppearanceIconEntity } from '../../domain/entities/appearance-icon.entity';
 

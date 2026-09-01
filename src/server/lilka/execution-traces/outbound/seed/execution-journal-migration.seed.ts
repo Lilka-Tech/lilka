@@ -22,6 +22,11 @@ export class ExecutionJournalMigrationSeed implements OnApplicationBootstrap {
 
   async onApplicationBootstrap(): Promise<void> {
     await serializeDataSourceWrite(this.dataSource, () => this.runMigrations());
+    // Recovery closes model calls through the same SQLite write coordinator.
+    // Run it after releasing the migration slot to avoid self-deadlocking the
+    // non-reentrant per-DataSource queue during application bootstrap.
+    const recovered = await this.journal.recoverOpenLifecycles(new Date(Date.now() - 5 * 60_000));
+    if (recovered) this.logger.warn(`Recovered ${recovered} stale execution model calls`);
   }
 
   private async runMigrations(): Promise<void> {
@@ -60,8 +65,6 @@ export class ExecutionJournalMigrationSeed implements OnApplicationBootstrap {
     await this.applyCorrelationMigration();
     await this.applyTimelineMigration();
     await this.applyContextCaptureMigration();
-    const recovered = await this.journal.recoverOpenLifecycles(new Date(Date.now() - 5 * 60_000));
-    if (recovered) this.logger.warn(`Recovered ${recovered} stale execution model calls`);
     this.logger.info(`Execution journal migration checked: ${MIGRATION_ID}`);
   }
 

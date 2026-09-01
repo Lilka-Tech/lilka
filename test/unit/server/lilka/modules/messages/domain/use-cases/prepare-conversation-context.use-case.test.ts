@@ -1,9 +1,23 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, mock } from 'bun:test';
 import { PrepareConversationContextUseCase } from '@/server/lilka/messages/domain/use-cases/prepare-conversation-context.use-case';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('PrepareConversationContextUseCase checkpoints', () => {
+  it('forces sliding window and never calls compaction when Intelligence disables it globally', async () => {
+    const compact = mock(async () => { throw new Error('must not compact'); });
+    const service = new PrepareConversationContextUseCase(
+      { boundWithExclusions: () => ({ history: [], excluded: [] }), boundByCount: () => ({ history: [], excluded: [] }) } as never,
+      { markMessagesExcludedFromContext: async () => undefined } as never,
+      { findActive: async () => null } as never,
+      { compact } as never,
+      {} as never,
+      { info() {}, warn() {} } as never,
+      { resolve: async () => ({ enabled: false }) } as never,
+    );
+    await service.execute({ conversationId: crypto.randomUUID() as never, strategy: AgentContextStrategy.COMPACTION, history: [], currentPrompt: [], backend: 'model', model: { contextWindow: 1000 } as never });
+    expect(compact).not.toHaveBeenCalled();
+  });
   it('sends only the bounded tail for sliding window and excludes old messages without deleting them', async () => {
     const old = { id: 'message-1', content: 'old message' } as any;
     const recent = { id: 'message-2', content: 'recent message' } as any;

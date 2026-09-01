@@ -1,12 +1,19 @@
 import { describe, expect, test } from 'bun:test';
 import type { AgentMsgPart } from '@/client/lilka/components/molecules/AgentMsg/AgentMsg.helpers';
 import {
+  eventLabel,
   mergeNarrativeParts,
   resolveTimelineRecord,
   toolEventCorrelationKey,
 } from '@/client/lilka/features/task-workflow/components/TaskExecutionHistory/TaskActivityTimeline';
 
 describe('TaskActivityTimeline', () => {
+  test('labels context compression as its own activity lifecycle', () => {
+    expect(eventLabel('context.compaction.started')).toBe('Compressão de contexto iniciada');
+    expect(eventLabel('context.compaction.completed')).toBe('Compressão de contexto concluída');
+    expect(eventLabel('context.compaction.failed')).toBe('Compressão de contexto falhou');
+  });
+
   test('merges narrative blocks split by persisted tool calls into one response', () => {
     const parts: AgentMsgPart[] = [
       { type: 'text', text: 'Primeiro parágrafo.' },

@@ -18,7 +18,7 @@ export function isTerminalStepKind(stepKind: StepKind | string | null | undefine
   return stepKind === 'final' || stepKind === 'fail';
 }
 
-type OrderableStep = { id?: string; order: number; stepKind?: StepKind | string | null };
+type ComparableStep = { id?: string; stepKind?: StepKind | string | null };
 
 export function stepKindOrderRank(stepKind: StepKind | string | null | undefined): number {
   if (stepKind === 'final') return 1;
@@ -26,7 +26,7 @@ export function stepKindOrderRank(stepKind: StepKind | string | null | undefined
   return 0;
 }
 
-/** Executable steps always precede terminal destinations, including for legacy persisted orders. */
-export function compareAgencySteps<T extends OrderableStep>(left: T, right: T): number {
-  return stepKindOrderRank(left.stepKind) - stepKindOrderRank(right.stepKind) || left.order - right.order || (left.id ?? '').localeCompare(right.id ?? '');
+/** Stable presentation order only. Graph edges own execution semantics. */
+export function compareAgencySteps<T extends ComparableStep>(left: T, right: T): number {
+  return stepKindOrderRank(left.stepKind) - stepKindOrderRank(right.stepKind) || (left.id ?? '').localeCompare(right.id ?? '');
 }

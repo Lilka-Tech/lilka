@@ -30,7 +30,7 @@ const connectorOutputSchema = z.object({
 const createConnectionInputSchema = z.object({
   providerSlug: z.string(),
   displayName: z.string(),
-  authMethod: z.enum(['oauth', 'browser_session', 'api_key']),
+  authMethod: z.enum(['oauth', 'api_key']),
   oauthConnectionId: z.string().optional(),
   providerConfig: z.record(z.string(), z.unknown()).optional(),
   accountLabel: z.string().optional(),

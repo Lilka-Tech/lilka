@@ -1,15 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
+import { renderMemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { ModuleRef } from '@nestjs/core';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { ContextCheckpointEntity } from '@/server/lilka/execution-traces/domain/entities/context-checkpoint.entity';
 import type { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
 import { ExecutionJournalService } from '@/server/lilka/execution-traces/domain/services/execution-journal.service';
+import { ContextCheckpointService } from '@/server/lilka/execution-traces/domain/services/context-checkpoint.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
 import { JournalPartBuffer } from '@/server/lilka/execution-traces/domain/services/journal-part-buffer';
 import { HarnessCheckpointService } from '@/server/lilka/harness/domain/services/harness-checkpoint.service';
-import { ProjectMemoryExtractionCoordinatorService } from '@/server/lilka/memories/domain/services/project-memory-extraction-coordinator.service';
+import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { IdleTimerRegistryContract } from '@/server/lilka/triggers/domain/contracts/idle-timer-registry.contract';
 import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
@@ -73,6 +75,7 @@ export class GenerateConversationStreamUseCase {
     @Optional() private readonly executionTraces?: ExecutionTraceService,
     @Optional() private readonly executionJournal?: ExecutionJournalService,
     @Optional() private readonly knowledgeContext?: KnowledgeContextContract,
+    @Optional() private readonly contextCheckpoints?: ContextCheckpointService,
   ) {}
 
   async *execute(input: {
@@ -141,6 +144,7 @@ export class GenerateConversationStreamUseCase {
       this.userSettingsService.getOrCreateDefault(),
     ]);
     const activeAccountId = input.accountUserId ?? userSettings.activeAccountId ?? null;
+    const privateMemoryPrincipal = input.accountUserId ?? resolvePrivateMemoryPrincipal(userSettings);
 
     const parsedPrompt: ParsedUserPrompt[] = [
       ...this.userPromptParser.parse(resolvedPrompt.prompt),
@@ -171,17 +175,15 @@ export class GenerateConversationStreamUseCase {
 
     // Memory context is built for every agent, regardless of backend type.
     const activeProjectId = conversation.projectId ?? input.projectId ?? null;
-    const [memoryOnlyContext, linkedKnowledgeContext] = await Promise.all([
+    const [memoryContext, linkedKnowledgeContext] = await Promise.all([
       this.memoryContext.buildContext({
-        userProfileId: activeAccountId,
+        userProfileId: privateMemoryPrincipal,
         projectId: activeProjectId,
         conversationId,
         query: input.userPrompt,
       }),
       this.knowledgeContext?.buildContext({ agentId: input.agentId, projectId: activeProjectId, query: input.userPrompt }) ?? Promise.resolve(''),
     ]);
-    const memoryContext = [memoryOnlyContext, linkedKnowledgeContext].filter(Boolean).join('\n\n');
-
     const userMessage = await this.messagesRepository.createUserConversationMessage(conversationId, parsedPrompt, activeAccountId as UUID | null);
     const conversationTrace = projectId ? await this.executionTraces?.ensureConversationTrace({ projectId, conversationId, generationRunId }) : null;
     const startJournalAttempt = async (backendAttempt: number, providerKind: string, modelId?: string | null) => {
@@ -194,8 +196,6 @@ export class GenerateConversationStreamUseCase {
         modelId: modelId ?? null,
         phase: backendAttempt === 1 ? 'initial' : 'retry',
       });
-      // Calling next() on an async generator is the actual provider I/O boundary.
-      await this.executionJournal.markModelCallSent(call.id);
       journalState.call = await this.executionJournal.getModelCall(call.id);
       journalState.buffer = new JournalPartBuffer(this.executionJournal, conversationTrace.id, call.id);
       return journalState.call;
@@ -247,7 +247,9 @@ export class GenerateConversationStreamUseCase {
             durableHistory: loadedConversationHistory,
             currentPrompt: parsedPrompt,
             backend: 'acp',
-            contextOverhead: [memoryContext],
+            contextOverhead: [renderMemoryContextBundle(memoryContext)],
+            projectId: conversation.projectId ?? input.projectId,
+            traceId: conversationTrace?.id,
           });
           executionContextHistory = preparedContext.history;
           history = preparedContext.history;
@@ -257,6 +259,10 @@ export class GenerateConversationStreamUseCase {
           }
 
           await startJournalAttempt(1, 'acp', acpProviders[0].name);
+          if (preparedContext.checkpoint && journalState.call && this.contextCheckpoints) {
+            await this.contextCheckpoints.linkResumeModelCall(preparedContext.checkpoint.id, journalState.call.id);
+          }
+          await this.markJournalCallSent(journalState);
 
           resultStream = this.acpStream.generateStream({
             agent,
@@ -268,6 +274,7 @@ export class GenerateConversationStreamUseCase {
             skills,
             permittedMcps: this.resolvePermittedMcps(agent),
             memoryContext,
+            knowledgeContext: linkedKnowledgeContext,
             conversationContext,
             acpCommand: acpProviders[0].command,
             acpArgs: acpProviders[0].args?.length ? JSON.stringify(acpProviders[0].args) : null,
@@ -279,7 +286,6 @@ export class GenerateConversationStreamUseCase {
                 { ...input, context: effectiveContext },
                 memoryContext,
                 linkedKnowledgeContext,
-                userMessage.id,
               ),
           });
         } else if (agent.model) {
@@ -291,7 +297,9 @@ export class GenerateConversationStreamUseCase {
             currentPrompt: parsedPrompt,
             backend: 'model',
             model: agent.model,
-            contextOverhead: [memoryContext],
+            contextOverhead: [renderMemoryContextBundle(memoryContext)],
+            projectId: conversation.projectId ?? input.projectId,
+            traceId: conversationTrace?.id,
           });
           executionContextHistory = preparedContext.history;
           history = preparedContext.history;
@@ -300,6 +308,9 @@ export class GenerateConversationStreamUseCase {
             yield { type: 'context-compacted', checkpoint: this.toContextCheckpointEvent(preparedContext.checkpoint) };
           }
           await startJournalAttempt(1, 'model', agent.model.id);
+          if (preparedContext.checkpoint && journalState.call && this.contextCheckpoints) {
+            await this.contextCheckpoints.linkResumeModelCall(preparedContext.checkpoint.id, journalState.call.id);
+          }
           usedModelEntity = agent.model;
           resultStream = this.aiContract.generateStream({
             agent: { ...agent, systemPrompt },
@@ -309,10 +320,12 @@ export class GenerateConversationStreamUseCase {
             model: agent.model,
             context: effectiveContext,
             memoryContext,
+            knowledgeContext: linkedKnowledgeContext,
             conversationContext,
             projectId: conversation.projectId ?? input.projectId,
             abortSignal: input.abortSignal,
             modelCallId: journalState.call?.id,
+            onProviderRequest: () => this.markJournalCallSent(journalState),
             conversationId,
             agentId: input.agentId,
             onContextReady: (contextSnapshot) =>
@@ -322,7 +335,6 @@ export class GenerateConversationStreamUseCase {
                 { ...input, context: effectiveContext },
                 memoryContext,
                 linkedKnowledgeContext,
-                userMessage.id,
               ),
           });
         } else {
@@ -369,12 +381,18 @@ export class GenerateConversationStreamUseCase {
                   durableHistory: loadedConversationHistory,
                   currentPrompt: parsedPrompt,
                   backend: 'acp',
-                  contextOverhead: [memoryContext],
+                  contextOverhead: [renderMemoryContextBundle(memoryContext)],
+                  projectId: conversation.projectId ?? input.projectId,
+                  traceId: conversationTrace?.id,
                 });
                 executionContextHistory = backendContext.history;
                 if (backendContext.checkpointCreated && backendContext.checkpoint) {
                   yield { type: 'context-compacted', checkpoint: this.toContextCheckpointEvent(backendContext.checkpoint) };
                 }
+                if (backendContext.checkpoint && journalState.call && this.contextCheckpoints) {
+                  await this.contextCheckpoints.linkResumeModelCall(backendContext.checkpoint.id, journalState.call.id);
+                }
+                await this.markJournalCallSent(journalState);
                 resultStream = this.acpStream.generateStream({
                   agent,
                   history: backendContext.history,
@@ -385,6 +403,7 @@ export class GenerateConversationStreamUseCase {
                   skills,
                   permittedMcps: this.resolvePermittedMcps(agent),
                   memoryContext,
+                  knowledgeContext: linkedKnowledgeContext,
                   conversationContext: backendContext.conversationContext,
                   acpCommand: entry.entity.command,
                   acpArgs: entry.entity.args?.length ? JSON.stringify(entry.entity.args) : null,
@@ -398,7 +417,6 @@ export class GenerateConversationStreamUseCase {
                       { ...input, context: effectiveContext },
                       memoryContext,
                       linkedKnowledgeContext,
-                      userMessage.id,
                     ),
                 });
               } else {
@@ -410,11 +428,16 @@ export class GenerateConversationStreamUseCase {
                   currentPrompt: parsedPrompt,
                   backend: 'model',
                   model: entry.entity,
-                  contextOverhead: [memoryContext],
+                  contextOverhead: [renderMemoryContextBundle(memoryContext)],
+                  projectId: conversation.projectId ?? input.projectId,
+                  traceId: conversationTrace?.id,
                 });
                 executionContextHistory = backendContext.history;
                 if (backendContext.checkpointCreated && backendContext.checkpoint) {
                   yield { type: 'context-compacted', checkpoint: this.toContextCheckpointEvent(backendContext.checkpoint) };
+                }
+                if (backendContext.checkpoint && journalState.call && this.contextCheckpoints) {
+                  await this.contextCheckpoints.linkResumeModelCall(backendContext.checkpoint.id, journalState.call.id);
                 }
                 // For the unified sequence, disable internal model fallback (fallbackModels=[])
                 // since the unified sequence is the single source of fallback order.
@@ -426,10 +449,12 @@ export class GenerateConversationStreamUseCase {
                   model: entry.entity,
                   context: effectiveContext,
                   memoryContext,
+                  knowledgeContext: linkedKnowledgeContext,
                   conversationContext: backendContext.conversationContext,
                   projectId: conversation.projectId ?? input.projectId,
                   abortSignal: input.abortSignal,
                   modelCallId: journalState.call?.id,
+                  onProviderRequest: () => this.markJournalCallSent(journalState),
                   conversationId,
                   agentId: input.agentId,
                   onContextReady: (contextSnapshot) =>
@@ -439,7 +464,6 @@ export class GenerateConversationStreamUseCase {
                       { ...input, context: effectiveContext },
                       memoryContext,
                       linkedKnowledgeContext,
-                      userMessage.id,
                     ),
                 });
               }
@@ -499,12 +523,20 @@ export class GenerateConversationStreamUseCase {
       // Use the model that actually ran for cost calculation, falling back to agent.model for legacy path
       const costModel = usedModelEntity ?? agent.model;
       if (generation.usage && costModel) {
-        generation.usage.costUsd = LanguageModelUsageHelper.calculateCost({
+        const cost = LanguageModelUsageHelper.calculateCost({
+          billingMode: costModel.provider?.billingMode,
           inputTokens: generation.usage.inputTokens,
           outputTokens: generation.usage.outputTokens,
+          totalTokens: generation.usage.totalTokens,
+          promptTokens: generation.usage.promptTokens,
+          completionTokens: generation.usage.completionTokens,
+          cachedInputTokens: generation.usage.cachedInputTokens,
           pricePerMTokensIn: costModel.pricePerMTokensIn,
           pricePerMTokensOut: costModel.pricePerMTokensOut,
+          pricePerMTokensCachedIn: costModel.pricePerMTokensCachedIn,
         });
+        generation.usage.costStatus = cost.status;
+        generation.usage.costUsd = cost.amountUsd ?? undefined;
         generation.usage.contextWindow = costModel.contextWindow ?? undefined;
       }
 
@@ -550,8 +582,6 @@ export class GenerateConversationStreamUseCase {
 
       // Conversation titles are maintained by triggered agents. Keep memory
       // extraction independent from that optional automation.
-      this.scheduleProjectMemoryExtraction(conversationId);
-
       this.logger.info(
         `Generated conversation message stream: ${JSON.stringify({
           conversationId,
@@ -600,6 +630,12 @@ export class GenerateConversationStreamUseCase {
 
   private errorMessage(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
+  }
+
+  private async markJournalCallSent(journalState: { call: ExecutionModelCallEntity | null; buffer: JournalPartBuffer | null }): Promise<void> {
+    if (!journalState.call || !this.executionJournal) return;
+    await this.executionJournal.markModelCallSent(journalState.call.id);
+    journalState.call = await this.executionJournal.getModelCall(journalState.call.id);
   }
 
   private toContextCheckpointEvent(checkpoint: ContextCheckpointEntity): ConversationContextCheckpoint {
@@ -708,15 +744,6 @@ export class GenerateConversationStreamUseCase {
     }
   }
 
-  private scheduleProjectMemoryExtraction(conversationId: UUID): void {
-    try {
-      const coordinator = this.moduleRef.get(ProjectMemoryExtractionCoordinatorService, { strict: false });
-      coordinator.schedule(conversationId);
-    } catch (error) {
-      this.logger.warn(`Project memory extraction unavailable: ${this.errorMessage(error)}`);
-    }
-  }
-
   private resetIdleTimers(): void {
     try {
       const idleTimerRegistry = this.moduleRef.get(IdleTimerRegistryContract, { strict: false });
@@ -730,20 +757,20 @@ export class GenerateConversationStreamUseCase {
     traceId: string | undefined,
     contextSnapshot: Record<string, unknown>,
     input: { attachments?: LocalAttachmentRef[]; uploadedAttachmentParts?: ParsedUserPrompt[]; context?: WorkspaceContext },
-    memoryContext: string,
-    knowledgeContext: string,
-    userMessageId: string,
+    _memoryContext: import('@/server/lilka/memories/domain/services/memory-context.types').MemoryContextBundle,
+    _knowledgeContext: string,
   ): Promise<void> {
     if (!traceId || !this.executionTraces) return;
     await this.executionTraces.captureConversationContext(traceId, {
       context: {
         ...contextSnapshot,
-        canonicalMessageIds: [userMessageId],
-        memoryContext,
-        knowledgeContext,
-        workspace: input.context ?? null,
-        attachments: [...(input.attachments ?? []), ...(input.uploadedAttachmentParts ?? [])],
-        timestamp: new Date().toISOString(),
+        requestMetadata: {
+          ...((contextSnapshot.requestMetadata as Record<string, unknown> | undefined) ?? {}),
+          ...(input.context ? { workspace: input.context } : {}),
+          ...(input.attachments?.length || input.uploadedAttachmentParts?.length
+            ? { attachments: [...(input.attachments ?? []), ...(input.uploadedAttachmentParts ?? [])] }
+            : {}),
+        },
       },
     });
   }

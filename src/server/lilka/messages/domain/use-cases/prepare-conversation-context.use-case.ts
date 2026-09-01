@@ -1,9 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import type { LanguageModel } from 'ai';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { ContextCheckpointEntity } from '@/server/lilka/execution-traces/domain/entities/context-checkpoint.entity';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/domain/services/context-checkpoint.service';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { SystemBehaviorService } from '@/server/lilka/system-behaviors/domain/services/system-behavior.service';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
@@ -26,6 +27,7 @@ export class PrepareConversationContextUseCase {
     private readonly aiPort: AiPort,
     @InjectPinoLogger(PrepareConversationContextUseCase.name)
     private readonly logger: PinoLogger,
+    @Optional() private readonly systemBehaviors?: SystemBehaviorService,
   ) {}
 
   async execute(input: {
@@ -37,11 +39,15 @@ export class PrepareConversationContextUseCase {
     backend?: 'model' | 'acp';
     model?: ModelEntity;
     contextOverhead?: string[];
+    projectId?: UUID | null;
+    traceId?: string | null;
   }): Promise<{ history: MessageEntity[]; conversationContext?: string; checkpoint?: ContextCheckpointEntity; checkpointCreated?: boolean }> {
     const backend = input.backend ?? 'model';
-    this.logger.info(`Preparing conversation context: ${JSON.stringify({ conversationId: input.conversationId, strategy: input.strategy, backend })}`);
+    const compression = await this.systemBehaviors?.resolve('context-compression', input.projectId);
+    const strategy = compression?.enabled === false ? AgentContextStrategy.SLIDING_WINDOW : input.strategy;
+    this.logger.info(`Preparing conversation context: ${JSON.stringify({ conversationId: input.conversationId, requestedStrategy: input.strategy, strategy, backend })}`);
 
-    if (input.strategy === AgentContextStrategy.COMPACTION) {
+    if (strategy === AgentContextStrategy.COMPACTION) {
       return this.prepareCompactionContext(input);
     }
 
@@ -65,6 +71,8 @@ export class PrepareConversationContextUseCase {
     backend?: 'model' | 'acp';
     model?: ModelEntity;
     contextOverhead?: string[];
+    projectId?: UUID | null;
+    traceId?: string | null;
   }): Promise<{ history: MessageEntity[]; conversationContext?: string; checkpoint?: ContextCheckpointEntity; checkpointCreated?: boolean }> {
     const storedActiveCheckpoint = await this.checkpoints.findActive('conversation', input.conversationId);
     const supersededIds = new Set(
@@ -88,7 +96,15 @@ export class PrepareConversationContextUseCase {
             ...this.requireModel({ ...input, history: canonicalHistory }),
             contextOverhead: [...(input.contextOverhead ?? []), activeCheckpoint?.summary ?? '', this.summaryReserve()],
           });
-    const checkpoint = await this.updateCompaction(input.conversationId, activeCheckpoint, window.excluded, backend, input.model);
+    const checkpoint = await this.updateCompaction(
+      input.conversationId,
+      activeCheckpoint,
+      window.excluded,
+      backend,
+      input.model,
+      input.projectId,
+      input.traceId,
+    );
 
     await this.messagesRepository.markMessagesExcludedFromContext(
       window.excluded.map((message) => message.id),
@@ -118,6 +134,8 @@ export class PrepareConversationContextUseCase {
     excluded: MessageEntity[],
     backend: 'model' | 'acp',
     model?: ModelEntity,
+    projectId?: UUID | null,
+    traceId?: string | null,
   ): Promise<ContextCheckpointEntity | null> {
     if (excluded.length === 0) return activeCheckpoint;
 
@@ -142,6 +160,8 @@ export class PrepareConversationContextUseCase {
         provider: model?.provider?.name ?? 'ACP',
         contextWindow: model?.contextWindow ?? null,
       },
+      projectId,
+      traceId,
     });
   }
 
@@ -158,11 +178,7 @@ export class PrepareConversationContextUseCase {
   }
 
   private formatConversationContext(summary: string): string {
-    return [
-      '# Resumo compactado da conversa',
-      'Este resumo substitui mensagens antigas que ja sairam da janela de contexto. Mensagens recentes enviadas abaixo prevalecem em caso de conflito.',
-      summary,
-    ].join('\n\n');
+    return summary;
   }
 
   private summaryReserve(): string {

@@ -18,6 +18,7 @@ async function main() {
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '../../../../src'),
+        '@brand': path.resolve(__dirname, '../../../../src/assets/brand'),
         '@client': path.resolve(__dirname, '../../../../src/client'),
         '@server': path.resolve(__dirname, '../../../../src/server'),
         '@shared': path.resolve(__dirname, '../../../../src/server/shared'),

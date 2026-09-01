@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'bun:test';
 import { ImportMarketplacePackageUseCase } from '@/server/lilka/agencies/domain/use-cases/import-marketplace-package.use-case';
-import { AgencyStepOrderService } from '@/server/lilka/steps/domain/services/agency-step-order.service';
 
 const testAgent = (name: string) => ({
   name,
@@ -29,7 +28,8 @@ const CONTENT_PIPELINE_PACKAGE = {
   agency: {
     name: 'Content Pipeline',
     outputFormat: 'md',
-    steps: ['Research Topic', 'Deliver Content'].map((name, order) => ({ name, order, agentRef: 'General Assistant' })),
+    entryStepRef: 'Research Topic',
+    steps: ['Research Topic', 'Deliver Content'].map((name, index, steps) => ({ name, agentRef: 'General Assistant', nextStepRefs: index < steps.length - 1 ? [steps[index + 1]] : [] })),
   },
   agents: [testAgent('General Assistant')],
 };
@@ -41,9 +41,9 @@ const TASK_DEVELOPMENT_PACKAGE = {
   agency: {
     name: 'Task Development',
     outputFormat: 'md',
+    entryStepRef: 'Gather Context',
     steps: taskStepNames.map((name, order) => ({
       name,
-      order,
       agentRef: 'Task Development Agent',
       nextStepRefs: order < taskStepNames.length - 1 ? [taskStepNames[order + 1]] : undefined,
       returnToStepRef: name === 'Review Delivery' ? 'Plan Implementation' : null,
@@ -58,7 +58,6 @@ const terminalService = {
   classifyTerminalStep: (step: { name: string; stepKind?: string }) =>
     step.stepKind === 'final' || step.name === 'Finalizado' ? 'final' : step.stepKind === 'fail' || step.name === 'Falha' ? 'fail' : null,
 };
-const orderService = new AgencyStepOrderService();
 
 describe('ImportMarketplacePackageUseCase', () => {
   it('imports a marketplace agent package', async () => {
@@ -78,7 +77,6 @@ describe('ImportMarketplacePackageUseCase', () => {
       { execute: async (input) => ({ id: `step-${input.name}` }) } as never,
       { execute: async () => ({}) } as never,
       terminalService as never,
-      orderService,
     );
 
     const result = await useCase.execute({ packageJson: GENERAL_ASSISTANT_PACKAGE });
@@ -111,7 +109,6 @@ describe('ImportMarketplacePackageUseCase', () => {
       { execute: async () => ({ id: 'step-1' }) } as never,
       { execute: async () => ({}) } as never,
       terminalService as never,
-      orderService,
       {
         findOne: async ({ where }: { where: { name: string } }) => ({ id: `tool-${where.name}`, name: where.name }),
       } as never,
@@ -154,7 +151,6 @@ describe('ImportMarketplacePackageUseCase', () => {
       } as never,
       { execute: async () => ({}) } as never,
       terminalService as never,
-      orderService,
     );
 
     const result = await useCase.execute({ packageJson: CONTENT_PIPELINE_PACKAGE });
@@ -189,7 +185,6 @@ describe('ImportMarketplacePackageUseCase', () => {
         },
       } as never,
       terminalService as never,
-      orderService,
     );
 
     const result = await useCase.execute({ packageJson: TASK_DEVELOPMENT_PACKAGE });
@@ -205,7 +200,7 @@ describe('ImportMarketplacePackageUseCase', () => {
     ]);
   });
 
-  it('maps legacy package terminals to the destination terminals instead of recreating them', async () => {
+  it('rejects legacy marketplace packages containing order', async () => {
     const createdSteps: any[] = [];
     const updates: any[] = [];
     const useCase = new ImportMarketplacePackageUseCase(
@@ -223,10 +218,9 @@ describe('ImportMarketplacePackageUseCase', () => {
       } as never,
       { execute: async (input: any) => updates.push(input) } as never,
       terminalService as never,
-      orderService,
     );
 
-    await useCase.execute({
+    await expect(useCase.execute({
       packageJson: {
         type: 'agency',
         agency: {
@@ -237,10 +231,8 @@ describe('ImportMarketplacePackageUseCase', () => {
           ],
         },
       },
-    });
-
-    expect(createdSteps).toHaveLength(1);
-    expect(createdSteps[0]?.order).toBe(0);
-    expect(updates).toEqual([{ id: 'work-id', allowedNextStepIds: ['final-step'] }]);
+    })).rejects.toThrow(/order.*não é mais aceito/i);
+    expect(createdSteps).toHaveLength(0);
+    expect(updates).toHaveLength(0);
   });
 });

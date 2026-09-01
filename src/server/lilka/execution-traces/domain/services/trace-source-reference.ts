@@ -5,10 +5,12 @@ export function traceSourceReference(part: unknown, fallbackIndex: number): stri
   const stableId =
     typeof value.toolCallId === 'string'
       ? value.toolCallId
-      : typeof value.id === 'string'
-        ? value.id
-        : typeof value.from === 'string' && typeof value.to === 'string'
-          ? `${value.from}:${value.to}`
-          : String(fallbackIndex);
+      : typeof value.activityId === 'string'
+        ? value.activityId
+        : typeof value.id === 'string'
+          ? value.id
+          : typeof value.from === 'string' && typeof value.to === 'string'
+            ? `${value.from}:${value.to}`
+            : String(fallbackIndex);
   return `stream:${type}:${stableId}`;
 }

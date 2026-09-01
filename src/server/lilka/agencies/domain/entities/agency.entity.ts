@@ -1,12 +1,12 @@
-import type { UUID } from '@/server/shared/types/uuid';
 import { Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation } from 'typeorm';
-import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
 import { AgencyVersionEntity } from '@/server/lilka/agency-versions/domain/entities/agency-version.entity';
 import { FilesystemWatcherEntity } from '@/server/lilka/filesystem-watcher/domain/entities/filesystem-watcher.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
+import type { UUID } from '@/server/shared/types/uuid';
+import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableStringSchema, NullableUuidSchema } from '@/server/shared/zod/zod.schema';
 
@@ -38,6 +38,10 @@ export class AgencyEntity {
   /** Owning project; nullable for backward compat with seeded/system agencies. */
   @ZodColumn({ type: 'uuid', nullable: true }, NullableUuidSchema)
   projectId?: UUID | null;
+
+  /** Explicit default entrypoint for graph execution. */
+  @ZodColumn({ type: 'uuid', nullable: true }, NullableUuidSchema)
+  entryStepId?: UUID | null;
 
   @ManyToOne(() => ProjectEntity, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'projectId' })

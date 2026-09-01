@@ -46,7 +46,7 @@ export type ParallelBranchResult =
 
 export type ExecutionRuntime = {
   task: TaskEntity;
-  usage: { tokensIn: number; tokensOut: number; costUsd: number | null };
+  usage: { tokensIn: number; tokensOut: number; costUsd: number | null; costStatus?: 'local' | 'calculated' | 'unavailable' };
   abortSignal: AbortSignal;
   abortTask: () => void;
   completedStepIds: Set<string>;

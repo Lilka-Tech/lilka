@@ -19,6 +19,8 @@ interface OpenRouterModel {
   pricing?: {
     prompt?: string;
     completion?: string;
+    // biome-ignore lint/style/useNamingConvention: OpenRouter API response field
+    input_cache_read?: string;
   };
 }
 
@@ -55,13 +57,15 @@ export class ModelCapabilitySeed {
         const match = this.findMatch(providerName, local.name, openRouterLookup);
         if (!match) continue;
 
+        const pricing = providerName === OPENROUTER_CONFIG.name && match.id === local.name ? match.pricing : undefined;
         updates.push({
           id: local.id,
           openRouterId: match.id,
           inputModalities: match.architecture?.input_modalities ?? [],
           outputModalities: match.architecture?.output_modalities ?? [],
-          pricePerMTokensIn: this.parsePricePerMTokens(match.pricing?.prompt),
-          pricePerMTokensOut: this.parsePricePerMTokens(match.pricing?.completion),
+          pricePerMTokensIn: this.parsePricePerMTokens(pricing?.prompt),
+          pricePerMTokensOut: this.parsePricePerMTokens(pricing?.completion),
+          pricePerMTokensCachedIn: this.parsePricePerMTokens(pricing?.input_cache_read),
         });
       }
 

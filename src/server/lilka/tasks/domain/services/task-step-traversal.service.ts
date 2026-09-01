@@ -58,7 +58,7 @@ export class TaskStepTraversalService {
     const attempt = this.nextAttempt(runtime, step.id);
     await this.progressPublisher.publishStepStart(runtime.task.id, step, attempt);
     await this.state.markStepRunning(runtime, step, input, attempt);
-    const children = [...(step.parallelChildren ?? [])].filter((child) => this.prep.isExecutableStep(child)).sort((a, b) => a.order - b.order);
+    const children = [...(step.parallelChildren ?? [])].filter((child) => this.prep.isExecutableStep(child)).sort((a, b) => a.id.localeCompare(b.id));
     try {
       const results = await Promise.all(children.map((child) => this.executeParallelChild(runtime, input, child)));
       const failed = this.firstParallelFailure(results);
@@ -80,7 +80,7 @@ export class TaskStepTraversalService {
       : await this.executeAgentStepWithRepeats(runtime, input, step);
     if (sourceResult.taskOutcome || sourceResult.subagencyExit) return sourceResult;
 
-    const children = [...(step.parallelChildren ?? [])].filter((child) => this.prep.isExecutableStep(child)).sort((left, right) => left.order - right.order);
+    const children = [...(step.parallelChildren ?? [])].filter((child) => this.prep.isExecutableStep(child)).sort((left, right) => left.id.localeCompare(right.id));
     try {
       const results = await Promise.all(children.map((child) => this.executeParallelChild(runtime, sourceResult.output, child)));
       const failed = this.firstParallelFailure(results);
@@ -168,13 +168,14 @@ export class TaskStepTraversalService {
       const subSteps = this.prep
         .prepareExecutableSteps(agency.steps ?? [])
         .filter((step) => !step.parentId)
-        .sort((left, right) => left.order - right.order);
+        .sort((left, right) => left.id.localeCompare(right.id));
       const subFinalStepId = this.agencyFinalStepService.resolveFinalStepId(subSteps);
       const subFailStepId = this.agencyFinalStepService.resolveFailStepId(subSteps);
       runtime.agencyStack.push(subAgencyId);
       const { output, bypasses, subagencyExit, taskOutcome } = await this.executeStepSequence(runtime, subSteps, input, {
         finalStepId: subFinalStepId,
         failStepId: subFailStepId,
+        initialStepId: agency.entryStepId ?? undefined,
       });
       runtime.agencyStack.pop();
       const finalOutput = this.qualityGateEvaluator.appendBypassSummary(output, bypasses);
@@ -285,7 +286,7 @@ export class TaskStepTraversalService {
     taskId: string,
     input: string,
     step: ExecutableAgencyStep,
-    usage: { tokensIn: number; tokensOut: number; costUsd: number | null },
+    usage: { tokensIn: number; tokensOut: number; costUsd: number | null; costStatus?: 'local' | 'calculated' | 'unavailable' },
     abortSignal: AbortSignal,
     inputSource: 'user-input' | 'previous-step-output' = 'previous-step-output',
     context?: { currentPath?: string },
@@ -357,7 +358,7 @@ export class TaskStepTraversalService {
     runtime: ExecutionRuntime,
     steps: ExecutableAgencyStep[],
     initialInput: string,
-    options?: { finalStepId?: string | null; failStepId?: string | null; initialStepIndex?: number },
+    options?: { finalStepId?: string | null; failStepId?: string | null; initialStepIndex?: number; initialStepId?: string },
   ): Promise<{
     output: string;
     bypasses: import('../../domain/use-cases/types').QualityGateBypass[];
@@ -369,7 +370,7 @@ export class TaskStepTraversalService {
     const failStepId = options?.failStepId ?? null;
     const qualityGateBypasses: import('../../domain/use-cases/types').QualityGateBypass[] = [];
     let currentInput = initialInput;
-    let stepIndex = options?.initialStepIndex ?? this.resolveInitialStepIndex(steps);
+    let stepIndex = options?.initialStepIndex ?? this.resolveInitialStepIndex(steps, options?.initialStepId);
     let routedToChildTasks = false;
     const pendingRoutes: PendingStepRoute[] = [];
     let pendingFinalLabel: AgencyOutcomeLabel | undefined;
@@ -733,8 +734,11 @@ export class TaskStepTraversalService {
     };
   }
 
-  private resolveInitialStepIndex(steps: ExecutableAgencyStep[]): number {
-    return steps.findIndex((step) => !isTerminalStepKind(step.stepKind) && this.prep.isExecutableStep(step));
+  private resolveInitialStepIndex(steps: ExecutableAgencyStep[], initialStepId?: string): number {
+    if (!initialStepId) throw new Error('Agency graph has no explicit entryStepId.');
+    const index = steps.findIndex((step) => step.id === initialStepId);
+    if (index < 0) throw new Error(`Agency entry step ${initialStepId} is not available for execution.`);
+    return index;
   }
 
   private async executeTerminalStep(runtime: ExecutionRuntime, input: string, step: ExecutableAgencyStep, label: AgencyOutcomeLabel): Promise<StepRunResult> {

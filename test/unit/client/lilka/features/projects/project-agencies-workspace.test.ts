@@ -7,6 +7,7 @@ import {
   readProjectLastTab,
   writeProjectLastTab,
 } from '@/client/lilka/features/projects/projectWorkspaceStorage';
+import { AGENCY_SECTIONS } from '@/client/lilka/features/workshop/workshop.types';
 
 describe('project agencies workspace', () => {
   it('builds agencies tab paths with optional agency query', () => {
@@ -43,5 +44,9 @@ describe('project agencies workspace', () => {
   it('exposes broker tab labels in presentation helpers', () => {
     expect(projectWorkspaceTabLabel('broker')).toBe('Broker');
     expect(projectWorkspaceHeading('broker')).toBe('Broker · Projeto');
+  });
+
+  it('exposes agency details in Workshop so its name can be edited', () => {
+    expect(AGENCY_SECTIONS.find((section) => section.id === 'details')?.label).toBe('Detalhes');
   });
 });

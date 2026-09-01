@@ -198,7 +198,6 @@ export function mergeProjectSnapshots(local: ProjectSnapshot, remote: ProjectSna
       comments: mergeByRef(local.tasks.comments, remote.tasks.comments),
       traces: mergeByRef(local.tasks.traces, remote.tasks.traces),
     },
-    browserSessions: mergeByRef(local.browserSessions, remote.browserSessions),
     recordings: mergeByRef(local.recordings, remote.recordings),
     triggers: mergeByRef(local.triggers, remote.triggers),
     improvements: mergeByRef(local.improvements, remote.improvements),

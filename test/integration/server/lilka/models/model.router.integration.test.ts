@@ -5,6 +5,7 @@ import { ModelRouter } from '@/server/lilka/models/inbound/routers/model.router'
 import { ModelsModule } from '@/server/lilka/models/models.module';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
 import type { UUID } from '@/server/shared/types/uuid';
+import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
 import { createTestApp, modules } from '../setup';
 
 let app: any;
@@ -20,6 +21,7 @@ beforeAll(async () => {
     providerRepo.create({
       name: 'test-provider',
       baseUrl: 'https://api.test.com/v1',
+      billingMode: ProviderBillingMode.METERED,
     }),
   );
   providerId = provider.id as UUID;
@@ -69,7 +71,7 @@ describe('ModelRouter integration', () => {
       outputTokens: 50000,
     });
 
-    expect(cost).toBe(2);
+    expect(cost).toEqual({ status: 'calculated', amountUsd: 2 });
   });
 
   it('deletes model through router', async () => {

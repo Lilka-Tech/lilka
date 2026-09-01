@@ -84,11 +84,16 @@ export function ModelsTab() {
   const createModel = trpc.modelRouter.createModel.useMutation({
     onSuccess: () => utils.modelRouter.queryModels.invalidate(),
   });
+  const updateModel = trpc.modelRouter.updateModel.useMutation({
+    onSuccess: () => utils.modelRouter.queryModels.invalidate(),
+  });
   const [providerId, setProviderId] = useState('');
   const [modelName, setModelName] = useState('');
   const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null);
   const [lastSyncSynced, setLastSyncSynced] = useState<number | null>(null);
   const [lastSyncFailedCount, setLastSyncFailedCount] = useState<number | null>(null);
+  const [pricingModelId, setPricingModelId] = useState<string | null>(null);
+  const [pricingDraft, setPricingDraft] = useState({ input: '', output: '', cachedInput: '' });
 
   useEffect(() => {
     if (!userSettings.data?.lastModelsSyncAt) return;
@@ -156,6 +161,33 @@ export function ModelsTab() {
     } catch {
       // Mutation state renders the recovery message below.
     }
+  };
+
+  const selectedPricingModel = ((models.data ?? []) as unknown as ModelListItem[]).find((model) => model.id === pricingModelId) ?? null;
+  const selectPricingModel = (id: string) => {
+    const model = ((models.data ?? []) as unknown as ModelListItem[]).find((candidate) => candidate.id === id);
+    if (!model || model.provider?.billingMode !== 'metered') {
+      setPricingModelId(null);
+      return;
+    }
+    setPricingModelId(id);
+    setPricingDraft({
+      input: model.pricePerMTokensIn?.toString() ?? '',
+      output: model.pricePerMTokensOut?.toString() ?? '',
+      cachedInput: model.pricePerMTokensCachedIn?.toString() ?? '',
+    });
+  };
+  const parsePrice = (value: string) => (value.trim() === '' ? null : Number(value));
+  const pricingValues = [pricingDraft.input, pricingDraft.output, pricingDraft.cachedInput].map(parsePrice);
+  const pricingValid = pricingValues.every((value) => value == null || (Number.isFinite(value) && value >= 0));
+  const savePricing = async () => {
+    if (!selectedPricingModel || !pricingValid) return;
+    await updateModel.mutateAsync({
+      id: selectedPricingModel.id,
+      pricePerMTokensIn: pricingValues[0],
+      pricePerMTokensOut: pricingValues[1],
+      pricePerMTokensCachedIn: pricingValues[2],
+    });
   };
 
   return (
@@ -238,7 +270,38 @@ export function ModelsTab() {
         emptyDescription="Configure um provider e sincronize os modelos disponíveis, ou adicione um modelo manualmente pelo formulário acima."
         searchPlaceholder="Buscar modelos..."
         ariaLabel="Modelos disponíveis"
+        onItemClick={selectPricingModel}
+        selectedId={pricingModelId}
       />
+      {selectedPricingModel ? (
+        <div style={addModelGridStyle}>
+          <div style={{ gridColumn: '1 / -1', fontSize: 12, fontWeight: 600 }}>Preço por milhão de tokens · {selectedPricingModel.name}</div>
+          {(
+            [
+              ['Entrada', 'input'],
+              ['Saída', 'output'],
+              ['Entrada em cache', 'cachedInput'],
+            ] as const
+          ).map(([label, field]) => (
+            <label key={field} style={fieldLabelStyle}>
+              <span style={fieldLabelTextStyle}>{label}</span>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                value={pricingDraft[field]}
+                onChange={(event) => setPricingDraft((current) => ({ ...current, [field]: event.target.value }))}
+                placeholder="Desconhecido"
+                style={inputStyle}
+              />
+            </label>
+          ))}
+          <Button variant="primary" size="sm" disabled={!pricingValid || updateModel.isPending} onClick={() => void savePricing()}>
+            {updateModel.isPending ? 'Salvando preços' : 'Salvar preços'}
+          </Button>
+          {updateModel.isError ? <InlineStatus tone="error">{updateModel.error.message}</InlineStatus> : null}
+        </div>
+      ) : null}
     </div>
   );
 }

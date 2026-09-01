@@ -28,7 +28,6 @@ const DIRECTORY_TO_TYPE: Record<string, HarnessResourceType> = {
   triggers: 'trigger',
   memories: 'memory',
   recordings: 'recording',
-  'browser-sessions': 'browser-session',
 };
 type Document = { path: string; type: HarnessResourceType; value: Record<string, unknown>; digest: string; approved: boolean };
 
@@ -186,7 +185,6 @@ export class HarnessReconciliationService {
       snapshot.memories.entries = memories.filter((value) => value.kind !== 'profile') as ProjectSnapshot['memories']['entries'];
     }
     if (grouped.has('recording')) snapshot.recordings = grouped.get('recording') as ProjectSnapshot['recordings'];
-    if (grouped.has('browser-session')) snapshot.browserSessions = grouped.get('browser-session') as ProjectSnapshot['browserSessions'];
   }
 
   private async projectEvents(projectRoot: string, snapshot: ProjectSnapshot): Promise<void> {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { UpdateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/update-provider.use-case';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
+import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
 
 describe('UpdateProviderUseCase', () => {
   const loggerMock = { setContext: () => {}, info: () => {}, debug: () => {} };
@@ -78,5 +79,26 @@ describe('UpdateProviderUseCase', () => {
 
     await useCase.execute({ id: 'p-1', baseUrl: 'https://a' });
     expect(seedCalled).toBe(false);
+  });
+
+  it('clears model prices when a provider becomes local', async () => {
+    const existing = { id: 'p-1', name: 'custom', baseUrl: 'https://a', billingMode: ProviderBillingMode.METERED };
+    const updated = { ...existing, billingMode: ProviderBillingMode.LOCAL };
+    let lookupCall = 0;
+    let clearedProviderId: string | null = null;
+    const useCase = new UpdateProviderUseCase(
+      loggerMock as any,
+      { update: async () => {} } as any,
+      {
+        seedModels: async () => {},
+        clearPricing: async (providerId: string) => {
+          clearedProviderId = providerId;
+        },
+      } as any,
+      { execute: async () => (++lookupCall === 1 ? existing : updated) } as any,
+    );
+
+    expect(await useCase.execute({ id: 'p-1', billingMode: ProviderBillingMode.LOCAL })).toEqual(updated as any);
+    expect(clearedProviderId).toBe('p-1');
   });
 });

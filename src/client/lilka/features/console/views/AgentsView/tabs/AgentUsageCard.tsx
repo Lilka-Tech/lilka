@@ -20,6 +20,13 @@ export function AgentUsageCard({ agentId }: AgentUsageCardProps) {
   const tokens = data?.tokensTotal ?? 0;
   const empty = !usageQuery.isLoading && runs === 0;
   const formatter = new Intl.NumberFormat('pt-BR');
+  const costLabel = data?.unpricedExecutions
+    ? 'Custo indisponível'
+    : data?.pricedExecutions
+      ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 4 }).format(data.costUsdTotal ?? 0)
+      : data?.localExecutions
+        ? 'Local'
+        : null;
 
   return (
     <CollapsibleCard defaultExpanded={false} title="Uso (últimos 7 dias)" pad={false}>
@@ -51,6 +58,7 @@ export function AgentUsageCard({ agentId }: AgentUsageCardProps) {
             <span>
               <strong style={{ color: 'var(--lk-fg-2)' }}>{formatter.format(tokens)}</strong> tokens
             </span>
+            {costLabel ? <span>{costLabel}</span> : null}
           </div>
         </>
       )}

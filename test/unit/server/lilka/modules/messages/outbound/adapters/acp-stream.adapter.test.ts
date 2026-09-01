@@ -273,7 +273,14 @@ describe('AcpStreamAdapter', () => {
         history: [],
         userPrompt: 'go',
         skills: skills as any,
-        memoryContext: 'Remember the project conventions.',
+        memoryContext: {
+          projectMemory: {
+            scopeType: 'project' as any,
+            scopeId: 'project-1',
+            entries: [{ id: 'memory-1', title: 'Conventions', content: 'Remember the project conventions.' }],
+          },
+        },
+        knowledgeContext: 'The deployment uses blue-green releases.',
         onContextReady: (snapshot) => {
           contextSnapshot = snapshot;
         },
@@ -283,19 +290,20 @@ describe('AcpStreamAdapter', () => {
     const promptRequest = received.find((m) => m.method === 'session/prompt');
     const text = promptRequest.params.prompt[0].text as string;
 
-    expect(text).toContain('[System instructions]\nBe extremely concise.');
-    expect(text).toContain('[Attached skills]\nSkills disponíveis neste agente:');
+    expect(text).toContain('Be extremely concise.');
+    expect(text).toContain('[LILKA INSTRUCTION: skill:skill-1]');
     expect(text).toContain('## Deploy\n\nDeploy the app\n\n### SKILL.md\n---\nname: deploy\n---\n\nStep 1.\nStep 2.');
     expect(text).not.toContain('DO NOT INJECT ACP SUPPORT FILE');
-    expect(text).toContain('user: go');
-    expect(text.indexOf('[System instructions]')).toBeLessThan(text.indexOf('[Attached skills]'));
-    expect(text.indexOf('[Attached skills]')).toBeLessThan(text.indexOf('user: go'));
-    expect(contextSnapshot?.systemPrompt).toContain('[System instructions]\nBe extremely concise.');
-    expect(contextSnapshot?.systemPrompt).toContain('[Memory context]\nRemember the project conventions.');
-    expect(contextSnapshot?.messages).toEqual([{ role: 'user', content: 'go' }]);
-    expect(contextSnapshot?.skills).toMatchObject([{ id: 'skill-1', name: 'Deploy' }]);
-    expect(contextSnapshot?.skills[0].files).toEqual([{ path: 'SKILL.md' }, { path: 'references/rollback.md' }]);
-    expect(contextSnapshot?.providerEnvelope.prompt[0].text).toBe(text);
+    expect(text).toContain('user: The deployment uses blue-green releases.\n\ngo');
+    expect(text.indexOf('Be extremely concise.')).toBeLessThan(text.indexOf('[LILKA INSTRUCTION: skill:skill-1]'));
+    expect(text.indexOf('[LILKA INSTRUCTION: skill:skill-1]')).toBeLessThan(text.indexOf('user: The deployment uses blue-green releases.'));
+    expect(contextSnapshot?.modelInput.prompt).toEqual(promptRequest.params.prompt);
+    expect(contextSnapshot?.requestMetadata.skills).toMatchObject([{ id: 'skill-1', name: 'Deploy' }]);
+    expect(contextSnapshot?.requestMetadata.skills[0].files).toEqual([{ path: 'SKILL.md' }, { path: 'references/rollback.md' }]);
+    expect(contextSnapshot?.requestMetadata).toMatchObject({
+      model: { provider: expect.any(String) },
+      providerEnvelope: { method: 'session/prompt', sessionId: expect.any(String) },
+    });
   });
 
   it('does not inject attached skill content when the ACP agent uses discovery mode', async () => {
@@ -369,7 +377,7 @@ describe('AcpStreamAdapter', () => {
       expect.arrayContaining(['LILKA_ORCHESTRATION_URL', 'LILKA_ORCHESTRATION_TOKEN', 'LILKA_ORCHESTRATION_CAN_EXIT_SUBAGENCY']),
     );
     const promptRequest = received.find((message) => message.method === 'session/prompt');
-    expect(promptRequest.params.prompt[0].text).toContain('[Agency orchestration]');
+    expect(promptRequest.params.prompt[0].text).toContain('Agency orchestration');
   });
 
   it('re-emits an ACP orchestration intent as a normal Lilka tool call after the ACP turn', async () => {
@@ -577,14 +585,79 @@ describe('AcpStreamAdapter', () => {
     );
     const agent = createAgent({ systemPrompt: 'Be extremely concise.' });
 
-    await drain(adapter.generateStream({ agent, history: [], userPrompt: 'go', memoryContext: 'User prefers metric units.' }));
+    await drain(
+      adapter.generateStream({
+        agent,
+        history: [],
+        userPrompt: 'go',
+        memoryContext: {
+          userMemory: {
+            scopeType: 'user' as any,
+            scopeId: 'user-1',
+            entries: [{ id: 'memory-1', title: 'Units', content: 'User prefers metric units.' }],
+          },
+        },
+      }),
+    );
 
     const promptRequest = received.find((m) => m.method === 'session/prompt');
     const text = promptRequest.params.prompt[0].text as string;
 
-    expect(text).toContain('[Memory context]\nUser prefers metric units.');
-    expect(text.indexOf('[System instructions]')).toBeLessThan(text.indexOf('[Memory context]'));
-    expect(text.indexOf('[Memory context]')).toBeLessThan(text.indexOf('user: go'));
+    expect(text).toContain('User prefers metric units.');
+    expect(text.indexOf('Be extremely concise.')).toBeLessThan(text.indexOf('User prefers metric units.'));
+    expect(text.indexOf('User prefers metric units.')).toBeLessThan(text.indexOf('user: go'));
+  });
+
+  it('sends only visible role and content for persisted history', async () => {
+    const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
+    const adapter = new AcpStreamAdapter(
+      createProcessManager(process),
+      createFileValidator(),
+      createWorkspaceDispatcher(),
+      { assertExecutableAllowed: () => undefined } as any,
+      createPinoLoggerMock() as any,
+    );
+    let contextSnapshot: Record<string, any> | undefined;
+
+    await drain(
+      adapter.generateStream({
+        agent: createAgent(),
+        history: [
+          {
+            id: 'user-message',
+            role: MessageRole.USER,
+            content: [{ type: 'text', text: 'first question' }],
+            input: 'first question',
+            streamParts: null,
+            usage: null,
+          },
+          {
+            id: 'assistant-message',
+            role: MessageRole.ASSISTANT,
+            content: 'final answer',
+            output: 'final answer',
+            streamParts: [
+              { type: 'reasoning-delta', text: 'private reasoning' },
+              { type: 'text-delta', text: 'final ' },
+              { type: 'text-delta', text: 'answer' },
+            ],
+            finishReason: 'stop',
+          },
+        ] as any,
+        userPrompt: 'follow-up',
+        onContextReady: (snapshot) => {
+          contextSnapshot = snapshot;
+        },
+      }),
+    );
+
+    expect(contextSnapshot?.modelInput.prompt[0].text).toBe(
+      'user: first question\n\nassistant reasoning: private reasoning\nassistant: final answer\n\nuser: follow-up',
+    );
+    expect(JSON.stringify(contextSnapshot?.modelInput)).not.toContain('streamParts');
+    expect(received.find((message) => message.method === 'session/prompt').params.prompt[0].text).toBe(
+      'user: first question\n\nassistant reasoning: private reasoning\nassistant: final answer\n\nuser: follow-up',
+    );
   });
 
   it('sends the conversation checkpoint to ACP before the retained history', async () => {
@@ -609,8 +682,8 @@ describe('AcpStreamAdapter', () => {
 
     const promptRequest = received.find((message) => message.method === 'session/prompt');
     const text = promptRequest.params.prompt[0].text as string;
-    expect(text).toContain('[Conversation checkpoint]\n# Resumo compactado da conversa');
-    expect(text.indexOf('[Conversation checkpoint]')).toBeLessThan(text.indexOf('assistant: retained answer'));
+    expect(text).toContain('# Resumo compactado da conversa');
+    expect(text.indexOf('# Resumo compactado da conversa')).toBeLessThan(text.indexOf('assistant: retained answer'));
     expect(text.indexOf('assistant: retained answer')).toBeLessThan(text.indexOf('user: go'));
   });
 
@@ -672,12 +745,25 @@ describe('AcpStreamAdapter', () => {
     );
     const agent = createAgent();
 
-    await drain(adapter.generateStream({ agent, history: [], userPrompt: 'go' }));
+    let contextSnapshot: Record<string, unknown> | undefined;
+    await drain(
+      adapter.generateStream({
+        agent,
+        history: [],
+        userPrompt: 'go',
+        onContextReady: (snapshot) => {
+          contextSnapshot = snapshot;
+        },
+      }),
+    );
 
     const promptRequest = received.find((m) => m.method === 'session/prompt');
     const text = promptRequest.params.prompt[0].text as string;
 
     expect(text).not.toContain('[Memory context]');
+    expect(JSON.stringify(contextSnapshot?.modelInput)).not.toContain('[Memory context]');
+    expect(contextSnapshot?.requestMetadata).not.toHaveProperty('skills');
+    expect(contextSnapshot?.requestMetadata).not.toHaveProperty('tools');
   });
 
   describe('applySavedAcpOptions', () => {

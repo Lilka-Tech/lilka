@@ -11,7 +11,6 @@ import {
 export interface TaskWorkflowStepDefinition {
   stepId: string;
   stepName: string;
-  order: number;
   agentName: string | null;
 }
 
@@ -61,7 +60,7 @@ export function TaskWorkflowSteps({ task, steps, activeStepId = null, currentSte
                   style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
                   title={step.agentName ?? 'Sem agente'}
                 >
-                  {step.agentName ?? 'Sem agente'} · #{step.order}
+                  {step.agentName ?? 'Sem agente'}
                   {record?.attempt && record.attempt > 1 ? ` · tentativa ${record.attempt}` : ''}
                 </div>
               </div>

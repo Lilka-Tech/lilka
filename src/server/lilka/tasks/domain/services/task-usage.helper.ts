@@ -1,6 +1,11 @@
 import type { DomainLanguageModelUsage } from '@/server/shared/types/message-generation.type';
 
-export type RunUsageAccumulator = { tokensIn: number; tokensOut: number; costUsd: number | null };
+export type RunUsageAccumulator = {
+  tokensIn: number;
+  tokensOut: number;
+  costUsd: number | null;
+  costStatus?: 'local' | 'calculated' | 'unavailable';
+};
 
 /**
  * Accumulates a step's reported usage into the task-level totals. Providers are
@@ -17,7 +22,15 @@ export function accumulateStepUsage(streamUsage: DomainLanguageModelUsage | unde
   if (input === 0 && output === 0 && (streamUsage.totalTokens ?? 0) > 0) {
     usage.tokensOut += streamUsage.totalTokens as number;
   }
-  if (streamUsage.costUsd != null) {
-    usage.costUsd = (usage.costUsd ?? 0) + streamUsage.costUsd;
+  const costStatus = streamUsage.costStatus ?? (streamUsage.costUsd != null ? 'calculated' : undefined);
+  if (costStatus === 'unavailable') {
+    usage.costStatus = 'unavailable';
+    usage.costUsd = null;
+  } else if (usage.costStatus !== 'unavailable' && costStatus === 'calculated') {
+    usage.costStatus = 'calculated';
+    usage.costUsd = (usage.costUsd ?? 0) + (streamUsage.costUsd ?? 0);
+  } else if (!usage.costStatus && costStatus === 'local') {
+    usage.costStatus = 'local';
+    usage.costUsd = 0;
   }
 }

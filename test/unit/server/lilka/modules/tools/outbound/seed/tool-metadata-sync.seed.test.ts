@@ -112,10 +112,11 @@ describe('ToolMetadataSyncSeed', () => {
       ['browser_navigate', [{ id: 'legacy-browser-navigate', name: 'browser_navigate', groupId: 'system-browser' }]],
       ['browser_screenshot', [{ id: 'legacy-browser-screenshot', name: 'browser_screenshot', groupId: 'system-browser' }]],
     ]);
+    const persisted = [{ id: 'legacy-browse-open', name: 'browse_open', groupId: 'browser-cli-group' }];
 
     const seed = new ToolMetadataSyncSeed(
       {
-        execute: async ({ name }: { name: string }) => queryByName.get(name) ?? [],
+        execute: async (filter?: { name?: string }) => (filter?.name ? (queryByName.get(filter.name) ?? []) : persisted),
       } as any,
       { execute: async () => {} } as any,
       { execute: async () => {} } as any,
@@ -124,23 +125,14 @@ describe('ToolMetadataSyncSeed', () => {
           deleted.push(id);
         },
       } as any,
-      { execute: async () => ({ id: 'browser-cli-group', slug: 'browser_cli' }) } as any,
-      {
-        values: () => [
-          {
-            name: 'browse_open',
-            description: 'Open a URL with the browse CLI.',
-            group: 'browser_cli',
-            parametersSchema: {},
-          },
-        ],
-      } as any,
+      { execute: async () => null } as any,
+      { values: () => [] } as any,
       { warn: () => {} } as any,
     );
 
     await seed.sync();
 
-    expect(deleted).toEqual(['legacy-browser-navigate', 'legacy-browser-screenshot']);
+    expect(deleted).toEqual(['legacy-browser-navigate', 'legacy-browser-screenshot', 'legacy-browse-open']);
   });
 
   it('updates existing persisted tool metadata when registry definitions change', async () => {

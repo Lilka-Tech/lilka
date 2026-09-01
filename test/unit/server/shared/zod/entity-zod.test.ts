@@ -37,7 +37,9 @@ describe('entity-zod compatibility', () => {
   });
 
   it('registers TypeORM columns through the primary TypeORM installation', () => {
-    const columns = getMetadataArgsStorage().columns.filter(({ target }) => target === ExampleEntity).map(({ propertyName }) => propertyName);
+    const columns = getMetadataArgsStorage()
+      .columns.filter(({ target }) => target === ExampleEntity)
+      .map(({ propertyName }) => propertyName);
     expect(columns).toEqual(expect.arrayContaining(['name', 'note', 'enabled']));
   });
 });

@@ -23,7 +23,7 @@ const mockQualityGateEvaluator = {
 
 const mockStepPrep = {
   prepareExecutableSteps: (steps: any[]) => steps,
-  rootExecutableSteps: (steps: any[]) => steps.filter((step) => !step.parentId).sort((a: any, b: any) => a.order - b.order),
+  rootExecutableSteps: (steps: any[]) => steps.filter((step) => !step.parentId).sort((a: any, b: any) => a.id.localeCompare(b.id)),
   flattenSteps: (steps: any[]) => steps,
   initializeAttemptCounters: (_stepExecutions: any[]) => new Map(),
   isExecutableStep: (step: any) => Boolean(step.agent?.id || step.subAgency?.id || step.parallelChildren?.length),
@@ -231,6 +231,7 @@ describe('ExecuteTaskUseCase', () => {
     agencyService = {
       queryAgencyById: async () => ({
         id: 'a-1',
+        entryStepId: 's-1',
         steps: withTerminalSteps([
           { id: 's-1', order: 0, agent: { id: 'agent-1' } },
           { id: 's-2', order: 1, agent: { id: 'agent-2' } },
@@ -302,6 +303,7 @@ describe('ExecuteTaskUseCase', () => {
     agencyService = {
       queryAgencyById: async () => ({
         id: 'a-1',
+        entryStepId: 'refine',
         steps: withTerminalSteps([{ id: 'refine', name: 'Refinar ideia', order: 0, numberOfReexecutions: 3, agent: { id: 'refiner-agent', name: 'Refiner' } }]),
       }),
     };
@@ -365,10 +367,12 @@ describe('ExecuteTaskUseCase', () => {
     const agencies: Record<string, any> = {
       'root-agency': {
         id: 'root-agency',
+        entryStepId: 'delegate',
         steps: withTerminalSteps([{ id: 'delegate', name: 'Delegar', order: 0, subAgency: { id: 'sub-agency', name: 'Sub agência' } }]),
       },
       'sub-agency': {
         id: 'sub-agency',
+        entryStepId: 'sub-step',
         steps: withTerminalSteps([{ id: 'sub-step', name: 'Executar subagência', order: 0, agent: { id: 'sub-agent', name: 'Sub Agent' } }]),
       },
     };
@@ -453,6 +457,7 @@ describe('ExecuteTaskUseCase', () => {
     agencyService = {
       queryAgencyById: async () => ({
         id: 'a-1',
+        entryStepId: 'parallel',
         steps: withTerminalSteps([
           {
             id: 'parallel',
@@ -553,6 +558,7 @@ describe('ExecuteTaskUseCase', () => {
     agencyService = {
       queryAgencyById: async () => ({
         id: 'a-1',
+        entryStepId: 'parallel',
         steps: withTerminalSteps([
           {
             id: 'parallel',
@@ -618,6 +624,7 @@ describe('ExecuteTaskUseCase', () => {
     agencyService = {
       queryAgencyById: async () => ({
         id: 'a-1',
+        entryStepId: 's-1',
         steps: withTerminalSteps([{ id: 's-1', order: 0, agent: { id: 'agent-1' } }]),
       }),
     };
@@ -694,6 +701,7 @@ describe('ExecuteTaskUseCase', () => {
     agencyService = {
       queryAgencyById: async () => ({
         id: 'a-1',
+        entryStepId: 's-1',
         steps: withTerminalSteps([{ id: 's-1', name: 'Draft', order: 0, agent: { id: 'agent-1' } }]),
       }),
     };
@@ -779,6 +787,7 @@ describe('ExecuteTaskUseCase', () => {
     agencyService = {
       queryAgencyById: async () => ({
         id: 'a-1',
+        entryStepId: 's-1',
         steps: withTerminalSteps([{ id: 's-1', order: 0, agent: { id: 'agent-1' } }]),
       }),
     };
@@ -839,6 +848,7 @@ describe('ExecuteTaskUseCase', () => {
     agencyService = {
       queryAgencyById: async () => ({
         id: 'a-1',
+        entryStepId: 's-1',
         steps: withTerminalSteps([{ id: 's-1', order: 0, agent: { id: 'agent-1' } }]),
       }),
     };

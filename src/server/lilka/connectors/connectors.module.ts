@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { BrowseSessionsModule } from '../browse-sessions/browse-sessions.module';
 import { OAuthConnectionsModule } from '../oauth-connections/oauth-connections.module';
 import { ConnectorEntity } from './domain/entities/connector.entity';
 import { AsanaConnector } from './domain/providers/asana.connector';
@@ -12,7 +11,6 @@ import { OutlookConnector } from './domain/providers/outlook.connector';
 import { SlackConnector } from './domain/providers/slack.connector';
 import { TeamsConnector } from './domain/providers/teams.connector';
 import { TrelloConnector } from './domain/providers/trello.connector';
-import { WhatsAppConnector } from './domain/providers/whatsapp.connector';
 import { ConnectorsRepository } from './domain/repositories/connectors.repository';
 import { ConnectorService } from './domain/services/connector.service';
 import { ConnectorRegistryService } from './domain/services/connector-registry.service';
@@ -21,7 +19,7 @@ import { ConnectorRouter } from './inbound/routers/connector.router';
 import { ConnectorsRepositoryAdapter } from './outbound/adapters/connectors.repository.adapter';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ConnectorEntity]), OAuthConnectionsModule, BrowseSessionsModule],
+  imports: [TypeOrmModule.forFeature([ConnectorEntity]), OAuthConnectionsModule],
   providers: [
     {
       provide: ConnectorsRepository,
@@ -34,7 +32,6 @@ import { ConnectorsRepositoryAdapter } from './outbound/adapters/connectors.repo
     NotionConnector,
     GmailConnector,
     SlackConnector,
-    WhatsAppConnector,
     OutlookConnector,
     TeamsConnector,
     TrelloConnector,

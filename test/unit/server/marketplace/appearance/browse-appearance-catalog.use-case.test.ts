@@ -5,8 +5,16 @@ describe('BrowseAppearanceCatalogUseCase', () => {
   it('returns only commercial appearance listings persisted by the API', async () => {
     const listThemes = mock(async () => [
       {
-        id: 'theme-db-id', marketplaceId: 'paid-theme', name: 'Paid Theme', description: 'Commercial theme', publisherId: 'seller',
-        price: 500, currency: 'USD', status: 'published', tags: ['paid'], downloadCount: 2,
+        id: 'theme-db-id',
+        marketplaceId: 'paid-theme',
+        name: 'Paid Theme',
+        description: 'Commercial theme',
+        publisherId: 'seller',
+        price: 500,
+        currency: 'USD',
+        status: 'published',
+        tags: ['paid'],
+        downloadCount: 2,
         publishedAt: new Date('2026-08-29T00:00:00.000Z'),
       },
     ]);

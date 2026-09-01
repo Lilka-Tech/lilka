@@ -2,12 +2,12 @@ import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { Repository } from 'typeorm';
+import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
 import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { QueryModelsUseCase } from '@/server/lilka/models/domain/use-cases/query-models.use-case';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
-import { AgencyStepOrderService } from '@/server/lilka/steps/domain/services/agency-step-order.service';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
@@ -41,7 +41,6 @@ type MarketplacePackageAgent = {
 type MarketplacePackageStep = {
   name: string;
   description?: string | null;
-  order?: number;
   maxRetries?: number;
   numberOfReexecutions?: number | null;
   stepKind?: StepKind;
@@ -57,6 +56,7 @@ type MarketplacePackageAgency = {
   name: string;
   description?: string;
   outputFormat?: string;
+  entryStepRef?: string | null;
   steps?: MarketplacePackageStep[];
 };
 
@@ -96,10 +96,10 @@ export class ImportMarketplacePackageUseCase {
     private readonly createStepUseCase: CreateStepUseCase,
     private readonly updateStepUseCase: UpdateStepUseCase,
     private readonly agencyFinalStepService: AgencyFinalStepService,
-    private readonly agencyStepOrderService: AgencyStepOrderService,
     @Optional()
     @InjectRepository(ToolEntity)
     private readonly tools?: Repository<ToolEntity>,
+    @Optional() private readonly agencyRepository?: AgencyRepository,
   ) {}
 
   async execute(input: ImportMarketplacePackageInput): Promise<ImportMarketplacePackageOutput> {
@@ -130,6 +130,7 @@ export class ImportMarketplacePackageUseCase {
     if (pkg.type === 'agency') {
       const agencyDef = pkg.agency;
       if (!agencyDef?.name?.trim()) throw new BadRequestException('Pacote de agência inválido: nome ausente.');
+      if (this.containsLegacyOrder(agencyDef.steps ?? [])) throw new BadRequestException('Pacote de agência v0 inválido: "order" não é mais aceito; use entryStepRef e nextStepRefs.');
 
       const agency = await this.createAgencyUseCase.execute({
         name: agencyDef.name.trim(),
@@ -138,22 +139,9 @@ export class ImportMarketplacePackageUseCase {
       });
 
       const stepIdsByName = new Map<string, string>();
-      const steps = [...(agencyDef.steps ?? [])].sort((left, right) => (left.order ?? 0) - (right.order ?? 0));
+      const steps = [...(agencyDef.steps ?? [])];
       const terminalSteps = await this.agencyFinalStepService.ensureTerminalSteps(agency.id);
-      const orderable = steps.map((step, index) => ({
-        id: `${index}:${step.name}`,
-        order: step.order ?? index,
-        stepKind:
-          this.agencyFinalStepService.classifyTerminalStep({
-            name: step.name,
-            stepKind: step.stepKind ?? 'normal',
-          }) ??
-          step.stepKind ??
-          'normal',
-      }));
-      const canonicalOrders = this.agencyStepOrderService.canonicalOrders(orderable);
-
-      for (const [index, stepDef] of steps.entries()) {
+      for (const stepDef of steps) {
         const terminalKind = this.agencyFinalStepService.classifyTerminalStep({
           name: stepDef.name,
           stepKind: stepDef.stepKind ?? 'normal',
@@ -167,7 +155,6 @@ export class ImportMarketplacePackageUseCase {
           agencyId: agency.id,
           name: stepDef.name,
           description: stepDef.description ?? undefined,
-          order: canonicalOrders.get(`${index}:${stepDef.name}`)?.order,
           agentId,
           maxRetries: stepDef.maxRetries ?? 3,
           numberOfReexecutions: stepDef.numberOfReexecutions ?? undefined,
@@ -181,7 +168,6 @@ export class ImportMarketplacePackageUseCase {
             agencyId: agency.id,
             name: child.name,
             description: child.description ?? undefined,
-            order: child.order,
             agentId: childAgentId,
             parentId: step.id,
             maxRetries: child.maxRetries ?? 3,
@@ -191,6 +177,10 @@ export class ImportMarketplacePackageUseCase {
           stepIdsByName.set(child.name, childStep.id);
         }
       }
+
+      const entryStepId = agencyDef.entryStepRef ? stepIdsByName.get(agencyDef.entryStepRef) : undefined;
+      if (agencyDef.entryStepRef && !entryStepId) throw new BadRequestException(`Entrada da agência não encontrada: ${agencyDef.entryStepRef}`);
+      if (entryStepId) await this.agencyRepository?.update(agency.id, { entryStepId });
 
       for (const stepDef of steps) {
         const stepId = stepIdsByName.get(stepDef.name);
@@ -230,6 +220,10 @@ export class ImportMarketplacePackageUseCase {
     }
 
     throw new BadRequestException(`Tipo de pacote não suportado: ${pkg.type ?? 'desconhecido'}`);
+  }
+
+  private containsLegacyOrder(steps: MarketplacePackageStep[]): boolean {
+    return steps.some((step) => Object.hasOwn(step, 'order') || this.containsLegacyOrder(step.parallelChildren ?? []));
   }
 
   private async ensureAgent(agentDef: MarketplacePackageAgent, localModels: ModelEntity[]): Promise<string> {

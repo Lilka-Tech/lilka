@@ -68,7 +68,6 @@ export const HarnessResourceTypeSchema = z.enum([
   'trigger',
   'memory',
   'recording',
-  'browser-session',
   'plugin',
 ]);
 export type HarnessResourceType = z.infer<typeof HarnessResourceTypeSchema>;

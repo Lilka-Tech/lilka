@@ -3,10 +3,8 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import {
   AGENCY_FAIL_STEP_DESCRIPTION,
   AGENCY_FAIL_STEP_NAME,
-  AGENCY_FAIL_STEP_ORDER,
   AGENCY_FINAL_STEP_DESCRIPTION,
   AGENCY_FINAL_STEP_NAME,
-  AGENCY_FINAL_STEP_ORDER,
 } from '@/server/shared/constants/agency-final-step.constants';
 import { isFailStepKind } from '@/server/shared/constants/step-kind.constants';
 import type { SharedAgencyStep } from '@/server/shared/types/agency.type';
@@ -54,8 +52,8 @@ export class AgencyFinalStepService {
     const existing = this.resolveFinalStep(steps);
     if (existing) {
       const matched = steps.find((step) => step.id === existing.id);
-      if (matched && (matched.stepKind !== 'final' || matched.order !== AGENCY_FINAL_STEP_ORDER || matched.parentId != null)) {
-        const updated = await this.stepRepository.update({ id: matched.id, stepKind: 'final', order: AGENCY_FINAL_STEP_ORDER, parentId: null });
+      if (matched && (matched.stepKind !== 'final' || matched.parentId != null)) {
+        const updated = await this.stepRepository.update({ id: matched.id, stepKind: 'final', parentId: null });
         if (updated) return updated;
       }
       return matched ?? (existing as StepEntity);
@@ -66,7 +64,6 @@ export class AgencyFinalStepService {
         agencyId,
         name: AGENCY_FINAL_STEP_NAME,
         description: AGENCY_FINAL_STEP_DESCRIPTION,
-        order: AGENCY_FINAL_STEP_ORDER,
         stepKind: 'final',
         allowedNextStepIds: [],
         maxRetries: 1,
@@ -87,8 +84,8 @@ export class AgencyFinalStepService {
     const existing = this.resolveFailStep(steps);
     if (existing) {
       const matched = steps.find((step) => step.id === existing.id);
-      if (matched && (matched.stepKind !== 'fail' || matched.order !== AGENCY_FAIL_STEP_ORDER || matched.parentId != null)) {
-        const updated = await this.stepRepository.update({ id: matched.id, stepKind: 'fail', order: AGENCY_FAIL_STEP_ORDER, parentId: null });
+      if (matched && (matched.stepKind !== 'fail' || matched.parentId != null)) {
+        const updated = await this.stepRepository.update({ id: matched.id, stepKind: 'fail', parentId: null });
         if (updated) return updated;
       }
       return matched ?? (existing as StepEntity);
@@ -99,7 +96,6 @@ export class AgencyFinalStepService {
         agencyId,
         name: AGENCY_FAIL_STEP_NAME,
         description: AGENCY_FAIL_STEP_DESCRIPTION,
-        order: AGENCY_FAIL_STEP_ORDER,
         stepKind: 'fail',
         allowedNextStepIds: [],
         maxRetries: 1,
@@ -134,11 +130,10 @@ export class AgencyFinalStepService {
     const canonical = matches[0];
     if (!canonical) throw new Error(`Missing ${kind} step after ensure for agency ${agencyId}`);
 
-    const canonicalOrder = kind === 'final' ? AGENCY_FINAL_STEP_ORDER : AGENCY_FAIL_STEP_ORDER;
     const canonicalKind = kind;
     const normalized =
-      canonical.stepKind !== canonicalKind || canonical.order !== canonicalOrder || canonical.parentId != null
-        ? await this.stepRepository.update({ id: canonical.id, stepKind: canonicalKind, order: canonicalOrder, parentId: null })
+      canonical.stepKind !== canonicalKind || canonical.parentId != null
+        ? await this.stepRepository.update({ id: canonical.id, stepKind: canonicalKind, parentId: null })
         : canonical;
     if (!normalized) throw new Error(`Failed to normalize canonical ${kind} step ${canonical.id}`);
 

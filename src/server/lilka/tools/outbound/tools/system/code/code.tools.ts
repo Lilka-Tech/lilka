@@ -5,8 +5,8 @@ import type { ToolDefinition } from '@server/lilka/tools/domain/types/tool.types
 import type ts from 'typescript';
 import { FileSearchContract } from '@/server/lilka/filesystem/domain/contracts/file-search.contract';
 import { LspContract } from '@/server/lilka/lsp/domain/contracts/lsp.contract';
-import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import { lazyModule } from '@/server/shared/helpers/lazy-module.helper';
+import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 
 const loadTypeScript = lazyModule(async () => (await import('typescript')).default);
 

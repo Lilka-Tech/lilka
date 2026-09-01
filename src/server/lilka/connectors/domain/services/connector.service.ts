@@ -12,7 +12,6 @@ import { OutlookConnector } from '../providers/outlook.connector';
 import { SlackConnector } from '../providers/slack.connector';
 import { TeamsConnector } from '../providers/teams.connector';
 import { TrelloConnector } from '../providers/trello.connector';
-import { WhatsAppConnector } from '../providers/whatsapp.connector';
 import { ConnectorsRepository } from '../repositories/connectors.repository';
 import type { ConnectorStatus } from '../types/connector.types';
 import { ConnectorRegistryService } from './connector-registry.service';
@@ -31,7 +30,6 @@ export class ConnectorService implements OnModuleInit {
     private readonly notionConnector: NotionConnector,
     private readonly gmailConnector: GmailConnector,
     private readonly slackConnector: SlackConnector,
-    private readonly whatsappConnector: WhatsAppConnector,
     private readonly outlookConnector: OutlookConnector,
     private readonly teamsConnector: TeamsConnector,
     private readonly trelloConnector: TrelloConnector,
@@ -47,7 +45,6 @@ export class ConnectorService implements OnModuleInit {
     this.registry.register(this.notionConnector);
     this.registry.register(this.gmailConnector);
     this.registry.register(this.slackConnector);
-    this.registry.register(this.whatsappConnector);
     this.registry.register(this.outlookConnector);
     this.registry.register(this.teamsConnector);
     this.registry.register(this.trelloConnector);
@@ -85,7 +82,7 @@ export class ConnectorService implements OnModuleInit {
   async createConnector(data: {
     providerSlug: string;
     displayName: string;
-    authMethod: 'oauth' | 'browser_session' | 'api_key';
+    authMethod: 'oauth' | 'api_key';
     oauthConnectionId?: string;
     providerConfig?: Record<string, unknown>;
     accountLabel?: string;

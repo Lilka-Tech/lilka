@@ -6,6 +6,8 @@ import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 function createAgentRepositoryMock() {
   return {
+    findAllAgents: async () => [],
+    findByProjectId: async () => [],
     createAgent: async (data: any) => ({ id: 'agent-1', ...data }),
   } as any;
 }
@@ -13,6 +15,14 @@ function createAgentRepositoryMock() {
 const capabilityPermissionsMock = { assertSelectable: async () => undefined } as any;
 
 describe('CreateAgentUseCase', () => {
+  it('rejects a duplicate name in the same project ignoring case and surrounding spaces', async () => {
+    const repository = createAgentRepositoryMock();
+    repository.findByProjectId = async () => [{ id: 'agent-2', name: 'Reviewer', scopeProjectId: 'project-1' }];
+    const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, repository, capabilityPermissionsMock);
+
+    await expect(useCase.execute({ name: ' reviewer ', scopeProjectId: 'project-1' } as any)).rejects.toThrow(/already exists/i);
+  });
+
   it('keeps systemPrompt untouched for non-ACP agents', async () => {
     const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, createAgentRepositoryMock(), capabilityPermissionsMock);
 

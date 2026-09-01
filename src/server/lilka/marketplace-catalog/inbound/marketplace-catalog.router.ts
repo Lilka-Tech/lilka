@@ -1,15 +1,15 @@
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
-import { MarketplaceCatalogService } from '../domain/marketplace-catalog.service';
 import {
   type BrowseMarketplaceCatalogInput,
   BrowseMarketplaceCatalogInputSchema,
   type DownloadMarketplacePackageInput,
   DownloadMarketplacePackageInputSchema,
   DownloadMarketplacePackageOutputSchema,
-  MarketplaceCatalogEntriesSchema,
   InstallGitPluginInputSchema,
+  MarketplaceCatalogEntriesSchema,
 } from '../domain/marketplace-catalog.schema';
+import { MarketplaceCatalogService } from '../domain/marketplace-catalog.service';
 
 @Router()
 export class MarketplaceCatalogRouter {

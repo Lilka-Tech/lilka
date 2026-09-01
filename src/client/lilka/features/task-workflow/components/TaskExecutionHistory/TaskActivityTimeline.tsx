@@ -58,7 +58,7 @@ function messageParts(message: TaskExecutionMessageLike): AgentMsgPart[] {
 export function mergeNarrativeParts(parts: AgentMsgPart[]): AgentMsgPart[] {
   const merged: AgentMsgPart[] = [];
   for (const part of parts) {
-    if (part.type === 'tool-call') continue;
+    if (part.type === 'tool-call' || part.type === 'activity') continue;
     const previous = merged.at(-1);
     if (previous && previous.type === part.type && (part.type === 'text' || part.type === 'reasoning')) {
       previous.text = `${previous.text.trimEnd()}\n\n${part.text.trimStart()}`;
@@ -77,7 +77,7 @@ function asText(value: unknown): string | undefined {
   }
 }
 
-function eventLabel(type: string): string {
+export function eventLabel(type: string): string {
   return (
     (
       {
@@ -91,9 +91,14 @@ function eventLabel(type: string): string {
         'model.request.prepared': 'Chamada ao modelo preparada',
         'model.request.sent': 'Chamada enviada ao modelo',
         'model.response': 'Resposta do modelo concluída',
+        'model.response.completed': 'Resposta do modelo concluída',
+        'model.response.failed': 'Chamada ao modelo falhou',
         'model.failed': 'Chamada ao modelo falhou',
         'context.compacted': 'Contexto compactado',
         'context.compaction_failed': 'Compactação do contexto falhou',
+        'context.compaction.started': 'Compressão de contexto iniciada',
+        'context.compaction.completed': 'Compressão de contexto concluída',
+        'context.compaction.failed': 'Compressão de contexto falhou',
       } as Record<string, string>
     )[type] ?? type
   );
@@ -166,6 +171,9 @@ function buildTimeline(
     const snapshot = typeof payload.snapshotId === 'string' ? snapshotsById.get(payload.snapshotId) : undefined;
     const isError = event.type.includes('failed') || event.type.includes('error');
     const isModel = event.type === 'model.request';
+    const isCompactionCompleted = event.type === 'context.compaction.completed' || event.type === 'context.compacted';
+    const compactionSummary = typeof payload.summary === 'string' ? payload.summary : undefined;
+    const fallbackUsed = payload.fallbackUsed === true;
     items.push({
       id: event.id,
       occurredAt: new Date(event.occurredAt),
@@ -173,10 +181,16 @@ function buildTimeline(
       stepId: event.stepId ?? payloadStepId ?? snapshot?.stepId ?? null,
       kind: isError ? 'error' : isModel ? 'model' : event.type.startsWith('step.') || event.type.startsWith('task.') ? 'step' : 'system',
       title: eventLabel(event.type),
+      subtitle: isModel && snapshot?.context.kind === 'context-compaction-request' ? 'Compactação de contexto' : undefined,
       preview: isModel
         ? 'System prompt, messages, skills, tools, memória, anexos e configuração enviados.'
         : asText(payload.summary ?? payload.error ?? payload.reason),
-      content: snapshot ? (
+      content: isCompactionCompleted && compactionSummary ? (
+        <details>
+          <summary style={rawSummaryStyle}>{fallbackUsed ? 'Contexto de fallback usado' : 'Contexto resumido pelo modelo'}</summary>
+          <pre style={payloadStyle}>{compactionSummary}</pre>
+        </details>
+      ) : snapshot ? (
         <pre style={payloadStyle}>{JSON.stringify(snapshot.context, null, 2)}</pre>
       ) : Object.keys(payload).length ? (
         <pre style={payloadStyle}>{JSON.stringify(payload, null, 2)}</pre>

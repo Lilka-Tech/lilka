@@ -12,6 +12,8 @@ describe('UpdateAgencyUseCase', () => {
     let versionedAgency: any;
 
     const repo = {
+      findById: async () => ({ id: agencyId, name: 'Old', projectId: null }),
+      findAll: async () => [{ id: agencyId, name: 'Old', projectId: null }],
       update: async (id: UUID, data: any) => {
         updatedId = id;
         updatedData = data;
@@ -33,5 +35,19 @@ describe('UpdateAgencyUseCase', () => {
     expect(updatedData).toEqual({ name: 'Updated' });
     expect(versionedAgency.id).toBe(agencyId);
     expect(result.id).toBe(agencyId);
+  });
+
+  it('rejects renaming to an existing name in the same project', async () => {
+    const projectId = '00000000-0000-0000-0000-000000000203' as UUID;
+    const repo = {
+      findById: async () => ({ id: agencyId, name: 'Old', projectId }),
+      findByProjectId: async () => [
+        { id: agencyId, name: 'Old', projectId },
+        { id: 'other', name: 'Delivery', projectId },
+      ],
+    } as any;
+    const useCase = new UpdateAgencyUseCase(createPinoLoggerMock() as any, repo, {} as any);
+
+    await expect(useCase.execute(agencyId, { name: 'DELIVERY' })).rejects.toThrow(/already exists/i);
   });
 });

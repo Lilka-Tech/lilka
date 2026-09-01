@@ -5,7 +5,6 @@ import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent
 import { CopyAgentToProjectUseCase } from '@/server/lilka/agents/domain/use-cases/copy-agent-to-project.use-case';
 import { HarnessRefResolverService } from '@/server/lilka/projects/domain/services/harness-ref-resolver.service';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
-import { AgencyStepOrderService } from '@/server/lilka/steps/domain/services/agency-step-order.service';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -25,7 +24,6 @@ export class CopyAgencyToProjectUseCase {
     private readonly createStepUseCase: CreateStepUseCase,
     private readonly updateStepUseCase: UpdateStepUseCase,
     private readonly agencyFinalStepService: AgencyFinalStepService,
-    private readonly agencyStepOrderService: AgencyStepOrderService,
     private readonly copyAgentToProject: CopyAgentToProjectUseCase,
     private readonly agentRepository: AgentRepository,
     private readonly agencyVersionContract: AgencyVersionContract,
@@ -170,8 +168,7 @@ export class CopyAgencyToProjectUseCase {
         else if (terminalKind === 'fail') stepIdMap.set(step.id, terminals.failStep.id);
       }
 
-      const sortedSteps = this.agencyStepOrderService.sortForDisplay(sourceSteps);
-      const canonical = this.agencyStepOrderService.canonicalOrders(sourceSteps);
+      const sortedSteps = sourceSteps;
 
       // First pass: create steps without parent references
       for (const step of sortedSteps) {
@@ -182,7 +179,6 @@ export class CopyAgencyToProjectUseCase {
           agencyId: copy.id,
           name: step.name,
           description: step.description ?? undefined,
-          order: canonical.get(step.id)?.order,
           agentId: step.agentId ? agentIdMap.get(step.agentId) : undefined,
           subAgencyId: step.subAgencyId ? agencyIdMap.get(step.subAgencyId) : undefined,
           maxRetries: step.maxRetries,
@@ -206,7 +202,6 @@ export class CopyAgencyToProjectUseCase {
           agencyId: copy.id,
           name: step.name,
           description: step.description ?? undefined,
-          order: canonical.get(step.id)?.order,
           agentId: step.agentId ? agentIdMap.get(step.agentId) : undefined,
           subAgencyId: step.subAgencyId ? agencyIdMap.get(step.subAgencyId) : undefined,
           parentId: newParentId,
@@ -237,6 +232,10 @@ export class CopyAgencyToProjectUseCase {
           });
         }
       }
+
+      await this.agencyRepository.update(copy.id, {
+        entryStepId: source.entryStepId ? (stepIdMap.get(source.entryStepId) ?? null) : null,
+      });
 
       this.logger.info(`Agency ${agencyId} copied to project ${targetProjectId} as ${copy.id}`);
 

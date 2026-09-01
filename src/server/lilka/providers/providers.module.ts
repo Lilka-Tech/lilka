@@ -19,6 +19,7 @@ import { ProviderRouter } from './inbound/routers/provider.router';
 import { ModelSyncAdapter } from './outbound/adapters/model-sync.adapter';
 import { ProvidersRepositoryAdapter } from './outbound/adapters/providers.repository.adapter';
 import { ProvidersSeed } from './outbound/seed/provider.seed';
+import { ProviderBillingMigrationSeed } from './outbound/seed/provider-billing-migration.seed';
 
 @Module({
   imports: [TypeOrmModule.forFeature([ProviderEntity]), ModelsModule, UserSettingsModule],
@@ -27,6 +28,7 @@ import { ProvidersSeed } from './outbound/seed/provider.seed';
     ProviderRouter,
 
     ProvidersSeed,
+    ProviderBillingMigrationSeed,
     ModelSyncAdapter,
     QueryProvidersUseCase,
     QueryProviderByIdUseCase,

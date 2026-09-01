@@ -36,7 +36,7 @@ type ConversationGenerationRun = Omit<ConversationGenerationRunSnapshot, 'conver
   }>;
 };
 
-type ConversationGenerationInternalEvent = { kind: 'chunk'; chunk: MessageStreamChunk } | { kind: 'done' };
+type ConversationGenerationInternalEvent = { kind: 'chunk'; chunk: MessageStreamChunk; index: number } | { kind: 'done' };
 
 export type ConversationGenerationLiveRun = {
   isActive: boolean;
@@ -215,10 +215,16 @@ export class ConversationGenerationRunService {
     signal?.addEventListener('abort', abortCleanup);
 
     try {
-      for (const chunk of run.events.slice(fromEventIndex)) yield chunk;
+      // Register the live listener before taking the replay boundary so no
+      // event can fall into a replay/live gap. Indexed live events at or below
+      // the boundary are then ignored, preventing the same event from being
+      // delivered once by replay and again by the emitter queue.
+      const replayEndIndex = run.events.length;
+      for (const chunk of run.events.slice(fromEventIndex, replayEndIndex)) yield chunk;
       if (!this.isActive(run)) return;
       for await (const [event] of iterator) {
         if (event.kind === 'done') return;
+        if (event.index < replayEndIndex) continue;
         yield event.chunk;
       }
     } finally {
@@ -275,7 +281,7 @@ export class ConversationGenerationRunService {
 
   private publishChunk(run: ConversationGenerationRun, chunk: MessageStreamChunk): void {
     run.events.push(chunk);
-    this.emitter.emit(this.eventName(run.runId), { kind: 'chunk', chunk } satisfies ConversationGenerationInternalEvent);
+    this.emitter.emit(this.eventName(run.runId), { kind: 'chunk', chunk, index: run.events.length - 1 } satisfies ConversationGenerationInternalEvent);
   }
 
   private publishDone(runId: UUID): void {

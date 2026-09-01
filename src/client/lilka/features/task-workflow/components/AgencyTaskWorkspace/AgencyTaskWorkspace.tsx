@@ -200,7 +200,6 @@ export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspace
                     .map((column) => ({
                       stepId: column.stepId,
                       stepName: column.stepName,
-                      order: column.order,
                       agentName: column.agentName,
                     }))}
                   activeStepId={selectedStepId}

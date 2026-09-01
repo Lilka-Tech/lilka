@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
@@ -6,7 +6,6 @@ import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/ag
 import { AgencyVersionRepository } from '@/server/lilka/agency-versions/domain/repositories/agency-version.repository';
 import { CreateVersionUseCase } from '@/server/lilka/agency-versions/domain/use-cases/create-version.use-case';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
-import { BrowseSessionEntity } from '@/server/lilka/browse-sessions/domain/entities/browse-session.entity';
 import { CommandRepository } from '@/server/lilka/commands/domain/repositories/command.repository';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
@@ -16,14 +15,13 @@ import { MemoryRepository } from '@/server/lilka/memories/domain/repositories/me
 import { CreateMemoryUseCase } from '@/server/lilka/memories/domain/use-cases/create-memory.use-case';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
-import { ProvidersRepository } from '@/server/lilka/providers/domain/repositories/providers.repository';
 import { NativePluginService } from '@/server/lilka/plugins/domain/services/native-plugin.service';
+import { ProvidersRepository } from '@/server/lilka/providers/domain/repositories/providers.repository';
 import { RecordingEntity } from '@/server/lilka/recordings/domain/entities/recording.entity';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
 import { StepRepository } from '@/server/lilka/steps/domain/repositories/step.repository';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
-import { AgencyStepOrderService } from '@/server/lilka/steps/domain/services/agency-step-order.service';
 import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
@@ -61,7 +59,6 @@ export class ApplyProjectSnapshotUseCase {
     @InjectRepository(MessageEntity) private readonly messages: Repository<MessageEntity>,
     @InjectRepository(SkillEntity) private readonly skills: Repository<SkillEntity>,
     @InjectRepository(SkillFileEntity) private readonly skillFiles: Repository<SkillFileEntity>,
-    @InjectRepository(BrowseSessionEntity) private readonly browserSessions: Repository<BrowseSessionEntity>,
     @InjectRepository(RecordingEntity) private readonly recordings: Repository<RecordingEntity>,
     @InjectRepository(TriggerEntity) private readonly triggers: Repository<TriggerEntity>,
     @InjectRepository(ImprovementProposalEntity) private readonly improvements: Repository<ImprovementProposalEntity>,
@@ -69,7 +66,6 @@ export class ApplyProjectSnapshotUseCase {
     @InjectRepository(TaskCommentEntity) private readonly comments: Repository<TaskCommentEntity>,
     @InjectRepository(ExecutionTraceEntity) private readonly traces: Repository<ExecutionTraceEntity>,
     private readonly agencyFinalStepService: AgencyFinalStepService,
-    private readonly agencyStepOrderService: AgencyStepOrderService,
     @Optional() private readonly createAgencyVersion?: CreateVersionUseCase,
     @Optional() private readonly unitOfWork?: ProjectSnapshotUnitOfWorkContract,
     @Optional() private readonly agencyVersions?: AgencyVersionRepository,
@@ -116,13 +112,20 @@ export class ApplyProjectSnapshotUseCase {
         await providersRepository?.update(existing.id, {
           name: item.name,
           baseUrl: item.baseUrl,
+          billingMode: item.billingMode,
           authFields,
           configurationRequired: !existing.apiKey && !authFields.some((field) => field.value),
         });
         ids.set(item.ref, existing.id);
       } else {
         if (!providersRepository) throw new NotFoundException('Provider repository is unavailable for Harness v4 import');
-        const created = await providersRepository.create({ name: item.name, baseUrl: item.baseUrl, authFields, configurationRequired: true });
+        const created = await providersRepository.create({
+          name: item.name,
+          baseUrl: item.baseUrl,
+          authFields,
+          billingMode: item.billingMode,
+          configurationRequired: true,
+        });
         ids.set(item.ref, created.id);
       }
       await this.refs.registerMapping({
@@ -147,6 +150,7 @@ export class ApplyProjectSnapshotUseCase {
         openRouterId: item.remoteId ?? undefined,
         pricePerMTokensIn: item.pricePerMTokensIn ?? undefined,
         pricePerMTokensOut: item.pricePerMTokensOut ?? undefined,
+        pricePerMTokensCachedIn: item.pricePerMTokensCachedIn ?? undefined,
       };
       if (existing) {
         await modelsRepository?.update(existing.id, payload);
@@ -267,14 +271,6 @@ export class ApplyProjectSnapshotUseCase {
       if (!agencyId) throw new NotFoundException(`Imported agency mapping is missing: ${agency.ref}`);
       const stepIds = new Map<string, string>();
       const terminals = await this.agencyFinalStepService.ensureTerminalSteps(agencyId as UUID);
-      const canonicalOrders = this.agencyStepOrderService.canonicalOrders(
-        agency.steps.map((step) => ({
-          id: step.ref,
-          order: step.order,
-          parentId: step.parentRef,
-          stepKind: this.agencyFinalStepService.classifyTerminalStep({ name: step.name, stepKind: step.stepKind as never }) ?? (step.stepKind as never),
-        })),
-      );
       for (const step of agency.steps) {
         const terminalKind = this.agencyFinalStepService.classifyTerminalStep({ name: step.name, stepKind: step.stepKind as never });
         if (terminalKind) {
@@ -286,7 +282,6 @@ export class ApplyProjectSnapshotUseCase {
           agencyId,
           name: step.name,
           description: step.description ?? undefined,
-          order: canonicalOrders.get(step.ref)?.order,
           stepKind: step.stepKind as never,
           maxRetries: step.maxRetries,
           agentId: step.agentRef ? this.requiredMapping(ids, step.agentRef, 'step agent') : undefined,
@@ -311,6 +306,9 @@ export class ApplyProjectSnapshotUseCase {
       for (const stale of await this.steps.findByAgency(agencyId)) {
         if (!retainedStepIds.has(stale.id)) await this.steps.delete(stale.id);
       }
+      await this.agencies.update(agencyId as UUID, {
+        entryStepId: agency.entryStepRef ? (this.requiredMapping(stepIds, agency.entryStepRef, 'agency entry step') as UUID) : null,
+      });
       if (agency.versions.length && this.agencyVersions) {
         const existingVersions = await this.agencyVersions.findVersionsByAgency(agencyId as UUID);
         for (const version of agency.versions) {
@@ -410,26 +408,6 @@ export class ApplyProjectSnapshotUseCase {
           authorName: item.authorName ?? null,
           body: item.body,
           evidence: item.evidence as never,
-        }),
-      );
-      await this.refs.registerMapping({ projectId, entityType: 'tool', harnessRef: item.ref, localId: saved.id, remoteRef: item.ref });
-    }
-    for (const item of snapshot.browserSessions) {
-      const existingId = await this.refs.resolveMappedLocalId(projectId, item.ref);
-      const existing = existingId ? await this.browserSessions.findOne({ where: { id: existingId, projectId } }) : null;
-      const saved = await this.browserSessions.save(
-        this.browserSessions.create({
-          ...(existing ?? {}),
-          name: item.name,
-          cliSessionName: existing?.cliSessionName ?? `project-${projectId}-${crypto.randomUUID()}`,
-          scope: 'project',
-          projectId,
-          target: 'local',
-          headless: item.headless,
-          defaultForScope: item.defaultForProject,
-          status: 'created',
-          refreshEnabled: false,
-          metadata: null,
         }),
       );
       await this.refs.registerMapping({ projectId, entityType: 'tool', harnessRef: item.ref, localId: saved.id, remoteRef: item.ref });
@@ -630,6 +608,7 @@ export class ApplyProjectSnapshotUseCase {
     }
     for (const agency of snapshot.harness.agencies) {
       const steps = new Set(agency.steps.map((step) => step.ref));
+      if (agency.entryStepRef && !steps.has(agency.entryStepRef)) throw new NotFoundException(`Snapshot agency entry ref is missing: ${agency.entryStepRef}`);
       for (const step of agency.steps) {
         if (step.agentRef && !agents.has(step.agentRef)) throw new NotFoundException(`Snapshot step agent ref is missing: ${step.agentRef}`);
         if (step.subAgencyRef && !agencies.has(step.subAgencyRef)) throw new NotFoundException(`Snapshot step sub-agency ref is missing: ${step.subAgencyRef}`);
@@ -639,6 +618,7 @@ export class ApplyProjectSnapshotUseCase {
         }
       }
     }
+    this.assertAcyclicSubAgencies(snapshot);
     for (const conversation of snapshot.conversations.items) {
       if (conversation.targetRef && !agents.has(conversation.targetRef) && !agencies.has(conversation.targetRef))
         throw new NotFoundException(`Snapshot conversation target ref is missing: ${conversation.targetRef}`);
@@ -667,6 +647,28 @@ export class ApplyProjectSnapshotUseCase {
         throw new NotFoundException(`Snapshot improvement target ref is missing: ${improvement.targetRef}`);
       }
     }
+  }
+
+  private assertAcyclicSubAgencies(snapshot: ProjectSnapshot): void {
+    const edges = new Map(
+      snapshot.harness.agencies.map((agency) => [
+        agency.ref,
+        agency.steps.flatMap((step) => (step.subAgencyRef ? [step.subAgencyRef] : [])),
+      ]),
+    );
+    const visiting = new Set<string>();
+    const visited = new Set<string>();
+
+    const visit = (agencyRef: string): void => {
+      if (visiting.has(agencyRef)) throw new BadRequestException('Snapshot sub-agency relationships contain a cycle');
+      if (visited.has(agencyRef)) return;
+      visiting.add(agencyRef);
+      for (const subAgencyRef of edges.get(agencyRef) ?? []) visit(subAgencyRef);
+      visiting.delete(agencyRef);
+      visited.add(agencyRef);
+    };
+
+    for (const agencyRef of edges.keys()) visit(agencyRef);
   }
 }
 

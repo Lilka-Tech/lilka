@@ -192,7 +192,10 @@ export namespace TaskDto {
     .object({
       executions: z.number(),
       tokensTotal: z.number(),
-      costUsdTotal: z.number(),
+      costUsdTotal: z.number().nullable(),
+      localExecutions: z.number(),
+      pricedExecutions: z.number(),
+      unpricedExecutions: z.number(),
       durationMsAvg: z.number().nullable(),
     })
     .strict();
@@ -277,6 +280,7 @@ export namespace TaskDto {
       tokensIn: z.number().nullable().optional(),
       tokensOut: z.number().nullable().optional(),
       costUsd: z.number().nullable().optional(),
+      costStatus: z.enum(['local', 'calculated', 'unavailable']).nullable().optional(),
       durationMs: z.number().nullable().optional(),
       createdAt: z.coerce.date(),
       updatedAt: z.coerce.date().optional(),

@@ -28,15 +28,7 @@ function run(command, args) {
 }
 
 async function buildElectron() {
-  await run('bun', [
-    'build',
-    '--target=node',
-    '--format=cjs',
-    '--external',
-    'electron',
-    `--outfile=${mainOutput}`,
-    resolve(clientRoot, 'electron/main.ts'),
-  ]);
+  await run('bun', ['build', '--target=node', '--format=cjs', '--external', 'electron', `--outfile=${mainOutput}`, resolve(clientRoot, 'electron/main.ts')]);
   await run('bun', [
     'build',
     '--target=node',

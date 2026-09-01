@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 import { describeCronExpression } from '@/client/lilka/features/improvements/describeCronExpression';
 import { useOptionalActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import { trpc } from '@/client/lilka/service';
@@ -12,13 +12,6 @@ export function useMemoryAutomationInfo() {
   const triggersQuery = trpc.triggerRouter.queryTriggers.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 30_000 });
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
   const conversationsQuery = trpc.conversationRouter.queryConversations.useQuery({ projectId }, { enabled: Boolean(projectId), refetchInterval: 5_000 });
-  const retryMutation = trpc.memoryRouter.retryProjectExtraction.useMutation();
-  const retryPending = useCallback(async () => {
-    if (!projectId) return 0;
-    const result = await retryMutation.mutateAsync({ projectId });
-    await conversationsQuery.refetch();
-    return result.scheduledCount;
-  }, [conversationsQuery.refetch, projectId, retryMutation.mutateAsync]);
 
   return useMemo(() => {
     const agencies = agenciesQuery.data ?? [];
@@ -55,16 +48,13 @@ export function useMemoryAutomationInfo() {
       cronExpression,
       cronSummary,
       triggerActive: cronTrigger?.isActive ?? false,
-      automaticExtraction: true,
+      automaticExtraction: false,
       conversationCount: conversations.length,
       pendingCount,
       runningCount,
       failedCount: failed.length,
       latestExtraction: latest ?? null,
       latestError: failed[0]?.memoryExtractionError ?? null,
-      retryPending,
-      retrying: retryMutation.isPending,
-      retryError: retryMutation.error?.message ?? null,
     };
   }, [
     agenciesQuery.data,
@@ -79,8 +69,5 @@ export function useMemoryAutomationInfo() {
     triggersQuery.data,
     triggersQuery.isError,
     triggersQuery.isLoading,
-    retryMutation.error?.message,
-    retryMutation.isPending,
-    retryPending,
   ]);
 }

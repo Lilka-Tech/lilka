@@ -17,7 +17,6 @@ import { AppearanceIconsModule } from './appearance-icons/appearance-icons.modul
 import { AppearanceThemesModule } from './appearance-themes/appearance-themes.module';
 import { AppleIntelligenceModule } from './apple-intelligence/apple-intelligence.module';
 import { LilkaBootstrapOrchestrator } from './bootstrap/lilka-bootstrap.orchestrator';
-import { BrowseSessionsModule } from './browse-sessions/browse-sessions.module';
 import { CommandsModule } from './commands/commands.module';
 import { ConnectorsModule } from './connectors/connectors.module';
 import { ConversationTemplatesModule } from './conversation-templates/conversation-templates.module';
@@ -48,6 +47,7 @@ import { RecordingsModule } from './recordings/recordings.module';
 import { SchedulerModule } from './scheduler/scheduler.module';
 import { SkillsModule } from './skills/skills.module';
 import { StepsModule } from './steps/steps.module';
+import { SystemBehaviorsModule } from './system-behaviors/system-behaviors.module';
 import { TasksModule } from './tasks/tasks.module';
 import { TerminalModule } from './terminal/terminal.module';
 import { ToolCallPermissionsModule } from './tool-call-permissions/tool-call-permissions.module';
@@ -100,7 +100,6 @@ const DomainModules = [
   AgentsModule,
   AppearanceIconsModule,
   AppearanceThemesModule,
-  BrowseSessionsModule,
   CommandsModule,
   ConversationsModule,
   ConversationTemplatesModule,
@@ -126,6 +125,7 @@ const DomainModules = [
   SchedulerModule,
   SkillsModule,
   StepsModule,
+  SystemBehaviorsModule,
   TasksModule,
   TerminalModule,
   ToolCallPermissionsModule,

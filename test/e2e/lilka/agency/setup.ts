@@ -247,7 +247,7 @@ async function seedAgency(app: INestApplication, seed: SeedPayload): Promise<See
     outputFormat: 'md',
   });
 
-  // Create steps in order, then wire parentId and allowedNextStepIds
+  // The seed array is transient authoring input; persistence stores only graph routes.
   const createStep = app.get(CreateStepUseCase);
   const stepIds: Record<string, string> = {};
 
@@ -258,7 +258,6 @@ async function seedAgency(app: INestApplication, seed: SeedPayload): Promise<See
     const step = await createStep.execute({
       agencyId: agency.id,
       name: stepInput.name,
-      order: stepInput.order,
       agentId,
       subAgencyId,
       maxRetries: stepInput.maxRetries ?? 3,
@@ -274,8 +273,10 @@ async function seedAgency(app: INestApplication, seed: SeedPayload): Promise<See
       await stepRepo.update(stepIds[stepInput.name], { parentId: stepIds[stepInput.parentStepName] });
     }
 
-    if (stepInput.allowedNextStepNames?.length) {
-      const allowedNextStepIds = stepInput.allowedNextStepNames.map((name) => stepIds[name]).filter((id): id is string => !!id);
+    const stepIndex = seed.steps.indexOf(stepInput);
+    const nextNames = stepInput.allowedNextStepNames ?? (stepIndex < seed.steps.length - 1 ? [seed.steps[stepIndex + 1].name] : []);
+    if (nextNames.length) {
+      const allowedNextStepIds = nextNames.map((name) => stepIds[name]).filter((id): id is string => !!id);
       if (allowedNextStepIds.length) {
         await stepRepo.update(stepIds[stepInput.name], { allowedNextStepIds });
       }
@@ -291,7 +292,6 @@ async function seedAgency(app: INestApplication, seed: SeedPayload): Promise<See
         const childStep = await createStep.execute({
           agencyId: agency.id,
           name: child.name,
-          order: child.order,
           agentId: childAgentId,
           subAgencyId: undefined,
           maxRetries: 3,

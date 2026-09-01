@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { Injectable, NotFoundException, OnModuleDestroy, Optional } from '@nestjs/common';
-import { ModuleRef } from '@nestjs/core';
+import { Injectable, NotFoundException, type OnModuleDestroy, Optional } from '@nestjs/common';
+import type { ModuleRef } from '@nestjs/core';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
@@ -39,6 +39,7 @@ type WarmSessionEntry = {
   discovery: AcpDiscoveryResult;
   lastHeartbeatAt: number;
   warmPromise: Promise<AcpWarmSessionSnapshot> | null;
+  releaseRequested: boolean;
   error?: string;
 };
 
@@ -99,6 +100,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
       discovery: { ok: false, configOptions: [], modes: null },
       lastHeartbeatAt: Date.now(),
       warmPromise: null,
+      releaseRequested: false,
     };
     this.sessions.set(warmSessionId, entry);
     this.keyIndex.set(key, warmSessionId);
@@ -124,6 +126,11 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     const entry = this.sessions.get(warmSessionId);
     if (!entry) return;
     if (entry.status === 'busy' && entry.connection) {
+      if (entry.releaseRequested) {
+        entry.status = 'ready';
+        void this.release(warmSessionId);
+        return;
+      }
       entry.status = 'ready';
       entry.lastHeartbeatAt = Date.now();
     }
@@ -146,6 +153,15 @@ export class AcpWarmSessionService implements OnModuleDestroy {
   async release(warmSessionId: UUID): Promise<void> {
     const entry = this.sessions.get(warmSessionId);
     if (!entry) return;
+
+    // The renderer can release a prewarmed session while its connection is
+    // already serving a prompt. Defer process termination until the borrower
+    // returns it, otherwise the active turn fails mid-stream.
+    if (entry.status === 'busy') {
+      entry.releaseRequested = true;
+      this.logger.info(`Deferring release of busy ACP warm session warmSessionId="${warmSessionId}"`);
+      return;
+    }
 
     this.sessions.delete(warmSessionId);
     if (this.keyIndex.get(entry.key) === warmSessionId) {

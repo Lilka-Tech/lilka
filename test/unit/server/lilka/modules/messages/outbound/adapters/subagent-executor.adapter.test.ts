@@ -110,7 +110,7 @@ describe('SubagentExecutorAdapter', () => {
   });
 
   describe('buildSystemPrompt', () => {
-    it('includes attached skill instructions without duplicating native tool and MCP definitions', async () => {
+    it('keeps directly attached skill instructions out of the delegated agent system prompt', async () => {
       const mockBindingResolverWithCapabilities = {
         resolve: async () => ({
           skills: [
@@ -151,10 +151,8 @@ describe('SubagentExecutorAdapter', () => {
       );
 
       expect(systemPrompt).toContain('You are a delegated agent.');
-      expect(systemPrompt).toContain('Skills disponíveis neste agente:');
-      expect(systemPrompt).toContain('## Research');
-      expect(systemPrompt).toContain('# Research procedure\nUse primary sources.');
-      expect(systemPrompt).not.toContain('DO NOT INJECT SUBAGENT SUPPORT FILE');
+      expect(systemPrompt).not.toContain('Skills disponíveis neste agente:');
+      expect(systemPrompt).not.toContain('# Research procedure\nUse primary sources.');
       expect(systemPrompt).not.toContain('Ferramentas operacionais disponíveis:');
       expect(systemPrompt).not.toContain('### file_read');
       expect(systemPrompt).not.toContain('Servidores MCP disponíveis:');

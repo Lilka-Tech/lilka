@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type Ajv from 'ajv';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { summarizeToolArgs } from '@/server/shared/helpers/log-redaction.helper';
 import { lazyModule } from '@/server/shared/helpers/lazy-module.helper';
+import { summarizeToolArgs } from '@/server/shared/helpers/log-redaction.helper';
 import type { AttachedSkillMetadata, SubagentDiscoveryContext } from '@/server/shared/types/message-generation.type';
 import { SUBAGENT_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
 import { McpToolClientContract, type McpToolDescriptor } from '../contracts/mcp-tool-client.contract';
@@ -253,7 +253,8 @@ export class ToolDiscoveryService {
     const cacheKey = JSON.stringify(schema);
     let validate = this.validatorCache.get(cacheKey);
     if (!validate) {
-      const ajv = this.ajv ?? (this.ajv = new (await loadAjv())({ allErrors: true, strict: false, validateFormats: false }));
+      if (!this.ajv) this.ajv = new (await loadAjv())({ allErrors: true, strict: false, validateFormats: false });
+      const ajv = this.ajv;
       validate = ajv.compile(schema);
       this.validatorCache.set(cacheKey, validate);
     }

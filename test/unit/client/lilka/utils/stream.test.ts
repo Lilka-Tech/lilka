@@ -213,10 +213,11 @@ describe('stream utility', () => {
     handlers?.onData({ type: 'tool-error', toolName: 'read', error: 'failed' });
     handlers?.onData({ type: 'tool-output-error', toolName: 'read', errorText: 'nope' });
     handlers?.onData({ type: 'tool-output-denied', toolName: 'read' });
+    handlers?.onData({ type: 'context-compaction-started', activityId: 'compact-1', scope: 'preflight', iteration: 1 });
     handlers?.onComplete();
 
     await expectSettled(controller.promise);
-    expect(onStreamEvent).toHaveBeenCalledTimes(5);
+    expect(onStreamEvent).toHaveBeenCalledTimes(6);
   });
 });
 
@@ -278,5 +279,27 @@ describe('common stream event state machine', () => {
 
     expect(state.isReasoning).toBe(true);
     expect(state.currentReasoningPart?.text).toBe('thinking');
+  });
+
+  it('updates one context-compaction activity from running to completed', () => {
+    const state = createStreamUiState();
+
+    reduceStreamEventState(state, { type: 'context-compaction-started', activityId: 'compact-1', scope: 'preflight', iteration: 1 });
+    reduceStreamEventState(state, {
+      type: 'context-compaction-completed',
+      activityId: 'compact-1',
+      scope: 'preflight',
+      iteration: 1,
+      estimatedInputTokens: 800,
+      safeInputTokens: 1_000,
+      summary: 'Resumo seguro',
+      fallbackUsed: false,
+    });
+
+    expect(state.parts).toHaveLength(1);
+    expect(state.parts[0]).toMatchObject({
+      type: 'activity',
+      activity: { id: 'compact-1', status: 'done', estimatedInputTokens: 800, summary: 'Resumo seguro', fallbackUsed: false },
+    });
   });
 });

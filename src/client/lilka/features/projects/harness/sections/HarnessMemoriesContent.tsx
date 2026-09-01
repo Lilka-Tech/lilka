@@ -107,30 +107,34 @@ export function HarnessMemoriesContent() {
 
   return (
     <>
-      {(isDirty || isSyncing || phase === 'pushing' || phase === 'pulling') && <div style={{ ...harnessSyncBarStyle, borderColor: `color-mix(in oklab, ${syncVisual.color} 30%, var(--lk-border))` }}>
-        <div style={{ ...syncIconStyle, background: syncVisual.bgColor }}>
-          <Icon name="Refresh" size="sm" style={{ color: syncVisual.color }} />
+      {(isDirty || isSyncing || phase === 'pushing' || phase === 'pulling') && (
+        <div style={{ ...harnessSyncBarStyle, borderColor: `color-mix(in oklab, ${syncVisual.color} 30%, var(--lk-border))` }}>
+          <div style={{ ...syncIconStyle, background: syncVisual.bgColor }}>
+            <Icon name="Refresh" size="sm" style={{ color: syncVisual.color }} />
+          </div>
+          <div style={statusBarContentStyle}>
+            <span style={{ ...syncLabelStyle, color: syncVisual.color }}>{syncVisual.label}</span>
+            <span style={syncDetailStyle}>{syncVisual.detail}</span>
+          </div>
+          {showSyncButton && (
+            <Button variant="ghost" size="sm" onClick={() => projectSyncOrchestrator.schedulePush(projectId)} aria-label="Sincronizar memórias agora">
+              Sincronizar agora
+            </Button>
+          )}
         </div>
-        <div style={statusBarContentStyle}>
-          <span style={{ ...syncLabelStyle, color: syncVisual.color }}>{syncVisual.label}</span>
-          <span style={syncDetailStyle}>{syncVisual.detail}</span>
-        </div>
-        {showSyncButton && (
-          <Button variant="ghost" size="sm" onClick={() => projectSyncOrchestrator.schedulePush(projectId)} aria-label="Sincronizar memórias agora">
-            Sincronizar agora
-          </Button>
-        )}
-      </div>}
+      )}
 
-      {!contentVisual.isEmpty && <div style={{ ...harnessSyncBarStyle, borderColor: `color-mix(in oklab, ${contentVisual.color} 30%, var(--lk-border))` }}>
-        <div style={{ ...syncIconStyle, background: contentVisual.bgColor }}>
-          <Icon name="DB" size="sm" style={{ color: contentVisual.color }} />
+      {!contentVisual.isEmpty && (
+        <div style={{ ...harnessSyncBarStyle, borderColor: `color-mix(in oklab, ${contentVisual.color} 30%, var(--lk-border))` }}>
+          <div style={{ ...syncIconStyle, background: contentVisual.bgColor }}>
+            <Icon name="DB" size="sm" style={{ color: contentVisual.color }} />
+          </div>
+          <div style={statusBarContentStyle}>
+            <span style={{ ...syncLabelStyle, color: contentVisual.color }}>{contentVisual.label}</span>
+            <span style={syncDetailStyle}>{contentVisual.detail}</span>
+          </div>
         </div>
-        <div style={statusBarContentStyle}>
-          <span style={{ ...syncLabelStyle, color: contentVisual.color }}>{contentVisual.label}</span>
-          <span style={syncDetailStyle}>{contentVisual.detail}</span>
-        </div>
-      </div>}
+      )}
 
       {contentVisual.isEmpty && projectId && (
         <EmptyState

@@ -168,9 +168,7 @@ const report = {
         outputBytes: Buffer.byteLength(firstUse.output),
         outputPreview: firstUse.output.slice(0, 500),
         afterEstimatedResidentMiB: afterFirstUse?.estimatedResidentMiB ?? null,
-        deltaEstimatedResidentMiB: afterFirstUse
-          ? Number((afterFirstUse.estimatedResidentMiB - beforeFirstUse.estimatedResidentMiB).toFixed(1))
-          : null,
+        deltaEstimatedResidentMiB: afterFirstUse ? Number((afterFirstUse.estimatedResidentMiB - beforeFirstUse.estimatedResidentMiB).toFixed(1)) : null,
         components: afterFirstUse?.components ?? [],
       }
     : null,

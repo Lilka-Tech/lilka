@@ -4,6 +4,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
 import { AgentCapabilityResolverService } from '@/server/lilka/messages/domain/services/agent-capability-resolver.service';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
+import { AgencyGraphTopologyService } from '@/server/lilka/steps/domain/services/agency-graph-topology.service';
 import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
 import type { AgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
 import { isTerminalStepKind } from '@/server/shared/constants/step-kind.constants';
@@ -75,6 +76,7 @@ export class ExecuteTaskUseCase {
     @Optional() readonly _agentCapabilityResolver?: AgentCapabilityResolverService,
     @Optional() private readonly executionTraces?: ExecutionTraceService,
     @Optional() private readonly taskTerminal?: TaskTerminalService,
+    @Optional() private readonly graphTopology?: AgencyGraphTopologyService,
   ) {}
 
   async execute(taskId: string): Promise<void> {
@@ -106,7 +108,7 @@ export class ExecuteTaskUseCase {
     this.liveEvents.publishTask(task);
     const stopLeaseHeartbeat = this.startLeaseHeartbeat(task.id, runnerId, abortController);
     const startedAt = Date.now();
-    const usage = { tokensIn: 0, tokensOut: 0, costUsd: null as number | null };
+    const usage = { tokensIn: 0, tokensOut: 0, costUsd: null as number | null, costStatus: undefined as 'local' | 'calculated' | 'unavailable' | undefined };
     let worktreeInfo: WorktreeExecutionInfo | null = null;
     let executionResult: { text: string; terminalStatus?: TaskStatus; terminalOutcome?: TaskTerminalOutcome } | null = null;
     let terminalStatus: TaskStatus = TaskStatus.COMPLETED;
@@ -191,6 +193,7 @@ export class ExecuteTaskUseCase {
         tokensIn: usage.tokensIn || null,
         tokensOut: usage.tokensOut || null,
         costUsd: usage.costUsd,
+        costStatus: usage.costStatus,
         durationMs: Date.now() - startedAt,
       });
 
@@ -362,7 +365,7 @@ export class ExecuteTaskUseCase {
 
   private async runExecution(
     task: TaskEntity,
-    usage: { tokensIn: number; tokensOut: number; costUsd: number | null },
+    usage: { tokensIn: number; tokensOut: number; costUsd: number | null; costStatus?: 'local' | 'calculated' | 'unavailable' },
     abortSignal: AbortSignal,
     worktreeInfo?: WorktreeExecutionInfo | null,
     executionAttemptId?: string,
@@ -400,24 +403,22 @@ export class ExecuteTaskUseCase {
     };
 
     const steps = this.stepPrep.prepareExecutableSteps(agency.steps ?? []);
-    let allRootSteps = steps.filter((step) => !step.parentId).sort((left, right) => left.order - right.order);
+    const allRootSteps = steps.filter((step) => !step.parentId).sort((left, right) => left.id.localeCompare(right.id));
     const finalStepId = this.agencyFinalStepService.resolveFinalStepId(allRootSteps);
     const failStepId = this.agencyFinalStepService.resolveFailStepId(allRootSteps);
-
-    if (executionTask.startStepId) {
-      const startIndex = allRootSteps.findIndex((s) => s.id === executionTask.startStepId);
-      if (startIndex > 0) {
-        allRootSteps = allRootSteps.slice(startIndex);
-      }
-    }
+    this.graphTopology?.validate(agency);
+    const entryStepId = executionTask.startStepId ?? agency.entryStepId;
+    if (!entryStepId) throw new Error(`Agency "${agency.name}" has no explicit entryStepId.`);
+    const requestedStartIndex = allRootSteps.findIndex((step) => step.id === entryStepId && !isTerminalStepKind(step.stepKind) && this.stepPrep.isExecutableStep(step));
+    if (requestedStartIndex < 0) throw new Error(`Agency entry step ${entryStepId} is not an executable root step.`);
 
     this.logger.info(
       `Agency execution prepared: ${JSON.stringify({
         taskId: executionTask.id,
         agencyId: agency.id,
         rootStepCount: allRootSteps.length,
-        rootSteps: allRootSteps.map((step) => ({ id: step.id, name: step.name, order: step.order, stepKind: step.stepKind ?? 'normal' })),
-        startStepId: executionTask.startStepId ?? null,
+        rootSteps: allRootSteps.map((step) => ({ id: step.id, name: step.name, stepKind: step.stepKind ?? 'normal' })),
+        entryStepId,
         finalStepId,
         failStepId,
       })}`,
@@ -429,7 +430,10 @@ export class ExecuteTaskUseCase {
 
     await this.persistVersionSnapshot(executionTask.id, agency.id, this.stepPrep.flattenSteps(allRootSteps));
 
-    const checkpoint = resolveExecutionCheckpoint(allRootSteps, stepExecutions, executionTask.input ?? '', this.stepPrep);
+    const checkpoint = resolveExecutionCheckpoint(allRootSteps, stepExecutions, executionTask.input ?? '', {
+      entryStepId,
+      resumeStepId: executionTask.stepId,
+    });
 
     const runtime: ExecutionRuntime = {
       task: executionTask,
@@ -508,7 +512,7 @@ export class ExecuteTaskUseCase {
 
   private async runAgentExecution(
     task: TaskEntity,
-    usage: { tokensIn: number; tokensOut: number; costUsd: number | null },
+    usage: { tokensIn: number; tokensOut: number; costUsd: number | null; costStatus?: 'local' | 'calculated' | 'unavailable' },
     abortSignal: AbortSignal,
   ): Promise<string> {
     if (!task.agentId) throw new Error(`Agent task ${task.id} has no agentId`);
@@ -644,7 +648,7 @@ export class ExecuteTaskUseCase {
       executionAttemptId: string;
       executionOutput: string;
       terminalStatus: TaskStatus;
-      usage: { tokensIn: number; tokensOut: number; costUsd: number | null };
+      usage: { tokensIn: number; tokensOut: number; costUsd: number | null; costStatus?: 'local' | 'calculated' | 'unavailable' };
     },
   ): Promise<{ outputSuffix: string; agentFinalReport: string; worktreeHeadSha: string; worktreePersistedAt: Date; taskRevisionId: string | null }> {
     const worktreePersistedAt = new Date();

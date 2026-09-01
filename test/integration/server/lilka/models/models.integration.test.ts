@@ -93,7 +93,7 @@ describe('Models module integration', () => {
     // (100000 / 1000000) * 10 = 1
     // (50000 / 1000000) * 20 = 1
     // 1 + 1 = 2
-    expect(cost).toBe(2);
+    expect(cost).toEqual({ status: 'calculated', amountUsd: 2 });
   });
 
   it('deletes a model', async () => {

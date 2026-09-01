@@ -1,22 +1,29 @@
 import type { MessageEntity } from '../entities/message.entity';
 
-type StreamRecord = Record<string, unknown>;
-
 export function formatAssistantHistoryContent(message: MessageEntity): string {
-  const reasoning = extractReasoningText(message.streamParts).trim();
-  const output = extractOutputText(message).trim();
+  return extractOutputText(message).trim();
+}
 
-  if (!reasoning) return output;
-  if (!output) return ['[thinking anterior]', reasoning].join('\n');
-
-  return ['[thinking anterior]', reasoning, '[resposta anterior]', output].join('\n\n');
+export function formatAssistantHistoryReasoning(message: MessageEntity): string {
+  if (!Array.isArray(message.streamParts)) return '';
+  return message.streamParts
+    .flatMap((part) => {
+      if (!part || typeof part !== 'object' || (part.type !== 'reasoning-delta' && part.type !== 'reasoning')) return [];
+      const value = part as Record<string, unknown>;
+      const text = value.text ?? value.textDelta ?? value.delta;
+      return typeof text === 'string' ? [text] : [];
+    })
+    .join('')
+    .trim();
 }
 
 export function formatMessageForHistoryBudget(message: MessageEntity): string {
   const assistantContent = message.output ? formatAssistantHistoryContent(message) : '';
+  const assistantReasoning = message.output ? formatAssistantHistoryReasoning(message) : '';
   return [
     message.role,
     message.input,
+    assistantReasoning,
     assistantContent,
     !assistantContent && typeof message.content === 'string' ? message.content : '',
     !assistantContent && Array.isArray(message.content) ? JSON.stringify(message.content) : '',
@@ -30,23 +37,4 @@ function extractOutputText(message: MessageEntity): string {
   if (typeof message.output === 'string') return message.output;
   if (typeof message.content === 'string') return message.content;
   return '';
-}
-
-function extractReasoningText(streamParts: MessageEntity['streamParts']): string {
-  if (!Array.isArray(streamParts)) return '';
-
-  let text = '';
-  for (const raw of streamParts) {
-    if (!raw || typeof raw !== 'object') continue;
-    const part = raw as StreamRecord;
-    if (part.type !== 'reasoning-delta' && part.type !== 'reasoning') continue;
-    const delta = textValue(part.text) ?? textValue(part.textDelta) ?? textValue(part.delta);
-    if (delta) text += delta;
-  }
-
-  return text;
-}
-
-function textValue(value: unknown): string | undefined {
-  return typeof value === 'string' ? value : undefined;
 }

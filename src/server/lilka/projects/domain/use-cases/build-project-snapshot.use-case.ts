@@ -5,7 +5,6 @@ import { Repository } from 'typeorm';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
 import { AgencyVersionRepository } from '@/server/lilka/agency-versions/domain/repositories/agency-version.repository';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
-import { BrowseSessionEntity } from '@/server/lilka/browse-sessions/domain/entities/browse-session.entity';
 import { CommandRepository } from '@/server/lilka/commands/domain/repositories/command.repository';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
@@ -13,8 +12,8 @@ import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/en
 import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repository';
 import { MemoryRepository } from '@/server/lilka/memories/domain/repositories/memory.repository';
 import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
-import { ProvidersRepository } from '@/server/lilka/providers/domain/repositories/providers.repository';
 import { NativePluginService } from '@/server/lilka/plugins/domain/services/native-plugin.service';
+import { ProvidersRepository } from '@/server/lilka/providers/domain/repositories/providers.repository';
 import { RecordingEntity } from '@/server/lilka/recordings/domain/entities/recording.entity';
 import { SkillRepository } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
@@ -56,7 +55,6 @@ export class BuildProjectSnapshotUseCase {
     @InjectRepository(TaskEntity) private readonly tasks: Repository<TaskEntity>,
     @InjectRepository(TaskCommentEntity) private readonly comments: Repository<TaskCommentEntity>,
     @InjectRepository(ExecutionTraceEntity) private readonly traces: Repository<ExecutionTraceEntity>,
-    @InjectRepository(BrowseSessionEntity) private readonly browserSessions: Repository<BrowseSessionEntity>,
     @InjectRepository(RecordingEntity) private readonly recordings: Repository<RecordingEntity>,
     @InjectRepository(TriggerEntity) private readonly triggers: Repository<TriggerEntity>,
     @InjectRepository(ImprovementProposalEntity) private readonly improvements: Repository<ImprovementProposalEntity>,
@@ -156,6 +154,7 @@ export class BuildProjectSnapshotUseCase {
           description: detailed.description,
           emoji: detailed.emoji ?? null,
           outputFormat: detailed.outputFormat,
+          entryStepRef: detailed.entryStepId ? (stepRefs.get(detailed.entryStepId) ?? null) : null,
           versions: versions.map((version) => ({
             version: version.version,
             snapshotJson: sanitizeObject(version.snapshotJson as Record<string, unknown>) ?? {},
@@ -165,7 +164,6 @@ export class BuildProjectSnapshotUseCase {
             ref: stepRefs.get(s.id) ?? buildHarnessRef('tool', s.id),
             name: s.name,
             description: s.description ?? null,
-            order: s.order,
             stepKind: s.stepKind,
             agentRef: s.agentId ? (agentRefs.get(s.agentId) ?? null) : null,
             subAgencyRef: s.subAgencyId ? (agencyRefs.get(s.subAgencyId) ?? null) : null,
@@ -244,6 +242,7 @@ export class BuildProjectSnapshotUseCase {
           ref: providerRefs.get(provider.id) ?? buildHarnessRef('provider', provider.id),
           name: provider.name,
           baseUrl: provider.baseUrl,
+          billingMode: provider.billingMode,
           authFields: (provider.authFields ?? []).map(({ target, name, prefix }) => ({ target, name, prefix: prefix ?? null })),
         })),
         models: models.map((model) => ({
@@ -258,6 +257,7 @@ export class BuildProjectSnapshotUseCase {
           remoteId: model.openRouterId ?? null,
           pricePerMTokensIn: model.pricePerMTokensIn ?? null,
           pricePerMTokensOut: model.pricePerMTokensOut ?? null,
+          pricePerMTokensCachedIn: model.pricePerMTokensCachedIn ?? null,
         })),
         agents: serializedAgents,
         agencies: serializedAgencies,
@@ -322,13 +322,6 @@ export class BuildProjectSnapshotUseCase {
           completedAt: t.completedAt?.toISOString() ?? null,
         })),
       },
-      browserSessions: (await this.browserSessions.find({ where: { projectId } })).map((s) => ({
-        ref: buildHarnessRef('tool', s.id),
-        name: s.name,
-        headless: s.headless,
-        defaultForProject: s.defaultForScope,
-        updatedAt: s.updatedAt.toISOString(),
-      })),
       recordings: (await this.recordings.find({ where: { projectId } })).map((r) => ({
         ref: buildHarnessRef('tool', r.id),
         name: r.name,

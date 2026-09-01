@@ -23,7 +23,7 @@ export class ExecutionModelCallEntity {
   stepVisitId?: string | null;
 
   @Column({ default: 'initial' })
-  phase!: 'initial' | 'protocol_nudge' | 'retry' | 'recovery';
+  phase!: 'initial' | 'protocol_nudge' | 'retry' | 'recovery' | 'compaction' | 'resume';
 
   @Column('integer', { default: 1 })
   backendAttempt!: number;

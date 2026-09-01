@@ -278,7 +278,13 @@ export class TaskRepositoryAdapter implements TaskRepository {
 
   async updateExecutionMetrics(
     id: string,
-    metrics: { tokensIn?: number | null; tokensOut?: number | null; costUsd?: number | null; durationMs?: number | null },
+    metrics: {
+      tokensIn?: number | null;
+      tokensOut?: number | null;
+      costUsd?: number | null;
+      costStatus?: TaskEntity['costStatus'];
+      durationMs?: number | null;
+    },
   ) {
     this.logger.debug(`input=${JSON.stringify({ id, metrics })}`);
     const clean: Record<string, unknown> = {};
@@ -317,7 +323,15 @@ export class TaskRepositoryAdapter implements TaskRepository {
     agentId: string,
     sinceDate: Date,
     userProfileId?: string,
-  ): Promise<{ executions: number; tokensTotal: number; costUsdTotal: number; durationMsAvg: number | null }> {
+  ): Promise<{
+    executions: number;
+    tokensTotal: number;
+    costUsdTotal: number | null;
+    localExecutions: number;
+    pricedExecutions: number;
+    unpricedExecutions: number;
+    durationMsAvg: number | null;
+  }> {
     this.logger.debug(`input=${JSON.stringify({ agentId, sinceDate, userProfileId })}`);
     let query = this.repo
       .createQueryBuilder('task')
@@ -331,17 +345,27 @@ export class TaskRepositoryAdapter implements TaskRepository {
 
     let tokensTotal = 0;
     let costUsdTotal = 0;
+    let localExecutions = 0;
+    let pricedExecutions = 0;
+    let unpricedExecutions = 0;
     const durations: number[] = [];
     for (const t of rows) {
       tokensTotal += (t.tokensIn ?? 0) + (t.tokensOut ?? 0);
-      costUsdTotal += t.costUsd ?? 0;
+      if (t.costStatus === 'local') localExecutions += 1;
+      else if (t.costStatus === 'calculated') {
+        pricedExecutions += 1;
+        costUsdTotal += t.costUsd ?? 0;
+      } else unpricedExecutions += 1;
       if (t.durationMs != null) durations.push(t.durationMs);
     }
     const durationMsAvg = durations.length > 0 ? Math.round(durations.reduce((a, b) => a + b, 0) / durations.length) : null;
     const result = {
       executions: rows.length,
       tokensTotal,
-      costUsdTotal,
+      costUsdTotal: unpricedExecutions > 0 ? null : costUsdTotal,
+      localExecutions,
+      pricedExecutions,
+      unpricedExecutions,
       durationMsAvg,
     };
     this.logger.debug('completed');

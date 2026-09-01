@@ -22,7 +22,12 @@ const EntrySchema = z.object({
   version: z.string().min(1),
   downloads: z.number().int().nonnegative().optional(),
 });
-const IndexSchema = z.object({ schemaVersion: z.literal(1), generatedAt: z.string().datetime(), commit: z.string().regex(/^[a-f0-9]{40}$/), entries: z.array(EntrySchema) });
+const IndexSchema = z.object({
+  schemaVersion: z.literal(1),
+  generatedAt: z.string().datetime(),
+  commit: z.string().regex(/^[a-f0-9]{40}$/),
+  entries: z.array(EntrySchema),
+});
 type Entry = z.infer<typeof EntrySchema>;
 
 @Injectable()
@@ -81,7 +86,13 @@ export class LilkaMarketplaceCatalogSourceAdapter implements SkillCatalogSourceC
       if (body.length > 2 * 1024 * 1024) throw new Error('catalog exceeds 2 MiB');
       const index = IndexSchema.parse(JSON.parse(body));
       const metadataVersion = await this.metadata.verifyCatalog(this.indexUrl, body, cached?.metadataVersion ?? 0);
-      const envelope = { etag: response.headers.get('etag') ?? undefined, sha256: createHash('sha256').update(body).digest('hex'), commit: index.commit, metadataVersion, entries: index.entries };
+      const envelope = {
+        etag: response.headers.get('etag') ?? undefined,
+        sha256: createHash('sha256').update(body).digest('hex'),
+        commit: index.commit,
+        metadataVersion,
+        entries: index.entries,
+      };
       if (cached && cached.commit === index.commit && cached.sha256 !== envelope.sha256) throw new Error('catalog content changed without a new commit');
       const temporary = `${this.cachePath}.${process.pid}.tmp`;
       await fs.promises.writeFile(temporary, JSON.stringify(envelope), { mode: 0o600 });
@@ -100,7 +111,15 @@ export class LilkaMarketplaceCatalogSourceAdapter implements SkillCatalogSourceC
   private async readCache(): Promise<{ etag?: string; sha256: string; commit: string; metadataVersion: number; entries: Entry[] } | null> {
     try {
       const value = JSON.parse(await fs.promises.readFile(this.cachePath, 'utf8'));
-      return z.object({ etag: z.string().optional(), sha256: z.string().length(64), commit: z.string().length(40), metadataVersion: z.number().int().nonnegative().default(0), entries: z.array(EntrySchema) }).parse(value);
+      return z
+        .object({
+          etag: z.string().optional(),
+          sha256: z.string().length(64),
+          commit: z.string().length(40),
+          metadataVersion: z.number().int().nonnegative().default(0),
+          entries: z.array(EntrySchema),
+        })
+        .parse(value);
     } catch {
       return null;
     }

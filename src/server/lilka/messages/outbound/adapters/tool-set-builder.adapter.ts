@@ -33,8 +33,8 @@ const CONVERSATION_MEMORY_TOOL_NAMES = [
 
 @Injectable()
 export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
-  private tool!: (typeof import('ai'))['tool'];
-  private jsonSchema!: (typeof import('ai'))['jsonSchema'];
+  private tool!: typeof import('ai')['tool'];
+  private jsonSchema!: typeof import('ai')['jsonSchema'];
 
   constructor(
     @InjectPinoLogger(ToolSetBuilderAdapter.name)
@@ -268,14 +268,14 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     if (progressiveNames.length > 0 || includeDiscoveryMcp) {
       Object.assign(
         tools,
-        await this.discoveryBuilder.build(progressiveNames, includeDiscoveryMcp ? permittedMcpNames : [], {
+        (await this.discoveryBuilder.build(progressiveNames, includeDiscoveryMcp ? permittedMcpNames : [], {
           abortSignal: options?.abortSignal,
           permittedSkillRefs: options?.skillRefs ?? [],
           attachedSkills: options?.attachedSkills,
           subagentDiscovery: options?.subagentDiscovery,
           toolExecutionMode,
           transformToolArgs: (name, args) => this.applyProjectOutputFilters(name, args, options),
-        }) as DomainToolSet,
+        })) as DomainToolSet,
       );
     }
 
@@ -320,11 +320,6 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                 }
                 if ((definition.name.includes('trigger') || definition.name.includes('sleep')) && options?.projectId && !args.projectId)
                   args.projectId = options.projectId;
-                if (definition.name.startsWith('browse_')) {
-                  if (options?.projectId && !args.projectId) args.projectId = options.projectId;
-                  if (options?.agentId && !args.agentId) args.agentId = options.agentId;
-                  if (options?.taskContext?.agencyId && !args.agencyId) args.agencyId = options.taskContext.agencyId;
-                }
                 if (definition.name === 'create_task' && options?.taskContext?.taskId && !args.spawnedByTaskId) {
                   args.spawnedByTaskId = options.taskContext.taskId;
                 }
@@ -357,11 +352,6 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                   }
                   if ((definition.name.includes('trigger') || definition.name.includes('sleep')) && options?.projectId && !args.projectId)
                     args.projectId = options.projectId;
-                  if (definition.name.startsWith('browse_')) {
-                    if (options?.projectId && !args.projectId) args.projectId = options.projectId;
-                    if (options?.agentId && !args.agentId) args.agentId = options.agentId;
-                    if (options?.taskContext?.agencyId && !args.agencyId) args.agencyId = options.taskContext.agencyId;
-                  }
                   if (definition.name === 'create_task' && options?.taskContext?.taskId && !args.spawnedByTaskId) {
                     args.spawnedByTaskId = options.taskContext.taskId;
                   }

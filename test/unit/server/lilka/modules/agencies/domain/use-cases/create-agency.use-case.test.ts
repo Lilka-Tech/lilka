@@ -11,6 +11,8 @@ describe('CreateAgencyUseCase', () => {
     let versionedAgency: any;
 
     const repo = {
+      findAll: async () => [],
+      findByProjectId: async () => [],
       create: async (data: any) => {
         savedData = data;
         return { ...data, id: agencyId };
@@ -40,5 +42,15 @@ describe('CreateAgencyUseCase', () => {
     expect(savedData.name).toBe('Test');
     expect(versionedAgency.id).toBe(agencyId);
     expect(result.id).toBe(agencyId);
+  });
+
+  it('rejects a duplicate name in the same project', async () => {
+    const projectId = '00000000-0000-0000-0000-000000000201' as UUID;
+    const repo = {
+      findByProjectId: async () => [{ id: agencyId, name: 'Delivery', projectId }],
+    } as any;
+    const useCase = new CreateAgencyUseCase(createPinoLoggerMock() as any, repo, {} as any, {} as any);
+
+    await expect(useCase.execute({ name: ' delivery ', description: 'desc', projectId })).rejects.toThrow(/already exists/i);
   });
 });

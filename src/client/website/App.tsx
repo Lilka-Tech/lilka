@@ -3,16 +3,22 @@ import officialWordmark from '@brand/logo-wordmark.jpeg';
 import {
   ArrowRight,
   Bot,
+  BrainCircuit,
   Check,
   Cloud,
+  Database,
   Download,
+  Eye,
+  FileText,
   GitBranch,
   Layers3,
   LockKeyhole,
   Mail,
+  Plug,
   RefreshCw,
   ScanSearch,
   ShieldCheck,
+  TerminalSquare,
   Workflow,
   Wrench,
 } from 'lucide-react';
@@ -40,6 +46,7 @@ export function App() {
         <DemoTour />
         <ProductOverview />
         <Agents />
+        <AgentInputs />
         <Agencies />
         <Cowork />
         <Harness />
@@ -285,6 +292,95 @@ function Capability({ icon, title, text }: { icon: ReactNode; title: string; tex
         <p>{text}</p>
       </div>
     </article>
+  );
+}
+
+const agentInputs = [
+  {
+    icon: <FileText size={17} />,
+    label: 'Instructions',
+    value: 'The role, rules and boundaries that define how the agent should behave.',
+    meta: 'Readable · editable',
+  },
+  {
+    icon: <Wrench size={17} />,
+    label: 'Tools',
+    value: 'The exact actions it can call—from reading a file to running a command.',
+    meta: 'Granted explicitly',
+  },
+  {
+    icon: <BrainCircuit size={17} />,
+    label: 'Skills',
+    value: 'Reusable operating knowledge that tells the agent how to perform specialized work.',
+    meta: 'Inspectable source',
+  },
+  {
+    icon: <Plug size={17} />,
+    label: 'MCPs',
+    value: 'Connections that expose external services and their available tools.',
+    meta: 'Connection visible',
+  },
+  {
+    icon: <Database size={17} />,
+    label: 'Memory',
+    value: 'The relevant user, project and team context selected for this execution.',
+    meta: 'Scoped · reviewable',
+  },
+  {
+    icon: <TerminalSquare size={17} />,
+    label: 'Workspace',
+    value: 'The project files, runtime and permissions that bound where work can happen.',
+    meta: 'Project boundary',
+  },
+];
+
+function AgentInputs() {
+  return (
+    <section id="inside" className="section inputs-section">
+      <div className="page-width inputs-layout">
+        <div className="inputs-copy">
+          <p className="eyebrow">Nothing up the sleeve</p>
+          <h2>See what the agent sees.</h2>
+          <p>
+            AI agents should not feel like a sealed box. Lilka brings the execution context into the interface, so you can understand what shaped an answer
+            before you trust it.
+          </p>
+          <div className="visibility-note">
+            <Eye size={18} />
+            <span>
+              <strong>No “magic” system layer.</strong>
+              Inspect the contract, capabilities and context as one coherent system.
+            </span>
+          </div>
+        </div>
+        <section className="agent-receipt" aria-label="The six kinds of context an agent receives">
+          <div className="receipt-header">
+            <h3>Agent execution context</h3>
+            <span className="receipt-status">
+              <i /> Ready to inspect
+            </span>
+          </div>
+          <div className="receipt-grid">
+            {agentInputs.map((input, index) => (
+              <article className="receipt-item" key={input.label}>
+                <div className="receipt-index">0{index + 1}</div>
+                <i className="receipt-icon">{input.icon}</i>
+                <div>
+                  <h3>{input.label}</h3>
+                  <p>{input.value}</p>
+                  <span>{input.meta}</span>
+                </div>
+              </article>
+            ))}
+          </div>
+          <div className="receipt-footer">
+            <span>MODEL + PROVIDER</span>
+            <span>PROJECT SCOPED</span>
+            <span>VISIBLE BEFORE RUN</span>
+          </div>
+        </section>
+      </div>
+    </section>
   );
 }
 

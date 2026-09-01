@@ -23,6 +23,7 @@ export class BulkUpdateCapabilitiesUseCase {
           outputModalities: update.outputModalities,
           pricePerMTokensIn: update.pricePerMTokensIn,
           pricePerMTokensOut: update.pricePerMTokensOut,
+          pricePerMTokensCachedIn: update.pricePerMTokensCachedIn,
         }),
       ),
     );

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { DataSource, type EntityManager, In, Repository } from 'typeorm';
+import { DataSource, type EntityManager, In, IsNull, Repository } from 'typeorm';
 import { ContextCheckpointEntity, type ContextCheckpointOwnerType } from '../entities/context-checkpoint.entity';
 import { ContextCheckpointPointerEntity } from '../entities/context-checkpoint-pointer.entity';
 import { ContextCheckpointSourceEntity } from '../entities/context-checkpoint-source.entity';
@@ -88,6 +88,10 @@ export class ContextCheckpointService {
 
   findByTrace(traceId: string): Promise<ContextCheckpointEntity[]> {
     return this.checkpoints.find({ where: { traceId }, order: { version: 'ASC', createdAt: 'ASC' } });
+  }
+
+  async linkResumeModelCall(checkpointId: string, modelCallId: string): Promise<void> {
+    await this.checkpoints.update({ id: checkpointId, resumeModelCallId: IsNull() }, { resumeModelCallId: modelCallId });
   }
 
   private ownerKey(ownerType: ContextCheckpointOwnerType, ownerId: string): string {

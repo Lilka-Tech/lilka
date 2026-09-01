@@ -1,6 +1,6 @@
 import { Entity, PrimaryColumn } from 'typeorm';
-import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
+import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { NullableJsonObjectSchema } from '@/server/shared/zod/zod.schema';
 
 @Entity()

@@ -84,11 +84,7 @@ export function toGitMarketplaceItems(entries: GitMarketplaceCatalogEntry[], loc
             ? local.installedSkillRefs.has(`marketplace:${entry.id}@${entry.version}`)
             : false,
     active:
-      entry.type === 'theme'
-        ? local.activeThemeMarketplaceId === entry.id
-        : entry.type === 'iconTheme'
-          ? local.activeIconMarketplaceId === entry.id
-          : false,
+      entry.type === 'theme' ? local.activeThemeMarketplaceId === entry.id : entry.type === 'iconTheme' ? local.activeIconMarketplaceId === entry.id : false,
     installable: true,
   }));
 }

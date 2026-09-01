@@ -79,4 +79,30 @@ describe('AcpWarmSessionService', () => {
     await service.release(first.warmSessionId);
     expect(closeConnection).toHaveBeenCalledTimes(1);
   });
+
+  it('defers release while a warm connection is serving a prompt', async () => {
+    const connection = createFakeConnection({ ok: true, configOptions: [], modes: null });
+    const closeConnection = mock(async () => {});
+    const agent = {
+      id: agentId,
+      acpProvider: { id: 'prov-1', name: 'OpenCode', command: 'opencode', args: [], envData: {} },
+      toolCallPermissions: [],
+    } as unknown as AgentEntity;
+    const service = new AcpWarmSessionService(
+      { openConnection: mock(async () => connection), closeConnection, toDiscoveryResult: (conn: AcpLiveConnection) => conn.discovery } as never,
+      { queryAgentById: mock(async () => agent) } as never,
+      { resolve: mock(async () => ({ skills: [] })) } as never,
+      { getOwnerSelection: mock(async () => null) } as never,
+      createPinoLoggerMock() as never,
+    );
+    const session = await service.ensure({ projectId, conversationId, agentId });
+
+    service.acquire(session.warmSessionId);
+    await service.release(session.warmSessionId);
+    expect(closeConnection).not.toHaveBeenCalled();
+
+    service.releaseAcquire(session.warmSessionId);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(closeConnection).toHaveBeenCalledTimes(1);
+  });
 });

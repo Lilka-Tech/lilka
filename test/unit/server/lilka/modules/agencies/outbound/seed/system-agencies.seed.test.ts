@@ -37,6 +37,7 @@ function createSystemSeed(options: { agencies?: any[]; triggers?: any[] } = {}) 
       create: async (input: any) => ({ id: crypto.randomUUID(), ...input }),
       update: async () => undefined,
     } as never,
+    { update: async () => undefined } as never,
     {
       execute: async () => [
         { id: 'memory-agent', name: 'Memory Manager', type: AgentType.SYSTEM },

@@ -74,11 +74,4 @@ export class EnvAdapter {
     return this.configService.getOrThrow<number>('LILKA_AI_HISTORY_CONTEXT_RESERVE_TOKENS');
   }
 
-  get browseSessionRefreshEnabled(): boolean {
-    return this.configService.getOrThrow<boolean>('LILKA_BROWSE_SESSION_REFRESH_ENABLED');
-  }
-
-  get browseSessionRefreshPollIntervalMs(): number {
-    return this.configService.getOrThrow<number>('LILKA_BROWSE_SESSION_REFRESH_POLL_INTERVAL_MS');
-  }
 }

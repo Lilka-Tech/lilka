@@ -16,10 +16,13 @@ export interface CloudRuntimeStep {
   tool?: { name: string; input: unknown };
   qualityGate?: { includes: string };
   maxAttempts?: number;
+  allowedNextStepIds?: string[];
+  stepKind?: 'normal' | 'quality_gate' | 'final' | 'fail';
 }
 export interface CloudRuntimeSnapshot {
   kind: 'agent' | 'agency';
   systemPrompt: string;
+  entryStepId?: string;
   steps: CloudRuntimeStep[];
 }
 export type CloudRuntimeEventSink = (type: string, payload: Record<string, unknown>) => Promise<void>;
@@ -37,7 +40,18 @@ export class CloudLilkaRuntime {
   ): Promise<{ output: string; trace: Array<Record<string, unknown>> }> {
     const trace: Array<Record<string, unknown>> = [];
     let context = JSON.stringify(input);
-    for (const step of snapshot.steps) {
+    const byId = new Map(snapshot.steps.map((step) => [step.id, step]));
+    const entryStepId = snapshot.kind === 'agent' ? snapshot.steps[0]?.id : snapshot.entryStepId;
+    if (!entryStepId || !byId.has(entryStepId)) throw new Error('Cloud agency requires a valid entryStepId');
+    const pending = [entryStepId];
+    const visits = new Map<string, number>();
+    while (pending.length > 0) {
+      const stepId = pending.shift();
+      const step = stepId ? byId.get(stepId) : undefined;
+      if (!step) throw new Error(`Cloud graph route references missing step: ${stepId ?? '[empty]'}`);
+      const visit = (visits.get(step.id) ?? 0) + 1;
+      visits.set(step.id, visit);
+      if (visit > 5) throw new Error(`Cloud graph loop protection: step ${step.id} exceeded 5 visits`);
       await emit('step.started', { stepId: step.id });
       if (step.tool && !this.tools.has(step.tool.name)) throw new Error(`runtime capability missing: ${step.tool.name}`);
       let output = '';
@@ -66,6 +80,7 @@ export class CloudLilkaRuntime {
       }
       context = output;
       await emit('step.completed', { stepId: step.id });
+      for (const targetId of [...(step.allowedNextStepIds ?? [])].sort()) pending.push(targetId);
     }
     return { output: context, trace };
   }

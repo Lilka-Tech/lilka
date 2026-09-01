@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { ProviderClassifier } from '@/server/lilka/providers/domain/services/provider-classifier.service';
+import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
 
 describe('ProviderClassifier', () => {
   describe('isLocal', () => {
@@ -7,10 +8,19 @@ describe('ProviderClassifier', () => {
     it('returns true for lmstudio', () => expect(ProviderClassifier.isLocal('lmstudio')).toBe(true));
     it('returns true for llamacpp', () => expect(ProviderClassifier.isLocal('llamacpp')).toBe(true));
     it('returns true for vllm', () => expect(ProviderClassifier.isLocal('vllm')).toBe(true));
+    it('returns true for Apple Intelligence', () => expect(ProviderClassifier.isLocal('apple-intelligence')).toBe(true));
     it('returns false for openai', () => expect(ProviderClassifier.isLocal('openai')).toBe(false));
     it('returns false for anthropic', () => expect(ProviderClassifier.isLocal('anthropic')).toBe(false));
     it('returns false for unknown string', () => expect(ProviderClassifier.isLocal('unknown')).toBe(false));
     it('returns false for empty string', () => expect(ProviderClassifier.isLocal('')).toBe(false));
+  });
+
+  describe('defaultBillingMode', () => {
+    it('classifies local, hosted, and custom providers', () => {
+      expect(ProviderClassifier.defaultBillingMode('lmstudio')).toBe(ProviderBillingMode.LOCAL);
+      expect(ProviderClassifier.defaultBillingMode('openai')).toBe(ProviderBillingMode.METERED);
+      expect(ProviderClassifier.defaultBillingMode('custom')).toBe(ProviderBillingMode.UNKNOWN);
+    });
   });
 
   describe('isUnauthenticated', () => {

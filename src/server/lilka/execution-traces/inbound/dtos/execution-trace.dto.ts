@@ -128,6 +128,11 @@ const ContextCheckpointSchema = z.object({
   traceId: z.string().nullable().optional(),
   contextSnapshotId: z.string().nullable().optional(),
   traceEventId: z.string().nullable().optional(),
+  modelCallId: z.string().nullable().optional(),
+  resumeModelCallId: z.string().nullable().optional(),
+  startedAt: z.coerce.date().nullable().optional(),
+  completedAt: z.coerce.date().nullable().optional(),
+  failedAt: z.coerce.date().nullable().optional(),
   failure: z.record(z.string(), z.unknown()).nullable().optional(),
   createdAt: z.coerce.date(),
 });

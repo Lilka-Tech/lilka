@@ -5,7 +5,6 @@ export type SharedAgencyStep = {
   name: string;
   description?: string | null;
   stepKind?: StepKind;
-  order: number;
   agent?: { id: string; name?: string | null } | null;
   subAgency?: { id: string; name?: string | null } | null;
   parentId?: string | null;
@@ -22,6 +21,7 @@ export type SharedAgency = {
   outputPath?: string | null;
   outputFormat?: string | null;
   parentAgencyId?: string | null;
+  entryStepId?: string | null;
   triggerFolder?: string | null;
   steps?: SharedAgencyStep[];
 };

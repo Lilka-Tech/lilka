@@ -9,7 +9,7 @@ export { CreateAgencySchema };
 
 export const UpdateAgencySchema = AgencyBaseSchema.omit({ id: true }).partial().extend({
   id: UuidSchema,
-});
+}).strict();
 
 export const QueryAgencyByIdSchema = z.object({
   id: UuidSchema,
@@ -47,7 +47,6 @@ export const AgencyStepSummarySchema = z
     allowedNextStepIds: z.array(z.string().uuid()).optional(),
     parentId: UuidSchema.nullable().optional(),
     name: z.string(),
-    order: z.number().optional(),
   })
   .passthrough();
 

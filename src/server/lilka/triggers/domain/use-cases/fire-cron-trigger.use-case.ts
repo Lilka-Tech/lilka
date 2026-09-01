@@ -1,6 +1,10 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
+import { SystemBehaviorService } from '@/server/lilka/system-behaviors/domain/services/system-behavior.service';
 import { QueryConversationByIdUseCase } from '@/server/lilka/conversations/domain/use-cases/query-conversation-by-id.use-case';
 import { CreateNotificationUseCase } from '@/server/lilka/notifications/domain/use-cases/create-notification.use-case';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
@@ -33,6 +37,8 @@ export class FireCronTriggerUseCase {
     private readonly moduleRef: ModuleRef,
     private readonly triggerScopePolicy: TriggerScopePolicyService,
     @Optional() private readonly createNotificationUseCase?: CreateNotificationUseCase,
+    @InjectRepository(AgencyEntity) private readonly agencies?: Repository<AgencyEntity>,
+    @Optional() private readonly systemBehaviors?: SystemBehaviorService,
   ) {}
 
   async handle(event: CronTickEvent): Promise<void> {
@@ -76,6 +82,16 @@ export class FireCronTriggerUseCase {
     }
 
     if (!trigger.agencyId) return;
+
+    const agency = await this.agencies?.findOne({ where: { id: trigger.agencyId as never } });
+    const behaviorKey = agency?.name === 'Memory Extraction' ? 'memory-extraction' : agency?.name === 'Self Improvement' ? 'self-improvement' : null;
+    if (behaviorKey && this.systemBehaviors) {
+      const behavior = await this.systemBehaviors.resolve(behaviorKey, trigger.projectId);
+      if (!behavior.enabled) {
+        this.logger.info({ triggerId: trigger.id, behaviorKey }, 'Skipping disabled system behavior');
+        return;
+      }
+    }
 
     const [task, taskErr] = await this.taskExecution.createAgencyTask(trigger.agencyId, input);
     if (taskErr) {

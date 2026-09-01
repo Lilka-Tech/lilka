@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import type { FinishReason, LanguageModelUsage, ProviderMetadata, ToolSet } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
@@ -28,7 +29,8 @@ import { SubagentExecutorContract } from '../../domain/contracts/subagent-execut
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import type { ResolvedAgentCapabilities } from '../../domain/services/agent-capability-resolver.service';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
-import { formatDirectSkillInstructions } from '../../domain/services/capability-context.formatter';
+import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context.formatter';
+import { type InstructionBlock, memoryInstructionBlocks, renderInstructionBlock, resolveSystemMessageMode } from '../../domain/services/instruction-context';
 import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
 
 type SubagentToolCallArgs = {
@@ -60,9 +62,10 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     depth: number;
     role?: 'team-leader' | 'worker';
     userSettings: UserSettingsEntity;
+    memoryContext?: MemoryContextBundle;
     abortSignal?: AbortSignal;
   }): AsyncGenerator<SubagentStreamEvent, SubagentGenerationResult, unknown> {
-    const { parentAgent, model, prompt, systemPrompt, depth, role = 'worker', userSettings } = params;
+    const { parentAgent, model, prompt, systemPrompt, depth, role = 'worker', userSettings, memoryContext } = params;
     const subagentId = randomUUID();
 
     if (depth >= SubagentExecutorAdapter.MAX_DEPTH) {
@@ -74,16 +77,24 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     this.logger.info(`Starting subagent ${subagentId} at depth ${depth}`);
     yield { type: 'subagent-start', subagentId, depth, role: systemPrompt };
 
-    const result = await this.startStream(model, systemPrompt, prompt, parentAgent, userSettings, depth, role, params.abortSignal);
+    const result = await this.startStream(model, systemPrompt, prompt, parentAgent, userSettings, depth, role, memoryContext, params.abortSignal);
     const generation = yield* this.processStream(result, subagentId, depth, parentAgent, model, userSettings, params.abortSignal);
 
     if (generation.usage && model) {
-      generation.usage.costUsd = LanguageModelUsageHelper.calculateCost({
+      const cost = LanguageModelUsageHelper.calculateCost({
+        billingMode: model.provider?.billingMode,
         inputTokens: generation.usage.inputTokens,
         outputTokens: generation.usage.outputTokens,
+        totalTokens: generation.usage.totalTokens,
+        promptTokens: generation.usage.promptTokens,
+        completionTokens: generation.usage.completionTokens,
+        cachedInputTokens: generation.usage.cachedInputTokens,
         pricePerMTokensIn: model.pricePerMTokensIn,
         pricePerMTokensOut: model.pricePerMTokensOut,
+        pricePerMTokensCachedIn: model.pricePerMTokensCachedIn,
       });
+      generation.usage.costStatus = cost.status;
+      generation.usage.costUsd = cost.amountUsd ?? undefined;
       generation.usage.contextWindow = model.contextWindow ?? undefined;
     }
 
@@ -99,9 +110,10 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     leaderSystemPrompt: string;
     depth: number;
     userSettings: UserSettingsEntity;
+    memoryContext?: MemoryContextBundle;
     abortSignal?: AbortSignal;
   }): AsyncGenerator<SubagentStreamEvent, SubagentGenerationResult, unknown> {
-    const { parentAgent, model, objective, suggestedTasks, leaderSystemPrompt, depth, userSettings, abortSignal } = params;
+    const { parentAgent, model, objective, suggestedTasks, leaderSystemPrompt, depth, userSettings, memoryContext, abortSignal } = params;
     const tasksFormatted = suggestedTasks.map((t, i) => `${i + 1}. ${t}`).join('\n');
     const prompt = `## Objective\n${objective}\n\n## Suggested Tasks\n${tasksFormatted}`;
 
@@ -113,6 +125,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       depth,
       role: 'team-leader',
       userSettings,
+      memoryContext,
       abortSignal,
     });
   }
@@ -124,6 +137,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     depth: number,
     role: 'team-leader' | 'worker',
     resolvedCapabilities: ResolvedAgentCapabilities,
+    memoryContext?: MemoryContextBundle,
     abortSignal?: AbortSignal,
   ): Promise<ToolSet> {
     return (await this.toolSetBuilder.buildToolSet(resolvedCapabilities.toolPermissions, {
@@ -133,7 +147,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       toolExecutionMode: parentAgent.toolExecutionMode ?? ToolExecutionMode.SYNC,
       skillRefs: this.getSkillRefs(resolvedCapabilities.skills),
       attachedSkills: this.getAttachedSkills(resolvedCapabilities.skills),
-      subagentDiscovery: this.buildSubagentDiscovery(parentAgent, model, userSettings, depth, abortSignal),
+      subagentDiscovery: this.buildSubagentDiscovery(parentAgent, model, userSettings, depth, memoryContext, abortSignal),
       currentDepth: depth,
       maxDepth: SubagentExecutorAdapter.MAX_DEPTH,
       subagentToolNames: [...SUBAGENT_TOOL_NAMES],
@@ -147,6 +161,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     model: ModelEntity,
     userSettings: UserSettingsEntity,
     depth: number,
+    memoryContext?: MemoryContextBundle,
     abortSignal?: AbortSignal,
   ): SubagentDiscoveryContext {
     return {
@@ -161,6 +176,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
                 systemPrompt: String(args.systemPrompt ?? ''),
                 depth: depth + 1,
                 userSettings,
+                memoryContext,
                 abortSignal,
               })
             : this.executeTeamStream({
@@ -171,6 +187,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
                 leaderSystemPrompt: String(args.leaderSystemPrompt ?? ''),
                 depth: depth + 1,
                 userSettings,
+                memoryContext,
                 abortSignal,
               });
         return drainSubagentStream(stream as AsyncGenerator<SubagentStreamEvent, SubagentGenerationResult, unknown>);
@@ -186,12 +203,28 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     userSettings: UserSettingsEntity,
     depth: number,
     role: 'team-leader' | 'worker',
+    memoryContext?: MemoryContextBundle,
     abortSignal?: AbortSignal,
   ) {
     const resolvedCapabilities = await this.agentCapabilityResolver.resolve(parentAgent.id);
-    const tools = await this.buildToolsForDepth(parentAgent, model, userSettings, depth, role, resolvedCapabilities, abortSignal);
+    const tools = await this.buildToolsForDepth(parentAgent, model, userSettings, depth, role, resolvedCapabilities, memoryContext, abortSignal);
 
     const { streamText } = await loadAiRuntime();
+    const systemInstructions = await this.buildSystemPrompt(systemPrompt, parentAgent);
+    const skillBlocks: InstructionBlock[] =
+      parentAgent.skillUseMode === AgentCapabilityMode.DIRECT
+        ? buildDirectSkillInstructionBlocks(resolvedCapabilities.skills).map((block) => ({ ...block, source: block.source as InstructionBlock['source'] }))
+        : [];
+    const instructionBlocks = [...skillBlocks, ...memoryInstructionBlocks(memoryContext)];
+    const instructionMessages = instructionBlocks.map((block) => ({ role: 'system' as const, content: renderInstructionBlock(block) }));
+    const mode = resolveSystemMessageMode(model.provider?.name);
+    const combinedInstructions = [systemInstructions, ...instructionBlocks.map(renderInstructionBlock)].filter(Boolean).join('\n\n');
+    const providerOptions: Record<string, Record<string, string | boolean | number>> = {};
+    if (parentAgent?.reasoningEffort != null && model.provider?.name !== ProviderName.APPLE_INTELLIGENCE) {
+      providerOptions.openai = { reasoningEffort: parentAgent.reasoningEffort };
+      providerOptions.anthropic = { reasoningEffort: parentAgent.reasoningEffort };
+    }
+    if (mode === 'provider-instructions') providerOptions.openai = { ...(providerOptions.openai ?? {}), instructions: combinedInstructions, store: false };
     return streamText({
       ...applyAiCallSettingsPolicy(model, {
         temperature: parentAgent?.temperature ?? userSettings?.defaultTemperature,
@@ -201,16 +234,9 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         abortSignal: this.buildAbortSignal(userSettings.defaultTimeout, abortSignal),
       }),
       model: await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model)),
-      ...(parentAgent?.reasoningEffort != null && model.provider?.name !== ProviderName.APPLE_INTELLIGENCE
-        ? {
-            providerOptions: {
-              openai: { reasoningEffort: parentAgent.reasoningEffort },
-              anthropic: { reasoningEffort: parentAgent.reasoningEffort },
-            },
-          }
-        : {}),
-      system: await this.buildSystemPrompt(systemPrompt, parentAgent, resolvedCapabilities),
-      messages: [{ role: 'user', content: prompt }],
+      ...(Object.keys(providerOptions).length ? { providerOptions } : {}),
+      ...(mode === 'provider-instructions' ? {} : { system: mode === 'single' ? combinedInstructions : systemInstructions }),
+      messages: [...(mode === 'multiple' ? instructionMessages : []), { role: 'user' as const, content: prompt }],
       tools,
     });
   }
@@ -228,7 +254,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
   }
 
   private async *processStream(
-    result: ReturnType<(typeof import('ai'))['streamText']>,
+    result: ReturnType<typeof import('ai')['streamText']>,
     subagentId: string,
     depth: number,
     parentAgent: AgentEntity,
@@ -374,13 +400,12 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     }));
   }
 
-  private async buildSystemPrompt(systemPrompt: string, parentAgent: AgentEntity, resolvedCapabilities: ResolvedAgentCapabilities): Promise<string> {
+  private async buildSystemPrompt(systemPrompt: string, parentAgent: AgentEntity): Promise<string> {
     const toolInstructions = parentAgent.toolUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.queryToolInstructions() : '';
 
     const discoverySkillInstructions =
       parentAgent.skillUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.querySkillInstructions() : '';
-    const skillInstructions =
-      parentAgent.skillUseMode === AgentCapabilityMode.DIRECT ? formatDirectSkillInstructions(resolvedCapabilities.skills) : discoverySkillInstructions;
+    const skillInstructions = parentAgent.skillUseMode === AgentCapabilityMode.DISCOVERY ? discoverySkillInstructions : '';
 
     const mcpInstructions = parentAgent.mcpUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.queryMcpInstructions() : '';
     return [systemPrompt, toolInstructions, skillInstructions, mcpInstructions].filter(Boolean).join('\n\n');

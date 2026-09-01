@@ -78,6 +78,7 @@ export class ModelsRepositoryAdapter implements ModelsRepository {
       contextWindow: data.contextWindow,
       pricePerMTokensIn: data.pricePerMTokensIn,
       pricePerMTokensOut: data.pricePerMTokensOut,
+      pricePerMTokensCachedIn: data.pricePerMTokensCachedIn,
       inputModalities: data.inputModalities,
       outputModalities: data.outputModalities,
       openRouterId: data.openRouterId,
@@ -116,6 +117,7 @@ export class ModelsRepositoryAdapter implements ModelsRepository {
       outputModalities: data.outputModalities,
       ...(data.pricePerMTokensIn != null ? { pricePerMTokensIn: data.pricePerMTokensIn } : {}),
       ...(data.pricePerMTokensOut != null ? { pricePerMTokensOut: data.pricePerMTokensOut } : {}),
+      ...(data.pricePerMTokensCachedIn != null ? { pricePerMTokensCachedIn: data.pricePerMTokensCachedIn } : {}),
     });
 
     this.logger.info(`Capabilities for model ${id} updated`);
@@ -140,6 +142,7 @@ export class ModelsRepositoryAdapter implements ModelsRepository {
               contextWindow: data.contextWindow,
               pricePerMTokensIn: data.pricePerMTokensIn,
               pricePerMTokensOut: data.pricePerMTokensOut,
+              pricePerMTokensCachedIn: data.pricePerMTokensCachedIn,
             }),
           );
         },
@@ -167,6 +170,15 @@ export class ModelsRepositoryAdapter implements ModelsRepository {
     this.logger.info(`Model with name ${name} ${result ? 'found' : 'not found'}`);
 
     return result;
+  }
+
+  async clearPricingByProvider(providerId: string): Promise<void> {
+    await this.repo
+      .createQueryBuilder()
+      .update(ModelEntity)
+      .set({ pricePerMTokensIn: null, pricePerMTokensOut: null, pricePerMTokensCachedIn: null })
+      .where('providerId = :providerId', { providerId })
+      .execute();
   }
 
   async syncAccountProviderModels(providerName: string, baseUrl: string, models: AccountModelSyncData[]): Promise<void> {

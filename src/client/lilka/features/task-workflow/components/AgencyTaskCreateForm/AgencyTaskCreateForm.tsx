@@ -9,7 +9,6 @@ import { type TaskLike, taskLabel, toShortId, upsertTaskCache } from '@/client/l
 import { useOptionalAgencyKanban } from '@/client/lilka/hooks/AgencyKanbanContext';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 import { trpc } from '@/client/lilka/service';
-import { estimateCost } from '@/client/lilka/utils/cost';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 
 type StartMode = 'auto' | 'manual' | 'dependency';
@@ -231,7 +230,6 @@ function AgencyTaskCreateFormContent({
   const isDock = isInlineDock || compact;
   const showHeaderMetrics = !isDock;
   const showPreviewCard = !isDock;
-  const showCostEstimate = !isDock;
 
   return (
     <div
@@ -616,32 +614,6 @@ function AgencyTaskCreateFormContent({
             flexWrap: 'wrap',
           }}
         >
-          {showCostEstimate && (
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                fontSize: 11.5,
-                color: 'var(--lk-fg-3)',
-                background: 'var(--lk-bg)',
-                padding: '4px 8px',
-                borderRadius: 6,
-                border: '1px solid var(--lk-border)',
-              }}
-            >
-              <Icon name="Dollar" size="sm" style={{ marginRight: 4, opacity: 0.7 }} />
-              Est. Max Cost:{' '}
-              <strong
-                style={{
-                  color: 'var(--lk-fg)',
-                  marginLeft: 4,
-                  fontWeight: 700,
-                }}
-              >
-                {estimateCost(input.length, 'gpt-4o')}
-              </strong>
-            </div>
-          )}
           <div
             style={{
               display: 'flex',
@@ -701,7 +673,7 @@ function AdvancedTaskOptions({
   setStartStepId: (value: string) => void;
   controlsDisabled: boolean;
   dependencyOptions: TaskLike[];
-  steps: Array<{ id: string; name: string; order: number }>;
+  steps: Array<{ id: string; name: string }>;
   agencyName: string;
   dependencyHelpId: string;
   targetStepHelpId: string;
@@ -768,7 +740,7 @@ function AdvancedTaskOptions({
                 <option value="">Tarefa concluída</option>
                 {steps.map((step) => (
                   <option key={step.id} value={step.id}>
-                    Etapa #{step.order} · {step.name}
+                    {step.name}
                   </option>
                 ))}
               </select>
@@ -789,10 +761,10 @@ function AdvancedTaskOptions({
             aria-describedby={initialStepHelpId}
             style={inputStyle}
           >
-            <option value="">Primeira coluna do fluxo</option>
+            <option value="">Entrada padrão da agência</option>
             {steps.map((step) => (
               <option key={step.id} value={step.id}>
-                Etapa #{step.order} · {step.name}
+                {step.name}
               </option>
             ))}
           </select>

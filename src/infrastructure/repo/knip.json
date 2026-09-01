@@ -23,10 +23,14 @@
     "src/server/lilka/scheduler/inbound/index.ts",
     "src/server/lilka/tools/outbound/tools/system/lsp/index.ts",
     "src/server/shared/enums/**/*.ts",
+    "src/client/lilka/electron/desktop-server.ts",
+    "src/client/lilka/features/projects/components/ProjectSyncConflictDialog.tsx",
+    "src/client/lilka/features/projects/harness/sections/HarnessOverviewContent.tsx",
+    "src/server/api/skill-catalog/outbound/helpers/skill-markdown.helper.ts",
     "test/e2e/**/fixtures/**"
   ],
   "ignoreMembers": ["VIDEO"],
-  "ignoreDependencies": ["autoprefixer", "postcss", "pino-pretty", "typescript-language-server"],
+  "ignoreDependencies": ["autoprefixer", "pino", "postcss", "pino-pretty", "typescript-language-server"],
   "ignoreBinaries": ["gh"],
   "ignoreExportsUsedInFile": true,
   "rules": {

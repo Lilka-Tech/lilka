@@ -45,7 +45,9 @@ export class GitRemoteToolsProvider {
         async execute({ remote = 'origin', branch, cwd }: { remote?: string; branch?: string; cwd?: string }, abortSignal?: AbortSignal) {
           return bashAdapter.runBashWithArgs(
             'git',
-            branch ? ['pull', gitValidator.sanitizeRemoteName(remote), gitValidator.sanitizeBranchName(branch)] : ['pull', gitValidator.sanitizeRemoteName(remote)],
+            branch
+              ? ['pull', gitValidator.sanitizeRemoteName(remote), gitValidator.sanitizeBranchName(branch)]
+              : ['pull', gitValidator.sanitizeRemoteName(remote)],
             undefined,
             abortSignal,
             cwd,

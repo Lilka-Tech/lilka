@@ -1,7 +1,7 @@
 import { realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { basename, dirname, resolve } from 'node:path';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { homedir } from 'node:os';
 import { readWorkspaceBundleRootsSync } from '@/server/shared/helpers/workspace-bundle.helper';
 @Injectable()
 export class WorkspaceCommandSafetyService {

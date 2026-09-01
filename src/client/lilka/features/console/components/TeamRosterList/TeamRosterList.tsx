@@ -51,7 +51,7 @@ const groupContainerStyle: CSSProperties = {
 };
 
 function sortSteps(steps: StepResponse[]): StepResponse[] {
-  return [...steps].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+  return [...steps].sort((a, b) => a.id.localeCompare(b.id));
 }
 
 function getStepKind(step: StepResponse, steps: StepResponse[]): 'agent' | 'subagency' | 'parallel' {

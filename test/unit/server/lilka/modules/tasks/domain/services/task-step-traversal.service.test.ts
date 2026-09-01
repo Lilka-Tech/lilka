@@ -150,7 +150,8 @@ const terminalFailStep: ExecutableAgencyStep = {
 } as any;
 
 const defaultSequenceSteps = [implementStep, qaStep, finalizeStep, terminalFinalStep, terminalFailStep];
-const defaultSequenceOptions = { finalStepId: 'final', failStepId: 'fail' };
+const defaultSequenceOptions = { finalStepId: 'final', failStepId: 'fail', initialStepId: 'implement' };
+const finalizeSequenceOptions = { ...defaultSequenceOptions, initialStepId: 'finalize' };
 
 describe('TaskStepTraversalService', () => {
   it('lets the terminal-capable work step finish without send_task', async () => {
@@ -159,7 +160,7 @@ describe('TaskStepTraversalService', () => {
     });
     const runtime = createRuntime([]);
 
-    const result = await service.executeStepSequence(runtime, [finalizeStep, terminalFinalStep, terminalFailStep], 'initial input', defaultSequenceOptions);
+    const result = await service.executeStepSequence(runtime, [finalizeStep, terminalFinalStep, terminalFailStep], 'initial input', finalizeSequenceOptions);
 
     expect(result.taskOutcome).toMatchObject({
       label: 'concluído',
@@ -189,7 +190,7 @@ describe('TaskStepTraversalService', () => {
     };
 
     await expect(
-      service.executeStepSequence(runtime, [finalizeStep, terminalFinalStep, terminalFailStep], 'initial input', defaultSequenceOptions),
+      service.executeStepSequence(runtime, [finalizeStep, terminalFinalStep, terminalFailStep], 'initial input', finalizeSequenceOptions),
     ).rejects.toThrow('stream failed after terminal tool result');
 
     expect(terminalCommits).toEqual([expect.objectContaining({ status: 'completed', summary: 'accepted terminal result' })]);
@@ -207,7 +208,10 @@ describe('TaskStepTraversalService', () => {
       'no-exit': [{ output: 'acknowledged', terminalOutcome: { status: 'completed', summary: 'done without a synthetic route' } }],
     });
 
-    const result = await service.executeStepSequence(createRuntime(), [noExitStep, terminalFinalStep, terminalFailStep], 'input', defaultSequenceOptions);
+    const result = await service.executeStepSequence(createRuntime(), [noExitStep, terminalFinalStep, terminalFailStep], 'input', {
+      ...defaultSequenceOptions,
+      initialStepId: 'no-exit',
+    });
 
     expect(result.taskOutcome).toMatchObject({ label: 'concluído', output: 'done without a synthetic route' });
     expect(calls[0]).toMatchObject({ terminalStep: true });
@@ -223,7 +227,7 @@ describe('TaskStepTraversalService', () => {
     );
     const runtime = createRuntime();
 
-    const result = await service.executeStepSequence(runtime, [finalizeStep, terminalFinalStep, terminalFailStep], 'input', defaultSequenceOptions);
+    const result = await service.executeStepSequence(runtime, [finalizeStep, terminalFinalStep, terminalFailStep], 'input', finalizeSequenceOptions);
 
     expect(result.taskOutcome).toMatchObject({ label: 'concluído', output: 'validated' });
     expect(calls).toHaveLength(2);
@@ -248,7 +252,7 @@ describe('TaskStepTraversalService', () => {
     });
     const runtime = createRuntime();
 
-    const result = await service.executeStepSequence(runtime, [loopStep, terminalFinalStep], 'input', { finalStepId: 'final' });
+    const result = await service.executeStepSequence(runtime, [loopStep, terminalFinalStep], 'input', { finalStepId: 'final', initialStepId: 'loop' });
 
     expect(result.output).toBe('[concluído] done');
     expect(calls).toHaveLength(4);
@@ -266,7 +270,7 @@ describe('TaskStepTraversalService', () => {
     const { service } = createService({ finalize: ['initial output', 'still no terminal tool'] }, events);
     const runtime = createRuntime();
 
-    const result = await service.executeStepSequence(runtime, [finalizeStep, terminalFinalStep, terminalFailStep], 'input', defaultSequenceOptions);
+    const result = await service.executeStepSequence(runtime, [finalizeStep, terminalFinalStep, terminalFailStep], 'input', finalizeSequenceOptions);
 
     expect(result.taskOutcome?.label).toBe('falha');
     expect(runtime.stepExecutions.find((record) => record.stepId === 'finalize')).toMatchObject({ attempt: 1, status: 'failed' });
@@ -283,7 +287,7 @@ describe('TaskStepTraversalService', () => {
     );
     const runtime = createRuntime();
 
-    const result = await service.executeStepSequence(runtime, [finalizeStep, terminalFinalStep, terminalFailStep], 'input', defaultSequenceOptions);
+    const result = await service.executeStepSequence(runtime, [finalizeStep, terminalFinalStep, terminalFailStep], 'input', finalizeSequenceOptions);
 
     expect(result.taskOutcome?.terminalOutcome).toMatchObject({ status: 'failed', summary: 'validation failed' });
     expect(runtime.stepExecutions[0]).toMatchObject({ attempt: 1, status: 'failed', output: 'validation failed' });
@@ -299,7 +303,7 @@ describe('TaskStepTraversalService', () => {
     const runtime = createRuntime();
     runtime.task.collaborationProtocolVersion = 2;
 
-    await expect(service.executeStepSequence(runtime, [finalizeStep, terminalFinalStep, terminalFailStep], 'input', defaultSequenceOptions)).rejects.toThrow(
+    await expect(service.executeStepSequence(runtime, [finalizeStep, terminalFinalStep, terminalFailStep], 'input', finalizeSequenceOptions)).rejects.toThrow(
       'SEND_TASK_TERMINAL_TARGET',
     );
   });
@@ -484,6 +488,7 @@ describe('TaskStepTraversalService', () => {
 
     const result = await service.executeStepSequence(runtime, [implementStep, routeStep, finalStep], 'initial input', {
       finalStepId: 'final',
+      initialStepId: 'implement',
     });
 
     expect(result.taskOutcome).toEqual({ label: 'concluído', output: 'Task approved' });

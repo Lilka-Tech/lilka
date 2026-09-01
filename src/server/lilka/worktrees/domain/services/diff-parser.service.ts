@@ -47,7 +47,13 @@ export class DiffParserService {
         if (current) hunks.push(current);
         oldLine = Number(match[1]);
         newLine = Number(match[3]);
-        current = { oldStart: oldLine, oldCount: match[2] === undefined ? 1 : Number(match[2]), newStart: newLine, newCount: match[4] === undefined ? 1 : Number(match[4]), lines: [] };
+        current = {
+          oldStart: oldLine,
+          oldCount: match[2] === undefined ? 1 : Number(match[2]),
+          newStart: newLine,
+          newCount: match[4] === undefined ? 1 : Number(match[4]),
+          lines: [],
+        };
       } else if (current && line.startsWith('+')) {
         current.lines.push({ type: '+', content: line.slice(1), newLineNumber: newLine++ });
       } else if (current && line.startsWith('-')) {

@@ -15,26 +15,37 @@ export function EditorTab({ agencyId }: { agencyId: string }) {
   const stepsQuery = trpc.stepRouter.queryStepsByAgency.useQuery(agencyId, { enabled: Boolean(agencyId) });
   const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery({ id: agencyId }, { enabled: Boolean(agencyId), staleTime: 30_000 });
   const projectId = (agencyQuery.data as AgencyResponse | undefined)?.projectId ?? null;
+  const entryStepId = (agencyQuery.data as AgencyResponse | undefined)?.entryStepId ?? null;
   // biome-ignore lint/style/noNonNullAssertion: guarded by enabled: !!projectId
   const agentsQuery = trpc.agentRouter.queryAgentsByProject.useQuery({ projectId: projectId! }, { enabled: !!projectId });
-  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
+  const agenciesQuery = trpc.agencyRouter.queryAgenciesByProject.useQuery(
+    // biome-ignore lint/style/noNonNullAssertion: guarded by enabled: Boolean(projectId)
+    { projectId: projectId! },
+    { enabled: Boolean(projectId) },
+  );
   const invalidate = () => void utils.stepRouter.queryStepsByAgency.invalidate(agencyId);
+  const invalidateAgency = () => void utils.agencyRouter.queryAgencyById.invalidate({ id: agencyId });
   const createStep = trpc.stepRouter.createStep.useMutation({
     onSuccess: (step) => {
       invalidate();
+      invalidateAgency();
       setSelectedNodeId(step.id);
     },
   });
   const updateStep = trpc.stepRouter.updateStep.useMutation({ onSuccess: invalidate });
+  const updateAgency = trpc.agencyRouter.updateAgency.useMutation({
+    onSuccess: invalidateAgency,
+  });
   const deleteStep = trpc.stepRouter.deleteStep.useMutation({
     onSuccess: () => {
       invalidate();
+      invalidateAgency();
       setSelectedNodeId(null);
     },
   });
   const steps = (stepsQuery.data ?? []) as StepResponse[];
   const agents = (agentsQuery.data ?? []) as AgentResponse[];
-  const agencies = (agenciesQuery.data ?? []) as AgencyResponse[];
+  const agencies = ((agenciesQuery.data ?? []) as AgencyResponse[]).filter((agency) => agency.id !== agencyId);
 
   return (
     <div style={rootStyle}>
@@ -43,6 +54,7 @@ export function EditorTab({ agencyId }: { agencyId: string }) {
         agents={agents}
         agencies={agencies}
         activeStepId={selectedNodeId}
+        entryStepId={entryStepId}
         onStepClick={setSelectedNodeId}
         onAddStep={() =>
           createStep.mutate({
@@ -56,6 +68,7 @@ export function EditorTab({ agencyId }: { agencyId: string }) {
         }
         onUpdateStep={(id, data) => updateStep.mutate({ id, ...data })}
         onDeleteStep={(id) => deleteStep.mutate(id)}
+        onSetEntryStep={(id) => updateAgency.mutate({ id: agencyId, entryStepId: id })}
         onConnect={(sourceId, targetId) => {
           const source = steps.find((step) => step.id === sourceId);
           if (!source) return;
@@ -69,7 +82,7 @@ export function EditorTab({ agencyId }: { agencyId: string }) {
           if (!source) return;
           updateStep.mutate({ id: sourceId, allowedNextStepIds: (source.allowedNextStepIds ?? []).filter((id) => id !== targetId) });
         }}
-        isSaving={createStep.isPending || updateStep.isPending || deleteStep.isPending}
+        isSaving={createStep.isPending || updateStep.isPending || updateAgency.isPending || deleteStep.isPending}
       />
     </div>
   );

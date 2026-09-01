@@ -392,6 +392,7 @@ export function resolveAgentMsgParts(msg: ConversationResponse['messages'][numbe
 
   const parts: AgentMsgPart[] = [];
   const toolPartByKey = new Map<string, AgentMsgPart & { type: 'tool-call' }>();
+  const activityPartById = new Map<string, AgentMsgPart & { type: 'activity' }>();
   let currentReasoning: (AgentMsgPart & { type: 'reasoning' }) | null = null;
   let currentText: (AgentMsgPart & { type: 'text' }) | null = null;
 
@@ -424,6 +425,32 @@ export function resolveAgentMsgParts(msg: ConversationResponse['messages'][numbe
       } else {
         currentReasoning.text += text;
       }
+      currentText = null;
+      continue;
+    }
+
+    if (type === 'context-compaction-started' || type === 'context-compaction-completed' || type === 'context-compaction-failed') {
+      const id = textValue(part.activityId) ?? `context-compaction-${part.iteration ?? 1}`;
+      const activity = {
+        id,
+        kind: 'context-compaction' as const,
+        status: type === 'context-compaction-started' ? ('running' as const) : type === 'context-compaction-completed' ? ('done' as const) : ('error' as const),
+        scope: part.scope === 'mid-generation' ? ('mid-generation' as const) : ('preflight' as const),
+        iteration: typeof part.iteration === 'number' ? part.iteration : 1,
+        estimatedInputTokens: typeof part.estimatedInputTokens === 'number' ? part.estimatedInputTokens : undefined,
+        safeInputTokens: typeof part.safeInputTokens === 'number' ? part.safeInputTokens : undefined,
+        summary: textValue(part.summary),
+        fallbackUsed: part.fallbackUsed === true,
+        error: textValue(part.error),
+      };
+      const existing = activityPartById.get(id);
+      if (existing) existing.activity = activity;
+      else {
+        const next: AgentMsgPart & { type: 'activity' } = { type: 'activity', activity };
+        activityPartById.set(id, next);
+        parts.push(next);
+      }
+      currentReasoning = null;
       currentText = null;
       continue;
     }
@@ -472,7 +499,7 @@ export function resolveAgentMsgParts(msg: ConversationResponse['messages'][numbe
     }
   }
 
-  const meaningfulParts = parts.filter((part) => part.type === 'tool-call' || part.text.trim().length > 0);
+  const meaningfulParts = parts.filter((part) => part.type === 'tool-call' || part.type === 'activity' || part.text.trim().length > 0);
   return meaningfulParts.length ? meaningfulParts : undefined;
 }
 

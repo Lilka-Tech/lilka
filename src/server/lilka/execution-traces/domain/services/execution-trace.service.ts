@@ -133,23 +133,36 @@ export class ExecutionTraceService {
     }
   }
 
-  async captureTaskContext(taskId: string, input: { stepId?: string | null; spanId?: string | null; context: unknown }): Promise<ContextSnapshotEntity | null> {
+  async captureTaskContext(
+    taskId: string,
+    input: { stepId?: string | null; spanId?: string | null; modelCallId?: string | null; context: unknown },
+  ): Promise<ContextSnapshotEntity | null> {
     const trace = await this.ensureTaskTrace(taskId);
     if (!trace) return null;
-    return this.captureContextSnapshot(trace, { taskId, stepId: input.stepId, spanId: input.spanId, context: input.context });
+    return this.captureContextSnapshot(trace, {
+      taskId,
+      stepId: input.stepId,
+      spanId: input.spanId,
+      modelCallId: input.modelCallId,
+      context: input.context,
+    });
   }
 
-  async captureConversationContext(traceId: string, input: { spanId?: string | null; context: unknown }): Promise<ContextSnapshotEntity | null> {
+  async captureConversationContext(
+    traceId: string,
+    input: { spanId?: string | null; modelCallId?: string | null; context: unknown },
+  ): Promise<ContextSnapshotEntity | null> {
     const trace = await this.traces.findOne({ where: { id: traceId, kind: 'conversation' } });
     if (!trace) return null;
-    return this.captureContextSnapshot(trace, { spanId: input.spanId, context: input.context });
+    return this.captureContextSnapshot(trace, { spanId: input.spanId, modelCallId: input.modelCallId, context: input.context });
   }
 
   private async captureContextSnapshot(
     trace: ExecutionTraceEntity,
-    input: { taskId?: string | null; stepId?: string | null; spanId?: string | null; context: unknown },
+    input: { taskId?: string | null; stepId?: string | null; spanId?: string | null; modelCallId?: string | null; context: unknown },
   ): Promise<ContextSnapshotEntity> {
-    const context = this.redaction.sanitizeExactRecord(input.context);
+    const sanitizedContext = this.redaction.sanitizeExactRecord(input.context);
+    const context = this.compactSnapshotValue(sanitizedContext) ?? {};
     const serialized = JSON.stringify(context);
     const byteLength = Buffer.byteLength(serialized, 'utf8');
     const bodyDigest = byteLength > 128 * 1024 && this.snapshotBodies ? createHash('sha256').update(serialized).digest('hex') : null;
@@ -168,13 +181,38 @@ export class ExecutionTraceService {
         byteLength,
       }),
     );
+    if (input.modelCallId && this.dataSource?.hasMetadata(ExecutionModelCallEntity)) {
+      await this.dataSource.manager
+        .getRepository(ExecutionModelCallEntity)
+        .update({ id: input.modelCallId, executionId: trace.id }, { requestSnapshotId: snapshot.id });
+    }
     await this.appendEvent(trace.id, {
       type: 'model.request',
       spanId: input.spanId,
+      modelCallId: input.modelCallId,
       source: 'model',
       payload: { snapshotId: snapshot.id, taskId: input.taskId ?? null, stepId: input.stepId ?? null },
     });
     return snapshot;
+  }
+
+  private compactSnapshotValue(value: unknown): unknown | undefined {
+    if (value === null || value === undefined) return undefined;
+    if (typeof value === 'string') return value.trim() ? value : undefined;
+    if (Array.isArray(value)) {
+      const compacted = value.map((item) => this.compactSnapshotValue(item)).filter((item) => item !== undefined);
+      return compacted.length ? compacted : undefined;
+    }
+    if (typeof value === 'object') {
+      const compacted = Object.fromEntries(
+        Object.entries(value).flatMap(([key, item]) => {
+          const compactedItem = this.compactSnapshotValue(item);
+          return compactedItem === undefined ? [] : [[key, compactedItem]];
+        }),
+      );
+      return Object.keys(compacted).length ? compacted : undefined;
+    }
+    return value;
   }
 
   async recordGenerationParts(taskId: string, stepId: string | null | undefined, parts: unknown[]): Promise<void> {
@@ -242,6 +280,21 @@ export class ExecutionTraceService {
         source: 'model',
         sourceReference,
         payload: { taskId, stepId: stepId ?? null, part: value, modelAttempt },
+      });
+    } else if (partType === 'context-compaction-started' || partType === 'context-compaction-completed' || partType === 'context-compaction-failed') {
+      const eventType =
+        partType === 'context-compaction-started'
+          ? 'context.compaction.started'
+          : partType === 'context-compaction-completed'
+            ? 'context.compaction.completed'
+            : 'context.compaction.failed';
+      await this.appendTaskEvent(taskId, {
+        type: eventType,
+        parentSpanId: modelAttempt?.parentSpanId,
+        source: 'system',
+        sourceReference,
+        stepId: stepId ?? null,
+        payload: { taskId, stepId: stepId ?? null, ...value, modelAttempt },
       });
     }
   }

@@ -125,7 +125,38 @@ export type ConversationContextCheckpoint = {
 
 export type ConversationStreamEvent =
   | { type: 'conversation-created'; conversationId: string }
-  | { type: 'context-compacted'; checkpoint: ConversationContextCheckpoint };
+  | { type: 'context-compacted'; checkpoint: ConversationContextCheckpoint }
+  | {
+      type: 'context-compaction-started';
+      activityId: string;
+      scope: 'preflight' | 'mid-generation';
+      iteration: number;
+      estimatedInputTokens?: number;
+      safeInputTokens?: number;
+      modelCallId?: string;
+      checkpointId?: string;
+      summary?: string;
+      fallbackUsed?: boolean;
+    }
+  | {
+      type: 'context-compaction-completed';
+      activityId: string;
+      scope: 'preflight' | 'mid-generation';
+      iteration: number;
+      estimatedInputTokens?: number;
+      safeInputTokens?: number;
+      modelCallId?: string;
+      checkpointId?: string;
+      summary?: string;
+      fallbackUsed?: boolean;
+    }
+  | {
+      type: 'context-compaction-failed';
+      activityId: string;
+      scope: 'preflight' | 'mid-generation';
+      iteration: number;
+      error: string;
+    };
 
 export type DomainLanguageModelUsage = {
   inputTokens?: number;
@@ -136,6 +167,7 @@ export type DomainLanguageModelUsage = {
   reasoningTokens?: number;
   cachedInputTokens?: number;
   costUsd?: number;
+  costStatus?: 'local' | 'calculated' | 'unavailable';
   contextWindow?: number;
 };
 

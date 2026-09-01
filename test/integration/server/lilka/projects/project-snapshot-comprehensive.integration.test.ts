@@ -7,18 +7,16 @@ import { DataSource } from 'typeorm';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { AgencyVersionEntity } from '@/server/lilka/agency-versions/domain/entities/agency-version.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { BrowseSessionEntity } from '@/server/lilka/browse-sessions/domain/entities/browse-session.entity';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
 import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import { MemoryEntryEntity } from '@/server/lilka/memories/domain/entities/memory-entry.entity';
-import { MemoryScopeSettingEntity } from '@/server/lilka/memories/domain/entities/memory-scope-setting.entity';
 import { MemoryProfileEntity } from '@/server/lilka/memories/domain/entities/memory-profile.entity';
+import { MemoryScopeSettingEntity } from '@/server/lilka/memories/domain/entities/memory-scope-setting.entity';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
-import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { ProjectSyncMappingEntity } from '@/server/lilka/projects/domain/entities/project-sync-mapping.entity';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
@@ -26,6 +24,7 @@ import { ApplyProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-
 import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/build-project-snapshot.use-case';
 import { ProjectRepositoryAdapter } from '@/server/lilka/projects/outbound/adapters/project.repository.adapter';
 import { ProjectsModule } from '@/server/lilka/projects/projects.module';
+import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
 import { RecordingEntity } from '@/server/lilka/recordings/domain/entities/recording.entity';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
@@ -38,6 +37,7 @@ import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
+import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { GlobalModule } from '@/server/shared/modules/global.module';
@@ -57,18 +57,39 @@ class LateFailingProjectRepositoryAdapter extends ProjectRepositoryAdapter {
 
 function comprehensiveSnapshot(name = 'Imported project'): ProjectSnapshot {
   return {
-    schemaVersion: 4,
+    schemaVersion: 6,
     meta: {
       name,
       emoji: '🧪',
-      description: 'Every V4 collection',
+      description: 'Every V6 collection',
       visibility: ProjectVisibility.PRIVATE,
       linkedAgentRefs: ['agent:main'],
       linkedAgencyRefs: ['agency:main', 'agency:source'],
     },
     harness: {
-      providers: [{ ref: 'provider:main', name: 'Imported provider', baseUrl: 'https://models.example.test/v1', authFields: [{ target: 'header', name: 'Authorization', prefix: 'Bearer ' }] }],
-      models: [{ ref: 'model:main', providerRef: 'provider:main', name: 'imported-model', supportsTools: true, supportsStreaming: true, contextWindow: 128000, inputModalities: ['text'], outputModalities: ['text'], remoteId: 'vendor/imported-model', pricePerMTokensIn: 1, pricePerMTokensOut: 2 }],
+      providers: [
+        {
+          ref: 'provider:main',
+          name: 'Imported provider',
+          baseUrl: 'https://models.example.test/v1',
+          authFields: [{ target: 'header', name: 'Authorization', prefix: 'Bearer ' }],
+        },
+      ],
+      models: [
+        {
+          ref: 'model:main',
+          providerRef: 'provider:main',
+          name: 'imported-model',
+          supportsTools: true,
+          supportsStreaming: true,
+          contextWindow: 128000,
+          inputModalities: ['text'],
+          outputModalities: ['text'],
+          remoteId: 'vendor/imported-model',
+          pricePerMTokensIn: 1,
+          pricePerMTokensOut: 2,
+        },
+      ],
       agents: [
         {
           ref: 'agent:main',
@@ -89,12 +110,12 @@ function comprehensiveSnapshot(name = 'Imported project'): ProjectSnapshot {
           ref: 'agency:main',
           name: 'Main agency',
           description: 'Target agency',
+          entryStepRef: 'step:main',
           steps: [
             {
               ref: 'step:main',
               name: 'Execute',
               description: 'Execute work',
-              order: 0,
               stepKind: 'standard',
               agentRef: 'agent:main',
               subAgencyRef: 'agency:source',
@@ -104,7 +125,6 @@ function comprehensiveSnapshot(name = 'Imported project'): ProjectSnapshot {
             {
               ref: 'step:final',
               name: 'Finalizado',
-              order: 1,
               stepKind: 'final',
               allowedNextStepRefs: [],
               maxRetries: 0,
@@ -112,14 +132,20 @@ function comprehensiveSnapshot(name = 'Imported project'): ProjectSnapshot {
           ],
           versions: [{ version: 0, snapshotJson: { fixture: true }, isCurrent: true }],
         },
-        { ref: 'agency:source', name: 'Source agency', description: 'Trigger source agency', steps: [], versions: [] },
+        { ref: 'agency:source', name: 'Source agency', description: 'Trigger source agency', entryStepRef: null, steps: [], versions: [] },
       ],
       commands: [{ ref: 'command:main', name: 'Run', description: 'Run command', inputTemplate: '{{input}}' }],
       mcps: [{ ref: 'mcp:main', name: 'Fixture MCP', tools: [{ name: 'lookup', description: 'Lookup', parametersSchema: { type: 'object' } }] }],
       skills: [{ ref: 'skill:main', name: 'Fixture skill', description: 'Skill', files: [{ path: 'SKILL.md', content: '# Skill' }] }],
     },
     memories: {
-      profile: { content: '# Project memory\n## Architecture and business behavior\nFixture project profile.', active: true, version: 2, source: 'test', updatedAt: now },
+      profile: {
+        content: '# Project memory\n## Architecture and business behavior\nFixture project profile.',
+        active: true,
+        version: 2,
+        source: 'test',
+        updatedAt: now,
+      },
       entries: [{ ref: 'memory:main', title: 'Memory', content: 'Remember this', tags: ['fixture'], active: true, source: 'test', updatedAt: now }],
       scopeSetting: { enabled: true, maxContextEntries: 12, config: { mode: 'fixture' } },
     },
@@ -165,7 +191,6 @@ function comprehensiveSnapshot(name = 'Imported project'): ProjectSnapshot {
       ],
       traces: [{ ref: 'trace:main', taskRef: 'task:main', conversationRef: 'conversation:main', status: 'completed', createdAt: now, completedAt: now }],
     },
-    browserSessions: [{ ref: 'browser:main', name: 'Browser', headless: true, defaultForProject: true, updatedAt: now }],
     recordings: [
       {
         ref: 'recording:main',
@@ -259,7 +284,6 @@ describe('project snapshot comprehensive integration', () => {
     TaskEntity,
     TaskCommentEntity,
     ExecutionTraceEntity,
-    BrowseSessionEntity,
     RecordingEntity,
     TriggerEntity,
     ImprovementProposalEntity,
@@ -270,7 +294,7 @@ describe('project snapshot comprehensive integration', () => {
     return Object.fromEntries(await Promise.all(aggregateEntities.map(async (entity) => [entity.name, await dataSource.getRepository(entity).count()])));
   }
 
-  it('reapplies every V4 collection idempotently and preserves all trigger references', async () => {
+  it('reapplies every V6 collection idempotently and preserves all trigger references', async () => {
     const snapshot = comprehensiveSnapshot();
     await applySnapshot.execute(project.id, snapshot);
     const firstCounts = await counts();
@@ -297,7 +321,6 @@ describe('project snapshot comprehensive integration', () => {
       TaskEntity: 1,
       TaskCommentEntity: 1,
       ExecutionTraceEntity: 1,
-      BrowseSessionEntity: 1,
       RecordingEntity: 1,
       TriggerEntity: 1,
       ImprovementProposalEntity: 1,
@@ -310,9 +333,18 @@ describe('project snapshot comprehensive integration', () => {
     expect(importedProvider).toMatchObject({ baseUrl: 'https://models.example.test/v1', configurationRequired: true });
     expect(importedProvider.apiKey).toBeFalsy();
     expect(importedProvider.authFields?.[0]).toMatchObject({ name: 'Authorization', value: '' });
+    await dataSource.getRepository(MemoryEntryEntity).save({
+      scopeType: MemoryScopeType.USER,
+      scopeId: project.id,
+      title: 'Private user memory',
+      content: 'PRIVATE_USER_MEMORY_MUST_NOT_BE_SHARED',
+      active: true,
+    });
     const roundTrip = await buildSnapshot.execute(project.id);
     expect(roundTrip.harness.providers[0]).not.toHaveProperty('apiKey');
     expect(JSON.stringify(roundTrip)).not.toContain('value');
+    expect(JSON.stringify(roundTrip)).not.toContain('PRIVATE_USER_MEMORY_MUST_NOT_BE_SHARED');
+    expect(JSON.stringify(roundTrip.tasks.traces)).not.toContain('instructionContexts');
     expect(roundTrip.harness.agents[0]?.modelRef).toBe(roundTrip.harness.models[0]?.ref);
     expect(roundTrip.memories.profile?.content).toContain('Fixture project profile');
 

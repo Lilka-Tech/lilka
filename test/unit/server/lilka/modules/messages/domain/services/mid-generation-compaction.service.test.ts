@@ -28,7 +28,6 @@ describe('MidGenerationCompactionService checkpoints', () => {
 
     const result = await service.compact({
       model: {} as any,
-      systemPrompt: 'system',
       userPrompt: 'finish the task',
       steps: [
         { type: 'tool-call', toolCallId: 'call-1', toolName: 'read_file', input: { path: '/safe/file' } },
@@ -71,7 +70,6 @@ describe('MidGenerationCompactionService checkpoints', () => {
     await expect(
       service.compact({
         model: {} as any,
-        systemPrompt: 'system',
         userPrompt: 'finish the task',
         steps: [{ type: 'tool-call', toolCallId: 'call-1', toolName: 'read_file', input: { path: '/safe/file' } }] as any,
         contextWindow: 100,

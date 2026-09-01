@@ -37,7 +37,6 @@ export interface WorkspaceStepSummary {
   id: string;
   name: string;
   description?: string | null;
-  order: number;
   parentId: string | null;
   agentId: string | null;
   agentName: string | null;
@@ -149,7 +148,6 @@ export class WorkspaceToolsMappers {
       id: step.id,
       name: step.name,
       description: step.description,
-      order: step.order,
       parentId: step.parent?.id ?? null,
       agentId: step.agent?.id ?? null,
       agentName: step.agent?.name ?? null,

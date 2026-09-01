@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { execFile } from 'node:child_process';
-import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -44,6 +44,22 @@ describe('Git-native harness core', () => {
     expect(await filesystem.readManifest(root)).toEqual(manifest);
     expect(await filesystem.readWorkspace(root)).toEqual(workspace);
     expect(await readFile(join(root, '.lilka', '.gitignore'), 'utf8')).toContain('.runtime/');
+  });
+
+  it('rejects legacy browser session resources after cleanup', () => {
+    expect(() =>
+      parser.parseManifest(`
+schemaVersion: 2
+project:
+  id: checkout
+  name: Checkout
+resources:
+  browser-session: []
+trust:
+  executableChanges: review-required
+  externalLinks: review-required
+`),
+    ).toThrow();
   });
 
   it('rejects credential-shaped content before it reaches Git', async () => {

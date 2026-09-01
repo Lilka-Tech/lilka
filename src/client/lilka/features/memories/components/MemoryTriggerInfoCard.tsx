@@ -30,7 +30,6 @@ export function MemoryTriggerInfoCard() {
   const navigate = useNavigate();
   const activeProject = useOptionalActiveProject();
   const automation = useMemoryAutomationInfo();
-  const retryVisible = automation.pendingCount > 0 || automation.failedCount > 0;
 
   const openTriggers = () => {
     const projectId = activeProject?.projectId ?? readLastActiveProjectId();
@@ -53,7 +52,7 @@ export function MemoryTriggerInfoCard() {
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={memorySectionTitleStyle}>Extração e consolidação</div>
           <p style={{ fontSize: 12.5, color: 'var(--lk-fg-3)', margin: '6px 0 0', lineHeight: 1.5 }}>
-            Ao concluir uma conversa ou tarefa do projeto, o Lilka executa a extração em segundo plano. A agência de sistema{' '}
+            A extração só roda por execução manual ou trigger visível da agência{' '}
             <strong style={{ color: 'var(--lk-fg-2)', fontWeight: 600 }}>{MEMORY_EXTRACTION_AGENCY_NAME}</strong>, com o agente{' '}
             <strong style={{ color: 'var(--lk-fg-2)', fontWeight: 600 }}>{MEMORY_MANAGER_AGENT_NAME}</strong>, faz a reconciliação diária caso alguma execução
             automática não tenha sido processada.
@@ -99,12 +98,6 @@ export function MemoryTriggerInfoCard() {
           </div>
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-            {retryVisible ? (
-              <Button size="sm" variant="primary" disabled={automation.retrying} onClick={() => void automation.retryPending()}>
-                <Icon name="Refresh" size="sm" />
-                {automation.retrying ? 'Agendando…' : 'Reprocessar pendentes'}
-              </Button>
-            ) : null}
             <Button size="sm" variant="primary" onClick={openTriggers}>
               <Icon name="Bolt" size="sm" />
               Abrir Triggers
@@ -114,7 +107,6 @@ export function MemoryTriggerInfoCard() {
               Ver agências
             </Button>
           </div>
-          {automation.retryError ? <InlineStatus tone="error">Não foi possível agendar: {automation.retryError}</InlineStatus> : null}
         </>
       ) : null}
     </div>

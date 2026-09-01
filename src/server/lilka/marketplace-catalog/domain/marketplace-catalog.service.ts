@@ -1,18 +1,18 @@
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { z } from 'zod';
-import { LilkaMarketplaceMetadataVerifier } from '../../skills/outbound/adapters/catalog/lilka-marketplace-metadata.verifier';
 import { NativePluginService } from '../../plugins/domain/services/native-plugin.service';
+import { LilkaMarketplaceMetadataVerifier } from '../../skills/outbound/adapters/catalog/lilka-marketplace-metadata.verifier';
 import {
   type BrowseMarketplaceCatalogInput,
   type DownloadMarketplacePackageInput,
-  MarketplaceCatalogSchema,
   type MarketplaceCatalogEntry,
+  MarketplaceCatalogSchema,
 } from './marketplace-catalog.schema';
 
 const CacheSchema = z.object({
@@ -39,7 +39,9 @@ export class MarketplaceCatalogService {
     const query = input.query.trim().toLowerCase();
     const types = input.types ? new Set(input.types) : null;
     return (await this.loadCatalog())
-      .filter((entry) => (!types || types.has(entry.type)) && (!query || `${entry.name} ${entry.description} ${entry.tags.join(' ')}`.toLowerCase().includes(query)))
+      .filter(
+        (entry) => (!types || types.has(entry.type)) && (!query || `${entry.name} ${entry.description} ${entry.tags.join(' ')}`.toLowerCase().includes(query)),
+      )
       .slice(0, input.limit);
   }
 
@@ -62,7 +64,9 @@ export class MarketplaceCatalogService {
   }
 
   async installGitPlugin(input: DownloadMarketplacePackageInput & { scope: 'personal' | 'project'; projectId?: string | null }) {
-    const entry = (await this.loadCatalog()).find((candidate) => candidate.id === input.id && candidate.version === input.version && candidate.type === 'plugin');
+    const entry = (await this.loadCatalog()).find(
+      (candidate) => candidate.id === input.id && candidate.version === input.version && candidate.type === 'plugin',
+    );
     if (!entry?.archivePath || !entry.archiveDigest || !entry.pluginFormat) throw new Error(`Marketplace plugin not found: ${input.id}@${input.version}`);
     const response = await fetch(`https://raw.githubusercontent.com/${entry.repository}/${entry.commit}/${entry.archivePath}`);
     if (!response.ok) throw new Error(`Marketplace plugin download failed: HTTP ${response.status}`);
@@ -77,7 +81,9 @@ export class MarketplaceCatalogService {
     try {
       await writeFile(archive, bytes, { flag: 'wx', mode: 0o600 });
       return await this.plugins.import(archive, input.scope, input.projectId, entry.pluginFormat, `git:${entry.id}@${entry.commit}`);
-    } finally { await rm(temporary, { recursive: true, force: true }); }
+    } finally {
+      await rm(temporary, { recursive: true, force: true });
+    }
   }
 
   private async loadCatalog(): Promise<MarketplaceCatalogEntry[]> {

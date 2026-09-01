@@ -104,7 +104,7 @@ describe('GenerateConversationStreamUseCase', () => {
         execute: async (input: any) => {
           prepareCalls += 1;
           expect(input.history).toEqual(activeHistory);
-          expect(input.contextOverhead).toEqual(['remembered context']);
+          expect(input.contextOverhead[0]).toContain('remembered context');
           if (input.backend === 'model') {
             expect(input.model).toBe(model);
             return { history: recomposedHistory, conversationContext: 'checkpoint', excluded: activeHistory };
@@ -112,7 +112,11 @@ describe('GenerateConversationStreamUseCase', () => {
           return { history: activeHistory, excluded: [] };
         },
       } as any,
-      { buildContext: async () => 'remembered context' } as any,
+      {
+        buildContext: async () => ({
+          userMemory: { scopeType: 'user', scopeId: 'user-1', entries: [{ id: 'memory-1', title: 'Remembered', content: 'remembered context' }] },
+        }),
+      } as any,
       createModuleRef(),
       { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
       createAcpWarmSession(),
@@ -128,7 +132,7 @@ describe('GenerateConversationStreamUseCase', () => {
     expect(chunks).toContainEqual({ type: 'provider-fallback', from: 'acp-primary', to: 'fallback-model', providerType: 'model' });
     expect(capturedModelInput.history).toEqual(recomposedHistory);
     expect(capturedModelInput.conversationContext).toBe('checkpoint');
-    expect(capturedModelInput.memoryContext).toBe('remembered context');
+    expect(capturedModelInput.memoryContext.userMemory.entries[0].content).toBe('remembered context');
     expect(capturedModelInput.agent.fallbackModels).toEqual([]);
   });
 
@@ -185,7 +189,7 @@ describe('GenerateConversationStreamUseCase', () => {
         },
       } as any,
       /* prepareConversationContext */ { execute: async () => ({ history: [], excluded: [] }) } as any,
-      /* memoryContext */ { buildContext: async () => '' } as any,
+      /* memoryContext */ { buildContext: async () => ({}) } as any,
       /* moduleRef */ createModuleRef(),
       /* capabilityResolver */ { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
       /* acpWarmSession */ createAcpWarmSession(),
@@ -203,6 +207,7 @@ describe('GenerateConversationStreamUseCase', () => {
     const conversationId = '00000000-0000-0000-0000-000000000003';
     const agentId = '00000000-0000-0000-0000-000000000004';
     let capturedAcpStreamParams: any;
+    let capturedMemoryContextInput: any;
     let memoryContextBuildCalls = 0;
 
     const useCase = new GenerateConversationStreamUseCase(
@@ -215,7 +220,7 @@ describe('GenerateConversationStreamUseCase', () => {
           return { text: 'acp-ok', streamParts: [] };
         },
       } as any,
-      /* userSettingsService */ { getOrCreateDefault: async () => ({ defaultMaxTokens: 1000 }) } as any,
+      /* userSettingsService */ { getOrCreateDefault: async () => ({ id: 'local-settings-1', activeAccountId: null, defaultMaxTokens: 1000 }) } as any,
       /* messagesRepository */ {
         findHistoryByConversationId: async () => [],
         findContextHistoryByConversationId: async () => [],
@@ -268,9 +273,16 @@ describe('GenerateConversationStreamUseCase', () => {
         }),
       } as any,
       /* memoryContext */ {
-        buildContext: async () => {
+        buildContext: async (input: any) => {
           memoryContextBuildCalls++;
-          return 'remembered: user likes concise answers';
+          capturedMemoryContextInput = input;
+          return {
+            userMemory: {
+              scopeType: 'user',
+              scopeId: 'local-settings-1',
+              entries: [{ id: 'memory-1', title: 'Preference', content: 'remembered: user likes concise answers' }],
+            },
+          };
         },
       } as any,
       /* moduleRef */ createModuleRef(),
@@ -283,7 +295,8 @@ describe('GenerateConversationStreamUseCase', () => {
     for await (const chunk of useCase.execute({ conversationId: conversationId as any, agentId: agentId as any, userPrompt: 'hello' })) chunks.push(chunk);
 
     expect(memoryContextBuildCalls).toBe(1);
-    expect(capturedAcpStreamParams.memoryContext).toBe('remembered: user likes concise answers');
+    expect(capturedMemoryContextInput.userProfileId).toBe('local-settings-1');
+    expect(capturedAcpStreamParams.memoryContext.userMemory.entries[0].content).toBe('remembered: user likes concise answers');
     expect(capturedAcpStreamParams.conversationContext).toBe('checkpoint handoff');
     expect(chunks).toContainEqual({
       type: 'context-compacted',
@@ -344,7 +357,7 @@ describe('GenerateConversationStreamUseCase', () => {
         },
       } as any,
       /* prepareConversationContext */ { execute: async () => ({ history: [], excluded: [] }) } as any,
-      /* memoryContext */ { buildContext: async () => '' } as any,
+      /* memoryContext */ { buildContext: async () => ({}) } as any,
       /* moduleRef */ createModuleRef(),
       /* capabilityResolver */ { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
       /* acpWarmSession */ createAcpWarmSession(),
@@ -411,7 +424,7 @@ describe('GenerateConversationStreamUseCase', () => {
         },
       } as any,
       /* prepareConversationContext */ { execute: async () => ({ history: [], excluded: [] }) } as any,
-      /* memoryContext */ { buildContext: async () => '' } as any,
+      /* memoryContext */ { buildContext: async () => ({}) } as any,
       /* moduleRef */ createModuleRef(),
       /* capabilityResolver */ { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
       /* acpWarmSession */ createAcpWarmSession(),
@@ -479,7 +492,7 @@ describe('GenerateConversationStreamUseCase', () => {
         },
       } as any,
       /* prepareConversationContext */ { execute: async () => ({ history: [], excluded: [] }) } as any,
-      /* memoryContext */ { buildContext: async () => '' } as any,
+      /* memoryContext */ { buildContext: async () => ({}) } as any,
       /* moduleRef */ createModuleRef(),
       /* capabilityResolver */ { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
       /* acpWarmSession */ createAcpWarmSession(),

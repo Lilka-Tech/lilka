@@ -294,6 +294,9 @@ export function WorkshopExplorer({
   const deleteAgency = trpc.agencyRouter.deleteAgency.useMutation({
     onSuccess: (_data, variables) => {
       void utils.agencyRouter.queryAgencies.invalidate();
+      void utils.agencyRouter.queryAgenciesByIds.invalidate();
+      void utils.agencyRouter.queryAgenciesByProject.invalidate({ projectId });
+      void utils.projectRouter.queryProjectById.invalidate({ id: projectId });
       if (activeResourceId === variables.id) onSelectResource('');
       toast.showInfo('Agência deletada.');
     },

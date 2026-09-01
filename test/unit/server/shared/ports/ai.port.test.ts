@@ -50,6 +50,17 @@ describe('AiPort', () => {
     await expect(port.getModelInstanceAsync(model)).rejects.toThrow('imported without credentials');
   });
 
+  it('uses the OpenAI-compatible chat adapter for LM Studio reasoning streams', async () => {
+    const port = new AiPort(createPinoLoggerMock() as any, createMockCustomFactory() as any);
+
+    const model = await port.getModelInstanceAsync({
+      name: 'qwen/qwen3.8-27b',
+      provider: { name: ProviderName.LMSTUDIO, apiKey: '', baseUrl: 'http://127.0.0.1:1234/v1', authFields: [] },
+    } as any);
+
+    expect(model.provider).toStartWith(`${ProviderName.LMSTUDIO}.`);
+  });
+
   it('creates a model for every ProviderName enum value', async () => {
     const port = new AiPort(createPinoLoggerMock() as any, createMockCustomFactory() as any);
     for (const provider of Object.values(ProviderName)) {

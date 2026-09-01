@@ -40,7 +40,6 @@ export interface StepExecutionCardData {
 export interface RunColumnData {
   stepId: string;
   stepName: string;
-  order: number;
   agentName: string | null;
   agentId: string | null;
   agentDescription: string | null;
@@ -246,9 +245,6 @@ export function RunColumn({ data, variant = 'full', columnRef, onOpenExecution, 
                 {data.agentName ?? 'Sem agente'}
               </div>
             </div>
-            <span className="lk-mono" style={{ fontSize: 10.5, color: 'var(--lk-fg-4)' }}>
-              #{data.order}
-            </span>
           </div>
           <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
             <Icon name="List" size="sm" />

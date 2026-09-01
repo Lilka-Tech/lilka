@@ -150,6 +150,10 @@ describe('ExecutionTraceService', () => {
         skills: [{ name: 'project-skill' }],
         tools: [{ name: 'file_write' }],
         memoryContext: 'Project conventions',
+        conversationContext: '',
+        unused: null,
+        emptyList: [],
+        nested: { empty: null, enabled: false, count: 0 },
         attachments: [{ path: 'brief.md' }],
         model: { provider: 'ACP' },
         providerEnvelope: { method: 'session/prompt', apiKey: 'secret-never-store' },
@@ -166,6 +170,10 @@ describe('ExecutionTraceService', () => {
       attachments: [{ path: 'brief.md' }],
     });
     expect(JSON.stringify(snapshot?.context)).not.toContain('secret-never-store');
+    expect(snapshot?.context).not.toHaveProperty('conversationContext');
+    expect(snapshot?.context).not.toHaveProperty('unused');
+    expect(snapshot?.context).not.toHaveProperty('emptyList');
+    expect(snapshot?.context).toMatchObject({ nested: { enabled: false, count: 0 } });
     expect(events.rows.at(-1)).toMatchObject({ type: 'model.request', payload: { snapshotId: snapshot?.id, taskId: null, stepId: null } });
   });
 

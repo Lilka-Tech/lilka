@@ -9,6 +9,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
@@ -21,7 +22,9 @@ import { FileValidationService } from '@/server/shared/modules/filesystem/file-v
 import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
 import type { AssistantGenerationResult, MessageStreamChunk, StoredStreamPart } from '@/server/shared/types/message-generation.type';
 import type { MessageEntity } from '../../domain/entities/message.entity';
-import { formatDirectSkillInstructions } from '../../domain/services/capability-context.formatter';
+import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context.formatter';
+import { type InstructionBlock, memoryInstructionBlocks, renderInstructionBlock, snapshotInstructionBlocks } from '../../domain/services/instruction-context';
+import { formatAssistantHistoryContent, formatAssistantHistoryReasoning } from '../../domain/services/message-history-context.service';
 import type { AcpIncomingRequestContext, AcpLiveConnection, AcpTerminalHandle, JsonRpcMessageType } from './acp-live-connection.type';
 import { AcpOrchestrationBridge, type AcpOrchestrationSession } from './acp-orchestration-bridge';
 import { AcpProcessManager } from './acp-process-manager.adapter';
@@ -145,7 +148,9 @@ export class AcpStreamAdapter {
     abortSignal?: AbortSignal;
     skills?: SkillWithFiles[];
     permittedMcps?: AcpPermittedMcp[];
-    memoryContext?: string;
+    agencyContext?: string;
+    memoryContext?: MemoryContextBundle;
+    knowledgeContext?: string;
     conversationContext?: string;
     orchestration?: AcpOrchestrationSession;
     acpCommand?: string | null;
@@ -161,7 +166,9 @@ export class AcpStreamAdapter {
       userPrompt,
       abortSignal,
       skills = [],
-      memoryContext = '',
+      agencyContext = '',
+      memoryContext = {},
+      knowledgeContext = '',
       conversationContext = '',
       orchestration,
       connection: existingConnection,
@@ -190,31 +197,55 @@ export class AcpStreamAdapter {
     let accumulatedText = '';
 
     try {
-      const systemPrompt = this.buildSystemPreamble(agent, skills, memoryContext, conversationContext, Boolean(connection.orchestrationBridge), useRtk);
-      const messagePrompt = this.buildPrompt(history, userPrompt);
-      const promptText = `${systemPrompt}${messagePrompt}`;
-      await params.onContextReady?.({
-        systemPrompt,
-        messages: [...history, { role: 'user', content: userPrompt }],
-        skills: skills.map((skill) => ({
-          id: skill.id,
-          name: skill.name,
-          description: skill.description,
-          files: (skill.files ?? []).map((file) => ({ path: file.path })),
-        })),
-        tools: params.permittedMcps ?? [],
+      const promptPreamble = this.buildPromptPreamble(
+        agent,
+        skills,
+        agencyContext,
         memoryContext,
         conversationContext,
-        model: {
-          provider: agent.acpProvider?.name ?? agent.acpProvider?.command ?? agent.acpCommand ?? 'ACP',
-          command: params.acpCommand ?? agent.acpProvider?.command ?? agent.acpCommand ?? null,
-        },
-        providerEnvelope: {
-          method: 'session/prompt',
-          sessionId: connection.sessionId,
+        Boolean(connection.orchestrationBridge),
+        useRtk,
+      );
+      const messagePrompt = this.buildPrompt(history, userPrompt, knowledgeContext);
+      const promptText = `${promptPreamble}${messagePrompt}`;
+      const serializedSkills = skills.map((skill) => ({
+        id: skill.id,
+        name: skill.name,
+        description: skill.description,
+        files: (skill.files ?? []).map((file) => ({ path: file.path })),
+      }));
+      const tools = params.permittedMcps ?? [];
+      const instructionBlocks = this.buildInstructionBlocks(
+        agent,
+        skills,
+        agencyContext,
+        memoryContext,
+        conversationContext,
+        Boolean(connection.orchestrationBridge),
+        useRtk,
+      );
+      await params.onContextReady?.({
+        modelInput: {
           prompt: [{ type: 'text', text: promptText }],
+          instructionContexts: snapshotInstructionBlocks(instructionBlocks),
         },
-        workspace: { cwd: params.workspaceCwd ?? connection.requestContext.workspaceCwd ?? null },
+        requestMetadata: {
+          model: {
+            provider: agent.acpProvider?.name ?? agent.acpProvider?.command ?? agent.acpCommand ?? 'ACP',
+            ...((params.acpCommand ?? agent.acpProvider?.command ?? agent.acpCommand)
+              ? { command: params.acpCommand ?? agent.acpProvider?.command ?? agent.acpCommand }
+              : {}),
+          },
+          providerEnvelope: {
+            method: 'session/prompt',
+            sessionId: connection.sessionId,
+          },
+          ...((params.workspaceCwd ?? connection.requestContext.workspaceCwd)
+            ? { workspace: { cwd: params.workspaceCwd ?? connection.requestContext.workspaceCwd } }
+            : {}),
+          ...(serializedSkills.length ? { skills: serializedSkills } : {}),
+          ...(tools.length ? { tools } : {}),
+        },
       });
       const promptRequest = connection.writeRequest('session/prompt', {
         sessionId: connection.sessionId,
@@ -741,46 +772,51 @@ export class AcpStreamAdapter {
     });
   }
 
-  private buildSystemPreamble(
+  private buildPromptPreamble(
     agent: AgentEntity,
     skills: SkillWithFiles[],
-    memoryContext: string,
+    agencyContext: string,
+    memoryContext: MemoryContextBundle,
     conversationContext: string,
     hasOrchestrationMcp = false,
     useRtk = false,
   ): string {
-    const sections: string[] = [];
+    const blocks = this.buildInstructionBlocks(agent, skills, agencyContext, memoryContext, conversationContext, hasOrchestrationMcp, useRtk);
+    if (blocks.length === 0) return '';
+    return `${blocks.map(renderInstructionBlock).join('\n\n')}\n\n`;
+  }
 
-    if (agent.systemPrompt?.trim()) {
-      sections.push(`[System instructions]\n${agent.systemPrompt.trim()}`);
-    }
-
-    if (memoryContext.trim()) {
-      sections.push(`[Memory context]\n${memoryContext.trim()}`);
-    }
-
-    if (conversationContext.trim()) {
-      sections.push(`[Conversation checkpoint]\n${conversationContext.trim()}`);
-    }
-
-    if (skills.length > 0 && agent.skillUseMode === AgentCapabilityMode.DIRECT) {
-      sections.push(`[Attached skills]\n${formatDirectSkillInstructions(skills)}`);
-    }
-
-    if (hasOrchestrationMcp) {
-      sections.push(
-        '[Agency orchestration]\nUse the lilka-orchestration MCP tools to hand off work. Lilka validates every route; do not encode a handoff only as prose.',
-      );
-    }
-
-    if (useRtk) {
-      sections.push(
-        '[Workspace tool policy]\nNever use the ACP native terminal capability. For every shell command, use run_shell from the lilka-workspace MCP server. Use the other lilka-workspace MCP tools for workspace operations whenever available. This rule is mandatory because Lilka applies the project RTK output filter and security controls through that bridge.',
-      );
-    }
-
-    if (sections.length === 0) return '';
-    return `${sections.join('\n\n')}\n\n`;
+  private buildInstructionBlocks(
+    agent: AgentEntity,
+    skills: SkillWithFiles[],
+    agencyContext: string,
+    memoryContext: MemoryContextBundle,
+    conversationContext: string,
+    hasOrchestrationMcp = false,
+    useRtk = false,
+  ): InstructionBlock[] {
+    const operational = [
+      agencyContext.trim(),
+      hasOrchestrationMcp
+        ? 'Agency orchestration\nUse the lilka-orchestration MCP tools to hand off work. Lilka validates every route; do not encode a handoff only as prose.'
+        : '',
+      useRtk
+        ? 'Workspace tool policy\nNever use the ACP native terminal capability. For every shell command, use run_shell from the lilka-workspace MCP server. Use the other lilka-workspace MCP tools for workspace operations whenever available. This rule is mandatory because Lilka applies the project RTK output filter and security controls through that bridge.'
+        : '',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+    const skillBlocks =
+      skills.length > 0 && agent.skillUseMode === AgentCapabilityMode.DIRECT
+        ? buildDirectSkillInstructionBlocks(skills).map((block) => ({ ...block, source: block.source as InstructionBlock['source'] }))
+        : [];
+    return [
+      ...(agent.systemPrompt?.trim() ? [{ source: 'agent' as const, content: agent.systemPrompt.trim() }] : []),
+      ...(operational ? [{ source: 'operational' as const, content: operational }] : []),
+      ...skillBlocks,
+      ...memoryInstructionBlocks(memoryContext),
+      ...(conversationContext.trim() ? [{ source: 'conversation' as const, content: conversationContext.trim() }] : []),
+    ];
   }
 
   /**
@@ -1031,12 +1067,24 @@ export class AcpStreamAdapter {
     return '';
   }
 
-  private buildPrompt(history: MessageEntity[], userPrompt: string): string {
-    const messages = history.map((msg) => ({
-      role: msg.role as string,
-      content: typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content),
-    }));
-    messages.push({ role: MessageRole.USER, content: userPrompt });
-    return messages.map((message) => `${message.role}: ${message.content}`).join('\n\n');
+  private buildPrompt(history: MessageEntity[], userPrompt: string, knowledgeContext = ''): string {
+    return this.toContextMessages(history, userPrompt, knowledgeContext)
+      .map((message) =>
+        [message.reasoning ? `${message.role} reasoning: ${message.reasoning}` : '', `${message.role}: ${message.content}`].filter(Boolean).join('\n'),
+      )
+      .join('\n\n');
+  }
+
+  private toContextMessages(history: MessageEntity[], userPrompt: string, knowledgeContext = ''): Array<{ role: string; content: string; reasoning?: string }> {
+    const messages = history.flatMap((message) => {
+      const role = message.role === MessageRole.TOOL ? MessageRole.ASSISTANT : message.role;
+      const content =
+        role === MessageRole.ASSISTANT ? formatAssistantHistoryContent(message) : (message.input?.trim() ?? this.extractText(message.content).trim());
+      if (!content) return [];
+      const reasoning = role === MessageRole.ASSISTANT ? formatAssistantHistoryReasoning(message) : '';
+      return [{ role, content, ...(reasoning ? { reasoning } : {}) }];
+    });
+    messages.push({ role: MessageRole.USER, content: [knowledgeContext.trim(), userPrompt].filter(Boolean).join('\n\n') });
+    return messages;
   }
 }
