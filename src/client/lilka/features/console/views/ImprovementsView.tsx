@@ -111,6 +111,8 @@ function ImprovementsWorkspace({
   }, [initialProposalId]);
 
   const { data: prefs, isLoading: prefsLoading } = trpc.notificationRouter.getPreferences.useQuery();
+  const behaviors = trpc.systemBehaviorRouter.querySystemBehaviors.useQuery(projectId ? { projectId } : undefined);
+  const selfImprovementBehavior = behaviors.data?.find((behavior) => behavior.key === 'self-improvement');
   const updatePreferences = trpc.notificationRouter.updatePreferences.useMutation({
     onSuccess: () => utils.notificationRouter.getPreferences.invalidate(),
   });
@@ -184,6 +186,11 @@ function ImprovementsWorkspace({
           <CollapsibleCard defaultExpanded title="Automação" subtitle="Quando rodar, notificações e aprovação automática">
             {prefsLoading ? <InlineStatus compact>Carregando preferências…</InlineStatus> : null}
             {updatePreferences.isError ? <InlineStatus tone="error">{updatePreferences.error.message}</InlineStatus> : null}
+            <InlineStatus compact tone={selfImprovementBehavior?.enabled ? 'success' : 'warning'}>
+              Comportamento Self Improvement: {selfImprovementBehavior?.enabled ? 'disponível' : 'desabilitado'} · {selfImprovementBehavior?.activeTriggerCount ?? 0} schedule(s) ativo(s)
+            </InlineStatus>
+
+            <ImprovementTriggerInfoCard />
 
             {prefs ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 14 }}>
@@ -198,17 +205,24 @@ function ImprovementsWorkspace({
                   label="Aplicar melhorias automaticamente"
                   help={
                     isApprover
-                      ? 'Propostas pendentes são aplicadas sem revisão manual nesta tela.'
+                      ? 'Pode alterar AGENTS.md, skills, prompts, agências e arquivos do workspace sem revisão individual.'
                       : 'Somente aprovadores do projeto (owner ou admin) podem ativar a aprovação automática.'
                   }
                   checked={prefs.autoApplyImprovementProposals}
                   disabled={updatePreferences.isPending || !isApprover}
-                  onChange={(checked) => updatePreferences.mutate({ autoApplyImprovementProposals: checked })}
+                  onChange={(checked) => {
+                    if (
+                      checked &&
+                      !window.confirm(
+                        `Ativar aplicação automática${projectId ? ` neste projeto (${projectId})` : ''}? Propostas poderão alterar prompts, skills, agências e arquivos sem revisão individual.`,
+                      )
+                    )
+                      return;
+                    updatePreferences.mutate({ autoApplyImprovementProposals: checked });
+                  }}
                 />
               </div>
             ) : null}
-
-            <ImprovementTriggerInfoCard />
           </CollapsibleCard>
 
           <CollapsibleCard defaultExpanded title="Propostas" subtitle="Revise e decida mudanças sugeridas pelo Improvement Manager">

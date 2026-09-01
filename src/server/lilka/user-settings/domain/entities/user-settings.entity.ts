@@ -50,4 +50,7 @@ export class UserSettingsEntity {
 
   @Column({ type: 'int', nullable: true })
   taskTitleRegenerateEvery?: number | null;
+
+  @Column({ type: 'boolean', default: true })
+  resumeInterruptedTasks!: boolean;
 }

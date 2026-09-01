@@ -9,7 +9,6 @@ import { traceSourceReference } from '@/server/lilka/execution-traces/domain/ser
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
-import { ProviderClassifier } from '@/server/lilka/providers/domain/services/provider-classifier.service';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import { SystemBehaviorService } from '@/server/lilka/system-behaviors/domain/services/system-behavior.service';
 import { ExecutionJournalService } from '@/server/lilka/execution-traces/domain/services/execution-journal.service';
@@ -44,7 +43,6 @@ import { ConversationHistoryWindowService } from '../../domain/services/conversa
 import {
   type InstructionBlock,
   memoryInstructionBlocks,
-  renderInstructionBlock,
   resolveSystemMessageMode,
   snapshotInstructionBlocks,
 } from '../../domain/services/instruction-context';
@@ -176,7 +174,7 @@ export class AiAdapter implements AiContract {
       }) as Promise<ToolSet>,
     ]);
     const { systemPrompt, instructionBlocks } = promptContext;
-    const serializedInstructionBlocks = instructionBlocks.map(renderInstructionBlock);
+    const serializedInstructionBlocks = instructionBlocks.map((block) => block.content.trim());
     let lastError: unknown;
     let streamPartIndex = 0;
 
@@ -186,7 +184,7 @@ export class AiAdapter implements AiContract {
       // UUID fallback keeps standalone adapter consumers backwards compatible.
       const modelCallId = index === 0 && params.modelCallId ? params.modelCallId : randomUUID();
       try {
-        const settings = this.toCallSettings(model, agent, userSettings, params.abortSignal, { disableTimeout: Boolean(params.taskId) });
+        const settings = this.toCallSettings(model, agent, userSettings, params.abortSignal);
         const tools = preBuiltTools;
         const providerOptions = this.buildProviderOptions(model, agent);
         const toolOverhead = Object.keys(tools).length * 500;
@@ -240,11 +238,6 @@ export class AiAdapter implements AiContract {
             await params.onContextReady({
               modelInput: {
                 ...(systemPrompt ? { systemPrompt } : {}),
-                ...(instructionBlocks.length
-                  ? {
-                      instructionMessages: instructionBlocks.map((block) => ({ role: 'system', content: renderInstructionBlock(block), source: block.source })),
-                    }
-                  : {}),
                 messages: message,
                 instructionContexts: snapshotInstructionBlocks(instructionBlocks),
                 ...(snapshotTools.length ? { tools: snapshotTools } : {}),
@@ -336,7 +329,7 @@ export class AiAdapter implements AiContract {
         continue;
       }
       this.logChunk(chunk);
-      if (chunk.type === 'error' && !this.hasMeaningfulStreamOutput(state) && !this.isAbortError(chunk.error)) {
+      if (chunk.type === 'error' && !this.isAbortError(chunk.error)) {
         await onStreamPart?.(this.aiStreamMapper.normalizeChunk(chunk));
         throw new AiModelFallbackError(chunk.error);
       }
@@ -425,7 +418,6 @@ export class AiAdapter implements AiContract {
       model: modelInstance,
       providerOptions,
       systemPrompt,
-      instructionMessages: instructionBlocks.map((block) => ({ role: 'system' as const, content: renderInstructionBlock(block) })),
       instructionBlocks,
       systemMessageMode: resolveSystemMessageMode(model.provider?.name),
       sendSystemPrompt: !this.usesOAuthAccountProvider(model),
@@ -741,19 +733,19 @@ export class AiAdapter implements AiContract {
     agent: AgentEntity | undefined,
     userSettings: UserSettingsEntity,
     abortSignal?: AbortSignal,
-    options: { disableTimeout?: boolean } = {},
   ): CallSettings {
     // Local inference speed is hardware/model dependent and can legitimately
     // spend minutes producing reasoning before visible text. A fixed wall-clock
     // timeout aborts healthy LM Studio streams; the caller's cancellation signal
     // remains attached so Stop and task cancellation still work.
-    const disableWallClockTimeout = options.disableTimeout || ProviderClassifier.isLocal(model.provider?.name ?? '');
+    // Stream liveness is enforced by the orchestration layer as a resettable
+    // idle timeout. A wall-clock timeout here would abort healthy long streams.
     return applyAiCallSettingsPolicy(model, {
       temperature: this.optionalNumber(agent?.temperature ?? userSettings.defaultTemperature),
       topP: this.optionalNumber(agent?.topP ?? userSettings.defaultTopP),
       presencePenalty: this.optionalNumber(agent?.presencePenalty ?? userSettings.defaultPresencePenalty),
       frequencyPenalty: this.optionalNumber(agent?.frequencyPenalty ?? userSettings.defaultFrequencyPenalty),
-      abortSignal: this.buildAbortSignal(disableWallClockTimeout ? undefined : userSettings.defaultTimeout, abortSignal),
+      abortSignal: this.buildAbortSignal(undefined, abortSignal),
     });
   }
 
@@ -956,7 +948,7 @@ export class AiAdapter implements AiContract {
       yield this.aiStreamMapper.normalizeChunk(chunk);
       this.logger.info(`[stream:fallback] used result.text, length=${finalText.length}`);
     } catch (err) {
-      if (!this.hasMeaningfulStreamOutput(state) && !this.isAbortError(err)) {
+      if (!this.isAbortError(err)) {
         throw new AiModelFallbackError(err);
       }
       this.logger.warn('AI fallback text retrieval failed', err);
@@ -984,7 +976,6 @@ export class AiAdapter implements AiContract {
 
   private canTryNextModel(error: unknown, state: AiStreamState, index: number, modelCount: number): boolean {
     if (index >= modelCount - 1) return false;
-    if (this.hasMeaningfulStreamOutput(state)) return false;
     const rootError = error instanceof AiModelFallbackError ? error.originalError : error;
     if (this.isAbortError(rootError)) return false;
     if (error instanceof AiModelFallbackError) return true;

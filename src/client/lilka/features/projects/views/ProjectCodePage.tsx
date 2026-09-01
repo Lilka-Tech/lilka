@@ -647,7 +647,6 @@ function TaskDetail({
               messages={(timelineQuery.data?.messages ?? []) as TaskExecutionMessageLike[]}
               historyError={timelineQuery.error?.message}
               originalTaskInput={task.input}
-              agentFinalReport={task.agentFinalReport}
               task={task as TaskLike}
               agencyName={projectScope.linkedAgencies.find((agency) => agency.id === task.agencyId)?.name}
               liveExecution={

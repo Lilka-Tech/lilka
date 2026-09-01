@@ -11,7 +11,7 @@ export function useMemoryAutomationInfo() {
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { staleTime: 30_000 });
   const triggersQuery = trpc.triggerRouter.queryTriggers.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 30_000 });
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
-  const conversationsQuery = trpc.conversationRouter.queryConversations.useQuery({ projectId }, { enabled: Boolean(projectId), refetchInterval: 5_000 });
+  const conversationsQuery = trpc.conversationRouter.queryConversations.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 30_000 });
 
   return useMemo(() => {
     const agencies = agenciesQuery.data ?? [];

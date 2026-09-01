@@ -5,10 +5,12 @@ import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell'
 import { ComputerUseTab } from '../SettingsView/tabs/ComputerUseTab';
 import { ModelsTab } from '../SettingsView/tabs/ModelsTab';
 import { ProvidersTab } from '../SettingsView/tabs/ProvidersTab';
+import { ExecutionRecoveryTab } from '../SettingsView/tabs/ExecutionRecoveryTab';
+import { UpdatesTab } from '../SettingsView/tabs/UpdatesTab';
 import { OAuthTab } from './OAuthTab';
 import { UsageTab } from './UsageTab';
 
-type AiCategory = 'models' | 'providers' | 'oauth' | 'usage' | 'computer-use';
+type AiCategory = 'models' | 'providers' | 'oauth' | 'usage' | 'computer-use' | 'execution' | 'updates';
 
 const AI_CATEGORIES: ContextNavItem[] = [
   { id: 'models', label: 'Models', icon: 'Model' },
@@ -16,6 +18,8 @@ const AI_CATEGORIES: ContextNavItem[] = [
   { id: 'oauth', label: 'OAuth', icon: 'Lock' },
   { id: 'usage', label: 'Usage', icon: 'Activity' },
   { id: 'computer-use', label: 'Computer Use', icon: 'Lock' },
+  { id: 'execution', label: 'Execução', icon: 'Activity' },
+  { id: 'updates', label: 'Atualizações', icon: 'Download' },
 ];
 
 export function AiView() {
@@ -73,6 +77,23 @@ function AiContentArea({ category }: { category: AiCategory }) {
           icon="Lock"
         >
           <ComputerUseTab />
+        </ContentShell>
+      );
+    case 'execution':
+      return (
+        <ContentShell
+          breadcrumbs={['Console', 'AI', 'Execução']}
+          title="Execução e recuperação"
+          description="Controle o que acontece com tasks interrompidas quando o Lilka reinicia."
+          icon="Activity"
+        >
+          <ExecutionRecoveryTab />
+        </ContentShell>
+      );
+    case 'updates':
+      return (
+        <ContentShell breadcrumbs={['Console', 'AI', 'Atualizações']} title="Atualizações" description="Verificação, download e instalação do aplicativo." icon="Download">
+          <UpdatesTab />
         </ContentShell>
       );
   }

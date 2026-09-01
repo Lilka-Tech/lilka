@@ -84,7 +84,6 @@ export class StepEntity {
     timestamp?: string;
     modelInput?: {
       systemPrompt?: string;
-      instructionMessages?: Array<{ role: string; content: string; source?: string }>;
       instructionContexts?: Array<{ source: string; content: string; private?: boolean }>;
       messages?: Array<{ role: string; content: string | unknown[] }>;
       tools?: Array<{ name: string; description: string; parameters: unknown }>;

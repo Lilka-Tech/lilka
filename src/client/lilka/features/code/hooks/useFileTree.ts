@@ -26,6 +26,11 @@ type DirectoryEntry = {
 export const DEFAULT_CODE_EXPLORER_HIDDEN_PATTERNS = [
   '.*',
   '!.specs',
+  // Tool/worktree roots must remain discoverable in the tree even when the
+  // optional hidden-files filter is enabled. Their contents are fetched only
+  // when the user expands the directory, like every other folder.
+  '!.worktrees',
+  '!.codex-tmp',
   '.git',
   '.DS_Store',
   'Thumbs.db',

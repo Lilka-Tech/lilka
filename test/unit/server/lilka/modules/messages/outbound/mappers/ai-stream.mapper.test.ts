@@ -167,7 +167,7 @@ describe('AiStreamMapper', () => {
         },
       } as any,
       systemPrompt: 'Primary agent prompt.',
-      instructionMessages: [{ role: 'system', content: 'Attached skill instructions.' }],
+      instructionBlocks: [{ source: 'skill:skill-1', content: 'Attached skill instructions.' }],
       messages: [
         { role: 'user', content: 'Earlier request' },
         { role: 'system', content: 'Legacy system context' },
@@ -203,9 +203,9 @@ describe('AiStreamMapper', () => {
       } as any,
       systemPrompt: 'Primary agent prompt.',
       systemMessageMode: 'multiple',
-      instructionMessages: [
-        { role: 'system', content: '[LILKA INSTRUCTION: memory:user]\nPrivate preference.' },
-        { role: 'system', content: '[LILKA INSTRUCTION: memory:project]\nProject rule.' },
+      instructionBlocks: [
+        { source: 'memory:user', content: 'Private preference.' },
+        { source: 'memory:project', content: 'Project rule.' },
       ],
       messages: [{ role: 'user', content: 'Current request' }],
       tools: {},
@@ -217,8 +217,9 @@ describe('AiStreamMapper', () => {
 
     expect(providerPrompt.filter((message) => message.role === 'system')).toHaveLength(3);
     expect(providerPrompt.map((message) => message.role)).toEqual(['system', 'system', 'system', 'user']);
-    expect(JSON.stringify(providerPrompt)).toContain('memory:user');
-    expect(JSON.stringify(providerPrompt)).toContain('memory:project');
+    expect(JSON.stringify(providerPrompt)).toContain('Private preference.');
+    expect(JSON.stringify(providerPrompt)).toContain('Project rule.');
+    expect(JSON.stringify(providerPrompt)).not.toContain('LILKA INSTRUCTION');
   });
 
   it('folds every instruction into account-provider instructions without system messages', async () => {
@@ -238,7 +239,7 @@ describe('AiStreamMapper', () => {
       } as any,
       systemPrompt: 'Primary agent prompt.',
       systemMessageMode: 'provider-instructions',
-      instructionMessages: [{ role: 'system', content: '[LILKA INSTRUCTION: memory:user]\nPrivate preference.' }],
+      instructionBlocks: [{ source: 'memory:user', content: 'Private preference.' }],
       messages: [{ role: 'user', content: 'Current request' }],
       tools: {},
     });
@@ -249,7 +250,8 @@ describe('AiStreamMapper', () => {
 
     expect(providerPrompt.some((message) => message.role === 'system')).toBe(false);
     expect(JSON.stringify(providerOptions)).toContain('Primary agent prompt.');
-    expect(JSON.stringify(providerOptions)).toContain('memory:user');
+    expect(JSON.stringify(providerOptions)).toContain('Private preference.');
+    expect(JSON.stringify(providerOptions)).not.toContain('LILKA INSTRUCTION');
   });
 
   it('classifies an unsuccessful automatic budget recovery as Lilka preparation failure', async () => {

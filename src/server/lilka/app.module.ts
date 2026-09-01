@@ -22,6 +22,7 @@ import { ConnectorsModule } from './connectors/connectors.module';
 import { ConversationTemplatesModule } from './conversation-templates/conversation-templates.module';
 import { ConversationsModule } from './conversations/conversations.module';
 import { DapModule } from './dap/dap.module';
+import { SqliteIntegrityService } from './database/sqlite-integrity.service';
 import { DesktopHealthController } from './desktop-health.controller';
 import { ExecutionTracesModule } from './execution-traces/execution-traces.module';
 import { FilesystemModule } from './filesystem/filesystem.module';
@@ -64,6 +65,8 @@ const OrmModule = TypeOrmModule.forRootAsync({
   useFactory: async () => ({
     type: 'sqlite' as const,
     database: databasePath,
+    enableWAL: true,
+    busyTimeout: 5_000,
     // Synchronize is reserved for a brand-new local database. Existing schemas
     // are upgraded only by versioned, transactional migrations.
     synchronize: !existsSync(databasePath),
@@ -77,7 +80,7 @@ const OrmModule = TypeOrmModule.forRootAsync({
 const LogModule = LoggerModule.forRoot({
   pinoHttp: {
     level: process.env.LILKA_LOG_LEVEL ?? 'info',
-    autoLogging: process.env.LILKA_COMPACT_LOGS !== 'true',
+    autoLogging: process.env.LILKA_COMPACT_LOGS === 'true' ? false : { ignore: (request) => request.url?.startsWith('/health') === true },
     quietReqLogger: process.env.LILKA_COMPACT_LOGS === 'true',
     ...(process.env.LILKA_COMPACT_LOGS === 'true' ? { hooks: { logMethod: compactLogMethod } } : {}),
     ...(process.env.LILKA_COMPACT_LOGS === 'true'
@@ -173,6 +176,6 @@ function toPromptDirectiveError(cause: unknown): PromptDirectiveFileMentionError
     ...DomainModules,
   ],
   controllers: [DesktopHealthController],
-  providers: [LilkaBootstrapOrchestrator],
+  providers: [LilkaBootstrapOrchestrator, SqliteIntegrityService],
 })
 export class AppModule {}

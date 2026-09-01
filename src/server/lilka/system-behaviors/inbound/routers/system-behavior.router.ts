@@ -8,6 +8,7 @@ const BehaviorSchema = z.object({
   key: SystemBehaviorKeySchema,
   name: z.string(), description: z.string(), disabledEffect: z.string(), defaultEnabled: z.boolean(), defaultVersion: z.string(),
   projectId: z.string().nullable(), enabled: z.boolean(), globalEnabled: z.boolean(), hasOverride: z.boolean(), prompts: z.record(z.string(), z.string()), customized: z.boolean(),
+  configuredTriggerCount: z.number().int(), activeTriggerCount: z.number().int(), blockedReason: z.string().nullable(),
 });
 const UpdateInput = z.object({ behaviorKey: SystemBehaviorKeySchema, projectId: z.string().uuid().nullable().optional(), enabled: z.boolean().optional(), prompts: z.record(z.string(), z.string()).optional() });
 const RestoreInput = z.object({ behaviorKey: SystemBehaviorKeySchema, projectId: z.string().uuid().nullable().optional() });

@@ -88,6 +88,8 @@ export const ConversationGenerationSubscriptionSchema = ConversationGenerationRu
   fromEventIndex: z.number().int().min(0).optional(),
 });
 export const ConversationGenerationConversationIdSchema = z.object({ conversationId: UuidSchema });
+export const ActiveConversationGenerationsInputSchema = z.object({ conversationIds: z.array(UuidSchema).max(500) });
+export const ActiveConversationGenerationsResponseSchema = z.object({ conversationIds: z.array(UuidSchema) });
 export const ConversationGenerationRunSchema = z.object({
   runId: UuidSchema,
   conversationId: UuidSchema,
@@ -96,6 +98,9 @@ export const ConversationGenerationRunSchema = z.object({
   startedAt: z.string(),
   completedAt: z.string().optional(),
   error: z.string().optional(),
+  errorCode: z.string().optional(),
+  canResend: z.boolean().optional(),
+  interruptedBackend: z.string().optional(),
 });
 export const ConversationGenerationRunHistorySchema = ConversationGenerationRunSchema.extend({
   conversationTitle: z.string().nullable(),
@@ -142,6 +147,7 @@ export type ConversationGenerationRunInput = z.infer<typeof ConversationGenerati
 export type QueryConversationGenerationRunsByAgentInput = z.infer<typeof QueryConversationGenerationRunsByAgentInputSchema>;
 export type ConversationGenerationSubscriptionInput = z.infer<typeof ConversationGenerationSubscriptionSchema>;
 export type ConversationGenerationConversationInput = z.infer<typeof ConversationGenerationConversationIdSchema>;
+export type ActiveConversationGenerationsInput = z.infer<typeof ActiveConversationGenerationsInputSchema>;
 export type ConversationGenerationRunResponse = z.infer<typeof ConversationGenerationRunSchema>;
 export type StartConversationGenerationResponse = z.infer<typeof StartConversationGenerationResponseSchema>;
 export type UpdateMessageInput = DeepPartial<MessageEntity> & { id: UUID };

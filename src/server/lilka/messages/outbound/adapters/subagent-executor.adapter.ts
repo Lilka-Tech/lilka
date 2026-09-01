@@ -216,7 +216,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         ? buildDirectSkillInstructionBlocks(resolvedCapabilities.skills).map((block) => ({ ...block, source: block.source as InstructionBlock['source'] }))
         : [];
     const instructionBlocks = [...skillBlocks, ...memoryInstructionBlocks(memoryContext)];
-    const instructionMessages = instructionBlocks.map((block) => ({ role: 'system' as const, content: renderInstructionBlock(block) }));
+    const systemContextMessages = instructionBlocks.map((block) => ({ role: 'system' as const, content: renderInstructionBlock(block) }));
     const mode = resolveSystemMessageMode(model.provider?.name);
     const combinedInstructions = [systemInstructions, ...instructionBlocks.map(renderInstructionBlock)].filter(Boolean).join('\n\n');
     const providerOptions: Record<string, Record<string, string | boolean | number>> = {};
@@ -236,7 +236,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       model: await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model)),
       ...(Object.keys(providerOptions).length ? { providerOptions } : {}),
       ...(mode === 'provider-instructions' ? {} : { system: mode === 'single' ? combinedInstructions : systemInstructions }),
-      messages: [...(mode === 'multiple' ? instructionMessages : []), { role: 'user' as const, content: prompt }],
+      messages: [...(mode === 'multiple' ? systemContextMessages : []), { role: 'user' as const, content: prompt }],
       tools,
     });
   }

@@ -68,13 +68,14 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     return result.reverse();
   }
 
-  async createUserConversationMessage(conversationId: UUID, prompt: ParsedUserPrompt[], actorUserId?: UUID | null): Promise<MessageEntity> {
+  async createUserConversationMessage(conversationId: UUID, prompt: ParsedUserPrompt[], actorUserId?: UUID | null, generationRunId?: string): Promise<MessageEntity> {
     this.logger.info(`Creating user conversation message: ${JSON.stringify({ conversationId, parts: prompt.length })}`);
 
     const acceptedAt = new Date();
     const result = await this.messageRepo.save({
       role: MessageRole.USER,
       actorUserId: actorUserId ?? null,
+      generationRunId: generationRunId ?? null,
       content: prompt,
       input: this.stringifyPrompt(prompt),
       conversationId: conversationId,

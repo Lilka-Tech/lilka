@@ -22,6 +22,7 @@ export interface ActiveConversationMenuOptions {
 
 export interface ChatSidebarProps {
   conversations: ConversationListItemResponse[];
+  generatingConversationIds?: ReadonlySet<string>;
   activeId: string | null;
   onSelect: (id: string) => void;
   onNewConversation?: () => void;
@@ -244,12 +245,14 @@ function ConversationRow({
   activeConversationMenu,
   onSelect,
   onConversationAction,
+  generating,
 }: {
   conversation: ConversationListItemResponse;
   activeId: string | null;
   activeConversationMenu?: ActiveConversationMenuOptions;
   onSelect: (id: string) => void;
   onConversationAction?: (conversationId: string, action: ConversationRowAction) => void;
+  generating?: boolean;
 }) {
   const [hovered, setHovered] = useState(false);
   const muted = isPlaceholderConversation(conversation);
@@ -287,6 +290,11 @@ function ConversationRow({
             worktreeBranch={worktreeBranch}
             onClick={() => onSelect(conversation.id)}
           />
+          {generating && (
+            <span role="status" aria-label="Geração em andamento" title="Geração em andamento" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '0 8px 5px', color: 'var(--lk-accent)', fontSize: 10.5 }}>
+              <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 999, background: 'currentColor', boxShadow: '0 0 0 3px color-mix(in oklab, currentColor 18%, transparent)' }} /> Gerando
+            </span>
+          )}
         </div>
       </div>
       {onConversationAction && (
@@ -304,6 +312,7 @@ function ConversationRow({
 
 export function ChatSidebar({
   conversations,
+  generatingConversationIds = new Set(),
   activeId,
   onSelect,
   onNewConversation,
@@ -341,6 +350,7 @@ export function ChatSidebar({
                 <ConversationRow
                   key={conversation.id}
                   conversation={conversation}
+                  generating={generatingConversationIds.has(conversation.id)}
                   activeId={activeId}
                   activeConversationMenu={activeConversationMenu}
                   onSelect={onSelect}

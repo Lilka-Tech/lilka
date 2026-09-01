@@ -103,6 +103,14 @@ describe('ToolRegistryAdapter', () => {
     expect(all.document_read).toBeDefined();
   });
 
+  it('keeps Computer Use tools in their dedicated permission group', () => {
+    const registry = buildRegistry();
+    const computerTools = Object.values(registry.getAll()).filter((tool) => tool.name.startsWith('computer_'));
+
+    expect(computerTools.length).toBeGreaterThan(0);
+    expect(computerTools.every((tool) => tool.group === 'computer_use')).toBe(true);
+  });
+
   it('get() looks up a single tool by name and returns undefined for unknown names', () => {
     const registry = buildRegistry();
     expect(registry.get('git_status')?.name).toBe('git_status');

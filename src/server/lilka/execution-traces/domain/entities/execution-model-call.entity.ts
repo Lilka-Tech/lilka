@@ -47,6 +47,9 @@ export class ExecutionModelCallEntity {
   responseStartedAt?: Date | null;
 
   @Column({ type: 'datetime', nullable: true })
+  lastResponsePartAt?: Date | null;
+
+  @Column({ type: 'datetime', nullable: true })
   completedAt?: Date | null;
 
   @Column({ type: 'datetime', nullable: true })

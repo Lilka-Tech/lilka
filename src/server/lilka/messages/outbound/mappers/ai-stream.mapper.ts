@@ -36,7 +36,6 @@ export type BuildStreamResultInput = {
   model: LanguageModel;
   messages: ModelMessage[];
   /** Lilka-owned instruction blocks kept separate from the agent-authored system prompt. */
-  instructionMessages?: ModelMessage[];
   instructionBlocks?: InstructionBlock[];
   systemMessageMode?: 'multiple' | 'single' | 'provider-instructions';
   tools: ToolSet;
@@ -154,7 +153,10 @@ export class AiStreamMapper {
    * that single leading instruction instead of emitting multiple system roles.
    */
   private prepareProviderPrompt(input: BuildStreamResultInput): { system?: string; messages: ModelMessage[]; providerOptions?: Record<string, unknown> } {
-    const messages = [...(input.instructionMessages ?? []), ...input.messages];
+    const systemContextMessages = (input.instructionBlocks ?? [])
+      .filter((block) => block.content.trim())
+      .map((block) => ({ role: 'system' as const, content: block.content.trim() }));
+    const messages = [...systemContextMessages, ...input.messages];
     const mode = input.systemMessageMode ?? 'single';
 
     const systemBlocks = [
@@ -410,7 +412,7 @@ export class AiStreamMapper {
     const serialized = JSON.stringify({
       system: input.sendSystemPrompt === false ? undefined : input.systemPrompt,
       messages: input.messages,
-      instructionMessages: input.instructionMessages,
+      instructionContexts: input.instructionBlocks,
       tools: Object.fromEntries(
         Object.entries(input.tools).map(([name, value]) => {
           const tool = value as { description?: string; inputSchema?: unknown; parameters?: unknown };
@@ -443,7 +445,7 @@ export class AiStreamMapper {
     const serialized = JSON.stringify({
       system: input.sendSystemPrompt === false ? undefined : input.systemPrompt,
       messages: input.messages,
-      instructionMessages: input.instructionMessages,
+      instructionContexts: input.instructionBlocks,
       tools: Object.keys(input.tools),
       providerOptions: input.providerOptions,
     });

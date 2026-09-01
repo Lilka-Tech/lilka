@@ -33,13 +33,11 @@ const fallbackBadgeStyle: CSSProperties = {
   fontFamily: 'var(--lk-ff)',
 };
 
-function FallbackBadge({ from, to, providerType }: { from: string; to: string; providerType: 'model' | 'acp' }) {
+function FallbackBadge({ from, to, reason }: { from: string; to: string; providerType: 'model' | 'acp'; reason?: string }) {
   return (
-    <div style={fallbackBadgeStyle}>
+    <div style={fallbackBadgeStyle} title={reason}>
       <span style={{ opacity: 0.7 }}>⚡</span>
-      <span>
-        Fallback{providerType === 'acp' ? ' ACP' : ''}: {from} → {to}
-      </span>
+      <span>{from} com erro, utilizando provider fallback {to}</span>
     </div>
   );
 }
@@ -250,7 +248,9 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
               const cached = resolvedPartsCache.get(i);
               const parts = cached?.parts;
               const tools = cached?.tools ?? [];
-              const persistedFallbacks = msg.providerMetadata?.fallbackEvents as Array<{ from: string; to: string; providerType: 'model' | 'acp' }> | undefined;
+              const persistedFallbacks = msg.providerMetadata?.fallbackEvents as
+                | Array<{ from: string; to: string; providerType: 'model' | 'acp'; reason?: string }>
+                | undefined;
               messageNode = (
                 // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
                 <div key={`a-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -258,7 +258,7 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
                     <div style={fallbackBadgesContainerStyle}>
                       {persistedFallbacks.map((event, fi) => (
                         // biome-ignore lint/suspicious/noArrayIndexKey: fallback events are append-only per message
-                        <FallbackBadge key={`fb-${fi}`} from={event.from} to={event.to} providerType={event.providerType} />
+                        <FallbackBadge key={`fb-${fi}`} from={event.from} to={event.to} providerType={event.providerType} reason={event.reason} />
                       ))}
                     </div>
                   )}
@@ -309,7 +309,7 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
               <div style={fallbackBadgesContainerStyle}>
                 {streaming.fallbackEvents.map((event, index) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: fallback events are append-only during stream
-                  <FallbackBadge key={`fallback-${index}`} from={event.from} to={event.to} providerType={event.providerType} />
+                  <FallbackBadge key={`fallback-${index}`} from={event.from} to={event.to} providerType={event.providerType} reason={event.reason} />
                 ))}
               </div>
             )}

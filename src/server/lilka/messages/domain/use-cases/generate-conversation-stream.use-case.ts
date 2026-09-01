@@ -1,16 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
-import { renderMemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { ModuleRef } from '@nestjs/core';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { ContextCheckpointEntity } from '@/server/lilka/execution-traces/domain/entities/context-checkpoint.entity';
 import type { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
-import { ExecutionJournalService } from '@/server/lilka/execution-traces/domain/services/execution-journal.service';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/domain/services/context-checkpoint.service';
+import { ExecutionJournalService } from '@/server/lilka/execution-traces/domain/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
 import { JournalPartBuffer } from '@/server/lilka/execution-traces/domain/services/journal-part-buffer';
 import { HarnessCheckpointService } from '@/server/lilka/harness/domain/services/harness-checkpoint.service';
+import { renderMemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { IdleTimerRegistryContract } from '@/server/lilka/triggers/domain/contracts/idle-timer-registry.contract';
@@ -45,9 +45,9 @@ import { MessagesRepository } from '../repositories/messages.repository';
 import { AcpWarmSessionService } from '../services/acp-warm-session.service';
 import { AgentCapabilityResolverService } from '../services/agent-capability-resolver.service';
 import { AssistantStreamCollectorService } from '../services/assistant-stream-collector.service';
-import { primeAsyncGenerator } from '../services/lazy-stream-fallback.helper';
 import { LocalAttachmentResolverService } from '../services/local-attachment-resolver.service';
 import { PromptDirectiveResolverService } from '../services/prompt-directive-resolver.service';
+import { StreamIdleTimeoutError, withStreamIdleTimeout } from '../services/stream-idle-timeout';
 import { UserPromptParserService } from '../services/user-prompt-parser.service';
 import { PrepareConversationContextUseCase } from './prepare-conversation-context.use-case';
 
@@ -92,6 +92,7 @@ export class GenerateConversationStreamUseCase {
     abortSignal?: AbortSignal;
     warmSessionId?: UUID;
     accountUserId?: UUID;
+    generationRunId?: UUID;
   }): AsyncGenerator<MessageStreamChunk, string, unknown> {
     this.logger.info(
       `Generating conversation message stream: ${JSON.stringify({
@@ -107,10 +108,12 @@ export class GenerateConversationStreamUseCase {
     let resolvedConversationId: UUID | null = null;
     let partialText = '';
     const partialStreamParts: StoredStreamPart[] = [];
+    const fallbackEvents: Array<{ from: string; to: string; providerType: 'model' | 'acp'; reason: string }> = [];
     const journalState: { call: ExecutionModelCallEntity | null; buffer: JournalPartBuffer | null } = { call: null, buffer: null };
     let assistantPersisted = false;
     /** Tracks the model entity that was actually used for cost calculation (ISSUE 1). */
     let usedModelEntity: ModelEntity | null | undefined;
+    let completedGeneration: AssistantGenerationResult | undefined;
 
     const agent = await this.agentService.queryAgentById(input.agentId);
     this.logger.info(
@@ -124,7 +127,7 @@ export class GenerateConversationStreamUseCase {
     }
     const conversation = await this.conversationService.touch(conversationId);
     const projectId = conversation.projectId ?? input.projectId;
-    const generationRunId = randomUUID();
+    const generationRunId = input.generationRunId ?? randomUUID();
     const workspacePath = conversation.workspaceSelection
       ? await this.worktrees?.resolveExecutionPath('conversation', conversationId, conversation.workspaceSelection)
       : null;
@@ -144,6 +147,8 @@ export class GenerateConversationStreamUseCase {
       this.userSettingsService.getOrCreateDefault(),
     ]);
     const activeAccountId = input.accountUserId ?? userSettings.activeAccountId ?? null;
+    const legacyAttemptController = new AbortController();
+    const legacyAttemptSignal = input.abortSignal ? AbortSignal.any([input.abortSignal, legacyAttemptController.signal]) : legacyAttemptController.signal;
     const privateMemoryPrincipal = input.accountUserId ?? resolvePrivateMemoryPrincipal(userSettings);
 
     const parsedPrompt: ParsedUserPrompt[] = [
@@ -184,7 +189,12 @@ export class GenerateConversationStreamUseCase {
       }),
       this.knowledgeContext?.buildContext({ agentId: input.agentId, projectId: activeProjectId, query: input.userPrompt }) ?? Promise.resolve(''),
     ]);
-    const userMessage = await this.messagesRepository.createUserConversationMessage(conversationId, parsedPrompt, activeAccountId as UUID | null);
+    const userMessage = await this.messagesRepository.createUserConversationMessage(
+      conversationId,
+      parsedPrompt,
+      activeAccountId as UUID | null,
+      generationRunId,
+    );
     const conversationTrace = projectId ? await this.executionTraces?.ensureConversationTrace({ projectId, conversationId, generationRunId }) : null;
     const startJournalAttempt = async (backendAttempt: number, providerKind: string, modelId?: string | null) => {
       if (!conversationTrace || !this.executionJournal) return null;
@@ -270,7 +280,7 @@ export class GenerateConversationStreamUseCase {
             userPrompt: input.userPrompt,
             workspaceCwd: effectiveContext?.currentPath,
             projectId: conversation.projectId ?? input.projectId,
-            abortSignal: input.abortSignal,
+            abortSignal: legacyAttemptSignal,
             skills,
             permittedMcps: this.resolvePermittedMcps(agent),
             memoryContext,
@@ -323,7 +333,7 @@ export class GenerateConversationStreamUseCase {
             knowledgeContext: linkedKnowledgeContext,
             conversationContext,
             projectId: conversation.projectId ?? input.projectId,
-            abortSignal: input.abortSignal,
+            abortSignal: legacyAttemptSignal,
             modelCallId: journalState.call?.id,
             onProviderRequest: () => this.markJournalCallSent(journalState),
             conversationId,
@@ -361,16 +371,13 @@ export class GenerateConversationStreamUseCase {
             partialText = '';
             partialStreamParts.length = 0;
 
-            const previousEntry = index > 0 ? executionSequence[index - 1] : undefined;
             const nextEntry = index < executionSequence.length - 1 ? executionSequence[index + 1] : undefined;
             const entryName = this.getExecutionEntryName(entry);
-            const previousName = previousEntry ? this.getExecutionEntryName(previousEntry) : undefined;
+            const attemptController = new AbortController();
+            const attemptSignal = input.abortSignal ? AbortSignal.any([input.abortSignal, attemptController.signal]) : attemptController.signal;
+            let attemptUsedTool = false;
 
             try {
-              if (index > 0 && previousName) {
-                yield { type: 'provider-fallback' as const, from: previousName, to: entryName, providerType: entry.type };
-              }
-
               await startJournalAttempt(index + 1, entry.type, entry.type === 'model' ? entry.entity.id : entry.entity.name);
 
               if (entry.type === 'acp') {
@@ -399,7 +406,7 @@ export class GenerateConversationStreamUseCase {
                   userPrompt: input.userPrompt,
                   workspaceCwd: effectiveContext?.currentPath,
                   projectId: conversation.projectId ?? input.projectId,
-                  abortSignal: input.abortSignal,
+                  abortSignal: attemptSignal,
                   skills,
                   permittedMcps: this.resolvePermittedMcps(agent),
                   memoryContext,
@@ -452,7 +459,7 @@ export class GenerateConversationStreamUseCase {
                   knowledgeContext: linkedKnowledgeContext,
                   conversationContext: backendContext.conversationContext,
                   projectId: conversation.projectId ?? input.projectId,
-                  abortSignal: input.abortSignal,
+                  abortSignal: attemptSignal,
                   modelCallId: journalState.call?.id,
                   onProviderRequest: () => this.markJournalCallSent(journalState),
                   conversationId,
@@ -468,14 +475,44 @@ export class GenerateConversationStreamUseCase {
                 });
               }
 
-              resultStream = await primeAsyncGenerator(resultStream);
-              // Track which entry actually succeeded for cost calculation
+              const guardedStream = withStreamIdleTimeout(resultStream as AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown>, {
+                backend: entryName,
+                timeoutMs: userSettings.defaultTimeout,
+                onTimeout: () => attemptController.abort(),
+              });
+              completedGeneration = yield* this.streamCollector.forward(
+                guardedStream,
+                async (chunk) => {
+                  await journalState.buffer?.append(chunk);
+                  if (chunk.type === 'tool-call' || chunk.type === 'tool-result' || chunk.type === 'tool-error') attemptUsedTool = true;
+                  if (chunk.type === 'tool-call' || chunk.type === 'tool-result' || chunk.type === 'tool-error' || chunk.type === 'reasoning-delta') {
+                    partialStreamParts.push(chunk as StoredStreamPart);
+                  }
+                },
+                (text) => {
+                  partialText += text;
+                },
+              );
               usedModelEntity = entry.type === 'model' ? entry.entity : null;
-              // If we got a stream without throwing, break the loop
               break;
             } catch (error) {
               lastError = error;
+              await journalState.buffer?.flush();
               if (journalState.call) await this.executionJournal?.closeModelCall(journalState.call.id, 'failed', { error, backendAttempt: index + 1 });
+              if (error instanceof StreamIdleTimeoutError && conversationTrace) {
+                await this.executionTraces?.appendExecutionEvent(conversationTrace.id, {
+                  type: 'model.stream.idle_timeout',
+                  source: 'model',
+                  modelCallId: journalState.call?.id ?? null,
+                  idempotencyKey: `model-idle-timeout:${generationRunId}:${index + 1}`,
+                  payload: {
+                    backend: error.backend,
+                    timeoutMs: error.timeoutMs,
+                    phase: error.phase,
+                    lastEventAt: error.lastEventAt?.toISOString() ?? null,
+                  },
+                });
+              }
 
               // Invalidate warm session on first ACP failure
               if (index === 0 && input.warmSessionId && warmConnection) {
@@ -484,19 +521,46 @@ export class GenerateConversationStreamUseCase {
               }
 
               // Check if we can retry with the next entry
-              const canRetry = !input.abortSignal?.aborted && !this.isAbortError(error) && nextEntry !== undefined && this.isRetryableError(error, entry.type);
+              const canRetry =
+                !attemptUsedTool &&
+                !input.abortSignal?.aborted &&
+                !this.isAbortError(error) &&
+                nextEntry !== undefined &&
+                this.isRetryableError(error, entry.type);
               if (canRetry && nextEntry) {
+                const fallbackEvent = {
+                  type: 'provider-fallback' as const,
+                  from: entryName,
+                  to: this.getExecutionEntryName(nextEntry),
+                  providerType: nextEntry.type,
+                  reason: this.errorMessage(error),
+                };
+                fallbackEvents.push(fallbackEvent);
+                if (conversationTrace) {
+                  await this.executionTraces?.appendExecutionEvent(conversationTrace.id, {
+                    type: 'model.fallback',
+                    source: 'model',
+                    modelCallId: journalState.call?.id ?? null,
+                    idempotencyKey: `model-fallback:${generationRunId}:${index + 1}`,
+                    payload: fallbackEvent,
+                  });
+                }
                 this.logger.warn(
-                  `[stream:unified-fallback] agent="${agent.name}" failedBackend="${entryName}" (${entry.type}) nextBackend="${this.getExecutionEntryName(nextEntry)}" reason="${this.errorMessage(error)}"`,
+                  `[stream:unified-fallback] agent="${agent.name}" failedBackend="${entryName}" (${entry.type}) nextBackend="${fallbackEvent.to}" reason="${fallbackEvent.reason}"`,
                 );
+                yield fallbackEvent;
                 continue;
+              }
+
+              if (attemptUsedTool && nextEntry && this.isRetryableError(error, entry.type)) {
+                throw new Error(`Fallback bloqueado porque uma ferramenta já foi executada: ${this.errorMessage(error)}`);
               }
 
               throw error;
             }
           }
 
-          if (!resultStream) {
+          if (!completedGeneration) {
             throw lastError instanceof Error ? lastError : new Error(`All execution backends failed for agent ${agent.id}`);
           }
         } finally {
@@ -506,18 +570,27 @@ export class GenerateConversationStreamUseCase {
         }
       }
 
-      const generation = yield* this.streamCollector.forward(
-        resultStream as AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown>,
-        (chunk) => {
-          journalState.buffer?.append(chunk);
-          if (chunk.type === 'tool-call' || chunk.type === 'tool-result' || chunk.type === 'tool-error' || chunk.type === 'reasoning-delta') {
-            partialStreamParts.push(chunk as StoredStreamPart);
-          }
-        },
-        (text) => {
-          partialText += text;
-        },
-      );
+      const generation =
+        completedGeneration ??
+        (yield* this.streamCollector.forward(
+          withStreamIdleTimeout(resultStream as AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown>, {
+            backend: agent.model?.provider?.name ? `${agent.model.provider.name} / ${agent.model.name}` : (agent.model?.name ?? agent.name),
+            timeoutMs: userSettings.defaultTimeout,
+            onTimeout: () => legacyAttemptController.abort(),
+          }),
+          async (chunk) => {
+            await journalState.buffer?.append(chunk);
+            if (chunk.type === 'tool-call' || chunk.type === 'tool-result' || chunk.type === 'tool-error' || chunk.type === 'reasoning-delta') {
+              partialStreamParts.push(chunk as StoredStreamPart);
+            }
+          },
+          (text) => {
+            partialText += text;
+          },
+        ));
+      if (fallbackEvents.length > 0) {
+        generation.providerMetadata = { ...(generation.providerMetadata ?? {}), fallbackEvents };
+      }
       await journalState.buffer?.flush();
 
       // Use the model that actually ran for cost calculation, falling back to agent.model for legacy path
@@ -593,7 +666,22 @@ export class GenerateConversationStreamUseCase {
       return generation.text;
     } catch (error) {
       if (journalState.call) await this.executionJournal?.closeModelCall(journalState.call.id, 'failed', { error }).catch(() => undefined);
-      if (conversationTrace) await this.executionTraces?.closeExecution(conversationTrace.id, 'failed', { error }).catch(() => undefined);
+      if (conversationTrace) {
+        await this.executionTraces
+          ?.appendExecutionEvent(conversationTrace.id, {
+            type: 'generation.interrupted',
+            source: 'system',
+            modelCallId: journalState.call?.id ?? null,
+            idempotencyKey: `generation-interrupted:${generationRunId}`,
+            payload: {
+              code: this.interruptionCode(error),
+              message: this.errorMessage(error),
+              canResend: true,
+            },
+          })
+          .catch(() => undefined);
+        await this.executionTraces?.closeExecution(conversationTrace.id, 'failed', { error }).catch(() => undefined);
+      }
       if (!assistantPersisted && resolvedConversationId && (partialText.trim().length > 0 || partialStreamParts.length > 0)) {
         const failedMessage = await this.messagesRepository.createAssistantConversationMessage(
           resolvedConversationId,
@@ -630,6 +718,14 @@ export class GenerateConversationStreamUseCase {
 
   private errorMessage(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
+  }
+
+  private interruptionCode(error: unknown): 'stream_idle_timeout' | 'provider_connection_lost' | 'tool_side_effect_boundary' | 'fallback_exhausted' {
+    if (error instanceof StreamIdleTimeoutError) return 'stream_idle_timeout';
+    const message = this.errorMessage(error).toLowerCase();
+    if (message.includes('ferramenta') && message.includes('fallback')) return 'tool_side_effect_boundary';
+    if (message.includes('socket') || message.includes('connection') || message.includes('fetch failed')) return 'provider_connection_lost';
+    return 'fallback_exhausted';
   }
 
   private async markJournalCallSent(journalState: { call: ExecutionModelCallEntity | null; buffer: JournalPartBuffer | null }): Promise<void> {
@@ -707,14 +803,12 @@ export class GenerateConversationStreamUseCase {
   }
 
   private isRetryableError(error: unknown, backendType: 'acp' | 'model'): boolean {
+    if (error instanceof StreamIdleTimeoutError) return true;
     if (this.isAbortError(error)) return false;
-    if (backendType === 'acp') return this.isAcpRetryableError(error);
-    // For model: rate limits, server errors, network failures
-    if (error instanceof Error) {
-      const msg = error.message.toLowerCase();
-      return msg.includes('rate') || msg.includes('429') || msg.includes('503') || msg.includes('500') || msg.includes('timeout') || msg.includes('econnreset');
-    }
-    return false;
+    // A configured execution sequence is the user's explicit recovery policy.
+    // Every backend failure advances to the next entry; cancellation remains
+    // terminal, and the caller separately blocks retries after tool side effects.
+    return backendType === 'model' || backendType === 'acp';
   }
 
   private isAbortError(error: unknown): boolean {
@@ -728,7 +822,8 @@ export class GenerateConversationStreamUseCase {
     if (entry.type === 'acp') {
       return entry.entity.name ?? entry.entity.command ?? 'ACP';
     }
-    return entry.entity.name ?? 'Model';
+    const modelName = entry.entity.name ?? 'Model';
+    return entry.entity.provider?.name ? `${entry.entity.provider.name} / ${modelName}` : modelName;
   }
 
   private fireAgentResponseCompleteTriggers(conversationId: UUID, projectId?: UUID | null): void {

@@ -2,11 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { EventEmitter, on } from 'node:events';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import type { MessageStreamChunk } from '@/server/shared/types/message-generation.type';
+import type { GenerationInterruptionCode, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ConversationGenerationRunRepository } from '../repositories/conversation-generation-run.repository';
 import { GenerateConversationStreamUseCase } from '../use-cases/generate-conversation-stream.use-case';
 import { isConversationGenerationActiveStatus } from './conversation-orphan.helper';
+import { StreamIdleTimeoutError } from './stream-idle-timeout';
 
 export type StartConversationGenerationInput = Parameters<GenerateConversationStreamUseCase['execute']>[0];
 export type { ConversationGenerationStatus } from '../types/conversation-generation.types';
@@ -20,6 +21,9 @@ export type ConversationGenerationRunSnapshot = {
   startedAt: string;
   completedAt?: string;
   error?: string;
+  errorCode?: GenerationInterruptionCode;
+  canResend?: boolean;
+  interruptedBackend?: string;
 };
 
 type ConversationGenerationRun = Omit<ConversationGenerationRunSnapshot, 'conversationId'> & {
@@ -144,7 +148,10 @@ export class ConversationGenerationRunService {
     if (this.isActive(run)) {
       run.status = 'cancelled';
       run.completedAt = new Date().toISOString();
-      run.controller.abort(new Error('Conversation generation cancelled'));
+      // Bun's fetch/stream bridge can crash in native allocator code when a
+      // custom Error object is used as the abort reason. The standard
+      // AbortError still cancels provider I/O and is handled as user intent.
+      run.controller.abort();
       this.deactivate(run);
       this.publishDone(run.runId);
       void this.persistRunState(run);
@@ -169,6 +176,14 @@ export class ConversationGenerationRunService {
     return null;
   }
 
+  queryActiveConversationIds(conversationIds: UUID[]): UUID[] {
+    return conversationIds.filter((conversationId) => {
+      const runId = this.activeByConversationId.get(conversationId);
+      const run = runId ? this.runs.get(runId) : undefined;
+      return Boolean(run && this.isActive(run));
+    });
+  }
+
   async queryRunById(runId: UUID): Promise<ConversationGenerationRunSnapshot | null> {
     const live = this.runs.get(runId);
     if (live?.conversationId) return this.toResponse(live);
@@ -184,6 +199,28 @@ export class ConversationGenerationRunService {
       startedAt: persisted.startedAt,
       completedAt: persisted.completedAt ?? undefined,
       error: persisted.error ?? undefined,
+      errorCode: persisted.errorCode as GenerationInterruptionCode | undefined,
+      canResend: persisted.canResend,
+      interruptedBackend: persisted.interruptedBackend ?? undefined,
+    };
+  }
+
+  async queryLatestByConversationId(conversationId: UUID): Promise<ConversationGenerationRunSnapshot | null> {
+    const active = this.queryActiveByConversationId(conversationId);
+    if (active) return active;
+    const persisted = await this.runRepo.findLatestByConversationId(conversationId);
+    if (!persisted?.conversationId) return null;
+    return {
+      runId: persisted.id,
+      conversationId: persisted.conversationId,
+      agentId: persisted.agentId,
+      status: persisted.status,
+      startedAt: persisted.startedAt,
+      completedAt: persisted.completedAt ?? undefined,
+      error: persisted.error ?? undefined,
+      errorCode: persisted.errorCode as GenerationInterruptionCode | undefined,
+      canResend: persisted.canResend,
+      interruptedBackend: persisted.interruptedBackend ?? undefined,
     };
   }
 
@@ -199,6 +236,9 @@ export class ConversationGenerationRunService {
         startedAt: run.startedAt,
         completedAt: run.completedAt ?? undefined,
         error: run.error ?? undefined,
+        errorCode: run.errorCode as GenerationInterruptionCode | undefined,
+        canResend: run.canResend,
+        interruptedBackend: run.interruptedBackend ?? undefined,
         conversationTitle: run.conversation?.title ?? null,
         projectId: run.conversation?.projectId ?? null,
       }));
@@ -238,7 +278,11 @@ export class ConversationGenerationRunService {
     void this.runRepo.update(run.runId, { status: 'running' });
     void (async () => {
       try {
-        for await (const chunk of this.generateConversationStreamUseCase.execute({ ...input, abortSignal: run.controller.signal })) {
+        for await (const chunk of this.generateConversationStreamUseCase.execute({
+          ...input,
+          generationRunId: run.runId,
+          abortSignal: run.controller.signal,
+        })) {
           this.captureConversationId(run, chunk);
           this.publishChunk(run, chunk);
         }
@@ -247,6 +291,17 @@ export class ConversationGenerationRunService {
         if (run.status !== 'cancelled') {
           run.status = 'error';
           run.error = this.errorMessage(error);
+          const interruption = this.interruption(error);
+          run.errorCode = interruption.code;
+          run.canResend = true;
+          run.interruptedBackend = interruption.backend;
+          this.publishChunk(run, {
+            type: 'generation-interrupted',
+            code: interruption.code,
+            message: run.error,
+            canResend: true,
+            interruptedBackend: interruption.backend,
+          });
           this.publishChunk(run, { type: 'error', error: run.error });
         }
         this.rejectConversationWaiters(run, error);
@@ -267,6 +322,9 @@ export class ConversationGenerationRunService {
       status: run.status,
       completedAt: run.completedAt ?? null,
       error: run.error ?? null,
+      errorCode: run.errorCode ?? null,
+      canResend: run.canResend ?? false,
+      interruptedBackend: run.interruptedBackend ?? null,
     });
   }
 
@@ -333,6 +391,9 @@ export class ConversationGenerationRunService {
       startedAt: run.startedAt,
       completedAt: run.completedAt,
       error: run.error,
+      errorCode: run.errorCode,
+      canResend: run.canResend,
+      interruptedBackend: run.interruptedBackend,
     };
   }
 
@@ -342,5 +403,13 @@ export class ConversationGenerationRunService {
 
   private errorMessage(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
+  }
+
+  private interruption(error: unknown): { code: GenerationInterruptionCode; backend?: string } {
+    if (error instanceof StreamIdleTimeoutError) return { code: error.code, backend: error.backend };
+    const message = this.errorMessage(error).toLowerCase();
+    if (message.includes('socket') || message.includes('connection') || message.includes('fetch failed')) return { code: 'provider_connection_lost' };
+    if (message.includes('tool') && message.includes('fallback')) return { code: 'tool_side_effect_boundary' };
+    return { code: 'fallback_exhausted' };
   }
 }

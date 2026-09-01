@@ -3,6 +3,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 
 type TaskAbortRegistration = {
   controller: AbortController;
+  failureReason?: string;
   timedOut?: boolean;
   timeout?: ReturnType<typeof setTimeout>;
 };
@@ -51,12 +52,23 @@ export class TaskAbortRegistryService {
     this.logger.debug('completed');
   }
 
+  abortWithFailure(taskId: string, failureReason: string): void {
+    const registration = this.registrations.get(taskId);
+    if (!registration || registration.controller.signal.aborted) return;
+    registration.failureReason = failureReason;
+    registration.controller.abort();
+  }
+
   getSignal(taskId: string): AbortSignal | undefined {
     return this.registrations.get(taskId)?.controller.signal;
   }
 
   isTimedOut(taskId: string): boolean {
     return this.registrations.get(taskId)?.timedOut === true;
+  }
+
+  getFailureReason(taskId: string): string | undefined {
+    return this.registrations.get(taskId)?.failureReason;
   }
 
   isActive(taskId: string): boolean {
@@ -77,7 +89,7 @@ export class TaskAbortRegistryService {
       const registration = this.registrations.get(taskId);
       if (registration && !controller.signal.aborted) {
         registration.timedOut = true;
-        controller.abort(new Error('Task execution timed out'));
+        controller.abort();
       }
     }, timeoutMs);
   }

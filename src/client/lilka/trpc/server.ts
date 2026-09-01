@@ -36,7 +36,7 @@ import { SubscribeLspSchema, LspMessageResponseSchema } from "../../../server/li
 import { BrowseMarketplaceCatalogInputSchema, MarketplaceCatalogEntriesSchema, DownloadMarketplacePackageInputSchema, DownloadMarketplacePackageOutputSchema, InstallGitPluginInputSchema } from "../../../server/lilka/marketplace-catalog/inbound/../domain/marketplace-catalog.schema";
 import { McpListResponseSchema, QueryMcpByIdSchema, McpResponseSchema, CreateMcpSchema, UpdateMcpSchema, DeleteMcpSchema, ConnectMcpSchema, DisconnectMcpSchema } from "../../../server/lilka/mcps/inbound/routers/../dtos/mcp.dto";
 import { QueryMemoryScopeSettingsSchema, MemoryScopeSettingListResponseSchema, QueryMemoryProfilesSchema, MemoryProfileListResponseSchema, UpsertMemoryProfileSchema, MemoryProfileResponseSchema, UpdateMemoryScopeSettingSchema, MemoryScopeSettingResponseSchema, QueryMemoriesSchema, MemoryListResponseSchema, CreateMemorySchema, MemoryResponseSchema, UpdateMemorySchema, BuildMemoryContextSchema, BuildMemoryContextResponseSchema, UserMemorySyncResponseSchema, ImportUserMemorySchema } from "../../../server/lilka/memories/inbound/routers/../dtos/memory.dto";
-import { SubscriptionConversationStreamInput, StartConversationGenerationResponseSchema, SubscriptionConversationGenerationInput, ConversationGenerationRunIdSchema, ConversationGenerationRunSchema, ConversationGenerationConversationIdSchema, QueryConversationGenerationRunsByAgentInputSchema, ConversationGenerationRunHistorySchema, UpdateMessageInputSchema, SubscriptionTaskMessageStreamInput, QueryHasGithubPrCapabilityInputSchema, QueryHasGithubPrCapabilityOutputSchema } from "../../../server/lilka/messages/inbound/routers/../dtos/message.dto";
+import { SubscriptionConversationStreamInput, StartConversationGenerationResponseSchema, SubscriptionConversationGenerationInput, ConversationGenerationRunIdSchema, ConversationGenerationRunSchema, ConversationGenerationConversationIdSchema, ActiveConversationGenerationsInputSchema, ActiveConversationGenerationsResponseSchema, QueryConversationGenerationRunsByAgentInputSchema, ConversationGenerationRunHistorySchema, UpdateMessageInputSchema, SubscriptionTaskMessageStreamInput, QueryHasGithubPrCapabilityInputSchema, QueryHasGithubPrCapabilityOutputSchema } from "../../../server/lilka/messages/inbound/routers/../dtos/message.dto";
 import { ModelListResponseSchema, AiUsageReportSchema, QueryModelByIdSchema, ModelResponseSchema, QueryModelsByProviderSchema, CreateModelSchema, UpdateModelSchema, EstimateCostSchema, CostResultSchema, DeleteModelSchema } from "../../../server/lilka/models/inbound/routers/../dtos/model.dto";
 import { OAuthSupportedProvidersSchema, OAuthConnectionListSchema, InitOAuthFlowSchema, InitOAuthFlowResponseSchema, CompleteOAuthFlowSchema, CompleteOAuthFlowResponseSchema, DisconnectOAuthSchema } from "../../../server/lilka/oauth-connections/inbound/routers/../dtos/oauth-connection.dto";
 import { PluginListResponseSchema, InspectPluginInputSchema, PluginInspectionResponseSchema, ImportPluginInputSchema, PluginResponseSchema, SetPluginTrustInputSchema, SetPluginSecretInputSchema, PluginSecretStatusSchema, DeletePluginSecretInputSchema, PluginIdInputSchema, PluginVersionResponseSchema, ActivatePluginVersionInputSchema, PluginVersionDiffSchema, RollbackPluginInputSchema, BindPluginComponentInputSchema, PluginBindingResponseSchema, AgentPluginBindingsInputSchema, AgentPluginBindingResponseSchema, UnbindPluginComponentInputSchema } from "../../../server/lilka/plugins/inbound/plugin.dto";
@@ -875,6 +875,14 @@ const appRouter = t.router({
       .input(ConversationGenerationConversationIdSchema)
       .output(ConversationGenerationRunSchema.nullable())
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryLatestConversationGeneration: publicProcedure
+      .input(ConversationGenerationConversationIdSchema)
+      .output(ConversationGenerationRunSchema.nullable())
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryActiveConversationGenerations: publicProcedure
+      .input(ActiveConversationGenerationsInputSchema)
+      .output(ActiveConversationGenerationsResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryConversationGenerationRun: publicProcedure
       .input(ConversationGenerationRunIdSchema)
       .output(ConversationGenerationRunSchema.nullable())
@@ -962,7 +970,6 @@ const appRouter = t.router({
   improvementProposal: z.boolean(),
   autoApplyImprovementProposals: z.boolean(),
   agencyCompleted: z.boolean(),
-  taskReportReady: z.boolean(),
 }))
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     updatePreferences: publicProcedure
@@ -974,7 +981,6 @@ const appRouter = t.router({
   improvementProposal: z.boolean().optional(),
   autoApplyImprovementProposals: z.boolean().optional(),
   agencyCompleted: z.boolean().optional(),
-  taskReportReady: z.boolean().optional(),
 }))
       .output(z.object({
   id: z.string(),
@@ -985,7 +991,6 @@ const appRouter = t.router({
   improvementProposal: z.boolean(),
   autoApplyImprovementProposals: z.boolean(),
   agencyCompleted: z.boolean(),
-  taskReportReady: z.boolean(),
 }))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
@@ -1322,6 +1327,7 @@ const appRouter = t.router({
   key: SystemBehaviorKeySchema,
   name: z.string(), description: z.string(), disabledEffect: z.string(), defaultEnabled: z.boolean(), defaultVersion: z.string(),
   projectId: z.string().nullable(), enabled: z.boolean(), globalEnabled: z.boolean(), hasOverride: z.boolean(), prompts: z.record(z.string(), z.string()), customized: z.boolean(),
+  configuredTriggerCount: z.number().int(), activeTriggerCount: z.number().int(), blockedReason: z.string().nullable(),
 })))
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     updateSystemBehavior: publicProcedure
@@ -1330,6 +1336,7 @@ const appRouter = t.router({
   key: SystemBehaviorKeySchema,
   name: z.string(), description: z.string(), disabledEffect: z.string(), defaultEnabled: z.boolean(), defaultVersion: z.string(),
   projectId: z.string().nullable(), enabled: z.boolean(), globalEnabled: z.boolean(), hasOverride: z.boolean(), prompts: z.record(z.string(), z.string()), customized: z.boolean(),
+  configuredTriggerCount: z.number().int(), activeTriggerCount: z.number().int(), blockedReason: z.string().nullable(),
 }))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     restoreSystemBehavior: publicProcedure
@@ -1338,6 +1345,7 @@ const appRouter = t.router({
   key: SystemBehaviorKeySchema,
   name: z.string(), description: z.string(), disabledEffect: z.string(), defaultEnabled: z.boolean(), defaultVersion: z.string(),
   projectId: z.string().nullable(), enabled: z.boolean(), globalEnabled: z.boolean(), hasOverride: z.boolean(), prompts: z.record(z.string(), z.string()), customized: z.boolean(),
+  configuredTriggerCount: z.number().int(), activeTriggerCount: z.number().int(), blockedReason: z.string().nullable(),
 }))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),

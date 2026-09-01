@@ -10,6 +10,7 @@ const MIGRATION_ID = '202608190001-execution-journal-v2';
 const CORRELATION_MIGRATION_ID = '202608200001-execution-event-correlation-columns';
 const TIMELINE_MIGRATION_ID = '202608200002-task-timeline-message-columns';
 const CONTEXT_CAPTURE_MIGRATION_ID = '202608211001-execution-context-capture-columns';
+const STREAM_RECOVERY_MIGRATION_ID = '202609010001-stream-recovery-columns';
 
 /** Versioned, transactional data migration. Schema changes are owned by the database bootstrap. */
 @Injectable()
@@ -65,7 +66,34 @@ export class ExecutionJournalMigrationSeed implements OnApplicationBootstrap {
     await this.applyCorrelationMigration();
     await this.applyTimelineMigration();
     await this.applyContextCaptureMigration();
+    await this.applyStreamRecoveryMigration();
     this.logger.info(`Execution journal migration checked: ${MIGRATION_ID}`);
+  }
+
+  private async applyStreamRecoveryMigration(): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const applied = (await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [STREAM_RECOVERY_MIGRATION_ID])) as Array<{ id: string }>;
+      if (applied.length) return;
+
+      const addColumns = async (table: string, columns: Array<[string, string]>) => {
+        const existing = new Set(((await manager.query(`PRAGMA table_info("${table}")`)) as Array<{ name: string }>).map((column) => column.name));
+        if (existing.size === 0) return;
+        for (const [name, definition] of columns) {
+          if (!existing.has(name)) await manager.query(`ALTER TABLE "${table}" ADD COLUMN "${name}" ${definition}`);
+        }
+      };
+
+      await addColumns('execution_model_call_entity', [['lastResponsePartAt', 'datetime']]);
+      await addColumns('conversation_generation_run_entity', [
+        ['errorCode', 'varchar'],
+        ['canResend', 'boolean NOT NULL DEFAULT 0'],
+        ['interruptedBackend', 'varchar'],
+      ]);
+      await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
+        STREAM_RECOVERY_MIGRATION_ID,
+        JSON.stringify({ kind: 'structural', tables: ['execution_model_call_entity', 'conversation_generation_run_entity'] }),
+      ]);
+    });
   }
 
   private async applyContextCaptureMigration(): Promise<void> {
@@ -220,6 +248,7 @@ export class ExecutionJournalMigrationSeed implements OnApplicationBootstrap {
   private async applyStructuralMigration(manager: import('typeorm').EntityManager): Promise<void> {
     const addColumns = async (table: string, columns: Array<[string, string]>) => {
       const existing = new Set(((await manager.query(`PRAGMA table_info("${table}")`)) as Array<{ name: string }>).map((column) => column.name));
+      if (existing.size === 0) return;
       for (const [name, definition] of columns) {
         if (!existing.has(name)) await manager.query(`ALTER TABLE "${table}" ADD COLUMN "${name}" ${definition}`);
       }
@@ -258,6 +287,11 @@ export class ExecutionJournalMigrationSeed implements OnApplicationBootstrap {
       ['supersededAt', 'datetime'],
       ['supersessionReason', 'varchar'],
     ]);
+    await addColumns('conversation_generation_run_entity', [
+      ['errorCode', 'varchar'],
+      ['canResend', 'boolean NOT NULL DEFAULT 0'],
+      ['interruptedBackend', 'varchar'],
+    ]);
     await manager.query(`CREATE TABLE IF NOT EXISTS execution_model_call_entity (
       id varchar PRIMARY KEY NOT NULL, executionId varchar NOT NULL, idempotencyKey varchar NOT NULL,
       attemptId varchar, stepId varchar, stepVisitId varchar, phase varchar NOT NULL DEFAULT 'initial', backendAttempt integer NOT NULL DEFAULT 1,
@@ -265,6 +299,7 @@ export class ExecutionJournalMigrationSeed implements OnApplicationBootstrap {
       responseStartedAt datetime, completedAt datetime, failedAt datetime, cancelledAt datetime, requestSnapshotId varchar,
       activeCheckpointId varchar, usage text, nextPartIndex integer NOT NULL DEFAULT 0, createdAt datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updatedAt datetime NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT uq_model_call_attempt UNIQUE (executionId, idempotencyKey))`);
+    await addColumns('execution_model_call_entity', [['lastResponsePartAt', 'datetime']]);
     await manager.query(`CREATE TABLE IF NOT EXISTS response_part_batch_entity (
       id varchar PRIMARY KEY NOT NULL, executionId varchar NOT NULL, modelCallId varchar NOT NULL, messageId varchar, eventId varchar,
       partIndexStart integer NOT NULL, partIndexEnd integer NOT NULL, partCount integer NOT NULL, byteLength integer NOT NULL, digest varchar NOT NULL,

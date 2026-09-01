@@ -33,10 +33,10 @@ import { UserSettingsContract } from '../contracts/user-settings.contract';
 import { MessagesRepository } from '../repositories/messages.repository';
 import { AgentCapabilityResolverService } from '../services/agent-capability-resolver.service';
 import { AssistantStreamCollectorService } from '../services/assistant-stream-collector.service';
-import { primeAsyncGenerator } from '../services/lazy-stream-fallback.helper';
 import { LocalAttachmentResolverService } from '../services/local-attachment-resolver.service';
 import { MessageStreamService } from '../services/message-stream.service';
 import { PromptDirectiveResolverService } from '../services/prompt-directive-resolver.service';
+import { StreamIdleTimeoutError, withStreamIdleTimeout } from '../services/stream-idle-timeout';
 import { hasSuccessfulCorrelatedToolResult } from '../services/task-control-tool-result';
 import { UserPromptParserService } from '../services/user-prompt-parser.service';
 
@@ -200,6 +200,7 @@ export class GenerateTaskStepMessageUseCase {
     const partialStreamParts: StoredStreamPart[] = [];
     const journalState: { call: ExecutionModelCallEntity | null; buffer: JournalPartBuffer | null } = { call: null, buffer: null };
     let assistantPersisted = false;
+    let completedGeneration: AssistantGenerationResult | undefined;
 
     const step = await this.resolveStepContext(input);
     const streamStepId = step.id;
@@ -223,6 +224,8 @@ export class GenerateTaskStepMessageUseCase {
     const attachmentParts = model ? await this.localAttachmentResolver.resolve(input.attachments ?? [], model) : [];
 
     const userSettings = await this.userSettingsService.getOrCreateDefault();
+    const legacyAttemptController = new AbortController();
+    const legacyAttemptSignal = input.abortSignal ? AbortSignal.any([input.abortSignal, legacyAttemptController.signal]) : legacyAttemptController.signal;
 
     const parsedPrompt = [
       ...(input.content ? this.parseContentParts(input.content, taskPrompt) : this.userPromptParser.parse(taskPrompt)),
@@ -313,7 +316,14 @@ export class GenerateTaskStepMessageUseCase {
         let lastError: unknown;
 
         for (const [index, entry] of executionSequence.entries()) {
+          partialText = '';
+          partialStreamParts.length = 0;
           const nextEntry = index < executionSequence.length - 1 ? executionSequence[index + 1] : undefined;
+          const entryName =
+            entry.type === 'acp' ? entry.entity.name : entry.entity.provider?.name ? `${entry.entity.provider.name} / ${entry.entity.name}` : entry.entity.name;
+          const attemptController = new AbortController();
+          const attemptSignal = input.abortSignal ? AbortSignal.any([input.abortSignal, attemptController.signal]) : attemptController.signal;
+          let attemptUsedTool = false;
 
           try {
             await startJournalAttempt(index + 1, entry.type, entry.type === 'model' ? entry.entity.id : entry.entity.name);
@@ -324,7 +334,7 @@ export class GenerateTaskStepMessageUseCase {
                 userPrompt: taskPrompt,
                 workspaceCwd: input.context?.currentPath,
                 projectId: input.projectId ?? undefined,
-                abortSignal: input.abortSignal,
+                abortSignal: attemptSignal,
                 skills,
                 permittedMcps: this.resolvePermittedMcps(agent),
                 agencyContext,
@@ -403,7 +413,7 @@ export class GenerateTaskStepMessageUseCase {
                   resolveStepExecutions: input.resolveStepExecutions,
                   commitTerminalOutcome: input.commitTerminalOutcome,
                 },
-                abortSignal: input.abortSignal,
+                abortSignal: attemptSignal,
                 modelCallId: journalState.call?.id,
                 streamControls:
                   input.forceSendTaskHandoff || input.forceTerminalFinish
@@ -435,24 +445,85 @@ export class GenerateTaskStepMessageUseCase {
               });
             }
 
-            resultStream = await primeAsyncGenerator(resultStream);
-            // The first next() succeeded inside this fallback boundary.
+            completedGeneration = await this.streamCollector.collect(
+              withStreamIdleTimeout(resultStream as AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown>, {
+                backend: entryName,
+                timeoutMs: userSettings.defaultTimeout,
+                onTimeout: () => attemptController.abort(),
+              }),
+              async (chunk) => {
+                await journalState.buffer?.append(chunk);
+                if (chunk.type === 'tool-call' || chunk.type === 'tool-result' || chunk.type === 'tool-error') attemptUsedTool = true;
+                if (chunk.type !== 'text-delta') partialStreamParts.push(chunk as StoredStreamPart);
+                this.messageStream.publishTaskChunk(input.taskId, streamStepId, chunk);
+                input.onChunk?.(chunk);
+              },
+              (text) => {
+                partialText += text;
+              },
+            );
             break;
           } catch (error) {
             lastError = error;
+            await journalState.buffer?.flush();
             if (journalState.call) await this.executionJournal?.closeModelCall(journalState.call.id, 'failed', { error, backendAttempt: index + 1 });
-            const canRetry = !input.abortSignal?.aborted && !this.isAbortError(error) && nextEntry !== undefined && this.isRetryableError(error, entry.type);
+            if (error instanceof StreamIdleTimeoutError && taskTrace) {
+              await this.executionTraces?.appendExecutionEvent(taskTrace.id, {
+                type: 'model.stream.idle_timeout',
+                source: 'model',
+                modelCallId: journalState.call?.id ?? null,
+                idempotencyKey: `task-model-idle-timeout:${userTaskMessage.id}:${index + 1}`,
+                payload: {
+                  backend: error.backend,
+                  timeoutMs: error.timeoutMs,
+                  phase: error.phase,
+                  lastEventAt: error.lastEventAt?.toISOString() ?? null,
+                },
+              });
+            }
+            const canRetry =
+              !attemptUsedTool &&
+              !input.abortSignal?.aborted &&
+              !this.isAbortError(error) &&
+              nextEntry !== undefined &&
+              this.isRetryableError(error, entry.type);
             if (canRetry) {
+              const fallbackEvent = {
+                type: 'provider-fallback' as const,
+                from: entryName,
+                to:
+                  nextEntry?.type === 'acp'
+                    ? nextEntry.entity.name
+                    : nextEntry?.entity.provider?.name
+                      ? `${nextEntry.entity.provider.name} / ${nextEntry.entity.name}`
+                      : (nextEntry?.entity.name ?? 'fallback'),
+                providerType: nextEntry?.type ?? 'model',
+                reason: this.errorMessage(error),
+              };
+              this.messageStream.publishTaskChunk(input.taskId, streamStepId, fallbackEvent);
+              input.onChunk?.(fallbackEvent);
+              if (taskTrace) {
+                await this.executionTraces?.appendExecutionEvent(taskTrace.id, {
+                  type: 'model.fallback',
+                  source: 'model',
+                  modelCallId: journalState.call?.id ?? null,
+                  idempotencyKey: `task-model-fallback:${userTaskMessage.id}:${index + 1}`,
+                  payload: fallbackEvent,
+                });
+              }
               this.logger.warn(
                 `[task-step:unified-fallback] agent="${agent.name}" failedBackend="${entry.type === 'acp' ? entry.entity.name : entry.entity.name}" (${entry.type}) reason="${this.errorMessage(error)}"`,
               );
               continue;
             }
+            if (attemptUsedTool && nextEntry && this.isRetryableError(error, entry.type)) {
+              throw new Error(`Fallback bloqueado porque uma ferramenta já foi executada: ${this.errorMessage(error)}`);
+            }
             throw error;
           }
         }
 
-        if (!resultStream) {
+        if (!completedGeneration) {
           throw lastError instanceof Error ? lastError : new Error(`All execution backends failed for agent ${agent.id}`);
         }
       } else if (isAcpAgent) {
@@ -473,7 +544,7 @@ export class GenerateTaskStepMessageUseCase {
               userPrompt: taskPrompt,
               workspaceCwd: input.context?.currentPath,
               projectId: input.projectId ?? undefined,
-              abortSignal: input.abortSignal,
+              abortSignal: legacyAttemptSignal,
               skills,
               permittedMcps: this.resolvePermittedMcps(agent),
               agencyContext,
@@ -572,7 +643,7 @@ export class GenerateTaskStepMessageUseCase {
             resolveStepExecutions: input.resolveStepExecutions,
             commitTerminalOutcome: input.commitTerminalOutcome,
           },
-          abortSignal: input.abortSignal,
+          abortSignal: legacyAttemptSignal,
           modelCallId: journalState.call?.id,
           streamControls:
             input.forceSendTaskHandoff || input.forceTerminalFinish
@@ -604,18 +675,24 @@ export class GenerateTaskStepMessageUseCase {
         });
       }
 
-      const generation = await this.streamCollector.collect(
-        resultStream as AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown>,
-        (chunk) => {
-          journalState.buffer?.append(chunk);
-          if (chunk.type !== 'text-delta') partialStreamParts.push(chunk as StoredStreamPart);
-          this.messageStream.publishTaskChunk(input.taskId, streamStepId, chunk);
-          input.onChunk?.(chunk);
-        },
-        (text) => {
-          partialText += text;
-        },
-      );
+      const generation =
+        completedGeneration ??
+        (await this.streamCollector.collect(
+          withStreamIdleTimeout(resultStream as AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown>, {
+            backend: model?.provider?.name ? `${model.provider.name} / ${model.name}` : (model?.name ?? agent.name),
+            timeoutMs: userSettings.defaultTimeout,
+            onTimeout: () => legacyAttemptController.abort(),
+          }),
+          async (chunk) => {
+            await journalState.buffer?.append(chunk);
+            if (chunk.type !== 'text-delta') partialStreamParts.push(chunk as StoredStreamPart);
+            this.messageStream.publishTaskChunk(input.taskId, streamStepId, chunk);
+            input.onChunk?.(chunk);
+          },
+          (text) => {
+            partialText += text;
+          },
+        ));
       await journalState.buffer?.flush();
 
       const streamError = generation.streamParts.find((part) => part.type === 'error') as { error?: unknown } | undefined;
@@ -901,14 +978,11 @@ export class GenerateTaskStepMessageUseCase {
   }
 
   private isRetryableError(error: unknown, backendType: 'acp' | 'model'): boolean {
+    if (error instanceof StreamIdleTimeoutError) return true;
     if (this.isAbortError(error)) return false;
-    if (backendType === 'acp') return this.isAcpRetryableError(error);
-    // For model: rate limits, server errors, network failures
-    if (error instanceof Error) {
-      const msg = error.message.toLowerCase();
-      return msg.includes('rate') || msg.includes('429') || msg.includes('503') || msg.includes('500') || msg.includes('timeout') || msg.includes('econnreset');
-    }
-    return false;
+    // Respect the configured backend order for every failure. Cancellation is
+    // terminal, and retries after tool side effects are blocked by the caller.
+    return backendType === 'model' || backendType === 'acp';
   }
 
   private isAbortError(error: unknown): boolean {

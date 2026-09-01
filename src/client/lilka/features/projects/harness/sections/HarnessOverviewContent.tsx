@@ -29,8 +29,7 @@ export function HarnessOverviewContent({ toast }: HarnessOverviewContentProps) {
   const linkedAgencies = scope?.linkedAgencies ?? [];
   const { conversations } = useProjectConversations(projectId);
   const commandsQuery = trpc.commandRouter.queryCommands.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 30_000 });
-  const snapshotQuery = trpc.projectRouter.buildProjectSnapshot.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 30_000 });
-  const snapshot = snapshotQuery.data;
+  const tasksQuery = trpc.taskRouter.queryTasks.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 30_000 });
 
   return (
     <>
@@ -69,7 +68,7 @@ export function HarnessOverviewContent({ toast }: HarnessOverviewContentProps) {
         <MetricCard icon="conversations" label="Conversas" value={conversations.length} />
         <MetricCard icon="agents" label="Agentes vinculados" value={linkedAgents.length} />
         <MetricCard icon="agencies" label="Agências vinculadas" value={linkedAgencies.length} />
-        <MetricCard icon="tasks" label="Tasks e execuções" value={snapshot?.tasks.items.length ?? '—'} />
+        <MetricCard icon="tasks" label="Tasks e execuções" value={tasksQuery.data?.length ?? '—'} />
         <MetricCard icon="commands" label="Commands do Harness" value={commandsQuery.data?.length ?? '—'} />
       </div>
     </>

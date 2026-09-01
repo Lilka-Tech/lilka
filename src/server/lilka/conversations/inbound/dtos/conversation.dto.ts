@@ -72,6 +72,7 @@ export const ConversationMessageSchema = z.object({
   handoff: z.string().optional(),
   tokens: z.string().optional(),
   durationMs: z.number().optional(),
+  generationRunId: z.string().nullable().optional(),
   input: z.string().max(100_000).nullable().optional(),
   output: z.string().max(200_000).nullable().optional(),
   streamParts: z

@@ -18,8 +18,9 @@ import { useAcpWarmSession } from '@/client/lilka/hooks/useAcpWarmSession';
 import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
 import { useConversations } from '@/client/lilka/hooks/useConversations';
 import { useProjectConversations } from '@/client/lilka/hooks/useProjectConversations';
-import { trpc } from '@/client/lilka/service';
+import { trpc, trpcClient } from '@/client/lilka/service';
 import type { ConversationListItemResponse, ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
+import type { ConversationStreamAttachmentInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { sanitizeGitBranchName, suggestBranchNameFromTitle } from '@/server/shared/helpers/git-branch.helper';
@@ -224,10 +225,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
   const agents = useMemo(() => {
     const globalAgents = (agentsQuery.data ?? []) as ChatAgent[];
     if (!projectScope) return globalAgents;
-    const linkedAgents = projectScope.linkedAgents as ChatAgent[];
-    const linkedIds = new Set(linkedAgents.map((agent) => agent.id));
-    const builtInAgents = globalAgents.filter((agent) => isBuiltInChatAgent(agent) && !linkedIds.has(agent.id));
-    return [...linkedAgents, ...builtInAgents];
+    return projectScope.linkedAgents as ChatAgent[];
   }, [agentsQuery.data, projectScope]);
   const defaultAgent = useMemo(() => findDefaultChatAgent(agents), [agents]);
   const chatWorktrees = trpc.worktreeRouter.listProjectWorktrees.useQuery(
@@ -343,7 +341,23 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
   }, [chatCategory, typedAllConversations]);
 
   // Auto-selection and fallback should not reopen a conversation the user archived.
-  const conversations = typedAllConversations.filter((conversation) => !conversation.archived);
+  const conversations = useMemo(() => typedAllConversations.filter((conversation) => !conversation.archived), [typedAllConversations]);
+  const conversationIds = useMemo(() => conversations.map((conversation) => conversation.id), [conversations]);
+  const [generatingConversationIds, setGeneratingConversationIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    let disposed = false;
+    const refresh = async () => {
+      const active = await trpcClient.messageRouter.queryActiveConversationGenerations.query({ conversationIds }).catch(() => null);
+      if (!disposed) setGeneratingConversationIds(new Set(active?.conversationIds.map(String) ?? []));
+    };
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 1_500);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+    };
+  }, [conversationIds]);
 
   useEffect(() => {
     if (!activeConversationId || !projectScope) return;
@@ -615,6 +629,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     return (
       <ChatSidebar
         conversations={filteredConversations as unknown as ConversationListItemResponse[]}
+        generatingConversationIds={generatingConversationIds}
         activeId={isDraftOpen ? null : activeConversationId}
         onSelect={handleSelectConversation}
         onNewConversation={handleStartAgentDraft}
@@ -1010,7 +1025,21 @@ function ActiveChatPane({
     workspaceCwd,
     enabled: Boolean(acpProvider && warmAgentId && projectId),
   });
-  const { messages, streaming, send, error, isLoading } = useConversationStream({
+  const {
+    messages,
+    streaming,
+    send,
+    resend,
+    queue,
+    steer,
+    queuedMessages,
+    updateQueuedMessage,
+    removeQueuedMessage,
+    queuedCount,
+    cancel,
+    error,
+    isLoading,
+  } = useConversationStream({
     conversationId: conversation.id,
     agentId: conversation.kind === ConversationKind.AGENT ? selectedAssistant?.id : conversationTargetId,
     warmSessionId: acpWarm.warmSessionId,
@@ -1174,8 +1203,16 @@ function ActiveChatPane({
       messages={messages}
       streaming={streaming}
       error={error}
+      resend={resend}
       isLoading={isLoading}
       send={send}
+      queue={queue}
+      steer={steer}
+      queuedMessages={queuedMessages}
+      updateQueuedMessage={updateQueuedMessage}
+      removeQueuedMessage={removeQueuedMessage}
+      queuedCount={queuedCount}
+      cancel={cancel}
       draftValue={draftValue}
       onDraftValueChange={onDraftValueChange}
       draftAttachments={draftAttachments}
@@ -1194,6 +1231,7 @@ function ActiveChatPane({
       acpWarm={acpWarm}
       projectScope={projectScope}
       debugOpen={debugOpen}
+      onDebugOpen={() => setDebugOpen(true)}
       onDebugClose={() => setDebugOpen(false)}
     />
   );
@@ -1210,8 +1248,16 @@ function ActiveChatPaneWithChanges({
   messages,
   streaming,
   error,
+  resend,
   isLoading,
   send,
+  queue,
+  steer,
+  queuedMessages,
+  updateQueuedMessage,
+  removeQueuedMessage,
+  queuedCount,
+  cancel,
   draftValue,
   onDraftValueChange,
   draftAttachments,
@@ -1230,6 +1276,7 @@ function ActiveChatPaneWithChanges({
   acpWarm,
   projectScope,
   debugOpen,
+  onDebugOpen,
   onDebugClose,
 }: {
   conversation: ClientConversationListItem;
@@ -1241,9 +1288,16 @@ function ActiveChatPaneWithChanges({
   streaming: any;
   // biome-ignore lint/suspicious/noExplicitAny: internal passthrough — error shape from hook
   error: any;
+  resend: (() => Promise<void>) | null;
   isLoading: boolean;
-  // biome-ignore lint/suspicious/noExplicitAny: internal passthrough — attachments vary
-  send: (text: string, attachments?: any[]) => Promise<void>;
+  send: (text: string, attachments?: ConversationStreamAttachmentInput[]) => Promise<void>;
+  queue: (text: string, attachments?: ConversationStreamAttachmentInput[]) => Promise<void>;
+  steer: (queuedMessageId: string) => Promise<void>;
+  queuedMessages: import('@/client/lilka/hooks/useConversationStream').QueuedConversationMessage[];
+  updateQueuedMessage: (queuedMessageId: string, userPrompt: string) => void;
+  removeQueuedMessage: (queuedMessageId: string) => void;
+  queuedCount: number;
+  cancel: () => Promise<boolean>;
   draftValue: string;
   onDraftValueChange: (value: string) => void;
   draftAttachments: ChatComposerAttachment[];
@@ -1267,6 +1321,7 @@ function ActiveChatPaneWithChanges({
   acpWarm: any;
   projectScope?: ProjectScope | null;
   debugOpen: boolean;
+  onDebugOpen: () => void;
   onDebugClose: () => void;
 }) {
   const projectId = projectScope?.projectId ?? null;
@@ -1301,7 +1356,12 @@ function ActiveChatPaneWithChanges({
 
         {error && (
           <div className="px-5 py-1.5 text-[11.5px] text-err text-center" role="alert">
-            {error.message}
+            <span>{error.message}</span>
+            {resend && (
+              <button type="button" className="ml-2 underline font-semibold" onClick={() => void resend()}>
+                Reenviar
+              </button>
+            )}
           </div>
         )}
 
@@ -1328,7 +1388,21 @@ function ActiveChatPaneWithChanges({
             await send(text, uploaded.length > 0 ? uploaded : undefined);
             onClearDraft();
           }}
-          disabled={isLoading || streaming !== null}
+          onQueue={async (text, attachments) => {
+            const uploaded = await uploadAttachments(attachments, onToastError);
+            if (attachments.length > 0 && uploaded.length === 0 && text.trim().length === 0) return;
+            await queue(text, uploaded.length > 0 ? uploaded : undefined);
+            onClearDraft();
+          }}
+          queuedMessages={queuedMessages}
+          onUpdateQueuedMessage={updateQueuedMessage}
+          onRemoveQueuedMessage={removeQueuedMessage}
+          onSteerQueuedMessage={steer}
+          onStop={cancel}
+          onActivity={projectId ? onDebugOpen : undefined}
+          generating={streaming !== null}
+          queuedCount={queuedCount}
+          disabled={isLoading}
           projectId={projectScope?.projectId ?? null}
           fileCandidates={promptFileCandidates}
           agents={agents}
@@ -1343,7 +1417,7 @@ function ActiveChatPaneWithChanges({
 
         {debugOpen && projectId && (
           <div style={activityOverlayStyle}>
-            <ConversationActivity projectId={projectId} conversationId={conversation.id} messages={messages} overlay onClose={onDebugClose} />
+            <ConversationActivity projectId={projectId} conversationId={conversation.id} messages={messages} live={streaming !== null} overlay onClose={onDebugClose} />
           </div>
         )}
       </div>

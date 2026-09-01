@@ -2,6 +2,21 @@ import { CreateNestAppHelper } from '@/server/shared/helpers/create-nest-app.hel
 import { NestShutdownHelper } from '@/server/shared/helpers/nest-shutdown.helper';
 import { AppModule } from './app.module';
 
+let fatalExitStarted = false;
+
+function exitAfterFatalError(kind: 'uncaughtException' | 'unhandledRejection', error: unknown): void {
+  if (fatalExitStarted) return;
+  fatalExitStarted = true;
+  const details = error instanceof Error ? error.stack || error.message : String(error);
+  console.error(JSON.stringify({ event: 'lilka-server-fatal', kind, details, pid: process.pid }));
+  // A partially failed process is not safe to keep serving requests. The
+  // desktop supervisor owns bounded-backoff restart and durable recovery.
+  process.exit(1);
+}
+
+process.once('uncaughtException', (error) => exitAfterFatalError('uncaughtException', error));
+process.once('unhandledRejection', (error) => exitAfterFatalError('unhandledRejection', error));
+
 async function bootstrap() {
   const startedAt = performance.now();
   const app = await CreateNestAppHelper.create(AppModule);
@@ -12,11 +27,18 @@ async function bootstrap() {
   await app.listen(process.env.PORT ?? 3000, '127.0.0.1');
   const desktopParentPid = Number(process.env.LILKA_DESKTOP_PARENT_PID);
   if (Number.isInteger(desktopParentPid) && desktopParentPid > 0) {
-    setInterval(() => {
+    let parentShutdownStarted = false;
+    setInterval(async () => {
       try {
         process.kill(desktopParentPid, 0);
       } catch {
-        process.exit(0);
+        if (parentShutdownStarted) return;
+        parentShutdownStarted = true;
+        try {
+          await app.close();
+        } finally {
+          process.exit(0);
+        }
       }
     }, 1_000).unref();
   }
@@ -37,5 +59,5 @@ async function bootstrap() {
 
 bootstrap().catch((error) => {
   console.error('Lilka server failed to start:', error instanceof Error ? error.message : String(error));
-  process.exitCode = 1;
+  process.exit(1);
 });

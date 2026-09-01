@@ -8,6 +8,8 @@ export const DESKTOP_PORT = 3000;
 export const DESKTOP_HEALTH_URL = `http://${DESKTOP_HOST}:${DESKTOP_PORT}/health`;
 export const DESKTOP_HEALTH_TIMEOUT_MS = 15_000;
 export const DESKTOP_STARTUP_TIMEOUT_MS = 45_000;
+export const DESKTOP_RUNTIME_HEALTH_INTERVAL_MS = 2_000;
+export const DESKTOP_RUNTIME_HEALTH_FAILURE_LIMIT = 3;
 
 export interface DesktopHealth {
   product: 'lilka';
@@ -74,7 +76,7 @@ export function isCompatibleDesktopHealth(value: unknown, version?: string): val
 
 async function queryHealth(fetchImpl: typeof fetch, version: string): Promise<DesktopHealth | null> {
   try {
-    const response = await fetchImpl(DESKTOP_HEALTH_URL, { signal: AbortSignal.timeout(1_000) });
+    const response = await fetchImpl(DESKTOP_HEALTH_URL, { headers: { 'x-lilka-health-probe': 'desktop' }, signal: AbortSignal.timeout(1_000) });
     if (!response.ok) return null;
     const value: unknown = await response.json();
     return isCompatibleDesktopHealth(value, version) ? value : null;
@@ -160,49 +162,116 @@ export async function startDesktopRuntime(options: StartDesktopRuntimeOptions): 
 
   mkdirSync(options.logsPath, { recursive: true });
   mkdirSync(options.userDataPath, { recursive: true });
-  const serverLog = createWriteStream(path.join(options.logsPath, 'lilka-server.log'), { flags: 'a' });
   const serverLogPath = path.join(options.logsPath, 'lilka-server.log');
-  const child = spawnImpl(runtime.executable, [runtime.serverEntry], {
-    cwd: options.userDataPath,
-    detached: platform !== 'win32',
-    windowsHide: true,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    env: {
-      ...process.env,
-      ['PORT']: String(DESKTOP_PORT),
-      ['LILKA_DESKTOP_RUNTIME']: 'true',
-      ['LILKA_APP_VERSION']: options.version,
-      ['LILKA_DESKTOP_PARENT_PID']: String(process.pid),
-      ['LILKA_DATABASE_PATH']: path.join(options.userDataPath, 'lilka.db'),
-      ['LILKA_COMPACT_LOGS']: 'true',
-      ['BUN_PTY_LIB']: runtime.ptyLibrary,
-      ['NODE_PATH']: path.join(runtime.root, 'node_modules'),
-    },
-  });
-  child.stdout?.pipe(serverLog, { end: false });
-  child.stderr?.pipe(serverLog, { end: false });
-
+  const serverLog = createWriteStream(serverLogPath, { flags: 'a' });
   const startedAt = now();
-  let ready = false;
+  let stopping = false;
   let exit: { code: number | null; signal: NodeJS.Signals | null } | null = null;
-  child.once('exit', (code, signal) => {
-    exit = { code, signal };
-    serverLog.end();
-    if (ready) options.onUnexpectedExit?.({ code, signal, logPath: serverLogPath });
-  });
+  let child: ChildProcess;
+  const crashTimes: number[] = [];
+  let healthFailures = 0;
+  let healthTimer: ReturnType<typeof setTimeout> | undefined;
+  let replacingUnresponsiveChild = false;
+  let restartScheduled = false;
+
+  const recordFailureAndBackoff = (details: { code: number | null; signal: NodeJS.Signals | null }): number => {
+    const cutoff = now() - 10 * 60_000;
+    crashTimes.push(now());
+    while ((crashTimes[0] ?? Number.POSITIVE_INFINITY) < cutoff) crashTimes.shift();
+    if (crashTimes.length === 4) options.onUnexpectedExit?.({ ...details, logPath: serverLogPath });
+    return Math.min(30_000, 500 * 2 ** Math.min(crashTimes.length - 1, 6));
+  };
+
+  const launch = (): ChildProcess => {
+    const next = spawnImpl(runtime.executable, [runtime.serverEntry], {
+      cwd: options.userDataPath,
+      detached: platform !== 'win32',
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: {
+        ...process.env,
+        PORT: String(DESKTOP_PORT),
+        LILKA_DESKTOP_RUNTIME: 'true',
+        LILKA_APP_VERSION: options.version,
+        LILKA_DESKTOP_PARENT_PID: String(process.pid),
+        LILKA_DATABASE_PATH: path.join(options.userDataPath, 'lilka.db'),
+        LILKA_COMPACT_LOGS: 'true',
+        BUN_PTY_LIB: runtime.ptyLibrary,
+        NODE_PATH: path.join(runtime.root, 'node_modules'),
+      },
+    });
+    next.stdout?.pipe(serverLog, { end: false });
+    next.stderr?.pipe(serverLog, { end: false });
+    next.once('exit', (code, signal) => {
+      exit = { code, signal };
+      if (stopping || replacingUnresponsiveChild || child !== next) return;
+      const backoffMs = recordFailureAndBackoff({ code, signal });
+      serverLog.write(
+        `${JSON.stringify({ event: 'lilka-server-exited', code, signal, bunVersion: process.versions.bun ?? null, crashesInWindow: crashTimes.length })}\n`,
+      );
+      restartScheduled = true;
+      setTimeout(() => {
+        if (stopping) return;
+        exit = null;
+        child = launch();
+        restartScheduled = false;
+        serverLog.write(`${JSON.stringify({ event: 'lilka-server-restarting', backoffMs, pid: child.pid ?? null })}\n`);
+      }, backoffMs);
+    });
+    return next;
+  };
+  child = launch();
+
+  const monitorHealth = async (): Promise<void> => {
+    if (stopping) return;
+    const monitoredChild = child;
+    const health = restartScheduled ? null : await queryHealth(fetchImpl, options.version);
+    if (stopping) return;
+    if (child !== monitoredChild || restartScheduled) {
+      healthFailures = 0;
+    } else if (health) {
+      healthFailures = 0;
+    } else {
+      healthFailures += 1;
+    }
+
+    if (healthFailures >= DESKTOP_RUNTIME_HEALTH_FAILURE_LIMIT && child === monitoredChild && !restartScheduled) {
+      replacingUnresponsiveChild = true;
+      const backoffMs = recordFailureAndBackoff({ code: null, signal: null });
+      serverLog.write(
+        `${JSON.stringify({ event: 'lilka-server-unresponsive', pid: monitoredChild.pid ?? null, failedHealthChecks: healthFailures, backoffMs })}\n`,
+      );
+      await stopOwnedProcess(monitoredChild, platform, spawnImpl);
+      if (!stopping && child === monitoredChild) {
+        await sleep(backoffMs);
+        exit = null;
+        child = launch();
+        serverLog.write(`${JSON.stringify({ event: 'lilka-server-restarted-after-health-failure', pid: child.pid ?? null, backoffMs })}\n`);
+      }
+      replacingUnresponsiveChild = false;
+      healthFailures = 0;
+    }
+
+    if (!stopping) healthTimer = setTimeout(() => void monitorHealth(), DESKTOP_RUNTIME_HEALTH_INTERVAL_MS);
+  };
 
   while (now() - startedAt < DESKTOP_STARTUP_TIMEOUT_MS) {
     const health = await queryHealth(fetchImpl, options.version);
     if (health) {
-      ready = true;
+      healthTimer = setTimeout(() => void monitorHealth(), DESKTOP_RUNTIME_HEALTH_INTERVAL_MS);
       return {
         owned: true,
         pid: child.pid ?? null,
         health,
-        stop: () => stopOwnedProcess(child, platform, spawnImpl),
+        stop: async () => {
+          stopping = true;
+          if (healthTimer) clearTimeout(healthTimer);
+          await stopOwnedProcess(child, platform, spawnImpl);
+          serverLog.end();
+        },
       };
     }
-    if (exit) {
+    if (exit && !restartScheduled) {
       throw new Error(`O backend do Lilka encerrou durante a inicialização (${JSON.stringify(exit)}). Consulte ${serverLogPath}.`);
     }
     if (now() - startedAt >= DESKTOP_HEALTH_TIMEOUT_MS && existsSync(path.join(options.userDataPath, 'lilka.db'))) {

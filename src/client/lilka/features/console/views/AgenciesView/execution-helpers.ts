@@ -64,7 +64,6 @@ export interface TaskLike {
   worktreeBranch?: string | null;
   worktreeHeadSha?: string | null;
   worktreePersistedAt?: string | Date | null;
-  agentFinalReport?: string | null;
   dependsOnTaskId?: string | null;
   spawnedByTaskId?: string | null;
   createdAt: string | Date;

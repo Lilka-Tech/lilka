@@ -3,11 +3,14 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { getElectronAPI } from '@/client/lilka/lib/electron';
 import type { AutoUpdateState } from '@/client/lilka/types/electron';
 
-const HIDDEN_STATES = new Set<AutoUpdateState['status']>(['unavailable', 'idle', 'error']);
+const HIDDEN_STATES = new Set<AutoUpdateState['status']>(['unavailable', 'idle']);
 
 export function updateCopy(state: AutoUpdateState): string {
   if (state.status === 'checking') return 'Buscando atualização…';
   if (state.status === 'downloading') return `Baixando atualização${state.percent === undefined ? '…' : ` · ${state.percent}%`}`;
+  if (state.status === 'available') return state.version ? `Lilka ${state.version} disponível` : 'Atualização disponível';
+  if (state.status === 'error') return state.message ?? 'Falha ao verificar atualização';
+  if (state.status === 'installing') return 'Instalando atualização…';
   return state.version ? `Lilka ${state.version} pronto` : 'Atualização pronta';
 }
 
@@ -47,6 +50,7 @@ export function AutoUpdateNotice() {
           {restarting ? 'Reiniciando…' : 'Reiniciar para atualizar'}
         </button>
       ) : null}
+      {state.status === 'available' ? <button type="button" onClick={() => void getElectronAPI()?.downloadUpdate?.()}>Baixar</button> : null}
     </aside>
   );
 }

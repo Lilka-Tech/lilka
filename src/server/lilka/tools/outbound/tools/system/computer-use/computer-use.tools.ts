@@ -1,7 +1,7 @@
 import { promisify } from 'node:util';
 import { Injectable, Optional } from '@nestjs/common';
 import { CursorOverlayPort } from '@/server/lilka/tools/domain/contracts/cursor-overlay.port';
-import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
+import { COMPUTER_USE_TOOL_GROUP, type ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
 import type { OverlaySink } from './input/input.service';
 import { createOverlaySink, inputModeForPlatform } from './input/overlay-sink';
 import { resolveElementToPoint } from './perception/accessibility.provider';
@@ -71,7 +71,7 @@ export class ComputerUseToolsProvider {
       name: 'computer_screenshot',
       description:
         'Capture screenshots of all connected screens. Returns an array of base64-encoded PNG images immediately. Prefer computer_get_accessibility_tree for locating elements precisely; use screenshots to see what is currently displayed.',
-      group: 'system',
+      group: COMPUTER_USE_TOOL_GROUP,
       parametersSchema: {
         type: 'object',
         properties: {},
@@ -99,7 +99,7 @@ export class ComputerUseToolsProvider {
     return {
       name: 'computer_click',
       description: 'Click at specific screen coordinates. Supports left/right/middle button and single/double/triple click.',
-      group: 'system',
+      group: COMPUTER_USE_TOOL_GROUP,
       parametersSchema: {
         type: 'object',
         properties: {
@@ -123,7 +123,7 @@ export class ComputerUseToolsProvider {
     return {
       name: 'computer_move',
       description: 'Move the mouse cursor to specific screen coordinates without clicking.',
-      group: 'system',
+      group: COMPUTER_USE_TOOL_GROUP,
       parametersSchema: {
         type: 'object',
         properties: {
@@ -144,7 +144,7 @@ export class ComputerUseToolsProvider {
     return {
       name: 'computer_drag',
       description: 'Drag from one screen coordinate to another (mousedown at start, move, mouseup at end).',
-      group: 'system',
+      group: COMPUTER_USE_TOOL_GROUP,
       parametersSchema: {
         type: 'object',
         properties: {
@@ -167,7 +167,7 @@ export class ComputerUseToolsProvider {
     return {
       name: 'computer_type',
       description: 'Type text at the current cursor position. Use for entering text into focused input fields.',
-      group: 'system',
+      group: COMPUTER_USE_TOOL_GROUP,
       parametersSchema: {
         type: 'object',
         properties: {
@@ -187,7 +187,7 @@ export class ComputerUseToolsProvider {
     return {
       name: 'computer_key',
       description: 'Press a keyboard key or combination. Use for shortcuts (e.g. command+c) and special keys (enter, tab, escape, etc).',
-      group: 'system',
+      group: COMPUTER_USE_TOOL_GROUP,
       parametersSchema: {
         type: 'object',
         properties: {
@@ -215,7 +215,7 @@ export class ComputerUseToolsProvider {
     return {
       name: 'computer_open_app',
       description: 'Open an application by name. The app will be launched or brought to front if already running.',
-      group: 'system',
+      group: COMPUTER_USE_TOOL_GROUP,
       parametersSchema: {
         type: 'object',
         properties: {
@@ -256,7 +256,7 @@ export class ComputerUseToolsProvider {
     return {
       name: 'computer_list_windows',
       description: 'List all visible application windows with their names and positions. Useful to understand what is open on the desktop.',
-      group: 'system',
+      group: COMPUTER_USE_TOOL_GROUP,
       parametersSchema: {
         type: 'object',
         properties: {},
@@ -293,7 +293,7 @@ export class ComputerUseToolsProvider {
       name: 'computer_get_accessibility_tree',
       description:
         'Get the structured accessibility tree of an application (macOS AXUIElement / Windows UI Automation). Returns normalized UI elements with role, name, value, screen bounds, and whether each is actionable. This is the PRIMARY way to locate clickable elements precisely — prefer it over screenshots. Optionally resolve a specific element by text via `findElement` to get a ready-to-click coordinate.',
-      group: 'system',
+      group: COMPUTER_USE_TOOL_GROUP,
       parametersSchema: {
         type: 'object',
         properties: {
@@ -345,7 +345,7 @@ export class ComputerUseToolsProvider {
       name: 'computer_request_app_permission',
       description:
         'Request permission to operate a specific app with Computer Use. Grant "session" allows it until Lilka restarts; grant "always" persists it to the always-allowed list. Terminals and Lilka itself are always blocked. Call this before operating an app the user has not already approved.',
-      group: 'system',
+      group: COMPUTER_USE_TOOL_GROUP,
       parametersSchema: {
         type: 'object',
         properties: {
@@ -369,7 +369,7 @@ export class ComputerUseToolsProvider {
     return {
       name: 'computer_list_app_permissions',
       description: 'List the apps currently on the Computer Use always-allowed list.',
-      group: 'system',
+      group: COMPUTER_USE_TOOL_GROUP,
       parametersSchema: { type: 'object', properties: {} },
       execute: async () => {
         return { action: 'list_app_permissions', alwaysAllowed: this.permissions.listAlwaysAllowed() };
@@ -382,7 +382,7 @@ export class ComputerUseToolsProvider {
       name: 'computer_check_system_permissions',
       description:
         'Report the OS-level permissions Computer Use requires (macOS Screen Recording + Accessibility, or Windows foreground visibility) with setup guidance. Use this when actions fail so you can tell the user how to enable access instead of retrying blindly.',
-      group: 'system',
+      group: COMPUTER_USE_TOOL_GROUP,
       parametersSchema: { type: 'object', properties: {} },
       execute: async () => {
         const platform = this.factory.resolvedPlatform;

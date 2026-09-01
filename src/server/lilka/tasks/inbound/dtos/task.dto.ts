@@ -259,7 +259,6 @@ export namespace TaskDto {
         .nullable()
         .optional(),
       taskRevisionId: z.string().nullable().optional(),
-      agentFinalReport: z.string().nullable().optional(),
       terminalOutcome: z
         .object({
           status: z.enum(['completed', 'failed', 'cancelled']),

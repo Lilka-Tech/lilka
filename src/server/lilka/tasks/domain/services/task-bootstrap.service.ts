@@ -1,8 +1,9 @@
-import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable, Optional, type OnApplicationBootstrap } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskRepository } from '../repositories/task.repository';
 import { ExecuteTaskUseCase } from '../use-cases/execute-task.use-case';
+import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
 
 /**
  * Re-dispatches ready pending tasks when the Nest application boots.
@@ -20,17 +21,28 @@ export class TaskBootstrapService implements OnApplicationBootstrap {
     private readonly logger: PinoLogger,
     private readonly repo: TaskRepository,
     private readonly executeTaskUseCase: ExecuteTaskUseCase,
+    @Optional() private readonly settings?: GetOrCreateDefaultUserSettingsUseCase,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
     this.logger.info(`rescuing orphaned tasks`);
 
     const pending = await this.repo.findByStatus(TaskStatus.PENDING);
+    const resumeInterruptedTasks = this.settings ? ((await this.settings.execute()).resumeInterruptedTasks ?? true) : true;
     for (const task of pending) {
       if (task.dependsOnTaskId) {
         const dep = await this.repo.findById(task.dependsOnTaskId);
         const ready = task.targetStepId ? dep?.completedStepIds?.includes(task.targetStepId) : dep?.status === TaskStatus.COMPLETED;
         if (!ready) continue;
+      }
+      if (!resumeInterruptedTasks) {
+        await this.repo.update({
+          id: task.id,
+          status: TaskStatus.FAILED,
+          output: [task.output, '[Lilka] Task interrompida pelo reinício. A retomada automática está desativada.'].filter(Boolean).join('\n\n'),
+          terminalOutcome: { status: 'failed', summary: 'Execução interrompida pelo reinício.', reason: 'interrupted' },
+        });
+        continue;
       }
       this.logger.info(`re-dispatching orphaned pending task ${task.id}`);
       this.executeTaskUseCase.execute(task.id).catch((err) => {

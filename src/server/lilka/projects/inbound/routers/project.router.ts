@@ -112,11 +112,10 @@ export class ProjectRouter {
   }
 
   private async toProjectList(projects: ProjectEntity[]) {
-    const inspections = await Promise.all(projects.map(async (project) => [project.id, await this.inspectWorkspace(project)] as const));
-    return toProjectListResponse(
-      projects,
-      new Map(inspections.filter((entry): entry is readonly [string, NonNullable<(typeof entry)[1]>] => Boolean(entry[1]))),
-    );
+    // The project index is metadata-only. Recursively inspecting every local
+    // workspace here made one large repository container block the complete
+    // Projects, Cowork and Harness navigation surfaces.
+    return toProjectListResponse(projects);
   }
 
   @Query({ output: ProjectListResponseSchema })

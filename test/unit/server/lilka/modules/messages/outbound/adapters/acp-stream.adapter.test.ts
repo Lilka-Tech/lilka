@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { afterEach, describe, expect, it } from 'bun:test';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,6 +15,28 @@ import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 type WriteFn = (obj: unknown) => void;
 type ScriptStep = (msg: any, write: WriteFn, ctx: Record<string, any>) => void | Promise<void>;
+
+/**
+ * Tracks every temporary directory a test creates so the suite leaves no residue behind,
+ * even when an assertion throws before an inline cleanup could run. Every filesystem artifact
+ * a test produces (workspaces, fake secrets, generated files, skills, etc.) must live under one
+ * of these tracked directories so it is removed automatically after the test.
+ */
+const trackedTempDirs: string[] = [];
+
+/** Creates a tracked temporary directory. Prefer this over calling mkdtempSync directly. */
+function makeTempDir(prefix: string, parent: string = tmpdir()): string {
+  const dir = realpathSync(mkdtempSync(join(parent, prefix)));
+  trackedTempDirs.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  while (trackedTempDirs.length > 0) {
+    const dir = trackedTempDirs.pop();
+    if (dir) rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 /** A minimal fake ACP subprocess driven by in-memory streams instead of a real child process. */
 function createFakeAcpProcess(onLine: (line: string, write: WriteFn) => void | Promise<void>) {
@@ -291,13 +313,19 @@ describe('AcpStreamAdapter', () => {
     const text = promptRequest.params.prompt[0].text as string;
 
     expect(text).toContain('Be extremely concise.');
-    expect(text).toContain('[LILKA INSTRUCTION: skill:skill-1]');
     expect(text).toContain('## Deploy\n\nDeploy the app\n\n### SKILL.md\n---\nname: deploy\n---\n\nStep 1.\nStep 2.');
+    expect(text).not.toContain('[LILKA INSTRUCTION:');
     expect(text).not.toContain('DO NOT INJECT ACP SUPPORT FILE');
     expect(text).toContain('user: The deployment uses blue-green releases.\n\ngo');
-    expect(text.indexOf('Be extremely concise.')).toBeLessThan(text.indexOf('[LILKA INSTRUCTION: skill:skill-1]'));
-    expect(text.indexOf('[LILKA INSTRUCTION: skill:skill-1]')).toBeLessThan(text.indexOf('user: The deployment uses blue-green releases.'));
+    expect(text.indexOf('Be extremely concise.')).toBeLessThan(text.indexOf('## Deploy'));
+    expect(text.indexOf('## Deploy')).toBeLessThan(text.indexOf('user: The deployment uses blue-green releases.'));
     expect(contextSnapshot?.modelInput.prompt).toEqual(promptRequest.params.prompt);
+    expect(contextSnapshot?.modelInput.instructionContexts.map((context: { source: string }) => context.source)).toEqual([
+      'agent',
+      'skill:skill-1',
+      'memory:project',
+    ]);
+    expect(contextSnapshot?.modelInput.instructionMessages).toBeUndefined();
     expect(contextSnapshot?.requestMetadata.skills).toMatchObject([{ id: 'skill-1', name: 'Deploy' }]);
     expect(contextSnapshot?.requestMetadata.skills[0].files).toEqual([{ path: 'SKILL.md' }, { path: 'references/rollback.md' }]);
     expect(contextSnapshot?.requestMetadata).toMatchObject({
@@ -474,7 +502,7 @@ describe('AcpStreamAdapter', () => {
   });
 
   it('handles fs/read_text_file, fs/write_text_file, terminal/* and session/request_permission end-to-end', async () => {
-    const workspaceDir = mkdtempSync(join(tmpdir(), 'acp-adapter-test-'));
+    const workspaceDir = makeTempDir('acp-adapter-test-');
     const sourceFilePath = join(workspaceDir, 'note.txt');
     const writeTargetPath = join(workspaceDir, 'output.txt');
     const printScriptPath = join(workspaceDir, 'print-term-output.js');
@@ -835,6 +863,52 @@ describe('AcpStreamAdapter', () => {
       expect(received.some((m) => m.method === 'session/set_mode')).toBe(false);
     });
 
+    it('uses config options only when an ACP also exposes the same mode through the legacy surface', async () => {
+      const cursorSession: ScriptStep = (msg, write) =>
+        write({
+          jsonrpc: '2.0',
+          id: msg.id,
+          result: {
+            sessionId: 's1',
+            configOptions: [
+              {
+                id: 'mode',
+                name: 'Mode',
+                category: 'mode',
+                type: 'select',
+                currentValue: 'agent',
+                options: [
+                  { value: 'agent', name: 'Agent' },
+                  { value: 'plan', name: 'Plan' },
+                  { value: 'ask', name: 'Ask' },
+                ],
+              },
+            ],
+            modes: {
+              currentModeId: 'agent',
+              availableModes: [
+                { id: 'agent', name: 'Agent' },
+                { id: 'plan', name: 'Plan' },
+                { id: 'ask', name: 'Ask' },
+              ],
+            },
+          },
+        });
+      const { process, received } = createScriptedAgent([respondOk(), cursorSession, respondOk(), respondOk()]);
+      const adapter = new AcpStreamAdapter(
+        createProcessManager(process),
+        createFileValidator(),
+        createWorkspaceDispatcher(),
+        { assertExecutableAllowed: () => undefined } as any,
+        createPinoLoggerMock() as any,
+      );
+
+      await drain(adapter.generateStream({ agent: createAgent({ acpOptions: { mode: 'plan' } }), history: [], userPrompt: 'go' }));
+
+      expect(received.filter((message) => message.method === 'session/set_config_option')).toHaveLength(1);
+      expect(received.some((message) => message.method === 'session/set_mode')).toBe(false);
+    });
+
     it('does not send any session/set_* request when the agent has no saved acpOptions', async () => {
       const { process, received } = createScriptedAgent([respondOk(), respondSessionNewWithOptions(), respondOk()]);
       const adapter = new AcpStreamAdapter(
@@ -951,13 +1025,54 @@ describe('AcpStreamAdapter', () => {
       expect(result.configOptions).toEqual([]);
       expect(result.modes).toBeNull();
     });
+
+    it('does not return legacy modes when a mode config option is present', async () => {
+      const { process } = createScriptedAgent([
+        respondOk(),
+        (msg, write) =>
+          write({
+            jsonrpc: '2.0',
+            id: msg.id,
+            result: {
+              sessionId: 's1',
+              configOptions: [
+                {
+                  id: 'mode',
+                  name: 'Mode',
+                  category: 'mode',
+                  type: 'select',
+                  currentValue: 'agent',
+                  options: [
+                    { value: 'agent', name: 'Agent' },
+                    { value: 'plan', name: 'Plan' },
+                    { value: 'ask', name: 'Ask' },
+                  ],
+                },
+              ],
+              modes: { currentModeId: 'agent', availableModes: [{ id: 'agent', name: 'Agent' }] },
+            },
+          }),
+      ]);
+      const adapter = new AcpStreamAdapter(
+        createProcessManager(process),
+        createFileValidator(),
+        createWorkspaceDispatcher(),
+        { assertExecutableAllowed: () => undefined } as any,
+        createPinoLoggerMock() as any,
+      );
+
+      const result = await adapter.discoverOptions({ acpCommand: 'cursor-agent' });
+
+      expect(result.configOptions.map((option) => option.id)).toEqual(['mode']);
+      expect(result.modes).toBeNull();
+    });
   });
 });
 
 describe('ACP native terminal filesystem sandbox', () => {
   it.skipIf(process.platform !== 'darwin')('allows workspace writes and rejects writes outside the project boundary', () => {
-    const workspace = realpathSync(mkdtempSync(join(tmpdir(), 'lilka-acp-workspace-')));
-    const outside = join(realpathSync(mkdtempSync(join(tmpdir(), 'lilka-acp-outside-'))), 'escaped.txt');
+    const workspace = makeTempDir('lilka-acp-workspace-');
+    const outside = join(makeTempDir('lilka-acp-outside-'), 'escaped.txt');
     const inside = join(workspace, 'inside.txt');
     const script = 'printf inside > "$1"; printf outside > "$2"';
     const sandboxed = createSandboxedTerminalCommand('/bin/sh', ['-c', script, 'lilka-sandbox', inside, outside], workspace);
@@ -970,8 +1085,8 @@ describe('ACP native terminal filesystem sandbox', () => {
   });
 
   it.skipIf(process.platform !== 'darwin')('rejects reads outside the project boundary', () => {
-    const workspace = realpathSync(mkdtempSync(join(tmpdir(), 'lilka-acp-workspace-')));
-    const secretDirectory = mkdtempSync(join(process.cwd(), '.lilka-acp-secret-'));
+    const workspace = makeTempDir('lilka-acp-workspace-');
+    const secretDirectory = makeTempDir('.lilka-acp-secret-', process.cwd());
     const secret = join(secretDirectory, 'token.txt');
     writeFileSync(secret, 'must-not-leak');
     const sandboxed = createSandboxedTerminalCommand('/bin/cat', [secret], workspace);
@@ -980,12 +1095,11 @@ describe('ACP native terminal filesystem sandbox', () => {
 
     expect(result.status).not.toBe(0);
     expect(result.stdout).not.toContain('must-not-leak');
-    rmSync(secretDirectory, { recursive: true, force: true });
   });
 
   it.skipIf(process.platform !== 'darwin')('rejects reads from the shared temporary filesystem', () => {
-    const workspace = realpathSync(mkdtempSync(join(tmpdir(), 'lilka-acp-workspace-')));
-    const secretDirectory = realpathSync(mkdtempSync(join(tmpdir(), 'lilka-acp-secret-')));
+    const workspace = makeTempDir('lilka-acp-workspace-');
+    const secretDirectory = makeTempDir('lilka-acp-secret-');
     const secret = join(secretDirectory, 'token.txt');
     writeFileSync(secret, 'temporary-secret');
     const sandboxed = createSandboxedTerminalCommand('/bin/cat', [secret], workspace);

@@ -371,12 +371,7 @@ export class AcpStreamAdapter {
       readUntilResponse: (request) => this.readUntilResponse(iterator, request, handleClientRequest),
     });
 
-    const discovery: AcpDiscoveryResult = {
-      ok: true,
-      error: null,
-      configOptions: this.parseConfigOptions(sessionResult),
-      modes: this.parseSessionModes(sessionResult),
-    };
+    const discovery: AcpDiscoveryResult = { ok: true, error: null, ...this.parseDiscoveryOptions(sessionResult) };
 
     return {
       acpProcess,
@@ -851,7 +846,7 @@ export class AcpStreamAdapter {
       }
     }
 
-    const modes = this.parseSessionModes(sessionResult);
+    const modes = this.hasConfigModeOption(configOptions) ? null : this.parseSessionModes(sessionResult);
     const savedModeId = acpOptions.mode;
     if (modes && typeof savedModeId === 'string' && savedModeId !== modes.currentModeId && modes.availableModes.some((mode) => mode.id === savedModeId)) {
       try {
@@ -931,8 +926,7 @@ export class AcpStreamAdapter {
         ok: true,
         error: null,
         agentCapabilities: this.asRecord(this.asRecord(initializeResult)?.agentCapabilities),
-        configOptions: this.parseConfigOptions(sessionResult),
-        modes: this.parseSessionModes(sessionResult),
+        ...this.parseDiscoveryOptions(sessionResult),
       };
     } catch (error) {
       const message = this.errorMessage(error);
@@ -1029,6 +1023,24 @@ export class AcpStreamAdapter {
     if (availableModes.length === 0) return null;
 
     return { currentModeId: typeof modes.currentModeId === 'string' ? modes.currentModeId : null, availableModes };
+  }
+
+  private parseDiscoveryOptions(sessionResult: unknown): Pick<AcpDiscoveryResult, 'configOptions' | 'modes'> {
+    const configOptions = this.parseConfigOptions(sessionResult);
+    return {
+      configOptions,
+      // ACPs such as Cursor expose their Agent/Plan/Ask choice through both the
+      // current config-options surface and the legacy modes surface. Prefer the
+      // current representation so clients render and apply the choice once.
+      modes: this.hasConfigModeOption(configOptions) ? null : this.parseSessionModes(sessionResult),
+    };
+  }
+
+  private hasConfigModeOption(configOptions: AcpConfigOption[]): boolean {
+    return configOptions.some((option) => {
+      const identifiers = [option.id, option.name, option.category].filter((value): value is string => typeof value === 'string');
+      return identifiers.some((value) => value.trim().toLowerCase() === 'mode');
+    });
   }
 
   private asRecord(value: unknown): Record<string, unknown> | null {

@@ -523,13 +523,13 @@ function AgentExplorerList({
   onCountChange: (count: number | null) => void;
   onContextMenu: (e: React.MouseEvent, id: string, name: string, isProtected: boolean) => void;
 }) {
-  const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
+  const agentsQuery = trpc.agentRouter.queryAgentsByProject.useQuery({ projectId }, { staleTime: 30_000 });
   const agents = useMemo(() => {
-    const all = (agentsQuery.data ?? []).filter((a) => a.scopeProjectId === projectId);
+    const all = agentsQuery.data ?? [];
     if (!search.trim()) return all;
     const term = search.toLowerCase();
     return all.filter((a) => a.name.toLowerCase().includes(term) || (a.description ?? '').toLowerCase().includes(term));
-  }, [agentsQuery.data, projectId, search]);
+  }, [agentsQuery.data, search]);
 
   useEffect(() => {
     if (!agentsQuery.isLoading) {

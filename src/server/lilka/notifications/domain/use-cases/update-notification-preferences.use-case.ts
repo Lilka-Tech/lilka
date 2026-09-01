@@ -23,7 +23,6 @@ export class UpdateNotificationPreferencesUseCase {
         | 'improvementProposal'
         | 'autoApplyImprovementProposals'
         | 'agencyCompleted'
-        | 'taskReportReady'
       >
     >,
   ): Promise<NotificationPreferencesEntity> {

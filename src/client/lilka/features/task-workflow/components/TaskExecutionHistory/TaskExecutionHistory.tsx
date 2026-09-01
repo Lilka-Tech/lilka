@@ -1,7 +1,6 @@
 import { type CSSProperties, type ReactNode, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { StepExecutionRecord, TaskExecutionMessageLike, TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
-import { AgentFinalReportPanel } from '@/client/lilka/features/task-workflow/components/AgentFinalReportPanel';
 import { TaskRelationChain } from '@/client/lilka/features/task-workflow/components/TaskRelationChain';
 import { trpc } from '@/client/lilka/service';
 import { TaskActivityTimeline } from './TaskActivityTimeline';
@@ -11,7 +10,6 @@ export interface TaskExecutionHistoryProps {
   messages?: TaskExecutionMessageLike[];
   emptyText?: string;
   originalTaskInput?: string | null;
-  agentFinalReport?: string | null;
   task?: TaskLike | null;
   relatedTasks?: TaskLike[];
   agencyName?: string;
@@ -33,7 +31,6 @@ export function TaskExecutionHistory({
   messages = [],
   emptyText = 'Nenhum passo registrado para esta execução ainda.',
   originalTaskInput,
-  agentFinalReport,
   task,
   relatedTasks = [],
   agencyName,
@@ -113,7 +110,6 @@ export function TaskExecutionHistory({
           {task && <TaskActivityTimeline task={task} records={records} messages={messages} originalTaskInput={originalTaskInput} />}
           {!task && records.length === 0 && <div style={emptyStateStyle}>{emptyText}</div>}
           {task && <TaskRelationChain task={task} relatedTasks={relatedTasks} agencyName={agencyName} onSelectTask={onSelectTask} />}
-          {agentFinalReport?.trim() && <AgentFinalReportPanel report={agentFinalReport} />}
         </>
       )}
     </div>

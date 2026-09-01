@@ -34,6 +34,12 @@ const GROUPS = [
     icon: 'terminal',
   },
   {
+    name: 'Computer Use',
+    slug: 'computer_use',
+    description: 'Ferramentas para perceber e operar a interface gráfica do computador',
+    icon: 'monitor',
+  },
+  {
     name: 'Code',
     slug: 'code',
     description: 'Code intelligence tools: search, edit, AST, LSP, project structure, and debugging.',

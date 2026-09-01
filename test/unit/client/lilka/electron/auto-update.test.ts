@@ -28,7 +28,7 @@ describe('desktop auto-update controller', () => {
 
   it('does not touch the updater outside packaged builds', () => {
     const controller = startAutoUpdates(false);
-    expect(controller.getState()).toEqual({ status: 'unavailable' });
+    expect(controller.getState()).toEqual({ status: 'unavailable', disabledReason: 'development' });
     expect(updater.checkForUpdates).not.toHaveBeenCalled();
     expect(controller.restartToUpdate()).toBe(false);
   });
@@ -44,7 +44,7 @@ describe('desktop auto-update controller', () => {
     handlers.get('update-downloaded')?.({ version: '1.2.0' });
 
     expect(states.slice(-3)).toEqual([
-      { status: 'downloading', version: '1.2.0', percent: 0 },
+      expect.objectContaining({ status: 'downloading', version: '1.2.0', percent: 0 }),
       { status: 'downloading', percent: 42 },
       { status: 'ready', version: '1.2.0', percent: 100 },
     ]);

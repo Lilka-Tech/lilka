@@ -37,7 +37,11 @@ export function SystemBehaviorDetailPanel({ behaviorKey }: { behaviorKey: Behavi
       const projectAgent = (agents.data ?? []).find((agent) => agent.scopeProjectId === projectId && agent.name === 'Conversation Titler');
       if (projectAgent) await updateAgent.mutateAsync({ id: projectAgent.id, systemPrompt: saved.prompts.title });
     }
-    await Promise.all([utils.systemBehaviorRouter.querySystemBehaviors.invalidate(), utils.agentRouter.queryAgents.invalidate()]);
+    await Promise.all([
+      utils.systemBehaviorRouter.querySystemBehaviors.invalidate(),
+      utils.agentRouter.queryAgents.invalidate(),
+      projectId ? utils.triggerRouter.queryTriggers.invalidate({ projectId }) : Promise.resolve(),
+    ]);
     const missingProjectAgent =
       behaviorKey === 'conversation-title' &&
       Boolean(projectId) &&
@@ -92,6 +96,15 @@ export function SystemBehaviorDetailPanel({ behaviorKey }: { behaviorKey: Behavi
         <InlineStatus compact tone={behavior.enabled ? 'success' : 'warning'}>
           {behavior.enabled ? 'Ativo' : behavior.disabledEffect}
         </InlineStatus>
+        {behaviorKey === 'memory-extraction' || behaviorKey === 'self-improvement' ? (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 8, marginTop: 12 }}>
+            <InlineStatus compact>{behavior.configuredTriggerCount} trigger(s) configurado(s)</InlineStatus>
+            <InlineStatus compact tone={behavior.activeTriggerCount > 0 ? 'success' : 'warning'}>
+              {behavior.activeTriggerCount} trigger(s) ativo(s)
+            </InlineStatus>
+            {behavior.blockedReason ? <InlineStatus compact tone="warning">{behavior.blockedReason}</InlineStatus> : null}
+          </div>
+        ) : null}
       </div>
 
       {!isStreamingStatus ? (
@@ -120,6 +133,11 @@ export function SystemBehaviorDetailPanel({ behaviorKey }: { behaviorKey: Behavi
           />
           Habilitado neste escopo
         </label>
+      ) : null}
+      {behaviorKey === 'memory-extraction' || behaviorKey === 'self-improvement' ? (
+        <InlineStatus compact>
+          Desabilitar pausa imediatamente os schedules deste escopo. Reabilitar não reativa triggers; a ativação continua sendo explícita no Harness.
+        </InlineStatus>
       ) : null}
       {compressionGloballyBlocked ? <InlineStatus tone="warning">Compaction indisponível: desativada globalmente no Intelligence.</InlineStatus> : null}
 

@@ -22,7 +22,7 @@ export function memoryInstructionBlocks(bundle?: MemoryContextBundle | null): In
 }
 
 export function renderInstructionBlock(block: InstructionBlock): string {
-  return `[LILKA INSTRUCTION: ${block.source}]\n${block.content.trim()}`;
+  return block.content.trim();
 }
 
 export function renderInstructionBlocks(blocks: InstructionBlock[]): string {

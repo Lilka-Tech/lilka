@@ -227,7 +227,6 @@ export function AgencyConversationExecutionPanel({
           task={hydratedTask}
           relatedTasks={tasks}
           agencyName={resolvedAgencyName}
-          agentFinalReport={hydratedTask.agentFinalReport}
           liveExecution={
             <LiveProgress
               lines={liveProgressLines}

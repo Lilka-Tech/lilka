@@ -5,6 +5,7 @@ import type { Event as ElectronEvent, WebContents } from 'electron';
 import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, screen, session, shell, systemPreferences, webContents } from 'electron';
 import type { AutoUpdateState, BrowserCookie, BrowserCookieImportRequest } from '../types/electron';
 import { type AutoUpdateController, startAutoUpdates } from './auto-update';
+import { AutoUpdatePreferencesStore } from './auto-update-preferences';
 import { CursorOverlay } from './cursor-overlay';
 import { startCursorOverlayBridge } from './cursor-overlay-bridge';
 import { type DesktopRuntimeController, startDesktopRuntime } from './desktop-runtime';
@@ -176,7 +177,7 @@ async function setupComputerUseOverlay(): Promise<CursorOverlay | null> {
 
 let desktopRuntime: DesktopRuntimeController | null = null;
 let shuttingDown = false;
-let shutdownPromise: Promise<void> | null = null;
+let _shutdownPromise: Promise<void> | null = null;
 let readyToQuit = false;
 
 function appendMainLog(message: string, details: Record<string, unknown> = {}): void {
@@ -212,10 +213,10 @@ app.whenReady().then(async () => {
           if (shuttingDown) return;
           appendMainLog('desktop-server-exited', { code, signal, logPath });
           void dialog.showMessageBox({
-            type: 'error',
-            title: 'O backend do Lilka foi encerrado',
-            message: 'A interface não pode continuar sem o serviço local.',
-            detail: `Consulte o log em ${logPath}.`,
+            type: 'warning',
+            title: 'O backend do Lilka está sendo recuperado',
+            message: 'O serviço local apresentou falhas repetidas. O Lilka continuará tentando reiniciá-lo automaticamente.',
+            detail: `A interface pode ficar temporariamente indisponível. Consulte o log em ${logPath}.`,
           });
         },
       });
@@ -238,9 +239,14 @@ app.whenReady().then(async () => {
     for (const win of BrowserWindow.getAllWindows()) win.webContents.send('auto-update-state', state);
   };
   let autoUpdates: AutoUpdateController | null = null;
+  const autoUpdatePreferences = new AutoUpdatePreferencesStore(app.getPath('userData'));
   ipcMain.handle('get-app-version', () => app.getVersion());
   ipcMain.handle('get-auto-update-state', () => autoUpdates?.getState() ?? { status: 'unavailable' });
   ipcMain.handle('restart-to-update', () => autoUpdates?.restartToUpdate() ?? false);
+  ipcMain.handle('get-auto-update-preferences', () => autoUpdates?.getPreferences() ?? autoUpdatePreferences.read());
+  ipcMain.handle('update-auto-update-preferences', (_event, patch) => autoUpdates?.updatePreferences(patch) ?? autoUpdatePreferences.write(patch));
+  ipcMain.handle('check-for-updates', () => autoUpdates?.checkForUpdates() ?? false);
+  ipcMain.handle('download-update', () => autoUpdates?.downloadUpdate() ?? false);
   ipcMain.handle('open-path', async (_event, targetPath: string) => {
     const expandedPath = targetPath.startsWith('~') ? targetPath.replace(/^~(?=$|\/)/, homedir()) : targetPath;
     const error = await shell.openPath(expandedPath);
@@ -323,7 +329,13 @@ app.whenReady().then(async () => {
   );
 
   createWindow();
-  autoUpdates = startAutoUpdates(app.isPackaged, broadcastAutoUpdateState, (message, details) => appendMainLog(message, details));
+  autoUpdates = startAutoUpdates(
+    app.isPackaged,
+    broadcastAutoUpdateState,
+    (message, details) => appendMainLog(message, details),
+    autoUpdatePreferences.read(),
+    (patch) => autoUpdatePreferences.write(patch),
+  );
 
   void setupComputerUseOverlay();
 
@@ -334,7 +346,7 @@ app.whenReady().then(async () => {
       // Block every attempt until the owned backend tree has actually stopped.
       event.preventDefault();
       shuttingDown = true;
-      shutdownPromise ??= (desktopRuntime?.owned ? desktopRuntime.stop() : Promise.resolve()).finally(() => {
+      _shutdownPromise ??= (desktopRuntime?.owned ? desktopRuntime.stop() : Promise.resolve()).finally(() => {
         desktopRuntime = null;
         readyToQuit = true;
         app.quit();
@@ -343,6 +355,10 @@ app.whenReady().then(async () => {
     ipcMain.removeHandler('get-app-version');
     ipcMain.removeHandler('get-auto-update-state');
     ipcMain.removeHandler('restart-to-update');
+    ipcMain.removeHandler('get-auto-update-preferences');
+    ipcMain.removeHandler('update-auto-update-preferences');
+    ipcMain.removeHandler('check-for-updates');
+    ipcMain.removeHandler('download-update');
     ipcMain.removeHandler('open-path');
     ipcMain.removeHandler('select-files');
     ipcMain.removeHandler('get-desktop-sources');

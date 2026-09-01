@@ -454,7 +454,18 @@ export class WorktreeService {
   private async projectRepositories(projectId: string) {
     const project = await this.projects.findOneBy({ id: projectId });
     if (!project?.localFolderPath) throw new NotFoundException('Projeto sem pasta local configurada.');
-    const inspection = await inspectGitWorkspace(project.localFolderPath, { fresh: true });
+    const root = await realpath(project.localFolderPath);
+    const persistedRepositories = [
+      ...new Set(
+        (project.workspaceSelection?.members ?? [])
+          .map((member) => canonicalPath(member.repositoryPath))
+          .filter((repositoryPath) => isInside(root, repositoryPath)),
+      ),
+    ];
+    if (persistedRepositories.length > 0) {
+      return { project, root, repositories: persistedRepositories };
+    }
+    const inspection = await inspectGitWorkspace(root);
     if (!inspection.repositories.length) throw new BadRequestException('O projeto não possui repositórios Git.');
     return { project, root: inspection.root, repositories: inspection.repositories };
   }

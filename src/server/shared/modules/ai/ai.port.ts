@@ -5,6 +5,7 @@ import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import type { OAuthProviderPort } from '@/server/shared/types/oauth-provider.port';
 import { CustomOpenAiCompatibleProviderFactory } from './custom-openai.port';
+import { providerFetch } from './provider-fetch';
 
 export const OAUTH_PROVIDER_ADAPTER = Symbol('OAUTH_PROVIDER_ADAPTER');
 
@@ -41,7 +42,7 @@ export class AiPort {
       case ProviderName.APPLE_INTELLIGENCE: {
         const { createOpenAI } = await import('@ai-sdk/openai');
         const resolvedApiKey = providerName === ProviderName.APPLE_INTELLIGENCE ? 'apple-intelligence-local' : apiKey;
-        const provider = createOpenAI({ apiKey: resolvedApiKey, baseURL: baseUrl });
+        const provider = createOpenAI({ apiKey: resolvedApiKey, baseURL: baseUrl, fetch: providerFetch });
         return providerName === ProviderName.OPENAI ? provider(model.name) : provider.chat(model.name);
       }
       case ProviderName.LMSTUDIO:
@@ -58,43 +59,44 @@ export class AiPort {
           apiKey: apiKey || undefined,
           baseURL: baseUrl,
           includeUsage: true,
+          fetch: providerFetch,
         }).chatModel(model.name);
       }
       case ProviderName.ANTHROPIC:
-        return (await import('@ai-sdk/anthropic')).createAnthropic({ apiKey })(model.name);
+        return (await import('@ai-sdk/anthropic')).createAnthropic({ apiKey, fetch: providerFetch })(model.name);
       case ProviderName.GOOGLE:
-        return (await import('@ai-sdk/google')).createGoogleGenerativeAI({ apiKey })(model.name);
+        return (await import('@ai-sdk/google')).createGoogleGenerativeAI({ apiKey, fetch: providerFetch })(model.name);
       case ProviderName.TOGETHER:
-        return (await import('@ai-sdk/togetherai')).createTogetherAI({ apiKey })(model.name);
+        return (await import('@ai-sdk/togetherai')).createTogetherAI({ apiKey, fetch: providerFetch })(model.name);
       case ProviderName.REPLICATE:
-        return (await import('@ai-sdk/replicate')).createReplicate({ apiToken: apiKey }).languageModel(model.name);
+        return (await import('@ai-sdk/replicate')).createReplicate({ apiToken: apiKey, fetch: providerFetch }).languageModel(model.name);
       case ProviderName.GROQ:
-        return (await import('@ai-sdk/groq')).createGroq({ apiKey })(model.name);
+        return (await import('@ai-sdk/groq')).createGroq({ apiKey, fetch: providerFetch })(model.name);
       case ProviderName.MISTRAL:
-        return (await import('@ai-sdk/mistral')).createMistral({ apiKey })(model.name);
+        return (await import('@ai-sdk/mistral')).createMistral({ apiKey, fetch: providerFetch })(model.name);
       case ProviderName.COHERE:
-        return (await import('@ai-sdk/cohere')).createCohere({ apiKey })(model.name);
+        return (await import('@ai-sdk/cohere')).createCohere({ apiKey, fetch: providerFetch })(model.name);
       case ProviderName.HUGGINGFACE:
-        return (await import('@ai-sdk/huggingface')).createHuggingFace({ apiKey })(model.name);
+        return (await import('@ai-sdk/huggingface')).createHuggingFace({ apiKey, fetch: providerFetch })(model.name);
       case ProviderName.OLLAMA:
         return (await import('ollama-ai-provider-v2')).createOllama({ baseURL: baseUrl })(model.name);
       case ProviderName.GROK:
-        return (await import('@ai-sdk/xai')).createXai({ apiKey })(model.name);
+        return (await import('@ai-sdk/xai')).createXai({ apiKey, fetch: providerFetch })(model.name);
       case ProviderName.DEEPSEEK:
-        return (await import('@ai-sdk/deepseek')).createDeepSeek({ apiKey })(model.name);
+        return (await import('@ai-sdk/deepseek')).createDeepSeek({ apiKey, fetch: providerFetch })(model.name);
       case ProviderName.PERPLEXITY:
-        return (await import('@ai-sdk/perplexity')).createPerplexity({ apiKey })(model.name);
+        return (await import('@ai-sdk/perplexity')).createPerplexity({ apiKey, fetch: providerFetch })(model.name);
       case ProviderName.FIREWORKS:
-        return (await import('@ai-sdk/fireworks')).createFireworks({ apiKey })(model.name);
+        return (await import('@ai-sdk/fireworks')).createFireworks({ apiKey, fetch: providerFetch })(model.name);
       case ProviderName.CEREBRAS:
-        return (await import('@ai-sdk/cerebras')).createCerebras({ apiKey })(model.name);
+        return (await import('@ai-sdk/cerebras')).createCerebras({ apiKey, fetch: providerFetch })(model.name);
       case ProviderName.SAMBANOVA:
       case ProviderName.NVIDIA_NIM: {
         const { createOpenAICompatible } = await import('@ai-sdk/openai-compatible');
-        return createOpenAICompatible({ name: providerName, apiKey, baseURL: baseUrl }).chatModel(model.name);
+        return createOpenAICompatible({ name: providerName, apiKey, baseURL: baseUrl, fetch: providerFetch }).chatModel(model.name);
       }
       case ProviderName.OPENROUTER:
-        return (await import('@openrouter/ai-sdk-provider')).createOpenRouter({ apiKey })(model.name);
+        return (await import('@openrouter/ai-sdk-provider')).createOpenRouter({ apiKey, fetch: providerFetch })(model.name);
       default:
         return this.createCustomModel(model, providerName);
     }

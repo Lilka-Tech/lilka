@@ -11,6 +11,7 @@ import { RemoveModelPreferenceUseCase } from './domain/use-cases/remove-model-pr
 import { UpdateUserSettingsUseCase } from './domain/use-cases/update-user-settings.use-case';
 import { UserSettingsRouter } from './inbound/routers/user-settings.router';
 import { ModelPreferenceSeed } from './outbound/seed/model-preference.seed';
+import { UserSettingsRecoveryMigrationSeed } from './outbound/seed/user-settings-recovery-migration.seed';
 
 @Module({
   imports: [TypeOrmModule.forFeature([UserSettingsEntity, ModelPreferenceEntity])],
@@ -18,6 +19,7 @@ import { ModelPreferenceSeed } from './outbound/seed/model-preference.seed';
     UserSettingsRepository,
     UserSettingsRouter,
     ModelPreferenceSeed,
+    UserSettingsRecoveryMigrationSeed,
     GetOrCreateDefaultUserSettingsUseCase,
     GetUserSettingsByIdUseCase,
     UpdateUserSettingsUseCase,

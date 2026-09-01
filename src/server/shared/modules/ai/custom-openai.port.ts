@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { LanguageModel } from 'ai';
 import { AuthFieldTarget } from '../../enums/auth/auth-field-target.enum';
 import { CustomProviderAuth, ProviderAuthField } from '../../types/ai-provider.type';
+import { providerFetch } from './provider-fetch';
 
 @Injectable()
 export class CustomOpenAiCompatibleProviderFactory {
@@ -15,6 +16,7 @@ export class CustomOpenAiCompatibleProviderFactory {
       apiKey: auth.useDefaultApiKey ? params.apiKey : undefined,
       headers: auth.headers,
       queryParams: auth.queryParams,
+      fetch: providerFetch,
       transformRequestBody: (body) => ({
         ...body,
         ...auth.bodyFields,

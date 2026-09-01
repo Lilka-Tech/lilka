@@ -12,7 +12,6 @@ import { KnowledgeSourceType } from '@/server/shared/enums/knowledge-labs/knowle
 import type { UUID } from '@/server/shared/types/uuid';
 import { KnowledgeAccessPolicyService } from '../../domain/services/knowledge-access-policy.service';
 import { AddKnowledgeSourceUseCase } from '../../domain/use-cases/add-knowledge-source.use-case';
-import { ProcessKnowledgeSourceUseCase } from '../../domain/use-cases/process-knowledge-source.use-case';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_UPLOAD_BYTES = Number(process.env.LILKA_KNOWLEDGE_MAX_UPLOAD_BYTES ?? 100 * 1024 * 1024);
@@ -73,7 +72,6 @@ export class KnowledgeUploadController implements OnModuleInit {
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly accessPolicy: KnowledgeAccessPolicyService,
     private readonly addSource: AddKnowledgeSourceUseCase,
-    private readonly processSource: ProcessKnowledgeSourceUseCase,
   ) {}
 
   onModuleInit(): void {
@@ -86,7 +84,7 @@ export class KnowledgeUploadController implements OnModuleInit {
     }
     fastify.post('/api/knowledge/projects/:projectId/labs/:labId/upload', { bodyLimit: MAX_UPLOAD_BYTES }, async (request, reply) => {
       const { projectId, labId } = request.params as { projectId: string; labId: string };
-      const { filename, process: shouldProcess } = request.query as { filename?: string; process?: string };
+      const { filename } = request.query as { filename?: string };
       if (!UUID_PATTERN.test(projectId) || !UUID_PATTERN.test(labId) || !filename)
         return reply.status(400).send({ error: 'Invalid project, lab, or filename' });
       await this.accessPolicy.assertLabInProject(labId as UUID, projectId as UUID);
@@ -113,7 +111,6 @@ export class KnowledgeUploadController implements OnModuleInit {
         if (!isKnowledgeMimeCompatible(mimeType, extension)) throw new Error('File extension does not match the detected content type');
         await rename(temporaryPath, finalPath);
         const source = await this.addSource.execute({ labId: labId as UUID, sourceType: KnowledgeSourceType.FILE, name: safeName, uri: finalPath, mimeType });
-        if (shouldProcess !== 'false') void this.processSource.execute(source.id).catch(() => undefined);
         return reply.status(201).send({ sourceId: source.id, name: source.name, mimeType, size: fileStats.size, status: source.status });
       } catch (error) {
         await rm(temporaryPath, { force: true });

@@ -31,6 +31,10 @@ export class GetOrCreateDefaultUserSettingsUseCase {
         existing.taskTitleTriggerMessage = 1;
         needsSave = true;
       }
+      if (existing.resumeInterruptedTasks == null) {
+        existing.resumeInterruptedTasks = true;
+        needsSave = true;
+      }
       if (needsSave) {
         await this.userSettingsRepository.saveSettings(existing);
       }

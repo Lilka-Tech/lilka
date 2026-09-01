@@ -14,6 +14,8 @@ export class TaskCancellationHandler {
 
   throwIfCancelled(taskId: string, abortSignal: AbortSignal): void {
     if (abortSignal.aborted) {
+      const failureReason = this.abortRegistry.getFailureReason(taskId);
+      if (failureReason) throw new Error(failureReason);
       if (this.isTaskTimedOut(taskId) || this.isTimeoutAbort(abortSignal.reason)) {
         throw new Error('Task execution timed out');
       }
@@ -60,6 +62,8 @@ export class TaskCancellationHandler {
   }
 
   private toAbortError(taskId: string, abortSignal: AbortSignal): Error {
+    const failureReason = this.abortRegistry.getFailureReason(taskId);
+    if (failureReason) return new Error(failureReason);
     return this.isTaskTimedOut(taskId) || this.isTimeoutAbort(abortSignal.reason) ? new Error('Task execution timed out') : new TaskCancelledError();
   }
 

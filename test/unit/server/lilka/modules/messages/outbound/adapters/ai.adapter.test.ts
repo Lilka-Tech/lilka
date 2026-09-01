@@ -587,17 +587,28 @@ describe('AiAdapter', () => {
     expect(next.value).toMatchObject({ text: 'fallback after model error', usage: { inputTokens: 2, outputTokens: 3, totalTokens: 5 } });
   });
 
-  it('does not fall back when the primary model already produced meaningful output', async () => {
+  it('falls back when the primary model emits reasoning before a provider server_error', async () => {
     const mapper = new AiStreamMapper();
     const attempts: string[] = [];
     mapper.buildStreamResult = (input) => {
       const modelId = (input.model as { modelId?: string }).modelId ?? 'unknown';
       attempts.push(modelId);
       return {
-        fullStream: (async function* () {
-          yield { type: 'text-delta', text: 'partial' };
-          yield { type: 'error', error: new Error('provider failed after partial output') };
-        })(),
+        fullStream:
+          modelId === 'primary-model'
+            ? (async function* () {
+                yield { type: 'reasoning-delta', text: 'partial reasoning' };
+                yield {
+                  type: 'error',
+                  error: new Error(
+                    'server_error: Error from provider (Console): Upstream request failed: Endpoint is unavailable.',
+                  ),
+                };
+              })()
+            : (async function* () {
+                yield { type: 'text-delta', text: 'fallback completed' };
+                yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 2, outputTokens: 2, totalTokens: 4 } };
+              })(),
         text: Promise.resolve(''),
       } as any;
     };
@@ -650,10 +661,11 @@ describe('AiAdapter', () => {
       next = await stream.next();
     }
 
-    expect(attempts).toEqual(['primary-model']);
-    expect(chunks).toContainEqual({ type: 'text-delta', text: 'partial' });
-    expect(chunks).toContainEqual({ type: 'error', error: expect.any(Error) });
-    expect(next.value).toMatchObject({ text: 'partial' });
+    expect(attempts).toEqual(['primary-model', 'fallback-model']);
+    expect(chunks).toContainEqual({ type: 'reasoning-delta', text: 'partial reasoning' });
+    expect(chunks).toContainEqual({ type: 'provider-fallback', from: 'primary-model', to: 'fallback-model', providerType: 'model' });
+    expect(chunks).toContainEqual({ type: 'text-delta', text: 'fallback completed' });
+    expect(next.value).toMatchObject({ text: 'fallback completed' });
   });
 
   it('injects attached SKILL.md as a dedicated instruction message instead of merging it into the agent system prompt', async () => {
@@ -746,15 +758,26 @@ describe('AiAdapter', () => {
     await stream.next();
 
     expect(buildInput?.systemPrompt).toBe('Act as Lilka.');
-    expect(buildInput?.instructionMessages).toHaveLength(4);
-    expect(buildInput?.instructionMessages?.[0]?.content).toContain('---\nname: repo-workflow\n---\n\nRun the scoped checks.');
-    expect(buildInput?.instructionMessages?.[0]?.content).toContain('[LILKA INSTRUCTION: skill:skill-1]');
-    expect(buildInput?.instructionMessages?.[0]?.content).toContain('## Repo implementation workflow');
-    expect(buildInput?.instructionMessages?.[0]?.content).not.toContain('DO NOT INJECT THIS FILE');
-    expect(buildInput?.instructionMessages?.[2]?.content).toContain('[LILKA INSTRUCTION: memory:user]');
-    expect(buildInput?.instructionMessages?.[2]?.content).toContain('Private preference.');
-    expect(buildInput?.instructionMessages?.[3]?.content).toContain('[LILKA INSTRUCTION: memory:project]');
-    expect(buildInput?.instructionMessages?.[3]?.content).toContain('Project rule.');
+    expect(buildInput?.instructionMessages).toBeUndefined();
+    expect(buildInput?.instructionBlocks).toHaveLength(4);
+    expect(buildInput?.instructionBlocks?.[0]?.content).toContain('---\nname: repo-workflow\n---\n\nRun the scoped checks.');
+    expect(buildInput?.instructionBlocks?.[0]?.source).toBe('skill:skill-1');
+    expect(buildInput?.instructionBlocks?.[0]?.content).toContain('## Repo implementation workflow');
+    expect(buildInput?.instructionBlocks?.[0]?.content).not.toContain('DO NOT INJECT THIS FILE');
+    expect(buildInput?.instructionBlocks?.[2]).toMatchObject({ source: 'memory:user', content: expect.stringContaining('Private preference.') });
+    expect(buildInput?.instructionBlocks?.[3]).toMatchObject({ source: 'memory:project', content: expect.stringContaining('Project rule.') });
+    expect(contextSnapshot?.modelInput.instructionMessages).toBeUndefined();
+    expect(contextSnapshot?.modelInput.instructionContexts).toHaveLength(4);
+    expect(contextSnapshot?.modelInput.instructionContexts.map((context: { source: string }) => context.source)).toEqual([
+      'skill:skill-1',
+      'skill:skill-2',
+      'memory:user',
+      'memory:project',
+    ]);
+    expect(contextSnapshot?.modelInput.instructionContexts[0].content).toContain('## Repo implementation workflow');
+    expect(contextSnapshot?.modelInput.instructionContexts[1].content).toContain('Run the focused checks.');
+    expect(contextSnapshot?.modelInput.instructionContexts[2]).toMatchObject({ private: true, content: expect.stringContaining('Private preference.') });
+    expect(contextSnapshot?.modelInput.instructionContexts[3]).toMatchObject({ private: false, content: expect.stringContaining('Project rule.') });
     expect(buildInput?.systemMessageMode).toBe('multiple');
     expect(buildInput?.systemPrompt).not.toContain('Ferramentas operacionais disponíveis:');
     expect(buildInput?.systemPrompt).not.toContain('### file_read');

@@ -33,6 +33,7 @@ export type UserSettingsUpdatePayload = {
   taskTitleEnabled?: boolean;
   taskTitleTriggerMessage?: number;
   taskTitleRegenerateEvery?: number | null;
+  resumeInterruptedTasks?: boolean;
 };
 
 export type UserSettingsUpdateData = UserSettingsUpdatePayload & { id: string };

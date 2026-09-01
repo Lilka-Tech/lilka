@@ -28,6 +28,15 @@ export class ConversationGenerationRunEntity {
   @ZodColumn({ type: 'text', nullable: true }, z.string().nullable().optional())
   error?: string | null;
 
+  @ZodColumn({ type: 'text', nullable: true }, z.string().nullable().optional())
+  errorCode?: string | null;
+
+  @ZodColumn({ type: 'boolean', default: false }, z.boolean())
+  canResend!: boolean;
+
+  @ZodColumn({ type: 'text', nullable: true }, z.string().nullable().optional())
+  interruptedBackend?: string | null;
+
   @ZodColumn({ type: 'text' }, z.string())
   startedAt!: string;
 

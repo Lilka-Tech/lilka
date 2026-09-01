@@ -289,6 +289,7 @@ export class ExecutionJournalService {
           nextPartIndex: end + 1,
           status: 'streaming',
           responseStartedAt: call.responseStartedAt ?? ordered[0].occurredAt,
+          lastResponsePartAt: ordered.at(-1)?.occurredAt ?? ordered[0].occurredAt,
         });
         for (const part of ordered) {
           const toolType =

@@ -176,6 +176,9 @@ describe('Electron Preload Script', () => {
       expect(keys).toEqual([
         'appVersion',
         'captureWebview',
+        'checkForUpdates',
+        'downloadUpdate',
+        'getAutoUpdatePreferences',
         'getAutoUpdateState',
         'getDesktopSources',
         'getScreenAccess',
@@ -188,6 +191,7 @@ describe('Electron Preload Script', () => {
         'selectFiles',
         'selectPluginSource',
         'setPendingDesktopCaptureSource',
+        'updateAutoUpdatePreferences',
       ]);
     });
 

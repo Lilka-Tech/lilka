@@ -1,5 +1,5 @@
 import { contextBridge, type IpcRendererEvent, ipcRenderer } from 'electron';
-import type { AutoUpdateState, BrowserCookieImportRequest, ElectronAPI } from '../types/electron';
+import type { AutoUpdatePreferences, AutoUpdateState, BrowserCookieImportRequest, ElectronAPI } from '../types/electron';
 
 async function initPreload() {
   const appVersion: string = await ipcRenderer.invoke('get-app-version');
@@ -23,6 +23,10 @@ async function initPreload() {
       return () => ipcRenderer.removeListener('auto-update-state', handler);
     },
     restartToUpdate: () => ipcRenderer.invoke('restart-to-update'),
+    getAutoUpdatePreferences: () => ipcRenderer.invoke('get-auto-update-preferences'),
+    updateAutoUpdatePreferences: (preferences: Partial<AutoUpdatePreferences>) => ipcRenderer.invoke('update-auto-update-preferences', preferences),
+    checkForUpdates: () => ipcRenderer.invoke('check-for-updates'),
+    downloadUpdate: () => ipcRenderer.invoke('download-update'),
   };
 
   contextBridge.exposeInMainWorld('electronAPI', electronAPI);

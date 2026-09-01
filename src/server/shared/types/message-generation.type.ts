@@ -188,9 +188,24 @@ export type AssistantDomainStreamChunk =
   | { type: 'finish-step'; finishReason?: string; usage?: DomainLanguageModelUsage; providerMetadata?: DomainProviderMetadata }
   | { type: 'error'; error: unknown }
   | { type: 'stream-event'; eventType: string }
-  | { type: 'provider-fallback'; from: string; to: string; providerType: 'model' | 'acp' };
+  | { type: 'provider-fallback'; from: string; to: string; providerType: 'model' | 'acp'; reason?: string };
 
-export type MessageStreamChunk = AssistantDomainStreamChunk | SubagentStreamEvent | ConversationStreamEvent;
+export type GenerationInterruptionCode =
+  | 'stream_idle_timeout'
+  | 'provider_connection_lost'
+  | 'runtime_restart'
+  | 'tool_side_effect_boundary'
+  | 'fallback_exhausted';
+
+export type GenerationInterruptedChunk = {
+  type: 'generation-interrupted';
+  code: GenerationInterruptionCode;
+  message: string;
+  canResend: boolean;
+  interruptedBackend?: string;
+};
+
+export type MessageStreamChunk = AssistantDomainStreamChunk | SubagentStreamEvent | ConversationStreamEvent | GenerationInterruptedChunk;
 
 export type AssistantGenerationResult = {
   text: string;

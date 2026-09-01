@@ -1,4 +1,4 @@
-FROM oven/bun:1 AS build
+FROM oven/bun:1.4.0 AS build
 RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
     python3 make g++ libx11-dev libxtst-dev \
     && rm -rf /var/lib/apt/lists/*
@@ -14,7 +14,7 @@ RUN bun build --target=bun --outdir=./dist \
     ./src/server/api/main.ts \
     ./src/server/api/migrate.ts
 
-FROM oven/bun:1
+FROM oven/bun:1.4.0
 WORKDIR /app
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/node_modules ./node_modules

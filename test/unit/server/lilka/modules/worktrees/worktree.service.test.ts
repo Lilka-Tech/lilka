@@ -22,6 +22,46 @@ afterEach(async () => {
 });
 
 describe('WorktreeService', () => {
+  it('uses the persisted workspace repository set without rediscovering a large container', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'lilka-persisted-workspace-'));
+    const repository = join(root, 'api');
+    roots.push(root);
+    await mkdir(repository, { recursive: true });
+    await git(repository, 'init', '-b', 'main');
+    await git(repository, 'config', 'user.email', 'test@lilka.local');
+    await git(repository, 'config', 'user.name', 'Lilka Test');
+    await writeFile(join(repository, 'README.md'), 'base\n');
+    await git(repository, 'add', '.');
+    await git(repository, 'commit', '-m', 'initial');
+    const canonicalRepository = await realpath(repository);
+    const projects = {
+      findOneBy: async () => ({
+        id: projectId,
+        localFolderPath: root,
+        workspaceSelection: {
+          version: 1,
+          members: [
+            {
+              repositoryPath: canonicalRepository,
+              repositoryRelativePath: 'api',
+              worktreePath: canonicalRepository,
+              branch: 'main',
+              detached: false,
+              managed: false,
+            },
+          ],
+        },
+      }),
+      update: async () => ({ affected: 1 }),
+    } as never;
+    const owners = { find: async () => [], findOneBy: async () => null, update: async () => ({ affected: 1 }) } as never;
+    const service = new WorktreeService(projects, owners, owners, new DiffParserService());
+
+    const listed = await service.listProjectWorktrees(projectId);
+
+    expect(listed.repositories.map((entry) => entry.repositoryPath)).toEqual([canonicalRepository]);
+  });
+
   it('discovers worktrees and returns staged, unstaged and untracked changes without commit history', async () => {
     const root = await mkdtemp(join(tmpdir(), 'lilka worktrees '));
     roots.push(root);

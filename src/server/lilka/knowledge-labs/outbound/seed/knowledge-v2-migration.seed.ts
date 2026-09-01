@@ -6,6 +6,7 @@ import { DataSource } from 'typeorm';
 import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
 const MIGRATION_ID = 'knowledge-v2-core-2026-08-27.2';
+const MANUAL_SYNC_MIGRATION_ID = '202609010003-knowledge-manual-sync-only';
 
 @Injectable()
 export class KnowledgeV2MigrationSeed implements OnModuleInit {
@@ -23,7 +24,10 @@ export class KnowledgeV2MigrationSeed implements OnModuleInit {
       'CREATE TABLE IF NOT EXISTS lilka_schema_migration (id varchar PRIMARY KEY NOT NULL, appliedAt datetime NOT NULL, metadata text)',
     );
     const applied = (await this.dataSource.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [MIGRATION_ID])) as Array<{ id: string }>;
-    if (applied.length > 0) return;
+    if (applied.length > 0) {
+      await this.applyManualSyncMigration();
+      return;
+    }
 
     await this.dataSource.transaction(async (manager) => {
       const orphaned = (await manager.query(`
@@ -74,7 +78,7 @@ export class KnowledgeV2MigrationSeed implements OnModuleInit {
         await manager.query('ALTER TABLE knowledge_source_entity ADD COLUMN publishedVersionId varchar');
       }
       if (!sourceColumns.some((column) => column.name === 'syncEnabled')) {
-        await manager.query('ALTER TABLE knowledge_source_entity ADD COLUMN syncEnabled boolean NOT NULL DEFAULT 1');
+        await manager.query('ALTER TABLE knowledge_source_entity ADD COLUMN syncEnabled boolean NOT NULL DEFAULT 0');
       }
       const chunkColumns = (await manager.query('PRAGMA table_info(knowledge_chunk_entity)')) as Array<{ name: string }>;
       if (!chunkColumns.some((column) => column.name === 'sourceVersionId')) {
@@ -122,6 +126,22 @@ export class KnowledgeV2MigrationSeed implements OnModuleInit {
         JSON.stringify({ deletedEmptyOrphans: orphaned.length }),
       ]);
       this.logger.info({ deletedEmptyOrphans: orphaned.length }, 'Knowledge V2 migration applied');
+    });
+    await this.applyManualSyncMigration();
+  }
+
+  private async applyManualSyncMigration(): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const applied = (await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [MANUAL_SYNC_MIGRATION_ID])) as Array<{ id: string }>;
+      if (applied.length) return;
+      const columns = (await manager.query(`PRAGMA table_info('knowledge_source_entity')`)) as Array<{ name: string }>;
+      if (columns.some((column) => column.name === 'syncEnabled')) {
+        await manager.query('UPDATE knowledge_source_entity SET syncEnabled = 0 WHERE syncEnabled != 0');
+      }
+      await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
+        MANUAL_SYNC_MIGRATION_ID,
+        JSON.stringify({ kind: 'data-fix', behavior: 'manual-sync-only' }),
+      ]);
     });
   }
 }

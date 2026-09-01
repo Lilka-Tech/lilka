@@ -15,11 +15,13 @@ describe('HarnessProjectionRefreshService', () => {
     const snapshots = { execute: mock(async () => snapshot) };
     const filesystem = { isConfigured: mock(async (root: string) => root === '/workspace/a') };
     const migration = { migrateV4: mock(async () => ({ manifest: {}, events: 0 })) };
+    const dataSource = { subscribers: [] };
     const service = new HarnessProjectionRefreshService(
       projects as never,
       snapshots as never,
       filesystem as never,
       migration as never,
+      dataSource as never,
       createPinoLoggerMock() as never,
     );
 

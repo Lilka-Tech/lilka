@@ -9,6 +9,7 @@ import { PromptAssistPanel, type PromptFileCandidate, usePromptAssist } from '@/
 import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
 import { AcpOptionsBar } from '@/client/lilka/features/chat/components/AcpOptionsBar';
 import type { AcpWarmSessionStatus } from '@/client/lilka/hooks/useAcpWarmSession';
+import type { QueuedConversationMessage } from '@/client/lilka/hooks/useConversationStream';
 import { TEXTAREA_MIN_HEIGHT_PX, useAutoResizeTextarea } from '@/client/lilka/hooks/useAutoResizeTextarea';
 import type { AcpDiscoveryResultResponse } from '@/server/lilka/acps/inbound/dtos/acp-provider.dto';
 
@@ -64,8 +65,81 @@ export function ReviewCommentAttachmentCard({ attachment, onRemove }: { attachme
   );
 }
 
+function QueuedMessageRow({
+  message,
+  index,
+  canSteer,
+  onUpdate,
+  onRemove,
+  onSteer,
+}: {
+  message: QueuedConversationMessage;
+  index: number;
+  canSteer: boolean;
+  onUpdate?: (id: string, text: string) => void;
+  onRemove?: (id: string) => void;
+  onSteer?: (id: string) => void | Promise<void>;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(message.userPrompt);
+  const attachmentCount = message.attachments?.length ?? 0;
+
+  const save = () => {
+    const trimmed = draft.trim();
+    if (!trimmed && attachmentCount === 0) return;
+    onUpdate?.(message.id, trimmed);
+    setEditing(false);
+  };
+
+  return (
+    <div style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: '7px 8px', background: 'var(--lk-bg)' }}>
+      {editing ? (
+        <textarea
+          aria-label={`Editar mensagem ${index + 1} da fila`}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          rows={2}
+          style={{ width: '100%', resize: 'vertical', border: '1px solid var(--lk-border)', borderRadius: 6, background: 'var(--lk-panel)', color: 'var(--lk-fg)', padding: 6, font: 'inherit' }}
+        />
+      ) : (
+        <div style={{ fontSize: 12, lineHeight: 1.4, color: 'var(--lk-fg)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+          {message.userPrompt || `${attachmentCount} anexo(s)`}
+        </div>
+      )}
+      {attachmentCount > 0 && <div style={{ marginTop: 3, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>{attachmentCount} anexo(s)</div>}
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 4, marginTop: 5 }}>
+        {editing ? (
+          <>
+            <Button variant="ghost" size="sm" onClick={() => { setDraft(message.userPrompt); setEditing(false); }}>Cancelar</Button>
+            <Button variant="default" size="sm" onClick={save}>Salvar</Button>
+          </>
+        ) : (
+          <>
+            <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>Editar</Button>
+            <Button variant="ghost" size="sm" onClick={() => onRemove?.(message.id)}>Remover</Button>
+            {canSteer && onSteer && (
+              <Button variant="default" size="sm" onClick={() => void onSteer(message.id)} title="Interromper a resposta atual e processar esta mensagem">
+                Direcionar
+              </Button>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export interface ChatComposerProps {
   onSend: (text: string, attachments: ChatComposerAttachment[]) => void | Promise<void>;
+  onQueue?: (text: string, attachments: ChatComposerAttachment[]) => void | Promise<void>;
+  onStop?: () => void | Promise<unknown>;
+  onActivity?: () => void;
+  queuedMessages?: QueuedConversationMessage[];
+  onUpdateQueuedMessage?: (id: string, text: string) => void;
+  onRemoveQueuedMessage?: (id: string) => void;
+  onSteerQueuedMessage?: (id: string) => void | Promise<void>;
+  generating?: boolean;
+  queuedCount?: number;
   disabled?: boolean;
   placeholder?: string;
   fileCandidates?: PromptFileCandidate[];
@@ -94,6 +168,15 @@ function _extractExtension(name: string): string {
 
 export function ChatComposer({
   onSend,
+  onQueue,
+  onStop,
+  onActivity,
+  queuedMessages = [],
+  onUpdateQueuedMessage,
+  onRemoveQueuedMessage,
+  onSteerQueuedMessage,
+  generating = false,
+  queuedCount = 0,
   disabled = false,
   placeholder = 'Pergunte algo… · Enter para enviar',
   fileCandidates = [],
@@ -135,7 +218,7 @@ export function ChatComposer({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (mode: 'send' | 'queue' = 'send') => {
     const trimmed = text.trim();
     if ((!trimmed && attachments.length === 0) || disabled || isSubmitting) return;
     const submittedText = text;
@@ -145,7 +228,8 @@ export function ChatComposer({
     handleAttachmentsChange([]);
     try {
       const submission = buildComposerSubmission(trimmed, submittedAttachments);
-      await onSend(submission.text, submission.attachments);
+      const action = mode === 'queue' ? onQueue : onSend;
+      await action?.(submission.text, submission.attachments);
     } catch (error) {
       console.error('Failed to send message:', error);
       handleTextChange(submittedText);
@@ -182,7 +266,7 @@ export function ChatComposer({
     }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      void handleSubmit();
+      void handleSubmit(generating ? 'queue' : 'send');
     }
   };
 
@@ -216,6 +300,22 @@ export function ChatComposer({
             opacity: disabled ? 0.6 : 1,
           }}
         >
+          {queuedMessages.length > 0 && (
+            <div aria-label="Fila de mensagens" style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
+              <div style={{ fontSize: 11, fontWeight: 650, color: 'var(--lk-fg-2)' }}>Fila ({queuedMessages.length})</div>
+              {queuedMessages.map((message, index) => (
+                <QueuedMessageRow
+                  key={message.id}
+                  message={message}
+                  index={index}
+                  canSteer={generating}
+                  onUpdate={onUpdateQueuedMessage}
+                  onRemove={onRemoveQueuedMessage}
+                  onSteer={onSteerQueuedMessage}
+                />
+              ))}
+            </div>
+          )}
           {attachments.length > 0 && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
               {attachments.map((attachment) =>
@@ -275,21 +375,24 @@ export function ChatComposer({
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, position: 'relative', flexWrap: 'wrap' }}>
             <AttachmentPicker disabled={disabled} onAttachmentsSelected={handleAttachmentsSelected} projectId={projectId} />
             <div style={{ flex: 1 }} />
+            {generating && onStop && (
+              <Button variant="ghost" size="sm" onClick={() => void onStop()} leftIcon={<Icon name="Stop" size="sm" />} aria-label="Interromper geração">
+                Interromper
+              </Button>
+            )}
+            {generating && onActivity && (
+              <Button variant="ghost" size="sm" onClick={onActivity} leftIcon={<Icon name="Activity" size="sm" />} aria-label="Ver atividade em tempo real">
+                Atividade
+              </Button>
+            )}
             {showAgentPicker && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
                 <AgentPicker agents={agents} value={selectedAgentId} onChange={(agentId) => onAgentChange?.(agentId)} disabled={false} compact />
               </div>
             )}
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => void handleSubmit()}
-              disabled={!canSend}
-              aria-label="Enviar"
-              title="Enviar"
-              style={{ minHeight: 44, minWidth: 44, width: 44, padding: 0, borderRadius: 999, justifyContent: 'center' }}
-            >
+            <Button variant="primary" size="sm" onClick={() => void handleSubmit(generating ? 'queue' : 'send')} disabled={!canSend} aria-label={generating ? 'Adicionar à fila' : 'Enviar'} title={generating ? 'Adicionar à fila' : 'Enviar'} style={{ minHeight: 44, minWidth: 44, padding: '0 12px', borderRadius: 999, justifyContent: 'center', gap: 6 }}>
               <Icon name="Send" size="sm" />
+              {generating ? `Fila${queuedCount > 0 ? ` (${queuedCount})` : ''}` : null}
             </Button>
           </div>
         </div>

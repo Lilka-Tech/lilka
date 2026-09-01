@@ -44,6 +44,8 @@ export function createApiDatabaseOptions(nodeEnv = process.env.NODE_ENV): TypeOr
   return {
     type: 'sqlite',
     database: process.env.DATABASE_PATH ?? DEFAULT_SQLITE_PATH,
+    enableWAL: true,
+    busyTimeout: 5_000,
     autoLoadEntities: true,
     synchronize: !isProduction,
   };

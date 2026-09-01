@@ -10,6 +10,9 @@ import { UpdateMessageUseCase } from '../../domain/use-cases/update-message.use-
 import { toTaskMessageStreamEvent } from '../../inbound/mappers/task-message-stream.mapper';
 import {
   ConversationGenerationConversationIdSchema,
+  ActiveConversationGenerationsInputSchema,
+  ActiveConversationGenerationsResponseSchema,
+  type ActiveConversationGenerationsInput,
   type ConversationGenerationConversationInput,
   ConversationGenerationRunHistorySchema,
   ConversationGenerationRunIdSchema,
@@ -115,6 +118,22 @@ export class MessageRouter {
   queryActiveConversationGeneration(@Input() data: ConversationGenerationConversationInput) {
     this.logger.debug(`input=${JSON.stringify(data)}`);
     return this.conversationGenerationRuns.queryActiveByConversationId(data.conversationId);
+  }
+
+  @Query({
+    input: ConversationGenerationConversationIdSchema,
+    output: ConversationGenerationRunSchema.nullable(),
+  })
+  queryLatestConversationGeneration(@Input() data: ConversationGenerationConversationInput) {
+    return this.conversationGenerationRuns.queryLatestByConversationId(data.conversationId);
+  }
+
+  @Query({
+    input: ActiveConversationGenerationsInputSchema,
+    output: ActiveConversationGenerationsResponseSchema,
+  })
+  queryActiveConversationGenerations(@Input() data: ActiveConversationGenerationsInput) {
+    return { conversationIds: this.conversationGenerationRuns.queryActiveConversationIds(data.conversationIds) };
   }
 
   @Query({

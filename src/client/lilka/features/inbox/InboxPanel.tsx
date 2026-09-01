@@ -19,7 +19,6 @@ const PREF_TOGGLES = [
   { key: 'agentMessage', label: 'Mensagem do agente' },
   { key: 'improvementProposal', label: 'Proposta de melhoria' },
   { key: 'agencyCompleted', label: 'Agência concluída' },
-  { key: 'taskReportReady', label: 'Relatório de execução pronto' },
 ] as const;
 
 function NotificationListSkeleton({ rows = 4 }: { rows?: number }) {

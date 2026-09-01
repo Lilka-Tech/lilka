@@ -656,7 +656,6 @@ function StepExecutionDrawer({ context, relatedTasks, agencyName, isSaving, onSa
               relatedTasks={relatedTasks}
               agencyName={agencyName}
               originalTaskInput={liveTask.input}
-              agentFinalReport={liveTask.agentFinalReport}
               liveExecution={<LiveProgress lines={progressLines} records={history} status={liveTask.status} />}
             />
           </Section>

@@ -1,45 +1,108 @@
 import { Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import type { DataSource, EntitySubscriberInterface, InsertEvent, RemoveEvent, UpdateEvent } from 'typeorm';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/build-project-snapshot.use-case';
 import { HarnessFilesystemStore } from './harness-filesystem.store';
 import { HarnessMigrationService } from './harness-migration.service';
 
-const REFRESH_INTERVAL_MS = 15_000;
+const INVALIDATION_DEBOUNCE_MS = 300;
+const PROJECTED_TABLES = new Set([
+  'project_entity',
+  'agent_entity',
+  'agency_entity',
+  'step_entity',
+  'command_entity',
+  'trigger_entity',
+  'system_behavior_setting_entity',
+  'memory_entry_entity',
+  'memory_profile_entity',
+  'memory_scope_setting_entity',
+  'provider_entity',
+  'model_entity',
+  'mcp_entity',
+  'skill_entity',
+  'skill_file_entity',
+  'improvement_proposal_entity',
+]);
 
 /** Keeps configured Git-owned Harness projections and their incremental journal current. */
 @Injectable()
 export class HarnessProjectionRefreshService implements OnApplicationBootstrap, OnApplicationShutdown {
   private timer?: ReturnType<typeof setInterval>;
   private running = false;
+  private rerun = false;
+  private readonly dirtyProjects = new Set<string>();
+  private subscriber?: EntitySubscriberInterface;
 
   constructor(
     private readonly projects: ProjectRepository,
     private readonly snapshots: BuildProjectSnapshotUseCase,
     private readonly filesystem: HarnessFilesystemStore,
     private readonly migration: HarnessMigrationService,
+    @InjectDataSource() private readonly dataSource: DataSource,
     @InjectPinoLogger(HarnessProjectionRefreshService.name) private readonly logger: PinoLogger,
   ) {}
 
   onApplicationBootstrap(): void {
     void this.refresh().catch((error) => this.logger.warn(`Initial Harness projection refresh failed: ${this.message(error)}`));
-    this.timer = setInterval(() => {
-      void this.refresh().catch((error) => this.logger.warn(`Harness projection refresh failed: ${this.message(error)}`));
-    }, REFRESH_INTERVAL_MS);
-    this.timer.unref?.();
+    this.subscriber = {
+      afterInsert: (event: InsertEvent<unknown>) => this.captureMutation(event),
+      afterUpdate: (event: UpdateEvent<unknown>) => this.captureMutation(event),
+      afterRemove: (event: RemoveEvent<unknown>) => this.captureMutation(event),
+    };
+    this.dataSource.subscribers.push(this.subscriber);
   }
 
   onApplicationShutdown(): void {
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
+    if (this.subscriber) {
+      const index = this.dataSource.subscribers.indexOf(this.subscriber);
+      if (index >= 0) this.dataSource.subscribers.splice(index, 1);
+    }
+    this.subscriber = undefined;
   }
 
-  async refresh(): Promise<void> {
-    if (this.running) return;
+  invalidate(projectId?: string | null): void {
+    if (projectId) this.dirtyProjects.add(projectId);
+    else this.dirtyProjects.add('*');
+    if (this.running) {
+      this.rerun = true;
+      return;
+    }
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      this.timer = undefined;
+      void this.refreshDirty().catch((error) => this.logger.warn(`Harness projection refresh failed: ${this.message(error)}`));
+    }, INVALIDATION_DEBOUNCE_MS);
+    this.timer.unref?.();
+  }
+
+  private captureMutation(event: InsertEvent<unknown> | UpdateEvent<unknown> | RemoveEvent<unknown>): void {
+    if (!PROJECTED_TABLES.has(event.metadata.tableName)) return;
+    const entity = (event.entity ?? ('databaseEntity' in event ? event.databaseEntity : null)) as Record<string, unknown> | null;
+    const projectId = typeof entity?.projectId === 'string' ? entity.projectId : typeof entity?.scopeProjectId === 'string' ? entity.scopeProjectId : null;
+    this.invalidate(projectId);
+  }
+
+  private async refreshDirty(): Promise<void> {
+    const dirty = new Set(this.dirtyProjects);
+    this.dirtyProjects.clear();
+    await this.refresh(dirty.has('*') ? undefined : dirty);
+  }
+
+  async refresh(projectIds?: Set<string>): Promise<void> {
+    if (this.running) {
+      this.rerun = true;
+      return;
+    }
     this.running = true;
     try {
       const projects = await this.projects.findAll();
       for (const project of projects) {
+        if (projectIds && !projectIds.has(project.id)) continue;
         const root = project.localFolderPath?.trim();
         if (!root || !(await this.filesystem.isConfigured(root))) continue;
         try {
@@ -51,6 +114,10 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
       }
     } finally {
       this.running = false;
+      if (this.rerun || this.dirtyProjects.size > 0) {
+        this.rerun = false;
+        this.invalidate();
+      }
     }
   }
 

@@ -21,13 +21,22 @@ export interface BrowserCookieImportRequest {
   partition?: string;
 }
 
-export type AutoUpdateStatus = 'unavailable' | 'idle' | 'checking' | 'downloading' | 'ready' | 'error';
+export type AutoUpdateStatus = 'unavailable' | 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'installing' | 'error';
+
+export interface AutoUpdatePreferences {
+  checkAutomatically: boolean;
+  downloadAutomatically: boolean;
+  installOnlyOnExplicitRestart: true;
+}
 
 export interface AutoUpdateState {
   status: AutoUpdateStatus;
   version?: string;
   percent?: number;
   message?: string;
+  lastCheckedAt?: string;
+  nextCheckAt?: string;
+  disabledReason?: 'environment' | 'development';
 }
 
 export interface ElectronAPI {
@@ -46,6 +55,10 @@ export interface ElectronAPI {
   getAutoUpdateState?: () => Promise<AutoUpdateState>;
   onAutoUpdateState?: (listener: (state: AutoUpdateState) => void) => () => void;
   restartToUpdate?: () => Promise<boolean>;
+  getAutoUpdatePreferences?: () => Promise<AutoUpdatePreferences>;
+  updateAutoUpdatePreferences?: (preferences: Partial<AutoUpdatePreferences>) => Promise<AutoUpdatePreferences>;
+  checkForUpdates?: () => Promise<boolean>;
+  downloadUpdate?: () => Promise<boolean>;
 }
 
 declare global {

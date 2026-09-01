@@ -50,4 +50,24 @@ describe('TaskExecutionRecoveryService', () => {
     expect(recovered).toBe(false);
     expect(requeued).toBe(false);
   });
+
+  it('atomically terminates a stale task without model execution when recovery is disabled', async () => {
+    const task = { id: 'task-stale', output: 'partial output', executionHeartbeatAt: new Date('2026-01-01T00:00:00.000Z') };
+    let executed = false;
+    let update: Record<string, unknown> | undefined;
+    const service = new TaskExecutionRecoveryService(
+      createPinoLoggerMock() as any,
+      {
+        requeueStaleExecution: async () => true,
+        update: async (value: Record<string, unknown>) => (update = value),
+      } as any,
+      { publishTask: () => undefined } as any,
+      { execute: async () => (executed = true) } as any,
+      { execute: async () => ({ resumeInterruptedTasks: false }) } as any,
+    );
+
+    expect(await service.recoverTask(task as any, new Date('2026-01-01T00:01:00.000Z'))).toBe(true);
+    expect(executed).toBe(false);
+    expect(update).toEqual(expect.objectContaining({ status: TaskStatus.FAILED, terminalOutcome: expect.objectContaining({ reason: 'interrupted' }) }));
+  });
 });

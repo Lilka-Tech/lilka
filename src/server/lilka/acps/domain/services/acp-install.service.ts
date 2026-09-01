@@ -7,6 +7,7 @@ import { basename, join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { fetch as undiciFetch } from 'undici';
 import type { AcpRegistryBinaryPlatform } from '../types/acp-registry.types';
 
 export type InstalledBinarySpec = {
@@ -93,8 +94,9 @@ export class AcpInstallService {
       return;
     }
 
-    const response = await fetch(url, { signal: AbortSignal.timeout(120_000) });
+    const response = await undiciFetch(url, { signal: AbortSignal.timeout(120_000) });
     if (!response.ok || !response.body) {
+      await response.body?.cancel();
       throw new Error(`Falha ao baixar binário ACP (${response.status}).`);
     }
     await pipeline(response.body, createWriteStream(destination));

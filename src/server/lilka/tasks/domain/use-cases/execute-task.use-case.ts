@@ -26,7 +26,6 @@ import { TaskAbortRegistryService } from '../services/task-abort-registry.servic
 import { TaskDependencyService } from '../services/task-dependency.service';
 import { resolveExecutionCheckpoint } from '../services/task-execution-checkpoint.service';
 import { TASK_EXECUTION_HEARTBEAT_INTERVAL_MS } from '../services/task-execution-lease.constants';
-import { buildTaskFinalReportFallback, TaskFinalReportService } from '../services/task-final-report.service';
 import { TaskLiveEventService } from '../services/task-live-event.service';
 import { TaskStepTraversalService } from '../services/task-step-traversal.service';
 import { TaskTerminalService } from '../services/task-terminal.service';
@@ -72,7 +71,6 @@ export class ExecuteTaskUseCase {
     private readonly agencyFinalStepService: AgencyFinalStepService,
     private readonly worktrees: WorktreeService,
     @Optional() private readonly taskDependencyService?: TaskDependencyService,
-    @Optional() private readonly taskFinalReportService?: TaskFinalReportService,
     @Optional() readonly _agentCapabilityResolver?: AgentCapabilityResolverService,
     @Optional() private readonly executionTraces?: ExecutionTraceService,
     @Optional() private readonly taskTerminal?: TaskTerminalService,
@@ -276,7 +274,7 @@ export class ExecuteTaskUseCase {
       try {
         const retained = await leaseRepository.heartbeatExecutionLease?.(taskId, runnerId, new Date());
         if (retained === false && !abortController.signal.aborted) {
-          abortController.abort(new Error('Task execution lease was lost'));
+          this.abortRegistry.abortWithFailure(taskId, 'Task execution lease was lost');
         }
       } catch (error) {
         this.logger.warn(`taskId="${taskId}" failed to persist execution heartbeat: ${error instanceof Error ? error.message : String(error)}`);
@@ -650,30 +648,15 @@ export class ExecuteTaskUseCase {
       terminalStatus: TaskStatus;
       usage: { tokensIn: number; tokensOut: number; costUsd: number | null; costStatus?: 'local' | 'calculated' | 'unavailable' };
     },
-  ): Promise<{ outputSuffix: string; agentFinalReport: string; worktreeHeadSha: string; worktreePersistedAt: Date; taskRevisionId: string | null }> {
+  ): Promise<{ outputSuffix: string; worktreeHeadSha: string; worktreePersistedAt: Date; taskRevisionId: string | null }> {
     const worktreePersistedAt = new Date();
     const headResult = await ExecHelper.execFile('git', ['rev-parse', 'HEAD'], { cwd: worktreeInfo.members?.[0]?.path ?? worktreeInfo.path, timeout: 8_000 });
     const headSha = headResult.stdout.trim() || worktreeInfo.baseSha || '';
-    const gitState = { previousHeadSha: worktreeInfo.baseSha ?? headSha, headSha, committed: headSha !== worktreeInfo.baseSha };
-    const refreshedTask = (await this.repo.findById(task.id)) ?? task;
-    const agentFinalReport = this.taskFinalReportService
-      ? await this.taskFinalReportService.generateFinalReport({
-          task: refreshedTask,
-          worktreeInfo,
-          terminalStatus: input.terminalStatus,
-          gitState,
-          executionOutput: input.executionOutput,
-        })
-      : buildTaskFinalReportFallback({
-          task: refreshedTask,
-          worktreeInfo,
-          terminalStatus: input.terminalStatus,
-          gitState,
-          executionOutput: input.executionOutput,
-        });
     await this.repo.update({
       id: task.id,
-      agentFinalReport,
+      // Kept null for compatibility with databases that still contain the
+      // legacy column. Finalization must not make an extra model call.
+      agentFinalReport: null,
       worktreeHeadSha: headSha,
       worktreePersistedAt,
       worktreePath: worktreeInfo.path,
@@ -688,7 +671,6 @@ export class ExecuteTaskUseCase {
     );
     return {
       outputSuffix: `\n\n[Lilka] Workspace mantido em ${worktreeInfo.path}; nenhuma integração automática foi executada.`,
-      agentFinalReport,
       worktreeHeadSha: headSha,
       worktreePersistedAt,
       taskRevisionId: null,

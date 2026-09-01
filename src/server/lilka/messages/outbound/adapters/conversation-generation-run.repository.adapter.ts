@@ -27,6 +27,10 @@ export class ConversationGenerationRunRepositoryAdapter implements ConversationG
     });
   }
 
+  async findLatestByConversationId(conversationId: UUID): Promise<ConversationGenerationRunEntity | null> {
+    return this.repository.findOne({ where: { conversationId }, order: { startedAt: 'DESC' } });
+  }
+
   async findByStatuses(statuses: ConversationGenerationStatus[]): Promise<ConversationGenerationRunEntity[]> {
     if (statuses.length === 0) return [];
     return this.repository.find({ where: { status: In(statuses) } });
@@ -58,7 +62,7 @@ export class ConversationGenerationRunRepositoryAdapter implements ConversationG
 
   async update(
     id: UUID,
-    data: Partial<Pick<ConversationGenerationRunUpsert, 'conversationId' | 'status' | 'completedAt' | 'error'>>,
+    data: Partial<Pick<ConversationGenerationRunUpsert, 'conversationId' | 'status' | 'completedAt' | 'error' | 'errorCode' | 'canResend' | 'interruptedBackend'>>,
   ): Promise<ConversationGenerationRunEntity | null> {
     this.logger.debug(`input=runId="${id}", fields=${JSON.stringify(Object.keys(data))}`);
     const existing = await this.findById(id);
