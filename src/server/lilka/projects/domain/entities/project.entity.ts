@@ -21,6 +21,16 @@ export class ProjectEntity {
   @Column({ nullable: true })
   localFolderPath?: string | null;
 
+  /**
+   * Absolute path to a dedicated external Git repository that stores this
+   * project's shared harness. When set, the harness lives at this path instead
+   * of `<localFolderPath>/.lilka`. The relationship is strictly 1:1 — a project
+   * has at most one harness location, and a dedicated repository is used by at
+   * most one project.
+   */
+  @Column({ nullable: true, unique: true })
+  harnessRepositoryPath?: string | null;
+
   @Column({ nullable: true })
   linkedAgencyId?: string | null;
 

@@ -89,6 +89,13 @@ export const HarnessManifestV1Schema = z
     schemaVersion: z.literal(HARNESS_DOCUMENT_VERSION),
     project: z.object({
       id: PortableIdSchema,
+      /**
+       * Stable provenance marker: the originating project's local database id.
+       * Optional for backward compatibility with manifests written before the
+       * dedicated-harness model. Used to detect a harness whose origin project
+       * differs from the one currently adopting it.
+       */
+      originId: z.string().min(1).max(200).nullable().optional(),
       name: z.string().min(1).max(100),
       description: z.string().max(500).nullable().optional(),
     }),

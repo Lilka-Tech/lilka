@@ -19,6 +19,7 @@ export function toProjectListItemResponse(entity: ProjectEntity, workspace?: Git
     localFolderPath: entity.localFolderPath ?? null,
     workspaceKind,
     gitRepositories: workspace?.repositories ?? (workspaceKind === GitWorkspaceKind.SingleRepository && entity.localFolderPath ? [entity.localFolderPath] : []),
+    harnessRepositoryPath: entity.harnessRepositoryPath ?? null,
     recordingsTtlDays: entity.recordingsTtlDays ?? null,
     useRtk: entity.useRtk ?? false,
     ownerId: entity.ownerId ?? null,

@@ -5,6 +5,7 @@ import type { DataSource, EntitySubscriberInterface, InsertEvent, RemoveEvent, U
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/build-project-snapshot.use-case';
 import { HarnessFilesystemStore } from './harness-filesystem.store';
+import { HarnessLocationResolver } from './harness-location-resolver.service';
 import { HarnessMigrationService } from './harness-migration.service';
 
 const INVALIDATION_DEBOUNCE_MS = 300;
@@ -40,6 +41,7 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
     private readonly projects: ProjectRepository,
     private readonly snapshots: BuildProjectSnapshotUseCase,
     private readonly filesystem: HarnessFilesystemStore,
+    private readonly location: HarnessLocationResolver,
     private readonly migration: HarnessMigrationService,
     @InjectDataSource() private readonly dataSource: DataSource,
     @InjectPinoLogger(HarnessProjectionRefreshService.name) private readonly logger: PinoLogger,
@@ -103,11 +105,17 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
       const projects = await this.projects.findAll();
       for (const project of projects) {
         if (projectIds && !projectIds.has(project.id)) continue;
-        const root = project.localFolderPath?.trim();
-        if (!root || !(await this.filesystem.isConfigured(root))) continue;
+        if (!project.localFolderPath?.trim() && !project.harnessRepositoryPath?.trim()) continue;
+        let harnessRoot: string;
+        try {
+          harnessRoot = this.location.resolveForProject(project).harnessRoot;
+        } catch {
+          continue;
+        }
+        if (!(await this.filesystem.isConfigured(harnessRoot))) continue;
         try {
           const snapshot = await this.snapshots.execute(project.id);
-          await this.migration.migrateV4(root, snapshot);
+          await this.migration.migrateV4(harnessRoot, snapshot, project.id);
         } catch (error) {
           this.logger.warn(`projectId="${project.id}" Harness projection refresh failed: ${this.message(error)}`);
         }

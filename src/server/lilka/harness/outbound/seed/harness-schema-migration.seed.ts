@@ -22,6 +22,19 @@ export class HarnessSchemaMigrationSeed implements OnModuleInit {
       if (providerColumns.size > 0 && !providerColumns.has('configurationRequired')) {
         await manager.query('ALTER TABLE "provider_entity" ADD COLUMN "configurationRequired" boolean NOT NULL DEFAULT 0');
       }
+      const projectColumns = new Set(((await manager.query('PRAGMA table_info("project_entity")')) as Array<{ name: string }>).map((column) => column.name));
+      if (projectColumns.size > 0 && !projectColumns.has('harnessRepositoryPath')) {
+        await manager.query('ALTER TABLE "project_entity" ADD COLUMN "harnessRepositoryPath" varchar');
+      }
+      if (projectColumns.size > 0) {
+        // Enforce the strict 1:1 model at the database level. SQLite cannot add a
+        // UNIQUE constraint via ALTER TABLE ADD COLUMN, so create a partial unique
+        // index. NULLs are excluded so embedded-only projects (no dedicated repo)
+        // can coexist freely.
+        await manager.query(
+          'CREATE UNIQUE INDEX IF NOT EXISTS "IDX_project_harness_repository_path" ON "project_entity" ("harnessRepositoryPath") WHERE "harnessRepositoryPath" IS NOT NULL',
+        );
+      }
       await manager.query(`DELETE FROM "connector_entity" WHERE "authMethod" = 'browser_session' OR lower("providerSlug") = 'whatsapp'`);
       await manager.query(
         `DELETE FROM "harness_trust_decision" WHERE "resourceType" = 'browser-session' OR "resourcePath" LIKE 'resources/browser-sessions/%'`,
@@ -38,16 +51,20 @@ export class HarnessSchemaMigrationSeed implements OnModuleInit {
       }
       if (tables.has('tool_groups')) await manager.query(`DELETE FROM "tool_groups" WHERE "slug" = 'browser_cli'`);
       await manager.query('DROP TABLE IF EXISTS "browse_session_entity"');
-      const projects = (await manager.query(
-        `SELECT "localFolderPath" FROM "project_entity" WHERE "localFolderPath" IS NOT NULL AND trim("localFolderPath") <> ''`,
-      )) as Array<{ localFolderPath: string }>;
-      return [...new Set(projects.map((project) => project.localFolderPath))];
+      const projects = tables.has('project_entity')
+        ? ((await manager.query(
+            `SELECT "localFolderPath", "harnessRepositoryPath" FROM "project_entity" WHERE ("localFolderPath" IS NOT NULL AND trim("localFolderPath") <> '') OR ("harnessRepositoryPath" IS NOT NULL AND trim("harnessRepositoryPath") <> '')`,
+          )) as Array<{ localFolderPath: string | null; harnessRepositoryPath: string | null }>)
+        : [];
+      const harnessRoots = projects.map((project) =>
+        project.harnessRepositoryPath?.trim() ? project.harnessRepositoryPath.trim() : join(project.localFolderPath as string, '.lilka'),
+      );
+      return [...new Set(harnessRoots)];
     });
-    for (const projectFolder of projectFolders) await this.removeLegacyBrowserResources(projectFolder);
+    for (const harnessRoot of projectFolders) await this.removeLegacyBrowserResources(harnessRoot);
   }
 
-  private async removeLegacyBrowserResources(projectFolder: string): Promise<void> {
-    const harnessRoot = join(projectFolder, '.lilka');
+  private async removeLegacyBrowserResources(harnessRoot: string): Promise<void> {
     const manifestPath = join(harnessRoot, 'manifest.yaml');
     try {
       const manifestStats = await lstat(manifestPath);

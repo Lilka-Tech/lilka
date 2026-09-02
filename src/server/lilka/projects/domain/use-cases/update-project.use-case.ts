@@ -3,6 +3,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 
 import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
+import { HarnessRepositoryPolicyService } from '../services/harness-repository-policy.service';
 import { ProjectWorkspacePolicyService } from '../services/project-workspace-policy.service';
 import { SyncProjectGitOriginsUseCase } from './sync-project-git-origins.use-case';
 
@@ -12,6 +13,7 @@ export type UpdateProjectInput = {
   emoji?: string | null;
   description?: string | null;
   localFolderPath?: string | null;
+  harnessRepositoryPath?: string | null;
   recordingsTtlDays?: number | null;
   useRtk?: boolean;
 };
@@ -24,6 +26,7 @@ export class UpdateProjectUseCase {
     private readonly projectRepository: ProjectRepository,
     private readonly workspacePolicy?: ProjectWorkspacePolicyService,
     @Optional() private readonly syncProjectGitOriginsUseCase?: SyncProjectGitOriginsUseCase,
+    @Optional() private readonly harnessRepositoryPolicy?: HarnessRepositoryPolicyService,
   ) {}
 
   async execute(data: UpdateProjectInput): Promise<ProjectEntity> {
@@ -50,6 +53,11 @@ export class UpdateProjectUseCase {
       }
       if (fields.localFolderPath !== undefined) {
         updateData.localFolderPath = this.workspacePolicy ? await this.workspacePolicy.validateAndNormalize(fields.localFolderPath) : fields.localFolderPath;
+      }
+      if (fields.harnessRepositoryPath !== undefined) {
+        updateData.harnessRepositoryPath = this.harnessRepositoryPolicy
+          ? await this.harnessRepositoryPolicy.validateAndNormalize(id, fields.harnessRepositoryPath)
+          : fields.harnessRepositoryPath;
       }
       if (fields.recordingsTtlDays !== undefined) {
         updateData.recordingsTtlDays = fields.recordingsTtlDays;

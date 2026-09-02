@@ -176,7 +176,10 @@ export function HarnessGeneralContent() {
     onSuccess: () => navigate('/projects'),
   });
 
-  const harnessStatus = trpc.harnessRouter.status.useQuery({ id: projectId }, { enabled: Boolean(projectId && project?.localFolderPath) });
+  const harnessStatus = trpc.harnessRouter.status.useQuery(
+    { id: projectId },
+    { enabled: Boolean(projectId && (project?.localFolderPath || project?.harnessRepositoryPath)) },
+  );
   const initializeHarness = trpc.harnessRouter.initialize.useMutation({
     onSuccess: async () => {
       await harnessStatus.refetch();
@@ -192,6 +195,21 @@ export function HarnessGeneralContent() {
       await harnessStatus.refetch();
     },
   });
+
+  const [harnessRepoPath, setHarnessRepoPath] = useState('');
+  const [harnessRepoPickerOpen, setHarnessRepoPickerOpen] = useState(false);
+  const [orphanedHarnessPath, setOrphanedHarnessPath] = useState<string | null>(null);
+  const setHarnessRepository = trpc.harnessRouter.setHarnessRepository.useMutation({
+    onSuccess: async (result) => {
+      setOrphanedHarnessPath(result.orphanedHarnessPath ?? null);
+      await harnessStatus.refetch();
+      refetch();
+    },
+  });
+
+  useEffect(() => {
+    setHarnessRepoPath(project?.harnessRepositoryPath ?? '');
+  }, [project?.harnessRepositoryPath]);
 
   const saveStatus: FormSaveStatus = updateMutation.isPending
     ? 'saving'
@@ -293,6 +311,16 @@ export function HarnessGeneralContent() {
         onCancel={() => setFolderPickerOpen(false)}
       />
 
+      <FolderPickerDialog
+        isOpen={harnessRepoPickerOpen}
+        initialPath={harnessRepoPath || undefined}
+        onSelect={(path) => {
+          setHarnessRepoPath(path);
+          setHarnessRepoPickerOpen(false);
+        }}
+        onCancel={() => setHarnessRepoPickerOpen(false)}
+      />
+
       <FormField
         id={`${fieldPrefix}-recordingsTtlDays`}
         label="TTL de gravações (dias)"
@@ -380,8 +408,9 @@ export function HarnessGeneralContent() {
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)' }}>Harness Git-native</div>
             <p style={{ ...helperStyle, marginTop: 4 }}>
-              Agentes, agências, skills e o histórico colaborativo ficam em <code>.lilka/</code>. Credenciais, providers e arquivos privados continuam apenas
-              nesta máquina.
+              Agentes, agências, skills e o histórico colaborativo são versionados via Git. Escolha onde o harness deste projeto é salvo: embutido em{' '}
+              <code>.lilka/</code> na pasta do projeto, ou em um repositório de harness dedicado. Cada projeto tem exatamente um harness, e um repositório
+              dedicado pertence a um único projeto. Credenciais, providers e arquivos privados continuam apenas nesta máquina.
             </p>
           </div>
           {harnessStatus.data ? (
@@ -391,10 +420,82 @@ export function HarnessGeneralContent() {
           ) : null}
         </div>
 
+        <div style={fieldGroupStyle}>
+          <label style={labelStyle} htmlFor={`${fieldPrefix}-harness-repo`}>
+            Repositório de harness dedicado
+          </label>
+          <div style={folderRowStyle}>
+            <input
+              id={`${fieldPrefix}-harness-repo`}
+              style={inputStyle}
+              value={harnessRepoPath}
+              placeholder="Vazio = harness embutido em .lilka/"
+              onChange={(event) => setHarnessRepoPath(event.target.value)}
+            />
+            <Button size="sm" variant="default" style={compactButtonStyle} onClick={() => setHarnessRepoPickerOpen(true)}>
+              Escolher…
+            </Button>
+          </div>
+          <p style={helperStyle}>
+            Aponte para um repositório Git separado para compartilhar o harness entre os repositórios de um workspace com vários Gits. Deixe vazio para usar o
+            modelo embutido <code>.lilka/</code>.
+          </p>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <Button
+              size="sm"
+              variant="accent"
+              style={compactButtonStyle}
+              disabled={setHarnessRepository.isPending || harnessRepoPath.trim() === (project?.harnessRepositoryPath ?? '')}
+              onClick={() => setHarnessRepository.mutate({ projectId, repositoryPath: harnessRepoPath.trim() || null })}
+            >
+              {harnessRepoPath.trim() ? 'Vincular repositório' : 'Usar .lilka embutido'}
+            </Button>
+            {project?.harnessRepositoryPath ? (
+              <Button
+                size="sm"
+                variant="default"
+                style={compactButtonStyle}
+                disabled={setHarnessRepository.isPending}
+                onClick={() => {
+                  setHarnessRepoPath('');
+                  setHarnessRepository.mutate({ projectId, repositoryPath: null });
+                }}
+              >
+                Desvincular
+              </Button>
+            ) : null}
+          </div>
+          {setHarnessRepository.isError ? (
+            <InlineStatus tone="error" compact role="alert">
+              {setHarnessRepository.error?.message ?? 'Não foi possível vincular o repositório de harness'}
+            </InlineStatus>
+          ) : null}
+          {orphanedHarnessPath ? (
+            <InlineStatus tone="warning" compact>
+              O harness anterior continua no disco em <code>{orphanedHarnessPath}</code> e não está mais vinculado a este projeto. Remova-o manualmente se não
+              for mais necessário.
+            </InlineStatus>
+          ) : null}
+        </div>
+
         {harnessStatus.data?.repositoryPath ? (
           <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', overflowWrap: 'anywhere' }}>
-            {harnessStatus.data.repositoryMode === 'dedicated' ? 'Repositório de controle' : 'Repositório do projeto'}: {harnessStatus.data.repositoryPath}
+            {harnessStatus.data.harnessMode === 'dedicated' ? 'Repositório de harness dedicado' : 'Harness embutido no projeto'}:{' '}
+            {harnessStatus.data.repositoryPath}
           </div>
+        ) : null}
+
+        {project?.harnessRepositoryPath && harnessStatus.data && !harnessStatus.data.configured ? (
+          <InlineStatus tone="info" compact>
+            O repositório dedicado ainda não contém um harness. Clique em “Ativar harness no Git” para inicializá-lo neste local.
+          </InlineStatus>
+        ) : null}
+
+        {harnessStatus.data?.provenanceMismatch ? (
+          <InlineStatus tone="warning" compact>
+            Este harness foi originado por outro projeto. Reconcilie com cuidado — os recursos executáveis permanecem em revisão até serem aprovados
+            explicitamente.
+          </InlineStatus>
         ) : null}
 
         {(harnessStatus.data?.changedPaths.length ?? 0) > 0 ? (
@@ -452,10 +553,10 @@ export function HarnessGeneralContent() {
             <Button
               variant="accent"
               size="sm"
-              disabled={!project.localFolderPath || initializeHarness.isPending}
+              disabled={(!project.localFolderPath && !project.harnessRepositoryPath) || initializeHarness.isPending}
               onClick={() => initializeHarness.mutate({ projectId })}
             >
-              {initializeHarness.isPending ? 'Preparando .lilka…' : 'Ativar harness no Git'}
+              {initializeHarness.isPending ? 'Preparando harness…' : 'Ativar harness no Git'}
             </Button>
           ) : (
             <Button variant="default" size="sm" disabled={reconcileHarness.isPending} onClick={() => reconcileHarness.mutate({ projectId })}>

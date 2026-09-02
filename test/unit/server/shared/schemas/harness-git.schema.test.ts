@@ -29,6 +29,22 @@ describe('Git-native harness schemas', () => {
     expect(parsed.resources.plugin?.[0]?.id).toBe('native');
   });
 
+  it('accepts an optional originId provenance marker and defaults to absent', () => {
+    const withOrigin = HarnessManifestV1Schema.parse({
+      schemaVersion: HARNESS_DOCUMENT_VERSION,
+      project: { id: 'checkout-api', originId: '11111111-1111-4111-8111-111111111111', name: 'Checkout API' },
+      resources: {},
+    });
+    expect(withOrigin.project.originId).toBe('11111111-1111-4111-8111-111111111111');
+
+    const withoutOrigin = HarnessManifestV1Schema.parse({
+      schemaVersion: HARNESS_DOCUMENT_VERSION,
+      project: { id: 'checkout-api', name: 'Checkout API' },
+      resources: {},
+    });
+    expect(withoutOrigin.project.originId).toBeUndefined();
+  });
+
   it.each(['/tmp/backend', '../backend', 'C:\\backend'])('rejects unsafe workspace path %s', (path) => {
     expect(
       WorkspaceManifestV1Schema.safeParse({

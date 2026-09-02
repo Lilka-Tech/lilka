@@ -38,6 +38,11 @@ export function HarnessSharingContent() {
         </div>
       </div>
       <p style={{ margin: 0, color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5 }}>
+        O harness compartilhado é versionado via Git em um único local por projeto: embutido em <code>.lilka/</code> na pasta do projeto ou em um repositório de
+        harness dedicado (ideal para workspaces com vários repositórios Git). Cada projeto tem exatamente um harness, e um repositório dedicado pertence a um
+        único projeto. Configure o local na aba de Configuração.
+      </p>
+      <p style={{ margin: 0, color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5 }}>
         Em outro computador, cada agente usa um modelo local compatível com seus requisitos. Triggers importados permanecem desativados até serem revisados.
       </p>
     </>

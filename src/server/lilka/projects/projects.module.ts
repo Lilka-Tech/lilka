@@ -34,6 +34,7 @@ import { ProjectSyncMappingEntity } from './domain/entities/project-sync-mapping
 import { ProjectRepository } from './domain/repositories/project.repository';
 import { ProjectSyncMappingRepository } from './domain/repositories/project-sync-mapping.repository';
 import { HarnessRefResolverService } from './domain/services/harness-ref-resolver.service';
+import { HarnessRepositoryPolicyService } from './domain/services/harness-repository-policy.service';
 import { ProjectWorkspacePolicyService } from './domain/services/project-workspace-policy.service';
 import { AddConversationToProjectUseCase } from './domain/use-cases/add-conversation-to-project.use-case';
 import { ApplyProjectSnapshotUseCase } from './domain/use-cases/apply-project-snapshot.use-case';
@@ -108,6 +109,7 @@ import { ProjectRtkPreferenceSeed } from './outbound/seed/project-rtk-preference
     { provide: ProjectSnapshotUnitOfWorkContract, useClass: TypeOrmProjectSnapshotUnitOfWorkAdapter },
     HarnessRefResolverService,
     ProjectWorkspacePolicyService,
+    HarnessRepositoryPolicyService,
     CreateProjectUseCase,
     EnsureDefaultProjectUseCase,
     QueryProjectsUseCase,
@@ -142,6 +144,7 @@ import { ProjectRtkPreferenceSeed } from './outbound/seed/project-rtk-preference
   exports: [
     ProjectRepository,
     ProjectWorkspacePolicyService,
+    HarnessRepositoryPolicyService,
     HarnessRefResolverService,
     ProjectSnapshotUnitOfWorkContract,
     EnsureDefaultProjectUseCase,

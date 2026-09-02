@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
@@ -32,6 +32,13 @@ export class ProjectRepositoryAdapter implements ProjectRepository {
     return result ? this.normalize(result) : null;
   }
 
+  async findByHarnessRepositoryPath(path: string): Promise<ProjectEntity | null> {
+    this.logger.debug(`input=${path}`);
+    const result = await this.repo.findOne({ where: { harnessRepositoryPath: path } });
+    this.logger.debug('completed');
+    return result ? this.normalize(result) : null;
+  }
+
   async create(data: Partial<ProjectEntity>): Promise<ProjectEntity> {
     this.logger.debug(`input=${JSON.stringify(data)}`);
     const entity = this.repo.create(data);
@@ -42,8 +49,18 @@ export class ProjectRepositoryAdapter implements ProjectRepository {
 
   async update(id: string, data: Partial<ProjectEntity>): Promise<void> {
     this.logger.debug(`input=${JSON.stringify({ id, data })}`);
-    // biome-ignore lint/suspicious/noExplicitAny: TypeORM QueryDeepPartialEntity type mismatch with Partial<Entity>
-    await this.repo.update(id as string, data as any);
+    try {
+      // biome-ignore lint/suspicious/noExplicitAny: TypeORM QueryDeepPartialEntity type mismatch with Partial<Entity>
+      await this.repo.update(id as string, data as any);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      // Backstop the code-level 1:1 check against concurrent writers: the partial
+      // unique index on harnessRepositoryPath is the authoritative guard.
+      if (/UNIQUE constraint failed: .*harnessRepositoryPath/i.test(message) || /IDX_project_harness_repository_path/i.test(message)) {
+        throw new ConflictException('Este repositório de harness já está vinculado a outro projeto. Cada harness pertence a um único projeto.');
+      }
+      throw error;
+    }
     this.logger.debug('completed');
   }
 

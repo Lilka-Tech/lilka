@@ -16,13 +16,20 @@ When the host cannot enforce every declared filesystem, network and subprocess c
 
 ## Harness
 
+Each project has exactly one harness location, resolved by `HarnessLocationResolver`:
+
+- Embedded (`project` mode): `<localFolderPath>/.lilka`, versioned inside the project repository (or as an independent control repository inside `.lilka` for composite multi-repo workspaces).
+- Dedicated (`dedicated` mode): a separate external Git repository referenced by `project.harnessRepositoryPath`. The repository itself is the harness root (`manifest.yaml`, `resources/`, `events/` live at its top level). This lets a multi-Git workspace share one harness independent of any single repository.
+
+The relationship is strictly 1:1: a project has at most one harness location, and a dedicated repository is used by at most one project. `HarnessRepositoryPolicyService` normalizes the path (`realpath`), rejects a repository already linked to another project, and rejects linking a dedicated repository while the project still has an embedded `.lilka` manifest.
+
 Project snapshots use schema version 7. Custom tools are projected to:
 
-- `.lilka/resources/tools/<id>/tool.yaml`;
-- `.lilka/resources/tools/<id>/src/**` for readable TypeScript or Python sources;
-- `.lilka/resources/tool-packs/<id>.yaml`.
+- `resources/tools/<id>/tool.yaml` (relative to the harness root);
+- `resources/tools/<id>/src/**` for readable TypeScript or Python sources;
+- `resources/tool-packs/<id>.yaml`.
 
-Locally authored tools embed their portable definition and source. Marketplace tools and paid tools share only immutable reference, version, digest, public metadata and declared capabilities. Secrets, entitlement payloads, bindings, approvals, caches and paid package bodies remain local in SQLite or `.lilka/.runtime` and must never enter Git.
+Locally authored tools embed their portable definition and source. Marketplace tools and paid tools share only immutable reference, version, digest, public metadata and declared capabilities. Secrets, entitlement payloads, bindings, approvals, caches and paid package bodies remain local in SQLite or the harness root's `.runtime` and must never enter Git.
 
 Executable Harness changes are always `review-required`. Reconciliation rejects symlinks, path escapes, undeclared or missing source files, divergent source, duplicate refs, runtime-name conflicts and immutable digest changes. Imported agent permission refs remain inactive while a tool is unresolved, incompatible, suspended, entitlement-required or awaiting review.
 

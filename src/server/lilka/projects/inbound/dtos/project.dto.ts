@@ -10,6 +10,7 @@ export const CreateProjectSchema = z.object({
   emoji: z.string().max(10).optional(),
   description: z.string().max(500).optional(),
   localFolderPath: z.string().nullable().optional(),
+  harnessRepositoryPath: z.string().nullable().optional(),
   recordingsTtlDays: z.number().int().min(1).nullable().optional(),
   useRtk: z.boolean().optional(),
 });
@@ -20,6 +21,7 @@ export const UpdateProjectSchema = z.object({
   emoji: z.string().max(10).nullable().optional(),
   description: z.string().max(500).nullable().optional(),
   localFolderPath: z.string().nullable().optional(),
+  harnessRepositoryPath: z.string().nullable().optional(),
   recordingsTtlDays: z.number().int().min(1).nullable().optional(),
   useRtk: z.boolean().optional(),
 });
@@ -60,6 +62,7 @@ export const ProjectListItemResponseSchema = z.object({
   localFolderPath: z.string().nullable().optional(),
   workspaceKind: z.enum(GitWorkspaceKind),
   gitRepositories: z.string().array(),
+  harnessRepositoryPath: z.string().nullable().optional(),
   recordingsTtlDays: z.number().int().nullable().optional(),
   useRtk: z.boolean(),
   /** Null for local-only projects. Remote projects retain their authoritative owner. */
@@ -162,9 +165,11 @@ export const HarnessStatusResponseSchema = z.object({
   state: HarnessGitStateSchema,
   configured: z.boolean(),
   repositoryMode: z.enum(['project', 'dedicated', 'none']),
+  harnessMode: z.enum(['project', 'dedicated']).nullable(),
   repositoryPath: z.string().nullable(),
   changedPaths: z.array(z.string()),
   error: z.string().nullable(),
+  provenanceMismatch: z.boolean(),
   reconciliation: HarnessReconciliationResultSchema.nullable(),
 });
 export const InitializeHarnessInputSchema = z.object({ projectId: z.uuid() });
@@ -172,6 +177,28 @@ export const InitializeHarnessResponseSchema = z.object({
   projectId: z.uuid(),
   projectRef: z.string(),
   events: z.number().int().nonnegative(),
+  status: HarnessStatusResponseSchema,
+});
+
+/**
+ * Link a dedicated external harness repository to a project.
+ *
+ * - `repositoryPath`: absolute path to an existing folder/repository to use as
+ *   the harness root. Required unless `cloneUrl` is provided.
+ * - `cloneUrl` + `repositoryPath`: clone the remote into `repositoryPath` first,
+ *   then link it.
+ * - Passing neither (both null) clears the dedicated link and reverts to the
+ *   embedded `.lilka` model.
+ */
+export const SetHarnessRepositoryInputSchema = z.object({
+  projectId: z.uuid(),
+  repositoryPath: z.string().min(1).nullable(),
+  cloneUrl: z.string().min(1).max(2048).optional(),
+});
+export const SetHarnessRepositoryResponseSchema = z.object({
+  harnessRepositoryPath: z.string().nullable(),
+  /** Path to a harness left behind at the previous location, now detached from this project. */
+  orphanedHarnessPath: z.string().nullable(),
   status: HarnessStatusResponseSchema,
 });
 export const MigrateHarnessInputSchema = z.object({ projectId: z.uuid(), snapshot: ProjectSnapshotSchema });

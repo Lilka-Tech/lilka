@@ -51,13 +51,13 @@ export class HarnessReconciliationService {
     @InjectRepository(HarnessProjectionStateEntity) private readonly states: Repository<HarnessProjectionStateEntity>,
   ) {}
 
-  async inspect(projectRoot: string, projectId?: string): Promise<HarnessReconciliationResult> {
-    return (await this.analyze(projectRoot, projectId)).result;
+  async inspect(harnessRoot: string, projectId?: string): Promise<HarnessReconciliationResult> {
+    return (await this.analyze(harnessRoot, projectId)).result;
   }
 
   async decide(
     projectId: string,
-    projectRoot: string,
+    harnessRoot: string,
     input: {
       path: string;
       digest: string;
@@ -66,7 +66,7 @@ export class HarnessReconciliationService {
       userId?: string;
     },
   ): Promise<void> {
-    const document = (await this.analyze(projectRoot, projectId)).documents.find((item) => item.path === input.path && item.digest === input.digest);
+    const document = (await this.analyze(harnessRoot, projectId)).documents.find((item) => item.path === input.path && item.digest === input.digest);
     if (!document) throw new ConflictException('The reviewed resource changed; refresh the diff before deciding');
     await this.decisions.upsert(
       {
@@ -83,14 +83,14 @@ export class HarnessReconciliationService {
     );
   }
 
-  async apply(projectId: string, projectRoot: string): Promise<HarnessReconciliationResult> {
-    const analysis = await this.analyze(projectRoot, projectId);
+  async apply(projectId: string, harnessRoot: string): Promise<HarnessReconciliationResult> {
+    const analysis = await this.analyze(harnessRoot, projectId);
     if (analysis.result.conflicts.length || analysis.result.rejected.length) return analysis.result;
     const approved = analysis.documents.filter((item) => item.approved);
     if (!approved.length) return analysis.result;
     const snapshot = await this.snapshots.execute(projectId);
     this.projectDocuments(snapshot, approved);
-    await this.projectEvents(projectRoot, snapshot);
+    await this.projectEvents(harnessRoot, snapshot);
     try {
       await this.applySnapshot.execute(projectId, snapshot, {
         reviewedHarness: true,
@@ -100,7 +100,7 @@ export class HarnessReconciliationService {
       await this.persistStates(projectId, approved, 'error', error instanceof Error ? error.message : String(error));
       throw error;
     }
-    return this.inspect(projectRoot, projectId);
+    return this.inspect(harnessRoot, projectId);
   }
 
   private async persistStates(projectId: string, documents: Document[], status: 'applied' | 'error', error: string | null): Promise<void> {
@@ -121,9 +121,9 @@ export class HarnessReconciliationService {
     });
   }
 
-  private async analyze(projectRoot: string, projectId?: string): Promise<{ result: HarnessReconciliationResult; documents: Document[] }> {
-    const manifest = await this.filesystem.readManifest(projectRoot);
-    const files = await this.filesystem.listResourceFiles(projectRoot);
+  private async analyze(harnessRoot: string, projectId?: string): Promise<{ result: HarnessReconciliationResult; documents: Document[] }> {
+    const manifest = await this.filesystem.readManifest(harnessRoot);
+    const files = await this.filesystem.listResourceFiles(harnessRoot);
     const declared = new Set(
       Object.values(manifest.resources)
         .flat()
@@ -158,7 +158,7 @@ export class HarnessReconciliationService {
           result.rejected.push({ path, reason: 'unknown resource directory' });
           continue;
         }
-        const value = (await this.filesystem.readResource(projectRoot, path)) as Record<string, unknown>;
+        const value = (await this.filesystem.readResource(harnessRoot, path)) as Record<string, unknown>;
         const digest = createHash('sha256').update(this.canonical(value)).digest('hex');
         const policy = this.trust.evaluate(type, value);
         const decision = decisionByKey.get(`${path}:${digest}`);
@@ -200,7 +200,7 @@ export class HarnessReconciliationService {
           message: 'declared resource file is missing',
         });
     for (const state of states) if (!declared.has(state.resourcePath)) result.archived.push(state.resourcePath);
-    const toolSourceFiles = await this.filesystem.listToolSourceFiles(projectRoot);
+    const toolSourceFiles = await this.filesystem.listToolSourceFiles(harnessRoot);
     const toolSourceSet = new Set(toolSourceFiles);
     const toolSourceBytes = new Map<string, number>();
     for (const sourcePath of toolSourceFiles) {
@@ -209,7 +209,7 @@ export class HarnessReconciliationService {
       const document = documents.find((item) => item.path === definitionPath);
       const artifact = document?.value.artifact as { executor?: { type?: string; files?: Record<string, string> } } | undefined;
       const expected = match && artifact?.executor?.type === 'script' ? artifact.executor.files?.[match[2]] : undefined;
-      const actual = await this.filesystem.readText(projectRoot, sourcePath);
+      const actual = await this.filesystem.readText(harnessRoot, sourcePath);
       const packageId = match?.[1] ?? 'unknown';
       toolSourceBytes.set(packageId, (toolSourceBytes.get(packageId) ?? 0) + Buffer.byteLength(actual, 'utf8'));
       if (expected === undefined)
@@ -286,10 +286,10 @@ export class HarnessReconciliationService {
     if (grouped.has('recording')) snapshot.recordings = grouped.get('recording') as ProjectSnapshot['recordings'];
   }
 
-  private async projectEvents(projectRoot: string, snapshot: ProjectSnapshot): Promise<void> {
+  private async projectEvents(harnessRoot: string, snapshot: ProjectSnapshot): Promise<void> {
     const events: HarnessEventV1[] = [];
-    for (const path of await this.filesystem.listEventFiles(projectRoot)) {
-      const event = HarnessEventV1Schema.parse(JSON.parse(await this.filesystem.readText(projectRoot, path)));
+    for (const path of await this.filesystem.listEventFiles(harnessRoot)) {
+      const event = HarnessEventV1Schema.parse(JSON.parse(await this.filesystem.readText(harnessRoot, path)));
       events.push(event);
     }
     events.sort((a, b) => a.occurredAt.localeCompare(b.occurredAt) || a.id.localeCompare(b.id));
