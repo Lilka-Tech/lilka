@@ -1,6 +1,5 @@
-import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ChangesPanel } from '@/client/lilka/features/chat/components/ChangesPanel/ChangesPanel';
 import { CodeEditorArea, type CodeWorkspaceChange } from '@/client/lilka/features/code/components/organisms/CodeEditorArea';
 import { CodeExplorer } from '@/client/lilka/features/code/components/organisms/CodeExplorer';
@@ -25,6 +24,7 @@ export interface BrokerReviewWorkspaceProps {
   error: Error | null;
   onSendLineComment: (comment: { filePath: string; line: number; content: string; comment: string }) => void;
   onRefreshChanges: () => void;
+  onRegisterOpenTerminal?: (handler: (() => void) | null) => void;
 }
 
 export function BrokerReviewWorkspace(props: BrokerReviewWorkspaceProps) {
@@ -47,17 +47,13 @@ function BrokerReviewWorkspaceContent({
   error,
   onSendLineComment,
   onRefreshChanges,
+  onRegisterOpenTerminal,
 }: BrokerReviewWorkspaceProps) {
   const { openFile, openTerminal } = useEditor();
   const { projectId, projectRoot, projectRootStatus, workspaceBoundaryRoot } = useProject();
   const [auxiliaryView, setAuxiliaryView] = useState<AuxiliaryView>('changes');
-  const [menuOpen, setMenuOpen] = useState(false);
   const [workspaceChange, setWorkspaceChange] = useState<CodeWorkspaceChange | null>(null);
   const terminalCounter = useRef(0);
-  const menuRef = useRef<HTMLDivElement | null>(null);
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const menuPopoverRef = useRef<HTMLDivElement | null>(null);
-  const [menuPosition, setMenuPosition] = useState<{ top: number; right: number } | null>(null);
 
   trpc.filesystemWatcherRouter.subscribeFolderChanges.useSubscription(
     { path: projectRoot, recursive: false, projectRoot: workspaceBoundaryRoot },
@@ -70,45 +66,6 @@ function BrokerReviewWorkspaceContent({
       },
     },
   );
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const close = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (menuRef.current?.contains(target) || menuPopoverRef.current?.contains(target)) return;
-      setMenuOpen(false);
-    };
-    document.addEventListener('pointerdown', close, true);
-    return () => document.removeEventListener('pointerdown', close, true);
-  }, [menuOpen]);
-
-  useLayoutEffect(() => {
-    if (!menuOpen) {
-      setMenuPosition(null);
-      return;
-    }
-    const updatePosition = () => {
-      const rect = triggerRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      setMenuPosition({ top: rect.bottom + 4, right: Math.max(8, window.innerWidth - rect.right) });
-    };
-    updatePosition();
-    window.addEventListener('resize', updatePosition);
-    window.addEventListener('scroll', updatePosition, true);
-    return () => {
-      window.removeEventListener('resize', updatePosition);
-      window.removeEventListener('scroll', updatePosition, true);
-    };
-  }, [menuOpen]);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMenuOpen(false);
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [menuOpen]);
 
   const activateEditor = useCallback(() => setAuxiliaryView(null), []);
   const handleOpenChange = useCallback(
@@ -127,7 +84,6 @@ function BrokerReviewWorkspaceContent({
 
   const handleNewTerminal = useCallback(async () => {
     if (!projectId) return;
-    setMenuOpen(false);
     try {
       const session = await trpcClient.terminalRouter.createSession.mutate({ cols: 80, rows: 24, projectId, selection });
       terminalCounter.current += 1;
@@ -138,6 +94,17 @@ function BrokerReviewWorkspaceContent({
       window.alert('Não foi possível abrir o terminal desta worktree.');
     }
   }, [activateEditor, openTerminal, projectId, selection]);
+
+  useEffect(() => {
+    if (!active) {
+      onRegisterOpenTerminal?.(null);
+      return;
+    }
+    onRegisterOpenTerminal?.(() => {
+      void handleNewTerminal();
+    });
+    return () => onRegisterOpenTerminal?.(null);
+  }, [active, handleNewTerminal, onRegisterOpenTerminal]);
 
   const auxiliaryContent =
     auxiliaryView === 'changes' ? (
@@ -168,127 +135,86 @@ function BrokerReviewWorkspaceContent({
         terminalSelection={selection}
         onFileSaved={onRefreshChanges}
         auxiliaryTabs={
-          <>
-            <WorkspaceTab label="Alterações" icon="Git" active={auxiliaryView === 'changes'} onSelect={() => setAuxiliaryView('changes')} />
-            <WorkspaceTab label="Arquivos" icon="Folder" active={auxiliaryView === 'files'} onSelect={() => setAuxiliaryView('files')} />
-          </>
-        }
-        trailingTabs={
-          <div ref={menuRef} style={{ position: 'relative', display: 'flex', flexShrink: 0 }}>
-            <button
-              ref={triggerRef}
-              type="button"
-              className="lk-btn lk-ghost lk-icon"
-              aria-label="Adicionar aba"
-              aria-haspopup="menu"
-              aria-expanded={menuOpen}
-              title="Adicionar aba"
-              onClick={() => setMenuOpen((open) => !open)}
-              style={{
-                width: 34,
-                height: 34,
-                minWidth: 34,
-                minHeight: 34,
-                borderRadius: 0,
-                borderTop: '2px solid transparent',
-                borderRight: '1px solid var(--lk-border)',
-                borderBottom: 0,
-                borderLeft: 0,
-                boxShadow: 'none',
-                boxSizing: 'border-box',
-              }}
-            >
-              <Icon name="Plus" size="sm" />
-            </button>
-            {menuOpen && menuPosition
-              ? createPortal(
-                  <div
-                    ref={menuPopoverRef}
-                    role="menu"
-                    aria-label="Adicionar ao workspace"
-                    style={{ ...menuStyle, top: menuPosition.top, right: menuPosition.right }}
-                  >
-                    <MenuButton
-                      icon="Folder"
-                      label="Árvore de arquivos"
-                      onClick={() => {
-                        setAuxiliaryView('files');
-                        setMenuOpen(false);
-                      }}
-                    />
-                    <MenuButton icon="Terminal" label="Novo terminal" onClick={() => void handleNewTerminal()} />
-                  </div>,
-                  document.body,
-                )
-              : null}
-          </div>
+          <ReviewPanelViewToggle
+            view={auxiliaryView}
+            onViewChange={(view) => setAuxiliaryView(view)}
+          />
         }
       />
     </div>
   );
 }
 
-function WorkspaceTab({ label, icon, active, onSelect }: { label: string; icon: IconName; active: boolean; onSelect: () => void }) {
+function ReviewPanelViewToggle({
+  view,
+  onViewChange,
+}: {
+  view: AuxiliaryView;
+  onViewChange: (view: 'changes' | 'files') => void;
+}) {
   return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={active}
-      aria-label={label}
-      title={label}
-      onClick={onSelect}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: 34,
-        height: 34,
-        flexShrink: 0,
-        boxSizing: 'border-box',
-        border: 0,
-        borderRight: '1px solid var(--lk-border)',
-        borderTop: `2px solid ${active ? 'var(--lk-accent)' : 'transparent'}`,
-        background: active ? 'var(--lk-bg)' : 'transparent',
-        color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-        cursor: 'pointer',
-      }}
-    >
-      <Icon name={icon} size="sm" />
-    </button>
+    <div style={viewToggleWrapStyle} role="toolbar" aria-label="Visualização do painel lateral">
+      <div style={modeToggleStyle}>
+        <button
+          type="button"
+          className="lk-btn lk-ghost"
+          style={modeButtonStyle(view === 'changes')}
+          onClick={() => onViewChange('changes')}
+          aria-pressed={view === 'changes'}
+          aria-label="Alterações"
+          title="Alterações"
+        >
+          <Icon name="Git" size="sm" />
+        </button>
+        <button
+          type="button"
+          className="lk-btn lk-ghost"
+          style={modeButtonStyle(view === 'files')}
+          onClick={() => onViewChange('files')}
+          aria-pressed={view === 'files'}
+          aria-label="Arquivos"
+          title="Arquivos"
+        >
+          <Icon name="Folder" size="sm" />
+        </button>
+      </div>
+    </div>
   );
 }
 
-function MenuButton({ icon, label, onClick }: { icon: IconName; label: string; onClick: () => void }) {
-  return (
-    <button type="button" role="menuitem" onClick={onClick} style={menuButtonStyle}>
-      <Icon name={icon} size="sm" />
-      {label}
-    </button>
-  );
-}
-
-const menuStyle: CSSProperties = {
-  position: 'fixed',
-  zIndex: 200,
-  width: 180,
-  padding: 4,
-  border: '1px solid var(--lk-border-strong)',
-  borderRadius: 7,
-  background: 'var(--lk-panel)',
-  boxShadow: 'var(--lk-sh-3)',
-};
-
-const menuButtonStyle: CSSProperties = {
-  width: '100%',
-  minHeight: 32,
+const viewToggleWrapStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
-  gap: 8,
-  border: 0,
-  borderRadius: 5,
   padding: '0 8px',
-  background: 'transparent',
-  color: 'var(--lk-fg-2)',
-  fontSize: 12,
-  cursor: 'pointer',
+  height: 34,
+  boxSizing: 'border-box',
+  borderRight: '1px solid var(--lk-border)',
+  flexShrink: 0,
 };
+
+const modeToggleStyle: CSSProperties = {
+  display: 'inline-flex',
+  border: '1px solid var(--lk-border)',
+  borderRadius: 3,
+  overflow: 'hidden',
+  flexShrink: 0,
+};
+
+function modeButtonStyle(active: boolean): CSSProperties {
+  return {
+    width: 28,
+    height: 22,
+    minWidth: 28,
+    minHeight: 22,
+    padding: 0,
+    border: 'none',
+    boxShadow: 'none',
+    borderRadius: 0,
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    background: active ? 'var(--lk-accent-soft)' : 'transparent',
+    color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)',
+    cursor: 'pointer',
+  };
+}

@@ -8,20 +8,20 @@ describe('LilkaMediumLightAppearanceThemeData', () => {
 
     expect(theme.name).toBe(AppearanceThemeEntity.MEDIUM_LIGHT_NAME);
     expect(theme.tokens).toMatchObject({
-      '--lk-bg': '#dfe1e5',
-      '--lk-bg-2': '#d5d8dd',
-      '--lk-panel': '#e9eaed',
-      '--lk-fg': '#202226',
-      '--lk-accent': '#4b5563',
+      '--lk-bg': '#c6cad0',
+      '--lk-bg-2': '#babfc6',
+      '--lk-panel': '#d2d6dc',
+      '--lk-fg': '#1a1c20',
+      '--lk-accent': '#434952',
     });
     expect(theme.editor?.colors).toMatchObject({
-      'editor.background': '#e3e5e8',
-      'editor.foreground': '#202226',
+      'editor.background': '#cacdd3',
+      'editor.foreground': '#1a1c20',
     });
     expect(theme.preview).toEqual({
-      background: '#dfe1e5',
-      foreground: '#202226',
-      accent: '#4b5563',
+      background: '#c6cad0',
+      foreground: '#1a1c20',
+      accent: '#434952',
     });
   });
 });

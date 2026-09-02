@@ -88,7 +88,7 @@ describe('WorkspaceChangesBar', () => {
 
   const repository = { repositoryPath: '/repo', repositoryRelativePath: 'bfb-ms-bss-customer-subscription', worktrees: [mainWorktree, isolatedWorktree] };
 
-  it('shows the active branch/workspace label and an isolation badge on the inline bar', async () => {
+  it('shows the active branch/workspace label on the inline bar', async () => {
     await act(async () =>
       root.render(
         <WorkspaceChangesBar
@@ -103,7 +103,6 @@ describe('WorkspaceChangesBar', () => {
     );
     const segment = container.querySelector<HTMLButtonElement>(branchSegment);
     expect(segment?.textContent).toContain('Refatorar checkout');
-    expect(container.textContent).toContain('isolado');
   });
 
   it('hides the repository segment for a single-repository project', async () => {

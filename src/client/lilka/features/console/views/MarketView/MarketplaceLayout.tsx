@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ProjectPickerDialog } from '@/client/lilka/components/molecules/ProjectPickerDialog';
@@ -23,7 +22,7 @@ import type { ListingSummary, MarketFilterId, MarketItem, MarketSortId } from '.
 
 // --- Category definitions for Column 1 ---
 
-type MarketCategory = 'discover' | 'agent' | 'agency' | 'skill' | 'tool' | 'toolPack' | 'theme' | 'iconTheme' | 'installed' | 'published' | 'cloud';
+type MarketCategory = 'discover' | 'agent' | 'agency' | 'skill' | 'tool' | 'toolPack' | 'theme' | 'iconTheme' | 'installed';
 
 type PaidListingRow = {
   id: string;
@@ -48,8 +47,6 @@ const MARKET_CATEGORIES: ContextNavItem[] = [
   { id: 'theme', label: 'Temas', icon: 'Settings' },
   { id: 'iconTheme', label: 'Ícones', icon: 'Image' },
   { id: 'installed', label: 'Instalados', icon: 'Check' },
-  { id: 'published', label: 'Publicados', icon: 'Globe' },
-  { id: 'cloud', label: 'Cloud', icon: 'Globe' },
 ];
 
 // --- Sort options ---
@@ -67,7 +64,7 @@ function collectMarketplaceIds(records: Array<{ marketplaceId?: unknown }> | und
 }
 
 function categoryToFilter(category: MarketCategory): MarketFilterId {
-  if (category === 'discover' || category === 'installed' || category === 'published' || category === 'cloud') return 'all';
+  if (category === 'discover' || category === 'installed') return 'all';
   return category;
 }
 
@@ -99,7 +96,6 @@ function kindIcon(kind: MarketItem['type']): string {
 // --- Main layout component ---
 
 export function MarketplaceLayout() {
-  const navigate = useNavigate();
   const { getAccessToken } = useAuth();
   const [category, setCategory] = useState<MarketCategory>('discover');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -315,7 +311,6 @@ export function MarketplaceLayout() {
 
     // Apply category-specific secondary filtering
     if (category === 'installed') return allItems.filter((i) => i.installed || i.active);
-    if (category === 'published') return allItems.filter((i) => i.sellerId !== null);
     return allItems;
   }, [catalogQuery.data, category, filter, localInstallState, paidItems, sort]);
 
@@ -340,8 +335,6 @@ export function MarketplaceLayout() {
       theme: allItems.filter((i) => i.type === 'theme').length,
       iconTheme: allItems.filter((i) => i.type === 'iconTheme').length,
       installed: allItems.filter((i) => i.installed || i.active).length,
-      published: allItems.filter((i) => i.sellerId !== null).length,
-      cloud: 0,
     } as Record<MarketCategory, number>;
   }, [catalogQuery.data, localInstallState, paidItems]);
 
@@ -478,10 +471,6 @@ export function MarketplaceLayout() {
         items={categoriesWithCounts}
         activeId={category}
         onSelect={(id) => {
-          if (id === 'cloud') {
-            navigate('/cloud');
-            return;
-          }
           setCategory(id as MarketCategory);
           setSelectedId(null);
         }}

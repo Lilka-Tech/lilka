@@ -249,19 +249,12 @@ export function ChatComposer({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [voiceState, setVoiceState] = useState<'idle' | 'requesting' | 'recording' | 'processing' | 'error'>('idle');
-  const [voiceSeconds, setVoiceSeconds] = useState(0);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [voiceModel, setVoiceModel] = useState<string | null>(null);
   const voiceRecorderRef = useRef<MediaRecorder | null>(null);
   const voiceStreamRef = useRef<MediaStream | null>(null);
   const voiceChunksRef = useRef<Blob[]>([]);
   const retryBlobRef = useRef<Blob | null>(null);
-
-  useEffect(() => {
-    if (voiceState !== 'recording') return;
-    const timer = window.setInterval(() => setVoiceSeconds((value) => value + 1), 1000);
-    return () => window.clearInterval(timer);
-  }, [voiceState]);
 
   useEffect(
     () => () =>
@@ -325,7 +318,6 @@ export function ChatComposer({
     setVoiceState('requesting');
     setVoiceError(null);
     setVoiceModel(null);
-    setVoiceSeconds(0);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const preferred = ['audio/webm;codecs=opus', 'audio/webm'].find((mime) => MediaRecorder.isTypeSupported(mime));
@@ -608,9 +600,6 @@ export function ChatComposer({
                 >
                   <Icon name="Stop" size="sm" />
                 </Button>
-                <span role="status" style={{ fontSize: 11, color: 'var(--lk-err)' }}>
-                  Gravando {Math.floor(voiceSeconds / 60)}:{String(voiceSeconds % 60).padStart(2, '0')}
-                </span>
               </>
             ) : (
               <Button

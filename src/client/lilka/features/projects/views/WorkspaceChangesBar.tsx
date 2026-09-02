@@ -379,22 +379,20 @@ const dividerStyle: CSSProperties = {
   userSelect: 'none',
 };
 
-const isolationBadgeStyle: CSSProperties = {
+const terminalButtonStyle: CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
-  gap: 4,
-  height: 18,
-  padding: '0 7px',
-  marginLeft: 'auto',
-  borderRadius: 999,
-  fontSize: 10,
-  fontWeight: 650,
-  letterSpacing: 0.2,
-  whiteSpace: 'nowrap',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  maxWidth: 180,
-  border: '1px solid transparent',
+  justifyContent: 'center',
+  width: 24,
+  height: 22,
+  marginLeft: 2,
+  padding: 0,
+  border: 'none',
+  borderRadius: 5,
+  background: 'transparent',
+  color: 'var(--lk-fg-3)',
+  cursor: 'pointer',
+  flexShrink: 0,
 };
 
 /** Inline segment button that opens a popover; mirrors Zed's status-line entries. */
@@ -499,6 +497,7 @@ export interface WorkspaceChangesBarProps {
   onCopyPath?: (worktree: WorktreeDescriptor) => void;
   onOpenInCowork?: (worktree: WorktreeDescriptor) => void;
   onCleanupOrphan?: (worktree: WorktreeDescriptor) => void;
+  onOpenTerminal?: () => void;
 }
 
 export function WorkspaceChangesBar({
@@ -513,6 +512,7 @@ export function WorkspaceChangesBar({
   onCopyPath,
   onOpenInCowork,
   onCleanupOrphan,
+  onOpenTerminal,
 }: WorkspaceChangesBarProps) {
   if (!activeRepository) return null;
 
@@ -605,19 +605,16 @@ export function WorkspaceChangesBar({
         ) : null}
       </InlinePopover>
 
-      {activeMember ? (
-        <span
-          style={{
-            ...isolationBadgeStyle,
-            background: activeIsMain ? 'color-mix(in oklab, var(--lk-fg) 8%, transparent)' : 'var(--lk-info-soft)',
-            color: activeIsMain ? 'var(--lk-fg-3)' : 'var(--lk-info)',
-            borderColor: activeIsMain ? 'transparent' : 'color-mix(in oklab, var(--lk-info) 40%, transparent)',
-          }}
-          title={activeIsMain ? 'Worktree principal do repositório' : `Workspace isolado${activeIsOrphan ? ' (órfão)' : ''}`}
+      {onOpenTerminal ? (
+        <button
+          type="button"
+          aria-label="Novo terminal"
+          title="Novo terminal"
+          onClick={onOpenTerminal}
+          style={terminalButtonStyle}
         >
-          <Icon name={activeIsMain ? 'Git' : 'Split'} size="sm" style={{ width: 11, height: 11 }} />
-          {activeIsMain ? 'principal' : activeIsOrphan ? 'isolado · órfã' : 'isolado'}
-        </span>
+          <Icon name="Terminal" size="sm" />
+        </button>
       ) : null}
     </div>
   );

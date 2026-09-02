@@ -369,6 +369,7 @@ export function WorkspaceChangesView({ projectId }: { projectId: string }) {
   const cleanupOrphan = trpc.worktreeRouter.cleanupOrphan.useMutation({
     onSuccess: async () => utils.worktreeRouter.listProjectWorktrees.invalidate({ projectId }),
   });
+  const openReviewTerminalRef = useRef<(() => void) | null>(null);
 
   return (
     <aside
@@ -399,6 +400,9 @@ export function WorkspaceChangesView({ projectId }: { projectId: string }) {
               isLoading={isActive && (worktrees.isLoading || changes.isLoading)}
               error={isActive ? ((worktrees.error ?? changes.error) as Error | null) : null}
               onRefreshChanges={() => void changes.refetch()}
+              onRegisterOpenTerminal={(handler) => {
+                if (isActive) openReviewTerminalRef.current = handler;
+              }}
               onSendLineComment={(comment) => {
                 window.dispatchEvent(new CustomEvent('lilka:broker:add-review-to-chat', { detail: comment }));
               }}
@@ -437,6 +441,7 @@ export function WorkspaceChangesView({ projectId }: { projectId: string }) {
         }}
         onOpenInCowork={() => reviewSelection && setCoworkWorkspace.mutate({ projectId, selection: reviewSelection })}
         onCleanupOrphan={(worktree) => cleanupOrphan.mutate({ projectId, repositoryPath: worktree.repositoryPath, worktreePath: worktree.worktreePath })}
+        onOpenTerminal={() => openReviewTerminalRef.current?.()}
       />
     </aside>
   );
