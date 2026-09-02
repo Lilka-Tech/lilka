@@ -96,7 +96,7 @@ import { ProjectRtkPreferenceSeed } from './outbound/seed/project-rtk-preference
     McpsModule,
     ModelsModule,
     ProvidersModule,
-    PluginsModule,
+    forwardRef(() => PluginsModule),
     SkillsModule,
     StepsModule,
     forwardRef(() => MemoriesModule),

@@ -22,12 +22,9 @@ describe('GenerateConversationStreamUseCase', () => {
     const useCase = Object.create(GenerateConversationStreamUseCase.prototype) as any;
 
     expect(useCase.isRetryableError(new Error('The socket connection was closed unexpectedly.'), 'model')).toBe(true);
-    expect(
-      useCase.isRetryableError(
-        new Error('server_error: Error from provider (Console): Upstream request failed: Endpoint is unavailable.'),
-        'model',
-      ),
-    ).toBe(true);
+    expect(useCase.isRetryableError(new Error('server_error: Error from provider (Console): Upstream request failed: Endpoint is unavailable.'), 'model')).toBe(
+      true,
+    );
     expect(useCase.isRetryableError(new Error('unclassified provider failure'), 'model')).toBe(true);
   });
 

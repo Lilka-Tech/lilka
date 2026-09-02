@@ -41,4 +41,40 @@ describe('AgencyGraphTopologyService', () => {
     expect(() => service.assertEntryReference({ id: 'agency', name: 'Agency', steps }, 'child')).toThrow(/executable, nonterminal root/);
     expect(() => service.assertEntryReference({ id: 'agency', name: 'Agency', steps }, 'final')).toThrow(/executable, nonterminal root/);
   });
+
+  it('requires exactly one parent-owned continuation for sub-agencies and parallel containers', () => {
+    const final = { id: 'final', name: 'Finalizado', stepKind: 'final', allowedNextStepIds: [] };
+    expect(() =>
+      service.validate({
+        id: 'agency',
+        name: 'Agency',
+        entryStepId: 'sub',
+        steps: [{ id: 'sub', name: 'Sub', subAgencyId: 'child', allowedNextStepIds: [] }, final],
+      }),
+    ).toThrow(/exactly one next step/);
+    expect(() =>
+      service.validate({
+        id: 'agency',
+        name: 'Agency',
+        entryStepId: 'parallel',
+        steps: [
+          {
+            id: 'parallel',
+            name: 'Parallel',
+            allowedNextStepIds: ['final'],
+            parallelChildren: [{ id: 'branch', name: 'Branch', parentId: 'parallel', agentId: 'agent', allowedNextStepIds: ['final'] }],
+          },
+          final,
+        ],
+      }),
+    ).toThrow(/cannot own workflow routes/);
+    expect(
+      service.validate({
+        id: 'agency',
+        name: 'Agency',
+        entryStepId: 'sub',
+        steps: [{ id: 'sub', name: 'Sub', subAgencyId: 'child', allowedNextStepIds: ['final'] }, final],
+      }).entryStep?.id,
+    ).toBe('sub');
+  });
 });

@@ -3,6 +3,8 @@ import type { AgentMsgPart } from '@/client/lilka/components/molecules/AgentMsg/
 import {
   eventLabel,
   mergeNarrativeParts,
+  mergeTraceDetails,
+  resolveEventSnapshot,
   resolveTimelineRecord,
   toolEventCorrelationKey,
 } from '@/client/lilka/features/task-workflow/components/TaskExecutionHistory/TaskActivityTimeline';
@@ -42,6 +44,42 @@ describe('TaskActivityTimeline', () => {
         payload: { toolName: 'run_shell' },
       }),
     ).toBe('sQwAqSqbfhjLj384FuxnZ99tiybOQs8e');
+  });
+
+  test('correlates a prepared model request with the complete context snapshot', () => {
+    const event = {
+      id: 'prepared-event',
+      sequence: 4,
+      type: 'model.request.prepared',
+      modelCallId: 'model-call-1',
+      occurredAt: '2026-09-01T21:39:28.139Z',
+    };
+    const snapshot = {
+      id: 'snapshot-1',
+      modelCallId: 'model-call-1',
+      requestPreparedEventId: 'prepared-event',
+      transportCaptureLevel: 'logical_only' as const,
+      context: { systemPrompt: 'instruções', messages: [{ role: 'user', content: 'teste' }] },
+      createdAt: '2026-09-01T21:39:28.138Z',
+    };
+
+    expect(resolveEventSnapshot(event, [snapshot])).toEqual(snapshot);
+  });
+
+  test('merges every journal from the task in chronological order', () => {
+    const result = mergeTraceDetails([
+      {
+        events: [{ id: 'new', sequence: 1, type: 'task.started', occurredAt: '2026-09-01T21:39:28.088Z' }],
+        snapshots: [],
+      },
+      {
+        events: [{ id: 'old', sequence: 6, type: 'execution.abandoned', occurredAt: '2026-09-01T21:39:28.079Z' }],
+        snapshots: [{ id: 'old-snapshot', context: {}, createdAt: '2026-09-01T21:38:23.450Z' }],
+      },
+    ]);
+
+    expect(result.events.map((event) => event.id)).toEqual(['old', 'new']);
+    expect(result.snapshots.map((snapshot) => snapshot.id)).toEqual(['old-snapshot']);
   });
 
   test('assigns legacy model requests to the matching attempt time window', () => {

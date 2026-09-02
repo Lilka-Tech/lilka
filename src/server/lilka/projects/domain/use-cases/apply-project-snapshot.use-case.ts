@@ -523,11 +523,27 @@ export class ApplyProjectSnapshotUseCase {
         this.comments.create({
           ...(existing ?? {}),
           taskId,
+          stepId: item.stepRef ? this.requiredMapping(ids, item.stepRef, 'comment step') : null,
+          attempt: item.attempt ?? null,
           type: item.type as never,
           authorType: item.authorType as never,
           authorName: item.authorName ?? null,
           body: item.body,
           evidence: item.evidence as never,
+          executionScope: item.executionScope
+            ? {
+                agencyId: item.executionScope.agencyRef ? this.requiredMapping(ids, item.executionScope.agencyRef, 'comment scope agency') : null,
+                stepVisitId: item.executionScope.stepVisitId,
+                invocationPath: item.executionScope.invocationPath.map((scope) => ({
+                  agencyId: this.requiredMapping(ids, scope.agencyRef, 'comment invocation agency'),
+                  agencyName: scope.agencyName,
+                  wrapperStepId: this.requiredMapping(ids, scope.wrapperStepRef, 'comment invocation wrapper'),
+                  wrapperStepName: scope.wrapperStepName,
+                  wrapperVisitId: scope.wrapperVisitId,
+                  wrapperAttempt: scope.wrapperAttempt,
+                })),
+              }
+            : null,
         }),
       );
       await this.refs.registerMapping({ projectId, entityType: 'tool', harnessRef: item.ref, localId: saved.id, remoteRef: item.ref });
@@ -710,6 +726,8 @@ export class ApplyProjectSnapshotUseCase {
     const models = new Set(snapshot.harness.models.map((item) => item.ref));
     const tasks = new Set(snapshot.tasks.items.map((item) => item.ref));
     const tools = new Set(snapshot.harness.tools.map((item) => (item.delivery === 'embedded' ? item.artifact.ref : item.ref)));
+    const allSteps = new Set(snapshot.harness.agencies.flatMap((agency) => agency.steps.map((step) => step.ref)));
+    this.assertAcyclicSubAgencies(snapshot);
     for (const ref of snapshot.meta.linkedAgentRefs) {
       if (!agents.has(ref)) throw new NotFoundException(`Snapshot linked agent ref is missing: ${ref}`);
     }
@@ -729,6 +747,7 @@ export class ApplyProjectSnapshotUseCase {
     }
     for (const agency of snapshot.harness.agencies) {
       const steps = new Set(agency.steps.map((step) => step.ref));
+      const parallelParents = new Set(agency.steps.flatMap((step) => (step.parentRef ? [step.parentRef] : [])));
       if (agency.entryStepRef && !steps.has(agency.entryStepRef)) throw new NotFoundException(`Snapshot agency entry ref is missing: ${agency.entryStepRef}`);
       for (const step of agency.steps) {
         if (step.agentRef && !agents.has(step.agentRef)) throw new NotFoundException(`Snapshot step agent ref is missing: ${step.agentRef}`);
@@ -737,9 +756,14 @@ export class ApplyProjectSnapshotUseCase {
         for (const nextRef of step.allowedNextStepRefs) {
           if (!steps.has(nextRef)) throw new NotFoundException(`Snapshot step route ref is missing: ${nextRef}`);
         }
+        if (step.parentRef && step.allowedNextStepRefs.length > 0) {
+          throw new NotFoundException(`Snapshot parallel branch cannot own routes: ${step.ref}`);
+        }
+        if (!step.parentRef && (step.subAgencyRef || parallelParents.has(step.ref)) && step.allowedNextStepRefs.length !== 1) {
+          throw new NotFoundException(`Snapshot aggregator step must have exactly one route: ${step.ref}`);
+        }
       }
     }
-    this.assertAcyclicSubAgencies(snapshot);
     for (const conversation of snapshot.conversations.items) {
       if (conversation.targetRef && !agents.has(conversation.targetRef) && !agencies.has(conversation.targetRef))
         throw new NotFoundException(`Snapshot conversation target ref is missing: ${conversation.targetRef}`);
@@ -754,6 +778,13 @@ export class ApplyProjectSnapshotUseCase {
     }
     for (const comment of snapshot.tasks.comments) {
       if (!tasks.has(comment.taskRef)) throw new NotFoundException(`Snapshot comment task ref is missing: ${comment.taskRef}`);
+      if (comment.stepRef && !allSteps.has(comment.stepRef)) throw new NotFoundException(`Snapshot comment step ref is missing: ${comment.stepRef}`);
+      if (comment.executionScope?.agencyRef && !agencies.has(comment.executionScope.agencyRef))
+        throw new NotFoundException(`Snapshot comment scope agency ref is missing: ${comment.executionScope.agencyRef}`);
+      for (const scope of comment.executionScope?.invocationPath ?? []) {
+        if (!agencies.has(scope.agencyRef)) throw new NotFoundException(`Snapshot comment invocation agency ref is missing: ${scope.agencyRef}`);
+        if (!allSteps.has(scope.wrapperStepRef)) throw new NotFoundException(`Snapshot comment invocation wrapper ref is missing: ${scope.wrapperStepRef}`);
+      }
     }
     for (const trigger of snapshot.triggers) {
       if (trigger.agencyRef && !agencies.has(trigger.agencyRef)) throw new NotFoundException(`Snapshot trigger agency ref is missing: ${trigger.agencyRef}`);

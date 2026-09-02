@@ -4,6 +4,8 @@ import { trpc } from '@/client/lilka/service';
 
 export function PluginsView() {
   const [sourcePath, setSourcePath] = useState('');
+  const [gitRepo, setGitRepo] = useState('');
+  const [selectedMarketplacePlugin, setSelectedMarketplacePlugin] = useState('');
   const [format, setFormat] = useState<'codex' | 'claude' | ''>('');
   const [scope, setScope] = useState<'personal' | 'project'>('personal');
   const [projectId, setProjectId] = useState('');
@@ -18,9 +20,16 @@ export function PluginsView() {
   const utils = trpc.useUtils();
   const refresh = async () => utils.pluginRouter.listPlugins.invalidate();
   const inspect = trpc.pluginRouter.inspectPlugin.useMutation();
+  const inspectGit = trpc.pluginRouter.inspectPluginFromGit.useMutation();
   const importPlugin = trpc.pluginRouter.importPlugin.useMutation({
     onSuccess: async () => {
       inspect.reset();
+      await refresh();
+    },
+  });
+  const importGitPlugin = trpc.pluginRouter.importPluginFromGit.useMutation({
+    onSuccess: async () => {
+      inspectGit.reset();
       await refresh();
     },
   });
@@ -34,27 +43,69 @@ export function PluginsView() {
   const setSecret = trpc.pluginRouter.setPluginSecret.useMutation({ onSuccess: refresh });
   const deleteSecret = trpc.pluginRouter.deletePluginSecret.useMutation({ onSuccess: refresh });
   const remove = trpc.pluginRouter.removePlugin.useMutation({ onSuccess: refresh });
+  const activeInspection = inspectGit.data ?? inspect.data;
+  const gitInspection = inspectGit.data;
   const chooseSource = async () => {
     const selected = await window.electronAPI?.selectPluginSource?.();
     if (selected) {
       setSourcePath(selected);
       inspect.reset();
+      inspectGit.reset();
     }
   };
-  const inspectSource = () => sourcePath.trim() && inspect.mutate({ sourcePath: sourcePath.trim(), format: format || undefined });
-  const install = () =>
+  const inspectSource = () => {
+    inspectGit.reset();
+    if (gitRepo.trim()) {
+      inspectGit.mutate({
+        repo: gitRepo.trim(),
+        format: format || undefined,
+        pluginName: selectedMarketplacePlugin || undefined,
+      });
+      return;
+    }
+    if (sourcePath.trim()) inspect.mutate({ sourcePath: sourcePath.trim(), format: format || undefined });
+  };
+  const install = () => {
+    if (gitRepo.trim()) {
+      importGitPlugin.mutate({
+        repo: gitRepo.trim(),
+        format: format || undefined,
+        pluginName: selectedMarketplacePlugin || undefined,
+        scope,
+        projectId: scope === 'project' ? projectId : undefined,
+      });
+      return;
+    }
     importPlugin.mutate({ sourcePath: sourcePath.trim(), format: format || undefined, scope, projectId: scope === 'project' ? projectId : undefined });
+  };
 
   return (
     <ContentShell
       breadcrumbs={['Console', 'Plugins']}
       title="Plugins"
-      description="Importe pacotes nativos do Codex e Claude. Nada executa antes da revisão de confiança."
+      description="Importe pacotes nativos do Codex e Claude por pasta, zip ou repositório GitHub."
       icon="Box"
     >
       <section style={{ display: 'grid', gap: 16, maxWidth: 1040 }}>
         <article style={panelStyle}>
           <strong>Importar plugin</strong>
+          <div style={{ display: 'grid', gap: 8 }}>
+            <label htmlFor="plugin-git-repo" style={labelStyle}>
+              Repositório GitHub
+            </label>
+            <input
+              id="plugin-git-repo"
+              aria-label="Git repository"
+              value={gitRepo}
+              onChange={(event) => {
+                setGitRepo(event.target.value);
+                inspectGit.reset();
+                inspect.reset();
+              }}
+              placeholder="owner/repo ou owner/repo@tag"
+              style={{ width: '100%' }}
+            />
+          </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <input
               aria-label="Plugin path"
@@ -62,8 +113,9 @@ export function PluginsView() {
               onChange={(event) => {
                 setSourcePath(event.target.value);
                 inspect.reset();
+                inspectGit.reset();
               }}
-              placeholder="Pasta ou arquivo .zip"
+              placeholder="Pasta local ou arquivo .zip"
               style={{ flex: '1 1 420px' }}
             />
             <button type="button" onClick={chooseSource} disabled={!window.electronAPI?.selectPluginSource}>
@@ -75,35 +127,62 @@ export function PluginsView() {
               onChange={(event) => {
                 setFormat(event.target.value as typeof format);
                 inspect.reset();
+                inspectGit.reset();
               }}
             >
               <option value="">Detectar formato</option>
               <option value="codex">Codex</option>
               <option value="claude">Claude</option>
             </select>
-            <button type="button" onClick={inspectSource} disabled={!sourcePath.trim() || inspect.isPending}>
+            <button type="button" onClick={inspectSource} disabled={(!sourcePath.trim() && !gitRepo.trim()) || inspect.isPending || inspectGit.isPending}>
               Inspecionar
             </button>
           </div>
-          {inspect.error ? <p role="alert">{inspect.error.message}</p> : null}
-          {inspect.data ? (
+          {inspect.error || inspectGit.error ? <p role="alert">{(inspect.error ?? inspectGit.error)?.message}</p> : null}
+          {activeInspection ? (
             <div style={{ display: 'grid', gap: 8 }}>
               <div>
-                <strong>{inspect.data.name}</strong> · {inspect.data.format} · {inspect.data.version} · {inspect.data.license ?? 'sem licença declarada'}
+                <strong>{activeInspection.name}</strong> · {activeInspection.format} · {activeInspection.version} ·{' '}
+                {activeInspection.license ?? 'sem licença declarada'}
+                {'repository' in (gitInspection ?? {}) && gitInspection ? (
+                  <div style={mutedStyle}>
+                    {gitInspection.repository}@{gitInspection.resolvedRef}
+                  </div>
+                ) : null}
               </div>
+              {gitInspection?.marketplace ? (
+                <div style={{ display: 'grid', gap: 6 }}>
+                  <span>Marketplace detectado — escolha o plugin:</span>
+                  <select
+                    aria-label="Marketplace plugin"
+                    value={selectedMarketplacePlugin}
+                    onChange={(event) => {
+                      setSelectedMarketplacePlugin(event.target.value);
+                      inspectGit.reset();
+                    }}
+                  >
+                    <option value="">Selecione…</option>
+                    {gitInspection.marketplace.plugins.map((plugin) => (
+                      <option key={plugin.name} value={plugin.name}>
+                        {plugin.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
               <div>
-                {inspect.data.components.map((component) => (
+                {activeInspection.components.map((component) => (
                   <div key={component.ref}>
                     <code>{component.namespace}</code> · {component.kind} · {component.compatibility}
                   </div>
                 ))}
               </div>
-              {inspect.data.diagnostics.map((diagnostic, index) => (
-                <div key={`${diagnostic.code}-${index}`} role={diagnostic.severity === 'error' ? 'alert' : undefined}>
+              {activeInspection.diagnostics.map((diagnostic) => (
+                <div key={`${diagnostic.code}-${diagnostic.message}`} role={diagnostic.severity === 'error' ? 'alert' : undefined}>
                   {diagnostic.severity}: {diagnostic.message}
                 </div>
               ))}
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <select value={scope} onChange={(event) => setScope(event.target.value as typeof scope)}>
                   <option value="personal">Pessoal</option>
                   <option value="project">Projeto</option>
@@ -121,7 +200,13 @@ export function PluginsView() {
                 <button
                   type="button"
                   onClick={install}
-                  disabled={importPlugin.isPending || inspect.data.diagnostics.some((item) => item.severity === 'error') || (scope === 'project' && !projectId)}
+                  disabled={
+                    importPlugin.isPending ||
+                    importGitPlugin.isPending ||
+                    activeInspection.diagnostics.some((item) => item.severity === 'error') ||
+                    (scope === 'project' && !projectId) ||
+                    (Boolean('marketplace' in activeInspection && activeInspection.marketplace) && !selectedMarketplacePlugin)
+                  }
                 >
                   Importar para revisão
                 </button>
@@ -218,8 +303,8 @@ export function PluginsView() {
                 ))}
               </div>
             ) : null}
-            {plugin.diagnostics.map((diagnostic, index) => (
-              <p key={`${diagnostic.code}-${index}`} role={diagnostic.severity === 'error' ? 'alert' : undefined}>
+            {plugin.diagnostics.map((diagnostic) => (
+              <p key={`${diagnostic.code}-${diagnostic.message}`} role={diagnostic.severity === 'error' ? 'alert' : undefined}>
                 {diagnostic.severity}: {diagnostic.message}
               </p>
             ))}
@@ -232,3 +317,4 @@ export function PluginsView() {
 
 const panelStyle = { border: '1px solid var(--lk-border)', borderRadius: 8, padding: 14, display: 'grid', gap: 12 } as const;
 const mutedStyle = { color: 'var(--lk-fg-2)', fontSize: 12 } as const;
+const labelStyle = { fontSize: 12, color: 'var(--lk-fg-2)' } as const;

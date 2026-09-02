@@ -39,6 +39,14 @@ export class GetOrCreateDefaultUserSettingsUseCase {
         existing.contextWindowCapTokens = null;
         needsSave = true;
       }
+      if (!existing.transcriptionWhisperModel) {
+        existing.transcriptionWhisperModel = 'base';
+        needsSave = true;
+      }
+      if (existing.transcriptionLanguage === undefined) {
+        existing.transcriptionLanguage = null;
+        needsSave = true;
+      }
       if (needsSave) {
         await this.userSettingsRepository.saveSettings(existing);
       }

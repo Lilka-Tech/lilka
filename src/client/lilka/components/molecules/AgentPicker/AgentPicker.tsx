@@ -1,5 +1,6 @@
 import { type CSSProperties, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { isAcpAgent } from '@/client/lilka/features/agents/agentPresentation';
 import { Icon } from '../../atoms/Icon';
 import { buildEntry, type PickerEntry } from '../AgentAgencyPicker/AgentAgencyPicker.helpers';
 import { EntityIdentityBadge } from '../EntityIdentityBadge';
@@ -10,6 +11,10 @@ export type AgentPickerItem = {
   name: string;
   description?: string | null;
   emoji?: string | null;
+  type?: string;
+  acpCommand?: string | null;
+  acpProvider?: { id: string } | null;
+  executionSequence?: Array<{ type: string }> | null;
 };
 
 export interface AgentPickerProps {
@@ -30,7 +35,9 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
   const [floatingStyle, setFloatingStyle] = useState<CSSProperties | null>(null);
 
   const entries = useMemo<PickerEntry[]>(() => {
-    return agents.map((agent) => buildEntry({ id: agent.id, name: agent.name, role: agent.description || 'Agente', kind: 'agent', emoji: agent.emoji }));
+    return agents.map((agent) =>
+      buildEntry({ id: agent.id, name: agent.name, role: isAcpAgent(agent) ? `ACP · ${agent.description || 'Agente externo'}` : agent.description || 'Agente', kind: 'agent', emoji: agent.emoji }),
+    );
   }, [agents]);
 
   const filtered = useMemo(() => {
@@ -41,7 +48,7 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
 
   const selected = useMemo(() => entries.find((entry) => entry.id === value) ?? null, [entries, value]);
 
-  const triggerHeight = compact ? 36 : 40;
+  const triggerHeight = compact ? 22 : 40;
 
   const updateFloatingStyle = useCallback(() => {
     const trigger = triggerRef.current;
@@ -80,6 +87,47 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
     };
   }, [open, updateFloatingStyle]);
 
+  if (compact) {
+    return (
+      <div style={{ position: 'relative', minWidth: 0, display: 'flex', alignItems: 'center' }}>
+        <select
+          value={value ?? ''}
+          onChange={(event) => onChange(event.target.value)}
+          disabled={disabled || agents.length === 0}
+          aria-label={selected ? `Agente: ${selected.name}` : 'Selecionar agente'}
+          style={{
+            ...inputStyle,
+            width: 'auto',
+            minWidth: 112,
+            maxWidth: 180,
+            minHeight: 28,
+            height: 28,
+            appearance: 'none',
+            padding: '0 24px 0 8px',
+            border: '1px solid var(--lk-border)',
+            borderRadius: 6,
+            background: 'transparent',
+            fontSize: 11.5,
+            fontWeight: 550,
+            cursor: 'pointer',
+            textOverflow: 'ellipsis',
+          }}
+        >
+          {agents.map((agent) => (
+            <option key={agent.id} value={agent.id}>
+              {agent.name}{isAcpAgent(agent) ? ' · ACP' : ''}
+            </option>
+          ))}
+        </select>
+        <Icon
+          name="Chev"
+          size="sm"
+          style={{ position: 'absolute', right: 7, width: 10, height: 10, color: 'var(--lk-fg-3)', opacity: 0.6, pointerEvents: 'none' }}
+        />
+      </div>
+    );
+  }
+
   return (
     <div style={{ position: 'relative', minWidth: 0 }}>
       <button
@@ -90,14 +138,15 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
         disabled={disabled || agents.length === 0}
         style={{
           height: triggerHeight,
-          minWidth: compact ? 140 : 180,
+          minHeight: compact ? 22 : undefined,
+          minWidth: compact ? 0 : 180,
           maxWidth: 220,
-          padding: '0 8px',
-          gap: 6,
+          padding: compact ? '0 6px' : '0 8px',
+          gap: compact ? 4 : 6,
           justifyContent: 'flex-start',
-          borderRadius: 8,
-          background: 'var(--lk-bg-2)',
-          border: '1px solid var(--lk-border)',
+          borderRadius: compact ? 5 : 8,
+          background: compact ? 'transparent' : 'var(--lk-bg-2)',
+          border: compact ? 'none' : '1px solid var(--lk-border)',
         }}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -105,15 +154,35 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
       >
         {selected ? (
           <>
-            <EntityIdentityBadge kind="agent" name={selected.name} emoji={selected.emoji} size="sm" style={{ width: 22, height: 22, fontSize: 10 }} />
-            <span style={{ fontWeight: 600, fontSize: 12, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {!compact && <EntityIdentityBadge kind="agent" name={selected.name} emoji={selected.emoji} size="sm" />}
+            <span
+              style={{
+                fontWeight: compact ? 550 : 600,
+                fontSize: compact ? 11.5 : 12,
+                minWidth: 0,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
               {selected.name}
             </span>
           </>
         ) : (
           <span style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Agente</span>
         )}
-        <Icon name="Chev" size="sm" style={{ color: 'var(--lk-fg-3)', marginLeft: 'auto', flexShrink: 0 }} />
+        <Icon
+          name="Chev"
+          size="sm"
+          style={{
+            color: 'var(--lk-fg-3)',
+            marginLeft: compact ? 0 : 'auto',
+            width: compact ? 10 : undefined,
+            height: compact ? 10 : undefined,
+            flexShrink: 0,
+            opacity: 0.6,
+          }}
+        />
       </button>
 
       {open &&

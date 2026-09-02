@@ -37,11 +37,10 @@ export class QueryModelsUseCase {
     const now = Date.now();
 
     for (const connection of connections) {
-      if (connection.status !== 'connected') continue;
-
       const providerKey = connection.providerName.replace('-account', '');
       const config = getOAuthConfig(providerKey);
       if (!config || !isLlmSubscriptionOAuthProvider(config)) continue;
+      if (connection.status !== 'connected' && config.strategy !== 'github_copilot_cli') continue;
 
       const lastSyncAt = this.lastAccountModelSyncByProvider.get(connection.providerName) ?? 0;
       if (now - lastSyncAt < ACCOUNT_MODEL_SYNC_TTL_MS) continue;
@@ -49,8 +48,18 @@ export class QueryModelsUseCase {
       try {
         const models = await this.oauthModelDiscoveryService.discoverModels(connection);
         await this.modelsRepository.syncAccountProviderModels(connection.providerName, config.codexBaseUrl, models);
+        if (connection.status !== 'connected') await this.oauthConnectionsRepository.updateStatus(connection.id, 'connected');
         this.lastAccountModelSyncByProvider.set(connection.providerName, now);
       } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (config.strategy === 'github_copilot_cli') {
+          const status = message.includes('SUBSCRIPTION_UNAVAILABLE')
+            ? 'subscription_unavailable'
+            : message.includes('RUNTIME')
+              ? 'runtime_error'
+              : 'requires_reauth';
+          await this.oauthConnectionsRepository.updateStatus(connection.id, status);
+        }
         this.logger.warn(`Unable to sync account models for ${connection.providerName}: ${error}`);
       }
     }

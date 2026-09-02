@@ -77,6 +77,8 @@ import { McpsModule } from '@/server/lilka/mcps/mcps.module';
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { TerminalModule } from '@/server/lilka/terminal/terminal.module';
+import { PluginsModule } from '@/server/lilka/plugins/plugins.module';
+import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 
 export const modules = {
   providers: ProvidersModule,
@@ -97,4 +99,6 @@ export const modules = {
   memories: MemoriesModule,
   filesystem: FilesystemModule,
   terminal: TerminalModule,
+  plugins: PluginsModule,
+  projects: ProjectsModule,
 };

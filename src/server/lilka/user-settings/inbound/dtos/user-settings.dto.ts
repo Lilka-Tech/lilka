@@ -18,6 +18,8 @@ export const UpdateUserSettingsSchema = z.object({
   taskTitleRegenerateEvery: z.number().int().min(2).max(100).nullable().optional(),
   resumeInterruptedTasks: z.boolean().optional(),
   contextWindowCapTokens: z.number().int().positive().nullable().optional(),
+  transcriptionWhisperModel: z.enum(['tiny', 'base', 'small', 'medium', 'large', 'large-v2', 'large-v3']).optional(),
+  transcriptionLanguage: z.string().trim().min(2).max(35).nullable().optional(),
 });
 
 export const SyncActiveAccountSchema = z.object({ userId: z.uuid().nullable() });
@@ -55,6 +57,8 @@ export const UserSettingsResponseSchema = z.object({
   taskTitleRegenerateEvery: z.number().nullable(),
   resumeInterruptedTasks: z.boolean(),
   contextWindowCapTokens: z.number().int().positive().nullable(),
+  transcriptionWhisperModel: z.enum(['tiny', 'base', 'small', 'medium', 'large', 'large-v2', 'large-v3']),
+  transcriptionLanguage: z.string().nullable(),
 });
 
 export const ModelPreferenceResponseSchema = z.object({
@@ -109,6 +113,8 @@ export function toUserSettingsResponse(entity: UserSettingsEntity): UserSettings
     taskTitleRegenerateEvery: entity.taskTitleRegenerateEvery ?? null,
     resumeInterruptedTasks: entity.resumeInterruptedTasks ?? true,
     contextWindowCapTokens: entity.contextWindowCapTokens ?? null,
+    transcriptionWhisperModel: (entity.transcriptionWhisperModel || 'base') as UserSettingsResponse['transcriptionWhisperModel'],
+    transcriptionLanguage: entity.transcriptionLanguage?.trim() || null,
   };
 }
 

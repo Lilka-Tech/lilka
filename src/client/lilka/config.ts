@@ -5,10 +5,7 @@ export function resolveLocalTrpcUrl(configuredUrl?: string, protocol = typeof wi
   return protocol === 'file:' ? 'http://127.0.0.1:3000/trpc' : '/trpc';
 }
 
-export function resolveApiRestOrigin(
-  configuredUrl = API_URL,
-  location = typeof window === 'undefined' ? undefined : window.location,
-): string {
+export function resolveApiRestOrigin(configuredUrl = API_URL, location = typeof window === 'undefined' ? undefined : window.location): string {
   if (!location) return 'http://127.0.0.1:3001';
   if (location.protocol === 'file:' && configuredUrl.startsWith('/')) return 'http://127.0.0.1:3001';
   return new URL(configuredUrl, location.href).origin;

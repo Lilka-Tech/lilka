@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
+import { SkillFileSyncService } from '@/server/lilka/skills/domain/services/skill-file-sync.service';
 import { CreateSkillUseCase } from '@/server/lilka/skills/domain/use-cases/create-skill.use-case';
 import { DeleteSkillUseCase } from '@/server/lilka/skills/domain/use-cases/delete-skill.use-case';
 import { QuerySkillByIdUseCase } from '@/server/lilka/skills/domain/use-cases/query-skill-by-id.use-case';
@@ -15,6 +16,12 @@ let deleteSkill: DeleteSkillUseCase;
 let querySkills: QuerySkillsUseCase;
 let querySkillById: QuerySkillByIdUseCase;
 let querySkillByName: QuerySkillByNameUseCase;
+let fileSync: SkillFileSyncService;
+
+// Track every skill this suite creates so we can guarantee cleanup of both the
+// database row and the filesystem folder (~/.agents/skills), even if a test
+// fails before the explicit "deletes a skill" step runs.
+const createdSkillNames = new Set<string>();
 
 beforeAll(async () => {
   ({ app } = await createTestApp([modules.skills]));
@@ -24,9 +31,20 @@ beforeAll(async () => {
   querySkills = app.get(QuerySkillsUseCase);
   querySkillById = app.get(QuerySkillByIdUseCase);
   querySkillByName = app.get(QuerySkillByNameUseCase);
+  fileSync = app.get(SkillFileSyncService);
 });
 
 afterAll(async () => {
+  // CreateSkillUseCase syncs a folder to the real ~/.agents/skills directory, so
+  // dropping the in-memory DB is not enough — remove each created skill's folder
+  // (DeleteSkillUseCase only removes the DB row). Best-effort so app.close() always runs.
+  for (const name of createdSkillNames) {
+    try {
+      await fileSync.removeSkillDirectory(name);
+    } catch {
+      // Cleanup is best-effort; a missing folder is fine.
+    }
+  }
   await app.close();
 });
 
@@ -35,6 +53,7 @@ describe('Skill use-cases integration', () => {
   const skillName = `TestSkill_${randomUUID().slice(0, 8)}`;
 
   it('creates a skill', async () => {
+    createdSkillNames.add(skillName);
     const [skill, error] = await createSkill.execute({
       name: skillName,
       description: 'A test skill',

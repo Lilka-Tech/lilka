@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { WorkspaceSelectionSchema } from '@/server/lilka/worktrees/inbound/dtos/worktree.dto';
 import { DEFAULT_TERMINAL_SESSION_POLICY } from '../../domain/policies/terminal-session.policy';
 
 export const CreateTerminalInput = z.object({
@@ -6,6 +7,7 @@ export const CreateTerminalInput = z.object({
   rows: z.number().int().min(1).default(24),
   projectId: z.string().uuid(),
   initialRelativePath: z.string().trim().optional(),
+  selection: WorkspaceSelectionSchema.optional(),
 });
 
 export const TerminalWriteInput = z.object({

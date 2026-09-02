@@ -3,18 +3,19 @@ import { useCallback, useEffect, useMemo } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext';
+import { CONSOLE_CATEGORIES, type ConsoleCategoryId, consolePath } from '@/client/lilka/features/console/console-navigation';
 import { ProjectSwitcherDropdown } from '@/client/lilka/features/projects/components/ProjectSwitcherDropdown';
 import { projectWorkspacePath, resolveProjectsNavTarget, writeProjectLastTab } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from '@/client/lilka/features/projects/types';
-import { appModeFromPathSegment, appModePath, PROFILE_MENU_SURFACE_ITEMS } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
 import {
-  CONSOLE_NAV_ITEMS,
-  type ConsoleNavId,
-  consoleSectionPath,
-  parseConsoleNavFromParam,
-  readStoredConsoleNav,
-  writeStoredConsoleNav,
-} from '@/client/lilka/layouts/ConsoleSidebar';
+  type AccountTabId,
+  accountTabForSection,
+  DEFAULT_PERSONAL_SETTINGS_SECTION,
+  DEFAULT_SETTINGS_TAB_SECTION,
+  isPersonalSettingsSection,
+  personalSettingsPath,
+} from '@/client/lilka/features/settings/settings-navigation';
+import { appModeFromPathSegment, appModePath, PROFILE_MENU_SURFACE_ITEMS } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
 import { ElectronProfileMenu } from '@/client/lilka/layouts/ElectronTitlebar/ElectronProfileMenu';
 
 export { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
@@ -27,7 +28,8 @@ interface ElectronTitlebarProps {
   projectTitle?: string | null;
   projectId?: string | null;
   activeTab: ProjectWorkspaceTab;
-  consoleNav?: ConsoleNavId;
+  activeConsoleCategory: ConsoleCategoryId;
+  activeAccountTab: AccountTabId;
 }
 
 const PROJECT_TABS: Array<{ id: ProjectWorkspaceTab; label: string; icon: IconName }> = [
@@ -36,7 +38,10 @@ const PROJECT_TABS: Array<{ id: ProjectWorkspaceTab; label: string; icon: IconNa
   { id: 'harness', label: 'Harness', icon: 'FolderOpen' },
 ];
 
-const CONSOLE_TABS = CONSOLE_NAV_ITEMS;
+const ACCOUNT_TABS: Array<{ id: AccountTabId; label: string; icon: IconName; to: string }> = [
+  { id: 'perfil', label: 'Perfil', icon: 'User', to: personalSettingsPath(DEFAULT_PERSONAL_SETTINGS_SECTION) },
+  { id: 'configuracoes', label: 'Configurações', icon: 'Settings', to: personalSettingsPath(DEFAULT_SETTINGS_TAB_SECTION) },
+];
 
 const tabStyle: CSSProperties = {
   height: 28,
@@ -60,14 +65,6 @@ const activeTabStyle: CSSProperties = {
   border: '1px solid color-mix(in oklab, var(--lk-accent) 42%, transparent)',
 };
 
-const scrollableCenterNavStyle: CSSProperties = {
-  overflowX: 'auto',
-  overflowY: 'hidden',
-  scrollbarWidth: 'none',
-  maxWidth: 'min(720px, calc(100vw - 320px))',
-  flexWrap: 'nowrap',
-};
-
 function projectIdFromPath(pathname: string): string | null {
   const parts = pathname.split('/').filter(Boolean);
   return parts[0] === 'projects' && parts[1] ? parts[1] : null;
@@ -83,9 +80,31 @@ function activeTabFromPath(pathname: string): ProjectWorkspaceTab {
   return 'broker';
 }
 
-export function ElectronTitlebar({ activeMode, onNavigate, projectTitle, projectId, activeTab, consoleNav }: ElectronTitlebarProps) {
+function activeConsoleCategoryFromPath(pathname: string): ConsoleCategoryId {
+  const parts = pathname.split('/').filter(Boolean);
+  if (parts[0] !== 'console') return CONSOLE_CATEGORIES[0].id;
+  const match = CONSOLE_CATEGORIES.find((category) => category.id === parts[1]);
+  return match?.id ?? CONSOLE_CATEGORIES[0].id;
+}
+
+function activeAccountTabFromPath(pathname: string): AccountTabId {
+  const section = pathname.split('/').filter(Boolean)[1];
+  if (isPersonalSettingsSection(section)) return accountTabForSection(section);
+  return 'perfil';
+}
+
+export function ElectronTitlebar({
+  activeMode,
+  onNavigate,
+  projectTitle,
+  projectId,
+  activeTab,
+  activeConsoleCategory,
+  activeAccountTab,
+}: ElectronTitlebarProps) {
   const hasProject = Boolean(projectId);
   const isConsole = activeMode === 'console';
+  const isSettings = activeMode === 'settings';
 
   return (
     <div className="lk-electron-titlebar">
@@ -109,16 +128,30 @@ export function ElectronTitlebar({ activeMode, onNavigate, projectTitle, project
             </NavLink>
           ))}
         </nav>
-      ) : isConsole && consoleNav ? (
-        <nav className="lk-electron-titlebar__center" aria-label="Seções do Console" style={scrollableCenterNavStyle}>
-          {CONSOLE_TABS.map((tab) => (
+      ) : isConsole ? (
+        <nav className="lk-electron-titlebar__center" aria-label="Categorias do Console">
+          {CONSOLE_CATEGORIES.map((category) => (
+            <NavLink
+              key={category.id}
+              to={consolePath(category.id)}
+              title={category.label}
+              style={() => ({ ...tabStyle, ...(activeConsoleCategory === category.id ? activeTabStyle : {}) })}
+              aria-current={activeConsoleCategory === category.id ? 'page' : undefined}
+            >
+              <Icon name={category.icon} size="sm" />
+              {category.label}
+            </NavLink>
+          ))}
+        </nav>
+      ) : isSettings ? (
+        <nav className="lk-electron-titlebar__center" aria-label="Seções da conta">
+          {ACCOUNT_TABS.map((tab) => (
             <NavLink
               key={tab.id}
-              to={consoleSectionPath(tab.id)}
+              to={tab.to}
               title={tab.label}
-              style={() => ({ ...tabStyle, flexShrink: 0, ...(consoleNav === tab.id ? activeTabStyle : {}) })}
-              onClick={() => writeStoredConsoleNav(tab.id)}
-              aria-current={consoleNav === tab.id ? 'page' : undefined}
+              style={() => ({ ...tabStyle, ...(activeAccountTab === tab.id ? activeTabStyle : {}) })}
+              aria-current={activeAccountTab === tab.id ? 'page' : undefined}
             >
               <Icon name={tab.icon} size="sm" />
               {tab.label}
@@ -142,10 +175,8 @@ export function ElectronTitlebarContainer() {
   const activeMode = routeMode ?? mode;
   const activeProjectId = useMemo(() => projectIdFromPath(location.pathname), [location.pathname]);
   const activeTab = useMemo(() => activeTabFromPath(location.pathname), [location.pathname]);
-  const consoleNav = useMemo(() => {
-    const params = new URLSearchParams(location.search);
-    return parseConsoleNavFromParam(params.get('nav')) ?? readStoredConsoleNav();
-  }, [location.search]);
+  const activeConsoleCategory = useMemo(() => activeConsoleCategoryFromPath(location.pathname), [location.pathname]);
+  const activeAccountTab = useMemo(() => activeAccountTabFromPath(location.pathname), [location.pathname]);
   const projectQuery = trpc.projectRouter.queryProjectById.useQuery({ id: activeProjectId ?? '' }, { enabled: Boolean(activeProjectId), staleTime: 30_000 });
 
   const goTo = useCallback(
@@ -180,7 +211,8 @@ export function ElectronTitlebarContainer() {
       projectTitle={projectQuery.data?.name ?? null}
       projectId={activeProjectId}
       activeTab={activeTab}
-      consoleNav={consoleNav}
+      activeConsoleCategory={activeConsoleCategory}
+      activeAccountTab={activeAccountTab}
     />
   );
 }

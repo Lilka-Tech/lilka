@@ -11,6 +11,7 @@ const rootStyle: CSSProperties = { flex: 1, height: '100%', display: 'flex', min
 /** Graph editor. Layout follows the routes configured between steps. */
 export function EditorTab({ agencyId }: { agencyId: string }) {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [connectionError, setConnectionError] = useState<string | null>(null);
   const utils = trpc.useUtils();
   const stepsQuery = trpc.stepRouter.queryStepsByAgency.useQuery(agencyId, { enabled: Boolean(agencyId) });
   const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery({ id: agencyId }, { enabled: Boolean(agencyId), staleTime: 30_000 });
@@ -46,15 +47,42 @@ export function EditorTab({ agencyId }: { agencyId: string }) {
   const steps = (stepsQuery.data ?? []) as StepResponse[];
   const agents = (agentsQuery.data ?? []) as AgentResponse[];
   const agencies = ((agenciesQuery.data ?? []) as AgencyResponse[]).filter((agency) => agency.id !== agencyId);
+  const parallelParentIds = new Set(steps.filter((step) => step.parentId).map((step) => step.parentId as string));
+  const invalidAggregatorStepIds = new Set(
+    steps
+      .filter((step) => !step.parentId && (Boolean(step.subAgencyId) || parallelParentIds.has(step.id)) && (step.allowedNextStepIds?.length ?? 0) !== 1)
+      .map((step) => step.id),
+  );
 
   return (
-    <div style={rootStyle}>
+    <div style={{ ...rootStyle, position: 'relative' }}>
+      {connectionError ? (
+        <div
+          role="alert"
+          style={{
+            position: 'absolute',
+            zIndex: 20,
+            top: 12,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            padding: '8px 12px',
+            borderRadius: 7,
+            border: '1px solid var(--lk-err)',
+            background: 'var(--lk-panel)',
+            color: 'var(--lk-err)',
+            fontSize: 12.5,
+          }}
+        >
+          {connectionError}
+        </div>
+      ) : null}
       <AgencyDagView
         steps={steps}
         agents={agents}
         agencies={agencies}
         activeStepId={selectedNodeId}
         entryStepId={entryStepId}
+        invalidAggregatorStepIds={invalidAggregatorStepIds}
         onStepClick={setSelectedNodeId}
         onAddStep={() =>
           createStep.mutate({
@@ -72,12 +100,19 @@ export function EditorTab({ agencyId }: { agencyId: string }) {
         onConnect={(sourceId, targetId) => {
           const source = steps.find((step) => step.id === sourceId);
           if (!source) return;
+          const aggregator = Boolean(source.subAgencyId) || parallelParentIds.has(source.id);
+          if (aggregator && (source.allowedNextStepIds?.length ?? 0) >= 1 && !source.allowedNextStepIds?.includes(targetId)) {
+            setConnectionError(`O passo "${source.name}" aceita apenas uma saída. Remova a ligação atual antes de criar outra.`);
+            return;
+          }
+          setConnectionError(null);
           // Multiple arrows are workflow-owned fan-out. The server forwards
           // the output to every connected step instead of asking an agent to
           // choose a destination.
           updateStep.mutate({ id: sourceId, allowedNextStepIds: [...new Set([...(source.allowedNextStepIds ?? []), targetId])] });
         }}
         onDisconnect={(sourceId, targetId) => {
+          setConnectionError(null);
           const source = steps.find((step) => step.id === sourceId);
           if (!source) return;
           updateStep.mutate({ id: sourceId, allowedNextStepIds: (source.allowedNextStepIds ?? []).filter((id) => id !== targetId) });

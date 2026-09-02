@@ -16,6 +16,7 @@ export class OAuthConnectionFormatter {
       userEmail: entity.userEmail ?? null,
       userName: entity.userName ?? null,
       status: entity.status,
+      credentialSource: entity.credentialSource,
       createdAt: entity.createdAt.toISOString(),
     };
   }

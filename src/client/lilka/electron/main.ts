@@ -114,9 +114,23 @@ function createWindow(): BrowserWindow {
   const devServerUrl = process.env.VITE_DEV_SERVER_URL;
 
   if (devServerUrl) {
-    win.loadURL(devServerUrl);
+    let retryCount = 0;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    const loadDevServer = (): void => {
+      if (win.isDestroyed()) return;
+      void win.loadURL(devServerUrl).catch(() => undefined);
+    };
+    win.webContents.on('did-fail-load', (_event, errorCode, _description, _url, isMainFrame) => {
+      if (!isMainFrame || errorCode === -3 || retryCount >= 20) return;
+      retryCount += 1;
+      retryTimer = setTimeout(loadDevServer, 250);
+    });
+    win.once('closed', () => {
+      if (retryTimer) clearTimeout(retryTimer);
+    });
+    loadDevServer();
   } else {
-    win.loadFile(path.join(__dirname, '../../../../dist/index.html'));
+    void win.loadFile(path.join(__dirname, '../../../../dist/index.html'));
   }
 
   if (process.env.LILKA_ELECTRON_DEVTOOLS === '1') {

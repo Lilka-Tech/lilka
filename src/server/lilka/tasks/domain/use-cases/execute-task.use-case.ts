@@ -407,7 +407,9 @@ export class ExecuteTaskUseCase {
     this.graphTopology?.validate(agency);
     const entryStepId = executionTask.startStepId ?? agency.entryStepId;
     if (!entryStepId) throw new Error(`Agency "${agency.name}" has no explicit entryStepId.`);
-    const requestedStartIndex = allRootSteps.findIndex((step) => step.id === entryStepId && !isTerminalStepKind(step.stepKind) && this.stepPrep.isExecutableStep(step));
+    const requestedStartIndex = allRootSteps.findIndex(
+      (step) => step.id === entryStepId && !isTerminalStepKind(step.stepKind) && this.stepPrep.isExecutableStep(step),
+    );
     if (requestedStartIndex < 0) throw new Error(`Agency entry step ${entryStepId} is not an executable root step.`);
 
     this.logger.info(
@@ -443,6 +445,7 @@ export class ExecuteTaskUseCase {
       attemptsByStep: this.stepPrep.initializeAttemptCounters(stepExecutions),
       persist,
       agencyStack: [agency.id],
+      invocationPath: [],
       messageService: this.messageService,
       commitTerminalOutcome:
         this.taskTerminal && executionAttemptId

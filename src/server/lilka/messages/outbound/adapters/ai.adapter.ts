@@ -20,6 +20,7 @@ import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { applyAiCallSettingsPolicy } from '@/server/shared/modules/ai/ai-call-settings-policy';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
+import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import {
   type AssistantGenerationResult,
@@ -47,6 +48,7 @@ import { MidGenerationCompactionService } from '../../domain/services/mid-genera
 import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
 import { type AiContextBudgetExceededError, AiStreamMapper, type AiStreamState, type ContextCompactionActivityEvent } from '../mappers/ai-stream.mapper';
 import { AiStreamLogRedactorService } from '../services/ai-stream-log-redactor.service';
+import { GitHubCopilotStreamAdapter } from './github-copilot-stream.adapter';
 
 interface GenerateStreamParams {
   agent: AgentEntity;
@@ -67,6 +69,8 @@ interface GenerateStreamParams {
     agencyId: string | null;
     terminalStep?: boolean;
     canExitSubagency?: boolean;
+    completionMode?: import('@/server/lilka/tasks/domain/types/task.types').AgencyCompletionMode;
+    stepVisitId?: string | null;
     finalStepId?: string | null;
     failStepId?: string | null;
     resolveStepExecutions?: () => Promise<
@@ -130,6 +134,7 @@ export class AiAdapter implements AiContract {
     private readonly logRedactor: AiStreamLogRedactorService,
     private readonly agentCapabilityResolver: AgentCapabilityResolverService,
     private readonly midGenerationCompaction: MidGenerationCompactionService,
+    private readonly githubCopilotStream: GitHubCopilotStreamAdapter,
     @Optional() private readonly moduleRef?: ModuleRef,
     @Optional() private readonly systemBehaviors?: SystemBehaviorService,
     @Optional() private readonly executionJournal?: ExecutionJournalService,
@@ -224,6 +229,8 @@ export class AiAdapter implements AiContract {
           toolChoice: params.streamControls?.toolChoice,
           activeTools: params.streamControls?.activeTools,
           onProviderRequest: params.onProviderRequest,
+          workingDirectory: params.context?.currentPath,
+          abortSignal: params.abortSignal,
         });
         this.logger.info(`[stream:start] agent="${agent.name}" model="${model.name}" tools=[${Object.keys(tools).join(', ')}]`);
 
@@ -236,9 +243,9 @@ export class AiAdapter implements AiContract {
             const snapshotProviderOptions = this.withoutProviderInstructions(providerOptions);
             await params.onContextReady({
               modelInput: {
-                ...(systemPrompt ? { systemPrompt } : {}),
+                ...(systemPrompt.trim() ? { systemPrompt: systemPrompt.trim() } : {}),
+                ...(instructionBlocks.length ? { instructionContexts: snapshotInstructionBlocks(instructionBlocks) } : {}),
                 messages: message,
-                instructionContexts: snapshotInstructionBlocks(instructionBlocks),
                 ...(snapshotTools.length ? { tools: snapshotTools } : {}),
               },
               requestMetadata: {
@@ -334,7 +341,11 @@ export class AiAdapter implements AiContract {
       }
       this.aiStreamMapper.captureChunk(chunk, state);
 
-      if (chunk.type === 'tool-call' && (SUBAGENT_TOOL_NAMES as readonly string[]).includes(chunk.toolName)) {
+      if (
+        chunk.type === 'tool-call' &&
+        model.provider?.name !== 'github-copilot-account' &&
+        (SUBAGENT_TOOL_NAMES as readonly string[]).includes(chunk.toolName)
+      ) {
         const subagentResult = yield* this.handleSubagentToolCall(chunk.toolName, chunk.input, agent, model, userSettings, abortSignal);
         this.aiStreamMapper.captureSubagentResult(state, subagentResult);
         continue;
@@ -409,8 +420,25 @@ export class AiAdapter implements AiContract {
       projectId?: string;
       modelId?: string;
       providerKind?: string | null;
+      workingDirectory?: string;
+      abortSignal?: AbortSignal;
     },
   ) {
+    if (model.provider?.name === 'github-copilot-account') {
+      return {
+        fullStream: this.githubCopilotStream.stream({
+          model: model.name,
+          messages: message,
+          systemPrompt,
+          instructionBlocks,
+          tools,
+          workingDirectory: options?.workingDirectory,
+          abortSignal: options?.abortSignal,
+          onProviderRequest: options?.onProviderRequest,
+        }),
+        text: Promise.resolve(''),
+      } as Awaited<ReturnType<AiStreamMapper['buildStreamResult']>>;
+    }
     const modelInstance = await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model));
     const buildInput = {
       settings,
@@ -500,7 +528,7 @@ export class AiAdapter implements AiContract {
         context: {
           kind: 'context-compaction-request',
           scope: 'preflight',
-          messages: [{ role: 'user', content: configuredPrompt ?? 'preflight' }, ...previousContext],
+          messages: [{ role: 'user', content: configuredPrompt ?? CODEX_COMPACTION_PROMPT }, ...previousContext],
         },
       });
     } else if (journalCall && trace) {
@@ -509,7 +537,7 @@ export class AiAdapter implements AiContract {
         context: {
           kind: 'context-compaction-request',
           scope: 'preflight',
-          messages: [{ role: 'user', content: configuredPrompt ?? 'preflight' }, ...previousContext],
+          messages: [{ role: 'user', content: configuredPrompt ?? CODEX_COMPACTION_PROMPT }, ...previousContext],
         },
       });
     }
@@ -522,11 +550,7 @@ export class AiAdapter implements AiContract {
         messages: [
           {
             role: 'user',
-            content: [
-              configuredPrompt ??
-                'Resuma o contexto anterior para que outro modelo continue a conversa sem perder decisões, fatos, trabalho realizado e pendências. Responda somente com o resumo compacto.',
-              JSON.stringify(previousContext),
-            ].join('\n\n'),
+            content: [configuredPrompt ?? CODEX_COMPACTION_PROMPT, JSON.stringify(previousContext)].join('\n\n'),
           },
         ],
         maxOutputTokens: Math.max(256, Math.min(1_200, Math.floor(error.safeInputTokens * 0.25))),
@@ -569,7 +593,7 @@ export class AiAdapter implements AiContract {
       used += bounded.length;
     }
     const omitted = Math.max(0, messages.length - completeMessages.length);
-    return [omitted > 0 ? `${omitted} mensagem(ns) anteriores omitidas por limite de contexto.` : '', ...completeMessages].filter(Boolean).join('\n\n');
+    return [omitted > 0 ? `${omitted} earlier message(s) omitted due to the context limit.` : '', ...completeMessages].filter(Boolean).join('\n\n');
   }
 
   private async buildPromptContext(

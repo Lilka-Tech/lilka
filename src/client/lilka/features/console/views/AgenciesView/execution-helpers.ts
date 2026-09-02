@@ -14,6 +14,15 @@ export type ValidationStatus = 'pending' | 'approved' | 'changes_requested';
 
 export interface StepExecutionRecord {
   visitId?: string;
+  agencyId?: string | null;
+  invocationPath?: Array<{
+    agencyId: string;
+    agencyName: string;
+    wrapperStepId: string;
+    wrapperStepName: string;
+    wrapperVisitId: string;
+    wrapperAttempt: number;
+  }>;
   stepId: string;
   stepName: string;
   parentStepId?: string | null;

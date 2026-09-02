@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it } from 'bun:test';
 import { promises as fs } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { NativePluginHookMapperService } from '@/server/lilka/plugins/domain/services/native-plugin-hook-mapper.service';
 import { NativePluginInspectorService } from '@/server/lilka/plugins/domain/services/native-plugin-inspector.service';
+
+const inspector = () => new NativePluginInspectorService(new NativePluginHookMapperService());
 
 const roots: string[] = [];
 async function fixture(files: Record<string, string>) {
@@ -26,7 +29,7 @@ describe('NativePluginInspectorService', () => {
       'skills/review/SKILL.md': '---\nname: Review\ndescription: Reviews code\n---\nInstructions',
       '.mcp.json': JSON.stringify({ mcpServers: { github: { command: 'node', args: ['server.js'], env: { TOKEN: '${GITHUB_TOKEN}' } } } }),
     });
-    const result = await new NativePluginInspectorService().inspect(root);
+    const result = await inspector().inspect(root);
     expect(result.format).toBe('codex');
     expect(result.components.map((item) => item.namespace)).toEqual(['example-plugin/skill/review', 'example-plugin/mcp/github']);
     expect(result.components[1].requiredSecrets).toEqual(['GITHUB_TOKEN']);
@@ -34,17 +37,25 @@ describe('NativePluginInspectorService', () => {
 
   it('requires explicit selection for a dual-manifest package', async () => {
     const root = await fixture({ '.codex-plugin/plugin.json': '{"name":"Dual"}', '.claude-plugin/plugin.json': '{"name":"Dual"}' });
-    await expect(new NativePluginInspectorService().inspect(root)).rejects.toThrow('select a format explicitly');
-    expect((await new NativePluginInspectorService().inspect(root, 'claude')).format).toBe('claude');
+    await expect(inspector().inspect(root)).rejects.toThrow('select a format explicitly');
+    expect((await inspector().inspect(root, 'claude')).format).toBe('claude');
   });
 
-  it('reports unsupported Claude capabilities without executing them', async () => {
-    const root = await fixture({ '.claude-plugin/plugin.json': '{"name":"Claude Native"}', 'agents/reviewer.md': 'agent', 'hooks/pre.js': 'hook' });
-    const result = await new NativePluginInspectorService().inspect(root);
-    expect(result.components.map((item) => [item.kind, item.compatibility])).toEqual([
-      ['agent', 'unsupported'],
-      ['hook', 'unsupported'],
-    ]);
+  it('parses Claude agents and maps hooks to Lilka triggers', async () => {
+    const root = await fixture({
+      '.claude-plugin/plugin.json': '{"name":"Claude Native"}',
+      'agents/reviewer.md': '---\nname: Reviewer\ndescription: Reviews code\n---\nYou review code.',
+      'hooks/hooks.json':
+        '{"PostToolUse":[{"matcher":"Write|Edit","hooks":[{"type":"command","command":"echo validate"}]}],"SessionStart":[{"hooks":[{"type":"command","command":"echo start"}]}],"SessionEnd":[{"hooks":[{"type":"command","command":"echo end"}]}]}',
+    });
+    const result = await inspector().inspect(root);
+    expect(result.components.some((item) => item.kind === 'agent' && item.compatibility === 'supported')).toBe(true);
+    const mappedHook = result.components.find((item) => item.kind === 'hook' && item.config.triggerType === 'agent-response-complete');
+    const sessionEndHook = result.components.find((item) => item.kind === 'hook' && item.config.triggerType === 'conversation-end');
+    const unsupportedHook = result.components.find((item) => item.kind === 'hook' && item.config.nativeEvent === 'SessionStart');
+    expect(mappedHook?.compatibility).toBe('supported');
+    expect(sessionEndHook?.compatibility).toBe('supported');
+    expect(unsupportedHook?.compatibility).toBe('unsupported');
   });
 
   it('never returns embedded MCP environment values', async () => {
@@ -52,7 +63,7 @@ describe('NativePluginInspectorService', () => {
       '.codex-plugin/plugin.json': '{"name":"Unsafe"}',
       '.mcp.json': JSON.stringify({ mcpServers: { unsafe: { command: 'node', env: { API_TOKEN: 'literal-secret' } } } }),
     });
-    const result = await new NativePluginInspectorService().inspect(root);
+    const result = await inspector().inspect(root);
     expect(result.components[0].compatibility).toBe('invalid');
     expect((result.components[0].config.env as Record<string, string>).API_TOKEN).toBe('');
     expect(JSON.stringify(result)).not.toContain('literal-secret');

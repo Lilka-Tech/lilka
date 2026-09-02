@@ -33,6 +33,6 @@ export class OAuthProviderAdapter {
   }
 
   isOAuthProvider(providerName: string): boolean {
-    return providerName.endsWith('-account');
+    return providerName === OPENAI_OAUTH_CONFIG.name;
   }
 }

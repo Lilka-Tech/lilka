@@ -7,9 +7,12 @@ import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 
 export { CreateAgencySchema };
 
-export const UpdateAgencySchema = AgencyBaseSchema.omit({ id: true }).partial().extend({
-  id: UuidSchema,
-}).strict();
+export const UpdateAgencySchema = AgencyBaseSchema.omit({ id: true })
+  .partial()
+  .extend({
+    id: UuidSchema,
+  })
+  .strict();
 
 export const QueryAgencyByIdSchema = z.object({
   id: UuidSchema,

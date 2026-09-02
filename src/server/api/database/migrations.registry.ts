@@ -10,6 +10,7 @@ import { GitMarketplaceDelivery1730000001700 } from './migrations/1730000001700-
 import { UserMemorySchema1730000001800 } from './migrations/1730000001800-UserMemorySchema';
 import { NativePluginMarketplace1730000001900 } from './migrations/1730000001900-NativePluginMarketplace';
 import { ToolMarketplaceArtifacts1730000002000 } from './migrations/1730000002000-ToolMarketplaceArtifacts';
+import { UserPreferencesRevision1730000002100 } from './migrations/1730000002100-UserPreferencesRevision';
 
 export const API_MIGRATIONS = [
   InitialApiSchema1730000000000,
@@ -24,4 +25,5 @@ export const API_MIGRATIONS = [
   UserMemorySchema1730000001800,
   NativePluginMarketplace1730000001900,
   ToolMarketplaceArtifacts1730000002000,
+  UserPreferencesRevision1730000002100,
 ];

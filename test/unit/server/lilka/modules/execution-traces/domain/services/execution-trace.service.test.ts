@@ -98,12 +98,14 @@ describe('ExecutionTraceService', () => {
       service.appendTaskEvent(taskId, { type: 'step.completed', payload: { stepId: 'one' } }),
       service.captureTaskContext(taskId, {
         stepId: 'one',
+        modelCallId: 'model-call-one',
         context: { systemPrompt: 'safe', modelConfig: { apiKey: 'sk-never-persist-this' } },
       }),
     ]);
 
     const detail = await service.queryTrace(projectId, trace!.id);
     expect(detail?.events.map((event) => event.sequence)).toEqual([1, 2, 3, 4]);
+    expect(detail?.snapshots[0]).toMatchObject({ modelCallId: 'model-call-one', transportCaptureLevel: 'logical_only' });
     expect(JSON.stringify(detail?.snapshots)).not.toContain('sk-never-persist-this');
     expect(await service.queryTrace(randomUUID(), trace!.id)).toBeNull();
   });

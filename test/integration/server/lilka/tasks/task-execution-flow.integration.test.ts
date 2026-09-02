@@ -15,7 +15,9 @@ import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity'
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
+import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
+import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
 import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
 import { TaskLiveEventService } from '@/server/lilka/tasks/domain/services/task-live-event.service';
 import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execute-task.use-case';
@@ -57,10 +59,13 @@ class ScenarioAiContract extends AiContract {
     } else if (data.taskContext?.canExitSubagency) {
       const toolCallId = `subagency:${agentName}:${count}`;
       controlParts.push(
-        { type: 'tool-call', toolCallId, toolName: 'complete_subagency', input: { output, targetStepId: this.exits.get(agentName) } },
+        { type: 'tool-call', toolCallId, toolName: 'complete_subagency', input: { output } },
         { type: 'tool-result', toolCallId, toolName: 'complete_subagency', output: { success: true } },
       );
-    } else if (agentName !== 'Validator' && (data.taskContext?.terminalStep || data.streamControls?.activeTools?.includes('finish_task_with_status'))) {
+    } else if (
+      (agentName !== 'Validator' || count > 1) &&
+      (data.taskContext?.terminalStep || data.streamControls?.activeTools?.includes('finish_task_with_status'))
+    ) {
       const toolCallId = `finish:${agentName}:${count}`;
       controlParts.push(
         { type: 'tool-call', toolCallId, toolName: 'finish_task_with_status', input: { status: 'completed', summary: output } },
@@ -150,6 +155,7 @@ describe('Task execution flow integration', () => {
 
     const createAgency = app.get(CreateAgencyUseCase);
     const createStep = app.get(CreateStepUseCase);
+    const updateStep = app.get(UpdateStepUseCase);
     const subAgency = await createAgency.execute({
       name: 'Scenario Sub Agency',
       description: 'Nested flow',
@@ -167,7 +173,7 @@ describe('Task execution flow integration', () => {
     ai.routes.set('Refiner', parallelStep.id);
     await createStep.execute({ agencyId: agency.id, name: 'Branch A', order: 0, parentId: parallelStep.id, agentId: branchA.id });
     await createStep.execute({ agencyId: agency.id, name: 'Branch B', order: 1, parentId: parallelStep.id, agentId: branchB.id });
-    await createStep.execute({ agencyId: agency.id, name: 'Nested agency', order: 2, subAgencyId: subAgency.id });
+    const nestedStep = await createStep.execute({ agencyId: agency.id, name: 'Nested agency', order: 2, subAgencyId: subAgency.id });
     const validatorStep = await createStep.execute({
       agencyId: agency.id,
       name: 'Validator',
@@ -176,7 +182,14 @@ describe('Task execution flow integration', () => {
       stepKind: 'quality_gate' as any,
       maxRetries: 2,
     });
+    const finalStep = await app.get<Repository<StepEntity>>(getRepositoryToken(StepEntity)).findOneOrFail({
+      where: { agencyId: agency.id, stepKind: 'final' as any },
+    });
     ai.exits.set('Sub Agent', validatorStep.id);
+    await updateStep.execute({ id: refineStep.id, allowedNextStepIds: [parallelStep.id] });
+    await updateStep.execute({ id: parallelStep.id, allowedNextStepIds: [nestedStep.id] });
+    await updateStep.execute({ id: nestedStep.id, allowedNextStepIds: [validatorStep.id] });
+    await updateStep.execute({ id: validatorStep.id, allowedNextStepIds: [finalStep.id] });
 
     const projectRepository = app.get<Repository<ProjectEntity>>(getRepositoryToken(ProjectEntity));
     const project = await projectRepository.save(projectRepository.create({ name: 'Journal Integration Project' }));

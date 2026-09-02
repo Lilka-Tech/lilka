@@ -7,8 +7,9 @@ import { ContextCheckpointService } from '@/server/lilka/execution-traces/domain
 import { ExecutionJournalService } from '@/server/lilka/execution-traces/domain/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
 import { MemoryManagementAiContract, MemoryManagementConfigContract } from '@/server/lilka/memories/domain/contracts/memory-management-ai.contract';
-import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import { SystemBehaviorService } from '@/server/lilka/system-behaviors/domain/services/system-behavior.service';
+import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
+import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { MessageEntity } from '../entities/message.entity';
 import { ConversationHistoryWindowService } from './conversation-history-window.service';
@@ -254,34 +255,7 @@ export class ConversationCompactionService {
 
   private buildPrompt(existingSummary: string | null, messages: MessageEntity[], configuredPrompt?: string): string {
     return [
-      configuredPrompt ?? 'You are now performing a CONTEXT CHECKPOINT COMPACTION. Tools access is disabled. Output nothing but the summary handoff contents.',
-      '',
-      'Write an executive summary handoff for the next LLM to continue seamlessly in your place. It will inherit the exact runtime state but will be unaware of it. It will forget all prior communication, including your own responses to the user!',
-      '',
-      'In the PREVIOUSLY section, include:',
-      '- Timeline overview of the communication, major turns, and key decisions.',
-      '- Work completed, including outcomes/evidence when available.',
-      '- Reasoning/tradeoffs behind the chosen approach.',
-      '- Key insights/findings and guiding feedback.',
-      '- Important context that constrains correctness.',
-      '',
-      'In the CURRENT TASK section, include:',
-      '- Current objective and the exact state and status of progress.',
-      '- What has been done and what still remains (immediate next steps).',
-      '- State snapshot (current task only; copy delicate information verbatim):',
-      '  - file paths, symbols, exact commands executed, error messages',
-      '  - tool call results that inform the next step',
-      '  - critical artifacts needed to continue safely',
-      '  - immediate re-validation checks to run on resume if state may be stale',
-      '- If there is nothing left to do, indicate that clearly.',
-      '',
-      'Rules:',
-      '- Prefer qualified references such as file:line-range.',
-      '- Critical or delicate information (e.g., exact commands/errors, file paths, decisions) should be copied verbatim.',
-      '- Do not invent facts. If there is a conflict, preserve the most recent version.',
-      '- If you yourself began from such a summary, integrate any still-relevant parts.',
-      '- Title it CONTEXT CHECKPOINT SUMMARY. Maximize information density; zero filler.',
-      '',
+      configuredPrompt ?? CODEX_COMPACTION_PROMPT,
       existingSummary ? `## Previous compaction summary (integrate still-relevant parts)\n${existingSummary}` : '',
       `## Messages to incorporate into the new summary\n${this.formatMessages(messages)}`,
     ]
@@ -290,7 +264,7 @@ export class ConversationCompactionService {
   }
 
   private fallbackSummary(existingSummary: string | null, messages: MessageEntity[]): string {
-    const text = [existingSummary ? `Resumo anterior:\n${existingSummary}` : null, `Trecho compactado:\n${this.formatMessages(messages)}`]
+    const text = [existingSummary ? `Previous summary:\n${existingSummary}` : null, `Compacted conversation:\n${this.formatMessages(messages)}`]
       .filter(Boolean)
       .join('\n\n')
       .trim();

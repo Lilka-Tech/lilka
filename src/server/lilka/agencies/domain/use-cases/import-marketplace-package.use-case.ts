@@ -130,7 +130,8 @@ export class ImportMarketplacePackageUseCase {
     if (pkg.type === 'agency') {
       const agencyDef = pkg.agency;
       if (!agencyDef?.name?.trim()) throw new BadRequestException('Pacote de agência inválido: nome ausente.');
-      if (this.containsLegacyOrder(agencyDef.steps ?? [])) throw new BadRequestException('Pacote de agência v0 inválido: "order" não é mais aceito; use entryStepRef e nextStepRefs.');
+      if (this.containsLegacyOrder(agencyDef.steps ?? []))
+        throw new BadRequestException('Pacote de agência v0 inválido: "order" não é mais aceito; use entryStepRef e nextStepRefs.');
 
       const agency = await this.createAgencyUseCase.execute({
         name: agencyDef.name.trim(),

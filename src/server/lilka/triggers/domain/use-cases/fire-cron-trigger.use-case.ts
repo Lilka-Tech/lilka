@@ -1,12 +1,12 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { InjectRepository } from '@nestjs/typeorm';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
-import { SystemBehaviorService } from '@/server/lilka/system-behaviors/domain/services/system-behavior.service';
 import { QueryConversationByIdUseCase } from '@/server/lilka/conversations/domain/use-cases/query-conversation-by-id.use-case';
 import { CreateNotificationUseCase } from '@/server/lilka/notifications/domain/use-cases/create-notification.use-case';
+import { SystemBehaviorService } from '@/server/lilka/system-behaviors/domain/services/system-behavior.service';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { NotificationType } from '@/server/shared/enums/notifications/notification-type.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';

@@ -120,12 +120,14 @@ export const test = base.extend<{ agencyApi: AgencyMockApi }>({
 
       async waitForTask(taskId, timeoutMs = 30_000) {
         const start = Date.now();
+        let lastTask: TaskResult | null = null;
         while (Date.now() - start < timeoutMs) {
           const task = await api.queryTask(taskId);
+          lastTask = task;
           if (['completed', 'failed', 'cancelled'].includes(task.status)) return task;
           await new Promise((r) => setTimeout(r, 200));
         }
-        throw new Error(`Task ${taskId} did not complete within ${timeoutMs}ms`);
+        throw new Error(`Task ${taskId} did not complete within ${timeoutMs}ms. Last state: ${JSON.stringify(lastTask)}`);
       },
 
       async queryTasksByAgency(agencyId) {

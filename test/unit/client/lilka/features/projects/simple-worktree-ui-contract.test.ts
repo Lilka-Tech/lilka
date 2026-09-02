@@ -7,6 +7,7 @@ describe('simple worktree UI contract', () => {
   it('keeps Changes as a shared Broker side panel, outside Cowork', () => {
     const broker = read('src/client/lilka/features/projects/views/ProjectBrokerPage.tsx');
     const cowork = read('src/client/lilka/features/projects/views/ProjectCodePage.tsx');
+    const reviewWorkspace = read('src/client/lilka/features/projects/views/BrokerReviewWorkspace.tsx');
     const chat = read('src/client/lilka/features/chat/ChatPage.tsx');
     const composer = read('src/client/lilka/features/chat/components/ChatComposer/ChatComposer.tsx');
     const taskDetail = read('src/client/lilka/features/task-workflow/components/TaskExecutionHistory/TaskExecutionHistory.tsx');
@@ -15,7 +16,7 @@ describe('simple worktree UI contract', () => {
     expect(broker).toContain('<WorkspaceChangesView');
     expect(broker).toContain("!codeSidebarHidden && codeSidebarTab === 'changes'");
     expect(cowork).toContain('aria-label="Revisão do workspace"');
-    expect(cowork).toContain('showHeader={false}');
+    expect(reviewWorkspace).toContain('showHeader={false}');
     expect(cowork).not.toContain('>Alterações não comitadas<');
     expect(cowork).toContain('repositories.length > 1');
     expect(cowork).not.toContain('changesMounted ? <WorkspaceChangesView');
@@ -57,29 +58,35 @@ describe('simple worktree UI contract', () => {
     expect(task).toContain('__new__:');
   });
 
-  it('keeps full-view task creation inline, agency-aware, and ordered from execution settings to worktree', () => {
+  it('keeps task creation agency-aware and opens it from the operational workflow', () => {
     const page = read('src/client/lilka/features/projects/views/ProjectAgenciesPage.tsx');
+    const monitor = read('src/client/lilka/features/projects/components/AgencyKanbanMonitorPane/AgencyKanbanMonitorPane.tsx');
     const task = read('src/client/lilka/features/task-workflow/components/AgencyTaskCreateForm/AgencyTaskCreateForm.tsx');
     expect(page).not.toContain('Criar task com');
-    expect(page).toContain('aria-label="Agência que executará a task"');
-    expect(page).toContain('onChange={(event) => handleSelectAgency(event.target.value)}');
+    expect(page).toContain('aria-label="Workflow da agência selecionada"');
+    expect(page).toContain('<AgencyKanbanMonitorPane');
+    expect(page).not.toContain('Ver monitoramento');
+    expect(monitor).toContain('aria-controls="agency-task-create-surface"');
+    expect(monitor).toContain('aria-label="Fechar criação de task"');
+    expect(monitor).toContain('<BackgroundCanvas />');
+    expect(monitor).toContain('sidebarDock');
     expect(task).toContain('aria-label="Configurar execução e anexos"');
     expect(task).not.toContain('createPortal');
     expect(task).not.toContain('aria-haspopup="dialog"');
     expect(task.indexOf('aria-label="Configurar execução e anexos"')).toBeLessThan(task.indexOf('<span>Worktree separada</span>'));
   });
 
-  it('makes the agency list and task form split resizable and persistent', () => {
+  it('makes the agency list and workflow split resizable and persistent', () => {
     const page = read('src/client/lilka/features/projects/views/ProjectAgenciesPage.tsx');
     const resourceExplorer = read('src/client/lilka/components/shells/ResourceExplorer.tsx');
     expect(page).toContain("const AGENCIES_LIST_WIDTH_KEY = 'lilka:broker:agenciesListWidth'");
-    expect(page).toContain('aria-label="Redimensionar lista de agências e criação de task"');
+    expect(page).toContain('aria-label="Redimensionar lista de agências e workflow"');
     expect(page).toContain('onPointerDown={startAgenciesResize}');
     expect(page).toContain('onKeyDown={resizeAgenciesWithKeyboard}');
     expect(page).toContain('localStorage.setItem(AGENCIES_LIST_WIDTH_KEY');
     expect(page).toContain('minWidth: agenciesSidebarHidden ? 0 : TASK_FORM_MIN_WIDTH');
     expect(page).toContain("overflowX: 'hidden'");
-    expect(page).toContain("gridTemplateColumns: 'minmax(0, 1fr) 44px'");
+    expect(page).not.toContain('gridTemplateColumns');
     expect(resourceExplorer).toContain("boxSizing: 'border-box'");
     expect(resourceExplorer).toContain('minWidth: 0');
   });

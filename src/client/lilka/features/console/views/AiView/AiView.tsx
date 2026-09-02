@@ -3,20 +3,22 @@ import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { ContextNav, type ContextNavItem } from '@/client/lilka/components/shells/ContextNav';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { ComputerUseTab } from '../SettingsView/tabs/ComputerUseTab';
+import { ExecutionRecoveryTab } from '../SettingsView/tabs/ExecutionRecoveryTab';
 import { ModelsTab } from '../SettingsView/tabs/ModelsTab';
 import { ProvidersTab } from '../SettingsView/tabs/ProvidersTab';
-import { ExecutionRecoveryTab } from '../SettingsView/tabs/ExecutionRecoveryTab';
+import { TranscriptionTab } from '../SettingsView/tabs/TranscriptionTab';
 import { UpdatesTab } from '../SettingsView/tabs/UpdatesTab';
 import { OAuthTab } from './OAuthTab';
 import { UsageTab } from './UsageTab';
 
-type AiCategory = 'models' | 'providers' | 'oauth' | 'usage' | 'computer-use' | 'execution' | 'updates';
+type AiCategory = 'models' | 'providers' | 'oauth' | 'usage' | 'transcription' | 'computer-use' | 'execution' | 'updates';
 
 const AI_CATEGORIES: ContextNavItem[] = [
   { id: 'models', label: 'Models', icon: 'Model' },
   { id: 'providers', label: 'Providers', icon: 'Tool' },
   { id: 'oauth', label: 'OAuth', icon: 'Lock' },
   { id: 'usage', label: 'Usage', icon: 'Activity' },
+  { id: 'transcription', label: 'Transcrição', icon: 'Mic' },
   { id: 'computer-use', label: 'Computer Use', icon: 'Lock' },
   { id: 'execution', label: 'Execução', icon: 'Activity' },
   { id: 'updates', label: 'Atualizações', icon: 'Download' },
@@ -79,6 +81,17 @@ function AiContentArea({ category }: { category: AiCategory }) {
           <ComputerUseTab />
         </ContentShell>
       );
+    case 'transcription':
+      return (
+        <ContentShell
+          breadcrumbs={['Console', 'AI', 'Transcrição']}
+          title="Transcrição"
+          description="Configure o Whisper local usado em áudio e prompts de voz."
+          icon="Mic"
+        >
+          <TranscriptionTab />
+        </ContentShell>
+      );
     case 'execution':
       return (
         <ContentShell
@@ -92,7 +105,12 @@ function AiContentArea({ category }: { category: AiCategory }) {
       );
     case 'updates':
       return (
-        <ContentShell breadcrumbs={['Console', 'AI', 'Atualizações']} title="Atualizações" description="Verificação, download e instalação do aplicativo." icon="Download">
+        <ContentShell
+          breadcrumbs={['Console', 'AI', 'Atualizações']}
+          title="Atualizações"
+          description="Verificação, download e instalação do aplicativo."
+          icon="Download"
+        >
           <UpdatesTab />
         </ContentShell>
       );

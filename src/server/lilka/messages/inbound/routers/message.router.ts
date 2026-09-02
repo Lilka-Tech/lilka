@@ -2,17 +2,22 @@ import { BadRequestException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Options, type ProcedureOptions, Query, Router, Subscription } from 'nestjs-trpc';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
+import { ConversationContextCheckpointSchema } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
+import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import type { ConversationContextCheckpoint } from '@/server/shared/types/message-generation.type';
+import { AgentContract } from '../../domain/contracts/agent.contract';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
 import { ConversationGenerationRunService } from '../../domain/services/conversation-generation-run.service';
 import { ConversationGenerationSubscribeGuardService } from '../../domain/services/conversation-generation-subscribe-guard.service';
 import { MessageStreamService } from '../../domain/services/message-stream.service';
+import { PrepareConversationContextUseCase } from '../../domain/use-cases/prepare-conversation-context.use-case';
 import { UpdateMessageUseCase } from '../../domain/use-cases/update-message.use-case';
 import { toTaskMessageStreamEvent } from '../../inbound/mappers/task-message-stream.mapper';
 import {
-  ConversationGenerationConversationIdSchema,
+  type ActiveConversationGenerationsInput,
   ActiveConversationGenerationsInputSchema,
   ActiveConversationGenerationsResponseSchema,
-  type ActiveConversationGenerationsInput,
+  ConversationGenerationConversationIdSchema,
   type ConversationGenerationConversationInput,
   ConversationGenerationRunHistorySchema,
   ConversationGenerationRunIdSchema,
@@ -59,6 +64,8 @@ export class MessageRouter {
     private readonly updateMessageUseCase: UpdateMessageUseCase,
     private readonly messageStream: MessageStreamService,
     private readonly agentCapabilityResolver: AgentCapabilityResolverService,
+    private readonly agents: AgentContract,
+    private readonly prepareConversationContext: PrepareConversationContextUseCase,
     readonly _conversations: ConversationRepository,
   ) {}
 
@@ -126,6 +133,42 @@ export class MessageRouter {
   })
   queryLatestConversationGeneration(@Input() data: ConversationGenerationConversationInput) {
     return this.conversationGenerationRuns.queryLatestByConversationId(data.conversationId);
+  }
+
+  @Mutation({
+    input: ConversationGenerationConversationIdSchema,
+    output: ConversationContextCheckpointSchema.nullable(),
+  })
+  async compactConversationContextNow(@Input() data: ConversationGenerationConversationInput): Promise<ConversationContextCheckpoint | null> {
+    const conversation = await this._conversations.findConversationById(data.conversationId);
+    if (!conversation.targetId) throw new BadRequestException('Conversation has no agent configured');
+    const agent = await this.agents.queryAgentById(conversation.targetId);
+    const backend =
+      agent.type === AgentType.ACP || agent.type === AgentType.SYSTEM || Boolean(agent.acpCommand) || Boolean(agent.acpProvider) ? 'acp' : 'model';
+    const checkpoint = await this.prepareConversationContext.compactNow({
+      conversationId: data.conversationId,
+      backend,
+      model: agent.model ?? undefined,
+      projectId: conversation.projectId,
+    });
+    if (!checkpoint?.summary) return null;
+    const sourceMessageIds = checkpoint.sourceReferences.flatMap((reference) => (reference.startsWith('message:') ? [reference.slice('message:'.length)] : []));
+    return {
+      id: checkpoint.id,
+      version: checkpoint.version,
+      summary: checkpoint.summary,
+      createdAt: checkpoint.createdAt.toISOString(),
+      sourceMessageIds,
+      sourceMessageCount: sourceMessageIds.length,
+      coveredUntilMessageId: sourceMessageIds.at(-1) ?? null,
+      tokensBefore: checkpoint.tokensBefore,
+      summaryTokens: checkpoint.summaryTokens,
+      retainedTokens: checkpoint.retainedTokens,
+      tokensAfter: checkpoint.tokensAfter,
+      fallbackUsed: checkpoint.reason.includes('fallback'),
+      backend,
+      continuity: backend === 'acp' ? 'not_retransmitted' : 'replaced',
+    };
   }
 
   @Query({

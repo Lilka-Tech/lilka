@@ -4,6 +4,39 @@ import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('PrepareConversationContextUseCase checkpoints', () => {
+  it('manually compacts eligible history while retaining the latest complete turn for model and ACP conversations', async () => {
+    const history = ['old-user', 'old-assistant', 'latest-user', 'latest-assistant'].map((id) => ({ id, content: id }));
+    const compacted: string[][] = [];
+    const exclusions: string[][] = [];
+    const service = new PrepareConversationContextUseCase(
+      {} as any,
+      {
+        findHistoryByConversationId: async () => history,
+        markMessagesExcludedFromContext: async (ids: string[]) => exclusions.push(ids),
+      } as any,
+      { findActive: async () => null } as any,
+      {
+        compact: async (input: any) => {
+          compacted.push(input.messages.map((message: any) => message.id));
+          return { id: 'checkpoint', summary: 'summary' };
+        },
+      } as any,
+      { getModelInstanceAsync: async () => ({}) } as any,
+      createPinoLoggerMock() as any,
+    );
+
+    await service.compactNow({ conversationId: 'conversation-id' as any, backend: 'model', model: { id: 'model', name: 'Model' } as any });
+    await service.compactNow({ conversationId: 'conversation-id' as any, backend: 'acp' });
+
+    expect(compacted).toEqual([
+      ['old-user', 'old-assistant'],
+      ['old-user', 'old-assistant'],
+    ]);
+    expect(exclusions).toEqual([
+      ['old-user', 'old-assistant'],
+      ['old-user', 'old-assistant'],
+    ]);
+  });
   it('forces sliding window and never calls compaction when Intelligence disables it globally', async () => {
     const compact = mock(async () => {
       throw new Error('must not compact');

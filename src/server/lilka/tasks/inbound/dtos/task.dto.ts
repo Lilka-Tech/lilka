@@ -21,6 +21,19 @@ export namespace TaskDto {
       visitId: z.string().uuid().optional(),
       stepId: z.string(),
       stepName: z.string(),
+      agencyId: z.string().nullable().optional(),
+      invocationPath: z
+        .array(
+          z.object({
+            agencyId: z.string(),
+            agencyName: z.string(),
+            wrapperStepId: z.string(),
+            wrapperStepName: z.string(),
+            wrapperVisitId: z.string(),
+            wrapperAttempt: z.number().int().positive(),
+          }),
+        )
+        .optional(),
       parentStepId: z.string().nullable().optional(),
       agentId: z.string().nullable().optional(),
       agentName: z.string().nullable().optional(),
@@ -149,6 +162,23 @@ export namespace TaskDto {
       authorName: z.string().nullable().optional(),
       body: z.string(),
       evidence: z.array(TaskCommentEvidence).nullable().optional(),
+      executionScope: z
+        .object({
+          agencyId: z.string().nullable(),
+          stepVisitId: z.string().nullable(),
+          invocationPath: z.array(
+            z.object({
+              agencyId: z.string(),
+              agencyName: z.string(),
+              wrapperStepId: z.string(),
+              wrapperStepName: z.string(),
+              wrapperVisitId: z.string(),
+              wrapperAttempt: z.number().int().positive(),
+            }),
+          ),
+        })
+        .nullable()
+        .optional(),
       createdAt: z.coerce.date(),
     })
     .strict();

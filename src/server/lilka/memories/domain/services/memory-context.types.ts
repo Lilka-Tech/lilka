@@ -47,6 +47,19 @@ export function renderMemoryScopeContext(scope: MemoryScopeContext): string {
   return lines.join('\n\n');
 }
 
+/**
+ * Renders only memory content that is useful to the model. Scope, profile and
+ * entity identifiers are provenance metadata and must not consume the prompt.
+ */
+export function renderMemoryScopeInstructions(scope: MemoryScopeContext): string {
+  const sections: string[] = [];
+  if (scope.profile?.content.trim()) sections.push(scope.profile.content.trim());
+  if (scope.entries.length > 0) {
+    sections.push(scope.entries.map((memory) => `- **${memory.title}**: ${memory.content}`).join('\n'));
+  }
+  return sections.join('\n\n');
+}
+
 export function renderMemoryContextBundle(bundle?: MemoryContextBundle | null): string {
   if (!hasMemoryContext(bundle)) return '';
   const scopes = [bundle?.userMemory, bundle?.projectMemory].filter((scope): scope is MemoryScopeContext => Boolean(scope));

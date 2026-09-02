@@ -103,7 +103,7 @@ export const SUBAGENCY_RUNTIME_CAPABILITY: ToolDefinition = {
   name: 'complete_subagency',
   description: 'Completes the current sub-agency scope and returns its result to the parent agency.',
   group: 'agency-runtime',
-  parametersSchema: { type: 'object', properties: { output: { type: 'string' }, targetStepId: { type: 'string', nullable: true } }, required: ['output'] },
+  parametersSchema: { type: 'object', properties: { output: { type: 'string' } }, required: ['output'] },
 };
 
 export const AGENCY_RUNTIME_CAPABILITY_BY_NAME = new Map(

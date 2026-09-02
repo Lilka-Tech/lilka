@@ -18,6 +18,7 @@ export interface ChangesPanelProps {
   repositoryIssues?: Array<{ repositoryRelativePath: string; freshness: 'stale' | 'failed'; statusReason?: string | null }>;
   showRepositoryGroups?: boolean;
   onSendLineComment?: (comment: { filePath: string; line: number; content: string; comment: string }) => void;
+  onOpenFile?: (entry: FileChangeEntry) => void;
 }
 
 // ─── Styles ────────────────────────────────────────────────────────────────────
@@ -642,7 +643,15 @@ export function limitDiffHunks(hunks: FileChangeEntry['hunks'], lineLimit: numbe
   return visible;
 }
 
-function FileChangeCard({ entry, onSendLineComment }: { entry: FileChangeEntry; onSendLineComment?: ChangesPanelProps['onSendLineComment'] }) {
+function FileChangeCard({
+  entry,
+  onSendLineComment,
+  onOpenFile,
+}: {
+  entry: FileChangeEntry;
+  onSendLineComment?: ChangesPanelProps['onSendLineComment'];
+  onOpenFile?: ChangesPanelProps['onOpenFile'];
+}) {
   // Rendering every diff line for a large multi-repository workspace can create
   // thousands of DOM nodes and makes opening/closing the sidebar noticeably
   // block the main thread. Keep the lightweight file list mounted and render a
@@ -662,24 +671,31 @@ function FileChangeCard({ entry, onSendLineComment }: { entry: FileChangeEntry; 
 
   return (
     <div style={fileCardStyle} data-change-path={entry.path}>
-      <button
-        type="button"
-        style={fileHeaderStyle}
-        onClick={() => setCollapsed(!collapsed)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') setCollapsed(!collapsed);
-        }}
-        aria-expanded={!collapsed}
-      >
-        <Icon name={collapsed ? 'ChevR' : 'Chev'} size="sm" style={{ width: 12, height: 12, flexShrink: 0, color: 'var(--lk-fg-3)' }} />
-        <span style={filePathStyle} title={displayPath}>
-          {displayPath}
-        </span>
-        {entry.changeArea && (
-          <span style={badgeStyle}>{entry.changeArea === 'staged' ? 'staged' : entry.changeArea === 'unstaged' ? 'unstaged' : 'untracked'}</span>
-        )}
-        <StatusBadge status={entry.status} />
-      </button>
+      <div style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
+        <button type="button" style={fileHeaderStyle} onClick={() => setCollapsed(!collapsed)} aria-expanded={!collapsed}>
+          <Icon name={collapsed ? 'ChevR' : 'Chev'} size="sm" style={{ width: 12, height: 12, flexShrink: 0, color: 'var(--lk-fg-3)' }} />
+          <span style={filePathStyle} title={displayPath}>
+            {displayPath}
+          </span>
+          {entry.changeArea && (
+            <span style={badgeStyle}>{entry.changeArea === 'staged' ? 'staged' : entry.changeArea === 'unstaged' ? 'unstaged' : 'untracked'}</span>
+          )}
+          <StatusBadge status={entry.status} />
+        </button>
+        {onOpenFile ? (
+          <button
+            type="button"
+            className="lk-btn lk-ghost lk-sm lk-icon"
+            aria-label={entry.status === 'deleted' ? `Arquivo removido: ${displayPath}` : `Abrir arquivo ${displayPath}`}
+            title={entry.status === 'deleted' ? 'O arquivo foi removido desta worktree' : 'Abrir arquivo'}
+            disabled={entry.status === 'deleted'}
+            onClick={() => onOpenFile(entry)}
+            style={{ width: 30, height: 30, marginRight: 8, flexShrink: 0, opacity: entry.status === 'deleted' ? 0.4 : 1 }}
+          >
+            <Icon name="File" size="sm" />
+          </button>
+        ) : null}
+      </div>
 
       {!collapsed &&
         visibleHunks.map((hunk, hunkIdx) => (
@@ -721,6 +737,7 @@ export function ChangesPanel({
   repositoryIssues = [],
   showRepositoryGroups: showRepositoryGroupsProp,
   onSendLineComment,
+  onOpenFile,
 }: ChangesPanelProps) {
   const { containerRef } = useAutoScroll([changes.length]);
   const repositoryGroups = changes.reduce<Array<{ id: string; label: string; changes: FileChangeEntry[] }>>((groups, change) => {
@@ -837,6 +854,7 @@ export function ChangesPanel({
                   key={`${entry.repositoryId ?? ''}:${entry.changeArea ?? ''}:${entry.path}`}
                   entry={entry}
                   onSendLineComment={onSendLineComment}
+                  onOpenFile={onOpenFile}
                 />
               ))}
             </div>

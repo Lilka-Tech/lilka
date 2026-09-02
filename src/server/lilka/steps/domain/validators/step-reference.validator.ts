@@ -20,6 +20,13 @@ export class StepReferenceValidator {
     await this.assertAgentExists(data.agentId);
     await this.assertSubAgencyBelongsToProject(data.subAgencyId, agency);
     await this.assertStepReference(data.parentId, data.agencyId, 'parentId');
+    this.assertAggregatorRoutes({
+      name: data.name,
+      subAgencyId: data.subAgencyId,
+      parentId: data.parentId,
+      allowedNextStepIds: data.allowedNextStepIds ?? [],
+      hasParallelChildren: false,
+    });
 
     if (data.allowedNextStepIds) {
       for (const nextStepId of data.allowedNextStepIds) {
@@ -59,8 +66,35 @@ export class StepReferenceValidator {
     if (data.parallelTasks) {
       for (const task of data.parallelTasks) await this.assertAgentExists(task.agentId);
     }
+    this.assertAggregatorRoutes({
+      name: data.name ?? existing.name,
+      subAgencyId: data.subAgencyId === undefined ? existing.subAgencyId : data.subAgencyId,
+      parentId: data.parentId === undefined ? existing.parentId : data.parentId,
+      allowedNextStepIds: data.allowedNextStepIds ?? existing.allowedNextStepIds ?? [],
+      hasParallelChildren:
+        data.parallelTasks !== undefined
+          ? data.parallelTasks.length > 0
+          : data.parallelAgentIds !== undefined
+            ? data.parallelAgentIds.length > 0
+            : Boolean(existing.parallelChildren?.length),
+    });
 
     return data;
+  }
+
+  private assertAggregatorRoutes(input: {
+    name: string;
+    subAgencyId?: string | null;
+    parentId?: string | null;
+    allowedNextStepIds: string[];
+    hasParallelChildren: boolean;
+  }): void {
+    if (input.parentId && input.allowedNextStepIds.length > 0) {
+      throw new BadRequestException(`Parallel branch "${input.name}" cannot own workflow routes; its parent owns the continuation.`);
+    }
+    if (!input.parentId && (input.subAgencyId || input.hasParallelChildren) && input.allowedNextStepIds.length > 1) {
+      throw new BadRequestException(`Aggregator step "${input.name}" can have at most one next step.`);
+    }
   }
 
   private async assertAgencyExists(

@@ -24,7 +24,6 @@ import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeConte
 import type { StepExecutionCardData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
 import { useActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import { projectHarnessPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
-import { AgencyTaskCreateForm } from '@/client/lilka/features/task-workflow/components/AgencyTaskCreateForm';
 
 // Task execution and history are intentionally deferred. This leaves the
 // project navigation responsive while the active agency is being resolved.
@@ -101,18 +100,6 @@ const agencyListStyle: CSSProperties = {
   gap: 2,
 };
 
-const agencyFooterStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  minHeight: 0,
-  padding: 16,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 12,
-  background: 'var(--lk-bg-2)',
-  overflowY: 'auto',
-};
-
 const managementStyle: CSSProperties = {
   flex: 1,
   minWidth: 0,
@@ -171,7 +158,6 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
   const linkedAgencies = scope?.linkedAgencies ?? EMPTY_AGENCIES;
   const [activeContext, setActiveContext] = useState<AgencyContext>('agencies');
   const [activeAgencyId, setActiveAgencyId] = useState<string | null>(null);
-  const [monitoringAgencyId, setMonitoringAgencyId] = useState<string | null>(null);
   const [historyTask, setHistoryTask] = useState<TaskHistorySelection | null>(null);
   const [search, setSearch] = useState('');
   const [agenciesListWidth, setAgenciesListWidth] = useState(readAgenciesListWidth);
@@ -302,7 +288,6 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
   useEffect(() => {
     const taskId = searchParams.get('task');
     if (!taskId || !activeAgencyId) return;
-    setMonitoringAgencyId(activeAgencyId);
     const agency = linkedAgencies.find((item) => item.id === activeAgencyId);
     setHistoryTask((current) =>
       current?.taskId === taskId
@@ -321,35 +306,21 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
     setHistoryTask(null);
   }, []);
 
-  const handleOpenMonitoring = useCallback((agencyId: string) => {
-    setActiveAgencyId(agencyId);
-    setMonitoringAgencyId(agencyId);
-    setHistoryTask(null);
-  }, []);
-
-  const handleCloseMonitoring = useCallback(() => {
-    setMonitoringAgencyId(null);
-    setHistoryTask(null);
-    const next = new URLSearchParams(searchParams);
-    next.delete('task');
-    setSearchParams(next, { replace: true });
-  }, [searchParams, setSearchParams]);
-
   const handleSelectTask = useCallback(
     (_taskId: string, card: StepExecutionCardData) => {
-      if (!monitoringAgencyId) return;
-      const agency = linkedAgencies.find((item) => item.id === monitoringAgencyId);
+      if (!activeAgencyId) return;
+      const agency = linkedAgencies.find((item) => item.id === activeAgencyId);
       setHistoryTask({
         taskId: card.taskId,
         taskLabel: card.taskLabel,
-        agencyId: monitoringAgencyId,
+        agencyId: activeAgencyId,
         agencyName: agency?.name ?? 'Agência',
       });
       const next = new URLSearchParams(searchParams);
       next.set('task', card.taskId);
       setSearchParams(next, { replace: false });
     },
-    [linkedAgencies, monitoringAgencyId, searchParams, setSearchParams],
+    [activeAgencyId, linkedAgencies, searchParams, setSearchParams],
   );
 
   const handleCloseTaskHistory = useCallback(() => {
@@ -375,8 +346,6 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
     const term = search.toLowerCase();
     return linkedAgencies.filter((a) => a.name.toLowerCase().includes(term));
   }, [linkedAgencies, search]);
-  const monitoringAgency = linkedAgencies.find((agency) => agency.id === monitoringAgencyId) ?? null;
-
   if (isProjectLoading) {
     return (
       <WorkspaceShell>
@@ -406,224 +375,159 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
         />
       )}
 
-      {monitoringAgency ? (
-        <main style={mainStyle} aria-label="Monitoramento de tasks das agências">
-          <div
-            style={{
-              minHeight: 42,
-              padding: '5px 8px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              borderBottom: '1px solid var(--lk-border)',
-              flexShrink: 0,
-            }}
-          >
-            <Button variant="ghost" size="sm" onClick={handleCloseMonitoring} leftIcon={<Icon name="ChevL" size="sm" />}>
-              Voltar
-            </Button>
-            <span style={{ fontSize: 12, fontWeight: 650, color: 'var(--lk-fg-2)' }}>Monitoramento · {monitoringAgency.name}</span>
-          </div>
-          <Suspense
-            fallback={
-              <div style={monitorLoadingStyle} role="status">
-                Carregando monitoramento da agência…
-              </div>
-            }
-          >
-            <AgencyKanbanMonitorPane
-              agencyId={monitoringAgency.id}
-              projectId={projectId}
-              archived={isArchived}
-              showTaskForm={false}
-              onSelectTask={handleSelectTask}
-            />
-          </Suspense>
-        </main>
-      ) : (
-        <main ref={managementRef} style={managementStyle} aria-label="Agências vinculadas e criação de task">
-          {!agenciesSidebarHidden ? (
-            <>
-              <section
-                style={{
-                  width: agenciesListWidth,
-                  minWidth: AGENCIES_LIST_MIN_WIDTH,
-                  flexShrink: 0,
-                  minHeight: 0,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  overflow: 'hidden',
-                }}
-                aria-label="Agências vinculadas"
-              >
-                {sidebarHeader ? <div style={{ flexShrink: 0, padding: '10px 10px 4px' }}>{sidebarHeader}</div> : null}
-                <div style={{ padding: '10px 10px 4px', fontSize: 12, fontWeight: 700 }}>Agências vinculadas</div>
-                <div style={{ position: 'relative', margin: '4px 8px 2px' }}>
-                  <Icon
-                    name="Search"
-                    size="sm"
-                    style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }}
-                  />
-                  <input
-                    value={search}
-                    onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Buscar agência"
-                    aria-label="Buscar agência"
-                    style={{ ...inputStyle, paddingLeft: 32, width: '100%', boxSizing: 'border-box', fontSize: 12 }}
-                  />
-                </div>
-                <div style={agencyListStyle} role="listbox" aria-label="Agências vinculadas">
-                  {isEntitiesLoading ? (
-                    <div style={{ padding: '8px 4px', display: 'flex', flexDirection: 'column', gap: 8 }} role="status" aria-label="Carregando agências">
-                      {[1, 2, 3].map((i) => (
-                        <div key={i} style={{ height: 40, borderRadius: 6, background: 'var(--lk-bg-3)', animation: 'pulse 1.5s ease-in-out infinite' }} />
-                      ))}
-                    </div>
-                  ) : filteredAgencies.length === 0 && !search.trim() ? (
-                    <div style={{ padding: '18px 10px', color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5, textAlign: 'center' }}>
-                      Nenhuma agência vinculada ao projeto.
-                    </div>
-                  ) : filteredAgencies.length === 0 ? (
-                    <div style={{ padding: '18px 10px', color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5, textAlign: 'center' }}>
-                      Nenhuma agência encontrada para "{search}".
-                    </div>
-                  ) : (
-                    filteredAgencies.map((agency) => (
-                      <div
-                        key={agency.id}
-                        style={{ width: '100%', minWidth: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 44px', gap: 4, alignItems: 'center' }}
-                      >
-                        <ResourceListItem
-                          id={agency.id}
-                          name={agency.name}
-                          description={agency.description}
-                          isActive={agency.id === activeAgencyId}
-                          onSelect={handleSelectAgency}
-                          icon="Agency"
-                          badges={agency.steps?.length ? [`${agency.steps.length} agentes`] : undefined}
-                        />
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          iconOnly
-                          onClick={() => handleOpenMonitoring(agency.id)}
-                          aria-label={`Ver monitoramento de ${agency.name}`}
-                          title="Ver monitoramento"
-                        >
-                          <Icon name="Eye" size="sm" />
-                        </Button>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </section>
-              {/* biome-ignore lint/a11y/useSemanticElements: Adjustable resize separators need an explicit ARIA role. */}
-              <div
-                role="separator"
-                tabIndex={0}
-                aria-label="Redimensionar lista de agências e criação de task"
-                aria-orientation="vertical"
-                aria-valuemin={AGENCIES_LIST_MIN_WIDTH}
-                aria-valuemax={Math.max(AGENCIES_LIST_MIN_WIDTH, resizeContainerWidth() - TASK_FORM_MIN_WIDTH)}
-                aria-valuenow={agenciesListWidth}
-                aria-valuetext={`${agenciesListWidth} pixels para a lista de agências`}
-                onPointerDown={startAgenciesResize}
-                onKeyDown={resizeAgenciesWithKeyboard}
-                style={{
-                  width: 10,
-                  marginInline: -5,
-                  flexShrink: 0,
-                  zIndex: 5,
-                  cursor: 'col-resize',
-                  background: resizingAgenciesList
-                    ? 'linear-gradient(to right, transparent 4px, var(--lk-accent) 4px, var(--lk-accent) 6px, transparent 6px)'
-                    : 'linear-gradient(to right, transparent 4px, var(--lk-border) 4px, var(--lk-border) 5px, transparent 5px)',
-                }}
-              />
-            </>
-          ) : null}
-          <section
-            style={{ ...agencyFooterStyle, minWidth: agenciesSidebarHidden ? 0 : TASK_FORM_MIN_WIDTH }}
-            aria-label="Criar task para a agência selecionada"
-          >
-            {activeAgencyId && !isArchived ? (
-              <label style={{ display: 'grid', gap: 4, width: '100%' }}>
-                <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--lk-fg-3)' }}>Agência</span>
-                <select
-                  value={activeAgencyId}
-                  onChange={(event) => handleSelectAgency(event.target.value)}
-                  aria-label="Agência que executará a task"
-                  style={{ ...inputStyle, width: '100%' }}
-                >
-                  {linkedAgencies.map((agency) => (
-                    <option key={agency.id} value={agency.id}>
-                      {agency.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : (
-              <h1 style={{ margin: 0, fontSize: 15 }}>Criar task</h1>
-            )}
-            {isEntitiesLoading && linkedAgencies.length === 0 ? (
-              <div style={emptyStyle}>
-                <EmptyState icon="Refresh" title="Carregando agências" description="Preparando workflows vinculados ao projeto." density="fill" role="status" />
-              </div>
-            ) : linkedAgencies.length === 0 ? (
-              <div style={emptyStyle}>
-                <EmptyState
-                  icon="Agency"
-                  title="Nenhuma agência vinculada"
-                  description="Vincule agências ao projeto no Harness para executar e monitorar tasks aqui."
-                  density="fill"
-                  role="status"
-                >
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
-                    <Button variant="primary" size="sm" leftIcon={<Icon name="FolderOpen" size="sm" />} onClick={() => navigate(projectHarnessPath(projectId))}>
-                      Abrir Harness
-                    </Button>
-                    <Button
-                      variant="default"
-                      size="sm"
-                      leftIcon={<Icon name="Paperclip" size="sm" />}
-                      onClick={() => navigate(projectHarnessPath(projectId, { section: 'harness-agencies' }))}
-                    >
-                      Vincular agência
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      leftIcon={<Icon name="Tool" size="sm" />}
-                      onClick={() => navigate(projectHarnessPath(projectId, { section: 'harness-agencies' }))}
-                    >
-                      Abrir Workshop
-                    </Button>
-                  </div>
-                </EmptyState>
-              </div>
-            ) : activeAgencyId && !isArchived ? (
-              <AgencyTaskCreateForm key={activeAgencyId} agencyId={activeAgencyId} projectId={projectId} sidebarDock />
-            ) : isArchived ? (
-              <EmptyState
-                icon="Archive"
-                title="Tasks arquivadas"
-                description="Use o olho de uma agência para abrir seu monitoramento arquivado."
-                density="fill"
-              />
-            ) : (
-              <div style={emptyStyle}>
-                <EmptyState
-                  icon="Agency"
-                  title="Selecione uma agência"
-                  description="Escolha uma agência na lista para criar uma task."
-                  density="fill"
-                  role="status"
+      <main ref={managementRef} style={managementStyle} aria-label="Agências vinculadas e workflow operacional">
+        {!agenciesSidebarHidden ? (
+          <>
+            <section
+              style={{
+                width: agenciesListWidth,
+                minWidth: AGENCIES_LIST_MIN_WIDTH,
+                flexShrink: 0,
+                minHeight: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden',
+              }}
+              aria-label="Agências vinculadas"
+            >
+              {sidebarHeader ? <div style={{ flexShrink: 0, padding: '10px 10px 4px' }}>{sidebarHeader}</div> : null}
+              <div style={{ padding: '10px 10px 4px', fontSize: 12, fontWeight: 700 }}>Agências vinculadas</div>
+              <div style={{ position: 'relative', margin: '4px 8px 2px' }}>
+                <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
+                <input
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Buscar agência"
+                  aria-label="Buscar agência"
+                  style={{ ...inputStyle, paddingLeft: 32, width: '100%', boxSizing: 'border-box', fontSize: 12 }}
                 />
               </div>
-            )}
-          </section>
-        </main>
-      )}
+              <div style={agencyListStyle} role="listbox" aria-label="Agências vinculadas">
+                {isEntitiesLoading ? (
+                  <div style={{ padding: '8px 4px', display: 'flex', flexDirection: 'column', gap: 8 }} role="status" aria-label="Carregando agências">
+                    {[1, 2, 3].map((i) => (
+                      <div key={i} style={{ height: 40, borderRadius: 6, background: 'var(--lk-bg-3)', animation: 'pulse 1.5s ease-in-out infinite' }} />
+                    ))}
+                  </div>
+                ) : filteredAgencies.length === 0 && !search.trim() ? (
+                  <div style={{ padding: '18px 10px', color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5, textAlign: 'center' }}>
+                    Nenhuma agência vinculada ao projeto.
+                  </div>
+                ) : filteredAgencies.length === 0 ? (
+                  <div style={{ padding: '18px 10px', color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5, textAlign: 'center' }}>
+                    Nenhuma agência encontrada para "{search}".
+                  </div>
+                ) : (
+                  filteredAgencies.map((agency) => (
+                    <ResourceListItem
+                      key={agency.id}
+                      id={agency.id}
+                      name={agency.name}
+                      description={agency.description}
+                      isActive={agency.id === activeAgencyId}
+                      onSelect={handleSelectAgency}
+                      icon="Agency"
+                      badges={agency.steps?.length ? [`${agency.steps.length} agentes`] : undefined}
+                    />
+                  ))
+                )}
+              </div>
+            </section>
+            {/* biome-ignore lint/a11y/useSemanticElements: Adjustable resize separators need an explicit ARIA role. */}
+            <div
+              role="separator"
+              tabIndex={0}
+              aria-label="Redimensionar lista de agências e workflow"
+              aria-orientation="vertical"
+              aria-valuemin={AGENCIES_LIST_MIN_WIDTH}
+              aria-valuemax={Math.max(AGENCIES_LIST_MIN_WIDTH, resizeContainerWidth() - TASK_FORM_MIN_WIDTH)}
+              aria-valuenow={agenciesListWidth}
+              aria-valuetext={`${agenciesListWidth} pixels para a lista de agências`}
+              onPointerDown={startAgenciesResize}
+              onKeyDown={resizeAgenciesWithKeyboard}
+              style={{
+                width: 10,
+                marginInline: -5,
+                flexShrink: 0,
+                zIndex: 5,
+                cursor: 'col-resize',
+                background: resizingAgenciesList
+                  ? 'linear-gradient(to right, transparent 4px, var(--lk-accent) 4px, var(--lk-accent) 6px, transparent 6px)'
+                  : 'linear-gradient(to right, transparent 4px, var(--lk-border) 4px, var(--lk-border) 5px, transparent 5px)',
+              }}
+            />
+          </>
+        ) : null}
+        <section
+          style={{ flex: 1, minWidth: agenciesSidebarHidden ? 0 : TASK_FORM_MIN_WIDTH, minHeight: 0, display: 'flex', position: 'relative' }}
+          aria-label="Workflow da agência selecionada"
+        >
+          {isEntitiesLoading && linkedAgencies.length === 0 ? (
+            <div style={emptyStyle}>
+              <EmptyState icon="Refresh" title="Carregando agências" description="Preparando workflows vinculados ao projeto." density="fill" role="status" />
+            </div>
+          ) : linkedAgencies.length === 0 ? (
+            <div style={emptyStyle}>
+              <EmptyState
+                icon="Agency"
+                title="Nenhuma agência vinculada"
+                description="Vincule agências ao projeto no Harness para executar e monitorar tasks aqui."
+                density="fill"
+                role="status"
+              >
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+                  <Button variant="primary" size="sm" leftIcon={<Icon name="FolderOpen" size="sm" />} onClick={() => navigate(projectHarnessPath(projectId))}>
+                    Abrir Harness
+                  </Button>
+                  <Button
+                    variant="default"
+                    size="sm"
+                    leftIcon={<Icon name="Paperclip" size="sm" />}
+                    onClick={() => navigate(projectHarnessPath(projectId, { section: 'harness-agencies' }))}
+                  >
+                    Vincular agência
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    leftIcon={<Icon name="Tool" size="sm" />}
+                    onClick={() => navigate(projectHarnessPath(projectId, { section: 'harness-agencies' }))}
+                  >
+                    Abrir Workshop
+                  </Button>
+                </div>
+              </EmptyState>
+            </div>
+          ) : activeAgencyId ? (
+            <Suspense
+              fallback={
+                <div style={monitorLoadingStyle} role="status">
+                  Carregando workflow da agência…
+                </div>
+              }
+            >
+              <AgencyKanbanMonitorPane
+                key={activeAgencyId}
+                agencyId={activeAgencyId}
+                projectId={projectId}
+                archived={isArchived}
+                showTaskForm={!isArchived}
+                onSelectTask={handleSelectTask}
+              />
+            </Suspense>
+          ) : (
+            <div style={emptyStyle}>
+              <EmptyState
+                icon="Agency"
+                title="Selecione uma agência"
+                description="Escolha uma agência na lista para visualizar seu workflow."
+                density="fill"
+                role="status"
+              />
+            </div>
+          )}
+        </section>
+      </main>
 
       {historyTask && (
         <Suspense fallback={null}>

@@ -94,14 +94,11 @@ describe('AiStreamMapper', () => {
   });
 
   it('builds AI SDK-valid compacted messages and drops orphan tool parts', async () => {
-    const messages = await mapper.buildCompactedMessages(
-      'summary',
-      [
-        { type: 'tool-call', toolCallId: 'call-1', toolName: 'read_file', input: { path: 'a.ts' } },
-        { type: 'tool-result', toolCallId: 'call-1', toolName: 'read_file', output: 'ok' },
-        { type: 'tool-result', toolCallId: 'orphan', toolName: 'read_file', output: 'ignored' },
-      ] as any,
-    );
+    const messages = await mapper.buildCompactedMessages('summary', [
+      { type: 'tool-call', toolCallId: 'call-1', toolName: 'read_file', input: { path: 'a.ts' } },
+      { type: 'tool-result', toolCallId: 'call-1', toolName: 'read_file', output: 'ok' },
+      { type: 'tool-result', toolCallId: 'orphan', toolName: 'read_file', output: 'ignored' },
+    ] as any);
 
     expect(messages).toEqual([
       { role: 'assistant', content: 'summary' },

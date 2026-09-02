@@ -58,14 +58,16 @@ export class TaskStepTraversalService {
     const attempt = this.nextAttempt(runtime, step.id);
     await this.progressPublisher.publishStepStart(runtime.task.id, step, attempt);
     await this.state.markStepRunning(runtime, step, input, attempt);
-    const children = [...(step.parallelChildren ?? [])].filter((child) => this.prep.isExecutableStep(child)).sort((a, b) => a.id.localeCompare(b.id));
+    const children = [...(step.parallelChildren ?? [])]
+      .filter((child) => this.prep.isExecutableStep(child))
+      .sort((left, right) => (left.order ?? 0) - (right.order ?? 0) || left.id.localeCompare(right.id));
     try {
-      const results = await Promise.all(children.map((child) => this.executeParallelChild(runtime, input, child)));
+      const results = await this.executeParallelChildren(runtime, input, children);
       const failed = this.firstParallelFailure(results);
       if (failed) throw failed.error;
       const output = this.prep.combineParallelOutputs(step, results);
       await this.state.completeStep(runtime, step, input, output, attempt);
-      return { output, attempt, sendTasks: this.resolveParallelContinuation(step, results, output) };
+      return { output, attempt, serverContinuation: this.resolveParallelContinuation(step, output) };
     } catch (error) {
       if (isTaskCancelledError(error)) throw error;
       await this.state.failStep(runtime, step, input, attempt, error);
@@ -80,68 +82,76 @@ export class TaskStepTraversalService {
       : await this.executeAgentStepWithRepeats(runtime, input, step);
     if (sourceResult.taskOutcome || sourceResult.subagencyExit) return sourceResult;
 
-    const children = [...(step.parallelChildren ?? [])].filter((child) => this.prep.isExecutableStep(child)).sort((left, right) => left.id.localeCompare(right.id));
+    const children = [...(step.parallelChildren ?? [])]
+      .filter((child) => this.prep.isExecutableStep(child))
+      .sort((left, right) => (left.order ?? 0) - (right.order ?? 0) || left.id.localeCompare(right.id));
     try {
-      const results = await Promise.all(children.map((child) => this.executeParallelChild(runtime, sourceResult.output, child)));
+      const results = await this.executeParallelChildren(runtime, sourceResult.output, children);
       const failed = this.firstParallelFailure(results);
       if (failed) throw failed.error;
       const output = [`Saída de ${step.name}:`, sourceResult.output, this.prep.combineParallelOutputs(step, results)].join('\n\n');
-      return { output, attempt: sourceResult.attempt, sendTasks: this.resolveParallelContinuation(step, results, output) };
+      return { output, attempt: sourceResult.attempt, serverContinuation: this.resolveParallelContinuation(step, output) };
     } catch (error) {
       if (isTaskCancelledError(error)) throw error;
       throw error;
     }
   }
 
-  private async executeParallelChild(runtime: ExecutionRuntime, input: string, child: ExecutableAgencyStep): Promise<ParallelBranchResult> {
-    const childRuntime: ExecutionRuntime = { ...runtime, agencyStack: [...runtime.agencyStack] };
+  private async executeParallelChildren(runtime: ExecutionRuntime, input: string, children: ExecutableAgencyStep[]): Promise<ParallelBranchResult[]> {
+    const controllers = children.map(() => new AbortController());
+    const abortChildren = () => {
+      controllers.forEach((controller) => {
+        controller.abort();
+      });
+    };
+    if (runtime.abortSignal.aborted) abortChildren();
+    else runtime.abortSignal.addEventListener('abort', abortChildren, { once: true });
     try {
+      return await Promise.all(
+        children.map((child, index) =>
+          this.executeParallelChild(runtime, input, child, controllers[index]).then((result) => {
+            if (!result.ok && !isTaskCancelledError(result.error)) {
+              controllers.forEach((controller, siblingIndex) => {
+                if (siblingIndex !== index) controller.abort();
+              });
+            }
+            return result;
+          }),
+        ),
+      );
+    } finally {
+      runtime.abortSignal.removeEventListener('abort', abortChildren);
+    }
+  }
+
+  private async executeParallelChild(
+    runtime: ExecutionRuntime,
+    input: string,
+    child: ExecutableAgencyStep,
+    controller: AbortController,
+  ): Promise<ParallelBranchResult> {
+    const childRuntime: ExecutionRuntime = {
+      ...runtime,
+      abortSignal: controller.signal,
+      abortTask: () => controller.abort(),
+      agencyStack: [...runtime.agencyStack],
+      invocationPath: runtime.invocationPath.map((scope) => ({ ...scope })),
+    };
+    try {
+      child.completionMode = 'parallel_branch';
       const result = await this.executePlannedStep(childRuntime, input, child);
       const childExecution = this.state.findStepExecution(runtime.stepExecutions, child.id, result.attempt);
       if (childExecution?.status === 'running') await this.state.completeStep(runtime, child, input, result.output, result.attempt, childExecution.visitId);
-      return { ok: true, step: child, output: result.output, sendTasks: result.sendTasks };
+      return { ok: true, step: child, output: result.output };
     } catch (error) {
-      runtime.abortTask();
       return { ok: false, step: child, error };
     }
   }
 
-  private resolveParallelContinuation(
-    step: ExecutableAgencyStep,
-    results: ParallelBranchResult[],
-    combinedOutput: string,
-  ): Array<{ instruction: string; targetStepId?: string | null; label?: AgencyOutcomeLabel | null }> | undefined {
-    if ((step.allowedNextStepIds ?? []).length === 1) {
-      return [{ instruction: combinedOutput, targetStepId: step.allowedNextStepIds[0] }];
-    }
-    if ((step.allowedNextStepIds ?? []).length > 1) {
-      throw new Error(`Parallel step "${step.name}" must have exactly one next step after its agents finish.`);
-    }
-    const branchTargets = results
-      .filter((result): result is Extract<ParallelBranchResult, { ok: true }> => result.ok)
-      .map((result) => new Set(result.step.allowedNextStepIds ?? []));
-    const commonTargets = new Set(branchTargets[0] ?? []);
-    for (const targets of branchTargets.slice(1)) {
-      for (const target of commonTargets) if (!targets.has(target)) commonTargets.delete(target);
-    }
-    if (commonTargets.size === 1) {
-      return [{ instruction: combinedOutput, targetStepId: commonTargets.values().next().value }];
-    }
-    if (commonTargets.size > 1) {
-      throw new Error(`Parallel step "${step.name}" has more than one common join. Connect every branch to exactly one next step.`);
-    }
-
-    // Compatibility for legacy parentId groups that predate arrow-defined joins.
-    const routes = results.flatMap((result) => (result.ok ? (result.sendTasks ?? []) : []));
-    if (routes.length === 0) return undefined;
-
-    const destinations = new Set(routes.map((route) => route.targetStepId ?? null));
-    if (destinations.size > 1) {
-      const detail = routes.map((route, index) => `${index + 1}:${route.targetStepId ?? '[default next step]'}`).join(', ');
-      throw new Error(`Parallel step "${step.name}" produced divergent routes (${detail}). Configure a decision step before continuing.`);
-    }
-
-    return [{ instruction: combinedOutput, targetStepId: routes[0]?.targetStepId ?? null, label: routes[0]?.label }];
+  private resolveParallelContinuation(step: ExecutableAgencyStep, combinedOutput: string): NonNullable<StepRunResult['serverContinuation']> {
+    const destinations = step.allowedNextStepIds ?? [];
+    if (destinations.length !== 1) throw new Error(`Parallel step "${step.name}" must have exactly one next step after its agents finish.`);
+    return { instruction: combinedOutput, targetStepId: destinations[0] };
   }
 
   firstParallelFailure(results: ParallelBranchResult[]): Extract<ParallelBranchResult, { ok: false }> | null {
@@ -157,9 +167,12 @@ export class TaskStepTraversalService {
     if (!subAgencyId) throw new Error(`Step "${step.name}" has no sub-agency configured.`);
     if (runtime.agencyStack.includes(subAgencyId)) throw new Error(`Sub-agency cycle detected while executing "${step.name}".`);
 
+    const destinations = step.allowedNextStepIds ?? [];
+    if (destinations.length !== 1) throw new Error(`Sub-agency step "${step.name}" must have exactly one next step.`);
     const attempt = this.nextAttempt(runtime, step.id);
+    const wrapperVisitId = crypto.randomUUID();
     await this.progressPublisher.publishStepStart(runtime.task.id, step, attempt);
-    await this.state.markStepRunning(runtime, step, input, attempt);
+    await this.state.markStepRunning(runtime, step, input, attempt, wrapperVisitId);
 
     try {
       const agency = await this.agencyService.queryAgencyById(subAgencyId);
@@ -172,23 +185,40 @@ export class TaskStepTraversalService {
       const subFinalStepId = this.agencyFinalStepService.resolveFinalStepId(subSteps);
       const subFailStepId = this.agencyFinalStepService.resolveFailStepId(subSteps);
       runtime.agencyStack.push(subAgencyId);
+      runtime.invocationPath.push({
+        agencyId: subAgencyId,
+        agencyName: agency.name,
+        wrapperStepId: step.id,
+        wrapperStepName: step.name,
+        wrapperVisitId,
+        wrapperAttempt: attempt,
+      });
       const { output, bypasses, subagencyExit, taskOutcome } = await this.executeStepSequence(runtime, subSteps, input, {
         finalStepId: subFinalStepId,
         failStepId: subFailStepId,
         initialStepId: agency.entryStepId ?? undefined,
       });
+      runtime.invocationPath.pop();
       runtime.agencyStack.pop();
       const finalOutput = this.qualityGateEvaluator.appendBypassSummary(output, bypasses);
-      await this.state.completeStep(runtime, step, input, finalOutput, attempt);
-      if (taskOutcome) {
-        return { output: finalOutput, attempt, taskOutcome };
+      if (taskOutcome) throw new Error('SUBAGENCY_ROOT_TERMINATION_FORBIDDEN: a sub-agency must return to its parent.');
+      if (!subagencyExit) throw new Error('SUBAGENCY_COMPLETION_REQUIRED: the terminal internal step must call complete_subagency.');
+      if (subagencyExit.targetStepId) {
+        if ((runtime.task.collaborationProtocolVersion ?? 1) >= 3) {
+          throw new Error('SUBAGENCY_TARGET_FORBIDDEN: complete_subagency returns output only; the parent owns routing.');
+        }
+        if (subagencyExit.targetStepId !== destinations[0]) {
+          throw new Error('SUBAGENCY_TARGET_MISMATCH: legacy targetStepId must match the wrapper continuation.');
+        }
       }
+      await this.state.completeStep(runtime, step, input, finalOutput, attempt);
       return {
         output: finalOutput,
         attempt,
-        sendTasks: subagencyExit ? [{ instruction: finalOutput, targetStepId: subagencyExit.targetStepId }] : undefined,
+        serverContinuation: { instruction: finalOutput, targetStepId: destinations[0] },
       };
     } catch (error) {
+      if (runtime.invocationPath.at(-1)?.wrapperVisitId === wrapperVisitId) runtime.invocationPath.pop();
       if (runtime.agencyStack.at(-1) === subAgencyId) runtime.agencyStack.pop();
       if (isTaskCancelledError(error)) throw error;
       await this.state.failStep(runtime, step, input, attempt, error);
@@ -234,6 +264,8 @@ export class TaskStepTraversalService {
           attemptId,
           visitId,
           this.correlateTerminalCommit(runtime, step, currentInput, attempt, visitId),
+          step.completionMode ?? 'handoff',
+          runtime.task.collaborationProtocolVersion ?? 1,
         );
         if (repeat < repeatCount - 1 || result.subagencyExit || isQualityGateStepKind(step.stepKind)) {
           await this.state.completeStep(runtime, step, currentInput, result.output, attempt, visitId);
@@ -291,16 +323,18 @@ export class TaskStepTraversalService {
     inputSource: 'user-input' | 'previous-step-output' = 'previous-step-output',
     context?: { currentPath?: string },
     attachments?: { path: string; mimeType?: string }[],
-    canExitSubagency = false,
+    _canExitSubagency = false,
     stepExecutions?: import('../types/task.types').StepExecutionRecord[],
     originalTaskInput?: string,
     forceSendTaskHandoff = false,
-    terminalStep = false,
+    _terminalStep = false,
     forceTerminalFinish = false,
     projectId?: string | null,
     attemptId?: string | null,
     stepVisitId?: string | null,
     commitTerminalOutcome?: import('../types/task.types').TaskStepMessageInput['commitTerminalOutcome'],
+    completionMode: import('../types/task.types').AgencyCompletionMode = 'handoff',
+    collaborationProtocolVersion = 3,
   ): Promise<{
     output: string;
     sendTasks?: Array<{ instruction: string; targetStepId?: string | null; label?: AgencyOutcomeLabel | null }>;
@@ -319,6 +353,7 @@ export class TaskStepTraversalService {
     const result = await this.cancellationHandler.promiseWithAbort(
       this.messageService.generateStepMessage({
         taskId,
+        collaborationProtocolVersion,
         attemptId,
         stepVisitId,
         projectId,
@@ -329,12 +364,13 @@ export class TaskStepTraversalService {
         context,
         attachments,
         abortSignal,
-        canExitSubagency,
-        terminalStep,
+        canExitSubagency: completionMode === 'subagency_terminal',
+        terminalStep: completionMode === 'task_terminal',
+        completionMode,
         resolveStepExecutions: stepExecutions ? async () => [...stepExecutions] : undefined,
         forceSendTaskHandoff,
         forceTerminalFinish,
-        commitTerminalOutcome,
+        commitTerminalOutcome: completionMode === 'task_terminal' ? commitTerminalOutcome : undefined,
       }),
       taskId,
       abortSignal,
@@ -404,6 +440,13 @@ export class TaskStepTraversalService {
       const destinations = step.allowedNextStepIds ?? [];
       step.terminalCapable =
         !isTerminalStepKind(step.stepKind) && (destinations.length === 0 || destinations.every((id) => id === finalStepId || id === failStepId));
+      step.completionMode = this.isTerminalCapableStep(step)
+        ? runtime.agencyStack.length > 1
+          ? 'subagency_terminal'
+          : 'task_terminal'
+        : step.completionMode === 'parallel_branch'
+          ? 'parallel_branch'
+          : 'handoff';
       const result = await this.executePlannedStep(runtime, currentInput, step, routeLabel);
       currentInput = result.output;
 
@@ -413,6 +456,16 @@ export class TaskStepTraversalService {
 
       if (result.subagencyExit) {
         return { output: result.subagencyExit.output, bypasses: qualityGateBypasses, routedToChildTasks, subagencyExit: result.subagencyExit };
+      }
+
+      if (result.serverContinuation) {
+        const targetIndex = steps.findIndex((candidate) => candidate.id === result.serverContinuation?.targetStepId);
+        if (targetIndex < 0) throw new Error(`Server continuation target "${result.serverContinuation.targetStepId}" is not executable in this agency run.`);
+        routedToChildTasks = true;
+        currentInput = result.serverContinuation.instruction;
+        pendingFinalLabel = result.serverContinuation.label ?? (result.serverContinuation.targetStepId === failStepId ? 'falha' : 'concluído');
+        stepIndex = targetIndex;
+        continue;
       }
 
       // Quality gate retry logic (special case: retries the same/previous step without send_task)
@@ -527,18 +580,6 @@ export class TaskStepTraversalService {
       // Legacy parentId parallel containers are server-owned aggregation nodes,
       // not model actors. Their child outputs advance deterministically and
       // must never be subjected to the agent handoff protocol.
-      const isParallelContainer = !step.agent?.id && !step.subAgency?.id && Boolean(step.parallelChildren?.length);
-      if (isParallelContainer) {
-        const nextIndex = steps.findIndex(
-          (candidate, index) => index > stepIndex && !candidate.parentId && !isTerminalStepKind(candidate.stepKind) && this.prep.isExecutableStep(candidate),
-        );
-        if (nextIndex >= 0) {
-          currentInput = result.output;
-          stepIndex = nextIndex;
-          continue;
-        }
-      }
-
       // NO send_task was returned by the agent — nudge with a retry message before failing.
       if (!isTerminalStepKind(step.stepKind) && !isQualityGateStepKind(step.stepKind)) {
         const nudgeKey = result.attemptId ?? `${result.stepVisitId ?? step.id}:${result.attempt}`;
@@ -546,9 +587,11 @@ export class TaskStepTraversalService {
         if (!nudgedAttempts.has(nudgeKey)) {
           nudgedAttempts.add(nudgeKey);
           // First time: give the agent a second chance with an explicit nudge
-          const terminalCapable = this.isTerminalCapableStep(step);
+          const completionMode = step.completionMode ?? 'handoff';
+          const terminalCapable = completionMode === 'task_terminal';
+          const subagencyTerminal = completionMode === 'subagency_terminal';
           this.logger.warn(
-            `Step "${step.name}" completed without calling ${terminalCapable ? 'finish_task_with_status' : 'send_task'}. Sending protocol nudge in the current attempt.`,
+            `Step "${step.name}" completed without calling ${terminalCapable ? 'finish_task_with_status' : subagencyTerminal ? 'complete_subagency' : 'send_task'}. Sending protocol nudge in the current attempt.`,
           );
           const attempt = runtime.attemptsByStep.get(step.id) ?? 1;
           try {
@@ -556,7 +599,9 @@ export class TaskStepTraversalService {
               runtime.task.id,
               terminalCapable
                 ? `This terminal-capable step ended without recording an outcome. Call finish_task_with_status NOW.\n\nLatest work output:\n${currentInput.slice(0, 2000)}\n\nRequired fields:\n- status: completed, failed, or cancelled\n- summary: concise terminal result`
-                : `Your work is complete. Call send_task NOW to hand off.\n\nWork output to route:\n${currentInput.slice(0, 2000)}\n\nRequired send_task fields:\n- instruction: summary of your work output above\n- targetStepId: one of your allowed destinations from Team Overview`,
+                : subagencyTerminal
+                  ? `This sub-agency is complete. Call complete_subagency NOW with the final output for the parent.\n\nLatest work output:\n${currentInput.slice(0, 2000)}`
+                  : `Your work is complete. Call send_task NOW to hand off.\n\nWork output to route:\n${currentInput.slice(0, 2000)}\n\nRequired send_task fields:\n- instruction: summary of your work output above\n- targetStepId: one of your allowed destinations from Team Overview`,
               step,
               runtime.usage,
               runtime.abortSignal,
@@ -573,6 +618,8 @@ export class TaskStepTraversalService {
               result.attemptId,
               result.stepVisitId,
               this.correlateTerminalCommit(runtime, step, currentInput, attempt, result.stepVisitId),
+              completionMode,
+              runtime.task.collaborationProtocolVersion ?? 1,
             );
             if (nudgeResult.terminalOutcome && terminalCapable) {
               const terminalOutput = nudgeResult.terminalOutcome.summary || nudgeResult.output;
@@ -598,6 +645,15 @@ export class TaskStepTraversalService {
                     summary: nudgeResult.terminalOutcome.summary || nudgeResult.output,
                   },
                 },
+              };
+            }
+            if (nudgeResult.subagencyExit && subagencyTerminal) {
+              await this.state.completeStep(runtime, step, currentInput, nudgeResult.subagencyExit.output, attempt, result.stepVisitId);
+              return {
+                output: nudgeResult.subagencyExit.output,
+                bypasses: qualityGateBypasses,
+                routedToChildTasks,
+                subagencyExit: nudgeResult.subagencyExit,
               };
             }
             if (nudgeResult.sendTasks?.length) {

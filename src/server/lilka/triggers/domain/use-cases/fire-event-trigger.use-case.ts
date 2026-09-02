@@ -1,9 +1,9 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { SystemBehaviorService } from '@/server/lilka/system-behaviors/domain/services/system-behavior.service';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
 import { TriggerRepository } from '../repositories/trigger.repository';

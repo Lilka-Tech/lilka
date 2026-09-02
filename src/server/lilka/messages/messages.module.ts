@@ -70,6 +70,7 @@ import { ConversationAdapter } from './outbound/adapters/conversation.adapter';
 import { ConversationCompactionRepositoryAdapter } from './outbound/adapters/conversation-compaction.repository.adapter';
 import { ConversationGenerationRunRepositoryAdapter } from './outbound/adapters/conversation-generation-run.repository.adapter';
 import { FileContentAdapter } from './outbound/adapters/file-content.adapter';
+import { GitHubCopilotStreamAdapter } from './outbound/adapters/github-copilot-stream.adapter';
 import { KnowledgeContextAdapter } from './outbound/adapters/knowledge-context.adapter';
 import { MemoryContextAdapter } from './outbound/adapters/memory-context.adapter';
 import { MessagesRepositoryAdapter } from './outbound/adapters/messages.repository.adapter';
@@ -107,6 +108,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     AiPort,
     CustomOpenAiCompatibleProviderFactory,
     { provide: OAUTH_PROVIDER_ADAPTER, useClass: OAuthProviderAdapter },
+    GitHubCopilotStreamAdapter,
     { provide: MessagesRepository, useClass: MessagesRepositoryAdapter },
     { provide: ConversationCompactionRepository, useClass: ConversationCompactionRepositoryAdapter },
     { provide: ConversationGenerationRunRepository, useClass: ConversationGenerationRunRepositoryAdapter },

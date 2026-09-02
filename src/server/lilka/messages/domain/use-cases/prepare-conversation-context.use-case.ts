@@ -30,6 +30,37 @@ export class PrepareConversationContextUseCase {
     @Optional() private readonly systemBehaviors?: SystemBehaviorService,
   ) {}
 
+  async compactNow(input: {
+    conversationId: UUID;
+    backend: 'model' | 'acp';
+    model?: ModelEntity;
+    projectId?: UUID | null;
+  }): Promise<ContextCheckpointEntity | null> {
+    const durableHistory = (await this.messagesRepository.findHistoryByConversationId(input.conversationId)).filter(
+      (message) =>
+        !message.supersededAt &&
+        message.contextExclusionReason !== 'superseded_by_revision' &&
+        message.contextExclusionReason !== AgentContextStrategy.COMPACTION,
+    );
+    const activeCheckpoint = await this.checkpoints.findActive('conversation', input.conversationId);
+    const alreadyCompacted = new Set(
+      (activeCheckpoint?.sourceReferences ?? []).filter((reference) => reference.startsWith('message:')).map((reference) => reference.slice('message:'.length)),
+    );
+    // Keep the latest complete turn verbatim. Manual compaction is useful even
+    // before the automatic threshold, but should never erase the immediate
+    // conversational hand-off.
+    const eligible = durableHistory.filter((message) => !alreadyCompacted.has(message.id));
+    const messages = eligible.slice(0, Math.max(0, eligible.length - 2));
+    if (messages.length === 0) return activeCheckpoint;
+    const checkpoint = await this.updateCompaction(input.conversationId, activeCheckpoint, messages, input.backend, input.model, input.projectId);
+    if (!checkpoint || checkpoint.id === activeCheckpoint?.id) return checkpoint;
+    await this.messagesRepository.markMessagesExcludedFromContext(
+      messages.map((message) => message.id),
+      AgentContextStrategy.COMPACTION,
+    );
+    return checkpoint;
+  }
+
   async execute(input: {
     conversationId: UUID;
     strategy: AgentContextStrategy;

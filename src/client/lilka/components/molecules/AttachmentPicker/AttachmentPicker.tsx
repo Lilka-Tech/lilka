@@ -130,7 +130,7 @@ export function AttachmentPicker({ onAttachmentsSelected, disabled, filesOnly = 
         disabled={disabled}
         onClick={() => (filesOnly ? void selectLocalFiles() : setMenuOpen(!menuOpen))}
         aria-label={filesOnly ? 'Anexar arquivos' : 'Anexar arquivo, gravação ou item do harness'}
-        style={{ minHeight: 44 }}
+        style={{ minHeight: 28, height: 28, border: '1px solid var(--lk-border)', borderRadius: 6 }}
       >
         <Icon name="Paperclip" size="sm" /> Anexar
       </Button>

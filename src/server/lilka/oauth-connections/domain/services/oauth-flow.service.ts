@@ -34,9 +34,10 @@ export class OAuthFlowService {
     private readonly logger: PinoLogger,
   ) {}
 
-  async initiateFlow(providerName: string): Promise<{ authUrl: string }> {
+  async initiateFlow(providerName: string): Promise<{ authUrl: string | null; externalBrowserOpened: boolean }> {
     const config = getOAuthConfig(providerName);
     if (!config) throw new Error(`No OAuth config for provider: ${providerName}`);
+    if (config.strategy !== 'authorization_code_pkce') throw new Error(`OAuth strategy ${config.strategy} does not use the authorization-code flow.`);
 
     if (this.pendingFlow) {
       this.pendingFlow.server.close();
@@ -77,7 +78,7 @@ export class OAuthFlowService {
     };
 
     this.logger.info(`OAuth flow initiated for ${providerName}, listening on port ${port}`);
-    return { authUrl };
+    return { authUrl, externalBrowserOpened: false };
   }
 
   waitForCallback(): Promise<OAuthTokens> {

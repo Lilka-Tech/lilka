@@ -144,7 +144,7 @@ export class GenerateConversationStreamUseCase {
 
     const [resolvedPrompt, attachmentParts, userSettings] = await Promise.all([
       this.promptDirectiveResolver.resolve(input.userPrompt, (conversation.projectId ?? input.projectId) as UUID | null | undefined),
-      agent.model ? this.localAttachmentResolver.resolve(input.attachments ?? [], agent.model) : Promise.resolve([]),
+      this.localAttachmentResolver.resolve(input.attachments ?? [], agent.model),
       this.userSettingsService.getOrCreateDefault(),
     ]);
     const activeAccountId = input.accountUserId ?? userSettings.activeAccountId ?? null;
@@ -158,6 +158,19 @@ export class GenerateConversationStreamUseCase {
       ...attachmentParts,
       ...(input.uploadedAttachmentParts ?? []),
     ];
+    let acpPromptPartsPromise: Promise<ParsedUserPrompt[]> | null = null;
+    const resolveAcpPrompt = async (): Promise<string> => {
+      if (!agent.model?.inputModalities?.includes('audio') || !input.attachments?.length) return this.toAcpUserPrompt(parsedPrompt);
+      acpPromptPartsPromise ??= this.localAttachmentResolver
+        .resolve(input.attachments, null)
+        .then((fallbackAttachments) => [
+          ...this.userPromptParser.parse(resolvedPrompt.prompt),
+          ...resolvedPrompt.parts,
+          ...fallbackAttachments,
+          ...(input.uploadedAttachmentParts ?? []),
+        ]);
+      return this.toAcpUserPrompt(await acpPromptPartsPromise);
+    };
 
     this.logger.info(
       `Prepared conversation prompt: ${JSON.stringify({
@@ -278,7 +291,7 @@ export class GenerateConversationStreamUseCase {
           resultStream = this.acpStream.generateStream({
             agent,
             history,
-            userPrompt: input.userPrompt,
+            userPrompt: await resolveAcpPrompt(),
             workspaceCwd: effectiveContext?.currentPath,
             projectId: conversation.projectId ?? input.projectId,
             abortSignal: legacyAttemptSignal,
@@ -406,7 +419,7 @@ export class GenerateConversationStreamUseCase {
                 resultStream = this.acpStream.generateStream({
                   agent,
                   history: backendContext.history,
-                  userPrompt: input.userPrompt,
+                  userPrompt: await resolveAcpPrompt(),
                   workspaceCwd: effectiveContext?.currentPath,
                   projectId: conversation.projectId ?? input.projectId,
                   abortSignal: attemptSignal,
@@ -835,6 +848,17 @@ export class GenerateConversationStreamUseCase {
     }
     const modelName = entry.entity.name ?? 'Model';
     return entry.entity.provider?.name ? `${entry.entity.provider.name} / ${modelName}` : modelName;
+  }
+
+  private toAcpUserPrompt(parts: ParsedUserPrompt[]): string {
+    return parts
+      .map((part) => {
+        if (part.type === 'text') return part.text.trim();
+        if (part.textPreview?.trim()) return part.textPreview.trim();
+        return part.name || part.path ? `[Arquivo: ${part.name ?? part.path}]` : '';
+      })
+      .filter(Boolean)
+      .join('\n\n');
   }
 
   private fireAgentResponseCompleteTriggers(conversationId: UUID, projectId?: UUID | null): void {

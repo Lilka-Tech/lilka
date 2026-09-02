@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { EntityManager, In, Repository } from 'typeorm';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
+import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ModelEntity } from '../../domain/entities/model.entity';
 import {
@@ -192,12 +193,14 @@ export class ModelsRepositoryAdapter implements ModelsRepository {
         this.providerRepo.create({
           name: providerName,
           baseUrl,
+          billingMode: ProviderBillingMode.SUBSCRIPTION,
         }),
       );
       this.logger.info(`Created OAuth account provider ${providerName}`);
-    } else if (provider.baseUrl !== baseUrl) {
-      await this.providerRepo.update(provider.id, { baseUrl });
+    } else if (provider.baseUrl !== baseUrl || provider.billingMode !== ProviderBillingMode.SUBSCRIPTION) {
+      await this.providerRepo.update(provider.id, { baseUrl, billingMode: ProviderBillingMode.SUBSCRIPTION });
       provider.baseUrl = baseUrl;
+      provider.billingMode = ProviderBillingMode.SUBSCRIPTION;
     }
 
     const existing = await this.repo.find({ where: { provider: { id: provider.id as UUID } }, relations: ['provider'] });

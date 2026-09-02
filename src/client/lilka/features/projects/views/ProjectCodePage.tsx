@@ -8,7 +8,6 @@ import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell'
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
-import { ChangesPanel } from '@/client/lilka/features/chat/components/ChangesPanel/ChangesPanel';
 import { CodePageContent, CodePageProviders } from '@/client/lilka/features/code/CodePage';
 import { CodeChatPanel } from '@/client/lilka/features/code/components/organisms/CodeChatPanel';
 import { CoworkWorkspaceProvider } from '@/client/lilka/features/code/contexts/CoworkWorkspaceContext';
@@ -19,11 +18,13 @@ import { AgencyTaskCreateForm } from '@/client/lilka/features/task-workflow/comp
 import { TaskExecutionHistory } from '@/client/lilka/features/task-workflow/components/TaskExecutionHistory';
 import { projectWorkspacePath } from '@/client/lilka/lib/routes';
 import { trpc } from '@/client/lilka/service';
+import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
 import { CoworkWorkspaceSwitcher } from '../components/CoworkWorkspaceSwitcher';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
 import { useActiveProjectWork } from '../contexts/ActiveProjectWorkContext';
 import { useWorkspaceSurfaceActive } from '../contexts/WorkspaceSurfaceActivityContext';
 import type { ProjectScope } from '../types';
+import { BrokerReviewWorkspace } from './BrokerReviewWorkspace';
 import { WorkspaceChangesBar } from './WorkspaceChangesBar';
 
 type CoworkCategory = 'chat' | 'tasks';
@@ -286,6 +287,7 @@ export function WorkspaceChangesView({ projectId }: { projectId: string }) {
   const repositories = worktrees.data?.repositories ?? [];
   const [selectedRepositoryPath, setSelectedRepositoryPath] = useState('');
   const [reviewWorktreePaths, setReviewWorktreePaths] = useState<Record<string, string>>({});
+  const [reviewSessions, setReviewSessions] = useState<Array<{ key: string; rootPath: string; selection: WorkspaceSelection }>>([]);
   const hasMultipleRepositories = repositories.length > 1;
   const fallbackSelection = useMemo(() => {
     if (!repositories.length) return null;
@@ -329,6 +331,31 @@ export function WorkspaceChangesView({ projectId }: { projectId: string }) {
   const visibleChanges = (changes.data?.changes ?? []).filter(
     (change) => change.repositoryId === activeRepository?.repositoryPath || change.repositoryRelativePath === activeRepository?.repositoryRelativePath,
   );
+  const activeSession = useMemo(
+    () =>
+      activeMember && reviewSelection
+        ? {
+            key: `${activeMember.repositoryPath}:${activeMember.worktreePath}`,
+            rootPath: activeMember.worktreePath,
+            selection: reviewSelection,
+          }
+        : null,
+    [activeMember, reviewSelection],
+  );
+
+  useEffect(() => {
+    if (!activeSession) return;
+    setReviewSessions((current) => {
+      const existing = current.find((session) => session.key === activeSession.key);
+      if (existing) {
+        if (existing.selection === activeSession.selection) return current;
+        return current.map((session) => (session.key === activeSession.key ? activeSession : session));
+      }
+      return [...current, activeSession];
+    });
+  }, [activeSession]);
+
+  const renderedSessions = activeSession ? [...reviewSessions.filter((session) => session.key !== activeSession.key), activeSession] : reviewSessions;
 
   const choose = (repositoryPath: string, worktreePath: string) => {
     setReviewWorktreePaths((current) => ({ ...current, [repositoryPath]: worktreePath }));
@@ -357,18 +384,28 @@ export function WorkspaceChangesView({ projectId }: { projectId: string }) {
       }}
       aria-label="Revisão do workspace"
     >
-      <ChangesPanel
-        changes={visibleChanges}
-        isLoading={worktrees.isLoading || changes.isLoading}
-        error={(worktrees.error ?? changes.error) as Error | null}
-        emptyTitle="Worktree limpo"
-        emptyDescription="Não há alterações staged, unstaged ou untracked neste worktree."
-        showHeader={false}
-        showRepositoryGroups={false}
-        onSendLineComment={(comment) => {
-          window.dispatchEvent(new CustomEvent('lilka:broker:add-review-to-chat', { detail: comment }));
-        }}
-      />
+      <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex' }}>
+        {renderedSessions.map((session) => {
+          const isActive = session.key === activeSession?.key;
+          return (
+            <BrokerReviewWorkspace
+              key={session.key}
+              active={isActive}
+              projectId={projectId}
+              sessionKey={session.key}
+              rootPath={session.rootPath}
+              selection={isActive && activeSession ? activeSession.selection : session.selection}
+              changes={isActive ? visibleChanges : []}
+              isLoading={isActive && (worktrees.isLoading || changes.isLoading)}
+              error={isActive ? ((worktrees.error ?? changes.error) as Error | null) : null}
+              onRefreshChanges={() => void changes.refetch()}
+              onSendLineComment={(comment) => {
+                window.dispatchEvent(new CustomEvent('lilka:broker:add-review-to-chat', { detail: comment }));
+              }}
+            />
+          );
+        })}
+      </div>
       <WorkspaceChangesBar
         repositories={repositories}
         activeRepository={activeRepository}

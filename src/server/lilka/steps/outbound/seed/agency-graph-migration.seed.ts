@@ -55,9 +55,7 @@ export class AgencyGraphMigrationSeed implements OnApplicationBootstrap {
         );
         if (executable.length === 0) continue;
         const executableIds = new Set(executable.map((step) => step.id));
-        const targets = new Set(
-          rootSteps.flatMap((step) => this.nextIds(step.allowedNextStepIds).filter((targetId) => executableIds.has(targetId))),
-        );
+        const targets = new Set(rootSteps.flatMap((step) => this.nextIds(step.allowedNextStepIds).filter((targetId) => executableIds.has(targetId))));
         const roots = executable.filter((step) => !targets.has(step.id));
         const candidates = roots.length > 0 ? roots : executable;
         const ranked = [...candidates].sort((left, right) => {
@@ -80,7 +78,9 @@ export class AgencyGraphMigrationSeed implements OnApplicationBootstrap {
       ]);
     });
     for (const graph of disconnected) {
-      this.logger.warn(`Agency graph requires repair after order removal: ${graph.agencyName} (${graph.agencyId}); roots=${graph.rootStepIds.join(',') || '[cycle]'}`);
+      this.logger.warn(
+        `Agency graph requires repair after order removal: ${graph.agencyName} (${graph.agencyId}); roots=${graph.rootStepIds.join(',') || '[cycle]'}`,
+      );
     }
   }
 

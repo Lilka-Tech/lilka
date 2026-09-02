@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import type { MemoryContextBundle } from '../services/memory-context.types';
 import { type BuildMemoryContextInput, MemoryContextService } from '../services/memory-context.service';
+import type { MemoryContextBundle } from '../services/memory-context.types';
 
 @Injectable()
 export class BuildMemoryContextUseCase {

@@ -14,9 +14,22 @@ export type StepExecutionValidation = {
   updatedAt?: string;
 };
 
+export type AgencyCompletionMode = 'handoff' | 'task_terminal' | 'subagency_terminal' | 'parallel_branch';
+
+export type AgencyInvocationScope = {
+  agencyId: string;
+  agencyName: string;
+  wrapperStepId: string;
+  wrapperStepName: string;
+  wrapperVisitId: string;
+  wrapperAttempt: number;
+};
+
 export type StepExecutionRecord = {
   /** Stable identity for one traversal visit. Re-executions inside that visit share it. */
   visitId?: string;
+  agencyId?: string | null;
+  invocationPath?: AgencyInvocationScope[];
   stepId: string;
   stepName: string;
   parentStepId?: string | null;
@@ -151,6 +164,7 @@ export type TaskTerminalOutcome = {
 
 export type TaskStepMessageInput = {
   taskId: string;
+  collaborationProtocolVersion?: number | null;
   /** Stable identity of the workflow attempt that owns every backend/model call, including protocol nudges. */
   attemptId?: string | null;
   /** Stable identity of one traversal visit; repeated executions in the visit share it. */
@@ -170,8 +184,10 @@ export type TaskStepMessageInput = {
   abortSignal?: AbortSignal;
   canExitSubagency?: boolean;
   terminalStep?: boolean;
+  completionMode?: AgencyCompletionMode;
   forceSendTaskHandoff?: boolean;
   forceTerminalFinish?: boolean;
+  forceCompletionMode?: AgencyCompletionMode;
   onChunk?: (chunk: MessageStreamChunk) => void;
   resolveStepExecutions?: () => Promise<StepExecutionRecord[]>;
   commitTerminalOutcome?: (input: {

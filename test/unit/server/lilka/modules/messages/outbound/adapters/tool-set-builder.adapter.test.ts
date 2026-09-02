@@ -459,6 +459,7 @@ describe('ToolSetBuilderAdapter', () => {
           agencyId: 'agency-1',
           finalStepId: 'final',
           terminalStep: true,
+          completionMode: 'task_terminal',
           commitTerminalOutcome: async (outcome) => ({
             terminalOutcomeId: 'outcome-1',
             duplicate: false,
@@ -467,8 +468,10 @@ describe('ToolSetBuilderAdapter', () => {
         },
       })) as Record<string, any>;
 
-      expect(['send_task', 'post_task_comment', 'list_task_comments', 'finish_task_with_status'].every((name) => Boolean(tools[name]))).toBe(true);
-      for (const name of ['send_task', 'post_task_comment', 'list_task_comments', 'finish_task_with_status']) {
+      expect(['post_task_comment', 'list_task_comments', 'finish_task_with_status'].every((name) => Boolean(tools[name]))).toBe(true);
+      expect(tools.send_task).toBeUndefined();
+      expect(tools.complete_subagency).toBeUndefined();
+      for (const name of ['post_task_comment', 'list_task_comments', 'finish_task_with_status']) {
         const schema = JSON.stringify(tools[name].inputSchema);
         expect(schema).not.toContain('"oneOf"');
         expect(schema).not.toContain('"anyOf"');
@@ -483,31 +486,30 @@ describe('ToolSetBuilderAdapter', () => {
     });
 
     it('builds every agency runtime tool from the shared descriptor schema', async () => {
-      const tools = (await createAdapter().buildToolSet([], {
-        taskContext: {
-          taskId: 'task-1',
-          stepId: 'step-1',
-          agencyId: 'agency-1',
-          terminalStep: true,
-          canExitSubagency: true,
-        },
-      })) as Record<string, { inputSchema: { jsonSchema?: unknown } }>;
+      const contexts = ['handoff', 'task_terminal', 'subagency_terminal'] as const;
+      const toolsByMode = await Promise.all(
+        contexts.map(
+          (completionMode) =>
+            createAdapter().buildToolSet([], {
+              taskContext: { taskId: 'task-1', stepId: 'step-1', agencyId: 'agency-1', completionMode },
+            }) as Promise<Record<string, { inputSchema: { jsonSchema?: unknown } }>>,
+        ),
+      );
 
       for (const descriptor of [...AGENCY_RUNTIME_CAPABILITIES, SUBAGENCY_RUNTIME_CAPABILITY]) {
-        expect(tools[descriptor.name]).toBeDefined();
-        expect(tools[descriptor.name].inputSchema.jsonSchema).toEqual(descriptor.parametersSchema);
+        const tools = toolsByMode.find((candidate) => candidate[descriptor.name]);
+        expect(tools?.[descriptor.name]).toBeDefined();
+        expect(tools?.[descriptor.name].inputSchema.jsonSchema).toEqual(descriptor.parametersSchema);
       }
     });
 
-    it('returns an actionable finish error from nonterminal steps', async () => {
+    it('does not expose root terminalization from nonterminal steps', async () => {
       const tools = (await createAdapter().buildToolSet([], {
         taskContext: { taskId: 'task-1', stepId: 'step-1', agencyId: 'agency-1', terminalStep: false },
       })) as Record<string, any>;
 
-      expect(await tools.finish_task_with_status.execute({ status: 'completed', summary: 'too early' })).toMatchObject({
-        success: false,
-        code: 'TASK_STEP_NOT_TERMINAL',
-      });
+      expect(tools.finish_task_with_status).toBeUndefined();
+      expect(tools.send_task).toBeDefined();
     });
   });
 });

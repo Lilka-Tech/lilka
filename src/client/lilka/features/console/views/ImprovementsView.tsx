@@ -187,7 +187,8 @@ function ImprovementsWorkspace({
             {prefsLoading ? <InlineStatus compact>Carregando preferências…</InlineStatus> : null}
             {updatePreferences.isError ? <InlineStatus tone="error">{updatePreferences.error.message}</InlineStatus> : null}
             <InlineStatus compact tone={selfImprovementBehavior?.enabled ? 'success' : 'warning'}>
-              Comportamento Self Improvement: {selfImprovementBehavior?.enabled ? 'disponível' : 'desabilitado'} · {selfImprovementBehavior?.activeTriggerCount ?? 0} schedule(s) ativo(s)
+              Comportamento Self Improvement: {selfImprovementBehavior?.enabled ? 'disponível' : 'desabilitado'} ·{' '}
+              {selfImprovementBehavior?.activeTriggerCount ?? 0} schedule(s) ativo(s)
             </InlineStatus>
 
             <ImprovementTriggerInfoCard />

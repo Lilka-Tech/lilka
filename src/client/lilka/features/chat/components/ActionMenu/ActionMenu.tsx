@@ -4,8 +4,10 @@ import { createPortal } from 'react-dom';
 export type ActionMenuItem<Action extends string> = {
   action: Action;
   label: string;
+  description?: string;
   icon?: ReactNode;
   danger?: boolean;
+  disabled?: boolean;
   separatorBefore?: boolean;
 };
 
@@ -55,6 +57,12 @@ const dangerItemStyle: CSSProperties = {
   color: 'var(--lk-danger, #c53030)',
 };
 
+const disabledItemStyle: CSSProperties = {
+  ...itemStyle,
+  cursor: 'default',
+  color: 'var(--lk-fg-3)',
+};
+
 const separatorStyle: CSSProperties = {
   height: 1,
   margin: '4px 2px',
@@ -80,7 +88,7 @@ export function ActionMenu<Action extends string>({ trigger, items, onAction, mi
   );
 
   const focusMenuItem = useCallback((index: number) => {
-    const enabledItems = itemRefs.current.filter(Boolean);
+    const enabledItems = itemRefs.current.filter((item): item is HTMLButtonElement => Boolean(item && !item.disabled));
     if (enabledItems.length === 0) return;
     const nextIndex = (index + enabledItems.length) % enabledItems.length;
     enabledItems[nextIndex]?.focus();
@@ -147,7 +155,7 @@ export function ActionMenu<Action extends string>({ trigger, items, onAction, mi
   };
 
   const handleMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    const enabledItems = itemRefs.current.filter(Boolean);
+    const enabledItems = itemRefs.current.filter((item): item is HTMLButtonElement => Boolean(item && !item.disabled));
     const currentIndex = enabledItems.indexOf(document.activeElement as HTMLButtonElement);
 
     if (event.key === 'Escape') {
@@ -220,11 +228,15 @@ export function ActionMenu<Action extends string>({ trigger, items, onAction, mi
                     }}
                     type="button"
                     role="menuitem"
-                    style={item.danger ? dangerItemStyle : itemStyle}
+                    style={item.disabled ? disabledItemStyle : item.danger ? dangerItemStyle : itemStyle}
+                    disabled={item.disabled}
                     onClick={() => handleAction(item.action)}
                   >
                     {item.icon}
-                    <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{item.label}</span>
+                    <span style={{ minWidth: 0, overflowWrap: 'anywhere', display: 'grid', gap: 2 }}>
+                      <span>{item.label}</span>
+                      {item.description ? <span style={{ fontSize: 10.5, fontWeight: 400, color: 'var(--lk-fg-3)' }}>{item.description}</span> : null}
+                    </span>
                   </button>
                 </span>
               ))}

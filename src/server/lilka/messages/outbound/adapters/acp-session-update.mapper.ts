@@ -38,9 +38,27 @@ export class AcpSessionUpdateMapper {
         return this.mapToolCallUpdate(candidate);
       case 'usage_update':
         return this.mapUsageUpdate(candidate);
+      case 'available_commands_update':
+        return [{ type: 'acp-commands', commands: this.mapAvailableCommands(candidate.availableCommands) }];
       default:
         return [];
     }
+  }
+
+  private mapAvailableCommands(raw: unknown): Array<{ name: string; description: string; inputHint?: string | null }> {
+    if (!Array.isArray(raw)) return [];
+    return raw.flatMap((item) => {
+      if (!item || typeof item !== 'object') return [];
+      const command = item as Record<string, unknown>;
+      const name = typeof command.name === 'string' ? command.name.trim().replace(/^\/+/, '') : '';
+      if (!name) return [];
+      const input = command.input && typeof command.input === 'object' ? (command.input as Record<string, unknown>) : null;
+      return [{
+        name,
+        description: typeof command.description === 'string' ? command.description.trim() : '',
+        inputHint: typeof input?.hint === 'string' ? input.hint.trim() : null,
+      }];
+    });
   }
 
   private mapUsageUpdate(candidate: Record<string, unknown>): MessageStreamChunk[] {
@@ -120,9 +138,10 @@ export class AcpSessionUpdateMapper {
     const kind = typeof candidate.kind === 'string' && candidate.kind.trim() ? candidate.kind.trim() : null;
     const knownToolName = this.toolNameByCallId.get(toolCallId);
     const toolName = title ?? knownToolName ?? kind ?? 'tool';
-    const hasInput = candidate.rawInput !== undefined || candidate.input !== undefined;
+    const candidateInput = candidate.rawInput ?? candidate.input;
+    const hasInput = candidateInput !== undefined && !this.isEmptyRecord(candidateInput);
     const knownInput = this.toolInputByCallId.get(toolCallId);
-    const input = candidate.rawInput ?? candidate.input ?? knownInput ?? { kind: kind ?? 'other', title: title ?? 'tool' };
+    const input = hasInput ? candidateInput : (knownInput ?? {});
     const chunks: MessageStreamChunk[] = [];
 
     if (!this.toolCallsSeen.has(toolCallId)) {
@@ -143,5 +162,9 @@ export class AcpSessionUpdateMapper {
     }
 
     return chunks;
+  }
+
+  private isEmptyRecord(value: unknown): boolean {
+    return Boolean(value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value as Record<string, unknown>).length === 0);
   }
 }

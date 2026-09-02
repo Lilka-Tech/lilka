@@ -35,6 +35,7 @@ export interface AgencyDagViewProps {
   onDeleteStep?: (id: string) => void;
   onSetEntryStep?: (id: string) => void;
   isSaving?: boolean;
+  invalidAggregatorStepIds?: ReadonlySet<string>;
 }
 
 export interface FlowNode {
@@ -407,6 +408,7 @@ function StepCard({
   isEntry,
   onSetEntryStep,
   isSaving,
+  invalidAggregator,
 }: {
   node: FlowNode;
   agents: AgentResponse[];
@@ -422,6 +424,7 @@ function StepCard({
   isEntry: boolean;
   onSetEntryStep: (id: string) => void;
   isSaving?: boolean;
+  invalidAggregator?: boolean;
 }) {
   const terminal = isTerminal(node.step);
   const storedParallelTaskKey = JSON.stringify(
@@ -472,7 +475,7 @@ function StepCard({
         boxSizing: 'border-box',
         zIndex: node.expanded ? 2 : 1,
         background: 'var(--lk-panel)',
-        border: `1px solid ${node.expanded ? 'var(--lk-accent)' : 'var(--lk-border-strong)'}`,
+        border: `1px solid ${invalidAggregator ? 'var(--lk-err)' : node.expanded ? 'var(--lk-accent)' : 'var(--lk-border-strong)'}`,
         borderRadius: 10,
         boxShadow: node.expanded ? '0 0 0 2px color-mix(in oklab, var(--lk-accent) 16%, transparent)' : 'var(--lk-sh-1)',
       }}
@@ -492,15 +495,17 @@ function StepCard({
             letterSpacing: 0.4,
           }}
         >
-          {isEntry
-            ? 'Entrada'
-            : terminal
-            ? 'Conclusão'
-            : kind === 'parallel'
-              ? `Execução paralela · ${parallelTasks.length} tarefas`
-              : node.step.subAgencyId
-                ? 'Subagência'
-                : 'Agente'}
+          {invalidAggregator
+            ? 'Fluxo incompleto · requer uma saída'
+            : isEntry
+              ? 'Entrada'
+              : terminal
+                ? 'Conclusão'
+                : kind === 'parallel'
+                  ? `Execução paralela · ${parallelTasks.length} tarefas`
+                  : node.step.subAgencyId
+                    ? 'Subagência'
+                    : 'Agente'}
         </span>
         <strong
           style={{
@@ -882,6 +887,7 @@ export function AgencyDagView({
   onDeleteStep = () => undefined,
   onSetEntryStep = () => undefined,
   isSaving,
+  invalidAggregatorStepIds = new Set(),
 }: AgencyDagViewProps) {
   const [zoom, setZoom] = useState(0.85);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -1019,7 +1025,7 @@ export function AgencyDagView({
           overflow: 'hidden',
           cursor: panning ? 'grabbing' : 'grab',
           touchAction: 'none',
-          background: 'var(--lk-bg-2)',
+          background: mode === 'monitor' ? 'transparent' : 'var(--lk-bg-2)',
           backgroundImage: 'radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--lk-border) 70%, transparent) 1px, transparent 0)',
           backgroundSize: '18px 18px',
         }}
@@ -1116,6 +1122,7 @@ export function AgencyDagView({
                   isEntry={entryStepId === node.step.id}
                   onSetEntryStep={onSetEntryStep}
                   isSaving={isSaving}
+                  invalidAggregator={invalidAggregatorStepIds.has(node.step.id)}
                 />
               ))
             : flow.nodes.map((node) => <MonitorStepNode key={node.step.id} node={node} column={columnByStepId.get(node.step.id)} />)}

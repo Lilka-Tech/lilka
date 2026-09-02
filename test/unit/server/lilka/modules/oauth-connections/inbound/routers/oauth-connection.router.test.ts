@@ -7,7 +7,10 @@ describe('OAuthConnectionRouter', () => {
     const router = new OAuthConnectionRouter(createPinoLoggerMock() as any, {} as any, {} as any, {} as any, {} as any);
 
     const result = await router.oauthSupportedProviders();
-    expect(result).toEqual([{ name: 'openai', displayName: 'OpenAI (assinatura ChatGPT)' }]);
+    expect(result).toEqual([
+      { name: 'openai', displayName: 'OpenAI (assinatura ChatGPT)' },
+      { name: 'github-copilot', displayName: 'GitHub Copilot (assinatura)' },
+    ]);
   });
 
   it('disconnectOAuth delegates to DisconnectOAuthUseCase', async () => {

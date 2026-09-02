@@ -12,6 +12,7 @@ export interface AppModeNavItem {
 export const ALL_APP_MODE_NAV_ITEMS: readonly AppModeNavItem[] = [
   { id: 'projects', label: 'Projetos', icon: 'FolderOpen', path: '/projects' },
   { id: 'console', label: 'Console', icon: 'Box', path: '/console' },
+  { id: 'settings', label: 'Configurações pessoais', icon: 'User', path: '/settings' },
   { id: 'inbox', label: 'Inbox', icon: 'Bell', path: '/inbox' },
   { id: 'marketplace', label: 'Marketplace', icon: 'Market', path: '/marketplace' },
 ];
@@ -42,6 +43,7 @@ export function appModeFromPathSegment(segment: string | undefined): AppMode | n
   if (segment === 'agencies') return 'projects';
   // Console & other surfaces
   if (segment === 'agent-stack' || segment === 'vault' || segment === 'console' || segment === 'logs') return 'console';
+  if (segment === 'settings') return 'settings';
   if (segment === 'marketplace' || segment === 'market' || segment === 'cloud') return 'marketplace';
   if (segment === 'inbox') return 'inbox';
   if (segment === 'browser') return 'console';

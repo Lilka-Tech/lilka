@@ -13,6 +13,8 @@ import { UserSettingsRouter } from './inbound/routers/user-settings.router';
 import { ContextWindowCapMigrationSeed } from './outbound/seed/context-window-cap-migration.seed';
 import { ModelPreferenceSeed } from './outbound/seed/model-preference.seed';
 import { UserSettingsRecoveryMigrationSeed } from './outbound/seed/user-settings-recovery-migration.seed';
+import { UserSettingsSchemaMigrationSeed } from './outbound/seed/user-settings-schema-migration.seed';
+import { TranscriptionSettingsMigrationSeed } from './outbound/seed/transcription-settings-migration.seed';
 
 @Module({
   imports: [TypeOrmModule.forFeature([UserSettingsEntity, ModelPreferenceEntity])],
@@ -22,6 +24,8 @@ import { UserSettingsRecoveryMigrationSeed } from './outbound/seed/user-settings
     ModelPreferenceSeed,
     UserSettingsRecoveryMigrationSeed,
     ContextWindowCapMigrationSeed,
+    UserSettingsSchemaMigrationSeed,
+    TranscriptionSettingsMigrationSeed,
     GetOrCreateDefaultUserSettingsUseCase,
     GetUserSettingsByIdUseCase,
     UpdateUserSettingsUseCase,

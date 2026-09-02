@@ -67,6 +67,8 @@ export type ToolSetBuildOptions = {
     agencyId: string | null;
     terminalStep?: boolean;
     canExitSubagency?: boolean;
+    completionMode?: import('@/server/lilka/tasks/domain/types/task.types').AgencyCompletionMode;
+    stepVisitId?: string | null;
     finalStepId?: string | null;
     failStepId?: string | null;
     resolveStepExecutions?: () => Promise<
@@ -190,6 +192,7 @@ export type AssistantDomainStreamChunk =
   | { type: 'error'; error: unknown }
   | { type: 'stream-event'; eventType: string }
   | { type: 'context-usage'; usedTokens: number; contextWindow: number; effectiveContextWindow?: number; source: 'acp' }
+  | { type: 'acp-commands'; commands: Array<{ name: string; description: string; inputHint?: string | null }> }
   | { type: 'provider-fallback'; from: string; to: string; providerType: 'model' | 'acp'; reason?: string };
 
 export type GenerationInterruptionCode =

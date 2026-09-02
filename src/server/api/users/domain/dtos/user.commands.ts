@@ -5,6 +5,7 @@ export interface UpdateUserProfileCommand {
 }
 
 export interface UpdateUserPreferencesCommand {
+  expectedRevision?: number;
   defaultTemperature?: number;
   defaultTopP?: number | null;
   defaultPresencePenalty?: number | null;

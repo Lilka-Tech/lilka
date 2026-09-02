@@ -13,6 +13,15 @@ function extractText(value: unknown): string {
 }
 
 describe('AcpSessionUpdateMapper', () => {
+  it('maps ACP available commands into a client stream update', () => {
+    const mapper = new AcpSessionUpdateMapper(extractText);
+    expect(
+      mapper.map({
+        sessionUpdate: 'available_commands_update',
+        availableCommands: [{ name: '/review', description: 'Review changes', input: { hint: 'optional scope' } }],
+      }),
+    ).toEqual([{ type: 'acp-commands', commands: [{ name: 'review', description: 'Review changes', inputHint: 'optional scope' }] }]);
+  });
   it('routes agent_message_chunk to text-delta', () => {
     const mapper = new AcpSessionUpdateMapper(extractText);
     expect(
@@ -120,7 +129,7 @@ describe('AcpSessionUpdateMapper', () => {
         kind: 'fetch',
         status: 'in_progress',
       }),
-    ).toEqual([{ type: 'tool-call', toolCallId: 'call-1', toolName: 'list_mcps', input: { kind: 'fetch', title: 'list_mcps' } }]);
+    ).toEqual([{ type: 'tool-call', toolCallId: 'call-1', toolName: 'list_mcps', input: {} }]);
   });
 
   it('preserves the original input when a later update changes only the title', () => {
@@ -134,6 +143,20 @@ describe('AcpSessionUpdateMapper', () => {
 
     expect(mapper.map({ sessionUpdate: 'tool_call_update', toolCallId: 'call-1', title: 'Read a.ts' })).toEqual([
       { type: 'tool-call', toolCallId: 'call-1', toolName: 'Read a.ts', input: { path: 'a.ts' } },
+    ]);
+  });
+
+  it('does not replace a known tool input with an empty ACP update', () => {
+    const mapper = new AcpSessionUpdateMapper(extractText);
+    mapper.map({
+      sessionUpdate: 'tool_call',
+      toolCallId: 'call-1',
+      title: 'grep',
+      rawInput: { pattern: 'contextWindowCapTokens', path: 'src' },
+    });
+
+    expect(mapper.map({ sessionUpdate: 'tool_call_update', toolCallId: 'call-1', title: 'grep', rawInput: {} })).toEqual([
+      { type: 'tool-call', toolCallId: 'call-1', toolName: 'grep', input: { pattern: 'contextWindowCapTokens', path: 'src' } },
     ]);
   });
 

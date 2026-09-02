@@ -13,9 +13,9 @@ describe('context window migrations', () => {
       const settingsMigration = new ContextWindowCapMigrationSeed(dataSource);
       const acpMigration = new AcpContextWindowMigrationSeed(dataSource);
 
-      await settingsMigration.onModuleInit();
+      await settingsMigration.run();
       await acpMigration.onModuleInit();
-      await settingsMigration.onModuleInit();
+      await settingsMigration.run();
       await acpMigration.onModuleInit();
 
       const settingsColumns = (await dataSource.query(`PRAGMA table_info('user_settings_entity')`)) as Array<{ name: string }>;

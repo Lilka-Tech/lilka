@@ -2,6 +2,7 @@ import { basename } from 'node:path';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { TranscriptionService } from '@/server/lilka/tools/domain/services/transcription.service';
 import { FileContentHelper } from '@/server/shared/helpers/file-content.helper';
 import type { MimeType } from '@/server/shared/helpers/mime.helper';
 import type { LocalAttachmentRef, ParsedUserPrompt } from '@/server/shared/types/message-generation.type';
@@ -13,10 +14,11 @@ export class LocalAttachmentResolverService {
     @InjectPinoLogger(LocalAttachmentResolverService.name)
     private readonly logger: PinoLogger,
     private readonly fileContentContract: FileContentContract,
+    private readonly transcriptionService: TranscriptionService,
   ) {}
 
-  async resolve(attachments: LocalAttachmentRef[], model: ModelEntity): Promise<ParsedUserPrompt[]> {
-    this.logger.info(`Attachments for resolution: ${JSON.stringify({ count: attachments.length, model: model.name })}`);
+  async resolve(attachments: LocalAttachmentRef[], model?: ModelEntity | null): Promise<ParsedUserPrompt[]> {
+    this.logger.info(`Attachments for resolution: ${JSON.stringify({ count: attachments.length, model: model?.name ?? 'text-fallback' })}`);
 
     const parts: ParsedUserPrompt[] = [];
     for (const attachment of attachments) {
@@ -28,7 +30,7 @@ export class LocalAttachmentResolverService {
     return parts;
   }
 
-  private async resolveOne(attachment: LocalAttachmentRef, model: ModelEntity): Promise<ParsedUserPrompt> {
+  private async resolveOne(attachment: LocalAttachmentRef, model?: ModelEntity | null): Promise<ParsedUserPrompt> {
     const stat = await this.fileContentContract.stat(attachment.path);
 
     if (!stat.isFile) {
@@ -38,7 +40,15 @@ export class LocalAttachmentResolverService {
     const file = await this.fileContentContract.readBinary(attachment.path);
 
     const modality = FileContentHelper.toModality(file.mimeType);
-    const delivery = modality !== 'text' && model.inputModalities?.includes(modality) ? 'native' : 'text';
+    if (modality === 'audio' && !model?.inputModalities?.includes('audio')) {
+      const result = await this.transcriptionService.transcribeAudio({ path: attachment.path });
+      return {
+        type: 'text',
+        text: `[Transcrição de ${basename(attachment.path)} · Whisper ${result.model}]\n${result.transcript}`,
+      };
+    }
+
+    const delivery = modality !== 'text' && model?.inputModalities?.includes(modality) ? 'native' : 'text';
     const dataUrl = `data:${file.mimeType};base64,${file.base64}`;
 
     return {

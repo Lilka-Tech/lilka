@@ -172,7 +172,9 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete }: KnowledgeLabD
   const syncableSources = lab.sources.filter((source) => source.status !== 'processing' && source.status !== 'extracting' && source.status !== 'indexing');
   const syncAll = async () => {
     if (!syncableSources.length) return;
-    const remoteCount = syncableSources.filter((source) => source.sourceType === 'url' || source.sourceType === 'repository' || source.sourceType === 'connector').length;
+    const remoteCount = syncableSources.filter(
+      (source) => source.sourceType === 'url' || source.sourceType === 'repository' || source.sourceType === 'connector',
+    ).length;
     const accepted = window.confirm(
       `Sincronizar ${syncableSources.length} fonte(s) agora?${remoteCount > 0 ? ` ${remoteCount} fonte(s) podem acessar rede ou repositório.` : ''}`,
     );

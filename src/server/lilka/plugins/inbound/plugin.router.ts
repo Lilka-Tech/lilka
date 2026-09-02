@@ -1,5 +1,6 @@
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
+import { GitPluginImportService } from '../domain/services/git-plugin-import.service';
 import { NativePluginService } from '../domain/services/native-plugin.service';
 import {
   ActivatePluginVersionInputSchema,
@@ -7,7 +8,10 @@ import {
   AgentPluginBindingsInputSchema,
   BindPluginComponentInputSchema,
   DeletePluginSecretInputSchema,
+  GitPluginInspectionResponseSchema,
+  ImportPluginFromGitInputSchema,
   ImportPluginInputSchema,
+  InspectPluginFromGitInputSchema,
   InspectPluginInputSchema,
   PluginBindingResponseSchema,
   PluginIdInputSchema,
@@ -25,7 +29,10 @@ import {
 
 @Router()
 export class PluginRouter {
-  constructor(private readonly service: NativePluginService) {}
+  constructor(
+    private readonly service: NativePluginService,
+    private readonly gitPlugins: GitPluginImportService,
+  ) {}
 
   @Query({ output: PluginListResponseSchema })
   listPlugins() {
@@ -40,6 +47,16 @@ export class PluginRouter {
   @Mutation({ input: ImportPluginInputSchema, output: PluginResponseSchema })
   importPlugin(@Input() input: z.infer<typeof ImportPluginInputSchema>) {
     return this.service.import(input.sourcePath, input.scope, input.projectId, input.format);
+  }
+
+  @Mutation({ input: InspectPluginFromGitInputSchema, output: GitPluginInspectionResponseSchema })
+  inspectPluginFromGit(@Input() input: z.infer<typeof InspectPluginFromGitInputSchema>) {
+    return this.gitPlugins.inspectFromGit(input);
+  }
+
+  @Mutation({ input: ImportPluginFromGitInputSchema, output: PluginResponseSchema })
+  importPluginFromGit(@Input() input: z.infer<typeof ImportPluginFromGitInputSchema>) {
+    return this.gitPlugins.importFromGit(input);
   }
 
   @Mutation({ input: SetPluginTrustInputSchema, output: PluginResponseSchema })

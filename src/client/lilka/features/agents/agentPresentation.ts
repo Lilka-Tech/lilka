@@ -34,6 +34,15 @@ export function isAcpAgent(agent: {
   return agent.type === 'acp' || Boolean(agent.acpCommand) || Boolean(agent.acpProvider);
 }
 
+export function getPrimaryAcpProvider(agent: {
+  acpProvider?: { id: string; name: string; command: string } | null;
+  executionSequence?: Array<{ type: string; id: string; name: string; command?: string }> | null;
+}): { id: string; name: string; command: string } | null {
+  const sequenceProvider = agent.executionSequence?.find((entry) => entry.type === 'acp' && entry.command);
+  if (sequenceProvider?.command) return { id: sequenceProvider.id, name: sequenceProvider.name, command: sequenceProvider.command };
+  return agent.acpProvider ?? null;
+}
+
 export function getAgentRoleLabel(agent: Pick<AgentResponse, 'type' | 'name'>): string {
   if (LILKA_ASSISTANT_NAMES.has(agent.name) || agent.type === 'system') return 'sistema';
   if (agent.type === 'acp') return 'ACP';

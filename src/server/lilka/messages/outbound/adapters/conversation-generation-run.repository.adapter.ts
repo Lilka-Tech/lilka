@@ -62,7 +62,9 @@ export class ConversationGenerationRunRepositoryAdapter implements ConversationG
 
   async update(
     id: UUID,
-    data: Partial<Pick<ConversationGenerationRunUpsert, 'conversationId' | 'status' | 'completedAt' | 'error' | 'errorCode' | 'canResend' | 'interruptedBackend'>>,
+    data: Partial<
+      Pick<ConversationGenerationRunUpsert, 'conversationId' | 'status' | 'completedAt' | 'error' | 'errorCode' | 'canResend' | 'interruptedBackend'>
+    >,
   ): Promise<ConversationGenerationRunEntity | null> {
     this.logger.debug(`input=runId="${id}", fields=${JSON.stringify(Object.keys(data))}`);
     const existing = await this.findById(id);

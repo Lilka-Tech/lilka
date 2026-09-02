@@ -58,7 +58,7 @@ export async function createAgencyE2EServer(): Promise<AgencyE2EContext> {
       }),
       TRPCModule.forRoot({}),
       GlobalModule,
-      LoggerModule.forRoot({ pinoHttp: { level: 'silent' } }),
+      LoggerModule.forRoot({ pinoHttp: { level: process.env.LILKA_E2E_LOG_LEVEL ?? 'silent' } }),
       ProvidersModule,
       ModelsModule,
       UserSettingsModule,
@@ -180,6 +180,13 @@ export type SeedResult = {
 };
 
 async function seedAgency(app: INestApplication, seed: SeedPayload): Promise<SeedResult> {
+  for (const container of seed.steps) {
+    const routedBranch = container.parallelChildren?.find((child) => child.allowedNextStepNames?.length);
+    if (routedBranch) {
+      throw new Error(`Parallel branch "${routedBranch.name}" cannot own workflow routes; its parent owns the continuation.`);
+    }
+  }
+
   const { DataSource } = await import('typeorm');
   const ds = app.get(DataSource);
 

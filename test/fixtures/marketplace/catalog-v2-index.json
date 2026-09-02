@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-09-02T12:00:00.000Z",
+  "version": 1,
+  "commit": "8bc1b4bfc1ac132262cee30f11fcd1e70abbd7e2",
+  "entries": [
+    {
+      "id": "general-assistant",
+      "name": "General Assistant",
+      "description": "A versatile assistant for planning, writing, analysis, and structured deliverables.",
+      "type": "agent",
+      "source": {
+        "kind": "github",
+        "owner": "Lilka-Tech",
+        "repo": "lilka-marketplace",
+        "ref": "8bc1b4bfc1ac132262cee30f11fcd1e70abbd7e2",
+        "path": "packages/free/agents/general-assistant",
+        "format": "auto"
+      },
+      "digest": "sha256:53790f224152d808e3bbf82c181129b5bb5e0e131e986207f5d3a7ae1a3efbbc",
+      "version": "1.0.0",
+      "downloads": 0,
+      "tags": ["starter", "general", "assistant"],
+      "publishedAt": "2026-08-29T00:00:00.000Z"
+    },
+    {
+      "id": "find-skills",
+      "name": "find-skills",
+      "description": "Popular skill find-skills",
+      "type": "skill",
+      "source": {
+        "kind": "github",
+        "owner": "vercel-labs",
+        "repo": "skills",
+        "ref": "435076e78988e1e6ec40d00b0b1d76bdbbc5419a",
+        "path": "skills/find-skills",
+        "format": "auto"
+      },
+      "digest": "sha256:daf05dace491a209544f40c2aa32610fb1d949d9f9a728a2641a29bf6dac1d89",
+      "version": "1.0.0",
+      "downloads": 3200000,
+      "tags": ["skills", "discovery", "popular"],
+      "publishedAt": "2026-08-29T00:00:00.000Z"
+    }
+  ]
+}

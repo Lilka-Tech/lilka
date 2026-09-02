@@ -485,6 +485,7 @@ function ToolCallPart({ toolCall }: { toolCall: AgentMsgToolCall }) {
   const toolName = toolCall.name.trim() || 'ferramenta';
   const tone = failure ? 'var(--lk-err)' : toolCall.status === 'done' || toolCall.out ? 'var(--lk-ok)' : 'var(--lk-info)';
   const htmlRender = useMemo(() => parseHtmlRenderMarker(toolCall.out), [toolCall.out]);
+  const hasInput = hasMeaningfulToolPayload(toolCall.input);
   return (
     <div
       style={{
@@ -556,7 +557,11 @@ function ToolCallPart({ toolCall }: { toolCall: AgentMsgToolCall }) {
       {open && (
         <div id={detailsId} style={{ borderTop: '1px solid var(--lk-border)', padding: 8, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
           {failure && <ToolRecoveryPanel failure={failure} />}
-          <ToolPayload label="Entrada" value={toolCall.input} />
+          {hasInput ? (
+            <ToolPayload label="Entrada" value={toolCall.input} />
+          ) : (
+            <div style={{ color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff)', fontSize: 11.5 }}>O ACP não forneceu os argumentos desta ferramenta.</div>
+          )}
           {toolCall.out && !htmlRender && <ToolPayload label="Saída" value={toolCall.out} />}
         </div>
       )}
@@ -597,6 +602,7 @@ function ToolRecoveryPanel({ failure }: { failure: ToolFailure }) {
 }
 
 function ToolPayload({ label, value }: { label: string; value: string }) {
+  const formattedValue = formatToolPayload(value);
   return (
     <section style={{ border: '1px solid var(--lk-border-strong)', borderRadius: 6, overflow: 'hidden', background: 'var(--lk-panel)' }}>
       <div
@@ -625,10 +631,25 @@ function ToolPayload({ label, value }: { label: string; value: string }) {
         }}
         dir="auto"
       >
-        {value || 'Sem dados.'}
+        {formattedValue || 'Sem dados.'}
       </pre>
     </section>
   );
+}
+
+function hasMeaningfulToolPayload(value: string): boolean {
+  const normalized = value.trim();
+  return normalized !== '' && normalized !== '{}' && normalized !== 'null' && normalized !== 'undefined';
+}
+
+function formatToolPayload(value: string): string {
+  const normalized = value.trim();
+  if (!normalized) return '';
+  try {
+    return JSON.stringify(JSON.parse(normalized), null, 2);
+  } catch {
+    return value;
+  }
 }
 
 function ReasoningPart({ text, isActive }: { text: string; isActive?: boolean }) {

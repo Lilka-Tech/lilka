@@ -23,8 +23,12 @@ export class HarnessSchemaMigrationSeed implements OnModuleInit {
         await manager.query('ALTER TABLE "provider_entity" ADD COLUMN "configurationRequired" boolean NOT NULL DEFAULT 0');
       }
       await manager.query(`DELETE FROM "connector_entity" WHERE "authMethod" = 'browser_session' OR lower("providerSlug") = 'whatsapp'`);
-      await manager.query(`DELETE FROM "harness_trust_decision" WHERE "resourceType" = 'browser-session' OR "resourcePath" LIKE 'resources/browser-sessions/%'`);
-      await manager.query(`DELETE FROM "harness_projection_state" WHERE "resourceType" = 'browser-session' OR "resourcePath" LIKE 'resources/browser-sessions/%'`);
+      await manager.query(
+        `DELETE FROM "harness_trust_decision" WHERE "resourceType" = 'browser-session' OR "resourcePath" LIKE 'resources/browser-sessions/%'`,
+      );
+      await manager.query(
+        `DELETE FROM "harness_projection_state" WHERE "resourceType" = 'browser-session' OR "resourcePath" LIKE 'resources/browser-sessions/%'`,
+      );
       const tables = new Set(((await manager.query(`SELECT name FROM sqlite_master WHERE type = 'table'`)) as Array<{ name: string }>).map((row) => row.name));
       if (tables.has('tools')) {
         if (tables.has('tool_call_permission_entity')) {

@@ -1,4 +1,7 @@
-import { type CSSProperties, useCallback, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { BackgroundCanvas } from '@/client/lilka/features/appearance/backgrounds/BackgroundCanvas';
 import { AgencyDagView } from '@/client/lilka/features/console/views/AgenciesView/DagView';
 import type { TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import type { StepExecutionCardData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
@@ -13,15 +16,27 @@ const rootStyle: CSSProperties = {
   flexDirection: 'column',
   minHeight: 0,
   minWidth: 0,
+  position: 'relative',
+  isolation: 'isolate',
+  overflow: 'hidden',
   background: 'var(--lk-bg)',
 };
 
-const taskFormBarStyle: CSSProperties = {
-  flexShrink: 0,
-  padding: '12px clamp(12px, 4vw, 20px)',
-  borderTop: '1px solid var(--lk-border)',
+const taskFormOverlayStyle: CSSProperties = {
+  position: 'absolute',
+  inset: 0,
+  zIndex: 4,
+  display: 'flex',
+  flexDirection: 'column',
   background: 'var(--lk-bg-2)',
-  maxHeight: 'min(44vh, 420px)',
+  animation: 'lk-agency-task-form-expand 220ms cubic-bezier(0.2, 0.8, 0.2, 1)',
+  transformOrigin: 'calc(100% - 36px) calc(100% - 36px)',
+};
+
+const taskFormBodyStyle: CSSProperties = {
+  flex: 1,
+  minHeight: 0,
+  padding: '16px clamp(16px, 4vw, 32px) 24px',
   overflowY: 'auto',
 };
 
@@ -30,7 +45,9 @@ const graphStyle: CSSProperties = {
   display: 'flex',
   overflow: 'hidden',
   minHeight: 0,
-  background: 'color-mix(in srgb, var(--lk-bg-2) 72%, var(--lk-bg))',
+  position: 'relative',
+  zIndex: 1,
+  background: 'transparent',
 };
 
 export interface AgencyKanbanMonitorPaneProps {
@@ -56,6 +73,16 @@ export function AgencyKanbanMonitorPane({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const graphTargetRef = useRef<HTMLElement>(null);
   const [flyAnimation, setFlyAnimation] = useState<{ text: string; from: DOMRect; to: DOMRect } | null>(null);
+  const [taskFormOpen, setTaskFormOpen] = useState(false);
+
+  useEffect(() => {
+    if (!taskFormOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setTaskFormOpen(false);
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [taskFormOpen]);
 
   const handleSelectTask = useCallback(
     (card: StepExecutionCardData) => {
@@ -81,6 +108,7 @@ export function AgencyKanbanMonitorPane({
 
   return (
     <section ref={graphTargetRef} style={rootStyle} aria-live="polite" aria-label={`Fluxo operacional da agência ${agencyName || 'Agência'}`}>
+      <BackgroundCanvas />
       <div style={graphStyle}>
         {isLoading && steps.length === 0 && <div style={{ margin: 'auto', color: 'var(--lk-fg-3)', fontSize: 12.5 }}>Carregando…</div>}
         {!isLoading && steps.length === 0 && (
@@ -94,21 +122,61 @@ export function AgencyKanbanMonitorPane({
       </div>
 
       {!archived && showTaskForm && (
-        <div style={taskFormBarStyle}>
-          <AgencyKanbanProvider value={kanban}>
-            <AgencyTaskCreateForm
-              agencyId={agencyId}
-              projectId={projectId}
-              inline
-              textareaRef={textareaRef}
-              onLaunchAnimation={triggerLaunchAnimation}
-              onCreated={(task) => {
-                refetch();
-                onTaskCreated?.(task);
-              }}
-            />
-          </AgencyKanbanProvider>
-        </div>
+        <>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => setTaskFormOpen(true)}
+            leftIcon={<Icon name="Plus" size="sm" />}
+            aria-expanded={taskFormOpen}
+            aria-controls="agency-task-create-surface"
+            style={{ position: 'absolute', right: 20, bottom: 20, zIndex: 3, boxShadow: '0 12px 32px color-mix(in oklab, var(--lk-accent) 30%, transparent)' }}
+          >
+            Criar task
+          </Button>
+
+          {taskFormOpen && (
+            <div id="agency-task-create-surface" style={taskFormOverlayStyle} role="dialog" aria-modal="true" aria-label="Criar task">
+              <style>{`@keyframes lk-agency-task-form-expand { from { opacity: 0; transform: scale(0.04); border-radius: 999px; } to { opacity: 1; transform: scale(1); border-radius: 0; } } @media (prefers-reduced-motion: reduce) { #agency-task-create-surface { animation: none !important; } }`}</style>
+              <div
+                style={{
+                  minHeight: 48,
+                  padding: '0 14px 0 20px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  borderBottom: '1px solid var(--lk-border)',
+                  flexShrink: 0,
+                }}
+              >
+                <div>
+                  <strong style={{ display: 'block', fontSize: 13, color: 'var(--lk-fg)' }}>Criar task</strong>
+                  <span style={{ display: 'block', marginTop: 2, fontSize: 11, color: 'var(--lk-fg-3)' }}>{agencyName || 'Agência'}</span>
+                </div>
+                <Button variant="ghost" size="sm" iconOnly onClick={() => setTaskFormOpen(false)} aria-label="Fechar criação de task" title="Fechar">
+                  <Icon name="X" size="sm" />
+                </Button>
+              </div>
+              <div style={taskFormBodyStyle}>
+                <AgencyKanbanProvider value={kanban}>
+                  <AgencyTaskCreateForm
+                    agencyId={agencyId}
+                    projectId={projectId}
+                    sidebarDock
+                    textareaRef={textareaRef}
+                    onLaunchAnimation={triggerLaunchAnimation}
+                    onCreated={(task) => {
+                      refetch();
+                      onTaskCreated?.(task);
+                      setTaskFormOpen(false);
+                    }}
+                  />
+                </AgencyKanbanProvider>
+              </div>
+            </div>
+          )}
+        </>
       )}
 
       {flyAnimation && <TaskLaunchFlyAnimation text={flyAnimation.text} from={flyAnimation.from} to={flyAnimation.to} onDone={() => setFlyAnimation(null)} />}

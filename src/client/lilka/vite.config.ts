@@ -64,6 +64,10 @@ const config = defineConfig({
         target: 'http://127.0.0.1:3000',
         changeOrigin: true,
       },
+      '/api/audio-prompts': {
+        target: 'http://127.0.0.1:3000',
+        changeOrigin: true,
+      },
       '/api/workspace-asset': {
         target: 'http://127.0.0.1:3000',
         changeOrigin: true,

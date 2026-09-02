@@ -71,24 +71,28 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     Object.assign(tools, this.buildDirectTools(directNames, permissions, options, toolExecutionMode));
 
     if (options?.taskContext?.agencyId) {
+      const completionMode =
+        options.taskContext.completionMode ??
+        (options.taskContext.terminalStep ? 'task_terminal' : options.taskContext.canExitSubagency ? 'subagency_terminal' : 'handoff');
       const finalStepId = options.taskContext.finalStepId ?? null;
       const failStepId = options.taskContext.failStepId ?? null;
       const sendTaskDefinition = getAgencyRuntimeCapability('send_task');
-      tools.send_task = this.tool({
-        description: sendTaskDefinition.description,
-        inputSchema: this.jsonSchema<{ instruction: string; targetStepId: string }>(sendTaskDefinition.parametersSchema),
-        execute: async ({ instruction, targetStepId }) => {
-          if ((finalStepId && targetStepId === finalStepId) || (failStepId && targetStepId === failStepId)) {
-            return {
-              success: false,
-              code: 'SEND_TASK_TERMINAL_TARGET',
-              error: 'send_task accepts only nonterminal destinations; final and fail steps are server-owned.',
-              nextStep: 'Call finish_task_with_status instead.',
-            };
-          }
-          return { success: true, targetStepId, instructionPreview: instruction.slice(0, 120) };
-        },
-      }) as unknown as DomainToolSet[string];
+      if (completionMode === 'handoff')
+        tools.send_task = this.tool({
+          description: sendTaskDefinition.description,
+          inputSchema: this.jsonSchema<{ instruction: string; targetStepId: string }>(sendTaskDefinition.parametersSchema),
+          execute: async ({ instruction, targetStepId }) => {
+            if ((finalStepId && targetStepId === finalStepId) || (failStepId && targetStepId === failStepId)) {
+              return {
+                success: false,
+                code: 'SEND_TASK_TERMINAL_TARGET',
+                error: 'send_task accepts only nonterminal destinations; final and fail steps are server-owned.',
+                nextStep: 'Call finish_task_with_status instead.',
+              };
+            }
+            return { success: true, targetStepId, instructionPreview: instruction.slice(0, 120) };
+          },
+        }) as unknown as DomainToolSet[string];
 
       const postTaskCommentDefinition = getAgencyRuntimeCapability('post_task_comment');
       tools.post_task_comment = this.tool({
@@ -103,6 +107,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
           const comment = await this.taskComments.append({
             taskId: options.taskContext?.taskId ?? '',
             stepId: options.taskContext?.stepId ?? null,
+            stepVisitId: options.taskContext?.stepVisitId ?? null,
             type,
             body,
             evidence: evidence ?? null,
@@ -144,6 +149,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
               authorName: comment.authorName ?? null,
               body: comment.body,
               evidence: comment.evidence ?? [],
+              executionScope: comment.executionScope ?? null,
               createdAt: comment.createdAt.toISOString(),
             })),
             nextCursor: page.nextCursor,
@@ -152,46 +158,47 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       }) as unknown as DomainToolSet[string];
 
       const finishTaskDefinition = getAgencyRuntimeCapability('finish_task_with_status');
-      tools.finish_task_with_status = this.tool({
-        description: options.taskContext.terminalStep
-          ? 'Finishes the current task. Use exactly once after the terminal work is complete.'
-          : 'Terminal completion tool. This step is nonterminal, so calling it returns a typed error; use send_task.',
-        inputSchema: this.jsonSchema<{
-          status: 'completed' | 'failed' | 'cancelled';
-          summary: string;
-          validation?: string;
-          revisionId?: string;
-          failureCode?: string;
-          failureMessage?: string;
-          evidence?: Array<{ kind: 'message' | 'trace_event' | 'tool_event' | 'file' | 'revision' | 'comment'; ref: string; label?: string }>;
-        }>(finishTaskDefinition.parametersSchema),
-        execute: async ({ status, summary, validation, revisionId, failureCode, failureMessage, evidence }) =>
-          options.taskContext?.terminalStep
-            ? options.taskContext.commitTerminalOutcome
-              ? {
-                  success: true,
-                  ...(await options.taskContext.commitTerminalOutcome({
-                    status,
-                    summary,
-                    validation: validation ?? null,
-                    revisionId: revisionId ?? null,
-                    failureCode: failureCode ?? null,
-                    failureMessage: failureMessage ?? null,
-                    evidence: evidence ?? [],
-                  })),
-                }
+      if (completionMode === 'task_terminal')
+        tools.finish_task_with_status = this.tool({
+          description: options.taskContext.terminalStep
+            ? 'Finishes the current task. Use exactly once after the terminal work is complete.'
+            : 'Terminal completion tool. This step is nonterminal, so calling it returns a typed error; use send_task.',
+          inputSchema: this.jsonSchema<{
+            status: 'completed' | 'failed' | 'cancelled';
+            summary: string;
+            validation?: string;
+            revisionId?: string;
+            failureCode?: string;
+            failureMessage?: string;
+            evidence?: Array<{ kind: 'message' | 'trace_event' | 'tool_event' | 'file' | 'revision' | 'comment'; ref: string; label?: string }>;
+          }>(finishTaskDefinition.parametersSchema),
+          execute: async ({ status, summary, validation, revisionId, failureCode, failureMessage, evidence }) =>
+            options.taskContext?.terminalStep
+              ? options.taskContext.commitTerminalOutcome
+                ? {
+                    success: true,
+                    ...(await options.taskContext.commitTerminalOutcome({
+                      status,
+                      summary,
+                      validation: validation ?? null,
+                      revisionId: revisionId ?? null,
+                      failureCode: failureCode ?? null,
+                      failureMessage: failureMessage ?? null,
+                      evidence: evidence ?? [],
+                    })),
+                  }
+                : {
+                    success: false,
+                    code: 'TASK_TERMINAL_COMMIT_UNAVAILABLE',
+                    error: 'The task outcome could not be committed by this transport.',
+                  }
               : {
                   success: false,
-                  code: 'TASK_TERMINAL_COMMIT_UNAVAILABLE',
-                  error: 'The task outcome could not be committed by this transport.',
-                }
-            : {
-                success: false,
-                code: 'TASK_STEP_NOT_TERMINAL',
-                error: 'This step cannot finish the task.',
-                nextStep: 'Call send_task with an allowed nonterminal destination.',
-              },
-      }) as unknown as DomainToolSet[string];
+                  code: 'TASK_STEP_NOT_TERMINAL',
+                  error: 'This step cannot finish the task.',
+                  nextStep: 'Call send_task with an allowed nonterminal destination.',
+                },
+        }) as unknown as DomainToolSet[string];
 
       const listExecutionsDefinition = getAgencyRuntimeCapability('list_executions');
       tools.list_executions = this.tool({
@@ -252,12 +259,12 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
         },
       }) as unknown as DomainToolSet[string];
 
-      if (options.taskContext.canExitSubagency) {
+      if (completionMode === 'subagency_terminal') {
         const completeSubagencyDefinition = getAgencyRuntimeCapability('complete_subagency');
         tools.complete_subagency = this.tool({
           description: completeSubagencyDefinition.description,
-          inputSchema: this.jsonSchema<{ output: string; targetStepId?: string | null }>(completeSubagencyDefinition.parametersSchema),
-          execute: async ({ output, targetStepId }) => `Sub-agency completed${targetStepId ? `; returning to ${targetStepId}` : ''}: ${output.slice(0, 50)}...`,
+          inputSchema: this.jsonSchema<{ output: string }>(completeSubagencyDefinition.parametersSchema),
+          execute: async ({ output }) => `Sub-agency completed; returning to its parent: ${output.slice(0, 50)}...`,
         }) as unknown as DomainToolSet[string];
       }
     }

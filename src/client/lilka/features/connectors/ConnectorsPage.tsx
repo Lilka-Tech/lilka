@@ -168,10 +168,7 @@ export function ConnectorsPage() {
       const authMethod = slug === 'trello' ? 'api_key' : 'oauth';
       const capitalized = slug.charAt(0).toUpperCase() + slug.slice(1);
       const displayName = `Conexão ${capitalized}`;
-      createMutation.mutate(
-        { providerSlug: slug, displayName, authMethod },
-        { onSuccess: () => void refetch() },
-      );
+      createMutation.mutate({ providerSlug: slug, displayName, authMethod }, { onSuccess: () => void refetch() });
     },
     [createMutation, refetch],
   );
@@ -212,12 +209,7 @@ export function ConnectorsPage() {
         )}
       </div>
 
-      <AddConnectorModal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        onConnect={handleConnect}
-        providers={providerList}
-      />
+      <AddConnectorModal open={modalOpen} onClose={() => setModalOpen(false)} onConnect={handleConnect} providers={providerList} />
     </div>
   );
 }

@@ -13,11 +13,20 @@ type TraceEvent = {
   type: string;
   sourceReference?: string | null;
   stepId?: string | null;
+  modelCallId?: string | null;
   toolCallId?: string | null;
   payload?: Record<string, unknown> | null;
   occurredAt: string | Date;
 };
-type ContextSnapshot = { id: string; stepId?: string | null; context: Record<string, unknown>; createdAt: string | Date };
+type ContextSnapshot = {
+  id: string;
+  stepId?: string | null;
+  modelCallId?: string | null;
+  requestPreparedEventId?: string | null;
+  transportCaptureLevel?: 'logical_only' | 'normalized_request' | 'exact_transport';
+  context: Record<string, unknown>;
+  createdAt: string | Date;
+};
 type ItemKind = 'step' | 'tool' | 'message' | 'model' | 'system' | 'error';
 type TimelineItem = {
   id: string;
@@ -102,6 +111,8 @@ export function eventLabel(type: string): string {
         'context.compaction.started': 'Compressão de contexto iniciada',
         'context.compaction.completed': 'Compressão de contexto concluída',
         'context.compaction.failed': 'Compressão de contexto falhou',
+        'execution.abandoned': 'Execução anterior substituída',
+        'workspace.created': 'Workspace preparado',
       } as Record<string, string>
     )[type] ?? type
   );
@@ -114,13 +125,34 @@ export function toolEventCorrelationKey(event: Pick<TraceEvent, 'toolCallId' | '
   return event.sourceReference?.match(/^stream:tool-(?:call|result|error):(.+)$/)?.[1] ?? null;
 }
 
+export function resolveEventSnapshot(event: TraceEvent, snapshots: ContextSnapshot[]): ContextSnapshot | undefined {
+  const payloadSnapshotId = typeof event.payload?.snapshotId === 'string' ? event.payload.snapshotId : undefined;
+  return snapshots.find(
+    (snapshot) =>
+      snapshot.id === payloadSnapshotId ||
+      snapshot.requestPreparedEventId === event.id ||
+      (Boolean(event.modelCallId) && snapshot.modelCallId === event.modelCallId),
+  );
+}
+
+export function mergeTraceDetails(details: Array<{ events?: TraceEvent[]; snapshots?: ContextSnapshot[] } | null | undefined>): {
+  events: TraceEvent[];
+  snapshots: ContextSnapshot[];
+} {
+  return {
+    events: details
+      .flatMap((detail) => detail?.events ?? [])
+      .sort((left, right) => new Date(left.occurredAt).getTime() - new Date(right.occurredAt).getTime() || left.sequence - right.sequence),
+    snapshots: details.flatMap((detail) => detail?.snapshots ?? []),
+  };
+}
+
 function buildTimeline(
   events: TraceEvent[],
   snapshots: ContextSnapshot[],
   messages: TaskExecutionMessageLike[],
   originalTaskInput?: string | null,
 ): TimelineItem[] {
-  const snapshotsById = new Map(snapshots.map((snapshot) => [snapshot.id, snapshot]));
   const results = events.filter((event) => event.type === 'tool.result' || event.type === 'tool.call.completed');
   const resultByKey = new Map(
     results.flatMap((event) => {
@@ -171,9 +203,9 @@ function buildTimeline(
       });
       continue;
     }
-    const snapshot = typeof payload.snapshotId === 'string' ? snapshotsById.get(payload.snapshotId) : undefined;
+    const snapshot = resolveEventSnapshot(event, snapshots);
     const isError = event.type.includes('failed') || event.type.includes('error');
-    const isModel = event.type === 'model.request';
+    const isModel = event.type === 'model.request' || event.type === 'model.request.prepared';
     const isCompactionCompleted = event.type === 'context.compaction.completed' || event.type === 'context.compacted';
     const compactionSummary = typeof payload.summary === 'string' ? payload.summary : undefined;
     const fallbackUsed = payload.fallbackUsed === true;
@@ -186,18 +218,19 @@ function buildTimeline(
       title: eventLabel(event.type),
       subtitle: isModel && snapshot?.context.kind === 'context-compaction-request' ? 'Compactação de contexto' : undefined,
       preview: isModel
-        ? 'System prompt, messages, skills, tools, memória, anexos e configuração enviados.'
+        ? `System prompt, messages, skills, tools, memória, anexos e configuração enviados${snapshot?.transportCaptureLevel === 'exact_transport' ? ' (transporte exato).' : '.'}`
         : asText(payload.summary ?? payload.error ?? payload.reason),
-      content: isCompactionCompleted && compactionSummary ? (
-        <details>
-          <summary style={rawSummaryStyle}>{fallbackUsed ? 'Contexto de fallback usado' : 'Contexto resumido pelo modelo'}</summary>
-          <pre style={payloadStyle}>{compactionSummary}</pre>
-        </details>
-      ) : snapshot ? (
-        <pre style={payloadStyle}>{JSON.stringify(snapshot.context, null, 2)}</pre>
-      ) : Object.keys(payload).length ? (
-        <pre style={payloadStyle}>{JSON.stringify(payload, null, 2)}</pre>
-      ) : undefined,
+      content:
+        isCompactionCompleted && compactionSummary ? (
+          <details>
+            <summary style={rawSummaryStyle}>{fallbackUsed ? 'Contexto de fallback usado' : 'Contexto resumido pelo modelo'}</summary>
+            <pre style={payloadStyle}>{compactionSummary}</pre>
+          </details>
+        ) : snapshot ? (
+          <pre style={payloadStyle}>{JSON.stringify(snapshot.context, null, 2)}</pre>
+        ) : Object.keys(payload).length ? (
+          <pre style={payloadStyle}>{JSON.stringify(payload, null, 2)}</pre>
+        ) : undefined,
       defaultOpen: isModel,
     });
   }
@@ -301,14 +334,35 @@ export function TaskActivityTimeline({
   messages: TaskExecutionMessageLike[];
   originalTaskInput?: string | null;
 }) {
-  const traceQuery = trpc.executionTraceRouter.queryExecutionTrace.useQuery(
-    { projectId: task.projectId as string, traceId: task.debugTraceId as string },
-    { enabled: Boolean(task.projectId && task.debugTraceId) },
+  const projectId = task.projectId as string;
+  const runsQuery = trpc.executionTraceRouter.listExecutionRuns.useQuery(
+    { projectId, taskId: task.id, limit: 100 },
+    {
+      enabled: Boolean(projectId && task.id),
+      refetchInterval: (query) => (query.state.data?.runs.some((run) => run.status === 'running') ? 1_000 : false),
+    },
   );
-  const events = (traceQuery.data?.events ?? []) as TraceEvent[];
-  const snapshots = (traceQuery.data?.snapshots ?? []) as ContextSnapshot[];
-  if (traceQuery.isLoading && messages.length === 0) return <div style={emptyStyle}>Carregando atividade dos agentes…</div>;
-  if (traceQuery.isError) return <div style={{ ...emptyStyle, color: 'var(--lk-err)' }}>Não foi possível carregar o journal: {traceQuery.error.message}</div>;
+  const runs = runsQuery.data?.runs ?? [];
+  const traceQueries = trpc.useQueries((t) =>
+    runs.map((run) =>
+      t.executionTraceRouter.queryExecutionTrace({ projectId, traceId: run.id }, { refetchInterval: run.status === 'running' ? 1_000 : false }),
+    ),
+  );
+  const { events, snapshots } = mergeTraceDetails(
+    traceQueries.map((query) =>
+      query.data
+        ? {
+            events: query.data.events as TraceEvent[],
+            snapshots: query.data.snapshots as ContextSnapshot[],
+          }
+        : null,
+    ),
+  );
+  const traceError = traceQueries.find((query) => query.isError)?.error;
+  if ((runsQuery.isLoading || traceQueries.some((query) => query.isLoading)) && messages.length === 0)
+    return <div style={emptyStyle}>Carregando atividade dos agentes…</div>;
+  if (runsQuery.isError) return <div style={{ ...emptyStyle, color: 'var(--lk-err)' }}>Não foi possível listar os journals: {runsQuery.error.message}</div>;
+  if (traceError) return <div style={{ ...emptyStyle, color: 'var(--lk-err)' }}>Não foi possível carregar o journal: {traceError.message}</div>;
   return <AgentActivityTimeline events={events} snapshots={snapshots} records={records} messages={messages} originalTaskInput={originalTaskInput} />;
 }
 

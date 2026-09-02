@@ -1,9 +1,9 @@
-import { Injectable, Optional, type OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable, type OnApplicationBootstrap, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskRepository } from '../repositories/task.repository';
 import { ExecuteTaskUseCase } from '../use-cases/execute-task.use-case';
-import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
 
 /**
  * Re-dispatches ready pending tasks when the Nest application boots.

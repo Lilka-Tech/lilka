@@ -24,6 +24,8 @@ export abstract class ConversationGenerationRunRepository {
   abstract upsert(data: ConversationGenerationRunUpsert): Promise<ConversationGenerationRunEntity>;
   abstract update(
     id: UUID,
-    data: Partial<Pick<ConversationGenerationRunUpsert, 'conversationId' | 'status' | 'completedAt' | 'error' | 'errorCode' | 'canResend' | 'interruptedBackend'>>,
+    data: Partial<
+      Pick<ConversationGenerationRunUpsert, 'conversationId' | 'status' | 'completedAt' | 'error' | 'errorCode' | 'canResend' | 'interruptedBackend'>
+    >,
   ): Promise<ConversationGenerationRunEntity | null>;
 }

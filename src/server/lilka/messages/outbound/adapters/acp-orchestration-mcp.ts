@@ -92,7 +92,7 @@ async function main(): Promise<void> {
             description: 'Complete the current sub-agency and return its output to its parent agency.',
             inputSchema: {
               type: 'object',
-              properties: { output: { type: 'string' }, targetStepId: { type: 'string' } },
+              properties: { output: { type: 'string' } },
               required: ['output'],
             },
           },

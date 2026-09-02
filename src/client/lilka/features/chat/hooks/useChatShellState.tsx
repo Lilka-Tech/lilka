@@ -192,7 +192,13 @@ export function ChatShellProvider({ children }: { children: ReactNode }) {
   const setDraft = useCallback((key: string, text: string, attachments: ChatComposerAttachment[]) => {
     setDrafts((prev) => {
       const next = { ...prev, [key]: { text, attachments } };
-      writeStoredChatDrafts(Object.fromEntries(Object.entries(next).filter(([, draft]) => draft.text).map(([id, draft]) => [id, { text: draft.text }])));
+      writeStoredChatDrafts(
+        Object.fromEntries(
+          Object.entries(next)
+            .filter(([, draft]) => draft.text)
+            .map(([id, draft]) => [id, { text: draft.text }]),
+        ),
+      );
       return next;
     });
   }, []);
@@ -201,7 +207,13 @@ export function ChatShellProvider({ children }: { children: ReactNode }) {
     setDrafts((prev) => {
       const next = { ...prev };
       delete next[key];
-      writeStoredChatDrafts(Object.fromEntries(Object.entries(next).filter(([, draft]) => draft.text).map(([id, draft]) => [id, { text: draft.text }])));
+      writeStoredChatDrafts(
+        Object.fromEntries(
+          Object.entries(next)
+            .filter(([, draft]) => draft.text)
+            .map(([id, draft]) => [id, { text: draft.text }]),
+        ),
+      );
       return next;
     });
   }, []);

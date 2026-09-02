@@ -73,5 +73,4 @@ export class EnvAdapter {
   get lilkaAiHistoryContextReserveTokens(): number {
     return this.configService.getOrThrow<number>('LILKA_AI_HISTORY_CONTEXT_RESERVE_TOKENS');
   }
-
 }

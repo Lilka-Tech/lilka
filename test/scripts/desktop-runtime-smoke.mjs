@@ -8,6 +8,7 @@ const root = process.cwd();
 const runtime = process.env.LILKA_RUNTIME_ROOT ? path.resolve(process.env.LILKA_RUNTIME_ROOT) : path.join(root, 'dist-lilka-runtime');
 const manifest = JSON.parse(readFileSync(path.join(runtime, 'runtime-manifest.json'), 'utf8'));
 const bun = path.join(runtime, 'bin', process.platform === 'win32' ? 'bun.exe' : 'bun');
+const copilot = path.join(runtime, 'copilot', process.platform === 'win32' ? 'copilot.exe' : 'copilot');
 const ptyName =
   process.platform === 'win32'
     ? 'rust_pty.dll'
@@ -104,6 +105,7 @@ async function boot(label) {
       LILKA_COMPACT_LOGS: 'true',
       BUN_PTY_LIB: path.join(runtime, 'native', ptyName),
       NODE_PATH: path.join(runtime, 'node_modules'),
+      LILKA_COPILOT_CLI_PATH: copilot,
     },
   });
   const stdoutPromise = new Response(child.stdout).text();
@@ -130,13 +132,18 @@ async function boot(label) {
 }
 
 try {
-  if (manifest.totalBytes >= 100 * 1024 * 1024) throw new Error('Runtime exceeds the 100 MiB budget');
+  if (manifest.coreBytes >= 100 * 1024 * 1024) throw new Error('Desktop core runtime exceeds the 100 MiB budget');
+  if (manifest.copilotBytes >= 300 * 1024 * 1024) throw new Error('Copilot runtime exceeds the 300 MiB budget');
+  const copilotVersion = Bun.spawnSync([copilot, '--version']);
+  if (copilotVersion.exitCode !== 0) throw new Error(`Bundled Copilot runtime failed: ${copilotVersion.stderr.toString()}`);
   const fresh = await boot('fresh database');
   await validateApplicationBoundary();
   await stop(fresh);
   const existing = await boot('existing database');
   await stop(existing);
-  console.info(`Desktop runtime smoke passed (${(manifest.totalBytes / 1024 / 1024).toFixed(1)} MiB)`);
+  console.info(
+    `Desktop runtime smoke passed (core ${(manifest.coreBytes / 1024 / 1024).toFixed(1)} MiB, Copilot ${(manifest.copilotBytes / 1024 / 1024).toFixed(1)} MiB)`,
+  );
 } finally {
   rmSync(temp, { recursive: true, force: true });
 }

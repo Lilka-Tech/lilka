@@ -42,7 +42,7 @@ describe('AgencyGraphMigrationSeed', () => {
 
     expect((await dataSource.query('SELECT entryStepId FROM agency_entity'))[0].entryStepId).toBe('executor');
     expect((await dataSource.query('PRAGMA table_info("step_entity")')).some((column: { name: string }) => column.name === 'order')).toBe(false);
-    expect((await dataSource.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [AGENCY_GRAPH_MIGRATION_ID]))).toHaveLength(1);
+    expect(await dataSource.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [AGENCY_GRAPH_MIGRATION_ID])).toHaveLength(1);
     expect(await Bun.file(`${path}.pre-step-order-removal.bak`).exists()).toBe(true);
     await dataSource.destroy();
   });
@@ -61,7 +61,9 @@ describe('AgencyGraphMigrationSeed', () => {
 
     expect((await dataSource.query('SELECT entryStepId FROM agency_entity'))[0].entryStepId).toBe('root-a');
     expect(warnings.join('\n')).toContain('Self Improvement');
-    expect((await dataSource.query('SELECT allowedNextStepIds FROM step_entity')).every((row: { allowedNextStepIds: string }) => row.allowedNextStepIds === '[]')).toBe(true);
+    expect(
+      (await dataSource.query('SELECT allowedNextStepIds FROM step_entity')).every((row: { allowedNextStepIds: string }) => row.allowedNextStepIds === '[]'),
+    ).toBe(true);
     await dataSource.destroy();
   });
 });

@@ -8,7 +8,9 @@ import { messageContentToText } from '@/client/lilka/components/molecules/Messag
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
-import { isAcpAgent } from '@/client/lilka/features/agents/agentPresentation';
+import { getPrimaryAcpProvider, isAcpAgent } from '@/client/lilka/features/agents/agentPresentation';
+import { useBackground } from '@/client/lilka/features/appearance/backgrounds/BackgroundContext';
+import { resolveBackgroundActivity } from '@/client/lilka/features/appearance/backgrounds/resolveBackgroundActivity';
 import { ConversationActivity } from '@/client/lilka/features/conversation-debugger';
 import { useActiveProjectWork } from '@/client/lilka/features/projects/contexts/ActiveProjectWorkContext';
 import { projectAgenciesPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
@@ -23,6 +25,7 @@ import type { ConversationListItemResponse, ConversationResponse } from '@/serve
 import type { ConversationStreamAttachmentInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
+import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { sanitizeGitBranchName, suggestBranchNameFromTitle } from '@/server/shared/helpers/git-branch.helper';
 import { useWorkspaceSurfaceActive } from '../projects/contexts/WorkspaceSurfaceActivityContext';
 import { AgencyConversationExecutionPanel } from './components/AgencyConversationExecutionPanel/AgencyConversationExecutionPanel';
@@ -37,7 +40,7 @@ import { pickPreferredConversation } from './conversationPresentation';
 import { type PendingInitialSend, useChatShellState } from './hooks/useChatShellState';
 import { uploadAttachments } from './uploadAttachments';
 
-const mainClassName = 'flex-1 flex flex-col min-w-0 min-height-0 bg-bg';
+const mainClassName = 'flex-1 flex flex-col min-w-0 min-height-0';
 const paneChromeClassName = 'flex-1 flex flex-col min-h-0 min-w-0 relative';
 const emptyStateClassName = 'flex-1 flex flex-col items-center justify-center gap-3.5 p-8';
 
@@ -53,6 +56,7 @@ type ChatAgent = {
     args?: string[];
     envData?: Record<string, string> | null;
   } | null;
+  model?: { inputModalities?: string[] | null; contextWindow?: number | null } | null;
   executionSequence?: Array<{
     type: string;
     id: string;
@@ -1013,7 +1017,7 @@ function ActiveChatPane({
         agent ??
         (conversationTargetId ? { id: conversationTargetId, name: resolvedAgentName ?? 'Agente' } : null))
       : null;
-  const acpProvider = selectedAssistant && isAcpAgent(selectedAssistant as ChatAgent) ? ((selectedAssistant as ChatAgent).acpProvider ?? null) : null;
+  const acpProvider = selectedAssistant && isAcpAgent(selectedAssistant as ChatAgent) ? getPrimaryAcpProvider(selectedAssistant as ChatAgent) : null;
   const warmAgentId = selectedAssistant?.id ?? null;
   const projectId = projectScope?.projectId ?? conversation.projectId ?? null;
   const [debugOpen, setDebugOpen] = useState(false);
@@ -1025,27 +1029,36 @@ function ActiveChatPane({
     workspaceCwd,
     enabled: Boolean(acpProvider && warmAgentId && projectId),
   });
-  const {
-    messages,
-    streaming,
-    send,
-    resend,
-    queue,
-    steer,
-    queuedMessages,
-    updateQueuedMessage,
-    removeQueuedMessage,
-    queuedCount,
-    cancel,
-    error,
-    isLoading,
-  } = useConversationStream({
-    conversationId: conversation.id,
-    agentId: conversation.kind === ConversationKind.AGENT ? selectedAssistant?.id : conversationTargetId,
-    warmSessionId: acpWarm.warmSessionId,
-    taskId,
-    context: workspaceCwd ? { currentPath: workspaceCwd } : undefined,
-  });
+  const { messages, streaming, send, resend, queue, steer, queuedMessages, updateQueuedMessage, removeQueuedMessage, cancel, error, isLoading, availableAcpCommands } =
+    useConversationStream({
+      conversationId: conversation.id,
+      agentId: conversation.kind === ConversationKind.AGENT ? selectedAssistant?.id : conversationTargetId,
+      warmSessionId: acpWarm.warmSessionId,
+      taskId,
+      context: workspaceCwd ? { currentPath: workspaceCwd } : undefined,
+    });
+  const { reportConversationActivity, setActiveConversation } = useBackground();
+  const wasStreamingRef = useRef(false);
+
+  useEffect(() => {
+    setActiveConversation(conversation.id);
+    return () => setActiveConversation(null);
+  }, [conversation.id, setActiveConversation]);
+
+  useEffect(() => {
+    if (error) {
+      reportConversationActivity(conversation.id, 'error');
+      wasStreamingRef.current = false;
+      return;
+    }
+    if (!streaming) {
+      if (wasStreamingRef.current) reportConversationActivity(conversation.id, 'completed');
+      wasStreamingRef.current = false;
+      return;
+    }
+    wasStreamingRef.current = true;
+    reportConversationActivity(conversation.id, resolveBackgroundActivity(streaming));
+  }, [conversation.id, error, reportConversationActivity, streaming]);
   const canManageAgent = conversation.kind === ConversationKind.AGENT && agent ? !isBuiltInChatAgent(agent) : false;
   const promptFileCandidates = useRootPromptFileCandidates('code', {
     includeGitIgnoredFilter: false,
@@ -1211,8 +1224,10 @@ function ActiveChatPane({
       queuedMessages={queuedMessages}
       updateQueuedMessage={updateQueuedMessage}
       removeQueuedMessage={removeQueuedMessage}
-      queuedCount={queuedCount}
-      cancel={cancel}
+      cancel={async () => {
+        reportConversationActivity(conversation.id, 'cancelled');
+        return cancel();
+      }}
       draftValue={draftValue}
       onDraftValueChange={onDraftValueChange}
       draftAttachments={draftAttachments}
@@ -1229,9 +1244,9 @@ function ActiveChatPane({
       acpProvider={acpProvider}
       warmAgentId={warmAgentId}
       acpWarm={acpWarm}
+      availableAcpCommands={availableAcpCommands}
       projectScope={projectScope}
       debugOpen={debugOpen}
-      onDebugOpen={() => setDebugOpen(true)}
       onDebugClose={() => setDebugOpen(false)}
     />
   );
@@ -1256,7 +1271,6 @@ function ActiveChatPaneWithChanges({
   queuedMessages,
   updateQueuedMessage,
   removeQueuedMessage,
-  queuedCount,
   cancel,
   draftValue,
   onDraftValueChange,
@@ -1274,9 +1288,9 @@ function ActiveChatPaneWithChanges({
   acpProvider,
   warmAgentId,
   acpWarm,
+  availableAcpCommands,
   projectScope,
   debugOpen,
-  onDebugOpen,
   onDebugClose,
 }: {
   conversation: ClientConversationListItem;
@@ -1296,7 +1310,6 @@ function ActiveChatPaneWithChanges({
   queuedMessages: import('@/client/lilka/hooks/useConversationStream').QueuedConversationMessage[];
   updateQueuedMessage: (queuedMessageId: string, userPrompt: string) => void;
   removeQueuedMessage: (queuedMessageId: string) => void;
-  queuedCount: number;
   cancel: () => Promise<boolean>;
   draftValue: string;
   onDraftValueChange: (value: string) => void;
@@ -1319,9 +1332,9 @@ function ActiveChatPaneWithChanges({
   warmAgentId: string | null;
   // biome-ignore lint/suspicious/noExplicitAny: internal passthrough — ACP warm session shape
   acpWarm: any;
+  availableAcpCommands: Array<{ name: string; description: string; inputHint?: string | null }>;
   projectScope?: ProjectScope | null;
   debugOpen: boolean;
-  onDebugOpen: () => void;
   onDebugClose: () => void;
 }) {
   const projectId = projectScope?.projectId ?? null;
@@ -1399,9 +1412,7 @@ function ActiveChatPaneWithChanges({
           onRemoveQueuedMessage={removeQueuedMessage}
           onSteerQueuedMessage={steer}
           onStop={cancel}
-          onActivity={projectId ? onDebugOpen : undefined}
           generating={streaming !== null}
-          queuedCount={queuedCount}
           disabled={isLoading}
           projectId={projectScope?.projectId ?? null}
           fileCandidates={promptFileCandidates}
@@ -1410,14 +1421,27 @@ function ActiveChatPaneWithChanges({
           onAgentChange={(agentId) => void handleComposerAgentChange(agentId)}
           acpProvider={acpProvider}
           acpAgentId={warmAgentId}
-          acpDiscovery={acpWarm.discovery}
+          acpDiscovery={acpWarm.discovery ? { ...acpWarm.discovery, availableCommands: availableAcpCommands.length ? availableAcpCommands : acpWarm.discovery.availableCommands } : null}
           acpWarmStatus={streaming ? 'busy' : acpWarm.status}
           onAcpRefresh={acpWarm.refresh}
+          nativeAudioInput={!acpProvider && Boolean(selectedAssistant?.model?.inputModalities?.includes('audio'))}
+          contextWindow={{
+            conversationId: conversation.id,
+            usage: (streaming?.usage ?? [...messages].reverse().find((message) => message.role === MessageRole.ASSISTANT)?.usage) as any,
+            fallbackContextWindow: selectedAssistant?.model?.contextWindow,
+          }}
         />
 
         {debugOpen && projectId && (
           <div style={activityOverlayStyle}>
-            <ConversationActivity projectId={projectId} conversationId={conversation.id} messages={messages} live={streaming !== null} overlay onClose={onDebugClose} />
+            <ConversationActivity
+              projectId={projectId}
+              conversationId={conversation.id}
+              messages={messages}
+              live={streaming !== null}
+              overlay
+              onClose={onDebugClose}
+            />
           </div>
         )}
       </div>
@@ -1472,7 +1496,7 @@ function EmptyState({
   const selectedAgent = selectedAgentId ?? allowedAgents[0]?.id ?? null;
   const target: AgentAgencyPickerValue | null = selectedAgent ? { kind: 'agent', id: selectedAgent } : null;
   const resolvedAgent = useMemo(() => (selectedAgent ? (agents.find((a) => a.id === selectedAgent) ?? null) : null), [agents, selectedAgent]);
-  const acpProvider = resolvedAgent?.acpProvider ?? null;
+  const acpProvider = resolvedAgent && isAcpAgent(resolvedAgent) ? getPrimaryAcpProvider(resolvedAgent) : null;
 
   // Temporary conversationId for the warm session — released automatically when EmptyState unmounts.
   const draftConversationId = useMemo(() => crypto.randomUUID(), []);
@@ -1538,6 +1562,7 @@ function EmptyState({
         acpDiscovery={acpWarm.discovery}
         acpWarmStatus={acpWarm.status}
         onAcpRefresh={acpWarm.refresh}
+        nativeAudioInput={!acpProvider && Boolean(resolvedAgent?.model?.inputModalities?.includes('audio'))}
         projectId={projectScope?.projectId ?? null}
         workspaceControl={workspaceControl}
       />

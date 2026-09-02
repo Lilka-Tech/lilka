@@ -1,4 +1,5 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+import type { AgencyInvocationScope } from '@/server/lilka/tasks/domain/types/task.types';
 
 export const TASK_COMMENT_TYPES = ['handoff', 'finding', 'decision', 'risk', 'question', 'validation', 'summary'] as const;
 export type TaskCommentType = (typeof TASK_COMMENT_TYPES)[number];
@@ -10,6 +11,12 @@ export type TaskCommentEvidence = {
   kind: 'message' | 'trace_event' | 'tool_event' | 'file' | 'revision' | 'comment';
   ref: string;
   label?: string;
+};
+
+export type TaskCommentExecutionScope = {
+  agencyId: string | null;
+  stepVisitId: string | null;
+  invocationPath: AgencyInvocationScope[];
 };
 
 @Entity()
@@ -45,6 +52,9 @@ export class TaskCommentEntity {
 
   @Column('simple-json', { nullable: true })
   evidence?: TaskCommentEvidence[] | null;
+
+  @Column('simple-json', { nullable: true })
+  executionScope?: TaskCommentExecutionScope | null;
 
   @CreateDateColumn()
   createdAt!: Date;

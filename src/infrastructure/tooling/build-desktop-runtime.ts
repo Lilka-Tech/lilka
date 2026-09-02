@@ -33,6 +33,13 @@ function copyPrunedNativeDependencies(): void {
   copy(`node_modules/bun-pty/rust-pty/target/release/${pty}`, `native/${pty}`);
 }
 
+function copyCopilotRuntime(): void {
+  const platformName = process.platform === 'linux' ? 'linux' : process.platform;
+  const packageName = `@github/copilot-${platformName}-${process.arch}`;
+  copy(`node_modules/${packageName}`, 'copilot');
+  if (process.platform !== 'win32') chmodSync(path.join(outputRoot, 'copilot', 'copilot'), 0o755);
+}
+
 function writeManifest(): void {
   const files: Array<{ path: string; bytes: number }> = [];
   for (const entry of new Bun.Glob('**/*').scanSync({ cwd: outputRoot, onlyFiles: true })) {
@@ -41,11 +48,14 @@ function writeManifest(): void {
   }
   files.sort((left, right) => right.bytes - left.bytes);
   const totalBytes = files.reduce((total, file) => total + file.bytes, 0);
+  const copilotBytes = files.filter((file) => file.path.startsWith('copilot/')).reduce((total, file) => total + file.bytes, 0);
+  const coreBytes = totalBytes - copilotBytes;
   writeFileSync(
     path.join(outputRoot, 'runtime-manifest.json'),
-    `${JSON.stringify({ platform: process.platform, arch: process.arch, bunVersion: Bun.version, totalBytes, files }, null, 2)}\n`,
+    `${JSON.stringify({ platform: process.platform, arch: process.arch, bunVersion: Bun.version, totalBytes, coreBytes, copilotBytes, files }, null, 2)}\n`,
   );
-  if (totalBytes >= 100 * 1024 * 1024) throw new Error(`Desktop runtime exceeds 100 MiB: ${(totalBytes / 1024 / 1024).toFixed(1)} MiB`);
+  if (coreBytes >= 100 * 1024 * 1024) throw new Error(`Desktop core runtime exceeds 100 MiB: ${(coreBytes / 1024 / 1024).toFixed(1)} MiB`);
+  if (copilotBytes >= 300 * 1024 * 1024) throw new Error(`Copilot runtime exceeds 300 MiB: ${(copilotBytes / 1024 / 1024).toFixed(1)} MiB`);
 }
 
 async function main(): Promise<void> {
@@ -76,6 +86,7 @@ async function main(): Promise<void> {
   copyFileSync(process.execPath, path.join(outputRoot, 'bin', bunName));
   if (process.platform !== 'win32') chmodSync(path.join(outputRoot, 'bin', bunName), 0o755);
   copyPrunedNativeDependencies();
+  copyCopilotRuntime();
 
   const packageJson = JSON.parse(readFileSync(path.join(projectRoot, 'package.json'), 'utf8')) as { version: string };
   writeFileSync(

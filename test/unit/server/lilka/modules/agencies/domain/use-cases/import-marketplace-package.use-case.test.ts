@@ -29,7 +29,11 @@ const CONTENT_PIPELINE_PACKAGE = {
     name: 'Content Pipeline',
     outputFormat: 'md',
     entryStepRef: 'Research Topic',
-    steps: ['Research Topic', 'Deliver Content'].map((name, index, steps) => ({ name, agentRef: 'General Assistant', nextStepRefs: index < steps.length - 1 ? [steps[index + 1]] : [] })),
+    steps: ['Research Topic', 'Deliver Content'].map((name, index, steps) => ({
+      name,
+      agentRef: 'General Assistant',
+      nextStepRefs: index < steps.length - 1 ? [steps[index + 1]] : [],
+    })),
   },
   agents: [testAgent('General Assistant')],
 };
@@ -220,18 +224,20 @@ describe('ImportMarketplacePackageUseCase', () => {
       terminalService as never,
     );
 
-    await expect(useCase.execute({
-      packageJson: {
-        type: 'agency',
-        agency: {
-          name: 'Legacy',
-          steps: [
-            { name: 'Finalizado', stepKind: 'final', order: 9_999 },
-            { name: 'Work', stepKind: 'normal', order: 10_000, nextStepRefs: ['Finalizado'] },
-          ],
+    await expect(
+      useCase.execute({
+        packageJson: {
+          type: 'agency',
+          agency: {
+            name: 'Legacy',
+            steps: [
+              { name: 'Finalizado', stepKind: 'final', order: 9_999 },
+              { name: 'Work', stepKind: 'normal', order: 10_000, nextStepRefs: ['Finalizado'] },
+            ],
+          },
         },
-      },
-    })).rejects.toThrow(/order.*não é mais aceito/i);
+      }),
+    ).rejects.toThrow(/order.*não é mais aceito/i);
     expect(createdSteps).toHaveLength(0);
     expect(updates).toHaveLength(0);
   });

@@ -48,7 +48,9 @@ export type BuildStreamResultInput = {
   onProviderRequest?: () => Promise<void> | void;
   recoverFromContextBudget?: (
     error: AiContextBudgetExceededError,
-  ) => Promise<Pick<BuildStreamResultInput, 'messages' | 'systemPrompt'> & { summary?: string; fallbackUsed?: boolean; modelCallId?: string; checkpointId?: string }>;
+  ) => Promise<
+    Pick<BuildStreamResultInput, 'messages' | 'systemPrompt'> & { summary?: string; fallbackUsed?: boolean; modelCallId?: string; checkpointId?: string }
+  >;
 };
 
 /** Max LLM steps per streamText invocation. Compaction restarts the stream when context fills. */

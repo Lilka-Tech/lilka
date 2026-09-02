@@ -8,11 +8,7 @@ const sharedBoundaryItems = [
   'Triggers e melhorias para revisão local',
 ] as const;
 
-const privateBoundaryItems = [
-  'Providers e API keys',
-  'Conexões OAuth e tokens',
-  'Arquivos e caminhos locais',
-] as const;
+const privateBoundaryItems = ['Providers e API keys', 'Conexões OAuth e tokens', 'Arquivos e caminhos locais'] as const;
 
 export function HarnessSharingContent() {
   return (

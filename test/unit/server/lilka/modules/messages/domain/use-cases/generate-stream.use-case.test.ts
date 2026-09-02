@@ -300,6 +300,88 @@ describe('GenerateTaskStepMessageUseCase', () => {
     ]);
   });
 
+  it('captures the complete ACP task request and journals every response part under the same model call', async () => {
+    const capturedSnapshots: any[] = [];
+    const journalBatches: any[] = [];
+    const journalCall = { id: 'model-call-1', executionId: 'trace-1', sentAt: new Date() };
+    const useCase = new GenerateTaskStepMessageUseCase(
+      { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
+      {} as any,
+      {
+        generateStream: async function* (data: any) {
+          await data.onContextReady({
+            modelInput: { systemPrompt: 'ACP role', messages: [{ role: 'user', content: 'agency input' }] },
+            requestMetadata: { providerEnvelope: { method: 'session/prompt' }, tools: [{ name: 'read_file' }] },
+          });
+          yield { type: 'reasoning-delta', text: 'thinking' } as any;
+          yield { type: 'tool-call', toolCallId: 'tool-1', toolName: 'read_file', input: { path: 'a.ts' } } as any;
+          yield { type: 'tool-result', toolCallId: 'tool-1', toolName: 'read_file', output: 'ok' } as any;
+          yield { type: 'context-compaction-completed', activityId: 'compact-1', summary: 'summary' } as any;
+          yield { type: 'text-delta', text: 'done' } as any;
+          return { text: 'done', streamParts: [] };
+        },
+      } as any,
+      { getOrCreateDefault: async () => ({ id: 'settings-1', activeAccountId: null, defaultTemperature: 0 }) } as any,
+      {
+        createUserTaskMessage: async () => ({ id: 'user-message-1' }),
+        createAssistantTaskMessage: async () => ({ id: 'assistant-message-1' }),
+        updateMessage: async () => ({}),
+        findHistoryByTaskId: async () => [],
+      } as any,
+      {
+        queryAgentById: async () => ({
+          id: 'agent-1',
+          name: 'ACP Agent',
+          systemPrompt: 'ACP role',
+          resolvedExecutionSequence: [{ type: 'acp', entity: { name: 'Cursor', command: 'cursor-agent' } }],
+        }),
+      } as any,
+      createStepContext(),
+      { resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
+      { resolve: async () => [] } as any,
+      createStreamCollector(),
+      { publishTaskChunk: () => {} } as any,
+      createMemoryContext(),
+      { execute: async () => ({}) } as any,
+      { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
+      createLogger(),
+      {
+        ensureTaskTrace: async () => ({ id: 'trace-1' }),
+        captureTaskContext: async (taskId: string, snapshot: any) => capturedSnapshots.push({ taskId, ...snapshot }),
+      } as any,
+      {
+        startModelCall: async () => journalCall,
+        markModelCallSent: async () => {},
+        getModelCall: async () => journalCall,
+        appendPartBatch: async (batch: any) => journalBatches.push(batch),
+        correlateMessage: async () => {},
+        closeModelCall: async () => {},
+      } as any,
+    );
+
+    const result = await useCase.execute({ taskId: 'task-1', stepId: 'step-1', input: 'agency input', projectId: 'project-1' });
+
+    expect(result.output).toBe('done');
+    expect(capturedSnapshots).toHaveLength(1);
+    expect(capturedSnapshots[0]).toMatchObject({
+      taskId: 'task-1',
+      stepId: 'step-1',
+      modelCallId: 'model-call-1',
+      context: {
+        modelInput: { systemPrompt: 'ACP role', messages: [{ role: 'user', content: 'agency input' }] },
+        requestMetadata: { providerEnvelope: { method: 'session/prompt' }, tools: [{ name: 'read_file' }] },
+      },
+    });
+    expect(journalBatches.flatMap((batch) => batch.parts).map((part) => part.type)).toEqual([
+      'reasoning-delta',
+      'tool-call',
+      'tool-result',
+      'context-compaction-completed',
+      'text-delta',
+    ]);
+    expect(journalBatches.every((batch) => batch.modelCallId === 'model-call-1')).toBe(true);
+  });
+
   it('throws when agent is not found', async () => {
     const logger = createLogger();
     const useCase = new GenerateTaskStepMessageUseCase(

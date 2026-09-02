@@ -291,8 +291,23 @@ function ConversationRow({
             onClick={() => onSelect(conversation.id)}
           />
           {generating && (
-            <span role="status" aria-label="Geração em andamento" title="Geração em andamento" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '0 8px 5px', color: 'var(--lk-accent)', fontSize: 10.5 }}>
-              <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 999, background: 'currentColor', boxShadow: '0 0 0 3px color-mix(in oklab, currentColor 18%, transparent)' }} /> Gerando
+            <span
+              role="status"
+              aria-label="Geração em andamento"
+              title="Geração em andamento"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '0 8px 5px', color: 'var(--lk-accent)', fontSize: 10.5 }}
+            >
+              <span
+                aria-hidden="true"
+                style={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: 999,
+                  background: 'currentColor',
+                  boxShadow: '0 0 0 3px color-mix(in oklab, currentColor 18%, transparent)',
+                }}
+              />{' '}
+              Gerando
             </span>
           )}
         </div>

@@ -176,7 +176,12 @@ function AgencyTaskCreateFormContent({
   const selectedDependency = dependencyOptions.find((task) => task.id === dependsOnTaskId) ?? null;
   const selectedTargetStep = steps.find((step) => step.id === targetStepId) ?? null;
   const selectedInitialStep = steps.find((step) => step.id === startStepId) ?? null;
+  const invalidAggregators = useMemo(
+    () => steps.filter((step) => !step.parentId && Boolean(step.subAgencyId || step.parallelChildren?.length) && step.allowedNextStepIds.length !== 1),
+    [steps],
+  );
   const canCreate = !disabled && !createTask.isPending && (startMode !== 'dependency' || Boolean(dependsOnTaskId));
+  const canAutoStart = canCreate && invalidAggregators.length === 0;
   const hasDraft = Boolean(input.trim() || attachments.length > 0 || dependsOnTaskId || targetStepId || startStepId || startMode !== 'manual');
   const controlsDisabled = disabled || createTask.isPending;
   const inputHelpId = `${formId}-input-help`;
@@ -187,6 +192,12 @@ function AgencyTaskCreateFormContent({
 
   const submit = async (autoStart: boolean, options: { stayOnForm?: boolean; openNewConversation?: boolean } = {}) => {
     if (!canCreate) return;
+    if (autoStart && invalidAggregators.length > 0) {
+      setLocalError(
+        `Corrija o fluxo antes de executar: ${invalidAggregators.map((step) => `"${step.name}"`).join(', ')} ${invalidAggregators.length === 1 ? 'precisa' : 'precisam'} ter exatamente uma saída.`,
+      );
+      return;
+    }
     setLocalError(null);
     if (isInlineDock && autoStart && onLaunchAnimation) {
       onLaunchAnimation(input);
@@ -311,7 +322,7 @@ function AgencyTaskCreateFormContent({
           <Button
             variant="primary"
             size="sm"
-            disabled={!canCreate}
+            disabled={!canAutoStart}
             onClick={() => submit(true)}
             aria-describedby={localError ? errorId : undefined}
             style={{ alignSelf: 'stretch', minWidth: 132 }}
@@ -531,7 +542,7 @@ function AgencyTaskCreateFormContent({
         <Button
           variant="primary"
           size="sm"
-          disabled={!canCreate}
+          disabled={!canAutoStart}
           onClick={() => submit(true)}
           aria-describedby={localError ? errorId : undefined}
           style={{ width: '100%', justifyContent: 'center' }}
@@ -633,7 +644,7 @@ function AgencyTaskCreateFormContent({
               </Button>
             )}
             {!isInlineDock && (
-              <Button variant="primary" size="sm" disabled={!canCreate} onClick={() => submit(true)} aria-describedby={localError ? errorId : undefined}>
+              <Button variant="primary" size="sm" disabled={!canAutoStart} onClick={() => submit(true)} aria-describedby={localError ? errorId : undefined}>
                 <Icon name="Play" size="sm" /> {createTask.isPending ? 'Executando...' : 'Executar task'}
               </Button>
             )}

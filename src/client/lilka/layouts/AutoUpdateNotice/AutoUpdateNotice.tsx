@@ -50,7 +50,11 @@ export function AutoUpdateNotice() {
           {restarting ? 'Reiniciando…' : 'Reiniciar para atualizar'}
         </button>
       ) : null}
-      {state.status === 'available' ? <button type="button" onClick={() => void getElectronAPI()?.downloadUpdate?.()}>Baixar</button> : null}
+      {state.status === 'available' ? (
+        <button type="button" onClick={() => void getElectronAPI()?.downloadUpdate?.()}>
+          Baixar
+        </button>
+      ) : null}
     </aside>
   );
 }

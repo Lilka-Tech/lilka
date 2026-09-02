@@ -1,14 +1,14 @@
-import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 
 const MIGRATION_ID = '202609010002-visible-task-recovery-preference';
 
 @Injectable()
-export class UserSettingsRecoveryMigrationSeed implements OnModuleInit {
+export class UserSettingsRecoveryMigrationSeed {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
-  async onModuleInit(): Promise<void> {
+  async run(): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       await manager.query('CREATE TABLE IF NOT EXISTS lilka_schema_migration (id varchar PRIMARY KEY NOT NULL, appliedAt datetime NOT NULL, metadata text)');
       const applied = (await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [MIGRATION_ID])) as Array<{ id: string }>;

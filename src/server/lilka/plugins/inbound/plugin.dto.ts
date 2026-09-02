@@ -32,7 +32,7 @@ export const PluginComponentResponseSchema = z.object({
   config: z.record(z.string(), z.unknown()),
   requiredSecrets: z.array(z.string()),
   projectionId: z.uuid().nullable().optional(),
-  projectionType: z.enum(['skill', 'mcp']).nullable().optional(),
+  projectionType: z.enum(['skill', 'mcp', 'agent', 'command', 'trigger']).nullable().optional(),
 });
 export const PluginInspectionResponseSchema = z.object({
   format: NativePluginFormatSchema,
@@ -43,6 +43,18 @@ export const PluginInspectionResponseSchema = z.object({
   manifestPath: z.string(),
   components: z.array(PluginComponentResponseSchema.omit({ id: true, projectionId: true, projectionType: true })),
   diagnostics: z.array(PluginDiagnosticSchema),
+  systemBehaviors: z.record(z.string(), z.unknown()).optional(),
+});
+export const GitPluginInspectionResponseSchema = PluginInspectionResponseSchema.extend({
+  repository: z.string(),
+  resolvedRef: z.string(),
+  pluginPath: z.string().optional(),
+  marketplace: z
+    .object({
+      format: NativePluginFormatSchema,
+      plugins: z.array(z.object({ name: z.string(), description: z.string(), sourcePath: z.string() })),
+    })
+    .optional(),
 });
 export const PluginResponseSchema = z.object({
   id: z.uuid(),
@@ -104,4 +116,15 @@ export const PluginVersionDiffSchema = z.object({
   hosts: z.object({ added: z.array(z.string()), removed: z.array(z.string()) }),
   paths: z.object({ added: z.array(z.string()), removed: z.array(z.string()) }),
   secrets: z.object({ added: z.array(z.string()), removed: z.array(z.string()) }),
+});
+
+export const InspectPluginFromGitInputSchema = z.object({
+  repo: z.string().min(1).max(500),
+  format: z.enum(['codex', 'claude']).optional(),
+  pluginName: z.string().min(1).max(200).optional(),
+});
+
+export const ImportPluginFromGitInputSchema = InspectPluginFromGitInputSchema.extend({
+  scope: z.enum(['personal', 'project']),
+  projectId: z.uuid().nullable().optional(),
 });

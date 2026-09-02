@@ -600,9 +600,7 @@ describe('AiAdapter', () => {
                 yield { type: 'reasoning-delta', text: 'partial reasoning' };
                 yield {
                   type: 'error',
-                  error: new Error(
-                    'server_error: Error from provider (Console): Upstream request failed: Endpoint is unavailable.',
-                  ),
+                  error: new Error('server_error: Error from provider (Console): Upstream request failed: Endpoint is unavailable.'),
                 };
               })()
             : (async function* () {
@@ -766,8 +764,8 @@ describe('AiAdapter', () => {
     expect(buildInput?.instructionBlocks?.[0]?.content).not.toContain('DO NOT INJECT THIS FILE');
     expect(buildInput?.instructionBlocks?.[2]).toMatchObject({ source: 'memory:user', content: expect.stringContaining('Private preference.') });
     expect(buildInput?.instructionBlocks?.[3]).toMatchObject({ source: 'memory:project', content: expect.stringContaining('Project rule.') });
+    expect(contextSnapshot?.modelInput.systemPrompt).toBe('Act as Lilka.');
     expect(contextSnapshot?.modelInput.instructionMessages).toBeUndefined();
-    expect(contextSnapshot?.modelInput.instructionContexts).toHaveLength(4);
     expect(contextSnapshot?.modelInput.instructionContexts.map((context: { source: string }) => context.source)).toEqual([
       'skill:skill-1',
       'skill:skill-2',
@@ -776,8 +774,20 @@ describe('AiAdapter', () => {
     ]);
     expect(contextSnapshot?.modelInput.instructionContexts[0].content).toContain('## Repo implementation workflow');
     expect(contextSnapshot?.modelInput.instructionContexts[1].content).toContain('Run the focused checks.');
-    expect(contextSnapshot?.modelInput.instructionContexts[2]).toMatchObject({ private: true, content: expect.stringContaining('Private preference.') });
-    expect(contextSnapshot?.modelInput.instructionContexts[3]).toMatchObject({ private: false, content: expect.stringContaining('Project rule.') });
+    expect(contextSnapshot?.modelInput.instructionContexts[2]).toMatchObject({
+      source: 'memory:user',
+      private: true,
+      content: expect.stringContaining('Private preference.'),
+    });
+    expect(contextSnapshot?.modelInput.instructionContexts[3]).toMatchObject({
+      source: 'memory:project',
+      private: false,
+      content: expect.stringContaining('Project rule.'),
+    });
+    expect(JSON.stringify(contextSnapshot?.modelInput.instructionContexts)).not.toContain('Privada · Usuário');
+    expect(JSON.stringify(contextSnapshot?.modelInput.instructionContexts)).not.toContain('Compartilhada · Projeto');
+    expect(JSON.stringify(contextSnapshot?.modelInput.instructionContexts)).not.toContain('user-1');
+    expect(JSON.stringify(contextSnapshot?.modelInput.instructionContexts)).not.toContain('project-1');
     expect(buildInput?.systemMessageMode).toBe('multiple');
     expect(buildInput?.systemPrompt).not.toContain('Ferramentas operacionais disponíveis:');
     expect(buildInput?.systemPrompt).not.toContain('### file_read');

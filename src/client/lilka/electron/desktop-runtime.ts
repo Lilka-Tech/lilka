@@ -198,6 +198,7 @@ export async function startDesktopRuntime(options: StartDesktopRuntimeOptions): 
         LILKA_COMPACT_LOGS: 'true',
         BUN_PTY_LIB: runtime.ptyLibrary,
         NODE_PATH: path.join(runtime.root, 'node_modules'),
+        LILKA_COPILOT_CLI_PATH: path.join(runtime.root, 'copilot', process.platform === 'win32' ? 'copilot.exe' : 'copilot'),
       },
     });
     next.stdout?.pipe(serverLog, { end: false });

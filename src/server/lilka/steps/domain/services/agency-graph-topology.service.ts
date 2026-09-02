@@ -23,7 +23,9 @@ export type AgencyGraphValidation = {
 @Injectable()
 export class AgencyGraphTopologyService {
   isExecutable(step: AgencyGraphStep): boolean {
-    return Boolean(step.agentId || step.agent?.id || step.subAgencyId || step.subAgency?.id || step.parallelChildren?.some((child) => this.isExecutable(child)));
+    return Boolean(
+      step.agentId || step.agent?.id || step.subAgencyId || step.subAgency?.id || step.parallelChildren?.some((child) => this.isExecutable(child)),
+    );
   }
 
   rootExecutableSteps(steps: readonly AgencyGraphStep[]): AgencyGraphStep[] {
@@ -50,6 +52,22 @@ export class AgencyGraphTopologyService {
 
   validate(agency: { id: string; name: string; entryStepId?: string | null; steps?: AgencyGraphStep[] | null }): AgencyGraphValidation {
     const steps = agency.steps ?? [];
+    const topologySteps: AgencyGraphStep[] = [];
+    const collect = (step: AgencyGraphStep) => {
+      topologySteps.push(step);
+      for (const child of step.parallelChildren ?? []) collect(child);
+    };
+    for (const step of steps) collect(step);
+    for (const step of topologySteps) {
+      const routes = step.allowedNextStepIds ?? [];
+      const aggregator = !step.parentId && Boolean(step.subAgencyId || step.subAgency?.id || step.parallelChildren?.length);
+      if (step.parentId && routes.length > 0) {
+        throw new BadRequestException(`Parallel branch "${step.name}" cannot own workflow routes; its parent owns the continuation.`);
+      }
+      if (aggregator && routes.length !== 1) {
+        throw new BadRequestException(`Aggregator step "${step.name}" must have exactly one next step before the agency can run.`);
+      }
+    }
     const executableSteps = this.rootExecutableSteps(steps);
     if (executableSteps.length === 0) return { entryStep: null, executableSteps, unreachableSteps: [] };
     if (!agency.entryStepId) throw new BadRequestException(`Agency "${agency.name}" has executable steps but no entryStepId.`);

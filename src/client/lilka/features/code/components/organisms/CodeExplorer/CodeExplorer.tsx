@@ -58,6 +58,7 @@ interface CodeExplorerProps {
   refreshToken?: number;
   workspaceVersion?: number;
   changedPaths?: string[];
+  onFileOpened?: (path: string) => void;
 }
 
 interface CodeGitStatusSnapshot {
@@ -305,7 +306,7 @@ function collectVisibleIconTargets(nodes: FileNode[], gitRoot: string): FileSyst
 
 const CODE_GIT_REFRESH_EVENT = 'lilka:code:refresh-git';
 
-export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPaths }: CodeExplorerProps) {
+export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPaths, onFileOpened }: CodeExplorerProps) {
   const { projectRoot, configuredProjectRoot, workspaceBoundaryRoot, projectRootStatus } = useProject();
   const { openFile, closeFile, openFiles, activeFilePath, beginWrite } = useEditor();
   const { preferences, updatePreferences } = useWorkspacePreferences();
@@ -406,7 +407,13 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
   const resolvedIcons = useResolvedFileSystemIcons('code', iconTargets);
   const resolvedIconForPath = useCallback((path: string) => resolvedIcons.get(path), [resolvedIcons]);
 
-  const handleOpenFile = useCallback((path: string) => openFile(path), [openFile]);
+  const handleOpenFile = useCallback(
+    (path: string) => {
+      openFile(path);
+      onFileOpened?.(path);
+    },
+    [onFileOpened, openFile],
+  );
 
   const fileActions = useWorkspaceFileActions({
     projectRoot: workspaceBoundaryRoot,

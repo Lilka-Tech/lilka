@@ -4,11 +4,11 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { trpc } from '@/client/lilka/service';
 
 type BehaviorKey = 'context-compression' | 'conversation-title' | 'memory-extraction' | 'self-improvement' | 'streaming-status';
-export function SystemBehaviorDetailPanel({ behaviorKey }: { behaviorKey: BehaviorKey }) {
+export function SystemBehaviorDetailPanel({ behaviorKey, fixedProjectId }: { behaviorKey: BehaviorKey; fixedProjectId?: string | null }) {
   const utils = trpc.useUtils();
   const projects = trpc.projectRouter.queryProjects.useQuery();
   const agents = trpc.agentRouter.queryAgents.useQuery();
-  const [projectId, setProjectId] = useState<string>('');
+  const [projectId, setProjectId] = useState<string>(fixedProjectId ?? '');
   const query = trpc.systemBehaviorRouter.querySystemBehaviors.useQuery(projectId ? { projectId } : undefined);
   const behavior = query.data?.find((item) => item.key === behaviorKey);
   const [enabled, setEnabled] = useState(false);
@@ -23,6 +23,10 @@ export function SystemBehaviorDetailPanel({ behaviorKey }: { behaviorKey: Behavi
     setEnabled(behavior.enabled);
     setPrompts(behavior.prompts);
   }, [behavior]);
+
+  useEffect(() => {
+    if (fixedProjectId !== undefined) setProjectId(fixedProjectId ?? '');
+  }, [fixedProjectId]);
 
   const titleAgent = useMemo(() => (agents.data ?? []).find((agent) => agent.name === 'Conversation Titler' && !agent.scopeProjectId), [agents.data]);
 
@@ -102,12 +106,16 @@ export function SystemBehaviorDetailPanel({ behaviorKey }: { behaviorKey: Behavi
             <InlineStatus compact tone={behavior.activeTriggerCount > 0 ? 'success' : 'warning'}>
               {behavior.activeTriggerCount} trigger(s) ativo(s)
             </InlineStatus>
-            {behavior.blockedReason ? <InlineStatus compact tone="warning">{behavior.blockedReason}</InlineStatus> : null}
+            {behavior.blockedReason ? (
+              <InlineStatus compact tone="warning">
+                {behavior.blockedReason}
+              </InlineStatus>
+            ) : null}
           </div>
         ) : null}
       </div>
 
-      {!isStreamingStatus ? (
+      {!isStreamingStatus && fixedProjectId === undefined ? (
         <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
           Escopo
           <select value={projectId} onChange={(event) => setProjectId(event.target.value)} style={{ maxWidth: 360, padding: 8 }}>
@@ -119,8 +127,12 @@ export function SystemBehaviorDetailPanel({ behaviorKey }: { behaviorKey: Behavi
             ))}
           </select>
         </label>
-      ) : (
+      ) : isStreamingStatus ? (
         <InlineStatus compact>Configuração global aplicada a todas as conversas.</InlineStatus>
+      ) : (
+        <InlineStatus compact>
+          {fixedProjectId ? 'Escopo fixo: este projeto. O padrão global permanece somente leitura nesta tela.' : 'Escopo fixo: runtime global.'}
+        </InlineStatus>
       )}
 
       {!isStreamingStatus ? (

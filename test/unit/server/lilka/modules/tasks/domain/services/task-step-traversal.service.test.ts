@@ -43,7 +43,8 @@ function createRuntime(persisted: any[] = []): ExecutionRuntime {
       persisted.push(structuredClone(input));
       return null;
     },
-    agencyStack: [],
+    agencyStack: ['agency-1'],
+    invocationPath: [],
     messageService: {} as any,
   };
 }
@@ -54,6 +55,7 @@ type MockStepOutput =
       output: string;
       sendTasks?: Array<{ instruction: string; targetStepId?: string | null; label?: string }>;
       terminalOutcome?: { status: 'completed' | 'failed' | 'cancelled'; summary: string };
+      subagencyExit?: { output: string; targetStepId?: string | null };
       throwAfterTerminalCommit?: boolean;
     };
 
@@ -61,7 +63,11 @@ function routeTo(targetStepId: string, output: string, label?: string): MockStep
   return { output, sendTasks: [{ instruction: output, targetStepId, ...(label ? { label } : {}) }] };
 }
 
-function createService(outputs: Record<string, MockStepOutput[]>, events: any[] = []): { service: TaskStepTraversalService; calls: any[] } {
+function createService(
+  outputs: Record<string, MockStepOutput[]>,
+  events: any[] = [],
+  agencies: Record<string, { id: string; name: string; entryStepId: string; steps: ExecutableAgencyStep[] }> = {},
+): { service: TaskStepTraversalService; calls: any[] } {
   const calls: any[] = [];
   const messageService = {
     generateStepMessage: async (input: { stepId: string; input: string; commitTerminalOutcome?: (outcome: any) => Promise<unknown> }) => {
@@ -72,11 +78,19 @@ function createService(outputs: Record<string, MockStepOutput[]>, events: any[] 
       const output = typeof next === 'string' ? next : next.output;
       const sendTasks = typeof next === 'string' ? undefined : next.sendTasks;
       const terminalOutcome = typeof next === 'string' ? undefined : next.terminalOutcome;
+      const subagencyExit = typeof next === 'string' ? undefined : next.subagencyExit;
       if (typeof next !== 'string' && next.throwAfterTerminalCommit && terminalOutcome) {
         await input.commitTerminalOutcome?.(terminalOutcome);
         throw new Error('stream failed after terminal tool result');
       }
-      return { messageId: `message-${input.stepId}-${calls.length}`, output, sendTasks, terminalOutcome, usage: { tokensIn: 1, tokensOut: 1, costUsd: 0.001 } };
+      return {
+        messageId: `message-${input.stepId}-${calls.length}`,
+        output,
+        sendTasks,
+        terminalOutcome,
+        subagencyExit,
+        usage: { tokensIn: 1, tokensOut: 1, costUsd: 0.001 },
+      };
     },
   };
   const abortRegistry = {
@@ -91,7 +105,7 @@ function createService(outputs: Record<string, MockStepOutput[]>, events: any[] 
   const publisher = new TaskProgressPublisher(liveEvents as any, eventMapper);
   const service = new TaskStepTraversalService(
     messageService as any,
-    { queryAgencyById: async () => null } as any,
+    { queryAgencyById: async (id: string) => agencies[id] ?? null } as any,
     cancellationHandler,
     publisher,
     new StepPreparationService(),
@@ -99,8 +113,8 @@ function createService(outputs: Record<string, MockStepOutput[]>, events: any[] 
     new QualityGateEvaluator(),
     {
       ensureTerminalSteps: async () => {},
-      resolveFinalStepId: () => null,
-      resolveFailStepId: () => null,
+      resolveFinalStepId: (steps: ExecutableAgencyStep[]) => steps.find((step) => step.stepKind === 'final')?.id ?? null,
+      resolveFailStepId: (steps: ExecutableAgencyStep[]) => steps.find((step) => step.stepKind === 'fail')?.id ?? null,
     } as any,
     logger,
   );
@@ -493,5 +507,79 @@ describe('TaskStepTraversalService', () => {
 
     expect(result.taskOutcome).toEqual({ label: 'concluído', output: 'Task approved' });
     expect(result.output).toBe('[concluído] Task approved');
+  });
+
+  it('returns a completed sub-agency to its parent-owned continuation instead of finishing the root task', async () => {
+    const innerWork = {
+      id: 'inner-work',
+      agencyId: 'child-agency',
+      name: 'Inner work',
+      agent: { id: 'inner-agent', name: 'Inner agent' },
+      allowedNextStepIds: ['inner-final'],
+    } as ExecutableAgencyStep;
+    const innerFinal = { id: 'inner-final', agencyId: 'child-agency', name: 'Finalizado', stepKind: 'final', allowedNextStepIds: [] } as ExecutableAgencyStep;
+    const delegate = {
+      id: 'delegate',
+      agencyId: 'agency-1',
+      name: 'Delegate',
+      subAgency: { id: 'child-agency', name: 'Child' },
+      allowedNextStepIds: ['close'],
+    } as ExecutableAgencyStep;
+    const close = {
+      id: 'close',
+      agencyId: 'agency-1',
+      name: 'Close',
+      agent: { id: 'closer', name: 'Closer' },
+      allowedNextStepIds: [],
+    } as ExecutableAgencyStep;
+    const { service, calls } = createService(
+      {
+        'inner-work': [{ output: 'child result', subagencyExit: { output: 'child result' } }],
+        close: [{ output: 'root complete', terminalOutcome: { status: 'completed', summary: 'root complete' } }],
+      },
+      [],
+      { 'child-agency': { id: 'child-agency', name: 'Child', entryStepId: 'inner-work', steps: [innerWork, innerFinal] } },
+    );
+    const runtime = createRuntime();
+
+    const result = await service.executeStepSequence(runtime, [delegate, close], 'start', { initialStepId: 'delegate' });
+
+    expect(result.taskOutcome?.output).toBe('root complete');
+    expect(calls.map((call) => [call.stepId, call.completionMode])).toEqual([
+      ['inner-work', 'subagency_terminal'],
+      ['close', 'task_terminal'],
+    ]);
+    expect(runtime.stepExecutions.find((record) => record.stepId === 'delegate')?.status).toBe('completed');
+    expect(runtime.stepExecutions.find((record) => record.stepId === 'inner-work')?.invocationPath?.[0]).toMatchObject({ wrapperStepId: 'delegate' });
+  });
+
+  it('joins parallel branches once in persisted child order and hands off one combined payload', async () => {
+    const parallel: ExecutableAgencyStep = {
+      id: 'parallel',
+      name: 'Reviewers',
+      order: 0,
+      allowedNextStepIds: ['finalize'],
+      parallelChildren: [
+        { id: 'z-child', name: 'First', order: 0, agent: { id: 'agent-first', name: 'First' }, allowedNextStepIds: [] } as any,
+        { id: 'a-child', name: 'Second', order: 1, agent: { id: 'agent-second', name: 'Second' }, allowedNextStepIds: [] } as any,
+      ],
+    } as any;
+    const { service, calls } = createService({
+      'z-child': ['first output'],
+      'a-child': ['second output'],
+      finalize: [{ output: 'done', terminalOutcome: { status: 'completed', summary: 'joined' } }],
+    });
+
+    const result = await service.executeStepSequence(createRuntime(), [parallel, finalizeStep, terminalFinalStep, terminalFailStep], 'input', {
+      finalStepId: 'final',
+      failStepId: 'fail',
+      initialStepId: 'parallel',
+    });
+
+    expect(result.taskOutcome?.output).toBe('joined');
+    expect(calls.filter((call) => call.stepId === 'finalize')).toHaveLength(1);
+    expect(calls.find((call) => call.stepId === 'finalize')?.input).toBe(
+      'Resultados paralelos de Reviewers:\n\n[First]\nfirst output\n\n[Second]\nsecond output',
+    );
   });
 });

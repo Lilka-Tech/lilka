@@ -21,8 +21,7 @@ function createRunRepoMock() {
     },
     findById: async (id: string) => rows.get(id) ?? null,
     findActiveByConversationId: async () => null,
-    findLatestByConversationId: async (conversationId: string) =>
-      [...rows.values()].reverse().find((row) => row.conversationId === conversationId) ?? null,
+    findLatestByConversationId: async (conversationId: string) => [...rows.values()].reverse().find((row) => row.conversationId === conversationId) ?? null,
     findByStatuses: async () => [],
   };
 }
@@ -185,7 +184,10 @@ describe('ConversationGenerationRunService', () => {
       errorCode: 'runtime_restart',
       canResend: true,
     });
-    const service = createService(async function* () { return 'done'; }, runRepo);
+    const service = createService(async function* () {
+      yield* [];
+      return 'done';
+    }, runRepo);
 
     expect(await service.queryLatestByConversationId(CONVERSATION_ID as any)).toMatchObject({
       runId: 'interrupted-run',

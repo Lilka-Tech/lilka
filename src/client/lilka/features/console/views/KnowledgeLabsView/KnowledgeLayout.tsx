@@ -1,4 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { ResourceExplorer, ResourceListItem } from '@/client/lilka/components/shells/ResourceExplorer';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
@@ -7,13 +9,14 @@ import { trpc } from '@/client/lilka/service';
 import { KnowledgeLabCreateDialog } from './KnowledgeLabCreateDialog';
 import { KnowledgeLabDetail } from './KnowledgeLabDetail';
 
-export function KnowledgeLayout() {
+export function KnowledgeLayout({ projectId: lockedProjectId, readOnly = false }: { projectId?: string; readOnly?: boolean } = {}) {
+  const navigate = useNavigate();
   const [selectedLabId, setSelectedLabId] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const projectsQuery = trpc.projectRouter.queryProjects.useQuery(undefined, { staleTime: 30_000 });
   const projects = projectsQuery.data ?? [];
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
-  const projectId = selectedProjectId ?? projects[0]?.id ?? null;
+  const projectId = lockedProjectId ?? selectedProjectId ?? projects[0]?.id ?? null;
 
   const labsQuery = trpc.knowledgeLabsRouter.queryLabs.useQuery({ projectId: projectId as never }, { enabled: Boolean(projectId) });
   const createMutation = trpc.knowledgeLabsRouter.createLab.useMutation({
@@ -46,16 +49,35 @@ export function KnowledgeLayout() {
           setSelectedLabId(id);
           setShowCreate(false);
         }}
-        onCreate={() => setShowCreate(true)}
+        onCreate={readOnly ? undefined : () => setShowCreate(true)}
         projects={projects}
         selectedProjectId={projectId}
+        lockedProject={Boolean(lockedProjectId)}
         onProjectChange={(id) => {
           setSelectedProjectId(id);
           setSelectedLabId(null);
         }}
       />
 
-      {selectedLab ? (
+      {selectedLab && readOnly ? (
+        <ContentShell
+          breadcrumbs={['Console', 'Knowledge', selectedLab.name]}
+          title={selectedLab.name}
+          description="Catálogo somente leitura. Fontes e artefatos são editados no Harness do projeto."
+          icon="Sparkles"
+        >
+          <div style={{ display: 'grid', gap: 12 }}>
+            <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>
+              {selectedLab.sourceCount} fontes · {selectedLab.artifactCount} artefatos
+            </div>
+            <div>
+              <Button variant="primary" onClick={() => navigate(`/projects/${selectedLab.projectId}/harness/resources/knowledge`)}>
+                Abrir no projeto
+              </Button>
+            </div>
+          </div>
+        </ContentShell>
+      ) : selectedLab ? (
         <ContentShell
           breadcrumbs={['Console', 'Knowledge', selectedLab.name]}
           title={selectedLab.name}
@@ -84,7 +106,7 @@ export function KnowledgeLayout() {
         </ContentShell>
       )}
 
-      {showCreate ? <KnowledgeLabCreateDialog onClose={() => setShowCreate(false)} onCreate={handleCreate} /> : null}
+      {showCreate && !readOnly ? <KnowledgeLabCreateDialog onClose={() => setShowCreate(false)} onCreate={handleCreate} /> : null}
     </WorkspaceShell>
   );
 }
@@ -95,9 +117,10 @@ interface KnowledgeExplorerProps {
   isLoading: boolean;
   isError: boolean;
   onSelect: (id: string) => void;
-  onCreate: () => void;
+  onCreate?: () => void;
   projects: Array<{ id: string; name: string }>;
   selectedProjectId: string | null;
+  lockedProject: boolean;
   onProjectChange: (id: string) => void;
 }
 
@@ -110,6 +133,7 @@ function KnowledgeExplorer({
   onCreate,
   projects,
   selectedProjectId,
+  lockedProject,
   onProjectChange,
 }: KnowledgeExplorerProps) {
   const [search, setSearch] = useState('');
@@ -130,27 +154,29 @@ function KnowledgeExplorer({
       onCreateClick={onCreate}
       createLabel="Novo Knowledge Lab"
     >
-      <select
-        aria-label="Projeto do Knowledge Lab"
-        value={selectedProjectId ?? ''}
-        onChange={(event) => onProjectChange(event.target.value)}
-        style={{
-          width: '100%',
-          marginBottom: 8,
-          padding: 8,
-          borderRadius: 6,
-          border: '1px solid var(--lk-border)',
-          background: 'var(--lk-bg)',
-          color: 'var(--lk-fg)',
-        }}
-      >
-        {projects.length === 0 ? <option value="">Nenhum projeto disponível</option> : null}
-        {projects.map((project) => (
-          <option key={project.id} value={project.id}>
-            {project.name}
-          </option>
-        ))}
-      </select>
+      {!lockedProject ? (
+        <select
+          aria-label="Projeto do Knowledge Lab"
+          value={selectedProjectId ?? ''}
+          onChange={(event) => onProjectChange(event.target.value)}
+          style={{
+            width: '100%',
+            marginBottom: 8,
+            padding: 8,
+            borderRadius: 6,
+            border: '1px solid var(--lk-border)',
+            background: 'var(--lk-bg)',
+            color: 'var(--lk-fg)',
+          }}
+        >
+          {projects.length === 0 ? <option value="">Nenhum projeto disponível</option> : null}
+          {projects.map((project) => (
+            <option key={project.id} value={project.id}>
+              {project.name}
+            </option>
+          ))}
+        </select>
+      ) : null}
       {isLoading ? <EmptyState icon="Refresh" title="Carregando..." description="Buscando Knowledge Labs..." density="panel" /> : null}
       {isError ? <EmptyState icon="X" title="Erro" description="Falha ao carregar Knowledge Labs." density="panel" tone="error" /> : null}
       {!isLoading && !isError

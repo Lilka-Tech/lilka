@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactNode, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { AgentPicker, type AgentPickerItem } from '@/client/lilka/components/molecules/AgentPicker';
@@ -9,9 +9,10 @@ import { PromptAssistPanel, type PromptFileCandidate, usePromptAssist } from '@/
 import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
 import { AcpOptionsBar } from '@/client/lilka/features/chat/components/AcpOptionsBar';
 import type { AcpWarmSessionStatus } from '@/client/lilka/hooks/useAcpWarmSession';
-import type { QueuedConversationMessage } from '@/client/lilka/hooks/useConversationStream';
 import { TEXTAREA_MIN_HEIGHT_PX, useAutoResizeTextarea } from '@/client/lilka/hooks/useAutoResizeTextarea';
+import type { QueuedConversationMessage } from '@/client/lilka/hooks/useConversationStream';
 import type { AcpDiscoveryResultResponse } from '@/server/lilka/acps/inbound/dtos/acp-provider.dto';
+import { ContextWindowControl } from '../ContextWindowControl';
 
 export interface FileComposerAttachment {
   kind?: 'file';
@@ -22,6 +23,7 @@ export interface FileComposerAttachment {
   file?: File;
   path?: string;
   mimeType?: string;
+  previewUrl?: string;
 }
 
 export interface ReviewCommentAttachment {
@@ -99,7 +101,16 @@ function QueuedMessageRow({
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           rows={2}
-          style={{ width: '100%', resize: 'vertical', border: '1px solid var(--lk-border)', borderRadius: 6, background: 'var(--lk-panel)', color: 'var(--lk-fg)', padding: 6, font: 'inherit' }}
+          style={{
+            width: '100%',
+            resize: 'vertical',
+            border: '1px solid var(--lk-border)',
+            borderRadius: 6,
+            background: 'var(--lk-panel)',
+            color: 'var(--lk-fg)',
+            padding: 6,
+            font: 'inherit',
+          }}
         />
       ) : (
         <div style={{ fontSize: 12, lineHeight: 1.4, color: 'var(--lk-fg)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
@@ -110,13 +121,28 @@ function QueuedMessageRow({
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 4, marginTop: 5 }}>
         {editing ? (
           <>
-            <Button variant="ghost" size="sm" onClick={() => { setDraft(message.userPrompt); setEditing(false); }}>Cancelar</Button>
-            <Button variant="default" size="sm" onClick={save}>Salvar</Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setDraft(message.userPrompt);
+                setEditing(false);
+              }}
+            >
+              Cancelar
+            </Button>
+            <Button variant="default" size="sm" onClick={save}>
+              Salvar
+            </Button>
           </>
         ) : (
           <>
-            <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>Editar</Button>
-            <Button variant="ghost" size="sm" onClick={() => onRemove?.(message.id)}>Remover</Button>
+            <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
+              Editar
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => onRemove?.(message.id)}>
+              Remover
+            </Button>
             {canSteer && onSteer && (
               <Button variant="default" size="sm" onClick={() => void onSteer(message.id)} title="Interromper a resposta atual e processar esta mensagem">
                 Direcionar
@@ -133,13 +159,11 @@ export interface ChatComposerProps {
   onSend: (text: string, attachments: ChatComposerAttachment[]) => void | Promise<void>;
   onQueue?: (text: string, attachments: ChatComposerAttachment[]) => void | Promise<void>;
   onStop?: () => void | Promise<unknown>;
-  onActivity?: () => void;
   queuedMessages?: QueuedConversationMessage[];
   onUpdateQueuedMessage?: (id: string, text: string) => void;
   onRemoveQueuedMessage?: (id: string) => void;
   onSteerQueuedMessage?: (id: string) => void | Promise<void>;
   generating?: boolean;
-  queuedCount?: number;
   disabled?: boolean;
   placeholder?: string;
   fileCandidates?: PromptFileCandidate[];
@@ -158,6 +182,13 @@ export interface ChatComposerProps {
   /** Active project ID — forwarded to AttachmentPicker for recordings/harness items. */
   projectId?: string | null;
   workspaceControl?: ReactNode;
+  /** True only when the effective internal model explicitly declares audio input. ACP remains false. */
+  nativeAudioInput?: boolean;
+  contextWindow?: {
+    conversationId: string;
+    usage?: { inputTokens?: number; totalTokens?: number; contextWindow?: number; effectiveContextWindow?: number } | null;
+    fallbackContextWindow?: number | null;
+  };
 }
 
 function _extractExtension(name: string): string {
@@ -170,13 +201,11 @@ export function ChatComposer({
   onSend,
   onQueue,
   onStop,
-  onActivity,
   queuedMessages = [],
   onUpdateQueuedMessage,
   onRemoveQueuedMessage,
   onSteerQueuedMessage,
   generating = false,
-  queuedCount = 0,
   disabled = false,
   placeholder = 'Pergunte algo… · Enter para enviar',
   fileCandidates = [],
@@ -194,6 +223,8 @@ export function ChatComposer({
   onAcpRefresh,
   projectId = null,
   workspaceControl,
+  nativeAudioInput = false,
+  contextWindow,
 }: ChatComposerProps) {
   const [internalText, setInternalText] = useState('');
   const [internalAttachments, setInternalAttachments] = useState<ChatComposerAttachment[]>([]);
@@ -213,10 +244,133 @@ export function ChatComposer({
 
   const [assistIndex, setAssistIndex] = useState(0);
   const { textareaRef, resizeTextarea } = useAutoResizeTextarea(text);
-  const assist = usePromptAssist({ value: text, fileCandidates });
+  const assist = usePromptAssist({ value: text, projectId: projectId ?? undefined, fileCandidates, nativeCommands: acpDiscovery?.availableCommands ?? [] });
   const assistOpen = assist.isOpen && assistIndex < assist.options.length;
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [voiceState, setVoiceState] = useState<'idle' | 'requesting' | 'recording' | 'processing' | 'error'>('idle');
+  const [voiceSeconds, setVoiceSeconds] = useState(0);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [voiceModel, setVoiceModel] = useState<string | null>(null);
+  const voiceRecorderRef = useRef<MediaRecorder | null>(null);
+  const voiceStreamRef = useRef<MediaStream | null>(null);
+  const voiceChunksRef = useRef<Blob[]>([]);
+  const retryBlobRef = useRef<Blob | null>(null);
+
+  useEffect(() => {
+    if (voiceState !== 'recording') return;
+    const timer = window.setInterval(() => setVoiceSeconds((value) => value + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, [voiceState]);
+
+  useEffect(
+    () => () =>
+      voiceStreamRef.current?.getTracks().forEach((track) => {
+        track.stop();
+      }),
+    [],
+  );
+
+  const processVoiceBlob = async (blob: Blob) => {
+    setVoiceState('processing');
+    setVoiceError(null);
+    retryBlobRef.current = blob;
+    try {
+      const response = await fetch(`/api/audio-prompts?transcribe=${nativeAudioInput ? 'false' : 'true'}`, {
+        method: 'POST',
+        headers: { 'content-type': blob.type || 'audio/webm' },
+        body: blob,
+      });
+      const result = (await response.json()) as {
+        error?: string;
+        id?: string;
+        path?: string;
+        name?: string;
+        mimeType?: string;
+        size?: number;
+        transcript?: string | null;
+        model?: string | null;
+        previewUrl?: string;
+      };
+      if (!response.ok || !result.path) throw new Error(result.error || 'Não foi possível processar a gravação.');
+      if (nativeAudioInput) {
+        handleAttachmentsChange([
+          ...attachments,
+          {
+            id: result.id ?? crypto.randomUUID(),
+            name: result.name ?? 'prompt.webm',
+            extension: 'webm',
+            size: result.size ?? blob.size,
+            path: result.path,
+            mimeType: result.mimeType ?? blob.type,
+            previewUrl: result.previewUrl,
+          },
+        ]);
+      } else {
+        const transcript = result.transcript?.trim();
+        if (!transcript) throw new Error('O Whisper não encontrou fala na gravação.');
+        handleTextChange([text.trim(), transcript].filter(Boolean).join(text.trim() ? '\n\n' : ''));
+        setVoiceModel(result.model ?? 'base');
+      }
+      retryBlobRef.current = null;
+      setVoiceState('idle');
+      window.requestAnimationFrame(() => textareaRef.current?.focus());
+    } catch (error) {
+      setVoiceError(error instanceof Error ? error.message : 'Não foi possível processar a gravação.');
+      setVoiceState('error');
+    }
+  };
+
+  const startVoiceRecording = async () => {
+    setVoiceState('requesting');
+    setVoiceError(null);
+    setVoiceModel(null);
+    setVoiceSeconds(0);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const preferred = ['audio/webm;codecs=opus', 'audio/webm'].find((mime) => MediaRecorder.isTypeSupported(mime));
+      const recorder = new MediaRecorder(stream, preferred ? { mimeType: preferred } : undefined);
+      voiceStreamRef.current = stream;
+      voiceRecorderRef.current = recorder;
+      voiceChunksRef.current = [];
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) voiceChunksRef.current.push(event.data);
+      };
+      recorder.onstop = () => {
+        stream.getTracks().forEach((track) => {
+          track.stop();
+        });
+        voiceStreamRef.current = null;
+        const blob = new Blob(voiceChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        voiceChunksRef.current = [];
+        if (blob.size > 0) void processVoiceBlob(blob);
+        else {
+          setVoiceError('A gravação está vazia.');
+          setVoiceState('error');
+        }
+      };
+      recorder.start(250);
+      setVoiceState('recording');
+    } catch (error) {
+      setVoiceError(error instanceof Error ? error.message : 'Não foi possível acessar o microfone.');
+      setVoiceState('error');
+    }
+  };
+
+  const stopVoiceRecording = () => voiceRecorderRef.current?.state === 'recording' && voiceRecorderRef.current.stop();
+  const cancelVoiceRecording = () => {
+    const recorder = voiceRecorderRef.current;
+    if (recorder) recorder.onstop = null;
+    if (recorder?.state === 'recording') recorder.stop();
+    voiceStreamRef.current?.getTracks().forEach((track) => {
+      track.stop();
+    });
+    voiceStreamRef.current = null;
+    voiceChunksRef.current = [];
+    retryBlobRef.current = null;
+    setVoiceState('idle');
+    setVoiceError(null);
+  };
 
   const handleSubmit = async (mode: 'send' | 'queue' = 'send') => {
     const trimmed = text.trim();
@@ -286,6 +440,16 @@ export function ChatComposer({
   const canSend = !disabled && !isSubmitting && (text.trim().length > 0 || attachments.length > 0);
   const showAgentPicker = agents.length > 0 && Boolean(onAgentChange);
 
+  const borderedIconButtonStyle = {
+    height: 28,
+    width: 28,
+    minHeight: 28,
+    minWidth: 28,
+    border: '1px solid var(--lk-border)',
+    borderRadius: 6,
+    justifyContent: 'center',
+  } as const;
+
   return (
     <div style={{ width: '100%', padding: '12px 20px 20px', display: 'flex', justifyContent: 'center' }}>
       <div style={{ width: '100%', maxWidth: CHAT_CONTENT_MAX_WIDTH, position: 'relative' }}>
@@ -301,7 +465,7 @@ export function ChatComposer({
           }}
         >
           {queuedMessages.length > 0 && (
-            <div aria-label="Fila de mensagens" style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
+            <div role="region" aria-label="Fila de mensagens" style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
               <div style={{ fontSize: 11, fontWeight: 650, color: 'var(--lk-fg-2)' }}>Fila ({queuedMessages.length})</div>
               {queuedMessages.map((message, index) => (
                 <QueuedMessageRow
@@ -321,6 +485,23 @@ export function ChatComposer({
               {attachments.map((attachment) =>
                 isReviewCommentAttachment(attachment) ? (
                   <ReviewCommentAttachmentCard key={attachment.id} attachment={attachment} onRemove={() => removeAttachment(attachment.id)} />
+                ) : attachment.mimeType?.startsWith('audio/') && attachment.previewUrl ? (
+                  <div
+                    key={attachment.id}
+                    style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 6px', border: '1px solid var(--lk-border)', borderRadius: 6 }}
+                  >
+                    {/* biome-ignore lint/a11y/useMediaCaption: this is the user's unsubmitted raw prompt; a transcript does not exist on the native-audio path. */}
+                    <audio
+                      controls
+                      preload="metadata"
+                      src={attachment.previewUrl}
+                      style={{ height: 28, maxWidth: 260 }}
+                      aria-label={`Reproduzir ${attachment.name}`}
+                    />
+                    <Button variant="ghost" size="sm" iconOnly onClick={() => removeAttachment(attachment.id)} aria-label={`Remover ${attachment.name}`}>
+                      <Icon name="X" size="sm" />
+                    </Button>
+                  </div>
                 ) : (
                   <FileAttachmentChip
                     key={attachment.id}
@@ -330,17 +511,6 @@ export function ChatComposer({
                   />
                 ),
               )}
-            </div>
-          )}
-          {acpProvider && acpAgentId && (
-            <div style={{ marginBottom: 6 }}>
-              <AcpOptionsBar
-                agentId={acpAgentId}
-                acpProvider={acpProvider}
-                discovery={acpDiscovery}
-                warmStatus={acpWarmStatus}
-                onRefresh={() => onAcpRefresh?.()}
-              />
             </div>
           )}
           <textarea
@@ -372,28 +542,116 @@ export function ChatComposer({
             aria-label="Mensagem"
           />
           {workspaceControl && <div style={{ marginTop: 4, marginBottom: 6 }}>{workspaceControl}</div>}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, position: 'relative', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, position: 'relative', flexWrap: 'wrap' }}>
             <AttachmentPicker disabled={disabled} onAttachmentsSelected={handleAttachmentsSelected} projectId={projectId} />
+            {voiceState === 'requesting' && (
+              <span role="status" style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
+                Solicitando microfone…
+              </span>
+            )}
+            {voiceState === 'processing' && (
+              <span role="status" style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
+                {nativeAudioInput ? 'Preparando áudio…' : 'Transcrevendo…'}
+              </span>
+            )}
+            {voiceState === 'error' && (
+              <span
+                role="alert"
+                title={voiceError ?? undefined}
+                style={{ maxWidth: 240, fontSize: 11, color: 'var(--lk-err)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+              >
+                {voiceError}
+              </span>
+            )}
+            {voiceModel && (
+              <span role="status" style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
+                Transcrito com Whisper {voiceModel}
+              </span>
+            )}
+            {acpProvider && acpAgentId && (
+              <AcpOptionsBar
+                agentId={acpAgentId}
+                acpProvider={acpProvider}
+                discovery={acpDiscovery}
+                warmStatus={acpWarmStatus}
+                onRefresh={() => onAcpRefresh?.()}
+              />
+            )}
             <div style={{ flex: 1 }} />
-            {generating && onStop && (
-              <Button variant="ghost" size="sm" onClick={() => void onStop()} leftIcon={<Icon name="Stop" size="sm" />} aria-label="Interromper geração">
-                Interromper
-              </Button>
-            )}
-            {generating && onActivity && (
-              <Button variant="ghost" size="sm" onClick={onActivity} leftIcon={<Icon name="Activity" size="sm" />} aria-label="Ver atividade em tempo real">
-                Atividade
-              </Button>
-            )}
+            {contextWindow && <ContextWindowControl {...contextWindow} disabled={disabled || generating} />}
             {showAgentPicker && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
                 <AgentPicker agents={agents} value={selectedAgentId} onChange={(agentId) => onAgentChange?.(agentId)} disabled={false} compact />
               </div>
             )}
-            <Button variant="primary" size="sm" onClick={() => void handleSubmit(generating ? 'queue' : 'send')} disabled={!canSend} aria-label={generating ? 'Adicionar à fila' : 'Enviar'} title={generating ? 'Adicionar à fila' : 'Enviar'} style={{ minHeight: 44, minWidth: 44, padding: '0 12px', borderRadius: 999, justifyContent: 'center', gap: 6 }}>
-              <Icon name="Send" size="sm" />
-              {generating ? `Fila${queuedCount > 0 ? ` (${queuedCount})` : ''}` : null}
-            </Button>
+            {voiceState === 'recording' ? (
+              <>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  iconOnly
+                  onClick={cancelVoiceRecording}
+                  aria-label="Cancelar gravação"
+                  title="Cancelar gravação"
+                  style={borderedIconButtonStyle}
+                >
+                  <Icon name="X" size="sm" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  iconOnly
+                  onClick={stopVoiceRecording}
+                  aria-label="Parar gravação"
+                  title="Parar gravação"
+                  style={{ ...borderedIconButtonStyle, color: 'var(--lk-err)' }}
+                >
+                  <Icon name="Stop" size="sm" />
+                </Button>
+                <span role="status" style={{ fontSize: 11, color: 'var(--lk-err)' }}>
+                  Gravando {Math.floor(voiceSeconds / 60)}:{String(voiceSeconds % 60).padStart(2, '0')}
+                </span>
+              </>
+            ) : (
+              <Button
+                variant="ghost"
+                size="sm"
+                iconOnly
+                disabled={disabled || voiceState === 'requesting' || voiceState === 'processing'}
+                onClick={() => (voiceState === 'error' && retryBlobRef.current ? void processVoiceBlob(retryBlobRef.current) : void startVoiceRecording())}
+                aria-label={voiceState === 'error' ? 'Tentar processar gravação novamente' : 'Gravar prompt de voz'}
+                title={nativeAudioInput ? 'Gravar áudio para enviar ao modelo' : 'Gravar e transcrever com Whisper'}
+                style={borderedIconButtonStyle}
+              >
+                <Icon name="Mic" size="sm" />
+              </Button>
+            )}
+            {generating && onStop ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                iconOnly
+                onClick={() => void onStop()}
+                aria-label="Interromper geração"
+                title="Interromper geração"
+                style={{ ...borderedIconButtonStyle, color: 'var(--lk-err)' }}
+              >
+                <Icon name="Stop" size="sm" />
+              </Button>
+            ) : (
+              <Button
+                variant="ghost"
+                size="sm"
+                iconOnly
+                onClick={() => void handleSubmit('send')}
+                disabled={!canSend}
+                aria-label="Enviar"
+                title="Enviar"
+                style={borderedIconButtonStyle}
+              >
+                <Icon name="Send" size="sm" />
+              </Button>
+            )}
           </div>
         </div>
       </div>

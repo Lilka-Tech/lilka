@@ -212,12 +212,7 @@ export function AddConnectorModal({ open, onClose, onConnect, providers }: AddCo
                   {available ? (
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
                       <span style={authBadgeStyle}>{p.authMethod}</span>
-                      <button
-                        type="button"
-                        style={connectButtonStyle}
-                        disabled={disabled}
-                        onClick={() => onConnect(p.slug)}
-                      >
+                      <button type="button" style={connectButtonStyle} disabled={disabled} onClick={() => onConnect(p.slug)}>
                         Conectar
                       </button>
                     </div>

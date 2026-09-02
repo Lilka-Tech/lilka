@@ -37,7 +37,9 @@ function FallbackBadge({ from, to, reason }: { from: string; to: string; provide
   return (
     <div style={fallbackBadgeStyle} title={reason}>
       <span style={{ opacity: 0.7 }}>⚡</span>
-      <span>{from} com erro, utilizando provider fallback {to}</span>
+      <span>
+        {from} com erro, utilizando provider fallback {to}
+      </span>
     </div>
   );
 }

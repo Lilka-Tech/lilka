@@ -5,8 +5,8 @@ import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-setti
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { MemoryRepository, type MemoryScope } from '../../domain/repositories/memory.repository';
-import { resolvePrivateMemoryPrincipal } from '../../domain/services/private-memory-principal';
 import { renderMemoryContextBundle } from '../../domain/services/memory-context.types';
+import { resolvePrivateMemoryPrincipal } from '../../domain/services/private-memory-principal';
 import { BuildMemoryContextUseCase } from '../../domain/use-cases/build-memory-context.use-case';
 import { CreateMemoryUseCase } from '../../domain/use-cases/create-memory.use-case';
 import { QueryMemoriesUseCase } from '../../domain/use-cases/query-memories.use-case';
@@ -213,5 +213,4 @@ export class MemoryRouter {
     if (input.snapshot.scopeSetting) await this.updateMemoryScopeSettingUseCase.execute({ ...scope, ...input.snapshot.scopeSetting });
     return this.exportUserMemory();
   }
-
 }

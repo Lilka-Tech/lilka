@@ -28,6 +28,7 @@ export type AcpWarmSessionSnapshot = {
   error?: string | null;
   configOptions: AcpDiscoveryResult['configOptions'];
   modes: AcpDiscoveryResult['modes'];
+  availableCommands: AcpDiscoveryResult['availableCommands'];
 };
 
 type WarmSessionEntry = {
@@ -97,7 +98,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
       status: 'warming',
       fingerprint,
       connection: null,
-      discovery: { ok: false, configOptions: [], modes: null },
+      discovery: { ok: false, configOptions: [], modes: null, availableCommands: [] },
       lastHeartbeatAt: Date.now(),
       warmPromise: null,
       releaseRequested: false,
@@ -217,7 +218,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
       const message = this.errorMessage(error);
       entry.status = 'error';
       entry.error = message;
-      entry.discovery = { ok: false, error: message, configOptions: [], modes: null };
+      entry.discovery = { ok: false, error: message, configOptions: [], modes: null, availableCommands: [] };
       this.logger.warn(`ACP warm session failed warmSessionId="${entry.warmSessionId}": ${message}`);
       await this.release(entry.warmSessionId);
       return this.toSnapshot(entry);
@@ -287,6 +288,12 @@ export class AcpWarmSessionService implements OnModuleDestroy {
   }
 
   private resolvePrimaryProvider(agent: AgentEntity): { command: string; args?: string[]; envData?: Record<string, string> } | null {
+    const sequenceProvider = agent.resolvedExecutionSequence?.find((entry) => entry.type === 'acp')?.entity as
+      | { command?: string; args?: string[]; envData?: Record<string, string> }
+      | undefined;
+    if (sequenceProvider?.command) {
+      return { command: sequenceProvider.command, args: sequenceProvider.args, envData: sequenceProvider.envData };
+    }
     if (agent.acpProvider) return agent.acpProvider;
     if (agent.acpCommand) {
       return {
@@ -320,6 +327,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
       error: entry.discovery.error ?? entry.error ?? null,
       configOptions: entry.discovery.configOptions,
       modes: entry.discovery.modes,
+      availableCommands: entry.discovery.availableCommands,
     };
   }
 

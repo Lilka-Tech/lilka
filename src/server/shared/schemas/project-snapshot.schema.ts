@@ -20,7 +20,7 @@ import {
 } from './custom-tool.schema';
 
 /** The only supported project package format. Local v0 state is deliberately reset on upgrade. */
-export const PROJECT_SNAPSHOT_VERSION = 7 as const;
+export const PROJECT_SNAPSHOT_VERSION = 8 as const;
 export const PROJECT_SNAPSHOT_SCHEMA_VERSION = PROJECT_SNAPSHOT_VERSION;
 
 const RefSchema = z.string().min(1).max(512);
@@ -301,6 +301,8 @@ export const TaskSnapshotSchema = z.object({
 export const TaskCommentSnapshotSchema = z.object({
   ref: RefSchema,
   taskRef: RefSchema,
+  stepRef: RefSchema.nullable().optional(),
+  attempt: z.number().int().positive().nullable().optional(),
   type: z.string(),
   authorType: z.string(),
   authorName: z.string().nullable().optional(),
@@ -309,6 +311,23 @@ export const TaskCommentSnapshotSchema = z.object({
     .array(z.object({ kind: z.string(), ref: RefSchema, label: z.string().optional() }))
     .max(MAX_PROJECT_SNAPSHOT_NESTED_ITEMS)
     .default([]),
+  executionScope: z
+    .object({
+      agencyRef: RefSchema.nullable(),
+      stepVisitId: z.string().nullable(),
+      invocationPath: z.array(
+        z.object({
+          agencyRef: RefSchema,
+          agencyName: z.string(),
+          wrapperStepRef: RefSchema,
+          wrapperStepName: z.string(),
+          wrapperVisitId: z.string(),
+          wrapperAttempt: z.number().int().positive(),
+        }),
+      ),
+    })
+    .nullable()
+    .optional(),
   createdAt: z.string(),
 });
 export const TraceReferenceSnapshotSchema = z.object({
@@ -445,9 +464,18 @@ export const ProjectSnapshotV5Schema = z
 
 export const ProjectSnapshotSchema = z.preprocess((value) => {
   const redacted = redactProjectSnapshotValue(value);
-  if (redacted && typeof redacted === 'object' && (redacted as { schemaVersion?: unknown }).schemaVersion === 6) {
+  if (redacted && typeof redacted === 'object' && [6, 7].includes(Number((redacted as { schemaVersion?: unknown }).schemaVersion))) {
     const legacy = redacted as Record<string, unknown> & { harness?: Record<string, unknown> };
-    return { ...legacy, schemaVersion: PROJECT_SNAPSHOT_VERSION, harness: { ...legacy.harness, tools: [], toolPacks: [] } };
+    const tasks = legacy.tasks && typeof legacy.tasks === 'object' ? (legacy.tasks as Record<string, unknown>) : {};
+    const comments = Array.isArray(tasks.comments)
+      ? tasks.comments.map((comment) => ({ ...(comment as Record<string, unknown>), stepRef: null, attempt: null, executionScope: null }))
+      : [];
+    return {
+      ...legacy,
+      schemaVersion: PROJECT_SNAPSHOT_VERSION,
+      harness: Number((redacted as { schemaVersion?: unknown }).schemaVersion) === 6 ? { ...legacy.harness, tools: [], toolPacks: [] } : legacy.harness,
+      tasks: { ...tasks, comments },
+    };
   }
   return redacted;
 }, ProjectSnapshotV5Schema);

@@ -358,6 +358,11 @@ export class WorktreeService {
     return bundle;
   }
 
+  async resolveProjectExecutionPath(projectId: string, ownerKind: 'conversation' | 'task', ownerId: string, selection: WorkspaceSelection): Promise<string> {
+    await this.validateSelection(projectId, selection);
+    return this.resolveExecutionPath(ownerKind, ownerId, selection);
+  }
+
   private async memberChanges(member: WorkspaceSelectionMember): Promise<FileChangeEntry[]> {
     const cwd = await realpath(member.worktreePath);
     const [stagedDiff, unstagedDiff] = await Promise.all([

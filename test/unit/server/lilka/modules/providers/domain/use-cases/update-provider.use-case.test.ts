@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { UpdateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/update-provider.use-case';
-import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
+import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 
 describe('UpdateProviderUseCase', () => {
   const loggerMock = { setContext: () => {}, info: () => {}, debug: () => {} };

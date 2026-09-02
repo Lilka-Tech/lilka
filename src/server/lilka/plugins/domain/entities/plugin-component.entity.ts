@@ -17,5 +17,5 @@ export class PluginComponentEntity {
   @Column({ type: 'simple-json', default: '{}' }) config!: Record<string, unknown>;
   @Column({ type: 'simple-json', default: '[]' }) requiredSecrets!: string[];
   @Column({ type: 'uuid', nullable: true }) projectionId!: string | null;
-  @Column({ nullable: true }) projectionType!: 'skill' | 'mcp' | null;
+  @Column({ nullable: true }) projectionType!: 'skill' | 'mcp' | 'agent' | 'command' | 'trigger' | null;
 }

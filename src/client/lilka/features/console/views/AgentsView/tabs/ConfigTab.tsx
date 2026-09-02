@@ -110,9 +110,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     { projectId: agent.scopeProjectId as never },
     { enabled: Boolean(agent.scopeProjectId) },
   );
-  const systemBehaviorsQuery = trpc.systemBehaviorRouter.querySystemBehaviors.useQuery(
-    agent.scopeProjectId ? { projectId: agent.scopeProjectId } : undefined,
-  );
+  const systemBehaviorsQuery = trpc.systemBehaviorRouter.querySystemBehaviors.useQuery(agent.scopeProjectId ? { projectId: agent.scopeProjectId } : undefined);
   const compressionEnabled = systemBehaviorsQuery.data?.find((behavior) => behavior.key === 'context-compression')?.enabled !== false;
 
   const [name, setName] = useState(agent.name ?? '');
@@ -734,7 +732,9 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
       </CollapsibleCard>
 
       <CollapsibleCard defaultExpanded title="Contexto" subtitle="Estratégia usada quando a conversa chega perto do limite">
-        {!compressionEnabled ? <InlineStatus tone="warning">Compaction indisponível: desativada no Intelligence. Este agente usa sliding window em runtime.</InlineStatus> : null}
+        {!compressionEnabled ? (
+          <InlineStatus tone="warning">Compaction indisponível: desativada no Intelligence. Este agente usa sliding window em runtime.</InlineStatus>
+        ) : null}
         <div style={{ display: 'grid', gap: 8 }}>
           {contextStrategyOptions.map((option) => {
             const selected = contextStrategy === option.value;

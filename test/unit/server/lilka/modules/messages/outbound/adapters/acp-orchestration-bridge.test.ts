@@ -51,6 +51,23 @@ describe('AcpOrchestrationBridge', () => {
     expect(bridge.drain()).toEqual([]);
   });
 
+  it('lets protocol v3 sub-agencies return output but rejects parent route selection', async () => {
+    const bridge = new AcpOrchestrationBridge(session({ canExitSubagency: true, collaborationProtocolVersion: 3 }));
+    bridges.push(bridge);
+    const config = await bridge.open();
+    const env = Object.fromEntries(config.env.map(({ name, value }) => [name, value]));
+    const call = (input: unknown) =>
+      fetch(`${env.LILKA_ORCHESTRATION_URL}/intent`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${env.LILKA_ORCHESTRATION_TOKEN}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ toolName: 'complete_subagency', input }),
+      });
+
+    expect((await call({ output: 'Done', targetStepId: 'parent-step' })).status).toBe(400);
+    expect((await call({ output: 'Done' })).status).toBe(200);
+    expect(bridge.drain()).toEqual([{ toolName: 'complete_subagency', input: { output: 'Done', targetStepId: null }, result: { success: true } }]);
+  });
+
   it('executes comment handlers and accepts terminal completion only on a terminal step', async () => {
     const posted: unknown[] = [];
     const bridge = new AcpOrchestrationBridge(

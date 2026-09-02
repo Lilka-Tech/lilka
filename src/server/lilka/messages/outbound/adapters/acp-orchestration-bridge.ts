@@ -39,6 +39,7 @@ export type AcpOrchestrationIntent =
 type RecordedAcpOrchestrationIntent = AcpOrchestrationIntent & { result: unknown };
 
 export type AcpOrchestrationSession = {
+  collaborationProtocolVersion?: number;
   canExitSubagency: boolean;
   terminalStep: boolean;
   postTaskComment(input: Extract<AcpOrchestrationIntent, { toolName: 'post_task_comment' }>['input']): Promise<unknown>;
@@ -128,6 +129,9 @@ export class AcpOrchestrationBridge {
       return { toolName: 'send_task', input: { instruction: intent.input.instruction, targetStepId, label }, result: { success: true } };
     }
     if (intent.toolName === 'complete_subagency' && this.session.canExitSubagency && typeof intent.input.output === 'string' && intent.input.output.trim()) {
+      if ((this.session.collaborationProtocolVersion ?? 1) >= 3 && targetStepId) {
+        throw new Error('SUBAGENCY_TARGET_FORBIDDEN: the parent workflow owns the continuation.');
+      }
       return { toolName: 'complete_subagency', input: { output: intent.input.output, targetStepId }, result: { success: true } };
     }
     if (intent.toolName === 'post_task_comment') {

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { OAuthConnectionEntity } from './domain/entities/oauth-connection.entity';
 import { OAuthConnectionsRepository } from './domain/repositories/oauth-connections.repository';
+import { GitHubCopilotRuntimeService } from './domain/services/github-copilot-runtime.service';
 import { OAuthFlowService } from './domain/services/oauth-flow.service';
 import { OAuthModelDiscoveryService } from './domain/services/oauth-model-discovery.service';
 import { OAuthTokenRefreshService } from './domain/services/oauth-token-refresh.service';
@@ -11,6 +12,7 @@ import { OAuthConnectionFormatter } from './inbound/formatters/oauth-connection.
 import { OAuthConnectionRouter } from './inbound/routers/oauth-connection.router';
 import { OAuthConnectionsRepositoryAdapter } from './outbound/adapters/oauth-connections.repository.adapter';
 import { OAuthProviderAdapter } from './outbound/adapters/oauth-provider.adapter';
+import { OAuthConnectionSchemaMigrationSeed } from './outbound/seed/oauth-connection-schema-migration.seed';
 
 @Module({
   imports: [TypeOrmModule.forFeature([OAuthConnectionEntity])],
@@ -24,7 +26,9 @@ import { OAuthProviderAdapter } from './outbound/adapters/oauth-provider.adapter
     OAuthConnectionFormatter,
     OAuthConnectionRouter,
     OAuthProviderAdapter,
+    GitHubCopilotRuntimeService,
+    OAuthConnectionSchemaMigrationSeed,
   ],
-  exports: [OAuthProviderAdapter, OAuthConnectionsRepository, OAuthTokenRefreshService, OAuthModelDiscoveryService],
+  exports: [OAuthProviderAdapter, OAuthConnectionsRepository, OAuthTokenRefreshService, OAuthModelDiscoveryService, GitHubCopilotRuntimeService],
 })
 export class OAuthConnectionsModule {}

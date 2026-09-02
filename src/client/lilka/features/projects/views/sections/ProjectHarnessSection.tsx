@@ -77,11 +77,7 @@ const sharedBoundaryItems = [
   'Triggers e melhorias para revisão local',
 ] as const;
 
-const privateBoundaryItems = [
-  'Providers e API keys',
-  'Conexões OAuth e tokens',
-  'Arquivos e caminhos locais',
-] as const;
+const privateBoundaryItems = ['Providers e API keys', 'Conexões OAuth e tokens', 'Arquivos e caminhos locais'] as const;
 
 const harnessTocItems = [
   { id: 'harness-overview', label: 'Resumo do projeto', level: 0 },
@@ -336,13 +332,7 @@ export function ProjectHarnessSection() {
       'harness-memories': undefined,
       'harness-triggers': undefined,
     }),
-    [
-      linkedAgents.length,
-      linkedAgencies.length,
-      conversations.length,
-      commandsQuery.data?.length,
-      snapshot?.harness.plugins.length,
-    ],
+    [linkedAgents.length, linkedAgencies.length, conversations.length, commandsQuery.data?.length, snapshot?.harness.plugins.length],
   );
 
   const mutateProjectRelation = useCallback(

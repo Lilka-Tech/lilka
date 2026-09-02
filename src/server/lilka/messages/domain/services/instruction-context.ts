@@ -1,5 +1,5 @@
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
-import { renderMemoryScopeContext } from '@/server/lilka/memories/domain/services/memory-context.types';
+import { renderMemoryScopeInstructions } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { ProviderClassifier } from '@/server/lilka/providers/domain/services/provider-classifier.service';
 
 export type InstructionBlockSource = 'agent' | 'operational' | `skill:${string}` | 'memory:user' | 'memory:project' | 'conversation';
@@ -13,10 +13,12 @@ export type InstructionBlock = {
 export function memoryInstructionBlocks(bundle?: MemoryContextBundle | null): InstructionBlock[] {
   const blocks: InstructionBlock[] = [];
   if (bundle?.userMemory) {
-    blocks.push({ source: 'memory:user', private: true, content: renderMemoryScopeContext(bundle.userMemory) });
+    const content = renderMemoryScopeInstructions(bundle.userMemory);
+    if (content) blocks.push({ source: 'memory:user', private: true, content });
   }
   if (bundle?.projectMemory) {
-    blocks.push({ source: 'memory:project', content: renderMemoryScopeContext(bundle.projectMemory) });
+    const content = renderMemoryScopeInstructions(bundle.projectMemory);
+    if (content) blocks.push({ source: 'memory:project', content });
   }
   return blocks;
 }

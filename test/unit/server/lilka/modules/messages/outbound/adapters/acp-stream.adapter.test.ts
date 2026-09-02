@@ -310,6 +310,7 @@ describe('AcpStreamAdapter', () => {
           projectMemory: {
             scopeType: 'project' as any,
             scopeId: 'project-1',
+            profile: { id: 'profile-1', version: 7, content: 'Use the project release checklist.' },
             entries: [{ id: 'memory-1', title: 'Conventions', content: 'Remember the project conventions.' }],
           },
         },
@@ -324,19 +325,32 @@ describe('AcpStreamAdapter', () => {
     const text = promptRequest.params.prompt[0].text as string;
 
     expect(text).toContain('Be extremely concise.');
-    expect(text).toContain('## Deploy\n\nDeploy the app\n\n### SKILL.md\n---\nname: deploy\n---\n\nStep 1.\nStep 2.');
+    expect(text).toContain('<instructions>');
+    expect(text).toContain('"source":"skill:skill-1"');
     expect(text).not.toContain('[LILKA INSTRUCTION:');
     expect(text).not.toContain('DO NOT INJECT ACP SUPPORT FILE');
-    expect(text).toContain('user: The deployment uses blue-green releases.\n\ngo');
+    expect(text).toContain('<messages>');
+    expect(text).toContain('The deployment uses blue-green releases.');
     expect(text.indexOf('Be extremely concise.')).toBeLessThan(text.indexOf('## Deploy'));
-    expect(text.indexOf('## Deploy')).toBeLessThan(text.indexOf('user: The deployment uses blue-green releases.'));
-    expect(contextSnapshot?.modelInput.prompt).toEqual(promptRequest.params.prompt);
-    expect(contextSnapshot?.modelInput.instructionContexts.map((context: { source: string }) => context.source)).toEqual([
-      'agent',
-      'skill:skill-1',
-      'memory:project',
-    ]);
-    expect(contextSnapshot?.modelInput.instructionMessages).toBeUndefined();
+    expect(text.indexOf('## Deploy')).toBeLessThan(text.indexOf('<messages>'));
+    expect(contextSnapshot?.modelInput.systemPrompt).toBe('Be extremely concise.');
+    expect(contextSnapshot?.modelInput.instructionContexts.map((context: { source: string }) => context.source)).toEqual(['skill:skill-1', 'memory:project']);
+    expect(contextSnapshot?.modelInput.instructionContexts[0].content).toContain(
+      '## Deploy\n\nDeploy the app\n\n### SKILL.md\n---\nname: deploy\n---\n\nStep 1.\nStep 2.',
+    );
+    const serializedInstructionContexts = JSON.stringify(contextSnapshot?.modelInput.instructionContexts);
+    expect(contextSnapshot?.modelInput.instructionContexts[1]).toMatchObject({
+      source: 'memory:project',
+      private: false,
+      content: expect.stringContaining('Remember the project conventions.'),
+    });
+    expect(serializedInstructionContexts).toContain('Use the project release checklist.');
+    expect(serializedInstructionContexts).not.toContain('Compartilhada · Projeto');
+    expect(serializedInstructionContexts).not.toContain('project-1');
+    expect(serializedInstructionContexts).not.toContain('profile-1');
+    expect(serializedInstructionContexts).not.toContain('version=7');
+    expect(contextSnapshot?.modelInput.messages).toEqual([{ role: 'user', content: 'The deployment uses blue-green releases.\n\ngo' }]);
+    expect(contextSnapshot?.modelInput.prompt).toBeUndefined();
     expect(contextSnapshot?.requestMetadata.skills).toMatchObject([{ id: 'skill-1', name: 'Deploy' }]);
     expect(contextSnapshot?.requestMetadata.skills[0].files).toEqual([{ path: 'SKILL.md' }, { path: 'references/rollback.md' }]);
     expect(contextSnapshot?.requestMetadata).toMatchObject({
@@ -644,7 +658,7 @@ describe('AcpStreamAdapter', () => {
 
     expect(text).toContain('User prefers metric units.');
     expect(text.indexOf('Be extremely concise.')).toBeLessThan(text.indexOf('User prefers metric units.'));
-    expect(text.indexOf('User prefers metric units.')).toBeLessThan(text.indexOf('user: go'));
+    expect(text.indexOf('User prefers metric units.')).toBeLessThan(text.indexOf('<messages>'));
   });
 
   it('sends only visible role and content for persisted history', async () => {
@@ -690,12 +704,14 @@ describe('AcpStreamAdapter', () => {
       }),
     );
 
-    expect(contextSnapshot?.modelInput.prompt[0].text).toBe(
-      'user: first question\n\nassistant reasoning: private reasoning\nassistant: final answer\n\nuser: follow-up',
-    );
+    expect(contextSnapshot?.modelInput.messages).toEqual([
+      { role: 'user', content: 'first question' },
+      { role: 'assistant', content: 'final answer', reasoning: 'private reasoning' },
+      { role: 'user', content: 'follow-up' },
+    ]);
     expect(JSON.stringify(contextSnapshot?.modelInput)).not.toContain('streamParts');
     expect(received.find((message) => message.method === 'session/prompt').params.prompt[0].text).toBe(
-      'user: first question\n\nassistant reasoning: private reasoning\nassistant: final answer\n\nuser: follow-up',
+      '<history>\n[{"role":"user","content":"first question"},{"role":"assistant","content":"final answer","reasoning":"private reasoning"}]\n</history>\n\n<messages>\n[{"role":"user","content":"follow-up"}]\n</messages>',
     );
   });
 
@@ -718,7 +734,7 @@ describe('AcpStreamAdapter', () => {
     const prompts = received.filter((message) => message.method === 'session/prompt').map((message) => message.params.prompt[0].text as string);
     expect(prompts[0]).toContain('Stable instructions.');
     expect(prompts[0]).toContain('old question');
-    expect(prompts[1]).toBe('user: second');
+    expect(prompts[1]).toBe('<messages>\n[{"role":"user","content":"second"}]\n</messages>');
     await adapter.closeConnection(connection);
   });
 
@@ -753,6 +769,40 @@ describe('AcpStreamAdapter', () => {
       costStatus: 'unavailable',
     });
     expect(result.usage?.costUsd).toBeUndefined();
+  });
+
+  it('preflights ACP compaction at a 15000-token global cap using a conservative multilingual estimate', async () => {
+    const main = createScriptedAgent([respondOk(), respondSessionNew('source-session'), () => undefined]);
+    const compactor = createScriptedAgent([
+      respondOk(),
+      respondSessionNew('summary-session'),
+      (msg, write) => {
+        write({
+          jsonrpc: '2.0',
+          method: 'session/update',
+          params: { update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'resumo compacto' } } },
+        });
+        write({ jsonrpc: '2.0', id: msg.id, result: { stopReason: 'end_turn' } });
+      },
+      () => undefined,
+    ]);
+    const continuation = createScriptedAgent([respondOk(), respondSessionNew('continuation-session'), respondOk()]);
+    const adapter = new AcpStreamAdapter(
+      createSequencedProcessManager([main.process, compactor.process, continuation.process]),
+      createFileValidator(),
+      createWorkspaceDispatcher(),
+      { assertExecutableAllowed: () => undefined } as any,
+      createPinoLoggerMock() as any,
+    );
+    const history = [{ id: 'large-history', role: MessageRole.ASSISTANT, content: 'á'.repeat(26_000), output: 'á'.repeat(26_000) }] as any;
+
+    const { chunks } = await drain(adapter.generateStream({ agent: createAgent(), history, userPrompt: 'continue', contextWindowCapTokens: 15_000 }));
+
+    expect(chunks).toContainEqual(expect.objectContaining({ type: 'context-compaction-started', scope: 'preflight', safeInputTokens: 10_500 }));
+    expect(chunks).toContainEqual(expect.objectContaining({ type: 'context-compaction-completed', scope: 'preflight', summary: 'resumo compacto' }));
+    const continuationPrompt = continuation.received.find((message) => message.method === 'session/prompt').params.prompt[0].text as string;
+    expect(continuationPrompt).toContain('resumo compacto');
+    expect(continuationPrompt).not.toContain('á'.repeat(100));
   });
 
   it('cancels, summarizes with an isolated ACP session, and continues in a clean session at the safety threshold', async () => {
@@ -819,10 +869,13 @@ describe('AcpStreamAdapter', () => {
     const summaryPrompt = compactor.received.find((message) => message.method === 'session/prompt').params.prompt[0].text as string;
     expect(summaryPrompt).toContain('partial result');
     expect(summaryPrompt).toContain('obsolete history');
+    expect(summaryPrompt).toContain('Write the summary in English. Do not use emojis.');
+    expect(summaryPrompt).not.toContain('Resuma o contexto abaixo');
     const continuationPrompt = continuation.received.find((message) => message.method === 'session/prompt').params.prompt[0].text as string;
     expect(continuationPrompt).toContain('canonical summary');
     expect(continuationPrompt).toContain('finish the work');
     expect(continuationPrompt).not.toContain('obsolete history');
+    expect(continuationPrompt).not.toContain('Continue a execução a partir do resumo');
   });
 
   it('fails visibly without fallback when the isolated ACP compactor calls a tool', async () => {
@@ -896,8 +949,9 @@ describe('AcpStreamAdapter', () => {
     const promptRequest = received.find((message) => message.method === 'session/prompt');
     const text = promptRequest.params.prompt[0].text as string;
     expect(text).toContain('# Resumo compactado da conversa');
-    expect(text.indexOf('# Resumo compactado da conversa')).toBeLessThan(text.indexOf('assistant: retained answer'));
-    expect(text.indexOf('assistant: retained answer')).toBeLessThan(text.indexOf('user: go'));
+    expect(text.indexOf('# Resumo compactado da conversa')).toBeLessThan(text.indexOf('<history>'));
+    expect(text).toContain('{"role":"assistant","content":"retained answer"}');
+    expect(text.indexOf('<history>')).toBeLessThan(text.indexOf('<messages>'));
   });
 
   it('maps agent_thought and agent_message session updates to separate stream chunk types', async () => {
@@ -1153,7 +1207,18 @@ describe('AcpStreamAdapter', () => {
     it('performs the initialize + session/new handshake and returns the parsed configOptions/modes without sending a real prompt', async () => {
       const { process, received } = createScriptedAgent([
         respondOk(),
-        (msg, write) =>
+        (msg, write) => {
+          write({
+            jsonrpc: '2.0',
+            method: 'session/update',
+            params: {
+              sessionId: 's1',
+              update: {
+                sessionUpdate: 'available_commands_update',
+                availableCommands: [{ name: 'review', description: 'Review changes', input: { hint: 'optional scope' } }],
+              },
+            },
+          });
           write({
             jsonrpc: '2.0',
             id: msg.id,
@@ -1164,7 +1229,8 @@ describe('AcpStreamAdapter', () => {
               ],
               modes: { currentModeId: 'ask', availableModes: [{ id: 'ask', name: 'Ask' }] },
             },
-          }),
+          });
+        },
       ]);
       const adapter = new AcpStreamAdapter(
         createProcessManager(process),
@@ -1189,6 +1255,7 @@ describe('AcpStreamAdapter', () => {
         },
       ]);
       expect(result.modes).toEqual({ currentModeId: 'ask', availableModes: [{ id: 'ask', name: 'Ask', description: null }] });
+      expect(result.availableCommands).toEqual([{ name: 'review', description: 'Review changes', inputHint: 'optional scope' }]);
       expect(received.some((m) => m.method === 'session/prompt')).toBe(false);
       expect(received.some((m) => m.method === 'session/close')).toBe(true);
     });
@@ -1209,6 +1276,7 @@ describe('AcpStreamAdapter', () => {
       expect(result.error).toContain('boom');
       expect(result.configOptions).toEqual([]);
       expect(result.modes).toBeNull();
+      expect(result.availableCommands).toEqual([]);
     });
 
     it('does not return legacy modes when a mode config option is present', async () => {

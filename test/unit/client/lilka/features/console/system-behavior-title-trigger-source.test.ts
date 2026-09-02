@@ -3,10 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 describe('Conversation Titler Intelligence configuration', () => {
-  const source = readFileSync(
-    resolve(process.cwd(), 'src/client/lilka/features/console/views/IntelligenceCatalogView/SystemBehaviorDetailPanel.tsx'),
-    'utf8',
-  );
+  const source = readFileSync(resolve(process.cwd(), 'src/client/lilka/features/console/views/IntelligenceCatalogView/SystemBehaviorDetailPanel.tsx'), 'utf8');
 
   it('does not create, activate, pause, or copy resources while saving title configuration', () => {
     expect(source).not.toContain('createTrigger.useMutation');

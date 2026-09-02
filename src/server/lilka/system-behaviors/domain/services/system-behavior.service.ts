@@ -5,8 +5,8 @@ import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.ent
 import { TriggerRuntimeNotifierContract } from '@/server/lilka/triggers/domain/contracts/trigger-runtime-notifier.contract';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
-import { SYSTEM_BEHAVIOR_DEFINITIONS, type SystemBehaviorKey } from '../system-behavior';
 import { SystemBehaviorSettingEntity } from '../entities/system-behavior-setting.entity';
+import { SYSTEM_BEHAVIOR_DEFINITIONS, type SystemBehaviorKey } from '../system-behavior';
 
 @Injectable()
 export class SystemBehaviorService {

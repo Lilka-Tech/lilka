@@ -3,29 +3,13 @@ import { Injectable, Optional } from '@nestjs/common';
 import type { LanguageModel } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/domain/services/context-checkpoint.service';
-import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
 import { ExecutionJournalService } from '@/server/lilka/execution-traces/domain/services/execution-journal.service';
+import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
 import { traceSourceReference } from '@/server/lilka/execution-traces/domain/services/trace-source-reference';
-import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import { SystemBehaviorService } from '@/server/lilka/system-behaviors/domain/services/system-behavior.service';
+import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
+import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
 import type { StoredStreamPart } from '@/server/shared/types/message-generation.type';
-
-const MID_GENERATION_COMPACTION_PROMPT = `You are performing a CONTEXT CHECKPOINT COMPACTION of your own tool call history.
-
-Summarize the work you have done so far in this execution. The summary will replace all previous tool calls in your context, and you will resume from it.
-
-Include:
-- What you have accomplished (files read, changes made, commands run)
-- Key findings and decisions made
-- Current state of progress toward the goal
-- What remains to be done (immediate next steps)
-- Critical artifacts: exact file paths, line numbers, error messages, command outputs that you need to continue
-
-Rules:
-- Copy verbatim any file paths, error messages, or exact values you'll need later.
-- Do not invent facts.
-- Maximize information density; zero filler.
-- Title it CHECKPOINT SUMMARY.`;
 
 const RETAINED_STEPS_CONTEXT_RATIO = 0.2;
 const SUMMARY_MAX_TOKENS_RATIO = 0.25;
@@ -83,7 +67,7 @@ export class MidGenerationCompactionService {
 
     const stepsText = this.formatStepsForSummary(stepsToCompact);
     const userPrompt = [
-      behavior?.prompts.toolCalls ?? MID_GENERATION_COMPACTION_PROMPT,
+      behavior?.prompts.toolCalls ?? CODEX_COMPACTION_PROMPT,
       '',
       '## Your goal (for context)',
       input.userPrompt,

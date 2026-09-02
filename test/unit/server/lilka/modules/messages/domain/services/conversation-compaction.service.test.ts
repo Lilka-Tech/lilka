@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { ConversationCompactionService } from '@/server/lilka/messages/domain/services/conversation-compaction.service';
+import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 function message(id: string, text: string) {
@@ -97,6 +98,8 @@ describe('ConversationCompactionService checkpoints', () => {
 
     expect(appended.map((checkpoint) => checkpoint.status ?? 'completed')).toEqual(['failed', 'completed']);
     expect(summaryInputs[0]).toMatchObject({ config: { systemPrompt: '' } });
+    expect(summaryInputs[0]?.userPrompt).toContain(CODEX_COMPACTION_PROMPT);
+    expect(summaryInputs[0]?.userPrompt).not.toContain('Resumo do Contexto');
     expect(appended[0]).toMatchObject({ reason: 'conversation-summary-memory-manager-failed' });
     expect(appended[1]).toMatchObject({ reason: 'conversation-context-window-fallback' });
   });

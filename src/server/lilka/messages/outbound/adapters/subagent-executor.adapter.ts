@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import type { FinishReason, LanguageModelUsage, ProviderMetadata, ToolSet } from 'ai';
+import type { FinishReason, LanguageModelUsage, ProviderMetadata, TextStreamPart, ToolSet } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
@@ -33,6 +33,7 @@ import { buildDirectSkillInstructionBlocks } from '../../domain/services/capabil
 import { resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
 import { type InstructionBlock, memoryInstructionBlocks, renderInstructionBlock, resolveSystemMessageMode } from '../../domain/services/instruction-context';
 import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
+import { GitHubCopilotStreamAdapter } from './github-copilot-stream.adapter';
 
 type SubagentToolCallArgs = {
   prompt?: string;
@@ -53,6 +54,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     private readonly toolSetBuilder: ToolSetBuilderContract,
     private readonly progressiveInstructionService: ProgressiveInstructionContract,
     private readonly agentCapabilityResolver: AgentCapabilityResolverService,
+    private readonly githubCopilotStream: GitHubCopilotStreamAdapter,
   ) {}
 
   async *executeSubagentStream(params: {
@@ -218,6 +220,18 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         ? buildDirectSkillInstructionBlocks(resolvedCapabilities.skills).map((block) => ({ ...block, source: block.source as InstructionBlock['source'] }))
         : [];
     const instructionBlocks = [...skillBlocks, ...memoryInstructionBlocks(memoryContext)];
+    if (model.provider?.name === 'github-copilot-account') {
+      return {
+        fullStream: this.githubCopilotStream.stream({
+          model: model.name,
+          messages: [{ role: 'user', content: prompt }],
+          systemPrompt: systemInstructions,
+          instructionBlocks,
+          tools,
+          abortSignal,
+        }),
+      };
+    }
     const systemContextMessages = instructionBlocks.map((block) => ({ role: 'system' as const, content: renderInstructionBlock(block) }));
     const mode = resolveSystemMessageMode(model.provider?.name);
     const combinedInstructions = [systemInstructions, ...instructionBlocks.map(renderInstructionBlock)].filter(Boolean).join('\n\n');
@@ -256,7 +270,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
   }
 
   private async *processStream(
-    result: ReturnType<typeof import('ai')['streamText']>,
+    result: { fullStream: AsyncIterable<TextStreamPart<ToolSet>> },
     subagentId: string,
     depth: number,
     parentAgent: AgentEntity,
@@ -273,7 +287,11 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       if (chunk.type === 'text-delta') {
         accumulatedText += chunk.text;
         yield { type: 'subagent-text-delta', subagentId, depth, text: chunk.text };
-      } else if (chunk.type === 'tool-call' && (SUBAGENT_TOOL_NAMES as readonly string[]).includes(chunk.toolName)) {
+      } else if (
+        chunk.type === 'tool-call' &&
+        model.provider?.name !== 'github-copilot-account' &&
+        (SUBAGENT_TOOL_NAMES as readonly string[]).includes(chunk.toolName)
+      ) {
         if (chunk.toolName === 'submit_result') {
           yield {
             type: 'subagent-tool-call',

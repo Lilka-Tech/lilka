@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import {
   prioritizeQueuedConversationMessage,
-  removeQueuedConversationMessage,
   type QueuedConversationMessage,
+  removeQueuedConversationMessage,
   updateQueuedConversationMessage,
 } from '@/client/lilka/hooks/useConversationStream';
 

@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { ContextNav, type ContextNavItem } from '@/client/lilka/components/shells/ContextNav';
@@ -77,7 +79,8 @@ function toGridItem(item: CatalogItem): ConsoleCatalogGridItem {
   };
 }
 
-export function IntelligenceLayout() {
+export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } = {}) {
+  const navigate = useNavigate();
   const [category, setCategory] = useState<IntelligenceCategory>('by-project');
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -132,7 +135,15 @@ export function IntelligenceLayout() {
     const items: CatalogItem[] = [];
 
     for (const behavior of behaviorsQuery.data ?? []) {
-      items.push({ id: behavior.key, name: behavior.name, description: behavior.description, type: 'system-behavior', projectId: null, projectName: null, projectEmoji: null });
+      items.push({
+        id: behavior.key,
+        name: behavior.name,
+        description: behavior.description,
+        type: 'system-behavior',
+        projectId: null,
+        projectName: null,
+        projectEmoji: null,
+      });
     }
 
     for (const agent of agentsQuery.data ?? []) {
@@ -231,12 +242,18 @@ export function IntelligenceLayout() {
   );
 
   const categoriesWithCounts = useMemo(
-    () => INTELLIGENCE_CATEGORIES.map((c) => ({ ...c, count: categoryCounts[c.id as IntelligenceCategory] })),
-    [categoryCounts],
+    () =>
+      INTELLIGENCE_CATEGORIES.filter((category) => !readOnly || category.id !== 'system-behaviors').map((c) => ({
+        ...c,
+        count: categoryCounts[c.id as IntelligenceCategory],
+      })),
+    [categoryCounts, readOnly],
   );
 
-  const isLoading = agentsQuery.isLoading || agenciesQuery.isLoading || behaviorsQuery.isLoading || projectsQuery.isLoading || commandQueries.some((q) => q?.isLoading);
-  const hasError = agentsQuery.isError || agenciesQuery.isError || behaviorsQuery.isError || projectsQuery.isError || commandQueries.some((query) => query?.isError);
+  const isLoading =
+    agentsQuery.isLoading || agenciesQuery.isLoading || behaviorsQuery.isLoading || projectsQuery.isLoading || commandQueries.some((q) => q?.isLoading);
+  const hasError =
+    agentsQuery.isError || agenciesQuery.isError || behaviorsQuery.isError || projectsQuery.isError || commandQueries.some((query) => query?.isError);
 
   const selectedItem = useMemo(() => {
     if (!selectedId) return null;
@@ -247,6 +264,28 @@ export function IntelligenceLayout() {
   const title = categoryTitle(category);
 
   if (selectedItem) {
+    if (readOnly) {
+      const resourceType = selectedItem.type === 'agent' ? 'agents' : selectedItem.type === 'agency' ? 'agencies' : 'commands';
+      return (
+        <ContentShell
+          breadcrumbs={['Console', 'Intelligence', selectedItem.name]}
+          title={selectedItem.name}
+          description="Catálogo somente leitura. A configuração pertence ao projeto."
+          icon={typeIcon(selectedItem.type)}
+        >
+          <div style={{ display: 'grid', gap: 12 }}>
+            <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>{selectedItem.projectName ?? 'Recurso sem projeto vinculado'}</div>
+            {selectedItem.projectId ? (
+              <div>
+                <Button variant="primary" onClick={() => navigate(`/projects/${selectedItem.projectId}/harness/workshop/${resourceType}/${selectedItem.id}`)}>
+                  Abrir no projeto
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        </ContentShell>
+      );
+    }
     return (
       <WorkspaceShell>
         <ContextNav
@@ -265,7 +304,11 @@ export function IntelligenceLayout() {
           icon={typeIcon(selectedItem.type)}
           headerActions={<ConsoleBackButton onClick={() => setSelectedId(null)} />}
         >
-          {selectedItem.type === 'system-behavior' ? <SystemBehaviorDetailPanel behaviorKey={selectedItem.id as never} /> : <IntelligenceDetailPanel item={selectedItem} />}
+          {selectedItem.type === 'system-behavior' ? (
+            <SystemBehaviorDetailPanel behaviorKey={selectedItem.id as never} />
+          ) : (
+            <IntelligenceDetailPanel item={selectedItem} />
+          )}
         </ContentShell>
       </WorkspaceShell>
     );

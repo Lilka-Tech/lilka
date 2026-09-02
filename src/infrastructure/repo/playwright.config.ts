@@ -37,6 +37,12 @@ export default defineConfig({
       use: { baseURL: 'http://localhost:5174' },
     },
     {
+      name: 'agency',
+      testMatch: ['agency/tests/**/*.e2e.test.ts'],
+      retries: 0,
+      use: { baseURL: 'http://localhost:5175' },
+    },
+    {
       name: 'code',
       testMatch: [
         'code/tests/chat-agency.e2e.test.ts',
@@ -53,12 +59,21 @@ export default defineConfig({
   webServer: [
     {
       command: 'bun run test/e2e/lilka/chat/server.ts',
+      cwd: '../../..',
       port: 5174,
       reuseExistingServer: !process.env.CI,
       timeout: 90_000,
     },
     {
+      command: 'bun run test/e2e/lilka/agency/server.ts',
+      cwd: '../../..',
+      port: 5175,
+      reuseExistingServer: !process.env.CI,
+      timeout: 90_000,
+    },
+    {
       command: 'bun run test/e2e/lilka/code/server.ts',
+      cwd: '../../..',
       port: 5176,
       reuseExistingServer: !process.env.CI,
       timeout: 90_000,

@@ -25,6 +25,8 @@ export abstract class AiContract {
       agencyId: string | null;
       terminalStep?: boolean;
       canExitSubagency?: boolean;
+      completionMode?: import('@/server/lilka/tasks/domain/types/task.types').AgencyCompletionMode;
+      stepVisitId?: string | null;
       finalStepId?: string | null;
       failStepId?: string | null;
       resolveStepExecutions?: () => Promise<
