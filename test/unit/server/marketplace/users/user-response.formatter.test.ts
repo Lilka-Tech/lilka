@@ -45,6 +45,7 @@ describe('user response formatters', () => {
 
   it('formats user preference fields', () => {
     expect(toUserPreferencesOutput(user())).toEqual({
+      revision: 0,
       defaultTemperature: 0.5,
       defaultTopP: 0.9,
       defaultPresencePenalty: 0.1,

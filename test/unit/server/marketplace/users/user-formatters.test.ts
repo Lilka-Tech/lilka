@@ -43,6 +43,7 @@ describe('user inbound formatters and mappers', () => {
 
   it('formats user preferences output', () => {
     expect(toUserPreferencesOutput(user as any)).toEqual({
+      revision: 0,
       defaultTemperature: 0.7,
       defaultTopP: null,
       defaultPresencePenalty: null,
