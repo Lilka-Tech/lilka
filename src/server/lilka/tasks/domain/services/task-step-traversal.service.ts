@@ -20,6 +20,8 @@ import { StepStateManager } from './step-state-manager.service';
 import { TaskCancellationHandler } from './task-cancellation-handler.service';
 import { TaskProgressPublisher } from './task-progress-publisher.service';
 import { accumulateStepUsage } from './task-usage.helper';
+import { buildProtocolNudgeUserMessage } from '@/server/lilka/messages/domain/services/agency-orchestration-operational';
+import { resolveSendTaskTargetStepId as resolveNamedSendTaskTargetStepId } from '@/server/lilka/messages/domain/services/send-task-route-validation';
 
 type PendingStepRoute = {
   targetStepId: string;
@@ -56,8 +58,8 @@ export class TaskStepTraversalService {
 
   private async executeParallelStep(runtime: ExecutionRuntime, input: string, step: ExecutableAgencyStep): Promise<StepRunResult> {
     const attempt = this.nextAttempt(runtime, step.id);
-    await this.progressPublisher.publishStepStart(runtime.task.id, step, attempt);
     await this.state.markStepRunning(runtime, step, input, attempt);
+    await this.progressPublisher.publishStepStart(runtime.task.id, step, attempt);
     const children = [...(step.parallelChildren ?? [])]
       .filter((child) => this.prep.isExecutableStep(child))
       .sort((left, right) => (left.order ?? 0) - (right.order ?? 0) || left.id.localeCompare(right.id));
@@ -171,8 +173,8 @@ export class TaskStepTraversalService {
     if (destinations.length !== 1) throw new Error(`Sub-agency step "${step.name}" must have exactly one next step.`);
     const attempt = this.nextAttempt(runtime, step.id);
     const wrapperVisitId = crypto.randomUUID();
-    await this.progressPublisher.publishStepStart(runtime.task.id, step, attempt);
     await this.state.markStepRunning(runtime, step, input, attempt, wrapperVisitId);
+    await this.progressPublisher.publishStepStart(runtime.task.id, step, attempt);
 
     try {
       const agency = await this.agencyService.queryAgencyById(subAgencyId);
@@ -202,10 +204,10 @@ export class TaskStepTraversalService {
       runtime.agencyStack.pop();
       const finalOutput = this.qualityGateEvaluator.appendBypassSummary(output, bypasses);
       if (taskOutcome) throw new Error('SUBAGENCY_ROOT_TERMINATION_FORBIDDEN: a sub-agency must return to its parent.');
-      if (!subagencyExit) throw new Error('SUBAGENCY_COMPLETION_REQUIRED: the terminal internal step must call complete_subagency.');
+      if (!subagencyExit) throw new Error('SUBAGENCY_COMPLETION_REQUIRED: the terminal internal step must call send_task to Finalizado.');
       if (subagencyExit.targetStepId) {
         if ((runtime.task.collaborationProtocolVersion ?? 1) >= 3) {
-          throw new Error('SUBAGENCY_TARGET_FORBIDDEN: complete_subagency returns output only; the parent owns routing.');
+          throw new Error('SUBAGENCY_TARGET_FORBIDDEN: send_task to Finalizado returns output only; the parent owns routing.');
         }
         if (subagencyExit.targetStepId !== destinations[0]) {
           throw new Error('SUBAGENCY_TARGET_MISMATCH: legacy targetStepId must match the wrapper continuation.');
@@ -241,8 +243,8 @@ export class TaskStepTraversalService {
       const attemptId = crypto.randomUUID();
       lastAttempt = attempt;
       lastAttemptId = attemptId;
-      await this.progressPublisher.publishStepStart(runtime.task.id, step, attempt);
       await this.state.markStepRunning(runtime, step, currentInput, attempt, visitId);
+      await this.progressPublisher.publishStepStart(runtime.task.id, step, attempt);
       if (step.agent?.id) await runtime.onAgentStepStart?.(step, attemptId);
       try {
         const result = await this.executeAgentStep(
@@ -259,11 +261,9 @@ export class TaskStepTraversalService {
           runtime.task.input ?? undefined,
           false,
           this.isTerminalCapableStep(step),
-          false,
           runtime.task.projectId,
           attemptId,
           visitId,
-          this.correlateTerminalCommit(runtime, step, currentInput, attempt, visitId),
           step.completionMode ?? 'handoff',
           runtime.task.collaborationProtocolVersion ?? 1,
         );
@@ -273,31 +273,6 @@ export class TaskStepTraversalService {
         currentInput = result.output;
         sendTasks = result.sendTasks;
         subagencyExit = result.subagencyExit ?? null;
-        if (result.terminalOutcome) {
-          if (!this.isTerminalCapableStep(step)) {
-            throw new Error('TASK_STEP_NOT_TERMINAL: use send_task with an allowed nonterminal destination.');
-          }
-          const terminalOutput = result.terminalOutcome.summary || result.output;
-          if (result.terminalOutcome.status === 'completed') {
-            await this.state.completeStep(runtime, step, currentInput, terminalOutput, attempt, visitId);
-          } else {
-            await this.state.failStep(runtime, step, currentInput, attempt, new Error(terminalOutput));
-          }
-          return {
-            output: result.terminalOutcome.summary || result.output,
-            attempt,
-            attemptId,
-            stepVisitId: visitId,
-            taskOutcome: {
-              label: result.terminalOutcome.status === 'completed' ? 'concluído' : result.terminalOutcome.status === 'cancelled' ? 'cancelado' : 'falha',
-              output: terminalOutput,
-              terminalOutcome: {
-                ...result.terminalOutcome,
-                summary: terminalOutput,
-              },
-            },
-          };
-        }
         if (subagencyExit) {
           currentInput = subagencyExit.output;
           break;
@@ -328,26 +303,15 @@ export class TaskStepTraversalService {
     originalTaskInput?: string,
     forceSendTaskHandoff = false,
     _terminalStep = false,
-    forceTerminalFinish = false,
     projectId?: string | null,
     attemptId?: string | null,
     stepVisitId?: string | null,
-    commitTerminalOutcome?: import('../types/task.types').TaskStepMessageInput['commitTerminalOutcome'],
     completionMode: import('../types/task.types').AgencyCompletionMode = 'handoff',
     collaborationProtocolVersion = 3,
   ): Promise<{
     output: string;
     sendTasks?: Array<{ instruction: string; targetStepId?: string | null; label?: AgencyOutcomeLabel | null }>;
     subagencyExit?: { output: string; targetStepId?: string | null } | null;
-    terminalOutcome?: {
-      status: 'completed' | 'failed' | 'cancelled';
-      summary: string;
-      validation?: string | null;
-      revisionId?: string | null;
-      failureCode?: string | null;
-      failureMessage?: string | null;
-      evidence?: Array<{ kind: string; ref: string; label?: string }>;
-    } | null;
   }> {
     if (!step.agent?.id) throw new Error(`Step "${step.name}" has no agent configured.`);
     const result = await this.cancellationHandler.promiseWithAbort(
@@ -369,15 +333,13 @@ export class TaskStepTraversalService {
         completionMode,
         resolveStepExecutions: stepExecutions ? async () => [...stepExecutions] : undefined,
         forceSendTaskHandoff,
-        forceTerminalFinish,
-        commitTerminalOutcome: completionMode === 'task_terminal' ? commitTerminalOutcome : undefined,
       }),
       taskId,
       abortSignal,
     );
     this.cancellationHandler.throwIfCancelled(taskId, abortSignal);
     accumulateStepUsage(result.usage, usage);
-    return { output: result.output, sendTasks: result.sendTasks, subagencyExit: result.subagencyExit, terminalOutcome: result.terminalOutcome };
+    return { output: result.output, sendTasks: result.sendTasks, subagencyExit: result.subagencyExit };
   }
 
   private isTerminalCapableStep(step: ExecutableAgencyStep): boolean {
@@ -451,6 +413,14 @@ export class TaskStepTraversalService {
       currentInput = result.output;
 
       if (result.taskOutcome) {
+        if (this.isInsideSubAgency(runtime)) {
+          return {
+            output: result.output,
+            bypasses: qualityGateBypasses,
+            routedToChildTasks,
+            subagencyExit: { output: result.taskOutcome.output },
+          };
+        }
         return { output: result.output, bypasses: qualityGateBypasses, routedToChildTasks, taskOutcome: result.taskOutcome };
       }
 
@@ -497,7 +467,7 @@ export class TaskStepTraversalService {
         const validRoutes: PendingStepRoute[] = [];
 
         for (const sendTask of result.sendTasks) {
-          const targetStepId = sendTask.targetStepId;
+          const targetStepId = this.resolveSendTaskTargetStepId(steps, sendTask.targetStepId);
 
           if (!targetStepId) {
             this.logger.warn(`send_task from step "${step.name}" has no targetStepId. send_task requires explicit targeting.`);
@@ -505,12 +475,16 @@ export class TaskStepTraversalService {
           }
 
           if (finalStepId && targetStepId === finalStepId) {
-            // Compatibility for histories/prompts created before ADR-0004.
-            // Only pre-ADR-0004 task rows (no protocol version) may execute it.
-            if ((runtime.task.collaborationProtocolVersion ?? 1) >= 2) {
-              throw new Error('SEND_TASK_TERMINAL_TARGET: call finish_task_with_status instead of routing to the final step.');
+            const fromTerminalWorkStep =
+              step.completionMode === 'task_terminal' || step.completionMode === 'subagency_terminal' || step.terminalCapable;
+            if (!fromTerminalWorkStep && (runtime.task.collaborationProtocolVersion ?? 1) >= 2) {
+              throw new Error('SEND_TASK_TERMINAL_TARGET: final transitions require the final work step.');
             }
             if (!isAgencyOutcomeLabel(sendTask.label)) {
+              if (fromTerminalWorkStep) {
+                validRoutes.push({ targetStepId, input: sendTask.instruction, label: 'concluído' });
+                continue;
+              }
               throw new Error(`Routing to "${AGENCY_FINAL_STEP_NAME}" requires label: cancelado, concluído or falha.`);
             }
             validRoutes.push({ targetStepId, input: sendTask.instruction, label: sendTask.label });
@@ -518,10 +492,12 @@ export class TaskStepTraversalService {
           }
 
           if (failStepId && targetStepId === failStepId) {
-            if ((runtime.task.collaborationProtocolVersion ?? 1) >= 2) {
-              throw new Error('SEND_TASK_TERMINAL_TARGET: call finish_task_with_status(status: failed) instead of routing to the fail step.');
+            const fromTerminalWorkStep =
+              step.completionMode === 'task_terminal' || step.completionMode === 'subagency_terminal' || step.terminalCapable;
+            if (!fromTerminalWorkStep && (runtime.task.collaborationProtocolVersion ?? 1) >= 2) {
+              throw new Error('SEND_TASK_TERMINAL_TARGET: failure transitions require the final work step.');
             }
-            validRoutes.push({ targetStepId, input: sendTask.instruction, label: 'falha' });
+            validRoutes.push({ targetStepId, input: sendTask.instruction, label: sendTask.label && isAgencyOutcomeLabel(sendTask.label) ? sendTask.label : 'falha' });
             continue;
           }
 
@@ -538,16 +514,136 @@ export class TaskStepTraversalService {
         if (validRoutes.length === 0) {
           // All send_task routes were invalid — route to fail step
           this.logger.warn(`All send_task routes from step "${step.name}" were invalid. Routing to fail step.`);
+          if (this.isInsideSubAgency(runtime) && step.completionMode === 'subagency_terminal') {
+            await this.state.completeStep(
+              runtime,
+              step,
+              this.state.findStepExecution(runtime.stepExecutions, step.id, result.attempt)?.input ?? currentInput,
+              result.output,
+              result.attempt,
+            );
+            return {
+              output: result.output,
+              bypasses: qualityGateBypasses,
+              routedToChildTasks,
+              subagencyExit: { output: result.output },
+            };
+          }
+
+          const invalidRoutesNudgeKey = `${result.attemptId ?? `${result.stepVisitId ?? step.id}:${result.attempt}`}:invalid-routes`;
+          if (!isTerminalStepKind(step.stepKind) && !nudgedAttempts.has(invalidRoutesNudgeKey)) {
+            nudgedAttempts.add(invalidRoutesNudgeKey);
+            this.logger.warn(`Step "${step.name}" emitted invalid send_task routes. Sending protocol nudge in the current attempt.`);
+            const attempt = runtime.attemptsByStep.get(step.id) ?? 1;
+            try {
+              const destinationHints = destinations.map((id) => {
+                const candidate = steps.find((entry) => entry.id === id);
+                const name =
+                  candidate?.name ??
+                  (id === finalStepId ? AGENCY_FINAL_STEP_NAME : id === failStepId ? AGENCY_FAIL_STEP_NAME : 'Unknown step');
+                return `${id} (${name})`;
+              });
+              const nudgeResult = await this.executeAgentStep(
+                runtime.task.id,
+                [
+                  'Your send_task route was rejected because the destination is invalid or unauthorized for this step.',
+                  destinationHints.length ? `Allowed destinations: ${destinationHints.join(', ')}.` : '',
+                  'Call send_task again now with a valid targetStepId and, when routing to a terminal step, a required label.',
+                  '',
+                  `Work output to route:\n${currentInput.slice(0, 2000)}`,
+                ]
+                  .filter(Boolean)
+                  .join('\n'),
+                step,
+                runtime.usage,
+                runtime.abortSignal,
+                'previous-step-output',
+                runtime.task.context ?? undefined,
+                runtime.task.attachments ?? undefined,
+                runtime.agencyStack.length > 1,
+                runtime.stepExecutions,
+                runtime.task.input ?? undefined,
+                true,
+                false,
+                runtime.task.projectId,
+                result.attemptId,
+                result.stepVisitId,
+                step.completionMode ?? 'handoff',
+                runtime.task.collaborationProtocolVersion ?? 1,
+              );
+              if (nudgeResult.sendTasks?.length) {
+                const nudgeValidRoutes: PendingStepRoute[] = [];
+                for (const sendTask of nudgeResult.sendTasks) {
+                  const targetStepId = this.resolveSendTaskTargetStepId(steps, sendTask.targetStepId);
+                  if (!targetStepId) continue;
+                  if (finalStepId && targetStepId === finalStepId) {
+                    const fromTerminalWorkStep =
+                      step.completionMode === 'task_terminal' || step.completionMode === 'subagency_terminal' || step.terminalCapable;
+                    if (!fromTerminalWorkStep && (runtime.task.collaborationProtocolVersion ?? 1) >= 2) continue;
+                    if (!isAgencyOutcomeLabel(sendTask.label) && !fromTerminalWorkStep) continue;
+                    nudgeValidRoutes.push({
+                      targetStepId,
+                      input: sendTask.instruction,
+                      label: isAgencyOutcomeLabel(sendTask.label) ? sendTask.label : 'concluído',
+                    });
+                    continue;
+                  }
+                  if (failStepId && targetStepId === failStepId) {
+                    nudgeValidRoutes.push({
+                      targetStepId,
+                      input: sendTask.instruction,
+                      label: sendTask.label && isAgencyOutcomeLabel(sendTask.label) ? sendTask.label : 'falha',
+                    });
+                    continue;
+                  }
+                  const allowed = step.allowedNextStepIds?.length > 0 ? step.allowedNextStepIds.includes(targetStepId) : true;
+                  if (allowed) nudgeValidRoutes.push({ targetStepId, input: sendTask.instruction });
+                }
+                if (nudgeValidRoutes.length > 0) {
+                  await this.state.completeStep(
+                    runtime,
+                    step,
+                    this.state.findStepExecution(runtime.stepExecutions, step.id, result.attempt)?.input ?? currentInput,
+                    nudgeResult.output,
+                    result.attempt,
+                  );
+                  pendingRoutes.unshift(...nudgeValidRoutes.slice(1));
+                  const nextRoute = nudgeValidRoutes[0];
+                  const targetIndex = steps.findIndex((candidate) => candidate.id === nextRoute.targetStepId);
+                  if (targetIndex < 0) throw new Error(`Agent routed to step "${nextRoute.targetStepId}", but that step is not executable in this agency run.`);
+                  routedToChildTasks = true;
+                  currentInput = nextRoute.input;
+                  pendingFinalLabel = nextRoute.label;
+                  stepIndex = targetIndex;
+                  continue;
+                }
+              }
+            } catch (nudgeError) {
+              if (isTaskCancelledError(nudgeError)) throw nudgeError;
+              this.logger.warn(`Protocol nudge after invalid send_task routes failed for step "${step.name}": ${nudgeError}`);
+            }
+          }
+
           if (failStepId) {
             const failIndex = steps.findIndex((candidate) => candidate.id === failStepId);
             if (failIndex >= 0) {
-              await this.state.failStep(
-                runtime,
-                step,
-                this.state.findStepExecution(runtime.stepExecutions, step.id, result.attempt)?.input ?? currentInput,
-                result.attempt,
-                new Error('Agent emitted only invalid or unauthorized send_task routes.'),
-              );
+              if (this.isInsideSubAgency(runtime)) {
+                await this.state.completeStep(
+                  runtime,
+                  step,
+                  this.state.findStepExecution(runtime.stepExecutions, step.id, result.attempt)?.input ?? currentInput,
+                  result.output,
+                  result.attempt,
+                );
+              } else {
+                await this.state.failStep(
+                  runtime,
+                  step,
+                  this.state.findStepExecution(runtime.stepExecutions, step.id, result.attempt)?.input ?? currentInput,
+                  result.attempt,
+                  new Error('Agent emitted only invalid or unauthorized send_task routes.'),
+                );
+              }
               currentInput = `Agent in step "${step.name}" attempted routing via send_task but all targets were invalid or unauthorized.`;
               pendingFinalLabel = 'falha';
               stepIndex = failIndex;
@@ -588,20 +684,16 @@ export class TaskStepTraversalService {
           nudgedAttempts.add(nudgeKey);
           // First time: give the agent a second chance with an explicit nudge
           const completionMode = step.completionMode ?? 'handoff';
-          const terminalCapable = completionMode === 'task_terminal';
-          const subagencyTerminal = completionMode === 'subagency_terminal';
-          this.logger.warn(
-            `Step "${step.name}" completed without calling ${terminalCapable ? 'finish_task_with_status' : subagencyTerminal ? 'complete_subagency' : 'send_task'}. Sending protocol nudge in the current attempt.`,
-          );
+          this.logger.warn(`Step "${step.name}" completed without calling send_task. Sending protocol nudge in the current attempt.`);
           const attempt = runtime.attemptsByStep.get(step.id) ?? 1;
           try {
             const nudgeResult = await this.executeAgentStep(
               runtime.task.id,
-              terminalCapable
-                ? `This terminal-capable step ended without recording an outcome. Call finish_task_with_status NOW.\n\nLatest work output:\n${currentInput.slice(0, 2000)}\n\nRequired fields:\n- status: completed, failed, or cancelled\n- summary: concise terminal result`
-                : subagencyTerminal
-                  ? `This sub-agency is complete. Call complete_subagency NOW with the final output for the parent.\n\nLatest work output:\n${currentInput.slice(0, 2000)}`
-                  : `Your work is complete. Call send_task NOW to hand off.\n\nWork output to route:\n${currentInput.slice(0, 2000)}\n\nRequired send_task fields:\n- instruction: summary of your work output above\n- targetStepId: one of your allowed destinations from Team Overview`,
+              buildProtocolNudgeUserMessage({
+                completionMode,
+                workOutput: currentInput,
+                allowedDestinations: step.allowedNextStepIds,
+              }),
               step,
               runtime.usage,
               runtime.abortSignal,
@@ -611,51 +703,14 @@ export class TaskStepTraversalService {
               runtime.agencyStack.length > 1,
               runtime.stepExecutions,
               runtime.task.input ?? undefined,
-              !terminalCapable,
-              terminalCapable,
-              terminalCapable,
+              true,
+              false,
               runtime.task.projectId,
               result.attemptId,
               result.stepVisitId,
-              this.correlateTerminalCommit(runtime, step, currentInput, attempt, result.stepVisitId),
               completionMode,
               runtime.task.collaborationProtocolVersion ?? 1,
             );
-            if (nudgeResult.terminalOutcome && terminalCapable) {
-              const terminalOutput = nudgeResult.terminalOutcome.summary || nudgeResult.output;
-              if (nudgeResult.terminalOutcome.status === 'completed') {
-                await this.state.completeStep(runtime, step, currentInput, terminalOutput, attempt);
-              } else {
-                await this.state.failStep(runtime, step, currentInput, attempt, new Error(terminalOutput));
-              }
-              return {
-                output: nudgeResult.terminalOutcome.summary || nudgeResult.output,
-                bypasses: qualityGateBypasses,
-                routedToChildTasks,
-                taskOutcome: {
-                  label:
-                    nudgeResult.terminalOutcome.status === 'completed'
-                      ? 'concluído'
-                      : nudgeResult.terminalOutcome.status === 'cancelled'
-                        ? 'cancelado'
-                        : 'falha',
-                  output: nudgeResult.terminalOutcome.summary || nudgeResult.output,
-                  terminalOutcome: {
-                    ...nudgeResult.terminalOutcome,
-                    summary: nudgeResult.terminalOutcome.summary || nudgeResult.output,
-                  },
-                },
-              };
-            }
-            if (nudgeResult.subagencyExit && subagencyTerminal) {
-              await this.state.completeStep(runtime, step, currentInput, nudgeResult.subagencyExit.output, attempt, result.stepVisitId);
-              return {
-                output: nudgeResult.subagencyExit.output,
-                bypasses: qualityGateBypasses,
-                routedToChildTasks,
-                subagencyExit: nudgeResult.subagencyExit,
-              };
-            }
             if (nudgeResult.sendTasks?.length) {
               // Success! The agent called send_task after the nudge
               currentInput = nudgeResult.output;
@@ -663,18 +718,26 @@ export class TaskStepTraversalService {
               // Process the send_task routes
               const validRoutes: PendingStepRoute[] = [];
               for (const sendTask of nudgeResult.sendTasks) {
-                const targetStepId = sendTask.targetStepId;
+                const targetStepId = this.resolveSendTaskTargetStepId(steps, sendTask.targetStepId);
                 if (!targetStepId) continue;
                 if (finalStepId && targetStepId === finalStepId) {
-                  if ((runtime.task.collaborationProtocolVersion ?? 1) >= 2) continue;
-                  if (isAgencyOutcomeLabel(sendTask.label)) {
-                    validRoutes.push({ targetStepId, input: sendTask.instruction, label: sendTask.label });
-                  }
+                  const fromTerminalWorkStep = completionMode === 'task_terminal' || completionMode === 'subagency_terminal' || step.terminalCapable;
+                  if (!fromTerminalWorkStep && (runtime.task.collaborationProtocolVersion ?? 1) >= 2) continue;
+                  validRoutes.push({
+                    targetStepId,
+                    input: sendTask.instruction,
+                    label: isAgencyOutcomeLabel(sendTask.label) ? sendTask.label : 'concluído',
+                  });
                   continue;
                 }
                 if (failStepId && targetStepId === failStepId) {
-                  if ((runtime.task.collaborationProtocolVersion ?? 1) >= 2) continue;
-                  validRoutes.push({ targetStepId, input: sendTask.instruction, label: 'falha' });
+                  const fromTerminalWorkStep = completionMode === 'task_terminal' || completionMode === 'subagency_terminal' || step.terminalCapable;
+                  if (!fromTerminalWorkStep && (runtime.task.collaborationProtocolVersion ?? 1) >= 2) continue;
+                  validRoutes.push({
+                    targetStepId,
+                    input: sendTask.instruction,
+                    label: sendTask.label && isAgencyOutcomeLabel(sendTask.label) ? sendTask.label : 'falha',
+                  });
                   continue;
                 }
                 const allowed = step.allowedNextStepIds?.length > 0 ? step.allowedNextStepIds.includes(targetStepId) : true;
@@ -771,25 +834,6 @@ export class TaskStepTraversalService {
     return { output: currentInput, bypasses: qualityGateBypasses, routedToChildTasks };
   }
 
-  private correlateTerminalCommit(
-    runtime: ExecutionRuntime,
-    step: ExecutableAgencyStep,
-    input: string,
-    attempt: number,
-    visitId?: string,
-  ): ExecutionRuntime['commitTerminalOutcome'] {
-    const commitTerminalOutcome = runtime.commitTerminalOutcome;
-    if (!commitTerminalOutcome) return undefined;
-    return async (outcome) => {
-      if (outcome.status === 'completed') {
-        await this.state.completeStep(runtime, step, input, outcome.summary, attempt, visitId);
-      } else {
-        await this.state.failStep(runtime, step, input, attempt, new Error(outcome.summary));
-      }
-      return commitTerminalOutcome(outcome);
-    };
-  }
-
   private resolveInitialStepIndex(steps: ExecutableAgencyStep[], initialStepId?: string): number {
     if (!initialStepId) throw new Error('Agency graph has no explicit entryStepId.');
     const index = steps.findIndex((step) => step.id === initialStepId);
@@ -799,11 +843,23 @@ export class TaskStepTraversalService {
 
   private async executeTerminalStep(runtime: ExecutionRuntime, input: string, step: ExecutableAgencyStep, label: AgencyOutcomeLabel): Promise<StepRunResult> {
     const attempt = this.nextAttempt(runtime, step.id);
-    await this.progressPublisher.publishStepStart(runtime.task.id, step, attempt);
     await this.state.markStepRunning(runtime, step, input, attempt);
+    await this.progressPublisher.publishStepStart(runtime.task.id, step, attempt);
     const output = `[${label}] ${input}`;
     await this.state.completeStep(runtime, step, input, output, attempt);
+    if (this.isInsideSubAgency(runtime)) {
+      return { output, attempt, subagencyExit: { output: input } };
+    }
     return { output, attempt, taskOutcome: { label, output: input } };
+  }
+
+  private isInsideSubAgency(runtime: ExecutionRuntime): boolean {
+    return runtime.agencyStack.length > 1;
+  }
+
+  private resolveSendTaskTargetStepId(steps: ExecutableAgencyStep[], targetStepId?: string | null): string | null {
+    const catalog = steps.map((step) => ({ id: step.id, name: step.name }));
+    return resolveNamedSendTaskTargetStepId(catalog, targetStepId);
   }
 
   private resolveQualityGateRetryIndex(steps: ExecutableAgencyStep[], stepIndex: number, step: ExecutableAgencyStep): number {

@@ -8,8 +8,9 @@ import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-m
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { isSubagentToolAvailable, type SubagentRole } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
+import type { AgencyCompletionMode } from '@/server/lilka/tasks/domain/types/task.types';
+import { listAgencyRuntimeCapabilities, agencyRuntimeCatalogCopy } from '../descriptors/agency-runtime-capabilities';
 import { ToolRegistryContract } from '../contracts/tool-registry.contract';
-import { AGENCY_RUNTIME_CAPABILITIES, SUBAGENCY_RUNTIME_CAPABILITY } from '../descriptors/runtime-capability.descriptors';
 import { ToolRepository } from '../repositories/tool.repository';
 import type { CapabilityCatalogItem, CapabilityCatalogOrigin } from '../types/capability-catalog.types';
 import type { ToolDefinition, ToolParametersSchema } from '../types/tool.types';
@@ -35,6 +36,7 @@ export class CapabilityCatalogService {
     currentDepth?: number;
     maxDepth?: number;
     subagentRole?: SubagentRole;
+    agencyExecutionPreview?: AgencyCompletionMode;
   }): Promise<CapabilityCatalogItem[]> {
     const agent = await this.agents.findOne({
       where: { id: input.agentId as UUID },
@@ -110,8 +112,27 @@ export class CapabilityCatalogService {
       });
     });
 
-    for (const definition of AGENCY_RUNTIME_CAPABILITIES) result.push(this.runtimeItem(definition, 'agency-task'));
-    result.push(this.runtimeItem(SUBAGENCY_RUNTIME_CAPABILITY, 'subagency'));
+    for (const definition of listAgencyRuntimeCapabilities(
+      input.agencyExecutionPreview ? { previewMode: input.agencyExecutionPreview } : undefined,
+    )) {
+      const copy = agencyRuntimeCatalogCopy(definition);
+      result.push(
+        this.item(definition, {
+          key: `agency-runtime:${definition.name}`,
+          origin: 'agency-runtime',
+          selectable: false,
+          selected: false,
+          automatic: true,
+          availability: 'conditional',
+          effective: false,
+          reasonCode: copy.reasonCode,
+          reason: copy.reason,
+          effectiveWhen: copy.effectiveWhen,
+          protocolEffect: 'native-tool',
+          scopes: [definition.catalogScope, 'system'],
+        }),
+      );
+    }
 
     for (const permission of selectedMcps) {
       const mcp = permission.mcp;
@@ -139,26 +160,6 @@ export class CapabilityCatalogService {
     }
 
     return result.sort((a, b) => a.group.name.localeCompare(b.group.name) || a.name.localeCompare(b.name));
-  }
-
-  private runtimeItem(definition: ToolDefinition, scope: 'agency-task' | 'subagency'): CapabilityCatalogItem {
-    return this.item(definition, {
-      key: `agency-runtime:${definition.name}`,
-      origin: 'agency-runtime',
-      selectable: false,
-      selected: false,
-      automatic: true,
-      availability: 'conditional',
-      effective: false,
-      reasonCode: scope === 'subagency' ? 'REQUIRES_SUBAGENCY_CONTEXT' : 'REQUIRES_AGENCY_TASK_CONTEXT',
-      reason:
-        scope === 'subagency'
-          ? 'Adicionada automaticamente somente ao concluir uma subagência.'
-          : 'Adicionada automaticamente apenas durante uma task de agência compatível.',
-      effectiveWhen: scope === 'subagency' ? 'Durante uma subagência com saída autorizada.' : 'Durante uma execução de task de agência.',
-      protocolEffect: 'native-tool',
-      scopes: [scope, 'system'],
-    });
   }
 
   private item(

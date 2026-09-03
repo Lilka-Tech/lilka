@@ -2,7 +2,17 @@ import type { MemoryContextBundle } from '@/server/lilka/memories/domain/service
 import { renderMemoryScopeInstructions } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { ProviderClassifier } from '@/server/lilka/providers/domain/services/provider-classifier.service';
 
-export type InstructionBlockSource = 'agent' | 'operational' | `skill:${string}` | 'memory:user' | 'memory:project' | 'conversation';
+export type InstructionBlockSource = 'agent' | 'operational' | 'knowledge' | 'task' | `skill:${string}` | 'memory:user' | 'memory:project' | 'conversation';
+
+export function taskMissionInstructionBlock(content: string): InstructionBlock | null {
+  const trimmed = content.trim();
+  return trimmed ? { source: 'task', content: `Original task (do not modify):\n${trimmed}` } : null;
+}
+
+export function knowledgeInstructionBlock(content: string): InstructionBlock | null {
+  const trimmed = content.trim();
+  return trimmed ? { source: 'knowledge', content: trimmed } : null;
+}
 
 export type InstructionBlock = {
   source: InstructionBlockSource;

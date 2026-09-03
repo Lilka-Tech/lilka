@@ -40,4 +40,21 @@ describe('PluginFormatDetectorService', () => {
       expect(result.plugins).toEqual([{ name: 'demo', description: '', sourcePath: 'plugins/demo' }]);
     }
   });
+
+  it('detects a Claude marketplace plugin rooted at ./', async () => {
+    const root = await fixture({
+      '.claude-plugin/marketplace.json': JSON.stringify({
+        plugins: [{ name: 'mattpocock-skills', source: './', description: 'Skills bundle' }],
+      }),
+      '.claude-plugin/plugin.json': '{"name":"mattpocock-skills","version":"1.0.0"}',
+    });
+    const result = await new PluginFormatDetectorService().detect(root);
+    expect(result.kind).toBe('marketplace');
+    if (result.kind === 'marketplace') {
+      expect(result.format).toBe('claude');
+      expect(result.plugins).toEqual([{ name: 'mattpocock-skills', description: 'Skills bundle', sourcePath: '.' }]);
+    }
+    const plugin = await new PluginFormatDetectorService().detectPluginAt(root, 'claude');
+    expect(plugin.root).toBe(root);
+  });
 });

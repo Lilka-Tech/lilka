@@ -10,8 +10,9 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { OwnershipChip } from '@/client/lilka/features/console/components/OwnershipChip';
 import { OAuthTab } from '@/client/lilka/features/console/views/AiView/OAuthTab';
-import { IconThemeManager, ThemeManager } from '@/client/lilka/features/console/views/AppearanceView/AppearanceView';
+import { ThemeManager, IconThemeManager } from '@/client/lilka/features/console/views/AppearanceView/AppearanceView';
 import { BackgroundManager } from '@/client/lilka/features/console/views/AppearanceView/BackgroundManager';
+import { FileExplorerLayoutManager } from '@/client/lilka/features/appearance/FileExplorerLayoutManager';
 import { MemoryScopeDetail } from '@/client/lilka/features/memories/components/MemoryScopePanel';
 import { trpc } from '@/client/lilka/service';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
@@ -213,6 +214,7 @@ function AppearanceSettings() {
       <div style={{ display: 'grid', gap: 18 }}>
         <ThemeManager />
         <IconThemeManager />
+        <FileExplorerLayoutManager />
         <BackgroundManager />
       </div>
     </PersonalContent>

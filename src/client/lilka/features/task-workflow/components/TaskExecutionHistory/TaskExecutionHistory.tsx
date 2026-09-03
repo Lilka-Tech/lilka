@@ -1,15 +1,16 @@
-import { type CSSProperties, type ReactNode, useState } from 'react';
+import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import type { StepExecutionRecord, TaskExecutionMessageLike, TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { TaskRelationChain } from '@/client/lilka/features/task-workflow/components/TaskRelationChain';
+import type { StepExecutionRecord, TaskExecutionMessageLike, TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
+import { extractSendTaskHandoffs, type SendTaskHandoffItem } from '@/client/lilka/features/task-workflow/utils/taskSendTaskHandoffs';
 import { trpc } from '@/client/lilka/service';
 import { TaskActivityTimeline } from './TaskActivityTimeline';
 
 type CommentItem = {
   id: string;
+  kind: 'comment';
   stepId?: string | null;
   attempt?: number | null;
-  type: string;
   authorType: string;
   authorName?: string | null;
   body: string;
@@ -29,19 +30,92 @@ type CommentItem = {
   } | null;
 };
 
+type TaskActivityItem = CommentItem | SendTaskHandoffItem;
+
+export type StepCommentGroup = {
+  key: string;
+  items: TaskActivityItem[];
+};
+
 type CommentGroup = {
   key: string;
   agencyName: string;
   wrapperStepName: string;
   wrapperAttempt: number;
-  comments: CommentItem[];
+  items: TaskActivityItem[];
   children: CommentGroup[];
 };
 
-export function groupSubagencyComments(comments: CommentItem[]): { root: CommentItem[]; groups: CommentGroup[] } {
-  const root: CommentItem[] = [];
+export function commentStepGroupKey(
+  item: Pick<TaskActivityItem, 'stepId' | 'attempt' | 'executionScope'>,
+  records: StepExecutionRecord[],
+): string {
+  const stepId = item.stepId ?? 'unknown';
+  const attempt = item.attempt ?? 1;
+  const visitId = item.executionScope?.stepVisitId ?? '';
+  const record =
+    records.find(
+      (candidate) =>
+        candidate.stepId === stepId &&
+        (candidate.attempt ?? 1) === attempt &&
+        (!visitId || !candidate.visitId || candidate.visitId === visitId),
+    ) ?? records.find((candidate) => candidate.stepId === stepId && (candidate.attempt ?? 1) === attempt);
+
+  if (record?.parentStepId) {
+    const parent = records.find((candidate) => candidate.stepId === record.parentStepId && (candidate.attempt ?? 1) === attempt);
+    if (parent) return `${parent.stepId}:${attempt}:${parent.visitId ?? ''}`;
+    return `${record.parentStepId}:${attempt}:`;
+  }
+
+  return `${stepId}:${attempt}:${visitId || record?.visitId || ''}`;
+}
+
+export function resolveStepGroupLabel(groupKey: string, records: StepExecutionRecord[]): { title: string; subtitle: string } {
+  const [stepId, attemptStr] = groupKey.split(':');
+  const attempt = Number.parseInt(attemptStr ?? '1', 10) || 1;
+  const record = records.find((candidate) => candidate.stepId === stepId && (candidate.attempt ?? 1) === attempt);
+  const children = records.filter((candidate) => candidate.parentStepId === stepId && (candidate.attempt ?? 1) === attempt);
+
+  if (children.length > 0) {
+    const childNames = children.map((child) => child.stepName?.trim() || child.stepId).join(' + ');
+    return {
+      title: record?.stepName?.trim() || stepId,
+      subtitle: `${childNames} · Tentativa ${attempt}`,
+    };
+  }
+
+  const agentName = record?.agentName?.trim();
+  return {
+    title: record?.stepName?.trim() || stepId,
+    subtitle: agentName ? `Agente ${agentName} · Tentativa ${attempt}` : `Tentativa ${attempt}`,
+  };
+}
+
+export function groupItemsByStep(items: TaskActivityItem[], records: StepExecutionRecord[]): StepCommentGroup[] {
+  const byStep = new Map<string, TaskActivityItem[]>();
+  for (const item of items) {
+    const key = commentStepGroupKey(item, records);
+    byStep.set(key, [...(byStep.get(key) ?? []), item]);
+  }
+  return [...byStep.entries()]
+    .map(([key, stepItems]) => ({
+      key,
+      items: [...stepItems].sort((left, right) => itemSortTime(left) - itemSortTime(right)),
+    }))
+    .sort((left, right) => stepCommentGroupSortTime(left) - stepCommentGroupSortTime(right));
+}
+
+export function stepCommentGroupSortTime(group: StepCommentGroup): number {
+  return Math.min(...group.items.map(itemSortTime), Number.POSITIVE_INFINITY);
+}
+
+export function groupSubagencyComments(
+  items: TaskActivityItem[],
+  records: StepExecutionRecord[],
+): { rootStepGroups: StepCommentGroup[]; groups: CommentGroup[] } {
+  const rootItems: TaskActivityItem[] = [];
   const groups: CommentGroup[] = [];
-  const insert = (siblings: CommentGroup[], path: NonNullable<CommentItem['executionScope']>['invocationPath'], comment: CommentItem, depth: number): void => {
+  const insert = (siblings: CommentGroup[], path: NonNullable<CommentItem['executionScope']>['invocationPath'], item: TaskActivityItem, depth: number): void => {
     const scope = path[depth];
     if (!scope) return;
     let group = siblings.find((candidate) => candidate.key === scope.wrapperVisitId);
@@ -51,21 +125,78 @@ export function groupSubagencyComments(comments: CommentItem[]): { root: Comment
         agencyName: scope.agencyName,
         wrapperStepName: scope.wrapperStepName,
         wrapperAttempt: scope.wrapperAttempt,
-        comments: [],
+        items: [],
         children: [],
       };
       siblings.push(group);
     }
-    if (depth === path.length - 1) group.comments.push(comment);
-    else insert(group.children, path, comment, depth + 1);
+    if (depth === path.length - 1) group.items.push(item);
+    else insert(group.children, path, item, depth + 1);
   };
-  const ordered = [...comments].sort((left, right) => new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime());
-  for (const comment of ordered) {
-    const path = comment.executionScope?.invocationPath ?? [];
-    if (path.length === 0) root.push(comment);
-    else insert(groups, path, comment, 0);
+  const ordered = [...items].sort((left, right) => itemSortTime(left) - itemSortTime(right));
+  for (const item of ordered) {
+    const path = item.executionScope?.invocationPath ?? [];
+    if (path.length === 0) rootItems.push(item);
+    else insert(groups, path, item, 0);
   }
-  return { root, groups };
+  return { rootStepGroups: groupItemsByStep(rootItems, records), groups };
+}
+
+function itemSortTime(item: TaskActivityItem): number {
+  const time = new Date(item.createdAt).getTime();
+  return Number.isFinite(time) ? time : Number.POSITIVE_INFINITY;
+}
+
+export function commentGroupSortTime(group: CommentGroup): number {
+  const itemTimes = group.items.map(itemSortTime);
+  const childTimes = group.children.map(commentGroupSortTime);
+  return Math.min(...itemTimes, ...childTimes, Number.POSITIVE_INFINITY);
+}
+
+export type CommentTimelineEntry =
+  | { kind: 'step-group'; sortAt: number; tieKey: string; group: StepCommentGroup }
+  | { kind: 'group'; sortAt: number; tieKey: string; group: CommentGroup };
+
+function commentGroupTieKey(group: CommentGroup): string {
+  const itemKeys = group.items.map((item) => item.id);
+  const childKeys = group.children.map(commentGroupTieKey);
+  return [...itemKeys, ...childKeys].sort((left, right) => left.localeCompare(right, 'pt-BR'))[0] ?? group.key;
+}
+
+export function buildInterleavedCommentTimeline(grouped: {
+  rootStepGroups: StepCommentGroup[];
+  groups: CommentGroup[];
+}): CommentTimelineEntry[] {
+  const entries: CommentTimelineEntry[] = [
+    ...grouped.rootStepGroups.map((group) => ({
+      kind: 'step-group' as const,
+      sortAt: stepCommentGroupSortTime(group),
+      tieKey: group.key,
+      group,
+    })),
+    ...grouped.groups.map((group) => ({ kind: 'group' as const, sortAt: commentGroupSortTime(group), tieKey: commentGroupTieKey(group), group })),
+  ];
+  return entries.sort((left, right) => left.sortAt - right.sortAt || left.tieKey.localeCompare(right.tieKey, 'pt-BR'));
+}
+
+type SubagencyGroupChildEntry =
+  | { kind: 'step-group'; sortAt: number; stepGroup: StepCommentGroup }
+  | { kind: 'group'; sortAt: number; group: CommentGroup };
+
+function buildSubagencyGroupChildren(group: CommentGroup, records: StepExecutionRecord[]): SubagencyGroupChildEntry[] {
+  const entries: SubagencyGroupChildEntry[] = [
+    ...groupItemsByStep(group.items, records).map((stepGroup) => ({
+      kind: 'step-group' as const,
+      sortAt: stepCommentGroupSortTime(stepGroup),
+      stepGroup,
+    })),
+    ...group.children.map((child) => ({
+      kind: 'group' as const,
+      sortAt: commentGroupSortTime(child),
+      group: child,
+    })),
+  ];
+  return entries.sort((left, right) => left.sortAt - right.sortAt);
 }
 
 export interface TaskExecutionHistoryProps {
@@ -102,12 +233,31 @@ export function TaskExecutionHistory({
   liveExecution,
 }: TaskExecutionHistoryProps) {
   const [activityTab, setActivityTab] = useState<ActivityTab>('comments');
-  const commentsQuery = trpc.taskRouter.queryTaskComments.useInfiniteQuery(
-    { taskId: task?.id ?? '', limit: 50 },
-    { enabled: Boolean(task?.id), staleTime: 5_000, getNextPageParam: (page) => page.nextCursor ?? undefined },
+  const commentsQuery = trpc.taskRouter.queryTaskComments.useQuery(
+    { taskId: task?.id ?? '', limit: 100 },
+    {
+      enabled: Boolean(task?.id),
+      staleTime: 2_000,
+      refetchOnMount: 'always',
+    },
   );
-  const comments = (commentsQuery.data?.pages.flatMap((page) => page.comments) ?? []).filter((comment) => comment.authorType === 'agent') as CommentItem[];
-  const groupedComments = groupSubagencyComments(comments);
+
+  const loadedComments = useMemo(() => {
+    if (!commentsQuery.data) return [] as CommentItem[];
+    return commentsQuery.data.comments
+      .filter((comment) => comment.authorType === 'agent')
+      .map((comment) => ({ ...comment, kind: 'comment' as const })) as CommentItem[];
+  }, [commentsQuery.data]);
+
+  const activityItems = useMemo(() => {
+    const handoffs = extractSendTaskHandoffs(messages, records, task);
+    return [...loadedComments, ...handoffs].sort((left, right) => itemSortTime(left) - itemSortTime(right));
+  }, [loadedComments, messages, records, task]);
+
+  const commentTimeline = useMemo(
+    () => buildInterleavedCommentTimeline(groupSubagencyComments(activityItems, records)),
+    [activityItems, records],
+  );
   const tabs: ActivityTab[] = ['comments', 'live', 'actions'];
 
   return (
@@ -147,22 +297,23 @@ export function TaskExecutionHistory({
             );
           })}
           {commentsQuery.isLoading && <div style={mutedTextStyle}>Carregando comentários…</div>}
-          {!commentsQuery.isLoading && (task.attachments?.length ?? 0) === 0 && comments.length === 0 && (
-            <div style={emptyStateStyle}>Nenhum comentário dos agentes ainda.</div>
+          {commentsQuery.error && (
+            <div role="alert" style={errorStyle}>
+              Não foi possível carregar os comentários: {commentsQuery.error.message}
+            </div>
           )}
-          {groupedComments.root.map((comment) => (
-            <CommentCard key={comment.id} comment={comment} records={records} />
-          ))}
-          {groupedComments.groups.map((group) => (
-            <SubagencyCommentGroup key={group.key} group={group} records={records} />
-          ))}
-          {commentsQuery.hasNextPage && (
-            <>
-              <div style={mutedTextStyle}>Há comentários anteriores; os agrupamentos exibidos ainda são parciais.</div>
-              <button type="button" onClick={() => void commentsQuery.fetchNextPage()} disabled={commentsQuery.isFetchingNextPage} style={loadMoreStyle}>
-                {commentsQuery.isFetchingNextPage ? 'Carregando…' : 'Carregar comentários anteriores'}
-              </button>
-            </>
+          {commentsQuery.data?.nextCursor && (
+            <div style={mutedTextStyle}>Exibindo os 100 comentários mais recentes. Comentários anteriores não estão visíveis.</div>
+          )}
+          {!commentsQuery.isLoading && !commentsQuery.error && (task.attachments?.length ?? 0) === 0 && activityItems.length === 0 && (
+            <div style={emptyStateStyle}>Nenhum comentário ou roteamento dos agentes ainda.</div>
+          )}
+          {commentTimeline.map((entry) =>
+            entry.kind === 'step-group' ? (
+              <StepCommentGroupPanel key={entry.group.key} group={entry.group} records={records} />
+            ) : (
+              <SubagencyCommentGroup key={entry.group.key} group={entry.group} records={records} />
+            ),
           )}
         </div>
       )}
@@ -183,6 +334,45 @@ export function TaskExecutionHistory({
   );
 }
 
+function formatCommentCreatedAt(value: Date | string): string {
+  return new Intl.DateTimeFormat('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).format(new Date(value));
+}
+
+function ActivityCard({ item, records }: { item: TaskActivityItem; records: StepExecutionRecord[] }) {
+  if (item.kind === 'send_task') return <SendTaskCard handoff={item} records={records} />;
+  return <CommentCard comment={item} records={records} />;
+}
+
+function SendTaskCard({ handoff, records }: { handoff: SendTaskHandoffItem; records: StepExecutionRecord[] }) {
+  const execution = records.find(
+    (record) =>
+      record.stepId === handoff.stepId &&
+      (record.attempt ?? 1) === (handoff.attempt ?? 1) &&
+      (!handoff.executionScope?.stepVisitId || record.visitId === handoff.executionScope.stepVisitId),
+  );
+  return (
+    <article style={sendTaskStyle}>
+      <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
+        {execution?.stepName ? `${execution.stepName} · ` : ''}Tentativa {handoff.attempt ?? execution?.attempt ?? 1} · send_task ·{' '}
+        {formatCommentCreatedAt(handoff.createdAt)}
+      </div>
+      <div style={{ marginTop: 6, fontSize: 13.5, fontWeight: 600, color: 'var(--lk-fg)' }}>
+        {handoff.fromAgentName} → {handoff.toAgentName}
+      </div>
+      <div style={{ marginTop: 6, fontSize: 13.5, lineHeight: 1.55, color: 'var(--lk-fg)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+        {handoff.instruction}
+      </div>
+    </article>
+  );
+}
+
 function CommentCard({ comment, records }: { comment: CommentItem; records: StepExecutionRecord[] }) {
   const execution = records.find(
     (record) =>
@@ -194,9 +384,8 @@ function CommentCard({ comment, records }: { comment: CommentItem; records: Step
     <article style={commentStyle}>
       <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
         {execution?.stepName ? `${execution.stepName} · ` : ''}Tentativa {comment.attempt ?? execution?.attempt ?? 1} · {comment.authorName ?? 'Agente'} ·{' '}
-        {new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(comment.createdAt))}
+        {formatCommentCreatedAt(comment.createdAt)}
       </div>
-      <div style={{ marginTop: 4, fontSize: 10.5, color: 'var(--lk-fg-3)', textTransform: 'uppercase' }}>{comment.type}</div>
       <div style={{ marginTop: 6, fontSize: 13.5, lineHeight: 1.55, color: 'var(--lk-fg)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
         {comment.body}
       </div>
@@ -209,12 +398,46 @@ function CommentCard({ comment, records }: { comment: CommentItem; records: Step
   );
 }
 
-function SubagencyCommentGroup({ group, records }: { group: CommentGroup; records: StepExecutionRecord[] }) {
-  const byStep = new Map<string, CommentItem[]>();
-  for (const comment of group.comments) {
-    const key = `${comment.stepId ?? 'unknown'}:${comment.attempt ?? 1}:${comment.executionScope?.stepVisitId ?? ''}`;
-    byStep.set(key, [...(byStep.get(key) ?? []), comment]);
+function StepCommentGroupPanel({
+  group,
+  records,
+  nested = false,
+}: {
+  group: StepCommentGroup;
+  records: StepExecutionRecord[];
+  nested?: boolean;
+}) {
+  const { title, subtitle } = resolveStepGroupLabel(group.key, records);
+  const body = (
+    <div style={{ display: 'grid', gap: 6 }}>
+      {group.items.map((item) => (
+        <ActivityCard key={item.id} item={item} records={records} />
+      ))}
+    </div>
+  );
+
+  if (nested) {
+    return (
+      <div style={subagencyStepStyle}>
+        <div style={stepGroupLabelStyle}>
+          {title} · {subtitle}
+        </div>
+        {body}
+      </div>
+    );
   }
+
+  return (
+    <section style={stepGroupStyle}>
+      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--lk-fg)' }}>{title}</div>
+      <div style={{ marginTop: 2, fontSize: 11.5, color: 'var(--lk-fg-3)' }}>{subtitle}</div>
+      <div style={{ marginTop: 10, paddingLeft: 10, borderLeft: '2px solid var(--lk-border-strong)' }}>{body}</div>
+    </section>
+  );
+}
+
+function SubagencyCommentGroup({ group, records }: { group: CommentGroup; records: StepExecutionRecord[] }) {
+  const children = buildSubagencyGroupChildren(group, records);
   return (
     <section style={subagencyGroupStyle}>
       <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--lk-fg)' }}>Subagência · {group.agencyName}</div>
@@ -222,16 +445,13 @@ function SubagencyCommentGroup({ group, records }: { group: CommentGroup; record
         {group.wrapperStepName} · Tentativa {group.wrapperAttempt}
       </div>
       <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
-        {[...byStep.values()].map((stepComments) => (
-          <div key={`${stepComments[0]?.stepId}-${stepComments[0]?.attempt}-${stepComments[0]?.executionScope?.stepVisitId}`} style={subagencyStepStyle}>
-            {stepComments.map((comment) => (
-              <CommentCard key={comment.id} comment={comment} records={records} />
-            ))}
-          </div>
-        ))}
-        {group.children.map((child) => (
-          <SubagencyCommentGroup key={child.key} group={child} records={records} />
-        ))}
+        {children.map((entry) =>
+          entry.kind === 'step-group' ? (
+            <StepCommentGroupPanel key={entry.stepGroup.key} group={entry.stepGroup} records={records} nested />
+          ) : (
+            <SubagencyCommentGroup key={entry.group.key} group={entry.group} records={records} />
+          ),
+        )}
       </div>
     </section>
   );
@@ -279,6 +499,19 @@ const fullTabStyle: CSSProperties = { display: 'flex', flex: 1, minHeight: 420, 
 const mutedTextStyle: CSSProperties = { color: 'var(--lk-fg-2)', fontSize: 13 };
 const emptyStateStyle: CSSProperties = { padding: 16, border: '1px solid var(--lk-border-strong)', borderRadius: 8, color: 'var(--lk-fg-2)', fontSize: 13 };
 const commentStyle: CSSProperties = { padding: 12, border: '1px solid var(--lk-border-strong)', borderRadius: 8, background: 'var(--lk-panel)' };
+const sendTaskStyle: CSSProperties = {
+  padding: 12,
+  border: '1px solid color-mix(in oklab, var(--lk-accent) 35%, var(--lk-border-strong))',
+  borderRadius: 8,
+  background: 'color-mix(in oklab, var(--lk-accent) 5%, var(--lk-panel))',
+};
+const stepGroupStyle: CSSProperties = {
+  padding: 12,
+  border: '1px solid var(--lk-border-strong)',
+  borderRadius: 9,
+  background: 'var(--lk-panel)',
+};
+const stepGroupLabelStyle: CSSProperties = { fontSize: 11.5, fontWeight: 600, color: 'var(--lk-fg-2)' };
 const subagencyGroupStyle: CSSProperties = {
   padding: 12,
   border: '1px solid var(--lk-accent)',
@@ -286,16 +519,6 @@ const subagencyGroupStyle: CSSProperties = {
   background: 'color-mix(in oklab, var(--lk-accent) 6%, var(--lk-panel))',
 };
 const subagencyStepStyle: CSSProperties = { display: 'grid', gap: 6, paddingLeft: 10, borderLeft: '2px solid var(--lk-border-strong)' };
-const loadMoreStyle: CSSProperties = {
-  alignSelf: 'flex-start',
-  minHeight: 32,
-  padding: '0 11px',
-  border: '1px solid var(--lk-border-strong)',
-  borderRadius: 7,
-  background: 'var(--lk-bg-2)',
-  color: 'var(--lk-fg)',
-  cursor: 'pointer',
-};
 const errorStyle: CSSProperties = {
   padding: '10px 12px',
   border: '1px solid var(--lk-err)',

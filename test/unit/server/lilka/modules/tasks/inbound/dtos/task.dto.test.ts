@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { CreateTaskSchema, DeleteTaskResponseSchema, QueryTasksInput, TaskResponseSchema, TaskStatusEnum } from '@/server/lilka/tasks/inbound/dtos/task.dto';
+import { CreateTaskSchema, DeleteTaskResponseSchema, QueryTaskCommentsInput, QueryTasksInput, TaskResponseSchema, TaskStatusEnum } from '@/server/lilka/tasks/inbound/dtos/task.dto';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 
@@ -164,6 +164,32 @@ describe('Task DTOs', () => {
     });
 
     expect(result.success).toBe(false);
+  });
+
+  it('accepts tRPC infinite-query pagination fields for task comments', () => {
+    const result = QueryTaskCommentsInput.safeParse({
+      taskId: '550e8400-e29b-41d4-a716-446655440001',
+      limit: 50,
+      cursor: 'cursor-token',
+      direction: 'forward',
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.data?.direction).toBe('forward');
+  });
+
+  it('strips unknown task comment query fields instead of rejecting them', () => {
+    const result = QueryTaskCommentsInput.safeParse({
+      taskId: '550e8400-e29b-41d4-a716-446655440001',
+      limit: 50,
+      unexpected: 'value',
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.data).toEqual({
+      taskId: '550e8400-e29b-41d4-a716-446655440001',
+      limit: 50,
+    });
   });
 
   it('uses the public task response contract for delete responses', () => {

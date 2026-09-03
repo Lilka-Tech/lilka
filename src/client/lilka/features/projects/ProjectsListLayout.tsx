@@ -125,7 +125,7 @@ export function ProjectsListLayout() {
   const openProject = useCallback(
     (projectId: string) => {
       writeLastActiveProjectId(projectId);
-      navigate(projectWorkspacePath(projectId, 'broker'));
+      navigate(projectWorkspacePath(projectId, 'work'));
     },
     [navigate],
   );

@@ -82,6 +82,7 @@ export type AcpGenerateStreamParams = {
   agencyContext?: string;
   memoryContext?: MemoryContextBundle;
   knowledgeContext?: string;
+  taskMissionContext?: string;
   conversationContext?: string;
   conversationId?: string;
   autoApprove?: boolean;

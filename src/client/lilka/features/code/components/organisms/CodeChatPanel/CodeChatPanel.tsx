@@ -631,6 +631,7 @@ function ActiveAgentChat({
         agents={agents}
         selectedAgentId={selectedAgentId}
         onAgentChange={onAgentChange}
+        hideAgentPicker={messages.length > 0}
         acpProvider={acpProvider}
         acpAgentId={acpAgentId}
       />

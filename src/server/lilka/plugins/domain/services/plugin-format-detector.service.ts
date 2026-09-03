@@ -105,10 +105,13 @@ export class PluginFormatDetectorService {
   }
 
   private assertContained(root: string, relative: string): string | null {
-    if (path.isAbsolute(relative)) return null;
-    const resolved = path.resolve(root, relative);
-    if (resolved !== path.resolve(root) && !resolved.startsWith(`${path.resolve(root)}${path.sep}`)) return null;
-    return relative.replaceAll('\\', '/');
+    const normalized = relative.replace(/^\.\//, '').replaceAll('\\', '/');
+    const safeRelative = normalized.length === 0 || normalized === '.' ? '.' : normalized;
+    if (path.isAbsolute(safeRelative)) return null;
+    const resolved = path.resolve(root, safeRelative);
+    const rootResolved = path.resolve(root);
+    if (resolved !== rootResolved && !resolved.startsWith(`${rootResolved}${path.sep}`)) return null;
+    return safeRelative;
   }
 
   private async isFile(value: string) {

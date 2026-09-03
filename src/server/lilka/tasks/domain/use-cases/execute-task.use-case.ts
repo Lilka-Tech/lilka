@@ -302,8 +302,8 @@ export class ExecuteTaskUseCase {
     if (!leaseRepository.heartbeatExecutionLease) return;
     const retained = await leaseRepository.heartbeatExecutionLease(taskId, runnerId, new Date());
     if (!retained) {
-      // A terminal tool commits atomically before returning its result, which
-      // clears the running lease. The same accepted attempt may still finish
+      // A server-owned terminal transition clears the running lease. The same
+      // accepted attempt may still finish
       // worktree promotion; any other runner remains stale.
       const committed = await this.repo.findById(taskId);
       if (committed?.terminalOutcome?.executionAttemptId === runnerId) return;

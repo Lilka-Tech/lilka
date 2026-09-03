@@ -143,12 +143,34 @@ const ContextCheckpointSchema = z.object({
   createdAt: z.coerce.date(),
 });
 
+const ResponsePartBatchSchema = z.object({
+  id: z.string(),
+  modelCallId: z.string(),
+  messageId: z.string().nullable().optional(),
+  partIndexStart: z.number(),
+  partIndexEnd: z.number(),
+  partCount: z.number(),
+  bodyState: z.enum(['available', 'purged', 'unavailable']),
+  parts: z
+    .array(
+      z.object({
+        partIndex: z.number(),
+        type: z.string(),
+        occurredAt: z.coerce.date(),
+        payload: z.record(z.string(), z.unknown()),
+        toolCallId: z.string().nullable().optional(),
+      }),
+    )
+    .nullable(),
+});
+
 export const ExecutionTraceDetailResponseSchema = z
   .object({
     trace: ExecutionTraceSchema,
     events: z.array(TraceEventSchema),
     snapshots: z.array(ContextSnapshotSchema),
     checkpoints: z.array(ContextCheckpointSchema),
+    responsePartBatches: z.array(ResponsePartBatchSchema),
   })
   .nullable();
 

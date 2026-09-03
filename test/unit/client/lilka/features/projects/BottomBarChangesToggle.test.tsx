@@ -3,13 +3,13 @@ import { Window } from 'happy-dom';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { WorkspaceChromeProvider } from '@/client/lilka/contexts/WorkspaceChromeContext';
-import { clampChangesPanelWidth } from '@/client/lilka/features/projects/views/ProjectBrokerPage';
+import { clampChangesPanelWidth } from '@/client/lilka/features/projects/views/workPanelSizing';
 import { BottomBarRightToggles } from '@/client/lilka/layouts/AppBottomBar/bottomBarToggles';
 
 let root: Root;
 let container: HTMLDivElement;
 
-describe('Broker changes bottom-bar toggle', () => {
+describe('Work changes bottom-bar toggle', () => {
   beforeEach(() => {
     const browser = new Window();
     Object.assign(globalThis, {
@@ -23,6 +23,8 @@ describe('Broker changes bottom-bar toggle', () => {
       navigator: browser.navigator,
       IS_REACT_ACT_ENVIRONMENT: true,
     });
+    localStorage.setItem('lilka:codeSidebarHidden', 'true');
+    localStorage.setItem('lilka:codeSidebarTab', 'files');
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
@@ -33,11 +35,11 @@ describe('Broker changes bottom-bar toggle', () => {
     container.remove();
   });
 
-  it('opens and closes Changes without leaving the Broker chat/task surface', async () => {
+  it('opens and closes Changes without leaving the Work chat/task surface', async () => {
     await act(async () =>
       root.render(
         <WorkspaceChromeProvider>
-          <BottomBarRightToggles activeTab="broker" hasGitRepositories />
+          <BottomBarRightToggles activeTab="work" hasGitRepositories />
         </WorkspaceChromeProvider>,
       ),
     );
@@ -63,15 +65,48 @@ describe('Broker changes bottom-bar toggle', () => {
     await act(async () =>
       root.render(
         <WorkspaceChromeProvider>
-          <BottomBarRightToggles activeTab="broker" hasGitRepositories={false} />
+          <BottomBarRightToggles activeTab="work" hasGitRepositories={false} />
         </WorkspaceChromeProvider>,
       ),
     );
     expect(container.querySelector('button')).toBeNull();
   });
+
+  it('does not render Changes for the default home project', async () => {
+    await act(async () =>
+      root.render(
+        <WorkspaceChromeProvider>
+          <BottomBarRightToggles activeTab="work" hasGitRepositories isHomeProject />
+        </WorkspaceChromeProvider>,
+      ),
+    );
+    const toggle = container.querySelector<HTMLButtonElement>('button');
+    expect(toggle?.getAttribute('aria-label')).toBe('Mostrar arquivos');
+    expect(toggle?.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('opens and closes the home project files panel from the bottom bar', async () => {
+    await act(async () =>
+      root.render(
+        <WorkspaceChromeProvider>
+          <BottomBarRightToggles activeTab="work" isHomeProject />
+        </WorkspaceChromeProvider>,
+      ),
+    );
+
+    const toggle = container.querySelector<HTMLButtonElement>('button');
+    expect(toggle?.getAttribute('aria-label')).toBe('Mostrar arquivos');
+
+    await act(async () => toggle?.click());
+    expect(container.querySelector('button')?.getAttribute('aria-label')).toBe('Ocultar arquivos');
+    expect(container.querySelector('button')?.getAttribute('aria-pressed')).toBe('true');
+
+    await act(async () => container.querySelector<HTMLButtonElement>('button')?.click());
+    expect(container.querySelector('button')?.getAttribute('aria-label')).toBe('Mostrar arquivos');
+  });
 });
 
-describe('Broker changes panel resizing', () => {
+describe('Work changes panel resizing', () => {
   it('keeps dragged widths inside the supported range', () => {
     expect(clampChangesPanelWidth(120, 1600)).toBe(280);
     expect(clampChangesPanelWidth(497.6, 1600)).toBe(498);

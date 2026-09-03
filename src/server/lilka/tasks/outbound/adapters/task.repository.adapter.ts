@@ -54,6 +54,33 @@ export class TaskRepositoryAdapter implements TaskRepository {
     return result;
   }
 
+  async findByAgencyWorkspace(agencyId: string, projectId: string | null | undefined, limit?: number) {
+    this.logger.debug(`input=${agencyId} projectId=${projectId ?? 'none'} limit=${limit ?? 'none'}`);
+    const direct = await this.findByAgencyId(agencyId, limit);
+    if (!projectId) return direct;
+
+    const delegated = await this.repo
+      .createQueryBuilder('task')
+      .leftJoinAndSelect('task.agency', 'agency')
+      .where('task.projectId = :projectId', { projectId })
+      .andWhere('task.agencyId != :agencyId', { agencyId })
+      .andWhere('task.stepExecutions LIKE :pattern', { pattern: `%\"agencyId\":\"${agencyId}\"%` })
+      .orderBy('task.createdAt', 'DESC')
+      .take(limit ?? 50)
+      .getMany();
+
+    const seen = new Set(direct.map((task) => task.id));
+    const merged = [...direct];
+    for (const task of delegated) {
+      if (seen.has(task.id)) continue;
+      seen.add(task.id);
+      merged.push(task);
+    }
+    merged.sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime());
+    this.logger.debug(`completed merged=${merged.length}`);
+    return limit ? merged.slice(0, limit) : merged;
+  }
+
   async findByDependsOnTaskId(dependsOnTaskId: string, statuses?: TaskEntity['status'][]) {
     this.logger.debug(`input=${JSON.stringify({ dependsOnTaskId, statuses })}`);
     const where: FindOptionsWhere<TaskEntity>[] = statuses ? statuses.map((status) => ({ dependsOnTaskId, status })) : [{ dependsOnTaskId }];

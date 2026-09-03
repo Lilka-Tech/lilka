@@ -77,9 +77,17 @@ describe('CapabilityCatalogService', () => {
       selected: false,
       effective: false,
       availability: 'conditional',
-      reasonCode: 'REQUIRES_AGENCY_TASK_CONTEXT',
+      reasonCode: 'REQUIRES_AGENCY_ROUTING_STEP',
     });
-    expect(catalog.find((item) => item.name === 'complete_subagency')?.scopes).toContain('subagency');
+    expect(catalog.find((item) => item.name === 'finish_task_with_status')).toBeUndefined();
+  });
+
+  it('filters agency-runtime capabilities to the tools exposed in a preview execution mode', async () => {
+    const catalog = await makeService().query({ agentId: AGENT_ID, agencyExecutionPreview: 'subagency_terminal' });
+    expect(catalog.find((item) => item.name === 'send_task')).toBeDefined();
+    expect(catalog.find((item) => item.name === 'complete_subagency')).toBeUndefined();
+    expect(catalog.find((item) => item.name === 'post_task_comment')).toBeDefined();
+    expect(catalog.find((item) => item.name === 'list_past_steps')).toBeDefined();
   });
 
   it('redacts sensitive schema keys from the public DTO projection', async () => {

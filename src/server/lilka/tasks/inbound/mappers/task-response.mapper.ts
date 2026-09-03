@@ -42,6 +42,7 @@ export function toTaskResponse(entity: TaskEntity): TaskResponse {
     costUsd: entity.costUsd ?? null,
     costStatus: entity.costStatus ?? null,
     durationMs: entity.durationMs ?? null,
+    archivedAt: entity.archivedAt ?? null,
     createdAt: entity.createdAt,
     updatedAt: entity.updatedAt,
   };

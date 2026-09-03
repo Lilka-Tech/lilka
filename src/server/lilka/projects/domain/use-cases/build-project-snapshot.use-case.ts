@@ -421,7 +421,6 @@ export class BuildProjectSnapshotUseCase {
           taskRef: taskRefs.get(c.taskId) ?? buildHarnessRef('tool', c.taskId),
           stepRef: c.stepId ? (stepRefsById.get(c.stepId) ?? null) : null,
           attempt: c.attempt ?? null,
-          type: c.type,
           authorType: c.authorType,
           authorName: c.authorName ?? null,
           body: c.body,

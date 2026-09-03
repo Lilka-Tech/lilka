@@ -31,36 +31,17 @@ export function sendTaskResponse(instruction: string, targetStepId?: string, lab
 export function finalizeAgencyTaskResponse(
   _finalStepId: string,
   instruction = 'Task finalized successfully',
-  label: AgencyOutcomeLabel = 'concluído',
+  _label: AgencyOutcomeLabel = 'concluído',
 ): MockFixture {
-  const toolCallId = `finish-task-${crypto.randomUUID()}`;
   return [
-    {
-      type: 'tool-call',
-      toolCallId,
-      toolName: 'finish_task_with_status',
-      input: { status: label === 'falha' ? 'failed' : 'completed', summary: instruction },
-    },
-    { type: 'tool-result', toolCallId, toolName: 'finish_task_with_status', output: { success: true } },
     { type: 'text-delta', text: instruction.slice(0, 80) },
     { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 } },
   ];
 }
 
-/** Explicitly leave a nested agency and hand its result back to its parent. */
-export function completeSubagencyResponse(output: string, _legacyTargetStepId?: string): MockFixture {
-  const toolCallId = `complete-subagency-${crypto.randomUUID()}`;
-  return [
-    {
-      type: 'tool-call',
-      toolCallId,
-      toolName: 'complete_subagency',
-      input: { output },
-    },
-    { type: 'tool-result', toolCallId, toolName: 'complete_subagency', output: { success: true } },
-    { type: 'text-delta', text: output },
-    { type: 'finish', finishReason: 'stop' },
-  ];
+/** @deprecated Use sendTaskResponse with the inner agency Finalizado step id. */
+export function completeSubagencyResponse(output: string, finalStepId: string): MockFixture {
+  return sendTaskResponse(output, finalStepId, 'concluído');
 }
 
 /** @deprecated Use sendTaskResponse for dynamic routing tests */

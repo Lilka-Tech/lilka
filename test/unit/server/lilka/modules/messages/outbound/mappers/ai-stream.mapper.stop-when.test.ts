@@ -32,11 +32,7 @@ describe('AiStreamMapper buildStreamResult', () => {
     };
     expect(call.stopWhen).toBeArray();
     expect(call.stopWhen?.[0]).toEqual({ kind: 'step-count-is', count: MAX_AGENT_STREAM_STEPS });
-    expect(call.stopWhen).toHaveLength(2);
-    expect(call.stopWhen?.[1]).toBeInstanceOf(Function);
-    const terminalStop = call.stopWhen?.[1] as (input: unknown) => boolean;
-    expect(terminalStop({ steps: [{ toolResults: [{ toolName: 'finish_task_with_status', output: { success: false } }] }] })).toBe(false);
-    expect(terminalStop({ steps: [{ toolResults: [{ toolName: 'finish_task_with_status', output: { success: true } }] }] })).toBe(true);
+    expect(call.stopWhen).toHaveLength(1);
     expect(call.experimental_continueSteps).toBeUndefined();
     expect(call.maxSteps).toBeUndefined();
     expect(MAX_AGENT_STREAM_STEPS).toBe(1_000);

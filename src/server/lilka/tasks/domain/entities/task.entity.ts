@@ -185,6 +185,10 @@ export class TaskEntity {
   @Column({ nullable: true })
   userProfileId?: string | null;
 
+  /** User-initiated archive timestamp. Archived tasks leave the active agency board. */
+  @Column({ type: 'datetime', nullable: true })
+  archivedAt?: Date | null;
+
   @CreateDateColumn()
   createdAt!: Date;
 

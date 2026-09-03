@@ -182,10 +182,10 @@ describe('project workspace surface lifecycle', () => {
     });
     window.addEventListener(WORKSPACE_ROUTE_PERFORMANCE_EVENT, (event) => details.push((event as CustomEvent<WorkspaceRoutePerformanceDetail>).detail));
 
-    await act(async () => root.render(<NavigationProbe tab="broker" />));
-    await act(async () => root.render(<NavigationProbe tab="code" />));
+    await act(async () => root.render(<NavigationProbe tab="work" />));
+    await act(async () => root.render(<NavigationProbe tab="harness" />));
 
-    expect(details).toEqual([{ from: 'broker', to: 'code', durationMs: 16, withinBudget: true }]);
+    expect(details).toEqual([{ from: 'work', to: 'harness', durationMs: 16, withinBudget: true }]);
     expect(details[0].durationMs).toBeLessThanOrEqual(WORKSPACE_ROUTE_PAINT_BUDGET_MS);
   });
 });

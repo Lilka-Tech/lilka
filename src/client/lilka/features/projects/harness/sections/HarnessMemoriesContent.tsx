@@ -144,7 +144,7 @@ export function HarnessMemoriesContent() {
           density="inline"
           role="note"
           actions={[
-            { label: 'Iniciar conversa', variant: 'primary', onClick: () => navigate(projectWorkspacePath(projectId, 'broker')) },
+            { label: 'Iniciar conversa', variant: 'primary', onClick: () => navigate(projectWorkspacePath(projectId, 'work')) },
             { label: 'Ver Triggers', variant: 'secondary', onClick: () => navigate(projectHarnessPath(projectId, { section: 'harness-triggers' })) },
           ]}
         />

@@ -23,16 +23,18 @@ import {
   Wrench,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
 import { getWebsiteConfig } from './config';
+import { LegalPage } from './LegalPage';
 
-const legalVersion = '27 de agosto de 2026';
 const githubRepositoryUrl = 'https://github.com/Lilka-Tech/lilka';
 const documentationUrl = 'https://github.com/Lilka-Tech/lilka#readme';
 const cloudProContactUrl = 'mailto:contact@lilka.tech?subject=Lilka%20Cloud%20Pro';
 const teamsContactUrl = 'mailto:contact@lilka.tech?subject=Lilka%20for%20Teams';
 
 export function App() {
-  const path = (typeof window === 'undefined' ? '/' : window.location.pathname).replace(/\/$/, '') || '/';
+  const location = useLocation();
+  const path = location.pathname.replace(/\/$/, '') || '/';
   const { lilkaDownloadUrl, lilkaWindowsDownloadUrl } = getWebsiteConfig();
   const downloads = { mac: lilkaDownloadUrl, windows: lilkaWindowsDownloadUrl };
   if (path === '/privacy') return <LegalPage kind="privacy" />;
@@ -740,8 +742,8 @@ function Footer() {
             Documentation
           </a>
           <a href="/privacy">Privacy</a>
-          <a href="/retention">Retention</a>
-          <a href="/terms">Terms</a>
+          <a href="/retention">Data retention</a>
+          <a href="/terms">Terms of use</a>
         </div>
         <div className="footer-group footer-contact">
           <strong>Contact</strong>
@@ -755,247 +757,5 @@ function Footer() {
         <span className="footer-copyright">© 2026 Lilka</span>
       </div>
     </footer>
-  );
-}
-
-type LegalKind = 'privacy' | 'retention' | 'terms';
-const legalContent: Record<
-  LegalKind,
-  {
-    eyebrow: string;
-    title: string;
-    intro: string;
-    sections: Array<{ title: string; body: ReactNode }>;
-  }
-> = {
-  privacy: {
-    eyebrow: 'Política de privacidade',
-    title: 'Privacidade no Lilka',
-    intro: 'Esta política explica quais dados o Lilka trata, para quais finalidades e quais controles oferecemos.',
-    sections: [
-      {
-        title: '1. Escopo',
-        body: (
-          <p>
-            Aplica-se ao site, Lilka Desktop, serviços cloud, webhooks e marketplace. Integrações de terceiros também seguem as políticas dos respectivos
-            provedores.
-          </p>
-        ),
-      },
-      {
-        title: '2. Dados tratados',
-        body: (
-          <>
-            <p>
-              Podemos tratar dados de conta e organização, configurações de agentes, metadados de projetos, eventos de execução, logs técnicos, uso, cobrança e
-              suporte.
-            </p>
-            <p>
-              Prompts, entradas, artefatos e credenciais BYOK são tratados apenas conforme necessário para executar a funcionalidade solicitada. Segredos não
-              devem ser gravados em logs.
-            </p>
-          </>
-        ),
-      },
-      {
-        title: '3. Finalidades',
-        body: (
-          <p>
-            Usamos os dados para autenticar usuários, executar e proteger o serviço, medir quotas, processar pagamentos, diagnosticar falhas, prevenir abuso,
-            prestar suporte e cumprir obrigações legais.
-          </p>
-        ),
-      },
-      {
-        title: '4. Compartilhamento',
-        body: (
-          <p>
-            Dados podem ser enviados a provedores escolhidos pelo usuário e a fornecedores essenciais de infraestrutura, armazenamento, observabilidade e
-            pagamentos. Não vendemos dados pessoais.
-          </p>
-        ),
-      },
-      {
-        title: '5. Segurança',
-        body: (
-          <p>
-            Aplicamos segregação por tenant, acesso mínimo, criptografia de segredos, trilhas de auditoria e controles de rede. O usuário continua responsável
-            pelas permissões concedidas aos seus agentes e integrações.
-          </p>
-        ),
-      },
-      {
-        title: '6. Direitos e contato',
-        body: (
-          <p>
-            Você pode solicitar acesso, correção, exportação ou exclusão conforme a legislação aplicável. Envie a solicitação para{' '}
-            <a href="mailto:contato@lilka.tech">contato@lilka.tech</a>.
-          </p>
-        ),
-      },
-    ],
-  },
-  retention: {
-    eyebrow: 'Política de retenção',
-    title: 'Retenção e exclusão de dados',
-    intro: 'Mantemos dados pelo tempo necessário para operar o produto, cumprir contratos e atender obrigações legais.',
-    sections: [
-      {
-        title: '1. Dados locais',
-        body: (
-          <p>
-            Projetos e configurações armazenados apenas no Lilka Desktop permanecem no dispositivo e são controlados pelo usuário. A remoção do aplicativo não
-            garante a remoção automática das pastas de projeto.
-          </p>
-        ),
-      },
-      {
-        title: '2. Dados cloud',
-        body: (
-          <p>
-            Runs, eventos, logs e artefatos seguem o prazo configurado pelo plano e pelo tenant. Durante o beta, o prazo padrão pretendido é de até 30 dias para
-            logs e artefatos operacionais, salvo obrigação legal ou configuração diferente.
-          </p>
-        ),
-      },
-      {
-        title: '3. Conta, cobrança e auditoria',
-        body: (
-          <p>
-            Registros financeiros, antifraude, consentimento e auditoria podem permanecer por períodos maiores para cumprimento legal, defesa de direitos e
-            integridade contábil.
-          </p>
-        ),
-      },
-      {
-        title: '4. Exclusão e legal hold',
-        body: (
-          <p>
-            Solicitações de exclusão entram em fluxo verificável. Uma retenção legal pode suspender temporariamente a eliminação de registros específicos.
-            Backups expiram conforme seu ciclo próprio.
-          </p>
-        ),
-      },
-      {
-        title: '5. Exportação',
-        body: (
-          <p>
-            Antes de excluir um tenant, o responsável deve exportar os dados que deseja preservar. Solicitações podem ser enviadas para{' '}
-            <a href="mailto:contato@lilka.tech">contato@lilka.tech</a>.
-          </p>
-        ),
-      },
-    ],
-  },
-  terms: {
-    eyebrow: 'Termos de uso',
-    title: 'Termos do Lilka',
-    intro: 'Ao usar o Lilka, você concorda com estes termos. Durante o beta, recursos, limites e preços podem mudar antes do lançamento comercial.',
-    sections: [
-      {
-        title: '1. Conta e autorização',
-        body: (
-          <p>
-            Você deve fornecer informações corretas, proteger suas credenciais e usar somente projetos, dados, sistemas e integrações para os quais possui
-            autorização.
-          </p>
-        ),
-      },
-      {
-        title: '2. Agentes e resultados',
-        body: (
-          <p>
-            Agentes podem produzir resultados incorretos ou executar ações indesejadas. Você é responsável por revisar permissões, saídas e ações de impacto
-            antes de utilizá-las em produção.
-          </p>
-        ),
-      },
-      {
-        title: '3. Uso aceitável',
-        body: (
-          <p>
-            É proibido usar o Lilka para invasão, malware, fraude, violação de direitos, coleta indevida de dados, evasão de controles ou atividade ilegal.
-            Podemos suspender workloads que representem risco.
-          </p>
-        ),
-      },
-      {
-        title: '4. Cloud e BYOK',
-        body: (
-          <p>
-            O uso cloud depende do plano, quotas e disponibilidade. Chaves de provedores de IA pertencem ao usuário; custos desses provedores não estão
-            incluídos, salvo indicação expressa.
-          </p>
-        ),
-      },
-      {
-        title: '5. Marketplace',
-        body: (
-          <p>
-            Criadores devem possuir direitos sobre o que publicam. Licença do pacote, assinatura cloud e taxas de marketplace são independentes. Compras pagas e
-            payouts ainda não estão disponíveis nesta versão.
-          </p>
-        ),
-      },
-      {
-        title: '6. Licença do software',
-        body: (
-          <p>
-            O código-fonte do Lilka é disponibilizado sob a Elastic License 2.0. É permitido usar, copiar, modificar e redistribuir o software conforme essa
-            licença, mas não oferecer o Lilka ou uma versão modificada como serviço hospedado ou gerenciado que exponha a terceiros parte substancial de suas
-            funcionalidades. O nome e a marca Lilka não são licenciados com o código.
-          </p>
-        ),
-      },
-      {
-        title: '7. Disponibilidade',
-        body: (
-          <p>
-            O beta é fornecido para avaliação, sem garantia de disponibilidade contínua. Na extensão permitida por lei, a responsabilidade do Lilka fica
-            limitada aos valores pagos pelo serviço no período aplicável.
-          </p>
-        ),
-      },
-      {
-        title: '8. Alterações e contato',
-        body: (
-          <p>
-            Podemos atualizar estes termos com aviso e nova data de vigência. Dúvidas podem ser enviadas para{' '}
-            <a href="mailto:contato@lilka.tech">contato@lilka.tech</a>.
-          </p>
-        ),
-      },
-    ],
-  },
-};
-
-function LegalPage({ kind }: { kind: LegalKind }) {
-  const document = legalContent[kind];
-  return (
-    <div className="legal-shell">
-      <header className="legal-header">
-        <a className="brand" href="/">
-          <img className="brand-mark" src={officialLogo} alt="" />
-          <span>Lilka</span>
-        </a>
-        <a className="text-link" href="/">
-          Voltar ao site <ArrowRight size={16} />
-        </a>
-      </header>
-      <main className="legal-main">
-        <p className="eyebrow">{document.eyebrow}</p>
-        <h1>{document.title}</h1>
-        <p className="legal-intro">{document.intro}</p>
-        <p className="legal-date">Versão inicial · vigente a partir de {legalVersion}</p>
-        <aside>Este documento é uma versão pública inicial do beta e será revisado antes do lançamento comercial e da expansão regional.</aside>
-        {document.sections.map((section) => (
-          <section key={section.title}>
-            <h2>{section.title}</h2>
-            {section.body}
-          </section>
-        ))}
-      </main>
-      <Footer />
-    </div>
   );
 }

@@ -3,7 +3,7 @@ import { ToolSetBuilderService } from '@/server/lilka/messages/domain/services/t
 import { ToolSetBuilderAdapter } from '@/server/lilka/messages/outbound/adapters/tool-set-builder.adapter';
 import { BackgroundProcessRegistry } from '@/server/lilka/tools/domain/services/background-process-registry.service';
 import { DiscoveryToolSetBuilder } from '@/server/lilka/tools/outbound/adapters/discovery-tool-set.builder';
-import { AGENCY_RUNTIME_CAPABILITIES, SUBAGENCY_RUNTIME_CAPABILITY } from '@/server/lilka/tools/outbound/descriptors/runtime-capability.descriptors';
+import { AGENCY_RUNTIME_CAPABILITIES } from '@/server/lilka/tools/outbound/descriptors/runtime-capability.descriptors';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
@@ -468,21 +468,15 @@ describe('ToolSetBuilderAdapter', () => {
         },
       })) as Record<string, any>;
 
-      expect(['post_task_comment', 'list_task_comments', 'finish_task_with_status'].every((name) => Boolean(tools[name]))).toBe(true);
-      expect(tools.send_task).toBeUndefined();
+      expect(['post_task_comment', 'list_task_comments'].every((name) => Boolean(tools[name]))).toBe(true);
+      expect(tools.send_task).toBeDefined();
       expect(tools.complete_subagency).toBeUndefined();
-      for (const name of ['post_task_comment', 'list_task_comments', 'finish_task_with_status']) {
+      for (const name of ['post_task_comment', 'list_task_comments']) {
         const schema = JSON.stringify(tools[name].inputSchema);
         expect(schema).not.toContain('"oneOf"');
         expect(schema).not.toContain('"anyOf"');
         expect(schema).not.toContain('"$ref"');
       }
-      expect(await tools.finish_task_with_status.execute({ status: 'completed', summary: 'Validated on LM Studio.' })).toMatchObject({
-        success: true,
-        terminalOutcomeId: 'outcome-1',
-        duplicate: false,
-        outcome: { status: 'completed', summary: 'Validated on LM Studio.' },
-      });
     });
 
     it('builds every agency runtime tool from the shared descriptor schema', async () => {
@@ -496,7 +490,7 @@ describe('ToolSetBuilderAdapter', () => {
         ),
       );
 
-      for (const descriptor of [...AGENCY_RUNTIME_CAPABILITIES, SUBAGENCY_RUNTIME_CAPABILITY]) {
+      for (const descriptor of AGENCY_RUNTIME_CAPABILITIES) {
         const tools = toolsByMode.find((candidate) => candidate[descriptor.name]);
         expect(tools?.[descriptor.name]).toBeDefined();
         expect(tools?.[descriptor.name].inputSchema.jsonSchema).toEqual(descriptor.parametersSchema);
@@ -508,7 +502,6 @@ describe('ToolSetBuilderAdapter', () => {
         taskContext: { taskId: 'task-1', stepId: 'step-1', agencyId: 'agency-1', terminalStep: false },
       })) as Record<string, any>;
 
-      expect(tools.finish_task_with_status).toBeUndefined();
       expect(tools.send_task).toBeDefined();
     });
   });

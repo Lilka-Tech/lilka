@@ -64,7 +64,7 @@ async function fixture() {
     status: 'completed',
     kind: 'task',
   });
-  await dataSource.getRepository(TaskCommentEntity).save({ taskId: task.id, stepId: ids.duplicate, type: 'summary', authorType: 'system', body: 'kept' });
+  await dataSource.getRepository(TaskCommentEntity).save({ taskId: task.id, stepId: ids.duplicate, authorType: 'system', body: 'kept' });
   await dataSource.getRepository(TraceEventEntity).save({
     traceId: trace.id,
     sequence: 1,

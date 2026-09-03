@@ -12,6 +12,7 @@ export const WorkspaceNavPlacementSchema = z.enum(['left', 'top', 'bottom']);
 export const CodeActivityPlacementSchema = z.enum(['left', 'top', 'bottom']);
 export const CodeChatPlacementSchema = z.enum(['right', 'left', 'bottom']);
 export const CodePanelPlacementSchema = z.enum(['bottom', 'right']);
+export const CodeExplorerViewModeSchema = z.enum(['tree', 'grid']);
 
 export const AppearanceBackgroundKindSchema = z.enum(['none', 'static', 'ambient', 'reactive']);
 export const AppearanceBackgroundRendererSchema = z.enum(['css', 'canvas2d']);
@@ -455,6 +456,7 @@ export const AppearanceWorkspacePreferencesSchema = z.object({
   codeHideConfiguredFiles: z.boolean().default(true),
   codeShowGitIgnoredFiles: z.boolean().default(false),
   codeHiddenFilePatterns: z.array(z.string()).default(['node_modules', '.git', '.DS_Store', 'dist', 'build', '.cache', '.next', '.nuxt']),
+  codeExplorerViewMode: CodeExplorerViewModeSchema.default('tree'),
 });
 
 export const AppearanceSettingsSchema = z.object({

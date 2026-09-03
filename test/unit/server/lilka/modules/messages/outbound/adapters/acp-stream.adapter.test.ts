@@ -126,6 +126,9 @@ function orchestration(overrides: Record<string, unknown> = {}) {
   return {
     canExitSubagency: false,
     terminalStep: false,
+    completionMode: 'handoff',
+    allowedNextStepIds: ['review-step'],
+    stepCatalog: [{ id: 'review-step', name: 'Review' }],
     postTaskComment: async () => ({ success: true }),
     listTaskComments: async () => ({ comments: [], nextCursor: null }),
     ...overrides,
@@ -334,7 +337,12 @@ describe('AcpStreamAdapter', () => {
     expect(text.indexOf('Be extremely concise.')).toBeLessThan(text.indexOf('## Deploy'));
     expect(text.indexOf('## Deploy')).toBeLessThan(text.indexOf('<messages>'));
     expect(contextSnapshot?.modelInput.systemPrompt).toBe('Be extremely concise.');
-    expect(contextSnapshot?.modelInput.instructionContexts.map((context: { source: string }) => context.source)).toEqual(['skill:skill-1', 'memory:project']);
+    expect(contextSnapshot?.modelInput.messages.at(-1)).toEqual({ role: 'user', content: 'go' });
+    expect(contextSnapshot?.modelInput.instructionContexts.map((context: { source: string }) => context.source)).toEqual([
+      'skill:skill-1',
+      'memory:project',
+      'knowledge',
+    ]);
     expect(contextSnapshot?.modelInput.instructionContexts[0].content).toContain(
       '## Deploy\n\nDeploy the app\n\n### SKILL.md\n---\nname: deploy\n---\n\nStep 1.\nStep 2.',
     );
@@ -349,7 +357,7 @@ describe('AcpStreamAdapter', () => {
     expect(serializedInstructionContexts).not.toContain('project-1');
     expect(serializedInstructionContexts).not.toContain('profile-1');
     expect(serializedInstructionContexts).not.toContain('version=7');
-    expect(contextSnapshot?.modelInput.messages).toEqual([{ role: 'user', content: 'The deployment uses blue-green releases.\n\ngo' }]);
+    expect(contextSnapshot?.modelInput.messages).toEqual([{ role: 'user', content: 'go' }]);
     expect(contextSnapshot?.modelInput.prompt).toBeUndefined();
     expect(contextSnapshot?.requestMetadata.skills).toMatchObject([{ id: 'skill-1', name: 'Deploy' }]);
     expect(contextSnapshot?.requestMetadata.skills[0].files).toEqual([{ path: 'SKILL.md' }, { path: 'references/rollback.md' }]);
@@ -427,7 +435,7 @@ describe('AcpStreamAdapter', () => {
     const orchestrationMcp = sessionNewRequest.params.mcpServers.find((server: { name?: string }) => server.name === 'lilka-orchestration');
     expect(orchestrationMcp).toMatchObject({ type: 'stdio', name: 'lilka-orchestration' });
     expect(orchestrationMcp.env.map((entry: { name: string }) => entry.name)).toEqual(
-      expect.arrayContaining(['LILKA_ORCHESTRATION_URL', 'LILKA_ORCHESTRATION_TOKEN', 'LILKA_ORCHESTRATION_CAN_EXIT_SUBAGENCY']),
+      expect.arrayContaining(['LILKA_ORCHESTRATION_URL', 'LILKA_ORCHESTRATION_TOKEN']),
     );
     const promptRequest = received.find((message) => message.method === 'session/prompt');
     expect(promptRequest.params.prompt[0].text).toContain('Agency orchestration');
@@ -471,7 +479,7 @@ describe('AcpStreamAdapter', () => {
       type: 'tool-result',
       toolCallId: expect.any(String),
       toolName: 'send_task',
-      output: { success: true },
+      output: expect.objectContaining({ success: true, targetStepId: 'review-step' }),
     });
     expect(received.some((message) => message.method === 'session/close')).toBe(true);
   });

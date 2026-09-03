@@ -202,8 +202,8 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
       ]);
       if (!activeConversationId) setIsDraftOpen(true);
     };
-    window.addEventListener('lilka:broker:add-review-to-chat', handleReviewComment);
-    return () => window.removeEventListener('lilka:broker:add-review-to-chat', handleReviewComment);
+    window.addEventListener('lilka:work:add-review-to-chat', handleReviewComment);
+    return () => window.removeEventListener('lilka:work:add-review-to-chat', handleReviewComment);
   }, [activeConversationId, getDraft, isDraftOpen, setDraft, setIsDraftOpen]);
   const isWorkspaceSurfaceActive = useWorkspaceSurfaceActive();
   const wasWorkspaceSurfaceActive = useRef(false);
@@ -217,7 +217,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
   }, [handleStartDraft, isWorkspaceSurfaceActive, openInLocalDraft, searchParams]);
   useEffect(() => {
     if (!isWorkspaceSurfaceActive) return;
-    publishActiveWork('broker', projectScope && !isDraftOpen && activeConversationId ? { conversationId: activeConversationId } : null);
+    publishActiveWork('work', projectScope && !isDraftOpen && activeConversationId ? { conversationId: activeConversationId } : null);
   }, [activeConversationId, isDraftOpen, isWorkspaceSurfaceActive, projectScope, publishActiveWork]);
   const { conversations: globalConversations, create, update, remove, isFetching: isFetchingGlobal } = useConversations({ surface: 'chat' });
   const { conversations: projectScopedConversations, isFetching: isFetchingProject } = useProjectConversations(projectScope?.projectId);
@@ -1419,6 +1419,7 @@ function ActiveChatPaneWithChanges({
           agents={agents}
           selectedAgentId={selectedAgentId}
           onAgentChange={(agentId) => void handleComposerAgentChange(agentId)}
+          hideAgentPicker={messages.length > 0}
           acpProvider={acpProvider}
           acpAgentId={warmAgentId}
           acpDiscovery={acpWarm.discovery ? { ...acpWarm.discovery, availableCommands: availableAcpCommands.length ? availableAcpCommands : acpWarm.discovery.availableCommands } : null}

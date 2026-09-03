@@ -2,7 +2,7 @@ import type { AgencyOutcomeLabel } from '@/server/shared/constants/agency-final-
 import type { SharedAgencyStep } from '@/server/shared/types/agency.type';
 import type { MessageContract } from '../contracts/message.contract';
 import type { TaskEntity } from '../entities/task.entity';
-import type { AgencyInvocationScope, StepExecutionRecord, TaskStepMessageInput, TaskTerminalOutcome, TaskUpdatePayload } from '../types/task.types';
+import type { AgencyInvocationScope, StepExecutionRecord, TaskTerminalOutcome, TaskUpdatePayload } from '../types/task.types';
 
 export type ExecutableAgencyStep = SharedAgencyStep & {
   order?: number | null;
@@ -62,5 +62,5 @@ export type ExecutionRuntime = {
   messageService: MessageContract;
   onAgentStepStart?: (step: ExecutableAgencyStep, attemptId: string) => Promise<void>;
   onAgentStepEnd?: (step: ExecutableAgencyStep, attemptId: string) => Promise<void>;
-  commitTerminalOutcome?: TaskStepMessageInput['commitTerminalOutcome'];
+  commitTerminalOutcome?: (outcome: TaskTerminalOutcome) => Promise<unknown>;
 };

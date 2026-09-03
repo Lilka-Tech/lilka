@@ -132,16 +132,6 @@ export class AiStreamMapper {
       stopWhen: [
         stepCountIs(MAX_AGENT_STREAM_STEPS),
         ...(contextStop ? [contextStop] : []),
-        ({ steps }) => {
-          const last = steps.at(-1) as { toolResults?: Array<{ toolName?: string; output?: unknown; result?: unknown }> } | undefined;
-          return (
-            last?.toolResults?.some((result) => {
-              if (result.toolName !== 'finish_task_with_status') return false;
-              const output = (result.output ?? result.result) as { success?: unknown } | null;
-              return output?.success === true;
-            }) ?? false
-          );
-        },
       ],
       ...(preparedInput.toolChoice ? { toolChoice: preparedInput.toolChoice } : {}),
       ...(preparedInput.activeTools?.length ? { activeTools: preparedInput.activeTools } : {}),
@@ -266,8 +256,6 @@ export class AiStreamMapper {
       let shouldCompact = false;
       const accumulatedSteps: StoredStreamPart[] = [];
       let terminalChunk: TextStreamPart<ToolSet> | undefined;
-      const terminalToolCallIds = new Set<string>();
-      let terminalOutcomeAccepted = false;
 
       for await (const chunk of result.fullStream) {
         if (chunk.type === 'finish') terminalChunk = chunk;
@@ -276,14 +264,9 @@ export class AiStreamMapper {
         if (chunk.type === 'tool-call' || chunk.type === 'tool-result' || chunk.type === 'tool-error') {
           accumulatedSteps.push(this.toStoredStreamPart(chunk));
         }
-        if (chunk.type === 'tool-call' && chunk.toolName === 'finish_task_with_status') terminalToolCallIds.add(chunk.toolCallId);
-        if (chunk.type === 'tool-result' && terminalToolCallIds.has(chunk.toolCallId)) {
-          const output = chunk.output as { success?: unknown } | null;
-          terminalOutcomeAccepted = output?.success === true;
-        }
         if (chunk.type === 'finish-step') {
           const inputTokens = chunk.usage?.inputTokens ?? this.estimateInputTokens({ ...buildInput, messages: currentMessages });
-          if (!terminalOutcomeAccepted && inputTokens >= compactionThreshold && accumulatedSteps.length > 0) {
+          if (inputTokens >= compactionThreshold && accumulatedSteps.length > 0) {
             shouldCompact = true;
           }
         }

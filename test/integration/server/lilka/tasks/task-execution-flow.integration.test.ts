@@ -56,20 +56,16 @@ class ScenarioAiContract extends AiContract {
         { type: 'tool-call', toolCallId, toolName: 'send_task', input: { instruction: output, targetStepId: route } },
         { type: 'tool-result', toolCallId, toolName: 'send_task', output: { success: true } },
       );
-    } else if (data.taskContext?.canExitSubagency) {
+    } else if (data.taskContext?.canExitSubagency && data.taskContext.finalStepId) {
       const toolCallId = `subagency:${agentName}:${count}`;
       controlParts.push(
-        { type: 'tool-call', toolCallId, toolName: 'complete_subagency', input: { output } },
-        { type: 'tool-result', toolCallId, toolName: 'complete_subagency', output: { success: true } },
-      );
-    } else if (
-      (agentName !== 'Validator' || count > 1) &&
-      (data.taskContext?.terminalStep || data.streamControls?.activeTools?.includes('finish_task_with_status'))
-    ) {
-      const toolCallId = `finish:${agentName}:${count}`;
-      controlParts.push(
-        { type: 'tool-call', toolCallId, toolName: 'finish_task_with_status', input: { status: 'completed', summary: output } },
-        { type: 'tool-result', toolCallId, toolName: 'finish_task_with_status', output: { success: true } },
+        {
+          type: 'tool-call',
+          toolCallId,
+          toolName: 'send_task',
+          input: { instruction: output, targetStepId: data.taskContext.finalStepId, label: 'concluído' },
+        },
+        { type: 'tool-result', toolCallId, toolName: 'send_task', output: { success: true } },
       );
     }
     for (const part of controlParts) yield part;

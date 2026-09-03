@@ -21,4 +21,8 @@ describe('isTaskArchived', () => {
     expect(isTaskArchived(task('running', eightDaysAgo), now)).toBe(false);
     expect(isTaskArchived(task('pending', eightDaysAgo), now)).toBe(false);
   });
+
+  it('archives tasks with a manual archivedAt timestamp', () => {
+    expect(isTaskArchived({ ...task('running', sixDaysAgo), archivedAt: sixDaysAgo }, now)).toBe(true);
+  });
 });

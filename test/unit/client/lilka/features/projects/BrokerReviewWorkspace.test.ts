@@ -12,7 +12,7 @@ describe('BrokerReviewWorkspace', () => {
   });
 
   it('keeps visited worktree providers mounted and keys editor state per review session', () => {
-    const projectPage = readFileSync('src/client/lilka/features/projects/views/ProjectCodePage.tsx', 'utf8');
+    const projectPage = readFileSync('src/client/lilka/features/projects/views/WorkspaceChangesView.tsx', 'utf8');
     const workspace = readFileSync('src/client/lilka/features/projects/views/BrokerReviewWorkspace.tsx', 'utf8');
     expect(projectPage).toContain('<BrokerReviewWorkspace');
     expect(projectPage).toContain('key={session.key}');

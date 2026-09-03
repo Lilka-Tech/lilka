@@ -25,6 +25,7 @@ const TASK_ARCHIVE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
 const TERMINAL_TASK_STATUSES = new Set<TaskLike['status']>(['completed', 'failed', 'cancelled']);
 
 export function isTaskArchived(task: TaskLike, now = Date.now()): boolean {
+  if (task.archivedAt) return true;
   if (!TERMINAL_TASK_STATUSES.has(task.status)) return false;
   const terminalAt = new Date(task.updatedAt ?? task.createdAt).getTime();
   return Number.isFinite(terminalAt) && now - terminalAt >= TASK_ARCHIVE_AFTER_MS;
@@ -114,7 +115,7 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
   const currentVersion = versions.find((v) => v.isCurrent) ?? versions[0] ?? null;
   const currentVersionLabel = currentVersion?.versionLabel ?? 'draft';
 
-  const columns = useMemo(() => buildColumns(tasks, steps, agentMap, agencyName), [agencyName, agentMap, steps, tasks]);
+  const columns = useMemo(() => buildColumns(tasks, steps, agentMap, agencyName, agencyId), [agencyId, agencyName, agentMap, steps, tasks]);
 
   const { running, done, errored } = useMemo(() => computeMetrics(tasks), [tasks]);
 

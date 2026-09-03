@@ -114,6 +114,17 @@ export function sortCodeExplorerNodes(nodes: FileNode[]): FileNode[] {
     .map((node) => (node.children ? { ...node, children: sortCodeExplorerNodes(node.children) } : node));
 }
 
+export function findFileNodeByPath(nodes: FileNode[], path: string): FileNode | null {
+  for (const node of nodes) {
+    if (node.path === path) return node;
+    if (node.children) {
+      const match = findFileNodeByPath(node.children, path);
+      if (match) return match;
+    }
+  }
+  return null;
+}
+
 /**
  * Returns the parent directory of an absolute filesystem path (POSIX-style). Unlike the
  * gitignore-oriented helpers above, this intentionally keeps a leading slash so it can be

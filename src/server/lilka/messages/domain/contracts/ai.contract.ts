@@ -16,6 +16,7 @@ export abstract class AiContract {
     agencyContext?: string;
     memoryContext?: MemoryContextBundle;
     knowledgeContext?: string;
+    taskMissionContext?: string;
     conversationContext?: string;
     projectId?: string;
     taskId?: string;
@@ -43,15 +44,6 @@ export abstract class AiContract {
           validation?: { status: string; feedback?: string } | null;
         }>
       >;
-      commitTerminalOutcome?: (input: {
-        status: 'completed' | 'failed' | 'cancelled';
-        summary: string;
-        validation?: string | null;
-        revisionId?: string | null;
-        failureCode?: string | null;
-        failureMessage?: string | null;
-        evidence?: Array<{ kind: string; ref: string; label?: string }>;
-      }) => Promise<{ terminalOutcomeId: string; duplicate: boolean; outcome: unknown }>;
     };
     conversationId?: string;
     agentId?: string;

@@ -1,12 +1,16 @@
 import type { StatusKind } from '@/client/lilka/components/molecules/StatusChip';
 import { buildSpawnedTaskGroups } from '@/client/lilka/features/task-workflow/utils/spawnedTaskGroups';
 import { trpc } from '@/client/lilka/service';
+import { buildStepsById, getFlowVisibleSteps, isFlowCollapsedParallelChild } from './agency-flow-visibility';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import type { RunColumnData, StepExecutionCardData } from './RunColumn';
 
 /** Default task limit used by agency kanban queries and cache updates. Keep in sync across all setData/useQuery calls. */
 export const AGENCY_KANBAN_TASK_LIMIT = 50;
+
+/** Maximum tasks rendered per workflow step on the agency board. */
+export const AGENCY_KANBAN_STEP_TASK_LIMIT = 3;
 
 export type TaskStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
 export type StepExecutionStatus = 'running' | 'completed' | 'failed' | 'skipped';
@@ -77,6 +81,7 @@ export interface TaskLike {
   spawnedByTaskId?: string | null;
   createdAt: string | Date;
   updatedAt?: string | Date;
+  archivedAt?: string | Date | null;
 }
 
 export function mapTaskStatus(status: TaskStatus): StatusKind {
@@ -286,7 +291,7 @@ function failedRecordAgentName(raw: string): string | null {
 export function resolveAgencyFlowActiveIdx(task: TaskLike | null, steps: StepResponse[]): number {
   if (!task || steps.length === 0) return -1;
 
-  const executableSteps = steps.filter((step) => step.stepKind !== 'final' && step.name !== 'Finalizado');
+  const executableSteps = getFlowVisibleSteps(steps).filter((step) => step.stepKind !== 'final' && step.name !== 'Finalizado');
   if (executableSteps.length === 0) return -1;
   if (task.status === 'completed') return executableSteps.length;
 
@@ -363,9 +368,75 @@ export function isTaskLiveStatus(status: TaskStatus | string | null | undefined)
   return status === 'running' || status === 'pending';
 }
 
-export function pickTaskColumnStepId(task: TaskLike, steps: StepResponse[]): string | null {
+function buildParallelChildToParentMap(steps: StepResponse[]): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const step of steps) {
+    for (const child of step.parallelChildren ?? []) {
+      map.set(child.id, step.id);
+    }
+  }
+  return map;
+}
+
+function resolveKanbanColumnStepId(
+  stepId: string,
+  stepIds: Set<string>,
+  parallelChildToParent: Map<string, string>,
+  stepsById: Map<string, StepResponse>,
+  parentStepId?: string | null,
+): string | null {
+  if (isFlowCollapsedParallelChild(stepId, stepsById)) {
+    const parentId = parallelChildToParent.get(stepId) ?? parentStepId ?? stepsById.get(stepId)?.parentId ?? null;
+    if (parentId && stepIds.has(parentId)) return parentId;
+  }
+  if (stepIds.has(stepId)) return stepId;
+  if (parentStepId && stepIds.has(parentStepId)) return parentStepId;
+  const parallelParentId = parallelChildToParent.get(stepId);
+  if (parallelParentId && stepIds.has(parallelParentId)) return parallelParentId;
+  return null;
+}
+
+function resolveOrVisibleStepId(
+  stepId: string,
+  stepsById: Map<string, StepResponse>,
+  resolveColumnStepId: (stepId: string, parentStepId?: string | null) => string | null,
+  parentStepId?: string | null,
+): string | null {
+  const resolved = resolveColumnStepId(stepId, parentStepId);
+  if (resolved) return resolved;
+  if (isFlowCollapsedParallelChild(stepId, stepsById)) return null;
+  return stepId;
+}
+
+function hasActiveParallelChildExecution(task: TaskLike, parentStepId: string): boolean {
+  return (task.stepExecutions ?? []).some(
+    (record) =>
+      record.parentStepId === parentStepId && (record.status === 'running' || record.status === 'failed'),
+  );
+}
+
+export function pickTaskColumnStepId(task: TaskLike, steps: StepResponse[], viewAgencyId?: string): string | null {
   if (steps.length === 0) return null;
   const stepIds = new Set(steps.map((step) => step.id));
+  const stepsById = buildStepsById(steps);
+  const parallelChildToParent = buildParallelChildToParentMap(steps);
+  const resolveColumnStepId = (stepId: string, parentStepId?: string | null) =>
+    resolveKanbanColumnStepId(stepId, stepIds, parallelChildToParent, stepsById, parentStepId);
+  const placementForStep = (stepId: string, parentStepId?: string | null) =>
+    resolveOrVisibleStepId(stepId, stepsById, resolveColumnStepId, parentStepId);
+  const visibleSteps = getFlowVisibleSteps(steps);
+  const scopedAgencyId = viewAgencyId ?? task.agencyId ?? undefined;
+  const records = executionRecordsForView(task, scopedAgencyId);
+
+  if (scopedAgencyId && scopedAgencyId === task.agencyId) {
+    const activeDelegated = [...records]
+      .reverse()
+      .find((record) => record.status === 'running' && (record.invocationPath?.length ?? 0) > 0);
+    if (activeDelegated?.invocationPath?.length) {
+      const wrapperStepId = activeDelegated.invocationPath.at(-1)?.wrapperStepId;
+      if (wrapperStepId && stepIds.has(wrapperStepId)) return wrapperStepId;
+    }
+  }
 
   // Terminal tasks go to their respective terminal columns
   if (task.status === 'completed') {
@@ -381,37 +452,86 @@ export function pickTaskColumnStepId(task: TaskLike, steps: StepResponse[]): str
     if (failStep && stepIds.has(failStep.id)) return failStep.id;
   }
 
-  if (task.stepId && stepIds.has(task.stepId)) return task.stepId;
-  if (task.startStepId && stepIds.has(task.startStepId) && !task.stepExecutions?.length) return task.startStepId;
-  if (task.targetStepId && stepIds.has(task.targetStepId) && !task.stepExecutions?.length) return task.targetStepId;
-
-  const records = task.stepExecutions ?? [];
-  const lastFailed = [...records].reverse().find((record) => record.status === 'failed' && stepIds.has(record.stepId));
-  if (lastFailed) return lastFailed.stepId;
-
-  const lastRunning = [...records].reverse().find((record) => record.status === 'running' && stepIds.has(record.stepId));
-  if (lastRunning) return lastRunning.stepId;
-
-  if (isTaskLiveStatus(task.status)) {
-    for (const step of steps) {
-      const record = latestRecordForStep(task, step.id);
-      if (!record) return step.id;
-      if (record.status === 'running' || record.status === 'failed') return step.id;
+  if (records.length === 0) {
+    if (task.stepId) {
+      const resolved = resolveColumnStepId(task.stepId);
+      if (resolved) return resolved;
+    }
+    if (task.startStepId) {
+      const resolved = resolveColumnStepId(task.startStepId);
+      if (resolved) return resolved;
+    }
+    if (task.targetStepId) {
+      const resolved = resolveColumnStepId(task.targetStepId);
+      if (resolved) return resolved;
     }
   }
 
+  const lastFailed = [...records].reverse().find((record) => record.status === 'failed');
+  if (lastFailed) {
+    const columnId = resolveColumnStepId(lastFailed.stepId, lastFailed.parentStepId);
+    if (columnId) return columnId;
+  }
+
+  const lastRunning = [...records].reverse().find((record) => record.status === 'running');
+  if (lastRunning) {
+    const columnId = resolveColumnStepId(lastRunning.stepId, lastRunning.parentStepId);
+    if (columnId) return columnId;
+  }
+
+  if (isTaskLiveStatus(task.status)) {
+    for (const step of visibleSteps) {
+      const record = latestRecordForStep(task, step.id);
+      if (record?.status === 'running' || record?.status === 'failed') {
+        const placement = placementForStep(step.id, record.parentStepId);
+        if (placement) return placement;
+      }
+      if ((step.parallelChildren?.length ?? 0) > 0 && hasActiveParallelChildExecution(task, step.id)) return step.id;
+    }
+
+    const nextPending = visibleSteps.find((step) => {
+      const record = latestRecordForStep(task, step.id);
+      return !record || (record.status !== 'completed' && record.status !== 'skipped');
+    });
+    if (nextPending && !latestRecordForStep(task, nextPending.id)) {
+      const placement = placementForStep(nextPending.id);
+      if (placement) return placement;
+    }
+  }
+
+  // Persisted stepId is the authoritative cursor for live tasks once execution has
+  // started. Prefer it over completed wrapper/sub-agency records that would
+  // otherwise pin the card on an earlier column via the reverse scan below.
+  if (isTaskLiveStatus(task.status) && task.stepId) {
+    const resolved = resolveColumnStepId(task.stepId);
+    if (resolved) return resolved;
+  }
+
   for (let index = records.length - 1; index >= 0; index -= 1) {
-    if (stepIds.has(records[index].stepId)) return records[index].stepId;
+    const columnId = resolveColumnStepId(records[index].stepId, records[index].parentStepId);
+    if (columnId) return columnId;
   }
 
   const completed = new Set(task.completedStepIds ?? []);
-  for (let index = steps.length - 1; index >= 0; index -= 1) {
-    if (completed.has(steps[index].id)) return steps[index].id;
+  for (let index = visibleSteps.length - 1; index >= 0; index -= 1) {
+    if (completed.has(visibleSteps[index].id)) {
+      const placement = placementForStep(visibleSteps[index].id);
+      if (placement) return placement;
+    }
   }
 
   if (task.status === 'completed' && records.length === 0) return null;
-  if (task.status === 'completed') return steps.at(-1)?.id ?? null;
-  return steps[0].id;
+  if (task.status === 'completed') return visibleSteps.at(-1)?.id ?? null;
+  return visibleSteps[0]?.id ?? null;
+}
+
+function executionRecordsForView(task: TaskLike, viewAgencyId?: string): StepExecutionRecord[] {
+  const records = task.stepExecutions ?? [];
+  const agencyView = viewAgencyId ?? task.agencyId ?? null;
+  if (!agencyView || !task.agencyId || agencyView === task.agencyId) return records;
+  return records.filter(
+    (record) => record.agencyId === agencyView || record.invocationPath?.some((scope) => scope.agencyId === agencyView),
+  );
 }
 
 export function upsertTaskCache(utils: ReturnType<typeof trpc.useUtils>, agencyId: string, task: TaskLike): void {
@@ -429,9 +549,10 @@ function buildGroupedExecutionCard(
   steps: StepResponse[],
   spawnedMembers: TaskLike[],
   agentMap: Map<string, AgentResponse>,
+  viewAgencyId?: string,
 ): StepExecutionCardData {
   const groupMembers = spawnedMembers.map((member) => {
-    const memberStepId = pickTaskColumnStepId(member, steps);
+    const memberStepId = pickTaskColumnStepId(member, steps, viewAgencyId);
     const memberStep = steps.find((item) => item.id === memberStepId) ?? step;
     const memberAgent = memberStep.agentId ? agentMap.get(memberStep.agentId) : undefined;
     const memberCard = buildCardForStep(member, memberStep, memberAgent, agencyName, steps);
@@ -452,7 +573,13 @@ function buildGroupedExecutionCard(
   };
 }
 
-export function buildColumns(tasks: TaskLike[], steps: StepResponse[], agentMap: Map<string, AgentResponse>, agencyName: string): RunColumnData[] {
+export function buildColumns(
+  tasks: TaskLike[],
+  steps: StepResponse[],
+  agentMap: Map<string, AgentResponse>,
+  agencyName: string,
+  viewAgencyId?: string,
+): RunColumnData[] {
   // Cancelled runs are terminal outcomes and belong in the system-managed
   // failure step alongside failed runs. Hiding them makes the operational
   // graph lose the task's final position.
@@ -465,10 +592,10 @@ export function buildColumns(tasks: TaskLike[], steps: StepResponse[], agentMap:
   const taskStepMap = new Map<string, string | null>();
   for (const task of sortedTasks) {
     if (groupedChildTaskIds.has(task.id)) continue;
-    taskStepMap.set(task.id, pickTaskColumnStepId(task, steps));
+    taskStepMap.set(task.id, pickTaskColumnStepId(task, steps, viewAgencyId));
   }
 
-  const workflowColumns = steps.map((step) => {
+  const workflowColumns = getFlowVisibleSteps(steps).map((step) => {
     const agent = step.agentId ? agentMap.get(step.agentId) : undefined;
     return {
       stepId: step.id,
@@ -482,7 +609,7 @@ export function buildColumns(tasks: TaskLike[], steps: StepResponse[], agentMap:
           const spawnedMembers = spawnedGroups.get(task.id) ?? [];
           const card = buildCardForStep(task, step, agent, agencyName, steps);
           if (spawnedMembers.length === 0) return card;
-          return buildGroupedExecutionCard(card, task, step, agencyName, steps, spawnedMembers, agentMap);
+          return buildGroupedExecutionCard(card, task, step, agencyName, steps, spawnedMembers, agentMap, viewAgencyId);
         }),
     };
   });

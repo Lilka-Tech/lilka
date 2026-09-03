@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 import { appendLiveProgressLine } from '@/client/lilka/features/console/views/AgenciesView/LiveProgress';
 import {
+  applyAgencyExecutionEventToTask,
   buildLiveTaskProgressLinesFromTimeline,
+  mergeAgencyKanbanTasksWithExecutionEvent,
   type LiveTaskProgressState,
   mergeProgressLines,
   reduceLiveTaskProgressEvent,
@@ -131,5 +133,108 @@ describe('useLiveTaskProgress orchestration helpers', () => {
 
     expect(new TextEncoder().encode(merged[0].text ?? '').byteLength).toBeLessThanOrEqual(256 * 1024);
     expect(merged[0].text?.endsWith('tail')).toBe(true);
+  });
+});
+
+describe('applyAgencyExecutionEventToTask', () => {
+  it('advances stepId and records the running step on step-start', () => {
+    const task = { id: 'task-1', status: 'running', stepId: 'step-1', stepExecutions: [] };
+    const next = applyAgencyExecutionEventToTask(task, {
+      type: 'step-start',
+      taskId: 'task-1',
+      stepId: 'step-2',
+      stepName: 'Review',
+      attempt: 1,
+      createdAt: '2026-01-01T00:00:02.000Z',
+    });
+
+    expect(next.stepId).toBe('step-2');
+    expect(next.stepExecutions).toEqual([
+      { stepId: 'step-2', stepName: 'Review', agentName: null, status: 'running', attempt: 1, startedAt: '2026-01-01T00:00:02.000Z' },
+    ]);
+  });
+
+  it('leaves stepId untouched on step-done', () => {
+    const task = {
+      id: 'task-1',
+      status: 'running',
+      stepId: 'step-2',
+      stepExecutions: [{ stepId: 'step-2', stepName: 'Review', status: 'running', attempt: 1 }],
+    };
+    const next = applyAgencyExecutionEventToTask(task, {
+      type: 'step-done',
+      taskId: 'task-1',
+      stepId: 'step-2',
+      attempt: 1,
+      createdAt: '2026-01-01T00:00:03.000Z',
+    });
+
+    expect(next.stepId).toBe('step-2');
+    expect((next.stepExecutions as Array<{ status: string }>)[0].status).toBe('completed');
+  });
+
+  it('replaces the task wholesale on task-updated, discarding any prior optimistic stepId', () => {
+    const task = { id: 'task-1', status: 'running', stepId: 'step-1', stepExecutions: [] };
+    const fresh = { id: 'task-1', status: 'running', stepId: 'step-3', stepExecutions: [{ stepId: 'step-3', status: 'running' }] };
+    const next = applyAgencyExecutionEventToTask(task, { type: 'task-updated', taskId: 'task-1', task: fresh });
+
+    expect(next).toBe(fresh);
+  });
+});
+
+describe('mergeAgencyKanbanTasksWithExecutionEvent', () => {
+  it('bootstraps a task from step-start when it is missing from the kanban cache', () => {
+    const next = mergeAgencyKanbanTasksWithExecutionEvent([], 'task-1', {
+      type: 'step-start',
+      taskId: 'task-1',
+      stepId: 'step-1',
+      stepName: 'Draft',
+      attempt: 1,
+      createdAt: '2026-01-01T00:00:01.000Z',
+    });
+
+    expect(next).toHaveLength(1);
+    expect(next[0].id).toBe('task-1');
+    expect(next[0].stepId).toBe('step-1');
+    expect(next[0].status).toBe('running');
+    expect(next[0].stepExecutions).toEqual([
+      { stepId: 'step-1', stepName: 'Draft', agentName: null, status: 'running', attempt: 1, startedAt: '2026-01-01T00:00:01.000Z' },
+    ]);
+  });
+
+  it('inserts task-updated payloads when the task is not cached yet', () => {
+    const fresh = { id: 'task-1', status: 'running', stepId: 'step-1', stepExecutions: [], createdAt: '2026-01-01T00:00:00.000Z' };
+    const next = mergeAgencyKanbanTasksWithExecutionEvent([], 'task-1', {
+      type: 'task-updated',
+      taskId: 'task-1',
+      task: fresh,
+    });
+
+    expect(next).toEqual([fresh]);
+  });
+
+  it('keeps the list unchanged for non-bootstrap events when the task is missing', () => {
+    const next = mergeAgencyKanbanTasksWithExecutionEvent([], 'task-1', {
+      type: 'text-delta',
+      taskId: 'task-1',
+      text: 'hello',
+    });
+
+    expect(next).toEqual([]);
+  });
+
+  it('updates an existing cached task in place', () => {
+    const current = [{ id: 'task-1', status: 'running', stepId: 'step-1', stepExecutions: [], createdAt: '2026-01-01T00:00:00.000Z' }];
+    const next = mergeAgencyKanbanTasksWithExecutionEvent(current, 'task-1', {
+      type: 'step-start',
+      taskId: 'task-1',
+      stepId: 'step-2',
+      stepName: 'Review',
+      attempt: 1,
+      createdAt: '2026-01-01T00:00:02.000Z',
+    });
+
+    expect(next).toHaveLength(1);
+    expect(next[0].stepId).toBe('step-2');
   });
 });

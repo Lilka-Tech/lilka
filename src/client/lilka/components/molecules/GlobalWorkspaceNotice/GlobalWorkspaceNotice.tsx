@@ -50,7 +50,7 @@ export function GlobalWorkspaceNotice({ surface }: GlobalWorkspaceNoticeProps) {
             onChange={(event) => {
               const projectId = event.target.value;
               if (!projectId) return;
-              navigate(projectWorkspacePath(projectId, surface === 'chat' ? 'broker' : 'code'));
+              navigate(projectWorkspacePath(projectId, 'work'));
               event.target.value = '';
             }}
           >

@@ -170,6 +170,8 @@ export interface ChatComposerProps {
   agents?: AgentPickerItem[];
   selectedAgentId?: string | null;
   onAgentChange?: (agentId: string) => void;
+  /** When true, the agent picker stays hidden (e.g. conversation already has messages). */
+  hideAgentPicker?: boolean;
   value?: string;
   onValueChange?: (value: string) => void;
   attachments?: ChatComposerAttachment[];
@@ -212,6 +214,7 @@ export function ChatComposer({
   agents = [],
   selectedAgentId = null,
   onAgentChange,
+  hideAgentPicker = false,
   value,
   onValueChange,
   attachments: controlledAttachments,
@@ -248,6 +251,7 @@ export function ChatComposer({
   const assistOpen = assist.isOpen && assistIndex < assist.options.length;
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [agentPickerLocked, setAgentPickerLocked] = useState(hideAgentPicker);
   const [voiceState, setVoiceState] = useState<'idle' | 'requesting' | 'recording' | 'processing' | 'error'>('idle');
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [voiceModel, setVoiceModel] = useState<string | null>(null);
@@ -255,6 +259,10 @@ export function ChatComposer({
   const voiceStreamRef = useRef<MediaStream | null>(null);
   const voiceChunksRef = useRef<Blob[]>([]);
   const retryBlobRef = useRef<Blob | null>(null);
+
+  useEffect(() => {
+    if (hideAgentPicker) setAgentPickerLocked(true);
+  }, [hideAgentPicker]);
 
   useEffect(
     () => () =>
@@ -376,6 +384,7 @@ export function ChatComposer({
       const submission = buildComposerSubmission(trimmed, submittedAttachments);
       const action = mode === 'queue' ? onQueue : onSend;
       await action?.(submission.text, submission.attachments);
+      setAgentPickerLocked(true);
     } catch (error) {
       console.error('Failed to send message:', error);
       handleTextChange(submittedText);
@@ -430,7 +439,7 @@ export function ChatComposer({
   };
 
   const canSend = !disabled && !isSubmitting && (text.trim().length > 0 || attachments.length > 0);
-  const showAgentPicker = agents.length > 0 && Boolean(onAgentChange);
+  const showAgentPicker = !agentPickerLocked && agents.length > 0 && Boolean(onAgentChange);
 
   const borderedIconButtonStyle = {
     height: 28,

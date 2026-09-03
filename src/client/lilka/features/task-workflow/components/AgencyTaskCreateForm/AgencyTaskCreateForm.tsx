@@ -112,7 +112,7 @@ function AgencyTaskCreateFormContent({
   const isInlineDock = chatDock || inline || sidebarDock;
   const formId = useId();
   const utils = trpc.useUtils();
-  const { agencyName, currentVersionLabel, tasks, steps, running, done, errored, refetch } = kanban;
+  const { agencyName, currentVersionLabel, tasks, steps, running, done, errored } = kanban;
   const [input, setInput] = useState('');
   const [attachments, setAttachments] = useState<AttachmentItem[]>([]);
   const [startMode, setStartMode] = useState<StartMode>('manual');
@@ -163,7 +163,6 @@ function AgencyTaskCreateFormContent({
       setTargetStepId('');
       setStartStepId('');
       setLocalError(null);
-      void refetch();
     },
     onError: (err) => {
       const message = err.message ?? 'Erro ao criar tarefa';

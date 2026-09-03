@@ -12,7 +12,7 @@ import { filterLinkedEntities } from '@/client/lilka/features/projects/types';
 
 describe('project workspace storage', () => {
   it('builds stable project workspace paths', () => {
-    expect(projectWorkspacePath('project-1', 'broker')).toBe('/projects/project-1/broker');
+    expect(projectWorkspacePath('project-1', 'work')).toBe('/projects/project-1/work');
     expect(projectWorkspacePath('project-1', 'harness')).toBe('/projects/project-1/harness');
   });
 
@@ -33,12 +33,38 @@ describe('project workspace storage', () => {
     });
 
     try {
-      writeProjectLastTab('project-a', 'code');
-      expect(readProjectLastTab('project-a')).toBe('code');
-      writeProjectLastTab('project-b', 'code');
-      expect(readProjectLastTab('project-b')).toBe('code');
+      writeProjectLastTab('project-a', 'work');
+      expect(readProjectLastTab('project-a')).toBe('work');
+      writeProjectLastTab('project-b', 'harness');
+      expect(readProjectLastTab('project-b')).toBe('harness');
       writeLastActiveProjectId('project-a');
       expect(readLastActiveProjectId()).toBe('project-a');
+    } finally {
+      Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: original });
+    }
+  });
+
+  it('migrates legacy stored tabs to work', () => {
+    const store = new Map<string, string>();
+    const original = globalThis.localStorage;
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, value: string) => {
+          store.set(key, value);
+        },
+        removeItem: (key: string) => {
+          store.delete(key);
+        },
+      },
+    });
+
+    try {
+      store.set('lilka:project:project-a:lastTab', 'broker');
+      expect(readProjectLastTab('project-a')).toBe('work');
+      store.set('lilka:project:project-a:lastTab', 'code');
+      expect(readProjectLastTab('project-a')).toBe('work');
     } finally {
       Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: original });
     }
@@ -79,7 +105,7 @@ describe('project workspace storage', () => {
 describe('project workspace presentation', () => {
   it('builds stable project headings', () => {
     expect(projectWorkspaceHeading('harness')).toBe('Harness · Projeto');
-    expect(projectWorkspaceHeading('broker')).toBe('Broker · Projeto');
+    expect(projectWorkspaceHeading('work')).toBe('Work · Projeto');
   });
 });
 

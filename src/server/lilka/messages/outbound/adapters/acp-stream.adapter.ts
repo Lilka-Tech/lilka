@@ -28,7 +28,7 @@ import type { AssistantGenerationResult, MessageStreamChunk, StoredStreamPart } 
 import type { MessageEntity } from '../../domain/entities/message.entity';
 import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context.formatter';
 import { contextCompactionThreshold, resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
-import { type InstructionBlock, memoryInstructionBlocks, snapshotInstructionBlocks } from '../../domain/services/instruction-context';
+import { type InstructionBlock, knowledgeInstructionBlock, memoryInstructionBlocks, snapshotInstructionBlocks, taskMissionInstructionBlock } from '../../domain/services/instruction-context';
 import { formatAssistantHistoryContent, formatAssistantHistoryReasoning } from '../../domain/services/message-history-context.service';
 import type { AcpIncomingRequestContext, AcpLiveConnection, AcpTerminalHandle, JsonRpcMessageType } from './acp-live-connection.type';
 import { AcpOrchestrationBridge, type AcpOrchestrationSession } from './acp-orchestration-bridge';
@@ -160,6 +160,7 @@ export class AcpStreamAdapter {
     agencyContext?: string;
     memoryContext?: MemoryContextBundle;
     knowledgeContext?: string;
+    taskMissionContext?: string;
     conversationContext?: string;
     orchestration?: AcpOrchestrationSession;
     acpCommand?: string | null;
@@ -182,6 +183,7 @@ export class AcpStreamAdapter {
       agencyContext = '',
       memoryContext = {},
       knowledgeContext = '',
+      taskMissionContext = '',
       conversationContext = '',
       orchestration,
       connection: existingConnection,
@@ -242,15 +244,24 @@ export class AcpStreamAdapter {
     try {
       const initialContextWindow = connection.lastContextUsage?.contextWindow ?? knownAcpWindow;
       const initialEffectiveWindow = resolveEffectiveContextWindow(initialContextWindow, params.contextWindowCapTokens);
-      const nextPromptTokens = Math.ceil(this.buildTransportPrompt([], userPrompt, knowledgeContext, []).length / ACP_ESTIMATED_CHARACTERS_PER_TOKEN);
+      const nextPromptTokens = Math.ceil(this.buildTransportPrompt([], userPrompt, []).length / ACP_ESTIMATED_CHARACTERS_PER_TOKEN);
       const estimatedInitialTokens = connection.contextSeeded
         ? (connection.lastContextUsage?.usedTokens ?? 0) + nextPromptTokens
         : Math.ceil(
             this.buildTransportPrompt(
               history,
               userPrompt,
-              knowledgeContext,
-              this.buildInstructionBlocks(agent, skills, agencyContext, memoryContext, conversationContext, Boolean(connection.orchestrationBridge), useRtk),
+              this.buildInstructionBlocks(
+                agent,
+                skills,
+                agencyContext,
+                memoryContext,
+                conversationContext,
+                knowledgeContext,
+                taskMissionContext,
+                Boolean(connection.orchestrationBridge),
+                useRtk,
+              ),
             ).length / ACP_ESTIMATED_CHARACTERS_PER_TOKEN,
           );
       const initialThreshold = contextCompactionThreshold(initialEffectiveWindow);
@@ -325,17 +336,18 @@ export class AcpStreamAdapter {
           agencyContext,
           memoryContext,
           currentConversationContext,
+          knowledgeContext,
+          taskMissionContext,
           Boolean(connection.orchestrationBridge),
           useRtk,
         );
         const sentInstructionBlocks = connection.contextSeeded ? [] : instructionBlocks;
         const sentSystemPrompt = sentInstructionBlocks.find((block) => block.source === 'agent')?.content.trim() ?? '';
         const sentInstructionContexts = sentInstructionBlocks.filter((block) => block.source !== 'agent');
-        const contextMessages = this.toContextMessages(connection.contextSeeded ? [] : currentHistory, currentUserPrompt, knowledgeContext);
+        const contextMessages = this.toContextMessages(connection.contextSeeded ? [] : currentHistory, currentUserPrompt);
         const promptText = this.buildTransportPrompt(
           connection.contextSeeded ? [] : currentHistory,
           currentUserPrompt,
-          knowledgeContext,
           sentInstructionBlocks,
         );
         connection.contextSeeded = true;
@@ -602,6 +614,56 @@ export class AcpStreamAdapter {
   }
 
   async openConnection(params: OpenAcpConnectionParams): Promise<AcpLiveConnection> {
+    const retryDelays = [500, 1_500];
+    let lastError: unknown;
+    for (let attempt = 0; attempt <= retryDelays.length; attempt += 1) {
+      try {
+        return await this.openConnectionOnce(params);
+      } catch (error) {
+        lastError = error;
+        if (attempt < retryDelays.length && this.isTransientAcpSessionError(error)) {
+          this.logger.warn(
+            `[acp:session-retry] attempt=${attempt + 1} reason="${error instanceof Error ? error.message : String(error)}"`,
+          );
+          await this.delayForRetry(retryDelays[attempt], params.abortSignal);
+          continue;
+        }
+        throw error;
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error('ACP connection failed');
+  }
+
+  private isTransientAcpSessionError(error: unknown): boolean {
+    if (!(error instanceof Error)) return false;
+    const message = error.message.toLowerCase();
+    return (
+      message.includes('session/new') ||
+      message.includes('initialize') ||
+      message.includes('failed to initialize') ||
+      message.includes('internal error') ||
+      message.includes('-32603') ||
+      message.includes('econnreset') ||
+      message.includes('econnrefused')
+    );
+  }
+
+  private async delayForRetry(delayMs: number, abortSignal?: AbortSignal): Promise<void> {
+    if (abortSignal?.aborted) throw abortSignal.reason ?? new Error('Aborted');
+    await new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(() => resolve(), delayMs);
+      abortSignal?.addEventListener(
+        'abort',
+        () => {
+          clearTimeout(timeout);
+          reject(abortSignal.reason ?? new Error('Aborted'));
+        },
+        { once: true },
+      );
+    });
+  }
+
+  private async openConnectionOnce(params: OpenAcpConnectionParams): Promise<AcpLiveConnection> {
     const { agent, workspaceCwd, abortSignal, permittedMcps = [], orchestration } = params;
     const useRtk = params.useRtk ?? (await this.resolveProjectRtkPreference(params.projectId));
     const acpProcess = this.processManager.spawn(agent, abortSignal, {
@@ -653,59 +715,71 @@ export class AcpStreamAdapter {
       stderrOutput.value += chunk.toString();
     });
 
-    const initializeRequest = writeRequest('initialize', {
-      protocolVersion: 1,
-      clientCapabilities,
-      clientInfo: {
-        name: 'lilka',
-        title: 'Lilka',
-        version: '0.0.0',
-      },
-    });
-    await this.readUntilResponse(iterator, initializeRequest, handleClientRequest);
+    try {
+      const initializeRequest = writeRequest('initialize', {
+        protocolVersion: 1,
+        clientCapabilities,
+        clientInfo: {
+          name: 'lilka',
+          title: 'Lilka',
+          version: '0.0.0',
+        },
+      });
+      await this.readUntilResponse(iterator, initializeRequest, handleClientRequest);
 
-    const orchestrationMcp = orchestrationBridge ? await orchestrationBridge.open() : null;
-    const workspaceMcp = workspaceBridge && workspaceBridge.toolCount > 0 ? await workspaceBridge.open() : null;
-    const sessionRequest = writeRequest('session/new', {
-      cwd: workspaceCwd || process.cwd(),
-      mcpServers: [...this.buildMcpServers(permittedMcps), ...(orchestrationMcp ? [orchestrationMcp] : []), ...(workspaceMcp ? [workspaceMcp] : [])],
-    });
-    let availableCommands: AcpDiscoveryResult['availableCommands'] = [];
-    const sessionResult = await this.readUntilResponse(iterator, sessionRequest, handleClientRequest, (update) => {
-      const next = this.parseAvailableCommandsUpdate(update);
-      if (next) availableCommands = next;
-    });
-    const sessionId = this.extractSessionId(sessionResult);
-    requestContext.sessionId = sessionId;
+      const orchestrationMcp = orchestrationBridge ? await orchestrationBridge.open() : null;
+      const workspaceMcp = workspaceBridge && workspaceBridge.toolCount > 0 ? await workspaceBridge.open() : null;
+      const sessionRequest = writeRequest('session/new', {
+        cwd: workspaceCwd || process.cwd(),
+        mcpServers: [...this.buildMcpServers(permittedMcps), ...(orchestrationMcp ? [orchestrationMcp] : []), ...(workspaceMcp ? [workspaceMcp] : [])],
+      });
+      let availableCommands: AcpDiscoveryResult['availableCommands'] = [];
+      const sessionResult = await this.readUntilResponse(iterator, sessionRequest, handleClientRequest, (update) => {
+        const next = this.parseAvailableCommandsUpdate(update);
+        if (next) availableCommands = next;
+      });
+      const sessionId = this.extractSessionId(sessionResult);
+      requestContext.sessionId = sessionId;
 
-    await this.applySavedAcpOptions({
-      sessionId,
-      sessionResult,
-      acpOptions: agent.acpOptions,
-      writeRequest,
-      readUntilResponse: (request) => this.readUntilResponse(iterator, request, handleClientRequest),
-    });
+      await this.applySavedAcpOptions({
+        sessionId,
+        sessionResult,
+        acpOptions: agent.acpOptions,
+        writeRequest,
+        readUntilResponse: (request) => this.readUntilResponse(iterator, request, handleClientRequest),
+      });
 
-    const discovery: AcpDiscoveryResult = { ok: true, error: null, ...this.parseDiscoveryOptions(sessionResult), availableCommands };
+      const discovery: AcpDiscoveryResult = { ok: true, error: null, ...this.parseDiscoveryOptions(sessionResult), availableCommands };
 
-    return {
-      acpProcess,
-      rl,
-      iterator,
-      sessionId,
-      requestId,
-      terminals,
-      requestContext,
-      orchestrationBridge,
-      workspaceBridge,
-      stderrOutput: stderrOutput.value,
-      discovery,
-      contextSeeded: false,
-      lastContextUsage: null,
-      writeRequest,
-      writeNotification,
-      handleClientRequest,
-    };
+      return {
+        acpProcess,
+        rl,
+        iterator,
+        sessionId,
+        requestId,
+        terminals,
+        requestContext,
+        orchestrationBridge,
+        workspaceBridge,
+        stderrOutput: stderrOutput.value,
+        discovery,
+        contextSeeded: false,
+        lastContextUsage: null,
+        writeRequest,
+        writeNotification,
+        handleClientRequest,
+      };
+    } catch (error) {
+      await orchestrationBridge?.close().catch(() => undefined);
+      await workspaceBridge?.close().catch(() => undefined);
+      try {
+        rl.close();
+        acpProcess.kill();
+      } catch {
+        /* process may already be gone */
+      }
+      throw error;
+    }
   }
 
   async closeConnection(connection: AcpLiveConnection, options: { closeSession?: boolean; killProcess?: boolean } = {}): Promise<void> {
@@ -1097,6 +1171,8 @@ export class AcpStreamAdapter {
     agencyContext: string,
     memoryContext: MemoryContextBundle,
     conversationContext: string,
+    knowledgeContext = '',
+    taskMissionContext = '',
     hasOrchestrationMcp = false,
     useRtk = false,
   ): InstructionBlock[] {
@@ -1115,11 +1191,15 @@ export class AcpStreamAdapter {
       skills.length > 0 && agent.skillUseMode === AgentCapabilityMode.DIRECT
         ? buildDirectSkillInstructionBlocks(skills).map((block) => ({ ...block, source: block.source as InstructionBlock['source'] }))
         : [];
+    const knowledgeBlock = knowledgeInstructionBlock(knowledgeContext);
+    const taskMissionBlock = taskMissionInstructionBlock(taskMissionContext);
     return [
       ...(agent.systemPrompt?.trim() ? [{ source: 'agent' as const, content: agent.systemPrompt.trim() }] : []),
       ...(operational ? [{ source: 'operational' as const, content: operational }] : []),
       ...skillBlocks,
       ...memoryInstructionBlocks(memoryContext),
+      ...(taskMissionBlock ? [taskMissionBlock] : []),
+      ...(knowledgeBlock ? [knowledgeBlock] : []),
       ...(conversationContext.trim() ? [{ source: 'conversation' as const, content: conversationContext.trim() }] : []),
     ];
   }
@@ -1412,10 +1492,10 @@ export class AcpStreamAdapter {
     return '';
   }
 
-  private buildTransportPrompt(history: MessageEntity[], userPrompt: string, knowledgeContext = '', instructionBlocks: InstructionBlock[] = []): string {
+  private buildTransportPrompt(history: MessageEntity[], userPrompt: string, instructionBlocks: InstructionBlock[] = []): string {
     const systemPrompt = instructionBlocks.find((block) => block.source === 'agent')?.content.trim() ?? '';
     const instructionContexts = instructionBlocks.filter((block) => block.source !== 'agent');
-    const contextMessages = this.toContextMessages(history, userPrompt, knowledgeContext);
+    const contextMessages = this.toContextMessages(history, userPrompt);
     const currentMessage = contextMessages.at(-1);
     const historicalMessages = contextMessages.slice(0, -1);
     return [
@@ -1428,7 +1508,7 @@ export class AcpStreamAdapter {
       .join('\n\n');
   }
 
-  private toContextMessages(history: MessageEntity[], userPrompt: string, knowledgeContext = ''): Array<{ role: string; content: string; reasoning?: string }> {
+  private toContextMessages(history: MessageEntity[], userPrompt: string): Array<{ role: string; content: string; reasoning?: string }> {
     const messages = history.flatMap((message) => {
       const role = message.role === MessageRole.TOOL ? MessageRole.ASSISTANT : message.role;
       const content =
@@ -1437,7 +1517,7 @@ export class AcpStreamAdapter {
       const reasoning = role === MessageRole.ASSISTANT ? formatAssistantHistoryReasoning(message) : '';
       return [{ role, content, ...(reasoning ? { reasoning } : {}) }];
     });
-    messages.push({ role: MessageRole.USER, content: [knowledgeContext.trim(), userPrompt].filter(Boolean).join('\n\n') });
+    messages.push({ role: MessageRole.USER, content: userPrompt });
     return messages;
   }
 }

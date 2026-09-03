@@ -1,9 +1,6 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 import type { AgencyInvocationScope } from '@/server/lilka/tasks/domain/types/task.types';
 
-export const TASK_COMMENT_TYPES = ['handoff', 'finding', 'decision', 'risk', 'question', 'validation', 'summary'] as const;
-export type TaskCommentType = (typeof TASK_COMMENT_TYPES)[number];
-
 export const TASK_COMMENT_AUTHOR_TYPES = ['agent', 'user', 'system'] as const;
 export type TaskCommentAuthorType = (typeof TASK_COMMENT_AUTHOR_TYPES)[number];
 
@@ -21,7 +18,6 @@ export type TaskCommentExecutionScope = {
 
 @Entity()
 @Index(['taskId', 'createdAt'])
-@Index(['taskId', 'type', 'createdAt'])
 export class TaskCommentEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -34,9 +30,6 @@ export class TaskCommentEntity {
 
   @Column('integer', { nullable: true })
   attempt?: number | null;
-
-  @Column('text')
-  type!: TaskCommentType;
 
   @Column('text')
   authorType!: TaskCommentAuthorType;

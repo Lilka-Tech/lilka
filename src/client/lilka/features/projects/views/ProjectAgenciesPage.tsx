@@ -526,22 +526,23 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
               />
             </div>
           )}
+          {historyTask ? (
+            <Suspense fallback={null}>
+              <AgencyTaskHistoryModal
+                isOpen
+                inline
+                archivedView={isArchived}
+                agencyId={historyTask.agencyId}
+                agencyName={historyTask.agencyName}
+                taskId={historyTask.taskId}
+                taskLabel={historyTask.taskLabel}
+                projectId={projectId}
+                onClose={handleCloseTaskHistory}
+              />
+            </Suspense>
+          ) : null}
         </section>
       </main>
-
-      {historyTask && (
-        <Suspense fallback={null}>
-          <AgencyTaskHistoryModal
-            isOpen
-            agencyId={historyTask.agencyId}
-            agencyName={historyTask.agencyName}
-            taskId={historyTask.taskId}
-            taskLabel={historyTask.taskLabel}
-            projectId={projectId}
-            onClose={handleCloseTaskHistory}
-          />
-        </Suspense>
-      )}
 
       <ToastRenderer toast={toast} hideToast={hideToast} />
     </WorkspaceShell>

@@ -810,8 +810,9 @@ describe('AiAdapter', () => {
     ]);
   });
 
-  it('keeps retrieved knowledge in the current user turn instead of the system prompt', async () => {
+  it('keeps retrieved knowledge logically separate from the current user turn', async () => {
     let buildInput: Parameters<AiStreamMapper['buildStreamResult']>[0] | undefined;
+    let contextSnapshot: Record<string, any> | undefined;
     const mapper = new AiStreamMapper();
     mapper.buildStreamResult = (input) => {
       buildInput = input;
@@ -831,6 +832,9 @@ describe('AiAdapter', () => {
       history: [],
       model: { id: 'model-1', name: 'test-model' },
       knowledgeContext: knowledge,
+      onContextReady: (snapshot: Record<string, any>) => {
+        contextSnapshot = snapshot;
+      },
     } as any);
 
     await stream.next();
@@ -839,11 +843,11 @@ describe('AiAdapter', () => {
     expect(buildInput?.systemPrompt).not.toContain(knowledge);
     expect(buildInput?.messages.at(-1)).toEqual({
       role: 'user',
-      content: [
-        { type: 'text', text: knowledge },
-        { type: 'text', text: 'How do we deploy?' },
-      ],
+      content: 'How do we deploy?',
     });
+    expect(buildInput?.instructionBlocks?.some((block) => block.source === 'knowledge' && block.content === knowledge)).toBe(true);
+    expect(contextSnapshot?.modelInput.instructionContexts?.some((block: { source: string }) => block.source === 'knowledge')).toBe(true);
+    expect(contextSnapshot?.modelInput.messages.at(-1)).toEqual({ role: 'user', content: 'How do we deploy?' });
   });
 
   it('passes OAuth account prompts through OpenAI instructions instead of system messages', async () => {
@@ -1029,13 +1033,13 @@ describe('AiAdapter', () => {
     expect(errorThrown.message).toContain('A ferramenta "read_file" falhou: File read permission denied');
   });
 
-  it('accepts a successful tool-only task turn as meaningful output', async () => {
+  it('accepts a successful tool-only turn as meaningful output', async () => {
     const mapper = new AiStreamMapper();
     mapper.buildStreamResult = () =>
       ({
         fullStream: (async function* () {
-          yield { type: 'tool-call', toolCallId: 'call-1', toolName: 'finish_task_with_status', input: { success: true } };
-          yield { type: 'tool-result', toolCallId: 'call-1', toolName: 'finish_task_with_status', output: { success: true } };
+          yield { type: 'tool-call', toolCallId: 'call-1', toolName: 'post_task_comment', input: { body: 'Done' } };
+          yield { type: 'tool-result', toolCallId: 'call-1', toolName: 'post_task_comment', output: { success: true } };
           yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 } };
         })(),
         text: Promise.resolve(''),
@@ -1053,6 +1057,6 @@ describe('AiAdapter', () => {
     let next = await stream.next();
     while (!next.done) next = await stream.next();
     expect(next.value.text).toBe('');
-    expect(next.value.streamParts).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'tool-result', toolName: 'finish_task_with_status' })]));
+    expect(next.value.streamParts).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'tool-result', toolName: 'post_task_comment' })]));
   });
 });

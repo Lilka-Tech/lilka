@@ -1,0 +1,173 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { trpc } from '@/client/lilka/service';
+import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
+import { BrokerReviewWorkspace } from './BrokerReviewWorkspace';
+import { type ReviewAuxiliaryView, ReviewPanelViewToggle } from './ReviewPanelViewToggle';
+import { WorkspaceChangesBar } from './WorkspaceChangesBar';
+
+export function WorkspaceChangesView({ projectId, showChangesOption = true }: { projectId: string; showChangesOption?: boolean }) {
+  const utils = trpc.useUtils();
+  const worktrees = trpc.worktreeRouter.listProjectWorktrees.useQuery({ projectId }, { refetchInterval: 15_000 });
+  const repositories = worktrees.data?.repositories ?? [];
+  const [selectedRepositoryPath, setSelectedRepositoryPath] = useState('');
+  const [reviewWorktreePaths, setReviewWorktreePaths] = useState<Record<string, string>>({});
+  const [reviewSessions, setReviewSessions] = useState<Array<{ key: string; rootPath: string; selection: WorkspaceSelection }>>([]);
+  const [auxiliaryView, setAuxiliaryView] = useState<ReviewAuxiliaryView>(showChangesOption ? 'changes' : 'files');
+  const hasMultipleRepositories = repositories.length > 1;
+  const fallbackSelection = useMemo(() => {
+    if (!repositories.length) return null;
+    const members = repositories.map((repository) => repository.worktrees.find((worktree) => worktree.isMain) ?? repository.worktrees[0]).filter(Boolean);
+    return members.length === repositories.length ? { version: 1 as const, members } : null;
+  }, [repositories]);
+  const selection = useMemo(() => {
+    if (!repositories.length) return null;
+    const storedMembers = worktrees.data?.selection?.members ?? [];
+    const members = repositories
+      .map(
+        (repository) =>
+          storedMembers.find((member) => member.repositoryPath === repository.repositoryPath) ??
+          fallbackSelection?.members.find((member) => member.repositoryPath === repository.repositoryPath),
+      )
+      .filter((member): member is NonNullable<typeof member> => Boolean(member));
+    return members.length === repositories.length ? { version: 1 as const, members } : null;
+  }, [fallbackSelection, repositories, worktrees.data?.selection?.members]);
+  const activeRepository = repositories.find((repository) => repository.repositoryPath === selectedRepositoryPath) ?? repositories[0] ?? null;
+  const activeMember = activeRepository
+    ? (activeRepository.worktrees.find(
+        (member) =>
+          member.worktreePath ===
+          (reviewWorktreePaths[activeRepository.repositoryPath] ??
+            selection?.members.find((candidate) => candidate.repositoryPath === activeRepository.repositoryPath)?.worktreePath),
+      ) ??
+      activeRepository.worktrees[0] ??
+      null)
+    : null;
+  const reviewSelection = useMemo(
+    () =>
+      selection && activeMember
+        ? { version: 1 as const, members: selection.members.map((member) => (member.repositoryPath === activeMember.repositoryPath ? activeMember : member)) }
+        : selection,
+    [activeMember, selection],
+  );
+  const changes = trpc.worktreeRouter.queryWorkspaceChanges.useQuery(
+    { projectId, selection: reviewSelection ?? { version: 1, members: [] }, repositoryPath: activeRepository?.repositoryPath },
+    { enabled: Boolean(reviewSelection?.members.length && activeRepository), refetchInterval: 10_000 },
+  );
+  const visibleChanges = (changes.data?.changes ?? []).filter(
+    (change) => change.repositoryId === activeRepository?.repositoryPath || change.repositoryRelativePath === activeRepository?.repositoryRelativePath,
+  );
+  const activeSession = useMemo(
+    () =>
+      activeMember && reviewSelection
+        ? {
+            key: `${activeMember.repositoryPath}:${activeMember.worktreePath}`,
+            rootPath: activeMember.worktreePath,
+            selection: reviewSelection,
+          }
+        : null,
+    [activeMember, reviewSelection],
+  );
+
+  useEffect(() => {
+    if (!showChangesOption && auxiliaryView === 'changes') setAuxiliaryView('files');
+  }, [auxiliaryView, showChangesOption]);
+
+  useEffect(() => {
+    if (!activeSession) return;
+    setReviewSessions((current) => {
+      const existing = current.find((session) => session.key === activeSession.key);
+      if (existing) {
+        if (existing.selection === activeSession.selection) return current;
+        return current.map((session) => (session.key === activeSession.key ? activeSession : session));
+      }
+      return [...current, activeSession];
+    });
+  }, [activeSession]);
+
+  const renderedSessions = activeSession ? [...reviewSessions.filter((session) => session.key !== activeSession.key), activeSession] : reviewSessions;
+
+  const choose = (repositoryPath: string, worktreePath: string) => {
+    setReviewWorktreePaths((current) => ({ ...current, [repositoryPath]: worktreePath }));
+  };
+  const setProjectWorkspace = trpc.worktreeRouter.setProjectWorkspace.useMutation({
+    onSuccess: async () => utils.worktreeRouter.listProjectWorktrees.invalidate({ projectId }),
+  });
+  const cleanupOrphan = trpc.worktreeRouter.cleanupOrphan.useMutation({
+    onSuccess: async () => utils.worktreeRouter.listProjectWorktrees.invalidate({ projectId }),
+  });
+  const openReviewTerminalRef = useRef<(() => void) | null>(null);
+
+  return (
+    <aside
+      style={{
+        flex: 1,
+        width: '100%',
+        minWidth: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        minHeight: 0,
+        borderRight: '1px solid var(--lk-border)',
+        background: 'var(--lk-bg-2)',
+      }}
+      aria-label="Revisão do workspace"
+    >
+      <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex' }}>
+        {renderedSessions.map((session) => {
+          const isActive = session.key === activeSession?.key;
+          return (
+            <BrokerReviewWorkspace
+              key={session.key}
+              active={isActive}
+              projectId={projectId}
+              sessionKey={session.key}
+              rootPath={session.rootPath}
+              selection={isActive && activeSession ? activeSession.selection : session.selection}
+              changes={isActive ? visibleChanges : []}
+              isLoading={isActive && (worktrees.isLoading || changes.isLoading)}
+              error={isActive ? ((worktrees.error ?? changes.error) as Error | null) : null}
+              auxiliaryView={auxiliaryView}
+              onAuxiliaryViewChange={setAuxiliaryView}
+              onRefreshChanges={() => void changes.refetch()}
+              onRegisterOpenTerminal={(handler) => {
+                if (isActive) openReviewTerminalRef.current = handler;
+              }}
+              onSendLineComment={(comment) => {
+                window.dispatchEvent(new CustomEvent('lilka:work:add-review-to-chat', { detail: comment }));
+              }}
+            />
+          );
+        })}
+      </div>
+      <WorkspaceChangesBar
+        repositories={repositories}
+        activeRepository={activeRepository}
+        activeMember={activeMember}
+        showRepositoryPicker={hasMultipleRepositories}
+        actionsDisabled={cleanupOrphan.isPending || setProjectWorkspace.isPending}
+        onSelectRepository={setSelectedRepositoryPath}
+        onSelectWorktree={choose}
+        onActivateWorkspace={(worktree) => {
+          const alreadyActive = activeMember?.worktreePath === worktree.worktreePath;
+          if (alreadyActive) return;
+          const baseMembers = selection?.members ?? fallbackSelection?.members ?? [];
+          const nextMembers = baseMembers.map((member) => (member.repositoryPath === worktree.repositoryPath ? worktree : member));
+          if (nextMembers.length !== repositories.length || !nextMembers.some((member) => member.repositoryPath === worktree.worktreePath)) return;
+          if (!window.confirm('Trocar o workspace ativo do projeto para este worktree? Arquivos e terminais abertos podem ser afetados.')) return;
+          setProjectWorkspace.mutate({ projectId, selection: { version: 1, members: nextMembers } });
+        }}
+        onCopyPath={(worktree) => {
+          navigator.clipboard.writeText(worktree.worktreePath).catch(() => undefined);
+        }}
+        onCleanupOrphan={(worktree) => cleanupOrphan.mutate({ projectId, repositoryPath: worktree.repositoryPath, worktreePath: worktree.worktreePath })}
+        trailingToolbar={
+          <ReviewPanelViewToggle
+            view={auxiliaryView}
+            onViewChange={(view) => setAuxiliaryView(view)}
+            showChangesOption={showChangesOption}
+            onTerminalClick={() => openReviewTerminalRef.current?.()}
+          />
+        }
+      />
+    </aside>
+  );
+}

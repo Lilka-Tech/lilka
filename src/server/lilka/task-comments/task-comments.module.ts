@@ -9,13 +9,14 @@ import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { TaskCommentEntity } from './domain/entities/task-comment.entity';
 import { TaskCommentService } from './domain/services/task-comment.service';
 import { TaskCommentExecutionScopeMigrationSeed } from './outbound/seed/task-comment-execution-scope-migration.seed';
+import { TaskCommentTypeRemovalMigrationSeed } from './outbound/seed/task-comment-type-removal-migration.seed';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([TaskCommentEntity, TaskEntity, StepEntity, MessageEntity, TraceEventEntity, ExecutionTraceEntity]),
     ExecutionTracesModule,
   ],
-  providers: [TaskCommentService, TaskCommentExecutionScopeMigrationSeed],
+  providers: [TaskCommentService, TaskCommentExecutionScopeMigrationSeed, TaskCommentTypeRemovalMigrationSeed],
   exports: [TaskCommentService],
 })
 export class TaskCommentsModule {}

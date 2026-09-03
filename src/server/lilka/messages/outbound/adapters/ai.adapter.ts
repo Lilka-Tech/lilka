@@ -42,7 +42,7 @@ import { AgentCapabilityResolverService } from '../../domain/services/agent-capa
 import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context.formatter';
 import { resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
 import { ConversationHistoryWindowService } from '../../domain/services/conversation-history-window.service';
-import { type InstructionBlock, memoryInstructionBlocks, resolveSystemMessageMode, snapshotInstructionBlocks } from '../../domain/services/instruction-context';
+import { type InstructionBlock, knowledgeInstructionBlock, memoryInstructionBlocks, resolveSystemMessageMode, snapshotInstructionBlocks, taskMissionInstructionBlock } from '../../domain/services/instruction-context';
 import { formatAssistantHistoryContent, formatAssistantHistoryReasoning } from '../../domain/services/message-history-context.service';
 import { MidGenerationCompactionService } from '../../domain/services/mid-generation-compaction.service';
 import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
@@ -60,6 +60,7 @@ interface GenerateStreamParams {
   agencyContext?: string;
   memoryContext?: MemoryContextBundle;
   knowledgeContext?: string;
+  taskMissionContext?: string;
   conversationContext?: string;
   projectId?: string;
   taskId?: string;
@@ -174,7 +175,14 @@ export class AiAdapter implements AiContract {
         useRtk,
       }) as Promise<ToolSet>,
     ]);
-    const { systemPrompt, instructionBlocks } = promptContext;
+    const { systemPrompt, instructionBlocks: baseInstructionBlocks } = promptContext;
+    const knowledgeBlock = knowledgeInstructionBlock(params.knowledgeContext ?? '');
+    const taskMissionBlock = taskMissionInstructionBlock(params.taskMissionContext ?? '');
+    const instructionBlocks = [
+      ...baseInstructionBlocks,
+      ...(taskMissionBlock ? [taskMissionBlock] : []),
+      ...(knowledgeBlock ? [knowledgeBlock] : []),
+    ];
     const serializedInstructionBlocks = instructionBlocks.map((block) => block.content.trim());
     let lastError: unknown;
     let streamPartIndex = 0;
@@ -205,19 +213,14 @@ export class AiAdapter implements AiContract {
             sentMessages: historyWindow.length,
           })}`,
         );
-        const message = this.attachKnowledgeContext(this.toModelMessages(parsedPrompt, historyWindow), params.knowledgeContext);
+        const logicalMessages = this.toModelMessages(parsedPrompt, historyWindow);
 
-        const result = await this.buildStreamResult(settings, message, model, tools, systemPrompt, instructionBlocks, providerOptions, {
+        const result = await this.buildStreamResult(settings, logicalMessages, model, tools, systemPrompt, instructionBlocks, providerOptions, {
           contextWindow: effectiveContextWindow,
-          userPrompt: [
-            params.knowledgeContext?.trim() ?? '',
-            parsedPrompt
-              .map((p) => (p.type === 'text' ? p.text : ''))
-              .join('\n')
-              .trim(),
-          ]
-            .filter(Boolean)
-            .join('\n\n'),
+          userPrompt: parsedPrompt
+            .map((p) => (p.type === 'text' ? p.text : ''))
+            .join('\n')
+            .trim(),
           useCompaction: compressionEnabled,
           preflightPrompt: compressionBehavior?.prompts.preflight,
           taskId: params.taskId,
@@ -245,7 +248,7 @@ export class AiAdapter implements AiContract {
               modelInput: {
                 ...(systemPrompt.trim() ? { systemPrompt: systemPrompt.trim() } : {}),
                 ...(instructionBlocks.length ? { instructionContexts: snapshotInstructionBlocks(instructionBlocks) } : {}),
-                messages: message,
+                messages: logicalMessages,
                 ...(snapshotTools.length ? { tools: snapshotTools } : {}),
               },
               requestMetadata: {
@@ -632,23 +635,6 @@ export class AiAdapter implements AiContract {
       systemPrompt: agent.systemPrompt || '',
       instructionBlocks,
     };
-  }
-
-  private attachKnowledgeContext(messages: ModelMessage[], knowledgeContext?: string): ModelMessage[] {
-    const knowledge = knowledgeContext?.trim();
-    if (!knowledge) return messages;
-
-    const currentMessage = messages.at(-1);
-    if (!currentMessage || currentMessage.role !== 'user') return messages;
-
-    const currentContent = typeof currentMessage.content === 'string' ? [{ type: 'text' as const, text: currentMessage.content }] : currentMessage.content;
-    return [
-      ...messages.slice(0, -1),
-      {
-        ...currentMessage,
-        content: [{ type: 'text', text: knowledge }, ...currentContent],
-      } as ModelMessage,
-    ];
   }
 
   private buildProviderOptions(model: ModelEntity, agent?: AgentEntity): Record<string, unknown> {
@@ -1066,8 +1052,7 @@ export class AiAdapter implements AiContract {
         throw new Error(toolError);
       }
 
-      // Tool-only turns are valid, especially when an agent completes a task
-      // through finish_task_with_status without adding redundant prose.
+      // Tool-only turns are valid when the tool call itself is the result.
       if (this.hasMeaningfulStreamOutput(state)) return;
 
       if (params.taskId) {

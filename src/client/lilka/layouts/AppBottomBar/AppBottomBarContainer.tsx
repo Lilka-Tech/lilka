@@ -7,9 +7,17 @@ import { projectWorkspaceContextFromPath } from '@/client/lilka/layouts/AppBotto
 export function AppBottomBarContainer() {
   const location = useLocation();
   const { projectId, project } = useActiveProject();
-  const { activeTab, brokerView } = useMemo(() => projectWorkspaceContextFromPath(location.pathname, location.search), [location.pathname, location.search]);
+  const { activeTab, workView } = useMemo(() => projectWorkspaceContextFromPath(location.pathname, location.search), [location.pathname, location.search]);
 
   if (!projectId) return null;
 
-  return <AppBottomBar projectId={projectId} activeTab={activeTab} brokerView={brokerView} hasGitRepositories={(project?.gitRepositories.length ?? 0) > 0} />;
+  return (
+    <AppBottomBar
+      projectId={projectId}
+      activeTab={activeTab}
+      workView={workView}
+      hasGitRepositories={(project?.gitRepositories.length ?? 0) > 0}
+      isHomeProject={project?.workspaceKind === 'home'}
+    />
+  );
 }

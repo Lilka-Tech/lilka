@@ -2,7 +2,7 @@ import { isAbsolute, relative, resolve } from 'node:path';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { In, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
 import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
@@ -15,14 +15,12 @@ import {
   type TaskCommentEvidence,
   type TaskCommentExecutionScope,
   TaskCommentEntity as TaskCommentRecord,
-  type TaskCommentType,
 } from '../entities/task-comment.entity';
 
 export type AppendTaskCommentInput = {
   taskId: string;
   stepId?: string | null;
   attempt?: number | null;
-  type: TaskCommentType;
   authorType: TaskCommentAuthorType;
   authorId?: string | null;
   authorName?: string | null;
@@ -33,7 +31,6 @@ export type AppendTaskCommentInput = {
 
 export type ListTaskCommentsInput = {
   taskId?: string;
-  types?: TaskCommentType[];
   stepId?: string;
   attempt?: number;
   cursor?: string;
@@ -90,7 +87,6 @@ export class TaskCommentService {
           taskId: input.taskId,
           stepId: scope.stepId,
           attempt: scope.attempt,
-          commentType: input.type,
           evidence: input.evidence ?? [],
         },
       });
@@ -108,7 +104,6 @@ export class TaskCommentService {
     query.where('comment.taskId = :taskId', { taskId: input.taskId });
     if (input.stepId) query.andWhere('comment.stepId = :stepId', { stepId: input.stepId });
     if (input.attempt !== undefined) query.andWhere('comment.attempt = :attempt', { attempt: input.attempt });
-    if (input.types?.length) query.andWhere({ type: In(input.types) });
     const cursor = input.cursor ? this.decodeCursor(input.cursor) : null;
     if (cursor) {
       query.andWhere('(comment.createdAt < :cursorDate OR (comment.createdAt = :cursorDate AND comment.id < :cursorId))', {
@@ -130,7 +125,6 @@ export class TaskCommentService {
   async collaborationContext(input: { taskId: string; limit?: number }): Promise<TaskCommentEntity[]> {
     const result = await this.list({
       taskId: input.taskId,
-      types: ['handoff', 'decision'],
       limit: Math.min(input.limit ?? 12, 20),
     });
     return result.comments.reverse();

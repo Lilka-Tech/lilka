@@ -1,6 +1,6 @@
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ChangesPanel } from '@/client/lilka/features/chat/components/ChangesPanel/ChangesPanel';
+import { CodeExplorerToolbar } from '@/client/lilka/features/code/components/molecules/CodeExplorerToolbar';
 import { CodeEditorArea, type CodeWorkspaceChange } from '@/client/lilka/features/code/components/organisms/CodeEditorArea';
 import { CodeExplorer } from '@/client/lilka/features/code/components/organisms/CodeExplorer';
 import { EditorTerminalSessionLifetimeOwner } from '@/client/lilka/features/code/components/TerminalSessionLifetimeOwner';
@@ -9,9 +9,9 @@ import { ProjectProvider, useProject } from '@/client/lilka/features/code/contex
 import { trpc, trpcClient } from '@/client/lilka/service';
 import type { FileChangeEntry } from '@/server/lilka/worktrees/domain/file-change.types';
 import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
+import type { ReviewAuxiliaryView } from './ReviewPanelViewToggle';
+import { ReviewTerminalPanel } from './ReviewTerminalPanel';
 import { resolveReviewFilePath } from './reviewWorkspacePaths';
-
-type AuxiliaryView = 'changes' | 'files' | null;
 
 export interface BrokerReviewWorkspaceProps {
   active: boolean;
@@ -22,6 +22,8 @@ export interface BrokerReviewWorkspaceProps {
   changes: FileChangeEntry[];
   isLoading: boolean;
   error: Error | null;
+  auxiliaryView: ReviewAuxiliaryView;
+  onAuxiliaryViewChange: (view: ReviewAuxiliaryView) => void;
   onSendLineComment: (comment: { filePath: string; line: number; content: string; comment: string }) => void;
   onRefreshChanges: () => void;
   onRegisterOpenTerminal?: (handler: (() => void) | null) => void;
@@ -45,13 +47,14 @@ function BrokerReviewWorkspaceContent({
   changes,
   isLoading,
   error,
+  auxiliaryView,
+  onAuxiliaryViewChange,
   onSendLineComment,
   onRefreshChanges,
   onRegisterOpenTerminal,
 }: BrokerReviewWorkspaceProps) {
   const { openFile, openTerminal } = useEditor();
   const { projectId, projectRoot, projectRootStatus, workspaceBoundaryRoot } = useProject();
-  const [auxiliaryView, setAuxiliaryView] = useState<AuxiliaryView>('changes');
   const [workspaceChange, setWorkspaceChange] = useState<CodeWorkspaceChange | null>(null);
   const terminalCounter = useRef(0);
 
@@ -67,7 +70,16 @@ function BrokerReviewWorkspaceContent({
     },
   );
 
-  const activateEditor = useCallback(() => setAuxiliaryView(null), []);
+  const activateFiles = useCallback(() => onAuxiliaryViewChange('files'), [onAuxiliaryViewChange]);
+
+  const handleExplorerOpenFile = useCallback(
+    (path: string) => {
+      openFile(path);
+      activateFiles();
+    },
+    [activateFiles, openFile],
+  );
+
   const handleOpenChange = useCallback(
     (entry: FileChangeEntry) => {
       if (entry.status === 'deleted') return;
@@ -77,9 +89,9 @@ function BrokerReviewWorkspaceContent({
         return;
       }
       openFile(path);
-      activateEditor();
+      activateFiles();
     },
-    [activateEditor, openFile, rootPath],
+    [activateFiles, openFile, rootPath],
   );
 
   const handleNewTerminal = useCallback(async () => {
@@ -88,12 +100,12 @@ function BrokerReviewWorkspaceContent({
       const session = await trpcClient.terminalRouter.createSession.mutate({ cols: 80, rows: 24, projectId, selection });
       terminalCounter.current += 1;
       openTerminal(session.id, `Terminal ${terminalCounter.current}`);
-      activateEditor();
+      onAuxiliaryViewChange('terminal');
     } catch (terminalError) {
-      console.warn('[broker-review] failed to create terminal:', terminalError instanceof Error ? terminalError.message : String(terminalError));
+      console.warn('[work-review] failed to create terminal:', terminalError instanceof Error ? terminalError.message : String(terminalError));
       window.alert('Não foi possível abrir o terminal desta worktree.');
     }
-  }, [activateEditor, openTerminal, projectId, selection]);
+  }, [onAuxiliaryViewChange, openTerminal, projectId, selection]);
 
   useEffect(() => {
     if (!active) {
@@ -105,6 +117,13 @@ function BrokerReviewWorkspaceContent({
     });
     return () => onRegisterOpenTerminal?.(null);
   }, [active, handleNewTerminal, onRegisterOpenTerminal]);
+
+  const explorerContent = (
+    <div style={explorerShellStyle}>
+      <CodeExplorerToolbar placement="top" onOpenFile={handleExplorerOpenFile} />
+      <CodeExplorer workspaceVersion={workspaceChange?.version ?? 0} changedPaths={workspaceChange?.changedPaths} onFileOpened={activateFiles} />
+    </div>
+  );
 
   const auxiliaryContent =
     auxiliaryView === 'changes' ? (
@@ -119,102 +138,32 @@ function BrokerReviewWorkspaceContent({
         onSendLineComment={onSendLineComment}
         onOpenFile={handleOpenChange}
       />
-    ) : (
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', background: 'var(--lk-bg-2)' }}>
-        <CodeExplorer workspaceVersion={workspaceChange?.version ?? 0} changedPaths={workspaceChange?.changedPaths} onFileOpened={activateEditor} />
-      </div>
-    );
+    ) : auxiliaryView === 'terminal' ? (
+      <ReviewTerminalPanel active={active} onRequestCreateTerminal={handleNewTerminal} />
+    ) : null;
 
   return (
     <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: active ? 'flex' : 'none' }}>
       <CodeEditorArea
         workspaceChange={workspaceChange}
-        auxiliaryActive={auxiliaryView !== null}
+        auxiliaryActive={auxiliaryView === 'changes' || auxiliaryView === 'terminal'}
         auxiliaryContent={auxiliaryContent}
-        onEditorTabActivate={activateEditor}
+        onEditorTabActivate={activateFiles}
         terminalSelection={selection}
         onFileSaved={onRefreshChanges}
-        auxiliaryTabs={
-          <ReviewPanelViewToggle
-            view={auxiliaryView}
-            onViewChange={(view) => setAuxiliaryView(view)}
-          />
-        }
+        permanentExplorerTab
+        explorerContent={explorerContent}
+        separateTerminalTabs
+        onTerminalShortcut={() => void handleNewTerminal()}
       />
     </div>
   );
 }
 
-function ReviewPanelViewToggle({
-  view,
-  onViewChange,
-}: {
-  view: AuxiliaryView;
-  onViewChange: (view: 'changes' | 'files') => void;
-}) {
-  return (
-    <div style={viewToggleWrapStyle} role="toolbar" aria-label="Visualização do painel lateral">
-      <div style={modeToggleStyle}>
-        <button
-          type="button"
-          className="lk-btn lk-ghost"
-          style={modeButtonStyle(view === 'changes')}
-          onClick={() => onViewChange('changes')}
-          aria-pressed={view === 'changes'}
-          aria-label="Alterações"
-          title="Alterações"
-        >
-          <Icon name="Git" size="sm" />
-        </button>
-        <button
-          type="button"
-          className="lk-btn lk-ghost"
-          style={modeButtonStyle(view === 'files')}
-          onClick={() => onViewChange('files')}
-          aria-pressed={view === 'files'}
-          aria-label="Arquivos"
-          title="Arquivos"
-        >
-          <Icon name="Folder" size="sm" />
-        </button>
-      </div>
-    </div>
-  );
-}
-
-const viewToggleWrapStyle: CSSProperties = {
+const explorerShellStyle: CSSProperties = {
+  flex: 1,
+  minHeight: 0,
   display: 'flex',
-  alignItems: 'center',
-  padding: '0 8px',
-  height: 34,
-  boxSizing: 'border-box',
-  borderRight: '1px solid var(--lk-border)',
-  flexShrink: 0,
+  flexDirection: 'column',
+  background: 'var(--lk-bg-2)',
 };
-
-const modeToggleStyle: CSSProperties = {
-  display: 'inline-flex',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 3,
-  overflow: 'hidden',
-  flexShrink: 0,
-};
-
-function modeButtonStyle(active: boolean): CSSProperties {
-  return {
-    width: 28,
-    height: 22,
-    minWidth: 28,
-    minHeight: 22,
-    padding: 0,
-    border: 'none',
-    boxShadow: 'none',
-    borderRadius: 0,
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    background: active ? 'var(--lk-accent-soft)' : 'transparent',
-    color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)',
-    cursor: 'pointer',
-  };
-}

@@ -58,6 +58,25 @@ describe('NativePluginInspectorService', () => {
     expect(unsupportedHook?.compatibility).toBe('unsupported');
   });
 
+  it('inspects explicitly listed Claude skill paths', async () => {
+    const root = await fixture({
+      '.claude-plugin/plugin.json': JSON.stringify({
+        name: 'mattpocock-skills',
+        skills: ['./skills/productivity/grill-me'],
+      }),
+      'skills/productivity/grill-me/SKILL.md': '---\nname: grill-me\ndescription: Grill the plan\n---\nAsk hard questions.',
+    });
+    const result = await inspector().inspect(root, 'claude');
+    expect(result.components).toEqual([
+      expect.objectContaining({
+        kind: 'skill',
+        name: 'grill-me',
+        namespace: 'mattpocock-skills/skill/grill-me',
+        sourcePath: 'skills/productivity/grill-me/SKILL.md',
+      }),
+    ]);
+  });
+
   it('never returns embedded MCP environment values', async () => {
     const root = await fixture({
       '.codex-plugin/plugin.json': '{"name":"Unsafe"}',

@@ -71,6 +71,8 @@ export type ToolSetBuildOptions = {
     stepVisitId?: string | null;
     finalStepId?: string | null;
     failStepId?: string | null;
+    allowedNextStepIds?: string[];
+    stepCatalog?: Array<{ id: string; name: string }>;
     resolveStepExecutions?: () => Promise<
       Array<{
         stepId: string;
@@ -85,15 +87,6 @@ export type ToolSetBuildOptions = {
         validation?: { status: string; feedback?: string } | null;
       }>
     >;
-    commitTerminalOutcome?: (input: {
-      status: 'completed' | 'failed' | 'cancelled';
-      summary: string;
-      validation?: string | null;
-      revisionId?: string | null;
-      failureCode?: string | null;
-      failureMessage?: string | null;
-      evidence?: Array<{ kind: string; ref: string; label?: string }>;
-    }) => Promise<{ terminalOutcomeId: string; duplicate: boolean; outcome: unknown }>;
   };
   conversationId?: string;
   agentId?: string;

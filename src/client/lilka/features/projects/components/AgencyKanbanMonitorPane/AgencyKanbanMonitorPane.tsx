@@ -26,11 +26,26 @@ const taskFormOverlayStyle: CSSProperties = {
   position: 'absolute',
   inset: 0,
   zIndex: 4,
+  display: 'grid',
+  placeItems: 'center',
+  padding: '24px 20px',
+  background: 'color-mix(in srgb, var(--lk-bg) 18%, transparent)',
+  backdropFilter: 'blur(6px)',
+};
+
+const taskFormDialogStyle: CSSProperties = {
+  width: 'min(920px, 96%)',
+  height: 'min(85%, 860px)',
+  maxHeight: 'calc(100% - 48px)',
   display: 'flex',
   flexDirection: 'column',
-  background: 'var(--lk-bg-2)',
+  borderRadius: 12,
+  border: '1px solid var(--lk-border)',
+  background: 'var(--lk-bg)',
+  boxShadow: 'var(--lk-sh-3)',
+  overflow: 'hidden',
   animation: 'lk-agency-task-form-expand 220ms cubic-bezier(0.2, 0.8, 0.2, 1)',
-  transformOrigin: 'calc(100% - 36px) calc(100% - 36px)',
+  transformOrigin: 'center center',
 };
 
 const taskFormBodyStyle: CSSProperties = {
@@ -68,7 +83,7 @@ export function AgencyKanbanMonitorPane({
   showTaskForm = true,
 }: AgencyKanbanMonitorPaneProps) {
   const kanban = useAgencyKanban(agencyId, { subscribeToVisibleTasks: !archived, archived, projectId });
-  const { columns, steps, isLoading, refetch, agencyName } = kanban;
+  const { columns, steps, isLoading, agencyName } = kanban;
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const graphTargetRef = useRef<HTMLElement>(null);
@@ -136,8 +151,9 @@ export function AgencyKanbanMonitorPane({
           </Button>
 
           {taskFormOpen && (
-            <div id="agency-task-create-surface" style={taskFormOverlayStyle} role="dialog" aria-modal="true" aria-label="Criar task">
-              <style>{`@keyframes lk-agency-task-form-expand { from { opacity: 0; transform: scale(0.04); border-radius: 999px; } to { opacity: 1; transform: scale(1); border-radius: 0; } } @media (prefers-reduced-motion: reduce) { #agency-task-create-surface { animation: none !important; } }`}</style>
+            <div id="agency-task-create-surface" style={taskFormOverlayStyle} role="presentation">
+              <style>{`@keyframes lk-agency-task-form-expand { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } } @media (prefers-reduced-motion: reduce) { #agency-task-create-surface [role="dialog"] { animation: none !important; } }`}</style>
+              <div style={taskFormDialogStyle} role="dialog" aria-modal="true" aria-label="Criar task">
               <div
                 style={{
                   minHeight: 48,
@@ -167,12 +183,12 @@ export function AgencyKanbanMonitorPane({
                     textareaRef={textareaRef}
                     onLaunchAnimation={triggerLaunchAnimation}
                     onCreated={(task) => {
-                      refetch();
                       onTaskCreated?.(task);
                       setTaskFormOpen(false);
                     }}
                   />
                 </AgencyKanbanProvider>
+              </div>
               </div>
             </div>
           )}

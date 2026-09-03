@@ -525,7 +525,6 @@ export class ApplyProjectSnapshotUseCase {
           taskId,
           stepId: item.stepRef ? this.requiredMapping(ids, item.stepRef, 'comment step') : null,
           attempt: item.attempt ?? null,
-          type: item.type as never,
           authorType: item.authorType as never,
           authorName: item.authorName ?? null,
           body: item.body,

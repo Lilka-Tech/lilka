@@ -63,6 +63,7 @@ import { MessageQueryAdapter } from './outbound/adapters/message-query.adapter';
 import { TaskRepositoryAdapter } from './outbound/adapters/task.repository.adapter';
 import { TaskLifecycleNotifierAdapter } from './outbound/adapters/task-lifecycle-notifier.adapter';
 import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.adapter';
+import { TaskArchivedAtMigrationSeed } from './outbound/seed/task-archived-at-migration.seed';
 
 @Module({
   imports: [
@@ -108,6 +109,7 @@ import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.
     TaskBootstrapService,
     TaskExecutionRecoveryService,
     TaskExecutionSubscribeGuardService,
+    TaskArchivedAtMigrationSeed,
 
     AgencyVersionQueryAdapter,
     QualityGateEvaluator,

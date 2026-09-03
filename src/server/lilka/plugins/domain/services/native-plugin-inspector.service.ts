@@ -68,29 +68,44 @@ export class NativePluginInspectorService {
     const configured = this.stringList(manifest.skills);
     const roots = configured.length > 0 ? configured : ['skills'];
     for (const relativeRoot of roots) {
+      const normalizedRoot = relativeRoot.replaceAll('\\', '/');
+      const directRelative = path.posix.join(normalizedRoot.replace(/^\.\//, ''), 'SKILL.md');
+      if (await this.pushSkillFromPath(root, namespace, directRelative, output, diagnostics)) continue;
       const skillRoot = this.resolveContained(root, relativeRoot);
       if (!(await this.isDirectory(skillRoot))) continue;
       for (const entry of await fs.readdir(skillRoot, { withFileTypes: true })) {
         if (!entry.isDirectory()) continue;
-        const relative = path.posix.join(relativeRoot.replaceAll('\\', '/'), entry.name, 'SKILL.md');
-        const absolute = this.resolveContained(root, relative);
-        if (!(await this.isFile(absolute))) continue;
-        const content = await fs.readFile(absolute, 'utf8');
-        const metadata = this.readFrontmatter(content, diagnostics, relative);
-        const name = typeof metadata.name === 'string' ? metadata.name : entry.name;
-        output.push({
-          ref: `skill:${this.slug(name)}`,
-          namespace: `${namespace}/skill/${this.slug(name)}`,
-          kind: 'skill',
-          name,
-          description: typeof metadata.description === 'string' ? metadata.description : '',
-          sourcePath: relative,
-          compatibility: 'supported',
-          config: {},
-          requiredSecrets: [],
-        });
+        const relative = path.posix.join(normalizedRoot.replace(/^\.\//, ''), entry.name, 'SKILL.md');
+        await this.pushSkillFromPath(root, namespace, relative, output, diagnostics);
       }
     }
+  }
+
+  private async pushSkillFromPath(
+    root: string,
+    namespace: string,
+    relative: string,
+    output: NativePluginComponentDescriptor[],
+    diagnostics: PluginDiagnostic[],
+  ): Promise<boolean> {
+    const absolute = this.resolveContained(root, relative);
+    if (!(await this.isFile(absolute))) return false;
+    const content = await fs.readFile(absolute, 'utf8');
+    const metadata = this.readFrontmatter(content, diagnostics, relative);
+    const fallbackName = path.posix.basename(path.posix.dirname(relative));
+    const name = typeof metadata.name === 'string' ? metadata.name : fallbackName;
+    output.push({
+      ref: `skill:${this.slug(name)}`,
+      namespace: `${namespace}/skill/${this.slug(name)}`,
+      kind: 'skill',
+      name,
+      description: typeof metadata.description === 'string' ? metadata.description : '',
+      sourcePath: relative,
+      compatibility: 'supported',
+      config: {},
+      requiredSecrets: [],
+    });
+    return true;
   }
 
   private async inspectMcps(root: string, namespace: string, manifest: JsonObject, output: NativePluginComponentDescriptor[], diagnostics: PluginDiagnostic[]) {

@@ -29,7 +29,7 @@ test.describe('Agency: Sub-agency as Step', () => {
 
     // Register fixtures for inner sub-agency steps
     await agencyApi.registerStepFixture(innerSeed.stepIds.Analyze, sendTaskResponse('Analysis: found 5 patterns', innerSeed.stepIds.Synthesize));
-    await agencyApi.registerStepFixture(innerSeed.stepIds.Synthesize, completeSubagencyResponse('Synthesis: unified model'));
+    await agencyApi.registerStepFixture(innerSeed.stepIds.Synthesize, completeSubagencyResponse('Synthesis: unified model', innerSeed.stepIds.Finalizado));
 
     // Register fixture for final outer step
     await agencyApi.registerStepFixture(outerSeed.stepIds.Format, finalizeAgencyTaskResponse(outerSeed.stepIds.Finalizado, 'Formatted final report'));
@@ -75,7 +75,7 @@ test.describe('Agency: Sub-agency as Step', () => {
     });
 
     await agencyApi.registerStepFixture(outerSeed.stepIds.ParentWork, sendTaskResponse('Parent produced: context data', outerSeed.stepIds.Delegate));
-    await agencyApi.registerStepFixture(innerSeed.stepIds.ChildWork, completeSubagencyResponse('Child result'));
+    await agencyApi.registerStepFixture(innerSeed.stepIds.ChildWork, completeSubagencyResponse('Child result', innerSeed.stepIds.Finalizado));
     await agencyApi.registerStepFixture(outerSeed.stepIds.Close, finalizeAgencyTaskResponse(outerSeed.stepIds.Finalizado, 'Parent closed after delegate'));
 
     const { id: taskId } = await agencyApi.createAndStartTask(outerSeed.agencyId, 'Go');
@@ -89,7 +89,7 @@ test.describe('Agency: Sub-agency as Step', () => {
     expect(childSteps[0]?.input).toContain('Parent produced: context data');
   });
 
-  test('can explicitly complete a sub-agency and route its aggregate back through the parent', async ({ agencyApi }) => {
+  test('can finalize a sub-agency via send_task to Finalizado and route its aggregate back through the parent', async ({ agencyApi }) => {
     const innerSeed = await agencyApi.seed({
       agencyName: 'Early Exit Child',
       agents: ['ChildWorker'],
@@ -104,7 +104,7 @@ test.describe('Agency: Sub-agency as Step', () => {
       ],
     });
 
-    await agencyApi.registerStepFixture(innerSeed.stepIds.ChildWork, completeSubagencyResponse('Child completed early', outerSeed.stepIds.Format));
+    await agencyApi.registerStepFixture(innerSeed.stepIds.ChildWork, completeSubagencyResponse('Child completed early', innerSeed.stepIds.Finalizado));
     await agencyApi.registerStepFixture(outerSeed.stepIds.Format, finalizeAgencyTaskResponse(outerSeed.stepIds.Finalizado, 'Parent formatted child result'));
 
     const { id: taskId } = await agencyApi.createAndStartTask(outerSeed.agencyId, 'Go');

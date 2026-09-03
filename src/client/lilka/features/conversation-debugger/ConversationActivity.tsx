@@ -2,7 +2,7 @@ import { type CSSProperties, useMemo } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { TaskExecutionMessageLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
-import { AgentActivityTimeline } from '@/client/lilka/features/task-workflow/components/TaskExecutionHistory/TaskActivityTimeline';
+import { AgentActivityTimeline, mergeTraceDetails } from '@/client/lilka/features/task-workflow/components/TaskExecutionHistory/TaskActivityTimeline';
 import { trpc } from '@/client/lilka/service';
 
 export interface ConversationActivityProps {
@@ -44,12 +44,21 @@ export function ConversationActivity({ projectId, conversationId, messages = [],
     ),
   );
 
-  const mergedEvents = useMemo(() => {
-    const events = traceQueries.flatMap((query) => query.data?.events ?? []);
-    return events.sort((left, right) => new Date(left.occurredAt).getTime() - new Date(right.occurredAt).getTime() || left.sequence - right.sequence);
-  }, [traceQueries]);
-
-  const mergedSnapshots = useMemo(() => traceQueries.flatMap((query) => query.data?.snapshots ?? []), [traceQueries]);
+  const { events: mergedEvents, snapshots: mergedSnapshots, responsePartBatches } = useMemo(
+    () =>
+      mergeTraceDetails(
+        traceQueries.map((query) =>
+          query.data
+            ? {
+                events: query.data.events,
+                snapshots: query.data.snapshots,
+                responsePartBatches: query.data.responsePartBatches,
+              }
+            : null,
+        ),
+      ),
+    [traceQueries],
+  );
 
   const isLoading = runsQuery.isLoading || traceQueries.some((query) => query.isLoading);
   const traceError = traceQueries.find((query) => query.isError)?.error;
@@ -78,6 +87,7 @@ export function ConversationActivity({ projectId, conversationId, messages = [],
           <AgentActivityTimeline
             events={mergedEvents}
             snapshots={mergedSnapshots}
+            responsePartBatches={responsePartBatches}
             messages={messages}
             scopeTitle="Conversa"
             scopeSubtitle="Atividade do agente nesta conversa"

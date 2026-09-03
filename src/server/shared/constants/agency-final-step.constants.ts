@@ -7,7 +7,7 @@ export const AGENCY_OUTCOME_LABELS = ['cancelado', 'concluído', 'falha'] as con
 export type AgencyOutcomeLabel = (typeof AGENCY_OUTCOME_LABELS)[number];
 
 export const AGENCY_FINAL_STEP_DESCRIPTION =
-  'Step terminal da agência. Qualquer agente pode encerrar a task aqui usando send_task com label obrigatória: cancelado, concluído ou falha.';
+  'Step terminal da agência. O último step de trabalho encerra a task com send_task apontando aqui e label obrigatória: cancelado, concluído ou falha.';
 
 export const AGENCY_FAIL_STEP_DESCRIPTION =
   'Step de falha automática da agência. A task é roteada para cá quando um agente não utiliza send_task para indicar o próximo passo.';

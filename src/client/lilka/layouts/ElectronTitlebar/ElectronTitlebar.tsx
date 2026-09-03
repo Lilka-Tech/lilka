@@ -7,6 +7,7 @@ import { CONSOLE_CATEGORIES, type ConsoleCategoryId, consolePath } from '@/clien
 import { ProjectSwitcherDropdown } from '@/client/lilka/features/projects/components/ProjectSwitcherDropdown';
 import { projectWorkspacePath, resolveProjectsNavTarget, writeProjectLastTab } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from '@/client/lilka/features/projects/types';
+import { normalizeProjectWorkspaceTab } from '@/client/lilka/lib/routes';
 import {
   type AccountTabId,
   accountTabForSection,
@@ -33,8 +34,7 @@ interface ElectronTitlebarProps {
 }
 
 const PROJECT_TABS: Array<{ id: ProjectWorkspaceTab; label: string; icon: IconName }> = [
-  { id: 'broker', label: 'Broker', icon: 'Chat' },
-  { id: 'code', label: 'Cowork', icon: 'Code' },
+  { id: 'work', label: 'Work', icon: 'Chat' },
   { id: 'harness', label: 'Harness', icon: 'FolderOpen' },
 ];
 
@@ -72,12 +72,7 @@ function projectIdFromPath(pathname: string): string | null {
 
 function activeTabFromPath(pathname: string): ProjectWorkspaceTab {
   const segment = pathname.split('/').filter(Boolean)[2];
-  if (segment === 'broker' || segment === 'code' || segment === 'harness') return segment;
-  if (segment === 'chat' || segment === 'agencies') return 'broker';
-  if (segment === 'workshop') return 'harness';
-  if (segment === 'cowork') return 'code';
-  if (segment === 'settings' || segment === 'memories' || segment === 'providers' || segment === 'recordings') return 'harness';
-  return 'broker';
+  return normalizeProjectWorkspaceTab(segment);
 }
 
 function activeConsoleCategoryFromPath(pathname: string): ConsoleCategoryId {

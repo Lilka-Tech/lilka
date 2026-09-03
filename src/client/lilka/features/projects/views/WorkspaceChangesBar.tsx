@@ -345,6 +345,14 @@ const barStyle: CSSProperties = {
   minWidth: 0,
 };
 
+const barTrailingStyle: CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 6,
+  flexShrink: 0,
+  marginLeft: 'auto',
+};
+
 const segmentBaseStyle: CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
@@ -377,22 +385,6 @@ const dividerStyle: CSSProperties = {
   opacity: 0.6,
   padding: '0 1px',
   userSelect: 'none',
-};
-
-const terminalButtonStyle: CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  width: 24,
-  height: 22,
-  marginLeft: 2,
-  padding: 0,
-  border: 'none',
-  borderRadius: 5,
-  background: 'transparent',
-  color: 'var(--lk-fg-3)',
-  cursor: 'pointer',
-  flexShrink: 0,
 };
 
 /** Inline segment button that opens a popover; mirrors Zed's status-line entries. */
@@ -495,9 +487,9 @@ export interface WorkspaceChangesBarProps {
   onActivateWorkspace: (worktree: WorktreeDescriptor) => void;
   /** Contextual actions for a managed worktree. */
   onCopyPath?: (worktree: WorktreeDescriptor) => void;
-  onOpenInCowork?: (worktree: WorktreeDescriptor) => void;
   onCleanupOrphan?: (worktree: WorktreeDescriptor) => void;
-  onOpenTerminal?: () => void;
+  /** View toggles aligned to the right of the bar (diff / files / terminal). */
+  trailingToolbar?: ReactNode;
 }
 
 export function WorkspaceChangesBar({
@@ -510,9 +502,8 @@ export function WorkspaceChangesBar({
   onSelectWorktree,
   onActivateWorkspace,
   onCopyPath,
-  onOpenInCowork,
   onCleanupOrphan,
-  onOpenTerminal,
+  trailingToolbar,
 }: WorkspaceChangesBarProps) {
   if (!activeRepository) return null;
 
@@ -595,9 +586,6 @@ export function WorkspaceChangesBar({
           <>
             <PopoverSeparator />
             {onCopyPath ? <PopoverActionItem icon="Copy" label="Copiar caminho" onClick={() => onCopyPath(activeMember)} /> : null}
-            {activeIsManaged && onOpenInCowork ? (
-              <PopoverActionItem icon="Cowork" label="Abrir no Cowork" onClick={() => onOpenInCowork(activeMember)} />
-            ) : null}
             {activeIsOrphan && onCleanupOrphan ? (
               <PopoverActionItem icon="Trash" label="Remover órfã" disabled={actionsDisabled} onClick={() => onCleanupOrphan(activeMember)} />
             ) : null}
@@ -605,17 +593,7 @@ export function WorkspaceChangesBar({
         ) : null}
       </InlinePopover>
 
-      {onOpenTerminal ? (
-        <button
-          type="button"
-          aria-label="Novo terminal"
-          title="Novo terminal"
-          onClick={onOpenTerminal}
-          style={terminalButtonStyle}
-        >
-          <Icon name="Terminal" size="sm" />
-        </button>
-      ) : null}
+      {trailingToolbar ? <div style={barTrailingStyle}>{trailingToolbar}</div> : null}
     </div>
   );
 }

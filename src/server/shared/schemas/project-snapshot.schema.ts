@@ -303,7 +303,6 @@ export const TaskCommentSnapshotSchema = z.object({
   taskRef: RefSchema,
   stepRef: RefSchema.nullable().optional(),
   attempt: z.number().int().positive().nullable().optional(),
-  type: z.string(),
   authorType: z.string(),
   authorName: z.string().nullable().optional(),
   body: SafeTextSchema,

@@ -1,8 +1,9 @@
-import { Activity, type CSSProperties, lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Activity, type CSSProperties, lazy, Suspense, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { AppBottomBarContainer } from '@/client/lilka/layouts/AppBottomBar/AppBottomBarContainer';
+import { normalizeProjectWorkspaceTab, projectWorkspacePath } from '@/client/lilka/lib/routes';
 import { ActiveProjectProvider, useActiveProject } from './contexts/ActiveProjectContext';
 import { ActiveProjectWorkProvider } from './contexts/ActiveProjectWorkContext';
 import { WorkspaceSurfaceActivityProvider } from './contexts/WorkspaceSurfaceActivityContext';
@@ -10,11 +11,7 @@ import { writeLastActiveProjectId, writeProjectLastTab } from './projectWorkspac
 import type { ProjectWorkspaceTab } from './types';
 import { useWorkspaceNavigationPerformance } from './workspaceNavigationPerformance';
 
-// A project workspace has several large, independent tools. Keep each one
-// outside the shell's initial route graph so a cold visit never blocks the
-// rest of the workspace while unrelated modules are transformed and loaded.
-const ProjectBrokerPage = lazy(() => import('./views/ProjectBrokerPage.js').then((module) => ({ default: module.ProjectBrokerPage })));
-const PersistentProjectCodeSurface = lazy(() => import('./views/ProjectCodePage.js').then((module) => ({ default: module.PersistentProjectCodeSurface })));
+const ProjectWorkPage = lazy(() => import('./views/ProjectWorkPage.js').then((module) => ({ default: module.ProjectWorkPage })));
 const HarnessLayout = lazy(() => import('./harness/HarnessLayout.js').then((module) => ({ default: module.HarnessLayout })));
 
 const shellStyle: CSSProperties = {
@@ -39,8 +36,6 @@ const bodyStyle: CSSProperties = {
 const surfaceVisibleStyle: CSSProperties = { flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' };
 const surfaceFallbackStyle: CSSProperties = { flex: 1, minWidth: 0, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' };
 
-const PERSISTENT_TABS = new Set<ProjectWorkspaceTab>(['broker', 'code']);
-
 function ProjectSurfaceFallback({ children }: { children: string }) {
   return (
     <div style={surfaceFallbackStyle} role="status">
@@ -51,74 +46,31 @@ function ProjectSurfaceFallback({ children }: { children: string }) {
 
 function activeTabFromPath(pathname: string): ProjectWorkspaceTab {
   const segment = pathname.split('/').filter(Boolean)[2];
-  if (segment === 'broker' || segment === 'code' || segment === 'harness') return segment;
-  if (segment === 'chat' || segment === 'agencies') return 'broker';
-  if (segment === 'workshop') return 'harness';
-  if (segment === 'cowork') return 'code';
-  // Legacy routes map to harness
-  if (segment === 'settings' || segment === 'memories' || segment === 'providers' || segment === 'recordings') return 'harness';
-  return 'broker';
+  return normalizeProjectWorkspaceTab(segment);
 }
 
-/**
- * Renders Broker and Cowork as persistent surfaces (mount once, then toggle visibility).
- * This preserves state (scroll position, typed input, terminal sessions, etc.) when switching tabs.
- */
-function PersistentProjectSurfaces({ activeTab }: { activeTab: ProjectWorkspaceTab }) {
-  const [visitedBroker, setVisitedBroker] = useState(activeTab === 'broker');
-  const [visitedCode, setVisitedCode] = useState(activeTab === 'code');
-
-  const chatRef = useRef<HTMLDivElement | null>(null);
-  const codeRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (activeTab === 'broker') setVisitedBroker(true);
-    if (activeTab === 'code') setVisitedCode(true);
-  }, [activeTab]);
-
-  // Blur elements inside hidden surfaces to avoid capturing keyboard events
-  useEffect(() => {
-    if (activeTab === 'broker') return;
-    const el = document.activeElement;
-    if (el instanceof HTMLElement && chatRef.current?.contains(el)) el.blur();
-  }, [activeTab]);
-
-  useEffect(() => {
-    if (activeTab === 'code') return;
-    const el = document.activeElement;
-    if (el instanceof HTMLElement && codeRef.current?.contains(el)) el.blur();
-  }, [activeTab]);
-
+function PersistentWorkSurface({ active }: { active: boolean }) {
   return (
-    <>
-      {visitedBroker && (
-        <Activity mode={activeTab === 'broker' ? 'visible' : 'hidden'}>
-          <div ref={chatRef} style={surfaceVisibleStyle}>
-            <WorkspaceSurfaceActivityProvider active={activeTab === 'broker'}>
-              <Suspense fallback={<ProjectSurfaceFallback>Abrindo Broker do projeto.</ProjectSurfaceFallback>}>
-                <ProjectBrokerPage />
-              </Suspense>
-            </WorkspaceSurfaceActivityProvider>
-          </div>
-        </Activity>
-      )}
-      {visitedCode && (
-        <div ref={codeRef} style={{ ...surfaceVisibleStyle, display: activeTab === 'code' ? 'flex' : 'none' }}>
-          <WorkspaceSurfaceActivityProvider active={activeTab === 'code'}>
-            <Suspense fallback={<ProjectSurfaceFallback>Abrindo Cowork do projeto.</ProjectSurfaceFallback>}>
-              <PersistentProjectCodeSurface active={activeTab === 'code'} />
-            </Suspense>
-          </WorkspaceSurfaceActivityProvider>
-        </div>
-      )}
-    </>
+    <Activity mode={active ? 'visible' : 'hidden'}>
+      <div style={surfaceVisibleStyle}>
+        <WorkspaceSurfaceActivityProvider active={active}>
+          <Suspense fallback={<ProjectSurfaceFallback>Abrindo Work do projeto.</ProjectSurfaceFallback>}>
+            <ProjectWorkPage />
+          </Suspense>
+        </WorkspaceSurfaceActivityProvider>
+      </div>
+    </Activity>
   );
 }
 
-/** Routes for non-persistent tabs (mount/unmount on navigation). */
 function TransientRoutes() {
   return (
     <Routes>
+      <Route path="broker" element={<Navigate to="../work" replace />} />
+      <Route path="code" element={<Navigate to="../work" replace />} />
+      <Route path="cowork" element={<Navigate to="../work" replace />} />
+      <Route path="chat" element={<Navigate to="../work" replace />} />
+      <Route path="agencies" element={<Navigate to="../work?view=agencies" replace />} />
       <Route path="settings" element={<Navigate to="../harness/settings/general" replace />} />
       <Route
         path="harness/*"
@@ -156,9 +108,8 @@ function ProjectWorkspaceShell() {
   const { projectId, project, scope, isLoading, isError, error } = useActiveProject();
   const activeTab = activeTabFromPath(location.pathname);
   useWorkspaceNavigationPerformance(activeTab);
-  const isPersistentTab = PERSISTENT_TABS.has(activeTab);
+  const isWorkTab = activeTab === 'work';
 
-  // Persist last visited tab and active project for global navigation.
   useEffect(() => {
     writeProjectLastTab(projectId, activeTab);
     writeLastActiveProjectId(projectId);
@@ -196,17 +147,14 @@ function ProjectWorkspaceShell() {
   }
 
   return (
-    <ActiveProjectWorkProvider activeSurface={activeTab === 'broker' ? 'broker' : activeTab === 'code' ? 'code' : null}>
+    <ActiveProjectWorkProvider activeSurface={isWorkTab ? 'work' : null}>
       <div style={shellStyle}>
         <div style={bodyStyle}>
-          {/* Persistent surfaces for Broker/Cowork */}
-          <PersistentProjectSurfaces activeTab={activeTab} />
-          {/* Transient routes (only rendered for a non-persistent tab). */}
-          {!isPersistentTab && (
-            <div key={activeTab} style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-              <TransientRoutes />
-            </div>
-          )}
+          <Routes>
+            <Route index element={<Navigate to={projectWorkspacePath(projectId, 'work')} replace />} />
+            <Route path="work" element={<PersistentWorkSurface active />} />
+            <Route path="*" element={<TransientRoutes />} />
+          </Routes>
         </div>
         <ProjectWorkspaceChrome />
       </div>

@@ -99,6 +99,7 @@ export type UpdateTaskInput = {
   dependsOnTaskId?: string;
   status?: TaskStatus;
   stepExecutions?: StepExecutionRecord[];
+  archivedAt?: Date | null;
 };
 
 export type QueryTasksInput =
@@ -148,6 +149,7 @@ export type TaskUpdatePayload = {
   workspaceExecutionSnapshot?: WorkspaceExecutionSnapshot | null;
   taskRevisionId?: string | null;
   terminalOutcome?: TaskTerminalOutcome | null;
+  archivedAt?: Date | null;
 };
 
 export type TaskTerminalOutcome = {
@@ -186,19 +188,9 @@ export type TaskStepMessageInput = {
   terminalStep?: boolean;
   completionMode?: AgencyCompletionMode;
   forceSendTaskHandoff?: boolean;
-  forceTerminalFinish?: boolean;
   forceCompletionMode?: AgencyCompletionMode;
   onChunk?: (chunk: MessageStreamChunk) => void;
   resolveStepExecutions?: () => Promise<StepExecutionRecord[]>;
-  commitTerminalOutcome?: (input: {
-    status: 'completed' | 'failed' | 'cancelled';
-    summary: string;
-    validation?: string | null;
-    revisionId?: string | null;
-    failureCode?: string | null;
-    failureMessage?: string | null;
-    evidence?: Array<{ kind: string; ref: string; label?: string }>;
-  }) => Promise<{ terminalOutcomeId: string; duplicate: boolean; outcome: TaskTerminalOutcome }>;
 };
 
 export type TaskStepMessageContentPart =
@@ -220,14 +212,5 @@ export type TaskStepMessageResult = {
   output: string;
   usage?: DomainLanguageModelUsage;
   sendTasks?: Array<{ instruction: string; targetStepId?: string | null; label?: AgencyOutcomeLabel | null }>;
-  terminalOutcome?: {
-    status: 'completed' | 'failed' | 'cancelled';
-    summary: string;
-    validation?: string | null;
-    revisionId?: string | null;
-    failureCode?: string | null;
-    failureMessage?: string | null;
-    evidence?: Array<{ kind: string; ref: string; label?: string }>;
-  } | null;
   subagencyExit?: { output: string; targetStepId?: string | null } | null;
 };

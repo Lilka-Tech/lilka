@@ -6,6 +6,7 @@ export const QueryCapabilityCatalogInput = z.object({
   currentDepth: z.number().int().min(0).optional(),
   maxDepth: z.number().int().min(1).optional(),
   subagentRole: z.enum(['team-leader', 'worker']).optional(),
+  agencyExecutionPreview: z.enum(['handoff', 'task_terminal', 'subagency_terminal', 'parallel_branch']).optional(),
 });
 
 export const CapabilityCatalogItemSchema = z.object({

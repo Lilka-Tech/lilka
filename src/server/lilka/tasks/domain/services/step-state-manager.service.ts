@@ -22,13 +22,13 @@ export class StepStateManager {
       status: 'completed',
       completedAt: existing?.completedAt ?? new Date().toISOString(),
     });
-    if (!alreadyCompleted) await this.progressPublisher.publishStepDone(runtime.task.id, step, attempt);
-    this.abortRegistry.refreshTimeout(runtime.task.id);
     await runtime.persist({
       completedStepIds: [...runtime.completedStepIds],
       stepId: step.id,
       stepExecutions: runtime.stepExecutions,
     });
+    if (!alreadyCompleted) await this.progressPublisher.publishStepDone(runtime.task.id, step, attempt);
+    this.abortRegistry.refreshTimeout(runtime.task.id);
   }
 
   async failStep(runtime: ExecutionRuntime, step: ExecutableAgencyStep, input: string, attempt: number, error: unknown): Promise<void> {

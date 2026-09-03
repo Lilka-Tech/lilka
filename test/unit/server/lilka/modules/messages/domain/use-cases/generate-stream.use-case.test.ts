@@ -132,9 +132,7 @@ describe('GenerateTaskStepMessageUseCase', () => {
     });
 
     expect(result.output).toBe('assistant output');
-    expect(capturedParsedPrompt[0].text).not.toContain('Task step:');
-    expect(capturedParsedPrompt[0].text).not.toContain('Step description:');
-    expect(capturedParsedPrompt[0].text).toContain('Input:\nnew prompt');
+    expect(capturedParsedPrompt[0].text).toBe('new prompt');
     expect(capturedSystemPrompt).toBe('Write the response');
     expect(capturedAgencyContext).toContain('Agency task');
     expect(capturedAgencyContext).toContain('Role: Draft');
@@ -227,8 +225,7 @@ describe('GenerateTaskStepMessageUseCase', () => {
     });
 
     expect(result.output).toBe('ok');
-    expect(captured.parsedPrompt[0].text).not.toContain('Task step:');
-    expect(captured.parsedPrompt[0].text).toContain('Input:\n/Summarize keep this concise');
+    expect(captured.parsedPrompt[0].text).toBe('/Summarize keep this concise');
     expect(captured.parsedPrompt).toContainEqual({
       type: 'file',
       mediaType: 'text/markdown',

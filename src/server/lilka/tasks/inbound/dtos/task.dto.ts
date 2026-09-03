@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { TASK_COMMENT_AUTHOR_TYPES, TASK_COMMENT_TYPES } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
+import { TASK_COMMENT_AUTHOR_TYPES } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
 import { WorkspaceRequestSchema, WorkspaceSelectionSchema } from '@/server/lilka/worktrees/inbound/dtos/worktree.dto';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
@@ -118,6 +118,7 @@ export namespace TaskDto {
     dependsOnTaskId: z.uuid().optional(),
     status: TaskStatusEnum.optional(),
     stepExecutions: z.array(StepExecutionRecord).optional(),
+    archivedAt: z.coerce.date().nullable().optional(),
   });
   export const QueryTasksInput = z
     .object({
@@ -140,7 +141,6 @@ export namespace TaskDto {
   export const QueryTasksByStatusInput = z.object({ status: TaskStatusEnum });
   export const MutationCancelTaskInput = z.object({ id: z.uuid() });
   export const QueryTaskExecutionTimelineInput = z.object({ taskId: z.uuid() });
-  export const TaskCommentTypeEnum = z.enum(TASK_COMMENT_TYPES);
   export const TaskCommentAuthorTypeEnum = z.enum(TASK_COMMENT_AUTHOR_TYPES);
   export const TaskCommentEvidence = z
     .object({
@@ -156,7 +156,6 @@ export namespace TaskDto {
       workspaceSelection: WorkspaceSelectionSchema.nullable().optional(),
       stepId: z.string().nullable().optional(),
       attempt: z.number().int().positive().nullable().optional(),
-      type: TaskCommentTypeEnum,
       authorType: TaskCommentAuthorTypeEnum,
       authorId: z.string().nullable().optional(),
       authorName: z.string().nullable().optional(),
@@ -182,16 +181,14 @@ export namespace TaskDto {
       createdAt: z.coerce.date(),
     })
     .strict();
-  export const QueryTaskCommentsInput = z
-    .object({
-      taskId: z.uuid(),
-      types: z.array(TaskCommentTypeEnum).max(TASK_COMMENT_TYPES.length).optional(),
-      stepId: z.uuid().optional(),
-      attempt: z.number().int().positive().optional(),
-      cursor: z.string().min(1).max(1_000).optional(),
-      limit: z.number().int().min(1).max(100).default(30),
-    })
-    .strict();
+  export const QueryTaskCommentsInput = z.object({
+    taskId: z.uuid(),
+    stepId: z.uuid().optional(),
+    attempt: z.number().int().positive().optional(),
+    cursor: z.string().min(1).max(1_000).optional(),
+    direction: z.enum(['forward', 'backward']).optional(),
+    limit: z.number().int().min(1).max(100).default(30),
+  });
   export const TaskCommentPageResponse = z
     .object({
       comments: z.array(TaskCommentResponse),
@@ -201,7 +198,6 @@ export namespace TaskDto {
   export const MutationPostTaskCommentInput = z
     .object({
       taskId: z.uuid(),
-      type: TaskCommentTypeEnum,
       body: z.string().trim().min(1).max(8_000),
       evidence: z.array(TaskCommentEvidence).max(20).optional(),
     })
@@ -311,6 +307,7 @@ export namespace TaskDto {
       costUsd: z.number().nullable().optional(),
       costStatus: z.enum(['local', 'calculated', 'unavailable']).nullable().optional(),
       durationMs: z.number().nullable().optional(),
+      archivedAt: z.coerce.date().nullable().optional(),
       createdAt: z.coerce.date(),
       updatedAt: z.coerce.date().optional(),
     })

@@ -98,6 +98,38 @@ describe('website App links', () => {
     expect(html).toContain('Do I need my own AI API key?');
   });
 
+  it('renders expanded legal pages with table of contents and cross-links', () => {
+    process.env.VITE_LILKA_APP_URL = 'https://app.lilka.test/workspace';
+
+    const privacy = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/privacy'] }, createElement(App)));
+    expect(privacy).toContain('Privacidade no Lilka');
+    expect(privacy).toContain('Em resumo');
+    expect(privacy).toContain('Índice');
+    expect(privacy).toContain('Work e Harness');
+    expect(privacy).toContain('href="/retention"');
+    expect(privacy).toContain('href="mailto:contact@lilka.tech"');
+
+    const retention = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/retention'] }, createElement(App)));
+    expect(retention).toContain('Retenção e exclusão de dados');
+    expect(retention).toContain('legal-table');
+    expect(retention).toContain('30 dias');
+    expect(retention).toContain('legal hold');
+
+    const terms = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/terms'] }, createElement(App)));
+    expect(terms).toContain('Termos do Lilka');
+    expect(terms).toContain('Elastic License 2.0');
+    expect(terms).toContain('Documentos relacionados');
+  });
+
+  it('links footer legal pages from the homepage', () => {
+    const html = renderHome();
+
+    expect(html).toContain('href="/privacy"');
+    expect(html).toContain('href="/retention"');
+    expect(html).toContain('href="/terms"');
+    expect(html).toContain('Data retention');
+  });
+
   it('publishes English SEO metadata that matches the homepage positioning', async () => {
     const document = await Bun.file(new URL('../../../../src/client/website/index.html', import.meta.url)).text();
 

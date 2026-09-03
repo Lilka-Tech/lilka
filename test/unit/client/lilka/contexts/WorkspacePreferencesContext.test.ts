@@ -40,6 +40,7 @@ describe('WorkspacePreferencesContext helpers', () => {
       codeHideConfiguredFiles: true,
       codeShowGitIgnoredFiles: false,
       codeHiddenFilePatterns: ['node_modules', '.git', '.DS_Store', 'dist', 'build', '.cache', '.next', '.nuxt'],
+      codeExplorerViewMode: 'tree',
     });
   });
 
@@ -60,6 +61,7 @@ describe('WorkspacePreferencesContext helpers', () => {
       codeHideConfiguredFiles: false,
       codeShowGitIgnoredFiles: 'yes',
       codeHiddenFilePatterns: ['node_modules', 42, '.cache'],
+      codeExplorerViewMode: 'grid',
       stalePreference: 'remove-me',
     });
 
@@ -70,6 +72,7 @@ describe('WorkspacePreferencesContext helpers', () => {
       codePanelPlacement: 'right',
       codeHideConfiguredFiles: false,
       codeHiddenFilePatterns: ['node_modules', '.cache'],
+      codeExplorerViewMode: 'grid',
     });
     expect('stalePreference' in preferences).toBe(false);
   });
