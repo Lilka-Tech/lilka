@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import path from 'node:path';
-import { DESKTOP_PORT, isCompatibleDesktopHealth, resolveDesktopRuntimePaths, startDesktopRuntime } from '@/client/lilka/electron/desktop-runtime';
+import { isCompatibleDesktopHealth, resolveDesktopRuntimePaths, startDesktopRuntime } from '@/client/lilka/electron/desktop-runtime';
 
 const healthy = {
   product: 'lilka' as const,
@@ -42,7 +42,10 @@ describe('desktop runtime lifecycle', () => {
     await controller.stop();
   });
 
-  it('refuses an incompatible responder without terminating it', async () => {
+  it('ignores an incompatible responder on the legacy port and proceeds to a dynamic port', async () => {
+    // With dynamic ports, a responding-but-incompatible service on the legacy
+    // fixed port no longer blocks startup. The runtime reserves a free port and
+    // continues; here it only fails later because the runtime paths are fake.
     await expect(
       startDesktopRuntime({
         resourcesPath: '/unused',
@@ -51,6 +54,6 @@ describe('desktop runtime lifecycle', () => {
         version: '1.2.3',
         fetchImpl: (async () => new Response('not lilka', { status: 404 })) as typeof fetch,
       }),
-    ).rejects.toThrow(`A porta ${DESKTOP_PORT} está ocupada por outro serviço.`);
+    ).rejects.toThrow('Runtime desktop incompleto');
   });
 });

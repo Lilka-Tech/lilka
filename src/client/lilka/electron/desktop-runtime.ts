@@ -2,6 +2,7 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import { createWriteStream, existsSync, mkdirSync } from 'node:fs';
 import { createServer } from 'node:net';
 import path from 'node:path';
+import { resolveDesktopEnvPath } from './resolve-desktop-path';
 
 export const DESKTOP_HOST = '127.0.0.1';
 export const DESKTOP_PORT = 3000;
@@ -78,6 +79,12 @@ interface StartDesktopRuntimeOptions {
   spawnImpl?: typeof spawn;
   now?: () => number;
   sleep?: (milliseconds: number) => Promise<void>;
+  /**
+   * Resolves the PATH the server (and, by inheritance, MCP stdio children)
+   * should run with. Defaults to {@link resolveDesktopEnvPath}. Injectable so
+   * tests never spawn a real login shell.
+   */
+  resolvePathImpl?: () => string;
   onUnexpectedExit?: (details: { code: number | null; signal: NodeJS.Signals | null; logPath: string }) => void;
 }
 
@@ -164,6 +171,11 @@ export async function startDesktopRuntime(options: StartDesktopRuntimeOptions): 
   const spawnImpl = options.spawnImpl ?? spawn;
   const now = options.now ?? Date.now;
   const sleep = options.sleep ?? ((milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)));
+  // Resolve a login-shell-aware PATH so GUI-launched builds can still locate
+  // toolchains (node, python, ...) that MCP stdio servers depend on. This is
+  // computed once and injected into the server env, from where it propagates to
+  // every spawned MCP child.
+  const resolvedPath = (options.resolvePathImpl ?? resolveDesktopEnvPath)();
 
   // Backward compatibility: if a compatible Lilka desktop server is already
   // running on the legacy fixed port, reuse it instead of spawning a second
@@ -212,6 +224,10 @@ export async function startDesktopRuntime(options: StartDesktopRuntimeOptions): 
       stdio: ['ignore', 'pipe', 'pipe'],
       env: {
         ...process.env,
+        // Override PATH with the login-shell-aware value so MCP stdio children
+        // (which inherit the server's PATH) can resolve node and other CLIs even
+        // when the app was launched from the macOS Dock/Finder.
+        PATH: resolvedPath,
         PORT: String(port),
         LILKA_DESKTOP_RUNTIME: 'true',
         LILKA_APP_VERSION: options.version,
