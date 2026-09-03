@@ -57,7 +57,7 @@ async function validateApplicationBoundary() {
   const theme = await client.appearanceThemeRouter.queryActiveAppearanceTheme.query();
   if (!theme) throw new Error('Default appearance theme was not bootstrapped');
 
-  const inside = await client.filesystemRouter.readFile.query({ path: workspaceFile, projectRoot: workspace });
+  const inside = await client.filesystemRouter.readFile.query({ path: 'hello.txt', projectRoot: workspace });
   if (inside.content !== 'runtime boundary ok') throw new Error('Workspace file content did not round-trip');
   let siblingBlocked = false;
   try {
