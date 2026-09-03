@@ -177,7 +177,12 @@ jobs:
           SOURCE_SHA: ${{ github.sha }}
         shell: bash
         run: |
-          gh release create "$RELEASE_TAG" release-assets/* \
+          mapfile -d '' release_files < <(find release-assets -type f -print0)
+          if ((${#release_files[@]} == 0)); then
+            echo "::error::No release files were downloaded from build artifacts"
+            exit 1
+          fi
+          gh release create "$RELEASE_TAG" "${release_files[@]}" \
             --repo Lilka-Tech/lilka-releases \
             --title "Lilka $RELEASE_TAG" \
             --notes "Automatic desktop release from Lilka-Tech/lilka commit $SOURCE_SHA."
