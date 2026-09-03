@@ -255,6 +255,16 @@ app.whenReady().then(async () => {
   let autoUpdates: AutoUpdateController | null = null;
   const autoUpdatePreferences = new AutoUpdatePreferencesStore(app.getPath('userData'));
   ipcMain.handle('get-app-version', () => app.getVersion());
+  // Expose the dynamic local server origin so the renderer targets the exact
+  // port the desktop backend bound to (decoupled from any fixed port). Returns
+  // null in dev/unpackaged, where the Vite proxy handles routing.
+  ipcMain.handle('get-local-server-url', () => desktopRuntime?.baseUrl ?? null);
+  // Synchronous bootstrap channel: the preload must expose appVersion and the
+  // dynamic local server URL synchronously, because the renderer resolves the
+  // tRPC URL at module-import time. An async invoke would race that.
+  ipcMain.on('get-desktop-bootstrap', (event) => {
+    event.returnValue = { appVersion: app.getVersion(), localServerUrl: desktopRuntime?.baseUrl ?? null };
+  });
   ipcMain.handle('get-auto-update-state', () => autoUpdates?.getState() ?? { status: 'unavailable' });
   ipcMain.handle('restart-to-update', () => autoUpdates?.restartToUpdate() ?? false);
   ipcMain.handle('get-auto-update-preferences', () => autoUpdates?.getPreferences() ?? autoUpdatePreferences.read());
@@ -367,6 +377,8 @@ app.whenReady().then(async () => {
       });
     }
     ipcMain.removeHandler('get-app-version');
+    ipcMain.removeHandler('get-local-server-url');
+    ipcMain.removeAllListeners('get-desktop-bootstrap');
     ipcMain.removeHandler('get-auto-update-state');
     ipcMain.removeHandler('restart-to-update');
     ipcMain.removeHandler('get-auto-update-preferences');

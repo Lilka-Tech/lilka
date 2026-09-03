@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -133,6 +133,54 @@ async function boot(label) {
   throw new Error(`${label} did not become healthy within 45 seconds:\n${stdout}\n${stderr}`);
 }
 
+async function bootDynamic(label) {
+  // Validates the dynamic-port path the desktop supervisor uses: reserve a free
+  // port, bind the server to it, and confirm the server reports the real bound
+  // port through LILKA_DESKTOP_ENDPOINT_FILE.
+  const dynamicPort = await reservePort();
+  const endpointFile = path.join(temp, `runtime-endpoint-${label}.json`);
+  const child = Bun.spawn([bun, path.join(runtime, 'server', 'main.js')], {
+    cwd: temp,
+    stdout: 'pipe',
+    stderr: 'pipe',
+    env: {
+      ...process.env,
+      PORT: String(dynamicPort),
+      LILKA_DESKTOP_RUNTIME: 'true',
+      LILKA_APP_VERSION: 'runtime-smoke',
+      LILKA_DATABASE_PATH: database,
+      LILKA_DESKTOP_ENDPOINT_FILE: endpointFile,
+      LILKA_COMPACT_LOGS: 'true',
+      BUN_PTY_LIB: path.join(runtime, 'native', ptyName),
+      NODE_PATH: path.join(runtime, 'node_modules'),
+      LILKA_COPILOT_CLI_PATH: copilot,
+    },
+  });
+  const stdoutPromise = new Response(child.stdout).text();
+  const stderrPromise = new Response(child.stderr).text();
+
+  const startedAt = Date.now();
+  while (Date.now() - startedAt < 45_000) {
+    if (child.exitCode !== null) {
+      const [stdout, stderr] = await Promise.all([stdoutPromise, stderrPromise]);
+      throw new Error(`${label} exited before endpoint file:\n${stdout}\n${stderr}`);
+    }
+    if (existsSync(endpointFile)) {
+      const endpoint = JSON.parse(readFileSync(endpointFile, 'utf8'));
+      if (endpoint.port !== dynamicPort) throw new Error(`Endpoint file reported port ${endpoint.port}, expected ${dynamicPort}`);
+      const response = await fetch(`http://127.0.0.1:${endpoint.port}/health`);
+      const health = await response.json();
+      if (response.ok && health.product === 'lilka' && health.runtime === 'desktop' && health.version === 'runtime-smoke') {
+        return { child, port: endpoint.port };
+      }
+    }
+    await Bun.sleep(250);
+  }
+  await stop(child);
+  const [stdout, stderr] = await Promise.all([stdoutPromise, stderrPromise]);
+  throw new Error(`${label} did not report a dynamic endpoint within 45 seconds:\n${stdout}\n${stderr}`);
+}
+
 try {
   const coreBudgetBytes = (manifest.platform === 'win32' ? 110 : 100) * 1024 * 1024;
   if (manifest.coreBytes >= coreBudgetBytes) throw new Error(`Desktop core runtime exceeds the ${manifest.platform === 'win32' ? 110 : 100} MiB budget`);
@@ -144,8 +192,10 @@ try {
   await stop(fresh);
   const existing = await boot('existing database');
   await stop(existing);
+  const dynamic = await bootDynamic('dynamic port');
+  await stop(dynamic.child);
   console.info(
-    `Desktop runtime smoke passed (core ${(manifest.coreBytes / 1024 / 1024).toFixed(1)} MiB, Copilot ${(manifest.copilotBytes / 1024 / 1024).toFixed(1)} MiB)`,
+    `Desktop runtime smoke passed (core ${(manifest.coreBytes / 1024 / 1024).toFixed(1)} MiB, Copilot ${(manifest.copilotBytes / 1024 / 1024).toFixed(1)} MiB, dynamic port ${dynamic.port})`,
   );
 } finally {
   try {

@@ -1,15 +1,46 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { createWriteStream, existsSync, mkdirSync } from 'node:fs';
-import { createConnection } from 'node:net';
+import { createServer } from 'node:net';
 import path from 'node:path';
 
 export const DESKTOP_HOST = '127.0.0.1';
 export const DESKTOP_PORT = 3000;
-export const DESKTOP_HEALTH_URL = `http://${DESKTOP_HOST}:${DESKTOP_PORT}/health`;
 export const DESKTOP_HEALTH_TIMEOUT_MS = 15_000;
 export const DESKTOP_STARTUP_TIMEOUT_MS = 45_000;
 export const DESKTOP_RUNTIME_HEALTH_INTERVAL_MS = 2_000;
 export const DESKTOP_RUNTIME_HEALTH_FAILURE_LIMIT = 3;
+
+/** Base HTTP origin for a given desktop server port (no trailing slash). */
+export function desktopBaseUrl(port: number): string {
+  return `http://${DESKTOP_HOST}:${port}`;
+}
+
+/** Health endpoint for a given desktop server port. */
+export function desktopHealthUrl(port: number): string {
+  return `${desktopBaseUrl(port)}/health`;
+}
+
+/**
+ * Reserve a free ephemeral TCP port on the loopback interface and release it
+ * immediately, returning the number. The desktop server is then spawned bound
+ * to this exact port. This removes the hard dependency on a fixed port (3000)
+ * that fails to launch when another process already holds it.
+ */
+export function reserveLoopbackPort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once('error', reject);
+    server.listen(0, DESKTOP_HOST, () => {
+      const address = server.address();
+      const port = typeof address === 'object' && address ? address.port : 0;
+      server.close((closeError) => {
+        if (closeError) reject(closeError);
+        else if (port > 0) resolve(port);
+        else reject(new Error('Não foi possível reservar uma porta local livre para o backend do Lilka.'));
+      });
+    });
+  });
+}
 
 export interface DesktopHealth {
   product: 'lilka';
@@ -28,6 +59,10 @@ export interface DesktopRuntimePaths {
 export interface DesktopRuntimeController {
   owned: boolean;
   pid: number | null;
+  /** Port the desktop server is reachable on (dynamic per launch). */
+  port: number;
+  /** HTTP origin the renderer should target for the local server. */
+  baseUrl: string;
   health: DesktopHealth;
   stop: () => Promise<void>;
 }
@@ -74,29 +109,15 @@ export function isCompatibleDesktopHealth(value: unknown, version?: string): val
   );
 }
 
-async function queryHealth(fetchImpl: typeof fetch, version: string): Promise<DesktopHealth | null> {
+async function queryHealth(fetchImpl: typeof fetch, version: string, port: number): Promise<DesktopHealth | null> {
   try {
-    const response = await fetchImpl(DESKTOP_HEALTH_URL, { headers: { 'x-lilka-health-probe': 'desktop' }, signal: AbortSignal.timeout(1_000) });
+    const response = await fetchImpl(desktopHealthUrl(port), { headers: { 'x-lilka-health-probe': 'desktop' }, signal: AbortSignal.timeout(1_000) });
     if (!response.ok) return null;
     const value: unknown = await response.json();
     return isCompatibleDesktopHealth(value, version) ? value : null;
   } catch {
     return null;
   }
-}
-
-async function isDesktopPortOccupied(): Promise<boolean> {
-  return new Promise((resolve) => {
-    const socket = createConnection({ host: DESKTOP_HOST, port: DESKTOP_PORT });
-    const finish = (occupied: boolean) => {
-      socket.destroy();
-      resolve(occupied);
-    };
-    socket.setTimeout(500);
-    socket.once('connect', () => finish(true));
-    socket.once('timeout', () => finish(false));
-    socket.once('error', () => finish(false));
-  });
 }
 
 function stopOwnedProcess(child: ChildProcess, platform: NodeJS.Platform, spawnImpl: typeof spawn): Promise<void> {
@@ -143,17 +164,18 @@ export async function startDesktopRuntime(options: StartDesktopRuntimeOptions): 
   const spawnImpl = options.spawnImpl ?? spawn;
   const now = options.now ?? Date.now;
   const sleep = options.sleep ?? ((milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)));
-  const existing = await queryHealth(fetchImpl, options.version);
-  if (existing) return { owned: false, pid: null, health: existing, stop: async () => undefined };
 
-  // A responding but incompatible service must never be replaced or killed.
-  try {
-    await fetchImpl(DESKTOP_HEALTH_URL, { signal: AbortSignal.timeout(1_000) });
-    throw new Error(`A porta ${DESKTOP_PORT} está ocupada por outro serviço.`);
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('ocupada')) throw error;
-  }
-  if (await isDesktopPortOccupied()) throw new Error(`A porta ${DESKTOP_PORT} está ocupada por outro processo local.`);
+  // Backward compatibility: if a compatible Lilka desktop server is already
+  // running on the legacy fixed port, reuse it instead of spawning a second
+  // one. A responding-but-incompatible service on that port is simply ignored
+  // now (we no longer require the port), so an occupied 3000 never blocks us.
+  const legacy = await queryHealth(fetchImpl, options.version, DESKTOP_PORT);
+  if (legacy) return { owned: false, pid: null, port: DESKTOP_PORT, baseUrl: desktopBaseUrl(DESKTOP_PORT), health: legacy, stop: async () => undefined };
+
+  // Reserve a free ephemeral port and bind the server to it. This decouples the
+  // desktop backend from any fixed port, so other processes holding 3000 (or any
+  // specific port) can no longer prevent the app from launching.
+  const port = await reserveLoopbackPort();
 
   const runtime = resolveDesktopRuntimePaths(options.resourcesPath, platform, arch);
   for (const requiredPath of [runtime.executable, runtime.serverEntry, runtime.ptyLibrary]) {
@@ -190,11 +212,12 @@ export async function startDesktopRuntime(options: StartDesktopRuntimeOptions): 
       stdio: ['ignore', 'pipe', 'pipe'],
       env: {
         ...process.env,
-        PORT: String(DESKTOP_PORT),
+        PORT: String(port),
         LILKA_DESKTOP_RUNTIME: 'true',
         LILKA_APP_VERSION: options.version,
         LILKA_DESKTOP_PARENT_PID: String(process.pid),
         LILKA_DATABASE_PATH: path.join(options.userDataPath, 'lilka.db'),
+        LILKA_DESKTOP_ENDPOINT_FILE: path.join(options.userDataPath, 'runtime-endpoint.json'),
         LILKA_COMPACT_LOGS: 'true',
         BUN_PTY_LIB: runtime.ptyLibrary,
         NODE_PATH: path.join(runtime.root, 'node_modules'),
@@ -226,7 +249,7 @@ export async function startDesktopRuntime(options: StartDesktopRuntimeOptions): 
   const monitorHealth = async (): Promise<void> => {
     if (stopping) return;
     const monitoredChild = child;
-    const health = restartScheduled ? null : await queryHealth(fetchImpl, options.version);
+    const health = restartScheduled ? null : await queryHealth(fetchImpl, options.version, port);
     if (stopping) return;
     if (child !== monitoredChild || restartScheduled) {
       healthFailures = 0;
@@ -257,12 +280,14 @@ export async function startDesktopRuntime(options: StartDesktopRuntimeOptions): 
   };
 
   while (now() - startedAt < DESKTOP_STARTUP_TIMEOUT_MS) {
-    const health = await queryHealth(fetchImpl, options.version);
+    const health = await queryHealth(fetchImpl, options.version, port);
     if (health) {
       healthTimer = setTimeout(() => void monitorHealth(), DESKTOP_RUNTIME_HEALTH_INTERVAL_MS);
       return {
         owned: true,
         pid: child.pid ?? null,
+        port,
+        baseUrl: desktopBaseUrl(port),
         health,
         stop: async () => {
           stopping = true;
