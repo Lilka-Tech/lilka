@@ -3,6 +3,7 @@ import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
+import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
 export const AGENCY_GRAPH_MIGRATION_ID = '202608310001-remove-step-order';
 
@@ -41,7 +42,7 @@ export class AgencyGraphMigrationSeed implements OnApplicationBootstrap {
 
     const backupPath = await this.backupDatabase();
     const disconnected: Array<{ agencyId: string; agencyName: string; rootStepIds: string[] }> = [];
-    await this.dataSource.transaction(async (manager) => {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
       const agencyColumns = (await manager.query('PRAGMA table_info("agency_entity")')) as Array<{ name: string }>;
       if (!agencyColumns.some(({ name }) => name === 'entryStepId')) await manager.query('ALTER TABLE "agency_entity" ADD COLUMN "entryStepId" varchar');
       const agencies = (await manager.query('SELECT id, name, entryStepId FROM "agency_entity"')) as LegacyAgency[];

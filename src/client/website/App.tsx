@@ -2,24 +2,21 @@ import officialLogo from '@brand/logo-mark.jpeg';
 import officialWordmark from '@brand/logo-wordmark.jpeg';
 import {
   ArrowRight,
-  Bot,
   BrainCircuit,
   Check,
-  Cloud,
-  Database,
   Download,
   Eye,
   FileText,
   GitBranch,
+  History,
   Layers3,
-  LockKeyhole,
+  ListTree,
   Mail,
   Plug,
   RefreshCw,
   ScanSearch,
   ShieldCheck,
   TerminalSquare,
-  Workflow,
   Wrench,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -45,18 +42,16 @@ export function App() {
       <Header downloads={downloads} />
       <main>
         <Hero downloads={downloads} />
-        <DemoTour />
-        <ProductOverview />
-        <Agents />
-        <AgentInputs />
-        <Agencies />
-        <Cowork />
-        <Harness />
+        <Transformation />
+        <Paradigm />
+        <Agent />
+        <Agency />
+        <Evolution />
         <Marketplace />
         <WhyLilka />
+        <Trust />
         <Pricing downloads={downloads} />
         <Faq />
-        <Trust />
         <Closing downloads={downloads} />
       </main>
       <Footer />
@@ -70,23 +65,21 @@ function Header({ downloads }: { downloads: DownloadLinks }) {
   return (
     <header className="site-header">
       <nav className="page-width nav-content" aria-label="Main navigation">
-        <a className="brand" href="/#inicio" aria-label="Lilka, home">
+        <a className="brand" href="/#top" aria-label="Lilka, home">
           <img className="brand-wordmark" src={officialWordmark} alt="Lilka" />
         </a>
         <div className="nav-links">
-          <a href="#product">Product</a>
-          <a href="#agencies">Agencies</a>
-          <a href="#marketplace">Marketplace</a>
+          <a href="#transformation">How it works</a>
+          <a href="#agent">Agents</a>
+          <a href="#agency">Agencies</a>
+          <a href="#why-lilka">Why Lilka</a>
           <a href="#pricing">Pricing</a>
-          <a href={documentationUrl} target="_blank" rel="noreferrer">
-            Documentation
-          </a>
           <a href={githubRepositoryUrl} target="_blank" rel="noreferrer">
             GitHub
           </a>
         </div>
         <a className="button button-small" href={downloads.mac}>
-          <Download size={16} /> Download macOS · Apple Silicon
+          <Download size={16} /> Download
         </a>
       </nav>
     </header>
@@ -95,19 +88,19 @@ function Header({ downloads }: { downloads: DownloadLinks }) {
 
 function Hero({ downloads }: { downloads: DownloadLinks }) {
   return (
-    <section id="inicio" className="hero page-width">
+    <section id="top" className="hero page-width">
       <div className="hero-copy">
         <p className="eyebrow">
-          <span /> The source-available workspace for agentic teams
+          <span /> No magic. Explicit systems.
         </p>
         <h1>
-          Know your agents.
+          Turn how you work
           <br />
-          <em>Trust their work.</em>
+          into <em>a system that runs.</em>
         </h1>
         <p className="hero-lede">
-          <strong>Lilka is a source-available desktop app for building, orchestrating and sharing AI agents.</strong> Keep their tools, memory, permissions,
-          project context and execution visible while they work.
+          <strong>An intention, a way of working, an idea of how something should be done — Lilka turns the abstract into an explicit artifact</strong> you can
+          inspect, run, version, share and improve. Not another chat. A place where AI work becomes a real, refinable system.
         </p>
         <div id="download" className="hero-actions download-actions">
           <a className="button" href={downloads.mac}>
@@ -116,23 +109,20 @@ function Hero({ downloads }: { downloads: DownloadLinks }) {
           <a className="button button-secondary" href={downloads.windows}>
             <Download size={18} /> Download for Windows
           </a>
-          <a className="text-link" href="#demo">
-            See how it works <ArrowRight size={16} />
-          </a>
-          <a className="text-link" href={githubRepositoryUrl} target="_blank" rel="noreferrer">
-            <GitBranch size={16} /> View on GitHub
+          <a className="text-link" href="#transformation">
+            See the transformation <ArrowRight size={16} />
           </a>
         </div>
-        <p className="download-note">Free beta · macOS requires Apple Silicon · Windows 10/11</p>
+        <p className="download-note">Free beta · macOS requires Apple Silicon · Windows 10/11 · Source available</p>
         <div className="hero-proof">
           <span>
-            <Check size={15} /> Observable by default
+            <Check size={15} /> Explicit, not hidden
           </span>
           <span>
-            <Check size={15} /> Project-aware memory
+            <Check size={15} /> Inspectable and reusable
           </span>
           <span>
-            <Check size={15} /> Local-first control
+            <Check size={15} /> Improves instead of resetting
           </span>
         </div>
       </div>
@@ -140,380 +130,295 @@ function Hero({ downloads }: { downloads: DownloadLinks }) {
   );
 }
 
-function DemoTour() {
-  const steps = [
-    {
-      number: '01',
-      title: 'Define the agent contract',
-      text: 'Configure the model, instructions, tools, skills, memory and permissions in one inspectable place.',
-      src: '/images/lilka-agents-current.png',
-      alt: 'Lilka Workshop showing a real agent and its declared capabilities',
-    },
-    {
-      number: '02',
-      title: 'Orchestrate the workflow',
-      text: 'Connect specialist agents with explicit steps, handoffs, retries, parallel branches and quality gates.',
-      src: '/images/lilka-memory-flow-current.png',
-      alt: 'A real multi-agent Memory Extraction workflow in Lilka',
-    },
-    {
-      number: '03',
-      title: 'Watch the work happen',
-      text: 'Follow conversations, tool calls, files and diffs while agents work inside the project boundary.',
-      src: '/images/lilka-chat-current.png',
-      alt: 'A real Lilka project conversation with tool activity and file changes',
-    },
-  ];
-
-  return (
-    <section id="demo" className="section demo-section">
-      <div className="page-width demo-heading">
-        <p className="eyebrow">Real product tour</p>
-        <h2>See a real agent system, end to end.</h2>
-        <p>These are current Lilka Desktop screens—not concept art. Start with a visible contract, turn it into a process and inspect the resulting work.</p>
-      </div>
-      <div className="page-width demo-steps">
-        {steps.map((step) => (
-          <article className="demo-step" key={step.number}>
-            <div className="demo-step-copy">
-              <span>{step.number}</span>
-              <h3>{step.title}</h3>
-              <p>{step.text}</p>
-            </div>
-            <ScreenshotFrame src={step.src} alt={step.alt} caption={`${step.number} · Real Lilka Desktop interface`} />
-          </article>
-        ))}
-      </div>
-      <ul className="page-width product-proof" aria-label="Lilka product proof">
-        <li>
-          <Check size={15} /> Real desktop interface
-        </li>
-        <li>
-          <Check size={15} /> Source available
-        </li>
-        <li>
-          <Check size={15} /> Local-first workspace
-        </li>
-        <li>
-          <a href="https://github.com/Lilka-Tech/lilka-releases/releases/latest" target="_blank" rel="noreferrer">
-            <Check size={15} /> Public releases
-          </a>
-        </li>
-      </ul>
-    </section>
-  );
-}
-
-function ProductOverview() {
-  return (
-    <section id="product" className="product-strip">
-      <div className="page-width product-grid">
-        <ProductCard icon={<Bot />} title="Visible agents" text="Prompts, models, tools, skills and memory — declared, not hidden." />
-        <ProductCard icon={<Workflow />} title="Reliable agencies" text="Compose specialist agents with gates, loops, retries and parallel branches." />
-        <ProductCard icon={<Layers3 />} title="Shared harness" text="Give your whole team the same agents, context and ways of working." />
-        <ProductCard icon={<Cloud />} title="Always on" text="Run automations locally today and take trusted workloads to Lilka Cloud." badge="Beta" />
-      </div>
-    </section>
-  );
-}
-
-function ProductCard({ icon, title, text, badge }: { icon: ReactNode; title: string; text: string; badge?: string }) {
-  return (
-    <article className="product-card">
-      <i>{icon}</i>
-      <div>
-        <h3>
-          {title}
-          {badge && <span className="status-badge">{badge}</span>}
-        </h3>
-        <p>{text}</p>
-      </div>
-    </article>
-  );
-}
-
-function ScreenshotFrame({
-  src,
-  alt,
-  priority = false,
-  caption = 'Real Lilka Desktop interface',
-}: {
-  src: string;
-  alt: string;
-  priority?: boolean;
-  caption?: string;
-}) {
-  return (
-    <figure className={`screenshot-frame${priority ? ' screenshot-frame-hero' : ''}`}>
-      <img src={src} alt={alt} />
-      <figcaption>{caption}</figcaption>
-    </figure>
-  );
-}
-
-function Agents() {
-  return (
-    <section id="agentes" className="section agents-section">
-      <div className="page-width section-intro">
-        <div>
-          <p className="eyebrow">01. Inspect everything</p>
-          <h2>
-            No mystery agents.
-            <br />
-            No invisible behavior.
-          </h2>
-        </div>
-        <p>
-          Open an agent and understand exactly how it thinks and acts. Its model, instructions, tools, skills, MCPs, memory and permissions live in one
-          inspectable contract.
-        </p>
-      </div>
-      <div className="page-width wide-product-layout">
-        <ScreenshotFrame src="/images/lilka-agents-current.png" alt="The current Lilka Workshop interface showing an agent and its declared capabilities" />
-        <div className="capability-list">
-          <Capability icon={<Wrench size={18} />} title="The right tools" text="Grant only the actions each agent needs to do its job." />
-          <Capability
-            icon={<ScanSearch size={18} />}
-            title="Portable skills and MCPs"
-            text="Package knowledge and integrations so your team can review and reuse them."
-          />
-          <Capability icon={<ShieldCheck size={18} />} title="Explicit permissions" text="See what each agent can read, write, execute and share." />
-          <Capability icon={<GitBranch size={18} />} title="Behavior you own" text="Change the contract, not a scattered pile of personal settings." />
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function Capability({ icon, title, text }: { icon: ReactNode; title: string; text: string }) {
-  return (
-    <article className="capability">
-      <i>{icon}</i>
-      <div>
-        <h3>{title}</h3>
-        <p>{text}</p>
-      </div>
-    </article>
-  );
-}
-
-const agentInputs = [
-  {
-    icon: <FileText size={17} />,
-    label: 'Instructions',
-    value: 'The role, rules and boundaries that define how the agent should behave.',
-    meta: 'Readable · editable',
-  },
-  {
-    icon: <Wrench size={17} />,
-    label: 'Tools',
-    value: 'The exact actions it can call—from reading a file to running a command.',
-    meta: 'Granted explicitly',
-  },
-  {
-    icon: <BrainCircuit size={17} />,
-    label: 'Skills',
-    value: 'Reusable operating knowledge that tells the agent how to perform specialized work.',
-    meta: 'Inspectable source',
-  },
-  {
-    icon: <Plug size={17} />,
-    label: 'MCPs',
-    value: 'Connections that expose external services and their available tools.',
-    meta: 'Connection visible',
-  },
-  {
-    icon: <Database size={17} />,
-    label: 'Memory',
-    value: 'The relevant user, project and team context selected for this execution.',
-    meta: 'Scoped · reviewable',
-  },
-  {
-    icon: <TerminalSquare size={17} />,
-    label: 'Workspace',
-    value: 'The project files, runtime and permissions that bound where work can happen.',
-    meta: 'Project boundary',
-  },
+const transformationChain = [
+  { label: 'Abstract', note: 'An intention, expertise, a way of working' },
+  { label: 'Agent', note: 'Made explicit and inspectable' },
+  { label: 'Capabilities', note: 'Knowledge, skills, tools' },
+  { label: 'Agency', note: 'Several agents inside a process' },
+  { label: 'Execution', note: 'The work actually happens' },
+  { label: 'History', note: 'Every run is visible and kept' },
+  { label: 'Improvement', note: 'The artifact gets better over time' },
 ];
 
-function AgentInputs() {
-  return (
-    <section id="inside" className="section inputs-section">
-      <div className="page-width inputs-layout">
-        <div className="inputs-copy">
-          <p className="eyebrow">Nothing up the sleeve</p>
-          <h2>See what the agent sees.</h2>
-          <p>
-            AI agents should not feel like a sealed box. Lilka brings the execution context into the interface, so you can understand what shaped an answer
-            before you trust it.
-          </p>
-          <div className="visibility-note">
-            <Eye size={18} />
-            <span>
-              <strong>No “magic” system layer.</strong>
-              Inspect the contract, capabilities and context as one coherent system.
-            </span>
-          </div>
-        </div>
-        <section className="agent-receipt" aria-label="The six kinds of context an agent receives">
-          <div className="receipt-header">
-            <h3>Agent execution context</h3>
-            <span className="receipt-status">
-              <i /> Ready to inspect
-            </span>
-          </div>
-          <div className="receipt-grid">
-            {agentInputs.map((input, index) => (
-              <article className="receipt-item" key={input.label}>
-                <div className="receipt-index">0{index + 1}</div>
-                <i className="receipt-icon">{input.icon}</i>
-                <div>
-                  <h3>{input.label}</h3>
-                  <p>{input.value}</p>
-                  <span>{input.meta}</span>
-                </div>
-              </article>
-            ))}
-          </div>
-          <div className="receipt-footer">
-            <span>MODEL + PROVIDER</span>
-            <span>PROJECT SCOPED</span>
-            <span>VISIBLE BEFORE RUN</span>
-          </div>
-        </section>
-      </div>
-    </section>
-  );
-}
+const artifactProps = ['Inspected', 'Executed', 'Reused', 'Changed', 'Versioned', 'Shared', 'Evaluated', 'Improved'];
 
-function Agencies() {
+function Transformation() {
   return (
-    <section id="agencies" className="section agencies-section">
-      <div className="page-width section-intro memory-intro">
+    <section id="transformation" className="section transformation-section">
+      <div className="page-width section-intro">
         <div>
-          <p className="eyebrow">02. Nothing hidden</p>
-          <h2>Everything configurable.</h2>
+          <p className="eyebrow">The transformation</p>
+          <h2>From something abstract to something real.</h2>
         </div>
-        <p>See what becomes memory, which agent handles it, when the workflow runs and how every step is configured.</p>
-      </div>
-      <div className="page-width memory-proof">
-        <ScreenshotFrame
-          src="/images/lilka-memory-flow-current.png"
-          alt="The real Memory Extraction agency flow in Lilka, from evidence selection to final notification"
-          caption="01 · The complete Memory Extraction workflow"
-        />
-        <div className="proof-grid">
-          <ScreenshotFrame
-            src="/images/lilka-memory-agent-current.png"
-            alt="The real read-only Memory Manager system prompt in Lilka"
-            caption="02 · The Memory Manager contract"
-          />
-          <ScreenshotFrame
-            src="/images/lilka-memory-trigger-current.png"
-            alt="The real daily trigger configuration for the Memory Extraction agency"
-            caption="03 · The automation that runs it"
-          />
-        </div>
-      </div>
-      <div className="page-width provocation provocation-process">
-        <p className="eyebrow">Orchestration, not theater</p>
-        <h3>Agents don’t need a group chat. They need a process.</h3>
-        <p>Define the steps, handoffs, retries and quality gates—so autonomy produces outcomes, not coordinated slop.</p>
-      </div>
-    </section>
-  );
-}
-
-function Cowork() {
-  return (
-    <section className="section cowork-section">
-      <div className="page-width section-intro compact-intro">
-        <div>
-          <p className="eyebrow">03. Build alongside them</p>
-          <h2>One project. Humans and agents in flow.</h2>
-        </div>
-        <p>Cowork brings files, code, previews and agent execution together. Context stays attached to the project where the work actually happens.</p>
+        <p>
+          You already have knowledge, instructions and ways of working. Today they live in your head, in chats and in scattered notes. Lilka makes them
+          explicit — and once something is explicit, it stops being disposable.
+        </p>
       </div>
       <div className="page-width">
-        <ScreenshotFrame src="/images/lilka-chat-current.png" alt="The current Lilka project workspace with a real conversation, tool activity and file diff" />
+        <FlowChain steps={transformationChain} />
       </div>
-    </section>
-  );
-}
-
-function Harness() {
-  return (
-    <section id="harness" className="section harness-section">
-      <div className="page-width section-intro harness-intro">
-        <div>
-          <p className="eyebrow">04. Share the whole system</p>
-          <h2>
-            Plugins are everywhere.
-            <br />
-            Useful systems are rare.
-          </h2>
+      <div className="page-width artifact-block">
+        <div className="artifact-copy">
+          <p className="eyebrow">A living, refinable artifact</p>
+          <h3>The result is not thrown away when the conversation ends.</h3>
+          <p>It becomes something concrete you can keep working on.</p>
         </div>
-        <p>A pile of tools is not a harness. Lilka turns agents, skills, memory and triggers into a system your team can inspect, share and actually run.</p>
-      </div>
-      <div className="page-width wide-product-layout">
-        <ScreenshotFrame src="/images/lilka-harness-current.png" alt="The current shared Harness overview in Lilka" />
-        <ul className="harness-list inline-list">
-          <li>
-            <Check size={17} /> One operational context per project
-          </li>
-          <li>
-            <Check size={17} /> Team knowledge injected where it belongs
-          </li>
-          <li>
-            <Check size={17} /> Agents and automations that improve together
-          </li>
+        <ul className="artifact-grid" aria-label="What the resulting artifact can do">
+          {artifactProps.map((prop) => (
+            <li key={prop}>
+              <Check size={15} /> {prop}
+            </li>
+          ))}
         </ul>
       </div>
     </section>
   );
 }
+
+function Paradigm() {
+  return (
+    <section id="paradigm" className="section paradigm-section">
+      <div className="page-width section-intro">
+        <div>
+          <p className="eyebrow">A different architecture</p>
+          <h2>Chat is an interface. It is not the system.</h2>
+        </div>
+        <p>
+          Most AI products organize everything around the conversation. The chat stays the product, and agents, tools and memory hang off it. Lilka works the
+          other way around: the system is the product, and chat is one way to reach it.
+        </p>
+      </div>
+      <div className="page-width paradigm-compare">
+        <TreeDiagram
+          variant="muted"
+          label="Chat-centric"
+          caption="Everything hangs off the conversation"
+          root="Chat"
+          leaves={['Agent', 'Tools', 'Memory', 'Skills', 'Plugins']}
+        />
+        <TreeDiagram
+          variant="accent"
+          label="Lilka"
+          caption="Chat is one interface into the system"
+          root="Workspace / System"
+          leaves={['Agents', 'Agencies', 'Knowledge', 'Skills', 'Tools / MCP', 'Processes', 'History', 'Chat']}
+        />
+      </div>
+      <p className="page-width paradigm-note">
+        The difference is structural, not cosmetic. When the system is the product, your work survives the conversation instead of resetting with it.
+      </p>
+    </section>
+  );
+}
+
+const agentInputs = [
+  { icon: <FileText size={17} />, label: 'Instructions', text: 'The role, rules and boundaries that define how the agent behaves.' },
+  { icon: <BrainCircuit size={17} />, label: 'Model / provider', text: 'The model or ACP backend that actually runs the work.' },
+  { icon: <ScanSearch size={17} />, label: 'Knowledge & skills', text: 'Reusable operating knowledge for specialized work.' },
+  { icon: <Layers3 size={17} />, label: 'Memory', text: 'Scoped user, project and team context selected for a run.' },
+  { icon: <Wrench size={17} />, label: 'Tools', text: 'The exact actions it can call, granted explicitly.' },
+  { icon: <Plug size={17} />, label: 'MCP connections', text: 'External services and the tools they expose.' },
+  { icon: <TerminalSquare size={17} />, label: 'Workspace', text: 'The project files and runtime that bound where work happens.' },
+  { icon: <ShieldCheck size={17} />, label: 'Permissions', text: 'What it can read, write, execute and share.' },
+  { icon: <History size={17} />, label: 'Execution history', text: 'Every previous run, kept and inspectable.' },
+];
+
+function Agent() {
+  return (
+    <section id="agent" className="section agent-section">
+      <div className="page-width section-intro">
+        <div>
+          <p className="eyebrow">No magic — explicit systems</p>
+          <h2>
+            Why did the agent
+            <br />
+            behave that way?
+          </h2>
+        </div>
+        <p>
+          An agent should not be a mysterious personality behind a chat window. Its behavior comes from explicit things you can open, read and change — never from
+          unexplained magic.
+        </p>
+      </div>
+      <div className="page-width wide-product-layout">
+        <ScreenshotFrame
+          src="/images/lilka-agents-current.png"
+          alt="The Lilka Workshop showing a real agent and its declared capabilities"
+          caption="Lilka Workshop · a real agent contract"
+        />
+        <div className="explicit-inputs" aria-label="What an agent's behavior is made of">
+          {agentInputs.map((input) => (
+            <article className="explicit-input" key={input.label}>
+              <i>{input.icon}</i>
+              <div>
+                <h3>{input.label}</h3>
+                <p>{input.text}</p>
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
+      <div className="page-width visibility-note">
+        <Eye size={18} />
+        <span>
+          <strong>Nothing up the sleeve.</strong>
+          Change the contract, not a scattered pile of personal settings — and you can always answer why an agent did what it did.
+        </span>
+      </div>
+    </section>
+  );
+}
+
+const coordination = ['Researcher', 'Writer', 'Reviewer'];
+const processChain = [
+  { label: 'Objective', note: 'What the work is for' },
+  { label: 'Research', note: 'Gather what is needed' },
+  { label: 'Planning', note: 'Decide the approach' },
+  { label: 'Execution', note: 'Do the work' },
+  { label: 'Review', note: 'Check the result' },
+  { label: 'Evaluation', note: 'Judge the outcome', loop: true },
+];
+
+function Agency() {
+  return (
+    <section id="agency" className="section agency-section">
+      <div className="page-width section-intro">
+        <div>
+          <p className="eyebrow">From agents to agencies</p>
+          <h2>Agents don’t need a group chat. They need a process.</h2>
+        </div>
+        <p>
+          Connecting agents so they talk to each other is coordination. An Agency is something stronger: a reusable way of working, with explicit steps,
+          handoffs, retries and quality gates.
+        </p>
+      </div>
+      <div className="page-width agency-contrast">
+        <div className="agency-contrast-card">
+          <span className="contrast-tag">Coordination</span>
+          <div className="coordination-row">
+            {coordination.map((role, index) => (
+              <span key={role}>
+                {role}
+                {index < coordination.length - 1 && <em aria-hidden>↔</em>}
+              </span>
+            ))}
+          </div>
+          <p>Several agents talking to each other. Useful, but the way of working disappears when the chat ends.</p>
+        </div>
+        <div className="agency-contrast-card is-system">
+          <span className="contrast-tag">A system</span>
+          <FlowChain steps={processChain} dense />
+          <p>A process you can inspect, run again and improve. The way of working becomes the reusable artifact.</p>
+        </div>
+      </div>
+      <div className="page-width memory-proof">
+        <ScreenshotFrame
+          src="/images/lilka-memory-flow-current.png"
+          alt="The real Memory Extraction agency flow in Lilka, from evidence selection to final notification"
+          caption="A real agency · the Memory Extraction process"
+        />
+        <div className="proof-grid">
+          <ScreenshotFrame
+            src="/images/lilka-memory-agent-current.png"
+            alt="The real read-only Memory Manager contract in Lilka"
+            caption="Each step is an explicit contract"
+          />
+          <ScreenshotFrame
+            src="/images/lilka-memory-trigger-current.png"
+            alt="The real daily trigger configuration for the Memory Extraction agency"
+            caption="And it can run on its own schedule"
+          />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const evolutionLoop = [
+  { label: 'Define', note: 'Make the way of working explicit' },
+  { label: 'Execute', note: 'Run it on real work' },
+  { label: 'Observe', note: 'Watch what actually happened' },
+  { label: 'Evaluate', note: 'Judge the result' },
+  { label: 'Refine', note: 'Change the artifact', loop: true },
+];
+
+function Evolution() {
+  return (
+    <section id="evolution" className="section evolution-section">
+      <div className="page-width section-intro">
+        <div>
+          <p className="eyebrow">Continuous evolution</p>
+          <h2>AI work should accumulate, not reset.</h2>
+        </div>
+        <p>
+          The artifact does not just get created once. Agents, agencies, knowledge and processes get better as their implementation is refined — each execution
+          feeds the next.
+        </p>
+      </div>
+      <div className="page-width">
+        <FlowChain steps={evolutionLoop} loop />
+      </div>
+    </section>
+  );
+}
+
 function Marketplace() {
   return (
     <section id="marketplace" className="section marketplace-section">
-      <div className="page-width section-intro marketplace-intro">
+      <div className="page-width section-intro">
         <div>
-          <p className="eyebrow">05. Start from proven systems</p>
-          <h2>Install an agency. Make it yours.</h2>
-          <p>Start with ready-made agents and agencies like Task Development, adapt them to your team and publish your own systems to the Marketplace.</p>
-          <span className="coming-line">Creator marketplace · coming soon</span>
+          <p className="eyebrow">Reusable ways of working</p>
+          <h2>Share a system, not a template.</h2>
         </div>
-        <p>Task Development is a real, installable agency with explicit planning, implementation and review stages—not a decorative template.</p>
+        <p>
+          A Marketplace agency is a way of working someone built, ran and refined — then shared. Install it, adapt it to your team, keep improving it, and publish
+          your own accumulated structure back.
+        </p>
       </div>
       <div className="page-width wide-product-layout">
-        <ScreenshotFrame src="/images/lilka-marketplace-current.png" alt="Task Development selected in the current Lilka Marketplace" />
+        <ScreenshotFrame
+          src="/images/lilka-marketplace-current.png"
+          alt="Task Development selected in the current Lilka Marketplace"
+          caption="Marketplace · install a real agency and make it yours"
+        />
+        <div className="capability-list marketplace-points">
+          <Capability icon={<Layers3 size={18} />} title="Proven systems" text="Start from agencies like Task Development, with explicit planning, implementation and review stages." />
+          <Capability icon={<Wrench size={18} />} title="Adapt it" text="Change the steps, tools and contracts so it fits how your team actually works." />
+          <Capability icon={<RefreshCw size={18} />} title="Keep refining" text="Improve it through real use — the accumulated structure travels with it." />
+          <Capability icon={<GitBranch size={18} />} title="Publish back" text="Share what you refined so others start from something that already works. Creator publishing is coming soon." />
+        </div>
       </div>
     </section>
   );
 }
 
 const comparisonRows = [
-  ['Primary workspace', 'Visual desktop workspace', 'Code and runtime libraries', 'Conversation interface'],
-  ['Behavior visibility', 'Inspectable agent contracts and runs', 'Defined through application code', 'Managed by the chat provider'],
-  ['Project context', 'Scoped files, code, tools and memory', 'Integrated by the development team', 'Attached or pasted per conversation'],
-  ['Multi-agent reuse', 'Shareable agencies, skills and Harnesses', 'Reusable code and workflow definitions', 'Reusable prompts or assistants'],
-  ['Where it runs', 'Local desktop, with optional Lilka Cloud', 'Developer-managed infrastructure', 'Provider-hosted service'],
+  ['What persists', 'The explicit system — agents, agencies, history', 'Code you maintain and deploy', 'The conversation, until it resets'],
+  ['Behavior', 'Inspectable contracts and runs', 'Defined through application code', 'Managed by the chat provider'],
+  ['Context', 'Scoped project files, tools and memory', 'Integrated by the development team', 'Attached or pasted per conversation'],
+  ['Reuse', 'Shareable agencies, skills and harnesses', 'Reusable code and workflow definitions', 'Reusable prompts or assistants'],
+  ['Improvement', 'Refined through visible execution history', 'Refined by editing and redeploying code', 'Starts over each session'],
 ];
 
 function WhyLilka() {
   return (
     <section id="why-lilka" className="section comparison-section">
-      <div className="page-width comparison-heading">
-        <p className="eyebrow">Why Lilka</p>
-        <h2>A workspace for operating agents, not just defining them.</h2>
+      <div className="page-width section-intro">
+        <div>
+          <p className="eyebrow">Why Lilka</p>
+          <h2>Why does Lilka need to exist?</h2>
+        </div>
         <p>
-          Lilka complements model providers and agent frameworks by giving people one visible place to configure, run, inspect and share the complete system.
+          Because there is a difference between a <strong>temporary interaction</strong> and a <strong>persistent, explicit system of work</strong>. Chats and
+          frameworks are useful, but the way you work should not disappear when a session ends or live only inside code.
         </p>
       </div>
       <div className="page-width comparison-table-wrap">
         <table className="comparison-table">
           <thead>
             <tr>
-              <th>Designed for</th>
+              <th>The difference</th>
               <th>Lilka</th>
               <th>Code-first frameworks</th>
               <th>General AI chats</th>
@@ -535,12 +440,44 @@ function WhyLilka() {
   );
 }
 
+const trustChain = ['Explicit capabilities', 'Visible context', 'Inspectable execution', 'Controlled permissions', 'Execution history'];
+
+function Trust() {
+  return (
+    <section id="trust" className="section trust-section">
+      <div className="page-width section-intro">
+        <div>
+          <p className="eyebrow">Trust through transparency</p>
+          <h2>Trust comes from understanding the system.</h2>
+        </div>
+        <p>
+          Not from a promise or a list of policy links. When capabilities, context, execution and permissions are all visible, trust is something you can verify
+          for yourself — before you scale anything.
+        </p>
+      </div>
+      <div className="page-width trust-flow">
+        <ul className="trust-inputs">
+          {trustChain.map((item) => (
+            <li key={item}>
+              <Check size={15} /> {item}
+            </li>
+          ))}
+        </ul>
+        <span className="trust-arrow" aria-hidden>
+          ↓
+        </span>
+        <div className="trust-result">Trust</div>
+      </div>
+    </section>
+  );
+}
+
 const plans = [
   {
     name: 'Local',
     price: 'Free',
     description: 'Build and run powerful agent systems on your own computer.',
-    features: ['Local agents and agencies', 'Projects, Cowork and Harness', 'Free Marketplace', 'Bring your own AI keys'],
+    features: ['Local agents and agencies', 'Projects, harness and history', 'Free Marketplace', 'Bring your own AI keys'],
     cta: 'Download now',
     active: true,
   },
@@ -556,7 +493,7 @@ const plans = [
     name: 'Teams',
     price: 'Let’s talk',
     description: 'For organizations standardizing how their teams work with agents.',
-    features: ['Everything in Cloud Pro', 'Organizations and governance', 'Shared Harnesses', 'Onboarding and support'],
+    features: ['Everything in Cloud Pro', 'Organizations and governance', 'Shared harnesses', 'Onboarding and support'],
     cta: 'Contact us',
     href: teamsContactUrl,
   },
@@ -565,9 +502,11 @@ const plans = [
 function Pricing({ downloads }: { downloads: DownloadLinks }) {
   return (
     <section id="pricing" className="section pricing-section">
-      <div className="page-width pricing-heading">
-        <p className="eyebrow">Pricing</p>
-        <h2>Start local. Scale when your team is ready.</h2>
+      <div className="page-width section-intro">
+        <div>
+          <p className="eyebrow">Pricing</p>
+          <h2>Start local. Scale when your team is ready.</h2>
+        </div>
         <p>The complete local workspace is free during beta. Cloud and organizational plans are opening gradually.</p>
       </div>
       <div className="page-width pricing-grid">
@@ -631,7 +570,7 @@ const faqs = [
   {
     question: 'Can I inspect and change agents and workflows?',
     answer:
-      'Yes. Lilka is designed around inspectable contracts: models, instructions, tools, skills, memory, permissions, triggers and workflow structure remain visible and editable.',
+      'Yes. Lilka is designed around inspectable contracts: models, instructions, tools, skills, memory, permissions, triggers and workflow structure remain visible and editable, and the harness is versioned in Git.',
   },
 ];
 
@@ -657,59 +596,16 @@ function Faq() {
   );
 }
 
-function Trust() {
-  return (
-    <section className="trust-section">
-      <div className="page-width trust-grid">
-        <div>
-          <p className="eyebrow">Trust through transparency</p>
-          <h2>See the system before you scale it.</h2>
-          <p>
-            Lilka makes agent capabilities explicit and keeps project context under your control. Cloud execution is being introduced carefully for trusted,
-            authorized workloads.
-          </p>
-        </div>
-        <div className="trust-links">
-          <a href="/privacy">
-            <LockKeyhole size={18} />
-            <span>
-              <strong>Privacy</strong>
-              <small>How Lilka handles data and telemetry</small>
-            </span>
-            <ArrowRight size={17} />
-          </a>
-          <a href="/retention">
-            <RefreshCw size={18} />
-            <span>
-              <strong>Data retention</strong>
-              <small>Retention, export and deletion controls</small>
-            </span>
-            <ArrowRight size={17} />
-          </a>
-          <a href="/terms">
-            <ShieldCheck size={18} />
-            <span>
-              <strong>Terms of use</strong>
-              <small>Desktop, Cloud and Marketplace terms</small>
-            </span>
-            <ArrowRight size={17} />
-          </a>
-        </div>
-      </div>
-    </section>
-  );
-}
-
 function Closing({ downloads }: { downloads: DownloadLinks }) {
   return (
     <section className="closing">
       <div className="page-width closing-inner">
         <img src={officialLogo} alt="" />
-        <p className="eyebrow">Build your agentic operating system</p>
+        <p className="eyebrow">Make how you work explicit</p>
         <h2>
-          More autonomy.
+          Not another chat.
           <br />
-          Without losing the plot.
+          A system that evolves.
         </h2>
         <div className="download-buttons">
           <a className="button" href={downloads.mac}>
@@ -723,6 +619,88 @@ function Closing({ downloads }: { downloads: DownloadLinks }) {
     </section>
   );
 }
+
+/* --- Shared structural primitives (no invented product UI) --- */
+
+type FlowStep = { label: string; note?: string; loop?: boolean };
+
+function FlowChain({ steps, loop = false, dense = false }: { steps: FlowStep[]; loop?: boolean; dense?: boolean }) {
+  return (
+    <ol className={`flow-chain${loop ? ' is-loop' : ''}${dense ? ' is-dense' : ''}`}>
+      {steps.map((step, index) => (
+        <li className={`flow-node${step.loop ? ' is-loop-node' : ''}`} key={step.label}>
+          <span className="flow-index">{String(index + 1).padStart(2, '0')}</span>
+          <span className="flow-label">{step.label}</span>
+          {step.note && <span className="flow-note">{step.note}</span>}
+          {index < steps.length - 1 && (
+            <span className="flow-arrow" aria-hidden>
+              →
+            </span>
+          )}
+          {loop && index === steps.length - 1 && (
+            <span className="flow-arrow flow-arrow-loop" aria-hidden>
+              ↺
+            </span>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function TreeDiagram({
+  variant,
+  label,
+  caption,
+  root,
+  leaves,
+}: {
+  variant: 'muted' | 'accent';
+  label: string;
+  caption: string;
+  root: string;
+  leaves: string[];
+}) {
+  return (
+    <figure className={`tree-diagram tree-${variant}`}>
+      <div className="tree-head">
+        <span className="tree-tag">{label}</span>
+        <ListTree size={16} />
+      </div>
+      <div className="tree-root">{root}</div>
+      <ul className="tree-leaves">
+        {leaves.map((leaf) => (
+          <li key={leaf} className={leaf === 'Chat' && variant === 'accent' ? 'is-chat' : undefined}>
+            {leaf}
+          </li>
+        ))}
+      </ul>
+      <figcaption>{caption}</figcaption>
+    </figure>
+  );
+}
+
+function Capability({ icon, title, text }: { icon: ReactNode; title: string; text: string }) {
+  return (
+    <article className="capability">
+      <i>{icon}</i>
+      <div>
+        <h3>{title}</h3>
+        <p>{text}</p>
+      </div>
+    </article>
+  );
+}
+
+function ScreenshotFrame({ src, alt, caption = 'Real Lilka Desktop interface' }: { src: string; alt: string; caption?: string }) {
+  return (
+    <figure className="screenshot-frame">
+      <img src={src} alt={alt} />
+      <figcaption>{caption}</figcaption>
+    </figure>
+  );
+}
+
 function Footer() {
   return (
     <footer className="footer">
@@ -731,7 +709,14 @@ function Footer() {
           <div className="brand">
             <img className="brand-wordmark" src={officialWordmark} alt="Lilka" />
           </div>
-          <p>The open workspace for agentic teams.</p>
+          <p>Where ways of working become explicit, executable, refinable systems.</p>
+        </div>
+        <div className="footer-group">
+          <strong>Product</strong>
+          <a href="#transformation">How it works</a>
+          <a href="#agency">Agencies</a>
+          <a href="#marketplace">Marketplace</a>
+          <a href="#pricing">Pricing</a>
         </div>
         <div className="footer-group">
           <strong>Source available</strong>
@@ -741,6 +726,9 @@ function Footer() {
           <a href={documentationUrl} target="_blank" rel="noreferrer">
             Documentation
           </a>
+        </div>
+        <div className="footer-group">
+          <strong>Legal</strong>
           <a href="/privacy">Privacy</a>
           <a href="/retention">Data retention</a>
           <a href="/terms">Terms of use</a>

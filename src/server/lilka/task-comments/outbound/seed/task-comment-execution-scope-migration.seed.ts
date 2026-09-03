@@ -1,6 +1,7 @@
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
 export const TASK_COMMENT_EXECUTION_SCOPE_MIGRATION_ID = '202609010001-task-comment-execution-scope';
 
@@ -16,7 +17,7 @@ export class TaskCommentExecutionScopeMigrationSeed implements OnApplicationBoot
       TASK_COMMENT_EXECUTION_SCOPE_MIGRATION_ID,
     ])) as unknown[];
     if (applied.length > 0) return;
-    await this.dataSource.transaction(async (manager) => {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
       const columns = (await manager.query('PRAGMA table_info("task_comment_entity")')) as Array<{ name: string }>;
       if (!columns.some(({ name }) => name === 'executionScope')) {
         await manager.query('ALTER TABLE "task_comment_entity" ADD COLUMN "executionScope" text');

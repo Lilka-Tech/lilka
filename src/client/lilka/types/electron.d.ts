@@ -42,6 +42,8 @@ export interface AutoUpdateState {
 export interface ElectronAPI {
   platform: NodeJS.Platform;
   appVersion: string;
+  /** Dynamic local server origin (e.g. http://127.0.0.1:52431). Null in dev. */
+  localServerUrl: string | null;
   isElectron: true;
   openPath?: (path: string) => Promise<{ success: boolean }>;
   selectFiles?: () => Promise<string[]>;
