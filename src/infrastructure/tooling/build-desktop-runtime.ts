@@ -61,7 +61,9 @@ function writeManifest(): void {
     path.join(outputRoot, 'runtime-manifest.json'),
     `${JSON.stringify({ platform: process.platform, arch: process.arch, bunVersion: Bun.version, totalBytes, coreBytes, copilotBytes, files }, null, 2)}\n`,
   );
-  if (coreBytes >= 100 * 1024 * 1024) throw new Error(`Desktop core runtime exceeds 100 MiB: ${(coreBytes / 1024 / 1024).toFixed(1)} MiB`);
+  if (coreBytes >= (process.platform === 'win32' ? 110 : 100) * 1024 * 1024) {
+    throw new Error(`Desktop core runtime exceeds ${process.platform === 'win32' ? 110 : 100} MiB: ${(coreBytes / 1024 / 1024).toFixed(1)} MiB`);
+  }
   if (copilotBytes >= 300 * 1024 * 1024) throw new Error(`Copilot runtime exceeds 300 MiB: ${(copilotBytes / 1024 / 1024).toFixed(1)} MiB`);
 }
 

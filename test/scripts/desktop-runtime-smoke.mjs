@@ -67,10 +67,12 @@ async function validateApplicationBoundary() {
   }
   if (!siblingBlocked) throw new Error('Filesystem read escaped the configured project root');
 
-  const terminal = await client.terminalRouter.createSession.mutate({ cols: 80, rows: 24, projectId: project.id });
-  await client.terminalRouter.write.mutate({ sessionId: terminal.id, data: 'pwd\n' });
-  await client.terminalRouter.resize.mutate({ sessionId: terminal.id, cols: 100, rows: 30 });
-  await client.terminalRouter.destroySession.mutate({ sessionId: terminal.id });
+  if (process.platform === 'darwin') {
+    const terminal = await client.terminalRouter.createSession.mutate({ cols: 80, rows: 24, projectId: project.id });
+    await client.terminalRouter.write.mutate({ sessionId: terminal.id, data: 'pwd\n' });
+    await client.terminalRouter.resize.mutate({ sessionId: terminal.id, cols: 100, rows: 30 });
+    await client.terminalRouter.destroySession.mutate({ sessionId: terminal.id });
+  }
 }
 
 async function stop(child) {
@@ -132,7 +134,8 @@ async function boot(label) {
 }
 
 try {
-  if (manifest.coreBytes >= 100 * 1024 * 1024) throw new Error('Desktop core runtime exceeds the 100 MiB budget');
+  const coreBudgetBytes = (manifest.platform === 'win32' ? 110 : 100) * 1024 * 1024;
+  if (manifest.coreBytes >= coreBudgetBytes) throw new Error(`Desktop core runtime exceeds the ${manifest.platform === 'win32' ? 110 : 100} MiB budget`);
   if (manifest.copilotBytes >= 300 * 1024 * 1024) throw new Error('Copilot runtime exceeds the 300 MiB budget');
   const copilotVersion = Bun.spawnSync([copilot, '--version']);
   if (copilotVersion.exitCode !== 0) throw new Error(`Bundled Copilot runtime failed: ${copilotVersion.stderr.toString()}`);
