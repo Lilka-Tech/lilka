@@ -888,7 +888,7 @@ function buildTimeline(
         kind: 'tool',
         title: toolName,
         subtitle: failed ? 'falhou' : result ? 'concluída' : 'sem resultado registrado',
-        preview: (failed ? output : input).slice(0, 180),
+        preview: ((failed ? output : input) ?? '').slice(0, 180),
         content: (
           <AgentMsgPartsList
             compact={false}

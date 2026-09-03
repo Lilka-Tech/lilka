@@ -30,6 +30,8 @@ export abstract class AiContract {
       stepVisitId?: string | null;
       finalStepId?: string | null;
       failStepId?: string | null;
+      allowedNextStepIds?: string[];
+      stepCatalog?: Array<{ id: string; name: string }>;
       resolveStepExecutions?: () => Promise<
         Array<{
           stepId: string;
