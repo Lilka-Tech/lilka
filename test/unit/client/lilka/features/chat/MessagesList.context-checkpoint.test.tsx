@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, mock } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
+
+mock.module('@/client/lilka/components/molecules/StreamingIndicator', () => ({ StreamingIndicator: () => null }));
+
 import { MessagesList } from '@/client/lilka/features/chat/components/MessagesList/MessagesList';
 
 describe('MessagesList context checkpoints', () => {
@@ -37,7 +40,20 @@ describe('MessagesList context checkpoints', () => {
     const streaming = {
       text: '',
       toolCalls: [],
-      parts: [],
+      parts: [
+        {
+          type: 'activity',
+          activity: {
+            id: 'mid-generation-1',
+            kind: 'context-compaction',
+            status: 'done',
+            scope: 'mid-generation',
+            iteration: 1,
+            summary: 'Resumo mid-generation',
+            fallbackUsed: false,
+          },
+        },
+      ],
       agencySteps: [],
       fallbackEvents: [],
       contextCheckpoints: [checkpoint],
@@ -51,5 +67,7 @@ describe('MessagesList context checkpoints', () => {
     expect(html.indexOf('mensagem antiga')).toBeLessThan(html.indexOf('Contexto resumido'));
     expect(html.indexOf('Contexto resumido')).toBeLessThan(html.indexOf('mensagem preservada'));
     expect(html).toContain('<details open=""');
+    expect(html).toContain('Contexto resumido pelo modelo');
+    expect(html).toContain('Resumo mid-generation');
   });
 });

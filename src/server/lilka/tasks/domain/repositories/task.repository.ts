@@ -6,6 +6,7 @@ export abstract class TaskRepository {
   abstract findById(id: string): Promise<TaskEntity | null>;
   abstract findByStatus(status: TaskEntity['status']): Promise<TaskEntity[]>;
   abstract findByAgencyId(agencyId: string, limit?: number): Promise<TaskEntity[]>;
+  abstract findByAgencyWorkspace(agencyId: string, projectId: string | null | undefined, limit?: number): Promise<TaskEntity[]>;
   abstract findByDependsOnTaskId(dependsOnTaskId: string, statuses?: TaskEntity['status'][]): Promise<TaskEntity[]>;
   abstract findBySpawnedByTaskId(spawnedByTaskId: string): Promise<TaskEntity[]>;
   abstract create(data: TaskCreateData): Promise<TaskEntity | null>;
@@ -24,7 +25,13 @@ export abstract class TaskRepository {
   abstract prepareForResume(id: string): Promise<void>;
   abstract updateExecutionMetrics(
     id: string,
-    metrics: { tokensIn?: number | null; tokensOut?: number | null; costUsd?: number | null; durationMs?: number | null },
+    metrics: {
+      tokensIn?: number | null;
+      tokensOut?: number | null;
+      costUsd?: number | null;
+      costStatus?: TaskEntity['costStatus'];
+      durationMs?: number | null;
+    },
   ): Promise<void>;
   abstract findUsageInPeriodForProfile(
     userProfileId: string,
@@ -35,5 +42,13 @@ export abstract class TaskRepository {
     agentId: string,
     sinceDate: Date,
     userProfileId?: string,
-  ): Promise<{ executions: number; tokensTotal: number; costUsdTotal: number; durationMsAvg: number | null }>;
+  ): Promise<{
+    executions: number;
+    tokensTotal: number;
+    costUsdTotal: number | null;
+    localExecutions: number;
+    pricedExecutions: number;
+    unpricedExecutions: number;
+    durationMsAvg: number | null;
+  }>;
 }

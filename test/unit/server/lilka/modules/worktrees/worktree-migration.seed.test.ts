@@ -44,7 +44,7 @@ describe('WorktreeMigrationSeed', () => {
     const columns = (await dataSource.query('PRAGMA table_info(project_entity)')) as Array<{ name: string }>;
     expect(columns.map(({ name }) => name)).not.toContain('tigRootId');
     expect(columns.map(({ name }) => name)).not.toContain('autoIntegrateConversations');
-    expect((await dataSource.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [LEGACY_WORKSPACE_CLEANUP_ID]))).toHaveLength(1);
+    expect(await dataSource.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [LEGACY_WORKSPACE_CLEANUP_ID])).toHaveLength(1);
     await dataSource.destroy();
   });
 
@@ -70,7 +70,7 @@ describe('WorktreeMigrationSeed', () => {
     const status = seed.getCleanupStatus();
     expect(status.blockers).toEqual(expect.arrayContaining([expect.objectContaining({ path: worktree, state: 'dirty' })]));
     expect(await dataSource.query("SELECT name FROM sqlite_master WHERE type='table' AND name='tig_session_entity'")).toHaveLength(1);
-    expect((await Bun.file(join(worktree, 'dirty.txt')).exists())).toBe(true);
+    expect(await Bun.file(join(worktree, 'dirty.txt')).exists()).toBe(true);
     await dataSource.destroy();
   });
 });

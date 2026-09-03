@@ -47,7 +47,7 @@ export type GitMarketplaceCatalogEntry = {
   id: string;
   name: string;
   description: string;
-  type: 'agent' | 'agency' | 'skill' | 'plugin' | 'theme' | 'iconTheme';
+  type: 'agent' | 'agency' | 'skill' | 'plugin' | 'theme' | 'iconTheme' | 'tool' | 'toolPack';
   version: string;
   downloads: number;
   tags: string[];
@@ -84,11 +84,7 @@ export function toGitMarketplaceItems(entries: GitMarketplaceCatalogEntry[], loc
             ? local.installedSkillRefs.has(`marketplace:${entry.id}@${entry.version}`)
             : false,
     active:
-      entry.type === 'theme'
-        ? local.activeThemeMarketplaceId === entry.id
-        : entry.type === 'iconTheme'
-          ? local.activeIconMarketplaceId === entry.id
-          : false,
+      entry.type === 'theme' ? local.activeThemeMarketplaceId === entry.id : entry.type === 'iconTheme' ? local.activeIconMarketplaceId === entry.id : false,
     installable: true,
   }));
 }

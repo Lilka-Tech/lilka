@@ -9,7 +9,6 @@ import { type TaskLike, taskLabel, toShortId, upsertTaskCache } from '@/client/l
 import { useOptionalAgencyKanban } from '@/client/lilka/hooks/AgencyKanbanContext';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 import { trpc } from '@/client/lilka/service';
-import { estimateCost } from '@/client/lilka/utils/cost';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 
 type StartMode = 'auto' | 'manual' | 'dependency';
@@ -113,7 +112,7 @@ function AgencyTaskCreateFormContent({
   const isInlineDock = chatDock || inline || sidebarDock;
   const formId = useId();
   const utils = trpc.useUtils();
-  const { agencyName, currentVersionLabel, tasks, steps, running, done, errored, refetch } = kanban;
+  const { agencyName, currentVersionLabel, tasks, steps, running, done, errored } = kanban;
   const [input, setInput] = useState('');
   const [attachments, setAttachments] = useState<AttachmentItem[]>([]);
   const [startMode, setStartMode] = useState<StartMode>('manual');
@@ -164,7 +163,6 @@ function AgencyTaskCreateFormContent({
       setTargetStepId('');
       setStartStepId('');
       setLocalError(null);
-      void refetch();
     },
     onError: (err) => {
       const message = err.message ?? 'Erro ao criar tarefa';
@@ -177,7 +175,12 @@ function AgencyTaskCreateFormContent({
   const selectedDependency = dependencyOptions.find((task) => task.id === dependsOnTaskId) ?? null;
   const selectedTargetStep = steps.find((step) => step.id === targetStepId) ?? null;
   const selectedInitialStep = steps.find((step) => step.id === startStepId) ?? null;
+  const invalidAggregators = useMemo(
+    () => steps.filter((step) => !step.parentId && Boolean(step.subAgencyId || step.parallelChildren?.length) && step.allowedNextStepIds.length !== 1),
+    [steps],
+  );
   const canCreate = !disabled && !createTask.isPending && (startMode !== 'dependency' || Boolean(dependsOnTaskId));
+  const canAutoStart = canCreate && invalidAggregators.length === 0;
   const hasDraft = Boolean(input.trim() || attachments.length > 0 || dependsOnTaskId || targetStepId || startStepId || startMode !== 'manual');
   const controlsDisabled = disabled || createTask.isPending;
   const inputHelpId = `${formId}-input-help`;
@@ -188,6 +191,12 @@ function AgencyTaskCreateFormContent({
 
   const submit = async (autoStart: boolean, options: { stayOnForm?: boolean; openNewConversation?: boolean } = {}) => {
     if (!canCreate) return;
+    if (autoStart && invalidAggregators.length > 0) {
+      setLocalError(
+        `Corrija o fluxo antes de executar: ${invalidAggregators.map((step) => `"${step.name}"`).join(', ')} ${invalidAggregators.length === 1 ? 'precisa' : 'precisam'} ter exatamente uma saída.`,
+      );
+      return;
+    }
     setLocalError(null);
     if (isInlineDock && autoStart && onLaunchAnimation) {
       onLaunchAnimation(input);
@@ -231,7 +240,6 @@ function AgencyTaskCreateFormContent({
   const isDock = isInlineDock || compact;
   const showHeaderMetrics = !isDock;
   const showPreviewCard = !isDock;
-  const showCostEstimate = !isDock;
 
   return (
     <div
@@ -313,7 +321,7 @@ function AgencyTaskCreateFormContent({
           <Button
             variant="primary"
             size="sm"
-            disabled={!canCreate}
+            disabled={!canAutoStart}
             onClick={() => submit(true)}
             aria-describedby={localError ? errorId : undefined}
             style={{ alignSelf: 'stretch', minWidth: 132 }}
@@ -533,7 +541,7 @@ function AgencyTaskCreateFormContent({
         <Button
           variant="primary"
           size="sm"
-          disabled={!canCreate}
+          disabled={!canAutoStart}
           onClick={() => submit(true)}
           aria-describedby={localError ? errorId : undefined}
           style={{ width: '100%', justifyContent: 'center' }}
@@ -616,32 +624,6 @@ function AgencyTaskCreateFormContent({
             flexWrap: 'wrap',
           }}
         >
-          {showCostEstimate && (
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                fontSize: 11.5,
-                color: 'var(--lk-fg-3)',
-                background: 'var(--lk-bg)',
-                padding: '4px 8px',
-                borderRadius: 6,
-                border: '1px solid var(--lk-border)',
-              }}
-            >
-              <Icon name="Dollar" size="sm" style={{ marginRight: 4, opacity: 0.7 }} />
-              Est. Max Cost:{' '}
-              <strong
-                style={{
-                  color: 'var(--lk-fg)',
-                  marginLeft: 4,
-                  fontWeight: 700,
-                }}
-              >
-                {estimateCost(input.length, 'gpt-4o')}
-              </strong>
-            </div>
-          )}
           <div
             style={{
               display: 'flex',
@@ -661,7 +643,7 @@ function AgencyTaskCreateFormContent({
               </Button>
             )}
             {!isInlineDock && (
-              <Button variant="primary" size="sm" disabled={!canCreate} onClick={() => submit(true)} aria-describedby={localError ? errorId : undefined}>
+              <Button variant="primary" size="sm" disabled={!canAutoStart} onClick={() => submit(true)} aria-describedby={localError ? errorId : undefined}>
                 <Icon name="Play" size="sm" /> {createTask.isPending ? 'Executando...' : 'Executar task'}
               </Button>
             )}
@@ -701,7 +683,7 @@ function AdvancedTaskOptions({
   setStartStepId: (value: string) => void;
   controlsDisabled: boolean;
   dependencyOptions: TaskLike[];
-  steps: Array<{ id: string; name: string; order: number }>;
+  steps: Array<{ id: string; name: string }>;
   agencyName: string;
   dependencyHelpId: string;
   targetStepHelpId: string;
@@ -768,7 +750,7 @@ function AdvancedTaskOptions({
                 <option value="">Tarefa concluída</option>
                 {steps.map((step) => (
                   <option key={step.id} value={step.id}>
-                    Etapa #{step.order} · {step.name}
+                    {step.name}
                   </option>
                 ))}
               </select>
@@ -789,10 +771,10 @@ function AdvancedTaskOptions({
             aria-describedby={initialStepHelpId}
             style={inputStyle}
           >
-            <option value="">Primeira coluna do fluxo</option>
+            <option value="">Entrada padrão da agência</option>
             {steps.map((step) => (
               <option key={step.id} value={step.id}>
-                Etapa #{step.order} · {step.name}
+                {step.name}
               </option>
             ))}
           </select>

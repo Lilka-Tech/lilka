@@ -29,7 +29,7 @@ export const parseConsoleNavFromParam = (value: string | null): ConsoleNavId | n
 
 export const consoleSectionPath = (nav: ConsoleNavId): string => `/console?nav=${nav}`;
 
-const REMOVED_CONSOLE_NAV_IDS = new Set(['browserSessions', 'triggers', 'memories', 'improvements', 'analytics']);
+const REMOVED_CONSOLE_NAV_IDS = new Set(['triggers', 'memories', 'improvements', 'analytics']);
 
 const isConsoleNavId = (value: unknown): value is ConsoleNavId =>
   value === 'skills' ||

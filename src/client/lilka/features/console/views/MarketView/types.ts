@@ -1,4 +1,4 @@
-export type ListingType = 'agent' | 'agency' | 'skill' | 'plugin' | 'theme' | 'iconTheme';
+export type ListingType = 'agent' | 'agency' | 'skill' | 'plugin' | 'theme' | 'iconTheme' | 'tool' | 'toolPack';
 
 export interface ListingSummary {
   id: string;
@@ -17,7 +17,7 @@ export interface ListingSummary {
   publishedAt: string | null;
 }
 
-export type MarketFilterId = 'all' | 'agent' | 'agency' | 'skill' | 'theme' | 'iconTheme';
+export type MarketFilterId = 'all' | 'agent' | 'agency' | 'skill' | 'theme' | 'iconTheme' | 'tool' | 'toolPack';
 export type MarketSortId = 'recent' | 'trending' | 'famous';
 
 export type MarketItem = ListingSummary & {
@@ -28,6 +28,8 @@ export type MarketItem = ListingSummary & {
   agencyCatalogId?: string;
   marketplaceCatalogId?: string;
   marketplaceCatalogVersion?: string;
+  paidListingVersionId?: string;
+  paidDigest?: string;
   skillCatalogRef?: string;
   sourceLabel?: string;
   installed?: boolean;

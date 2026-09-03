@@ -24,7 +24,7 @@ Lilka is an AI agent orchestration workspace.
 Use these concepts when operating the workspace:
 
 - AGENT: specialized AI worker. It must have a clear role and a strong systemPrompt.
-- AGENCY: executable workflow composed of ordered steps.
+- AGENCY: executable workflow composed of graph-connected steps with an explicit entry.
 - STEP: one stage inside an agency. It must reference an agentId or a subAgencyId.
 - COMMAND: reusable shortcut that executes a template with {{input}}.
 - TOOL: executable capability available through tool-calling.
@@ -84,8 +84,8 @@ Do not create only the agency. An agency without steps is incomplete.
 When creating steps:
 - Use the agencyId returned by create_agency.
 - Use the agentId returned by create_agent or found through list_agents.
-- Start order at 0.
-- Keep the workflow sequence clear.
+- Connect every intended transition with allowedNextStepIds.
+- Set entryStepId explicitly and keep every executable root reachable from it.
 
 ## Example
 
@@ -108,14 +108,16 @@ Expected execution:
    - outputPath: ./outputs/product-video-script
 6. create_step
    - name: Research Product Idea
-   - order: 0
    - agentId: Product Researcher id
    - agencyId: created agency id
 7. create_step
    - name: Write Video Script
-   - order: 1
    - agentId: Script Writer id
    - agencyId: created agency id
+8. update_step
+   - connect Research Product Idea to Write Video Script with allowedNextStepIds
+9. update_agency
+   - set entryStepId to Research Product Idea
 
 ## Modifying an agency
 
@@ -188,7 +190,7 @@ Return:
 
 1. What was created or changed.
 2. Important names or IDs.
-3. Step order, when an agency was created or modified.
+3. Entry step and graph routes, when an agency was created or modified.
 4. Warnings, missing details or errors, if any.
 
 Keep the answer concise.

@@ -38,6 +38,7 @@ export interface UsePromptAssistOptions {
   projectId?: string | null;
   fileCandidates?: PromptFileCandidate[];
   limit?: number;
+  nativeCommands?: Array<{ name: string; description?: string | null; inputHint?: string | null }>;
 }
 
 type TriggerKind = PromptAssistOption['kind'];
@@ -168,7 +169,7 @@ export function formatPromptFileReplacement(path: string, isDirectory = false): 
   return `@"${path.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}" `;
 }
 
-export function usePromptAssist({ value, projectId, fileCandidates = [], limit = 8 }: UsePromptAssistOptions): PromptAssistState {
+export function usePromptAssist({ value, projectId, fileCandidates = [], limit = 8, nativeCommands = [] }: UsePromptAssistOptions): PromptAssistState {
   const commandsQuery = trpc.commandRouter.queryCommands.useQuery({ projectId: projectId ?? '' }, { enabled: Boolean(projectId), staleTime: 30_000 });
   const trigger = getTrailingPromptTrigger(value);
   const optionLimit = normalizeLimit(limit);
@@ -182,7 +183,15 @@ export function usePromptAssist({ value, projectId, fileCandidates = [], limit =
       if (commandsQuery.isLoading && !commandsQuery.data) {
         return [stateOption('command', 'loading', 'Carregando comandos', 'A lista aparecerá aqui em instantes.')];
       }
-      const matches = ((commandsQuery.data ?? []) as PromptCommand[])
+      const harnessCommands = (commandsQuery.data ?? []) as PromptCommand[];
+      const harnessNames = new Set(harnessCommands.map((command) => command.name?.trim().toLocaleLowerCase()).filter(Boolean));
+      const commands = [
+        ...harnessCommands,
+        ...nativeCommands
+          .filter((command) => !harnessNames.has(command.name.trim().toLocaleLowerCase()))
+          .map((command) => ({ name: command.name, description: [command.description, command.inputHint].filter(Boolean).join(' · ') })),
+      ];
+      const matches = commands
         .filter((command) => command.name?.trim())
         .filter((command) => scoreText(command.name, trigger.query))
         .slice(0, optionLimit)
@@ -207,7 +216,7 @@ export function usePromptAssist({ value, projectId, fileCandidates = [], limit =
         resolvedIcon: file.resolvedIcon,
       }));
     return matches.length > 0 ? matches : [noMatchesOption(trigger)];
-  }, [commandsQuery.data, commandsQuery.isError, commandsQuery.isLoading, fileCandidates, optionLimit, trigger]);
+  }, [commandsQuery.data, commandsQuery.isError, commandsQuery.isLoading, fileCandidates, nativeCommands, optionLimit, trigger]);
 
   return {
     isOpen: Boolean(trigger && options.length > 0),

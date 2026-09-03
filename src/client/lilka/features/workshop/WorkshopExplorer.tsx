@@ -238,8 +238,19 @@ const dialogDeleteBtnStyle: CSSProperties = {
   color: '#fff',
 };
 
-type ContextMenuState = { x: number; y: number; id: string; name: string; type: WorkshopResourceType; isProtected: boolean } | null;
-type DeleteConfirmState = { id: string; name: string; type: WorkshopResourceType } | null;
+type ContextMenuState = {
+  x: number;
+  y: number;
+  id: string;
+  name: string;
+  type: WorkshopResourceType;
+  isProtected: boolean;
+} | null;
+type DeleteConfirmState = {
+  id: string;
+  name: string;
+  type: WorkshopResourceType;
+} | null;
 
 const PROTECTED_AGENT_NAMES = ['Assistente Geral', 'Orch', 'Memory Manager'];
 
@@ -249,7 +260,10 @@ interface WorkshopExplorerProps {
   activeResourceId: string | null;
   onSelectResource: (id: string) => void;
   onResourceTypeChange?: (type: WorkshopResourceType) => void;
-  toast: { showSuccess: (msg: string) => void; showInfo: (msg: string) => void };
+  toast: {
+    showSuccess: (msg: string) => void;
+    showInfo: (msg: string) => void;
+  };
   onCollapse?: () => void;
 }
 
@@ -283,6 +297,20 @@ export function WorkshopExplorer({
       toast.showSuccess('Comando criado. Complete a configuração.');
     },
   });
+  const saveTool = trpc.customToolRouter.saveTool.useMutation({
+    onSuccess: (tool) => {
+      void utils.customToolRouter.list.invalidate({ projectId });
+      onSelectResource((tool as { ref: string }).ref);
+      toast.showSuccess('Tool criada. Configure e teste antes de concedê-la a um agente.');
+    },
+  });
+  const saveToolPack = trpc.customToolRouter.savePack.useMutation({
+    onSuccess: (pack) => {
+      void utils.customToolRouter.list.invalidate({ projectId });
+      onSelectResource(`pack:${(pack as { ref: string }).ref}`);
+      toast.showSuccess('Tool pack criado com uma tool inicial.');
+    },
+  });
 
   const deleteAgent = trpc.agentRouter.deleteAgent.useMutation({
     onSuccess: (_data, variables) => {
@@ -294,6 +322,9 @@ export function WorkshopExplorer({
   const deleteAgency = trpc.agencyRouter.deleteAgency.useMutation({
     onSuccess: (_data, variables) => {
       void utils.agencyRouter.queryAgencies.invalidate();
+      void utils.agencyRouter.queryAgenciesByIds.invalidate();
+      void utils.agencyRouter.queryAgenciesByProject.invalidate({ projectId });
+      void utils.projectRouter.queryProjectById.invalidate({ id: projectId });
       if (activeResourceId === variables.id) onSelectResource('');
       toast.showInfo('Agência deletada.');
     },
@@ -305,12 +336,33 @@ export function WorkshopExplorer({
       toast.showInfo('Comando deletado.');
     },
   });
+  const deleteTool = trpc.customToolRouter.remove.useMutation({
+    onSuccess: () => {
+      void utils.customToolRouter.list.invalidate({ projectId });
+      onSelectResource('');
+      toast.showInfo('Tool removida.');
+    },
+  });
+  const deleteToolPack = trpc.customToolRouter.removePack.useMutation({
+    onSuccess: () => {
+      void utils.customToolRouter.list.invalidate({ projectId });
+      onSelectResource('');
+      toast.showInfo('Tool pack removido.');
+    },
+  });
 
   const handleContextMenu = useCallback(
     (e: React.MouseEvent, id: string, name: string, isProtected: boolean) => {
       e.preventDefault();
       e.stopPropagation();
-      setContextMenu({ x: e.clientX, y: e.clientY, id, name, type: resourceType, isProtected });
+      setContextMenu({
+        x: e.clientX,
+        y: e.clientY,
+        id,
+        name,
+        type: resourceType,
+        isProtected,
+      });
     },
     [resourceType],
   );
@@ -321,7 +373,11 @@ export function WorkshopExplorer({
 
   const handleRequestDelete = useCallback(() => {
     if (!contextMenu) return;
-    setDeleteConfirm({ id: contextMenu.id, name: contextMenu.name, type: contextMenu.type });
+    setDeleteConfirm({
+      id: contextMenu.id,
+      name: contextMenu.name,
+      type: contextMenu.type,
+    });
     setContextMenu(null);
   }, [contextMenu]);
 
@@ -331,8 +387,10 @@ export function WorkshopExplorer({
     if (type === 'agents') deleteAgent.mutate({ id });
     else if (type === 'agencies') deleteAgency.mutate({ id });
     else if (type === 'commands') deleteCommand.mutate({ projectId, id });
+    else if (type === 'tools' && id.startsWith('pack:')) deleteToolPack.mutate({ projectId, packRef: id.slice(5), force: false });
+    else if (type === 'tools') deleteTool.mutate({ projectId, toolRef: id, force: false });
     setDeleteConfirm(null);
-  }, [deleteConfirm, deleteAgent, deleteAgency, deleteCommand, projectId]);
+  }, [deleteConfirm, deleteAgent, deleteAgency, deleteCommand, deleteTool, deleteToolPack, projectId]);
 
   const handleCancelDelete = useCallback(() => {
     setDeleteConfirm(null);
@@ -344,17 +402,131 @@ export function WorkshopExplorer({
       return;
     }
     if (resourceType === 'agencies') {
-      createAgency.mutate({ name: 'Nova agência', description: 'Descreva o objetivo deste workflow.', projectId });
+      createAgency.mutate({
+        name: 'Nova agência',
+        description: 'Descreva o objetivo deste workflow.',
+        projectId,
+      });
       return;
     }
-    createCommand.mutate({ name: 'Novo comando', description: 'Descreva o que este comando executa.', projectId });
+    if (resourceType === 'commands') {
+      createCommand.mutate({
+        name: 'Novo comando',
+        description: 'Descreva o que este comando executa.',
+        projectId,
+      });
+      return;
+    }
+    const suffix = crypto.randomUUID().slice(0, 8);
+    saveTool.mutate({
+      projectId,
+      approve: false,
+      artifact: {
+        schemaVersion: 1,
+        type: 'tool',
+        ref: `local.tool.${suffix}`,
+        name: 'Nova tool HTTP',
+        runtimeName: `custom_tool_${suffix}`,
+        description: 'Descreva o que esta tool executa.',
+        version: '0.1.0',
+        inputSchema: { type: 'object', properties: {} },
+        outputSchema: null,
+        executor: {
+          type: 'http',
+          url: 'https://example.com',
+          method: 'GET',
+          headers: {},
+          query: {},
+          responseType: 'json',
+        },
+        permissions: {
+          network: { hosts: ['example.com'], allowPrivate: false },
+          filesystem: 'none',
+          subprocess: false,
+          secrets: [],
+          limits: {},
+        },
+        compatibility: {
+          platforms: ['darwin', 'linux', 'win32'],
+          enforcement: {
+            darwin: 'degraded',
+            linux: 'degraded',
+            win32: 'degraded',
+          },
+        },
+        publisher: null,
+        source: { type: 'local' },
+      },
+    });
+  };
+
+  const handleCreatePack = () => {
+    const suffix = crypto.randomUUID().slice(0, 8);
+    const tool = {
+      schemaVersion: 1 as const,
+      type: 'tool' as const,
+      ref: `local.pack.${suffix}.tool`,
+      name: 'Tool inicial',
+      runtimeName: `pack_tool_${suffix}`,
+      description: 'Configure a primeira tool deste pack.',
+      version: '0.1.0',
+      inputSchema: { type: 'object', properties: {} },
+      outputSchema: null,
+      executor: {
+        type: 'http' as const,
+        url: 'https://example.com',
+        method: 'GET' as const,
+        headers: {},
+        query: {},
+        responseType: 'json' as const,
+      },
+      permissions: {
+        network: { hosts: ['example.com'], allowPrivate: false },
+        filesystem: 'none' as const,
+        subprocess: false,
+        secrets: [],
+        limits: {},
+      },
+      compatibility: {
+        platforms: ['darwin' as const, 'linux' as const, 'win32' as const],
+        enforcement: {
+          darwin: 'degraded' as const,
+          linux: 'degraded' as const,
+          win32: 'degraded' as const,
+        },
+      },
+      publisher: null,
+      source: { type: 'local' as const },
+    };
+    saveToolPack.mutate({
+      projectId,
+      artifact: {
+        schemaVersion: 1,
+        type: 'toolPack',
+        ref: `local.pack.${suffix}`,
+        name: 'Novo tool pack',
+        description: 'Descreva o objetivo deste pack.',
+        version: '0.1.0',
+        tools: [tool],
+        permissions: tool.permissions,
+        compatibility: tool.compatibility,
+        publisher: null,
+      },
+    });
   };
 
   const typeConfig = WORKSHOP_RESOURCE_TYPES.find((t) => t.id === resourceType) ?? WORKSHOP_RESOURCE_TYPES[0];
 
   return (
     <aside
-      style={{ ...explorerStyle, display: undefined, width: undefined, minWidth: undefined, maxWidth: undefined, background: undefined }}
+      style={{
+        ...explorerStyle,
+        display: undefined,
+        width: undefined,
+        minWidth: undefined,
+        maxWidth: undefined,
+        background: undefined,
+      }}
       className={harnessStyles.workshopExplorer}
       aria-label={`Explorer de ${typeConfig.label}`}
       data-workshop-explorer
@@ -376,6 +548,19 @@ export function WorkshopExplorer({
         >
           <Icon name="Plus" size="sm" />
         </Button>
+        {resourceType === 'tools' ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            onClick={handleCreatePack}
+            aria-label="Criar tool pack"
+            disabled={saveToolPack.isPending}
+            style={{ height: 26, width: 26 }}
+          >
+            <Icon name="Tool" size="sm" />
+          </Button>
+        ) : null}
         {onCollapse ? (
           <Button variant="ghost" size="sm" iconOnly onClick={onCollapse} aria-label="Recolher lista de recursos" style={{ height: 26, width: 26 }}>
             <Icon name="PanelLeftClose" size="sm" />
@@ -414,7 +599,11 @@ export function WorkshopExplorer({
             placeholder={`Buscar ${typeConfig.label.toLowerCase()}...`}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            style={{ ...searchInputStyle, height: undefined, background: undefined }}
+            style={{
+              ...searchInputStyle,
+              height: undefined,
+              background: undefined,
+            }}
             className={harnessStyles.workshopSearch}
             aria-label={`Buscar ${typeConfig.label.toLowerCase()}`}
           />
@@ -502,7 +691,86 @@ function ExplorerList({ resourceType, projectId, activeResourceId, onSelectResou
           onContextMenu={onContextMenu}
         />
       );
+    case 'tools':
+      return (
+        <ToolExplorerList
+          projectId={projectId}
+          activeResourceId={activeResourceId}
+          onSelectResource={onSelectResource}
+          search={search}
+          onCountChange={onCountChange}
+          onContextMenu={onContextMenu}
+        />
+      );
   }
+}
+
+function ToolExplorerList({
+  projectId,
+  activeResourceId,
+  onSelectResource,
+  search,
+  onCountChange,
+  onContextMenu,
+}: {
+  projectId: string;
+  activeResourceId: string | null;
+  onSelectResource: (id: string) => void;
+  search: string;
+  onCountChange: (count: number | null) => void;
+  onContextMenu: (e: React.MouseEvent, id: string, name: string, isProtected: boolean) => void;
+}) {
+  const query = trpc.customToolRouter.list.useQuery({ projectId });
+  const tools = useMemo(
+    () =>
+      (query.data?.tools ?? []).filter((tool) => Boolean(tool.ref) && `${tool.name} ${tool.description ?? ''}`.toLowerCase().includes(search.toLowerCase())),
+    [query.data, search],
+  );
+  const packs = useMemo(
+    () => (query.data?.packs ?? []).filter((pack) => `${pack.name} ${pack.description ?? ''}`.toLowerCase().includes(search.toLowerCase())),
+    [query.data, search],
+  );
+  useEffect(() => {
+    if (!query.isLoading) onCountChange(tools.length + packs.length);
+  }, [packs.length, query.isLoading, onCountChange, tools.length]);
+  if (query.isLoading)
+    return (
+      <InlineStatus icon="Refresh" compact>
+        Carregando...
+      </InlineStatus>
+    );
+  if (!tools.length && !packs.length) return <EmptyState icon="Tool" title="Nenhuma tool" description="Crie a primeira tool deste projeto." density="panel" />;
+  return (
+    <div style={{ ...listStyle, padding: undefined }} className={harnessStyles.workshopList} role="listbox" aria-label="Lista de tools">
+      {packs.map((pack) => (
+        <ResourceListItem
+          key={`pack:${pack.ref}`}
+          id={`pack:${pack.ref}`}
+          name={pack.name}
+          description={pack.description}
+          isActive={activeResourceId === `pack:${pack.ref}`}
+          onSelect={onSelectResource}
+          badges={['pack', pack.version, pack.status]}
+          onContextMenu={(event) => onContextMenu(event, `pack:${pack.ref}`, pack.name, false)}
+        />
+      ))}
+      {tools.map((tool) => {
+        const ref = tool.ref ?? '';
+        return (
+          <ResourceListItem
+            key={ref}
+            id={ref}
+            name={tool.displayName ?? tool.name}
+            description={tool.description}
+            isActive={activeResourceId === tool.ref}
+            onSelect={onSelectResource}
+            badges={[String((tool.executor as { type?: string } | null)?.type ?? 'unresolved'), tool.version ?? 'draft', tool.status]}
+            onContextMenu={(event) => onContextMenu(event, ref, tool.displayName ?? tool.name, false)}
+          />
+        );
+      })}
+    </div>
+  );
 }
 
 function AgentExplorerList({
@@ -520,13 +788,13 @@ function AgentExplorerList({
   onCountChange: (count: number | null) => void;
   onContextMenu: (e: React.MouseEvent, id: string, name: string, isProtected: boolean) => void;
 }) {
-  const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
+  const agentsQuery = trpc.agentRouter.queryAgentsByProject.useQuery({ projectId }, { staleTime: 30_000 });
   const agents = useMemo(() => {
-    const all = (agentsQuery.data ?? []).filter((a) => a.scopeProjectId === projectId);
+    const all = agentsQuery.data ?? [];
     if (!search.trim()) return all;
     const term = search.toLowerCase();
     return all.filter((a) => a.name.toLowerCase().includes(term) || (a.description ?? '').toLowerCase().includes(term));
-  }, [agentsQuery.data, projectId, search]);
+  }, [agentsQuery.data, search]);
 
   useEffect(() => {
     if (!agentsQuery.isLoading) {
@@ -603,7 +871,9 @@ function AgencyExplorerList({
   onContextMenu: (e: React.MouseEvent, id: string, name: string, isProtected: boolean) => void;
 }) {
   const { scope } = useActiveProject();
-  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { staleTime: 30_000 });
+  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, {
+    staleTime: 30_000,
+  });
   const linkedAgencyIds = useMemo(() => new Set(scope?.linkedAgencies.map((agency) => agency.id) ?? []), [scope?.linkedAgencies]);
   const agencies = useMemo(() => {
     // Marketplace agencies can be shared across projects. The Workshop is a
@@ -688,7 +958,11 @@ function CommandExplorerList({
   const commandsQuery = trpc.commandRouter.queryCommands.useQuery({ projectId }, { staleTime: 10_000 });
   const commands = useMemo(() => {
     const raw = commandsQuery.data ?? [];
-    const all = raw as unknown as { id: string; name: string; description?: string | null }[];
+    const all = raw as unknown as {
+      id: string;
+      name: string;
+      description?: string | null;
+    }[];
     if (!search.trim()) return all;
     const term = search.toLowerCase();
     return all.filter((c) => c.name.toLowerCase().includes(term) || (c.description ?? '').toLowerCase().includes(term));
@@ -768,7 +1042,13 @@ function ResourceListItem({ id, name, description, isActive, onSelect, badges, e
       aria-selected={isActive}
       onClick={() => onSelect(id)}
       onContextMenu={onContextMenu}
-      style={{ ...itemStyle, padding: undefined, border: undefined, background: undefined, boxShadow: undefined }}
+      style={{
+        ...itemStyle,
+        padding: undefined,
+        border: undefined,
+        background: undefined,
+        boxShadow: undefined,
+      }}
       className={`${harnessStyles.workshopItem} ${isActive ? harnessStyles.workshopItemActive : ''}`}
     >
       <span style={itemNameStyle}>

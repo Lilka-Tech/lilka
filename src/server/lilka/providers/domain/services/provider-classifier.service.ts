@@ -1,6 +1,7 @@
+import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 
-const LOCAL_PROVIDERS = new Set([ProviderName.OLLAMA, ProviderName.LMSTUDIO, ProviderName.LLAMACPP, ProviderName.VLLM]);
+const LOCAL_PROVIDERS = new Set([ProviderName.OLLAMA, ProviderName.LMSTUDIO, ProviderName.LLAMACPP, ProviderName.VLLM, ProviderName.APPLE_INTELLIGENCE]);
 const UNAUTHENTICATED_PROVIDERS = new Set([
   ProviderName.LMSTUDIO,
   ProviderName.OPENCODE,
@@ -25,5 +26,11 @@ export class ProviderClassifier {
 
   static needsApiKey(name: string): boolean {
     return !ProviderClassifier.isLocal(name) && !ProviderClassifier.isUnauthenticated(name);
+  }
+
+  static defaultBillingMode(name: string): ProviderBillingMode {
+    if (ProviderClassifier.isLocal(name)) return ProviderBillingMode.LOCAL;
+    if (ProviderClassifier.isKnown(name)) return ProviderBillingMode.METERED;
+    return ProviderBillingMode.UNKNOWN;
   }
 }

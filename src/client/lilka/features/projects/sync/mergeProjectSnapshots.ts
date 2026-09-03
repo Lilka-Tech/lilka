@@ -44,6 +44,27 @@ function mergeByRef<T extends RefEntity>(localItems: T[], remoteItems: T[]): T[]
   return [...byRef.values()];
 }
 
+function mergeArtifacts<T extends { delivery: 'embedded' | 'marketplace' }>(
+  localItems: T[],
+  remoteItems: T[],
+  label: string,
+  conflicts: SnapshotSectionConflict[],
+): T[] {
+  const identity = (item: T) => {
+    const value = item as T & { ref?: string; version?: string; artifact?: { ref: string; version: string } };
+    return `${value.artifact?.ref ?? value.ref}:${value.artifact?.version ?? value.version}`;
+  };
+  const byIdentity = new Map(remoteItems.map((item) => [identity(item), item]));
+  for (const item of localItems) {
+    const key = identity(item);
+    const remote = byIdentity.get(key);
+    if (!remote) byIdentity.set(key, item);
+    else if (stableJson(item) !== stableJson(remote))
+      conflicts.push({ section: 'harness', key: `${label}:${key}`, label: `${label} ${key}`, localValue: item, remoteValue: remote });
+  }
+  return [...byIdentity.values()];
+}
+
 function mergeHarnessEntities<T extends HarnessEntity>(localItems: T[], remoteItems: T[], entityLabel: string, conflicts: SnapshotSectionConflict[]): T[] {
   const byRef = new Map<string, T>();
 
@@ -190,6 +211,8 @@ export function mergeProjectSnapshots(local: ProjectSnapshot, remote: ProjectSna
       mcps: mergeByRef(local.harness.mcps, remote.harness.mcps),
       skills: mergeByRef(local.harness.skills, remote.harness.skills),
       plugins: mergeByRef(local.harness.plugins, remote.harness.plugins),
+      tools: mergeArtifacts(local.harness.tools, remote.harness.tools, 'Tool', conflicts),
+      toolPacks: mergeArtifacts(local.harness.toolPacks, remote.harness.toolPacks, 'Tool pack', conflicts),
     },
     memories: mergeMemories(local, remote),
     conversations: mergeConversations(local, remote),
@@ -198,7 +221,6 @@ export function mergeProjectSnapshots(local: ProjectSnapshot, remote: ProjectSna
       comments: mergeByRef(local.tasks.comments, remote.tasks.comments),
       traces: mergeByRef(local.tasks.traces, remote.tasks.traces),
     },
-    browserSessions: mergeByRef(local.browserSessions, remote.browserSessions),
     recordings: mergeByRef(local.recordings, remote.recordings),
     triggers: mergeByRef(local.triggers, remote.triggers),
     improvements: mergeByRef(local.improvements, remote.improvements),

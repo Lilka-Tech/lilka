@@ -37,7 +37,6 @@ import { TaskDependencyService } from './domain/services/task-dependency.service
 import { TaskExecutionEventMapper } from './domain/services/task-execution-event-mapper.service';
 import { TaskExecutionRecoveryService } from './domain/services/task-execution-recovery.service';
 import { TaskExecutionSubscribeGuardService } from './domain/services/task-execution-subscribe-guard.service';
-import { TaskFinalReportService } from './domain/services/task-final-report.service';
 import { TaskLiveEventService } from './domain/services/task-live-event.service';
 import { TaskProgressPublisher } from './domain/services/task-progress-publisher.service';
 import { TaskStepTraversalService } from './domain/services/task-step-traversal.service';
@@ -64,6 +63,7 @@ import { MessageQueryAdapter } from './outbound/adapters/message-query.adapter';
 import { TaskRepositoryAdapter } from './outbound/adapters/task.repository.adapter';
 import { TaskLifecycleNotifierAdapter } from './outbound/adapters/task-lifecycle-notifier.adapter';
 import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.adapter';
+import { TaskArchivedAtMigrationSeed } from './outbound/seed/task-archived-at-migration.seed';
 
 @Module({
   imports: [
@@ -109,7 +109,7 @@ import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.
     TaskBootstrapService,
     TaskExecutionRecoveryService,
     TaskExecutionSubscribeGuardService,
-    TaskFinalReportService,
+    TaskArchivedAtMigrationSeed,
 
     AgencyVersionQueryAdapter,
     QualityGateEvaluator,

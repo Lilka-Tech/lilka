@@ -1,8 +1,12 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { useMemo } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
+import { useActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import type { ProjectWorkspaceTab } from '@/client/lilka/features/projects/types';
+import { normalizeProjectWorkspaceTab } from '@/client/lilka/lib/routes';
 
 function BottomBarToggle({ label, pressed, icon, onToggle }: { label: string; pressed: boolean; icon: IconName; onToggle: () => void }) {
   return (
@@ -42,7 +46,7 @@ function BottomBarSideGroup({ side, children }: { side: 'left' | 'right'; childr
   );
 }
 
-export function BottomBarLeftToggles({ activeTab, brokerView }: { activeTab: ProjectWorkspaceTab; brokerView?: string | null }) {
+export function BottomBarLeftToggles({ activeTab, workView }: { activeTab: ProjectWorkspaceTab; workView?: string | null }) {
   const {
     chatSidebarHidden,
     toggleChatSidebarHidden,
@@ -50,12 +54,10 @@ export function BottomBarLeftToggles({ activeTab, brokerView }: { activeTab: Pro
     toggleAgenciesSidebarHidden,
     harnessNavigationHidden,
     toggleHarnessNavigationHidden,
-    coworkChatHidden,
-    toggleCoworkChatHidden,
   } = useWorkspaceChrome();
 
-  if (activeTab === 'broker') {
-    if (brokerView === 'agencies') {
+  if (activeTab === 'work') {
+    if (workView === 'agencies') {
       return (
         <BottomBarSideGroup side="left">
           <BottomBarToggle
@@ -92,33 +94,42 @@ export function BottomBarLeftToggles({ activeTab, brokerView }: { activeTab: Pro
     );
   }
 
-  if (activeTab === 'code') {
-    return (
-      <BottomBarSideGroup side="left">
-        <BottomBarToggle
-          label={coworkChatHidden ? 'Mostrar painel do Cowork' : 'Ocultar painel do Cowork'}
-          pressed={!coworkChatHidden}
-          icon={coworkChatHidden ? 'PanelLeftOpen' : 'PanelLeftClose'}
-          onToggle={toggleCoworkChatHidden}
-        />
-      </BottomBarSideGroup>
-    );
-  }
-
   return <div className="lk-electron-bottombar__side lk-electron-bottombar__side--left" style={sideGroupStyle} />;
 }
 
 export function BottomBarRightToggles({
   activeTab,
   hasGitRepositories = false,
+  isHomeProject = false,
 }: {
   activeTab: ProjectWorkspaceTab;
-  brokerView?: string | null;
+  workView?: string | null;
   hasGitRepositories?: boolean;
+  isHomeProject?: boolean;
 }) {
-  const { codeSidebarHidden, codeSidebarTab, setCodeSidebarHidden, setCodeSidebarTab, toggleCodeSidebarHidden } = useWorkspaceChrome();
+  const { codeSidebarHidden, codeSidebarTab, setCodeSidebarHidden, setCodeSidebarTab } = useWorkspaceChrome();
 
-  if (activeTab === 'broker') {
+  if (activeTab === 'work') {
+    if (isHomeProject) {
+      const filesOpen = !codeSidebarHidden && codeSidebarTab === 'files';
+      return (
+        <BottomBarSideGroup side="right">
+          <BottomBarToggle
+            label={filesOpen ? 'Ocultar arquivos' : 'Mostrar arquivos'}
+            pressed={filesOpen}
+            icon={filesOpen ? 'PanelRightClose' : 'PanelRightOpen'}
+            onToggle={() => {
+              if (filesOpen) {
+                setCodeSidebarHidden(true);
+                return;
+              }
+              setCodeSidebarTab('files');
+              setCodeSidebarHidden(false);
+            }}
+          />
+        </BottomBarSideGroup>
+      );
+    }
     if (!hasGitRepositories) return null;
     const changesOpen = !codeSidebarHidden && codeSidebarTab === 'changes';
     return (
@@ -140,35 +151,13 @@ export function BottomBarRightToggles({
     );
   }
 
-  if (activeTab === 'code') {
-    return (
-      <BottomBarSideGroup side="right">
-        <BottomBarToggle
-          label={codeSidebarHidden ? 'Mostrar painel lateral' : 'Ocultar painel lateral'}
-          pressed={!codeSidebarHidden}
-          icon={codeSidebarHidden ? 'PanelRightOpen' : 'PanelRightClose'}
-          onToggle={toggleCodeSidebarHidden}
-        />
-      </BottomBarSideGroup>
-    );
-  }
-
   return null;
 }
 
 export function projectWorkspaceContextFromPath(pathname: string, search: string) {
   const parts = pathname.split('/').filter(Boolean);
   const segment = parts[2];
-  const activeTab: ProjectWorkspaceTab =
-    segment === 'broker' || segment === 'code' || segment === 'harness'
-      ? segment
-      : segment === 'chat' || segment === 'agencies'
-        ? 'broker'
-        : segment === 'workshop' || segment === 'settings' || segment === 'memories' || segment === 'providers' || segment === 'recordings'
-          ? 'harness'
-          : segment === 'cowork'
-            ? 'code'
-            : 'broker';
-  const brokerView = segment === 'agencies' ? 'agencies' : new URLSearchParams(search).get('view');
-  return { activeTab, brokerView };
+  const activeTab = normalizeProjectWorkspaceTab(segment);
+  const workView = segment === 'agencies' ? 'agencies' : new URLSearchParams(search).get('view');
+  return { activeTab, workView };
 }

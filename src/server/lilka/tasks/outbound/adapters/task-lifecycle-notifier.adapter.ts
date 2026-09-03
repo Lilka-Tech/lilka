@@ -14,10 +14,6 @@ function truncateText(text: string, maxLen: number): string {
   return `${trimmed.slice(0, maxLen - 1).trimEnd()}…`;
 }
 
-function firstLine(text: string): string {
-  return text.trim().split(/\r?\n/)[0]?.trim() ?? '';
-}
-
 @Injectable()
 export class TaskLifecycleNotifierAdapter implements TaskLifecycleNotifierContract {
   constructor(
@@ -69,26 +65,6 @@ export class TaskLifecycleNotifierAdapter implements TaskLifecycleNotifierContra
     try {
       const task = this.taskRepository ? await this.taskRepository.findById(taskId) : null;
       const agencyName = task?.agency?.name ?? 'Agência';
-
-      if (task?.useWorktree && task.agentFinalReport?.trim()) {
-        const spawnedChildren = this.taskRepository ? await this.taskRepository.findBySpawnedByTaskId(taskId) : [];
-        await this.createNotificationUseCase.execute({
-          type: NotificationType.TASK_REPORT_READY,
-          title: `Relatório pronto — ${agencyName}`,
-          description: truncateText(firstLine(task.agentFinalReport), OUTPUT_SUMMARY_MAX_LEN) || null,
-          metadata: {
-            taskId,
-            agencyId: task.agencyId ?? null,
-            agencyName,
-            worktreeBranch: task.worktreeBranch ?? null,
-            worktreeHeadSha: task.worktreeHeadSha ?? null,
-            worktreePersistedAt: task.worktreePersistedAt?.toISOString() ?? null,
-            spawnedTaskIds: spawnedChildren.map((child) => child.id),
-            notificationKind: 'final_report',
-          },
-        });
-        return;
-      }
 
       const outputSummary = task?.output ? truncateText(task.output, OUTPUT_SUMMARY_MAX_LEN) : null;
 

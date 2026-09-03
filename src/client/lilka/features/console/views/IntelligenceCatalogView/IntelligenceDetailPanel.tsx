@@ -20,7 +20,7 @@ const installSuccessCardStyle: CSSProperties = {
   color: 'var(--lk-fg-2)',
 };
 
-type CatalogEntityType = 'agent' | 'agency' | 'command';
+export type CatalogEntityType = 'agent' | 'agency' | 'command' | 'system-behavior';
 
 export interface CatalogItem {
   id: string;
@@ -40,6 +40,8 @@ function typeLabel(type: CatalogEntityType): string {
       return 'Agência';
     case 'command':
       return 'Comando';
+    case 'system-behavior':
+      return 'Comportamento do sistema';
   }
 }
 
@@ -51,6 +53,8 @@ function typeIcon(type: CatalogEntityType) {
       return 'Agency' as const;
     case 'command':
       return 'Terminal' as const;
+    case 'system-behavior':
+      return 'Bolt' as const;
   }
 }
 
@@ -132,7 +136,7 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
   const copyCommandMutation = trpc.commandRouter.copyCommandToProject.useMutation();
 
   const handleOpenInProject = useCallback(() => {
-    if (!item.projectId) return;
+    if (!item.projectId || item.type === 'system-behavior') return;
     const typeSegment = item.type === 'agent' ? 'agents' : item.type === 'agency' ? 'agencies' : 'commands';
     navigate(`/projects/${item.projectId}/harness/workshop/${typeSegment}/${item.id}/overview`);
   }, [item, navigate]);
@@ -148,6 +152,7 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
       if (!copyTarget) return;
       setCopyPending(true);
       try {
+        if (copyTarget.type === 'system-behavior') return;
         if (copyTarget.type === 'agent') {
           await copyAgentMutation.mutateAsync({ agentId: copyTarget.itemId, targetProjectId });
           void utils.agentRouter.queryAgents.invalidate();
@@ -219,13 +224,13 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
         </div>
 
         <div style={actionsRowStyle}>
-          {item.projectId && (
+          {item.projectId && item.type !== 'system-behavior' && (
             <Button size="sm" variant="default" onClick={handleOpenInProject}>
               <Icon name="Arrow" size="sm" />
               Abrir no projeto
             </Button>
           )}
-          <Button size="sm" variant="primary" onClick={handleInstallToProject}>
+          <Button size="sm" variant="primary" onClick={handleInstallToProject} disabled={item.type === 'system-behavior'}>
             <Icon name="Download" size="sm" />
             Instalar no projeto
           </Button>

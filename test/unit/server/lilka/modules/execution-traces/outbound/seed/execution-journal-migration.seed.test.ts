@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { DataSource } from 'typeorm';
 import { ExecutionJournalMigrationSeed } from '@/server/lilka/execution-traces/outbound/seed/execution-journal-migration.seed';
+import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('ExecutionJournalMigrationSeed', () => {
@@ -19,13 +20,15 @@ describe('ExecutionJournalMigrationSeed', () => {
       await dataSource.query("INSERT INTO execution_trace_entity VALUES ('e1','c1',NULL,NULL,NULL,'2026-01-01',NULL,1,NULL)");
       await dataSource.query("INSERT INTO trace_event_entity VALUES ('v1','e1',1,NULL,'2026-01-01',NULL,1)");
       await dataSource.query("INSERT INTO message_entity VALUES ('m1',NULL,'2026-01-01',NULL,NULL)");
-      const journal = { recoverOpenLifecycles: async () => 0 };
+      // Production recovery takes the same serialized SQLite write slot. This
+      // must execute after the migration releases its slot, not deadlock inside it.
+      const journal = { recoverOpenLifecycles: async () => serializeDataSourceWrite(dataSource, async () => 0) };
       const migration = new ExecutionJournalMigrationSeed(dataSource, createPinoLoggerMock() as never, journal as never);
       await migration.onApplicationBootstrap();
       await migration.onApplicationBootstrap();
       const markers = (await dataSource.query('SELECT id FROM lilka_schema_migration')) as Array<{ id: string }>;
       const trace = (await dataSource.query("SELECT * FROM execution_trace_entity WHERE id='e1'")) as Array<Record<string, unknown>>;
-      expect(markers).toHaveLength(4);
+      expect(markers).toHaveLength(5);
       expect(trace[0]?.kind).toBe('conversation');
       expect(trace[0]?.lastEventSequence).toBe(1);
       const eventColumns = (await dataSource.query('PRAGMA table_info(trace_event_entity)')) as Array<{ name: string }>;
@@ -34,6 +37,34 @@ describe('ExecutionJournalMigrationSeed', () => {
       );
       const messageColumns = (await dataSource.query('PRAGMA table_info(message_entity)')) as Array<{ name: string }>;
       expect(messageColumns.map((column) => column.name)).toEqual(expect.arrayContaining(['revisionOfMessageId', 'firstPartAt', 'cancelledAt']));
+    } finally {
+      await dataSource.destroy();
+    }
+  });
+
+  it('adds stream recovery columns when the original journal migration was already applied', async () => {
+    const dataSource = await new DataSource({ type: 'sqlite', database: ':memory:' }).initialize();
+    try {
+      await dataSource.query('CREATE TABLE lilka_schema_migration (id varchar PRIMARY KEY NOT NULL, appliedAt datetime NOT NULL, metadata text)');
+      for (const id of [
+        '202608190001-execution-journal-v2',
+        '202608200001-execution-event-correlation-columns',
+        '202608200002-task-timeline-message-columns',
+        '202608211001-execution-context-capture-columns',
+      ])
+        await dataSource.query('INSERT INTO lilka_schema_migration VALUES (?, CURRENT_TIMESTAMP, NULL)', [id]);
+      await dataSource.query('CREATE TABLE execution_model_call_entity (id varchar PRIMARY KEY, status varchar)');
+      await dataSource.query('CREATE TABLE conversation_generation_run_entity (id varchar PRIMARY KEY, status varchar)');
+      const migration = new ExecutionJournalMigrationSeed(dataSource, createPinoLoggerMock() as never, { recoverOpenLifecycles: async () => 0 } as never);
+
+      await migration.onApplicationBootstrap();
+      await migration.onApplicationBootstrap();
+
+      const modelCallColumns = (await dataSource.query('PRAGMA table_info(execution_model_call_entity)')) as Array<{ name: string }>;
+      expect(modelCallColumns.map((column) => column.name)).toContain('lastResponsePartAt');
+      const generationRunColumns = (await dataSource.query('PRAGMA table_info(conversation_generation_run_entity)')) as Array<{ name: string }>;
+      expect(generationRunColumns.map((column) => column.name)).toEqual(expect.arrayContaining(['errorCode', 'canResend', 'interruptedBackend']));
+      expect(await dataSource.query("SELECT id FROM lilka_schema_migration WHERE id='202609010001-stream-recovery-columns'")).toHaveLength(1);
     } finally {
       await dataSource.destroy();
     }

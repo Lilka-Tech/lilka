@@ -34,4 +34,11 @@ describe('OAuthTokenRefreshService', () => {
     const token = await service.getValidToken(connection);
     expect(token).toBe('valid-token');
   });
+
+  it('never attempts to read tokens managed by the official local runtime', async () => {
+    const service = new OAuthTokenRefreshService(createPinoLoggerMock() as any, {} as any);
+    await expect(service.getValidToken({ providerName: 'github-copilot-account', credentialSource: 'official_local_runtime' } as any)).rejects.toThrow(
+      'managed by the official local runtime',
+    );
+  });
 });

@@ -62,7 +62,7 @@ function AppearanceContentArea({ category }: { category: AppearanceCategoryId })
       <ContentShell
         breadcrumbs={['Console', 'Appearance', 'Backgrounds']}
         title="Backgrounds"
-        description="Escolha ou crie uma textura discreta para a área de trabalho."
+        description="Escolha ou crie padrões, ambientes animados e efeitos reativos para a área de trabalho."
         icon="Layers"
       >
         <BackgroundManager />

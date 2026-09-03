@@ -1,33 +1,52 @@
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { Injectable } from '@nestjs/common';
-import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
+import { Injectable, Optional } from '@nestjs/common';
+import { CursorOverlayPort } from '@/server/lilka/tools/domain/contracts/cursor-overlay.port';
+import { COMPUTER_USE_TOOL_GROUP, type ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
+import type { OverlaySink } from './input/input.service';
+import { createOverlaySink, inputModeForPlatform } from './input/overlay-sink';
+import { resolveElementToPoint } from './perception/accessibility.provider';
+import { AppPermissionPolicy } from './permissions/app-permission.policy';
+import { systemPermissionRequirements } from './permissions/system-permission.check';
+import { detectPlatform } from './platform';
+import { ComputerUseServiceFactory } from './service.factory';
+import type { ScreenshotCapture } from './types';
 
-type ScreenshotCapture = {
-  type: 'image';
-  mimeType: 'image/png';
-  data: string;
-  displayIndex: number;
-  fileName: string;
-};
-
+/**
+ * Computer Use tools: let the agent see and operate the desktop GUI.
+ *
+ * Architecture (see ./service.factory, ./perception, ./input):
+ *  - Perception is AX-Tree-first (structured, precise) with screenshot fallback.
+ *  - Input is unified via robotjs (cross-platform) behind InputService, which
+ *    drives the virtual cursor overlay: before each mouse action the floating
+ *    cursor animates to the target and shows a "thinking" state.
+ *  - Input mode is background on macOS / foreground on Windows (see overlay-sink).
+ *  - Platform (macOS / Windows) is resolved at runtime.
+ *
+ * Output shapes of the mouse/keyboard/open-app tools are kept stable for
+ * backward compatibility with existing consumers and tests (the `mode` field is
+ * additive).
+ */
 @Injectable()
 export class ComputerUseToolsProvider {
-  private get robot() {
-    // Lazy-load to avoid crashes if native addon isn't available
-    return require('@jitsi/robotjs');
+  private readonly factory: ComputerUseServiceFactory;
+  private readonly overlay: OverlaySink;
+  private readonly permissions: AppPermissionPolicy;
+
+  constructor(@Optional() factory?: ComputerUseServiceFactory, @Optional() overlayPort?: CursorOverlayPort, @Optional() permissions?: AppPermissionPolicy) {
+    this.factory = factory ?? new ComputerUseServiceFactory();
+    // When an overlay port is available (Electron running with the feature on),
+    // build a sink that animates the virtual cursor; otherwise a no-op sink.
+    this.overlay = overlayPort ? createOverlaySink(overlayPort) : {};
+    this.permissions = permissions ?? new AppPermissionPolicy();
   }
 
-  // Resolved lazily (rather than promisified once at module load) so tests can
-  // mock node:child_process regardless of module import order.
+  private get mode(): 'background' | 'foreground' {
+    return inputModeForPlatform(this.factory.resolvedPlatform);
+  }
+
+  // Resolved lazily so tests can mock node:child_process regardless of import order.
   private get execAsync() {
     return promisify(require('node:child_process').exec);
-  }
-
-  private get execFileAsync() {
-    return promisify(require('node:child_process').execFile);
   }
 
   build(): Record<string, ToolDefinition> {
@@ -41,6 +60,9 @@ export class ComputerUseToolsProvider {
       computer_open_app: this.openApp(),
       computer_list_windows: this.listWindows(),
       computer_get_accessibility_tree: this.getAccessibilityTree(),
+      computer_request_app_permission: this.requestAppPermission(),
+      computer_list_app_permissions: this.listAppPermissions(),
+      computer_check_system_permissions: this.checkSystemPermissions(),
     };
   }
 
@@ -48,40 +70,15 @@ export class ComputerUseToolsProvider {
     return {
       name: 'computer_screenshot',
       description:
-        'Capture screenshots of all connected screens. Returns an array of base64-encoded PNG images immediately. Use this to see what is currently displayed on the desktop before performing actions.',
-      group: 'system',
+        'Capture screenshots of all connected screens. Returns an array of base64-encoded PNG images immediately. Prefer computer_get_accessibility_tree for locating elements precisely; use screenshots to see what is currently displayed.',
+      group: COMPUTER_USE_TOOL_GROUP,
       parametersSchema: {
         type: 'object',
         properties: {},
       },
       execute: async () => {
-        const dirPath = await mkdtemp(join(tmpdir(), 'lilka-screenshot-'));
-        const targetPath = join(dirPath, 'screen.png');
-
-        try {
-          await this.execFileAsync('screencapture', ['-x', '-t', 'png', targetPath]);
-          const fileNames = (await readdir(dirPath)).filter((fileName) => fileName.toLowerCase().endsWith('.png')).sort((a, b) => a.localeCompare(b));
-
-          if (fileNames.length === 0) {
-            throw new Error('screencapture completed without producing a PNG file');
-          }
-
-          const captures: ScreenshotCapture[] = [];
-          for (const [index, fileName] of fileNames.entries()) {
-            const buffer = await readFile(join(dirPath, fileName));
-            captures.push({
-              type: 'image',
-              mimeType: 'image/png',
-              data: buffer.toString('base64'),
-              displayIndex: index,
-              fileName,
-            });
-          }
-
-          return captures;
-        } finally {
-          await rm(dirPath, { recursive: true, force: true }).catch(() => {});
-        }
+        const perception = this.factory.createPerceptionService();
+        return perception.screenshot();
       },
       toModelOutput: ({ output }: { toolCallId: string; input: unknown; output: unknown }) => {
         const screenshots = Array.isArray(output)
@@ -102,7 +99,7 @@ export class ComputerUseToolsProvider {
     return {
       name: 'computer_click',
       description: 'Click at specific screen coordinates. Supports left/right/middle button and single/double/triple click.',
-      group: 'system',
+      group: COMPUTER_USE_TOOL_GROUP,
       parametersSchema: {
         type: 'object',
         properties: {
@@ -113,14 +110,11 @@ export class ComputerUseToolsProvider {
         },
         required: ['x', 'y'],
       },
-      execute: async (args: { x: number; y: number; button?: string; clickCount?: number }) => {
+      execute: async (args: { x: number; y: number; button?: 'left' | 'right' | 'middle'; clickCount?: number }) => {
         const { x, y, button = 'left', clickCount = 1 } = args;
-        const robot = this.robot;
-        robot.moveMouse(x, y);
-        for (let i = 0; i < clickCount; i++) {
-          robot.mouseClick(button);
-        }
-        return { action: 'click', x, y, button, clickCount };
+        const input = this.factory.createInputService(this.overlay);
+        await input.click({ x, y, button, clickCount });
+        return { action: 'click', x, y, button, clickCount, mode: this.mode };
       },
     };
   }
@@ -129,7 +123,7 @@ export class ComputerUseToolsProvider {
     return {
       name: 'computer_move',
       description: 'Move the mouse cursor to specific screen coordinates without clicking.',
-      group: 'system',
+      group: COMPUTER_USE_TOOL_GROUP,
       parametersSchema: {
         type: 'object',
         properties: {
@@ -139,8 +133,9 @@ export class ComputerUseToolsProvider {
         required: ['x', 'y'],
       },
       execute: async (args: { x: number; y: number }) => {
-        this.robot.moveMouse(args.x, args.y);
-        return { action: 'move', x: args.x, y: args.y };
+        const input = this.factory.createInputService(this.overlay);
+        await input.move(args.x, args.y);
+        return { action: 'move', x: args.x, y: args.y, mode: this.mode };
       },
     };
   }
@@ -149,7 +144,7 @@ export class ComputerUseToolsProvider {
     return {
       name: 'computer_drag',
       description: 'Drag from one screen coordinate to another (mousedown at start, move, mouseup at end).',
-      group: 'system',
+      group: COMPUTER_USE_TOOL_GROUP,
       parametersSchema: {
         type: 'object',
         properties: {
@@ -161,12 +156,9 @@ export class ComputerUseToolsProvider {
         required: ['startX', 'startY', 'endX', 'endY'],
       },
       execute: async (args: { startX: number; startY: number; endX: number; endY: number }) => {
-        const robot = this.robot;
-        robot.moveMouse(args.startX, args.startY);
-        robot.mouseToggle('down');
-        robot.moveMouse(args.endX, args.endY);
-        robot.mouseToggle('up');
-        return { action: 'drag', from: { x: args.startX, y: args.startY }, to: { x: args.endX, y: args.endY } };
+        const input = this.factory.createInputService(this.overlay);
+        await input.drag(args);
+        return { action: 'drag', from: { x: args.startX, y: args.startY }, to: { x: args.endX, y: args.endY }, mode: this.mode };
       },
     };
   }
@@ -175,7 +167,7 @@ export class ComputerUseToolsProvider {
     return {
       name: 'computer_type',
       description: 'Type text at the current cursor position. Use for entering text into focused input fields.',
-      group: 'system',
+      group: COMPUTER_USE_TOOL_GROUP,
       parametersSchema: {
         type: 'object',
         properties: {
@@ -184,7 +176,8 @@ export class ComputerUseToolsProvider {
         required: ['text'],
       },
       execute: async (args: { text: string }) => {
-        this.robot.typeString(args.text);
+        const input = this.factory.createInputService(this.overlay);
+        input.type(args.text);
         return { action: 'type', length: args.text.length };
       },
     };
@@ -194,7 +187,7 @@ export class ComputerUseToolsProvider {
     return {
       name: 'computer_key',
       description: 'Press a keyboard key or combination. Use for shortcuts (e.g. command+c) and special keys (enter, tab, escape, etc).',
-      group: 'system',
+      group: COMPUTER_USE_TOOL_GROUP,
       parametersSchema: {
         type: 'object',
         properties: {
@@ -211,7 +204,8 @@ export class ComputerUseToolsProvider {
         required: ['key'],
       },
       execute: async (args: { key: string; modifiers?: string[] }) => {
-        this.robot.keyTap(args.key, args.modifiers ?? []);
+        const input = this.factory.createInputService(this.overlay);
+        input.key({ key: args.key, modifiers: args.modifiers });
         return { action: 'key', key: args.key, modifiers: args.modifiers ?? [] };
       },
     };
@@ -220,17 +214,39 @@ export class ComputerUseToolsProvider {
   private openApp(): ToolDefinition {
     return {
       name: 'computer_open_app',
-      description: 'Open a macOS application by name. The app will be launched or brought to front if already running.',
-      group: 'system',
+      description: 'Open an application by name. The app will be launched or brought to front if already running.',
+      group: COMPUTER_USE_TOOL_GROUP,
       parametersSchema: {
         type: 'object',
         properties: {
-          name: { type: 'string', description: 'Application name (e.g. "Safari", "Calculator", "Finder")' },
+          name: { type: 'string', description: 'Application name (e.g. "Safari", "Calculator", "Finder", "Notepad")' },
         },
         required: ['name'],
       },
       execute: async (args: { name: string }) => {
-        await this.execAsync(`open -a "${args.name.replace(/"/g, '\\"')}"`);
+        const decision = this.permissions.check(args.name);
+        if (!decision.allowed) {
+          if (decision.reason === 'blocked') {
+            return {
+              action: 'open_app',
+              app: args.name,
+              error: `Computer Use is not allowed to operate "${args.name}" (terminals and Lilka itself are blocked for security).`,
+            };
+          }
+          return {
+            action: 'open_app',
+            app: args.name,
+            permissionRequired: true,
+            error: `Permission required to use "${args.name}". Call computer_request_app_permission with grant "session" or "always" first.`,
+          };
+        }
+
+        const platform = this.factory.resolvedPlatform;
+        if (platform === 'windows') {
+          await this.execAsync(`start "" "${args.name.replace(/"/g, '')}"`);
+        } else {
+          await this.execAsync(`open -a "${args.name.replace(/"/g, '\\"')}"`);
+        }
         return { action: 'open_app', app: args.name };
       },
     };
@@ -240,12 +256,19 @@ export class ComputerUseToolsProvider {
     return {
       name: 'computer_list_windows',
       description: 'List all visible application windows with their names and positions. Useful to understand what is open on the desktop.',
-      group: 'system',
+      group: COMPUTER_USE_TOOL_GROUP,
       parametersSchema: {
         type: 'object',
         properties: {},
       },
       execute: async () => {
+        const platform = this.factory.resolvedPlatform;
+        if (platform === 'windows') {
+          const { stdout } = await this.execAsync(
+            `powershell.exe -NoProfile -NonInteractive -Command "Get-Process | Where-Object { $_.MainWindowTitle -ne '' } | Select-Object ProcessName, MainWindowTitle | Format-Table -HideTableHeaders | Out-String"`,
+          );
+          return { action: 'list_windows', raw: (stdout as string).trim() };
+        }
         const script = `
           tell application "System Events"
             set appList to {}
@@ -260,9 +283,7 @@ export class ComputerUseToolsProvider {
           end tell
         `;
         const { stdout } = await this.execAsync(`osascript -e '${script.replace(/'/g, "'\"'\"'")}'`);
-        // Parse AppleScript output into structured format
-        const lines = stdout.trim();
-        return { action: 'list_windows', raw: lines };
+        return { action: 'list_windows', raw: (stdout as string).trim() };
       },
     };
   }
@@ -271,8 +292,8 @@ export class ComputerUseToolsProvider {
     return {
       name: 'computer_get_accessibility_tree',
       description:
-        'Get the accessibility tree of the frontmost application or a specific app. Returns structured UI elements with roles, labels, positions. Prefer this over screenshot when you need to find clickable elements precisely.',
-      group: 'system',
+        'Get the structured accessibility tree of an application (macOS AXUIElement / Windows UI Automation). Returns normalized UI elements with role, name, value, screen bounds, and whether each is actionable. This is the PRIMARY way to locate clickable elements precisely — prefer it over screenshots. Optionally resolve a specific element by text via `findElement` to get a ready-to-click coordinate.',
+      group: COMPUTER_USE_TOOL_GROUP,
       parametersSchema: {
         type: 'object',
         properties: {
@@ -282,89 +303,97 @@ export class ComputerUseToolsProvider {
           },
           maxDepth: {
             type: 'number',
-            description: 'Maximum depth of the tree to return. Default: 5',
+            description: 'Maximum depth of the tree to return. Default: 6',
+          },
+          findElement: {
+            type: 'string',
+            description:
+              'Optional free-text query (matches name/value/role). When set, also returns the center coordinate of the best matching actionable element.',
           },
         },
       },
-      execute: async (args: { appName?: string; maxDepth?: number }) => {
-        const maxDepth = args.maxDepth ?? 5;
-        const appTarget = args.appName ? `application process "${args.appName.replace(/"/g, '\\"')}"` : 'first application process whose frontmost is true';
+      execute: async (args: { appName?: string; maxDepth?: number; findElement?: string }) => {
+        const maxDepth = args.maxDepth ?? 6;
+        const perception = this.factory.createPerceptionService();
+        const result = await perception.getAccessibilityTree(args.appName, maxDepth);
 
-        const script = `
-use scripting additions
-
--- Must run its body inside "tell application System Events", not just be
--- called from within one: a top-level handler does not inherit the
--- terminology context of its caller, so accessibility vocabulary like
--- "UI elements"/"role"/"position" would otherwise fail to resolve.
-on getTree(elem, depth, maxD)
-  tell application "System Events"
-    if depth > maxD then return {role:"...", truncated:true}
-    set elemInfo to {}
-    try
-      set elemRole to role of elem
-      set end of elemInfo to {|role|:elemRole}
-    end try
-    try
-      set elemTitle to title of elem
-      if elemTitle is not missing value and elemTitle is not "" then
-        set end of elemInfo to {|title|:elemTitle}
-      end if
-    end try
-    try
-      set elemDesc to description of elem
-      if elemDesc is not missing value and elemDesc is not "" then
-        set end of elemInfo to {|description|:elemDesc}
-      end if
-    end try
-    try
-      set elemValue to value of elem
-      if elemValue is not missing value then
-        set end of elemInfo to {|value|:elemValue as text}
-      end if
-    end try
-    try
-      set {px, py} to position of elem
-      set {sx, sy} to size of elem
-      set end of elemInfo to {|position|:{px, py}, |size|:{sx, sy}}
-    end try
-    try
-      set childElems to UI elements of elem
-      if (count of childElems) > 0 then
-        set childList to {}
-        repeat with child in childElems
-          set end of childList to my getTree(child, depth + 1, maxD)
-        end repeat
-        set end of elemInfo to {|children|:childList}
-      end if
-    end try
-    return elemInfo
-  end tell
-end getTree
-
-tell application "System Events"
-  set targetProc to ${appTarget}
-  set frontWin to missing value
-  try
-    set frontWin to window 1 of targetProc
-  end try
-  if frontWin is missing value then
-    return "No window found"
-  end if
-  set tree to my getTree(frontWin, 1, ${maxDepth})
-  return tree
-end tell`;
-
-        try {
-          const { stdout } = await this.execAsync(`osascript -e '${script.replace(/'/g, "'\"'\"'")}'`, {
-            timeout: 10000,
-          });
-          return { action: 'get_accessibility_tree', app: args.appName ?? 'frontmost', tree: stdout.trim() };
-        } catch (error: unknown) {
-          const message = error instanceof Error ? error.message : 'Failed to get accessibility tree';
-          return { action: 'get_accessibility_tree', error: message };
+        if (!result.ok) {
+          return { action: 'get_accessibility_tree', app: result.app, error: result.error };
         }
+
+        const base = { action: 'get_accessibility_tree', app: result.app, tree: result.tree } as {
+          action: string;
+          app: string;
+          tree: unknown;
+          match?: { x: number; y: number; role: string; name?: string };
+        };
+
+        if (args.findElement) {
+          const point = resolveElementToPoint(result.tree, args.findElement);
+          if (point) {
+            base.match = { x: point.x, y: point.y, role: point.node.role, name: point.node.name };
+          }
+        }
+
+        return base;
+      },
+    };
+  }
+
+  private requestAppPermission(): ToolDefinition {
+    return {
+      name: 'computer_request_app_permission',
+      description:
+        'Request permission to operate a specific app with Computer Use. Grant "session" allows it until Lilka restarts; grant "always" persists it to the always-allowed list. Terminals and Lilka itself are always blocked. Call this before operating an app the user has not already approved.',
+      group: COMPUTER_USE_TOOL_GROUP,
+      parametersSchema: {
+        type: 'object',
+        properties: {
+          appName: { type: 'string', description: 'Application name to request permission for.' },
+          grant: { type: 'string', enum: ['session', 'always'], description: 'Scope of the grant. Default: session.' },
+        },
+        required: ['appName'],
+      },
+      execute: async (args: { appName: string; grant?: 'session' | 'always' }) => {
+        const grant = args.grant ?? 'session';
+        const ok = grant === 'always' ? this.permissions.alwaysAllow(args.appName) : this.permissions.allowForSession(args.appName);
+        if (!ok) {
+          return { action: 'request_app_permission', app: args.appName, granted: false, reason: 'blocked' };
+        }
+        return { action: 'request_app_permission', app: args.appName, granted: true, grant };
+      },
+    };
+  }
+
+  private listAppPermissions(): ToolDefinition {
+    return {
+      name: 'computer_list_app_permissions',
+      description: 'List the apps currently on the Computer Use always-allowed list.',
+      group: COMPUTER_USE_TOOL_GROUP,
+      parametersSchema: { type: 'object', properties: {} },
+      execute: async () => {
+        return { action: 'list_app_permissions', alwaysAllowed: this.permissions.listAlwaysAllowed() };
+      },
+    };
+  }
+
+  private checkSystemPermissions(): ToolDefinition {
+    return {
+      name: 'computer_check_system_permissions',
+      description:
+        'Report the OS-level permissions Computer Use requires (macOS Screen Recording + Accessibility, or Windows foreground visibility) with setup guidance. Use this when actions fail so you can tell the user how to enable access instead of retrying blindly.',
+      group: COMPUTER_USE_TOOL_GROUP,
+      parametersSchema: { type: 'object', properties: {} },
+      execute: async () => {
+        const platform = this.factory.resolvedPlatform;
+        return {
+          action: 'check_system_permissions',
+          platform,
+          requirements: systemPermissionRequirements(platform),
+        };
       },
     };
   }
 }
+
+export { detectPlatform };

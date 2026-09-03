@@ -3,6 +3,7 @@ import {
   classifyAgentGroup,
   findDuplicateAgentNames,
   getAgentExecutionLabel,
+  getPrimaryAcpProvider,
   getAgentSidebarMeta,
   isAcpAgent,
   isMissingLlmModel,
@@ -22,6 +23,15 @@ function agent(overrides: Partial<Parameters<typeof isAcpAgent>[0]> & { id?: str
 }
 
 describe('agentPresentation', () => {
+  it('resolves the current ACP backend from the execution sequence for direct chat', () => {
+    expect(
+      getPrimaryAcpProvider({
+        acpProvider: null,
+        executionSequence: [{ type: 'acp', id: 'provider-1', name: 'Codex ACP', command: 'codex-acp' }],
+      }),
+    ).toEqual({ id: 'provider-1', name: 'Codex ACP', command: 'codex-acp' });
+  });
+
   it('treats ACP agents by type or command', () => {
     expect(isAcpAgent(agent({ type: AgentType.ACP }))).toBe(true);
     expect(isAcpAgent(agent({ type: AgentType.INTERNAL, acpCommand: 'kiro-cli chat' }))).toBe(true);

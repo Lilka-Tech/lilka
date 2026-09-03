@@ -1,5 +1,5 @@
 import electronUpdater, { type AppUpdater } from 'electron-updater';
-import type { AutoUpdateState } from '../types/electron';
+import type { AutoUpdatePreferences, AutoUpdateState } from '../types/electron';
 
 const UPDATE_INTERVAL_MS = 60 * 60 * 1000;
 
@@ -16,50 +16,109 @@ function getAutoUpdater(): AppUpdater {
 export interface AutoUpdateController {
   getState: () => AutoUpdateState;
   restartToUpdate: () => boolean;
+  checkForUpdates: () => Promise<boolean>;
+  downloadUpdate: () => Promise<boolean>;
+  getPreferences: () => AutoUpdatePreferences;
+  updatePreferences: (patch: Partial<AutoUpdatePreferences>) => AutoUpdatePreferences;
   stop: () => void;
 }
 
-export function startAutoUpdates(isPackaged: boolean, onState: (state: AutoUpdateState) => void = () => undefined): AutoUpdateController {
+export function startAutoUpdates(
+  isPackaged: boolean,
+  onState: (state: AutoUpdateState) => void = () => undefined,
+  log: (message: string, details?: Record<string, unknown>) => void = () => undefined,
+  initialPreferences: AutoUpdatePreferences = { checkAutomatically: true, downloadAutomatically: true, installOnlyOnExplicitRestart: true },
+  persistPreferences: (patch: Partial<AutoUpdatePreferences>) => AutoUpdatePreferences = (patch) => ({
+    ...initialPreferences,
+    ...patch,
+    installOnlyOnExplicitRestart: true,
+  }),
+): AutoUpdateController {
   let state: AutoUpdateState = { status: 'unavailable' };
+  let preferences = initialPreferences;
   const publish = (next: AutoUpdateState) => {
     state = next;
     onState(next);
   };
 
   if (!isPackaged || process.env.LILKA_DISABLE_AUTO_UPDATE === '1') {
-    return { getState: () => state, restartToUpdate: () => false, stop: () => undefined };
+    state = { status: 'unavailable', disabledReason: process.env.LILKA_DISABLE_AUTO_UPDATE === '1' ? 'environment' : 'development' };
+    return {
+      getState: () => state,
+      restartToUpdate: () => false,
+      checkForUpdates: async () => false,
+      downloadUpdate: async () => false,
+      getPreferences: () => preferences,
+      updatePreferences: (patch) => (preferences = persistPreferences(patch)),
+      stop: () => undefined,
+    };
   }
 
   const autoUpdater = getAutoUpdater();
-  autoUpdater.autoDownload = true;
-  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.autoDownload = preferences.downloadAutomatically;
+  autoUpdater.autoInstallOnAppQuit = false;
   autoUpdater.allowPrerelease = false;
 
   autoUpdater.on('checking-for-update', () => publish({ status: 'checking' }));
-  autoUpdater.on('update-available', (info) => publish({ status: 'downloading', version: info.version, percent: 0 }));
+  autoUpdater.on('update-available', (info) => {
+    log('auto-update-available', { version: info.version });
+    publish({
+      status: preferences.downloadAutomatically ? 'downloading' : 'available',
+      version: info.version,
+      percent: 0,
+      lastCheckedAt: new Date().toISOString(),
+    });
+  });
   autoUpdater.on('download-progress', (progress) => publish({ status: 'downloading', percent: Math.max(0, Math.min(100, Math.round(progress.percent))) }));
-  autoUpdater.on('update-downloaded', (info) => publish({ status: 'ready', version: info.version, percent: 100 }));
-  autoUpdater.on('update-not-available', () => publish({ status: 'idle' }));
+  autoUpdater.on('update-downloaded', (info) => {
+    log('auto-update-ready', { version: info.version });
+    publish({ status: 'ready', version: info.version, percent: 100 });
+  });
+  autoUpdater.on('update-not-available', () =>
+    publish({ status: 'idle', lastCheckedAt: new Date().toISOString(), nextCheckAt: new Date(Date.now() + UPDATE_INTERVAL_MS).toISOString() }),
+  );
 
   autoUpdater.on('error', (error) => {
     console.error('Lilka auto-update failed:', error);
+    log('auto-update-failed', { error: error.message });
     publish({ status: 'error', message: 'Não foi possível buscar a atualização.' });
   });
 
-  const check = () => {
-    publish({ status: 'checking' });
-    void autoUpdater.checkForUpdates();
+  const check = async () => {
+    publish({ status: 'checking', lastCheckedAt: state.lastCheckedAt });
+    try {
+      await autoUpdater.checkForUpdates();
+      return true;
+    } catch {
+      return false;
+    }
   };
 
-  check();
-  const timer = setInterval(check, UPDATE_INTERVAL_MS);
+  if (preferences.checkAutomatically) void check();
+  const timer = setInterval(() => {
+    if (preferences.checkAutomatically) void check();
+  }, UPDATE_INTERVAL_MS);
   timer.unref();
   return {
     getState: () => state,
     restartToUpdate: () => {
       if (state.status !== 'ready') return false;
+      publish({ ...state, status: 'installing' });
       autoUpdater.quitAndInstall(false, true);
       return true;
+    },
+    checkForUpdates: check,
+    downloadUpdate: async () => {
+      if (state.status !== 'available') return false;
+      publish({ ...state, status: 'downloading', percent: 0 });
+      await autoUpdater.downloadUpdate();
+      return true;
+    },
+    getPreferences: () => preferences,
+    updatePreferences: (patch) => {
+      preferences = persistPreferences(patch);
+      autoUpdater.autoDownload = preferences.downloadAutomatically;
+      return preferences;
     },
     stop: () => clearInterval(timer),
   };

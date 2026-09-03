@@ -1,14 +1,18 @@
 import { spawn } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
+import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { DataSource } from 'typeorm';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { ContextCheckpointService } from '@/server/lilka/execution-traces/domain/services/context-checkpoint.service';
+import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
@@ -18,10 +22,14 @@ import { MessageRole } from '@/server/shared/enums/conversations/message-role.en
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
+import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
 import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
 import type { AssistantGenerationResult, MessageStreamChunk, StoredStreamPart } from '@/server/shared/types/message-generation.type';
 import type { MessageEntity } from '../../domain/entities/message.entity';
-import { formatDirectSkillInstructions } from '../../domain/services/capability-context.formatter';
+import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context.formatter';
+import { contextCompactionThreshold, resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
+import { type InstructionBlock, knowledgeInstructionBlock, memoryInstructionBlocks, snapshotInstructionBlocks, taskMissionInstructionBlock } from '../../domain/services/instruction-context';
+import { formatAssistantHistoryContent, formatAssistantHistoryReasoning } from '../../domain/services/message-history-context.service';
 import type { AcpIncomingRequestContext, AcpLiveConnection, AcpTerminalHandle, JsonRpcMessageType } from './acp-live-connection.type';
 import { AcpOrchestrationBridge, type AcpOrchestrationSession } from './acp-orchestration-bridge';
 import { AcpProcessManager } from './acp-process-manager.adapter';
@@ -36,6 +44,8 @@ type JsonRpcRequest = {
 };
 
 type JsonRpcMessage = JsonRpcMessageType;
+
+const ACP_ESTIMATED_CHARACTERS_PER_TOKEN = 2.4;
 
 export type { AcpClientCapabilities, AcpConfigOption, AcpConfigOptionValue, AcpDiscoveryResult, AcpSessionMode, AcpSessionModeState } from './acp-types';
 
@@ -134,6 +144,8 @@ export class AcpStreamAdapter {
     @InjectPinoLogger(AcpStreamAdapter.name)
     private readonly logger: PinoLogger,
     @Optional() private readonly moduleRef?: ModuleRef,
+    @Optional() private readonly contextCheckpoints?: ContextCheckpointService,
+    @Optional() @InjectDataSource() private readonly dataSource?: DataSource,
   ) {}
 
   async *generateStream(params: {
@@ -145,7 +157,10 @@ export class AcpStreamAdapter {
     abortSignal?: AbortSignal;
     skills?: SkillWithFiles[];
     permittedMcps?: AcpPermittedMcp[];
-    memoryContext?: string;
+    agencyContext?: string;
+    memoryContext?: MemoryContextBundle;
+    knowledgeContext?: string;
+    taskMissionContext?: string;
     conversationContext?: string;
     orchestration?: AcpOrchestrationSession;
     acpCommand?: string | null;
@@ -153,6 +168,10 @@ export class AcpStreamAdapter {
     acpEnv?: string | null;
     connection?: AcpLiveConnection;
     keepAlive?: boolean;
+    contextWindowCapTokens?: number | null;
+    conversationId?: string;
+    taskId?: string;
+    stepId?: string | null;
     onContextReady?: (context: Record<string, unknown>) => Promise<void> | void;
   }): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
     const {
@@ -161,7 +180,10 @@ export class AcpStreamAdapter {
       userPrompt,
       abortSignal,
       skills = [],
-      memoryContext = '',
+      agencyContext = '',
+      memoryContext = {},
+      knowledgeContext = '',
+      taskMissionContext = '',
       conversationContext = '',
       orchestration,
       connection: existingConnection,
@@ -169,7 +191,7 @@ export class AcpStreamAdapter {
     } = params;
     const useRtk = await this.resolveProjectRtkPreference(params.projectId);
 
-    const connection =
+    let connection =
       existingConnection ??
       (await this.openConnection({
         agent,
@@ -188,43 +210,234 @@ export class AcpStreamAdapter {
 
     const streamParts: StoredStreamPart[] = [];
     let accumulatedText = '';
+    let latestUsage: { usedTokens: number; contextWindow: number; effectiveContextWindow?: number } | null = null;
+    let currentHistory = history;
+    let currentUserPrompt = userPrompt;
+    let currentConversationContext = conversationContext;
+    let compactionIteration = 0;
+    const knownAcpWindow = await this.resolveKnownAcpContextWindow(agent);
+    const replaceConnection = async () => {
+      const sourceSessionId = connection.sessionId;
+      await this.closeConnection(connection, { closeSession: true, killProcess: true });
+      const replacement = await this.openConnection({
+        agent,
+        workspaceCwd: params.workspaceCwd,
+        projectId: params.projectId,
+        useRtk,
+        abortSignal,
+        skills,
+        permittedMcps: params.permittedMcps ?? [],
+        orchestration,
+        acpCommand: params.acpCommand,
+        acpArgs: params.acpArgs,
+        acpEnv: params.acpEnv,
+      });
+      if (existingConnection) {
+        Object.assign(existingConnection, replacement);
+        connection = existingConnection;
+      } else {
+        connection = replacement;
+      }
+      return sourceSessionId;
+    };
 
     try {
-      const systemPrompt = this.buildSystemPreamble(agent, skills, memoryContext, conversationContext, Boolean(connection.orchestrationBridge), useRtk);
-      const messagePrompt = this.buildPrompt(history, userPrompt);
-      const promptText = `${systemPrompt}${messagePrompt}`;
-      await params.onContextReady?.({
-        systemPrompt,
-        messages: [...history, { role: 'user', content: userPrompt }],
-        skills: skills.map((skill) => ({
-          id: skill.id,
-          name: skill.name,
-          description: skill.description,
-          files: (skill.files ?? []).map((file) => ({ path: file.path })),
-        })),
-        tools: params.permittedMcps ?? [],
-        memoryContext,
-        conversationContext,
-        model: {
-          provider: agent.acpProvider?.name ?? agent.acpProvider?.command ?? agent.acpCommand ?? 'ACP',
-          command: params.acpCommand ?? agent.acpProvider?.command ?? agent.acpCommand ?? null,
-        },
-        providerEnvelope: {
-          method: 'session/prompt',
+      const initialContextWindow = connection.lastContextUsage?.contextWindow ?? knownAcpWindow;
+      const initialEffectiveWindow = resolveEffectiveContextWindow(initialContextWindow, params.contextWindowCapTokens);
+      const nextPromptTokens = Math.ceil(this.buildTransportPrompt([], userPrompt, []).length / ACP_ESTIMATED_CHARACTERS_PER_TOKEN);
+      const estimatedInitialTokens = connection.contextSeeded
+        ? (connection.lastContextUsage?.usedTokens ?? 0) + nextPromptTokens
+        : Math.ceil(
+            this.buildTransportPrompt(
+              history,
+              userPrompt,
+              this.buildInstructionBlocks(
+                agent,
+                skills,
+                agencyContext,
+                memoryContext,
+                conversationContext,
+                knowledgeContext,
+                taskMissionContext,
+                Boolean(connection.orchestrationBridge),
+                useRtk,
+              ),
+            ).length / ACP_ESTIMATED_CHARACTERS_PER_TOKEN,
+          );
+      const initialThreshold = contextCompactionThreshold(initialEffectiveWindow);
+      if (initialThreshold && estimatedInitialTokens >= initialThreshold) {
+        const activityId = `acp-preflight:${Date.now()}`;
+        yield {
+          type: 'context-compaction-started',
+          activityId,
+          scope: 'preflight',
+          iteration: 1,
+          estimatedInputTokens: estimatedInitialTokens,
+          safeInputTokens: initialThreshold,
+        };
+        try {
+          currentConversationContext = await this.compactWithAcp(params, {
+            history,
+            userPrompt,
+            previousSummary: conversationContext,
+            accumulatedText: '',
+            streamParts: [],
+          });
+          currentHistory = [];
+          const sourceSessionId = await replaceConnection();
+          const checkpoint = await this.persistAcpCheckpoint(params, {
+            summary: currentConversationContext,
+            iteration: 1,
+            sourceSessionId,
+            continuationSessionId: connection.sessionId,
+            history,
+            streamParts: [],
+            usage: initialContextWindow
+              ? {
+                  usedTokens: estimatedInitialTokens,
+                  contextWindow: initialContextWindow,
+                  effectiveContextWindow: initialEffectiveWindow ?? initialContextWindow,
+                }
+              : null,
+          });
+          yield {
+            type: 'context-compaction-completed',
+            activityId,
+            scope: 'preflight',
+            iteration: 1,
+            estimatedInputTokens: estimatedInitialTokens,
+            safeInputTokens: initialThreshold,
+            summary: currentConversationContext,
+            fallbackUsed: false,
+            checkpointId: checkpoint?.id,
+          };
+        } catch (error) {
+          yield {
+            type: 'context-compaction-failed',
+            activityId,
+            scope: 'preflight',
+            iteration: 1,
+            error: error instanceof Error ? error.message : String(error),
+          };
+          throw error;
+        }
+      }
+      const serializedSkills = skills.map((skill) => ({
+        id: skill.id,
+        name: skill.name,
+        description: skill.description,
+        files: (skill.files ?? []).map((file) => ({ path: file.path })),
+      }));
+      const tools = params.permittedMcps ?? [];
+      while (true) {
+        const instructionBlocks = this.buildInstructionBlocks(
+          agent,
+          skills,
+          agencyContext,
+          memoryContext,
+          currentConversationContext,
+          knowledgeContext,
+          taskMissionContext,
+          Boolean(connection.orchestrationBridge),
+          useRtk,
+        );
+        const sentInstructionBlocks = connection.contextSeeded ? [] : instructionBlocks;
+        const sentSystemPrompt = sentInstructionBlocks.find((block) => block.source === 'agent')?.content.trim() ?? '';
+        const sentInstructionContexts = sentInstructionBlocks.filter((block) => block.source !== 'agent');
+        const contextMessages = this.toContextMessages(connection.contextSeeded ? [] : currentHistory, currentUserPrompt);
+        const promptText = this.buildTransportPrompt(
+          connection.contextSeeded ? [] : currentHistory,
+          currentUserPrompt,
+          sentInstructionBlocks,
+        );
+        connection.contextSeeded = true;
+        await params.onContextReady?.({
+          modelInput: {
+            ...(sentSystemPrompt ? { systemPrompt: sentSystemPrompt } : {}),
+            ...(sentInstructionContexts.length ? { instructionContexts: snapshotInstructionBlocks(sentInstructionContexts) } : {}),
+            messages: contextMessages.map(({ role, content, reasoning }) => ({ role, content, ...(reasoning ? { reasoning } : {}) })),
+          },
+          requestMetadata: {
+            model: {
+              provider: agent.acpProvider?.name ?? agent.acpProvider?.command ?? agent.acpCommand ?? 'ACP',
+              ...((params.acpCommand ?? agent.acpProvider?.command ?? agent.acpCommand)
+                ? { command: params.acpCommand ?? agent.acpProvider?.command ?? agent.acpCommand }
+                : {}),
+            },
+            providerEnvelope: { method: 'session/prompt', sessionId: connection.sessionId },
+            ...((params.workspaceCwd ?? connection.requestContext.workspaceCwd)
+              ? { workspace: { cwd: params.workspaceCwd ?? connection.requestContext.workspaceCwd } }
+              : {}),
+            ...(serializedSkills.length ? { skills: serializedSkills } : {}),
+            ...(tools.length ? { tools } : {}),
+          },
+        });
+        const promptRequest = connection.writeRequest('session/prompt', {
           sessionId: connection.sessionId,
           prompt: [{ type: 'text', text: promptText }],
-        },
-        workspace: { cwd: params.workspaceCwd ?? connection.requestContext.workspaceCwd ?? null },
-      });
-      const promptRequest = connection.writeRequest('session/prompt', {
-        sessionId: connection.sessionId,
-        prompt: [{ type: 'text', text: promptText }],
-      });
+        });
+        let cancelForCompaction = false;
+        for await (const chunk of this.readPromptTurn(connection.iterator, promptRequest, connection.handleClientRequest)) {
+          streamParts.push(chunk);
+          if (chunk.type === 'text-delta') accumulatedText += chunk.text;
+          if (chunk.type === 'context-usage') {
+            const effectiveContextWindow = resolveEffectiveContextWindow(chunk.contextWindow, params.contextWindowCapTokens) ?? chunk.contextWindow;
+            chunk.effectiveContextWindow = effectiveContextWindow;
+            latestUsage = chunk;
+            connection.lastContextUsage = { usedTokens: chunk.usedTokens, contextWindow: chunk.contextWindow };
+            await this.persistObservedAcpContextWindow(agent, chunk.contextWindow);
+            if (!cancelForCompaction && chunk.usedTokens >= (contextCompactionThreshold(effectiveContextWindow) ?? Number.POSITIVE_INFINITY)) {
+              cancelForCompaction = true;
+              connection.writeNotification('session/cancel', { sessionId: connection.sessionId });
+            }
+          }
+          yield chunk;
+        }
+        if (!cancelForCompaction) break;
+        if (++compactionIteration > 3) throw new Error('ACP_CONTEXT_COMPACTION_DID_NOT_REDUCE_USAGE');
 
-      for await (const chunk of this.readPromptTurn(connection.iterator, promptRequest, connection.handleClientRequest)) {
-        streamParts.push(chunk);
-        if (chunk.type === 'text-delta') accumulatedText += chunk.text;
-        yield chunk;
+        const activityId = `acp-mid-generation:${compactionIteration}:${Date.now()}`;
+        yield { type: 'context-compaction-started', activityId, scope: 'mid-generation', iteration: compactionIteration };
+        try {
+          const summary = await this.compactWithAcp(params, {
+            history,
+            userPrompt,
+            previousSummary: currentConversationContext,
+            accumulatedText,
+            streamParts,
+          });
+          const sourceSessionId = await replaceConnection();
+          const checkpoint = await this.persistAcpCheckpoint(params, {
+            summary,
+            iteration: compactionIteration,
+            sourceSessionId,
+            continuationSessionId: connection.sessionId,
+            history,
+            streamParts,
+            usage: latestUsage,
+          });
+          yield {
+            type: 'context-compaction-completed',
+            activityId,
+            scope: 'mid-generation',
+            iteration: compactionIteration,
+            summary,
+            fallbackUsed: false,
+            checkpointId: checkpoint?.id,
+          };
+          currentHistory = [];
+          currentConversationContext = summary;
+          currentUserPrompt = userPrompt;
+        } catch (error) {
+          yield {
+            type: 'context-compaction-failed',
+            activityId,
+            scope: 'mid-generation',
+            iteration: compactionIteration,
+            error: error instanceof Error ? error.message : String(error),
+          };
+          throw error;
+        }
       }
 
       for (const intent of connection.orchestrationBridge?.drain() ?? []) {
@@ -260,10 +473,197 @@ export class AcpStreamAdapter {
       text: accumulatedText,
       streamParts,
       finishReason: 'stop',
+      ...(latestUsage
+        ? {
+            usage: {
+              inputTokens: latestUsage.usedTokens,
+              totalTokens: latestUsage.usedTokens,
+              contextWindow: latestUsage.contextWindow,
+              effectiveContextWindow: latestUsage.effectiveContextWindow ?? latestUsage.contextWindow,
+              costStatus: 'unavailable' as const,
+            },
+            providerMetadata: {
+              contextWindowSource: 'acp-usage-update',
+              effectiveContextWindow: latestUsage.effectiveContextWindow ?? latestUsage.contextWindow,
+            },
+          }
+        : {}),
     };
   }
 
+  private acpContextSignature(agent: AgentEntity): string {
+    return createHash('sha256')
+      .update(JSON.stringify(agent.acpOptions ?? {}))
+      .digest('hex');
+  }
+
+  private async resolveKnownAcpContextWindow(agent: AgentEntity): Promise<number | null> {
+    const providerId = agent.acpProvider?.id;
+    if (!providerId || !this.dataSource) return null;
+    const rows = (await this.dataSource.query(
+      'SELECT lastObservedContextWindow AS contextWindow, lastObservedContextSignature AS signature FROM acp_provider_entity WHERE id = ? LIMIT 1',
+      [providerId],
+    )) as Array<{ contextWindow?: number | null; signature?: string | null }>;
+    const row = rows[0];
+    return row?.signature === this.acpContextSignature(agent) && typeof row.contextWindow === 'number' && row.contextWindow > 0 ? row.contextWindow : null;
+  }
+
+  private async persistObservedAcpContextWindow(agent: AgentEntity, contextWindow: number): Promise<void> {
+    const providerId = agent.acpProvider?.id;
+    if (!providerId || !this.dataSource) return;
+    await this.dataSource.query(
+      'UPDATE acp_provider_entity SET lastObservedContextWindow = ?, lastObservedContextSignature = ?, contextWindowObservedAt = CURRENT_TIMESTAMP WHERE id = ?',
+      [contextWindow, this.acpContextSignature(agent), providerId],
+    );
+  }
+
+  private async persistAcpCheckpoint(
+    params: Parameters<AcpStreamAdapter['generateStream']>[0],
+    input: {
+      summary: string;
+      iteration: number;
+      sourceSessionId: string;
+      continuationSessionId: string;
+      history: MessageEntity[];
+      streamParts: StoredStreamPart[];
+      usage: { usedTokens: number; contextWindow: number; effectiveContextWindow?: number } | null;
+    },
+  ) {
+    const ownerId = params.conversationId ?? params.taskId;
+    if (!ownerId || !this.contextCheckpoints) return null;
+    const sourceReferences = [
+      ...input.history.map((message) => `message:${message.id}`),
+      ...input.streamParts.map((_, index) => `stream:${input.sourceSessionId}:${index}`),
+    ];
+    const digest = createHash('sha256').update(JSON.stringify(sourceReferences)).digest('hex');
+    const summaryTokens = Math.ceil(input.summary.length / 4);
+    return this.contextCheckpoints.append({
+      ownerType: params.conversationId ? 'conversation' : 'execution',
+      ownerId,
+      idempotencyKey: `acp-mid-generation:${input.iteration}:${digest}`,
+      reason: 'acp-context-window',
+      sourceReferences,
+      summary: input.summary,
+      tokensBefore: input.usage?.usedTokens ?? 0,
+      summaryTokens,
+      tokensAfter: summaryTokens,
+      modelMetadata: {
+        backend: 'acp',
+        provider: params.agent.acpProvider?.name ?? params.acpCommand ?? 'ACP',
+        acpOptions: params.agent.acpOptions ?? {},
+        contextWindow: input.usage?.contextWindow ?? null,
+        effectiveContextWindow: input.usage?.effectiveContextWindow ?? null,
+        sourceSessionId: input.sourceSessionId,
+        continuationSessionId: input.continuationSessionId,
+        stepId: params.stepId ?? null,
+      },
+      policyVersion: 'acp-context-compaction/v1',
+      sources: input.history.map((message) => ({ disposition: 'compacted' as const, sourceMessageId: message.id })),
+    });
+  }
+
+  private async compactWithAcp(
+    params: Parameters<AcpStreamAdapter['generateStream']>[0],
+    context: { history: MessageEntity[]; userPrompt: string; previousSummary: string; accumulatedText: string; streamParts: StoredStreamPart[] },
+  ): Promise<string> {
+    const isolatedCwd = await mkdtemp(resolve(tmpdir(), 'lilka-acp-compaction-'));
+    const isolatedAgent = { ...params.agent, toolCallPermissions: [] } as AgentEntity;
+    let connection: AcpLiveConnection | null = null;
+    try {
+      connection = await this.openConnection({
+        agent: isolatedAgent,
+        workspaceCwd: isolatedCwd,
+        projectId: undefined,
+        useRtk: false,
+        abortSignal: params.abortSignal,
+        skills: [],
+        permittedMcps: [],
+        acpCommand: params.acpCommand,
+        acpArgs: params.acpArgs,
+        acpEnv: params.acpEnv,
+      });
+      const source = JSON.stringify({
+        previousSummary: context.previousSummary || undefined,
+        history: context.history.map((message) => ({ role: message.role, content: message.content, input: message.input })),
+        currentRequest: context.userPrompt,
+        partialResponse: context.accumulatedText,
+        executionParts: context.streamParts.filter((part) => part.type === 'tool-call' || part.type === 'tool-result' || part.type === 'tool-error'),
+      });
+      const request = connection.writeRequest('session/prompt', {
+        sessionId: connection.sessionId,
+        prompt: [
+          {
+            type: 'text',
+            text: `${CODEX_COMPACTION_PROMPT}\n\n${source}`,
+          },
+        ],
+      });
+      let summary = '';
+      for await (const chunk of this.readPromptTurn(connection.iterator, request, connection.handleClientRequest)) {
+        if (chunk.type === 'tool-call' || chunk.type === 'tool-result' || chunk.type === 'tool-error') {
+          throw new Error('ACP_CONTEXT_COMPACTION_TOOL_CALL_REJECTED');
+        }
+        if (chunk.type === 'text-delta') summary += chunk.text;
+      }
+      if (!summary.trim()) throw new Error('ACP_CONTEXT_COMPACTION_EMPTY_SUMMARY');
+      return summary.trim();
+    } finally {
+      if (connection) await this.closeConnection(connection, { closeSession: true, killProcess: true }).catch(() => undefined);
+      await rm(isolatedCwd, { recursive: true, force: true });
+    }
+  }
+
   async openConnection(params: OpenAcpConnectionParams): Promise<AcpLiveConnection> {
+    const retryDelays = [500, 1_500];
+    let lastError: unknown;
+    for (let attempt = 0; attempt <= retryDelays.length; attempt += 1) {
+      try {
+        return await this.openConnectionOnce(params);
+      } catch (error) {
+        lastError = error;
+        if (attempt < retryDelays.length && this.isTransientAcpSessionError(error)) {
+          this.logger.warn(
+            `[acp:session-retry] attempt=${attempt + 1} reason="${error instanceof Error ? error.message : String(error)}"`,
+          );
+          await this.delayForRetry(retryDelays[attempt], params.abortSignal);
+          continue;
+        }
+        throw error;
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error('ACP connection failed');
+  }
+
+  private isTransientAcpSessionError(error: unknown): boolean {
+    if (!(error instanceof Error)) return false;
+    const message = error.message.toLowerCase();
+    return (
+      message.includes('session/new') ||
+      message.includes('initialize') ||
+      message.includes('failed to initialize') ||
+      message.includes('internal error') ||
+      message.includes('-32603') ||
+      message.includes('econnreset') ||
+      message.includes('econnrefused')
+    );
+  }
+
+  private async delayForRetry(delayMs: number, abortSignal?: AbortSignal): Promise<void> {
+    if (abortSignal?.aborted) throw abortSignal.reason ?? new Error('Aborted');
+    await new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(() => resolve(), delayMs);
+      abortSignal?.addEventListener(
+        'abort',
+        () => {
+          clearTimeout(timeout);
+          reject(abortSignal.reason ?? new Error('Aborted'));
+        },
+        { once: true },
+      );
+    });
+  }
+
+  private async openConnectionOnce(params: OpenAcpConnectionParams): Promise<AcpLiveConnection> {
     const { agent, workspaceCwd, abortSignal, permittedMcps = [], orchestration } = params;
     const useRtk = params.useRtk ?? (await this.resolveProjectRtkPreference(params.projectId));
     const acpProcess = this.processManager.spawn(agent, abortSignal, {
@@ -292,6 +692,10 @@ export class AcpStreamAdapter {
       return request;
     };
 
+    const writeNotification = (method: string, params: Record<string, unknown>) => {
+      acpProcess.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method, params })}\n`);
+    };
+
     const writeError = (id: number, code: number, message: string) => {
       acpProcess.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, error: { code, message } })}\n`);
     };
@@ -311,57 +715,71 @@ export class AcpStreamAdapter {
       stderrOutput.value += chunk.toString();
     });
 
-    const initializeRequest = writeRequest('initialize', {
-      protocolVersion: 1,
-      clientCapabilities,
-      clientInfo: {
-        name: 'lilka',
-        title: 'Lilka',
-        version: '0.0.0',
-      },
-    });
-    await this.readUntilResponse(iterator, initializeRequest, handleClientRequest);
+    try {
+      const initializeRequest = writeRequest('initialize', {
+        protocolVersion: 1,
+        clientCapabilities,
+        clientInfo: {
+          name: 'lilka',
+          title: 'Lilka',
+          version: '0.0.0',
+        },
+      });
+      await this.readUntilResponse(iterator, initializeRequest, handleClientRequest);
 
-    const orchestrationMcp = orchestrationBridge ? await orchestrationBridge.open() : null;
-    const workspaceMcp = workspaceBridge && workspaceBridge.toolCount > 0 ? await workspaceBridge.open() : null;
-    const sessionRequest = writeRequest('session/new', {
-      cwd: workspaceCwd || process.cwd(),
-      mcpServers: [...this.buildMcpServers(permittedMcps), ...(orchestrationMcp ? [orchestrationMcp] : []), ...(workspaceMcp ? [workspaceMcp] : [])],
-    });
-    const sessionResult = await this.readUntilResponse(iterator, sessionRequest, handleClientRequest);
-    const sessionId = this.extractSessionId(sessionResult);
-    requestContext.sessionId = sessionId;
+      const orchestrationMcp = orchestrationBridge ? await orchestrationBridge.open() : null;
+      const workspaceMcp = workspaceBridge && workspaceBridge.toolCount > 0 ? await workspaceBridge.open() : null;
+      const sessionRequest = writeRequest('session/new', {
+        cwd: workspaceCwd || process.cwd(),
+        mcpServers: [...this.buildMcpServers(permittedMcps), ...(orchestrationMcp ? [orchestrationMcp] : []), ...(workspaceMcp ? [workspaceMcp] : [])],
+      });
+      let availableCommands: AcpDiscoveryResult['availableCommands'] = [];
+      const sessionResult = await this.readUntilResponse(iterator, sessionRequest, handleClientRequest, (update) => {
+        const next = this.parseAvailableCommandsUpdate(update);
+        if (next) availableCommands = next;
+      });
+      const sessionId = this.extractSessionId(sessionResult);
+      requestContext.sessionId = sessionId;
 
-    await this.applySavedAcpOptions({
-      sessionId,
-      sessionResult,
-      acpOptions: agent.acpOptions,
-      writeRequest,
-      readUntilResponse: (request) => this.readUntilResponse(iterator, request, handleClientRequest),
-    });
+      await this.applySavedAcpOptions({
+        sessionId,
+        sessionResult,
+        acpOptions: agent.acpOptions,
+        writeRequest,
+        readUntilResponse: (request) => this.readUntilResponse(iterator, request, handleClientRequest),
+      });
 
-    const discovery: AcpDiscoveryResult = {
-      ok: true,
-      error: null,
-      configOptions: this.parseConfigOptions(sessionResult),
-      modes: this.parseSessionModes(sessionResult),
-    };
+      const discovery: AcpDiscoveryResult = { ok: true, error: null, ...this.parseDiscoveryOptions(sessionResult), availableCommands };
 
-    return {
-      acpProcess,
-      rl,
-      iterator,
-      sessionId,
-      requestId,
-      terminals,
-      requestContext,
-      orchestrationBridge,
-      workspaceBridge,
-      stderrOutput: stderrOutput.value,
-      discovery,
-      writeRequest,
-      handleClientRequest,
-    };
+      return {
+        acpProcess,
+        rl,
+        iterator,
+        sessionId,
+        requestId,
+        terminals,
+        requestContext,
+        orchestrationBridge,
+        workspaceBridge,
+        stderrOutput: stderrOutput.value,
+        discovery,
+        contextSeeded: false,
+        lastContextUsage: null,
+        writeRequest,
+        writeNotification,
+        handleClientRequest,
+      };
+    } catch (error) {
+      await orchestrationBridge?.close().catch(() => undefined);
+      await workspaceBridge?.close().catch(() => undefined);
+      try {
+        rl.close();
+        acpProcess.kill();
+      } catch {
+        /* process may already be gone */
+      }
+      throw error;
+    }
   }
 
   async closeConnection(connection: AcpLiveConnection, options: { closeSession?: boolean; killProcess?: boolean } = {}): Promise<void> {
@@ -393,6 +811,7 @@ export class AcpStreamAdapter {
     iterator: AsyncIterator<string>,
     request: JsonRpcRequest,
     handleClientRequest: (message: JsonRpcMessage) => Promise<void>,
+    onSessionUpdate?: (update: unknown) => void,
   ): Promise<unknown> {
     while (true) {
       const next = await iterator.next();
@@ -402,6 +821,11 @@ export class AcpStreamAdapter {
 
       if (typeof message.id === 'number' && message.method) {
         await handleClientRequest(message);
+        continue;
+      }
+
+      if (message.method === 'session/update') {
+        onSessionUpdate?.(message.params?.update);
         continue;
       }
 
@@ -741,46 +1165,43 @@ export class AcpStreamAdapter {
     });
   }
 
-  private buildSystemPreamble(
+  private buildInstructionBlocks(
     agent: AgentEntity,
     skills: SkillWithFiles[],
-    memoryContext: string,
+    agencyContext: string,
+    memoryContext: MemoryContextBundle,
     conversationContext: string,
+    knowledgeContext = '',
+    taskMissionContext = '',
     hasOrchestrationMcp = false,
     useRtk = false,
-  ): string {
-    const sections: string[] = [];
-
-    if (agent.systemPrompt?.trim()) {
-      sections.push(`[System instructions]\n${agent.systemPrompt.trim()}`);
-    }
-
-    if (memoryContext.trim()) {
-      sections.push(`[Memory context]\n${memoryContext.trim()}`);
-    }
-
-    if (conversationContext.trim()) {
-      sections.push(`[Conversation checkpoint]\n${conversationContext.trim()}`);
-    }
-
-    if (skills.length > 0 && agent.skillUseMode === AgentCapabilityMode.DIRECT) {
-      sections.push(`[Attached skills]\n${formatDirectSkillInstructions(skills)}`);
-    }
-
-    if (hasOrchestrationMcp) {
-      sections.push(
-        '[Agency orchestration]\nUse the lilka-orchestration MCP tools to hand off work. Lilka validates every route; do not encode a handoff only as prose.',
-      );
-    }
-
-    if (useRtk) {
-      sections.push(
-        '[Workspace tool policy]\nNever use the ACP native terminal capability. For every shell command, use run_shell from the lilka-workspace MCP server. Use the other lilka-workspace MCP tools for workspace operations whenever available. This rule is mandatory because Lilka applies the project RTK output filter and security controls through that bridge.',
-      );
-    }
-
-    if (sections.length === 0) return '';
-    return `${sections.join('\n\n')}\n\n`;
+  ): InstructionBlock[] {
+    const operational = [
+      agencyContext.trim(),
+      hasOrchestrationMcp
+        ? 'Agency orchestration\nUse the lilka-orchestration MCP tools to hand off work. Lilka validates every route; do not encode a handoff only as prose.'
+        : '',
+      useRtk
+        ? 'Workspace tool policy\nNever use the ACP native terminal capability. For every shell command, use run_shell from the lilka-workspace MCP server. Use the other lilka-workspace MCP tools for workspace operations whenever available. This rule is mandatory because Lilka applies the project RTK output filter and security controls through that bridge.'
+        : '',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+    const skillBlocks =
+      skills.length > 0 && agent.skillUseMode === AgentCapabilityMode.DIRECT
+        ? buildDirectSkillInstructionBlocks(skills).map((block) => ({ ...block, source: block.source as InstructionBlock['source'] }))
+        : [];
+    const knowledgeBlock = knowledgeInstructionBlock(knowledgeContext);
+    const taskMissionBlock = taskMissionInstructionBlock(taskMissionContext);
+    return [
+      ...(agent.systemPrompt?.trim() ? [{ source: 'agent' as const, content: agent.systemPrompt.trim() }] : []),
+      ...(operational ? [{ source: 'operational' as const, content: operational }] : []),
+      ...skillBlocks,
+      ...memoryInstructionBlocks(memoryContext),
+      ...(taskMissionBlock ? [taskMissionBlock] : []),
+      ...(knowledgeBlock ? [knowledgeBlock] : []),
+      ...(conversationContext.trim() ? [{ source: 'conversation' as const, content: conversationContext.trim() }] : []),
+    ];
   }
 
   /**
@@ -815,7 +1236,7 @@ export class AcpStreamAdapter {
       }
     }
 
-    const modes = this.parseSessionModes(sessionResult);
+    const modes = this.hasConfigModeOption(configOptions) ? null : this.parseSessionModes(sessionResult);
     const savedModeId = acpOptions.mode;
     if (modes && typeof savedModeId === 'string' && savedModeId !== modes.currentModeId && modes.availableModes.some((mode) => mode.id === savedModeId)) {
       try {
@@ -846,7 +1267,7 @@ export class AcpStreamAdapter {
     try {
       acpProcess = this.processManager.spawn(pseudoAgent);
     } catch (error) {
-      return { ok: false, error: this.errorMessage(error), configOptions: [], modes: null };
+      return { ok: false, error: this.errorMessage(error), configOptions: [], modes: null, availableCommands: [] };
     }
 
     const rl = createInterface({ input: acpProcess.stdout as NodeJS.ReadableStream });
@@ -886,7 +1307,11 @@ export class AcpStreamAdapter {
       const initializeResult = await this.readWithTimeout(iterator, initializeRequest, handleClientRequest);
 
       const sessionRequest = writeRequest('session/new', { cwd: process.cwd(), mcpServers: [] });
-      const sessionResult = await this.readWithTimeout(iterator, sessionRequest, handleClientRequest);
+      let availableCommands: AcpDiscoveryResult['availableCommands'] = [];
+      const sessionResult = await this.readWithTimeout(iterator, sessionRequest, handleClientRequest, (update) => {
+        const next = this.parseAvailableCommandsUpdate(update);
+        if (next) availableCommands = next;
+      });
       const sessionId = this.extractSessionId(sessionResult);
 
       acpProcess.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: requestId++, method: 'session/close', params: { sessionId } })}\n`);
@@ -895,8 +1320,8 @@ export class AcpStreamAdapter {
         ok: true,
         error: null,
         agentCapabilities: this.asRecord(this.asRecord(initializeResult)?.agentCapabilities),
-        configOptions: this.parseConfigOptions(sessionResult),
-        modes: this.parseSessionModes(sessionResult),
+        ...this.parseDiscoveryOptions(sessionResult),
+        availableCommands,
       };
     } catch (error) {
       const message = this.errorMessage(error);
@@ -905,6 +1330,7 @@ export class AcpStreamAdapter {
         error: stderrOutput.trim() ? `${message} (stderr: ${stderrOutput.trim()})` : message,
         configOptions: [],
         modes: null,
+        availableCommands: [],
       };
     } finally {
       rl.close();
@@ -916,11 +1342,12 @@ export class AcpStreamAdapter {
     iterator: AsyncIterator<string>,
     request: JsonRpcRequest,
     handleClientRequest: (message: JsonRpcMessage) => Promise<void>,
+    onSessionUpdate?: (update: unknown) => void,
   ): Promise<unknown> {
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
       return await Promise.race([
-        this.readUntilResponse(iterator, request, handleClientRequest),
+        this.readUntilResponse(iterator, request, handleClientRequest, onSessionUpdate),
         new Promise<never>((_, reject) => {
           timeout = setTimeout(() => reject(new Error(`ACP ${request.method} timed out after ${ACP_DISCOVERY_TIMEOUT_MS / 1000}s`)), ACP_DISCOVERY_TIMEOUT_MS);
         }),
@@ -995,6 +1422,40 @@ export class AcpStreamAdapter {
     return { currentModeId: typeof modes.currentModeId === 'string' ? modes.currentModeId : null, availableModes };
   }
 
+  private parseDiscoveryOptions(sessionResult: unknown): Pick<AcpDiscoveryResult, 'configOptions' | 'modes'> {
+    const configOptions = this.parseConfigOptions(sessionResult);
+    return {
+      configOptions,
+      // ACPs such as Cursor expose their Agent/Plan/Ask choice through both the
+      // current config-options surface and the legacy modes surface. Prefer the
+      // current representation so clients render and apply the choice once.
+      modes: this.hasConfigModeOption(configOptions) ? null : this.parseSessionModes(sessionResult),
+    };
+  }
+
+  private parseAvailableCommandsUpdate(update: unknown): AcpDiscoveryResult['availableCommands'] | null {
+    const record = this.asRecord(update);
+    if (record?.sessionUpdate !== 'available_commands_update' || !Array.isArray(record.availableCommands)) return null;
+    return record.availableCommands.flatMap((item) => {
+      const command = this.asRecord(item);
+      const name = typeof command?.name === 'string' ? command.name.trim().replace(/^\/+/, '') : '';
+      if (!name) return [];
+      const input = this.asRecord(command?.input);
+      return [{
+        name,
+        description: typeof command?.description === 'string' ? command.description.trim() : '',
+        inputHint: typeof input?.hint === 'string' ? input.hint.trim() : null,
+      }];
+    });
+  }
+
+  private hasConfigModeOption(configOptions: AcpConfigOption[]): boolean {
+    return configOptions.some((option) => {
+      const identifiers = [option.id, option.name, option.category].filter((value): value is string => typeof value === 'string');
+      return identifiers.some((value) => value.trim().toLowerCase() === 'mode');
+    });
+  }
+
   private asRecord(value: unknown): Record<string, unknown> | null {
     return value && typeof value === 'object' ? (value as Record<string, unknown>) : null;
   }
@@ -1031,12 +1492,32 @@ export class AcpStreamAdapter {
     return '';
   }
 
-  private buildPrompt(history: MessageEntity[], userPrompt: string): string {
-    const messages = history.map((msg) => ({
-      role: msg.role as string,
-      content: typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content),
-    }));
+  private buildTransportPrompt(history: MessageEntity[], userPrompt: string, instructionBlocks: InstructionBlock[] = []): string {
+    const systemPrompt = instructionBlocks.find((block) => block.source === 'agent')?.content.trim() ?? '';
+    const instructionContexts = instructionBlocks.filter((block) => block.source !== 'agent');
+    const contextMessages = this.toContextMessages(history, userPrompt);
+    const currentMessage = contextMessages.at(-1);
+    const historicalMessages = contextMessages.slice(0, -1);
+    return [
+      systemPrompt ? `<system>\n${systemPrompt}\n</system>` : '',
+      instructionContexts.length ? `<instructions>\n${JSON.stringify(snapshotInstructionBlocks(instructionContexts))}\n</instructions>` : '',
+      historicalMessages.length ? `<history>\n${JSON.stringify(historicalMessages)}\n</history>` : '',
+      `<messages>\n${JSON.stringify(currentMessage ? [currentMessage] : [])}\n</messages>`,
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+  }
+
+  private toContextMessages(history: MessageEntity[], userPrompt: string): Array<{ role: string; content: string; reasoning?: string }> {
+    const messages = history.flatMap((message) => {
+      const role = message.role === MessageRole.TOOL ? MessageRole.ASSISTANT : message.role;
+      const content =
+        role === MessageRole.ASSISTANT ? formatAssistantHistoryContent(message) : (message.input?.trim() ?? this.extractText(message.content).trim());
+      if (!content) return [];
+      const reasoning = role === MessageRole.ASSISTANT ? formatAssistantHistoryReasoning(message) : '';
+      return [{ role, content, ...(reasoning ? { reasoning } : {}) }];
+    });
     messages.push({ role: MessageRole.USER, content: userPrompt });
-    return messages.map((message) => `${message.role}: ${message.content}`).join('\n\n');
+    return messages;
   }
 }

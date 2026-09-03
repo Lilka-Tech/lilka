@@ -1,9 +1,10 @@
-import { OAuthConnectionEntity, type OAuthConnectionStatus } from '../entities/oauth-connection.entity';
+import { OAuthConnectionEntity, type OAuthConnectionStatus, type OAuthCredentialSource } from '../entities/oauth-connection.entity';
 
 export type OAuthConnectionCreateData = {
   providerName: string;
-  accessToken: string;
-  refreshToken: string;
+  accessToken?: string;
+  refreshToken?: string;
+  credentialSource?: OAuthCredentialSource;
   idToken?: string;
   accountId?: string;
   tokenExpiresAt?: Date;

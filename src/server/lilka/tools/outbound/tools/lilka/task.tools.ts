@@ -3,11 +3,11 @@ import { WORKSPACE_TOOL_GROUP } from '@server/lilka/tools/domain/types/tool.type
 import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
+import type { WorkspaceStrategy } from '@/server/lilka/tasks/domain/enums/workspace-strategy.enum';
 import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
 import type { TaskType } from '@/server/lilka/tasks/domain/types/task.types';
 import { CreateTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/create-task.use-case';
 import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execute-task.use-case';
-import type { WorkspaceStrategy } from '@/server/lilka/tasks/domain/enums/workspace-strategy.enum';
 import { registerTools } from '../register-tool';
 import { WorkspaceToolResultHelper } from '../tool-result';
 import { WorkspaceToolsMappers } from '../workspace-mappers';

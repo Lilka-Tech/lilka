@@ -85,11 +85,12 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
           agentCapabilities: null,
           configOptions: result.configOptions,
           modes: result.modes,
+          availableCommands: result.availableCommands,
         });
       } catch {
         if (!disposed) {
           setStatus('error');
-          setDiscovery({ ok: false, error: 'Falha ao aquecer sessão ACP', configOptions: [], modes: null, agentCapabilities: null });
+          setDiscovery({ ok: false, error: 'Falha ao aquecer sessão ACP', configOptions: [], modes: null, availableCommands: [], agentCapabilities: null });
         }
       }
     })();

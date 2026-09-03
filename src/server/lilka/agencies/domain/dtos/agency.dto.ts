@@ -12,13 +12,16 @@ export const AgencyBaseSchema = z
     outputFormat: z.enum(OutputFormat).optional(),
     parentAgencyId: UuidSchema.nullable().optional(),
     projectId: UuidSchema.nullable().optional(),
+    entryStepId: UuidSchema.nullable().optional(),
   })
   .passthrough();
 
-export const CreateAgencySchema = AgencyBaseSchema.omit({ id: true }).extend({
-  outputFormat: z.enum(OutputFormat).optional(),
-  projectId: UuidSchema.nullable().optional(),
-});
+export const CreateAgencySchema = AgencyBaseSchema.omit({ id: true })
+  .extend({
+    outputFormat: z.enum(OutputFormat).optional(),
+    projectId: UuidSchema.nullable().optional(),
+  })
+  .strict();
 
 export const AgencySnapshotSchema = CreateAgencySchema;
 

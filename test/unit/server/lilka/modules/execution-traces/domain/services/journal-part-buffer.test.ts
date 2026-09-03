@@ -11,7 +11,7 @@ describe('JournalPartBuffer', () => {
       },
     };
     const buffer = new JournalPartBuffer(journal as never, 'execution-1', 'call-1', 16);
-    for (let index = 0; index < 100; index += 1) buffer.append({ type: 'text-delta', textDelta: `${index}` });
+    for (let index = 0; index < 100; index += 1) await buffer.append({ type: 'text-delta', textDelta: `${index}` });
     await buffer.flush();
 
     expect(writes).toHaveLength(7);
@@ -28,8 +28,8 @@ describe('JournalPartBuffer', () => {
       },
     };
     const buffer = new JournalPartBuffer(journal as never, 'execution-1', 'call-1', 100, 100);
-    buffer.append({ type: 'text-delta', textDelta: 'a'.repeat(80) });
-    buffer.append({ type: 'text-delta', textDelta: 'b'.repeat(80) });
+    await buffer.append({ type: 'text-delta', textDelta: 'a'.repeat(80) });
+    await buffer.append({ type: 'text-delta', textDelta: 'b'.repeat(80) });
     await buffer.flush();
 
     expect(writes).toHaveLength(2);
@@ -45,7 +45,7 @@ describe('JournalPartBuffer', () => {
       },
     };
     const buffer = new JournalPartBuffer(journal as never, 'execution-1', 'call-1');
-    buffer.append({ type: 'tool-result', toolCallId: 'tool-1', toolName: 'large', output: '€'.repeat(120_000) });
+    await buffer.append({ type: 'tool-result', toolCallId: 'tool-1', toolName: 'large', output: '€'.repeat(120_000) });
     await buffer.flush();
 
     expect(writes).toHaveLength(1);

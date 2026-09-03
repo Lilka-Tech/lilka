@@ -1,7 +1,7 @@
-import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
 import { AgencyBaseSchema } from '@/server/lilka/agencies/domain/dtos/agency.dto';
 import type { UUID } from '@/server/shared/types/uuid';
+import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { AgencyVersionEntity } from '../../domain/entities/agency-version.entity';
 

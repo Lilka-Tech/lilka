@@ -1,8 +1,8 @@
 import { CreateDateColumn, Entity, ManyToOne, PrimaryGeneratedColumn, type Relation, UpdateDateColumn } from 'typeorm';
-import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
 import { KnowledgeArtifactType } from '@/server/shared/enums/knowledge-labs/knowledge-artifact-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
+import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableJsonObjectSchema, NullableStringSchema } from '@/server/shared/zod/zod.schema';
 import { KnowledgeLabEntity } from './knowledge-lab.entity';

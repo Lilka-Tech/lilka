@@ -8,6 +8,7 @@ import {
   BUILTIN_ICON_THEME_ID,
   CodeActivityPlacementSchema,
   CodeChatPlacementSchema,
+  CodeExplorerViewModeSchema,
   CodePanelPlacementSchema,
   type ColorThemeManifest,
   WorkspaceNavPlacementSchema,
@@ -26,6 +27,7 @@ export const DEFAULT_WORKSPACE_PREFERENCES: WorkspacePreferences = {
   codeHideConfiguredFiles: true,
   codeShowGitIgnoredFiles: false,
   codeHiddenFilePatterns: [...DEFAULT_CODE_HIDDEN_FILE_PATTERNS],
+  codeExplorerViewMode: 'tree',
 };
 
 type ActiveTheme = {
@@ -96,6 +98,9 @@ export function normalizeWorkspacePreferences(value: unknown): WorkspacePreferen
   if (Array.isArray(value.codeHiddenFilePatterns)) {
     next.codeHiddenFilePatterns = value.codeHiddenFilePatterns.filter((pattern): pattern is string => typeof pattern === 'string');
   }
+
+  const codeExplorerViewMode = CodeExplorerViewModeSchema.safeParse(value.codeExplorerViewMode);
+  if (codeExplorerViewMode.success) next.codeExplorerViewMode = codeExplorerViewMode.data;
 
   return next;
 }

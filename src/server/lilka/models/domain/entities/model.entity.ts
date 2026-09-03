@@ -1,8 +1,8 @@
-import type { UUID } from '@/server/shared/types/uuid';
 import { Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
-import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
+import type { UUID } from '@/server/shared/types/uuid';
+import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableNumberSchema, NullableStringSchema } from '@/server/shared/zod/zod.schema';
 
@@ -42,4 +42,7 @@ export class ModelEntity {
 
   @ZodColumn({ type: 'real', nullable: true }, NullableNumberSchema)
   pricePerMTokensOut?: number | null;
+
+  @ZodColumn({ type: 'real', nullable: true }, NullableNumberSchema)
+  pricePerMTokensCachedIn?: number | null;
 }

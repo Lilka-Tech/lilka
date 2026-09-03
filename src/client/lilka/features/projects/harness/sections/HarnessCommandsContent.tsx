@@ -49,41 +49,48 @@ export function HarnessCommandsContent() {
   return (
     <>
       <section style={{ padding: 14, border: '1px solid var(--lk-border)', borderRadius: 'var(--lk-r-md)', background: 'var(--lk-panel)' }}>
-      <div style={{ marginBottom: 12 }}>
-        <h2 style={{ margin: 0, color: 'var(--lk-fg)', fontSize: 13, fontWeight: 650 }}>Novo comando</h2>
-        <p style={{ margin: '3px 0 0', color: 'var(--lk-fg-3)', fontSize: 11.5 }}>Crie um atalho reutilizável pelos agentes e automações deste projeto.</p>
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(140px, 1fr) minmax(220px, 2fr) auto', gap: 8, alignItems: 'end' }}>
-        <label style={{ display: 'grid', gap: 4 }}>
-          <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--lk-fg-3)' }}>Nome</span>
-          <input name="command-name" autoComplete="off" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} placeholder="Ex.: /revisar…" style={fieldStyle} />
-        </label>
-        <label style={{ display: 'grid', gap: 4 }}>
-          <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--lk-fg-3)' }}>Descrição</span>
-          <input
-            value={draft.description}
-            name="command-description"
-            autoComplete="off"
-            onChange={(event) => setDraft({ ...draft, description: event.target.value })}
-            placeholder="Ex.: Revise as alterações atuais…"
-            style={fieldStyle}
-          />
-        </label>
-        <Button
-          size="sm"
-          disabled={!draft.name.trim() || !draft.description.trim() || create.isPending}
-          onClick={() =>
-            create.mutate({
-              name: draft.name.trim(),
-              description: draft.description.trim(),
-              projectId,
-              inputTemplate: draft.inputTemplate.trim() || null,
-            })
-          }
-        >
-          {create.isPending ? 'Criando…' : 'Criar comando'}
-        </Button>
-      </div>
+        <div style={{ marginBottom: 12 }}>
+          <h2 style={{ margin: 0, color: 'var(--lk-fg)', fontSize: 13, fontWeight: 650 }}>Novo comando</h2>
+          <p style={{ margin: '3px 0 0', color: 'var(--lk-fg-3)', fontSize: 11.5 }}>Crie um atalho reutilizável pelos agentes e automações deste projeto.</p>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(140px, 1fr) minmax(220px, 2fr) auto', gap: 8, alignItems: 'end' }}>
+          <label style={{ display: 'grid', gap: 4 }}>
+            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--lk-fg-3)' }}>Nome</span>
+            <input
+              name="command-name"
+              autoComplete="off"
+              value={draft.name}
+              onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+              placeholder="Ex.: /revisar…"
+              style={fieldStyle}
+            />
+          </label>
+          <label style={{ display: 'grid', gap: 4 }}>
+            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--lk-fg-3)' }}>Descrição</span>
+            <input
+              value={draft.description}
+              name="command-description"
+              autoComplete="off"
+              onChange={(event) => setDraft({ ...draft, description: event.target.value })}
+              placeholder="Ex.: Revise as alterações atuais…"
+              style={fieldStyle}
+            />
+          </label>
+          <Button
+            size="sm"
+            disabled={!draft.name.trim() || !draft.description.trim() || create.isPending}
+            onClick={() =>
+              create.mutate({
+                name: draft.name.trim(),
+                description: draft.description.trim(),
+                projectId,
+                inputTemplate: draft.inputTemplate.trim() || null,
+              })
+            }
+          >
+            {create.isPending ? 'Criando…' : 'Criar comando'}
+          </Button>
+        </div>
       </section>
       {create.isError || update.isError || remove.isError ? (
         <InlineStatus tone="error" role="alert">
@@ -110,8 +117,22 @@ export function HarnessCommandsContent() {
             >
               {isEditing ? (
                 <div style={{ display: 'grid', gridTemplateColumns: 'minmax(130px, 1fr) minmax(220px, 2fr)', gap: 8 }}>
-                  <input aria-label="Nome do comando" name={`command-name-${current.id}`} autoComplete="off" value={current.name} onChange={(event) => setEditing({ ...current, name: event.target.value })} style={fieldStyle} />
-                  <input aria-label="Descrição do comando" name={`command-description-${current.id}`} autoComplete="off" value={current.description} onChange={(event) => setEditing({ ...current, description: event.target.value })} style={fieldStyle} />
+                  <input
+                    aria-label="Nome do comando"
+                    name={`command-name-${current.id}`}
+                    autoComplete="off"
+                    value={current.name}
+                    onChange={(event) => setEditing({ ...current, name: event.target.value })}
+                    style={fieldStyle}
+                  />
+                  <input
+                    aria-label="Descrição do comando"
+                    name={`command-description-${current.id}`}
+                    autoComplete="off"
+                    value={current.description}
+                    onChange={(event) => setEditing({ ...current, description: event.target.value })}
+                    style={fieldStyle}
+                  />
                 </div>
               ) : (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>

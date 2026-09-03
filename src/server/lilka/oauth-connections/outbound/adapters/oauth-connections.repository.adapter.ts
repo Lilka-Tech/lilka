@@ -34,8 +34,8 @@ export class OAuthConnectionsRepositoryAdapter implements OAuthConnectionsReposi
     this.logger.info(`creating oauth connection for ${data.providerName}`);
     const entity = this.repo.create({
       ...data,
-      accessToken: encryptToken(data.accessToken),
-      refreshToken: encryptToken(data.refreshToken),
+      accessToken: data.accessToken ? encryptToken(data.accessToken) : undefined,
+      refreshToken: data.refreshToken ? encryptToken(data.refreshToken) : undefined,
       idToken: data.idToken ? encryptToken(data.idToken) : undefined,
       status: 'connected' as OAuthConnectionStatus,
     });
@@ -64,8 +64,8 @@ export class OAuthConnectionsRepositoryAdapter implements OAuthConnectionsReposi
   private decryptEntity(entity: OAuthConnectionEntity): OAuthConnectionEntity {
     return {
       ...entity,
-      accessToken: decryptToken(entity.accessToken),
-      refreshToken: decryptToken(entity.refreshToken),
+      accessToken: entity.accessToken ? decryptToken(entity.accessToken) : undefined,
+      refreshToken: entity.refreshToken ? decryptToken(entity.refreshToken) : undefined,
       idToken: entity.idToken ? decryptToken(entity.idToken) : undefined,
     };
   }

@@ -6,7 +6,6 @@ const stepResponse = {
   agencyId: '550e8400-e29b-41d4-a716-446655440000',
   name: 'Step 1',
   description: null,
-  order: 1,
   numberOfReexecutions: null,
   agentId: null,
   subAgencyId: null,
@@ -30,6 +29,10 @@ describe('Step DTOs', () => {
       name: '',
     });
     expect(result.success).toBe(false);
+  });
+
+  it('rejects the removed order field', () => {
+    expect(CreateStepSchema.safeParse({ agencyId: '550e8400-e29b-41d4-a716-446655440000', name: 'Step 1', order: 0 }).success).toBe(false);
   });
 
   it('validates explicit StepResponseSchema payloads with recursive parallel children', () => {

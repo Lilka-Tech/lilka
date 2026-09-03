@@ -51,7 +51,12 @@ export type AcpLiveConnection = {
   workspaceBridge: AcpWorkspaceBridge | null;
   stderrOutput: string;
   discovery: AcpDiscoveryResult;
+  /** True after this session has received its Lilka-owned instructions/history seed. */
+  contextSeeded: boolean;
+  /** Most recent context usage published by this exact ACP session. */
+  lastContextUsage: { usedTokens: number; contextWindow: number } | null;
   writeRequest: (method: string, params: Record<string, unknown>) => JsonRpcRequest;
+  writeNotification: (method: string, params: Record<string, unknown>) => void;
   handleClientRequest: (message: JsonRpcMessage) => Promise<void>;
 };
 

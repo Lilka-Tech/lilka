@@ -57,7 +57,9 @@ export class HarnessSecurityService {
     if (seen.has(value)) throw new Error(`Cyclic value rejected at ${path}`);
     seen.add(value);
     if (Array.isArray(value)) {
-      value.forEach((entry, index) => this.visit(entry, `${path}[${index}]`, seen));
+      value.forEach((entry, index) => {
+        this.visit(entry, `${path}[${index}]`, seen);
+      });
       return;
     }
     for (const [key, entry] of Object.entries(value)) {

@@ -79,7 +79,7 @@ describe('Changes review flow', () => {
     );
 
     expect(container.querySelector('textarea')).toBeNull();
-    await act(async () => container.querySelector<HTMLButtonElement>('[data-change-path="src/example.ts"] > button')?.click());
+    await act(async () => container.querySelector<HTMLButtonElement>('[data-change-path="src/example.ts"] [aria-expanded]')?.click());
 
     const row = container.querySelector<HTMLElement>('.lk-diff-line-row');
     const contentNode = row?.querySelectorAll('span')[2]?.firstChild;
@@ -141,7 +141,7 @@ describe('Changes review flow', () => {
         />,
       ),
     );
-    await act(async () => container.querySelector<HTMLButtonElement>('[data-change-path="src/example.ts"] > button')?.click());
+    await act(async () => container.querySelector<HTMLButtonElement>('[data-change-path="src/example.ts"] [aria-expanded]')?.click());
     const row = container.querySelector<HTMLElement>('.lk-diff-line-row');
     const contentNode = row?.querySelectorAll('span')[2]?.firstChild;
     const range = document.createRange();
@@ -173,7 +173,7 @@ describe('Changes review flow', () => {
         />,
       ),
     );
-    await act(async () => container.querySelector<HTMLButtonElement>('[data-change-path="src/example.ts"] > button')?.click());
+    await act(async () => container.querySelector<HTMLButtonElement>('[data-change-path="src/example.ts"] [aria-expanded]')?.click());
     const row = container.querySelector<HTMLElement>('.lk-diff-line-row');
     const contentNode = row?.querySelectorAll('span')[2]?.firstChild;
     const range = document.createRange();
@@ -185,6 +185,31 @@ describe('Changes review flow', () => {
 
     await act(async () => document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })));
     expect(container.querySelector('[aria-label="Adicionar comentário à seleção"]')).toBeNull();
+  });
+
+  it('keeps diff expansion separate from the explicit open-file action', async () => {
+    const onOpenFile = mock(() => undefined);
+    await act(async () =>
+      root.render(
+        <ChangesPanel
+          changes={[
+            { path: 'src/open.ts', status: 'modified', hunks: [{ oldStart: 1, oldCount: 1, newStart: 1, newCount: 1, lines: [] }] },
+            { path: 'src/deleted.ts', status: 'deleted', hunks: [] },
+          ]}
+          isLoading={false}
+          error={null}
+          onOpenFile={onOpenFile}
+        />,
+      ),
+    );
+
+    const openCard = container.querySelector<HTMLElement>('[data-change-path="src/open.ts"]');
+    await act(async () => openCard?.querySelector<HTMLButtonElement>('[aria-expanded]')?.click());
+    expect(onOpenFile).not.toHaveBeenCalled();
+
+    await act(async () => openCard?.querySelector<HTMLButtonElement>('[aria-label="Abrir arquivo src/open.ts"]')?.click());
+    expect(onOpenFile).toHaveBeenCalledWith(expect.objectContaining({ path: 'src/open.ts', status: 'modified' }));
+    expect(container.querySelector<HTMLButtonElement>('[aria-label="Arquivo removido: src/deleted.ts"]')?.disabled).toBe(true);
   });
 
   it('mounts large diffs progressively instead of blocking on every line', async () => {
@@ -200,7 +225,7 @@ describe('Changes review flow', () => {
         />,
       ),
     );
-    await act(async () => container.querySelector<HTMLButtonElement>('[data-change-path="package-lock.json"] > button')?.click());
+    await act(async () => container.querySelector<HTMLButtonElement>('[data-change-path="package-lock.json"] [aria-expanded]')?.click());
     expect(container.querySelectorAll('.lk-diff-line-row')).toHaveLength(240);
     expect(container.querySelector('[aria-label="Carregar mais linhas de package-lock.json"]')).not.toBeNull();
   });

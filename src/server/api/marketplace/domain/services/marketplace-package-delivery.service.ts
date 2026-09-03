@@ -1,15 +1,19 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { MarketplacePackageStorageContract } from '../contracts/marketplace-package-storage.contract';
 import {
+  type MarketplaceArtifactMetadata,
+  type MarketplaceArtifactType,
   MarketplaceDownloadTicketEntity,
   MarketplaceListingVersionEntity,
   MarketplacePackageSubmissionEntity,
   type MarketplacePluginMetadata,
 } from '../entities/marketplace.entities';
 import { MarketplaceService } from './marketplace.service';
+import { MarketplaceGitPublicationService } from './marketplace-git-publication.service';
 import { MarketplacePluginValidatorService } from './marketplace-plugin-validator.service';
+import { MarketplaceToolValidatorService } from './marketplace-tool-validator.service';
 
 const MAX_PACKAGE_BYTES = 100 * 1024 * 1024;
 
@@ -20,6 +24,8 @@ export class MarketplacePackageDeliveryService {
     private readonly storage: MarketplacePackageStorageContract,
     private readonly marketplace: MarketplaceService,
     private readonly pluginValidator: MarketplacePluginValidatorService,
+    @Optional() private readonly toolValidator?: MarketplaceToolValidatorService,
+    @Optional() private readonly gitPublication?: MarketplaceGitPublicationService,
   ) {}
 
   async createSubmission(input: {
@@ -33,12 +39,27 @@ export class MarketplacePackageDeliveryService {
     licenseCode: string;
     permissions?: Record<string, unknown>;
     support?: Record<string, unknown>;
-    pluginMetadata?: MarketplacePluginMetadata;
+    artifactType?: MarketplaceArtifactType;
+    pluginMetadata?: MarketplaceArtifactMetadata;
   }) {
+    if ((input.artifactType === 'tool' || input.artifactType === 'toolPack') && process.env.LILKA_CUSTOM_TOOLS_PUBLISH_ENABLED === 'false')
+      throw new BadRequestException('Custom tool publication is disabled by feature flag');
     if (!input.idempotencyKey.trim()) throw new BadRequestException('Idempotency-Key is required');
     if (!/^[a-f0-9]{64}$/i.test(input.digest)) throw new BadRequestException('A SHA-256 digest is required');
+    if (!/^[A-Za-z0-9-.+]{1,64}$/.test(input.licenseCode)) throw new BadRequestException('A valid SPDX-style license code is required');
     const repo = this.dataSource.getRepository(MarketplacePackageSubmissionEntity);
-    let submission = await repo.findOneBy({ sellerTenantId: input.sellerTenantId, idempotencyKey: input.idempotencyKey });
+    let submission = await repo.findOneBy({
+      sellerTenantId: input.sellerTenantId,
+      idempotencyKey: input.idempotencyKey,
+    });
+    if (
+      submission &&
+      (submission.artifactRef !== input.artifactRef ||
+        submission.version !== input.version ||
+        submission.declaredDigest !== input.digest.toLowerCase() ||
+        submission.artifactType !== (input.artifactType ?? input.pluginMetadata?.artifactType ?? 'plugin'))
+    )
+      throw new ConflictException('Idempotency-Key was already used for a different marketplace artifact');
     if (!submission)
       submission = await repo.save(
         repo.create({
@@ -48,6 +69,7 @@ export class MarketplacePackageDeliveryService {
           artifactRef: input.artifactRef,
           version: input.version,
           declaredDigest: input.digest.toLowerCase(),
+          artifactType: input.artifactType ?? input.pluginMetadata?.artifactType ?? 'plugin',
           commercial: {
             priceMinor: input.priceMinor,
             currency: input.currency,
@@ -66,7 +88,11 @@ export class MarketplacePackageDeliveryService {
           publicationRef: null,
         }),
       );
-    return { submission, uploadUrl: await this.storage.createUploadUrl(submission.temporaryObjectKey, 15 * 60), expiresInSeconds: 15 * 60 };
+    return {
+      submission,
+      uploadUrl: await this.storage.createUploadUrl(submission.temporaryObjectKey, 15 * 60),
+      expiresInSeconds: 15 * 60,
+    };
   }
 
   async confirmUpload(id: string, sellerTenantId: string) {
@@ -83,6 +109,14 @@ export class MarketplacePackageDeliveryService {
         submission.pluginMetadata = await this.pluginValidator.validate(
           await this.storage.readObject(submission.temporaryObjectKey, MAX_PACKAGE_BYTES),
           submission.pluginMetadata as MarketplacePluginMetadata,
+        );
+      }
+      if (submission.artifactType === 'tool' || submission.artifactType === 'toolPack') {
+        if (!this.toolValidator) throw new BadRequestException('Tool package validator is unavailable');
+        submission.pluginMetadata = await this.toolValidator.validate(
+          await this.storage.readObject(submission.temporaryObjectKey, MAX_PACKAGE_BYTES),
+          submission.artifactType,
+          submission.pluginMetadata as MarketplaceArtifactMetadata,
         );
       }
       const immutableObjectKey = `marketplace/packages/${object.digest}`;
@@ -116,6 +150,7 @@ export class MarketplacePackageDeliveryService {
             version: submission.version,
             sellerTenantId: submission.sellerTenantId,
             digest: submission.declaredDigest,
+            artifactType: submission.artifactType,
             priceMinor: submission.commercial.priceMinor ?? 0,
             currency: submission.commercial.currency ?? 'USD',
             licenseCode: submission.commercial.licenseCode ?? 'proprietary',
@@ -125,8 +160,20 @@ export class MarketplacePackageDeliveryService {
             pluginMetadata: submission.pluginMetadata,
           });
       submission.listingVersionId = listing.id;
-      // Git publication worker replaces this durable outbox-style reference with the confirmed commit SHA.
-      submission.publicationRef = `pending:${listing.id}`;
+      if ((submission.commercial.priceMinor ?? 0) > 0) {
+        listing.objectKey = submission.immutableObjectKey;
+        await this.dataSource.getRepository(MarketplaceListingVersionEntity).save(listing);
+        await this.marketplace.publishListing(listing.id, submission.sellerTenantId);
+        submission.publicationRef = `private:${submission.declaredDigest}`;
+        submission.status = 'published';
+        submission.error = null;
+        return repo.save(submission);
+      }
+      if (!this.gitPublication || !submission.immutableObjectKey) throw new BadRequestException('Marketplace Git publication is unavailable');
+      submission.publicationRef = await this.gitPublication.createProposal(
+        submission,
+        await this.storage.readObject(submission.immutableObjectKey, MAX_PACKAGE_BYTES),
+      );
       submission.status = 'publishing';
       return repo.save(submission);
     } catch (error) {
@@ -138,6 +185,10 @@ export class MarketplacePackageDeliveryService {
 
   async confirmPublication(id: string, commitSha: string) {
     if (!/^[a-f0-9]{40}$/.test(commitSha)) throw new BadRequestException('A full Git commit SHA is required');
+    const candidate = await this.dataSource.getRepository(MarketplacePackageSubmissionEntity).findOneBy({ id });
+    if (!candidate) throw new NotFoundException('Submission not found');
+    if (!this.gitPublication) throw new BadRequestException('Marketplace Git publication is unavailable');
+    await this.gitPublication.verifyMergedPublication(candidate, commitSha);
     return this.dataSource.transaction(async (manager) => {
       const submission = await manager.findOneByOrFail(MarketplacePackageSubmissionEntity, { id });
       if (submission.status === 'published') return submission;
@@ -169,18 +220,29 @@ export class MarketplacePackageDeliveryService {
       consumedAt: null,
       completedAt: null,
     });
-    return { ticketId: ticket.id, token, digest: ticket.digest, expiresAt: ticket.expiresAt };
+    return {
+      ticketId: ticket.id,
+      token,
+      digest: ticket.digest,
+      expiresAt: ticket.expiresAt,
+    };
   }
 
   async redeemTicket(tenantId: string, token: string) {
     const hash = createHash('sha256').update(token).digest('hex');
     return this.dataSource.transaction(async (manager) => {
-      const ticket = await manager.findOne(MarketplaceDownloadTicketEntity, { where: { tokenHash: hash } });
+      const ticket = await manager.findOne(MarketplaceDownloadTicketEntity, {
+        where: { tokenHash: hash },
+      });
       if (!ticket || ticket.tenantId !== tenantId) throw new ForbiddenException('Invalid download ticket');
       if (ticket.consumedAt || ticket.expiresAt <= new Date()) throw new ForbiddenException('Download ticket is expired or already used');
       ticket.consumedAt = new Date();
       await manager.save(ticket);
-      return { url: await this.storage.createDownloadUrl(ticket.objectKey, 5 * 60), digest: ticket.digest, expiresInSeconds: 5 * 60 };
+      return {
+        url: await this.storage.createDownloadUrl(ticket.objectKey, 5 * 60),
+        digest: ticket.digest,
+        expiresInSeconds: 5 * 60,
+      };
     });
   }
 

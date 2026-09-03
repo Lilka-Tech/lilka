@@ -7,6 +7,7 @@ import { ThemeProvider } from '@/client/lilka/contexts/ThemeContext';
 import { WorkspaceChromeProvider } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { WorkspacePreferencesProvider } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { LoginPage } from '@/client/lilka/features/account/LoginPage';
+import { BackgroundProvider } from '@/client/lilka/features/appearance/backgrounds/BackgroundContext';
 import { ChatShellProvider } from '@/client/lilka/features/chat/hooks/useChatShellState';
 import { InboxModal } from '@/client/lilka/features/inbox/InboxModal';
 import { InboxPage } from '@/client/lilka/features/inbox/InboxPage';
@@ -20,6 +21,7 @@ import { OPEN_INBOX_MODAL_EVENT, OPEN_RECORDING_MODAL_EVENT } from '@/client/lil
 import { trpc } from '@/client/lilka/service';
 
 const ConsolePage = lazy(() => import('@/client/lilka/features/console/ConsolePage.js').then((m) => ({ default: m.ConsolePage })));
+const SettingsPage = lazy(() => import('@/client/lilka/features/settings/SettingsPage.js').then((m) => ({ default: m.SettingsPage })));
 const SharedConversationPage = lazy(() =>
   import('@/client/lilka/features/chat/SharedConversationPage.js').then((m) => ({ default: m.SharedConversationPage })),
 );
@@ -92,15 +94,17 @@ export function AppShell() {
   return (
     <ThemeProvider>
       <WorkspacePreferencesProvider>
-        <WorkspaceChromeProvider>
-          <AppModeProvider>
-            <ChatShellProvider>
-              <GlobalRecordingProvider>
-                <AppShellRoutes />
-              </GlobalRecordingProvider>
-            </ChatShellProvider>
-          </AppModeProvider>
-        </WorkspaceChromeProvider>
+        <BackgroundProvider>
+          <WorkspaceChromeProvider>
+            <AppModeProvider>
+              <ChatShellProvider>
+                <GlobalRecordingProvider>
+                  <AppShellRoutes />
+                </GlobalRecordingProvider>
+              </ChatShellProvider>
+            </AppModeProvider>
+          </WorkspaceChromeProvider>
+        </BackgroundProvider>
       </WorkspacePreferencesProvider>
     </ThemeProvider>
   );
@@ -175,6 +179,16 @@ function AppShellRoutes() {
 
             {/* Console */}
             <Route
+              path="/console/:category/:section"
+              element={
+                <FeatureErrorBoundary feature="Console">
+                  <Suspense fallback={<RouteFallback title="Abrindo Console" />}>
+                    <ConsolePage />
+                  </Suspense>
+                </FeatureErrorBoundary>
+              }
+            />
+            <Route
               path="/console/*"
               element={
                 <FeatureErrorBoundary feature="Console">
@@ -184,6 +198,17 @@ function AppShellRoutes() {
                 </FeatureErrorBoundary>
               }
             />
+            <Route
+              path="/settings/:section"
+              element={
+                <FeatureErrorBoundary feature="Configurações pessoais">
+                  <Suspense fallback={<RouteFallback title="Abrindo configurações pessoais" />}>
+                    <SettingsPage />
+                  </Suspense>
+                </FeatureErrorBoundary>
+              }
+            />
+            <Route path="/settings" element={<Navigate to="/settings/account" replace />} />
             <Route
               path="/marketplace/*"
               element={

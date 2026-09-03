@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
+import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
 import { AuthFieldTarget } from '@/server/shared/enums/auth/auth-field-target.enum';
 
 export const ProviderAuthFieldSchema = z.object({
@@ -14,6 +15,7 @@ export const CreateProviderSchema = z.object({
   baseUrl: z.url(),
   apiKey: z.string().optional(),
   authFields: z.array(ProviderAuthFieldSchema).optional(),
+  billingMode: z.enum(ProviderBillingMode).optional(),
 });
 
 export const UpdateProviderSchema = z.object({
@@ -22,6 +24,7 @@ export const UpdateProviderSchema = z.object({
   baseUrl: z.url().optional(),
   apiKey: z.string().optional(),
   authFields: z.array(ProviderAuthFieldSchema).optional(),
+  billingMode: z.enum(ProviderBillingMode).optional(),
 });
 
 export const QueryProviderByIdSchema = z.uuid();
@@ -48,6 +51,7 @@ export const ProviderResponseSchema = z.object({
   hasApiKey: z.boolean(),
   authFields: z.array(ProviderAuthFieldResponseSchema).nullable().optional(),
   configurationRequired: z.boolean(),
+  billingMode: z.enum(ProviderBillingMode),
 });
 
 export const ProviderListResponseSchema = z.array(ProviderResponseSchema);
@@ -73,6 +77,7 @@ export function toProviderResponse(entity: ProviderEntity): ProviderResponse {
     baseUrl: entity.baseUrl,
     hasApiKey: Boolean(entity.apiKey),
     configurationRequired: entity.configurationRequired,
+    billingMode: entity.billingMode,
     authFields:
       entity.authFields?.map((field) => ({
         target: field.target,

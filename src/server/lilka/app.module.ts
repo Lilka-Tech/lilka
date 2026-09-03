@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { ConsoleLogger, Module } from '@nestjs/common';
@@ -13,16 +13,18 @@ import { AcpsModule } from './acps/acps.module';
 import { AgencyModule } from './agencies/agencies.module';
 import { AgencyVersionsModule } from './agency-versions/agency-versions.module';
 import { AgentsModule } from './agents/agents.module';
+import { AppearanceBackgroundsModule } from './appearance-backgrounds/appearance-backgrounds.module';
 import { AppearanceIconsModule } from './appearance-icons/appearance-icons.module';
 import { AppearanceThemesModule } from './appearance-themes/appearance-themes.module';
 import { AppleIntelligenceModule } from './apple-intelligence/apple-intelligence.module';
 import { LilkaBootstrapOrchestrator } from './bootstrap/lilka-bootstrap.orchestrator';
-import { BrowseSessionsModule } from './browse-sessions/browse-sessions.module';
 import { CommandsModule } from './commands/commands.module';
 import { ConnectorsModule } from './connectors/connectors.module';
 import { ConversationTemplatesModule } from './conversation-templates/conversation-templates.module';
 import { ConversationsModule } from './conversations/conversations.module';
 import { DapModule } from './dap/dap.module';
+import { SqliteIntegrityService } from './database/sqlite-integrity.service';
+import { DesktopHealthController } from './desktop-health.controller';
 import { ExecutionTracesModule } from './execution-traces/execution-traces.module';
 import { FilesystemModule } from './filesystem/filesystem.module';
 import { FilesystemWatcherModule } from './filesystem-watcher/filesystem-watcher.module';
@@ -39,14 +41,15 @@ import { MessagesModule } from './messages/messages.module';
 import { ModelsModule } from './models/models.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { OAuthConnectionsModule } from './oauth-connections/oauth-connections.module';
-import { ProjectSyncNotifierModule } from './projects/project-sync-notifier.module';
 import { PluginsModule } from './plugins/plugins.module';
+import { ProjectSyncNotifierModule } from './projects/project-sync-notifier.module';
 import { ProjectsModule } from './projects/projects.module';
 import { ProvidersModule } from './providers/providers.module';
 import { RecordingsModule } from './recordings/recordings.module';
 import { SchedulerModule } from './scheduler/scheduler.module';
 import { SkillsModule } from './skills/skills.module';
 import { StepsModule } from './steps/steps.module';
+import { SystemBehaviorsModule } from './system-behaviors/system-behaviors.module';
 import { TasksModule } from './tasks/tasks.module';
 import { TerminalModule } from './terminal/terminal.module';
 import { ToolCallPermissionsModule } from './tool-call-permissions/tool-call-permissions.module';
@@ -57,15 +60,19 @@ import { UserSettingsModule } from './user-settings/user-settings.module';
 import { WorktreesModule } from './worktrees/worktrees.module';
 
 const databasePath = process.env.LILKA_DATABASE_PATH ? path.resolve(process.env.LILKA_DATABASE_PATH) : path.join(os.homedir(), '.lilka', 'lilka.db');
+mkdirSync(path.dirname(databasePath), { recursive: true });
 
 const OrmModule = TypeOrmModule.forRootAsync({
   useFactory: async () => ({
     type: 'sqlite' as const,
     database: databasePath,
-    entities: [path.join(__dirname, '**/*.entity{.ts,.js}')],
+    enableWAL: true,
+    busyTimeout: 5_000,
     // Synchronize is reserved for a brand-new local database. Existing schemas
     // are upgraded only by versioned, transactional migrations.
     synchronize: !existsSync(databasePath),
+    // Every domain module registers its entities through forFeature(). Keeping
+    // this enabled avoids filesystem globs that disappear after Bun bundling.
     autoLoadEntities: true,
     logging: false,
   }),
@@ -74,27 +81,30 @@ const OrmModule = TypeOrmModule.forRootAsync({
 const LogModule = LoggerModule.forRoot({
   pinoHttp: {
     level: process.env.LILKA_LOG_LEVEL ?? 'info',
-    autoLogging: process.env.LILKA_COMPACT_LOGS !== 'true',
+    autoLogging: process.env.LILKA_COMPACT_LOGS === 'true' ? false : { ignore: (request) => request.url?.startsWith('/health') === true },
     quietReqLogger: process.env.LILKA_COMPACT_LOGS === 'true',
     ...(process.env.LILKA_COMPACT_LOGS === 'true' ? { hooks: { logMethod: compactLogMethod } } : {}),
-    transport: {
-      target: 'pino-pretty',
-      options: { singleLine: true },
-    },
+    ...(process.env.LILKA_COMPACT_LOGS === 'true'
+      ? {}
+      : {
+          transport: {
+            target: 'pino-pretty',
+            options: { singleLine: true },
+          },
+        }),
   },
 });
 
-const trpcLogger =
-  process.env.LILKA_COMPACT_LOGS === 'true' ? new ConsoleLogger('TRPC', { logLevels: ['error', 'warn'] }) : undefined;
+const trpcLogger = process.env.LILKA_COMPACT_LOGS === 'true' ? new ConsoleLogger('TRPC', { logLevels: ['error', 'warn'] }) : undefined;
 
 const DomainModules = [
   AcpsModule,
   AgencyModule,
   AgencyVersionsModule,
   AgentsModule,
+  AppearanceBackgroundsModule,
   AppearanceIconsModule,
   AppearanceThemesModule,
-  BrowseSessionsModule,
   CommandsModule,
   ConversationsModule,
   ConversationTemplatesModule,
@@ -120,6 +130,7 @@ const DomainModules = [
   SchedulerModule,
   SkillsModule,
   StepsModule,
+  SystemBehaviorsModule,
   TasksModule,
   TerminalModule,
   ToolCallPermissionsModule,
@@ -166,6 +177,7 @@ function toPromptDirectiveError(cause: unknown): PromptDirectiveFileMentionError
     OrmModule,
     ...DomainModules,
   ],
-  providers: [LilkaBootstrapOrchestrator],
+  controllers: [DesktopHealthController],
+  providers: [LilkaBootstrapOrchestrator, SqliteIntegrityService],
 })
 export class AppModule {}

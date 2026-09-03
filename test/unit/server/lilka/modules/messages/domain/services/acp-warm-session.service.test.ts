@@ -40,6 +40,7 @@ describe('AcpWarmSessionService', () => {
       ok: true,
       configOptions: [{ id: 'model', name: 'Model', type: 'select', currentValue: 'gpt-4', options: [{ value: 'gpt-4', name: 'GPT-4' }] }],
       modes: null,
+      availableCommands: [{ name: 'review', description: 'Review changes' }],
     };
     const connection = createFakeConnection(discovery);
     const openConnection = mock(async () => connection);
@@ -68,6 +69,7 @@ describe('AcpWarmSessionService', () => {
 
     expect(first.ok).toBe(true);
     expect(first.status).toBe('ready');
+    expect(first.availableCommands).toEqual([{ name: 'review', description: 'Review changes' }]);
     expect(first.warmSessionId).toBe(second.warmSessionId);
     expect(openConnection).toHaveBeenCalledTimes(1);
     expect(openConnection).toHaveBeenCalledWith(expect.objectContaining({ workspaceCwd: '/conversation-worktree' }));
@@ -78,5 +80,59 @@ describe('AcpWarmSessionService', () => {
 
     await service.release(first.warmSessionId);
     expect(closeConnection).toHaveBeenCalledTimes(1);
+  });
+
+  it('defers release while a warm connection is serving a prompt', async () => {
+    const connection = createFakeConnection({ ok: true, configOptions: [], modes: null, availableCommands: [] });
+    const closeConnection = mock(async () => {});
+    const agent = {
+      id: agentId,
+      acpProvider: { id: 'prov-1', name: 'OpenCode', command: 'opencode', args: [], envData: {} },
+      toolCallPermissions: [],
+    } as unknown as AgentEntity;
+    const service = new AcpWarmSessionService(
+      { openConnection: mock(async () => connection), closeConnection, toDiscoveryResult: (conn: AcpLiveConnection) => conn.discovery } as never,
+      { queryAgentById: mock(async () => agent) } as never,
+      { resolve: mock(async () => ({ skills: [] })) } as never,
+      { getOwnerSelection: mock(async () => null) } as never,
+      createPinoLoggerMock() as never,
+    );
+    const session = await service.ensure({ projectId, conversationId, agentId });
+
+    service.acquire(session.warmSessionId);
+    await service.release(session.warmSessionId);
+    expect(closeConnection).not.toHaveBeenCalled();
+
+    service.releaseAcquire(session.warmSessionId);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(closeConnection).toHaveBeenCalledTimes(1);
+  });
+
+  it('warms direct chat from the ACP execution sequence without legacy ACP fields', async () => {
+    const connection = createFakeConnection({ ok: true, configOptions: [], modes: null, availableCommands: [] });
+    const openConnection = mock(async () => connection);
+    const agent = {
+      id: agentId,
+      resolvedExecutionSequence: [
+        { type: 'acp', id: 'provider-1', entity: { id: 'provider-1', name: 'Codex ACP', command: 'codex-acp', args: ['serve'], envData: {} } },
+      ],
+      executionSequence: [{ type: 'acp', id: 'provider-1' }],
+      acpProvider: null,
+      acpCommand: null,
+      toolCallPermissions: [],
+    } as unknown as AgentEntity;
+    const service = new AcpWarmSessionService(
+      { openConnection, closeConnection: mock(async () => {}), toDiscoveryResult: (conn: AcpLiveConnection) => conn.discovery } as never,
+      { queryAgentById: mock(async () => agent) } as never,
+      { resolve: mock(async () => ({ skills: [] })) } as never,
+      { getOwnerSelection: mock(async () => null) } as never,
+      createPinoLoggerMock() as never,
+    );
+
+    const session = await service.ensure({ projectId, conversationId, agentId });
+
+    expect(session.status).toBe('ready');
+    expect(openConnection).toHaveBeenCalledWith(expect.objectContaining({ acpCommand: 'codex-acp', acpArgs: JSON.stringify(['serve']) }));
+    await service.release(session.warmSessionId);
   });
 });

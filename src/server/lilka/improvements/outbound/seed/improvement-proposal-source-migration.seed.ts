@@ -14,12 +14,10 @@ export class ImprovementProposalSourceMigrationSeed implements OnApplicationBoot
 
   async onApplicationBootstrap(): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
-      await manager.query(
-        'CREATE TABLE IF NOT EXISTS lilka_schema_migration (id varchar PRIMARY KEY NOT NULL, appliedAt datetime NOT NULL, metadata text)',
-      );
-      const table = (await manager.query(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name='improvement_proposal_entity'",
-      )) as Array<{ name: string }>;
+      await manager.query('CREATE TABLE IF NOT EXISTS lilka_schema_migration (id varchar PRIMARY KEY NOT NULL, appliedAt datetime NOT NULL, metadata text)');
+      const table = (await manager.query("SELECT name FROM sqlite_master WHERE type='table' AND name='improvement_proposal_entity'")) as Array<{
+        name: string;
+      }>;
       if (!table.length) return;
 
       const applied = (await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [IMPROVEMENT_PROPOSAL_SOURCE_MIGRATION_ID])) as Array<{

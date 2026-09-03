@@ -8,7 +8,12 @@ export abstract class MessagesRepository {
   abstract findHistoryByTaskId(taskId: UUID): Promise<MessageEntity[]>;
   abstract findHistoryByConversationId(conversationId: UUID): Promise<MessageEntity[]>;
   abstract findContextHistoryByConversationId(conversationId: UUID): Promise<MessageEntity[]>;
-  abstract createUserConversationMessage(conversationId: UUID, prompt: ParsedUserPrompt[], actorUserId?: UUID | null): Promise<MessageEntity>;
+  abstract createUserConversationMessage(
+    conversationId: UUID,
+    prompt: ParsedUserPrompt[],
+    actorUserId?: UUID | null,
+    generationRunId?: string,
+  ): Promise<MessageEntity>;
   abstract createAssistantConversationMessage(conversationId: UUID, result: AssistantGenerationResult, actorUserId?: UUID | null): Promise<MessageEntity>;
   abstract createUserTaskMessage(taskId: UUID, stepId: UUID | null, prompt: ParsedUserPrompt[], actorUserId?: UUID | null): Promise<MessageEntity>;
   abstract createAssistantTaskMessage(taskId: UUID, stepId: UUID | null, result: AssistantGenerationResult, actorUserId?: UUID | null): Promise<MessageEntity>;

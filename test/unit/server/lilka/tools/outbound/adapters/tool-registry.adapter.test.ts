@@ -8,7 +8,6 @@ import { BashAdapter } from '@/server/lilka/tools/outbound/adapters/bash.adapter
 import { ToolRegistryAdapter as ToolRegistry } from '@/server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import { TranscriptionToolsProvider } from '@/server/lilka/tools/outbound/tools/system/ai/transcription.tools';
 import { ShellToolsProvider } from '@/server/lilka/tools/outbound/tools/system/bash/shell.tools';
-import { BrowseCliToolsProvider } from '@/server/lilka/tools/outbound/tools/system/browser/browse-cli.tools';
 import { AstGrepToolsProvider } from '@/server/lilka/tools/outbound/tools/system/code/ast-grep.tools';
 import { CodeToolsProvider } from '@/server/lilka/tools/outbound/tools/system/code/code.tools';
 import { ComputerUseToolsProvider } from '@/server/lilka/tools/outbound/tools/system/computer-use/computer-use.tools';
@@ -66,7 +65,6 @@ const buildRegistry = () => {
   const lspTools = new LspToolsProvider();
   const dapTools = new DapToolsProvider();
   const transcriptionTools = new TranscriptionToolsProvider({ transcribeAudio: async () => ({}), transcribeVideo: async () => ({}) } as TranscriptionService);
-  const browseCliTools = new BrowseCliToolsProvider({} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
   const officeTools = new OfficeToolsProvider(fileValidator, {} as any);
 
   return new ToolRegistry(
@@ -83,7 +81,6 @@ const buildRegistry = () => {
     lspTools,
     dapTools,
     transcriptionTools,
-    browseCliTools,
     officeTools,
   );
 };
@@ -101,9 +98,17 @@ describe('ToolRegistryAdapter', () => {
     expect(all.run_shell).toBeDefined();
     expect(all.transcribe_audio).toBeDefined();
     expect(all.transcribe_video).toBeDefined();
-    expect(all.browse_open).toBeDefined();
+    expect(all.browse_open).toBeUndefined();
     expect(all.spreadsheet_read).toBeDefined();
     expect(all.document_read).toBeDefined();
+  });
+
+  it('keeps Computer Use tools in their dedicated permission group', () => {
+    const registry = buildRegistry();
+    const computerTools = Object.values(registry.getAll()).filter((tool) => tool.name.startsWith('computer_'));
+
+    expect(computerTools.length).toBeGreaterThan(0);
+    expect(computerTools.every((tool) => tool.group === 'computer_use')).toBe(true);
   });
 
   it('get() looks up a single tool by name and returns undefined for unknown names', () => {

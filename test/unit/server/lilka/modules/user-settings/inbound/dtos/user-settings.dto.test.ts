@@ -26,4 +26,20 @@ describe('UserSettings DTOs', () => {
     });
     expect(result.success).toBe(false);
   });
+
+  it('validates local Whisper transcription preferences', () => {
+    expect(
+      UpdateUserSettingsSchema.safeParse({
+        id: '550e8400-e29b-41d4-a716-446655440000',
+        transcriptionWhisperModel: 'large-v3',
+        transcriptionLanguage: 'pt',
+      }).success,
+    ).toBe(true);
+    expect(
+      UpdateUserSettingsSchema.safeParse({
+        id: '550e8400-e29b-41d4-a716-446655440000',
+        transcriptionWhisperModel: 'whisper-1',
+      }).success,
+    ).toBe(false);
+  });
 });

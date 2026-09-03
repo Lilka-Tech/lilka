@@ -1,9 +1,9 @@
 import { CreateDateColumn, Entity, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation, UpdateDateColumn } from 'typeorm';
-import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
 import { KnowledgeSourceStatus } from '@/server/shared/enums/knowledge-labs/knowledge-source-status.enum';
 import { KnowledgeSourceType } from '@/server/shared/enums/knowledge-labs/knowledge-source-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
+import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableJsonObjectSchema, NullableStringSchema } from '@/server/shared/zod/zod.schema';
 import { KnowledgeChunkEntity } from './knowledge-chunk.entity';

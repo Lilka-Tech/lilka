@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
+import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
 import type { TerminalSession } from '../entities/terminal-session.entity';
 import { TERMINAL_SESSION_POLICY, type TerminalSessionPolicy } from '../policies/terminal-session.policy';
 import { TerminalSessionService } from '../services/terminal-session.service';
@@ -18,12 +19,20 @@ export class CreateTerminalSessionUseCase {
     _policy?: Partial<TerminalSessionPolicy>,
   ) {}
 
-  async execute(options: { cols: number; rows: number; projectId: string; initialRelativePath?: string }): Promise<TerminalSession> {
+  async execute(options: {
+    cols: number;
+    rows: number;
+    projectId: string;
+    initialRelativePath?: string;
+    selection?: WorkspaceSelection;
+  }): Promise<TerminalSession> {
     this.logger.info(`Creating terminal session (cols=${options.cols}, rows=${options.rows})`);
     const listed = await this.worktrees.listProjectWorktrees(options.projectId);
-    const selection = listed.selection ?? (await this.worktrees.defaultSelection(options.projectId));
+    const selection = options.selection ?? listed.selection ?? (await this.worktrees.defaultSelection(options.projectId));
     const terminalSessionId = randomUUID();
-    const workspacePath = await this.worktrees.resolveExecutionPath('task', `terminal-${terminalSessionId}`, selection);
+    const workspacePath = options.selection
+      ? await this.worktrees.resolveProjectExecutionPath(options.projectId, 'task', `terminal-${terminalSessionId}`, selection)
+      : await this.worktrees.resolveExecutionPath('task', `terminal-${terminalSessionId}`, selection);
     return this.terminalSessionService.create({
       id: terminalSessionId,
       cols: options.cols,

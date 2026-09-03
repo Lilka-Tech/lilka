@@ -144,6 +144,9 @@ export function useLiveTaskProgress<Task = unknown>({
   onComplete,
   onError,
 }: UseLiveTaskProgressOptions<Task>): LiveTaskProgressResult<Task> {
+  const utils = trpc.useUtils();
+  const utilsRef = useRef(utils);
+  utilsRef.current = utils;
   const resolvedTaskId = taskId ?? DISABLED_TASK_PROGRESS_ID;
   const isEnabled = enabled && Boolean(taskId);
   const [state, setState] = useState<LiveTaskProgressState>(EMPTY_STATE);
@@ -214,6 +217,12 @@ export function useLiveTaskProgress<Task = unknown>({
         setTimelineTask(liveTask);
         onTimelineTaskRef.current?.(liveTask);
       }
+      if (type === 'task.comment.posted' || event.kind === 'task.comment.posted') {
+        const commentTaskId = typeof event.taskId === 'string' ? event.taskId : taskId;
+        if (commentTaskId) {
+          void utilsRef.current?.taskRouter.queryTaskComments.invalidate({ taskId: commentTaskId });
+        }
+      }
       setState((current) => reduceLiveTaskProgressEvent(current, event));
 
       if (type === 'done') {
@@ -242,6 +251,9 @@ export function useLiveTaskProgress<Task = unknown>({
   const handleMessageChunk = useCallback((raw: unknown) => {
     const event = raw as Record<string, unknown>;
     onEventRef.current?.(event);
+    if (event.type === 'tool-result' && event.toolName === 'post_task_comment' && taskId) {
+      void utilsRef.current.taskRouter.queryTaskComments.invalidate({ taskId });
+    }
     if (event.type === 'stream-gap') {
       setState((current) => ({
         ...current,
@@ -251,7 +263,7 @@ export function useLiveTaskProgress<Task = unknown>({
       return;
     }
     setState((current) => reduceLiveTaskProgressEvent(current, event));
-  }, []);
+  }, [taskId]);
 
   useEffect(() => {
     if (!shouldSubscribe || !taskId) return;
@@ -278,6 +290,118 @@ export function useLiveTaskProgress<Task = unknown>({
   );
 }
 
+/**
+ * Merges a single agency-execution live event into one task's cached snapshot.
+ * A `step-start` event is the only signal that unambiguously advances the
+ * task's current step, so `stepId` is only ever updated there — `step-done`
+ * leaves it pointing at the step that just finished, matching the DB's own
+ * `stepId` semantics (also last-written-step, not "next up").
+ */
+export function applyAgencyExecutionEventToTask(task: Record<string, unknown>, event: Record<string, unknown>): Record<string, unknown> {
+  if (event.type === 'task-updated' && event.task && typeof event.task === 'object') {
+    return event.task as Record<string, unknown>;
+  }
+
+  const stepId = typeof event.stepId === 'string' ? event.stepId : null;
+  const attempt = typeof event.attempt === 'number' ? event.attempt : 1;
+  const records = Array.isArray(task.stepExecutions) ? [...(task.stepExecutions as unknown[])] : [];
+  let nextStepId: string | null = null;
+  if (stepId && event.type === 'step-start') {
+    nextStepId = stepId;
+    const recordIndex = records.findIndex(
+      (record) =>
+        record &&
+        typeof record === 'object' &&
+        (record as { stepId?: unknown }).stepId === stepId &&
+        (record as { attempt?: unknown }).attempt === attempt,
+    );
+    const record = {
+      ...(recordIndex >= 0 && records[recordIndex] && typeof records[recordIndex] === 'object' ? (records[recordIndex] as Record<string, unknown>) : {}),
+      stepId,
+      stepName: typeof event.stepName === 'string' ? event.stepName : 'Etapa',
+      agentName: typeof event.agentName === 'string' ? event.agentName : null,
+      status: 'running',
+      attempt,
+      startedAt: event.createdAt,
+    };
+    if (recordIndex >= 0) records[recordIndex] = record;
+    else records.push(record);
+  }
+  if (stepId && event.type === 'step-done') {
+    const recordIndex = records.findIndex(
+      (record) =>
+        record &&
+        typeof record === 'object' &&
+        (record as { stepId?: unknown }).stepId === stepId &&
+        (record as { attempt?: unknown }).attempt === attempt,
+    );
+    if (recordIndex >= 0)
+      records[recordIndex] = { ...(records[recordIndex] as Record<string, unknown>), status: 'completed', completedAt: event.createdAt };
+  }
+  const status = isTerminalExecutionEvent(event)
+    ? event.type === 'error' || event.kind === 'task.failed'
+      ? 'failed'
+      : event.kind === 'task.cancelled'
+        ? 'cancelled'
+        : 'completed'
+    : task.status;
+  return { ...task, status, stepExecutions: records, ...(nextStepId ? { stepId: nextStepId } : {}) };
+}
+
+function canBootstrapAgencyTaskFromEvent(event: Record<string, unknown>): boolean {
+  const type = typeof event.type === 'string' ? event.type : null;
+  return type === 'step-start' || type === 'step-done' || type === 'task-updated' || isTerminalExecutionEvent(event);
+}
+
+function createAgencyTaskStub(taskId: string, event: Record<string, unknown>): Record<string, unknown> {
+  if (event.type === 'task-updated' && event.task && typeof event.task === 'object') {
+    return event.task as Record<string, unknown>;
+  }
+
+  const statusFromEvent = typeof event.status === 'string' ? event.status : null;
+  const status = statusFromEvent
+    ?? (isTerminalExecutionEvent(event)
+      ? event.type === 'error' || event.kind === 'task.failed'
+        ? 'failed'
+        : event.kind === 'task.cancelled'
+          ? 'cancelled'
+          : 'completed'
+      : 'running');
+
+  return {
+    id: taskId,
+    status,
+    input: '',
+    createdAt: typeof event.createdAt === 'string' ? event.createdAt : new Date().toISOString(),
+    stepExecutions: [],
+  };
+}
+
+/**
+ * Applies one agency execution event to the kanban task list, bootstrapping a
+ * minimal task row when live events arrive before the create/refetch cache has
+ * the task (or after a stale refetch removed it).
+ */
+export function mergeAgencyKanbanTasksWithExecutionEvent(
+  tasks: Array<Record<string, unknown>>,
+  taskId: string,
+  event: Record<string, unknown>,
+): Array<Record<string, unknown>> {
+  const index = tasks.findIndex((task) => task.id === taskId);
+  if (index === -1) {
+    if (event.type === 'task-updated' && event.task && typeof event.task === 'object') {
+      return [event.task as Record<string, unknown>, ...tasks];
+    }
+    if (!canBootstrapAgencyTaskFromEvent(event)) return tasks;
+    const stub = createAgencyTaskStub(taskId, event);
+    return [applyAgencyExecutionEventToTask(stub, event), ...tasks];
+  }
+
+  const next = [...tasks];
+  next[index] = applyAgencyExecutionEventToTask(tasks[index], event);
+  return next;
+}
+
 export function useAgencyTaskLiveSync(agencyId: string, enabled = true): void {
   const utils = trpc.useUtils();
   const utilsRef = useRef(utils);
@@ -293,59 +417,13 @@ export function useAgencyTaskLiveSync(agencyId: string, enabled = true): void {
 
       utilsRef.current.taskRouter.queryTasksByAgency.setData({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT }, (old) => {
         const current = (old ?? []) as Array<Record<string, unknown>>;
-        const index = current.findIndex((task) => task.id === taskId);
-        if (event.type === 'task-updated' && event.task && typeof event.task === 'object') {
-          const updated = event.task as Record<string, unknown>;
-          return index === -1 ? ([updated, ...current] as never) : (current.map((task, i) => (i === index ? updated : task)) as never);
-        }
-        if (index === -1) return old;
-
-        const task = current[index];
-        const stepId = typeof event.stepId === 'string' ? event.stepId : null;
-        const attempt = typeof event.attempt === 'number' ? event.attempt : 1;
-        const records = Array.isArray(task.stepExecutions) ? [...task.stepExecutions] : [];
-        if (stepId && event.type === 'step-start') {
-          const recordIndex = records.findIndex(
-            (record) =>
-              record &&
-              typeof record === 'object' &&
-              (record as { stepId?: unknown }).stepId === stepId &&
-              (record as { attempt?: unknown }).attempt === attempt,
-          );
-          const record = {
-            ...(recordIndex >= 0 && records[recordIndex] && typeof records[recordIndex] === 'object' ? (records[recordIndex] as Record<string, unknown>) : {}),
-            stepId,
-            stepName: typeof event.stepName === 'string' ? event.stepName : 'Etapa',
-            agentName: typeof event.agentName === 'string' ? event.agentName : null,
-            status: 'running',
-            attempt,
-            startedAt: event.createdAt,
-          };
-          if (recordIndex >= 0) records[recordIndex] = record;
-          else records.push(record);
-        }
-        if (stepId && event.type === 'step-done') {
-          const recordIndex = records.findIndex(
-            (record) =>
-              record &&
-              typeof record === 'object' &&
-              (record as { stepId?: unknown }).stepId === stepId &&
-              (record as { attempt?: unknown }).attempt === attempt,
-          );
-          if (recordIndex >= 0)
-            records[recordIndex] = { ...(records[recordIndex] as Record<string, unknown>), status: 'completed', completedAt: event.createdAt };
-        }
-        const status = isTerminalExecutionEvent(event)
-          ? event.type === 'error' || event.kind === 'task.failed'
-            ? 'failed'
-            : event.kind === 'task.cancelled'
-              ? 'cancelled'
-              : 'completed'
-          : task.status;
-        const next = [...current];
-        next[index] = { ...task, status, stepExecutions: records };
-        return next as never;
+        const next = mergeAgencyKanbanTasksWithExecutionEvent(current, taskId, event);
+        return next === current ? old : (next as never);
       });
+
+      if (event.type === 'task.comment.posted' || event.kind === 'task.comment.posted') {
+        void utilsRef.current.taskRouter.queryTaskComments.invalidate({ taskId });
+      }
     });
   }, [agencyId, enabled]);
 }

@@ -51,6 +51,7 @@ import {
   LogIn,
   Mail,
   Menu,
+  Mic,
   MessageSquare,
   MessageSquareText,
   Minimize2,
@@ -134,6 +135,7 @@ export const iconMap = {
   Sliders: SlidersHorizontal,
   Filter: Funnel, // lucide-react 1.x renamed Filter -> Funnel
   Paperclip,
+  Mic,
   Check,
   Minus,
   Moon,

@@ -4,17 +4,18 @@ import { BottomBarLeftToggles, BottomBarRightToggles } from '@/client/lilka/layo
 interface AppBottomBarProps {
   projectId: string;
   activeTab: ProjectWorkspaceTab;
-  brokerView?: string | null;
+  workView?: string | null;
   hasGitRepositories?: boolean;
+  isHomeProject?: boolean;
 }
 
-export function AppBottomBar({ activeTab, brokerView, hasGitRepositories }: AppBottomBarProps) {
+export function AppBottomBar({ activeTab, workView, hasGitRepositories, isHomeProject }: AppBottomBarProps) {
   return (
     <footer className="lk-electron-bottombar">
-      <BottomBarLeftToggles activeTab={activeTab} brokerView={brokerView} />
+      <BottomBarLeftToggles activeTab={activeTab} workView={workView} />
       <div className="lk-electron-bottombar__center" />
       <div className="lk-electron-bottombar__right">
-        <BottomBarRightToggles activeTab={activeTab} brokerView={brokerView} hasGitRepositories={hasGitRepositories} />
+        <BottomBarRightToggles activeTab={activeTab} workView={workView} hasGitRepositories={hasGitRepositories} isHomeProject={isHomeProject} />
       </div>
     </footer>
   );

@@ -43,7 +43,8 @@ function createRuntime(persisted: any[] = []): ExecutionRuntime {
       persisted.push(structuredClone(input));
       return null;
     },
-    agencyStack: [],
+    agencyStack: ['agency-1'],
+    invocationPath: [],
     messageService: {} as any,
   };
 }
@@ -53,30 +54,35 @@ type MockStepOutput =
   | {
       output: string;
       sendTasks?: Array<{ instruction: string; targetStepId?: string | null; label?: string }>;
-      terminalOutcome?: { status: 'completed' | 'failed' | 'cancelled'; summary: string };
-      throwAfterTerminalCommit?: boolean;
+      subagencyExit?: { output: string; targetStepId?: string | null };
     };
 
 function routeTo(targetStepId: string, output: string, label?: string): MockStepOutput {
   return { output, sendTasks: [{ instruction: output, targetStepId, ...(label ? { label } : {}) }] };
 }
 
-function createService(outputs: Record<string, MockStepOutput[]>, events: any[] = []): { service: TaskStepTraversalService; calls: any[] } {
+function createService(
+  outputs: Record<string, MockStepOutput[]>,
+  events: any[] = [],
+  agencies: Record<string, { id: string; name: string; entryStepId: string; steps: ExecutableAgencyStep[] }> = {},
+): { service: TaskStepTraversalService; calls: any[] } {
   const calls: any[] = [];
   const messageService = {
-    generateStepMessage: async (input: { stepId: string; input: string; commitTerminalOutcome?: (outcome: any) => Promise<unknown> }) => {
+    generateStepMessage: async (input: { stepId: string; input: string }) => {
       calls.push(input);
       const queue = outputs[input.stepId] ?? [];
       const next = queue.shift();
       if (next === undefined) throw new Error(`No mocked output for step ${input.stepId}`);
       const output = typeof next === 'string' ? next : next.output;
       const sendTasks = typeof next === 'string' ? undefined : next.sendTasks;
-      const terminalOutcome = typeof next === 'string' ? undefined : next.terminalOutcome;
-      if (typeof next !== 'string' && next.throwAfterTerminalCommit && terminalOutcome) {
-        await input.commitTerminalOutcome?.(terminalOutcome);
-        throw new Error('stream failed after terminal tool result');
-      }
-      return { messageId: `message-${input.stepId}-${calls.length}`, output, sendTasks, terminalOutcome, usage: { tokensIn: 1, tokensOut: 1, costUsd: 0.001 } };
+      const subagencyExit = typeof next === 'string' ? undefined : next.subagencyExit;
+      return {
+        messageId: `message-${input.stepId}-${calls.length}`,
+        output,
+        sendTasks,
+        subagencyExit,
+        usage: { tokensIn: 1, tokensOut: 1, costUsd: 0.001 },
+      };
     },
   };
   const abortRegistry = {
@@ -91,7 +97,7 @@ function createService(outputs: Record<string, MockStepOutput[]>, events: any[] 
   const publisher = new TaskProgressPublisher(liveEvents as any, eventMapper);
   const service = new TaskStepTraversalService(
     messageService as any,
-    { queryAgencyById: async () => null } as any,
+    { queryAgencyById: async (id: string) => agencies[id] ?? null } as any,
     cancellationHandler,
     publisher,
     new StepPreparationService(),
@@ -99,8 +105,8 @@ function createService(outputs: Record<string, MockStepOutput[]>, events: any[] 
     new QualityGateEvaluator(),
     {
       ensureTerminalSteps: async () => {},
-      resolveFinalStepId: () => null,
-      resolveFailStepId: () => null,
+      resolveFinalStepId: (steps: ExecutableAgencyStep[]) => steps.find((step) => step.stepKind === 'final')?.id ?? null,
+      resolveFailStepId: (steps: ExecutableAgencyStep[]) => steps.find((step) => step.stepKind === 'fail')?.id ?? null,
     } as any,
     logger,
   );
@@ -150,87 +156,58 @@ const terminalFailStep: ExecutableAgencyStep = {
 } as any;
 
 const defaultSequenceSteps = [implementStep, qaStep, finalizeStep, terminalFinalStep, terminalFailStep];
-const defaultSequenceOptions = { finalStepId: 'final', failStepId: 'fail' };
+const defaultSequenceOptions = { finalStepId: 'final', failStepId: 'fail', initialStepId: 'implement' };
+const finalizeSequenceOptions = { ...defaultSequenceOptions, initialStepId: 'finalize' };
 
 describe('TaskStepTraversalService', () => {
-  it('lets the terminal-capable work step finish without send_task', async () => {
+  it('requires send_task from the terminal-capable work step to reach Finalizado', async () => {
     const { service, calls } = createService({
-      finalize: [{ output: 'tool acknowledged', terminalOutcome: { status: 'completed', summary: 'implementation validated' } }],
+      finalize: [routeTo('final', 'implementation validated', 'concluído')],
     });
     const runtime = createRuntime([]);
 
-    const result = await service.executeStepSequence(runtime, [finalizeStep, terminalFinalStep, terminalFailStep], 'initial input', defaultSequenceOptions);
+    const result = await service.executeStepSequence(runtime, [finalizeStep, terminalFinalStep, terminalFailStep], 'initial input', finalizeSequenceOptions);
 
     expect(result.taskOutcome).toMatchObject({
       label: 'concluído',
       output: 'implementation validated',
-      terminalOutcome: { status: 'completed', summary: 'implementation validated' },
     });
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({ terminalStep: true });
   });
 
-  it('reconciles the running step before a terminal tool commit even if the stream fails afterwards', async () => {
-    const persisted: any[] = [];
-    const { service } = createService({
-      finalize: [
-        {
-          output: 'partial output',
-          terminalOutcome: { status: 'completed', summary: 'accepted terminal result' },
-          throwAfterTerminalCommit: true,
-        },
-      ],
-    });
-    const runtime = createRuntime(persisted);
-    const terminalCommits: any[] = [];
-    runtime.commitTerminalOutcome = async (outcome) => {
-      terminalCommits.push(outcome);
-      return { terminalOutcomeId: 'terminal-1', duplicate: false, outcome };
-    };
-
-    await expect(
-      service.executeStepSequence(runtime, [finalizeStep, terminalFinalStep, terminalFailStep], 'initial input', defaultSequenceOptions),
-    ).rejects.toThrow('stream failed after terminal tool result');
-
-    expect(terminalCommits).toEqual([expect.objectContaining({ status: 'completed', summary: 'accepted terminal result' })]);
-    expect(runtime.stepExecutions).toEqual([
-      expect.objectContaining({ stepId: 'finalize', attempt: 1, status: 'completed', output: 'accepted terminal result' }),
-    ]);
-    expect(persisted.at(-1)?.stepExecutions).toEqual([
-      expect.objectContaining({ stepId: 'finalize', attempt: 1, status: 'completed', output: 'accepted terminal result' }),
-    ]);
-  });
-
   it('treats the last executable step with no configured exits as terminal-capable', async () => {
     const noExitStep = { ...finalizeStep, id: 'no-exit', allowedNextStepIds: [] };
     const { service, calls } = createService({
-      'no-exit': [{ output: 'acknowledged', terminalOutcome: { status: 'completed', summary: 'done without a synthetic route' } }],
+      'no-exit': [routeTo('final', 'done without a synthetic route', 'concluído')],
     });
 
-    const result = await service.executeStepSequence(createRuntime(), [noExitStep, terminalFinalStep, terminalFailStep], 'input', defaultSequenceOptions);
+    const result = await service.executeStepSequence(createRuntime(), [noExitStep, terminalFinalStep, terminalFailStep], 'input', {
+      ...defaultSequenceOptions,
+      initialStepId: 'no-exit',
+    });
 
     expect(result.taskOutcome).toMatchObject({ label: 'concluído', output: 'done without a synthetic route' });
     expect(calls[0]).toMatchObject({ terminalStep: true });
   });
 
-  it('keeps a protocol nudge in the current attempt and closes it idempotently', async () => {
+  it('completes the terminal work step on its first normal response', async () => {
     const events: any[] = [];
     const { service, calls } = createService(
       {
-        finalize: ['work completed without terminal tool', { output: 'tool acknowledged', terminalOutcome: { status: 'completed', summary: 'validated' } }],
+        finalize: [routeTo('final', 'work completed', 'concluído')],
       },
       events,
     );
     const runtime = createRuntime();
 
-    const result = await service.executeStepSequence(runtime, [finalizeStep, terminalFinalStep, terminalFailStep], 'input', defaultSequenceOptions);
+    const result = await service.executeStepSequence(runtime, [finalizeStep, terminalFinalStep, terminalFailStep], 'input', finalizeSequenceOptions);
 
-    expect(result.taskOutcome).toMatchObject({ label: 'concluído', output: 'validated' });
-    expect(calls).toHaveLength(2);
-    expect(calls[1]).toMatchObject({ stepId: 'finalize', forceTerminalFinish: true, terminalStep: true });
+    expect(result.taskOutcome).toMatchObject({ label: 'concluído', output: 'work completed' });
+    expect(calls).toHaveLength(1);
     expect(runtime.attemptsByStep.get('finalize')).toBe(1);
     expect(runtime.stepExecutions.filter((record) => record.stepId === 'finalize')).toHaveLength(1);
-    expect(runtime.stepExecutions[0]).toMatchObject({ attempt: 1, status: 'completed', output: 'validated' });
+    expect(runtime.stepExecutions[0]).toMatchObject({ attempt: 1, status: 'completed', output: 'work completed' });
     expect(events.filter((event) => event.kind === 'step.started' && event.stepId === 'finalize')).toHaveLength(1);
     expect(events.filter((event) => event.kind === 'step.completed' && event.stepId === 'finalize')).toHaveLength(1);
   });
@@ -248,7 +225,7 @@ describe('TaskStepTraversalService', () => {
     });
     const runtime = createRuntime();
 
-    const result = await service.executeStepSequence(runtime, [loopStep, terminalFinalStep], 'input', { finalStepId: 'final' });
+    const result = await service.executeStepSequence(runtime, [loopStep, terminalFinalStep], 'input', { finalStepId: 'final', initialStepId: 'loop' });
 
     expect(result.output).toBe('[concluído] done');
     expect(calls).toHaveLength(4);
@@ -261,47 +238,36 @@ describe('TaskStepTraversalService', () => {
     expect(calls[2].stepVisitId).not.toBe(calls[0].stepVisitId);
   });
 
-  it('keeps the attempt open until a nudge without a protocol tool fails it once', async () => {
+  it('nudges a terminal work step that omits send_task and then accepts a valid terminal route', async () => {
     const events: any[] = [];
-    const { service } = createService({ finalize: ['initial output', 'still no terminal tool'] }, events);
-    const runtime = createRuntime();
-
-    const result = await service.executeStepSequence(runtime, [finalizeStep, terminalFinalStep, terminalFailStep], 'input', defaultSequenceOptions);
-
-    expect(result.taskOutcome?.label).toBe('falha');
-    expect(runtime.stepExecutions.find((record) => record.stepId === 'finalize')).toMatchObject({ attempt: 1, status: 'failed' });
-    expect(runtime.completedStepIds.has('finalize')).toBe(false);
-    expect(events.filter((event) => event.kind === 'step.completed' && event.stepId === 'finalize')).toHaveLength(0);
-    expect(events.filter((event) => event.kind === 'step.failed' && event.stepId === 'finalize')).toHaveLength(1);
-  });
-
-  it('records a failed terminal outcome from the nudge without a prior completion', async () => {
-    const events: any[] = [];
-    const { service } = createService(
-      { finalize: ['initial output', { output: 'failure acknowledged', terminalOutcome: { status: 'failed', summary: 'validation failed' } }] },
+    const { service, calls } = createService(
+      {
+        finalize: ['initial output', routeTo('final', 'initial output', 'concluído')],
+      },
       events,
     );
     const runtime = createRuntime();
 
-    const result = await service.executeStepSequence(runtime, [finalizeStep, terminalFinalStep, terminalFailStep], 'input', defaultSequenceOptions);
+    const result = await service.executeStepSequence(runtime, [finalizeStep, terminalFinalStep, terminalFailStep], 'input', finalizeSequenceOptions);
 
-    expect(result.taskOutcome?.terminalOutcome).toMatchObject({ status: 'failed', summary: 'validation failed' });
-    expect(runtime.stepExecutions[0]).toMatchObject({ attempt: 1, status: 'failed', output: 'validation failed' });
-    expect(runtime.completedStepIds.has('finalize')).toBe(false);
-    expect(events.filter((event) => event.kind === 'step.completed')).toHaveLength(0);
-    expect(events.filter((event) => event.kind === 'step.failed' && event.stepId === 'finalize')).toHaveLength(1);
+    expect(result.taskOutcome?.label).toBe('concluído');
+    expect(calls).toHaveLength(2);
+    expect(calls[1].forceSendTaskHandoff).toBe(true);
+    expect(runtime.stepExecutions.find((record) => record.stepId === 'finalize')).toMatchObject({ attempt: 1, status: 'completed' });
+    expect(runtime.completedStepIds.has('finalize')).toBe(true);
+    expect(events.filter((event) => event.kind === 'step.completed' && event.stepId === 'finalize')).toHaveLength(1);
+    expect(events.filter((event) => event.kind === 'step.failed' && event.stepId === 'finalize')).toHaveLength(0);
   });
 
-  it('blocks final and fail send_task targets for collaboration protocol v2', async () => {
+  it('lets a terminal work step route to Finalizado with send_task and label', async () => {
     const { service } = createService({
-      finalize: [routeTo('final', 'legacy terminal route', 'concluído')],
+      finalize: [routeTo('final', 'ignored model route', 'concluído')],
     });
     const runtime = createRuntime();
-    runtime.task.collaborationProtocolVersion = 2;
+    runtime.task.collaborationProtocolVersion = 3;
 
-    await expect(service.executeStepSequence(runtime, [finalizeStep, terminalFinalStep, terminalFailStep], 'input', defaultSequenceOptions)).rejects.toThrow(
-      'SEND_TASK_TERMINAL_TARGET',
-    );
+    const result = await service.executeStepSequence(runtime, [finalizeStep, terminalFinalStep, terminalFailStep], 'input', finalizeSequenceOptions);
+    expect(result.taskOutcome).toMatchObject({ label: 'concluído', output: 'ignored model route' });
   });
 
   it('marks a passing quality gate as approved and continues', async () => {
@@ -484,9 +450,196 @@ describe('TaskStepTraversalService', () => {
 
     const result = await service.executeStepSequence(runtime, [implementStep, routeStep, finalStep], 'initial input', {
       finalStepId: 'final',
+      initialStepId: 'implement',
     });
 
     expect(result.taskOutcome).toEqual({ label: 'concluído', output: 'Task approved' });
     expect(result.output).toBe('[concluído] Task approved');
+  });
+
+  it('returns a completed sub-agency to its parent-owned continuation instead of finishing the root task', async () => {
+    const innerWork = {
+      id: 'inner-work',
+      agencyId: 'child-agency',
+      name: 'Inner work',
+      agent: { id: 'inner-agent', name: 'Inner agent' },
+      allowedNextStepIds: ['inner-final'],
+    } as ExecutableAgencyStep;
+    const innerFinal = { id: 'inner-final', agencyId: 'child-agency', name: 'Finalizado', stepKind: 'final', allowedNextStepIds: [] } as ExecutableAgencyStep;
+    const delegate = {
+      id: 'delegate',
+      agencyId: 'agency-1',
+      name: 'Delegate',
+      subAgency: { id: 'child-agency', name: 'Child' },
+      allowedNextStepIds: ['close'],
+    } as ExecutableAgencyStep;
+    const close = {
+      id: 'close',
+      agencyId: 'agency-1',
+      name: 'Close',
+      agent: { id: 'closer', name: 'Closer' },
+      allowedNextStepIds: [],
+    } as ExecutableAgencyStep;
+    const { service, calls } = createService(
+      {
+        'inner-work': [{ output: 'child result', subagencyExit: { output: 'child result' } }],
+        close: [routeTo('final', 'root complete', 'concluído')],
+      },
+      [],
+      { 'child-agency': { id: 'child-agency', name: 'Child', entryStepId: 'inner-work', steps: [innerWork, innerFinal] } },
+    );
+    const runtime = createRuntime();
+
+    const result = await service.executeStepSequence(runtime, [delegate, close, terminalFinalStep], 'start', {
+      initialStepId: 'delegate',
+      finalStepId: 'final',
+      failStepId: 'fail',
+    });
+
+    expect(result.taskOutcome?.output).toBe('root complete');
+    expect(calls.map((call) => [call.stepId, call.completionMode])).toEqual([
+      ['inner-work', 'subagency_terminal'],
+      ['close', 'task_terminal'],
+    ]);
+    expect(runtime.stepExecutions.find((record) => record.stepId === 'delegate')?.status).toBe('completed');
+    expect(runtime.stepExecutions.find((record) => record.stepId === 'inner-work')?.invocationPath?.[0]).toMatchObject({ wrapperStepId: 'delegate' });
+  });
+
+  it('returns a sub-agency to its parent when the terminal step routes via send_task to Finalizado', async () => {
+    const innerWork = {
+      id: 'inner-work',
+      agencyId: 'child-agency',
+      name: 'Inner work',
+      agent: { id: 'inner-agent', name: 'Inner agent' },
+      allowedNextStepIds: ['inner-final', 'inner-fail'],
+    } as ExecutableAgencyStep;
+    const innerFinal = { id: 'inner-final', agencyId: 'child-agency', name: 'Finalizado', stepKind: 'final', allowedNextStepIds: [] } as ExecutableAgencyStep;
+    const innerFail = { id: 'inner-fail', agencyId: 'child-agency', name: 'Falha', stepKind: 'fail', allowedNextStepIds: [] } as ExecutableAgencyStep;
+    const delegate = {
+      id: 'delegate',
+      agencyId: 'agency-1',
+      name: 'Delegate',
+      subAgency: { id: 'child-agency', name: 'Child' },
+      allowedNextStepIds: ['close'],
+    } as ExecutableAgencyStep;
+    const close = {
+      id: 'close',
+      agencyId: 'agency-1',
+      name: 'Close',
+      agent: { id: 'closer', name: 'Closer' },
+      allowedNextStepIds: ['final'],
+    } as ExecutableAgencyStep;
+    const { service } = createService(
+      {
+        'inner-work': [routeTo('inner-final', 'child result via send_task', 'concluído')],
+        close: [routeTo('final', 'root complete', 'concluído')],
+      },
+      [],
+      { 'child-agency': { id: 'child-agency', name: 'Child', entryStepId: 'inner-work', steps: [innerWork, innerFinal, innerFail] } },
+    );
+
+    const result = await service.executeStepSequence(createRuntime(), [delegate, close, terminalFinalStep], 'start', {
+      initialStepId: 'delegate',
+      finalStepId: 'final',
+      failStepId: 'fail',
+    });
+
+    expect(result.taskOutcome?.output).toBe('root complete');
+    expect(result.taskOutcome?.label).toBe('concluído');
+  });
+
+  it('returns a sub-agency to its parent when the terminal step emits invalid send_task routes', async () => {
+    const innerWork = {
+      id: 'inner-work',
+      agencyId: 'child-agency',
+      name: 'Inner work',
+      agent: { id: 'inner-agent', name: 'Inner agent' },
+      allowedNextStepIds: ['inner-final', 'inner-fail'],
+    } as ExecutableAgencyStep;
+    const innerFinal = { id: 'inner-final', agencyId: 'child-agency', name: 'Finalizado', stepKind: 'final', allowedNextStepIds: [] } as ExecutableAgencyStep;
+    const innerFail = { id: 'inner-fail', agencyId: 'child-agency', name: 'Falha', stepKind: 'fail', allowedNextStepIds: [] } as ExecutableAgencyStep;
+    const delegate = {
+      id: 'delegate',
+      agencyId: 'agency-1',
+      name: 'Delegate',
+      subAgency: { id: 'child-agency', name: 'Child' },
+      allowedNextStepIds: ['close'],
+    } as ExecutableAgencyStep;
+    const close = {
+      id: 'close',
+      agencyId: 'agency-1',
+      name: 'Close',
+      agent: { id: 'closer', name: 'Closer' },
+      allowedNextStepIds: ['final'],
+    } as ExecutableAgencyStep;
+    const { service } = createService(
+      {
+        'inner-work': [{ output: 'child result without valid route', sendTasks: [{ instruction: 'bad route', targetStepId: 'outside-parent-step' }] }],
+        close: [routeTo('final', 'root complete', 'concluído')],
+      },
+      [],
+      { 'child-agency': { id: 'child-agency', name: 'Child', entryStepId: 'inner-work', steps: [innerWork, innerFinal, innerFail] } },
+    );
+    const runtime = createRuntime();
+
+    const result = await service.executeStepSequence(runtime, [delegate, close, terminalFinalStep], 'start', {
+      initialStepId: 'delegate',
+      finalStepId: 'final',
+      failStepId: 'fail',
+    });
+
+    expect(result.taskOutcome?.output).toBe('root complete');
+    expect(runtime.stepExecutions.find((record) => record.stepId === 'inner-work')?.status).toBe('completed');
+    expect(runtime.stepExecutions.find((record) => record.stepId === 'delegate')?.status).toBe('completed');
+  });
+
+  it('persists the task row before publishing step-start and step-done (closes the concurrent-refetch race)', async () => {
+    const events: any[] = [];
+    const { service } = createService({ finalize: [routeTo('final', 'work completed', 'concluído')] }, events);
+    const runtime = createRuntime();
+    const originalPersist = runtime.persist;
+    runtime.persist = async (input) => {
+      events.push({ kind: '__persist__', stepId: (input as { stepId?: string }).stepId });
+      return originalPersist(input);
+    };
+
+    await service.executeStepSequence(runtime, [finalizeStep, terminalFinalStep, terminalFailStep], 'input', finalizeSequenceOptions);
+
+    expect(events.filter((event) => event.stepId === 'finalize').map((event) => event.kind)).toEqual([
+      '__persist__',
+      'step.started',
+      '__persist__',
+      'step.completed',
+    ]);
+  });
+
+  it('joins parallel branches once in persisted child order and hands off one combined payload', async () => {
+    const parallel: ExecutableAgencyStep = {
+      id: 'parallel',
+      name: 'Reviewers',
+      order: 0,
+      allowedNextStepIds: ['finalize'],
+      parallelChildren: [
+        { id: 'z-child', name: 'First', order: 0, agent: { id: 'agent-first', name: 'First' }, allowedNextStepIds: [] } as any,
+        { id: 'a-child', name: 'Second', order: 1, agent: { id: 'agent-second', name: 'Second' }, allowedNextStepIds: [] } as any,
+      ],
+    } as any;
+    const { service, calls } = createService({
+      'z-child': ['first output'],
+      'a-child': ['second output'],
+      finalize: [routeTo('final', 'joined', 'concluído')],
+    });
+
+    const result = await service.executeStepSequence(createRuntime(), [parallel, finalizeStep, terminalFinalStep, terminalFailStep], 'input', {
+      finalStepId: 'final',
+      failStepId: 'fail',
+      initialStepId: 'parallel',
+    });
+
+    expect(result.taskOutcome?.output).toBe('joined');
+    expect(calls.filter((call) => call.stepId === 'finalize')).toHaveLength(1);
+    expect(calls.find((call) => call.stepId === 'finalize')?.input).toBe(
+      'Resultados paralelos de Reviewers:\n\n[First]\nfirst output\n\n[Second]\nsecond output',
+    );
   });
 });

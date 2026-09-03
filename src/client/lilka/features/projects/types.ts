@@ -8,6 +8,8 @@ export type ProjectHarnessAgent = {
   description?: string | null;
   emoji?: string | null;
   acpProvider?: { id: string; name: string; command: string } | null;
+  executionSequence?: Array<{ type: string; id: string; name: string; command?: string; provider?: { id: string; name: string } | null }>;
+  model?: { inputModalities?: string[] | null; contextWindow?: number | null } | null;
 };
 
 export type ProjectHarnessAgency = {

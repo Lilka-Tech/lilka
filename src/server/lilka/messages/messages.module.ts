@@ -13,6 +13,7 @@ import { OAuthProviderAdapter } from '@/server/lilka/oauth-connections/outbound/
 import { SchedulerModule } from '@/server/lilka/scheduler/scheduler.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
 import { StepsModule } from '@/server/lilka/steps/steps.module';
+import { SystemBehaviorsModule } from '@/server/lilka/system-behaviors/system-behaviors.module';
 import { TaskCommentsModule } from '@/server/lilka/task-comments/task-comments.module';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
@@ -69,6 +70,7 @@ import { ConversationAdapter } from './outbound/adapters/conversation.adapter';
 import { ConversationCompactionRepositoryAdapter } from './outbound/adapters/conversation-compaction.repository.adapter';
 import { ConversationGenerationRunRepositoryAdapter } from './outbound/adapters/conversation-generation-run.repository.adapter';
 import { FileContentAdapter } from './outbound/adapters/file-content.adapter';
+import { GitHubCopilotStreamAdapter } from './outbound/adapters/github-copilot-stream.adapter';
 import { KnowledgeContextAdapter } from './outbound/adapters/knowledge-context.adapter';
 import { MemoryContextAdapter } from './outbound/adapters/memory-context.adapter';
 import { MessagesRepositoryAdapter } from './outbound/adapters/messages.repository.adapter';
@@ -93,6 +95,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     FilesystemModule,
     ConversationsModule,
     StepsModule,
+    SystemBehaviorsModule,
     MemoriesModule,
     KnowledgeLabsModule,
     OAuthConnectionsModule,
@@ -105,6 +108,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     AiPort,
     CustomOpenAiCompatibleProviderFactory,
     { provide: OAUTH_PROVIDER_ADAPTER, useClass: OAuthProviderAdapter },
+    GitHubCopilotStreamAdapter,
     { provide: MessagesRepository, useClass: MessagesRepositoryAdapter },
     { provide: ConversationCompactionRepository, useClass: ConversationCompactionRepositoryAdapter },
     { provide: ConversationGenerationRunRepository, useClass: ConversationGenerationRunRepositoryAdapter },

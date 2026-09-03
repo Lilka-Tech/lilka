@@ -98,6 +98,12 @@ const ContextSnapshotSchema = z.object({
   taskId: z.string().nullable().optional(),
   stepId: z.string().nullable().optional(),
   spanId: z.string().nullable().optional(),
+  modelCallId: z.string().nullable().optional(),
+  requestPreparedEventId: z.string().nullable().optional(),
+  activeCheckpointId: z.string().nullable().optional(),
+  logicalContextDigest: z.string().nullable().optional(),
+  providerRequestDigest: z.string().nullable().optional(),
+  transportCaptureLevel: z.enum(['logical_only', 'normalized_request', 'exact_transport']),
   schemaVersion: z.number(),
   context: z.record(z.string(), z.unknown()),
   bodyDigest: z.string().nullable().optional(),
@@ -128,8 +134,34 @@ const ContextCheckpointSchema = z.object({
   traceId: z.string().nullable().optional(),
   contextSnapshotId: z.string().nullable().optional(),
   traceEventId: z.string().nullable().optional(),
+  modelCallId: z.string().nullable().optional(),
+  resumeModelCallId: z.string().nullable().optional(),
+  startedAt: z.coerce.date().nullable().optional(),
+  completedAt: z.coerce.date().nullable().optional(),
+  failedAt: z.coerce.date().nullable().optional(),
   failure: z.record(z.string(), z.unknown()).nullable().optional(),
   createdAt: z.coerce.date(),
+});
+
+const ResponsePartBatchSchema = z.object({
+  id: z.string(),
+  modelCallId: z.string(),
+  messageId: z.string().nullable().optional(),
+  partIndexStart: z.number(),
+  partIndexEnd: z.number(),
+  partCount: z.number(),
+  bodyState: z.enum(['available', 'purged', 'unavailable']),
+  parts: z
+    .array(
+      z.object({
+        partIndex: z.number(),
+        type: z.string(),
+        occurredAt: z.coerce.date(),
+        payload: z.record(z.string(), z.unknown()),
+        toolCallId: z.string().nullable().optional(),
+      }),
+    )
+    .nullable(),
 });
 
 export const ExecutionTraceDetailResponseSchema = z
@@ -138,6 +170,7 @@ export const ExecutionTraceDetailResponseSchema = z
     events: z.array(TraceEventSchema),
     snapshots: z.array(ContextSnapshotSchema),
     checkpoints: z.array(ContextCheckpointSchema),
+    responsePartBatches: z.array(ResponsePartBatchSchema),
   })
   .nullable();
 

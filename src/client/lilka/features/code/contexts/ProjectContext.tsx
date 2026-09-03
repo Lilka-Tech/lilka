@@ -134,7 +134,17 @@ export function ProjectProvider({
       setProjectRoot,
       projectName,
     }),
-    [configuredProjectRoot, isProjectScoped, projectName, projectRoot, projectRootError, projectRootStatus, projectScopeId, setProjectRoot, workspaceBoundaryRoot],
+    [
+      configuredProjectRoot,
+      isProjectScoped,
+      projectName,
+      projectRoot,
+      projectRootError,
+      projectRootStatus,
+      projectScopeId,
+      setProjectRoot,
+      workspaceBoundaryRoot,
+    ],
   );
 
   return <ProjectContext.Provider value={value}>{children}</ProjectContext.Provider>;

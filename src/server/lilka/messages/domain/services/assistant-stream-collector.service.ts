@@ -10,30 +10,30 @@ export class AssistantStreamCollectorService {
 
   async *forward(
     stream: AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown>,
-    onChunk?: (chunk: MessageStreamChunk) => void,
-    onText?: (text: string) => void,
+    onChunk?: (chunk: MessageStreamChunk) => Promise<void> | void,
+    onText?: (text: string) => Promise<void> | void,
   ): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
     while (true) {
       const next = await stream.next();
       if (next.done) return next.value;
-      onChunk?.(next.value);
+      await onChunk?.(next.value);
       const text = this.accumulateText(next.value);
-      if (text) onText?.(text);
+      if (text) await onText?.(text);
       yield next.value;
     }
   }
 
   async collect(
     stream: AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown>,
-    onChunk?: (chunk: MessageStreamChunk) => void,
-    onText?: (text: string) => void,
+    onChunk?: (chunk: MessageStreamChunk) => Promise<void> | void,
+    onText?: (text: string) => Promise<void> | void,
   ): Promise<AssistantGenerationResult> {
     while (true) {
       const next = await stream.next();
       if (next.done) return next.value;
-      onChunk?.(next.value);
+      await onChunk?.(next.value);
       const text = this.accumulateText(next.value);
-      if (text) onText?.(text);
+      if (text) await onText?.(text);
     }
   }
 }

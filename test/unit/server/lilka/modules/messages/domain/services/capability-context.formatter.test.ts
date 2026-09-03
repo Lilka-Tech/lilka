@@ -19,6 +19,7 @@ describe('formatDirectSkillInstructions', () => {
       },
     ]);
 
+    expect(result).toContain('As seguintes skills foram dadas diretamente a este agente: First, Second.');
     expect(result).toContain('### SKILL.md\n---\nname: first\n---\n\nFollow every step.\n');
     expect(result).toContain('### SKILL.md\n# Second instructions');
     expect(result).not.toContain('MUST NOT BE INJECTED');
@@ -35,5 +36,36 @@ describe('formatDirectSkillInstructions', () => {
     expect(result).toContain('## Empty\n\nEmpty workflow');
     expect(result).not.toContain('supporting content');
     expect(result).not.toContain('### SKILL.md');
+  });
+
+  it('prefers the root SKILL.md deterministically over legacy nested entrypoints', () => {
+    const result = formatDirectSkillInstructions([
+      {
+        name: 'Deterministic',
+        description: 'Stable entrypoint',
+        files: [
+          { path: 'legacy/SKILL.md', content: 'LEGACY CONTENT' },
+          { path: 'SKILL.md', content: 'ROOT CONTENT' },
+        ],
+      },
+    ]);
+
+    expect(result).toContain('ROOT CONTENT');
+    expect(result).not.toContain('LEGACY CONTENT');
+  });
+
+  it('rejects multiple legacy entrypoints when no root SKILL.md exists', () => {
+    expect(() =>
+      formatDirectSkillInstructions([
+        {
+          name: 'Ambiguous',
+          description: 'Ambiguous legacy layout',
+          files: [
+            { path: 'one/SKILL.md', content: 'ONE' },
+            { path: 'two/SKILL.md', content: 'TWO' },
+          ],
+        },
+      ]),
+    ).toThrow('SKILL_ENTRYPOINT_AMBIGUOUS: Ambiguous');
   });
 });

@@ -14,7 +14,9 @@ export class QueryTasksByAgencyUseCase {
   async execute(agencyId: string, limit?: number): Promise<TaskEntity[]> {
     this.logger.debug(`input=${JSON.stringify({ agencyId, limit })}`);
     try {
-      const tasks = await this.taskRepository.findByAgencyId(agencyId, limit);
+      const ownedSample = await this.taskRepository.findByAgencyId(agencyId, 1);
+      const projectId = ownedSample[0]?.projectId ?? null;
+      const tasks = await this.taskRepository.findByAgencyWorkspace(agencyId, projectId, limit);
       this.logger.debug(`completed`);
       return tasks;
     } catch (error) {

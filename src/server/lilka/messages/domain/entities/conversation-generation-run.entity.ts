@@ -1,8 +1,8 @@
 import { CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryColumn, type Relation, UpdateDateColumn } from 'typeorm';
-import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import type { UUID } from '@/server/shared/types/uuid';
+import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import type { ConversationGenerationStatus } from '../types/conversation-generation.types';
 
@@ -27,6 +27,15 @@ export class ConversationGenerationRunEntity {
 
   @ZodColumn({ type: 'text', nullable: true }, z.string().nullable().optional())
   error?: string | null;
+
+  @ZodColumn({ type: 'text', nullable: true }, z.string().nullable().optional())
+  errorCode?: string | null;
+
+  @ZodColumn({ type: 'boolean', default: false }, z.boolean())
+  canResend!: boolean;
+
+  @ZodColumn({ type: 'text', nullable: true }, z.string().nullable().optional())
+  interruptedBackend?: string | null;
 
   @ZodColumn({ type: 'text' }, z.string())
   startedAt!: string;

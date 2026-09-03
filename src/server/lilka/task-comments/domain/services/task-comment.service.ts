@@ -2,7 +2,7 @@ import { isAbsolute, relative, resolve } from 'node:path';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { In, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
 import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
@@ -13,25 +13,24 @@ import {
   type TaskCommentAuthorType,
   type TaskCommentEntity,
   type TaskCommentEvidence,
+  type TaskCommentExecutionScope,
   TaskCommentEntity as TaskCommentRecord,
-  type TaskCommentType,
 } from '../entities/task-comment.entity';
 
 export type AppendTaskCommentInput = {
   taskId: string;
   stepId?: string | null;
   attempt?: number | null;
-  type: TaskCommentType;
   authorType: TaskCommentAuthorType;
   authorId?: string | null;
   authorName?: string | null;
   body: string;
   evidence?: TaskCommentEvidence[] | null;
+  stepVisitId?: string | null;
 };
 
 export type ListTaskCommentsInput = {
   taskId?: string;
-  types?: TaskCommentType[];
   stepId?: string;
   attempt?: number;
   cursor?: string;
@@ -74,6 +73,7 @@ export class TaskCommentService {
         authorId: input.authorId ?? null,
         authorName: input.authorName ?? null,
         evidence: input.evidence?.length ? input.evidence : null,
+        executionScope: scope.executionScope,
       }),
     );
     try {
@@ -87,7 +87,6 @@ export class TaskCommentService {
           taskId: input.taskId,
           stepId: scope.stepId,
           attempt: scope.attempt,
-          commentType: input.type,
           evidence: input.evidence ?? [],
         },
       });
@@ -105,7 +104,6 @@ export class TaskCommentService {
     query.where('comment.taskId = :taskId', { taskId: input.taskId });
     if (input.stepId) query.andWhere('comment.stepId = :stepId', { stepId: input.stepId });
     if (input.attempt !== undefined) query.andWhere('comment.attempt = :attempt', { attempt: input.attempt });
-    if (input.types?.length) query.andWhere({ type: In(input.types) });
     const cursor = input.cursor ? this.decodeCursor(input.cursor) : null;
     if (cursor) {
       query.andWhere('(comment.createdAt < :cursorDate OR (comment.createdAt = :cursorDate AND comment.id < :cursorId))', {
@@ -127,33 +125,52 @@ export class TaskCommentService {
   async collaborationContext(input: { taskId: string; limit?: number }): Promise<TaskCommentEntity[]> {
     const result = await this.list({
       taskId: input.taskId,
-      types: ['handoff', 'decision'],
       limit: Math.min(input.limit ?? 12, 20),
     });
     return result.comments.reverse();
   }
 
-  private async resolveAppendScope(input: AppendTaskCommentInput): Promise<{ task: TaskEntity; stepId: string | null; attempt: number | null }> {
+  private async resolveAppendScope(
+    input: AppendTaskCommentInput,
+  ): Promise<{ task: TaskEntity; stepId: string | null; attempt: number | null; executionScope: TaskCommentExecutionScope | null }> {
     const task = await this.loadTask(input.taskId);
     // Unit/standalone construction can omit relation repositories. Production
     // always injects them through TaskCommentsModule and takes the validated
     // branch below.
-    if (!this.tasks) return { task, stepId: input.stepId ?? null, attempt: input.attempt ?? null };
+    if (!this.tasks) return { task, stepId: input.stepId ?? null, attempt: input.attempt ?? null, executionScope: null };
     const executions = task.stepExecutions ?? [];
     const latest = input.stepId
-      ? [...executions].reverse().find((record) => record.stepId === input.stepId && (input.attempt == null || record.attempt === input.attempt))
+      ? [...executions]
+          .reverse()
+          .find(
+            (record) =>
+              record.stepId === input.stepId &&
+              (input.attempt == null || record.attempt === input.attempt) &&
+              (!input.stepVisitId || record.visitId === input.stepVisitId),
+          )
       : ([...executions].reverse().find((record) => record.status === 'running') ?? executions.at(-1));
     if ((input.stepId || input.attempt != null) && !latest) throw new Error('TASK_COMMENT_EXECUTION_MISMATCH');
     const stepId = latest?.stepId ?? task.stepId ?? null;
     const attempt = latest?.attempt ?? null;
     if (stepId && this.steps && task.agencyId) {
       const step = await this.steps.findOne({ where: { id: stepId as never } });
-      if (!step || step.agencyId !== task.agencyId) throw new Error('TASK_COMMENT_STEP_SCOPE_MISMATCH');
+      if (!step || !latest || (latest.agencyId && latest.agencyId !== step.agencyId)) throw new Error('TASK_COMMENT_STEP_SCOPE_MISMATCH');
     }
     if (input.authorType === 'agent' && input.authorId && latest?.agentId && input.authorId !== latest.agentId) {
       throw new Error('TASK_COMMENT_AGENT_SCOPE_MISMATCH');
     }
-    return { task, stepId, attempt };
+    return {
+      task,
+      stepId,
+      attempt,
+      executionScope: latest
+        ? {
+            agencyId: latest.agencyId ?? null,
+            stepVisitId: latest.visitId ?? null,
+            invocationPath: (latest.invocationPath ?? []).map((scope) => ({ ...scope })),
+          }
+        : null,
+    };
   }
 
   private async loadTask(taskId: string): Promise<TaskEntity> {

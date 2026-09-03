@@ -2,27 +2,10 @@ import type { SaveRemoteSkillInput } from '@/server/lilka/skills/domain/types/sk
 import { isAppearanceCatalogPlaceholder } from '@/server/shared/marketplace/appearance-catalog.constants';
 import type { MarketItem } from './types';
 
-type DownloadedTheme = {
-  marketplaceId: string;
-  name: string;
-  description: string | null;
-  tokens: Record<string, string>;
-  background: Record<string, unknown> | null;
-  ui: Record<string, unknown> | null;
-  editor: Record<string, unknown> | null;
-  preview: Record<string, unknown> | null;
+type DownloadedPackage = {
+  packageJson: Record<string, unknown>;
+  entry?: { digest?: string };
 };
-
-type DownloadedIcon = {
-  marketplaceId: string;
-  name: string;
-  description: string | null;
-  definition: Record<string, unknown>;
-  assets: Record<string, string>;
-  fallback: Record<string, unknown> | null;
-};
-
-type DownloadedPackage = { packageJson: Record<string, unknown> };
 
 export type MarketInstallDispatch = {
   saveAppearanceTheme: (input: {
@@ -49,6 +32,15 @@ export type MarketInstallDispatch = {
   importPackage: (input: Record<string, unknown>) => Promise<unknown>;
   installCatalogSkill: (input: { ref: string }) => Promise<{ success: boolean; skillId: string | null }>;
   downloadPackage: (input: { id: string; version: string }) => Promise<DownloadedPackage>;
+  installGitPlugin?: (input: {
+    id: string;
+    version: string;
+    scope: 'personal' | 'project';
+    projectId?: string | null;
+  }) => Promise<unknown>;
+  saveTool: (input: { projectId: string; artifact: Record<string, unknown>; approve: boolean }) => Promise<unknown>;
+  savePack: (input: { projectId: string; artifact: Record<string, unknown> }) => Promise<unknown>;
+  projectId?: string;
 };
 
 export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketInstallDispatch): Promise<void> {
@@ -56,7 +48,10 @@ export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketIn
 
   if (item.marketplaceCatalogId && item.marketplaceCatalogVersion && item.type === 'theme') {
     if (item.active) return;
-    const { packageJson: theme } = await dispatch.downloadPackage({ id: item.marketplaceCatalogId, version: item.marketplaceCatalogVersion });
+    const { packageJson: theme } = await dispatch.downloadPackage({
+      id: item.marketplaceCatalogId,
+      version: item.marketplaceCatalogVersion,
+    });
     if (isAppearanceCatalogPlaceholder(theme.tokens as Record<string, string>)) {
       throw new Error('Não foi possível baixar o tema. Tente outro item ou busque novamente.');
     }
@@ -76,7 +71,10 @@ export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketIn
 
   if (item.marketplaceCatalogId && item.marketplaceCatalogVersion && item.type === 'iconTheme') {
     if (item.active) return;
-    const { packageJson: icon } = await dispatch.downloadPackage({ id: item.marketplaceCatalogId, version: item.marketplaceCatalogVersion });
+    const { packageJson: icon } = await dispatch.downloadPackage({
+      id: item.marketplaceCatalogId,
+      version: item.marketplaceCatalogVersion,
+    });
     if (isAppearanceCatalogPlaceholder(icon.definition as Record<string, string>)) {
       throw new Error('Não foi possível baixar o pacote de ícones. Tente outro item ou busque novamente.');
     }
@@ -93,7 +91,10 @@ export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketIn
   }
 
   if (item.marketplaceCatalogId && item.marketplaceCatalogVersion && item.type === 'skill' && !item.installed) {
-    const { packageJson } = await dispatch.downloadPackage({ id: item.marketplaceCatalogId, version: item.marketplaceCatalogVersion });
+    const { packageJson } = await dispatch.downloadPackage({
+      id: item.marketplaceCatalogId,
+      version: item.marketplaceCatalogVersion,
+    });
     const files = packageJson.files;
     if (!Array.isArray(files) || files.length === 0) throw new Error('Skill package contains no installable files.');
     await dispatch.saveRemoteSkill({
@@ -105,14 +106,83 @@ export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketIn
   }
 
   if (item.skillCatalogRef && !item.installed) {
-    const installed = await dispatch.installCatalogSkill({ ref: item.skillCatalogRef });
+    const installed = await dispatch.installCatalogSkill({
+      ref: item.skillCatalogRef,
+    });
     if (!installed.success || !installed.skillId) throw new Error('Skill download returned no installable package.');
     return;
   }
 
   if (item.marketplaceCatalogId && item.marketplaceCatalogVersion && (item.type === 'agent' || item.type === 'agency')) {
-    const entry = await dispatch.downloadPackage({ id: item.marketplaceCatalogId, version: item.marketplaceCatalogVersion });
+    const entry = await dispatch.downloadPackage({
+      id: item.marketplaceCatalogId,
+      version: item.marketplaceCatalogVersion,
+    });
     await dispatch.importPackage(entry.packageJson);
+    return;
+  }
+
+  if (item.marketplaceCatalogId && item.marketplaceCatalogVersion && item.type === 'plugin') {
+    if (!dispatch.installGitPlugin) throw new Error('Plugin installation is unavailable.');
+    await dispatch.installGitPlugin({
+      id: item.marketplaceCatalogId,
+      version: item.marketplaceCatalogVersion,
+      scope: dispatch.projectId ? 'project' : 'personal',
+      projectId: dispatch.projectId ?? null,
+    });
+    return;
+  }
+
+  if (item.marketplaceCatalogId && item.marketplaceCatalogVersion && (item.type === 'tool' || item.type === 'toolPack')) {
+    if (!dispatch.projectId) throw new Error('Selecione um projeto para instalar esta tool.');
+    const { packageJson, entry } = await dispatch.downloadPackage({
+      id: item.marketplaceCatalogId,
+      version: item.marketplaceCatalogVersion,
+    });
+    const definition = packageJson.artifact && typeof packageJson.artifact === 'object' ? (packageJson.artifact as Record<string, unknown>) : packageJson;
+    const marketplaceSource = {
+      type: 'marketplace',
+      catalog: 'public',
+      listingId: item.marketplaceCatalogId,
+      digest: String((entry as { digest?: string }).digest ?? packageJson.digest).replace(/^sha256:/, ''),
+    };
+    const artifact = {
+      ...Object.fromEntries(
+        [
+          'schemaVersion',
+          'type',
+          'ref',
+          'name',
+          'runtimeName',
+          'description',
+          'version',
+          'inputSchema',
+          'outputSchema',
+          'executor',
+          'permissions',
+          'compatibility',
+          'publisher',
+          'tools',
+        ].flatMap((key) => (key in definition ? [[key, definition[key]]] : [])),
+      ),
+      ref: String(definition.ref ?? packageJson.id),
+      source: item.type === 'tool' ? marketplaceSource : undefined,
+      ...(item.type === 'toolPack' && Array.isArray(definition.tools)
+        ? {
+            tools: definition.tools.map((tool) => ({
+              ...(tool as object),
+              source: marketplaceSource,
+            })),
+          }
+        : {}),
+    };
+    if (item.type === 'tool')
+      await dispatch.saveTool({
+        projectId: dispatch.projectId,
+        artifact,
+        approve: false,
+      });
+    else await dispatch.savePack({ projectId: dispatch.projectId, artifact });
     return;
   }
 

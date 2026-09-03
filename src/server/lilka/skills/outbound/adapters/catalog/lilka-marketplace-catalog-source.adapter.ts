@@ -5,25 +5,38 @@ import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { z } from 'zod';
+import { MarketplaceCatalogEntrySchema, resolveMarketplaceCatalogEntry } from '@/server/lilka/marketplace-catalog/domain/marketplace-catalog.schema';
 import type { SkillCatalogSearchOptions, SkillCatalogSourceContract } from '../../../domain/contracts/skill-catalog-source.contract';
 import { RemoteSkillImportService } from '../../../domain/services/remote-skill-import.service';
 import { SkillCatalogRefService } from '../../../domain/services/skill-catalog-ref.service';
 import type { SkillCatalogResult } from '../../../domain/types/skill-catalog.types';
 import { LilkaMarketplaceMetadataVerifier } from './lilka-marketplace-metadata.verifier';
 
-const EntrySchema = z.object({
+const EntryV1Schema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   description: z.string().default(''),
-  repository: z.string().regex(/^Lilka-Tech\/lilka-marketplace$/),
-  path: z.string().regex(/^packages\/free\/[A-Za-z0-9._/-]+$/),
-  commit: z.string().regex(/^[a-f0-9]{40}$/),
+  repository: z.string().min(1),
+  path: z.string().min(1),
+  commit: z.string().min(1),
   digest: z.string().regex(/^sha256:[a-f0-9]{64}$/),
   version: z.string().min(1),
   downloads: z.number().int().nonnegative().optional(),
 });
-const IndexSchema = z.object({ schemaVersion: z.literal(1), generatedAt: z.string().datetime(), commit: z.string().regex(/^[a-f0-9]{40}$/), entries: z.array(EntrySchema) });
-type Entry = z.infer<typeof EntrySchema>;
+const IndexV1Schema = z.object({
+  schemaVersion: z.literal(1),
+  generatedAt: z.string().datetime(),
+  commit: z.string().regex(/^[a-f0-9]{40}$/),
+  entries: z.array(EntryV1Schema),
+});
+const IndexV2Schema = z.object({
+  schemaVersion: z.literal(2),
+  generatedAt: z.string().datetime(),
+  commit: z.string().regex(/^[a-f0-9]{40}$/),
+  entries: z.array(MarketplaceCatalogEntrySchema),
+});
+const IndexSchema = z.union([IndexV1Schema, IndexV2Schema]);
+type EntryV1 = z.infer<typeof EntryV1Schema>;
 
 @Injectable()
 export class LilkaMarketplaceCatalogSourceAdapter implements SkillCatalogSourceContract {
@@ -70,7 +83,25 @@ export class LilkaMarketplaceCatalogSourceAdapter implements SkillCatalogSourceC
     return { skillId: result.skillId };
   }
 
-  private async loadIndex(): Promise<Entry[]> {
+  private normalizeEntry(entry: z.infer<typeof MarketplaceCatalogEntrySchema>): EntryV1 & { downloads?: number } {
+    if ('source' in entry) {
+      const resolved = resolveMarketplaceCatalogEntry(entry);
+      return {
+        id: resolved.id,
+        name: resolved.name,
+        description: resolved.description,
+        repository: resolved.repository,
+        path: resolved.path || '.',
+        commit: /^[a-f0-9]{40}$/i.test(resolved.commit) ? resolved.commit.toLowerCase() : resolved.commit,
+        digest: resolved.digest,
+        version: resolved.version,
+        downloads: resolved.downloads,
+      };
+    }
+    return entry;
+  }
+
+  private async loadIndex(): Promise<Array<EntryV1 & { downloads?: number }>> {
     await fs.promises.mkdir(path.dirname(this.cachePath), { recursive: true });
     const cached = await this.readCache();
     try {
@@ -81,12 +112,18 @@ export class LilkaMarketplaceCatalogSourceAdapter implements SkillCatalogSourceC
       if (body.length > 2 * 1024 * 1024) throw new Error('catalog exceeds 2 MiB');
       const index = IndexSchema.parse(JSON.parse(body));
       const metadataVersion = await this.metadata.verifyCatalog(this.indexUrl, body, cached?.metadataVersion ?? 0);
-      const envelope = { etag: response.headers.get('etag') ?? undefined, sha256: createHash('sha256').update(body).digest('hex'), commit: index.commit, metadataVersion, entries: index.entries };
+      const envelope = {
+        etag: response.headers.get('etag') ?? undefined,
+        sha256: createHash('sha256').update(body).digest('hex'),
+        commit: index.commit,
+        metadataVersion,
+        entries: index.entries.map((entry) => this.normalizeEntry(entry)),
+      };
       if (cached && cached.commit === index.commit && cached.sha256 !== envelope.sha256) throw new Error('catalog content changed without a new commit');
       const temporary = `${this.cachePath}.${process.pid}.tmp`;
       await fs.promises.writeFile(temporary, JSON.stringify(envelope), { mode: 0o600 });
       await fs.promises.rename(temporary, this.cachePath);
-      return index.entries;
+      return envelope.entries;
     } catch (error) {
       if (cached) {
         this.logger.warn(`Marketplace index refresh failed; using last valid index: ${error instanceof Error ? error.message : String(error)}`);
@@ -97,10 +134,24 @@ export class LilkaMarketplaceCatalogSourceAdapter implements SkillCatalogSourceC
     }
   }
 
-  private async readCache(): Promise<{ etag?: string; sha256: string; commit: string; metadataVersion: number; entries: Entry[] } | null> {
+  private async readCache(): Promise<{
+    etag?: string;
+    sha256: string;
+    commit: string;
+    metadataVersion: number;
+    entries: Array<EntryV1 & { downloads?: number }>;
+  } | null> {
     try {
       const value = JSON.parse(await fs.promises.readFile(this.cachePath, 'utf8'));
-      return z.object({ etag: z.string().optional(), sha256: z.string().length(64), commit: z.string().length(40), metadataVersion: z.number().int().nonnegative().default(0), entries: z.array(EntrySchema) }).parse(value);
+      return z
+        .object({
+          etag: z.string().optional(),
+          sha256: z.string().length(64),
+          commit: z.string().length(40),
+          metadataVersion: z.number().int().nonnegative().default(0),
+          entries: z.array(EntryV1Schema),
+        })
+        .parse(value);
     } catch {
       return null;
     }

@@ -1,11 +1,10 @@
-import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { Repository } from 'typeorm';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import type { Repository } from 'typeorm';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
 import { AgencyVersionRepository } from '@/server/lilka/agency-versions/domain/repositories/agency-version.repository';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
-import { BrowseSessionEntity } from '@/server/lilka/browse-sessions/domain/entities/browse-session.entity';
 import { CommandRepository } from '@/server/lilka/commands/domain/repositories/command.repository';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
@@ -13,18 +12,21 @@ import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/en
 import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repository';
 import { MemoryRepository } from '@/server/lilka/memories/domain/repositories/memory.repository';
 import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
-import { ProvidersRepository } from '@/server/lilka/providers/domain/repositories/providers.repository';
 import { NativePluginService } from '@/server/lilka/plugins/domain/services/native-plugin.service';
+import { ProvidersRepository } from '@/server/lilka/providers/domain/repositories/providers.repository';
 import { RecordingEntity } from '@/server/lilka/recordings/domain/entities/recording.entity';
 import { SkillRepository } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
+import { CustomToolPackEntity } from '@/server/lilka/tools/domain/entities/custom-tool-support.entities';
+import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { buildHarnessRef } from '@/server/shared/helpers/harness-ref.helper';
 import { redactProjectSnapshotText } from '@/server/shared/helpers/project-snapshot-security.helper';
+import type { ToolArtifactV1 } from '@/server/shared/schemas/custom-tool.schema';
 import { PROJECT_SNAPSHOT_VERSION, type ProjectSnapshot, ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectRepository } from '../repositories/project.repository';
@@ -37,34 +39,37 @@ const isSafeText = (value: string) => !SECRET_PATTERN.test(value);
 function unique<T>(items: T[]): T[] {
   return [...new Set(items)];
 }
-type PortableTaskEntity = TaskEntity & { status: TaskStatus.COMPLETED | TaskStatus.FAILED | TaskStatus.CANCELLED };
+type PortableTaskEntity = TaskEntity & {
+  status: TaskStatus.COMPLETED | TaskStatus.FAILED | TaskStatus.CANCELLED;
+};
 
 /** Builds the portable, allowlisted V5 project package. Credential values are intentionally absent. */
 @Injectable()
 export class BuildProjectSnapshotUseCase {
   constructor(
     @InjectPinoLogger(BuildProjectSnapshotUseCase.name) private readonly logger: PinoLogger,
-    private readonly projectRepository: ProjectRepository,
-    private readonly agentRepository: AgentRepository,
-    private readonly agencyRepository: AgencyRepository,
-    private readonly memoryRepository: MemoryRepository,
-    private readonly conversationRepository: ConversationRepository,
-    private readonly commandRepository: CommandRepository,
-    private readonly mcpRepository: McpRepository,
-    private readonly skillRepository: SkillRepository,
-    private readonly harnessRefs: HarnessRefResolverService,
+    @Inject(ProjectRepository) private readonly projectRepository: ProjectRepository,
+    @Inject(AgentRepository) private readonly agentRepository: AgentRepository,
+    @Inject(AgencyRepository) private readonly agencyRepository: AgencyRepository,
+    @Inject(MemoryRepository) private readonly memoryRepository: MemoryRepository,
+    @Inject(ConversationRepository) private readonly conversationRepository: ConversationRepository,
+    @Inject(CommandRepository) private readonly commandRepository: CommandRepository,
+    @Inject(McpRepository) private readonly mcpRepository: McpRepository,
+    @Inject(SkillRepository) private readonly skillRepository: SkillRepository,
+    @Inject(HarnessRefResolverService) private readonly harnessRefs: HarnessRefResolverService,
     @InjectRepository(TaskEntity) private readonly tasks: Repository<TaskEntity>,
     @InjectRepository(TaskCommentEntity) private readonly comments: Repository<TaskCommentEntity>,
     @InjectRepository(ExecutionTraceEntity) private readonly traces: Repository<ExecutionTraceEntity>,
-    @InjectRepository(BrowseSessionEntity) private readonly browserSessions: Repository<BrowseSessionEntity>,
     @InjectRepository(RecordingEntity) private readonly recordings: Repository<RecordingEntity>,
     @InjectRepository(TriggerEntity) private readonly triggers: Repository<TriggerEntity>,
     @InjectRepository(ImprovementProposalEntity) private readonly improvements: Repository<ImprovementProposalEntity>,
-    @Optional() private readonly agencyVersionRepository?: AgencyVersionRepository,
-    @Optional() private readonly syncProjectGitOriginsUseCase?: SyncProjectGitOriginsUseCase,
-    @Optional() private readonly modelsRepository?: ModelsRepository,
-    @Optional() private readonly providersRepository?: ProvidersRepository,
-    @Optional() private readonly plugins?: NativePluginService,
+    @Optional() @Inject(AgencyVersionRepository) private readonly agencyVersionRepository?: AgencyVersionRepository,
+    @Optional() @Inject(SyncProjectGitOriginsUseCase) private readonly syncProjectGitOriginsUseCase?: SyncProjectGitOriginsUseCase,
+    @Optional() @Inject(ModelsRepository) private readonly modelsRepository?: ModelsRepository,
+    @Optional() @Inject(ProvidersRepository) private readonly providersRepository?: ProvidersRepository,
+    @Optional() @Inject(NativePluginService) private readonly plugins?: NativePluginService,
+    @Optional() @InjectRepository(ToolEntity) private readonly customTools?: Repository<ToolEntity>,
+    @Optional() @InjectRepository(CustomToolPackEntity) private readonly customToolPacks?: Repository<CustomToolPackEntity>,
   ) {}
 
   async execute(projectId: string): Promise<ProjectSnapshot> {
@@ -86,6 +91,9 @@ export class BuildProjectSnapshotUseCase {
     const agencies = await this.agencyRepository.findAgenciesByIds(
       (project.linkedAgencyIds ?? (project.linkedAgencyId ? [project.linkedAgencyId] : [])) as UUID[],
     );
+    const projectTools = this.customTools ? await this.customTools.find({ where: { projectId, kind: 'custom' } }) : [];
+    const projectToolPacks = this.customToolPacks ? await this.customToolPacks.find({ where: { projectId } }) : [];
+    const toolRefs = new Map(projectTools.flatMap((tool) => (tool.ref ? [[tool.id, tool.ref] as const] : [])));
     const permittedMcpIds = unique(
       agents.flatMap((agent) => (agent.toolCallPermissions ?? []).flatMap((permission) => (permission.mcpId ? [permission.mcpId] : []))),
     );
@@ -123,8 +131,10 @@ export class BuildProjectSnapshotUseCase {
           frequencyPenalty: agent.frequencyPenalty ?? null,
           reasoningEffort: agent.reasoningEffort ?? null,
           executionSequence: agent.executionSequence?.length ? agent.executionSequence : undefined,
-          // Internal tools are process-local capabilities. They are deliberately not advertised as portable permissions.
-          toolPermissionRefs: [],
+          // Built-ins remain process-local; project-owned custom tools are portable by stable ref.
+          toolPermissionRefs: (agent.toolCallPermissions ?? []).flatMap((permission) =>
+            permission.toolId && toolRefs.has(permission.toolId) ? [toolRefs.get(permission.toolId) as string] : [],
+          ),
           mcpRefs: (agent.toolCallPermissions ?? []).flatMap((permission) =>
             permission.mcpId && mcpsById.has(permission.mcpId) ? [buildHarnessRef('mcp', permission.mcpId)] : [],
           ),
@@ -143,6 +153,7 @@ export class BuildProjectSnapshotUseCase {
       })),
     );
     const agencyRefs = new Map<string, string>();
+    const stepRefsById = new Map<string, string>();
     const serializedAgencies = await Promise.all(
       agencies.map(async (agency) => {
         const ref = await this.harnessRefs.getOrCreateHarnessRef(projectId, 'agency', agency.id);
@@ -150,12 +161,14 @@ export class BuildProjectSnapshotUseCase {
         const detailed = await this.agencyRepository.findById(agency.id);
         const versions = (await this.agencyVersionRepository?.findVersionsByAgency(agency.id)) ?? [];
         const stepRefs = new Map((detailed.steps ?? []).map((s) => [s.id, buildHarnessRef('tool', s.id)]));
+        for (const [stepId, stepRef] of stepRefs) stepRefsById.set(stepId, stepRef);
         return {
           ref,
           name: detailed.name,
           description: detailed.description,
           emoji: detailed.emoji ?? null,
           outputFormat: detailed.outputFormat,
+          entryStepRef: detailed.entryStepId ? (stepRefs.get(detailed.entryStepId) ?? null) : null,
           versions: versions.map((version) => ({
             version: version.version,
             snapshotJson: sanitizeObject(version.snapshotJson as Record<string, unknown>) ?? {},
@@ -165,7 +178,6 @@ export class BuildProjectSnapshotUseCase {
             ref: stepRefs.get(s.id) ?? buildHarnessRef('tool', s.id),
             name: s.name,
             description: s.description ?? null,
-            order: s.order,
             stepKind: s.stepKind,
             agentRef: s.agentId ? (agentRefs.get(s.agentId) ?? null) : null,
             subAgencyRef: s.subAgencyId ? (agencyRefs.get(s.subAgencyId) ?? null) : null,
@@ -179,7 +191,11 @@ export class BuildProjectSnapshotUseCase {
     const mcps = [...mcpsById.values()].map((m) => ({
       ref: buildHarnessRef('mcp', m.id),
       name: m.name,
-      tools: (m.tools ?? []).map((t) => ({ name: t.name, description: t.description, parametersSchema: t.parametersSchema })),
+      tools: (m.tools ?? []).map((t) => ({
+        name: t.name,
+        description: t.description,
+        parametersSchema: t.parametersSchema,
+      })),
     }));
     const skills = [...skillsById.values()].map((s) => ({
       ref: buildHarnessRef('skill', s.id),
@@ -187,10 +203,19 @@ export class BuildProjectSnapshotUseCase {
       description: s.description,
       files: (s.files ?? []).filter((f) => isSafeText(f.content)).map((f) => ({ path: f.path, content: f.content })),
     }));
-    const memories = await this.memoryRepository.queryMemories({ scopeType: MemoryScopeType.PROJECT, scopeId: projectId });
-    const scopeSetting = await this.memoryRepository.findScopeSetting({ scopeType: MemoryScopeType.PROJECT, scopeId: projectId });
+    const memories = await this.memoryRepository.queryMemories({
+      scopeType: MemoryScopeType.PROJECT,
+      scopeId: projectId,
+    });
+    const scopeSetting = await this.memoryRepository.findScopeSetting({
+      scopeType: MemoryScopeType.PROJECT,
+      scopeId: projectId,
+    });
     const memoryProfile = this.memoryRepository.findProfile
-      ? await this.memoryRepository.findProfile({ scopeType: MemoryScopeType.PROJECT, scopeId: projectId })
+      ? await this.memoryRepository.findProfile({
+          scopeType: MemoryScopeType.PROJECT,
+          scopeId: projectId,
+        })
       : null;
     const conversations = await this.conversationRepository.findAllByProjectId(projectId as UUID);
     const conversationItems = await Promise.all(
@@ -244,7 +269,12 @@ export class BuildProjectSnapshotUseCase {
           ref: providerRefs.get(provider.id) ?? buildHarnessRef('provider', provider.id),
           name: provider.name,
           baseUrl: provider.baseUrl,
-          authFields: (provider.authFields ?? []).map(({ target, name, prefix }) => ({ target, name, prefix: prefix ?? null })),
+          billingMode: provider.billingMode,
+          authFields: (provider.authFields ?? []).map(({ target, name, prefix }) => ({
+            target,
+            name,
+            prefix: prefix ?? null,
+          })),
         })),
         models: models.map((model) => ({
           ref: modelRefs.get(model.id) ?? buildHarnessRef('model', model.id),
@@ -258,12 +288,91 @@ export class BuildProjectSnapshotUseCase {
           remoteId: model.openRouterId ?? null,
           pricePerMTokensIn: model.pricePerMTokensIn ?? null,
           pricePerMTokensOut: model.pricePerMTokensOut ?? null,
+          pricePerMTokensCachedIn: model.pricePerMTokensCachedIn ?? null,
         })),
         agents: serializedAgents,
         agencies: serializedAgencies,
         commands: serializedCommands,
         mcps,
         skills,
+        tools: projectTools.flatMap((tool): ProjectSnapshot['harness']['tools'] => {
+          if (!tool.ref || !tool.runtimeName || !tool.version || !tool.digest || !tool.permissionManifest || !tool.compatibility) return [];
+          const origin = tool.origin as {
+            type?: string;
+            catalog?: 'public' | 'paid';
+            listingId?: string;
+            digest?: string;
+          } | null;
+          if (origin?.type === 'marketplace' && origin.listingId && origin.catalog) {
+            return [
+              {
+                delivery: 'marketplace' as const,
+                ref: tool.ref,
+                name: tool.displayName ?? tool.name,
+                runtimeName: tool.runtimeName,
+                description: tool.description,
+                version: tool.version,
+                digest: tool.digest,
+                catalog: origin.catalog,
+                listingId: origin.listingId,
+                permissions: tool.permissionManifest,
+                compatibility: tool.compatibility as ProjectSnapshot['harness']['tools'][number] extends {
+                  compatibility: infer T;
+                }
+                  ? T
+                  : never,
+                packRef: tool.packRef ?? null,
+              },
+            ];
+          }
+          if (!tool.executor) return [];
+          return [
+            {
+              delivery: 'embedded' as const,
+              artifact: {
+                schemaVersion: 1 as const,
+                type: 'tool' as const,
+                ref: tool.ref,
+                name: tool.displayName ?? tool.name,
+                runtimeName: tool.runtimeName,
+                description: tool.description,
+                version: tool.version,
+                inputSchema: tool.parametersSchema,
+                outputSchema: tool.outputSchema,
+                executor: tool.executor,
+                permissions: tool.permissionManifest,
+                compatibility: tool.compatibility as ToolArtifactV1['compatibility'],
+                publisher: null,
+                source: { type: 'local' as const },
+              },
+            },
+          ];
+        }),
+        toolPacks: projectToolPacks
+          .map((pack): ProjectSnapshot['harness']['toolPacks'][number] | null => {
+            const origin = pack.origin as {
+              type?: string;
+              catalog?: 'public' | 'paid';
+              listingId?: string;
+            } | null;
+            return origin?.type === 'marketplace' && origin.catalog && origin.listingId && pack.artifact
+              ? {
+                  delivery: 'marketplace' as const,
+                  ref: pack.ref,
+                  name: pack.name,
+                  description: pack.description,
+                  version: pack.version,
+                  digest: pack.digest,
+                  catalog: origin.catalog,
+                  listingId: origin.listingId,
+                  permissions: pack.artifact.permissions,
+                  compatibility: pack.artifact.compatibility,
+                }
+              : pack.artifact
+                ? { delivery: 'embedded' as const, artifact: pack.artifact }
+                : null;
+          })
+          .filter((item): item is NonNullable<typeof item> => item !== null),
       },
       memories: {
         profile: memoryProfile
@@ -287,7 +396,11 @@ export class BuildProjectSnapshotUseCase {
           })),
         ),
         scopeSetting: scopeSetting
-          ? { enabled: scopeSetting.enabled, maxContextEntries: scopeSetting.maxContextEntries, config: sanitizeObject(scopeSetting.config) }
+          ? {
+              enabled: scopeSetting.enabled,
+              maxContextEntries: scopeSetting.maxContextEntries,
+              config: sanitizeObject(scopeSetting.config),
+            }
           : null,
       },
       conversations: { items: conversationItems },
@@ -306,11 +419,30 @@ export class BuildProjectSnapshotUseCase {
         comments: comments.map((c) => ({
           ref: buildHarnessRef('tool', c.id),
           taskRef: taskRefs.get(c.taskId) ?? buildHarnessRef('tool', c.taskId),
-          type: c.type,
+          stepRef: c.stepId ? (stepRefsById.get(c.stepId) ?? null) : null,
+          attempt: c.attempt ?? null,
           authorType: c.authorType,
           authorName: c.authorName ?? null,
           body: c.body,
-          evidence: (c.evidence ?? []).map((e) => ({ kind: e.kind, ref: e.ref, label: e.label })),
+          evidence: (c.evidence ?? []).map((e) => ({
+            kind: e.kind,
+            ref: e.ref,
+            label: e.label,
+          })),
+          executionScope: c.executionScope
+            ? {
+                agencyRef: c.executionScope.agencyId ? (agencyRefs.get(c.executionScope.agencyId) ?? null) : null,
+                stepVisitId: c.executionScope.stepVisitId,
+                invocationPath: c.executionScope.invocationPath.map((scope) => ({
+                  agencyRef: agencyRefs.get(scope.agencyId) ?? buildHarnessRef('agency', scope.agencyId),
+                  agencyName: scope.agencyName,
+                  wrapperStepRef: stepRefsById.get(scope.wrapperStepId) ?? buildHarnessRef('tool', scope.wrapperStepId),
+                  wrapperStepName: scope.wrapperStepName,
+                  wrapperVisitId: scope.wrapperVisitId,
+                  wrapperAttempt: scope.wrapperAttempt,
+                })),
+              }
+            : null,
           createdAt: c.createdAt.toISOString(),
         })),
         traces: traces.map((t) => ({
@@ -322,13 +454,6 @@ export class BuildProjectSnapshotUseCase {
           completedAt: t.completedAt?.toISOString() ?? null,
         })),
       },
-      browserSessions: (await this.browserSessions.find({ where: { projectId } })).map((s) => ({
-        ref: buildHarnessRef('tool', s.id),
-        name: s.name,
-        headless: s.headless,
-        defaultForProject: s.defaultForScope,
-        updatedAt: s.updatedAt.toISOString(),
-      })),
       recordings: (await this.recordings.find({ where: { projectId } })).map((r) => ({
         ref: buildHarnessRef('tool', r.id),
         name: r.name,
@@ -372,9 +497,14 @@ export class BuildProjectSnapshotUseCase {
           createdAt: i.createdAt.toISOString(),
           updatedAt: i.updatedAt.toISOString(),
         })),
-      workspaces: { bundles: [], lineages: [], revisionSets: [], promotions: [] },
+      workspaces: {
+        bundles: [],
+        lineages: [],
+        revisionSets: [],
+        promotions: [],
+      },
     };
-    this.logger.info(`Built safe V5 project snapshot for ${projectId}`);
+    this.logger.info(`Built safe V${PROJECT_SNAPSHOT_VERSION} project snapshot for ${projectId}`);
     return ProjectSnapshotSchema.parse(snapshot);
   }
 }

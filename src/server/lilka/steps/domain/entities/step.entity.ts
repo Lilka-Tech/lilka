@@ -1,10 +1,10 @@
-import type { UUID } from '@/server/shared/types/uuid';
 import { Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation } from 'typeorm';
-import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { STEP_KINDS } from '@/server/shared/constants/step-kind.constants';
+import type { UUID } from '@/server/shared/types/uuid';
+import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableNumberSchema, NullableStringSchema, NullableUuidSchema } from '@/server/shared/zod/zod.schema';
 
@@ -57,9 +57,6 @@ export class StepEntity {
   @ZodColumn({ type: 'text', nullable: true }, NullableStringSchema)
   description?: string | null;
 
-  @ZodColumn({ default: 0 }, z.number().int().min(0).default(0))
-  order!: number;
-
   @ZodColumn({ type: 'uuid', nullable: true }, NullableUuidSchema)
   parentId?: UUID | null;
 
@@ -80,10 +77,18 @@ export class StepEntity {
 
   @ZodColumn({ type: 'simple-json', nullable: true }, z.any().nullable().optional())
   executionContext?: {
-    systemPrompt: string;
-    messages: Array<{ role: string; content: string | unknown[] }>;
-    tools: Array<{ name: string; description: string; parameters: unknown }>;
-    modelConfig: Record<string, unknown>;
-    timestamp: string;
+    systemPrompt?: string;
+    messages?: Array<{ role: string; content: string | unknown[] }>;
+    tools?: Array<{ name: string; description: string; parameters: unknown }>;
+    modelConfig?: Record<string, unknown>;
+    timestamp?: string;
+    modelInput?: {
+      systemPrompt?: string;
+      instructionContexts?: Array<{ source: string; content: string; private?: boolean }>;
+      messages?: Array<{ role: string; content: string | unknown[]; reasoning?: string }>;
+      tools?: Array<{ name: string; description: string; parameters: unknown }>;
+      prompt?: Array<{ type: string; text: string }>;
+    };
+    requestMetadata?: Record<string, unknown>;
   } | null;
 }

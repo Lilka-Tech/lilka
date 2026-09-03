@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ExecHelper } from '@/server/shared/helpers/exec.helper';
@@ -59,8 +60,10 @@ export class SyncProjectGitOriginsUseCase {
     }
 
     const merged = mergeProjectGitOrigins(existing, autoOrigins);
-    await this.projectRepository.update(projectId, { gitOrigins: merged });
-    this.logger.info(`Synced ${merged.length} git origin(s) for project ${projectId}`);
+    if (!isDeepStrictEqual(existing, merged)) {
+      await this.projectRepository.update(projectId, { gitOrigins: merged });
+      this.logger.info(`Synced ${merged.length} git origin(s) for project ${projectId}`);
+    }
     return merged;
   }
 }

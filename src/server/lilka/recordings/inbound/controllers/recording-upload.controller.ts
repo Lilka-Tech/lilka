@@ -8,8 +8,7 @@ import { promisify } from 'node:util';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import type { FastifyInstance } from 'fastify';
-import { ProvidersRepository } from '@/server/lilka/providers/domain/repositories/providers.repository';
-import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
+import { TranscriptionService } from '@/server/lilka/tools/domain/services/transcription.service';
 import { CreateRecordingUseCase } from '../../domain/use-cases/create-recording.use-case';
 import { toRecordingResponse } from '../dtos/recording.dto';
 
@@ -47,12 +46,15 @@ export class RecordingFileServer implements OnModuleInit {
   constructor(
     private readonly httpAdapterHost: HttpAdapterHost,
     private readonly createRecordingUseCase: CreateRecordingUseCase,
-    private readonly providersRepository: ProvidersRepository,
+    private readonly transcriptionService: TranscriptionService,
   ) {}
 
   onModuleInit() {
     const fastify = this.httpAdapterHost.httpAdapter.getInstance<FastifyInstance>();
 
+    // Module-level tests may boot Nest with the Express adapter. This upload
+    // boundary relies on Fastify's parser and three-argument route APIs.
+    if (typeof fastify.hasContentTypeParser !== 'function' || typeof fastify.addContentTypeParser !== 'function') return;
     if (!fastify.hasContentTypeParser('application/octet-stream')) {
       fastify.addContentTypeParser('application/octet-stream', (_request, payload, done) => {
         done(null, payload);
@@ -236,30 +238,9 @@ export class RecordingFileServer implements OnModuleInit {
   }
 
   private async transcribeAudio(audioPath: string): Promise<{ status: ExtractedAudioPayload['transcriptStatus']; text: string | null; error?: string }> {
-    const providers = await this.providersRepository.findAll().catch(() => []);
-    const openaiProvider = providers.find((provider) => String(provider.name).toLowerCase() === ProviderName.OPENAI && provider.apiKey);
-    if (!openaiProvider?.apiKey) return { status: 'no-openai-provider', text: null };
-
     try {
-      const audioBuffer = await fs.readFile(audioPath);
-      const form = new FormData();
-      form.append('model', 'whisper-1');
-      form.append('file', new Blob([new Uint8Array(audioBuffer)], { type: 'audio/mpeg' }), 'audio.mp3');
-
-      const baseUrl = openaiProvider.baseUrl?.replace(/\/$/, '') || 'https://api.openai.com/v1';
-      const response = await fetch(`${baseUrl}/audio/transcriptions`, {
-        method: 'POST',
-        headers: { authorization: `Bearer ${openaiProvider.apiKey}` },
-        body: form,
-      });
-
-      if (!response.ok) {
-        const body = await response.text().catch(() => '');
-        return { status: 'failed', text: null, error: body || `OpenAI transcription failed with status ${response.status}` };
-      }
-
-      const body = (await response.json()) as { text?: string };
-      return { status: 'completed', text: body.text?.trim() || null };
+      const result = await this.transcriptionService.transcribeAudio({ path: audioPath });
+      return { status: 'completed', text: result.transcript.trim() || null };
     } catch (error) {
       return { status: 'failed', text: null, error: error instanceof Error ? error.message : 'Audio transcription failed' };
     }

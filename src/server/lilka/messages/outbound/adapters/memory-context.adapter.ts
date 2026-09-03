@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { BuildMemoryContextUseCase } from '@/server/lilka/memories/domain/use-cases/build-memory-context.use-case';
 import { MemoryContextContract } from '../../domain/contracts/memory-context.contract';
 
@@ -6,7 +7,7 @@ import { MemoryContextContract } from '../../domain/contracts/memory-context.con
 export class MemoryContextAdapter implements MemoryContextContract {
   constructor(private readonly buildMemoryContextUseCase: BuildMemoryContextUseCase) {}
 
-  buildContext(input: Parameters<MemoryContextContract['buildContext']>[0]): Promise<string> {
+  buildContext(input: Parameters<MemoryContextContract['buildContext']>[0]): Promise<MemoryContextBundle> {
     return this.buildMemoryContextUseCase.execute(input);
   }
 }

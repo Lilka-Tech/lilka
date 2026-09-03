@@ -7,6 +7,7 @@ import { HarnessCheckpointService } from './domain/services/harness-checkpoint.s
 import { HarnessEventJournal } from './domain/services/harness-event-journal.service';
 import { HarnessFilesystemStore } from './domain/services/harness-filesystem.store';
 import { HarnessGitStatusService } from './domain/services/harness-git-status.service';
+import { HarnessLocationResolver } from './domain/services/harness-location-resolver.service';
 import { HarnessManifestParser } from './domain/services/harness-manifest-parser.service';
 import { HarnessMigrationService } from './domain/services/harness-migration.service';
 import { HarnessProjectionRefreshService } from './domain/services/harness-projection-refresh.service';
@@ -24,6 +25,7 @@ import { HarnessSchemaMigrationSeed } from './outbound/seed/harness-schema-migra
     HarnessSecurityService,
     HarnessManifestParser,
     HarnessFilesystemStore,
+    HarnessLocationResolver,
     HarnessEventJournal,
     HarnessCheckpointService,
     HarnessTrustPolicy,
@@ -36,6 +38,7 @@ import { HarnessSchemaMigrationSeed } from './outbound/seed/harness-schema-migra
   ],
   exports: [
     HarnessFilesystemStore,
+    HarnessLocationResolver,
     HarnessEventJournal,
     HarnessCheckpointService,
     HarnessGitStatusService,

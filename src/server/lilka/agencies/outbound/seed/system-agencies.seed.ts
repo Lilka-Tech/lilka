@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
+import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import { IMPROVEMENT_MANAGER_AGENT_NAME } from '@/server/lilka/agents/outbound/seed/improvement-manager-agent.seed';
 import { MEMORY_MANAGER_AGENT_NAME } from '@/server/lilka/agents/outbound/seed/memory-manager-agent.seed';
@@ -116,6 +117,7 @@ export class SystemAgenciesSeed {
     private readonly queryAgenciesUseCase: QueryAgenciesUseCase,
     private readonly createAgencyUseCase: CreateAgencyUseCase,
     private readonly stepRepository: StepRepository,
+    private readonly agencyRepository: AgencyRepository,
     private readonly queryAgentsUseCase: QueryAgentsUseCase,
     private readonly createTriggerUseCase: CreateTriggerUseCase,
     private readonly queryTriggersUseCase: QueryTriggersUseCase,
@@ -196,8 +198,8 @@ export class SystemAgenciesSeed {
       projectId: projectId as never,
     });
 
-    for (const [order, step] of definition.steps.entries()) {
-      await this.stepRepository.create({ agencyId: agency.id, agentId, name: step.name, description: step.description, order, maxRetries: step.maxRetries });
+    for (const step of definition.steps) {
+      await this.stepRepository.create({ agencyId: agency.id, agentId, name: step.name, description: step.description, maxRetries: step.maxRetries });
     }
     await this.wireSeedSteps(agency.id, definition);
 
@@ -206,7 +208,7 @@ export class SystemAgenciesSeed {
       type: TriggerType.CRON,
       name: `${definition.name} (daily)`,
       agencyId: agency.id,
-      isActive: true,
+      isActive: false,
       cronExpression: definition.cronExpression,
     });
 
@@ -216,11 +218,11 @@ export class SystemAgenciesSeed {
 
   private async ensureAgencyStructure(agency: AgencyEntity, agentId: string, definition: SystemAgencyDefinition): Promise<void> {
     const steps = await this.stepRepository.findSequenceByAgency(agency.id);
-    const rootSteps = steps.filter((step) => !step.parentId && step.stepKind !== 'final').sort((a, b) => a.order - b.order);
+    const rootSteps = steps.filter((step) => !step.parentId && step.stepKind !== 'final');
 
     if (rootSteps.length === 0) {
-      for (const [order, step] of definition.steps.entries()) {
-        await this.stepRepository.create({ agencyId: agency.id, agentId, name: step.name, description: step.description, order, maxRetries: step.maxRetries });
+      for (const step of definition.steps) {
+        await this.stepRepository.create({ agencyId: agency.id, agentId, name: step.name, description: step.description, maxRetries: step.maxRetries });
       }
       await this.wireSeedSteps(agency.id, definition);
       this.logger.info(`Rebuilt steps for system agency "${definition.name}"`);
@@ -228,7 +230,7 @@ export class SystemAgenciesSeed {
     }
 
     const unassigned = [...rootSteps];
-    for (const [order, definitionStep] of definition.steps.entries()) {
+    for (const definitionStep of definition.steps) {
       const matchingIndex = unassigned.findIndex((step) => step.name === definitionStep.name);
       const step = matchingIndex >= 0 ? unassigned.splice(matchingIndex, 1)[0] : unassigned.shift();
       if (step) {
@@ -236,7 +238,6 @@ export class SystemAgenciesSeed {
           id: step.id,
           name: definitionStep.name,
           description: definitionStep.description,
-          order,
           agentId,
           maxRetries: definitionStep.maxRetries,
         });
@@ -246,7 +247,6 @@ export class SystemAgenciesSeed {
           agentId,
           name: definitionStep.name,
           description: definitionStep.description,
-          order,
           maxRetries: definitionStep.maxRetries,
         });
       }
@@ -269,6 +269,7 @@ export class SystemAgenciesSeed {
       const next = executable[index + 1] ?? finalStep;
       await this.stepRepository.update({ id: step.id, allowedNextStepIds: next ? [next.id] : [] });
     }
+    if (executable[0]) await this.agencyRepository.update(agencyId as never, { entryStepId: executable[0].id });
   }
 
   private async ensureCronTrigger(projectId: string, agencyId: string, definition: SystemAgencyDefinition): Promise<void> {
@@ -283,10 +284,10 @@ export class SystemAgenciesSeed {
       type: TriggerType.CRON,
       name: `${definition.name} (daily)`,
       agencyId,
-      isActive: true,
+      isActive: false,
       cronExpression: definition.cronExpression,
     });
-    this.logger.info(`Added cron trigger for system agency "${definition.name}"`);
+    this.logger.info(`Added paused cron trigger for system agency "${definition.name}"`);
   }
 
   private async reconcileLegacyImprovementCronTriggers(selfImprovementAgencyId: string): Promise<void> {

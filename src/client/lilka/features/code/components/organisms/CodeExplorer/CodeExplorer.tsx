@@ -4,7 +4,9 @@ import {
   DEFAULT_CODE_EXPLORER_HIDDEN_PATTERNS,
   type FileNode,
   filterCodeExplorerProtectedNodes,
+  findFileNodeByPath,
   isCodeExplorerVisiblePath,
+  directoryPathForChangedPath,
   sortCodeExplorerNodes,
   useFileTree,
 } from '@client/lilka/features/code/hooks/useFileTree';
@@ -29,6 +31,7 @@ import {
 import { LILKA_FILE_CONTEXT_MIME } from '@/client/lilka/hooks/useAttachments';
 import { trpcClient } from '@/client/lilka/service';
 import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
+import { CodeExplorerGridView, type CodeExplorerGridBreadcrumb } from './CodeExplorerGridView';
 
 const asideStyle: CSSProperties = {
   flex: 1,
@@ -58,6 +61,7 @@ interface CodeExplorerProps {
   refreshToken?: number;
   workspaceVersion?: number;
   changedPaths?: string[];
+  onFileOpened?: (path: string) => void;
 }
 
 interface CodeGitStatusSnapshot {
@@ -284,6 +288,35 @@ function FileRow({ node, depth, activePath, fileIconFor, resolvedIconForPath, st
   );
 }
 
+function collectGridIconTargets(nodes: FileNode[], gitRoot: string): FileSystemIconTarget[] {
+  return nodes.map((node) => ({
+    key: node.path,
+    name: node.name,
+    isDirectory: node.isDirectory,
+    path: toRelativePath(gitRoot, node.path),
+    isExpanded: false,
+  }));
+}
+
+function buildGridBreadcrumbs(currentDirectory: string, projectRoot: string): CodeExplorerGridBreadcrumb[] {
+  if (!projectRoot) return [];
+  if (currentDirectory === projectRoot) {
+    const rootName = projectRoot.split('/').filter(Boolean).pop() ?? 'Raiz';
+    return [{ name: rootName, path: projectRoot }];
+  }
+
+  const relative = workspaceRelativePath(projectRoot, currentDirectory);
+  const parts = relative.split('/').filter(Boolean);
+  const rootName = projectRoot.split('/').filter(Boolean).pop() ?? 'Raiz';
+  const segments: CodeExplorerGridBreadcrumb[] = [{ name: rootName, path: projectRoot }];
+  let currentPath = projectRoot;
+  for (const part of parts) {
+    currentPath = joinWorkspacePath(currentPath, part);
+    segments.push({ name: part, path: currentPath });
+  }
+  return segments;
+}
+
 function collectVisibleIconTargets(nodes: FileNode[], gitRoot: string): FileSystemIconTarget[] {
   const targets: FileSystemIconTarget[] = [];
   const visit = (node: FileNode) => {
@@ -305,10 +338,12 @@ function collectVisibleIconTargets(nodes: FileNode[], gitRoot: string): FileSyst
 
 const CODE_GIT_REFRESH_EVENT = 'lilka:code:refresh-git';
 
-export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPaths }: CodeExplorerProps) {
+export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPaths, onFileOpened }: CodeExplorerProps) {
   const { projectRoot, configuredProjectRoot, workspaceBoundaryRoot, projectRootStatus } = useProject();
   const { openFile, closeFile, openFiles, activeFilePath, beginWrite } = useEditor();
   const { preferences, updatePreferences } = useWorkspacePreferences();
+  const explorerViewMode = preferences.codeExplorerViewMode ?? 'tree';
+  const [gridDirectory, setGridDirectory] = useState(projectRoot);
   const [pendingHiddenPatterns, setPendingHiddenPatterns] = useState<string[]>([]);
   const [contextMenu, setContextMenu] = useState<{ node: FileNode | null; x: number; y: number } | null>(null);
   const [renameTarget, setRenameTarget] = useState<FileNode | null>(null);
@@ -391,7 +426,19 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
     () => filterCodeExplorerProtectedNodes(visibleRootNodesRaw, visibilityOptions, isGitIgnoredPath),
     [isGitIgnoredPath, visibilityOptions, visibleRootNodesRaw],
   );
-  const knownAbsolutePaths = useMemo(() => collectKnownAbsolutePaths(visibleRootNodes), [visibleRootNodes]);
+  const gridItems = useMemo(() => {
+    if (!projectRoot) return [];
+    if (gridDirectory === projectRoot) return visibleRootNodes;
+    const node = findFileNodeByPath(tree, gridDirectory);
+    if (!node?.children?.length) return [];
+    return filterCodeExplorerProtectedNodes(sortCodeExplorerNodes(node.children), visibilityOptions, isGitIgnoredPath);
+  }, [gridDirectory, projectRoot, tree, visibleRootNodes, visibilityOptions, isGitIgnoredPath]);
+  const gridBreadcrumbs = useMemo(() => buildGridBreadcrumbs(gridDirectory || projectRoot, projectRoot), [gridDirectory, projectRoot]);
+  const knownAbsolutePaths = useMemo(() => {
+    const paths = collectKnownAbsolutePaths(visibleRootNodes);
+    for (const item of gridItems) paths.add(item.path);
+    return paths;
+  }, [gridItems, visibleRootNodes]);
   const statusForPath = useCallback(
     (path: string, isDirectory: boolean) => {
       const status = rawStatusForPath(path, isDirectory);
@@ -402,11 +449,44 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
     },
     [knownAbsolutePaths, rawStatusForPath],
   );
-  const iconTargets = useMemo(() => collectVisibleIconTargets(visibleRootNodes, gitRoot), [gitRoot, visibleRootNodes]);
+  const iconTargets = useMemo(
+    () => (explorerViewMode === 'grid' ? collectGridIconTargets(gridItems, gitRoot) : collectVisibleIconTargets(visibleRootNodes, gitRoot)),
+    [explorerViewMode, gitRoot, gridItems, visibleRootNodes],
+  );
   const resolvedIcons = useResolvedFileSystemIcons('code', iconTargets);
   const resolvedIconForPath = useCallback((path: string) => resolvedIcons.get(path), [resolvedIcons]);
 
-  const handleOpenFile = useCallback((path: string) => openFile(path), [openFile]);
+  const handleOpenFile = useCallback(
+    (path: string) => {
+      openFile(path);
+      onFileOpened?.(path);
+    },
+    [onFileOpened, openFile],
+  );
+
+  const handleEnterGridDirectory = useCallback((path: string) => {
+    setGridDirectory(path);
+  }, []);
+
+  const handleGridGoUp = useCallback(() => {
+    if (!projectRoot || gridDirectory === projectRoot) return;
+    const parent = directoryPathForChangedPath(gridDirectory);
+    setGridDirectory(parent.length >= projectRoot.length ? parent : projectRoot);
+  }, [gridDirectory, projectRoot]);
+
+  const handleGridBreadcrumb = useCallback((path: string) => {
+    setGridDirectory(path);
+  }, []);
+
+  useEffect(() => {
+    setGridDirectory(projectRoot);
+  }, [projectRoot]);
+
+  useEffect(() => {
+    if (explorerViewMode !== 'grid' || !gridDirectory || gridDirectory === projectRoot) return;
+    const node = findFileNodeByPath(tree, gridDirectory);
+    if (node?.isDirectory && !node.isExpanded) void toggleDirectory(gridDirectory);
+  }, [explorerViewMode, gridDirectory, projectRoot, toggleDirectory, tree]);
 
   const fileActions = useWorkspaceFileActions({
     projectRoot: workspaceBoundaryRoot,
@@ -523,13 +603,22 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
 
   const openRootContextMenu = useCallback(
     (event: MouseEvent<HTMLElement>) => {
-      // Only trigger when clicking directly on the tree body (empty space), not on a FileRow
       if (event.target !== event.currentTarget) return;
       if (!projectRoot) return;
       event.preventDefault();
       setContextMenu({ node: null, x: event.clientX, y: event.clientY });
     },
     [projectRoot],
+  );
+
+  const openGridRootContextMenu = useCallback(
+    (event: MouseEvent<HTMLElement>) => {
+      if (event.target !== event.currentTarget) return;
+      if (!gridDirectory) return;
+      event.preventDefault();
+      setContextMenu({ node: null, x: event.clientX, y: event.clientY });
+    },
+    [gridDirectory],
   );
 
   useEffect(() => {
@@ -548,51 +637,87 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
 
   return (
     <aside style={asideStyle} aria-label="Explorador do projeto">
-      <div style={treeBodyStyle} role="tree" aria-label="Árvore de arquivos" onContextMenu={openRootContextMenu}>
-        {gitStatusError && (
-          <InlineStatus tone="warning" compact title="Status Git indisponível" style={{ margin: '0 0 8px' }}>
-            As decorações Git não carregaram. A árvore continua disponível.
-          </InlineStatus>
-        )}
-        {treeError && (
-          <InlineStatus tone="error" compact title="Não foi possível carregar arquivos" style={{ margin: '0 0 8px' }}>
-            {treeError.message || 'Tente recarregar a árvore do projeto.'}
-            {configuredProjectRoot ? ` Pasta configurada: ${configuredProjectRoot}` : ''}
-          </InlineStatus>
-        )}
-        {isTreeLoading && visibleRootNodes.length === 0 && projectRootStatus === 'ready' && (
-          <InlineStatus compact>Carregando arquivos do projeto.</InlineStatus>
-        )}
-        {!isTreeLoading && projectRootStatus === 'ready' && visibleRootNodes.length === 0 ? (
-          <EmptyState
-            icon="Folder"
-            title={projectRoot ? 'Nenhum arquivo visível' : 'Abra uma pasta'}
-            description={
-              projectRoot
-                ? 'A árvore não encontrou arquivos dentro dos filtros atuais. Mostre arquivos protegidos ou recarregue o projeto.'
-                : 'Escolha uma pasta para carregar a árvore de arquivos do workspace.'
-            }
-            density="inline"
-            role="status"
-            actions={projectRoot ? [{ label: 'Recarregar árvore', onClick: () => void refreshTree() }] : undefined}
-          />
-        ) : null}
-        {visibleRootNodes.length > 0 &&
-          visibleRootNodes.map((node) => (
-            <FileRow
-              key={node.path}
-              node={node}
-              depth={0}
+      {gitStatusError && (
+        <InlineStatus tone="warning" compact title="Status Git indisponível" style={{ margin: '8px 8px 0' }}>
+          As decorações Git não carregaram. O explorador continua disponível.
+        </InlineStatus>
+      )}
+      {treeError && (
+        <InlineStatus tone="error" compact title="Não foi possível carregar arquivos" style={{ margin: '8px 8px 0' }}>
+          {treeError.message || 'Tente recarregar os arquivos do projeto.'}
+          {configuredProjectRoot ? ` Pasta configurada: ${configuredProjectRoot}` : ''}
+        </InlineStatus>
+      )}
+      {explorerViewMode === 'grid' ? (
+        <>
+          {!isTreeLoading && projectRootStatus === 'ready' && gridItems.length === 0 ? (
+            <EmptyState
+              icon="Folder"
+              title={projectRoot ? 'Nenhum arquivo visível' : 'Abra uma pasta'}
+              description={
+                projectRoot
+                  ? 'O explorador não encontrou arquivos dentro dos filtros atuais. Mostre arquivos protegidos ou recarregue o projeto.'
+                  : 'Escolha uma pasta para carregar os arquivos do workspace.'
+              }
+              density="inline"
+              role="status"
+              actions={projectRoot ? [{ label: 'Recarregar arquivos', onClick: () => void refreshTree() }] : undefined}
+            />
+          ) : (
+            <CodeExplorerGridView
+              items={gridItems}
+              breadcrumbs={gridBreadcrumbs}
               activePath={activeFilePath}
+              isLoading={isTreeLoading}
+              canGoUp={Boolean(projectRoot && gridDirectory !== projectRoot)}
               fileIconFor={fileIconFor}
               resolvedIconForPath={resolvedIconForPath}
               statusForPath={statusForPath}
-              onOpen={handleOpenFile}
-              onToggle={handleToggle}
+              onOpenFile={handleOpenFile}
+              onEnterDirectory={handleEnterGridDirectory}
+              onGoUp={handleGridGoUp}
+              onNavigateBreadcrumb={handleGridBreadcrumb}
               onContextMenu={openNodeContextMenu}
+              onRootContextMenu={openGridRootContextMenu}
             />
-          ))}
-      </div>
+          )}
+        </>
+      ) : (
+        <div style={treeBodyStyle} role="tree" aria-label="Árvore de arquivos" onContextMenu={openRootContextMenu}>
+          {isTreeLoading && visibleRootNodes.length === 0 && projectRootStatus === 'ready' && (
+            <InlineStatus compact>Carregando arquivos do projeto.</InlineStatus>
+          )}
+          {!isTreeLoading && projectRootStatus === 'ready' && visibleRootNodes.length === 0 ? (
+            <EmptyState
+              icon="Folder"
+              title={projectRoot ? 'Nenhum arquivo visível' : 'Abra uma pasta'}
+              description={
+                projectRoot
+                  ? 'A árvore não encontrou arquivos dentro dos filtros atuais. Mostre arquivos protegidos ou recarregue o projeto.'
+                  : 'Escolha uma pasta para carregar a árvore de arquivos do workspace.'
+              }
+              density="inline"
+              role="status"
+              actions={projectRoot ? [{ label: 'Recarregar árvore', onClick: () => void refreshTree() }] : undefined}
+            />
+          ) : null}
+          {visibleRootNodes.length > 0 &&
+            visibleRootNodes.map((node) => (
+              <FileRow
+                key={node.path}
+                node={node}
+                depth={0}
+                activePath={activeFilePath}
+                fileIconFor={fileIconFor}
+                resolvedIconForPath={resolvedIconForPath}
+                statusForPath={statusForPath}
+                onOpen={handleOpenFile}
+                onToggle={handleToggle}
+                onContextMenu={openNodeContextMenu}
+              />
+            ))}
+        </div>
+      )}
       {contextMenu && (
         <WorkspaceFileContextMenu
           label={contextMenu.node ? `Ações de ${contextMenu.node.name}` : 'Ações do projeto'}
@@ -612,7 +737,10 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
                   onDelete: setDeleteTarget,
                   onCreate: (directory, kind) => setCreateTarget({ directory, kind }),
                 })
-              : codeExplorerRootMenuActions({ projectRoot, onCreate: (directory, kind) => setCreateTarget({ directory, kind }) })
+              : codeExplorerRootMenuActions({
+                  projectRoot: explorerViewMode === 'grid' ? gridDirectory || projectRoot : projectRoot,
+                  onCreate: (directory, kind) => setCreateTarget({ directory, kind }),
+                })
           }
           onClose={() => setContextMenu(null)}
         />

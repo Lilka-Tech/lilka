@@ -1,29 +1,15 @@
 import { createHash } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import type { LanguageModel } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/domain/services/context-checkpoint.service';
+import { ExecutionJournalService } from '@/server/lilka/execution-traces/domain/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
 import { traceSourceReference } from '@/server/lilka/execution-traces/domain/services/trace-source-reference';
-import type { StoredStreamPart } from '@/server/shared/types/message-generation.type';
+import { SystemBehaviorService } from '@/server/lilka/system-behaviors/domain/services/system-behavior.service';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
-
-const MID_GENERATION_COMPACTION_PROMPT = `You are performing a CONTEXT CHECKPOINT COMPACTION of your own tool call history.
-
-Summarize the work you have done so far in this execution. The summary will replace all previous tool calls in your context, and you will resume from it.
-
-Include:
-- What you have accomplished (files read, changes made, commands run)
-- Key findings and decisions made
-- Current state of progress toward the goal
-- What remains to be done (immediate next steps)
-- Critical artifacts: exact file paths, line numbers, error messages, command outputs that you need to continue
-
-Rules:
-- Copy verbatim any file paths, error messages, or exact values you'll need later.
-- Do not invent facts.
-- Maximize information density; zero filler.
-- Title it CHECKPOINT SUMMARY.`;
+import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
+import type { StoredStreamPart } from '@/server/shared/types/message-generation.type';
 
 const RETAINED_STEPS_CONTEXT_RATIO = 0.2;
 const SUMMARY_MAX_TOKENS_RATIO = 0.25;
@@ -33,7 +19,6 @@ const TOOL_OUTPUT_MAX_CHARS = 4000;
 
 export type MidGenerationCompactionInput = {
   model: LanguageModel;
-  systemPrompt: string;
   userPrompt: string;
   steps: StoredStreamPart[];
   contextWindow: number;
@@ -48,6 +33,8 @@ export type MidGenerationCompactionResult = {
   retainedSteps: StoredStreamPart[];
   checkpointId?: string;
   checkpointVersion?: number;
+  modelCallId?: string;
+  fallbackUsed: boolean;
 };
 
 @Injectable()
@@ -57,11 +44,20 @@ export class MidGenerationCompactionService {
     private readonly logger: PinoLogger,
     private readonly checkpoints: ContextCheckpointService,
     private readonly executionTraces: ExecutionTraceService,
+    @Optional() private readonly systemBehaviors?: SystemBehaviorService,
+    @Optional() private readonly executionJournal?: ExecutionJournalService,
   ) {}
 
   async compact(input: MidGenerationCompactionInput): Promise<MidGenerationCompactionResult> {
     const { model, steps, contextWindow } = input;
     if (!input.taskId) throw new Error('MID_GENERATION_CHECKPOINT_OWNER_REQUIRED');
+    const behavior = await this.systemBehaviors?.resolve('context-compression');
+    if (behavior?.enabled === false) throw new Error('CONTEXT_COMPRESSION_DISABLED');
+    input.modelMetadata = {
+      ...(input.modelMetadata ?? {}),
+      compressionPromptVersion: behavior?.defaultVersion ?? 'mid-generation-compaction/v1',
+      compressionPromptVariant: 'toolCalls',
+    };
 
     this.logger.info(`Mid-generation compaction started: ${JSON.stringify({ steps: steps.length, contextWindow })}`);
 
@@ -71,7 +67,7 @@ export class MidGenerationCompactionService {
 
     const stepsText = this.formatStepsForSummary(stepsToCompact);
     const userPrompt = [
-      MID_GENERATION_COMPACTION_PROMPT,
+      behavior?.prompts.toolCalls ?? CODEX_COMPACTION_PROMPT,
       '',
       '## Your goal (for context)',
       input.userPrompt,
@@ -79,6 +75,29 @@ export class MidGenerationCompactionService {
       '## Tool call history to summarize',
       stepsText,
     ].join('\n');
+
+    const trace = await this.executionTraces.ensureTaskTrace(input.taskId);
+    const sourceReferences = stepsToCompact.map((step, index) => this.stepReference(step, index));
+    const retainedSourceReferences = retainedSteps.map((step, index) => this.stepReference(step, stepsToCompact.length + index));
+    const journalCall =
+      trace && this.executionJournal
+        ? await this.executionJournal.startModelCall({
+            executionId: trace.id,
+            idempotencyKey: `compaction:${this.idempotencyKey(input.taskId, input.stepId, input.compactionIteration, sourceReferences, retainedSourceReferences)}`,
+            phase: 'compaction',
+            backendAttempt: input.compactionIteration ?? 1,
+            providerKind: typeof input.modelMetadata?.provider === 'string' ? input.modelMetadata.provider : null,
+            modelId: typeof input.modelMetadata?.modelId === 'string' ? input.modelMetadata.modelId : null,
+          })
+        : null;
+    const requestSnapshot = journalCall
+      ? await this.executionTraces.captureTaskContext(input.taskId, {
+          stepId: input.stepId,
+          modelCallId: journalCall.id,
+          context: { kind: 'context-compaction-request', scope: 'mid-generation', messages: [{ role: 'user', content: userPrompt }] },
+        })
+      : null;
+    if (journalCall) await this.executionJournal?.markModelCallSent(journalCall.id);
 
     let summary: string;
     let fallbackUsed = false;
@@ -88,7 +107,6 @@ export class MidGenerationCompactionService {
       const summaryMaxTokens = Math.min(SUMMARY_MAX_TOKENS_CAP, Math.floor(contextWindow * SUMMARY_MAX_TOKENS_RATIO));
       const result = await generateText({
         model,
-        system: input.systemPrompt,
         messages: [{ role: 'user', content: userPrompt }],
         maxOutputTokens: summaryMaxTokens,
         temperature: 0.2,
@@ -99,6 +117,11 @@ export class MidGenerationCompactionService {
         fallbackUsed = true;
         summaryFailure = new Error('Compaction model returned an empty summary');
         summary = this.fallbackSummary(stepsToCompact);
+        if (journalCall) await this.executionJournal?.closeModelCall(journalCall.id, 'failed', { error: 'Compaction model returned an empty summary' });
+      }
+
+      if (!fallbackUsed && journalCall) {
+        await this.executionJournal?.closeModelCall(journalCall.id, 'completed', { summary, usage: result.usage });
       }
 
       this.logger.info(
@@ -113,10 +136,11 @@ export class MidGenerationCompactionService {
       fallbackUsed = true;
       summaryFailure = error;
       summary = this.fallbackSummary(stepsToCompact);
+      if (journalCall) await this.executionJournal?.closeModelCall(journalCall.id, 'failed', { error: error instanceof Error ? error.message : String(error) });
     }
 
     if (summaryFailure) {
-      await this.persistFailedCheckpoint(input, stepsToCompact, retainedSteps, summaryFailure);
+      await this.persistFailedCheckpoint(input, stepsToCompact, retainedSteps, summaryFailure, journalCall?.id, requestSnapshot?.id);
     }
     const checkpoint = await this.persistCheckpoint({
       input,
@@ -124,12 +148,16 @@ export class MidGenerationCompactionService {
       retainedSteps,
       summary,
       fallbackUsed,
+      modelCallId: fallbackUsed ? undefined : journalCall?.id,
+      contextSnapshotId: requestSnapshot?.id,
     });
     return {
       summary,
       retainedSteps,
       checkpointId: checkpoint.id,
       checkpointVersion: checkpoint.version,
+      modelCallId: fallbackUsed ? undefined : journalCall?.id,
+      fallbackUsed,
     };
   }
 
@@ -138,6 +166,8 @@ export class MidGenerationCompactionService {
     stepsToCompact: StoredStreamPart[],
     retainedSteps: StoredStreamPart[],
     failure: unknown,
+    modelCallId?: string,
+    contextSnapshotId?: string,
   ): Promise<void> {
     if (!input.taskId) throw new Error('MID_GENERATION_CHECKPOINT_OWNER_REQUIRED');
     const trace = await this.executionTraces.ensureTaskTrace(input.taskId);
@@ -156,6 +186,8 @@ export class MidGenerationCompactionService {
       modelMetadata: input.modelMetadata,
       policyVersion: 'mid-generation-compaction/v1',
       traceId: trace?.id ?? null,
+      modelCallId,
+      contextSnapshotId,
       sources: [
         ...sourceReferences.map((sourcePartId) => ({ disposition: 'compacted' as const, sourcePartId })),
         ...retainedSourceReferences.map((sourcePartId) => ({ disposition: 'retained' as const, sourcePartId })),
@@ -175,6 +207,8 @@ export class MidGenerationCompactionService {
     retainedSteps: StoredStreamPart[];
     summary: string;
     fallbackUsed: boolean;
+    modelCallId?: string;
+    contextSnapshotId?: string;
   }) {
     const { input, stepsToCompact, retainedSteps, summary, fallbackUsed } = params;
     if (!input.taskId) throw new Error('MID_GENERATION_CHECKPOINT_OWNER_REQUIRED');
@@ -200,6 +234,8 @@ export class MidGenerationCompactionService {
       modelMetadata: input.modelMetadata,
       policyVersion: 'mid-generation-compaction/v1',
       traceId: trace?.id ?? null,
+      modelCallId: params.modelCallId,
+      contextSnapshotId: params.contextSnapshotId,
       sources: [
         ...sourceReferences.map((sourcePartId) => ({ disposition: 'compacted' as const, sourcePartId })),
         ...retainedSourceReferences.map((sourcePartId) => ({ disposition: 'retained' as const, sourcePartId })),

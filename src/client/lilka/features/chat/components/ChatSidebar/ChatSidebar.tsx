@@ -1,4 +1,5 @@
-import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConvItem } from '@/client/lilka/components/molecules/ConvItem';
@@ -21,11 +22,14 @@ export interface ActiveConversationMenuOptions {
 
 export interface ChatSidebarProps {
   conversations: ConversationListItemResponse[];
+  generatingConversationIds?: ReadonlySet<string>;
   activeId: string | null;
   onSelect: (id: string) => void;
   onNewConversation?: () => void;
   onNewConversationInWorktree?: () => void;
   worktreeBasePicker?: ReactNode;
+  worktreeCreationDisabled?: boolean;
+  worktreeCreationDisabledReason?: string;
   onConversationAction?: (conversationId: string, action: ConversationRowAction) => void;
   activeConversationMenu?: ActiveConversationMenuOptions;
   targetIdentity: TargetIdentityMap;
@@ -159,6 +163,19 @@ function matchesConversationQuery(conversation: ConversationListItemResponse, ta
   return `${conversation.title} ${target}`.toLowerCase().includes(query);
 }
 
+/**
+ * Returns a branch label when a conversation runs in one or more Lilka-managed
+ * worktrees, so the sidebar row can show a worktree indicator. Joins distinct
+ * branch names across repositories (multi-repo isolated workspaces). Returns
+ * null for conversations that use the current (non-isolated) workspace.
+ */
+export function conversationWorktreeBranch(conversation: ConversationListItemResponse): string | null {
+  const managed = conversation.workspaceSelection?.members.filter((member) => member.managed && member.branch?.trim()) ?? [];
+  if (managed.length === 0) return null;
+  const branches = [...new Set(managed.map((member) => member.branch))];
+  return branches.join(', ');
+}
+
 function rowActionItems(
   conversation: ConversationListItemResponse,
   activeId: string | null,
@@ -228,16 +245,19 @@ function ConversationRow({
   activeConversationMenu,
   onSelect,
   onConversationAction,
+  generating,
 }: {
   conversation: ConversationListItemResponse;
   activeId: string | null;
   activeConversationMenu?: ActiveConversationMenuOptions;
   onSelect: (id: string) => void;
   onConversationAction?: (conversationId: string, action: ConversationRowAction) => void;
+  generating?: boolean;
 }) {
   const [hovered, setHovered] = useState(false);
   const muted = isPlaceholderConversation(conversation);
   const isActive = conversation.id === activeId;
+  const worktreeBranch = conversationWorktreeBranch(conversation);
 
   return (
     <li
@@ -267,8 +287,29 @@ function ConversationRow({
             kind={conversation.kind}
             muted={muted}
             active={isActive}
+            worktreeBranch={worktreeBranch}
             onClick={() => onSelect(conversation.id)}
           />
+          {generating && (
+            <span
+              role="status"
+              aria-label="Geração em andamento"
+              title="Geração em andamento"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '0 8px 5px', color: 'var(--lk-accent)', fontSize: 10.5 }}
+            >
+              <span
+                aria-hidden="true"
+                style={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: 999,
+                  background: 'currentColor',
+                  boxShadow: '0 0 0 3px color-mix(in oklab, currentColor 18%, transparent)',
+                }}
+              />{' '}
+              Gerando
+            </span>
+          )}
         </div>
       </div>
       {onConversationAction && (
@@ -286,11 +327,14 @@ function ConversationRow({
 
 export function ChatSidebar({
   conversations,
+  generatingConversationIds = new Set(),
   activeId,
   onSelect,
   onNewConversation,
   onNewConversationInWorktree,
   worktreeBasePicker,
+  worktreeCreationDisabled = false,
+  worktreeCreationDisabledReason,
   onConversationAction,
   activeConversationMenu,
   targetIdentity,
@@ -321,6 +365,7 @@ export function ChatSidebar({
                 <ConversationRow
                   key={conversation.id}
                   conversation={conversation}
+                  generating={generatingConversationIds.has(conversation.id)}
                   activeId={activeId}
                   activeConversationMenu={activeConversationMenu}
                   onSelect={onSelect}
@@ -350,7 +395,13 @@ export function ChatSidebar({
         </div>
 
         {onNewConversation && (
-          <NewConversationButton onCurrent={onNewConversation} onWorktree={onNewConversationInWorktree} worktreeBasePicker={worktreeBasePicker} />
+          <NewConversationButton
+            onCurrent={onNewConversation}
+            onWorktree={onNewConversationInWorktree}
+            worktreeBasePicker={worktreeBasePicker}
+            worktreeCreationDisabled={worktreeCreationDisabled}
+            worktreeCreationDisabledReason={worktreeCreationDisabledReason}
+          />
         )}
       </div>
     </WorkspaceSidebar>
@@ -361,14 +412,68 @@ function NewConversationButton({
   onCurrent,
   onWorktree,
   worktreeBasePicker,
+  worktreeCreationDisabled = false,
+  worktreeCreationDisabledReason,
 }: {
   onCurrent: () => void;
   onWorktree?: () => void;
   worktreeBasePicker?: ReactNode;
+  worktreeCreationDisabled?: boolean;
+  worktreeCreationDisabledReason?: string;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [worktreeMenuOpen, setWorktreeMenuOpen] = useState(false);
+  const [worktreeMenuPosition, setWorktreeMenuPosition] = useState({ left: 12, top: 12, width: 380 });
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const anchorRef = useRef<HTMLFieldSetElement | null>(null);
+  const worktreeMenuRef = useRef<HTMLDivElement | null>(null);
   const canChooseWorkspace = Boolean(onWorktree && worktreeBasePicker);
+
+  const cancelScheduledClose = () => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
+  const expand = () => {
+    cancelScheduledClose();
+    setExpanded(true);
+  };
+
+  const scheduleClose = () => {
+    cancelScheduledClose();
+    closeTimerRef.current = setTimeout(() => {
+      setExpanded(false);
+      setWorktreeMenuOpen(false);
+      closeTimerRef.current = null;
+    }, 160);
+  };
+
+  useEffect(
+    () => () => {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    },
+    [],
+  );
+
+  useLayoutEffect(() => {
+    if (!worktreeMenuOpen) return;
+    const positionMenu = () => {
+      const anchor = anchorRef.current;
+      const menu = worktreeMenuRef.current;
+      if (!anchor || !menu) return;
+      const anchorRect = anchor.getBoundingClientRect();
+      const width = Math.min(380, window.innerWidth - 24);
+      const height = Math.min(menu.offsetHeight, window.innerHeight - 24);
+      const left = Math.min(Math.max(12, anchorRect.left), window.innerWidth - width - 12);
+      const top = Math.min(Math.max(12, anchorRect.top - height - 6), window.innerHeight - height - 12);
+      setWorktreeMenuPosition({ left, top, width });
+    };
+    positionMenu();
+    window.addEventListener('resize', positionMenu);
+    return () => window.removeEventListener('resize', positionMenu);
+  }, [worktreeMenuOpen]);
 
   if (!canChooseWorkspace) {
     return (
@@ -387,90 +492,144 @@ function NewConversationButton({
 
   return (
     <fieldset
+      ref={anchorRef}
       aria-label="Criar nova conversa"
       style={{ position: 'relative', minWidth: 0, margin: 0, padding: 0, border: 0 }}
-      onMouseEnter={() => setExpanded(true)}
-      onMouseLeave={() => {
-        setExpanded(false);
-        setWorktreeMenuOpen(false);
-      }}
-      onFocusCapture={() => setExpanded(true)}
+      onMouseEnter={expand}
+      onMouseLeave={scheduleClose}
+      onFocusCapture={expand}
       onBlurCapture={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+        const nextTarget = event.relatedTarget as Node | null;
+        if (!event.currentTarget.contains(nextTarget) && !worktreeMenuRef.current?.contains(nextTarget)) {
+          cancelScheduledClose();
           setExpanded(false);
           setWorktreeMenuOpen(false);
         }
       }}
     >
-      {!expanded ? (
+      <div style={{ position: 'relative', height: 32, width: '100%' }}>
         <Button
           variant="primary"
           size="sm"
           leftIcon={<Icon name="Pencil" size="sm" />}
           onClick={onCurrent}
           aria-label="Nova conversa"
-          style={{ width: '100%', justifyContent: 'center' }}
+          title="Nova conversa"
+          aria-hidden={expanded}
+          tabIndex={expanded ? -1 : 0}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            minHeight: 32,
+            height: 32,
+            justifyContent: 'center',
+            color: 'var(--lk-accent-contrast)',
+            background: 'var(--lk-accent)',
+            borderColor: 'var(--lk-accent)',
+            opacity: expanded ? 0 : 1,
+            pointerEvents: expanded ? 'none' : 'auto',
+            transition: 'opacity 100ms ease',
+          }}
+        />
+        <div
+          aria-hidden={!expanded}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            display: 'grid',
+            gridTemplateColumns: '3fr 7fr',
+            gap: 6,
+            width: '100%',
+            height: 32,
+            opacity: expanded ? 1 : 0,
+            pointerEvents: expanded ? 'auto' : 'none',
+            transition: 'opacity 120ms ease',
+          }}
         >
-          Nova conversa
-        </Button>
-      ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', width: '100%' }}>
-          <button
-            type="button"
-            onClick={onCurrent}
-            aria-label="Nova conversa no workspace atual"
-            style={{ ...newConversationSegmentStyle, borderRadius: '6px 0 0 6px' }}
-          >
-            <Icon name="Folder" size="sm" />
-            Atual
-          </button>
           <button
             type="button"
             onClick={() => setWorktreeMenuOpen((open) => !open)}
             aria-label="Nova conversa em uma worktree"
             aria-haspopup="menu"
             aria-expanded={worktreeMenuOpen}
+            tabIndex={expanded ? 0 : -1}
             style={{
               ...newConversationSegmentStyle,
-              borderLeft: '1px solid color-mix(in srgb, var(--lk-accent-contrast) 25%, transparent)',
-              borderRadius: '0 6px 6px 0',
+              borderRadius: 6,
+              transform: expanded ? 'translateX(0)' : 'translateX(115%)',
             }}
+            title="Criar em worktree"
           >
             <Icon name="Git" size="sm" />
-            Worktree
-            <Icon name="Chev" size="sm" />
+          </button>
+          <button
+            type="button"
+            onClick={onCurrent}
+            aria-label="Nova conversa no workspace atual"
+            tabIndex={expanded ? 0 : -1}
+            style={{
+              ...newConversationSegmentStyle,
+              borderRadius: 6,
+              transform: expanded ? 'translateX(0)' : 'translateX(-45%)',
+            }}
+            title="Criar no workspace atual"
+          >
+            <Icon name="Folder" size="sm" />
           </button>
         </div>
-      )}
-      {worktreeMenuOpen ? (
-        <div
-          role="menu"
-          aria-label="Selecionar base da nova worktree"
-          style={{
-            position: 'absolute',
-            left: 0,
-            width: 'min(380px, calc(100vw - 24px))',
-            bottom: 'calc(100% + 6px)',
-            zIndex: 30,
-            padding: 12,
-            border: '1px solid var(--lk-border)',
-            borderRadius: 10,
-            background: 'var(--lk-panel)',
-            boxShadow: 'var(--lk-sh-3)',
-            display: 'grid',
-            gap: 10,
-          }}
-        >
-          <div style={{ display: 'grid', gap: 2 }}>
-            <strong style={{ color: 'var(--lk-fg)', fontSize: 12.5 }}>Nova conversa isolada</strong>
-            <span style={{ color: 'var(--lk-fg-3)', fontSize: 10.5, lineHeight: 1.35 }}>Escolha a branch usada como base da worktree.</span>
-          </div>
-          {worktreeBasePicker}
-          <Button variant="primary" size="sm" onClick={onWorktree} style={{ width: '100%', justifyContent: 'center' }}>
-            Criar em worktree
-          </Button>
-        </div>
-      ) : null}
+      </div>
+      {worktreeMenuOpen
+        ? createPortal(
+            <div
+              ref={worktreeMenuRef}
+              role="menu"
+              aria-label="Selecionar base da nova worktree"
+              onMouseEnter={cancelScheduledClose}
+              onMouseLeave={scheduleClose}
+              style={{
+                position: 'fixed',
+                left: worktreeMenuPosition.left,
+                top: worktreeMenuPosition.top,
+                width: worktreeMenuPosition.width,
+                maxHeight: 'calc(100vh - 24px)',
+                overflowY: 'auto',
+                boxSizing: 'border-box',
+                zIndex: 'var(--lk-z-dropdown)',
+                padding: 12,
+                border: '1px solid var(--lk-border)',
+                borderRadius: 10,
+                background: 'var(--lk-panel)',
+                boxShadow: 'var(--lk-sh-3)',
+                display: 'grid',
+                gap: 10,
+              }}
+            >
+              <div style={{ display: 'grid', gap: 2 }}>
+                <strong style={{ color: 'var(--lk-fg)', fontSize: 12.5 }}>Nova conversa isolada</strong>
+                <span style={{ color: 'var(--lk-fg-3)', fontSize: 10.5, lineHeight: 1.35 }}>Escolha a branch usada como base da worktree.</span>
+              </div>
+              {worktreeBasePicker}
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={onWorktree}
+                disabled={worktreeCreationDisabled}
+                title={worktreeCreationDisabled ? worktreeCreationDisabledReason : undefined}
+                aria-describedby={worktreeCreationDisabled && worktreeCreationDisabledReason ? 'lk-worktree-create-reason' : undefined}
+                style={{ width: '100%', justifyContent: 'center' }}
+              >
+                Criar em worktree
+              </Button>
+              {worktreeCreationDisabled && worktreeCreationDisabledReason ? (
+                <span id="lk-worktree-create-reason" role="alert" style={{ color: 'var(--lk-err)', fontSize: 10.5, lineHeight: 1.35 }}>
+                  {worktreeCreationDisabledReason}
+                </span>
+              ) : null}
+            </div>,
+            document.body,
+          )
+        : null}
     </fieldset>
   );
 }
@@ -488,4 +647,5 @@ const newConversationSegmentStyle: CSSProperties = {
   alignItems: 'center',
   justifyContent: 'center',
   gap: 5,
+  transition: 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background 120ms ease',
 };

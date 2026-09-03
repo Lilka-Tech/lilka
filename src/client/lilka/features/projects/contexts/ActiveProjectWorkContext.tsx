@@ -1,7 +1,7 @@
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
 
 export type ActiveProjectWork = { conversationId?: string | null; taskId?: string | null };
-type ProjectWorkSurface = 'broker' | 'code';
+type ProjectWorkSurface = 'work';
 
 interface ActiveProjectWorkContextValue {
   activeWork: ActiveProjectWork | null;
@@ -11,7 +11,7 @@ interface ActiveProjectWorkContextValue {
 const ActiveProjectWorkContext = createContext<ActiveProjectWorkContextValue>({ activeWork: null, publish: () => undefined });
 
 export function ActiveProjectWorkProvider({ activeSurface, children }: { activeSurface: ProjectWorkSurface | null; children: ReactNode }) {
-  const [workBySurface, setWorkBySurface] = useState<Record<ProjectWorkSurface, ActiveProjectWork | null>>({ broker: null, code: null });
+  const [workBySurface, setWorkBySurface] = useState<Record<ProjectWorkSurface, ActiveProjectWork | null>>({ work: null });
   const publish = useCallback((surface: ProjectWorkSurface, work: ActiveProjectWork | null) => {
     setWorkBySurface((current) => {
       const previous = current[surface];

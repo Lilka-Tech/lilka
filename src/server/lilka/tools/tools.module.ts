@@ -2,23 +2,36 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { GlobalModule } from '@/server/shared/modules/global.module';
 import { AgentEntity } from '../agents/domain/entities/agent.entity';
-import { BrowseSessionsModule } from '../browse-sessions/browse-sessions.module';
 import { DapModule } from '../dap/dap.module';
 import { FilesystemModule } from '../filesystem/filesystem.module';
 import { LspModule } from '../lsp/lsp.module';
+import { McpEntity } from '../mcps/domain/entities/mcp.entity';
 import { McpsModule } from '../mcps/mcps.module';
+import { ProjectEntity } from '../projects/domain/entities/project.entity';
+import { UserSettingsModule } from '../user-settings/user-settings.module';
 import { TerminalModule } from '../terminal/terminal.module';
 import { ToolCallPermissionEntity } from '../tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { BashExecutionPort } from './domain/contracts/bash-execution.port';
+import { CursorOverlayPort } from './domain/contracts/cursor-overlay.port';
 import { HttpFetchContract } from './domain/contracts/http-fetch.contract';
 import { McpToolClientContract } from './domain/contracts/mcp-tool-client.contract';
 import { ToolRegistryContract } from './domain/contracts/tool-registry.contract';
+import {
+  CustomToolApprovalEntity,
+  CustomToolExecutionTraceEntity,
+  CustomToolMcpBindingEntity,
+  CustomToolPackEntity,
+  CustomToolRevisionEntity,
+  CustomToolSecretEntity,
+} from './domain/entities/custom-tool-support.entities';
 import { ToolEntity } from './domain/entities/tool.entity';
 import { ToolGroupEntity } from './domain/entities/tool-group.entity';
 import { ToolRepository } from './domain/repositories/tool.repository';
 import { BackgroundProcessRegistry } from './domain/services/background-process-registry.service';
 import { CapabilityCatalogService } from './domain/services/capability-catalog.service';
 import { CapabilityPermissionPolicyService } from './domain/services/capability-permission-policy.service';
+import { CustomToolCatalogService } from './domain/services/custom-tool-catalog.service';
+import { CustomToolRuntimeService } from './domain/services/custom-tool-runtime.service';
 import { GitValidationService } from './domain/services/git-validation.service';
 import { HttpValidationService } from './domain/services/http-validation.service';
 import { OfficeConversionService } from './domain/services/office-conversion.service';
@@ -33,21 +46,26 @@ import { QueryToolByIdUseCase } from './domain/use-cases/query-tool-by-id.use-ca
 import { QueryToolGroupsUseCase } from './domain/use-cases/query-tool-groups.use-case';
 import { QueryToolsUseCase } from './domain/use-cases/query-tools.use-case';
 import { UpdateToolUseCase } from './domain/use-cases/update-tool.use-case';
+import { AppPermissionRouter } from './inbound/routers/app-permission.router';
+import { AudioPromptController } from './inbound/controllers/audio-prompt.controller';
+import { CustomToolRouter } from './inbound/routers/custom-tool.router';
 import { OfficeRouter } from './inbound/routers/office.router';
 import { ToolRouter } from './inbound/routers/tool.router';
 import { ToolGroupRouter } from './inbound/routers/tool-group.router';
 import { BashAdapter } from './outbound/adapters/bash.adapter';
+import { CursorOverlayHttpAdapter } from './outbound/adapters/cursor-overlay-http.adapter';
 import { DiscoveryToolSetBuilder } from './outbound/adapters/discovery-tool-set.builder';
 import { HttpFetchAdapter } from './outbound/adapters/http-fetch.adapter';
 import { McpToolClientAdapter } from './outbound/adapters/mcp-tool-client.adapter';
 import { ToolRegistryAdapter } from './outbound/adapters/tool-registry.adapter';
+import { CustomToolsMigrationSeed } from './outbound/bootstrap/custom-tools-migration.seed';
 import { TranscriptionToolsProvider } from './outbound/tools/system/ai/transcription.tools';
 import { ShellToolsProvider } from './outbound/tools/system/bash/shell.tools';
-import { BrowseCliToolsProvider } from './outbound/tools/system/browser/browse-cli.tools';
 import { AstGrepToolsProvider } from './outbound/tools/system/code/ast-grep.tools';
 import { CodeToolsProvider } from './outbound/tools/system/code/code.tools';
 import { CodeModeToolsProvider } from './outbound/tools/system/code-mode/code-mode.tools';
 import { ComputerUseToolsProvider } from './outbound/tools/system/computer-use/computer-use.tools';
+import { AppPermissionPolicy, FilePermissionStore } from './outbound/tools/system/computer-use/permissions/app-permission.policy';
 import { DapToolsProvider } from './outbound/tools/system/dap/dap.tools';
 import { DirToolsProvider } from './outbound/tools/system/filesystem/dir.tools';
 import { FileOpsToolsProvider } from './outbound/tools/system/filesystem/file-ops.tools';
@@ -65,18 +83,32 @@ import { OfficeToolsProvider } from './outbound/tools/system/office/office.tools
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([ToolEntity, ToolGroupEntity, AgentEntity, ToolCallPermissionEntity]),
+    TypeOrmModule.forFeature([
+      ToolEntity,
+      ToolGroupEntity,
+      AgentEntity,
+      ToolCallPermissionEntity,
+      CustomToolPackEntity,
+      CustomToolRevisionEntity,
+      CustomToolSecretEntity,
+      CustomToolMcpBindingEntity,
+      CustomToolApprovalEntity,
+      CustomToolExecutionTraceEntity,
+      ProjectEntity,
+      McpEntity,
+    ]),
     GlobalModule,
     McpsModule,
     TerminalModule,
     LspModule,
     FilesystemModule,
     DapModule,
-    BrowseSessionsModule,
+    UserSettingsModule,
   ],
   providers: [
     ToolRepository,
     ToolRouter,
+    CustomToolRouter,
     ToolGroupRouter,
     OfficeRouter,
     QueryToolsUseCase,
@@ -109,6 +141,18 @@ import { OfficeToolsProvider } from './outbound/tools/system/office/office.tools
       provide: ToolRegistryContract,
       useExisting: ToolRegistryAdapter,
     },
+    CursorOverlayHttpAdapter,
+    {
+      provide: CursorOverlayPort,
+      useExisting: CursorOverlayHttpAdapter,
+    },
+    {
+      // Single shared per-app allow-list, used by both the tools and the UI router.
+      provide: AppPermissionPolicy,
+      useFactory: () => new AppPermissionPolicy(new FilePermissionStore()),
+    },
+    AppPermissionRouter,
+    AudioPromptController,
     HttpToolsProvider,
     DirToolsProvider,
     FileOpsToolsProvider,
@@ -130,7 +174,6 @@ import { OfficeToolsProvider } from './outbound/tools/system/office/office.tools
     TranscriptionToolsProvider,
     OfficeConversionService,
     OfficeToolsProvider,
-    BrowseCliToolsProvider,
     CodeModeToolsProvider,
     WorkspaceToolDispatcher,
     ToolDiscoveryService,
@@ -138,6 +181,9 @@ import { OfficeToolsProvider } from './outbound/tools/system/office/office.tools
     BackgroundProcessRegistry,
     CapabilityCatalogService,
     CapabilityPermissionPolicyService,
+    CustomToolCatalogService,
+    CustomToolRuntimeService,
+    CustomToolsMigrationSeed,
   ],
   exports: [
     QueryToolsUseCase,
@@ -158,6 +204,10 @@ import { OfficeToolsProvider } from './outbound/tools/system/office/office.tools
     ToolRepository,
     CapabilityCatalogService,
     CapabilityPermissionPolicyService,
+    CustomToolCatalogService,
+    CustomToolRuntimeService,
+    TranscriptionService,
+    TranscriptionToolsProvider,
   ],
 })
 export class ToolsModule {}

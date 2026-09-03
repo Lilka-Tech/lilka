@@ -12,6 +12,7 @@ describe('UpdateCommandUseCase', () => {
     let updatedData: any;
 
     const repository = {
+      findAllCommands: async () => [],
       updateCommand: async (scopeProjectId: UUID, id: UUID, data: any) => {
         expect(scopeProjectId).toBe(projectId);
         updatedId = id;
@@ -26,5 +27,17 @@ describe('UpdateCommandUseCase', () => {
     expect(updatedId).toBe(commandId);
     expect(updatedData.name).toBe('new');
     expect(result.id).toBe(commandId);
+  });
+
+  it('rejects renaming to an existing name in the same project', async () => {
+    const repository = {
+      findAllCommands: async () => [
+        { id: commandId, name: 'Build' },
+        { id: 'other-command', name: 'Deploy' },
+      ],
+    } as any;
+    const useCase = new UpdateCommandUseCase(loggerStub, repository);
+
+    await expect(useCase.execute(projectId, commandId, { name: 'DEPLOY' })).rejects.toThrow(/already exists/i);
   });
 });

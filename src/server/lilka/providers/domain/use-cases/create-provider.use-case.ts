@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { ProviderEntity } from '../entities/provider.entity';
 import { type ProviderCreateData, ProvidersRepository } from '../repositories/providers.repository';
+import { ProviderClassifier } from '../services/provider-classifier.service';
 
 @Injectable()
 export class CreateProviderUseCase {
@@ -13,7 +14,7 @@ export class CreateProviderUseCase {
 
   async execute(data: ProviderCreateData): Promise<ProviderEntity> {
     this.logger.info(`Creating provider: ${data.name}`);
-    const provider = await this.providersRepository.create(data);
+    const provider = await this.providersRepository.create({ ...data, billingMode: data.billingMode ?? ProviderClassifier.defaultBillingMode(data.name) });
     this.logger.info(`Completed creating provider: ${data.name}`);
     return provider;
   }

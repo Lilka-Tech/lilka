@@ -33,12 +33,12 @@ const fallbackBadgeStyle: CSSProperties = {
   fontFamily: 'var(--lk-ff)',
 };
 
-function FallbackBadge({ from, to, providerType }: { from: string; to: string; providerType: 'model' | 'acp' }) {
+function FallbackBadge({ from, to, reason }: { from: string; to: string; providerType: 'model' | 'acp'; reason?: string }) {
   return (
-    <div style={fallbackBadgeStyle}>
+    <div style={fallbackBadgeStyle} title={reason}>
       <span style={{ opacity: 0.7 }}>⚡</span>
       <span>
-        Fallback{providerType === 'acp' ? ' ACP' : ''}: {from} → {to}
+        {from} com erro, utilizando provider fallback {to}
       </span>
     </div>
   );
@@ -250,7 +250,9 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
               const cached = resolvedPartsCache.get(i);
               const parts = cached?.parts;
               const tools = cached?.tools ?? [];
-              const persistedFallbacks = msg.providerMetadata?.fallbackEvents as Array<{ from: string; to: string; providerType: 'model' | 'acp' }> | undefined;
+              const persistedFallbacks = msg.providerMetadata?.fallbackEvents as
+                | Array<{ from: string; to: string; providerType: 'model' | 'acp'; reason?: string }>
+                | undefined;
               messageNode = (
                 // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
                 <div key={`a-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -258,7 +260,7 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
                     <div style={fallbackBadgesContainerStyle}>
                       {persistedFallbacks.map((event, fi) => (
                         // biome-ignore lint/suspicious/noArrayIndexKey: fallback events are append-only per message
-                        <FallbackBadge key={`fb-${fi}`} from={event.from} to={event.to} providerType={event.providerType} />
+                        <FallbackBadge key={`fb-${fi}`} from={event.from} to={event.to} providerType={event.providerType} reason={event.reason} />
                       ))}
                     </div>
                   )}
@@ -309,7 +311,7 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
               <div style={fallbackBadgesContainerStyle}>
                 {streaming.fallbackEvents.map((event, index) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: fallback events are append-only during stream
-                  <FallbackBadge key={`fallback-${index}`} from={event.from} to={event.to} providerType={event.providerType} />
+                  <FallbackBadge key={`fallback-${index}`} from={event.from} to={event.to} providerType={event.providerType} reason={event.reason} />
                 ))}
               </div>
             )}
@@ -392,6 +394,7 @@ export function resolveAgentMsgParts(msg: ConversationResponse['messages'][numbe
 
   const parts: AgentMsgPart[] = [];
   const toolPartByKey = new Map<string, AgentMsgPart & { type: 'tool-call' }>();
+  const activityPartById = new Map<string, AgentMsgPart & { type: 'activity' }>();
   let currentReasoning: (AgentMsgPart & { type: 'reasoning' }) | null = null;
   let currentText: (AgentMsgPart & { type: 'text' }) | null = null;
 
@@ -424,6 +427,32 @@ export function resolveAgentMsgParts(msg: ConversationResponse['messages'][numbe
       } else {
         currentReasoning.text += text;
       }
+      currentText = null;
+      continue;
+    }
+
+    if (type === 'context-compaction-started' || type === 'context-compaction-completed' || type === 'context-compaction-failed') {
+      const id = textValue(part.activityId) ?? `context-compaction-${part.iteration ?? 1}`;
+      const activity = {
+        id,
+        kind: 'context-compaction' as const,
+        status: type === 'context-compaction-started' ? ('running' as const) : type === 'context-compaction-completed' ? ('done' as const) : ('error' as const),
+        scope: part.scope === 'mid-generation' ? ('mid-generation' as const) : ('preflight' as const),
+        iteration: typeof part.iteration === 'number' ? part.iteration : 1,
+        estimatedInputTokens: typeof part.estimatedInputTokens === 'number' ? part.estimatedInputTokens : undefined,
+        safeInputTokens: typeof part.safeInputTokens === 'number' ? part.safeInputTokens : undefined,
+        summary: textValue(part.summary),
+        fallbackUsed: part.fallbackUsed === true,
+        error: textValue(part.error),
+      };
+      const existing = activityPartById.get(id);
+      if (existing) existing.activity = activity;
+      else {
+        const next: AgentMsgPart & { type: 'activity' } = { type: 'activity', activity };
+        activityPartById.set(id, next);
+        parts.push(next);
+      }
+      currentReasoning = null;
       currentText = null;
       continue;
     }
@@ -472,7 +501,7 @@ export function resolveAgentMsgParts(msg: ConversationResponse['messages'][numbe
     }
   }
 
-  const meaningfulParts = parts.filter((part) => part.type === 'tool-call' || part.text.trim().length > 0);
+  const meaningfulParts = parts.filter((part) => part.type === 'tool-call' || part.type === 'activity' || part.text.trim().length > 0);
   return meaningfulParts.length ? meaningfulParts : undefined;
 }
 

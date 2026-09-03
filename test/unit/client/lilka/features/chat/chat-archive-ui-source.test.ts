@@ -1,43 +1,33 @@
-import { describe, expect, it } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { describe, expect, it } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
-const read = (path: string) => readFileSync(join(process.cwd(), path), "utf-8");
+const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf-8');
 
-describe("chat archive navigation", () => {
-	it("keeps only Todas and Por agente above the footer archive entry", () => {
-		const source = read(
-			"src/client/lilka/features/chat/components/ChatContextNav/ChatContextNav.tsx",
-		);
-		expect(source).toContain("{ id: 'all', label: 'Todas'");
-		expect(source).toContain("{ id: 'by-agent', label: 'Por agente'");
-		expect(source).toContain("footer={");
-		expect(source).toContain("Arquivadas");
-		expect(source).not.toContain("label: 'Fixadas'");
-		expect(source).not.toContain("label: 'Recentes'");
-	});
+describe('chat archive navigation', () => {
+  it('keeps only Todas and Por agente above the footer archive entry', () => {
+    const source = read('src/client/lilka/features/chat/components/ChatContextNav/ChatContextNav.tsx');
+    expect(source).toContain("{ id: 'all', label: 'Todas'");
+    expect(source).toContain("{ id: 'by-agent', label: 'Por agente'");
+    expect(source).toContain('footer={');
+    expect(source).toContain('Arquivadas');
+    expect(source).not.toContain("label: 'Fixadas'");
+    expect(source).not.toContain("label: 'Recentes'");
+  });
 
-	it("filters archived conversations and exposes archive and restore actions", () => {
-		const page = read("src/client/lilka/features/chat/ChatPage.tsx");
-		const sidebar = read(
-			"src/client/lilka/features/chat/components/ChatSidebar/ChatSidebar.tsx",
-		);
-		expect(page).toContain("conversation.archived");
-		expect(page).toMatch(/archived:\s*action === ["']archive["']/);
-		expect(sidebar).toContain(
-			"action: conversation.archived ? 'unarchive' : 'archive'",
-		);
-	});
+  it('filters archived conversations and exposes archive and restore actions', () => {
+    const page = read('src/client/lilka/features/chat/ChatPage.tsx');
+    const sidebar = read('src/client/lilka/features/chat/components/ChatSidebar/ChatSidebar.tsx');
+    expect(page).toContain('conversation.archived');
+    expect(page).toMatch(/archived:\s*action === ["']archive["']/);
+    expect(sidebar).toContain("action: conversation.archived ? 'unarchive' : 'archive'");
+  });
 
-	it("groups the Por agente aside by agent and orders conversations by update date", () => {
-		const sidebar = read(
-			"src/client/lilka/features/chat/components/ChatSidebar/ChatSidebar.tsx",
-		);
-		const page = read("src/client/lilka/features/chat/ChatPage.tsx");
-		expect(sidebar).toContain("bucketConversationsByAgent");
-		expect(sidebar).toContain(
-			"toDate(right.updatedAt).getTime() - toDate(left.updatedAt).getTime()",
-		);
-		expect(page).toMatch(/groupByAgent=\{chatCategory === ["']by-agent["']\}/);
-	});
+  it('groups the Por agente aside by agent and orders conversations by update date', () => {
+    const sidebar = read('src/client/lilka/features/chat/components/ChatSidebar/ChatSidebar.tsx');
+    const page = read('src/client/lilka/features/chat/ChatPage.tsx');
+    expect(sidebar).toContain('bucketConversationsByAgent');
+    expect(sidebar).toContain('toDate(right.updatedAt).getTime() - toDate(left.updatedAt).getTime()');
+    expect(page).toMatch(/groupByAgent=\{chatCategory === ["']by-agent["']\}/);
+  });
 });

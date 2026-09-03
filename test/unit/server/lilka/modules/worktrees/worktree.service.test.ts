@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { mkdir, mkdtemp, rm, symlink, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, symlink, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DiffParserService } from '@/server/lilka/worktrees/domain/services/diff-parser.service';
@@ -22,6 +22,46 @@ afterEach(async () => {
 });
 
 describe('WorktreeService', () => {
+  it('uses the persisted workspace repository set without rediscovering a large container', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'lilka-persisted-workspace-'));
+    const repository = join(root, 'api');
+    roots.push(root);
+    await mkdir(repository, { recursive: true });
+    await git(repository, 'init', '-b', 'main');
+    await git(repository, 'config', 'user.email', 'test@lilka.local');
+    await git(repository, 'config', 'user.name', 'Lilka Test');
+    await writeFile(join(repository, 'README.md'), 'base\n');
+    await git(repository, 'add', '.');
+    await git(repository, 'commit', '-m', 'initial');
+    const canonicalRepository = await realpath(repository);
+    const projects = {
+      findOneBy: async () => ({
+        id: projectId,
+        localFolderPath: root,
+        workspaceSelection: {
+          version: 1,
+          members: [
+            {
+              repositoryPath: canonicalRepository,
+              repositoryRelativePath: 'api',
+              worktreePath: canonicalRepository,
+              branch: 'main',
+              detached: false,
+              managed: false,
+            },
+          ],
+        },
+      }),
+      update: async () => ({ affected: 1 }),
+    } as never;
+    const owners = { find: async () => [], findOneBy: async () => null, update: async () => ({ affected: 1 }) } as never;
+    const service = new WorktreeService(projects, owners, owners, new DiffParserService());
+
+    const listed = await service.listProjectWorktrees(projectId);
+
+    expect(listed.repositories.map((entry) => entry.repositoryPath)).toEqual([canonicalRepository]);
+  });
+
   it('discovers worktrees and returns staged, unstaged and untracked changes without commit history', async () => {
     const root = await mkdtemp(join(tmpdir(), 'lilka worktrees '));
     roots.push(root);
@@ -114,6 +154,64 @@ describe('WorktreeService', () => {
     await service.removeManagedSelection(selection);
   });
 
+  it('creates managed worktrees with a user-chosen branch name and cleans them up', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'lilka-named-'));
+    const managed = await mkdtemp(join(tmpdir(), 'lilka-named-managed-'));
+    roots.push(root, managed);
+    process.env.LILKA_WORKTREE_ROOT = managed;
+    await git(root, 'init', '-b', 'main');
+    await git(root, 'config', 'user.email', 'test@lilka.local');
+    await git(root, 'config', 'user.name', 'Lilka Test');
+    await writeFile(join(root, 'README.md'), 'base\n');
+    await git(root, 'add', '.');
+    await git(root, 'commit', '-m', 'initial');
+    const projects = {
+      findOneBy: async () => ({ id: projectId, localFolderPath: root, workspaceSelection: null }),
+      update: async () => ({ affected: 1 }),
+    } as never;
+    const owners = { find: async () => [], findOneBy: async () => null, update: async () => ({ affected: 1 }) } as never;
+    const service = new WorktreeService(projects, owners, owners, new DiffParserService());
+    const repositoryPath = (await service.defaultSelection(projectId)).members[0].repositoryPath;
+
+    // A blank/unusable name falls back to the auto-generated managed branch.
+    const fallback = await service.createManagedSelection({
+      projectId,
+      ownerKind: 'conversation',
+      ownerId: 'named-owner',
+      baseBranches: { [repositoryPath]: 'main' },
+      branchNames: { [repositoryPath]: '   ' },
+    });
+    expect(fallback.members[0].branch).toBe('lilka/chat-named-owner');
+    await service.removeManagedSelection(fallback);
+
+    // A valid custom name is sanitized and used verbatim; the worktree stays
+    // managed (path under the managed root) so cleanup still owns it.
+    const named = await service.createManagedSelection({
+      projectId,
+      ownerKind: 'conversation',
+      ownerId: 'named-owner',
+      baseBranches: { [repositoryPath]: 'main' },
+      branchNames: { [repositoryPath]: 'minha feature nova' },
+    });
+    expect(named.members[0].branch).toBe('minha-feature-nova');
+    expect(named.members[0].managed).toBe(true);
+    expect(named.members[0].worktreePath.startsWith(await realpath(managed))).toBe(true);
+    const cleaned = await service.cleanupOwnedSelection('conversation', 'named-owner', named);
+    expect(cleaned).toEqual([expect.objectContaining({ outcome: 'removed' })]);
+
+    // A custom name colliding with a pre-existing local branch is rejected up front.
+    await git(root, 'branch', 'develop');
+    await expect(
+      service.createManagedSelection({
+        projectId,
+        ownerKind: 'conversation',
+        ownerId: 'named-owner-2',
+        baseBranches: { [repositoryPath]: 'main' },
+        branchNames: { [repositoryPath]: 'develop' },
+      }),
+    ).rejects.toThrow('Já existe uma branch chamada "develop"');
+  });
+
   it('builds one logical workspace for multiple repositories and rejects sibling paths', async () => {
     const container = await mkdtemp(join(tmpdir(), 'lilka-multi-repo-'));
     const bundleRoot = await mkdtemp(join(tmpdir(), 'lilka-bundles-'));
@@ -197,5 +295,68 @@ describe('WorktreeService', () => {
     const dirtyResult = await service.cleanupOwnedSelection('task', 'dirty-owner', dirty);
     expect(dirtyResult).toEqual([expect.objectContaining({ outcome: 'preserved', reason: 'dirty' })]);
     expect(await Bun.file(join(dirty.members[0].worktreePath, 'untracked.txt')).exists()).toBe(true);
+  });
+
+  it('creates project-scoped worktrees from a base branch with owner-independent naming', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'lilka-project-wt-repo-'));
+    const managed = await mkdtemp(join(tmpdir(), 'lilka-project-wt-managed-'));
+    roots.push(root, managed);
+    process.env.LILKA_WORKTREE_ROOT = managed;
+    await git(root, 'init', '-b', 'main');
+    await git(root, 'config', 'user.email', 'test@lilka.local');
+    await git(root, 'config', 'user.name', 'Lilka Test');
+    await writeFile(join(root, 'README.md'), 'base\n');
+    await git(root, 'add', '.');
+    await git(root, 'commit', '-m', 'initial');
+    const projects = {
+      findOneBy: async () => ({ id: projectId, localFolderPath: root, workspaceSelection: null }),
+      update: async () => ({ affected: 1 }),
+    } as never;
+    const owners = { find: async () => [], findOneBy: async () => null, update: async () => ({ affected: 1 }) } as never;
+    const service = new WorktreeService(projects, owners, owners, new DiffParserService());
+    const repositoryPath = (await service.defaultSelection(projectId)).members[0].repositoryPath;
+
+    const created = await service.createProjectWorktree({ projectId, repositoryPath, baseBranch: 'main', branchName: 'feature/new work' });
+    expect(created.branch).toBe('feature/new-work');
+    expect(created.managed).toBe(true);
+    expect(created.baseBranch).toBe('main');
+    const listed = await service.listProjectWorktrees(projectId);
+    expect(listed.repositories[0].worktrees.some((entry) => entry.branch === 'feature/new-work')).toBe(true);
+
+    // Derives a branch name from the base branch when none is provided.
+    await git(root, 'branch', 'release');
+    const derived = await service.createProjectWorktree({ projectId, repositoryPath, baseBranch: 'release' });
+    expect(derived.branch).toBe('release');
+
+    await service.removeManagedSelection({ version: 1, members: [created, derived] });
+  });
+
+  it('rejects invalid project worktree creation inputs', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'lilka-project-wt-invalid-'));
+    const managed = await mkdtemp(join(tmpdir(), 'lilka-project-wt-invalid-managed-'));
+    roots.push(root, managed);
+    process.env.LILKA_WORKTREE_ROOT = managed;
+    await git(root, 'init', '-b', 'main');
+    await git(root, 'config', 'user.email', 'test@lilka.local');
+    await git(root, 'config', 'user.name', 'Lilka Test');
+    await writeFile(join(root, 'README.md'), 'base\n');
+    await git(root, 'add', '.');
+    await git(root, 'commit', '-m', 'initial');
+    const projects = {
+      findOneBy: async () => ({ id: projectId, localFolderPath: root, workspaceSelection: null }),
+      update: async () => ({ affected: 1 }),
+    } as never;
+    const owners = { find: async () => [], findOneBy: async () => null, update: async () => ({ affected: 1 }) } as never;
+    const service = new WorktreeService(projects, owners, owners, new DiffParserService());
+    const repositoryPath = (await service.defaultSelection(projectId)).members[0].repositoryPath;
+
+    await expect(service.createProjectWorktree({ projectId, repositoryPath: tmpdir(), baseBranch: 'main' })).rejects.toThrow('não pertence ao projeto');
+    await expect(service.createProjectWorktree({ projectId, repositoryPath, baseBranch: 'does-not-exist' })).rejects.toThrow('Branch-base não encontrada');
+
+    const first = await service.createProjectWorktree({ projectId, repositoryPath, baseBranch: 'main', branchName: 'dup' });
+    await expect(service.createProjectWorktree({ projectId, repositoryPath, baseBranch: 'main', branchName: 'dup' })).rejects.toThrow(
+      'já está aberta em outro worktree',
+    );
+    await service.removeManagedSelection({ version: 1, members: [first] });
   });
 });

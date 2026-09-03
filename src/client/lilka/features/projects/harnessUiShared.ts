@@ -281,7 +281,6 @@ export const harnessMetricIconColors = {
   agents: 'var(--lk-ok)',
   agencies: 'var(--lk-info)',
   tasks: '#f59e0b',
-  browser: '#a855f7',
   commands: '#14b8a6',
 } as const;
 

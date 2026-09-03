@@ -152,7 +152,6 @@ export class ImprovementProposalApplierService {
         name,
         description: typeof change.description === 'string' ? change.description : undefined,
         agentId: typeof change.agentId === 'string' ? change.agentId : undefined,
-        order: typeof change.order === 'number' ? change.order : undefined,
       });
 
       return {

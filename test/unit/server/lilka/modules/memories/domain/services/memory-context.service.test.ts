@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { MemoryContextService } from '@/server/lilka/memories/domain/services/memory-context.service';
+import { renderMemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 
 function createService(overrides: {
@@ -36,14 +37,14 @@ describe('MemoryContextService', () => {
 
     const projectId = '00000000-0000-0000-0000-000000000001';
     const userProfileId = '00000000-0000-0000-0000-000000000002';
-    const context = await service.build({ userProfileId, projectId, query: 'tests' });
+    const bundle = await service.build({ userProfileId, projectId, query: 'tests' });
+    const context = renderMemoryContextBundle(bundle);
 
     expect(scopes).toEqual([
       { scopeType: MemoryScopeType.USER, scopeId: userProfileId },
       { scopeType: MemoryScopeType.PROJECT, scopeId: projectId },
     ]);
     expect(context).toContain('# MemPalace — contexto de memória desta execução');
-    expect(context).toContain('## Escopos ativos');
     expect(context).toContain('query_memories');
     expect(context).toContain('### Privada · Usuário');
     expect(context).toContain('#### Memória principal');
@@ -52,6 +53,9 @@ describe('MemoryContextService', () => {
     expect(context).toContain('### Compartilhada · Projeto');
     expect(context).toContain('#### Memórias granulares');
     expect(context).toContain('**Fix Bug**: Fixed the auth bug.');
+    expect(bundle.userMemory?.profile?.content).toBe('Prefere respostas diretas.');
+    expect(bundle.projectMemory?.profile?.content).toBe('Lilka usa NestJS e tRPC.');
+    expect(bundle.projectMemory?.entries).toEqual([expect.objectContaining({ title: 'Fix Bug' })]);
   });
 
   it('prefers query-matched granular memories when a search term is provided', async () => {
@@ -67,12 +71,13 @@ describe('MemoryContextService', () => {
       },
     });
 
-    const context = await service.build({
+    const bundle = await service.build({
       userProfileId: '00000000-0000-0000-0000-000000000002',
       projectId: '00000000-0000-0000-0000-000000000001',
       query: 'auth',
     });
 
+    const context = renderMemoryContextBundle(bundle);
     expect(queries[0]).toMatchObject({ query: 'auth', scopeType: MemoryScopeType.USER });
     expect(context).toContain('Auth fix');
     expect(context).not.toContain('Unrelated recent memory.');
@@ -98,11 +103,12 @@ describe('MemoryContextService', () => {
         scope.scopeType === MemoryScopeType.PROJECT ? { active: true, content: 'Should not be injected.' } : { active: true, content: 'Global profile.' },
     });
 
-    const context = await service.build({
+    const bundle = await service.build({
       userProfileId: '00000000-0000-0000-0000-000000000002',
       projectId: '00000000-0000-0000-0000-000000000001',
     });
 
+    const context = renderMemoryContextBundle(bundle);
     expect(context).toContain('Global profile.');
     expect(context).not.toContain('Should not be injected.');
   });
@@ -114,6 +120,6 @@ describe('MemoryContextService', () => {
 
     const context = await service.build({ query: 'anything' });
 
-    expect(context).toBe('');
+    expect(context).toEqual({});
   });
 });

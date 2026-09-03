@@ -12,6 +12,7 @@ import { QueryModelsByProviderUseCase } from '../../domain/use-cases/query-model
 import { UpdateModelUseCase } from '../../domain/use-cases/update-model.use-case';
 import {
   AiUsageReportSchema,
+  CostResultSchema,
   type CreateModelInput,
   CreateModelSchema,
   type DeleteModelInput,
@@ -110,12 +111,12 @@ export class ModelRouter {
 
   @Query({
     input: EstimateCostSchema,
-    output: z.number().optional(),
+    output: CostResultSchema,
   })
-  async estimateCost(@Input() data: EstimateCostInput): Promise<number | undefined> {
+  async estimateCost(@Input() data: EstimateCostInput) {
     this.logger.info(`Estimating cost for model ${data.id}`);
 
-    const cost = await this.estimateCostUseCase.execute(data.id, data.inputTokens, data.outputTokens);
+    const cost = await this.estimateCostUseCase.execute(data.id, data.inputTokens, data.outputTokens, data.cachedInputTokens);
 
     return cost;
   }

@@ -67,8 +67,12 @@ export type ToolSetBuildOptions = {
     agencyId: string | null;
     terminalStep?: boolean;
     canExitSubagency?: boolean;
+    completionMode?: import('@/server/lilka/tasks/domain/types/task.types').AgencyCompletionMode;
+    stepVisitId?: string | null;
     finalStepId?: string | null;
     failStepId?: string | null;
+    allowedNextStepIds?: string[];
+    stepCatalog?: Array<{ id: string; name: string }>;
     resolveStepExecutions?: () => Promise<
       Array<{
         stepId: string;
@@ -83,15 +87,6 @@ export type ToolSetBuildOptions = {
         validation?: { status: string; feedback?: string } | null;
       }>
     >;
-    commitTerminalOutcome?: (input: {
-      status: 'completed' | 'failed' | 'cancelled';
-      summary: string;
-      validation?: string | null;
-      revisionId?: string | null;
-      failureCode?: string | null;
-      failureMessage?: string | null;
-      evidence?: Array<{ kind: string; ref: string; label?: string }>;
-    }) => Promise<{ terminalOutcomeId: string; duplicate: boolean; outcome: unknown }>;
   };
   conversationId?: string;
   agentId?: string;
@@ -125,7 +120,38 @@ export type ConversationContextCheckpoint = {
 
 export type ConversationStreamEvent =
   | { type: 'conversation-created'; conversationId: string }
-  | { type: 'context-compacted'; checkpoint: ConversationContextCheckpoint };
+  | { type: 'context-compacted'; checkpoint: ConversationContextCheckpoint }
+  | {
+      type: 'context-compaction-started';
+      activityId: string;
+      scope: 'preflight' | 'mid-generation';
+      iteration: number;
+      estimatedInputTokens?: number;
+      safeInputTokens?: number;
+      modelCallId?: string;
+      checkpointId?: string;
+      summary?: string;
+      fallbackUsed?: boolean;
+    }
+  | {
+      type: 'context-compaction-completed';
+      activityId: string;
+      scope: 'preflight' | 'mid-generation';
+      iteration: number;
+      estimatedInputTokens?: number;
+      safeInputTokens?: number;
+      modelCallId?: string;
+      checkpointId?: string;
+      summary?: string;
+      fallbackUsed?: boolean;
+    }
+  | {
+      type: 'context-compaction-failed';
+      activityId: string;
+      scope: 'preflight' | 'mid-generation';
+      iteration: number;
+      error: string;
+    };
 
 export type DomainLanguageModelUsage = {
   inputTokens?: number;
@@ -136,7 +162,9 @@ export type DomainLanguageModelUsage = {
   reasoningTokens?: number;
   cachedInputTokens?: number;
   costUsd?: number;
+  costStatus?: 'local' | 'calculated' | 'unavailable';
   contextWindow?: number;
+  effectiveContextWindow?: number;
 };
 
 export type DomainProviderMetadata = Record<string, unknown>;
@@ -156,9 +184,26 @@ export type AssistantDomainStreamChunk =
   | { type: 'finish-step'; finishReason?: string; usage?: DomainLanguageModelUsage; providerMetadata?: DomainProviderMetadata }
   | { type: 'error'; error: unknown }
   | { type: 'stream-event'; eventType: string }
-  | { type: 'provider-fallback'; from: string; to: string; providerType: 'model' | 'acp' };
+  | { type: 'context-usage'; usedTokens: number; contextWindow: number; effectiveContextWindow?: number; source: 'acp' }
+  | { type: 'acp-commands'; commands: Array<{ name: string; description: string; inputHint?: string | null }> }
+  | { type: 'provider-fallback'; from: string; to: string; providerType: 'model' | 'acp'; reason?: string };
 
-export type MessageStreamChunk = AssistantDomainStreamChunk | SubagentStreamEvent | ConversationStreamEvent;
+export type GenerationInterruptionCode =
+  | 'stream_idle_timeout'
+  | 'provider_connection_lost'
+  | 'runtime_restart'
+  | 'tool_side_effect_boundary'
+  | 'fallback_exhausted';
+
+export type GenerationInterruptedChunk = {
+  type: 'generation-interrupted';
+  code: GenerationInterruptionCode;
+  message: string;
+  canResend: boolean;
+  interruptedBackend?: string;
+};
+
+export type MessageStreamChunk = AssistantDomainStreamChunk | SubagentStreamEvent | ConversationStreamEvent | GenerationInterruptedChunk;
 
 export type AssistantGenerationResult = {
   text: string;

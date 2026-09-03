@@ -23,4 +23,44 @@ describe('ApplyProjectSnapshotUseCase strict reference prevalidation', () => {
       }),
     ).toThrow('Snapshot improvement target ref is missing');
   });
+
+  it('rejects direct and indirect sub-agency cycles before writes', () => {
+    const agency = (ref: string, subAgencyRef: string) => ({
+      ref,
+      name: ref,
+      description: null,
+      steps: [
+        {
+          ref: `step:${ref}`,
+          name: `Step ${ref}`,
+          description: null,
+          order: 0,
+          stepKind: 'normal',
+          maxRetries: 3,
+          agentRef: null,
+          subAgencyRef,
+          parentRef: null,
+          allowedNextStepRefs: [],
+        },
+      ],
+      versions: [],
+    });
+
+    expect(() =>
+      validate({
+        ...EMPTY_PROJECT_SNAPSHOT,
+        harness: { ...EMPTY_PROJECT_SNAPSHOT.harness, agencies: [agency('agency:a', 'agency:a')] },
+      }),
+    ).toThrow(/contain a cycle/i);
+
+    expect(() =>
+      validate({
+        ...EMPTY_PROJECT_SNAPSHOT,
+        harness: {
+          ...EMPTY_PROJECT_SNAPSHOT.harness,
+          agencies: [agency('agency:a', 'agency:b'), agency('agency:b', 'agency:c'), agency('agency:c', 'agency:a')],
+        },
+      }),
+    ).toThrow(/contain a cycle/i);
+  });
 });

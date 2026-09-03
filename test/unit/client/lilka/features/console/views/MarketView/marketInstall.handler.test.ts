@@ -49,50 +49,50 @@ function createDispatch(overrides: Partial<MarketInstallDispatch> = {}) {
         id === 'skill-1'
           ? { type: 'skill', version: '1.0.0', name: 'TDD', description: 'Test first', files: [{ path: 'SKILL.md', content: '# TDD' }] }
           : id === 'theme-1'
-          ? {
-              type: 'theme',
-              version: '1.0.0',
-              name: 'Dracula',
-              description: 'Dark theme',
-              tokens: { foreground: '#fff' },
-              background: { type: 'color', value: '#121214' },
-              ui: null,
-              editor: null,
-              preview: null,
-            }
-          : id === 'icon-1'
             ? {
-                type: 'iconTheme',
+                type: 'theme',
                 version: '1.0.0',
-                name: 'Material Icons',
-                description: 'Icons',
-                definition: { fileIcons: { '.ts': '_file' } },
-                assets: { _file: 'data:image/svg+xml;base64,PHN2Zy8+' },
-                fallback: { file: '_file', folder: 'Folder', folderOpen: 'Folder' },
+                name: 'Dracula',
+                description: 'Dark theme',
+                tokens: { foreground: '#fff' },
+                background: { type: 'color', value: '#121214' },
+                ui: null,
+                editor: null,
+                preview: null,
               }
-            : {
-          manifestVersion: '1.0',
-          semver: '1.0.0',
-          type: 'agent',
-          entrypoint: { kind: 'agent', name: 'General Assistant' },
-          exportedAt: new Date(),
-          agent: {
-            name: 'General Assistant',
-            description: 'Generic assistant',
-            systemPrompt: 'Help users.',
-            temperature: 0.7,
-            maxTokens: 4096,
-            topP: 0.95,
-            presencePenalty: null,
-            frequencyPenalty: 0,
-            modelRef: null,
-            toolRefs: [],
-            skillRefs: [],
-          },
-          agents: [],
-          skills: [],
-          commands: [],
-              },
+            : id === 'icon-1'
+              ? {
+                  type: 'iconTheme',
+                  version: '1.0.0',
+                  name: 'Material Icons',
+                  description: 'Icons',
+                  definition: { fileIcons: { '.ts': '_file' } },
+                  assets: { _file: 'data:image/svg+xml;base64,PHN2Zy8+' },
+                  fallback: { file: '_file', folder: 'Folder', folderOpen: 'Folder' },
+                }
+              : {
+                  manifestVersion: '1.0',
+                  semver: '1.0.0',
+                  type: 'agent',
+                  entrypoint: { kind: 'agent', name: 'General Assistant' },
+                  exportedAt: new Date(),
+                  agent: {
+                    name: 'General Assistant',
+                    description: 'Generic assistant',
+                    systemPrompt: 'Help users.',
+                    temperature: 0.7,
+                    maxTokens: 4096,
+                    topP: 0.95,
+                    presencePenalty: null,
+                    frequencyPenalty: 0,
+                    modelRef: null,
+                    toolRefs: [],
+                    skillRefs: [],
+                  },
+                  agents: [],
+                  skills: [],
+                  commands: [],
+                },
     }),
     ...overrides,
   };
@@ -150,9 +150,9 @@ describe('marketInstall.handler', () => {
       downloadPackage: async () => ({ packageJson: { name: 'Pending Theme', tokens: { '--lk-catalog-pending': '1' } } }),
     });
 
-    await expect(dispatchMarketInstall(marketItem({ type: 'theme', marketplaceCatalogId: 'pending', marketplaceCatalogVersion: '1.0.0' }), dispatch)).rejects.toThrow(
-      'Não foi possível baixar o tema',
-    );
+    await expect(
+      dispatchMarketInstall(marketItem({ type: 'theme', marketplaceCatalogId: 'pending', marketplaceCatalogVersion: '1.0.0' }), dispatch),
+    ).rejects.toThrow('Não foi possível baixar o tema');
   });
 
   it('does not reinstall already installed skills', async () => {

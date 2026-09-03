@@ -26,6 +26,11 @@ type DirectoryEntry = {
 export const DEFAULT_CODE_EXPLORER_HIDDEN_PATTERNS = [
   '.*',
   '!.specs',
+  // Tool/worktree roots must remain discoverable in the tree even when the
+  // optional hidden-files filter is enabled. Their contents are fetched only
+  // when the user expands the directory, like every other folder.
+  '!.worktrees',
+  '!.codex-tmp',
   '.git',
   '.DS_Store',
   'Thumbs.db',
@@ -107,6 +112,17 @@ export function sortCodeExplorerNodes(nodes: FileNode[]): FileNode[] {
       return left.name.localeCompare(right.name, undefined, { sensitivity: 'base', numeric: true });
     })
     .map((node) => (node.children ? { ...node, children: sortCodeExplorerNodes(node.children) } : node));
+}
+
+export function findFileNodeByPath(nodes: FileNode[], path: string): FileNode | null {
+  for (const node of nodes) {
+    if (node.path === path) return node;
+    if (node.children) {
+      const match = findFileNodeByPath(node.children, path);
+      if (match) return match;
+    }
+  }
+  return null;
 }
 
 /**

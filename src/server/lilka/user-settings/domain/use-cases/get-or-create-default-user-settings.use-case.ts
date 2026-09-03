@@ -31,6 +31,22 @@ export class GetOrCreateDefaultUserSettingsUseCase {
         existing.taskTitleTriggerMessage = 1;
         needsSave = true;
       }
+      if (existing.resumeInterruptedTasks == null) {
+        existing.resumeInterruptedTasks = true;
+        needsSave = true;
+      }
+      if (existing.contextWindowCapTokens === undefined) {
+        existing.contextWindowCapTokens = null;
+        needsSave = true;
+      }
+      if (!existing.transcriptionWhisperModel) {
+        existing.transcriptionWhisperModel = 'base';
+        needsSave = true;
+      }
+      if (existing.transcriptionLanguage === undefined) {
+        existing.transcriptionLanguage = null;
+        needsSave = true;
+      }
       if (needsSave) {
         await this.userSettingsRepository.saveSettings(existing);
       }

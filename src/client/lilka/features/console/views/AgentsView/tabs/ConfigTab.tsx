@@ -110,6 +110,8 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     { projectId: agent.scopeProjectId as never },
     { enabled: Boolean(agent.scopeProjectId) },
   );
+  const systemBehaviorsQuery = trpc.systemBehaviorRouter.querySystemBehaviors.useQuery(agent.scopeProjectId ? { projectId: agent.scopeProjectId } : undefined);
+  const compressionEnabled = systemBehaviorsQuery.data?.find((behavior) => behavior.key === 'context-compression')?.enabled !== false;
 
   const [name, setName] = useState(agent.name ?? '');
   const [emoji, setEmoji] = useState(agent.emoji ?? '');
@@ -730,14 +732,19 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
       </CollapsibleCard>
 
       <CollapsibleCard defaultExpanded title="Contexto" subtitle="Estratégia usada quando a conversa chega perto do limite">
+        {!compressionEnabled ? (
+          <InlineStatus tone="warning">Compaction indisponível: desativada no Intelligence. Este agente usa sliding window em runtime.</InlineStatus>
+        ) : null}
         <div style={{ display: 'grid', gap: 8 }}>
           {contextStrategyOptions.map((option) => {
             const selected = contextStrategy === option.value;
+            const disabled = option.value === AgentContextStrategy.COMPACTION && !compressionEnabled;
             return (
               <button
                 key={option.value}
                 type="button"
                 aria-pressed={selected}
+                disabled={disabled}
                 onClick={() => {
                   setContextStrategy(option.value);
                   updateField('contextStrategy', option.value);
@@ -752,7 +759,8 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
                   padding: '10px 12px',
                   display: 'grid',
                   gap: 4,
-                  cursor: 'pointer',
+                  cursor: disabled ? 'not-allowed' : 'pointer',
+                  opacity: disabled ? 0.55 : 1,
                 }}
               >
                 <span style={{ fontSize: 13, fontWeight: 700 }}>{option.label}</span>

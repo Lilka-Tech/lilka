@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'bun:test';
 import { CopyAgencyToProjectUseCase } from '@/server/lilka/agencies/domain/use-cases/copy-agency-to-project.use-case';
-import { AgencyStepOrderService } from '@/server/lilka/steps/domain/services/agency-step-order.service';
 
 const source = {
   id: 'source',
@@ -21,7 +20,6 @@ describe('CopyAgencyToProjectUseCase', () => {
       {} as never,
       {} as never,
       {} as never,
-      new AgencyStepOrderService(),
       {} as never,
       {} as never,
       {} as never,
@@ -42,6 +40,7 @@ describe('CopyAgencyToProjectUseCase', () => {
       {
         findById: async (id: string) => (id === 'source' ? sourceWithAgent : { id: 'copy', steps: createdSteps }),
         create: async () => ({ id: 'copy' }),
+        update: async () => undefined,
         delete: async () => undefined,
       } as never,
       {
@@ -52,11 +51,10 @@ describe('CopyAgencyToProjectUseCase', () => {
       } as never,
       { execute: async () => undefined } as never,
       { ensureTerminalSteps: async () => ({ finalStep: { id: 'new-final' }, failStep: { id: 'new-fail' } }), classifyTerminalStep: () => null } as never,
-      new AgencyStepOrderService(),
       { execute: async () => ({ id: 'agent-copy' }) } as never,
       { findAgentById: async () => ({ id: 'foreign-agent', scopeProjectId: 'project-a' }), deleteAgent: async () => undefined } as never,
       { createVersion: async () => undefined } as never,
-      { linkAgencyToProject: async () => undefined } as never,
+      { linkAgencyToProject: async () => undefined, unlinkAgencyFromAllProjects: async () => undefined } as never,
     );
 
     await useCase.execute('source' as never, 'project-b' as never);
@@ -70,6 +68,7 @@ describe('CopyAgencyToProjectUseCase', () => {
     const repository = {
       findById: async (id: string) => (id === 'source' ? source : { id: 'copy', steps: createdSteps }),
       create: async () => ({ id: 'copy' }),
+      update: async () => undefined,
       delete: async () => undefined,
     };
     const useCase = new CopyAgencyToProjectUseCase(
@@ -87,7 +86,6 @@ describe('CopyAgencyToProjectUseCase', () => {
         ensureTerminalSteps: async () => ({ finalStep: { id: 'new-final' }, failStep: { id: 'new-fail' } }),
         classifyTerminalStep: (step: any) => (step.stepKind === 'final' ? 'final' : step.stepKind === 'fail' ? 'fail' : null),
       } as never,
-      new AgencyStepOrderService(),
       {} as never,
       {} as never,
       { createVersion: async () => undefined } as never,
@@ -96,7 +94,7 @@ describe('CopyAgencyToProjectUseCase', () => {
     await useCase.execute('source' as never, 'project-b' as never);
 
     expect(createdSteps).toHaveLength(1);
-    expect(createdSteps[0]?.order).toBe(0);
+    expect(createdSteps[0]).not.toHaveProperty('order');
     expect(updates).toEqual([{ id: 'new-work', allowedNextStepIds: ['new-final'] }]);
   });
 
@@ -115,7 +113,6 @@ describe('CopyAgencyToProjectUseCase', () => {
         ensureTerminalSteps: async () => ({ finalStep: { id: 'new-final' }, failStep: { id: 'new-fail' } }),
         classifyTerminalStep: (step: any) => (step.stepKind === 'final' ? 'final' : null),
       } as never,
-      new AgencyStepOrderService(),
       {} as never,
       {} as never,
       {} as never,
@@ -137,6 +134,7 @@ describe('CopyAgencyToProjectUseCase', () => {
         await Bun.sleep(5);
         return { id: 'agency-copy' };
       },
+      update: async () => undefined,
       delete: async () => undefined,
     };
     const refs = {
@@ -154,11 +152,10 @@ describe('CopyAgencyToProjectUseCase', () => {
       {} as never,
       {} as never,
       { ensureTerminalSteps: async () => ({ finalStep: { id: 'final' }, failStep: { id: 'fail' } }) } as never,
-      new AgencyStepOrderService(),
       {} as never,
       {} as never,
       { createVersion: async () => undefined } as never,
-      { linkAgencyToProject: async () => undefined } as never,
+      { linkAgencyToProject: async () => undefined, unlinkAgencyFromAllProjects: async () => undefined } as never,
       undefined,
       refs as never,
     );

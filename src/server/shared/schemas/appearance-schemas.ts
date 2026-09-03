@@ -12,6 +12,65 @@ export const WorkspaceNavPlacementSchema = z.enum(['left', 'top', 'bottom']);
 export const CodeActivityPlacementSchema = z.enum(['left', 'top', 'bottom']);
 export const CodeChatPlacementSchema = z.enum(['right', 'left', 'bottom']);
 export const CodePanelPlacementSchema = z.enum(['bottom', 'right']);
+export const CodeExplorerViewModeSchema = z.enum(['tree', 'grid']);
+
+export const AppearanceBackgroundKindSchema = z.enum(['none', 'static', 'ambient', 'reactive']);
+export const AppearanceBackgroundRendererSchema = z.enum(['css', 'canvas2d']);
+export const AppearanceBackgroundEffectSchema = z.enum(['none', 'dots', 'grid', 'lines', 'noise', 'gradient-flow', 'aurora', 'particles', 'orb']);
+export const AppearanceBackgroundActivitySchema = z.enum([
+  'idle',
+  'pending',
+  'thinking',
+  'responding',
+  'tool-running',
+  'tool-error',
+  'compacting',
+  'compaction-error',
+  'completed',
+  'error',
+  'cancelled',
+]);
+
+export const AppearanceBackgroundDefinitionSchema = z
+  .object({
+    manifestVersion: z.literal('1.0').default('1.0'),
+    kind: AppearanceBackgroundKindSchema,
+    renderer: AppearanceBackgroundRendererSchema,
+    effect: AppearanceBackgroundEffectSchema,
+    colors: z
+      .array(
+        z
+          .string()
+          .trim()
+          .regex(/^(?:#[0-9a-f]{3,8}|var\(--lk-[a-z0-9-]+\))$/i, 'Use a hex color or a Lilka theme token'),
+      )
+      .min(1)
+      .max(4),
+    opacity: z.number().min(0).max(1).default(0.18),
+    scale: z.number().min(8).max(128).default(24),
+    intensity: z.number().min(0).max(1).default(0.5),
+    speed: z.number().min(0).max(2).default(0.5),
+    reactive: z.boolean().default(false),
+  })
+  .superRefine((value, ctx) => {
+    const expected =
+      value.effect === 'none'
+        ? { kind: 'none', renderer: 'css' }
+        : ['dots', 'grid', 'lines', 'noise', 'gradient-flow', 'aurora'].includes(value.effect)
+          ? { kind: ['dots', 'grid', 'lines', 'noise'].includes(value.effect) ? 'static' : 'ambient', renderer: 'css' }
+          : { kind: value.effect === 'orb' ? 'reactive' : 'ambient', renderer: 'canvas2d' };
+    if (value.kind !== expected.kind)
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['kind'], message: `Effect ${value.effect} requires kind ${expected.kind}` });
+    if (value.renderer !== expected.renderer)
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['renderer'], message: `Effect ${value.effect} requires renderer ${expected.renderer}` });
+    if (value.effect === 'orb' && !value.reactive)
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['reactive'], message: 'Orb backgrounds must be reactive' });
+  });
+
+export const AppearanceBackgroundRenderStateSchema = z.object({
+  activity: AppearanceBackgroundActivitySchema,
+  audioLevel: z.number().min(0).max(1).nullable(),
+});
 
 export const BUILTIN_APPEARANCE_EXTENSION_ID = 'lilka.builtin';
 export const BUILTIN_COLOR_THEME_ID = 'lilka.default-color';
@@ -397,6 +456,7 @@ export const AppearanceWorkspacePreferencesSchema = z.object({
   codeHideConfiguredFiles: z.boolean().default(true),
   codeShowGitIgnoredFiles: z.boolean().default(false),
   codeHiddenFilePatterns: z.array(z.string()).default(['node_modules', '.git', '.DS_Store', 'dist', 'build', '.cache', '.next', '.nuxt']),
+  codeExplorerViewMode: CodeExplorerViewModeSchema.default('tree'),
 });
 
 export const AppearanceSettingsSchema = z.object({
@@ -417,6 +477,12 @@ export type AppearanceWorkspacePreferences = z.infer<typeof AppearanceWorkspaceP
 export type AppearanceFileIconName = z.infer<typeof AppearanceFileIconNameSchema>;
 export type AppearanceSpace = z.infer<typeof AppearanceSpaceSchema>;
 export type AppearanceSettings = z.infer<typeof AppearanceSettingsSchema>;
+export type AppearanceBackgroundKind = z.infer<typeof AppearanceBackgroundKindSchema>;
+export type AppearanceBackgroundRenderer = z.infer<typeof AppearanceBackgroundRendererSchema>;
+export type AppearanceBackgroundEffect = z.infer<typeof AppearanceBackgroundEffectSchema>;
+export type AppearanceBackgroundActivity = z.infer<typeof AppearanceBackgroundActivitySchema>;
+export type AppearanceBackgroundDefinition = z.infer<typeof AppearanceBackgroundDefinitionSchema>;
+export type AppearanceBackgroundRenderState = z.infer<typeof AppearanceBackgroundRenderStateSchema>;
 export type InstalledAppearanceExtension = z.infer<typeof InstalledAppearanceExtensionSchema>;
 export type MarketplaceAppearanceExtension = z.infer<typeof MarketplaceAppearanceExtensionSchema>;
 export type MarketplaceAppearanceExtensionFilter = z.infer<typeof MarketplaceAppearanceExtensionFilterSchema>;

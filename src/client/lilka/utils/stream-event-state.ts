@@ -11,10 +11,24 @@ export interface StreamUiToolCall {
   stepName?: string | null;
 }
 
+export interface StreamUiActivity {
+  id: string;
+  kind: 'context-compaction';
+  status: 'running' | 'done' | 'error';
+  scope: 'preflight' | 'mid-generation';
+  iteration: number;
+  estimatedInputTokens?: number;
+  safeInputTokens?: number;
+  summary?: string;
+  fallbackUsed?: boolean;
+  error?: string;
+}
+
 export type StreamUiPart =
   | { type: 'text'; text: string; agentName?: string | null; stepName?: string | null }
   | { type: 'reasoning'; text: string; isActive?: boolean; agentName?: string | null; stepName?: string | null }
-  | { type: 'tool-call'; toolCall: StreamUiToolCall; agentName?: string | null; stepName?: string | null };
+  | { type: 'tool-call'; toolCall: StreamUiToolCall; agentName?: string | null; stepName?: string | null }
+  | { type: 'activity'; activity: StreamUiActivity; agentName?: string | null; stepName?: string | null };
 
 export interface StreamUiState {
   text: string;
@@ -37,6 +51,7 @@ export interface StreamUiState {
     cachedInputTokens?: number;
     reasoningTokens?: number;
     costUsd?: number;
+    costStatus?: 'local' | 'calculated' | 'unavailable';
     contextWindow?: number;
   } | null;
 }
@@ -49,6 +64,7 @@ export type ParsedStreamUiEvent =
   | { type: 'tool-call'; rawEvent: Record<string, unknown> }
   | { type: 'tool-result'; rawEvent: Record<string, unknown> }
   | { type: 'step-start'; rawEvent: Record<string, unknown> }
+  | { type: 'context-compaction'; rawEvent: Record<string, unknown> }
   | { type: 'finish'; usage?: StreamUiState['usage']; rawEvent: Record<string, unknown> }
   | { type: 'error'; message: string; rawEvent: Record<string, unknown> };
 
@@ -88,6 +104,9 @@ export function parseStreamUiEvent(rawEvent: unknown): ParsedStreamUiEvent | nul
     return { type: 'tool-result', rawEvent: event };
   }
   if (type === 'step-start') return { type, rawEvent: event };
+  if (type === 'context-compaction-started' || type === 'context-compaction-completed' || type === 'context-compaction-failed') {
+    return { type: 'context-compaction', rawEvent: event };
+  }
   if (type === 'finish') return { type, usage: event.totalUsage as StreamUiState['usage'], rawEvent: event };
   if (type === 'error') return { type, message: extractStreamEventErrorMessage(event.error ?? event), rawEvent: event };
   return null;
@@ -205,6 +224,29 @@ export function reduceParsedStreamUiEvent(state: StreamUiState, parsed: Exclude<
       state.toolCallByName.set(name, orphan);
     }
     upsertToolCallPart(state, match ?? state.toolCalls[state.toolCalls.length - 1], state.currentAgentName, state.currentStepName);
+    return state;
+  }
+
+  if (parsed.type === 'context-compaction') {
+    const id = typeof event.activityId === 'string' ? event.activityId : `context-compaction-${event.iteration ?? 1}`;
+    const status = event.type === 'context-compaction-started' ? 'running' : event.type === 'context-compaction-completed' ? 'done' : 'error';
+    const activity: StreamUiActivity = {
+      id,
+      kind: 'context-compaction',
+      status,
+      scope: event.scope === 'mid-generation' ? 'mid-generation' : 'preflight',
+      iteration: typeof event.iteration === 'number' ? event.iteration : 1,
+      estimatedInputTokens: typeof event.estimatedInputTokens === 'number' ? event.estimatedInputTokens : undefined,
+      safeInputTokens: typeof event.safeInputTokens === 'number' ? event.safeInputTokens : undefined,
+      summary: typeof event.summary === 'string' ? event.summary : undefined,
+      fallbackUsed: event.fallbackUsed === true,
+      error: typeof event.error === 'string' ? event.error : undefined,
+    };
+    const existing = state.parts.find((part): part is StreamUiPart & { type: 'activity' } => part.type === 'activity' && part.activity.id === id);
+    if (existing) existing.activity = activity;
+    else state.parts.push({ type: 'activity', activity });
+    closeReasoningPart(state);
+    state.currentTextPart = null;
     return state;
   }
 

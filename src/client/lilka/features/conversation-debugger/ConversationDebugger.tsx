@@ -113,7 +113,8 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
     { projectId, ...(taskId ? { taskId } : { conversationId: conversationId as string }), cursor: runsCursor, limit: 50 },
     {
       enabled: Boolean(projectId && !executionId && (conversationId || taskId)),
-      refetchInterval: follow && documentVisible ? RUN_DISCOVERY_POLL_INTERVAL_MS : false,
+      refetchInterval: (query) =>
+        follow && documentVisible && query.state.data?.runs.some((run) => run.status === 'running') ? RUN_DISCOVERY_POLL_INTERVAL_MS : false,
     },
   );
   const queryInput = {

@@ -6,7 +6,22 @@ import { promisify } from 'node:util';
 import { PathHelper } from './path.helper';
 
 const execFileAsync = promisify(execFile);
-export const SKIP_DIR_NAMES = new Set(['node_modules', 'dist', 'build', 'coverage', '.next', '.nuxt', 'vendor', '.turbo', '.cache']);
+// Repository discovery is intentionally shallower than the file explorer.
+// These directories remain visible and expandable in Code/Files; they are
+// pruned only from the automatic search for independent Git repository roots.
+export const GIT_DISCOVERY_PRUNED_DIR_NAMES = new Set([
+  'node_modules',
+  'dist',
+  'build',
+  'coverage',
+  '.next',
+  '.nuxt',
+  'vendor',
+  '.turbo',
+  '.cache',
+  '.worktrees',
+  '.codex-tmp',
+]);
 const MAX_REPOS = 65;
 const MAX_DEPTH = 6;
 const DISCOVERY_CACHE_TTL_MS = 15_000;
@@ -75,7 +90,8 @@ async function runDiscovery(normalizedRoot: string): Promise<string[]> {
     }
 
     for (const entry of entries) {
-      if (!entry.isDirectory() || entry.name === '.git' || SKIP_DIR_NAMES.has(entry.name)) continue;
+      if (!entry.isDirectory() || entry.name === '.git' || GIT_DISCOVERY_PRUNED_DIR_NAMES.has(entry.name)) continue;
+      if (entry.name.startsWith('.') && entry.name !== '.lilka') continue;
       queue.push({ dir: path.join(dir, entry.name), depth: depth + 1 });
     }
   }

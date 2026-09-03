@@ -4,7 +4,6 @@ import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/ag
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
 import type { UUID } from '@/server/shared/types/uuid';
 import { type StepCreateData, StepRepository, type StepUpdateData } from '../repositories/step.repository';
-import { AgencyStepOrderService } from '../services/agency-step-order.service';
 
 @Injectable()
 export class StepReferenceValidator {
@@ -14,14 +13,20 @@ export class StepReferenceValidator {
     private readonly stepRepository: StepRepository,
     private readonly agencyRepository: AgencyRepository,
     private readonly agentRepository: AgentRepository,
-    private readonly stepOrderService: AgencyStepOrderService,
   ) {}
 
   async validateCreate(data: StepCreateData): Promise<StepCreateData> {
-    await this.assertAgencyExists(data.agencyId, 'agencyId');
+    const agency = await this.assertAgencyExists(data.agencyId, 'agencyId');
     await this.assertAgentExists(data.agentId);
-    await this.assertAgencyExists(data.subAgencyId, 'subAgencyId');
+    await this.assertSubAgencyBelongsToProject(data.subAgencyId, agency);
     await this.assertStepReference(data.parentId, data.agencyId, 'parentId');
+    this.assertAggregatorRoutes({
+      name: data.name,
+      subAgencyId: data.subAgencyId,
+      parentId: data.parentId,
+      allowedNextStepIds: data.allowedNextStepIds ?? [],
+      hasParallelChildren: false,
+    });
 
     if (data.allowedNextStepIds) {
       for (const nextStepId of data.allowedNextStepIds) {
@@ -31,10 +36,7 @@ export class StepReferenceValidator {
     if (data.stepKind === 'final' || data.stepKind === 'fail') {
       throw new BadRequestException('Terminal steps are managed by the agency terminal-step service');
     }
-    const siblings = await this.stepRepository.findByAgency(data.agencyId);
-    const order = data.order ?? this.stepOrderService.nextExecutableOrder(siblings, data.parentId ?? null);
-    this.stepOrderService.assertExecutableOrderAvailable(siblings, data.parentId ?? null, order);
-    return { ...data, order };
+    return data;
   }
 
   async validateUpdate(data: StepUpdateData): Promise<StepUpdateData> {
@@ -47,7 +49,8 @@ export class StepReferenceValidator {
     }
 
     await this.assertAgentExists(data.agentId === null ? undefined : data.agentId);
-    await this.assertAgencyExists(data.subAgencyId === null ? undefined : data.subAgencyId, 'subAgencyId');
+    const owningAgency = data.subAgencyId !== undefined ? await this.assertAgencyExists(existing.agencyId, 'agencyId') : undefined;
+    await this.assertSubAgencyBelongsToProject(data.subAgencyId === null ? undefined : data.subAgencyId, owningAgency);
 
     const parentId = data.parentId === null ? undefined : data.parentId;
     await this.assertStepReference(parentId, existing.agencyId, 'parentId');
@@ -63,20 +66,81 @@ export class StepReferenceValidator {
     if (data.parallelTasks) {
       for (const task of data.parallelTasks) await this.assertAgentExists(task.agentId);
     }
-
-    if (data.order !== undefined || data.parentId !== undefined) {
-      const targetParentId = data.parentId !== undefined ? data.parentId : (existing.parentId ?? null);
-      const siblings = await this.stepRepository.findByAgency(existing.agencyId);
-      this.stepOrderService.assertExecutableOrderAvailable(siblings, targetParentId, data.order ?? existing.order, data.id);
-    }
+    this.assertAggregatorRoutes({
+      name: data.name ?? existing.name,
+      subAgencyId: data.subAgencyId === undefined ? existing.subAgencyId : data.subAgencyId,
+      parentId: data.parentId === undefined ? existing.parentId : data.parentId,
+      allowedNextStepIds: data.allowedNextStepIds ?? existing.allowedNextStepIds ?? [],
+      hasParallelChildren:
+        data.parallelTasks !== undefined
+          ? data.parallelTasks.length > 0
+          : data.parallelAgentIds !== undefined
+            ? data.parallelAgentIds.length > 0
+            : Boolean(existing.parallelChildren?.length),
+    });
 
     return data;
   }
 
-  private async assertAgencyExists(id: string | undefined | null, field: 'agencyId' | 'subAgencyId'): Promise<void> {
-    if (!id) return;
+  private assertAggregatorRoutes(input: {
+    name: string;
+    subAgencyId?: string | null;
+    parentId?: string | null;
+    allowedNextStepIds: string[];
+    hasParallelChildren: boolean;
+  }): void {
+    if (input.parentId && input.allowedNextStepIds.length > 0) {
+      throw new BadRequestException(`Parallel branch "${input.name}" cannot own workflow routes; its parent owns the continuation.`);
+    }
+    if (!input.parentId && (input.subAgencyId || input.hasParallelChildren) && input.allowedNextStepIds.length > 1) {
+      throw new BadRequestException(`Aggregator step "${input.name}" can have at most one next step.`);
+    }
+  }
+
+  private async assertAgencyExists(
+    id: string | undefined | null,
+    field: 'agencyId' | 'subAgencyId',
+  ): Promise<{ id: string; projectId?: string | null } | undefined> {
+    if (!id) return undefined;
     this.logger.info(`validating ${field}=${id}`);
-    await this.agencyRepository.findById(id as UUID);
+    return await this.agencyRepository.findById(id as UUID);
+  }
+
+  private async assertSubAgencyBelongsToProject(
+    subAgencyId: string | undefined | null,
+    owningAgency: { id: string; projectId?: string | null } | undefined,
+  ): Promise<void> {
+    if (!subAgencyId) return;
+    const subAgency = await this.assertAgencyExists(subAgencyId, 'subAgencyId');
+    if (!owningAgency || !subAgency) return;
+    if (subAgency.id === owningAgency.id) {
+      throw new BadRequestException('An agency cannot use itself as a sub-agency');
+    }
+    if (subAgency.projectId !== owningAgency.projectId) {
+      throw new BadRequestException('Sub-agency must belong to the same project as the owning agency');
+    }
+    if (await this.canReachAgency(subAgency.id, owningAgency.id)) {
+      throw new BadRequestException('Sub-agency relationship would create a cycle');
+    }
+  }
+
+  private async canReachAgency(startAgencyId: string, targetAgencyId: string): Promise<boolean> {
+    const pending = [startAgencyId];
+    const visited = new Set<string>();
+
+    while (pending.length > 0) {
+      const agencyId = pending.pop();
+      if (!agencyId || visited.has(agencyId)) continue;
+      if (agencyId === targetAgencyId) return true;
+      visited.add(agencyId);
+
+      const steps = await this.stepRepository.findByAgency(agencyId);
+      for (const step of steps) {
+        if (step.subAgencyId && !visited.has(step.subAgencyId)) pending.push(step.subAgencyId);
+      }
+    }
+
+    return false;
   }
 
   private async assertAgentExists(id: string | undefined | null): Promise<void> {

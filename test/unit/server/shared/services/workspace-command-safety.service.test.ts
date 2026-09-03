@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { writeWorkspaceBundleManifest, workspaceBundleManifestPath } from '@/server/shared/helpers/workspace-bundle.helper';
+import { workspaceBundleManifestPath, writeWorkspaceBundleManifest } from '@/server/shared/helpers/workspace-bundle.helper';
 import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
 
 const cleanup: string[] = [];

@@ -11,7 +11,7 @@ function createStreamCollector() {
   return new AssistantStreamCollectorService();
 }
 
-function createMemoryContext(context = '') {
+function createMemoryContext(context: any = {}) {
   return { buildContext: async () => context } as any;
 }
 
@@ -55,8 +55,10 @@ describe('GenerateTaskStepMessageUseCase', () => {
   it('puts the agent role in system context and keeps the current input in the user message', async () => {
     let capturedParsedPrompt: any = null;
     let capturedHistory: any[] = [];
-    let capturedMemoryContext: string | undefined;
+    let capturedMemoryContext: any;
+    let capturedMemoryBuildInput: any;
     let capturedSystemPrompt: string | undefined;
+    let capturedAgencyContext: string | undefined;
     const logger = createLogger();
 
     const useCase = new GenerateTaskStepMessageUseCase(
@@ -69,13 +71,14 @@ describe('GenerateTaskStepMessageUseCase', () => {
           capturedHistory = data.history;
           capturedMemoryContext = data.memoryContext;
           capturedSystemPrompt = data.agent.systemPrompt;
+          capturedAgencyContext = data.agencyContext;
           yield { type: 'text-delta', text: '' } as any;
           return { text: 'assistant output', streamParts: [] };
         },
       } as any,
       createAcpStream(),
       {
-        getOrCreateDefault: async () => ({ defaultTemperature: 0 }),
+        getOrCreateDefault: async () => ({ id: 'local-settings-1', activeAccountId: null, defaultTemperature: 0 }),
       } as any,
       {
         createUserTaskMessage: async () => ({}),
@@ -104,7 +107,18 @@ describe('GenerateTaskStepMessageUseCase', () => {
       { resolve: async () => [] } as any,
       createStreamCollector(),
       { publishTaskChunk: () => {} } as any,
-      createMemoryContext('Use focused tests.'),
+      {
+        buildContext: async (input: any) => {
+          capturedMemoryBuildInput = input;
+          return {
+            userMemory: {
+              scopeType: 'user',
+              scopeId: 'local-settings-1',
+              entries: [{ id: 'memory-1', title: 'Testing', content: 'Use focused tests.' }],
+            },
+          };
+        },
+      } as any,
       { execute: async () => ({}) } as any,
       { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
       logger,
@@ -118,16 +132,16 @@ describe('GenerateTaskStepMessageUseCase', () => {
     });
 
     expect(result.output).toBe('assistant output');
-    expect(capturedParsedPrompt[0].text).not.toContain('Task step:');
-    expect(capturedParsedPrompt[0].text).not.toContain('Step description:');
-    expect(capturedParsedPrompt[0].text).toContain('Input:\nnew prompt');
-    expect(capturedSystemPrompt).toContain('[Agency membership]');
-    expect(capturedSystemPrompt).toContain('role: Draft');
-    expect(capturedSystemPrompt).toContain('- Reviewer | role=Review | stepId=step-2');
-    expect(capturedSystemPrompt).not.toContain('role_instructions: Write the response');
-    expect(capturedSystemPrompt?.match(/Write the response/g)).toHaveLength(1);
+    expect(capturedParsedPrompt[0].text).toBe('new prompt');
+    expect(capturedSystemPrompt).toBe('Write the response');
+    expect(capturedAgencyContext).toContain('Agency task');
+    expect(capturedAgencyContext).toContain('Role: Draft');
+    expect(capturedAgencyContext).toContain('- step-2: Review');
+    expect(capturedAgencyContext).not.toContain('Reviewer');
+    expect(capturedAgencyContext).not.toContain('Instructions: Write the response');
     expect(capturedHistory).toEqual([]);
-    expect(capturedMemoryContext).toBe('Use focused tests.');
+    expect(capturedMemoryContext.userMemory.entries[0].content).toBe('Use focused tests.');
+    expect(capturedMemoryBuildInput.userProfileId).toBe('local-settings-1');
   });
 
   it('sends slash commands, explicit SKILL.md and file mentions to the LLM payload', async () => {
@@ -211,8 +225,7 @@ describe('GenerateTaskStepMessageUseCase', () => {
     });
 
     expect(result.output).toBe('ok');
-    expect(captured.parsedPrompt[0].text).not.toContain('Task step:');
-    expect(captured.parsedPrompt[0].text).toContain('Input:\n/Summarize keep this concise');
+    expect(captured.parsedPrompt[0].text).toBe('/Summarize keep this concise');
     expect(captured.parsedPrompt).toContainEqual({
       type: 'file',
       mediaType: 'text/markdown',
@@ -238,7 +251,7 @@ describe('GenerateTaskStepMessageUseCase', () => {
       delivery: 'text',
     });
     expect(captured.agent.systemPrompt).toContain('Base system prompt');
-    expect(captured.agent.systemPrompt).toContain('[Role]\nname: Draft\ninstructions: Write the response');
+    expect(captured.agencyContext).toContain('Role: Draft\nInstructions: Write the response');
     expect(captured.agent.systemPrompt).not.toContain('Full SKILL.md instructions');
   });
 
@@ -282,6 +295,88 @@ describe('GenerateTaskStepMessageUseCase', () => {
       { taskId: 'task-1', stepId: 'step-1', type: 'tool-call', toolName: 'read_file', input: { path: 'a.ts' } },
       { taskId: 'task-1', stepId: 'step-1', type: 'tool-result', toolName: 'read_file', output: 'ok' },
     ]);
+  });
+
+  it('captures the complete ACP task request and journals every response part under the same model call', async () => {
+    const capturedSnapshots: any[] = [];
+    const journalBatches: any[] = [];
+    const journalCall = { id: 'model-call-1', executionId: 'trace-1', sentAt: new Date() };
+    const useCase = new GenerateTaskStepMessageUseCase(
+      { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
+      {} as any,
+      {
+        generateStream: async function* (data: any) {
+          await data.onContextReady({
+            modelInput: { systemPrompt: 'ACP role', messages: [{ role: 'user', content: 'agency input' }] },
+            requestMetadata: { providerEnvelope: { method: 'session/prompt' }, tools: [{ name: 'read_file' }] },
+          });
+          yield { type: 'reasoning-delta', text: 'thinking' } as any;
+          yield { type: 'tool-call', toolCallId: 'tool-1', toolName: 'read_file', input: { path: 'a.ts' } } as any;
+          yield { type: 'tool-result', toolCallId: 'tool-1', toolName: 'read_file', output: 'ok' } as any;
+          yield { type: 'context-compaction-completed', activityId: 'compact-1', summary: 'summary' } as any;
+          yield { type: 'text-delta', text: 'done' } as any;
+          return { text: 'done', streamParts: [] };
+        },
+      } as any,
+      { getOrCreateDefault: async () => ({ id: 'settings-1', activeAccountId: null, defaultTemperature: 0 }) } as any,
+      {
+        createUserTaskMessage: async () => ({ id: 'user-message-1' }),
+        createAssistantTaskMessage: async () => ({ id: 'assistant-message-1' }),
+        updateMessage: async () => ({}),
+        findHistoryByTaskId: async () => [],
+      } as any,
+      {
+        queryAgentById: async () => ({
+          id: 'agent-1',
+          name: 'ACP Agent',
+          systemPrompt: 'ACP role',
+          resolvedExecutionSequence: [{ type: 'acp', entity: { name: 'Cursor', command: 'cursor-agent' } }],
+        }),
+      } as any,
+      createStepContext(),
+      { resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
+      { resolve: async () => [] } as any,
+      createStreamCollector(),
+      { publishTaskChunk: () => {} } as any,
+      createMemoryContext(),
+      { execute: async () => ({}) } as any,
+      { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
+      createLogger(),
+      {
+        ensureTaskTrace: async () => ({ id: 'trace-1' }),
+        captureTaskContext: async (taskId: string, snapshot: any) => capturedSnapshots.push({ taskId, ...snapshot }),
+      } as any,
+      {
+        startModelCall: async () => journalCall,
+        markModelCallSent: async () => {},
+        getModelCall: async () => journalCall,
+        appendPartBatch: async (batch: any) => journalBatches.push(batch),
+        correlateMessage: async () => {},
+        closeModelCall: async () => {},
+      } as any,
+    );
+
+    const result = await useCase.execute({ taskId: 'task-1', stepId: 'step-1', input: 'agency input', projectId: 'project-1' });
+
+    expect(result.output).toBe('done');
+    expect(capturedSnapshots).toHaveLength(1);
+    expect(capturedSnapshots[0]).toMatchObject({
+      taskId: 'task-1',
+      stepId: 'step-1',
+      modelCallId: 'model-call-1',
+      context: {
+        modelInput: { systemPrompt: 'ACP role', messages: [{ role: 'user', content: 'agency input' }] },
+        requestMetadata: { providerEnvelope: { method: 'session/prompt' }, tools: [{ name: 'read_file' }] },
+      },
+    });
+    expect(journalBatches.flatMap((batch) => batch.parts).map((part) => part.type)).toEqual([
+      'reasoning-delta',
+      'tool-call',
+      'tool-result',
+      'context-compaction-completed',
+      'text-delta',
+    ]);
+    expect(journalBatches.every((batch) => batch.modelCallId === 'model-call-1')).toBe(true);
   });
 
   it('throws when agent is not found', async () => {

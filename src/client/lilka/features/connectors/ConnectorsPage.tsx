@@ -8,7 +8,6 @@ const TOOL_COUNTS: Record<string, number> = {
   notion: 6,
   gmail: 6,
   slack: 7,
-  whatsapp: 4,
   outlook: 4,
   teams: 3,
   trello: 5,
@@ -94,7 +93,6 @@ const DEFAULT_PROVIDERS: ProviderInfo[] = [
   { slug: 'notion', category: 'Produtividade', authMethod: 'OAuth' },
   { slug: 'gmail', category: 'E-mail', authMethod: 'OAuth' },
   { slug: 'slack', category: 'Comunicação', authMethod: 'OAuth' },
-  { slug: 'whatsapp', category: 'Comunicação', authMethod: 'Browser' },
   { slug: 'jira', category: 'Projetos', authMethod: 'OAuth' },
   { slug: 'asana', category: 'Projetos', authMethod: 'OAuth' },
   { slug: 'teams', category: 'Comunicação', authMethod: 'OAuth' },
@@ -113,7 +111,6 @@ type ProviderMeta = {
 
 function formatAuthMethod(provider: ProviderMeta): string {
   const methods = provider.authMethods ?? (provider.authMethod ? [provider.authMethod] : []);
-  if (methods.includes('browser_session')) return 'Browser';
   if (methods.includes('api_key')) return 'API Key';
   if (methods.includes('oauth')) return 'OAuth';
   return provider.authMethod ?? 'OAuth';
@@ -124,7 +121,6 @@ export function ConnectorsPage() {
 
   const { data: providers } = trpc.connectorRouter.listProviders.useQuery();
   const { data: connections, refetch } = trpc.connectorRouter.listConnections.useQuery();
-  const { data: browseSessions = [] } = trpc.browseSessionRouter.queryBrowseSessions.useQuery();
   const testMutation = trpc.connectorRouter.testConnection.useMutation();
   const deleteMutation = trpc.connectorRouter.deleteConnection.useMutation();
   const createMutation = trpc.connectorRouter.createConnection.useMutation();
@@ -167,15 +163,12 @@ export function ConnectorsPage() {
   );
 
   const handleConnect = useCallback(
-    (slug: string, browseSessionId?: string) => {
+    (slug: string) => {
       setModalOpen(false);
-      const authMethod = slug === 'whatsapp' ? 'browser_session' : slug === 'trello' ? 'api_key' : 'oauth';
+      const authMethod = slug === 'trello' ? 'api_key' : 'oauth';
       const capitalized = slug.charAt(0).toUpperCase() + slug.slice(1);
       const displayName = `Conexão ${capitalized}`;
-      createMutation.mutate(
-        { providerSlug: slug, displayName, authMethod, providerConfig: browseSessionId ? { browseSessionId } : undefined },
-        { onSuccess: () => void refetch() },
-      );
+      createMutation.mutate({ providerSlug: slug, displayName, authMethod }, { onSuccess: () => void refetch() });
     },
     [createMutation, refetch],
   );
@@ -216,13 +209,7 @@ export function ConnectorsPage() {
         )}
       </div>
 
-      <AddConnectorModal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        onConnect={handleConnect}
-        providers={providerList}
-        browseSessions={browseSessions}
-      />
+      <AddConnectorModal open={modalOpen} onClose={() => setModalOpen(false)} onConnect={handleConnect} providers={providerList} />
     </div>
   );
 }

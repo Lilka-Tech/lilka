@@ -1,7 +1,7 @@
-import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { STEP_KINDS, type StepKind } from '@/server/shared/constants/step-kind.constants';
+import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 
 export const StepSchemas = createEntitySchemas(StepEntity, {
@@ -16,7 +16,6 @@ export const CreateStepSchema = z
     subAgencyId: UuidSchema.optional(),
     name: z.string().min(1),
     description: z.string().optional(),
-    order: z.number().optional(),
     parentId: UuidSchema.optional(),
     numberOfReexecutions: z.number().optional(),
     allowedNextStepIds: z.array(z.string().uuid()).optional(),
@@ -30,7 +29,6 @@ export const UpdateStepSchema = z
     id: UuidSchema,
     name: z.string().min(1).optional(),
     description: z.string().optional(),
-    order: z.number().optional(),
     agentId: UuidSchema.nullable().optional(),
     subAgencyId: UuidSchema.nullable().optional(),
     parentId: UuidSchema.nullable().optional(),
@@ -59,8 +57,6 @@ export const UpdateStepSchema = z
 export const QueryStepByIdSchema = UuidSchema;
 export const QueryStepsByAgencySchema = UuidSchema;
 export const DeleteStepSchema = UuidSchema;
-export const MoveStepSchema = z.object({ agencyId: UuidSchema, stepId: UuidSchema, beforeStepId: UuidSchema }).strict();
-
 export const ApplyModelConfigToAgencyAgentsSchema = z
   .object({
     agencyId: UuidSchema,
@@ -78,7 +74,6 @@ export const StepResponseSchema: z.ZodType<{
   id: string;
   name: string;
   description?: string | null;
-  order: number;
   numberOfReexecutions?: number | null;
   agencyId?: string;
   agentId?: string | null;
@@ -89,18 +84,19 @@ export const StepResponseSchema: z.ZodType<{
   maxRetries?: number;
   parallelChildren?: StepResponse[];
   executionContext?: {
-    systemPrompt: string;
-    messages: Array<{ role: string; content: string | unknown[] }>;
-    tools: Array<{ name: string; description: string; parameters: unknown }>;
-    modelConfig: Record<string, unknown>;
-    timestamp: string;
+    systemPrompt?: string;
+    messages?: Array<{ role: string; content: string | unknown[] }>;
+    tools?: Array<{ name: string; description: string; parameters: unknown }>;
+    modelConfig?: Record<string, unknown>;
+    timestamp?: string;
+    modelInput?: Record<string, unknown>;
+    requestMetadata?: Record<string, unknown>;
   } | null;
 }> = z
   .object({
     id: UuidSchema,
     name: z.string(),
     description: z.string().nullable().optional(),
-    order: z.number(),
     numberOfReexecutions: z.number().nullable().optional(),
     agencyId: UuidSchema.optional(),
     agentId: UuidSchema.nullable().optional(),
@@ -112,11 +108,13 @@ export const StepResponseSchema: z.ZodType<{
     parallelChildren: z.array(z.lazy(() => StepResponseSchema)).optional(),
     executionContext: z
       .object({
-        systemPrompt: z.string(),
-        messages: z.array(z.object({ role: z.string(), content: z.union([z.string(), z.array(z.unknown())]) })),
-        tools: z.array(z.object({ name: z.string(), description: z.string(), parameters: z.unknown() })),
-        modelConfig: z.record(z.string(), z.unknown()),
-        timestamp: z.string(),
+        systemPrompt: z.string().optional(),
+        messages: z.array(z.object({ role: z.string(), content: z.union([z.string(), z.array(z.unknown())]) })).optional(),
+        tools: z.array(z.object({ name: z.string(), description: z.string(), parameters: z.unknown() })).optional(),
+        modelConfig: z.record(z.string(), z.unknown()).optional(),
+        timestamp: z.string().optional(),
+        modelInput: z.record(z.string(), z.unknown()).optional(),
+        requestMetadata: z.record(z.string(), z.unknown()).optional(),
       })
       .nullable()
       .optional(),
@@ -143,7 +141,6 @@ export type UpdateStepInput = z.infer<typeof UpdateStepSchema>;
 export type ApplyModelConfigToAgencyAgentsInput = z.infer<typeof ApplyModelConfigToAgencyAgentsSchema>;
 export type ApplyModelConfigToAgencyAgentsResponse = z.infer<typeof ApplyModelConfigToAgencyAgentsResponseSchema>;
 export type QueryStepByIdInput = z.infer<typeof QueryStepByIdSchema>;
-export type MoveStepInput = z.infer<typeof MoveStepSchema>;
 export type StepResponse = z.infer<typeof StepResponseSchema>;
 export type StepListResponse = z.infer<typeof StepListResponseSchema>;
 export type StepPagedListResponse = z.infer<typeof StepPagedListResponseSchema>;
@@ -153,7 +150,6 @@ export function toStepResponse(entity: StepEntity): StepResponse {
     id: entity.id,
     name: entity.name,
     description: entity.description ?? null,
-    order: entity.order,
     numberOfReexecutions: entity.numberOfReexecutions ?? null,
     agencyId: entity.agencyId,
     agentId: entity.agentId ?? null,

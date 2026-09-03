@@ -23,7 +23,7 @@ export class ExecutionModelCallEntity {
   stepVisitId?: string | null;
 
   @Column({ default: 'initial' })
-  phase!: 'initial' | 'protocol_nudge' | 'retry' | 'recovery';
+  phase!: 'initial' | 'protocol_nudge' | 'retry' | 'recovery' | 'compaction' | 'resume';
 
   @Column('integer', { default: 1 })
   backendAttempt!: number;
@@ -45,6 +45,9 @@ export class ExecutionModelCallEntity {
 
   @Column({ type: 'datetime', nullable: true })
   responseStartedAt?: Date | null;
+
+  @Column({ type: 'datetime', nullable: true })
+  lastResponsePartAt?: Date | null;
 
   @Column({ type: 'datetime', nullable: true })
   completedAt?: Date | null;

@@ -20,8 +20,25 @@ describe('ProjectSnapshotSchema', () => {
         remoteVersion: 2,
       },
       harness: {
-        providers: [{ ref: 'provider:p1', name: 'OpenAI compatible', baseUrl: 'https://example.test/v1', authFields: [{ target: 'header', name: 'Authorization' }] }],
-        models: [{ ref: 'model:m1', providerRef: 'provider:p1', name: 'fixture-model', supportsTools: true, supportsStreaming: true }],
+        providers: [
+          {
+            ref: 'provider:p1',
+            name: 'OpenAI compatible',
+            baseUrl: 'https://example.test/v1',
+            billingMode: 'metered',
+            authFields: [{ target: 'header', name: 'Authorization' }],
+          },
+        ],
+        models: [
+          {
+            ref: 'model:m1',
+            providerRef: 'provider:p1',
+            name: 'fixture-model',
+            supportsTools: true,
+            supportsStreaming: true,
+            pricePerMTokensCachedIn: 0.5,
+          },
+        ],
         agents: [
           {
             ref: 'agent:agent-1',
@@ -30,7 +47,7 @@ describe('ProjectSnapshotSchema', () => {
             modelRef: 'model:m1',
           },
         ],
-        agencies: [{ ref: 'agency:agency-1', name: 'Delivery', description: 'Ships work', steps: [] }],
+        agencies: [{ ref: 'agency:agency-1', name: 'Delivery', description: 'Ships work', entryStepRef: null, steps: [] }],
         mcps: [],
         skills: [],
       },
@@ -71,7 +88,6 @@ describe('ProjectSnapshotSchema', () => {
         ],
       },
       tasks: { items: [], revisions: [], comments: [], traces: [] },
-      browserSessions: [],
       recordings: [],
       triggers: [],
       improvements: [],
@@ -82,6 +98,8 @@ describe('ProjectSnapshotSchema', () => {
     expect(parsed.meta.name).toBe('Shared workspace');
     expect(parsed.memories.entries).toHaveLength(1);
     expect(parsed.conversations.items).toHaveLength(1);
+    expect(parsed.harness.providers[0].billingMode).toBe('metered');
+    expect(parsed.harness.models[0].pricePerMTokensCachedIn).toBe(0.5);
   });
 
   it('rejects unsupported schema versions', () => {
@@ -91,6 +109,10 @@ describe('ProjectSnapshotSchema', () => {
         schemaVersion: 99,
       }),
     ).toThrow();
+  });
+
+  it('rejects legacy browser session collections', () => {
+    expect(ProjectSnapshotSchema.safeParse({ ...EMPTY_PROJECT_SNAPSHOT, browserSessions: [] }).success).toBe(false);
   });
 
   it('keeps provider metadata but strips auth values and rejects private user memory', () => {

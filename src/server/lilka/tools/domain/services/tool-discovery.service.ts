@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type Ajv from 'ajv';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { summarizeToolArgs } from '@/server/shared/helpers/log-redaction.helper';
 import { lazyModule } from '@/server/shared/helpers/lazy-module.helper';
+import { summarizeToolArgs } from '@/server/shared/helpers/log-redaction.helper';
 import type { AttachedSkillMetadata, SubagentDiscoveryContext } from '@/server/shared/types/message-generation.type';
 import { SUBAGENT_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
 import { McpToolClientContract, type McpToolDescriptor } from '../contracts/mcp-tool-client.contract';
@@ -19,6 +19,7 @@ const loadAjv = lazyModule(async () => (await import('ajv')).default as unknown 
 export type ToolDiscoveryExecuteContext = {
   attachedSkills?: AttachedSkillMetadata[];
   subagentDiscovery?: SubagentDiscoveryContext;
+  customTools?: Map<string, ToolDefinition>;
 };
 
 @Injectable()
@@ -35,10 +36,11 @@ export class ToolDiscoveryService {
     private readonly mcpToolClient: McpToolClientContract,
   ) {}
 
-  search(query: string, includeSchema: boolean, permissions: string[]): SearchResult[] {
+  search(query: string, includeSchema: boolean, permissions: string[], context?: ToolDiscoveryExecuteContext): SearchResult[] {
     this.logger.debug(`input=query="${query}", includeSchema=${includeSchema}, permissions=${permissions.length}`);
     const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
-    const allTools = this.getAllPermittedTools(permissions);
+    const custom = context?.customTools ?? new Map<string, ToolDefinition>();
+    const allTools = [...this.getAllPermittedTools(permissions), ...permissions.flatMap((name) => custom.get(name) ?? [])];
 
     let result: SearchResult[];
     if (terms.length === 0) {
@@ -120,7 +122,7 @@ export class ToolDiscoveryService {
       return result;
     }
 
-    const tool = this.resolve(name);
+    const tool = context?.customTools?.get(name) ?? this.resolve(name);
     if (!tool) {
       this.logger.debug(`completed`);
       return { error: `Tool "${name}" not found` };
@@ -253,7 +255,8 @@ export class ToolDiscoveryService {
     const cacheKey = JSON.stringify(schema);
     let validate = this.validatorCache.get(cacheKey);
     if (!validate) {
-      const ajv = this.ajv ?? (this.ajv = new (await loadAjv())({ allErrors: true, strict: false, validateFormats: false }));
+      if (!this.ajv) this.ajv = new (await loadAjv())({ allErrors: true, strict: false, validateFormats: false });
+      const ajv = this.ajv;
       validate = ajv.compile(schema);
       this.validatorCache.set(cacheKey, validate);
     }

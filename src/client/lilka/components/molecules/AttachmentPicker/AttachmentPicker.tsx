@@ -37,7 +37,6 @@ export function AttachmentPicker({ onAttachmentsSelected, disabled, filesOnly = 
   const recordingsQuery = trpc.recordingRouter.listByProject.useQuery({ projectId: projectId ?? '' }, { enabled: Boolean(projectId) && menuOpen });
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { enabled: menuOpen, staleTime: 60000 });
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { enabled: menuOpen, staleTime: 60000 });
-  const browseSessionsQuery = trpc.browseSessionRouter.queryBrowseSessions.useQuery(undefined, { enabled: menuOpen, staleTime: 60000 });
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -109,7 +108,7 @@ export function AttachmentPicker({ onAttachmentsSelected, disabled, filesOnly = 
     setMenuOpen(false);
   };
 
-  const handleSelectHarnessItem = (kind: 'agent' | 'agency' | 'browse-session', item: { id: string; name: string }) => {
+  const handleSelectHarnessItem = (kind: 'agent' | 'agency', item: { id: string; name: string }) => {
     onAttachmentsSelected([
       {
         id: `harness-${kind}-${item.id}`,
@@ -128,12 +127,13 @@ export function AttachmentPicker({ onAttachmentsSelected, disabled, filesOnly = 
       <Button
         variant="ghost"
         size="sm"
+        iconOnly
         disabled={disabled}
         onClick={() => (filesOnly ? void selectLocalFiles() : setMenuOpen(!menuOpen))}
         aria-label={filesOnly ? 'Anexar arquivos' : 'Anexar arquivo, gravação ou item do harness'}
-        style={{ minHeight: 44 }}
+        style={{ minHeight: 28, height: 28, minWidth: 28, width: 28, border: '1px solid var(--lk-border)', borderRadius: 6 }}
       >
-        <Icon name="Paperclip" size="sm" /> Anexar
+        <Icon name="Paperclip" size="sm" />
       </Button>
 
       {menuOpen && (
@@ -198,17 +198,6 @@ export function AttachmentPicker({ onAttachmentsSelected, disabled, filesOnly = 
             </Button>
           ))}
           {!agenciesQuery.isLoading && agenciesQuery.data?.length === 0 && <div style={hintStyle}>Nenhuma agência</div>}
-
-          <div style={dividerStyle} />
-          <div style={sectionHeaderStyle}>Sessões do navegador</div>
-          {browseSessionsQuery.isLoading && <div style={hintStyle}>Carregando...</div>}
-          {browseSessionsQuery.data?.map((session) => (
-            <Button key={session.id} variant="ghost" size="sm" onClick={() => handleSelectHarnessItem('browse-session', session)} style={itemStyle}>
-              <Icon name="Web" size="sm" style={{ flexShrink: 0 }} />
-              <span style={labelStyle}>{session.name}</span>
-            </Button>
-          ))}
-          {!browseSessionsQuery.isLoading && browseSessionsQuery.data?.length === 0 && <div style={hintStyle}>Nenhuma sessão do navegador</div>}
         </div>
       )}
 

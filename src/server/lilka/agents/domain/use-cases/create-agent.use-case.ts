@@ -2,6 +2,7 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeepPartial } from 'typeorm';
 import { AgentKnowledgeLabBindingService } from '@/server/lilka/knowledge-labs/domain/services/agent-knowledge-lab-binding.service';
+import { assertUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { CapabilityPermissionPolicyService } from '@/server/lilka/tools/domain/services/capability-permission-policy.service';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
@@ -33,8 +34,18 @@ export class CreateAgentUseCase {
   async execute(data: AgentMutationData): Promise<AgentEntity> {
     this.logger.info(`Creating agent with name ${data.name}`);
 
-    await this.capabilityPermissions.assertSelectable(data.toolCallPermissions as never);
-    const normalizedData = this.normalizeExecutionData(data);
+    await this.capabilityPermissions.assertSelectable(data.toolCallPermissions as never, data.scopeProjectId as string | null | undefined);
+    let mutationData = data;
+    if (data.name) {
+      const agents = data.scopeProjectId ? await this.agentRepository.findByProjectId(data.scopeProjectId as UUID) : await this.agentRepository.findAllAgents();
+      assertUniqueResourceName(
+        'Agent',
+        data.name,
+        agents.filter((agent) => agent.scopeProjectId === (data.scopeProjectId ?? null)),
+      );
+      mutationData = { ...data, name: data.name.trim() };
+    }
+    const normalizedData = this.normalizeExecutionData(mutationData);
     const { modelId, acpProviderId, fallbackAcpProviderIds, ...agentData } = normalizedData;
     const agent = await this.agentRepository.createAgent({
       ...agentData,

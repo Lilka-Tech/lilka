@@ -1,0 +1,104 @@
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
+const projectRoot = path.resolve(process.cwd());
+const outputRoot = path.join(projectRoot, 'dist-lilka-runtime');
+
+function copy(source: string, destination: string): void {
+  const absoluteSource = path.join(projectRoot, source);
+  if (!existsSync(absoluteSource)) throw new Error(`Required runtime file is missing: ${source}`);
+  const absoluteDestination = path.join(outputRoot, destination);
+  mkdirSync(path.dirname(absoluteDestination), { recursive: true });
+  cpSync(absoluteSource, absoluteDestination, { recursive: true });
+}
+
+function ptyFilename(): string {
+  if (process.platform === 'win32') return 'rust_pty.dll';
+  if (process.platform === 'darwin') return process.arch === 'arm64' ? 'librust_pty_arm64.dylib' : 'librust_pty.dylib';
+  return process.arch === 'arm64' ? 'librust_pty_arm64.so' : 'librust_pty.so';
+}
+
+function copyPrunedNativeDependencies(): void {
+  const sqliteFiles = ['package.json', 'lib/sqlite3.js', 'lib/sqlite3-binding.js', 'lib/trace.js', 'build/Release/node_sqlite3.node'];
+  // Bun's dynamic require() resolution needs a real node_modules directory.
+  // electron-builder prunes directories with that name, so keep a neutral
+  // staging copy that the packaging config maps back to runtime/node_modules.
+  for (const destinationRoot of ['node_modules', 'modules']) {
+    for (const file of sqliteFiles) copy(`node_modules/sqlite3/${file}`, `${destinationRoot}/sqlite3/${file}`);
+    for (const file of ['package.json', 'bindings.js']) copy(`node_modules/bindings/${file}`, `${destinationRoot}/bindings/${file}`);
+    for (const file of ['package.json', 'index.js']) copy(`node_modules/file-uri-to-path/${file}`, `${destinationRoot}/file-uri-to-path/${file}`);
+  }
+
+  const pty = ptyFilename();
+  copy(`node_modules/bun-pty/rust-pty/target/release/${pty}`, `native/${pty}`);
+}
+
+function copyCopilotRuntime(): void {
+  const platformName = process.platform === 'linux' ? 'linux' : process.platform;
+  const packageName = `@github/copilot-${platformName}-${process.arch}`;
+  copy(`node_modules/${packageName}`, 'copilot');
+  if (process.platform !== 'win32') chmodSync(path.join(outputRoot, 'copilot', 'copilot'), 0o755);
+}
+
+function writeManifest(): void {
+  const files: Array<{ path: string; bytes: number }> = [];
+  for (const entry of new Bun.Glob('**/*').scanSync({ cwd: outputRoot, onlyFiles: true })) {
+    const filePath = path.join(outputRoot, entry);
+    files.push({ path: entry, bytes: Bun.file(filePath).size });
+  }
+  files.sort((left, right) => right.bytes - left.bytes);
+  const totalBytes = files.reduce((total, file) => total + file.bytes, 0);
+  const copilotBytes = files.filter((file) => file.path.startsWith('copilot/')).reduce((total, file) => total + file.bytes, 0);
+  const coreBytes = totalBytes - copilotBytes;
+  writeFileSync(
+    path.join(outputRoot, 'runtime-manifest.json'),
+    `${JSON.stringify({ platform: process.platform, arch: process.arch, bunVersion: Bun.version, totalBytes, coreBytes, copilotBytes, files }, null, 2)}\n`,
+  );
+  if (coreBytes >= 100 * 1024 * 1024) throw new Error(`Desktop core runtime exceeds 100 MiB: ${(coreBytes / 1024 / 1024).toFixed(1)} MiB`);
+  if (copilotBytes >= 300 * 1024 * 1024) throw new Error(`Copilot runtime exceeds 300 MiB: ${(copilotBytes / 1024 / 1024).toFixed(1)} MiB`);
+}
+
+async function main(): Promise<void> {
+  rmSync(outputRoot, { recursive: true, force: true });
+  mkdirSync(path.join(outputRoot, 'bin'), { recursive: true });
+  mkdirSync(path.join(outputRoot, 'server'), { recursive: true });
+  mkdirSync(path.join(outputRoot, 'node_modules'), { recursive: true });
+  mkdirSync(path.join(outputRoot, 'modules'), { recursive: true });
+
+  const build = await Bun.build({
+    entrypoints: [path.join(projectRoot, 'src/server/lilka/main.ts')],
+    outdir: path.join(outputRoot, 'server'),
+    target: 'bun',
+    format: 'esm',
+    // TypeORM and Nest decorators observe class/function names at runtime. Keep
+    // identifiers stable while still compacting syntax and whitespace.
+    minify: { syntax: true, whitespace: true, identifiers: false },
+    sourcemap: process.env.LILKA_DESKTOP_DIAGNOSTIC_BUILD === 'true' ? 'external' : 'none',
+    external: ['sqlite3', '@nestjs/websockets', '@nestjs/microservices', '@fastify/view', '@nestjs/platform-express', 'class-transformer', 'class-validator'],
+  });
+
+  if (!build.success) {
+    for (const log of build.logs) console.error(log);
+    process.exit(1);
+  }
+
+  const bunName = process.platform === 'win32' ? 'bun.exe' : 'bun';
+  copyFileSync(process.execPath, path.join(outputRoot, 'bin', bunName));
+  if (process.platform !== 'win32') chmodSync(path.join(outputRoot, 'bin', bunName), 0o755);
+  copyPrunedNativeDependencies();
+  copyCopilotRuntime();
+
+  const packageJson = JSON.parse(readFileSync(path.join(projectRoot, 'package.json'), 'utf8')) as { version: string };
+  writeFileSync(
+    path.join(outputRoot, 'package.json'),
+    `${JSON.stringify({ name: 'lilka-desktop-runtime', private: true, type: 'module', version: packageJson.version }, null, 2)}\n`,
+  );
+  writeManifest();
+
+  console.info(`Desktop runtime created at ${outputRoot}`);
+}
+
+void main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

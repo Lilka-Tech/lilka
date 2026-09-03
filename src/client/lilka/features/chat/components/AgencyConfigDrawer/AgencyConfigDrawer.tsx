@@ -45,6 +45,7 @@ export interface AgencyConfigPanelProps {
 
 export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequestDelete, variant = 'drawer' }: AgencyConfigPanelProps) {
   const embedded = variant === 'embedded';
+  const utils = trpc.useUtils();
   const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery({ id: agencyId });
   const agency = (agencyQuery.data ?? null) as AgencyResponse | null;
 
@@ -54,7 +55,13 @@ export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequ
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
 
   const updateAgency = trpc.agencyRouter.updateAgency.useMutation({
-    onSuccess: () => {
+    onSuccess: (updatedAgency) => {
+      utils.agencyRouter.queryAgencyById.setData({ id: agencyId }, updatedAgency);
+      void utils.agencyRouter.queryAgencies.invalidate();
+      void utils.agencyRouter.queryAgenciesByIds.invalidate();
+      if (updatedAgency.projectId) {
+        void utils.agencyRouter.queryAgenciesByProject.invalidate({ projectId: updatedAgency.projectId });
+      }
       setSavedMessage('Configuração salva.');
       onSaved?.();
     },

@@ -27,7 +27,7 @@ function createMockLogger() {
 }
 
 describe('ModelCapabilitySeed', () => {
-  it('matches local models to OpenRouter by provider/name and updates capabilities', async () => {
+  it('enriches technical metadata without copying OpenRouter prices to direct providers', async () => {
     const openRouterResponse = {
       data: [
         {
@@ -77,17 +77,53 @@ describe('ModelCapabilitySeed', () => {
       openRouterId: 'openai/gpt-4o',
       inputModalities: ['text', 'image'],
       outputModalities: ['text'],
-      pricePerMTokensIn: 2.5,
-      pricePerMTokensOut: 10,
+      pricePerMTokensIn: undefined,
+      pricePerMTokensOut: undefined,
+      pricePerMTokensCachedIn: undefined,
     });
     expect(mocks._updates[1]).toEqual({
       id: 'uuid-2',
       openRouterId: 'anthropic/claude-3.5-sonnet',
       inputModalities: ['text', 'image'],
       outputModalities: ['text'],
-      pricePerMTokensIn: 3,
-      pricePerMTokensOut: 15,
+      pricePerMTokensIn: undefined,
+      pricePerMTokensOut: undefined,
+      pricePerMTokensCachedIn: undefined,
     });
+  });
+
+  it('imports exact OpenRouter pricing including cached input', async () => {
+    const mocks = createMockUseCases([{ id: 'uuid-1', name: 'openai/gpt-4o', provider: { name: 'openrouter' } }]);
+    const seed = new ModelCapabilitySeed(
+      createMockLogger() as any,
+      createMockHttpPort({
+        data: [
+          {
+            id: 'openai/gpt-4o',
+            architecture: { input_modalities: ['text'], output_modalities: ['text'] },
+            pricing: { prompt: '0.0000025', completion: '0.00001', input_cache_read: '0.00000125' },
+          },
+        ],
+      }) as any,
+      mocks.queryModelsUseCase as any,
+      mocks.bulkUpdateCapabilitiesUseCase as any,
+    );
+
+    await seed.syncCapabilities();
+
+    expect(mocks._updates[0]).toMatchObject({ pricePerMTokensIn: 2.5, pricePerMTokensOut: 10, pricePerMTokensCachedIn: 1.25 });
+  });
+
+  it('never imports pricing for a local model with an exact OpenRouter id', async () => {
+    const mocks = createMockUseCases([{ id: 'uuid-1', name: 'qwen/qwen3.8-27b', provider: { name: 'lmstudio' } }]);
+    const seed = new ModelCapabilitySeed(
+      createMockLogger() as any,
+      createMockHttpPort({ data: [{ id: 'qwen/qwen3.8-27b', pricing: { prompt: '0.1', completion: '0.9' } }] }) as any,
+      mocks.queryModelsUseCase as any,
+      mocks.bulkUpdateCapabilitiesUseCase as any,
+    );
+    await seed.syncCapabilities();
+    expect(mocks._updates[0]).toMatchObject({ pricePerMTokensIn: undefined, pricePerMTokensOut: undefined });
   });
 
   it('skips models without matching OpenRouter entry', async () => {

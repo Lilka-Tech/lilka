@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
 import { ModelSyncContract } from '../contracts/model-sync.contract';
 import type { ProviderEntity } from '../entities/provider.entity';
 import { ProvidersRepository, type ProviderUpdateData } from '../repositories/providers.repository';
@@ -32,6 +33,10 @@ export class UpdateProviderUseCase {
     const configuredLocally = Boolean(data.apiKey || data.authFields?.some((field) => field.value) || (isLocal && data.baseUrl));
     await this.providersRepository.update(id, { ...payload, ...(configuredLocally ? { configurationRequired: false } : {}) });
     const updatedProvider = await this.queryProviderByIdUseCase.execute(id);
+
+    if (data.billingMode === ProviderBillingMode.LOCAL) {
+      await this.modelSync.clearPricing(id);
+    }
 
     if (shouldSeedModels && updatedProvider) {
       await this.modelSync.seedModels(

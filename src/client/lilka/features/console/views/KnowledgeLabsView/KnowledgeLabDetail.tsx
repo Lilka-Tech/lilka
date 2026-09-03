@@ -169,6 +169,22 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete }: KnowledgeLabD
     return <div style={{ padding: 20, color: 'var(--lk-fg-3)', fontSize: 13 }}>{labQuery.isLoading ? 'Loading...' : 'Lab not found'}</div>;
   }
 
+  const syncableSources = lab.sources.filter((source) => source.status !== 'processing' && source.status !== 'extracting' && source.status !== 'indexing');
+  const syncAll = async () => {
+    if (!syncableSources.length) return;
+    const remoteCount = syncableSources.filter(
+      (source) => source.sourceType === 'url' || source.sourceType === 'repository' || source.sourceType === 'connector',
+    ).length;
+    const accepted = window.confirm(
+      `Sincronizar ${syncableSources.length} fonte(s) agora?${remoteCount > 0 ? ` ${remoteCount} fonte(s) podem acessar rede ou repositório.` : ''}`,
+    );
+    if (!accepted) return;
+    for (const source of syncableSources) {
+      await processMutation.mutateAsync({ id: source.id as unknown as string, projectId: projectId as never });
+    }
+    await Promise.all([labQuery.refetch(), jobsQuery.refetch()]);
+  };
+
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
       {/* Header */}
@@ -215,8 +231,11 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete }: KnowledgeLabD
           {tab === 'sources' && (
             <div style={consoleSectionCardStyle}>
               <div style={consoleSectionHeaderStyle}>
-                <h3 style={consoleSectionTitleStyle}>Sources</h3>
-                <p style={consoleSectionDescStyle}>Content sources indexed in this Knowledge Lab.</p>
+                <h3 style={consoleSectionTitleStyle}>Fontes</h3>
+                <p style={consoleSectionDescStyle}>A sincronização é sempre manual. Nenhuma fonte acessa rede, disco ou embeddings em background.</p>
+                <button type="button" style={deleteBtnStyle} disabled={!syncableSources.length || processMutation.isPending} onClick={() => void syncAll()}>
+                  Sincronizar todas
+                </button>
               </div>
               <div style={consoleSectionBodyStyle}>
                 <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12, fontSize: 12 }}>
@@ -326,7 +345,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete }: KnowledgeLabD
                             }}
                             onClick={() => processMutation.mutate({ id: source.id as unknown as string, projectId: projectId as never })}
                           >
-                            Process
+                            {source.status === 'failed' ? 'Tentar novamente' : 'Sincronizar'}
                           </button>
                         )}
                         {source.errorMessage ? (

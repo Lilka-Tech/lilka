@@ -165,5 +165,6 @@ function toMessagePart(part: StreamUiPart): MessagePart {
   if (part.type === 'reasoning') {
     return { type: 'reasoning', text: part.text, isActive: Boolean(part.isActive) };
   }
+  if (part.type === 'activity') return { type: 'activity', activity: part.activity };
   return { type: 'text', text: part.text };
 }

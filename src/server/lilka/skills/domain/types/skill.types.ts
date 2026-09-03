@@ -108,7 +108,11 @@ export const FindOnlineSkillsQueryInput = SkillDto.FindOnlineSkillsQueryInput;
 export const InstallSkillMutationInput = SkillDto.InstallSkillMutationInput;
 export const DeleteSkillFileMutationInput = SkillDto.DeleteSkillFileMutationInput;
 
-export type SkillCreateData = z.infer<typeof SkillDto.CreateInput> & { promptTemplate?: string; originProjectId?: string | null; originCapabilityId?: string | null };
+export type SkillCreateData = z.infer<typeof SkillDto.CreateInput> & {
+  promptTemplate?: string;
+  originProjectId?: string | null;
+  originCapabilityId?: string | null;
+};
 export type SkillUpdateData = z.infer<typeof SkillDto.UpdateInput> & { promptTemplate?: string };
 export type SkillFileCreateData = z.infer<typeof SkillDto.CreateSkillFileInput>;
 export type SkillFileUpdateData = z.infer<typeof SkillDto.UpdateSkillFileInput>;

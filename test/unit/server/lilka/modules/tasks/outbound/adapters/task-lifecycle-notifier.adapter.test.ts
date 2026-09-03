@@ -51,7 +51,7 @@ describe('TaskLifecycleNotifierAdapter', () => {
     });
   });
 
-  it('creates a task report notification for worktree tasks with final report', async () => {
+  it('uses the normal deterministic completion notification for legacy worktree tasks', async () => {
     const logger = createLogger();
     const createNotification = { execute: mock(async () => ({ id: 'n-3' })) };
     const taskRepository = {
@@ -72,21 +72,16 @@ describe('TaskLifecycleNotifierAdapter', () => {
     await notifier.notifyCompleted('task-3', 'agency-1');
 
     expect(createNotification.execute).toHaveBeenCalledWith({
-      type: NotificationType.TASK_REPORT_READY,
-      title: 'Relatório pronto — Dev Agency',
-      description: '## Resumo',
+      type: NotificationType.AGENCY_COMPLETED,
+      title: 'Dev Agency concluída',
+      description: null,
       metadata: {
         taskId: 'task-3',
         agencyId: 'agency-1',
         agencyName: 'Dev Agency',
-        worktreeBranch: 'lilka/task-task-3',
-        worktreeHeadSha: 'abc123def456',
-        worktreePersistedAt: '2026-07-27T12:00:00.000Z',
-        spawnedTaskIds: ['child-task-1'],
-        notificationKind: 'final_report',
       },
     });
-    expect(createNotification.execute).not.toHaveBeenCalledWith(expect.objectContaining({ type: NotificationType.AGENCY_COMPLETED }));
+    expect(createNotification.execute).not.toHaveBeenCalledWith(expect.objectContaining({ type: NotificationType.TASK_REPORT_READY }));
   });
 
   it('allows deployments without a notification handler', async () => {

@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
-import type { MarketplacePluginMetadata } from '../entities/marketplace.entities';
+import { DataSource, type EntityManager } from 'typeorm';
+import type { MarketplaceArtifactMetadata, MarketplaceArtifactType } from '../entities/marketplace.entities';
 import {
   MarketplaceFeePolicyEntity,
   MarketplaceLedgerEntryEntity,
@@ -21,6 +21,46 @@ export class MarketplaceService {
     private readonly economics: MarketplaceEconomicsService,
   ) {}
 
+  async browseListings(input: { artifactType?: MarketplaceArtifactType; query?: string; limit?: number }) {
+    const limit = Math.max(1, Math.min(input.limit ?? 100, 200));
+    const listings = await this.dataSource.getRepository(MarketplaceListingVersionEntity).find({
+      where: input.artifactType ? { status: 'published', artifactType: input.artifactType } : { status: 'published' },
+      order: { publishedAt: 'DESC', createdAt: 'DESC' },
+      take: limit,
+    });
+    const query = input.query?.trim().toLowerCase();
+    return listings.filter((item) => !query || `${item.artifactRef} ${item.version}`.toLowerCase().includes(query)).map((item) => this.publicListing(item));
+  }
+
+  async getListing(id: string) {
+    const listing = await this.dataSource.getRepository(MarketplaceListingVersionEntity).findOneBy({ id });
+    if (!listing || listing.status === 'draft') throw new NotFoundException('Listing not found');
+    return this.publicListing(listing);
+  }
+
+  async listArtifactVersions(artifactType: MarketplaceArtifactType, artifactRef: string) {
+    const rows = await this.dataSource.getRepository(MarketplaceListingVersionEntity).find({
+      where: { artifactType, artifactRef },
+      order: { createdAt: 'DESC' },
+    });
+    return rows.filter((row) => row.status !== 'draft').map((row) => this.publicListing(row));
+  }
+
+  async revocations() {
+    const listings = await this.dataSource
+      .getRepository(MarketplaceListingVersionEntity)
+      .find({ where: { status: 'suspended' }, order: { createdAt: 'DESC' } });
+    const cases = await this.dataSource.getRepository(MarketplaceModerationCaseEntity).find({ where: { status: 'actioned' }, order: { updatedAt: 'DESC' } });
+    const reasonByListing = new Map(cases.map((item) => [item.listingVersionId, item.decision ?? item.reasonCode]));
+    return listings.map((listing) => ({
+      listingVersionId: listing.id,
+      artifactRef: listing.artifactRef,
+      version: listing.version,
+      digest: listing.digest,
+      reason: reasonByListing.get(listing.id) ?? 'security suspension',
+    }));
+  }
+
   async createListing(input: {
     artifactRef: string;
     version: string;
@@ -32,7 +72,8 @@ export class MarketplaceService {
     permissions?: Record<string, unknown>;
     support?: Record<string, unknown>;
     objectKey?: string | null;
-    pluginMetadata?: MarketplacePluginMetadata | Record<string, never>;
+    artifactType?: MarketplaceArtifactType;
+    pluginMetadata?: MarketplaceArtifactMetadata | Record<string, never>;
   }) {
     if (!input.artifactRef.trim() || !input.version.trim() || !/^[a-f0-9]{64}$/i.test(input.digest))
       throw new BadRequestException('Artifact ref, version and SHA-256 digest are required');
@@ -40,12 +81,18 @@ export class MarketplaceService {
     const currency = input.currency.toUpperCase();
     if (!/^[A-Z]{3}$/.test(currency)) throw new BadRequestException('Currency must be an ISO 4217 alpha-3 code');
     const repo = this.dataSource.getRepository(MarketplaceListingVersionEntity);
-    if (await repo.findOneBy({ artifactRef: input.artifactRef, version: input.version }))
+    if (
+      await repo.findOneBy({
+        artifactRef: input.artifactRef,
+        version: input.version,
+      })
+    )
       throw new ConflictException('Listing version already exists and is immutable');
     return repo.save(
       repo.create({
         ...input,
         objectKey: input.objectKey ?? null,
+        artifactType: input.artifactType ?? input.pluginMetadata?.artifactType ?? 'plugin',
         currency,
         permissions: input.permissions ?? {},
         support: input.support ?? {},
@@ -54,6 +101,24 @@ export class MarketplaceService {
         publishedAt: null,
       }),
     );
+  }
+
+  private publicListing(listing: MarketplaceListingVersionEntity) {
+    return {
+      id: listing.id,
+      artifactRef: listing.artifactRef,
+      artifactType: listing.artifactType,
+      version: listing.version,
+      digest: listing.digest,
+      priceMinor: listing.priceMinor,
+      currency: listing.currency,
+      licenseCode: listing.licenseCode,
+      permissions: listing.permissions,
+      support: listing.support,
+      metadata: listing.pluginMetadata,
+      status: listing.status,
+      publishedAt: listing.publishedAt,
+    };
   }
 
   async upsertSeller(input: {
@@ -92,11 +157,15 @@ export class MarketplaceService {
 
   async publishListing(id: string, sellerTenantId: string) {
     return this.dataSource.transaction(async (manager) => {
-      const listing = await manager.findOne(MarketplaceListingVersionEntity, { where: { id, sellerTenantId } });
+      const listing = await manager.findOne(MarketplaceListingVersionEntity, {
+        where: { id, sellerTenantId },
+      });
       if (!listing) throw new NotFoundException('Listing version not found');
       if (listing.status !== 'draft') throw new ConflictException('Published listing versions are immutable');
       if (listing.priceMinor > 0) {
-        const seller = await manager.findOne(MarketplaceSellerAccountEntity, { where: { tenantId: sellerTenantId } });
+        const seller = await manager.findOne(MarketplaceSellerAccountEntity, {
+          where: { tenantId: sellerTenantId },
+        });
         if (!seller || seller.onboardingStatus !== 'enabled' || !seller.termsAcceptedAt)
           throw new ForbiddenException('Seller onboarding and marketplace terms are required');
       }
@@ -108,12 +177,22 @@ export class MarketplaceService {
 
   async createOrder(input: { buyerTenantId: string; listingVersionId: string; idempotencyKey: string }) {
     return this.dataSource.transaction(async (manager) => {
-      const existing = await manager.findOne(MarketplaceOrderEntity, { where: { buyerTenantId: input.buyerTenantId, idempotencyKey: input.idempotencyKey } });
+      const existing = await manager.findOne(MarketplaceOrderEntity, {
+        where: {
+          buyerTenantId: input.buyerTenantId,
+          idempotencyKey: input.idempotencyKey,
+        },
+      });
       if (existing) return existing;
-      const listing = await manager.findOne(MarketplaceListingVersionEntity, { where: { id: input.listingVersionId, status: 'published' } });
+      const listing = await manager.findOne(MarketplaceListingVersionEntity, {
+        where: { id: input.listingVersionId, status: 'published' },
+      });
       if (!listing) throw new NotFoundException('Published listing version not found');
       if (listing.sellerTenantId === input.buyerTenantId) throw new BadRequestException('A tenant cannot buy its own listing');
-      const policy = await manager.findOne(MarketplaceFeePolicyEntity, { where: { active: true }, order: { effectiveAt: 'DESC' } });
+      const policy = await manager.findOne(MarketplaceFeePolicyEntity, {
+        where: { active: true },
+        order: { effectiveAt: 'DESC' },
+      });
       if (!policy) throw new ConflictException('No active marketplace fee policy');
       const amounts = this.economics.calculate(listing.priceMinor, policy);
       return manager.save(
@@ -130,7 +209,12 @@ export class MarketplaceService {
             digest: listing.digest,
             licenseCode: listing.licenseCode,
             permissions: listing.permissions,
-            feePolicy: { code: policy.code, version: policy.version, basisPoints: policy.basisPoints, minimumMinor: policy.minimumMinor },
+            feePolicy: {
+              code: policy.code,
+              version: policy.version,
+              basisPoints: policy.basisPoints,
+              minimumMinor: policy.minimumMinor,
+            },
           },
         }),
       );
@@ -139,14 +223,22 @@ export class MarketplaceService {
 
   async confirmPayment(input: { orderId: string; providerPaymentId: string; processorFeeMinor?: number; providerCreatedAt: Date }) {
     return this.dataSource.transaction(async (manager) => {
-      const duplicate = await manager.findOne(MarketplacePaymentEntity, { where: { providerPaymentId: input.providerPaymentId } });
+      const duplicate = await manager.findOne(MarketplacePaymentEntity, {
+        where: { providerPaymentId: input.providerPaymentId },
+      });
       if (duplicate) return { payment: duplicate, duplicate: true };
-      const order = await manager.findOne(MarketplaceOrderEntity, { where: { id: input.orderId } });
+      const order = await manager.findOne(MarketplaceOrderEntity, {
+        where: { id: input.orderId },
+      });
       if (!order) throw new NotFoundException('Order not found');
       if (order.status !== 'pending') throw new ConflictException(`Order cannot be paid from ${order.status}`);
       const payment = await manager.save(
         MarketplacePaymentEntity,
-        manager.create(MarketplacePaymentEntity, { ...input, processorFeeMinor: input.processorFeeMinor ?? 0, status: 'succeeded' }),
+        manager.create(MarketplacePaymentEntity, {
+          ...input,
+          processorFeeMinor: input.processorFeeMinor ?? 0,
+          status: 'succeeded',
+        }),
       );
       order.status = 'paid';
       await manager.save(order);
@@ -167,10 +259,14 @@ export class MarketplaceService {
 
   async reversePayment(providerPaymentId: string, kind: 'refund' | 'dispute') {
     return this.dataSource.transaction(async (manager) => {
-      const payment = await manager.findOne(MarketplacePaymentEntity, { where: { providerPaymentId } });
+      const payment = await manager.findOne(MarketplacePaymentEntity, {
+        where: { providerPaymentId },
+      });
       if (!payment) throw new NotFoundException('Payment not found');
       if (payment.status !== 'succeeded') return { payment, duplicate: true };
-      const order = await manager.findOneByOrFail(MarketplaceOrderEntity, { id: payment.orderId });
+      const order = await manager.findOneByOrFail(MarketplaceOrderEntity, {
+        id: payment.orderId,
+      });
       payment.status = kind === 'refund' ? 'refunded' : 'disputed';
       order.status = payment.status;
       await manager.save(payment);
@@ -189,9 +285,11 @@ export class MarketplaceService {
     const listing = await this.dataSource.getRepository(MarketplaceListingVersionEntity).findOneBy({ id: listingVersionId });
     if (!listing || listing.status === 'suspended') throw new ForbiddenException('Package is unavailable');
     if (listing.priceMinor === 0 || listing.sellerTenantId === tenantId) return listing;
-    const entitlement = await this.dataSource
-      .getRepository(MarketplacePurchaseEntitlementEntity)
-      .findOneBy({ buyerTenantId: tenantId, listingVersionId, status: 'active' });
+    const entitlement = await this.dataSource.getRepository(MarketplacePurchaseEntitlementEntity).findOneBy({
+      buyerTenantId: tenantId,
+      listingVersionId,
+      status: 'active',
+    });
     if (!entitlement) throw new ForbiddenException('An active package entitlement is required');
     return listing;
   }
@@ -203,7 +301,10 @@ export class MarketplaceService {
           where: [{ digest: artifact.digest }, { artifactRef: artifact.ref, version: artifact.version ?? '' }],
           order: { createdAt: 'DESC' },
         })
-      : await repo.findOne({ where: { artifactRef: artifact.ref, version: artifact.version ?? '' }, order: { createdAt: 'DESC' } });
+      : await repo.findOne({
+          where: { artifactRef: artifact.ref, version: artifact.version ?? '' },
+          order: { createdAt: 'DESC' },
+        });
     if (!listing) return false;
     await this.requirePackageAccess(tenantId, listing.id);
     return true;
@@ -212,12 +313,22 @@ export class MarketplaceService {
   async createPayout(input: { sellerTenantId: string; currency: string; amountMinor: number; idempotencyKey: string }) {
     return this.dataSource.transaction(async (manager) => {
       const existing = await manager.findOne(MarketplacePayoutEntity, {
-        where: { sellerTenantId: input.sellerTenantId, idempotencyKey: input.idempotencyKey },
+        where: {
+          sellerTenantId: input.sellerTenantId,
+          idempotencyKey: input.idempotencyKey,
+        },
       });
       if (existing) return existing;
-      const orders = await manager.find(MarketplaceOrderEntity, { where: { sellerTenantId: input.sellerTenantId, currency: input.currency } });
+      const orders = await manager.find(MarketplaceOrderEntity, {
+        where: {
+          sellerTenantId: input.sellerTenantId,
+          currency: input.currency,
+        },
+      });
       const orderIds = new Set(orders.map((order) => order.id));
-      const ledger = await manager.find(MarketplaceLedgerEntryEntity, { where: { currency: input.currency, account: 'seller_payable' } });
+      const ledger = await manager.find(MarketplaceLedgerEntryEntity, {
+        where: { currency: input.currency, account: 'seller_payable' },
+      });
       const available = ledger
         .filter((entry) => orderIds.has(entry.orderId))
         .reduce((sum, entry) => sum + (entry.direction === 'credit' ? entry.amountMinor : -entry.amountMinor), 0);
@@ -225,7 +336,12 @@ export class MarketplaceService {
         throw new ConflictException('Insufficient available seller balance');
       const payout = await manager.save(
         MarketplacePayoutEntity,
-        manager.create(MarketplacePayoutEntity, { ...input, status: 'pending', providerPayoutId: null, failureCode: null }),
+        manager.create(MarketplacePayoutEntity, {
+          ...input,
+          status: 'pending',
+          providerPayoutId: null,
+          failureCode: null,
+        }),
       );
       const orderId = orders[0]?.id ?? payout.id;
       await manager.save(MarketplaceLedgerEntryEntity, [
@@ -252,9 +368,18 @@ export class MarketplaceService {
     });
   }
 
-  async settlePayout(id: string, input: { status: 'paid' | 'failed'; providerPayoutId?: string; failureCode?: string }) {
+  async settlePayout(
+    id: string,
+    input: {
+      status: 'paid' | 'failed';
+      providerPayoutId?: string;
+      failureCode?: string;
+    },
+  ) {
     return this.dataSource.transaction(async (manager) => {
-      const payout = await manager.findOneByOrFail(MarketplacePayoutEntity, { id });
+      const payout = await manager.findOneByOrFail(MarketplacePayoutEntity, {
+        id,
+      });
       if (payout.status !== 'pending') return { payout, duplicate: true };
       if (input.status === 'paid' && !input.providerPayoutId) throw new BadRequestException('Paid payout requires provider reference');
       payout.status = input.status;
@@ -263,7 +388,11 @@ export class MarketplaceService {
       await manager.save(payout);
       if (input.status === 'failed') {
         const reservation = await manager.findOneOrFail(MarketplaceLedgerEntryEntity, {
-          where: { transactionId: payout.id, account: 'seller_payable', direction: 'debit' },
+          where: {
+            transactionId: payout.id,
+            account: 'seller_payable',
+            direction: 'debit',
+          },
         });
         const transactionId = `${payout.id}:failed`;
         await manager.save(MarketplaceLedgerEntryEntity, [
@@ -293,11 +422,15 @@ export class MarketplaceService {
 
   async resolveDispute(providerPaymentId: string, outcome: 'won' | 'lost') {
     return this.dataSource.transaction(async (manager) => {
-      const payment = await manager.findOne(MarketplacePaymentEntity, { where: { providerPaymentId } });
+      const payment = await manager.findOne(MarketplacePaymentEntity, {
+        where: { providerPaymentId },
+      });
       if (!payment) throw new NotFoundException('Payment not found');
       if (payment.status !== 'disputed') return { payment, duplicate: true };
       if (outcome === 'lost') return { payment, duplicate: true };
-      const order = await manager.findOneByOrFail(MarketplaceOrderEntity, { id: payment.orderId });
+      const order = await manager.findOneByOrFail(MarketplaceOrderEntity, {
+        id: payment.orderId,
+      });
       payment.status = 'succeeded';
       order.status = 'paid';
       await manager.save(payment);
@@ -308,7 +441,9 @@ export class MarketplaceService {
       entitlement.revokedAt = null;
       await manager.save(entitlement);
       const transactionId = `dispute-won:${payment.id}`;
-      const original = await manager.find(MarketplaceLedgerEntryEntity, { where: { transactionId: `dispute:${payment.id}` } });
+      const original = await manager.find(MarketplaceLedgerEntryEntity, {
+        where: { transactionId: `dispute:${payment.id}` },
+      });
       await manager.save(
         MarketplaceLedgerEntryEntity,
         original.map((entry) =>
@@ -329,7 +464,14 @@ export class MarketplaceService {
 
   reportListing(input: { listingVersionId: string; reporterTenantId: string | null; reasonCode: string; details?: string }) {
     const repo = this.dataSource.getRepository(MarketplaceModerationCaseEntity);
-    return repo.save(repo.create({ ...input, details: input.details ?? null, status: 'open', decision: null }));
+    return repo.save(
+      repo.create({
+        ...input,
+        details: input.details ?? null,
+        status: 'open',
+        decision: null,
+      }),
+    );
   }
 
   async decideModeration(input: { caseId: string; decision: 'suspend' | 'dismiss'; reason: string }) {
@@ -392,27 +534,55 @@ export class MarketplaceService {
 
   private async postSaleLedger(manager: EntityManager, order: MarketplaceOrderEntity, transactionId: string, processorFeeMinor: number) {
     const entries = [
-      { account: 'processor_receivable', direction: 'debit' as const, amountMinor: order.grossMinor },
-      { account: 'seller_payable', direction: 'credit' as const, amountMinor: order.sellerPayableMinor },
-      { account: 'platform_revenue', direction: 'credit' as const, amountMinor: order.platformFeeMinor },
+      {
+        account: 'processor_receivable',
+        direction: 'debit' as const,
+        amountMinor: order.grossMinor,
+      },
+      {
+        account: 'seller_payable',
+        direction: 'credit' as const,
+        amountMinor: order.sellerPayableMinor,
+      },
+      {
+        account: 'platform_revenue',
+        direction: 'credit' as const,
+        amountMinor: order.platformFeeMinor,
+      },
     ];
     if (processorFeeMinor > 0)
       entries.push(
-        { account: 'processor_expense', direction: 'debit', amountMinor: processorFeeMinor },
-        { account: 'processor_receivable', direction: 'credit', amountMinor: processorFeeMinor },
+        {
+          account: 'processor_expense',
+          direction: 'debit',
+          amountMinor: processorFeeMinor,
+        },
+        {
+          account: 'processor_receivable',
+          direction: 'credit',
+          amountMinor: processorFeeMinor,
+        },
       );
     if (!this.economics.balanced(entries)) throw new ConflictException('Marketplace ledger is not balanced');
     await manager.save(
       MarketplaceLedgerEntryEntity,
       entries.map((entry) =>
-        manager.create(MarketplaceLedgerEntryEntity, { ...entry, transactionId, orderId: order.id, currency: order.currency, kind: 'sale' }),
+        manager.create(MarketplaceLedgerEntryEntity, {
+          ...entry,
+          transactionId,
+          orderId: order.id,
+          currency: order.currency,
+          kind: 'sale',
+        }),
       ),
     );
   }
 
   private async postCompensation(manager: EntityManager, order: MarketplaceOrderEntity, paymentId: string, kind: 'refund' | 'dispute') {
     const transactionId = `${kind}:${paymentId}`;
-    const existing = await manager.findOne(MarketplaceLedgerEntryEntity, { where: { transactionId } });
+    const existing = await manager.findOne(MarketplaceLedgerEntryEntity, {
+      where: { transactionId },
+    });
     if (existing) return;
     await manager.save(MarketplaceLedgerEntryEntity, [
       manager.create(MarketplaceLedgerEntryEntity, {

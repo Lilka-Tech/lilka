@@ -39,6 +39,8 @@ export class ToolMetadataSyncSeed {
     const groupCache = new Map<string, string>();
 
     await this.removePersistedTools(LEGACY_EMBEDDED_BROWSER_TOOL_NAMES);
+    const persistedTools = await this.queryToolsUseCase.execute({});
+    await Promise.all(persistedTools.filter((tool) => tool.name.startsWith('browse_')).map((tool) => this.deleteToolUseCase.execute(tool.id)));
 
     for (const tool of this.toolRegistry.values()) {
       if (tool.persist === false) {

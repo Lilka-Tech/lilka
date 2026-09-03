@@ -1,7 +1,5 @@
-import { isFinalStepKind } from '@/server/shared/constants/step-kind.constants';
 import type { ExecutableAgencyStep } from '../../domain/use-cases/types';
 import type { StepExecutionRecord } from '../types/task.types';
-import type { StepPreparationService } from './step-preparation.service';
 
 export type ExecutionCheckpoint = {
   stepIndex: number;
@@ -12,9 +10,10 @@ export function resolveExecutionCheckpoint(
   steps: ExecutableAgencyStep[],
   records: StepExecutionRecord[],
   taskInput: string,
-  prep: Pick<StepPreparationService, 'isExecutableStep'>,
+  options: { entryStepId: string; resumeStepId?: string | null },
 ): ExecutionCheckpoint {
-  const initialIndex = steps.findIndex((step) => !isFinalStepKind(step.stepKind) && prep.isExecutableStep(step));
+  const initialIndex = steps.findIndex((step) => step.id === options.entryStepId);
+  if (initialIndex < 0) throw new Error(`Agency entry step ${options.entryStepId} is not available for execution.`);
   if (records.length === 0) {
     return { stepIndex: initialIndex >= 0 ? initialIndex : 0, input: taskInput };
   }
@@ -30,9 +29,7 @@ export function resolveExecutionCheckpoint(
   }
 
   const completed = records.filter((record) => record.status === 'completed');
-  if (completed.length === 0) {
-    return { stepIndex: initialIndex >= 0 ? initialIndex : 0, input: taskInput };
-  }
+  if (completed.length === 0) return { stepIndex: initialIndex, input: taskInput };
 
   const lastCompleted = [...completed].sort((left, right) => {
     const leftTime = Date.parse(left.completedAt ?? left.startedAt ?? '');
@@ -41,21 +38,9 @@ export function resolveExecutionCheckpoint(
     return 0;
   })[completed.length - 1];
 
+  const resumeIndex = options.resumeStepId ? steps.findIndex((step) => step.id === options.resumeStepId) : -1;
   const lastIndex = steps.findIndex((step) => step.id === lastCompleted.stepId);
-  if (lastIndex < 0) {
-    return { stepIndex: initialIndex >= 0 ? initialIndex : 0, input: taskInput };
-  }
-
-  let nextIndex = lastIndex + 1;
-  while (nextIndex < steps.length && (isFinalStepKind(steps[nextIndex].stepKind) || !prep.isExecutableStep(steps[nextIndex]))) {
-    nextIndex += 1;
-  }
-
-  if (nextIndex >= steps.length) {
-    return { stepIndex: lastIndex, input: lastCompleted.output ?? taskInput };
-  }
-
-  return { stepIndex: nextIndex, input: lastCompleted.output ?? taskInput };
+  return { stepIndex: resumeIndex >= 0 ? resumeIndex : lastIndex >= 0 ? lastIndex : initialIndex, input: lastCompleted.output ?? taskInput };
 }
 
 export function shouldPreserveTaskProgress(task: { completedStepIds?: string[] | null; stepExecutions?: StepExecutionRecord[] | null }): boolean {

@@ -224,15 +224,7 @@ export class ConversationTools {
           },
           required: ['conversationId', 'title'],
         },
-        execute: async ({
-          conversationId,
-          title,
-          __activeProjectId,
-        }: {
-          conversationId: string;
-          title: string;
-          __activeProjectId?: string | null;
-        }) => {
+        execute: async ({ conversationId, title, __activeProjectId }: { conversationId: string; title: string; __activeProjectId?: string | null }) => {
           return this.updateTitle(conversationId as UUID, title, this.activeProjectId(__activeProjectId));
         },
       },

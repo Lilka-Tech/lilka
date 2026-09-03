@@ -13,12 +13,15 @@ export function textResponse(text: string): MockFixture {
 
 /** Routes workflow via send_task (dynamic multi-path routing) */
 export function sendTaskResponse(instruction: string, targetStepId?: string, label?: AgencyOutcomeLabel): MockFixture {
+  const toolCallId = `send-task-${crypto.randomUUID()}`;
   return [
     {
       type: 'tool-call',
+      toolCallId,
       toolName: 'send_task',
       input: { instruction, targetStepId: targetStepId ?? null, ...(label ? { label } : {}) },
     },
+    { type: 'tool-result', toolCallId, toolName: 'send_task', output: { success: true } },
     { type: 'text-delta', text: instruction.slice(0, 80) },
     { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 } },
   ];
@@ -26,24 +29,19 @@ export function sendTaskResponse(instruction: string, targetStepId?: string, lab
 
 /** Finaliza a task pela rota obrigatória do step Finalizado. */
 export function finalizeAgencyTaskResponse(
-  finalStepId: string,
+  _finalStepId: string,
   instruction = 'Task finalized successfully',
-  label: AgencyOutcomeLabel = 'concluído',
+  _label: AgencyOutcomeLabel = 'concluído',
 ): MockFixture {
-  return sendTaskResponse(instruction, finalStepId, label);
+  return [
+    { type: 'text-delta', text: instruction.slice(0, 80) },
+    { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 } },
+  ];
 }
 
-/** Explicitly leave a nested agency and hand its result back to its parent. */
-export function completeSubagencyResponse(output: string, targetStepId?: string): MockFixture {
-  return [
-    {
-      type: 'tool-call',
-      toolName: 'complete_subagency',
-      input: { output, targetStepId: targetStepId ?? null },
-    },
-    { type: 'text-delta', text: output },
-    { type: 'finish', finishReason: 'stop' },
-  ];
+/** @deprecated Use sendTaskResponse with the inner agency Finalizado step id. */
+export function completeSubagencyResponse(output: string, finalStepId: string): MockFixture {
+  return sendTaskResponse(output, finalStepId, 'concluído');
 }
 
 /** @deprecated Use sendTaskResponse for dynamic routing tests */

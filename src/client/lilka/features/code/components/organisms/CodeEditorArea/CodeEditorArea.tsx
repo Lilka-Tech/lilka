@@ -1,13 +1,24 @@
 import { isCodeEditorShortcutTargetBlocked, resolveEditorShortcutAction, useEditorTabs } from '@client/lilka/features/code/hooks/useEditorTabs';
 import { useMonacoEditor } from '@client/lilka/features/code/hooks/useMonacoEditor';
-import { type CSSProperties, type MouseEvent, type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type MouseEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
 import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
-import { isTerminalTab, tabKey } from '@/client/lilka/features/code/contexts/EditorContext';
+import { isFileTab, isTerminalTab, tabKey } from '@/client/lilka/features/code/contexts/EditorContext';
 import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
 import { getScratchDocument, getScratchDocumentLabel, isScratchDocumentPath } from '@/client/lilka/features/code/utils/scratchDocuments';
 import { trpc, trpcClient } from '@/client/lilka/service';
+import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
 import { filesystemContent } from '../../../documents/filesystemContent';
 import { buildDocumentDescriptor, resolveViewerStrategy } from '../../../documents/registry';
 import { htmlBrowserStrategy } from '../../../documents/strategies/html/html-browser.strategy';
@@ -31,9 +42,21 @@ const tabsBarStyle: CSSProperties = {
   background: 'var(--lk-bg-2)',
   borderBottom: '1px solid var(--lk-border)',
   minHeight: 34,
+  minWidth: 0,
+};
+
+const tabsBarScrollStyle: CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  display: 'flex',
+  alignItems: 'stretch',
+  overflowX: 'auto',
+  overflowY: 'hidden',
 };
 
 const MAX_AUTOMATIC_TEXT_BYTES = 10 * 1024 * 1024;
+
+export const EXPLORER_TAB_KEY = '__explorer__';
 
 type LargeTextFile = { path: string; sizeBytes: number };
 
@@ -61,6 +84,17 @@ export interface CodeWorkspaceChange {
 
 interface CodeEditorAreaProps {
   workspaceChange?: CodeWorkspaceChange | null;
+  auxiliaryTabs?: ReactNode;
+  trailingTabs?: ReactNode;
+  auxiliaryContent?: ReactNode;
+  auxiliaryActive?: boolean;
+  onEditorTabActivate?: () => void;
+  terminalSelection?: WorkspaceSelection;
+  onFileSaved?: (path: string) => void;
+  permanentExplorerTab?: boolean;
+  explorerContent?: ReactNode;
+  separateTerminalTabs?: boolean;
+  onTerminalShortcut?: () => void;
 }
 
 /**
@@ -69,7 +103,20 @@ interface CodeEditorAreaProps {
  * intact; only the tabs bar is restyled to the mock (34px, accent
  * top-border on active, Sparkles on AI spec files).
  */
-export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) {
+export function CodeEditorArea({
+  workspaceChange = null,
+  auxiliaryTabs,
+  trailingTabs,
+  auxiliaryContent,
+  auxiliaryActive = false,
+  onEditorTabActivate,
+  terminalSelection,
+  onFileSaved,
+  permanentExplorerTab = false,
+  explorerContent,
+  separateTerminalTabs = false,
+  onTerminalShortcut,
+}: CodeEditorAreaProps) {
   const utils = trpc.useUtils();
   const {
     openTabs,
@@ -107,6 +154,9 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     !showChangeDiff &&
     (isScratchDocumentPath(activeFilePath) || activeStrategy?.loadMode === 'monaco-text' || forcedTextPaths.has(activeFilePath));
   const activeOpenFile = openFiles.find((file) => file.path === activeFilePath) ?? null;
+  const visibleFileTabs = useMemo(() => openTabs.filter(isFileTab), [openTabs]);
+  const showExplorer =
+    permanentExplorerTab && !auxiliaryActive && (activeTabKey === EXPLORER_TAB_KEY || (visibleFileTabs.length === 0 && !activeFilePath));
   const handleOpenAsText = useCallback((path: string) => {
     setHtmlBrowserPaths((current) => {
       if (!current.has(path)) return current;
@@ -141,6 +191,13 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     window.addEventListener('lilka:code:open-html-browser', handleOpenHtmlInBrowser);
     return () => window.removeEventListener('lilka:code:open-html-browser', handleOpenHtmlInBrowser);
   }, [handleOpenHtmlInBrowser]);
+  useEffect(() => {
+    if (!permanentExplorerTab || auxiliaryActive) return;
+    if (visibleFileTabs.length === 0 && activeTabKey !== EXPLORER_TAB_KEY) {
+      setActiveTab(EXPLORER_TAB_KEY);
+    }
+  }, [activeTabKey, auxiliaryActive, permanentExplorerTab, setActiveTab, visibleFileTabs.length]);
+
   const processedWorkspaceVersionRef = useRef<number | null>(null);
   const closeAllChordPendingRef = useRef(false);
   const closeAllChordTimerRef = useRef<number | null>(null);
@@ -308,8 +365,11 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
       if (paths.length === 0) return;
       for (const path of paths) monacoClose(path);
       closeFiles(paths);
+      if (permanentExplorerTab && openFiles.filter((file) => !paths.includes(file.path)).length === 0) {
+        setActiveTab(EXPLORER_TAB_KEY);
+      }
     },
-    [closeFiles, monacoClose],
+    [closeFiles, monacoClose, openFiles, permanentExplorerTab, setActiveTab],
   );
 
   const handleSaveActiveFile = useCallback(async () => {
@@ -330,6 +390,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
       void utils.gitStatusRouter.queryGitStatus.invalidate();
       void utils.gitStatusRouter.queryWorkspaceGitStatus.invalidate();
       window.dispatchEvent(new Event('lilka:code:refresh-git'));
+      onFileSaved?.(activeFile.path);
     } catch (error) {
       console.warn(`[code] failed to save ${activeFile.path}: ${error instanceof Error ? error.message : String(error)}`);
       window.alert(`Não foi possível salvar ${basename(activeFile.path)}.`);
@@ -343,6 +404,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     markChangedOnDisk,
     markDirty,
     openFiles,
+    onFileSaved,
     resolveFilesystemPath,
     utils.gitStatusRouter.queryGitStatus,
     utils.gitStatusRouter.queryWorkspaceGitStatus,
@@ -381,22 +443,28 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
   const handleOpenTerminalShortcut = useCallback(
     async (forceNew: boolean) => {
       if (!projectRoot || !projectId) return;
+      if (separateTerminalTabs) {
+        onTerminalShortcut?.();
+        return;
+      }
       // If not forcing new and there's an existing terminal, focus it
       if (!forceNew && openTerminals.length > 0) {
         const lastTerminal = openTerminals[openTerminals.length - 1];
+        onEditorTabActivate?.();
         setActiveTab(`__terminal__/${lastTerminal.id}`);
         return;
       }
       // Create new terminal
       try {
-        const session = await trpcClient.terminalRouter.createSession.mutate({ cols: 80, rows: 24, projectId });
+        const session = await trpcClient.terminalRouter.createSession.mutate({ cols: 80, rows: 24, projectId, selection: terminalSelection });
         terminalShortcutCounterRef.current += 1;
+        onEditorTabActivate?.();
         openTerminal(session.id, `Terminal ${terminalShortcutCounterRef.current}`);
       } catch {
         /* ignore */
       }
     },
-    [openTerminals, openTerminal, projectId, projectRoot, setActiveTab],
+    [onEditorTabActivate, onTerminalShortcut, openTerminals, openTerminal, projectId, projectRoot, separateTerminalTabs, setActiveTab, terminalSelection],
   );
 
   useEffect(() => {
@@ -408,8 +476,8 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
 
       const action = resolveEditorShortcutAction(event, {
         closeAllChordPending: closeAllChordPendingRef.current,
-        hasActiveTab: !!activeFilePath,
-        hasOpenTabs: openTabs.length > 0,
+        hasActiveTab: !auxiliaryActive && !!activeFilePath,
+        hasOpenTabs: !auxiliaryActive && openTabs.length > 0,
         isMac: isMacPlatform(),
       });
 
@@ -457,6 +525,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     return () => window.removeEventListener('keydown', handleEditorShortcut, true);
   }, [
     activeFilePath,
+    auxiliaryActive,
     handleClosePaths,
     handleOpenTerminalShortcut,
     handleSaveActiveFile,
@@ -490,18 +559,65 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     (e: ReactKeyboardEvent<HTMLDivElement>, path: string) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
+        onEditorTabActivate?.();
         setActiveFile(path);
       }
     },
-    [setActiveFile],
+    [onEditorTabActivate, setActiveFile],
   );
+
+  const handleExplorerTabActivate = useCallback(() => {
+    onEditorTabActivate?.();
+    setActiveTab(EXPLORER_TAB_KEY);
+  }, [onEditorTabActivate, setActiveTab]);
+
+  const renderedTabs = separateTerminalTabs ? visibleFileTabs : openTabs;
 
   return (
     <div style={containerStyle}>
-      <div style={{ ...tabsBarStyle, overflowX: 'auto', overflowY: 'hidden', scrollbarWidth: 'none' }} role="tablist" aria-label="Open files">
-        {openTabs.map((tab) => {
+      {!auxiliaryActive || !permanentExplorerTab ? (
+      <div style={tabsBarStyle} role="tablist" aria-label="Open files">
+        {auxiliaryTabs}
+        {permanentExplorerTab ? (
+          <div
+            role="tab"
+            aria-selected={showExplorer}
+            tabIndex={0}
+            title="Arquivos"
+            onClick={handleExplorerTabActivate}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleExplorerTabActivate();
+              }
+            }}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '0 10px',
+              width: 42,
+              minWidth: 42,
+              maxWidth: 42,
+              height: 34,
+              boxSizing: 'border-box',
+              flexShrink: 0,
+              background: showExplorer ? 'var(--lk-bg)' : 'transparent',
+              borderRight: '1px solid var(--lk-border)',
+              borderTop: `2px solid ${showExplorer ? 'var(--lk-accent)' : 'transparent'}`,
+              color: showExplorer ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
+              cursor: 'pointer',
+              userSelect: 'none',
+              outline: 'none',
+            }}
+          >
+            <Icon name="Folder" size="sm" style={{ width: 12, height: 12, flexShrink: 0, color: showExplorer ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
+          </div>
+        ) : null}
+        <div style={tabsBarScrollStyle}>
+        {renderedTabs.map((tab) => {
           const key = tabKey(tab);
-          const active = key === activeTabKey;
+          const active = !auxiliaryActive && key === activeTabKey;
 
           if (isTerminalTab(tab)) {
             return (
@@ -511,7 +627,10 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
                 aria-selected={active}
                 tabIndex={0}
                 title={tab.label}
-                onClick={() => setActiveTab(key)}
+                onClick={() => {
+                  onEditorTabActivate?.();
+                  setActiveTab(key);
+                }}
                 onAuxClick={(e) => {
                   if (e.button === 1) {
                     e.preventDefault();
@@ -522,6 +641,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
+                    onEditorTabActivate?.();
                     setActiveTab(key);
                   }
                 }}
@@ -584,7 +704,10 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
               aria-selected={active}
               tabIndex={0}
               title={relativePath}
-              onClick={() => setActiveFile(tab.path)}
+              onClick={() => {
+                onEditorTabActivate?.();
+                setActiveFile(tab.path);
+              }}
               onAuxClick={(e) => handleTabMiddleClick(e, tab.path)}
               onKeyDown={(e) => handleTabKeyDown(e, tab.path)}
               style={{
@@ -664,18 +787,23 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
             </div>
           );
         })}
-        <div style={{ flex: 1 }} />
+        {trailingTabs}
+        </div>
       </div>
-      <div style={{ flex: 1, display: 'flex', minHeight: 0, overflow: 'hidden', position: 'relative' }}>
+      ) : null}
+      <div style={{ flex: 1, display: auxiliaryActive ? 'none' : 'flex', minHeight: 0, overflow: 'hidden', position: 'relative' }}>
+        {explorerContent ? (
+          <div style={{ position: 'absolute', inset: 0, display: showExplorer ? 'flex' : 'none', minHeight: 0 }}>{explorerContent}</div>
+        ) : null}
         <div
           ref={containerRef}
           style={{
             flex: 1,
             minHeight: 0,
-            display: activeIsTerminal || !activeFilePath || !activeIsMonaco || showChangeDiff ? 'none' : undefined,
+            display: activeIsTerminal || showExplorer || !activeFilePath || !activeIsMonaco || showChangeDiff ? 'none' : undefined,
           }}
         />
-        {activeFilePath && !activeIsTerminal && !activeIsMonaco && !showChangeDiff && activeStrategy && activeDescriptor && (
+        {activeFilePath && !activeIsTerminal && !showExplorer && !activeIsMonaco && !showChangeDiff && activeStrategy && activeDescriptor && (
           <DocumentViewerHost
             key={`${activeFilePath}:${resolveFilesystemPath(activeFilePath)}`}
             path={resolveFilesystemPath(activeFilePath)}
@@ -685,11 +813,12 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
             isDirty={activeOpenFile?.isDirty ?? false}
             onDirtyChange={(dirty) => markDirty(activeFilePath, dirty)}
             onOpenAsText={() => handleOpenAsText(activeFilePath)}
+            onSaved={onFileSaved}
           />
         )}
-        {openTerminals.map((term) => (
-          <TerminalView key={term.id} sessionId={term.sessionId} active={activeTerminalTab?.id === term.id} />
-        ))}
+        {!separateTerminalTabs
+          ? openTerminals.map((term) => <TerminalView key={term.id} sessionId={term.sessionId} active={activeTerminalTab?.id === term.id} />)
+          : null}
         {largeTextFile?.path === activeFilePath && (
           <div
             role="status"
@@ -726,7 +855,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
             </div>
           </div>
         )}
-        {(openTabs.length === 0 || !activeTabKey) && !showChangeDiff && (
+        {!permanentExplorerTab && (openTabs.length === 0 || !activeTabKey) && !showChangeDiff && (
           <div
             style={{
               position: 'absolute',
@@ -752,6 +881,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
           </div>
         )}
       </div>
+      {auxiliaryActive ? <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex' }}>{auxiliaryContent}</div> : null}
     </div>
   );
 }

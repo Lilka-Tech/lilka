@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
+import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
@@ -9,9 +10,17 @@ import { ProjectVisibility } from '@/server/shared/enums/project/project-visibil
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { projectSnapshotByteLength, redactProjectSnapshotValue } from '@/server/shared/helpers/project-snapshot-security.helper';
 import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
+import {
+  ToolArtifactV1Schema,
+  ToolCompatibilitySchema,
+  ToolPackArtifactV1Schema,
+  ToolPermissionManifestSchema,
+  ToolRefSchema,
+  ToolRuntimeNameSchema,
+} from './custom-tool.schema';
 
 /** The only supported project package format. Local v0 state is deliberately reset on upgrade. */
-export const PROJECT_SNAPSHOT_VERSION = 5 as const;
+export const PROJECT_SNAPSHOT_VERSION = 8 as const;
 export const PROJECT_SNAPSHOT_SCHEMA_VERSION = PROJECT_SNAPSHOT_VERSION;
 
 const RefSchema = z.string().min(1).max(512);
@@ -53,6 +62,7 @@ export const ProviderSnapshotSchema = z.object({
   ref: RefSchema,
   name: z.string().min(1).max(200),
   baseUrl: z.string().url().max(2048),
+  billingMode: z.enum(ProviderBillingMode).default(ProviderBillingMode.UNKNOWN),
   authFields: z
     .array(z.object({ target: z.enum(['header', 'query', 'body']), name: z.string().min(1).max(200), prefix: z.string().max(200).nullable().optional() }))
     .max(64)
@@ -71,6 +81,7 @@ export const ModelSnapshotSchema = z.object({
   remoteId: z.string().max(500).nullable().optional(),
   pricePerMTokensIn: z.number().nonnegative().nullable().optional(),
   pricePerMTokensOut: z.number().nonnegative().nullable().optional(),
+  pricePerMTokensCachedIn: z.number().nonnegative().nullable().optional(),
 });
 
 export const SafeMcpSnapshotSchema = z.object({
@@ -122,6 +133,44 @@ export const PluginRequirementSnapshotSchema = z
   })
   .strict();
 
+const MarketplaceToolRequirementSchema = z
+  .object({
+    delivery: z.literal('marketplace'),
+    ref: ToolRefSchema,
+    name: z.string().min(1).max(200),
+    runtimeName: ToolRuntimeNameSchema,
+    description: z.string().max(20_000),
+    version: z.string().min(1).max(100),
+    digest: z.string().regex(/^[a-f0-9]{64}$/i),
+    catalog: z.enum(['public', 'paid']),
+    listingId: z.string().min(1).max(500),
+    permissions: ToolPermissionManifestSchema,
+    compatibility: ToolCompatibilitySchema,
+    packRef: ToolRefSchema.nullable().optional(),
+  })
+  .strict();
+export const CustomToolSnapshotSchema = z.union([
+  z.object({ delivery: z.literal('embedded'), artifact: ToolArtifactV1Schema }).strict(),
+  MarketplaceToolRequirementSchema,
+]);
+export const CustomToolPackSnapshotSchema = z.union([
+  z.object({ delivery: z.literal('embedded'), artifact: ToolPackArtifactV1Schema }).strict(),
+  z
+    .object({
+      delivery: z.literal('marketplace'),
+      ref: ToolRefSchema,
+      name: z.string().min(1).max(200),
+      description: z.string().max(20_000),
+      version: z.string().min(1).max(100),
+      digest: z.string().regex(/^[a-f0-9]{64}$/i),
+      catalog: z.enum(['public', 'paid']),
+      listingId: z.string().min(1).max(500),
+      permissions: ToolPermissionManifestSchema,
+      compatibility: ToolCompatibilitySchema,
+    })
+    .strict(),
+]);
+
 export const AgentSnapshotSchema = z
   .object({
     ref: RefSchema,
@@ -147,37 +196,41 @@ export const AgentSnapshotSchema = z
   })
   .strict();
 
-export const StepSnapshotSchema = z.object({
-  ref: RefSchema,
-  name: z.string().min(1).max(200),
-  description: z.string().max(20_000).nullable().optional(),
-  order: z.number().int().nonnegative(),
-  stepKind: z.string().min(1).max(64),
-  agentRef: RefSchema.nullable().optional(),
-  subAgencyRef: RefSchema.nullable().optional(),
-  allowedNextStepRefs: BoundedRefsSchema.default([]),
-  maxRetries: z.number().int().nonnegative(),
-  parentRef: RefSchema.nullable().optional(),
-});
+export const StepSnapshotSchema = z
+  .object({
+    ref: RefSchema,
+    name: z.string().min(1).max(200),
+    description: z.string().max(20_000).nullable().optional(),
+    stepKind: z.string().min(1).max(64),
+    agentRef: RefSchema.nullable().optional(),
+    subAgencyRef: RefSchema.nullable().optional(),
+    allowedNextStepRefs: BoundedRefsSchema.default([]),
+    maxRetries: z.number().int().nonnegative(),
+    parentRef: RefSchema.nullable().optional(),
+  })
+  .strict();
 
-export const AgencySnapshotSchema = z.object({
-  ref: RefSchema,
-  name: z.string().min(1).max(200),
-  description: z.string().max(20_000),
-  emoji: z.string().max(10).nullable().optional(),
-  outputFormat: z.string().max(64).nullable().optional(),
-  steps: z.array(StepSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_NESTED_ITEMS).default([]),
-  versions: z
-    .array(
-      z.object({
-        version: z.number().int().nonnegative(),
-        snapshotJson: z.record(z.string(), z.unknown()),
-        isCurrent: z.boolean(),
-      }),
-    )
-    .max(MAX_PROJECT_SNAPSHOT_NESTED_ITEMS)
-    .default([]),
-});
+export const AgencySnapshotSchema = z
+  .object({
+    ref: RefSchema,
+    name: z.string().min(1).max(200),
+    description: z.string().max(20_000),
+    emoji: z.string().max(10).nullable().optional(),
+    outputFormat: z.string().max(64).nullable().optional(),
+    entryStepRef: RefSchema.nullable(),
+    steps: z.array(StepSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_NESTED_ITEMS).default([]),
+    versions: z
+      .array(
+        z.object({
+          version: z.number().int().nonnegative(),
+          snapshotJson: z.record(z.string(), z.unknown()),
+          isCurrent: z.boolean(),
+        }),
+      )
+      .max(MAX_PROJECT_SNAPSHOT_NESTED_ITEMS)
+      .default([]),
+  })
+  .strict();
 
 export const CommandSnapshotSchema = z
   .object({
@@ -248,7 +301,8 @@ export const TaskSnapshotSchema = z.object({
 export const TaskCommentSnapshotSchema = z.object({
   ref: RefSchema,
   taskRef: RefSchema,
-  type: z.string(),
+  stepRef: RefSchema.nullable().optional(),
+  attempt: z.number().int().positive().nullable().optional(),
   authorType: z.string(),
   authorName: z.string().nullable().optional(),
   body: SafeTextSchema,
@@ -256,6 +310,23 @@ export const TaskCommentSnapshotSchema = z.object({
     .array(z.object({ kind: z.string(), ref: RefSchema, label: z.string().optional() }))
     .max(MAX_PROJECT_SNAPSHOT_NESTED_ITEMS)
     .default([]),
+  executionScope: z
+    .object({
+      agencyRef: RefSchema.nullable(),
+      stepVisitId: z.string().nullable(),
+      invocationPath: z.array(
+        z.object({
+          agencyRef: RefSchema,
+          agencyName: z.string(),
+          wrapperStepRef: RefSchema,
+          wrapperStepName: z.string(),
+          wrapperVisitId: z.string(),
+          wrapperAttempt: z.number().int().positive(),
+        }),
+      ),
+    })
+    .nullable()
+    .optional(),
   createdAt: z.string(),
 });
 export const TraceReferenceSnapshotSchema = z.object({
@@ -265,14 +336,6 @@ export const TraceReferenceSnapshotSchema = z.object({
   status: z.string(),
   createdAt: z.string(),
   completedAt: z.string().nullable().optional(),
-});
-export const BrowserSessionSnapshotSchema = z.object({
-  ref: RefSchema,
-  name: z.string().max(500),
-  /** Browser identity, cookies, URLs, CDP and remote-provider state never leave the source machine. */
-  headless: z.boolean().default(true),
-  defaultForProject: z.boolean().default(false),
-  updatedAt: z.string(),
 });
 export const RecordingMetadataSnapshotSchema = z.object({
   ref: RefSchema,
@@ -361,7 +424,11 @@ const HarnessV4Schema = z.object({
   mcps: z.array(SafeMcpSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS),
   skills: z.array(SkillSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS),
 });
-const HarnessV5Schema = HarnessV4Schema.extend({ plugins: z.array(PluginRequirementSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]) });
+const HarnessV5Schema = HarnessV4Schema.extend({
+  plugins: z.array(PluginRequirementSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),
+  tools: z.array(CustomToolSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),
+  toolPacks: z.array(CustomToolPackSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),
+});
 
 const snapshotBody = {
   meta: ProjectSnapshotMetaSchema,
@@ -372,7 +439,6 @@ const snapshotBody = {
     comments: z.array(TaskCommentSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS),
     traces: z.array(TraceReferenceSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS),
   }),
-  browserSessions: z.array(BrowserSessionSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS),
   recordings: z.array(RecordingMetadataSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS),
   triggers: z.array(TriggerSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS),
   improvements: z.array(ImprovementSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS),
@@ -395,13 +461,23 @@ export const ProjectSnapshotV5Schema = z
     }
   });
 
-export const ProjectSnapshotV4Schema = z.object({ schemaVersion: z.literal(4), harness: HarnessV4Schema, ...snapshotBody }).strict();
-export function migrateProjectSnapshotV4(value: z.infer<typeof ProjectSnapshotV4Schema>): z.infer<typeof ProjectSnapshotV5Schema> {
-  return { ...value, schemaVersion: 5, harness: { ...value.harness, plugins: [] } };
-}
-export const ProjectSnapshotSchema = z
-  .preprocess((value) => redactProjectSnapshotValue(value), z.union([ProjectSnapshotV5Schema, ProjectSnapshotV4Schema]))
-  .transform((value): z.infer<typeof ProjectSnapshotV5Schema> => (value.schemaVersion === 4 ? migrateProjectSnapshotV4(value) : value));
+export const ProjectSnapshotSchema = z.preprocess((value) => {
+  const redacted = redactProjectSnapshotValue(value);
+  if (redacted && typeof redacted === 'object' && [6, 7].includes(Number((redacted as { schemaVersion?: unknown }).schemaVersion))) {
+    const legacy = redacted as Record<string, unknown> & { harness?: Record<string, unknown> };
+    const tasks = legacy.tasks && typeof legacy.tasks === 'object' ? (legacy.tasks as Record<string, unknown>) : {};
+    const comments = Array.isArray(tasks.comments)
+      ? tasks.comments.map((comment) => ({ ...(comment as Record<string, unknown>), stepRef: null, attempt: null, executionScope: null }))
+      : [];
+    return {
+      ...legacy,
+      schemaVersion: PROJECT_SNAPSHOT_VERSION,
+      harness: Number((redacted as { schemaVersion?: unknown }).schemaVersion) === 6 ? { ...legacy.harness, tools: [], toolPacks: [] } : legacy.harness,
+      tasks: { ...tasks, comments },
+    };
+  }
+  return redacted;
+}, ProjectSnapshotV5Schema);
 
 export type ProjectSnapshot = z.infer<typeof ProjectSnapshotSchema>;
 export type ProjectSnapshotMeta = z.infer<typeof ProjectSnapshotMetaSchema>;
@@ -422,11 +498,10 @@ export const EMPTY_PROJECT_SNAPSHOT: ProjectSnapshot = {
     linkedAgencyRefs: [],
     gitOrigins: [],
   },
-  harness: { providers: [], models: [], agents: [], agencies: [], commands: [], mcps: [], skills: [], plugins: [] },
+  harness: { providers: [], models: [], agents: [], agencies: [], commands: [], mcps: [], skills: [], plugins: [], tools: [], toolPacks: [] },
   memories: { profile: null, entries: [], scopeSetting: null },
   conversations: { items: [] },
   tasks: { items: [], comments: [], traces: [] },
-  browserSessions: [],
   recordings: [],
   triggers: [],
   improvements: [],

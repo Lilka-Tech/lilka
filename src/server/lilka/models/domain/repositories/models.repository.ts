@@ -8,6 +8,7 @@ export type ModelCreatePayload = {
   contextWindow?: number;
   pricePerMTokensIn?: number;
   pricePerMTokensOut?: number;
+  pricePerMTokensCachedIn?: number;
   inputModalities?: string[];
   outputModalities?: string[];
   openRouterId?: string;
@@ -17,6 +18,7 @@ export type ModelUpdatePayload = {
   name?: string;
   pricePerMTokensIn?: number | null;
   pricePerMTokensOut?: number | null;
+  pricePerMTokensCachedIn?: number | null;
   contextWindow?: number;
   supportsTools?: boolean;
   supportsStreaming?: boolean;
@@ -31,6 +33,7 @@ export type ModelCapabilityData = {
   outputModalities: string[];
   pricePerMTokensIn?: number;
   pricePerMTokensOut?: number;
+  pricePerMTokensCachedIn?: number;
 };
 
 export type AccountModelSyncData = {
@@ -58,4 +61,5 @@ export abstract class ModelsRepository {
   abstract runInTransaction<T>(fn: (txRepo: ModelTransactionalRepository) => Promise<T>): Promise<T>;
   abstract findByNameWithProvider(name: string): Promise<ModelEntity | null>;
   abstract syncAccountProviderModels(providerName: string, baseUrl: string, models: AccountModelSyncData[]): Promise<void>;
+  abstract clearPricingByProvider(providerId: string): Promise<void>;
 }

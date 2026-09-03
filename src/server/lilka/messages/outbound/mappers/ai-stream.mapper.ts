@@ -13,12 +13,14 @@ import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import type {
   AssistantGenerationResult,
+  ConversationStreamEvent,
   DomainLanguageModelUsage,
   DomainProviderMetadata,
   MessageStreamChunk,
   StoredStreamPart,
   SubagentGenerationResult,
 } from '@/server/shared/types/message-generation.type';
+import type { InstructionBlock } from '../../domain/services/instruction-context';
 import type { MidGenerationCompactionService } from '../../domain/services/mid-generation-compaction.service';
 
 export type AiStreamState = {
@@ -33,6 +35,9 @@ export type BuildStreamResultInput = {
   settings: CallSettings;
   model: LanguageModel;
   messages: ModelMessage[];
+  /** Lilka-owned instruction blocks kept separate from the agent-authored system prompt. */
+  instructionBlocks?: InstructionBlock[];
+  systemMessageMode?: 'multiple' | 'single' | 'provider-instructions';
   tools: ToolSet;
   systemPrompt?: string;
   sendSystemPrompt?: boolean;
@@ -40,19 +45,28 @@ export type BuildStreamResultInput = {
   contextWindow?: number | null;
   toolChoice?: 'auto' | 'none' | 'required' | { type: 'tool'; toolName: string };
   activeTools?: string[];
+  onProviderRequest?: () => Promise<void> | void;
+  recoverFromContextBudget?: (
+    error: AiContextBudgetExceededError,
+  ) => Promise<
+    Pick<BuildStreamResultInput, 'messages' | 'systemPrompt'> & { summary?: string; fallbackUsed?: boolean; modelCallId?: string; checkpointId?: string }
+  >;
 };
 
 /** Max LLM steps per streamText invocation. Compaction restarts the stream when context fills. */
 export const MAX_AGENT_STREAM_STEPS = 1_000;
 
 export type AiStreamResult = {
-  readonly fullStream: AsyncIterable<TextStreamPart<ToolSet>>;
+  readonly fullStream: AsyncIterable<TextStreamPart<ToolSet> | ContextCompactionActivityEvent>;
   readonly text: PromiseLike<string>;
 };
+
+export type ContextCompactionActivityEvent = Extract<ConversationStreamEvent, { type: `context-compaction-${string}` }>;
 
 const CONTEXT_WINDOW_THRESHOLD = 0.7;
 const DEFAULT_OUTPUT_RESERVE_TOKENS = 1_024;
 const FIXED_PROVIDER_OVERHEAD_TOKENS = 256;
+const CONSERVATIVE_CHARACTERS_PER_TOKEN = 2.4;
 
 export class AiContextBudgetExceededError extends Error {
   constructor(
@@ -61,6 +75,16 @@ export class AiContextBudgetExceededError extends Error {
   ) {
     super(`AI_CONTEXT_BUDGET_EXCEEDED: estimated ${estimatedInputTokens} input tokens, safe budget ${safeInputTokens}`);
     this.name = 'AiContextBudgetExceededError';
+  }
+}
+
+export class LilkaContextPreparationError extends Error {
+  constructor(
+    message: string,
+    readonly cause: unknown,
+  ) {
+    super(`LILKA_CONTEXT_PREPARATION_FAILED: ${message}`);
+    this.name = 'LilkaContextPreparationError';
   }
 }
 
@@ -77,37 +101,85 @@ export class AiStreamMapper {
 
   async buildStreamResult(input: BuildStreamResultInput): Promise<AiStreamResult> {
     const { stepCountIs, streamText } = await loadAiRuntime();
-    this.assertWithinPreflightBudget(input);
-    const contextWindow = input.contextWindow;
-    const safeInputTokens = contextWindow ? this.safeInputBudget(input) : undefined;
+    let preparedInput = input;
+    try {
+      this.assertWithinPreflightBudget(preparedInput);
+    } catch (error) {
+      if (!(error instanceof AiContextBudgetExceededError) || !input.recoverFromContextBudget) throw error;
+      const recovered = await input.recoverFromContextBudget(error);
+      preparedInput = { ...input, ...recovered, recoverFromContextBudget: undefined };
+      try {
+        this.assertWithinPreflightBudget(preparedInput);
+      } catch (recoveryError) {
+        throw new LilkaContextPreparationError('o request continuou acima do limite seguro mesmo depois da compactação automática', recoveryError);
+      }
+    }
+    const contextWindow = preparedInput.contextWindow;
+    const safeInputTokens = contextWindow ? this.safeInputBudget(preparedInput) : undefined;
     const contextStop = safeInputTokens
       ? ({ steps }: { steps: Array<{ usage?: LanguageModelUsage }> }) =>
-          (steps.at(-1)?.usage?.inputTokens ?? this.estimateInputTokens(input)) >= safeInputTokens
+          (steps.at(-1)?.usage?.inputTokens ?? this.estimateInputTokens(preparedInput)) >= safeInputTokens
       : undefined;
+    const providerPrompt = this.prepareProviderPrompt(preparedInput);
+    await preparedInput.onProviderRequest?.();
     return streamText({
-      ...input.settings,
-      model: input.model,
-      ...(input.providerOptions ?? {}),
-      ...((input.sendSystemPrompt ?? true) && input.systemPrompt ? { system: input.systemPrompt } : {}),
-      messages: input.messages,
-      tools: input.tools,
+      ...preparedInput.settings,
+      model: preparedInput.model,
+      ...(providerPrompt.providerOptions ?? {}),
+      ...(providerPrompt.system ? { system: providerPrompt.system } : {}),
+      messages: providerPrompt.messages,
+      tools: preparedInput.tools,
       stopWhen: [
         stepCountIs(MAX_AGENT_STREAM_STEPS),
         ...(contextStop ? [contextStop] : []),
-        ({ steps }) => {
-          const last = steps.at(-1) as { toolResults?: Array<{ toolName?: string; output?: unknown; result?: unknown }> } | undefined;
-          return (
-            last?.toolResults?.some((result) => {
-              if (result.toolName !== 'finish_task_with_status') return false;
-              const output = (result.output ?? result.result) as { success?: unknown } | null;
-              return output?.success === true;
-            }) ?? false
-          );
-        },
       ],
-      ...(input.toolChoice ? { toolChoice: input.toolChoice } : {}),
-      ...(input.activeTools?.length ? { activeTools: input.activeTools } : {}),
+      ...(preparedInput.toolChoice ? { toolChoice: preparedInput.toolChoice } : {}),
+      ...(preparedInput.activeTools?.length ? { activeTools: preparedInput.activeTools } : {}),
     });
+  }
+
+  /**
+   * Several local-model chat templates (including Qwen's) accept exactly one
+   * system message and require it to be the first message. The AI SDK renders
+   * `system` before `messages`, so fold every Lilka/history system block into
+   * that single leading instruction instead of emitting multiple system roles.
+   */
+  private prepareProviderPrompt(input: BuildStreamResultInput): { system?: string; messages: ModelMessage[]; providerOptions?: Record<string, unknown> } {
+    const systemContextMessages = (input.instructionBlocks ?? [])
+      .filter((block) => block.content.trim())
+      .map((block) => ({ role: 'system' as const, content: block.content.trim() }));
+    const messages = [...systemContextMessages, ...input.messages];
+    const mode = input.systemMessageMode ?? 'single';
+
+    const systemBlocks = [
+      input.systemPrompt,
+      ...messages
+        .filter((message) => message.role === 'system')
+        .map((message) => (typeof message.content === 'string' ? message.content : JSON.stringify(message.content))),
+    ].filter((block): block is string => Boolean(block?.trim()));
+
+    if (mode === 'multiple') {
+      return {
+        ...(input.systemPrompt?.trim() ? { system: input.systemPrompt } : {}),
+        messages,
+        providerOptions: input.providerOptions,
+      };
+    }
+
+    const combined = systemBlocks.join('\n\n');
+    if (mode === 'provider-instructions') {
+      const providerOptions = structuredClone(input.providerOptions ?? {});
+      const providers = (providerOptions.providerOptions ?? {}) as Record<string, unknown>;
+      providerOptions.providerOptions = providers as Record<string, Record<string, string | boolean | number>>;
+      providers.openai = { ...((providers.openai as Record<string, unknown>) ?? {}), ...(combined ? { instructions: combined } : {}), store: false };
+      return { messages: messages.filter((message) => message.role !== 'system'), providerOptions };
+    }
+
+    return {
+      ...(combined ? { system: combined } : {}),
+      messages: messages.filter((message) => message.role !== 'system'),
+      providerOptions: input.providerOptions,
+    };
   }
 
   async *streamWithCompaction(input: {
@@ -117,7 +189,7 @@ export class AiStreamMapper {
     taskId?: string;
     stepId?: string | null;
     modelMetadata?: Record<string, unknown> | null;
-  }): AsyncGenerator<TextStreamPart<ToolSet>> {
+  }): AsyncGenerator<TextStreamPart<ToolSet> | ContextCompactionActivityEvent> {
     const { buildInput, compactionService, userPrompt } = input;
     const contextWindow = buildInput.contextWindow;
 
@@ -128,22 +200,62 @@ export class AiStreamMapper {
     }
 
     const compactionThreshold = this.safeInputBudget(buildInput);
-    let currentMessages = buildInput.messages;
+    let currentInput = buildInput;
+    try {
+      this.assertWithinPreflightBudget(currentInput);
+    } catch (error) {
+      if (!(error instanceof AiContextBudgetExceededError) || !currentInput.recoverFromContextBudget) throw error;
+      const activityId = `preflight:${Date.now()}`;
+      yield {
+        type: 'context-compaction-started',
+        activityId,
+        scope: 'preflight',
+        iteration: 1,
+        estimatedInputTokens: error.estimatedInputTokens,
+        safeInputTokens: error.safeInputTokens,
+      };
+      try {
+        const recovered = await currentInput.recoverFromContextBudget(error);
+        currentInput = this.fitRecoveredInput({ ...currentInput, ...recovered, recoverFromContextBudget: undefined });
+        yield {
+          type: 'context-compaction-completed',
+          activityId,
+          scope: 'preflight',
+          iteration: 1,
+          estimatedInputTokens: this.estimateInputTokens(currentInput),
+          safeInputTokens: error.safeInputTokens,
+          summary: recovered.summary,
+          fallbackUsed: recovered.fallbackUsed,
+          modelCallId: recovered.modelCallId,
+          checkpointId: recovered.checkpointId,
+        };
+      } catch (recoveryError) {
+        yield {
+          type: 'context-compaction-failed',
+          activityId,
+          scope: 'preflight',
+          iteration: 1,
+          error: recoveryError instanceof Error ? recoveryError.message : String(recoveryError),
+        };
+        throw recoveryError;
+      }
+    }
+
+    let currentMessages = currentInput.messages;
     let currentSystemPrompt = buildInput.systemPrompt;
     let compactionIteration = 0;
 
     while (true) {
       const result = await this.buildStreamResult({
-        ...buildInput,
+        ...currentInput,
         messages: currentMessages,
         systemPrompt: currentSystemPrompt,
+        recoverFromContextBudget: undefined,
       });
 
       let shouldCompact = false;
       const accumulatedSteps: StoredStreamPart[] = [];
       let terminalChunk: TextStreamPart<ToolSet> | undefined;
-      const terminalToolCallIds = new Set<string>();
-      let terminalOutcomeAccepted = false;
 
       for await (const chunk of result.fullStream) {
         if (chunk.type === 'finish') terminalChunk = chunk;
@@ -152,14 +264,9 @@ export class AiStreamMapper {
         if (chunk.type === 'tool-call' || chunk.type === 'tool-result' || chunk.type === 'tool-error') {
           accumulatedSteps.push(this.toStoredStreamPart(chunk));
         }
-        if (chunk.type === 'tool-call' && chunk.toolName === 'finish_task_with_status') terminalToolCallIds.add(chunk.toolCallId);
-        if (chunk.type === 'tool-result' && terminalToolCallIds.has(chunk.toolCallId)) {
-          const output = chunk.output as { success?: unknown } | null;
-          terminalOutcomeAccepted = output?.success === true;
-        }
         if (chunk.type === 'finish-step') {
           const inputTokens = chunk.usage?.inputTokens ?? this.estimateInputTokens({ ...buildInput, messages: currentMessages });
-          if (!terminalOutcomeAccepted && inputTokens >= compactionThreshold && accumulatedSteps.length > 0) {
+          if (inputTokens >= compactionThreshold && accumulatedSteps.length > 0) {
             shouldCompact = true;
           }
         }
@@ -177,27 +284,86 @@ export class AiStreamMapper {
         })}`,
       );
 
-      const compactionResult = await compactionService.compact({
-        model: buildInput.model,
-        systemPrompt: currentSystemPrompt ?? '',
-        userPrompt,
-        steps: accumulatedSteps,
-        contextWindow,
-        taskId: input.taskId,
-        stepId: input.stepId,
-        modelMetadata: input.modelMetadata,
-        compactionIteration: ++compactionIteration,
-      });
+      const iteration = ++compactionIteration;
+      const activityId = `mid-generation:${iteration}:${Date.now()}`;
+      yield { type: 'context-compaction-started', activityId, scope: 'mid-generation', iteration };
+      let compactionResult: Awaited<ReturnType<MidGenerationCompactionService['compact']>>;
+      try {
+        compactionResult = await compactionService.compact({
+          model: buildInput.model,
+          userPrompt,
+          steps: accumulatedSteps,
+          contextWindow,
+          taskId: input.taskId,
+          stepId: input.stepId,
+          modelMetadata: input.modelMetadata,
+          compactionIteration: iteration,
+        });
+        yield {
+          type: 'context-compaction-completed',
+          activityId,
+          scope: 'mid-generation',
+          iteration,
+          summary: compactionResult.summary,
+          fallbackUsed: compactionResult.fallbackUsed,
+          modelCallId: compactionResult.modelCallId,
+          checkpointId: compactionResult.checkpointId,
+        };
+      } catch (error) {
+        yield {
+          type: 'context-compaction-failed',
+          activityId,
+          scope: 'mid-generation',
+          iteration,
+          error: error instanceof Error ? error.message : String(error),
+        };
+        throw error;
+      }
 
-      currentMessages = await this.buildCompactedMessages(compactionResult.summary, compactionResult.retainedSteps, userPrompt);
+      currentMessages = await this.buildCompactedMessages(compactionResult.summary, compactionResult.retainedSteps);
       currentSystemPrompt = buildInput.systemPrompt;
     }
   }
 
-  async buildCompactedMessages(summary: string, steps: StoredStreamPart[], userPrompt: string): Promise<ModelMessage[]> {
+  private fitRecoveredInput(input: BuildStreamResultInput): BuildStreamResultInput {
+    let candidate = input;
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      try {
+        this.assertWithinPreflightBudget(candidate);
+        return candidate;
+      } catch (error) {
+        if (!(error instanceof AiContextBudgetExceededError)) throw error;
+        const messages = this.reduceHistoricalMessages(candidate.messages);
+        if (messages === candidate.messages) {
+          throw new LilkaContextPreparationError('o payload mínimo do agente ultrapassa a janela mesmo sem o histórico anterior', error);
+        }
+        candidate = { ...candidate, messages };
+      }
+    }
+    throw new LilkaContextPreparationError('a redução progressiva do histórico não convergiu para a janela segura', null);
+  }
+
+  private reduceHistoricalMessages(messages: ModelMessage[]): ModelMessage[] {
+    const currentPromptIndex = messages.findLastIndex((message) => message.role === 'user');
+    if (currentPromptIndex <= 0) return messages;
+    const history = messages.slice(0, currentPromptIndex);
+    const current = messages.slice(currentPromptIndex);
+    if (history.length > 1) return [...history.slice(Math.ceil(history.length / 2)), ...current];
+
+    const only = history[0];
+    const text = typeof only.content === 'string' ? only.content : JSON.stringify(only.content);
+    if (text.length <= 480) return current;
+    const target = Math.max(480, Math.floor(text.length * 0.55));
+    const headLength = Math.floor(target * 0.25);
+    const tailLength = target - headLength;
+    const compacted = `${text.slice(0, headLength)}\n[… histórico reduzido automaticamente pelo Lilka …]\n${text.slice(-tailLength)}`;
+    return [{ role: only.role, content: compacted } as ModelMessage, ...current];
+  }
+
+  async buildCompactedMessages(summary: string, steps: StoredStreamPart[]): Promise<ModelMessage[]> {
     const { modelMessageSchema } = await loadAiRuntime();
     const messages: ModelMessage[] = [];
-    messages.push({ role: 'assistant', content: `[CONTEXT CHECKPOINT]\n${summary}` });
+    messages.push({ role: 'assistant', content: summary });
     const calls = new Map<string, { toolName: string; input: unknown }>();
     const results = new Map<string, { toolName: string; output: { type: 'text' | 'error-text'; value: string } }>();
     for (const step of steps) {
@@ -218,7 +384,6 @@ export class AiStreamMapper {
       messages.push({ role: 'assistant', content: [{ type: 'tool-call', toolCallId, toolName: call.toolName, input: call.input }] });
       messages.push({ role: 'tool', content: [{ type: 'tool-result', toolCallId, toolName: call.toolName, output: result.output }] });
     }
-    messages.push({ role: 'user', content: userPrompt });
     for (const message of messages) {
       const validation = modelMessageSchema.safeParse(message);
       if (!validation.success) throw new Error(`AI_COMPACTED_MESSAGE_INVALID: ${validation.error.message}`);
@@ -232,6 +397,7 @@ export class AiStreamMapper {
     const serialized = JSON.stringify({
       system: input.sendSystemPrompt === false ? undefined : input.systemPrompt,
       messages: input.messages,
+      instructionContexts: input.instructionBlocks,
       tools: Object.fromEntries(
         Object.entries(input.tools).map(([name, value]) => {
           const tool = value as { description?: string; inputSchema?: unknown; parameters?: unknown };
@@ -241,9 +407,12 @@ export class AiStreamMapper {
       providerOptions: input.providerOptions,
     });
     // A conservative fallback for providers that do not expose a tokenizer or
-    // omit usage (notably local OpenAI-compatible servers). Three UTF-16 code
-    // units per token avoids the optimistic English-only chars/4 assumption.
-    const estimatedInputTokens = Math.ceil(serialized.length / 3);
+    // omit usage (notably local OpenAI-compatible servers). Tool schemas,
+    // JSON-heavy protocol history and multilingual prompts can be denser than
+    // the previous chars/3 estimate; chars/2.4 keeps those requests inside the
+    // real Qwen/LM Studio window and triggers Lilka compaction before provider
+    // I/O instead of surfacing a late `Context size has been exceeded` error.
+    const estimatedInputTokens = Math.ceil(serialized.length / CONSERVATIVE_CHARACTERS_PER_TOKEN);
     if (estimatedInputTokens > safeInputTokens) throw new AiContextBudgetExceededError(estimatedInputTokens, safeInputTokens);
   }
 
@@ -251,17 +420,21 @@ export class AiStreamMapper {
     const contextWindow = input.contextWindow ?? 0;
     const configuredOutput = typeof input.settings.maxOutputTokens === 'number' ? input.settings.maxOutputTokens : DEFAULT_OUTPUT_RESERVE_TOKENS;
     const outputReserve = Math.max(256, Math.min(configuredOutput, Math.floor(contextWindow * 0.25)));
-    return Math.max(1, Math.floor(contextWindow * CONTEXT_WINDOW_THRESHOLD) - outputReserve - FIXED_PROVIDER_OVERHEAD_TOKENS);
+    // The threshold already leaves 30% of the context window unused. Subtracting
+    // the output reserve from that threshold again double-counted the safety
+    // margin and rejected otherwise valid requests (8192 became only 4454).
+    return Math.max(1, Math.min(Math.floor(contextWindow * CONTEXT_WINDOW_THRESHOLD), contextWindow - outputReserve - FIXED_PROVIDER_OVERHEAD_TOKENS));
   }
 
   private estimateInputTokens(input: BuildStreamResultInput): number {
     const serialized = JSON.stringify({
       system: input.sendSystemPrompt === false ? undefined : input.systemPrompt,
       messages: input.messages,
+      instructionContexts: input.instructionBlocks,
       tools: Object.keys(input.tools),
       providerOptions: input.providerOptions,
     });
-    return Math.ceil(serialized.length / 3);
+    return Math.ceil(serialized.length / CONSERVATIVE_CHARACTERS_PER_TOKEN);
   }
 
   normalizeChunk(chunk: TextStreamPart<ToolSet>): MessageStreamChunk {

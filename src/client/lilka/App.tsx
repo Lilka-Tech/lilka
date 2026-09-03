@@ -1,5 +1,5 @@
 import { GoogleOAuthProvider } from '@react-oauth/google';
-import { BrowserRouter } from 'react-router-dom';
+import { BrowserRouter, HashRouter } from 'react-router-dom';
 import { GlobalErrorBoundary } from './components/molecules/GlobalErrorBoundary/GlobalErrorBoundary';
 import { AuthProvider } from './contexts/AuthContext';
 import { AppShell } from './layouts/AppShell';
@@ -7,12 +7,13 @@ import { env } from './lib/env';
 import { TRPCProvider } from './service';
 
 function AppProviders() {
+  const Router = window.location.protocol === 'file:' ? HashRouter : BrowserRouter;
   return (
     <TRPCProvider>
       <AuthProvider>
-        <BrowserRouter>
+        <Router>
           <AppShell />
-        </BrowserRouter>
+        </Router>
       </AuthProvider>
     </TRPCProvider>
   );

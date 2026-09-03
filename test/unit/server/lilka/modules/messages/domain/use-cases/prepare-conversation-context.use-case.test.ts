@@ -1,9 +1,65 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, mock } from 'bun:test';
 import { PrepareConversationContextUseCase } from '@/server/lilka/messages/domain/use-cases/prepare-conversation-context.use-case';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('PrepareConversationContextUseCase checkpoints', () => {
+  it('manually compacts eligible history while retaining the latest complete turn for model and ACP conversations', async () => {
+    const history = ['old-user', 'old-assistant', 'latest-user', 'latest-assistant'].map((id) => ({ id, content: id }));
+    const compacted: string[][] = [];
+    const exclusions: string[][] = [];
+    const service = new PrepareConversationContextUseCase(
+      {} as any,
+      {
+        findHistoryByConversationId: async () => history,
+        markMessagesExcludedFromContext: async (ids: string[]) => exclusions.push(ids),
+      } as any,
+      { findActive: async () => null } as any,
+      {
+        compact: async (input: any) => {
+          compacted.push(input.messages.map((message: any) => message.id));
+          return { id: 'checkpoint', summary: 'summary' };
+        },
+      } as any,
+      { getModelInstanceAsync: async () => ({}) } as any,
+      createPinoLoggerMock() as any,
+    );
+
+    await service.compactNow({ conversationId: 'conversation-id' as any, backend: 'model', model: { id: 'model', name: 'Model' } as any });
+    await service.compactNow({ conversationId: 'conversation-id' as any, backend: 'acp' });
+
+    expect(compacted).toEqual([
+      ['old-user', 'old-assistant'],
+      ['old-user', 'old-assistant'],
+    ]);
+    expect(exclusions).toEqual([
+      ['old-user', 'old-assistant'],
+      ['old-user', 'old-assistant'],
+    ]);
+  });
+  it('forces sliding window and never calls compaction when Intelligence disables it globally', async () => {
+    const compact = mock(async () => {
+      throw new Error('must not compact');
+    });
+    const service = new PrepareConversationContextUseCase(
+      { boundWithExclusions: () => ({ history: [], excluded: [] }), boundByCount: () => ({ history: [], excluded: [] }) } as never,
+      { markMessagesExcludedFromContext: async () => undefined } as never,
+      { findActive: async () => null } as never,
+      { compact } as never,
+      {} as never,
+      { info() {}, warn() {} } as never,
+      { resolve: async () => ({ enabled: false }) } as never,
+    );
+    await service.execute({
+      conversationId: crypto.randomUUID() as never,
+      strategy: AgentContextStrategy.COMPACTION,
+      history: [],
+      currentPrompt: [],
+      backend: 'model',
+      model: { contextWindow: 1000 } as never,
+    });
+    expect(compact).not.toHaveBeenCalled();
+  });
   it('sends only the bounded tail for sliding window and excludes old messages without deleting them', async () => {
     const old = { id: 'message-1', content: 'old message' } as any;
     const recent = { id: 'message-2', content: 'recent message' } as any;
@@ -107,7 +163,7 @@ describe('PrepareConversationContextUseCase checkpoints', () => {
     expect(result.conversationContext).toContain('authoritative checkpoint summary');
   });
 
-  it('compacts ACP history by message count without resolving a Lilka model', async () => {
+  it('leaves ACP history intact for token-aware compaction by the ACP adapter', async () => {
     const old = { id: 'message-1', content: 'old message' } as any;
     const recent = { id: 'message-2', content: 'recent message' } as any;
     let modelResolutionAttempted = false;
@@ -141,9 +197,9 @@ describe('PrepareConversationContextUseCase checkpoints', () => {
       backend: 'acp',
     });
 
-    expect(result.history).toEqual([recent]);
-    expect(result.conversationContext).toContain('ACP handoff');
-    expect(result.checkpoint?.modelMetadata).toMatchObject({ backend: 'acp', provider: 'ACP', contextWindow: null });
+    expect(result.history).toEqual([old, recent]);
+    expect(result.conversationContext).toBeUndefined();
+    expect(result.checkpoint).toBeUndefined();
     expect(modelResolutionAttempted).toBeFalse();
   });
 

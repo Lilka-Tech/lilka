@@ -4,9 +4,12 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
+import { KnowledgeLabsView } from '@/client/lilka/features/console/views/KnowledgeLabsView';
 import { AgencyEditorShell } from '@/client/lilka/features/workshop/editors/agencies/AgencyEditorShell';
 import { AgentEditorShell } from '@/client/lilka/features/workshop/editors/agents/AgentEditorShell';
 import { CommandEditorShell } from '@/client/lilka/features/workshop/editors/commands/CommandEditorShell';
+import { ToolEditorShell } from '@/client/lilka/features/workshop/editors/tools/ToolEditorShell';
+import { ToolPackEditorShell } from '@/client/lilka/features/workshop/editors/tools/ToolPackEditorShell';
 import { WorkshopEmptyEditor } from '@/client/lilka/features/workshop/WorkshopEmptyEditor';
 import { WorkshopExplorer } from '@/client/lilka/features/workshop/WorkshopExplorer';
 import type { WorkshopResourceType } from '@/client/lilka/features/workshop/workshop.types';
@@ -18,7 +21,7 @@ import { HarnessSectionExplorer } from './HarnessSectionExplorer';
 import { getSectionsForCategory, HARNESS_SECTIONS, type HarnessCategory, type HarnessSectionDef } from './harness.types';
 import { HarnessAgenciesContent } from './sections/HarnessAgenciesContent';
 import { HarnessAgentsContent } from './sections/HarnessAgentsContent';
-import { HarnessBrowserContent } from './sections/HarnessBrowserContent';
+import { HarnessBehaviorsContent } from './sections/HarnessBehaviorsContent';
 import { HarnessCommandsContent } from './sections/HarnessCommandsContent';
 import { HarnessConversationsContent } from './sections/HarnessConversationsContent';
 import { HarnessGeneralContent } from './sections/HarnessGeneralContent';
@@ -74,7 +77,11 @@ export function HarnessLayout() {
 }
 
 interface HarnessShellProps {
-  toast: { showSuccess: (msg: string) => void; showInfo: (msg: string) => void; showError: (msg: string) => void };
+  toast: {
+    showSuccess: (msg: string) => void;
+    showInfo: (msg: string) => void;
+    showError: (msg: string) => void;
+  };
 }
 
 function HarnessShell({ toast }: HarnessShellProps) {
@@ -88,12 +95,16 @@ function HarnessShell({ toast }: HarnessShellProps) {
 
   const handleCategoryChange = (category: HarnessCategory) => {
     if (category === 'workshop') {
-      navigate(`/projects/${projectId}/harness/workshop/agents`, { replace: true });
+      navigate(`/projects/${projectId}/harness/workshop/agents`, {
+        replace: true,
+      });
       return;
     }
     const firstSection = getSectionsForCategory(category)[0];
     if (firstSection) {
-      navigate(`/projects/${projectId}/harness/${firstSection.path}`, { replace: true });
+      navigate(`/projects/${projectId}/harness/${firstSection.path}`, {
+        replace: true,
+      });
     }
   };
 
@@ -113,11 +124,19 @@ function HarnessShell({ toast }: HarnessShellProps) {
 }
 
 interface HarnessWorkshopShellProps {
-  toast: { showSuccess: (msg: string) => void; showInfo: (msg: string) => void; showError: (msg: string) => void };
+  toast: {
+    showSuccess: (msg: string) => void;
+    showInfo: (msg: string) => void;
+    showError: (msg: string) => void;
+  };
 }
 
 function HarnessWorkshopShell({ toast }: HarnessWorkshopShellProps) {
-  const params = useParams<{ resourceType?: string; resourceId?: string; section?: string }>();
+  const params = useParams<{
+    resourceType?: string;
+    resourceId?: string;
+    section?: string;
+  }>();
   const navigate = useNavigate();
   const { projectId } = useActiveProject();
   const { workshopExplorerHidden, toggleWorkshopExplorerHidden } = useWorkspaceChrome();
@@ -126,21 +145,31 @@ function HarnessWorkshopShell({ toast }: HarnessWorkshopShellProps) {
   const resourceId = params.resourceId ?? null;
   const section = params.section ?? null;
 
-  const validTypes: WorkshopResourceType[] = ['agents', 'agencies', 'commands'];
+  const validTypes: WorkshopResourceType[] = ['agents', 'agencies', 'commands', 'tools'];
   const activeType = validTypes.includes(resourceType) ? resourceType : 'agents';
 
   const handleCategoryChange = (category: HarnessCategory) => {
     if (category === 'workshop') {
-      navigate(`/projects/${projectId}/harness/workshop/agents`, { replace: true });
+      navigate(`/projects/${projectId}/harness/workshop/agents`, {
+        replace: true,
+      });
       return;
     }
     const firstSection = getSectionsForCategory(category)[0];
     if (firstSection) {
-      navigate(`/projects/${projectId}/harness/${firstSection.path}`, { replace: true });
+      navigate(`/projects/${projectId}/harness/${firstSection.path}`, {
+        replace: true,
+      });
     }
   };
 
   const handleResourceSelect = (id: string) => {
+    if (!id) {
+      navigate(`/projects/${projectId}/harness/workshop/${activeType}`, {
+        replace: true,
+      });
+      return;
+    }
     const targetSection = section ?? (activeType === 'agencies' ? 'flow' : 'overview');
     navigate(`/projects/${projectId}/harness/workshop/${activeType}/${id}/${targetSection}`);
   };
@@ -210,7 +239,11 @@ interface EditorAreaProps {
   section: string | null;
   projectId: string;
   onSectionChange: (section: string) => void;
-  toast: { showSuccess: (msg: string) => void; showInfo: (msg: string) => void; showError: (msg: string) => void };
+  toast: {
+    showSuccess: (msg: string) => void;
+    showInfo: (msg: string) => void;
+    showError: (msg: string) => void;
+  };
 }
 
 function WorkshopEditorArea({ resourceType, resourceId, section, projectId, onSectionChange, toast }: EditorAreaProps) {
@@ -227,12 +260,24 @@ function WorkshopEditorArea({ resourceType, resourceId, section, projectId, onSe
       return (
         <CommandEditorShell commandId={resourceId} section={section ?? 'overview'} onSectionChange={onSectionChange} projectId={projectId} toast={toast} />
       );
+    case 'tools':
+      return resourceId.startsWith('pack:') ? (
+        <ToolPackEditorShell packRef={resourceId.slice(5)} projectId={projectId} toast={toast} />
+      ) : (
+        <ToolEditorShell toolRef={resourceId} section={section ?? 'overview'} projectId={projectId} toast={toast} />
+      );
     default:
       return <WorkshopEmptyEditor resourceType={resourceType} />;
   }
 }
 
-function resolveFromUrl(params: { sectionId?: string }, pathname: string): { activeCategory: HarnessCategory; activeSection: HarnessSectionDef | null } {
+function resolveFromUrl(
+  params: { sectionId?: string },
+  pathname: string,
+): {
+  activeCategory: HarnessCategory;
+  activeSection: HarnessSectionDef | null;
+} {
   // pathname pattern: /projects/:id/harness/resources/:sectionId | /projects/:id/harness/settings/:sectionId
   const pathAfterHarness = pathname.split('/harness/')[1] ?? 'resources/sharing';
 
@@ -261,7 +306,11 @@ interface ContentAreaProps {
   category: HarnessCategory;
   sections: HarnessSectionDef[];
   onSectionSelect: (section: HarnessSectionDef) => void;
-  toast: { showSuccess: (msg: string) => void; showInfo: (msg: string) => void; showError: (msg: string) => void };
+  toast: {
+    showSuccess: (msg: string) => void;
+    showInfo: (msg: string) => void;
+    showError: (msg: string) => void;
+  };
 }
 
 const SECTION_DESCRIPTIONS: Record<string, string> = {
@@ -271,14 +320,16 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
   conversations: 'Histórico de conversas do Broker e do Cowork que usam o harness deste projeto.',
   commands: 'Comandos disponíveis neste projeto para agentes e automações.',
   memories: 'Memórias persistentes e contexto do projeto.',
-  browser: 'Sessões de navegação mantidas pelos agentes deste projeto.',
+  knowledge: 'Knowledge Labs pertencentes a este projeto.',
   recordings: 'Vídeos capturados e salvos neste projeto. Inicie novas gravações e gerencie o histórico em um só lugar.',
   triggers: 'Automações e gatilhos configurados para o projeto.',
   improvements: 'Propostas do Improvement Manager, aprovação automática e agendamento via Self Improvement.',
   general: 'Nome, pasta local e configurações gerais do projeto.',
+  behaviors: 'Overrides explícitos deste projeto sobre os comportamentos globais do runtime.',
 };
 
 function HarnessContentArea({ section, category, sections, onSectionSelect, toast }: ContentAreaProps) {
+  const { projectId } = useActiveProject();
   const [triggerHeaderActionsTarget, setTriggerHeaderActionsTarget] = useState<HTMLDivElement | null>(null);
 
   if (!section) {
@@ -305,12 +356,12 @@ function HarnessContentArea({ section, category, sections, onSectionSelect, toas
 
   return (
     <HarnessContentShell section={section} category={category} description={description} sectionOptions={sections} onSectionSelect={onSectionSelect}>
-      {renderSectionContent(section.id, toast)}
+      {renderSectionContent(section.id, toast, projectId)}
     </HarnessContentShell>
   );
 }
 
-function renderSectionContent(sectionId: string, toast: ContentAreaProps['toast']) {
+function renderSectionContent(sectionId: string, toast: ContentAreaProps['toast'], projectId: string) {
   switch (sectionId) {
     case 'sharing':
       return <HarnessSharingContent />;
@@ -324,8 +375,8 @@ function renderSectionContent(sectionId: string, toast: ContentAreaProps['toast'
       return <HarnessCommandsContent />;
     case 'memories':
       return <HarnessMemoriesContent />;
-    case 'browser':
-      return <HarnessBrowserContent />;
+    case 'knowledge':
+      return <KnowledgeLabsView projectId={projectId} />;
     case 'recordings':
       return <ProjectRecordingsSection embedded />;
     case 'triggers':
@@ -334,6 +385,8 @@ function renderSectionContent(sectionId: string, toast: ContentAreaProps['toast'
       return <HarnessImprovementsContent />;
     case 'general':
       return <HarnessGeneralContent />;
+    case 'behaviors':
+      return <HarnessBehaviorsContent />;
     default:
       return <div style={{ padding: 20, color: 'var(--lk-fg-3)' }}>Seção não encontrada.</div>;
   }

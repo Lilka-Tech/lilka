@@ -5,7 +5,6 @@ import { ProjectAgencyLinkContract } from '../agencies/domain/contracts/project-
 import { AgencyVersionsModule } from '../agency-versions/agency-versions.module';
 import { AgentsModule } from '../agents/agents.module';
 import { ProjectLinkContract } from '../agents/domain/contracts/project-link.contract';
-import { BrowseSessionEntity } from '../browse-sessions/domain/entities/browse-session.entity';
 import { CommandsModule } from '../commands/commands.module';
 import { ConversationsModule } from '../conversations/conversations.module';
 import { ExecutionTraceEntity } from '../execution-traces/domain/entities/execution-trace.entity';
@@ -14,8 +13,8 @@ import { McpsModule } from '../mcps/mcps.module';
 import { MemoriesModule } from '../memories/memories.module';
 import { MessageEntity } from '../messages/domain/entities/message.entity';
 import { ModelsModule } from '../models/models.module';
-import { ProvidersModule } from '../providers/providers.module';
 import { PluginsModule } from '../plugins/plugins.module';
+import { ProvidersModule } from '../providers/providers.module';
 import { RecordingEntity } from '../recordings/domain/entities/recording.entity';
 import { SkillEntity } from '../skills/domain/entities/skill.entity';
 import { SkillFileEntity } from '../skills/domain/entities/skill-file.entity';
@@ -23,6 +22,8 @@ import { SkillsModule } from '../skills/skills.module';
 import { StepsModule } from '../steps/steps.module';
 import { TaskCommentEntity } from '../task-comments/domain/entities/task-comment.entity';
 import { TaskEntity } from '../tasks/domain/entities/task.entity';
+import { CustomToolApprovalEntity, CustomToolPackEntity, CustomToolRevisionEntity } from '../tools/domain/entities/custom-tool-support.entities';
+import { ToolEntity } from '../tools/domain/entities/tool.entity';
 import { TriggerEntity } from '../triggers/domain/entities/trigger.entity';
 import { AgencyLookupContract } from './domain/contracts/agency-lookup.contract';
 import { AgentLookupContract } from './domain/contracts/agent-lookup.contract';
@@ -33,6 +34,7 @@ import { ProjectSyncMappingEntity } from './domain/entities/project-sync-mapping
 import { ProjectRepository } from './domain/repositories/project.repository';
 import { ProjectSyncMappingRepository } from './domain/repositories/project-sync-mapping.repository';
 import { HarnessRefResolverService } from './domain/services/harness-ref-resolver.service';
+import { HarnessRepositoryPolicyService } from './domain/services/harness-repository-policy.service';
 import { ProjectWorkspacePolicyService } from './domain/services/project-workspace-policy.service';
 import { AddConversationToProjectUseCase } from './domain/use-cases/add-conversation-to-project.use-case';
 import { ApplyProjectSnapshotUseCase } from './domain/use-cases/apply-project-snapshot.use-case';
@@ -77,12 +79,15 @@ import { ProjectRtkPreferenceSeed } from './outbound/seed/project-rtk-preference
       TaskEntity,
       TaskCommentEntity,
       ExecutionTraceEntity,
-      BrowseSessionEntity,
       RecordingEntity,
       TriggerEntity,
       ImprovementProposalEntity,
       SkillEntity,
       SkillFileEntity,
+      ToolEntity,
+      CustomToolPackEntity,
+      CustomToolRevisionEntity,
+      CustomToolApprovalEntity,
     ]),
     forwardRef(() => AgencyCoreModule),
     AgencyVersionsModule,
@@ -92,7 +97,7 @@ import { ProjectRtkPreferenceSeed } from './outbound/seed/project-rtk-preference
     McpsModule,
     ModelsModule,
     ProvidersModule,
-    PluginsModule,
+    forwardRef(() => PluginsModule),
     SkillsModule,
     StepsModule,
     forwardRef(() => MemoriesModule),
@@ -104,6 +109,7 @@ import { ProjectRtkPreferenceSeed } from './outbound/seed/project-rtk-preference
     { provide: ProjectSnapshotUnitOfWorkContract, useClass: TypeOrmProjectSnapshotUnitOfWorkAdapter },
     HarnessRefResolverService,
     ProjectWorkspacePolicyService,
+    HarnessRepositoryPolicyService,
     CreateProjectUseCase,
     EnsureDefaultProjectUseCase,
     QueryProjectsUseCase,
@@ -138,6 +144,7 @@ import { ProjectRtkPreferenceSeed } from './outbound/seed/project-rtk-preference
   exports: [
     ProjectRepository,
     ProjectWorkspacePolicyService,
+    HarnessRepositoryPolicyService,
     HarnessRefResolverService,
     ProjectSnapshotUnitOfWorkContract,
     EnsureDefaultProjectUseCase,

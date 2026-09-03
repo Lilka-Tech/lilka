@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import type { MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 import { expect, openAgentDraft, test } from './chat-fixture';
 import { multiStepFixture, reasoningFixture, textFixture, toolCallFixture } from './mocks/fixtures';
 
@@ -51,6 +52,23 @@ test.describe('Stream Types', () => {
     await page.fill('textarea', 'Give me a complete response');
     await page.press('textarea', 'Enter');
     await expect(messages(page).getByText('Complete response.').first()).toBeVisible({ timeout: 15000 });
+  });
+
+  test('keeps the completed live response visible until server persistence finishes', async ({ page, mockApi }) => {
+    await mockApi.registerFixture(AGENT_NAME, [
+      { type: 'text-delta', text: 'Visible while persisting' },
+      { type: 'finish', finishReason: 'stop' },
+      { type: 'mock-delay', ms: 1000 } as unknown as MessageStreamChunk,
+    ]);
+    await page.fill('textarea', 'Do not hide the response at finish');
+    await page.press('textarea', 'Enter');
+
+    const response = messages(page).getByText('Visible while persisting').first();
+    await expect(response).toBeVisible({ timeout: 15000 });
+    await page.waitForTimeout(400);
+    await expect(response).toBeVisible();
+    await expect(page.locator('textarea')).toBeDisabled();
+    await expect(page.locator('textarea')).toBeEnabled({ timeout: 15000 });
   });
 
   test('multi-step: tool-call then text response', async ({ page, mockApi }) => {

@@ -17,18 +17,18 @@ export class StepStateManager {
     const alreadyCompleted = existing?.status === 'completed';
     runtime.completedStepIds.add(step.id);
     this.upsertStepExecution(runtime.stepExecutions, {
-      ...(existing ?? this.toRunningStepExecution(step, input, attempt, visitId)),
+      ...(existing ?? this.toRunningStepExecution(step, input, attempt, visitId, runtime.invocationPath)),
       output,
       status: 'completed',
       completedAt: existing?.completedAt ?? new Date().toISOString(),
     });
-    if (!alreadyCompleted) await this.progressPublisher.publishStepDone(runtime.task.id, step, attempt);
-    this.abortRegistry.refreshTimeout(runtime.task.id);
     await runtime.persist({
       completedStepIds: [...runtime.completedStepIds],
       stepId: step.id,
       stepExecutions: runtime.stepExecutions,
     });
+    if (!alreadyCompleted) await this.progressPublisher.publishStepDone(runtime.task.id, step, attempt);
+    this.abortRegistry.refreshTimeout(runtime.task.id);
   }
 
   async failStep(runtime: ExecutionRuntime, step: ExecutableAgencyStep, input: string, attempt: number, error: unknown): Promise<void> {
@@ -36,7 +36,7 @@ export class StepStateManager {
     if (existing && existing.status !== 'running') return;
     runtime.completedStepIds.delete(step.id);
     this.upsertStepExecution(runtime.stepExecutions, {
-      ...(existing ?? this.toRunningStepExecution(step, input, attempt)),
+      ...(existing ?? this.toRunningStepExecution(step, input, attempt, undefined, runtime.invocationPath)),
       output: error instanceof Error ? error.message : String(error),
       status: 'failed',
       completedAt: new Date().toISOString(),
@@ -65,13 +65,21 @@ export class StepStateManager {
   }
 
   async markStepRunning(runtime: ExecutionRuntime, step: ExecutableAgencyStep, input: string, attempt: number, visitId?: string): Promise<void> {
-    this.upsertStepExecution(runtime.stepExecutions, this.toRunningStepExecution(step, input, attempt, visitId));
+    this.upsertStepExecution(runtime.stepExecutions, this.toRunningStepExecution(step, input, attempt, visitId, runtime.invocationPath));
     await runtime.persist({ stepId: step.id, stepExecutions: runtime.stepExecutions });
   }
 
-  toRunningStepExecution(step: ExecutableAgencyStep, input: string, attempt: number, visitId?: string): StepExecutionRecord {
+  toRunningStepExecution(
+    step: ExecutableAgencyStep,
+    input: string,
+    attempt: number,
+    visitId?: string,
+    invocationPath: import('../types/task.types').AgencyInvocationScope[] = [],
+  ): StepExecutionRecord {
     return {
       visitId,
+      agencyId: step.agencyId ?? null,
+      invocationPath: invocationPath.map((scope) => ({ ...scope })),
       stepId: step.id,
       stepName: step.name,
       parentStepId: step.parentId ?? null,

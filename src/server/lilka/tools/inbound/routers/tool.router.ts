@@ -44,7 +44,14 @@ export class ToolRouter {
 
   @Query({ input: QueryCapabilityCatalogInput, output: CapabilityCatalogResponseSchema })
   async queryCapabilityCatalog(
-    @Input() input: { agentId: string; projectId?: string; currentDepth?: number; maxDepth?: number; subagentRole?: 'team-leader' | 'worker' },
+    @Input() input: {
+      agentId: string;
+      projectId?: string;
+      currentDepth?: number;
+      maxDepth?: number;
+      subagentRole?: 'team-leader' | 'worker';
+      agencyExecutionPreview?: 'handoff' | 'task_terminal' | 'subagency_terminal' | 'parallel_branch';
+    },
   ) {
     this.logger.debug(`input=${JSON.stringify(input)}`);
     const capabilities = await this.capabilityCatalog.query(input);

@@ -117,7 +117,6 @@ export class TaskRouter {
     @Input()
     data: {
       taskId: string;
-      types?: Array<'handoff' | 'finding' | 'decision' | 'risk' | 'question' | 'validation' | 'summary'>;
       stepId?: string;
       attempt?: number;
       cursor?: string;
@@ -135,7 +134,6 @@ export class TaskRouter {
     @Input()
     data: {
       taskId: string;
-      type: 'handoff' | 'finding' | 'decision' | 'risk' | 'question' | 'validation' | 'summary';
       body: string;
       evidence?: Array<{ kind: 'message' | 'trace_event' | 'tool_event' | 'file' | 'revision' | 'comment'; ref: string; label?: string }>;
     },

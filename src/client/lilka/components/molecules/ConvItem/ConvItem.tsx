@@ -1,3 +1,5 @@
+import { Icon } from '@/client/lilka/components/atoms/Icon';
+
 export type ConvItemKind = 'agent' | 'agency';
 
 export interface ConvItemProps {
@@ -11,17 +13,22 @@ export interface ConvItemProps {
   active?: boolean;
   /** De-emphasize rows that look like placeholders. */
   muted?: boolean;
+  /** Branch name when the conversation runs in a managed worktree; shows a Git icon. */
+  worktreeBranch?: string | null;
   onClick?: () => void;
 }
 
 /**
  * ConvItem — minimal sidebar row for a single conversation.
- * Renders only the conversation title; the kind indicator lives in the
- * parent list (`ConversationKindBadge`) to the right of the row.
+ * Renders the conversation title and, when the conversation runs in a managed
+ * worktree, a leading Git-branch icon with the branch name in the tooltip.
  */
-export function ConvItem({ id, title, active = false, muted = false, onClick }: ConvItemProps) {
+export function ConvItem({ id, title, active = false, muted = false, worktreeBranch = null, onClick }: ConvItemProps) {
   const safeTitle = title.trim() || 'Conversa sem título';
+  const inWorktree = Boolean(worktreeBranch);
+  const worktreeLabel = inWorktree ? `worktree: ${worktreeBranch}` : '';
   const stateLabel = active ? ', conversa atual' : '';
+  const ariaLabel = `${safeTitle}${inWorktree ? `, ${worktreeLabel}` : ''}${stateLabel}`;
 
   return (
     <button
@@ -29,11 +36,12 @@ export function ConvItem({ id, title, active = false, muted = false, onClick }: 
       data-conv-id={id}
       onClick={onClick}
       aria-current={active ? 'true' : undefined}
-      aria-label={`${safeTitle}${stateLabel}`}
-      title={safeTitle}
+      aria-label={ariaLabel}
+      title={inWorktree ? `${safeTitle} · ${worktreeLabel}` : safeTitle}
       style={{
         display: 'flex',
         alignItems: 'center',
+        gap: 6,
         padding: '7px 8px',
         borderRadius: 5,
         border: 0,
@@ -49,6 +57,7 @@ export function ConvItem({ id, title, active = false, muted = false, onClick }: 
         font: 'inherit',
       }}
     >
+      {inWorktree ? <Icon name="Branch" size="sm" aria-hidden style={{ flexShrink: 0, color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} /> : null}
       <span
         style={{
           flex: 1,

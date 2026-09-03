@@ -152,7 +152,10 @@ export class McpConnectionAdapter implements McpConnectionContract, OnApplicatio
 
   private async createTransport(mcp: McpEntity): Promise<McpClientTransport | null> {
     const { StdioClientTransport, StreamableHTTPClientTransport } = await loadMcpRuntime();
-    const config = (await this.securityPolicy.validateConfigWithResolvedHost({ ...mcp, envData: await this.pluginSecrets.resolve(mcp) })) as Pick<McpEntity, 'transport' | 'command' | 'args' | 'url' | 'envData'>;
+    const config = (await this.securityPolicy.validateConfigWithResolvedHost({ ...mcp, envData: await this.pluginSecrets.resolve(mcp) })) as Pick<
+      McpEntity,
+      'transport' | 'command' | 'args' | 'url' | 'envData'
+    >;
 
     if (config.transport === McpTransport.STDIO && config.command) {
       const args = config.args || [];

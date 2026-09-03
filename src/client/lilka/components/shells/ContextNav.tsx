@@ -84,6 +84,7 @@ export interface ContextNavProps {
 
 export function ContextNav({ items, footerItems = [], activeId, onSelect, ariaLabel = 'Navegação contextual', footer, variant = 'default' }: ContextNavProps) {
   const editorial = variant === 'editorial';
+
   const renderItem = (item: ContextNavItem) => {
     const isActive = activeId === item.id;
     return (

@@ -18,15 +18,12 @@ function formatDate(value: string) {
 }
 
 function surfaceLabel(surface?: string | null): string {
-  if (surface === ConversationSurface.CODE) return 'Code';
-  if (surface === ConversationSurface.COWORK) return 'Cowork';
+  if (surface === ConversationSurface.CODE || surface === ConversationSurface.COWORK) return 'Work';
   return 'Chat';
 }
 
-function surfaceTab(surface?: string | null): ProjectWorkspaceTab {
-  if (surface === ConversationSurface.CODE) return 'code';
-  if (surface === ConversationSurface.COWORK) return 'code';
-  return 'broker';
+function surfaceTab(_surface?: string | null): ProjectWorkspaceTab {
+  return 'work';
 }
 
 export function HarnessConversationsContent() {
@@ -71,10 +68,10 @@ export function HarnessConversationsContent() {
         <EmptyState
           icon="Chat"
           title="Nenhuma conversa neste projeto"
-          description="Inicie uma conversa no Broker ou no Cowork com um agente ou agência vinculado."
+          description="Inicie uma conversa no Work com um agente ou agência vinculado."
           density="inline"
           role="note"
-          actions={[{ label: 'Abrir Broker', variant: 'primary', onClick: () => navigate(projectWorkspacePath(projectId, 'broker')) }]}
+          actions={[{ label: 'Abrir Work', variant: 'primary', onClick: () => navigate(projectWorkspacePath(projectId, 'work')) }]}
         />
       )}
     </>

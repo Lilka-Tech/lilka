@@ -1,9 +1,12 @@
+import JSZip from 'jszip';
 import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { resolveApiRestOrigin } from '@/client/lilka/config';
+import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { apiTrpc, trpc } from '@/client/lilka/service';
 
 export interface MarketplacePublishDialogProps {
@@ -11,7 +14,7 @@ export interface MarketplacePublishDialogProps {
   onPublished?: (listingId: string) => void;
 }
 
-type ListingType = 'agency' | 'agent' | 'skill' | 'theme' | 'iconTheme';
+type ListingType = 'agency' | 'agent' | 'skill' | 'theme' | 'iconTheme' | 'tool' | 'toolPack';
 type VisualPublishMode = 'new' | 'existing';
 type AppearanceThemeEntityLike = {
   name: string;
@@ -165,8 +168,11 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
   const utils = trpc.useUtils();
   const apiUtils = apiTrpc.useUtils();
   const _trpcClient = trpc.useUtils().client;
+  const { getAccessToken } = useAuth();
   const [type, setType] = useState<ListingType>('agent');
   const [entityId, setEntityId] = useState('');
+  const [projectId, setProjectId] = useState('');
+  const [priceMinor, setPriceMinor] = useState(0);
   const [semver, setSemver] = useState('1.0.0');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -187,6 +193,8 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
   const [jsonSvg, setJsonSvg] = useState(DEFAULT_JSON_SVG);
   const themesQuery = trpc.appearanceThemeRouter.queryAppearanceThemes.useQuery();
   const iconThemesQuery = trpc.appearanceIconRouter.queryAppearanceIcons.useQuery();
+  const projectsQuery = trpc.projectRouter.queryProjects.useQuery();
+  const toolCatalog = trpc.customToolRouter.list.useQuery({ projectId }, { enabled: Boolean(projectId) && (type === 'tool' || type === 'toolPack') });
 
   const publishAgency = apiTrpc.agencyCatalogRouter.publishAgency.useMutation({
     onSuccess: (entry) => {
@@ -247,6 +255,25 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
 
     setIsPackaging(true);
     try {
+      if (type === 'tool' || type === 'toolPack') {
+        if (!projectId) throw new Error('Selecione o projeto proprietário do artefato.');
+        const selected =
+          type === 'tool'
+            ? toolCatalog.data?.tools.find((item) => item.ref === trimmedEntityId)
+            : toolCatalog.data?.packs.find((item) => item.ref === trimmedEntityId);
+        if (!selected) throw new Error('Artefato selecionado não encontrado no projeto.');
+        const artifact = type === 'tool' ? toolEntityToArtifact(selected as Record<string, unknown>) : (selected as { artifact?: unknown }).artifact;
+        if (!artifact) throw new Error('O pack selecionado não possui manifesto publicável.');
+        const submission = await publishToolArtifact({
+          artifact,
+          type,
+          priceMinor,
+          getAccessToken,
+        });
+        onPublished?.(submission.id);
+        onClose();
+        return;
+      }
       const packageJson =
         type === 'agency'
           ? ({ name: trimmedEntityId, version: trimmedSemver } as never)
@@ -341,6 +368,8 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
     { id: 'agent', label: 'Agente' },
     { id: 'agency', label: 'Agência' },
     { id: 'skill', label: 'Skill' },
+    { id: 'tool', label: 'Tool' },
+    { id: 'toolPack', label: 'Tool pack' },
     { id: 'theme', label: 'Tema' },
     { id: 'iconTheme', label: 'Ícones' },
   ];
@@ -544,6 +573,48 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
                 </select>
               ) : type === 'theme' || type === 'iconTheme' ? (
                 <div style={fieldHelpStyle}>Preencha os campos abaixo para gerar o artefato antes da publicação.</div>
+              ) : type === 'tool' || type === 'toolPack' ? (
+                <div style={{ display: 'grid', gap: 8 }}>
+                  <select
+                    value={projectId}
+                    onChange={(event) => {
+                      setProjectId(event.target.value);
+                      setEntityId('');
+                    }}
+                    style={controlStyle}
+                  >
+                    <option value="">Selecione o projeto</option>
+                    {(projectsQuery.data ?? []).map((project) => (
+                      <option key={project.id} value={project.id}>
+                        {project.name}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={entityId}
+                    onChange={(event) => setEntityId(event.target.value)}
+                    disabled={!projectId || toolCatalog.isLoading}
+                    style={controlStyle}
+                  >
+                    <option value="">{toolCatalog.isLoading ? 'Carregando…' : `Selecione ${artifactLabel(type).toLowerCase()}`}</option>
+                    {(type === 'tool' ? (toolCatalog.data?.tools ?? []) : (toolCatalog.data?.packs ?? [])).map((item) => (
+                      <option key={item.ref ?? item.id} value={item.ref ?? ''}>
+                        {item.displayName ?? item.name} · {item.version}
+                      </option>
+                    ))}
+                  </select>
+                  <label style={fieldStyle}>
+                    <span style={labelStyle}>Preço em centavos (0 = gratuito)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step={1}
+                      value={priceMinor}
+                      onChange={(event) => setPriceMinor(Math.max(0, Number(event.target.value) || 0))}
+                      style={controlStyle}
+                    />
+                  </label>
+                </div>
               ) : (
                 <EntityPicker
                   type={type}
@@ -594,7 +665,13 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
           {type === 'theme' && visualMode === 'new' && (
             <fieldset style={fieldsetStyle} disabled={busy}>
               <legend style={labelStyle}>Tokens do tema</legend>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 96px), 1fr))', gap: 10 }}>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 96px), 1fr))',
+                  gap: 10,
+                }}
+              >
                 <ColorField label="Fundo" value={themeBackground} onChange={setThemeBackground} disabled={busy} />
                 <ColorField label="Painel" value={themePanel} onChange={setThemePanel} disabled={busy} />
                 <ColorField label="Texto" value={themeForeground} onChange={setThemeForeground} disabled={busy} />
@@ -619,7 +696,13 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
           {type === 'iconTheme' && visualMode === 'new' && (
             <fieldset style={fieldsetStyle} disabled={busy}>
               <legend style={labelStyle}>SVGs do tema de ícones</legend>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 10 }}>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))',
+                  gap: 10,
+                }}
+              >
                 <SvgField label="Pasta" value={folderSvg} onChange={setFolderSvg} disabled={busy} />
                 <SvgField label="Arquivo" value={fileSvg} onChange={setFileSvg} disabled={busy} />
                 <SvgField label=".ts/.tsx" value={typescriptSvg} onChange={setTypescriptSvg} disabled={busy} />
@@ -665,7 +748,15 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
               aria-describedby={showDescriptionError ? 'marketplace-publish-description-error' : 'marketplace-publish-description'}
               aria-invalid={showDescriptionError || undefined}
               required
-              style={{ ...inputStyle, padding: '10px 12px', height: 'auto', minHeight: 78, resize: 'vertical', fontSize: 12, overflowWrap: 'anywhere' }}
+              style={{
+                ...inputStyle,
+                padding: '10px 12px',
+                height: 'auto',
+                minHeight: 78,
+                resize: 'vertical',
+                fontSize: 12,
+                overflowWrap: 'anywhere',
+              }}
             />
             {showDescriptionError && (
               <span id="marketplace-publish-description-error" role="alert" style={fieldErrorStyle}>
@@ -742,8 +833,12 @@ function EntityPicker({
   labelledBy?: string;
   describedBy?: string;
 }) {
-  const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { enabled: type === 'agent' });
-  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { enabled: type === 'agency' });
+  const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, {
+    enabled: type === 'agent',
+  });
+  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, {
+    enabled: type === 'agency',
+  });
   const skillsQuery = trpc.skillRouter.querySkills.useQuery({}, { enabled: type === 'skill' });
 
   const options = (() => {
@@ -757,7 +852,10 @@ function EntityPicker({
         id: readString(a.id, ''),
         label: readString(a.name, 'Agência sem nome'),
       }));
-    return ((skillsQuery.data ?? []) as Array<Record<string, unknown>>).map((s) => ({ id: readString(s.id, ''), label: readString(s.name, 'Skill sem nome') }));
+    return ((skillsQuery.data ?? []) as Array<Record<string, unknown>>).map((s) => ({
+      id: readString(s.id, ''),
+      label: readString(s.name, 'Skill sem nome'),
+    }));
   })();
 
   const isLoading = type === 'agent' ? agentsQuery.isLoading : type === 'agency' ? agenciesQuery.isLoading : skillsQuery.isLoading;
@@ -804,7 +902,14 @@ function SvgField({ label, value, onChange, disabled = false }: { label: string;
         value={value}
         onChange={(event) => onChange(event.target.value)}
         disabled={disabled}
-        style={{ ...inputStyle, height: 92, padding: 8, fontSize: 11, fontFamily: 'var(--lk-ff-mono)', overflowWrap: 'anywhere' }}
+        style={{
+          ...inputStyle,
+          height: 92,
+          padding: 8,
+          fontSize: 11,
+          fontFamily: 'var(--lk-ff-mono)',
+          overflowWrap: 'anywhere',
+        }}
       />
     </label>
   );
@@ -1014,7 +1119,86 @@ function artifactLabel(type: ListingType): string {
   if (type === 'agent') return 'Agente';
   if (type === 'skill') return 'Skill';
   if (type === 'theme') return 'Tema';
+  if (type === 'tool') return 'Tool';
+  if (type === 'toolPack') return 'Tool pack';
   return 'Tema de ícones';
+}
+
+function toolEntityToArtifact(tool: Record<string, unknown>) {
+  return {
+    schemaVersion: 1,
+    type: 'tool',
+    ref: tool.ref,
+    name: tool.displayName ?? tool.name,
+    runtimeName: tool.runtimeName,
+    description: tool.description,
+    version: tool.version,
+    inputSchema: tool.parametersSchema,
+    outputSchema: tool.outputSchema,
+    executor: tool.executor,
+    permissions: tool.permissionManifest,
+    compatibility: tool.compatibility,
+    publisher: null,
+    source: { type: 'local' },
+  };
+}
+
+async function publishToolArtifact({
+  artifact,
+  type,
+  priceMinor,
+  getAccessToken,
+}: {
+  artifact: any;
+  type: 'tool' | 'toolPack';
+  priceMinor: number;
+  getAccessToken: () => Promise<string | null>;
+}) {
+  const zip = new JSZip();
+  zip.file(type === 'tool' ? 'tool.json' : 'tool-pack.json', JSON.stringify({ artifact }, null, 2));
+  const bytes = await zip.generateAsync({
+    type: 'uint8array',
+    compression: 'DEFLATE',
+  });
+  const archive = Uint8Array.from(bytes).buffer;
+  const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', archive))].map((value) => value.toString(16).padStart(2, '0')).join('');
+  const token = await getAccessToken();
+  if (!token) throw new Error('Faça login para publicar no Marketplace.');
+  const tenantId = localStorage.getItem('lilka:active-tenant-id');
+  if (!tenantId) throw new Error('Selecione um tenant antes de publicar.');
+  const origin = resolveApiRestOrigin();
+  const headers = {
+    authorization: `Bearer ${token}`,
+    'x-lilka-tenant-id': tenantId,
+    'content-type': 'application/json',
+    'idempotency-key': crypto.randomUUID(),
+  };
+  const response = await fetch(`${origin}/v1/marketplace/submissions`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      artifactRef: artifact.ref,
+      version: artifact.version,
+      digest,
+      priceMinor,
+      currency: 'USD',
+      licenseCode: priceMinor > 0 ? 'proprietary' : 'MIT',
+      permissions: artifact.permissions,
+      artifactType: type,
+      pluginMetadata: { artifactType: type, redistributionAttested: true },
+    }),
+  });
+  const created = await response.json();
+  if (!response.ok) throw new Error(created.message ?? 'Falha ao criar submissão.');
+  const uploaded = await fetch(created.uploadUrl, {
+    method: 'PUT',
+    body: archive,
+  });
+  if (!uploaded.ok) throw new Error('Falha ao enviar archive para o storage privado.');
+  const confirmed = await fetch(`${origin}/v1/marketplace/submissions/${created.submission.id}/confirm`, { method: 'POST', headers });
+  const submission = await confirmed.json();
+  if (!confirmed.ok) throw new Error(submission.message ?? 'Falha ao validar submissão.');
+  return submission;
 }
 
 const DEFAULT_FOLDER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path fill="#bd93f9" d="M6 16a6 6 0 0 1 6-6h15l6 6h19a6 6 0 0 1 6 6v3H6z"/><path fill="#8be9fd" d="M6 24h52v25a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6z"/></svg>`;

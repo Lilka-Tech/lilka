@@ -21,6 +21,7 @@ import { TestAcpProviderUseCase } from './domain/use-cases/test-acp-provider.use
 import { UpdateAcpProviderUseCase } from './domain/use-cases/update-acp-provider.use-case';
 import { AcpRouter } from './inbound/routers/acp.router';
 import { AcpProviderRepositoryAdapter } from './outbound/adapters/acp-provider.repository.adapter';
+import { AcpContextWindowMigrationSeed } from './outbound/seed/acp-context-window-migration.seed';
 
 @Module({
   imports: [TypeOrmModule.forFeature([AcpProviderEntity]), ToolsModule, forwardRef(() => MessagesModule)],
@@ -41,6 +42,7 @@ import { AcpProviderRepositoryAdapter } from './outbound/adapters/acp-provider.r
     TestAcpProviderUseCase,
     AcpProcessManager,
     AcpStreamAdapter,
+    AcpContextWindowMigrationSeed,
     { provide: AcpStreamPort, useExisting: AcpStreamAdapter },
   ],
   exports: [

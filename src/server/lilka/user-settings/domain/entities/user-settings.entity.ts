@@ -50,4 +50,19 @@ export class UserSettingsEntity {
 
   @Column({ type: 'int', nullable: true })
   taskTitleRegenerateEvery?: number | null;
+
+  @Column({ type: 'boolean', default: true })
+  resumeInterruptedTasks!: boolean;
+
+  /** Optional user-owned ceiling applied to every model/ACP context window. */
+  @Column({ type: 'int', nullable: true })
+  contextWindowCapTokens?: number | null;
+
+  /** Local Whisper model used when a transcription call does not override it. */
+  @Column({ type: 'varchar', default: 'base' })
+  transcriptionWhisperModel!: string;
+
+  /** Optional Whisper language hint. Null keeps automatic language detection. */
+  @Column({ type: 'varchar', nullable: true })
+  transcriptionLanguage?: string | null;
 }

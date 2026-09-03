@@ -51,7 +51,7 @@ import { TerminalLifecycleAdapter } from './outbound/adapters/terminal-lifecycle
     SubscribeTerminalSessionsUseCase,
     RunShellCommandUseCase,
   ],
-  exports: [TerminalSessionService, RunShellCommandUseCase],
+  exports: [TerminalSessionService, RunShellCommandUseCase, WorkspaceCommandSafetyService],
 })
 export class TerminalModule {}
 

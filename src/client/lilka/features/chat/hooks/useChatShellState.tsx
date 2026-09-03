@@ -1,7 +1,7 @@
 import { createContext, type ReactNode, useCallback, useContext, useState } from 'react';
 import type { SidebarView } from '@/client/lilka/components/molecules/SidebarViewToggle';
 import type { ConversationStreamAttachmentInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
-import { writeStoredSidebarView } from '../chatPageStorage';
+import { readStoredChatDrafts, writeStoredChatDrafts, writeStoredSidebarView } from '../chatPageStorage';
 import type { ChatComposerAttachment } from '../components/ChatComposer';
 
 export type UploadedChatAttachment = ConversationStreamAttachmentInput;
@@ -101,7 +101,9 @@ export function ChatShellProvider({ children }: { children: ReactNode }) {
   const [newAgencyOpen, setNewAgencyOpen] = useState(false);
   const [newAgentOpen, setNewAgentOpen] = useState(false);
 
-  const [drafts, setDrafts] = useState<Record<string, DraftState>>({});
+  const [drafts, setDrafts] = useState<Record<string, DraftState>>(() =>
+    Object.fromEntries(Object.entries(readStoredChatDrafts()).map(([key, draft]) => [key, { text: draft.text, attachments: [] }])),
+  );
 
   const persistSidebarView = useCallback((view: SidebarView) => {
     setSidebarView(view);
@@ -188,13 +190,30 @@ export function ChatShellProvider({ children }: { children: ReactNode }) {
   const getDraft = useCallback((key: string) => drafts[key] ?? { text: '', attachments: [] }, [drafts]);
 
   const setDraft = useCallback((key: string, text: string, attachments: ChatComposerAttachment[]) => {
-    setDrafts((prev) => ({ ...prev, [key]: { text, attachments } }));
+    setDrafts((prev) => {
+      const next = { ...prev, [key]: { text, attachments } };
+      writeStoredChatDrafts(
+        Object.fromEntries(
+          Object.entries(next)
+            .filter(([, draft]) => draft.text)
+            .map(([id, draft]) => [id, { text: draft.text }]),
+        ),
+      );
+      return next;
+    });
   }, []);
 
   const clearDraft = useCallback((key: string) => {
     setDrafts((prev) => {
       const next = { ...prev };
       delete next[key];
+      writeStoredChatDrafts(
+        Object.fromEntries(
+          Object.entries(next)
+            .filter(([, draft]) => draft.text)
+            .map(([id, draft]) => [id, { text: draft.text }]),
+        ),
+      );
       return next;
     });
   }, []);

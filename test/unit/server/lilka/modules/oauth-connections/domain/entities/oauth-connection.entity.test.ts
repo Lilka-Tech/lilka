@@ -8,6 +8,7 @@ describe('OAuthConnectionEntity', () => {
     entity.providerName = 'openai-account';
     entity.accessToken = 'enc-access';
     entity.refreshToken = 'enc-refresh';
+    entity.credentialSource = 'encrypted_tokens';
     entity.status = 'connected';
     entity.createdAt = new Date();
     entity.updatedAt = new Date();
@@ -16,5 +17,6 @@ describe('OAuthConnectionEntity', () => {
     expect(entity.status).toBe('connected');
     expect(entity.idToken).toBeUndefined();
     expect(entity.accountId).toBeUndefined();
+    expect(entity.credentialSource).toBe('encrypted_tokens');
   });
 });

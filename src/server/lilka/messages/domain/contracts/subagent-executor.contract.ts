@@ -1,4 +1,5 @@
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import type { SubagentGenerationResult, SubagentStreamEvent } from '@/server/shared/types/message-generation.type';
@@ -11,6 +12,7 @@ export abstract class SubagentExecutorContract {
     systemPrompt: string;
     depth: number;
     userSettings: UserSettingsEntity;
+    memoryContext?: MemoryContextBundle;
     abortSignal?: AbortSignal;
   }): AsyncGenerator<SubagentStreamEvent, SubagentGenerationResult, unknown>;
 
@@ -22,6 +24,7 @@ export abstract class SubagentExecutorContract {
     leaderSystemPrompt: string;
     depth: number;
     userSettings: UserSettingsEntity;
+    memoryContext?: MemoryContextBundle;
     abortSignal?: AbortSignal;
   }): AsyncGenerator<SubagentStreamEvent, SubagentGenerationResult, unknown>;
 }

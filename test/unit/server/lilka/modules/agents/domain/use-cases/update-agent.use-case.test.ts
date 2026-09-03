@@ -6,12 +6,23 @@ import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 function createAgentRepositoryMock(currentAgent: any) {
   return {
+    findAllAgents: async () => [currentAgent],
+    findByProjectId: async () => [currentAgent],
     findAgentById: async () => currentAgent,
     updateAgent: async (_id: string, data: any) => ({ ...currentAgent, ...data }),
   } as any;
 }
 
 describe('UpdateAgentUseCase', () => {
+  it('rejects renaming to an existing name in the same project', async () => {
+    const current = { id: 'agent-1', name: 'Writer', scopeProjectId: 'project-1' };
+    const repository = createAgentRepositoryMock(current);
+    repository.findByProjectId = async () => [current, { id: 'agent-2', name: 'Reviewer', scopeProjectId: 'project-1' }];
+    const useCase = new UpdateAgentUseCase(createPinoLoggerMock() as any, repository);
+
+    await expect(useCase.execute('agent-1' as any, { name: 'REVIEWER' } as any)).rejects.toThrow(/already exists/i);
+  });
+
   it('keeps systemPrompt untouched for non-ACP agents', async () => {
     const useCase = new UpdateAgentUseCase(
       createPinoLoggerMock() as any,

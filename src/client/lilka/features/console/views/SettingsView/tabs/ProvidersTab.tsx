@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -7,6 +7,7 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
 import { trpc } from '@/client/lilka/service';
+import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
 
 type AuthFieldTarget = 'header' | 'query' | 'body';
 
@@ -24,6 +25,7 @@ type ProviderDraft = {
   baseUrl: string;
   apiKey: string;
   authFields: AuthFieldDraft[];
+  billingMode: ProviderBillingMode;
 };
 
 const SYSTEM_PROVIDER_NAMES = new Set([
@@ -55,6 +57,7 @@ const emptyDraft = (): ProviderDraft => ({
   baseUrl: '',
   apiKey: '',
   authFields: [createAuthFieldDraft({ target: 'header', name: 'Authorization', value: '', prefix: 'Bearer ' })],
+  billingMode: ProviderBillingMode.UNKNOWN,
 });
 
 const normalizeAuthFields = (fields: AuthFieldDraft[]) =>
@@ -127,6 +130,7 @@ export function ProvidersTab() {
         baseUrl: draft.baseUrl.trim(),
         apiKey: draft.apiKey.trim() ? draft.apiKey : undefined,
         authFields: (authFields.length ? authFields : undefined) as Parameters<typeof create.mutateAsync>[0]['authFields'],
+        billingMode: draft.billingMode,
       });
       setDraft(emptyDraft());
     } catch {
@@ -143,6 +147,7 @@ export function ProvidersTab() {
         baseUrl: editingDraft.baseUrl.trim(),
         apiKey: editingDraft.apiKey.trim() ? editingDraft.apiKey : undefined,
         authFields: normalizeEditedAuthFields(editingDraft.authFields) as Parameters<typeof update.mutateAsync>[0]['authFields'],
+        billingMode: editingDraft.billingMode,
       });
       setEditingId(null);
       setEditingDraft(null);
@@ -166,6 +171,7 @@ export function ProvidersTab() {
           prefix: field.prefix ?? '',
           configured: field.configured,
         })) ?? [],
+      billingMode: provider.billingMode,
     });
   };
 
@@ -203,6 +209,9 @@ export function ProvidersTab() {
         <>
           <Chip tone={systemProvider ? 'default' : 'ok'}>{systemProvider ? 'sistema' : 'custom'}</Chip>
           {hasAuth ? <Chip tone="ok">auth configurada</Chip> : null}
+          <Chip tone={p.billingMode === 'local' ? 'ok' : p.billingMode === 'metered' ? 'default' : 'info'}>
+            {p.billingMode === 'local' ? 'local' : p.billingMode === 'metered' ? 'tarifado' : 'custo desconhecido'}
+          </Chip>
         </>
       ),
       footer: (
@@ -352,6 +361,18 @@ function ProviderForm({ draft, onChange, title }: { draft: ProviderDraft; onChan
             onChange={(e) => setField('baseUrl', e.target.value)}
             style={{ ...inputStyle, width: '100%', minWidth: 0 }}
           />
+        </Field>
+        <Field label="Cobrança por tokens">
+          <select
+            aria-label="Cobrança por tokens"
+            value={draft.billingMode}
+            onChange={(e) => setField('billingMode', e.target.value as ProviderDraft['billingMode'])}
+            style={{ ...inputStyle, width: '100%', minWidth: 0 }}
+          >
+            <option value="unknown">Desconhecida</option>
+            <option value="local">Local, sem cobrança</option>
+            <option value="metered">Tarifada</option>
+          </select>
         </Field>
       </div>
       <Field label="API key padrão" hint="Opcional. Use quando o provider aceita Authorization: Bearer.">

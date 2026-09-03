@@ -1,6 +1,7 @@
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 
-export type OAuthConnectionStatus = 'connected' | 'expired' | 'requires_reauth';
+export type OAuthConnectionStatus = 'connected' | 'expired' | 'requires_reauth' | 'subscription_unavailable' | 'runtime_error';
+export type OAuthCredentialSource = 'encrypted_tokens' | 'official_local_runtime';
 
 @Entity()
 export class OAuthConnectionEntity {
@@ -10,11 +11,14 @@ export class OAuthConnectionEntity {
   @Column({ type: 'varchar' })
   providerName!: string;
 
-  @Column({ type: 'varchar' })
-  accessToken!: string;
+  @Column({ type: 'varchar', nullable: true })
+  accessToken?: string;
 
-  @Column({ type: 'varchar' })
-  refreshToken!: string;
+  @Column({ type: 'varchar', nullable: true })
+  refreshToken?: string;
+
+  @Column({ type: 'varchar', default: 'encrypted_tokens' })
+  credentialSource!: OAuthCredentialSource;
 
   @Column({ type: 'varchar', nullable: true })
   idToken?: string;

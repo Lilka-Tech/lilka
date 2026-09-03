@@ -289,6 +289,7 @@ export class ExecutionJournalService {
           nextPartIndex: end + 1,
           status: 'streaming',
           responseStartedAt: call.responseStartedAt ?? ordered[0].occurredAt,
+          lastResponsePartAt: ordered.at(-1)?.occurredAt ?? ordered[0].occurredAt,
         });
         for (const part of ordered) {
           const toolType =
@@ -314,6 +315,28 @@ export class ExecutionJournalService {
               idempotencyKey: `part:${input.modelCallId}:${part.partIndex}:tool`,
               payload: part.payload,
             });
+          const contextEventType =
+            part.type === 'context-compaction-started'
+              ? 'context.compaction.started'
+              : part.type === 'context-compaction-completed'
+                ? 'context.compaction.completed'
+                : part.type === 'context-compaction-failed'
+                  ? 'context.compaction.failed'
+                  : null;
+          if (contextEventType)
+            await this.traces.appendExecutionEventWithManager(manager, input.executionId, {
+              type: contextEventType,
+              modelCallId: input.modelCallId,
+              attemptId: call.attemptId,
+              stepId: call.stepId,
+              stepVisitId: call.stepVisitId,
+              messageId: input.messageId,
+              source: 'system',
+              sourceReference: `${input.modelCallId}:${traceSourceReference(part.payload, part.partIndex)}`,
+              occurredAt: part.occurredAt,
+              idempotencyKey: `part:${input.modelCallId}:${part.partIndex}:context-compaction`,
+              payload: part.payload,
+            });
         }
         return { ...batch, eventId: event.id };
       }),
@@ -335,13 +358,14 @@ export class ExecutionJournalService {
           status === 'completed' || status === 'compacted' || status === 'abandoned' ? 'completedAt' : status === 'failed' ? 'failedAt' : 'cancelledAt';
         const usage = extractModelCallUsage(payload);
         await repository.update(modelCallId, { status, [timestampField]: at, ...(usage ? { usage } : {}) } as QueryDeepPartialEntity<ExecutionModelCallEntity>);
+        const requestWasSent = Boolean(call.sentAt || call.responseStartedAt);
         await this.traces.appendExecutionEventWithManager(manager, call.executionId, {
-          type: `model.response.${status}`,
+          type: requestWasSent ? `model.response.${status}` : `lilka.generation.preparation.${status}`,
           modelCallId,
           attemptId: call.attemptId,
           stepId: call.stepId,
           stepVisitId: call.stepVisitId,
-          source: 'model',
+          source: requestWasSent ? 'model' : 'system',
           status,
           occurredAt: at,
           idempotencyKey: `${call.idempotencyKey}:terminal`,

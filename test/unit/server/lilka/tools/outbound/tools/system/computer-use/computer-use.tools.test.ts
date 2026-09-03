@@ -34,7 +34,7 @@ describe('ComputerUseToolsProvider — mouse/keyboard (mocked robotjs)', () => {
     expect(robotMock.moveMouse).toHaveBeenCalledWith(10, 20);
     expect(robotMock.mouseClick).toHaveBeenCalledTimes(2);
     expect(robotMock.mouseClick).toHaveBeenCalledWith('right');
-    expect(result).toEqual({ action: 'click', x: 10, y: 20, button: 'right', clickCount: 2 });
+    expect(result).toEqual({ action: 'click', x: 10, y: 20, button: 'right', clickCount: 2, mode: 'background' });
   });
 
   it('computer_click defaults to a single left click', async () => {
@@ -43,7 +43,7 @@ describe('ComputerUseToolsProvider — mouse/keyboard (mocked robotjs)', () => {
 
     expect(robotMock.mouseClick).toHaveBeenCalledTimes(1);
     expect(robotMock.mouseClick).toHaveBeenCalledWith('left');
-    expect(result).toEqual({ action: 'click', x: 1, y: 2, button: 'left', clickCount: 1 });
+    expect(result).toEqual({ action: 'click', x: 1, y: 2, button: 'left', clickCount: 1, mode: 'background' });
   });
 
   it('computer_move only moves the cursor without clicking', async () => {
@@ -52,7 +52,7 @@ describe('ComputerUseToolsProvider — mouse/keyboard (mocked robotjs)', () => {
 
     expect(robotMock.moveMouse).toHaveBeenCalledWith(5, 6);
     expect(robotMock.mouseClick).not.toHaveBeenCalled();
-    expect(result).toEqual({ action: 'move', x: 5, y: 6 });
+    expect(result).toEqual({ action: 'move', x: 5, y: 6, mode: 'background' });
   });
 
   it('computer_drag moves to the start, holds the button, moves to the end, then releases', async () => {
@@ -63,7 +63,7 @@ describe('ComputerUseToolsProvider — mouse/keyboard (mocked robotjs)', () => {
     expect(robotMock.mouseToggle).toHaveBeenNthCalledWith(1, 'down');
     expect(robotMock.moveMouse).toHaveBeenNthCalledWith(2, 100, 100);
     expect(robotMock.mouseToggle).toHaveBeenNthCalledWith(2, 'up');
-    expect(result).toEqual({ action: 'drag', from: { x: 0, y: 0 }, to: { x: 100, y: 100 } });
+    expect(result).toEqual({ action: 'drag', from: { x: 0, y: 0 }, to: { x: 100, y: 100 }, mode: 'background' });
   });
 
   it('computer_type forwards the exact text to robotjs', async () => {
@@ -92,6 +92,7 @@ describe('ComputerUseToolsProvider — mouse/keyboard (mocked robotjs)', () => {
 describe('ComputerUseToolsProvider — shell-backed tools (real, safe targets only)', () => {
   it('computer_open_app opens/activates Finder (always running, so this is a safe no-op)', async () => {
     const tools = new ComputerUseToolsProvider().build();
+    await tools.computer_request_app_permission.execute!({ appName: 'Finder', grant: 'session' }, undefined);
     const result = await tools.computer_open_app.execute!({ name: 'Finder' }, undefined);
 
     expect(result).toEqual({ action: 'open_app', app: 'Finder' });
@@ -99,6 +100,7 @@ describe('ComputerUseToolsProvider — shell-backed tools (real, safe targets on
 
   it('computer_open_app surfaces a real error for a non-existent app', async () => {
     const tools = new ComputerUseToolsProvider().build();
+    await tools.computer_request_app_permission.execute!({ appName: 'Definitely Not A Real App 12345', grant: 'session' }, undefined);
     await expect(tools.computer_open_app.execute!({ name: 'Definitely Not A Real App 12345' }, undefined)).rejects.toThrow();
   }, 15_000);
 

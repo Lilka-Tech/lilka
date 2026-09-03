@@ -35,7 +35,7 @@ for (const [index, file] of files.entries()) {
   let result;
   for (let attempt = 1; attempt <= 2; attempt++) {
     result = spawnSync(
-      'node',
+      process.execPath,
       ['test/scripts/run-bounded-command.mjs', 'bun', '--config=src/infrastructure/repo/bunfig.toml', 'test', '--concurrency=1', file],
       {
         cwd: process.cwd(),

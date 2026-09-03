@@ -1,5 +1,6 @@
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { AgencyConfigPanel } from '@/client/lilka/features/chat/components/AgencyConfigDrawer';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import { ResourceEditorShell } from '../../ResourceEditorShell';
@@ -85,6 +86,8 @@ function AgencySectionContent({
   switch (section) {
     case 'overview':
       return <AgencyOverviewSection agency={agency} onNavigate={onSectionChange} />;
+    case 'details':
+      return <AgencyConfigPanel agencyId={agencyId} variant="embedded" />;
     case 'flow':
       return <AgencyFlowSection agencyId={agencyId} />;
     case 'participants':

@@ -15,7 +15,6 @@ import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/age
 import { StepRepositoryAdapter } from '@/server/lilka/steps/outbound/adapters/step.repository.adapter';
 import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
-import { AGENCY_FINAL_STEP_ORDER } from '@/server/shared/constants/agency-final-step.constants';
 
 const directories: string[] = [];
 afterEach(async () => Promise.all(directories.splice(0).map((directory) => rm(directory, { recursive: true, force: true }))));
@@ -39,11 +38,10 @@ async function fixture() {
   await dataSource.initialize();
   await dataSource.getRepository(AgencyEntity).save({ id: ids.agency, name: 'Legacy', description: 'Legacy agency' });
   const steps = dataSource.getRepository(StepEntity);
-  // Repository order differs from lexical canonical order: the duplicate has the lower workflow order.
-  await steps.save({ id: ids.work, agencyId: ids.agency, name: 'Work', stepKind: 'normal', order: 0, allowedNextStepIds: [] });
+  await steps.save({ id: ids.work, agencyId: ids.agency, name: 'Work', stepKind: 'normal', allowedNextStepIds: [] });
   await steps.save([
-    { id: ids.duplicate, agencyId: ids.agency, name: 'Finalizado', stepKind: 'final', order: 1, parentId: ids.work, allowedNextStepIds: [] },
-    { id: ids.canonical, agencyId: ids.agency, name: 'Finalizado', stepKind: 'normal', order: 99, parentId: ids.work, allowedNextStepIds: [] },
+    { id: ids.duplicate, agencyId: ids.agency, name: 'Finalizado', stepKind: 'final', parentId: ids.work, allowedNextStepIds: [] },
+    { id: ids.canonical, agencyId: ids.agency, name: 'Finalizado', stepKind: 'normal', parentId: ids.work, allowedNextStepIds: [] },
   ]);
   await steps.update(ids.work, { allowedNextStepIds: [ids.duplicate] });
   const task = await dataSource.getRepository(TaskEntity).save({
@@ -66,7 +64,7 @@ async function fixture() {
     status: 'completed',
     kind: 'task',
   });
-  await dataSource.getRepository(TaskCommentEntity).save({ taskId: task.id, stepId: ids.duplicate, type: 'summary', authorType: 'system', body: 'kept' });
+  await dataSource.getRepository(TaskCommentEntity).save({ taskId: task.id, stepId: ids.duplicate, authorType: 'system', body: 'kept' });
   await dataSource.getRepository(TraceEventEntity).save({
     traceId: trace.id,
     sequence: 1,
@@ -105,7 +103,7 @@ describe('AgencyFinalStepService SQLite convergence', () => {
   it('normalizes the deterministic canonical row and preserves every historical reference', async () => {
     const { dataSource, service, taskId, messageId, traceId, modelCallId } = await fixture();
     const result = await service.ensureTerminalSteps(ids.agency as never);
-    expect(result.finalStep).toMatchObject({ id: ids.canonical, stepKind: 'final', order: AGENCY_FINAL_STEP_ORDER, parentId: null });
+    expect(result.finalStep).toMatchObject({ id: ids.canonical, stepKind: 'final', parentId: null });
     expect(await dataSource.getRepository(StepEntity).findOneBy({ id: ids.duplicate as never })).toBeNull();
     expect(await dataSource.getRepository(StepEntity).findOneByOrFail({ id: ids.work as never })).toMatchObject({ allowedNextStepIds: [ids.canonical] });
     expect(await dataSource.getRepository(TaskEntity).findOneByOrFail({ id: taskId })).toMatchObject({
@@ -138,7 +136,6 @@ describe('AgencyFinalStepService SQLite convergence', () => {
     expect(service.ensureTerminalSteps(ids.agency as never)).rejects.toThrow('rollback proof');
     expect(await dataSource.getRepository(StepEntity).findOneByOrFail({ id: ids.canonical as never })).toMatchObject({
       stepKind: 'normal',
-      order: 99,
       parentId: ids.work,
     });
     expect(await dataSource.getRepository(StepEntity).findOneBy({ id: ids.duplicate as never })).not.toBeNull();

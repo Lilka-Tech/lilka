@@ -539,7 +539,7 @@ function ActiveAgentChat({
   acpProvider,
   acpAgentId,
 }: ActiveAgentChatProps) {
-  const { messages, streaming, send, error, isLoading, cancel } = useConversationStream({ conversationId, agentId, context });
+  const { messages, streaming, send, resend, error, isLoading, cancel } = useConversationStream({ conversationId, agentId, context });
 
   useEffect(() => {
     onStreamingChange(streaming !== null);
@@ -577,7 +577,12 @@ function ActiveAgentChat({
 
       {error && (
         <div className="px-3 py-1.5 text-[11px] text-err text-center" role="alert">
-          {error.message}
+          <span>{error.message}</span>
+          {resend && (
+            <button type="button" className="ml-2 underline font-semibold" onClick={() => void resend()}>
+              Reenviar
+            </button>
+          )}
         </div>
       )}
 
@@ -626,6 +631,7 @@ function ActiveAgentChat({
         agents={agents}
         selectedAgentId={selectedAgentId}
         onAgentChange={onAgentChange}
+        hideAgentPicker={messages.length > 0}
         acpProvider={acpProvider}
         acpAgentId={acpAgentId}
       />

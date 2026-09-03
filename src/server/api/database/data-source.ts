@@ -27,6 +27,8 @@ export function createApiDataSourceOptions(nodeEnv = process.env.NODE_ENV): Data
   return {
     type: 'sqlite',
     database: process.env.DATABASE_PATH ?? DEFAULT_SQLITE_PATH,
+    enableWAL: true,
+    busyTimeout: 5_000,
     entities: API_ENTITIES,
     migrations: API_MIGRATIONS,
     synchronize: !isProduction,

@@ -19,7 +19,14 @@ export type WorkspaceSelection = {
   members: WorkspaceSelectionMember[];
 };
 
-export type WorkspaceRequest = { mode: 'current' } | { mode: 'isolated'; baseBranches?: Record<string, string> };
+export type WorkspaceRequest =
+  | { mode: 'current' }
+  | {
+      mode: 'isolated';
+      baseBranches?: Record<string, string>;
+      /** User-chosen branch name per repository path. Falls back to an auto-generated managed name when absent/blank. */
+      branchNames?: Record<string, string>;
+    };
 
 export type WorkspaceExecutionSnapshot = {
   version: 1;
@@ -51,6 +58,15 @@ export type CreateManagedWorktreeInput = {
   ownerId: string;
   repositoryPath: string;
   baseBranch: string;
+  /** User-chosen branch name; sanitized server-side. Falls back to an auto-generated managed name when absent/blank. */
+  branchName?: string;
+};
+
+export type CreateProjectWorktreeInput = {
+  projectId: string;
+  repositoryPath: string;
+  baseBranch: string;
+  branchName?: string;
 };
 
 export type SetOwnerWorkspaceInput = { kind: 'conversation' | 'task'; id: string; selection: WorkspaceSelection };

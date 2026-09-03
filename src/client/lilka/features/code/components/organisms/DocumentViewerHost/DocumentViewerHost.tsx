@@ -36,6 +36,7 @@ export interface DocumentViewerHostProps {
   isDirty: boolean;
   onDirtyChange: (dirty: boolean) => void;
   onOpenAsText: () => void;
+  onSaved?: (path: string) => void;
 }
 
 type LoadState =
@@ -45,7 +46,7 @@ type LoadState =
   | { status: 'ready'; data: string | ArrayBuffer | null }
   | { status: 'error'; message: string };
 
-export function DocumentViewerHost({ path, descriptor, strategy, boundaryRoot, isDirty, onDirtyChange, onOpenAsText }: DocumentViewerHostProps) {
+export function DocumentViewerHost({ path, descriptor, strategy, boundaryRoot, isDirty, onDirtyChange, onOpenAsText, onSaved }: DocumentViewerHostProps) {
   const { beginWrite } = useEditor();
   const [state, setState] = useState<LoadState>({ status: 'idle' });
   const [override, setOverride] = useState(false);
@@ -116,11 +117,12 @@ export function DocumentViewerHost({ path, descriptor, strategy, boundaryRoot, i
         await trpcClient.filesystemRouter.writeFile.mutate({ path, content, projectRoot: boundaryRoot });
         onDirtyChange(false);
         window.dispatchEvent(new Event('lilka:code:refresh-git'));
+        onSaved?.(path);
       } finally {
         endWrite();
       }
     },
-    [beginWrite, boundaryRoot, onDirtyChange, path],
+    [beginWrite, boundaryRoot, onDirtyChange, onSaved, path],
   );
 
   const saveBinary = useCallback(
@@ -131,11 +133,12 @@ export function DocumentViewerHost({ path, descriptor, strategy, boundaryRoot, i
         await trpcClient.filesystemRouter.writeFileBinary.mutate({ path, base64, projectRoot: boundaryRoot });
         onDirtyChange(false);
         window.dispatchEvent(new Event('lilka:code:refresh-git'));
+        onSaved?.(path);
       } finally {
         endWrite();
       }
     },
-    [beginWrite, boundaryRoot, onDirtyChange, path],
+    [beginWrite, boundaryRoot, onDirtyChange, onSaved, path],
   );
 
   const ai = useMemo<DocumentViewerContext['ai']>(

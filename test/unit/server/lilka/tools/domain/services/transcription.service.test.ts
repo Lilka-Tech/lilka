@@ -15,6 +15,17 @@ const service = new TranscriptionService(new FileValidationService(mockLogger));
 // throughout to keep the suite fast; it's already exercised against real
 // speech/video content recorded specifically for this test file.
 describe('TranscriptionService — transcribeAudio (real ffmpeg + whisper)', () => {
+  it('uses the Console Whisper model and language when the call omits overrides', async () => {
+    const configured = new TranscriptionService(new FileValidationService(mockLogger), {
+      execute: async () => ({ transcriptionWhisperModel: 'tiny', transcriptionLanguage: 'pt' }),
+    } as any);
+    const result = await configured.transcribeAudio({ path: AUDIO_PATH });
+
+    expect(result.model).toBe('tiny');
+    expect(result.language).toBe('pt');
+    expect(result.transcript.trim().length).toBeGreaterThan(0);
+  }, 60_000);
+
   it('transcribes a real audio file and returns a non-empty transcript with segments', async () => {
     const result = await service.transcribeAudio({ path: AUDIO_PATH, model: 'tiny' });
 

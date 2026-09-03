@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-export const CLOUD_MANIFEST_VERSION = 1 as const;
+export const CLOUD_MANIFEST_VERSION = 2 as const;
 
 export type CloudTargetKind = 'agent' | 'agency';
 

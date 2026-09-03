@@ -1,19 +1,44 @@
-import { BadRequestException, Body, Controller, Delete, Get, Headers, Param, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Headers, Inject, Param, Post, Query } from '@nestjs/common';
 import { RestTenantContextService } from '../../cloud/inbound/rest-tenant-context.service';
-import type { MarketplacePluginMetadata } from '../domain/entities/marketplace.entities';
+import type { MarketplaceArtifactMetadata, MarketplaceArtifactType } from '../domain/entities/marketplace.entities';
 import type { ApiKeyScope } from '../domain/services/api-key.service';
 import { API_KEY_SCOPES, ApiKeyService } from '../domain/services/api-key.service';
 import { MarketplaceService } from '../domain/services/marketplace.service';
 import { MarketplacePackageDeliveryService } from '../domain/services/marketplace-package-delivery.service';
+import { MarketplacePaymentProviderService } from '../domain/services/marketplace-payment-provider.service';
 
 @Controller('v1/marketplace')
 export class MarketplaceController {
   constructor(
-    private readonly marketplace: MarketplaceService,
-    private readonly packages: MarketplacePackageDeliveryService,
-    private readonly keys: ApiKeyService,
-    private readonly context: RestTenantContextService,
+    @Inject(MarketplaceService) private readonly marketplace: MarketplaceService,
+    @Inject(MarketplacePackageDeliveryService) private readonly packages: MarketplacePackageDeliveryService,
+    @Inject(ApiKeyService) private readonly keys: ApiKeyService,
+    @Inject(RestTenantContextService) private readonly context: RestTenantContextService,
+    @Inject(MarketplacePaymentProviderService) private readonly payments: MarketplacePaymentProviderService,
   ) {}
+  @Get('listings') browseListings(
+    @Query('artifactType') artifactType?: MarketplaceArtifactType,
+    @Query('query') query?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.marketplace.browseListings({
+      artifactType,
+      query,
+      limit: limit ? Number(limit) : undefined,
+    });
+  }
+  @Get('listings/:id') getListing(@Param('id') id: string) {
+    return this.marketplace.getListing(id);
+  }
+  @Get('artifacts/:artifactType/:artifactRef/versions') listArtifactVersions(
+    @Param('artifactType') artifactType: MarketplaceArtifactType,
+    @Param('artifactRef') artifactRef: string,
+  ) {
+    return this.marketplace.listArtifactVersions(artifactType, artifactRef);
+  }
+  @Get('revocations') revocations() {
+    return this.marketplace.revocations();
+  }
   @Post('submissions') async submission(
     @Headers('authorization') auth: string | undefined,
     @Headers('x-lilka-tenant-id') tenantId: string | undefined,
@@ -27,11 +52,16 @@ export class MarketplaceController {
       licenseCode: string;
       permissions?: Record<string, unknown>;
       support?: Record<string, unknown>;
-      pluginMetadata?: MarketplacePluginMetadata;
+      artifactType?: MarketplaceArtifactType;
+      pluginMetadata?: MarketplaceArtifactMetadata;
     },
   ) {
     const tenant = await this.tenant(auth, tenantId, 'resources:write');
-    return this.packages.createSubmission({ ...body, sellerTenantId: tenant.tenantId, idempotencyKey: idempotencyKey ?? '' });
+    return this.packages.createSubmission({
+      ...body,
+      sellerTenantId: tenant.tenantId,
+      idempotencyKey: idempotencyKey ?? '',
+    });
   }
   @Post('submissions/:id/confirm') async confirmSubmission(
     @Headers('authorization') auth: string | undefined,
@@ -92,7 +122,10 @@ export class MarketplaceController {
     @Body() body: { country: string; termsVersion?: string; acceptTerms?: boolean },
   ) {
     const tenant = await this.tenant(auth, tenantId, 'tenant:manage');
-    return this.marketplace.upsertSeller({ tenantId: tenant.tenantId, ...body });
+    return this.marketplace.upsertSeller({
+      tenantId: tenant.tenantId,
+      ...body,
+    });
   }
   @Post('listings') async createListing(
     @Headers('authorization') auth: string | undefined,
@@ -106,10 +139,15 @@ export class MarketplaceController {
       licenseCode: string;
       permissions?: Record<string, unknown>;
       support?: Record<string, unknown>;
+      artifactType?: MarketplaceArtifactType;
+      pluginMetadata?: MarketplaceArtifactMetadata;
     },
   ) {
     const tenant = await this.tenant(auth, tenantId, 'resources:write');
-    return this.marketplace.createListing({ ...body, sellerTenantId: tenant.tenantId });
+    return this.marketplace.createListing({
+      ...body,
+      sellerTenantId: tenant.tenantId,
+    });
   }
   @Post('listings/:id/publish') async publish(
     @Headers('authorization') auth: string | undefined,
@@ -126,7 +164,24 @@ export class MarketplaceController {
     @Body() body: { listingVersionId: string },
   ) {
     const tenant = await this.tenant(auth, tenantId, 'resources:write');
-    return this.marketplace.createOrder({ buyerTenantId: tenant.tenantId, listingVersionId: body.listingVersionId, idempotencyKey: idempotencyKey ?? '' });
+    return this.marketplace.createOrder({
+      buyerTenantId: tenant.tenantId,
+      listingVersionId: body.listingVersionId,
+      idempotencyKey: idempotencyKey ?? '',
+    });
+  }
+  @Post('orders/:id/checkout') async checkout(
+    @Headers('authorization') auth: string | undefined,
+    @Headers('x-lilka-tenant-id') tenantId: string | undefined,
+    @Param('id') id: string,
+    @Body() body: { successUrl: string; cancelUrl: string },
+  ) {
+    const tenant = await this.tenant(auth, tenantId, 'resources:write');
+    return this.payments.checkout({
+      orderId: id,
+      buyerTenantId: tenant.tenantId,
+      ...body,
+    });
   }
   @Get('purchases') async purchases(@Headers('authorization') auth?: string, @Headers('x-lilka-tenant-id') tenantId?: string) {
     const tenant = await this.tenant(auth, tenantId, 'resources:read');
@@ -157,7 +212,11 @@ export class MarketplaceController {
     @Body() body: { reasonCode: string; details?: string },
   ) {
     const tenant = await this.tenant(auth, tenantId, 'resources:read');
-    return this.marketplace.reportListing({ listingVersionId: id, reporterTenantId: tenant.tenantId, ...body });
+    return this.marketplace.reportListing({
+      listingVersionId: id,
+      reporterTenantId: tenant.tenantId,
+      ...body,
+    });
   }
   @Post('moderation/:id/appeal') async appeal(
     @Headers('authorization') auth: string | undefined,

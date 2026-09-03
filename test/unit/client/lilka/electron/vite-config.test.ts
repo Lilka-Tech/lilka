@@ -56,7 +56,7 @@ describe('Vite + Electron configuration smoke tests', () => {
   });
 
   describe('Proxy configuration', () => {
-    it('has a proxy entry for /trpc targeting localhost:3000', async () => {
+    it('has a proxy entry for /trpc targeting loopback port 3000', async () => {
       delete process.env.ELECTRON;
 
       const config = await loadViteConfig();
@@ -66,7 +66,7 @@ describe('Vite + Electron configuration smoke tests', () => {
       expect(proxy).toHaveProperty('/trpc');
 
       const trpcProxy = (proxy as Record<string, unknown>)['/trpc'] as Record<string, unknown>;
-      expect(trpcProxy.target).toBe('http://localhost:3000');
+      expect(trpcProxy.target).toBe('http://127.0.0.1:3000');
     });
 
     it('preserves the /trpc proxy when ELECTRON is set', async () => {
@@ -80,7 +80,7 @@ describe('Vite + Electron configuration smoke tests', () => {
         expect(proxy).toHaveProperty('/trpc');
 
         const trpcProxy = (proxy as Record<string, unknown>)['/trpc'] as Record<string, unknown>;
-        expect(trpcProxy.target).toBe('http://localhost:3000');
+        expect(trpcProxy.target).toBe('http://127.0.0.1:3000');
       } finally {
         delete process.env.ELECTRON;
       }
@@ -97,7 +97,7 @@ describe('Vite + Electron configuration smoke tests', () => {
       expect(config.optimizeDeps?.include ?? []).not.toContain('monaco-editor');
     });
 
-    it('emits Monaco modules into a dedicated build chunk', async () => {
+    it('does not force Monaco into a manual chunk that can leak shared code into startup', async () => {
       delete process.env.ELECTRON;
 
       const config = await loadViteConfig();
@@ -108,7 +108,7 @@ describe('Vite + Electron configuration smoke tests', () => {
       expect(typeof manualChunks).toBe('function');
       if (typeof manualChunks !== 'function') return;
 
-      expect(manualChunks('/repo/node_modules/monaco-editor/esm/vs/editor/editor.api.js', { getModuleIds: function* () {} })).toBe('monaco-editor');
+      expect(manualChunks('/repo/node_modules/monaco-editor/esm/vs/editor/editor.api.js', { getModuleIds: function* () {} })).toBeUndefined();
       expect(manualChunks('/repo/src/client/lilka/features/chat/ChatPage.tsx', { getModuleIds: function* () {} })).toBeUndefined();
     });
   });

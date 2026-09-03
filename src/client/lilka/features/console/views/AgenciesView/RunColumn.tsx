@@ -40,7 +40,6 @@ export interface StepExecutionCardData {
 export interface RunColumnData {
   stepId: string;
   stepName: string;
-  order: number;
   agentName: string | null;
   agentId: string | null;
   agentDescription: string | null;
@@ -55,6 +54,12 @@ export interface RunColumnProps {
   onRetry?: (taskId: string) => void;
   onCancel?: (taskId: string) => void;
   isActionPending?: boolean;
+}
+
+function monitorExecutionBorder(status: StatusKind): string {
+  if (status === 'error') return 'color-mix(in srgb, var(--lk-err) 55%, var(--lk-border))';
+  if (status === 'running') return 'color-mix(in srgb, var(--lk-accent) 70%, var(--lk-border))';
+  return 'var(--lk-border)';
 }
 
 const STATUS_DOT: Record<StatusKind, DotStatus> = {
@@ -107,10 +112,15 @@ const bodyStyle: CSSProperties = {
 
 const monitorBodyStyle: CSSProperties = {
   ...bodyStyle,
-  padding: '10px 10px 12px',
-  gap: 6,
+  padding: '6px 10px 8px',
+  gap: 4,
   minHeight: 72,
 };
+
+export const MONITOR_TASK_ROW_HEIGHT = 40;
+export const MONITOR_TASK_GAP = 4;
+export const MONITOR_VISIBLE_TASK_COUNT = 3;
+export const MONITOR_TASK_LIST_HEIGHT = MONITOR_VISIBLE_TASK_COUNT * MONITOR_TASK_ROW_HEIGHT + (MONITOR_VISIBLE_TASK_COUNT - 1) * MONITOR_TASK_GAP;
 
 const previewStyle: CSSProperties = {
   border: '1px solid var(--lk-border)',
@@ -246,9 +256,6 @@ export function RunColumn({ data, variant = 'full', columnRef, onOpenExecution, 
                 {data.agentName ?? 'Sem agente'}
               </div>
             </div>
-            <span className="lk-mono" style={{ fontSize: 10.5, color: 'var(--lk-fg-4)' }}>
-              #{data.order}
-            </span>
           </div>
           <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
             <Icon name="List" size="sm" />
@@ -382,14 +389,16 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
       <div
         style={{
           width: '100%',
-          border: `1px solid ${data.status === 'error' ? 'color-mix(in srgb, var(--lk-err) 55%, var(--lk-border))' : 'var(--lk-border)'}`,
+          minHeight: MONITOR_TASK_ROW_HEIGHT,
+          flexShrink: 0,
+          border: `1px solid ${monitorExecutionBorder(data.status)}`,
           borderRadius: 8,
           background: 'var(--lk-bg)',
           display: 'flex',
           flexDirection: 'column',
-          gap: 8,
-          padding: '9px 10px',
-          boxShadow: data.status === 'running' ? '0 0 0 2px var(--lk-run-soft)' : 'none',
+          gap: 4,
+          padding: '6px 8px',
+          boxSizing: 'border-box',
         }}
       >
         <button

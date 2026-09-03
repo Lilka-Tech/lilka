@@ -24,18 +24,18 @@ interface SchemaGenerationOptions {
 
 const metadataStore = new WeakMap<Function, ValidationMetadata[]>();
 
-function metadataFor(constructor: Function): ValidationMetadata[] {
-  return metadataStore.get(constructor) ?? [];
+function metadataFor(entityClass: Function): ValidationMetadata[] {
+  return metadataStore.get(entityClass) ?? [];
 }
 
-function addMetadata(constructor: Function, metadata: ValidationMetadata): void {
-  const existing = metadataFor(constructor);
+function addMetadata(entityClass: Function, metadata: ValidationMetadata): void {
+  const existing = metadataFor(entityClass);
   if (existing.some(({ propertyKey }) => propertyKey === metadata.propertyKey)) {
     throw new Error(
-      `Duplicate Zod decorator detected for property "${metadata.propertyKey}" in entity ${constructor.name}. Multiple decorators on the same property are not supported.`,
+      `Duplicate Zod decorator detected for property "${metadata.propertyKey}" in entity ${entityClass.name}. Multiple decorators on the same property are not supported.`,
     );
   }
-  metadataStore.set(constructor, [...existing, metadata]);
+  metadataStore.set(entityClass, [...existing, metadata]);
 }
 
 export function ZodColumn(columnOptions: ColumnOptions, zodSchema: z.ZodType): PropertyDecorator {

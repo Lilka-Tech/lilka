@@ -39,7 +39,7 @@ export class MemoryManagementAiAdapter implements MemoryManagementAiContract {
       const model = await this.aiPort.getModelInstanceAsync(modelConfig);
       const result = await generateText({
         model,
-        system: input.config.systemPrompt,
+        ...(input.config.systemPrompt ? { system: input.config.systemPrompt } : {}),
         messages: [{ role: 'user', content: input.userPrompt }],
         temperature: input.config.temperature ?? 0.3,
         maxOutputTokens: input.maxOutputTokens,

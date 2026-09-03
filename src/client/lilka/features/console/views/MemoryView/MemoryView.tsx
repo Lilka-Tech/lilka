@@ -19,6 +19,7 @@ export function MemoryView() {
   const [category, setCategory] = useState<MemoryCategory>('user');
   const projectScope = useMemoryScopeSelection(MemoryScopeType.PROJECT);
   const auth = useAuth();
+  const hasConnectedAccount = auth.isAuthenticated && !auth.isMockAuth;
   const syncState = trpc.projectRouter.getProjectSyncState.useQuery(
     projectScope.effectiveScopeId ? { projectId: projectScope.effectiveScopeId } : { projectId: '' },
     { enabled: Boolean(projectScope.effectiveScopeId) },
@@ -37,18 +38,12 @@ export function MemoryView() {
           description="Perfil e lembranças privadas da sua conta Lilka, combinadas entre todos os seus projetos."
           icon="Lock"
         >
-          <InlineStatus compact tone={auth.isAuthenticated && !auth.isMockAuth ? 'success' : 'warning'}>
-            {auth.isAuthenticated && !auth.isMockAuth
+          <InlineStatus compact tone={hasConnectedAccount ? 'success' : 'info'}>
+            {hasConnectedAccount
               ? 'Conta conectada · cache privado particionado por conta'
-              : 'Entre com uma conta Lilka para ler, sincronizar e injetar memória privada.'}
+              : 'Perfil local · memória privada disponível neste dispositivo. Conecte uma conta Lilka para sincronizá-la.'}
           </InlineStatus>
-          <MemoryScopeDetail
-            scopeType={MemoryScopeType.USER}
-            scopeId={null}
-            ready={auth.isAuthenticated && !auth.isMockAuth}
-            showExplainer
-            showInjectionPreview
-          />
+          <MemoryScopeDetail scopeType={MemoryScopeType.USER} scopeId={null} ready showExplainer showInjectionPreview />
         </ContentShell>
       ) : (
         <ContentShell

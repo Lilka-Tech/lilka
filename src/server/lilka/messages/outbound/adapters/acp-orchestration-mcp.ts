@@ -5,8 +5,6 @@ type RpcMessage = { id?: number | string; method?: string; params?: Record<strin
 async function main(): Promise<void> {
   const endpoint = process.env.LILKA_ORCHESTRATION_URL;
   const token = process.env.LILKA_ORCHESTRATION_TOKEN;
-  const canExitSubagency = process.env.LILKA_ORCHESTRATION_CAN_EXIT_SUBAGENCY === 'true';
-  const terminalStep = process.env.LILKA_ORCHESTRATION_TERMINAL_STEP === 'true';
   if (!endpoint || !token) throw new Error('Lilka orchestration MCP requires its session endpoint and token');
 
   const tools = [
@@ -29,7 +27,6 @@ async function main(): Promise<void> {
       inputSchema: {
         type: 'object',
         properties: {
-          type: { type: 'string', enum: ['handoff', 'finding', 'decision', 'risk', 'question', 'validation', 'summary'] },
           body: { type: 'string' },
           evidence: {
             type: 'array',
@@ -41,7 +38,7 @@ async function main(): Promise<void> {
             },
           },
         },
-        required: ['type', 'body'],
+        required: ['body'],
       },
     },
     {
@@ -50,7 +47,6 @@ async function main(): Promise<void> {
       inputSchema: {
         type: 'object',
         properties: {
-          types: { type: 'array', items: { type: 'string', enum: ['handoff', 'finding', 'decision', 'risk', 'question', 'validation', 'summary'] } },
           stepId: { type: 'string' },
           attempt: { type: 'integer', minimum: 1 },
           cursor: { type: 'string' },
@@ -58,46 +54,6 @@ async function main(): Promise<void> {
         },
       },
     },
-    {
-      name: 'finish_task_with_status',
-      description: terminalStep
-        ? 'Finish the current task with a completed, failed, or cancelled outcome.'
-        : 'This step is nonterminal. Calling this tool returns TASK_STEP_NOT_TERMINAL; use send_task instead.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          status: { type: 'string', enum: ['completed', 'failed', 'cancelled'] },
-          summary: { type: 'string' },
-          validation: { type: 'string' },
-          revisionId: { type: 'string' },
-          failureCode: { type: 'string' },
-          failureMessage: { type: 'string' },
-          evidence: {
-            type: 'array',
-            maxItems: 20,
-            items: {
-              type: 'object',
-              properties: { kind: { type: 'string' }, ref: { type: 'string' }, label: { type: 'string' } },
-              required: ['kind', 'ref'],
-            },
-          },
-        },
-        required: ['status', 'summary'],
-      },
-    },
-    ...(canExitSubagency
-      ? [
-          {
-            name: 'complete_subagency',
-            description: 'Complete the current sub-agency and return its output to its parent agency.',
-            inputSchema: {
-              type: 'object',
-              properties: { output: { type: 'string' }, targetStepId: { type: 'string' } },
-              required: ['output'],
-            },
-          },
-        ]
-      : []),
   ];
 
   const write = (message: unknown) => process.stdout.write(`${JSON.stringify(message)}\n`);
@@ -125,15 +81,7 @@ async function main(): Promise<void> {
     if (message.method === 'tools/call') {
       const name = message.params?.name;
       const args = message.params?.arguments;
-      if (
-        (name !== 'send_task' &&
-          name !== 'complete_subagency' &&
-          name !== 'post_task_comment' &&
-          name !== 'list_task_comments' &&
-          name !== 'finish_task_with_status') ||
-        !args ||
-        typeof args !== 'object'
-      ) {
+      if ((name !== 'send_task' && name !== 'post_task_comment' && name !== 'list_task_comments') || !args || typeof args !== 'object') {
         rpcError(message.id, 'Unknown orchestration tool');
         continue;
       }

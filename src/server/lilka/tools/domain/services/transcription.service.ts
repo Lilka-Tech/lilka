@@ -4,12 +4,13 @@ import { homedir, tmpdir } from 'node:os';
 import { basename, extname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import { buildTranscriptionError, formatTranscriptionPrerequisiteHint, type TranscriptionDependency } from './transcription-prerequisites';
 
 const execFileAsync = promisify(execFile);
 
-const WHISPER_MODELS = ['tiny', 'base', 'small', 'medium', 'large', 'large-v2', 'large-v3'] as const;
+export const WHISPER_MODELS = ['tiny', 'base', 'small', 'medium', 'large', 'large-v2', 'large-v3'] as const;
 const OUTPUT_FORMATS = ['txt', 'srt', 'vtt', 'tsv', 'json'] as const;
 
 export type WhisperModel = (typeof WHISPER_MODELS)[number];
@@ -73,7 +74,10 @@ type ProbeStream = {
 export class TranscriptionService {
   private whisperPathPromise: Promise<string> | null = null;
 
-  constructor(private readonly fileValidator: FileValidationService) {}
+  constructor(
+    private readonly fileValidator: FileValidationService,
+    private readonly userSettings?: GetOrCreateDefaultUserSettingsUseCase,
+  ) {}
 
   async transcribeAudio(options: {
     path: string;
@@ -84,7 +88,8 @@ export class TranscriptionService {
     const sourcePath = await this.fileValidator.validatePath(options.path);
     await this.assertMediaFile(sourcePath);
 
-    const model = options.model ?? 'base';
+    const defaults = await this.resolveDefaults(options.model, options.language);
+    const model = defaults.model;
     this.assertWhisperModel(model);
 
     const workDir = await mkdtemp(join(tmpdir(), 'lilka-transcribe-audio-'));
@@ -94,7 +99,7 @@ export class TranscriptionService {
         audioPath: preparedAudioPath,
         workDir,
         model,
-        language: options.language,
+        language: defaults.language,
         outputFormat: options.outputFormat ?? 'json',
       });
 
@@ -122,7 +127,8 @@ export class TranscriptionService {
     const sourcePath = await this.fileValidator.validatePath(options.path);
     await this.assertMediaFile(sourcePath);
 
-    const model = options.model ?? 'base';
+    const defaults = await this.resolveDefaults(options.model, options.language);
+    const model = defaults.model;
     this.assertWhisperModel(model);
     const mode = options.mode ?? 'audio_and_frames';
     const maxFrames = Math.min(Math.max(options.maxFrames ?? 8, 1), 24);
@@ -144,7 +150,7 @@ export class TranscriptionService {
           audioPath: preparedAudioPath,
           workDir,
           model,
-          language: options.language,
+          language: defaults.language,
           outputFormat: 'json',
         });
         transcript = whisperOutput.transcript;
@@ -189,6 +195,28 @@ export class TranscriptionService {
     if (!WHISPER_MODELS.includes(model as WhisperModel)) {
       throw new BadRequestException(`Unsupported Whisper model "${model}". Supported models: ${WHISPER_MODELS.join(', ')}`);
     }
+  }
+
+  async prerequisites(): Promise<{ ffmpeg: boolean; whisper: boolean }> {
+    const [ffmpeg, whisper] = await Promise.all([
+      this.runCommand('ffmpeg', 'ffmpeg', ['-version'], { timeout: 10_000 }).then(
+        () => true,
+        () => false,
+      ),
+      this.resolveWhisperPath().then(
+        () => true,
+        () => false,
+      ),
+    ]);
+    return { ffmpeg, whisper };
+  }
+
+  private async resolveDefaults(model?: WhisperModel, language?: string): Promise<{ model: WhisperModel; language?: string }> {
+    const settings = !model || !language?.trim() ? await this.userSettings?.execute().catch(() => null) : null;
+    const configured = model ?? settings?.transcriptionWhisperModel ?? 'base';
+    this.assertWhisperModel(configured);
+    const resolvedLanguage = language?.trim() || settings?.transcriptionLanguage?.trim() || undefined;
+    return { model: configured, ...(resolvedLanguage ? { language: resolvedLanguage } : {}) };
   }
 
   private async resolveWhisperPath(): Promise<string> {

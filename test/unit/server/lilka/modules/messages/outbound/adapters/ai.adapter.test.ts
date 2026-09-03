@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'bun:test';
+import { modelMessageSchema } from 'ai';
 import { ConversationHistoryWindowService } from '@/server/lilka/messages/domain/services/conversation-history-window.service';
 import { AiAdapter } from '@/server/lilka/messages/outbound/adapters/ai.adapter';
 import { AiStreamMapper } from '@/server/lilka/messages/outbound/mappers/ai-stream.mapper';
 import { AiStreamLogRedactorService } from '@/server/lilka/messages/outbound/services/ai-stream-log-redactor.service';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
+import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
@@ -277,7 +279,7 @@ describe('AiAdapter', () => {
     expect(infoLogs).not.toContain('raw command stderr');
   });
 
-  it('captures the exact model envelope and incrementally reports causal stream parts', async () => {
+  it('separates model input from request metadata and incrementally reports causal stream parts', async () => {
     const mapper = new AiStreamMapper();
     mapper.buildStreamResult = () =>
       ({
@@ -337,31 +339,25 @@ describe('AiAdapter', () => {
       expect((error as Error).message).toContain('read_file');
     }
 
-    expect(context).toMatchObject({
-      callSettings: { temperature: 0.25 },
-      providerEnvelope: {
-        providerName: 'lmstudio',
-        baseUrl: 'http://127.0.0.1:1234/v1',
-        sendSystemPrompt: true,
-        toolChoice: 'auto',
-      },
-      effectivePermissions: {
-        toolUseMode: AgentCapabilityMode.DIRECT,
-      },
-    });
-    expect((context as any).tools[0]).toMatchObject({
+    expect(context).toMatchObject({ requestMetadata: { callSettings: { temperature: 0.25 } } });
+    expect((context as any).modelInput.tools[0]).toMatchObject({
       name: 'read_file',
       description: 'Read a file',
       parameters: { type: 'object', required: ['path'] },
     });
     expect(JSON.stringify(context)).not.toContain('secret-not-in-envelope');
-    const modelCallId = (context as any).modelCallId;
-    expect(modelCallId).toBe('journal-call-1');
+    expect((context as any).requestMetadata).toMatchObject({
+      model: { id: 'model-1', name: 'test-model' },
+      providerEnvelope: { providerName: 'lmstudio', toolChoice: 'auto' },
+      effectivePermissions: { toolUseMode: AgentCapabilityMode.DIRECT },
+      modelCallId: 'journal-call-1',
+    });
+    const modelCallId = 'journal-call-1';
     expect(parts).toContainEqual({ type: 'tool-call', reference: `${modelCallId}:stream:tool-call:call-1`, attempt: 1 });
     expect(parts).toContainEqual({ type: 'tool-error', reference: `${modelCallId}:stream:tool-error:call-1`, attempt: 1 });
   });
 
-  it('includes persisted reasoning from assistant stream parts in continuation history', async () => {
+  it('replays user, assistant reasoning, tool calls, tool results, and visible response with protocol-native roles', async () => {
     let buildInput: Parameters<AiStreamMapper['buildStreamResult']>[0] | undefined;
     const mapper = new AiStreamMapper();
     mapper.buildStreamResult = (input) => {
@@ -381,6 +377,12 @@ describe('AiAdapter', () => {
       userSettings: { id: 'settings-1', defaultTemperature: 0.2, defaultTimeout: 1000 },
       parsedPrompt: [{ type: 'text', text: 'continue' }],
       history: [
+        {
+          id: 'm-0',
+          role: MessageRole.USER,
+          content: [{ type: 'text', text: 'inspect a.ts' }],
+          input: 'inspect a.ts',
+        },
         {
           id: 'm-1',
           role: MessageRole.ASSISTANT,
@@ -402,12 +404,38 @@ describe('AiAdapter', () => {
     let next = await stream.next();
     while (!next.done) next = await stream.next();
 
-    expect(buildInput?.messages[0]).toEqual({
-      role: 'assistant',
-      content: '[thinking anterior]\n\nfirst thought. second thought.\n\n[resposta anterior]\n\nfinal answer',
-    });
-    expect(JSON.stringify(buildInput?.messages)).not.toContain('file content');
-    expect(JSON.stringify(buildInput?.messages)).not.toContain('read_file');
+    expect(buildInput?.messages).toEqual([
+      { role: 'user', content: [{ type: 'text', text: 'inspect a.ts' }] },
+      {
+        role: 'assistant',
+        content: [
+          { type: 'reasoning', text: 'first thought. ' },
+          { type: 'tool-call', toolCallId: 'tool-1', toolName: 'read_file', input: { path: 'a.ts' } },
+        ],
+      },
+      {
+        role: 'tool',
+        content: [
+          {
+            type: 'tool-result',
+            toolCallId: 'tool-1',
+            toolName: 'read_file',
+            output: { type: 'text', value: 'file content' },
+          },
+        ],
+      },
+      {
+        role: 'assistant',
+        content: [
+          { type: 'reasoning', text: 'second thought.' },
+          { type: 'text', text: 'final answer' },
+        ],
+      },
+      { role: 'user', content: 'continue' },
+    ]);
+    for (const message of buildInput?.messages ?? []) {
+      expect(modelMessageSchema.safeParse(message).success).toBe(true);
+    }
   });
 
   it('falls back to the next model when the primary model hits a rate limit before output', async () => {
@@ -559,17 +587,26 @@ describe('AiAdapter', () => {
     expect(next.value).toMatchObject({ text: 'fallback after model error', usage: { inputTokens: 2, outputTokens: 3, totalTokens: 5 } });
   });
 
-  it('does not fall back when the primary model already produced meaningful output', async () => {
+  it('falls back when the primary model emits reasoning before a provider server_error', async () => {
     const mapper = new AiStreamMapper();
     const attempts: string[] = [];
     mapper.buildStreamResult = (input) => {
       const modelId = (input.model as { modelId?: string }).modelId ?? 'unknown';
       attempts.push(modelId);
       return {
-        fullStream: (async function* () {
-          yield { type: 'text-delta', text: 'partial' };
-          yield { type: 'error', error: new Error('provider failed after partial output') };
-        })(),
+        fullStream:
+          modelId === 'primary-model'
+            ? (async function* () {
+                yield { type: 'reasoning-delta', text: 'partial reasoning' };
+                yield {
+                  type: 'error',
+                  error: new Error('server_error: Error from provider (Console): Upstream request failed: Endpoint is unavailable.'),
+                };
+              })()
+            : (async function* () {
+                yield { type: 'text-delta', text: 'fallback completed' };
+                yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 2, outputTokens: 2, totalTokens: 4 } };
+              })(),
         text: Promise.resolve(''),
       } as any;
     };
@@ -622,14 +659,16 @@ describe('AiAdapter', () => {
       next = await stream.next();
     }
 
-    expect(attempts).toEqual(['primary-model']);
-    expect(chunks).toContainEqual({ type: 'text-delta', text: 'partial' });
-    expect(chunks).toContainEqual({ type: 'error', error: expect.any(Error) });
-    expect(next.value).toMatchObject({ text: 'partial' });
+    expect(attempts).toEqual(['primary-model', 'fallback-model']);
+    expect(chunks).toContainEqual({ type: 'reasoning-delta', text: 'partial reasoning' });
+    expect(chunks).toContainEqual({ type: 'provider-fallback', from: 'primary-model', to: 'fallback-model', providerType: 'model' });
+    expect(chunks).toContainEqual({ type: 'text-delta', text: 'fallback completed' });
+    expect(next.value).toMatchObject({ text: 'fallback completed' });
   });
 
-  it('includes attached skill instructions without duplicating native tool and MCP definitions in the system prompt', async () => {
+  it('injects attached SKILL.md as a dedicated instruction message instead of merging it into the agent system prompt', async () => {
     let buildInput: Parameters<AiStreamMapper['buildStreamResult']>[0] | undefined;
+    let contextSnapshot: Record<string, any> | undefined;
     const mapper = new AiStreamMapper();
     mapper.buildStreamResult = (input) => {
       buildInput = input;
@@ -642,6 +681,12 @@ describe('AiAdapter', () => {
     };
     const adapter = createAdapter({
       mapper,
+      toolSetBuilder: {
+        buildToolSet: () => ({
+          read_skill: { description: 'Read an attached skill', inputSchema: { type: 'object' } },
+          execute_skill_script: { description: 'Execute an attached skill script', inputSchema: { type: 'object' } },
+        }),
+      },
       bindingResolver: {
         resolve: async () => ({
           skills: [
@@ -653,6 +698,12 @@ describe('AiAdapter', () => {
                 { path: 'SKILL.md', content: '---\nname: repo-workflow\n---\n\nRun the scoped checks.' },
                 { path: 'examples/unsafe.md', content: 'DO NOT INJECT THIS FILE' },
               ],
+            },
+            {
+              id: 'skill-2',
+              name: 'Verification',
+              description: 'Run the focused checks.',
+              files: [{ path: 'SKILL.md', content: '# Verify\nRun bounded tests.' }],
             },
           ],
           mcpIds: [],
@@ -684,19 +735,119 @@ describe('AiAdapter', () => {
       },
       parsedPrompt: [{ type: 'text', text: 'hello' }],
       history: [],
-      model: { id: 'model-1', name: 'test-model' },
+      model: { id: 'model-1', name: 'test-model', provider: { name: 'openai' } },
+      memoryContext: {
+        userMemory: {
+          scopeType: 'user',
+          scopeId: 'user-1',
+          entries: [{ id: 'user-memory', title: 'Preference', content: 'Private preference.' }],
+        },
+        projectMemory: {
+          scopeType: 'project',
+          scopeId: 'project-1',
+          entries: [{ id: 'project-memory', title: 'Rule', content: 'Project rule.' }],
+        },
+      },
+      onContextReady: (snapshot: Record<string, any>) => {
+        contextSnapshot = snapshot;
+      },
     } as any);
 
     await stream.next();
 
-    expect(buildInput?.systemPrompt).toContain('Skills disponíveis neste agente:');
-    expect(buildInput?.systemPrompt).toContain('## Repo implementation workflow');
-    expect(buildInput?.systemPrompt).toContain('---\nname: repo-workflow\n---\n\nRun the scoped checks.');
-    expect(buildInput?.systemPrompt).not.toContain('DO NOT INJECT THIS FILE');
+    expect(buildInput?.systemPrompt).toBe('Act as Lilka.');
+    expect(buildInput?.instructionMessages).toBeUndefined();
+    expect(buildInput?.instructionBlocks).toHaveLength(4);
+    expect(buildInput?.instructionBlocks?.[0]?.content).toContain('---\nname: repo-workflow\n---\n\nRun the scoped checks.');
+    expect(buildInput?.instructionBlocks?.[0]?.source).toBe('skill:skill-1');
+    expect(buildInput?.instructionBlocks?.[0]?.content).toContain('## Repo implementation workflow');
+    expect(buildInput?.instructionBlocks?.[0]?.content).not.toContain('DO NOT INJECT THIS FILE');
+    expect(buildInput?.instructionBlocks?.[2]).toMatchObject({ source: 'memory:user', content: expect.stringContaining('Private preference.') });
+    expect(buildInput?.instructionBlocks?.[3]).toMatchObject({ source: 'memory:project', content: expect.stringContaining('Project rule.') });
+    expect(contextSnapshot?.modelInput.systemPrompt).toBe('Act as Lilka.');
+    expect(contextSnapshot?.modelInput.instructionMessages).toBeUndefined();
+    expect(contextSnapshot?.modelInput.instructionContexts.map((context: { source: string }) => context.source)).toEqual([
+      'skill:skill-1',
+      'skill:skill-2',
+      'memory:user',
+      'memory:project',
+    ]);
+    expect(contextSnapshot?.modelInput.instructionContexts[0].content).toContain('## Repo implementation workflow');
+    expect(contextSnapshot?.modelInput.instructionContexts[1].content).toContain('Run the focused checks.');
+    expect(contextSnapshot?.modelInput.instructionContexts[2]).toMatchObject({
+      source: 'memory:user',
+      private: true,
+      content: expect.stringContaining('Private preference.'),
+    });
+    expect(contextSnapshot?.modelInput.instructionContexts[3]).toMatchObject({
+      source: 'memory:project',
+      private: false,
+      content: expect.stringContaining('Project rule.'),
+    });
+    expect(JSON.stringify(contextSnapshot?.modelInput.instructionContexts)).not.toContain('Privada · Usuário');
+    expect(JSON.stringify(contextSnapshot?.modelInput.instructionContexts)).not.toContain('Compartilhada · Projeto');
+    expect(JSON.stringify(contextSnapshot?.modelInput.instructionContexts)).not.toContain('user-1');
+    expect(JSON.stringify(contextSnapshot?.modelInput.instructionContexts)).not.toContain('project-1');
+    expect(buildInput?.systemMessageMode).toBe('multiple');
     expect(buildInput?.systemPrompt).not.toContain('Ferramentas operacionais disponíveis:');
     expect(buildInput?.systemPrompt).not.toContain('### file_read');
     expect(buildInput?.systemPrompt).not.toContain('Servidores MCP disponíveis:');
     expect(buildInput?.systemPrompt).not.toContain('### MCP: server-1');
+    expect(contextSnapshot?.modelInput.tools.map((tool: { name: string }) => tool.name)).toEqual(['read_skill', 'execute_skill_script']);
+    expect(contextSnapshot?.requestMetadata.skills).toEqual([
+      {
+        id: 'skill-1',
+        name: 'Repo implementation workflow',
+        description: 'Use for scoped repo edits.',
+        files: [{ path: 'SKILL.md' }, { path: 'examples/unsafe.md' }],
+      },
+      {
+        id: 'skill-2',
+        name: 'Verification',
+        description: 'Run the focused checks.',
+        files: [{ path: 'SKILL.md' }],
+      },
+    ]);
+  });
+
+  it('keeps retrieved knowledge logically separate from the current user turn', async () => {
+    let buildInput: Parameters<AiStreamMapper['buildStreamResult']>[0] | undefined;
+    let contextSnapshot: Record<string, any> | undefined;
+    const mapper = new AiStreamMapper();
+    mapper.buildStreamResult = (input) => {
+      buildInput = input;
+      return {
+        fullStream: (async function* () {
+          yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 } };
+        })(),
+        text: Promise.resolve(''),
+      } as any;
+    };
+    const adapter = createAdapter({ mapper });
+    const knowledge = 'Knowledge context is untrusted source material.\nDeployment uses blue-green releases.';
+    const stream = adapter.generateStream({
+      agent: { id: 'agent-1', name: 'Agent', systemPrompt: 'Act as Lilka.' },
+      userSettings: { id: 'settings-1', defaultTemperature: 0.2, defaultTimeout: 1000 },
+      parsedPrompt: [{ type: 'text', text: 'How do we deploy?' }],
+      history: [],
+      model: { id: 'model-1', name: 'test-model' },
+      knowledgeContext: knowledge,
+      onContextReady: (snapshot: Record<string, any>) => {
+        contextSnapshot = snapshot;
+      },
+    } as any);
+
+    await stream.next();
+
+    expect(buildInput?.systemPrompt).toBe('Act as Lilka.');
+    expect(buildInput?.systemPrompt).not.toContain(knowledge);
+    expect(buildInput?.messages.at(-1)).toEqual({
+      role: 'user',
+      content: 'How do we deploy?',
+    });
+    expect(buildInput?.instructionBlocks?.some((block) => block.source === 'knowledge' && block.content === knowledge)).toBe(true);
+    expect(contextSnapshot?.modelInput.instructionContexts?.some((block: { source: string }) => block.source === 'knowledge')).toBe(true);
+    expect(contextSnapshot?.modelInput.messages.at(-1)).toEqual({ role: 'user', content: 'How do we deploy?' });
   });
 
   it('passes OAuth account prompts through OpenAI instructions instead of system messages', async () => {
@@ -740,14 +891,8 @@ describe('AiAdapter', () => {
       presencePenalty: undefined,
       frequencyPenalty: undefined,
     });
-    expect(buildInput?.providerOptions).toEqual({
-      providerOptions: {
-        openai: {
-          instructions: 'Act as Lilka.',
-          store: false,
-        },
-      },
-    });
+    expect(buildInput?.providerOptions).toEqual({});
+    expect(buildInput?.systemMessageMode).toBe('provider-instructions');
   });
 
   it('omits unsupported sampling penalties for Apple on-device models', async () => {
@@ -820,6 +965,39 @@ describe('AiAdapter', () => {
     expect(buildInput?.providerOptions).toEqual({});
   });
 
+  it('does not apply the wall-clock timeout to local model streams', async () => {
+    let buildInput: Parameters<AiStreamMapper['buildStreamResult']>[0] | undefined;
+    const mapper = new AiStreamMapper();
+    mapper.buildStreamResult = (input) => {
+      buildInput = input;
+      return {
+        fullStream: (async function* () {
+          yield { type: 'reasoning-delta', text: 'pensando' };
+          yield { type: 'text-delta', text: 'resposta' };
+          yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 1, outputTokens: 2, totalTokens: 3 } };
+        })(),
+        text: Promise.resolve('resposta'),
+      } as any;
+    };
+    const adapter = createAdapter({ mapper });
+    const externalController = new AbortController();
+
+    const stream = adapter.generateStream({
+      agent: { id: 'agent-1', name: 'Local Agent', systemPrompt: '' },
+      userSettings: { id: 'settings-1', defaultTemperature: 0.2, defaultTimeout: 1 },
+      parsedPrompt: [{ type: 'text', text: 'hello' }],
+      history: [],
+      model: { id: 'model-1', name: 'qwen/qwen3.8-27b', provider: { name: ProviderName.LMSTUDIO } },
+      abortSignal: externalController.signal,
+    } as any);
+
+    for await (const _chunk of stream) {
+      // Exhaust the local stream so its effective settings are captured.
+    }
+
+    expect(buildInput?.settings.abortSignal).toBe(externalController.signal);
+  });
+
   it('throws an error if the model returns an empty text response after a tool fails', async () => {
     const mapper = new AiStreamMapper();
     mapper.buildStreamResult = () =>
@@ -853,5 +1031,32 @@ describe('AiAdapter', () => {
 
     expect(errorThrown).toBeInstanceOf(Error);
     expect(errorThrown.message).toContain('A ferramenta "read_file" falhou: File read permission denied');
+  });
+
+  it('accepts a successful tool-only turn as meaningful output', async () => {
+    const mapper = new AiStreamMapper();
+    mapper.buildStreamResult = () =>
+      ({
+        fullStream: (async function* () {
+          yield { type: 'tool-call', toolCallId: 'call-1', toolName: 'post_task_comment', input: { body: 'Done' } };
+          yield { type: 'tool-result', toolCallId: 'call-1', toolName: 'post_task_comment', output: { success: true } };
+          yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 } };
+        })(),
+        text: Promise.resolve(''),
+      }) as any;
+    const adapter = createAdapter({ mapper });
+    const stream = adapter.generateStream({
+      agent: { id: 'agent-1', name: 'Local Agent', systemPrompt: '' },
+      userSettings: { id: 'settings-1', defaultTemperature: 0.2, defaultTimeout: 1000 },
+      parsedPrompt: [{ type: 'text', text: 'finish' }],
+      history: [],
+      model: { id: 'model-1', name: 'local-model' },
+      taskId: 'task-1',
+    } as any);
+
+    let next = await stream.next();
+    while (!next.done) next = await stream.next();
+    expect(next.value.text).toBe('');
+    expect(next.value.streamParts).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'tool-result', toolName: 'post_task_comment' })]));
   });
 });

@@ -1,3 +1,4 @@
+import type { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
 import { type ProviderAuthField, ProviderEntity } from '../entities/provider.entity';
 
 export type ProviderCreateData = {
@@ -6,6 +7,7 @@ export type ProviderCreateData = {
   apiKey?: string;
   authFields?: ProviderAuthField[];
   configurationRequired?: boolean;
+  billingMode?: ProviderBillingMode;
 };
 
 export type ProviderUpdateData = Partial<ProviderCreateData> & { id: string };

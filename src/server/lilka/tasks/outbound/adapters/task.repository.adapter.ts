@@ -54,6 +54,33 @@ export class TaskRepositoryAdapter implements TaskRepository {
     return result;
   }
 
+  async findByAgencyWorkspace(agencyId: string, projectId: string | null | undefined, limit?: number) {
+    this.logger.debug(`input=${agencyId} projectId=${projectId ?? 'none'} limit=${limit ?? 'none'}`);
+    const direct = await this.findByAgencyId(agencyId, limit);
+    if (!projectId) return direct;
+
+    const delegated = await this.repo
+      .createQueryBuilder('task')
+      .leftJoinAndSelect('task.agency', 'agency')
+      .where('task.projectId = :projectId', { projectId })
+      .andWhere('task.agencyId != :agencyId', { agencyId })
+      .andWhere('task.stepExecutions LIKE :pattern', { pattern: `%\"agencyId\":\"${agencyId}\"%` })
+      .orderBy('task.createdAt', 'DESC')
+      .take(limit ?? 50)
+      .getMany();
+
+    const seen = new Set(direct.map((task) => task.id));
+    const merged = [...direct];
+    for (const task of delegated) {
+      if (seen.has(task.id)) continue;
+      seen.add(task.id);
+      merged.push(task);
+    }
+    merged.sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime());
+    this.logger.debug(`completed merged=${merged.length}`);
+    return limit ? merged.slice(0, limit) : merged;
+  }
+
   async findByDependsOnTaskId(dependsOnTaskId: string, statuses?: TaskEntity['status'][]) {
     this.logger.debug(`input=${JSON.stringify({ dependsOnTaskId, statuses })}`);
     const where: FindOptionsWhere<TaskEntity>[] = statuses ? statuses.map((status) => ({ dependsOnTaskId, status })) : [{ dependsOnTaskId }];
@@ -92,7 +119,7 @@ export class TaskRepositoryAdapter implements TaskRepository {
       userProfileId: data.userProfileId,
       agentId: data.agentId,
       status: TaskStatus.PENDING,
-      collaborationProtocolVersion: 2,
+      collaborationProtocolVersion: 3,
       completedStepIds: [],
       stepExecutions: [],
       useWorktree: data.useWorktree ?? false,
@@ -128,7 +155,7 @@ export class TaskRepositoryAdapter implements TaskRepository {
         userProfileId: input.userProfileId,
         agentId: input.agentId,
         status: TaskStatus.PENDING,
-        collaborationProtocolVersion: 2,
+        collaborationProtocolVersion: 3,
         completedStepIds: [],
         stepExecutions: [],
         useWorktree: input.useWorktree ?? false,
@@ -278,7 +305,13 @@ export class TaskRepositoryAdapter implements TaskRepository {
 
   async updateExecutionMetrics(
     id: string,
-    metrics: { tokensIn?: number | null; tokensOut?: number | null; costUsd?: number | null; durationMs?: number | null },
+    metrics: {
+      tokensIn?: number | null;
+      tokensOut?: number | null;
+      costUsd?: number | null;
+      costStatus?: TaskEntity['costStatus'];
+      durationMs?: number | null;
+    },
   ) {
     this.logger.debug(`input=${JSON.stringify({ id, metrics })}`);
     const clean: Record<string, unknown> = {};
@@ -317,7 +350,15 @@ export class TaskRepositoryAdapter implements TaskRepository {
     agentId: string,
     sinceDate: Date,
     userProfileId?: string,
-  ): Promise<{ executions: number; tokensTotal: number; costUsdTotal: number; durationMsAvg: number | null }> {
+  ): Promise<{
+    executions: number;
+    tokensTotal: number;
+    costUsdTotal: number | null;
+    localExecutions: number;
+    pricedExecutions: number;
+    unpricedExecutions: number;
+    durationMsAvg: number | null;
+  }> {
     this.logger.debug(`input=${JSON.stringify({ agentId, sinceDate, userProfileId })}`);
     let query = this.repo
       .createQueryBuilder('task')
@@ -331,17 +372,27 @@ export class TaskRepositoryAdapter implements TaskRepository {
 
     let tokensTotal = 0;
     let costUsdTotal = 0;
+    let localExecutions = 0;
+    let pricedExecutions = 0;
+    let unpricedExecutions = 0;
     const durations: number[] = [];
     for (const t of rows) {
       tokensTotal += (t.tokensIn ?? 0) + (t.tokensOut ?? 0);
-      costUsdTotal += t.costUsd ?? 0;
+      if (t.costStatus === 'local') localExecutions += 1;
+      else if (t.costStatus === 'calculated') {
+        pricedExecutions += 1;
+        costUsdTotal += t.costUsd ?? 0;
+      } else unpricedExecutions += 1;
       if (t.durationMs != null) durations.push(t.durationMs);
     }
     const durationMsAvg = durations.length > 0 ? Math.round(durations.reduce((a, b) => a + b, 0) / durations.length) : null;
     const result = {
       executions: rows.length,
       tokensTotal,
-      costUsdTotal,
+      costUsdTotal: unpricedExecutions > 0 ? null : costUsdTotal,
+      localExecutions,
+      pricedExecutions,
+      unpricedExecutions,
       durationMsAvg,
     };
     this.logger.debug('completed');

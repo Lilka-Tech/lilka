@@ -3,27 +3,38 @@ import officialWordmark from '@brand/logo-wordmark.jpeg';
 import {
   ArrowRight,
   Bot,
+  BrainCircuit,
   Check,
   Cloud,
+  Database,
   Download,
+  Eye,
+  FileText,
   GitBranch,
   Layers3,
   LockKeyhole,
   Mail,
+  Plug,
   RefreshCw,
   ScanSearch,
   ShieldCheck,
+  TerminalSquare,
   Workflow,
   Wrench,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
 import { getWebsiteConfig } from './config';
+import { LegalPage } from './LegalPage';
 
-const legalVersion = '27 de agosto de 2026';
 const githubRepositoryUrl = 'https://github.com/Lilka-Tech/lilka';
+const documentationUrl = 'https://github.com/Lilka-Tech/lilka#readme';
+const cloudProContactUrl = 'mailto:contact@lilka.tech?subject=Lilka%20Cloud%20Pro';
+const teamsContactUrl = 'mailto:contact@lilka.tech?subject=Lilka%20for%20Teams';
 
 export function App() {
-  const path = (typeof window === 'undefined' ? '/' : window.location.pathname).replace(/\/$/, '') || '/';
+  const location = useLocation();
+  const path = location.pathname.replace(/\/$/, '') || '/';
   const { lilkaDownloadUrl, lilkaWindowsDownloadUrl } = getWebsiteConfig();
   const downloads = { mac: lilkaDownloadUrl, windows: lilkaWindowsDownloadUrl };
   if (path === '/privacy') return <LegalPage kind="privacy" />;
@@ -31,16 +42,20 @@ export function App() {
   if (path === '/terms') return <LegalPage kind="terms" />;
   return (
     <div className="site-shell">
-      <Header />
+      <Header downloads={downloads} />
       <main>
         <Hero downloads={downloads} />
+        <DemoTour />
         <ProductOverview />
         <Agents />
+        <AgentInputs />
         <Agencies />
         <Cowork />
         <Harness />
         <Marketplace />
+        <WhyLilka />
         <Pricing downloads={downloads} />
+        <Faq />
         <Trust />
         <Closing downloads={downloads} />
       </main>
@@ -51,7 +66,7 @@ export function App() {
 
 type DownloadLinks = { mac: string; windows: string };
 
-function Header() {
+function Header({ downloads }: { downloads: DownloadLinks }) {
   return (
     <header className="site-header">
       <nav className="page-width nav-content" aria-label="Main navigation">
@@ -63,12 +78,15 @@ function Header() {
           <a href="#agencies">Agencies</a>
           <a href="#marketplace">Marketplace</a>
           <a href="#pricing">Pricing</a>
+          <a href={documentationUrl} target="_blank" rel="noreferrer">
+            Documentation
+          </a>
           <a href={githubRepositoryUrl} target="_blank" rel="noreferrer">
             GitHub
           </a>
         </div>
-        <a className="button button-small" href="#download">
-          <Download size={16} /> Download Lilka
+        <a className="button button-small" href={downloads.mac}>
+          <Download size={16} /> Download macOS · Apple Silicon
         </a>
       </nav>
     </header>
@@ -80,7 +98,7 @@ function Hero({ downloads }: { downloads: DownloadLinks }) {
     <section id="inicio" className="hero page-width">
       <div className="hero-copy">
         <p className="eyebrow">
-          <span /> The open workspace for agentic teams
+          <span /> The source-available workspace for agentic teams
         </p>
         <h1>
           Know your agents.
@@ -88,24 +106,24 @@ function Hero({ downloads }: { downloads: DownloadLinks }) {
           <em>Trust their work.</em>
         </h1>
         <p className="hero-lede">
-          Build AI agents whose tools, skills, memory and behavior stay visible. Coordinate them into reliable agencies, automate real work and share the entire
-          harness with your team.
+          <strong>Lilka is a source-available desktop app for building, orchestrating and sharing AI agents.</strong> Keep their tools, memory, permissions,
+          project context and execution visible while they work.
         </p>
         <div id="download" className="hero-actions download-actions">
           <a className="button" href={downloads.mac}>
-            <Download size={18} /> Download for macOS
+            <Download size={18} /> Download for macOS · Apple Silicon
           </a>
           <a className="button button-secondary" href={downloads.windows}>
             <Download size={18} /> Download for Windows
           </a>
-          <a className="text-link" href="#product">
+          <a className="text-link" href="#demo">
             See how it works <ArrowRight size={16} />
           </a>
           <a className="text-link" href={githubRepositoryUrl} target="_blank" rel="noreferrer">
             <GitBranch size={16} /> View on GitHub
           </a>
         </div>
-        <p className="download-note">Free beta · macOS Apple Silicon · Windows 10/11</p>
+        <p className="download-note">Free beta · macOS requires Apple Silicon · Windows 10/11</p>
         <div className="hero-proof">
           <span>
             <Check size={15} /> Observable by default
@@ -118,13 +136,70 @@ function Hero({ downloads }: { downloads: DownloadLinks }) {
           </span>
         </div>
       </div>
-      <div className="hero-visual">
-        <ScreenshotFrame
-          src="/images/lilka-chat-current.png"
-          alt="The current Lilka Broker interface showing a real agent conversation and its file changes"
-          priority
-        />
+    </section>
+  );
+}
+
+function DemoTour() {
+  const steps = [
+    {
+      number: '01',
+      title: 'Define the agent contract',
+      text: 'Configure the model, instructions, tools, skills, memory and permissions in one inspectable place.',
+      src: '/images/lilka-agents-current.png',
+      alt: 'Lilka Workshop showing a real agent and its declared capabilities',
+    },
+    {
+      number: '02',
+      title: 'Orchestrate the workflow',
+      text: 'Connect specialist agents with explicit steps, handoffs, retries, parallel branches and quality gates.',
+      src: '/images/lilka-memory-flow-current.png',
+      alt: 'A real multi-agent Memory Extraction workflow in Lilka',
+    },
+    {
+      number: '03',
+      title: 'Watch the work happen',
+      text: 'Follow conversations, tool calls, files and diffs while agents work inside the project boundary.',
+      src: '/images/lilka-chat-current.png',
+      alt: 'A real Lilka project conversation with tool activity and file changes',
+    },
+  ];
+
+  return (
+    <section id="demo" className="section demo-section">
+      <div className="page-width demo-heading">
+        <p className="eyebrow">Real product tour</p>
+        <h2>See a real agent system, end to end.</h2>
+        <p>These are current Lilka Desktop screens—not concept art. Start with a visible contract, turn it into a process and inspect the resulting work.</p>
       </div>
+      <div className="page-width demo-steps">
+        {steps.map((step) => (
+          <article className="demo-step" key={step.number}>
+            <div className="demo-step-copy">
+              <span>{step.number}</span>
+              <h3>{step.title}</h3>
+              <p>{step.text}</p>
+            </div>
+            <ScreenshotFrame src={step.src} alt={step.alt} caption={`${step.number} · Real Lilka Desktop interface`} />
+          </article>
+        ))}
+      </div>
+      <ul className="page-width product-proof" aria-label="Lilka product proof">
+        <li>
+          <Check size={15} /> Real desktop interface
+        </li>
+        <li>
+          <Check size={15} /> Source available
+        </li>
+        <li>
+          <Check size={15} /> Local-first workspace
+        </li>
+        <li>
+          <a href="https://github.com/Lilka-Tech/lilka-releases/releases/latest" target="_blank" rel="noreferrer">
+            <Check size={15} /> Public releases
+          </a>
+        </li>
+      </ul>
     </section>
   );
 }
@@ -219,6 +294,95 @@ function Capability({ icon, title, text }: { icon: ReactNode; title: string; tex
         <p>{text}</p>
       </div>
     </article>
+  );
+}
+
+const agentInputs = [
+  {
+    icon: <FileText size={17} />,
+    label: 'Instructions',
+    value: 'The role, rules and boundaries that define how the agent should behave.',
+    meta: 'Readable · editable',
+  },
+  {
+    icon: <Wrench size={17} />,
+    label: 'Tools',
+    value: 'The exact actions it can call—from reading a file to running a command.',
+    meta: 'Granted explicitly',
+  },
+  {
+    icon: <BrainCircuit size={17} />,
+    label: 'Skills',
+    value: 'Reusable operating knowledge that tells the agent how to perform specialized work.',
+    meta: 'Inspectable source',
+  },
+  {
+    icon: <Plug size={17} />,
+    label: 'MCPs',
+    value: 'Connections that expose external services and their available tools.',
+    meta: 'Connection visible',
+  },
+  {
+    icon: <Database size={17} />,
+    label: 'Memory',
+    value: 'The relevant user, project and team context selected for this execution.',
+    meta: 'Scoped · reviewable',
+  },
+  {
+    icon: <TerminalSquare size={17} />,
+    label: 'Workspace',
+    value: 'The project files, runtime and permissions that bound where work can happen.',
+    meta: 'Project boundary',
+  },
+];
+
+function AgentInputs() {
+  return (
+    <section id="inside" className="section inputs-section">
+      <div className="page-width inputs-layout">
+        <div className="inputs-copy">
+          <p className="eyebrow">Nothing up the sleeve</p>
+          <h2>See what the agent sees.</h2>
+          <p>
+            AI agents should not feel like a sealed box. Lilka brings the execution context into the interface, so you can understand what shaped an answer
+            before you trust it.
+          </p>
+          <div className="visibility-note">
+            <Eye size={18} />
+            <span>
+              <strong>No “magic” system layer.</strong>
+              Inspect the contract, capabilities and context as one coherent system.
+            </span>
+          </div>
+        </div>
+        <section className="agent-receipt" aria-label="The six kinds of context an agent receives">
+          <div className="receipt-header">
+            <h3>Agent execution context</h3>
+            <span className="receipt-status">
+              <i /> Ready to inspect
+            </span>
+          </div>
+          <div className="receipt-grid">
+            {agentInputs.map((input, index) => (
+              <article className="receipt-item" key={input.label}>
+                <div className="receipt-index">0{index + 1}</div>
+                <i className="receipt-icon">{input.icon}</i>
+                <div>
+                  <h3>{input.label}</h3>
+                  <p>{input.value}</p>
+                  <span>{input.meta}</span>
+                </div>
+              </article>
+            ))}
+          </div>
+          <div className="receipt-footer">
+            <span>MODEL + PROVIDER</span>
+            <span>PROJECT SCOPED</span>
+            <span>VISIBLE BEFORE RUN</span>
+          </div>
+        </section>
+      </div>
+    </section>
   );
 }
 
@@ -327,6 +491,50 @@ function Marketplace() {
   );
 }
 
+const comparisonRows = [
+  ['Primary workspace', 'Visual desktop workspace', 'Code and runtime libraries', 'Conversation interface'],
+  ['Behavior visibility', 'Inspectable agent contracts and runs', 'Defined through application code', 'Managed by the chat provider'],
+  ['Project context', 'Scoped files, code, tools and memory', 'Integrated by the development team', 'Attached or pasted per conversation'],
+  ['Multi-agent reuse', 'Shareable agencies, skills and Harnesses', 'Reusable code and workflow definitions', 'Reusable prompts or assistants'],
+  ['Where it runs', 'Local desktop, with optional Lilka Cloud', 'Developer-managed infrastructure', 'Provider-hosted service'],
+];
+
+function WhyLilka() {
+  return (
+    <section id="why-lilka" className="section comparison-section">
+      <div className="page-width comparison-heading">
+        <p className="eyebrow">Why Lilka</p>
+        <h2>A workspace for operating agents, not just defining them.</h2>
+        <p>
+          Lilka complements model providers and agent frameworks by giving people one visible place to configure, run, inspect and share the complete system.
+        </p>
+      </div>
+      <div className="page-width comparison-table-wrap">
+        <table className="comparison-table">
+          <thead>
+            <tr>
+              <th>Designed for</th>
+              <th>Lilka</th>
+              <th>Code-first frameworks</th>
+              <th>General AI chats</th>
+            </tr>
+          </thead>
+          <tbody>
+            {comparisonRows.map(([criterion, lilka, frameworks, chats]) => (
+              <tr key={criterion}>
+                <th>{criterion}</th>
+                <td>{lilka}</td>
+                <td>{frameworks}</td>
+                <td>{chats}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 const plans = [
   {
     name: 'Local',
@@ -338,19 +546,19 @@ const plans = [
   },
   {
     name: 'Cloud Pro',
-    price: 'Coming soon',
+    price: '$39 / month',
     description: 'Run trusted automations continuously in Lilka Cloud.',
-    features: ['Everything in Local', 'Cloud deployments', 'Webhooks and schedules', 'Runs, logs and artifacts'],
-    cta: 'Join the waitlist',
-    active: false,
+    features: ['Everything in Local', 'Dedicated cloud workspace', 'Webhooks and schedules', 'Runs, logs and artifacts'],
+    cta: 'Get Cloud Pro',
+    href: cloudProContactUrl,
   },
   {
     name: 'Teams',
     price: 'Let’s talk',
     description: 'For organizations standardizing how their teams work with agents.',
     features: ['Everything in Cloud Pro', 'Organizations and governance', 'Shared Harnesses', 'Onboarding and support'],
-    cta: 'Private beta',
-    active: false,
+    cta: 'Contact us',
+    href: teamsContactUrl,
   },
 ];
 
@@ -378,22 +586,72 @@ function Pricing({ downloads }: { downloads: DownloadLinks }) {
                 </li>
               ))}
             </ul>
-            {plan.active ? (
+            {plan.name === 'Local' ? (
               <div className="download-buttons">
                 <a className="button" href={downloads.mac}>
-                  <Download size={16} /> macOS
+                  <Download size={16} /> macOS · Apple Silicon
                 </a>
                 <a className="button button-secondary" href={downloads.windows}>
                   <Download size={16} /> Windows
                 </a>
               </div>
             ) : (
-              <button type="button" className="button button-muted" disabled>
+              <a className="button" href={plan.href}>
+                <Mail size={16} />
                 {plan.cta}
-              </button>
+              </a>
             )}
           </article>
         ))}
+      </div>
+    </section>
+  );
+}
+
+const faqs = [
+  {
+    question: 'Do my project data leave my machine?',
+    answer:
+      'Projects and configuration used only in Lilka Desktop remain under your local control. Prompts and inputs may be sent to the AI provider you choose when a model runs. Workloads deployed to Lilka Cloud follow the cloud plan, privacy policy and retention controls.',
+  },
+  {
+    question: 'Do I need my own AI API key?',
+    answer:
+      'You connect the model or ACP provider you want to use. Depending on that provider, authentication may use an API key or an account connection. Provider usage is not included in Cloud Pro unless explicitly stated.',
+  },
+  {
+    question: 'What is the difference between Local and Cloud Pro?',
+    answer:
+      'Local runs the complete desktop workspace on your computer. Cloud Pro adds an always-on cloud workspace for scheduled jobs, webhooks, runs, logs and artifacts while keeping the same visible agent system.',
+  },
+  {
+    question: 'Which operating systems are supported?',
+    answer: 'Published desktop builds currently support macOS on Apple Silicon and Windows 10/11. Source development is supported on macOS and Linux.',
+  },
+  {
+    question: 'Can I inspect and change agents and workflows?',
+    answer:
+      'Yes. Lilka is designed around inspectable contracts: models, instructions, tools, skills, memory, permissions, triggers and workflow structure remain visible and editable.',
+  },
+];
+
+function Faq() {
+  return (
+    <section id="faq" className="section faq-section">
+      <div className="page-width faq-layout">
+        <div>
+          <p className="eyebrow">Frequently asked questions</p>
+          <h2>Know what runs where.</h2>
+          <p>Clear boundaries for local projects, model providers and cloud execution.</p>
+        </div>
+        <div className="faq-list">
+          {faqs.map((faq) => (
+            <details key={faq.question}>
+              <summary>{faq.question}</summary>
+              <p>{faq.answer}</p>
+            </details>
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -455,7 +713,7 @@ function Closing({ downloads }: { downloads: DownloadLinks }) {
         </h2>
         <div className="download-buttons">
           <a className="button" href={downloads.mac}>
-            <Download size={18} /> Download for macOS
+            <Download size={18} /> Download for macOS · Apple Silicon
           </a>
           <a className="button button-secondary" href={downloads.windows}>
             <Download size={18} /> Download for Windows
@@ -476,13 +734,16 @@ function Footer() {
           <p>The open workspace for agentic teams.</p>
         </div>
         <div className="footer-group">
-          <strong>Open source</strong>
+          <strong>Source available</strong>
           <a href={githubRepositoryUrl} target="_blank" rel="noreferrer">
             <GitBranch size={14} /> GitHub repository
           </a>
+          <a href={documentationUrl} target="_blank" rel="noreferrer">
+            Documentation
+          </a>
           <a href="/privacy">Privacy</a>
-          <a href="/retention">Retention</a>
-          <a href="/terms">Terms</a>
+          <a href="/retention">Data retention</a>
+          <a href="/terms">Terms of use</a>
         </div>
         <div className="footer-group footer-contact">
           <strong>Contact</strong>
@@ -492,246 +753,9 @@ function Footer() {
           <a href="mailto:support@lilka.tech">
             <Mail size={14} /> support@lilka.tech
           </a>
-          <a href="mailto:team@lilka.tech">
-            <Mail size={14} /> team@lilka.tech
-          </a>
         </div>
         <span className="footer-copyright">© 2026 Lilka</span>
       </div>
     </footer>
-  );
-}
-
-type LegalKind = 'privacy' | 'retention' | 'terms';
-const legalContent: Record<LegalKind, { eyebrow: string; title: string; intro: string; sections: Array<{ title: string; body: ReactNode }> }> = {
-  privacy: {
-    eyebrow: 'Política de privacidade',
-    title: 'Privacidade no Lilka',
-    intro: 'Esta política explica quais dados o Lilka trata, para quais finalidades e quais controles oferecemos.',
-    sections: [
-      {
-        title: '1. Escopo',
-        body: (
-          <p>
-            Aplica-se ao site, Lilka Desktop, serviços cloud, webhooks e marketplace. Integrações de terceiros também seguem as políticas dos respectivos
-            provedores.
-          </p>
-        ),
-      },
-      {
-        title: '2. Dados tratados',
-        body: (
-          <>
-            <p>
-              Podemos tratar dados de conta e organização, configurações de agentes, metadados de projetos, eventos de execução, logs técnicos, uso, cobrança e
-              suporte.
-            </p>
-            <p>
-              Prompts, entradas, artefatos e credenciais BYOK são tratados apenas conforme necessário para executar a funcionalidade solicitada. Segredos não
-              devem ser gravados em logs.
-            </p>
-          </>
-        ),
-      },
-      {
-        title: '3. Finalidades',
-        body: (
-          <p>
-            Usamos os dados para autenticar usuários, executar e proteger o serviço, medir quotas, processar pagamentos, diagnosticar falhas, prevenir abuso,
-            prestar suporte e cumprir obrigações legais.
-          </p>
-        ),
-      },
-      {
-        title: '4. Compartilhamento',
-        body: (
-          <p>
-            Dados podem ser enviados a provedores escolhidos pelo usuário e a fornecedores essenciais de infraestrutura, armazenamento, observabilidade e
-            pagamentos. Não vendemos dados pessoais.
-          </p>
-        ),
-      },
-      {
-        title: '5. Segurança',
-        body: (
-          <p>
-            Aplicamos segregação por tenant, acesso mínimo, criptografia de segredos, trilhas de auditoria e controles de rede. O usuário continua responsável
-            pelas permissões concedidas aos seus agentes e integrações.
-          </p>
-        ),
-      },
-      {
-        title: '6. Direitos e contato',
-        body: (
-          <p>
-            Você pode solicitar acesso, correção, exportação ou exclusão conforme a legislação aplicável. Envie a solicitação para{' '}
-            <a href="mailto:contato@lilka.tech">contato@lilka.tech</a>.
-          </p>
-        ),
-      },
-    ],
-  },
-  retention: {
-    eyebrow: 'Política de retenção',
-    title: 'Retenção e exclusão de dados',
-    intro: 'Mantemos dados pelo tempo necessário para operar o produto, cumprir contratos e atender obrigações legais.',
-    sections: [
-      {
-        title: '1. Dados locais',
-        body: (
-          <p>
-            Projetos e configurações armazenados apenas no Lilka Desktop permanecem no dispositivo e são controlados pelo usuário. A remoção do aplicativo não
-            garante a remoção automática das pastas de projeto.
-          </p>
-        ),
-      },
-      {
-        title: '2. Dados cloud',
-        body: (
-          <p>
-            Runs, eventos, logs e artefatos seguem o prazo configurado pelo plano e pelo tenant. Durante o beta, o prazo padrão pretendido é de até 30 dias para
-            logs e artefatos operacionais, salvo obrigação legal ou configuração diferente.
-          </p>
-        ),
-      },
-      {
-        title: '3. Conta, cobrança e auditoria',
-        body: (
-          <p>
-            Registros financeiros, antifraude, consentimento e auditoria podem permanecer por períodos maiores para cumprimento legal, defesa de direitos e
-            integridade contábil.
-          </p>
-        ),
-      },
-      {
-        title: '4. Exclusão e legal hold',
-        body: (
-          <p>
-            Solicitações de exclusão entram em fluxo verificável. Uma retenção legal pode suspender temporariamente a eliminação de registros específicos.
-            Backups expiram conforme seu ciclo próprio.
-          </p>
-        ),
-      },
-      {
-        title: '5. Exportação',
-        body: (
-          <p>
-            Antes de excluir um tenant, o responsável deve exportar os dados que deseja preservar. Solicitações podem ser enviadas para{' '}
-            <a href="mailto:contato@lilka.tech">contato@lilka.tech</a>.
-          </p>
-        ),
-      },
-    ],
-  },
-  terms: {
-    eyebrow: 'Termos de uso',
-    title: 'Termos do Lilka',
-    intro: 'Ao usar o Lilka, você concorda com estes termos. Durante o beta, recursos, limites e preços podem mudar antes do lançamento comercial.',
-    sections: [
-      {
-        title: '1. Conta e autorização',
-        body: (
-          <p>
-            Você deve fornecer informações corretas, proteger suas credenciais e usar somente projetos, dados, sistemas e integrações para os quais possui
-            autorização.
-          </p>
-        ),
-      },
-      {
-        title: '2. Agentes e resultados',
-        body: (
-          <p>
-            Agentes podem produzir resultados incorretos ou executar ações indesejadas. Você é responsável por revisar permissões, saídas e ações de impacto
-            antes de utilizá-las em produção.
-          </p>
-        ),
-      },
-      {
-        title: '3. Uso aceitável',
-        body: (
-          <p>
-            É proibido usar o Lilka para invasão, malware, fraude, violação de direitos, coleta indevida de dados, evasão de controles ou atividade ilegal.
-            Podemos suspender workloads que representem risco.
-          </p>
-        ),
-      },
-      {
-        title: '4. Cloud e BYOK',
-        body: (
-          <p>
-            O uso cloud depende do plano, quotas e disponibilidade. Chaves de provedores de IA pertencem ao usuário; custos desses provedores não estão
-            incluídos, salvo indicação expressa.
-          </p>
-        ),
-      },
-      {
-        title: '5. Marketplace',
-        body: (
-          <p>
-            Criadores devem possuir direitos sobre o que publicam. Licença do pacote, assinatura cloud e taxas de marketplace são independentes. Compras pagas e
-            payouts ainda não estão disponíveis nesta versão.
-          </p>
-        ),
-      },
-      {
-        title: '6. Licença do software',
-        body: (
-          <p>
-            O código-fonte do Lilka é disponibilizado sob a Elastic License 2.0. É permitido usar, copiar, modificar e redistribuir o software conforme essa
-            licença, mas não oferecer o Lilka ou uma versão modificada como serviço hospedado ou gerenciado que exponha a terceiros parte substancial de suas
-            funcionalidades. O nome e a marca Lilka não são licenciados com o código.
-          </p>
-        ),
-      },
-      {
-        title: '7. Disponibilidade',
-        body: (
-          <p>
-            O beta é fornecido para avaliação, sem garantia de disponibilidade contínua. Na extensão permitida por lei, a responsabilidade do Lilka fica
-            limitada aos valores pagos pelo serviço no período aplicável.
-          </p>
-        ),
-      },
-      {
-        title: '8. Alterações e contato',
-        body: (
-          <p>
-            Podemos atualizar estes termos com aviso e nova data de vigência. Dúvidas podem ser enviadas para{' '}
-            <a href="mailto:contato@lilka.tech">contato@lilka.tech</a>.
-          </p>
-        ),
-      },
-    ],
-  },
-};
-
-function LegalPage({ kind }: { kind: LegalKind }) {
-  const document = legalContent[kind];
-  return (
-    <div className="legal-shell">
-      <header className="legal-header">
-        <a className="brand" href="/">
-          <img className="brand-mark" src={officialLogo} alt="" />
-          <span>Lilka</span>
-        </a>
-        <a className="text-link" href="/">
-          Voltar ao site <ArrowRight size={16} />
-        </a>
-      </header>
-      <main className="legal-main">
-        <p className="eyebrow">{document.eyebrow}</p>
-        <h1>{document.title}</h1>
-        <p className="legal-intro">{document.intro}</p>
-        <p className="legal-date">Versão inicial · vigente a partir de {legalVersion}</p>
-        <aside>Este documento é uma versão pública inicial do beta e será revisado antes do lançamento comercial e da expansão regional.</aside>
-        {document.sections.map((section) => (
-          <section key={section.title}>
-            <h2>{section.title}</h2>
-            {section.body}
-          </section>
-        ))}
-      </main>
-      <Footer />
-    </div>
   );
 }

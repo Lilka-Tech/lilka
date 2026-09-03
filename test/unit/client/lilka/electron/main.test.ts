@@ -23,6 +23,7 @@ let browserWindowInstances: Array<{
 let allWindowsReturnValue: unknown[] = [];
 
 const mockApp = {
+  isPackaged: false,
   commandLine: {
     appendSwitch: mock((_switch: string, _value?: string) => {}),
   },
@@ -38,6 +39,7 @@ const mockApp = {
   },
   quit: mock(() => {}),
   getVersion: mock(() => '1.0.0'),
+  getPath: mock((name: string) => `/tmp/lilka-test-${name}`),
 };
 
 const mockIpcMain = {
@@ -94,12 +96,19 @@ const mockDesktopCapturer = {
 
 const mockSystemPreferences = {
   getMediaAccessStatus: mock((_type: string) => 'granted'),
+  getAccentColor: mock(() => '6f4bf2'),
+};
+
+const mockScreen = {
+  getAllDisplays: mock(() => [{ bounds: { x: 0, y: 0, width: 1440, height: 900 } }]),
+  getPrimaryDisplay: mock(() => ({ bounds: { x: 0, y: 0, width: 1440, height: 900 } })),
 };
 
 const mockDialog = {
   showOpenDialog: mock(async (_opts: unknown) => ({ canceled: true, filePaths: [] })),
   showSaveDialog: mock(async (_opts: unknown) => ({ canceled: true, filePath: '' })),
   showMessageBox: mock(async (_opts: unknown) => ({ response: 0 })),
+  showErrorBox: mock((_title: string, _content: string) => {}),
 };
 
 const mockWebContents = {
@@ -125,6 +134,7 @@ mock.module('electron', () => ({
     systemPreferences: mockSystemPreferences,
     dialog: mockDialog,
     webContents: mockWebContents,
+    screen: mockScreen,
   },
   app: mockApp,
   BrowserWindow: MockBrowserWindow,
@@ -137,6 +147,7 @@ mock.module('electron', () => ({
   systemPreferences: mockSystemPreferences,
   dialog: mockDialog,
   webContents: mockWebContents,
+  screen: mockScreen,
 }));
 
 // --- Helpers ---
@@ -174,7 +185,7 @@ async function loadMainAndReady() {
   // Simulate Electron calling the whenReady callback
   if (resolveWhenReady) {
     resolveWhenReady();
-    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
   }
 
   return browserWindowInstances[0];

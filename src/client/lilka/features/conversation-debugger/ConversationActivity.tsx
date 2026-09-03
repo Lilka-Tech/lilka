@@ -2,13 +2,14 @@ import { type CSSProperties, useMemo } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { TaskExecutionMessageLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
-import { AgentActivityTimeline } from '@/client/lilka/features/task-workflow/components/TaskExecutionHistory/TaskActivityTimeline';
+import { AgentActivityTimeline, mergeTraceDetails } from '@/client/lilka/features/task-workflow/components/TaskExecutionHistory/TaskActivityTimeline';
 import { trpc } from '@/client/lilka/service';
 
 export interface ConversationActivityProps {
   projectId: string;
   conversationId: string;
   messages?: TaskExecutionMessageLike[];
+  live?: boolean;
   overlay?: boolean;
   onClose?: () => void;
 }
@@ -25,22 +26,39 @@ export function messagesForExecution(
   });
 }
 
-export function ConversationActivity({ projectId, conversationId, messages = [], overlay = false, onClose }: ConversationActivityProps) {
-  const runsQuery = trpc.executionTraceRouter.listExecutionRuns.useQuery({ projectId, conversationId, limit: 50 }, { refetchInterval: 5_000 });
+export function activityRunsRefetchInterval(live: boolean, hasRunningExecution: boolean): number | false {
+  if (live) return 1_000;
+  return hasRunningExecution ? 5_000 : false;
+}
+
+export function ConversationActivity({ projectId, conversationId, messages = [], live = false, overlay = false, onClose }: ConversationActivityProps) {
+  const runsQuery = trpc.executionTraceRouter.listExecutionRuns.useQuery(
+    { projectId, conversationId, limit: 50 },
+    { refetchInterval: (query) => activityRunsRefetchInterval(live, query.state.data?.runs.some((run) => run.status === 'running') === true) },
+  );
   const runs = runsQuery.data?.runs ?? [];
-  const hasRunningExecution = runs.some((run) => run.status === 'running');
+  const hasRunningExecution = live || runs.some((run) => run.status === 'running');
   const traceQueries = trpc.useQueries((t) =>
     runs.map((run) =>
       t.executionTraceRouter.queryExecutionTrace({ projectId, traceId: run.id }, { refetchInterval: run.status === 'running' ? 1_000 : false }),
     ),
   );
 
-  const mergedEvents = useMemo(() => {
-    const events = traceQueries.flatMap((query) => query.data?.events ?? []);
-    return events.sort((left, right) => new Date(left.occurredAt).getTime() - new Date(right.occurredAt).getTime() || left.sequence - right.sequence);
-  }, [traceQueries]);
-
-  const mergedSnapshots = useMemo(() => traceQueries.flatMap((query) => query.data?.snapshots ?? []), [traceQueries]);
+  const { events: mergedEvents, snapshots: mergedSnapshots, responsePartBatches } = useMemo(
+    () =>
+      mergeTraceDetails(
+        traceQueries.map((query) =>
+          query.data
+            ? {
+                events: query.data.events,
+                snapshots: query.data.snapshots,
+                responsePartBatches: query.data.responsePartBatches,
+              }
+            : null,
+        ),
+      ),
+    [traceQueries],
+  );
 
   const isLoading = runsQuery.isLoading || traceQueries.some((query) => query.isLoading);
   const traceError = traceQueries.find((query) => query.isError)?.error;
@@ -62,11 +80,14 @@ export function ConversationActivity({ projectId, conversationId, messages = [],
         {isLoading && <div style={stateStyle}>Carregando atividade dos agentes…</div>}
         {runsQuery.isError && <div style={errorStyle}>Não foi possível carregar as execuções: {runsQuery.error.message}</div>}
         {traceError && <div style={errorStyle}>Não foi possível carregar a atividade: {traceError.message}</div>}
-        {!isLoading && runs.length === 0 && <div style={stateStyle}>Nenhuma atividade detalhada foi registrada nesta conversa.</div>}
+        {!isLoading && runs.length === 0 && (
+          <div style={stateStyle}>{live ? 'Aguardando os primeiros eventos da execução…' : 'Nenhuma atividade detalhada foi registrada nesta conversa.'}</div>
+        )}
         {!isLoading && mergedEvents.length > 0 && (
           <AgentActivityTimeline
             events={mergedEvents}
             snapshots={mergedSnapshots}
+            responsePartBatches={responsePartBatches}
             messages={messages}
             scopeTitle="Conversa"
             scopeSubtitle="Atividade do agente nesta conversa"

@@ -1,5 +1,5 @@
 import type { ProjectWorkspaceTab } from '@/client/lilka/lib/routes';
-import { projectWorkspacePath } from '@/client/lilka/lib/routes';
+import { normalizeProjectWorkspaceTab, projectWorkspacePath } from '@/client/lilka/lib/routes';
 
 export type { ProjectWorkspaceTab } from '@/client/lilka/lib/routes';
 export { projectWorkspacePath } from '@/client/lilka/lib/routes';
@@ -8,20 +8,22 @@ const LAST_TAB_PREFIX = 'lilka:project:';
 const LAST_TAB_SUFFIX = ':lastTab';
 const LAST_ACTIVE_PROJECT_KEY = 'lilka:lastActiveProjectId';
 
-const VALID_TABS = new Set<ProjectWorkspaceTab>(['broker', 'code', 'harness']);
+const VALID_TABS = new Set<ProjectWorkspaceTab>(['work', 'harness']);
+
+function migrateStoredTab(stored: string | null): ProjectWorkspaceTab {
+  if (stored === 'chat' || stored === 'agencies' || stored === 'broker' || stored === 'code' || stored === 'cowork') return 'work';
+  if (stored === 'workshop') return 'harness';
+  if (stored === 'settings' || stored === 'browser' || stored === 'memories' || stored === 'providers' || stored === 'recordings') return 'harness';
+  if (stored && VALID_TABS.has(stored as ProjectWorkspaceTab)) return stored as ProjectWorkspaceTab;
+  return 'work';
+}
 
 export function readProjectLastTab(projectId: string): ProjectWorkspaceTab {
   try {
-    const stored = localStorage.getItem(`${LAST_TAB_PREFIX}${projectId}${LAST_TAB_SUFFIX}`);
-    if (stored === 'chat' || stored === 'agencies') return 'broker';
-    if (stored === 'workshop') return 'harness';
-    if (stored === 'settings' || stored === 'cowork' || stored === 'browser' || stored === 'memories' || stored === 'providers' || stored === 'recordings')
-      return 'harness';
-    if (stored && VALID_TABS.has(stored as ProjectWorkspaceTab)) return stored as ProjectWorkspaceTab;
+    return migrateStoredTab(localStorage.getItem(`${LAST_TAB_PREFIX}${projectId}${LAST_TAB_SUFFIX}`));
   } catch {
-    /* ignore */
+    return 'work';
   }
-  return 'broker';
 }
 
 export function writeProjectLastTab(projectId: string, tab: ProjectWorkspaceTab): void {
@@ -33,16 +35,19 @@ export function writeProjectLastTab(projectId: string, tab: ProjectWorkspaceTab)
 }
 
 export function projectAgenciesPath(projectId: string, agencyId?: string | null): string {
-  const base = `${projectWorkspacePath(projectId, 'broker')}?view=agencies`;
+  const base = `${projectWorkspacePath(projectId, 'work')}?view=agencies`;
   if (!agencyId) return base;
   return `${base}&agency=${agencyId}`;
 }
 
-export function projectBrokerConversationPath(projectId: string, conversationId?: string | null): string {
-  const base = projectWorkspacePath(projectId, 'broker');
+export function projectWorkConversationPath(projectId: string, conversationId?: string | null): string {
+  const base = projectWorkspacePath(projectId, 'work');
   if (!conversationId) return base;
   return `${base}?conversation=${encodeURIComponent(conversationId)}`;
 }
+
+/** @deprecated Use projectWorkConversationPath */
+export const projectBrokerConversationPath = projectWorkConversationPath;
 
 export function projectAgencyTaskPath(projectId: string, agencyId: string, taskId: string): string {
   return `${projectAgenciesPath(projectId, agencyId)}&task=${encodeURIComponent(taskId)}`;
@@ -62,7 +67,6 @@ export function projectHarnessPath(projectId: string, options?: { section?: stri
   if (options?.trigger) search.set('trigger', options.trigger);
   const query = search.toString();
 
-  // Map legacy section IDs to new paths
   let sectionPath = 'resources/sharing';
   if (options?.section) {
     const sectionMap: Record<string, string> = {
@@ -122,3 +126,5 @@ export function resolveProjectsNavTarget(pathname: string): string {
   if (lastId) return projectWorkspacePath(lastId, readProjectLastTab(lastId));
   return '/projects';
 }
+
+export { normalizeProjectWorkspaceTab };

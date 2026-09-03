@@ -8,6 +8,8 @@ import {
   InitializeHarnessResponseSchema,
   MigrateHarnessInputSchema,
   QueryProjectByIdInput,
+  SetHarnessRepositoryInputSchema,
+  SetHarnessRepositoryResponseSchema,
 } from '@/server/lilka/projects/inbound/dtos/project.dto';
 import { type HarnessEventV1, HarnessReconciliationResultSchema } from '@/server/shared/schemas/harness-git.schema';
 import { ProjectHarnessService } from '../../domain/services/project-harness.service';
@@ -29,6 +31,11 @@ export class HarnessRouter {
   @Mutation({ input: MigrateHarnessInputSchema, output: InitializeHarnessResponseSchema })
   migrateV4(@Input() input: { projectId: string; snapshot: unknown }) {
     return this.harness.migrate(input.projectId, input.snapshot);
+  }
+
+  @Mutation({ input: SetHarnessRepositoryInputSchema, output: SetHarnessRepositoryResponseSchema })
+  setHarnessRepository(@Input() input: { projectId: string; repositoryPath: string | null; cloneUrl?: string }) {
+    return this.harness.setHarnessRepository(input);
   }
 
   @Mutation({ input: AppendHarnessEventInputSchema, output: AppendHarnessEventResponseSchema })

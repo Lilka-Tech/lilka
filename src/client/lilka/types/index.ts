@@ -38,4 +38,19 @@ export type MessagePart =
   | { type: 'reasoning'; text: string; isActive: boolean }
   | { type: 'tool-call'; toolCall: ToolCallState }
   | { type: 'text'; text: string }
+  | {
+      type: 'activity';
+      activity: {
+        id: string;
+        kind: 'context-compaction';
+        status: 'running' | 'done' | 'error';
+        scope: 'preflight' | 'mid-generation';
+        iteration: number;
+        estimatedInputTokens?: number;
+        safeInputTokens?: number;
+        summary?: string;
+        fallbackUsed?: boolean;
+        error?: string;
+      };
+    }
   | { type: 'subagents'; subagents: Map<string, SubagentState> };

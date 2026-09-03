@@ -13,8 +13,8 @@ import { CodeModeHtmlPreview, parseHtmlRenderMarker } from './CodeModeHtmlPrevie
 
 export type { AgentMsgPart, AgentMsgToolCall } from './AgentMsg.helpers';
 
-function formatUsdCost(costUsd?: number | null): string {
-  const value = costUsd ?? 0;
+function formatUsdCost(costUsd: number): string {
+  const value = costUsd;
   if (value === 0) return '$0.00';
   if (value < 0.01) return `$${value.toFixed(4)}`;
   return `$${value.toFixed(2)}`;
@@ -43,7 +43,9 @@ export interface AgentMsgProps {
     cachedInputTokens?: number;
     reasoningTokens?: number;
     costUsd?: number;
+    costStatus?: 'local' | 'calculated' | 'unavailable';
     contextWindow?: number;
+    effectiveContextWindow?: number;
   } | null;
   duration?: string;
   /** Reduces font size — used inside multi-column grids. */
@@ -106,8 +108,14 @@ export const AgentMsg = memo(function AgentMsg({
     if (usage.contextWindow) {
       tooltipParts.push(`Janela de contexto: ${fmt(usage.contextWindow)}`);
     }
-    const costLabel = formatUsdCost(usage.costUsd);
-    tooltipParts.push(`Custo estimado: ${costLabel}`);
+    if (usage.effectiveContextWindow && usage.effectiveContextWindow !== usage.contextWindow) {
+      tooltipParts.push(`Limite efetivo: ${fmt(usage.effectiveContextWindow)}`);
+    }
+    const costStatus = usage.costStatus ?? (usage.costUsd != null ? 'calculated' : 'unavailable');
+    const costLabel = costStatus === 'local' ? 'Local' : costStatus === 'calculated' ? formatUsdCost(usage.costUsd ?? 0) : 'Custo indisponível';
+    tooltipParts.push(
+      costStatus === 'local' ? 'Execução local, sem cobrança por token' : costStatus === 'calculated' ? `Custo estimado: ${costLabel}` : costLabel,
+    );
 
     const labelParts: string[] = [];
     if (inputTokens > 0 || outputTokens > 0) {
@@ -223,7 +231,7 @@ export const AgentMsg = memo(function AgentMsg({
 });
 
 function buildRenderParts(parts: AgentMsgPart[] | undefined, displayBody: string, tools: AgentMsgToolCall[]): AgentMsgPart[] {
-  const meaningfulParts = parts?.filter((part) => part.type === 'tool-call' || part.text.trim().length > 0);
+  const meaningfulParts = parts?.filter((part) => part.type === 'tool-call' || part.type === 'activity' || part.text.trim().length > 0);
   if (meaningfulParts?.length) return meaningfulParts;
   const result: AgentMsgPart[] = [];
   if (displayBody.trim()) result.push({ type: 'text', text: displayBody });
@@ -234,6 +242,10 @@ function buildRenderParts(parts: AgentMsgPart[] | undefined, displayBody: string
 }
 
 function deriveStreamingPhase(parts: AgentMsgPart[], tools: AgentMsgToolCall[]): { phase: StreamingPhase; toolName?: string } {
+  const activeCompaction = parts.findLast(
+    (part) => part.type === 'activity' && part.activity.kind === 'context-compaction' && part.activity.status === 'running',
+  );
+  if (activeCompaction) return { phase: 'compacting' };
   const lastTool = tools[tools.length - 1];
   if (lastTool && !lastTool.out && lastTool.status !== 'done' && lastTool.status !== 'error') {
     return { phase: 'tool-calling', toolName: lastTool.name };
@@ -344,8 +356,39 @@ function PartView({
   isStreaming?: boolean;
 }) {
   if (part.type === 'tool-call') return <ToolCallPart toolCall={part.toolCall} />;
+  if (part.type === 'activity') return <ActivityPart activity={part.activity} />;
   if (part.type === 'reasoning') return <ReasoningPart text={part.text} isActive={part.isActive} />;
   return <ResponsePart text={part.text} compact={compact} markdownComponents={markdownComponents} isStreaming={isStreaming} />;
+}
+
+function ActivityPart({ activity }: { activity: Extract<AgentMsgPart, { type: 'activity' }>['activity'] }) {
+  const statusLabel = activity.status === 'running' ? 'em andamento' : activity.status === 'done' ? 'concluída' : 'falhou';
+  const detail =
+    activity.status === 'running'
+      ? 'O Lilka está resumindo o histórico para liberar espaço na janela do modelo.'
+      : activity.status === 'done'
+        ? 'O contexto foi reduzido e a execução continuará automaticamente.'
+        : activity.error || 'A compactação não produziu um contexto utilizável.';
+  return (
+    <div style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: '9px 10px', background: 'var(--lk-bg-2)', fontSize: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 650 }}>
+        <Icon name="Minimize" size="sm" />
+        <span>Compressão de contexto</span>
+        <span style={{ color: activity.status === 'error' ? 'var(--lk-err)' : 'var(--lk-fg-3)', fontWeight: 400 }}>· {statusLabel}</span>
+      </div>
+      <div style={{ marginTop: 4, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>{detail}</div>
+      {activity.status === 'done' && activity.summary && (
+        <details style={{ marginTop: 8 }}>
+          <summary style={{ cursor: 'pointer', color: 'var(--lk-fg-2)', fontWeight: 600 }}>
+            {activity.fallbackUsed ? 'Contexto de fallback usado' : 'Contexto resumido pelo modelo'}
+          </summary>
+          <pre style={{ margin: '8px 0 0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: 'var(--lk-fg-2)', font: 'inherit' }}>
+            {activity.summary}
+          </pre>
+        </details>
+      )}
+    </div>
+  );
 }
 
 function splitAtLastNewline(text: string): [string, string] {
@@ -442,6 +485,7 @@ function ToolCallPart({ toolCall }: { toolCall: AgentMsgToolCall }) {
   const toolName = toolCall.name.trim() || 'ferramenta';
   const tone = failure ? 'var(--lk-err)' : toolCall.status === 'done' || toolCall.out ? 'var(--lk-ok)' : 'var(--lk-info)';
   const htmlRender = useMemo(() => parseHtmlRenderMarker(toolCall.out), [toolCall.out]);
+  const hasInput = hasMeaningfulToolPayload(toolCall.input);
   return (
     <div
       style={{
@@ -513,7 +557,11 @@ function ToolCallPart({ toolCall }: { toolCall: AgentMsgToolCall }) {
       {open && (
         <div id={detailsId} style={{ borderTop: '1px solid var(--lk-border)', padding: 8, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
           {failure && <ToolRecoveryPanel failure={failure} />}
-          <ToolPayload label="Entrada" value={toolCall.input} />
+          {hasInput ? (
+            <ToolPayload label="Entrada" value={toolCall.input} />
+          ) : (
+            <div style={{ color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff)', fontSize: 11.5 }}>O ACP não forneceu os argumentos desta ferramenta.</div>
+          )}
           {toolCall.out && !htmlRender && <ToolPayload label="Saída" value={toolCall.out} />}
         </div>
       )}
@@ -554,6 +602,7 @@ function ToolRecoveryPanel({ failure }: { failure: ToolFailure }) {
 }
 
 function ToolPayload({ label, value }: { label: string; value: string }) {
+  const formattedValue = formatToolPayload(value);
   return (
     <section style={{ border: '1px solid var(--lk-border-strong)', borderRadius: 6, overflow: 'hidden', background: 'var(--lk-panel)' }}>
       <div
@@ -582,10 +631,25 @@ function ToolPayload({ label, value }: { label: string; value: string }) {
         }}
         dir="auto"
       >
-        {value || 'Sem dados.'}
+        {formattedValue || 'Sem dados.'}
       </pre>
     </section>
   );
+}
+
+function hasMeaningfulToolPayload(value: string): boolean {
+  const normalized = value.trim();
+  return normalized !== '' && normalized !== '{}' && normalized !== 'null' && normalized !== 'undefined';
+}
+
+function formatToolPayload(value: string): string {
+  const normalized = value.trim();
+  if (!normalized) return '';
+  try {
+    return JSON.stringify(JSON.parse(normalized), null, 2);
+  } catch {
+    return value;
+  }
 }
 
 function ReasoningPart({ text, isActive }: { text: string; isActive?: boolean }) {

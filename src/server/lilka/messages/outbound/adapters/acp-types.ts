@@ -19,10 +19,17 @@ export type AcpSessionMode = { id: string; name: string; description?: string | 
 
 export type AcpSessionModeState = { currentModeId: string | null; availableModes: AcpSessionMode[] };
 
+export type AcpAvailableCommand = {
+  name: string;
+  description: string;
+  inputHint?: string | null;
+};
+
 export type AcpDiscoveryResult = {
   ok: boolean;
   error?: string | null;
   agentCapabilities?: Record<string, unknown> | null;
   configOptions: AcpConfigOption[];
   modes: AcpSessionModeState | null;
+  availableCommands: AcpAvailableCommand[];
 };

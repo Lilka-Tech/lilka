@@ -1,9 +1,14 @@
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import type { WebContents } from 'electron';
-import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, session, shell, systemPreferences, webContents } from 'electron';
+import type { Event as ElectronEvent, WebContents } from 'electron';
+import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, screen, session, shell, systemPreferences, webContents } from 'electron';
 import type { AutoUpdateState, BrowserCookie, BrowserCookieImportRequest } from '../types/electron';
-import { startAutoUpdates } from './auto-update';
+import { type AutoUpdateController, startAutoUpdates } from './auto-update';
+import { AutoUpdatePreferencesStore } from './auto-update-preferences';
+import { CursorOverlay } from './cursor-overlay';
+import { startCursorOverlayBridge } from './cursor-overlay-bridge';
+import { type DesktopRuntimeController, startDesktopRuntime } from './desktop-runtime';
 
 // Electron 39+/macOS 14.2+ defaults to CoreAudio Tap loopback, which currently yields
 // an immediately-ended "System audio" track and silent WebM output. Force the legacy
@@ -109,9 +114,23 @@ function createWindow(): BrowserWindow {
   const devServerUrl = process.env.VITE_DEV_SERVER_URL;
 
   if (devServerUrl) {
-    win.loadURL(devServerUrl);
+    let retryCount = 0;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    const loadDevServer = (): void => {
+      if (win.isDestroyed()) return;
+      void win.loadURL(devServerUrl).catch(() => undefined);
+    };
+    win.webContents.on('did-fail-load', (_event, errorCode, _description, _url, isMainFrame) => {
+      if (!isMainFrame || errorCode === -3 || retryCount >= 20) return;
+      retryCount += 1;
+      retryTimer = setTimeout(loadDevServer, 250);
+    });
+    win.once('closed', () => {
+      if (retryTimer) clearTimeout(retryTimer);
+    });
+    loadDevServer();
   } else {
-    win.loadFile(path.join(__dirname, '../../../../dist/index.html'));
+    void win.loadFile(path.join(__dirname, '../../../../dist/index.html'));
   }
 
   if (process.env.LILKA_ELECTRON_DEVTOOLS === '1') {
@@ -125,14 +144,123 @@ function createWindow(): BrowserWindow {
   return win;
 }
 
-app.whenReady().then(() => {
+/**
+ * Wire up the Computer Use virtual cursor overlay: create the transparent
+ * click-through window, register `overlay:*` IPC, start the token-protected
+ * loopback bridge for the (separate) server process, and publish the bridge
+ * coordinates to a runtime file the server reads. Gated by the
+ * LILKA_COMPUTER_USE_ENABLED toggle so it stays fully inert by default.
+ *
+ * Best-effort: any failure here must never block app startup, so it's wrapped
+ * and logged rather than thrown.
+ */
+async function setupComputerUseOverlay(): Promise<CursorOverlay | null> {
+  if (process.env.LILKA_COMPUTER_USE_ENABLED !== 'true') return null;
+
+  try {
+    const overlay = new CursorOverlay({
+      BrowserWindow,
+      ipcMain,
+      screen,
+      getAccentColor: () => {
+        try {
+          // macOS/Windows expose a system accent; fall back to Lilka's brand color.
+          return `#${systemPreferences.getAccentColor?.() || '6f4bf2'}`.replace('##', '#').slice(0, 7);
+        } catch {
+          return '#6f4bf2';
+        }
+      },
+    });
+    overlay.registerIpc();
+
+    const bridge = await startCursorOverlayBridge(overlay);
+
+    const baseDir = path.join(homedir(), '.lilka');
+    mkdirSync(baseDir, { recursive: true });
+    writeFileSync(path.join(baseDir, 'cursor-overlay-bridge.json'), JSON.stringify({ host: bridge.host, port: bridge.port, token: bridge.token }), {
+      mode: 0o600,
+    });
+
+    app.on('before-quit', () => bridge.close());
+    return overlay;
+  } catch (error) {
+    console.error('[computer-use] Failed to set up cursor overlay:', error);
+    return null;
+  }
+}
+
+let desktopRuntime: DesktopRuntimeController | null = null;
+let shuttingDown = false;
+let _shutdownPromise: Promise<void> | null = null;
+let readyToQuit = false;
+
+function appendMainLog(message: string, details: Record<string, unknown> = {}): void {
+  if (!app.isPackaged || typeof app.getPath !== 'function') return;
+  const logsPath = app.getPath('logs');
+  mkdirSync(logsPath, { recursive: true });
+  appendFileSync(path.join(logsPath, 'lilka-main.log'), `${JSON.stringify({ timestamp: new Date().toISOString(), message, ...details })}\n`);
+}
+
+const singleInstance = typeof app.requestSingleInstanceLock !== 'function' || app.requestSingleInstanceLock();
+if (!singleInstance) app.quit();
+
+app.on('second-instance', () => {
+  const win = BrowserWindow.getAllWindows()[0];
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
+  win.focus();
+});
+
+app.whenReady().then(async () => {
+  if (!singleInstance) return;
+  const version = app.getVersion();
+  appendMainLog('desktop-starting', { version, platform: process.platform, arch: process.arch });
+
+  if (app.isPackaged) {
+    try {
+      desktopRuntime = await startDesktopRuntime({
+        resourcesPath: process.resourcesPath,
+        userDataPath: path.join(homedir(), '.lilka'),
+        logsPath: app.getPath('logs'),
+        version,
+        onUnexpectedExit: ({ code, signal, logPath }) => {
+          if (shuttingDown) return;
+          appendMainLog('desktop-server-exited', { code, signal, logPath });
+          void dialog.showMessageBox({
+            type: 'warning',
+            title: 'O backend do Lilka está sendo recuperado',
+            message: 'O serviço local apresentou falhas repetidas. O Lilka continuará tentando reiniciá-lo automaticamente.',
+            detail: `A interface pode ficar temporariamente indisponível. Consulte o log em ${logPath}.`,
+          });
+        },
+      });
+      appendMainLog('desktop-server-ready', { pid: desktopRuntime.pid, owned: desktopRuntime.owned });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      appendMainLog('desktop-server-start-failed', { error: message });
+      await dialog.showMessageBox({
+        type: 'error',
+        title: 'Não foi possível iniciar o Lilka',
+        message,
+        detail: `Consulte os logs em ${app.getPath('logs')}.`,
+      });
+      app.quit();
+      return;
+    }
+  }
+
   const broadcastAutoUpdateState = (state: AutoUpdateState) => {
     for (const win of BrowserWindow.getAllWindows()) win.webContents.send('auto-update-state', state);
   };
-  const autoUpdates = startAutoUpdates(app.isPackaged, broadcastAutoUpdateState);
+  let autoUpdates: AutoUpdateController | null = null;
+  const autoUpdatePreferences = new AutoUpdatePreferencesStore(app.getPath('userData'));
   ipcMain.handle('get-app-version', () => app.getVersion());
-  ipcMain.handle('get-auto-update-state', () => autoUpdates.getState());
-  ipcMain.handle('restart-to-update', () => autoUpdates.restartToUpdate());
+  ipcMain.handle('get-auto-update-state', () => autoUpdates?.getState() ?? { status: 'unavailable' });
+  ipcMain.handle('restart-to-update', () => autoUpdates?.restartToUpdate() ?? false);
+  ipcMain.handle('get-auto-update-preferences', () => autoUpdates?.getPreferences() ?? autoUpdatePreferences.read());
+  ipcMain.handle('update-auto-update-preferences', (_event, patch) => autoUpdates?.updatePreferences(patch) ?? autoUpdatePreferences.write(patch));
+  ipcMain.handle('check-for-updates', () => autoUpdates?.checkForUpdates() ?? false);
+  ipcMain.handle('download-update', () => autoUpdates?.downloadUpdate() ?? false);
   ipcMain.handle('open-path', async (_event, targetPath: string) => {
     const expandedPath = targetPath.startsWith('~') ? targetPath.replace(/^~(?=$|\/)/, homedir()) : targetPath;
     const error = await shell.openPath(expandedPath);
@@ -215,12 +343,36 @@ app.whenReady().then(() => {
   );
 
   createWindow();
+  autoUpdates = startAutoUpdates(
+    app.isPackaged,
+    broadcastAutoUpdateState,
+    (message, details) => appendMainLog(message, details),
+    autoUpdatePreferences.read(),
+    (patch) => autoUpdatePreferences.write(patch),
+  );
 
-  app.on('before-quit', () => {
-    autoUpdates.stop();
+  void setupComputerUseOverlay();
+
+  app.on('before-quit', (event: ElectronEvent) => {
+    autoUpdates?.stop();
+    if (!readyToQuit) {
+      // Electron may emit before-quit more than once while windows are closing.
+      // Block every attempt until the owned backend tree has actually stopped.
+      event.preventDefault();
+      shuttingDown = true;
+      _shutdownPromise ??= (desktopRuntime?.owned ? desktopRuntime.stop() : Promise.resolve()).finally(() => {
+        desktopRuntime = null;
+        readyToQuit = true;
+        app.quit();
+      });
+    }
     ipcMain.removeHandler('get-app-version');
     ipcMain.removeHandler('get-auto-update-state');
     ipcMain.removeHandler('restart-to-update');
+    ipcMain.removeHandler('get-auto-update-preferences');
+    ipcMain.removeHandler('update-auto-update-preferences');
+    ipcMain.removeHandler('check-for-updates');
+    ipcMain.removeHandler('download-update');
     ipcMain.removeHandler('open-path');
     ipcMain.removeHandler('select-files');
     ipcMain.removeHandler('get-desktop-sources');

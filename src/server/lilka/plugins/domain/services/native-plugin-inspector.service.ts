@@ -2,12 +2,15 @@ import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { parse as parseYaml } from 'yaml';
+import { type SystemBehaviorPackage, SystemBehaviorPackageSchema } from '@/server/shared/schemas/system-behavior-package.schema';
 import type { NativePluginComponentDescriptor, NativePluginFormat, NativePluginInspection, PluginDiagnostic } from '../plugin.types';
+import { NativePluginHookMapperService } from './native-plugin-hook-mapper.service';
 
 type JsonObject = Record<string, unknown>;
 
 @Injectable()
 export class NativePluginInspectorService {
+  constructor(private readonly hookMapper: NativePluginHookMapperService) {}
   async inspect(root: string, requestedFormat?: NativePluginFormat): Promise<NativePluginInspection> {
     const available = await this.detectFormats(root);
     if (available.length === 0) throw new Error('No Codex or Claude plugin manifest was found');
@@ -25,7 +28,11 @@ export class NativePluginInspectorService {
 
     await this.inspectSkills(root, namespace, manifest, components, diagnostics);
     await this.inspectMcps(root, namespace, manifest, components, diagnostics);
+    await this.inspectAgents(root, namespace, manifest, components, diagnostics);
+    await this.inspectCommands(root, namespace, manifest, components, diagnostics);
+    await this.inspectHooks(root, namespace, manifest, components, diagnostics);
     await this.inspectUnsupported(root, namespace, format, components);
+    const systemBehaviors = await this.readSystemBehaviors(root, manifest, diagnostics);
 
     if (components.length === 0) diagnostics.push({ code: 'plugin.empty', severity: 'warning', message: 'No plugin components were discovered' });
     return {
@@ -37,6 +44,7 @@ export class NativePluginInspectorService {
       manifestPath,
       components,
       diagnostics,
+      systemBehaviors,
     };
   }
 
@@ -60,29 +68,44 @@ export class NativePluginInspectorService {
     const configured = this.stringList(manifest.skills);
     const roots = configured.length > 0 ? configured : ['skills'];
     for (const relativeRoot of roots) {
+      const normalizedRoot = relativeRoot.replaceAll('\\', '/');
+      const directRelative = path.posix.join(normalizedRoot.replace(/^\.\//, ''), 'SKILL.md');
+      if (await this.pushSkillFromPath(root, namespace, directRelative, output, diagnostics)) continue;
       const skillRoot = this.resolveContained(root, relativeRoot);
       if (!(await this.isDirectory(skillRoot))) continue;
       for (const entry of await fs.readdir(skillRoot, { withFileTypes: true })) {
         if (!entry.isDirectory()) continue;
-        const relative = path.posix.join(relativeRoot.replaceAll('\\', '/'), entry.name, 'SKILL.md');
-        const absolute = this.resolveContained(root, relative);
-        if (!(await this.isFile(absolute))) continue;
-        const content = await fs.readFile(absolute, 'utf8');
-        const metadata = this.readFrontmatter(content, diagnostics, relative);
-        const name = typeof metadata.name === 'string' ? metadata.name : entry.name;
-        output.push({
-          ref: `skill:${this.slug(name)}`,
-          namespace: `${namespace}/skill/${this.slug(name)}`,
-          kind: 'skill',
-          name,
-          description: typeof metadata.description === 'string' ? metadata.description : '',
-          sourcePath: relative,
-          compatibility: 'supported',
-          config: {},
-          requiredSecrets: [],
-        });
+        const relative = path.posix.join(normalizedRoot.replace(/^\.\//, ''), entry.name, 'SKILL.md');
+        await this.pushSkillFromPath(root, namespace, relative, output, diagnostics);
       }
     }
+  }
+
+  private async pushSkillFromPath(
+    root: string,
+    namespace: string,
+    relative: string,
+    output: NativePluginComponentDescriptor[],
+    diagnostics: PluginDiagnostic[],
+  ): Promise<boolean> {
+    const absolute = this.resolveContained(root, relative);
+    if (!(await this.isFile(absolute))) return false;
+    const content = await fs.readFile(absolute, 'utf8');
+    const metadata = this.readFrontmatter(content, diagnostics, relative);
+    const fallbackName = path.posix.basename(path.posix.dirname(relative));
+    const name = typeof metadata.name === 'string' ? metadata.name : fallbackName;
+    output.push({
+      ref: `skill:${this.slug(name)}`,
+      namespace: `${namespace}/skill/${this.slug(name)}`,
+      kind: 'skill',
+      name,
+      description: typeof metadata.description === 'string' ? metadata.description : '',
+      sourcePath: relative,
+      compatibility: 'supported',
+      config: {},
+      requiredSecrets: [],
+    });
+    return true;
   }
 
   private async inspectMcps(root: string, namespace: string, manifest: JsonObject, output: NativePluginComponentDescriptor[], diagnostics: PluginDiagnostic[]) {
@@ -134,7 +157,7 @@ export class NativePluginInspectorService {
   }
 
   private async inspectUnsupported(root: string, namespace: string, format: NativePluginFormat, output: NativePluginComponentDescriptor[]) {
-    const folders = format === 'claude' ? ['agents', 'hooks', 'commands', 'lsp', 'monitors'] : ['apps'];
+    const folders = format === 'claude' ? ['lsp', 'monitors'] : ['apps'];
     for (const folder of folders) {
       if (!(await this.isDirectory(path.join(root, folder)))) continue;
       output.push({
@@ -142,13 +165,173 @@ export class NativePluginInspectorService {
         namespace: `${namespace}/${folder}`,
         kind: this.toKind(folder),
         name: folder,
-        description: 'Discovered but not executable in plugin v1',
+        description: 'Discovered but not executable in Lilka plugin import',
         sourcePath: folder,
         compatibility: 'unsupported',
         config: {},
         requiredSecrets: [],
       });
     }
+  }
+
+  private async inspectAgents(
+    root: string,
+    namespace: string,
+    manifest: JsonObject,
+    output: NativePluginComponentDescriptor[],
+    diagnostics: PluginDiagnostic[],
+  ) {
+    const configured = this.stringList(manifest.agents);
+    const roots = configured.length > 0 ? configured : ['agents'];
+    for (const relativeRoot of roots) {
+      const agentRoot = this.resolveContained(root, relativeRoot);
+      if (!(await this.isDirectory(agentRoot))) continue;
+      for (const entry of await fs.readdir(agentRoot, { withFileTypes: true })) {
+        if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
+        const relative = path.posix.join(relativeRoot.replaceAll('\\', '/'), entry.name);
+        const absolute = this.resolveContained(root, relative);
+        const content = await fs.readFile(absolute, 'utf8');
+        const metadata = this.readFrontmatter(content, diagnostics, relative);
+        const baseName = entry.name.replace(/\.md$/i, '');
+        const name = typeof metadata.name === 'string' ? metadata.name : baseName;
+        output.push({
+          ref: `agent:${this.slug(name)}`,
+          namespace: `${namespace}/agent/${this.slug(name)}`,
+          kind: 'agent',
+          name,
+          description: typeof metadata.description === 'string' ? metadata.description : '',
+          sourcePath: relative,
+          compatibility: 'supported',
+          config: {
+            systemPrompt: this.stripFrontmatter(content),
+            tools: metadata.tools ?? [],
+          },
+          requiredSecrets: [],
+        });
+      }
+    }
+  }
+
+  private async inspectCommands(
+    root: string,
+    namespace: string,
+    manifest: JsonObject,
+    output: NativePluginComponentDescriptor[],
+    diagnostics: PluginDiagnostic[],
+  ) {
+    const configured = this.stringList(manifest.commands);
+    const roots = configured.length > 0 ? configured : ['commands'];
+    for (const relativeRoot of roots) {
+      const commandRoot = this.resolveContained(root, relativeRoot);
+      if ((await this.isFile(commandRoot)) && commandRoot.endsWith('.md')) {
+        await this.pushCommandDescriptor(root, namespace, path.relative(root, commandRoot).replaceAll('\\', '/'), commandRoot, output, diagnostics);
+        continue;
+      }
+      if (!(await this.isDirectory(commandRoot))) continue;
+      for (const entry of await fs.readdir(commandRoot, { withFileTypes: true })) {
+        if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
+        const relative = path.posix.join(relativeRoot.replaceAll('\\', '/'), entry.name);
+        const absolute = this.resolveContained(root, relative);
+        await this.pushCommandDescriptor(root, namespace, relative, absolute, output, diagnostics);
+      }
+    }
+  }
+
+  private async pushCommandDescriptor(
+    root: string,
+    namespace: string,
+    relative: string,
+    absolute: string,
+    output: NativePluginComponentDescriptor[],
+    diagnostics: PluginDiagnostic[],
+  ) {
+    const content = await fs.readFile(absolute, 'utf8');
+    const metadata = this.readFrontmatter(content, diagnostics, relative);
+    const baseName = path.basename(relative).replace(/\.md$/i, '');
+    const name = typeof metadata.name === 'string' ? metadata.name : baseName;
+    output.push({
+      ref: `command:${this.slug(name)}`,
+      namespace: `${namespace}/command/${this.slug(name)}`,
+      kind: 'command',
+      name,
+      description: typeof metadata.description === 'string' ? metadata.description : '',
+      sourcePath: relative,
+      compatibility: 'supported',
+      config: {
+        inputTemplate: this.stripFrontmatter(content),
+        argumentHint: typeof metadata['argument-hint'] === 'string' ? metadata['argument-hint'] : null,
+      },
+      requiredSecrets: [],
+    });
+  }
+
+  private async inspectHooks(
+    root: string,
+    namespace: string,
+    manifest: JsonObject,
+    output: NativePluginComponentDescriptor[],
+    diagnostics: PluginDiagnostic[],
+  ) {
+    const configuredPath = typeof manifest.hooks === 'string' ? manifest.hooks : 'hooks/hooks.json';
+    const absolute = this.resolveContained(root, configuredPath);
+    if (!(await this.isFile(absolute))) {
+      const fallback = path.join(root, 'hooks', 'hooks.json');
+      if (!(await this.isFile(fallback))) return;
+      return this.pushHookDescriptor(namespace, 'hooks/hooks.json', fallback, output, diagnostics);
+    }
+    await this.pushHookDescriptor(namespace, configuredPath, absolute, output, diagnostics);
+  }
+
+  private async pushHookDescriptor(
+    namespace: string,
+    relative: string,
+    absolute: string,
+    output: NativePluginComponentDescriptor[],
+    diagnostics: PluginDiagnostic[],
+  ) {
+    let raw: JsonObject;
+    try {
+      raw = await this.readJson(absolute);
+    } catch {
+      diagnostics.push({ code: 'hook.invalid-json', severity: 'error', message: 'Hook manifest could not be parsed', path: relative });
+      return;
+    }
+    output.push(...this.hookMapper.mapManifest(raw, namespace, relative));
+  }
+
+  private async readSystemBehaviors(root: string, manifest: JsonObject, diagnostics: PluginDiagnostic[]): Promise<SystemBehaviorPackage | undefined> {
+    const inline = manifest.systemBehaviors;
+    if (inline) {
+      const parsed = SystemBehaviorPackageSchema.safeParse(inline);
+      if (parsed.success) return parsed.data;
+    }
+    const filePath = path.join(root, 'system-behaviors.json');
+    if (!(await this.isFile(filePath))) return undefined;
+    try {
+      const parsed = SystemBehaviorPackageSchema.safeParse(JSON.parse(await fs.readFile(filePath, 'utf8')));
+      if (parsed.success) return parsed.data;
+      diagnostics.push({
+        code: 'plugin.invalid-system-behaviors',
+        severity: 'warning',
+        message: 'system-behaviors.json is invalid',
+        path: 'system-behaviors.json',
+      });
+    } catch {
+      diagnostics.push({
+        code: 'plugin.invalid-system-behaviors',
+        severity: 'warning',
+        message: 'system-behaviors.json could not be parsed',
+        path: 'system-behaviors.json',
+      });
+    }
+    return undefined;
+  }
+
+  private stripFrontmatter(content: string): string {
+    if (!content.startsWith('---')) return content.trim();
+    const end = content.indexOf('\n---', 3);
+    if (end < 0) return content.trim();
+    return content.slice(end + 4).trim();
   }
 
   private toKind(value: string): NativePluginComponentDescriptor['kind'] {

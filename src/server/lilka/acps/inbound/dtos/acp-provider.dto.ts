@@ -1,7 +1,7 @@
 import type { DeepPartial } from 'typeorm';
-import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
 import type { UUID } from '@/server/shared/types/uuid';
+import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { AcpProviderEntity } from '../../domain/entities/acp-provider.entity';
 
@@ -115,12 +115,19 @@ export const AcpSessionModeStateResponseSchema = z.object({
   availableModes: AcpSessionModeResponseSchema.array(),
 });
 
+export const AcpAvailableCommandResponseSchema = z.object({
+  name: z.string(),
+  description: z.string(),
+  inputHint: z.string().nullable().optional(),
+});
+
 export const AcpDiscoveryResultResponseSchema = z.object({
   ok: z.boolean(),
   error: z.string().nullable().optional(),
   agentCapabilities: z.record(z.string(), z.unknown()).nullable().optional(),
   configOptions: AcpConfigOptionResponseSchema.array(),
   modes: AcpSessionModeStateResponseSchema.nullable(),
+  availableCommands: AcpAvailableCommandResponseSchema.array(),
 });
 
 export const TestAcpProviderResponseSchema = AcpDiscoveryResultResponseSchema.extend({
@@ -166,6 +173,7 @@ export const AcpWarmSessionResponseSchema = z.object({
   error: z.string().nullable().optional(),
   configOptions: AcpConfigOptionResponseSchema.array(),
   modes: AcpSessionModeStateResponseSchema.nullable(),
+  availableCommands: AcpAvailableCommandResponseSchema.array(),
 });
 
 export const ReleaseAcpWarmSessionResponseSchema = z.object({

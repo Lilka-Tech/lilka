@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { LanguageModel } from 'ai';
+import { providerFetch } from '@/server/shared/modules/ai/provider-fetch';
 import { OPENAI_OAUTH_CONFIG } from '../../domain/config/oauth-providers.config';
 import { OAuthConnectionsRepository } from '../../domain/repositories/oauth-connections.repository';
 import { OAuthTokenRefreshService } from '../../domain/services/oauth-token-refresh.service';
@@ -21,6 +22,7 @@ export class OAuthProviderAdapter {
     const openai = createOpenAI({
       apiKey: token,
       baseURL: OPENAI_OAUTH_CONFIG.codexBaseUrl,
+      fetch: providerFetch,
       headers: {
         ...(connection.accountId ? { 'ChatGPT-Account-Id': connection.accountId } : {}),
         originator: 'codex_cli_rs',
@@ -31,6 +33,6 @@ export class OAuthProviderAdapter {
   }
 
   isOAuthProvider(providerName: string): boolean {
-    return providerName.endsWith('-account');
+    return providerName === OPENAI_OAUTH_CONFIG.name;
   }
 }

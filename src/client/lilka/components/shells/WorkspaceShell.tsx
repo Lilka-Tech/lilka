@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { BackgroundCanvas } from '@/client/lilka/features/appearance/backgrounds/BackgroundCanvas';
 
 /**
  * The outermost 3-column layout shell used across Workshop, Harness, Console, and Marketplace.
@@ -13,6 +14,19 @@ const rootStyle: CSSProperties = {
   flexDirection: 'row',
   overflow: 'hidden',
   backgroundColor: 'var(--lk-bg)',
+  position: 'relative',
+  isolation: 'isolate',
+};
+
+const contentStyle: CSSProperties = {
+  position: 'relative',
+  zIndex: 1,
+  flex: 1,
+  minWidth: 0,
+  minHeight: 0,
+  display: 'flex',
+  flexDirection: 'row',
+  background: 'transparent',
 };
 
 const RESPONSIVE_CSS = `
@@ -37,7 +51,10 @@ export function WorkspaceShell({ responsiveCss, children }: WorkspaceShellProps)
     <div style={rootStyle}>
       {/* biome-ignore lint/security/noDangerouslySetInnerHtml: static responsive CSS, no user input */}
       <style dangerouslySetInnerHTML={{ __html: responsiveCss ?? RESPONSIVE_CSS }} />
-      {children}
+      <BackgroundCanvas />
+      <div data-background-canvas-content style={contentStyle}>
+        {children}
+      </div>
     </div>
   );
 }

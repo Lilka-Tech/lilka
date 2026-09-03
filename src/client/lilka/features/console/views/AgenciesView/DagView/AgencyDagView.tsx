@@ -6,7 +6,8 @@ import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { compareAgencySteps } from '@/server/shared/constants/step-kind.constants';
-import { ExecutionCard, type RunColumnData, type StepExecutionCardData } from '../RunColumn';
+import { getFlowVisibleSteps } from '../agency-flow-visibility';
+import { ExecutionCard, MONITOR_TASK_GAP, MONITOR_TASK_LIST_HEIGHT, type RunColumnData, type StepExecutionCardData } from '../RunColumn';
 
 export interface AgencyDagViewProps {
   steps: StepResponse[];
@@ -16,6 +17,7 @@ export interface AgencyDagViewProps {
   columns?: RunColumnData[];
   onOpenExecution?: (execution: StepExecutionCardData) => void;
   activeStepId?: string | null;
+  entryStepId?: string | null;
   onStepClick?: (stepId: string | null) => void;
   onAddStep?: () => void;
   onConnect?: (sourceId: string, targetId: string) => void;
@@ -32,7 +34,9 @@ export interface AgencyDagViewProps {
     },
   ) => void;
   onDeleteStep?: (id: string) => void;
+  onSetEntryStep?: (id: string) => void;
   isSaving?: boolean;
+  invalidAggregatorStepIds?: ReadonlySet<string>;
 }
 
 export interface FlowNode {
@@ -56,7 +60,9 @@ interface FlowEdge {
 type ParallelTaskDraft = { id?: string; name: string; description: string; agentId: string; maxRetries: number };
 const COMPACT_WIDTH = 224;
 const COMPACT_HEIGHT = 92;
+const MONITOR_HEADER_HEIGHT = 80;
 const MONITOR_WIDTH = 280;
+const MONITOR_NODE_HEIGHT = MONITOR_HEADER_HEIGHT + MONITOR_TASK_LIST_HEIGHT;
 const EXPANDED_WIDTH = 520;
 // Reserve the full form height in the graph layout so the expanded card never
 // overlaps another step or gets clipped by the canvas bounds.
@@ -65,9 +71,12 @@ const COLUMN_GAP = 76;
 const ROW_GAP = 32;
 const TOP = 48;
 const LEFT = 48;
-const CONNECTOR_Y = 39;
 const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 1.4;
+
+function connectorY(node: FlowNode): number {
+  return node.y + node.height / 2;
+}
 
 function isTerminal(step: StepResponse): boolean {
   return step.stepKind === 'final' || step.stepKind === 'fail';
@@ -81,9 +90,9 @@ function edgePath(edge: FlowEdge, nodes: FlowNode[]): string {
   // Connectors are semantic endpoints, so every edge must begin and finish
   // at their visual center. Fan-out/fan-in separation belongs to the route,
   // never to a shifted connector position.
-  const y1 = edge.source.y + CONNECTOR_Y;
+  const y1 = connectorY(edge.source);
   const x2 = edge.target.x;
-  const y2 = edge.target.y + CONNECTOR_Y;
+  const y2 = connectorY(edge.target);
   // An expanded sibling makes the following column farther away, but does
   // not make a direct connection skip a layer. Treating that extra visual
   // distance as a skipped edge was what made unrelated arrows appear when a
@@ -122,9 +131,9 @@ function edgePath(edge: FlowEdge, nodes: FlowNode[]): string {
 
 function edgeControlPosition(edge: FlowEdge, nodes: FlowNode[]): { x: number; y: number } {
   const x1 = edge.source.x + edge.source.width;
-  const y1 = edge.source.y + CONNECTOR_Y;
+  const y1 = connectorY(edge.source);
   const x2 = edge.target.x;
-  const y2 = edge.target.y + CONNECTOR_Y;
+  const y2 = connectorY(edge.target);
   if (x2 <= x1) return { x: (x1 + x2) / 2, y: Math.max(18, Math.min(edge.source.y, edge.target.y) - 24 - edge.lane * 22) };
   const skipsLayer = edge.target.layer > edge.source.layer + 1;
   if (!skipsLayer) return { x: (x1 + x2) / 2, y: (y1 + y2) / 2 };
@@ -139,13 +148,25 @@ function edgeControlPosition(edge: FlowEdge, nodes: FlowNode[]): { x: number; y:
   return { x: (x1 + x2) / 2, y: routeY };
 }
 
-function monitorExecutionHeight(execution: StepExecutionCardData): number {
-  return 52 + (execution.groupMembers?.length ?? 0) * 42;
+function monitorNodeHeight(): number {
+  return MONITOR_NODE_HEIGHT;
 }
 
-function monitorNodeHeight(column: RunColumnData | undefined): number {
-  const executionsHeight = (column?.executions ?? []).reduce((total, execution) => total + monitorExecutionHeight(execution) + 8, 0);
-  return Math.max(COMPACT_HEIGHT, 92 + executionsHeight);
+function alignNodesToChildren(nodes: FlowNode[], edges: Array<{ source: FlowNode; target: FlowNode }>): void {
+  const childrenByParent = new Map<string, FlowNode[]>();
+  for (const edge of edges) {
+    const children = childrenByParent.get(edge.source.step.id) ?? [];
+    children.push(edge.target);
+    childrenByParent.set(edge.source.step.id, children);
+  }
+  for (const parent of [...nodes].sort((left, right) => right.layer - left.layer || left.y - right.y)) {
+    const children = childrenByParent.get(parent.step.id);
+    if (!children?.length) continue;
+    const uniqueChildren = [...new Map(children.map((child) => [child.step.id, child])).values()];
+    const connectorYs = uniqueChildren.map((child) => connectorY(child));
+    const centerY = (Math.min(...connectorYs) + Math.max(...connectorYs)) / 2;
+    parent.y = Math.round(centerY - parent.height / 2);
+  }
 }
 
 export function buildAgencyFlowLayout(
@@ -154,14 +175,7 @@ export function buildAgencyFlowLayout(
   mode: 'edit' | 'monitor' = 'edit',
   columns: RunColumnData[] = [],
 ): { nodes: FlowNode[]; edges: FlowEdge[]; width: number; height: number } {
-  const byAnyId = new Map(steps.map((step) => [step.id, step]));
-  // Parallel-agent children live inside a container that has no executor of
-  // its own. Keep legacy child steps visible until their parent is migrated.
-  const visibleSteps = steps.filter((step) => {
-    if (!step.parentId) return true;
-    const parent = byAnyId.get(step.parentId);
-    return Boolean(parent?.agentId || parent?.subAgencyId);
-  });
+  const visibleSteps = getFlowVisibleSteps(steps);
   const byId = new Map(visibleSteps.map((step) => [step.id, step]));
   // Condense cycles before assigning columns. A normal topological sort leaves
   // every member of a loop unplaced, which used to collapse loops and long
@@ -262,8 +276,8 @@ export function buildAgencyFlowLayout(
     layerSteps.sort((left, right) => {
       const parentRank = (step: StepResponse) => {
         const parents = visibleSteps.filter((candidate) => (candidate.allowedNextStepIds ?? []).includes(step.id));
-        if (parents.length === 0) return step.order;
-        return parents.reduce((sum, parent) => sum + (previousRanks.get(parent.id) ?? parent.order), 0) / parents.length;
+        if (parents.length === 0) return 0;
+        return parents.reduce((sum, parent) => sum + (previousRanks.get(parent.id) ?? 0), 0) / parents.length;
       };
       return parentRank(left) - parentRank(right) || compareAgencySteps(left, right) || left.name.localeCompare(right.name);
     });
@@ -275,7 +289,7 @@ export function buildAgencyFlowLayout(
   const stepWidth = (step: StepResponse) =>
     mode === 'monitor' ? MONITOR_WIDTH : step.id === activeStepId && !isTerminal(step) ? EXPANDED_WIDTH : COMPACT_WIDTH;
   const stepHeight = (step: StepResponse) =>
-    mode === 'monitor' ? monitorNodeHeight(columnByStepId.get(step.id)) : step.id === activeStepId && !isTerminal(step) ? EXPANDED_HEIGHT : COMPACT_HEIGHT;
+    mode === 'monitor' ? monitorNodeHeight() : step.id === activeStepId && !isTerminal(step) ? EXPANDED_HEIGHT : COMPACT_HEIGHT;
   const parallelGroups = new Map<number, StepResponse[][]>();
   for (const [layer, layerSteps] of layerEntries) {
     const groups: StepResponse[][] = [];
@@ -330,6 +344,7 @@ export function buildAgencyFlowLayout(
       const target = nodeById.get(targetId);
       if (target) rawEdges.push({ source: node, target });
     }
+  alignNodesToChildren(nodes, rawEdges);
   const outgoing = new Map<string, Array<{ source: FlowNode; target: FlowNode }>>();
   const incoming = new Map<string, Array<{ source: FlowNode; target: FlowNode }>>();
   for (const edge of rawEdges) {
@@ -402,7 +417,10 @@ function StepCard({
   parallelSteps,
   onUpdateStep,
   onDeleteStep,
+  isEntry,
+  onSetEntryStep,
   isSaving,
+  invalidAggregator,
 }: {
   node: FlowNode;
   agents: AgentResponse[];
@@ -415,7 +433,10 @@ function StepCard({
   parallelSteps: StepResponse[];
   onUpdateStep: NonNullable<AgencyDagViewProps['onUpdateStep']>;
   onDeleteStep: (id: string) => void;
+  isEntry: boolean;
+  onSetEntryStep: (id: string) => void;
   isSaving?: boolean;
+  invalidAggregator?: boolean;
 }) {
   const terminal = isTerminal(node.step);
   const storedParallelTaskKey = JSON.stringify(
@@ -466,7 +487,7 @@ function StepCard({
         boxSizing: 'border-box',
         zIndex: node.expanded ? 2 : 1,
         background: 'var(--lk-panel)',
-        border: `1px solid ${node.expanded ? 'var(--lk-accent)' : 'var(--lk-border-strong)'}`,
+        border: `1px solid ${invalidAggregator ? 'var(--lk-err)' : node.expanded ? 'var(--lk-accent)' : 'var(--lk-border-strong)'}`,
         borderRadius: 10,
         boxShadow: node.expanded ? '0 0 0 2px color-mix(in oklab, var(--lk-accent) 16%, transparent)' : 'var(--lk-sh-1)',
       }}
@@ -486,13 +507,17 @@ function StepCard({
             letterSpacing: 0.4,
           }}
         >
-          {terminal
-            ? 'Conclusão'
-            : kind === 'parallel'
-              ? `Execução paralela · ${parallelTasks.length} tarefas`
-              : node.step.subAgencyId
-                ? 'Subagência'
-                : 'Agente'}
+          {invalidAggregator
+            ? 'Fluxo incompleto · requer uma saída'
+            : isEntry
+              ? 'Entrada'
+              : terminal
+                ? 'Conclusão'
+                : kind === 'parallel'
+                  ? `Execução paralela · ${parallelTasks.length} tarefas`
+                  : node.step.subAgencyId
+                    ? 'Subagência'
+                    : 'Agente'}
         </span>
         <strong
           style={{
@@ -528,7 +553,7 @@ function StepCard({
         style={{
           position: 'absolute',
           left: -7,
-          top: CONNECTOR_Y - 7,
+          top: node.height / 2 - 7,
           width: 14,
           height: 14,
           borderRadius: 99,
@@ -546,7 +571,7 @@ function StepCard({
           style={{
             position: 'absolute',
             right: -8,
-            top: CONNECTOR_Y - 8,
+            top: node.height / 2 - 8,
             width: 16,
             height: 16,
             padding: 0,
@@ -747,6 +772,11 @@ function StepCard({
             <Button variant="ghost" size="sm" onClick={() => onDeleteStep(node.step.id)} disabled={isSaving}>
               Excluir passo
             </Button>
+            {!terminal && !isEntry ? (
+              <Button variant="ghost" size="sm" onClick={() => onSetEntryStep(node.step.id)} disabled={isSaving}>
+                Tornar entrada
+              </Button>
+            ) : null}
             <Button variant="primary" size="sm" onClick={save} disabled={isSaving || invalidParallelTasks}>
               {isSaving ? 'Salvando...' : 'Salvar passo'}
             </Button>
@@ -757,7 +787,15 @@ function StepCard({
   );
 }
 
-function MonitorStepNode({ node, column }: { node: FlowNode; column?: RunColumnData }) {
+function MonitorStepNode({
+  node,
+  column,
+  onOpenExecution,
+}: {
+  node: FlowNode;
+  column?: RunColumnData;
+  onOpenExecution?: (execution: StepExecutionCardData) => void;
+}) {
   const terminal = isTerminal(node.step);
   const failure = node.step.stepKind === 'fail';
   const count = column?.executions.length ?? 0;
@@ -775,10 +813,13 @@ function MonitorStepNode({ node, column }: { node: FlowNode; column?: RunColumnD
         border: `1px solid ${failure ? 'color-mix(in srgb, var(--lk-err) 55%, var(--lk-border))' : terminal ? 'color-mix(in srgb, var(--lk-ok) 45%, var(--lk-border))' : 'var(--lk-border-strong)'}`,
         borderRadius: 10,
         boxShadow: 'var(--lk-sh-1)',
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
       }}
       aria-label={`${node.step.name}, ${count === 1 ? '1 task' : `${count} tasks`}`}
     >
-      <div style={{ height: 80, padding: '13px 14px', boxSizing: 'border-box', borderBottom: count > 0 ? '1px solid var(--lk-border)' : undefined }}>
+      <div style={{ height: MONITOR_HEADER_HEIGHT, padding: '13px 14px', boxSizing: 'border-box', flexShrink: 0 }}>
         <span
           style={{
             display: 'block',
@@ -805,50 +846,31 @@ function MonitorStepNode({ node, column }: { node: FlowNode; column?: RunColumnD
           {node.step.description || 'Sem instruções'}
         </span>
       </div>
-    </article>
-  );
-}
-
-function MonitorExecutionCards({
-  nodes,
-  columnByStepId,
-  onOpenExecution,
-}: {
-  nodes: FlowNode[];
-  columnByStepId: Map<string, RunColumnData>;
-  onOpenExecution?: (execution: StepExecutionCardData) => void;
-}) {
-  const positioned = nodes.flatMap((node) => {
-    let offset = 0;
-    return (columnByStepId.get(node.step.id)?.executions ?? []).map((execution) => {
-      const top = node.y + 88 + offset;
-      offset += monitorExecutionHeight(execution) + 8;
-      return { execution, left: node.x + 10, top, width: node.width - 20 };
-    });
-  });
-  return (
-    <>
-      {positioned.map(({ execution, left, top, width }) => (
-        <div
-          key={execution.taskId}
-          style={{
-            position: 'absolute',
-            left,
-            top,
-            width,
-            zIndex: 2,
-            transition: 'left 260ms ease, top 260ms ease',
-          }}
-        >
+      <div
+        onWheel={(event) => event.stopPropagation()}
+        style={{
+          height: MONITOR_TASK_LIST_HEIGHT,
+          flexShrink: 0,
+          overflowY: 'auto',
+          overscrollBehavior: 'contain',
+          padding: '6px 10px 8px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: MONITOR_TASK_GAP,
+          boxSizing: 'border-box',
+        }}
+      >
+        {(column?.executions ?? []).map((execution) => (
           <ExecutionCard
+            key={execution.key}
             data={execution}
             variant="monitor"
             onOpen={onOpenExecution ? () => onOpenExecution(execution) : undefined}
             onOpenMember={onOpenExecution}
           />
-        </div>
-      ))}
-    </>
+        ))}
+      </div>
+    </article>
   );
 }
 
@@ -860,13 +882,16 @@ export function AgencyDagView({
   columns = [],
   onOpenExecution,
   activeStepId,
+  entryStepId,
   onStepClick,
   onAddStep,
   onConnect,
   onDisconnect,
   onUpdateStep = () => undefined,
   onDeleteStep = () => undefined,
+  onSetEntryStep = () => undefined,
   isSaving,
+  invalidAggregatorStepIds = new Set(),
 }: AgencyDagViewProps) {
   const [zoom, setZoom] = useState(0.85);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -1004,7 +1029,7 @@ export function AgencyDagView({
           overflow: 'hidden',
           cursor: panning ? 'grabbing' : 'grab',
           touchAction: 'none',
-          background: 'var(--lk-bg-2)',
+          background: mode === 'monitor' ? 'transparent' : 'var(--lk-bg-2)',
           backgroundImage: 'radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--lk-border) 70%, transparent) 1px, transparent 0)',
           backgroundSize: '18px 18px',
         }}
@@ -1021,7 +1046,6 @@ export function AgencyDagView({
           }}
         >
           <svg style={{ position: 'absolute', inset: 0, zIndex: 0, width: flow.width, height: flow.height, overflow: 'visible', pointerEvents: 'auto' }}>
-            <title>Conexões entre os passos do fluxo</title>
             <defs>
               <marker id="agency-flow-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
                 <path d="M0,0 L8,4 L0,8 z" fill="var(--lk-accent)" />
@@ -1064,7 +1088,7 @@ export function AgencyDagView({
                   const source = flow.nodes.find((node) => node.step.id === dragPreview.sourceId);
                   if (!source) return null;
                   const x1 = source.x + source.width;
-                  const y1 = source.y + CONNECTOR_Y;
+                  const y1 = connectorY(source);
                   const bend = Math.max(52, Math.abs(dragPreview.x - x1) * 0.45);
                   return (
                     <path
@@ -1090,7 +1114,7 @@ export function AgencyDagView({
                   onConnectStart={(event, id) => {
                     event.dataTransfer.effectAllowed = 'link';
                     event.dataTransfer.setData('application/x-lilka-step', id);
-                    setDragPreview({ sourceId: id, x: node.x + node.width, y: node.y + CONNECTOR_Y });
+                    setDragPreview({ sourceId: id, x: node.x + node.width, y: connectorY(node) });
                   }}
                   onConnectDrag={(event, id) => previewAt(event.clientX, event.clientY, id)}
                   onConnectEnd={() => setDragPreview(null)}
@@ -1098,11 +1122,20 @@ export function AgencyDagView({
                   parallelSteps={steps.filter((step) => step.parentId === node.step.id)}
                   onUpdateStep={onUpdateStep}
                   onDeleteStep={onDeleteStep}
+                  isEntry={entryStepId === node.step.id}
+                  onSetEntryStep={onSetEntryStep}
                   isSaving={isSaving}
+                  invalidAggregator={invalidAggregatorStepIds.has(node.step.id)}
                 />
               ))
-            : flow.nodes.map((node) => <MonitorStepNode key={node.step.id} node={node} column={columnByStepId.get(node.step.id)} />)}
-          {mode === 'monitor' ? <MonitorExecutionCards nodes={flow.nodes} columnByStepId={columnByStepId} onOpenExecution={onOpenExecution} /> : null}
+            : flow.nodes.map((node) => (
+                <MonitorStepNode
+                  key={node.step.id}
+                  node={node}
+                  column={columnByStepId.get(node.step.id)}
+                  onOpenExecution={onOpenExecution}
+                />
+              ))}
         </div>
         {mode === 'edit' && selectedFlowEdge && selectedEdgePosition ? (
           <button

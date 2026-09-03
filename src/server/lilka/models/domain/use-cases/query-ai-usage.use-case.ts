@@ -7,6 +7,7 @@ type UsageRow = {
   modelId: string | null;
   modelName: string | null;
   providerKind: string | null;
+  billingMode: string | null;
   usage: string | Record<string, unknown> | null;
 };
 
@@ -17,7 +18,10 @@ export type AiUsageTotals = {
   totalTokens: number;
   cachedInputTokens: number;
   reasoningTokens: number;
-  costUsd: number;
+  costUsd: number | null;
+  localCalls: number;
+  pricedCalls: number;
+  unpricedCalls: number;
 };
 
 export type AiUsageModel = AiUsageTotals & {
@@ -43,6 +47,9 @@ const emptyTotals = (): AiUsageTotals => ({
   cachedInputTokens: 0,
   reasoningTokens: 0,
   costUsd: 0,
+  localCalls: 0,
+  pricedCalls: 0,
+  unpricedCalls: 0,
 });
 
 @Injectable()
@@ -57,6 +64,7 @@ export class QueryAiUsageUseCase {
         model.id AS modelId,
         model.name AS modelName,
         model_call.providerKind AS providerKind,
+        provider.billingMode AS billingMode,
         COALESCE(model_call.usage, terminal_event.payload) AS usage
       FROM execution_model_call_entity model_call
       LEFT JOIN model_entity model ON model.id = model_call.modelId
@@ -93,9 +101,9 @@ export class QueryAiUsageUseCase {
         provider.models.push(model);
       }
 
-      addUsage(report, usage);
-      addUsage(provider, usage);
-      addUsage(model, usage);
+      addUsage(report, usage, row.billingMode);
+      addUsage(provider, usage, row.billingMode);
+      addUsage(model, usage, row.billingMode);
     }
 
     report.providers.sort((left, right) => right.totalTokens - left.totalTokens || left.providerName.localeCompare(right.providerName));
@@ -122,7 +130,7 @@ function unwrapUsage(value: Record<string, unknown>): Record<string, unknown> {
   return nested && typeof nested === 'object' && !Array.isArray(nested) ? (nested as Record<string, unknown>) : value;
 }
 
-function addUsage(target: AiUsageTotals, usage: Record<string, unknown>): void {
+function addUsage(target: AiUsageTotals, usage: Record<string, unknown>, billingMode: string | null): void {
   const inputTokens = numberValue(usage.inputTokens ?? usage.promptTokens);
   const outputTokens = numberValue(usage.outputTokens ?? usage.completionTokens);
   target.calls += 1;
@@ -131,7 +139,23 @@ function addUsage(target: AiUsageTotals, usage: Record<string, unknown>): void {
   target.totalTokens += numberValue(usage.totalTokens) || inputTokens + outputTokens;
   target.cachedInputTokens += numberValue(usage.cachedInputTokens);
   target.reasoningTokens += numberValue(usage.reasoningTokens);
-  target.costUsd += numberValue(usage.costUsd);
+  const costStatus =
+    usage.costStatus === 'local' || usage.costStatus === 'calculated' || usage.costStatus === 'unavailable'
+      ? usage.costStatus
+      : billingMode === 'local'
+        ? 'local'
+        : typeof usage.costUsd === 'number'
+          ? 'calculated'
+          : 'unavailable';
+  if (costStatus === 'local') {
+    target.localCalls += 1;
+  } else if (costStatus === 'calculated') {
+    target.pricedCalls += 1;
+    if (target.costUsd != null) target.costUsd += numberValue(usage.costUsd);
+  } else {
+    target.unpricedCalls += 1;
+    target.costUsd = null;
+  }
 }
 
 function numberValue(value: unknown): number {

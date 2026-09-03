@@ -10,13 +10,14 @@ export const OAuthConnectionResponseSchema = z.object({
   displayName: z.string(),
   userEmail: z.string().nullable(),
   userName: z.string().nullable(),
-  status: z.enum(['connected', 'expired', 'requires_reauth']),
+  status: z.enum(['connected', 'expired', 'requires_reauth', 'subscription_unavailable', 'runtime_error']),
+  credentialSource: z.enum(['encrypted_tokens', 'official_local_runtime']),
   createdAt: z.string(),
 });
 
 export const OAuthConnectionListSchema = z.array(OAuthConnectionResponseSchema);
 
-export const InitOAuthFlowResponseSchema = z.object({ authUrl: z.string() });
+export const InitOAuthFlowResponseSchema = z.object({ authUrl: z.string().nullable(), externalBrowserOpened: z.boolean() });
 
 export const CompleteOAuthFlowSchema = z.string().min(1);
 

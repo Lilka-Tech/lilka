@@ -166,6 +166,9 @@ export class TaskEntity {
   @Column('real', { nullable: true })
   costUsd?: number | null;
 
+  @Column({ type: 'varchar', nullable: true })
+  costStatus?: 'local' | 'calculated' | 'unavailable' | null;
+
   @Column('integer', { nullable: true })
   durationMs?: number | null;
 
@@ -181,6 +184,10 @@ export class TaskEntity {
    */
   @Column({ nullable: true })
   userProfileId?: string | null;
+
+  /** User-initiated archive timestamp. Archived tasks leave the active agency board. */
+  @Column({ type: 'datetime', nullable: true })
+  archivedAt?: Date | null;
 
   @CreateDateColumn()
   createdAt!: Date;

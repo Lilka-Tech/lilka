@@ -28,4 +28,16 @@ describe('accumulateStepUsage', () => {
     expect(usage.tokensIn).toBe(3);
     expect(usage.tokensOut).toBe(4);
   });
+
+  it('preserves local, calculated, and unavailable cost states', () => {
+    const local = { tokensIn: 0, tokensOut: 0, costUsd: null, costStatus: undefined as 'local' | 'calculated' | 'unavailable' | undefined };
+    accumulateStepUsage({ inputTokens: 1, costStatus: 'local', costUsd: 0 }, local);
+    expect(local).toMatchObject({ costStatus: 'local', costUsd: 0 });
+
+    accumulateStepUsage({ outputTokens: 1, costStatus: 'calculated', costUsd: 0.25 }, local);
+    expect(local).toMatchObject({ costStatus: 'calculated', costUsd: 0.25 });
+
+    accumulateStepUsage({ totalTokens: 1, costStatus: 'unavailable' }, local);
+    expect(local).toMatchObject({ costStatus: 'unavailable', costUsd: null });
+  });
 });

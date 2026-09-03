@@ -1112,3 +1112,31 @@ body[data-electron="true"] [contenteditable="true"] {
 @media (prefers-reduced-motion: reduce) {
   [data-context-nav] [aria-label="Em andamento"] svg { animation: none !important; }
 }
+
+@keyframes lk-streaming-status-shimmer {
+  from { background-position: 200% 50%; }
+  to { background-position: -20% 50%; }
+}
+
+@keyframes lk-streaming-status-enter {
+  from { opacity: 0; transform: translateY(2px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.lk-streaming-status-text {
+  color: transparent;
+  background: linear-gradient(100deg, var(--lk-fg-3) 12%, var(--lk-fg) 42%, var(--lk-accent) 52%, var(--lk-fg) 62%, var(--lk-fg-3) 88%);
+  background-size: 220% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  font-weight: 500;
+  animation: lk-streaming-status-shimmer 2.4s linear infinite, lk-streaming-status-enter 180ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lk-streaming-status-text {
+    color: var(--lk-fg-3);
+    background: none;
+    animation: none;
+  }
+}

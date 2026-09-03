@@ -46,17 +46,35 @@ export class ConversationGenerationSubscribeGuardService {
       this.logger.warn(`runId="${runId}" is active in storage but missing in memory — marking interrupted`);
       const completedAt = new Date().toISOString();
       const error = persisted.error ?? CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE;
-      await this.runRepo.update(runId, { status: 'error', error, completedAt });
+      await this.runRepo.update(runId, { status: 'error', error, errorCode: 'runtime_restart', canResend: true, completedAt });
       return {
         continueLive: false,
-        replay: [{ type: 'error', error }],
+        replay: [
+          { type: 'generation-interrupted', code: 'runtime_restart', message: error, canResend: true },
+          { type: 'error', error },
+        ],
       };
     }
 
     if (persisted.status === 'error') {
       return {
         continueLive: false,
-        replay: [{ type: 'error', error: persisted.error ?? CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE }],
+        replay: [
+          {
+            type: 'generation-interrupted',
+            code:
+              (persisted.errorCode as
+                | 'stream_idle_timeout'
+                | 'provider_connection_lost'
+                | 'runtime_restart'
+                | 'tool_side_effect_boundary'
+                | 'fallback_exhausted') ?? 'runtime_restart',
+            message: persisted.error ?? CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE,
+            canResend: persisted.canResend,
+            interruptedBackend: persisted.interruptedBackend ?? undefined,
+          },
+          { type: 'error', error: persisted.error ?? CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE },
+        ],
       };
     }
 

@@ -133,23 +133,36 @@ export class ExecutionTraceService {
     }
   }
 
-  async captureTaskContext(taskId: string, input: { stepId?: string | null; spanId?: string | null; context: unknown }): Promise<ContextSnapshotEntity | null> {
+  async captureTaskContext(
+    taskId: string,
+    input: { stepId?: string | null; spanId?: string | null; modelCallId?: string | null; context: unknown },
+  ): Promise<ContextSnapshotEntity | null> {
     const trace = await this.ensureTaskTrace(taskId);
     if (!trace) return null;
-    return this.captureContextSnapshot(trace, { taskId, stepId: input.stepId, spanId: input.spanId, context: input.context });
+    return this.captureContextSnapshot(trace, {
+      taskId,
+      stepId: input.stepId,
+      spanId: input.spanId,
+      modelCallId: input.modelCallId,
+      context: input.context,
+    });
   }
 
-  async captureConversationContext(traceId: string, input: { spanId?: string | null; context: unknown }): Promise<ContextSnapshotEntity | null> {
+  async captureConversationContext(
+    traceId: string,
+    input: { spanId?: string | null; modelCallId?: string | null; context: unknown },
+  ): Promise<ContextSnapshotEntity | null> {
     const trace = await this.traces.findOne({ where: { id: traceId, kind: 'conversation' } });
     if (!trace) return null;
-    return this.captureContextSnapshot(trace, { spanId: input.spanId, context: input.context });
+    return this.captureContextSnapshot(trace, { spanId: input.spanId, modelCallId: input.modelCallId, context: input.context });
   }
 
   private async captureContextSnapshot(
     trace: ExecutionTraceEntity,
-    input: { taskId?: string | null; stepId?: string | null; spanId?: string | null; context: unknown },
+    input: { taskId?: string | null; stepId?: string | null; spanId?: string | null; modelCallId?: string | null; context: unknown },
   ): Promise<ContextSnapshotEntity> {
-    const context = this.redaction.sanitizeExactRecord(input.context);
+    const sanitizedContext = this.redaction.sanitizeExactRecord(input.context);
+    const context = this.compactSnapshotValue(sanitizedContext) ?? {};
     const serialized = JSON.stringify(context);
     const byteLength = Buffer.byteLength(serialized, 'utf8');
     const bodyDigest = byteLength > 128 * 1024 && this.snapshotBodies ? createHash('sha256').update(serialized).digest('hex') : null;
@@ -162,19 +175,46 @@ export class ExecutionTraceService {
         taskId: input.taskId ?? null,
         stepId: input.stepId ?? null,
         spanId: input.spanId ?? null,
+        modelCallId: input.modelCallId ?? null,
+        transportCaptureLevel: 'logical_only',
         schemaVersion: 1,
         context: bodyDigest ? null : context,
         bodyDigest,
         byteLength,
       }),
     );
+    if (input.modelCallId && this.dataSource?.hasMetadata(ExecutionModelCallEntity)) {
+      await this.dataSource.manager
+        .getRepository(ExecutionModelCallEntity)
+        .update({ id: input.modelCallId, executionId: trace.id }, { requestSnapshotId: snapshot.id });
+    }
     await this.appendEvent(trace.id, {
       type: 'model.request',
       spanId: input.spanId,
+      modelCallId: input.modelCallId,
       source: 'model',
       payload: { snapshotId: snapshot.id, taskId: input.taskId ?? null, stepId: input.stepId ?? null },
     });
     return snapshot;
+  }
+
+  private compactSnapshotValue(value: unknown): unknown | undefined {
+    if (value === null || value === undefined) return undefined;
+    if (typeof value === 'string') return value.trim() ? value : undefined;
+    if (Array.isArray(value)) {
+      const compacted = value.map((item) => this.compactSnapshotValue(item)).filter((item) => item !== undefined);
+      return compacted.length ? compacted : undefined;
+    }
+    if (typeof value === 'object') {
+      const compacted = Object.fromEntries(
+        Object.entries(value).flatMap(([key, item]) => {
+          const compactedItem = this.compactSnapshotValue(item);
+          return compactedItem === undefined ? [] : [[key, compactedItem]];
+        }),
+      );
+      return Object.keys(compacted).length ? compacted : undefined;
+    }
+    return value;
   }
 
   async recordGenerationParts(taskId: string, stepId: string | null | undefined, parts: unknown[]): Promise<void> {
@@ -243,6 +283,21 @@ export class ExecutionTraceService {
         sourceReference,
         payload: { taskId, stepId: stepId ?? null, part: value, modelAttempt },
       });
+    } else if (partType === 'context-compaction-started' || partType === 'context-compaction-completed' || partType === 'context-compaction-failed') {
+      const eventType =
+        partType === 'context-compaction-started'
+          ? 'context.compaction.started'
+          : partType === 'context-compaction-completed'
+            ? 'context.compaction.completed'
+            : 'context.compaction.failed';
+      await this.appendTaskEvent(taskId, {
+        type: eventType,
+        parentSpanId: modelAttempt?.parentSpanId,
+        source: 'system',
+        sourceReference,
+        stepId: stepId ?? null,
+        payload: { taskId, stepId: stepId ?? null, ...value, modelAttempt },
+      });
     }
   }
 
@@ -275,6 +330,12 @@ export class ExecutionTraceService {
           'snapshot.taskId',
           'snapshot.stepId',
           'snapshot.spanId',
+          'snapshot.modelCallId',
+          'snapshot.requestPreparedEventId',
+          'snapshot.activeCheckpointId',
+          'snapshot.logicalContextDigest',
+          'snapshot.providerRequestDigest',
+          'snapshot.transportCaptureLevel',
           'snapshot.schemaVersion',
           'snapshot.context',
           'snapshot.bodyDigest',
@@ -324,7 +385,16 @@ export class ExecutionTraceService {
       ...snapshot,
       context: snapshot.context ?? this.parseSnapshotBody(snapshot.bodyDigest ? bodyByDigest.get(snapshot.bodyDigest)?.content : undefined),
     }));
-    return { trace, events, snapshots, checkpoints };
+    const modelCallIds = [...new Set(events.map((event) => event.modelCallId).filter((id): id is string => Boolean(id)))];
+    const storedBatches =
+      this.dataSource && modelCallIds.length
+        ? await this.dataSource.manager.getRepository(ResponsePartBatchEntity).find({
+            where: { executionId: traceId, modelCallId: In(modelCallIds) },
+            order: { partIndexStart: 'ASC' },
+          })
+        : [];
+    const responsePartBatches = storedBatches.map((batch) => mapResponsePartBatchSummary(batch));
+    return { trace, events, snapshots, checkpoints, responsePartBatches };
   }
 
   async listEvents(input: {
@@ -806,4 +876,39 @@ export class ExecutionTraceService {
     }
     throw lastError;
   }
+}
+
+export function mapResponsePartBatchSummary(batch: ResponsePartBatchEntity) {
+  let parts: Array<{ partIndex: number; type: string; occurredAt: Date; payload: Record<string, unknown>; toolCallId?: string | null }> | null = null;
+  if (batch.body && !batch.purged) {
+    try {
+      const parsed = JSON.parse(batch.body) as unknown;
+      if (Array.isArray(parsed)) {
+        parts = parsed
+          .filter((part): part is Record<string, unknown> => Boolean(part && typeof part === 'object'))
+          .map((part) => ({
+            partIndex: typeof part.partIndex === 'number' ? part.partIndex : 0,
+            type: typeof part.type === 'string' ? part.type : 'unknown',
+            occurredAt: part.occurredAt instanceof Date ? part.occurredAt : new Date(String(part.occurredAt ?? batch.firstOccurredAt)),
+            payload:
+              part.payload && typeof part.payload === 'object' && !Array.isArray(part.payload)
+                ? (part.payload as Record<string, unknown>)
+                : {},
+            toolCallId: typeof part.toolCallId === 'string' ? part.toolCallId : null,
+          }));
+      }
+    } catch {
+      parts = null;
+    }
+  }
+  return {
+    id: batch.id,
+    modelCallId: batch.modelCallId,
+    messageId: batch.messageId ?? null,
+    partIndexStart: batch.partIndexStart,
+    partIndexEnd: batch.partIndexEnd,
+    partCount: batch.partCount,
+    bodyState: batch.purged ? ('purged' as const) : batch.body ? ('available' as const) : ('unavailable' as const),
+    parts,
+  };
 }

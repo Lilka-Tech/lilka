@@ -1,4 +1,4 @@
-import { describe, expect, it, mock } from 'bun:test';
+import { describe, expect, it } from 'bun:test';
 import { UpdateTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/update-task.use-case';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 
@@ -18,19 +18,15 @@ describe('UpdateTaskUseCase', () => {
     expect(result).toBeNull();
   });
 
-  it('schedules project memory extraction when a task completes', async () => {
-    const scheduleLinkedTask = mock(async () => undefined);
+  it('does not schedule hidden memory extraction when a task completes', async () => {
     const updated = { id: 'task-1', status: TaskStatus.COMPLETED, projectId: 'project-1', agencyId: 'agency-1' };
     const useCase = new UpdateTaskUseCase(
       { update: async () => updated } as any,
       { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} } as any,
       undefined,
       undefined,
-      { get: () => ({ scheduleLinkedTask }) } as any,
     );
 
-    await useCase.execute({ id: 'task-1', status: TaskStatus.COMPLETED } as any);
-
-    expect(scheduleLinkedTask).toHaveBeenCalledWith('task-1');
+    expect(await useCase.execute({ id: 'task-1', status: TaskStatus.COMPLETED } as any)).toEqual(updated as any);
   });
 });

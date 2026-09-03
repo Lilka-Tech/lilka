@@ -1,6 +1,7 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeepPartial } from 'typeorm';
+import { assertUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgencyVersionContract } from '../contracts/agency-version.contract';
@@ -23,8 +24,19 @@ export class CreateAgencyUseCase {
 
   async execute(data: DeepPartial<AgencyEntity>): Promise<AgencyEntity> {
     this.logger.info(`Creating agency with data ${JSON.stringify(data)}`);
+    let agencyData = data;
 
-    const saved = await this.agencyRepository.create(data);
+    if (data.name) {
+      const agencies = data.projectId ? await this.agencyRepository.findByProjectId(data.projectId as UUID) : await this.agencyRepository.findAll();
+      assertUniqueResourceName(
+        'Agency',
+        data.name,
+        agencies.filter((agency) => agency.projectId === (data.projectId ?? null)),
+      );
+      agencyData = { ...data, name: data.name.trim() };
+    }
+
+    const saved = await this.agencyRepository.create(agencyData);
 
     try {
       await this.agencyVersionContract.createVersion(saved);

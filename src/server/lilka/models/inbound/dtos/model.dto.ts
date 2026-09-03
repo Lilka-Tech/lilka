@@ -1,6 +1,7 @@
-import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
+import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 
 export const ModelSchemas = createEntitySchemas(ModelEntity, {
@@ -16,6 +17,7 @@ export const CreateModelSchema = z.object({
   contextWindow: z.number().optional(),
   pricePerMTokensIn: z.number().nonnegative().optional(),
   pricePerMTokensOut: z.number().nonnegative().optional(),
+  pricePerMTokensCachedIn: z.number().nonnegative().optional(),
 });
 
 export const UpdateModelSchema = z.object({
@@ -23,6 +25,7 @@ export const UpdateModelSchema = z.object({
   name: z.string().min(1).optional(),
   pricePerMTokensIn: z.number().nonnegative().nullable().optional(),
   pricePerMTokensOut: z.number().nonnegative().nullable().optional(),
+  pricePerMTokensCachedIn: z.number().nonnegative().nullable().optional(),
 });
 
 export const QueryModelByIdSchema = z.object({
@@ -57,7 +60,13 @@ export const EstimateCostSchema = z.object({
   id: UuidSchema,
   inputTokens: z.number().nonnegative(),
   outputTokens: z.number().nonnegative(),
+  cachedInputTokens: z.number().nonnegative().optional(),
 });
+export const CostResultSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('local'), amountUsd: z.literal(0) }),
+  z.object({ status: z.literal('calculated'), amountUsd: z.number().nonnegative() }),
+  z.object({ status: z.literal('unavailable'), amountUsd: z.null() }),
+]);
 export const BulkUpdateCapabilitiesSchema = z.object({
   updates: z.array(UpdateCapabilitiesSchema),
 });
@@ -69,7 +78,10 @@ const AiUsageTotalsSchema = z.object({
   totalTokens: z.number().nonnegative(),
   cachedInputTokens: z.number().nonnegative(),
   reasoningTokens: z.number().nonnegative(),
-  costUsd: z.number().nonnegative(),
+  costUsd: z.number().nonnegative().nullable(),
+  localCalls: z.number().int().nonnegative(),
+  pricedCalls: z.number().int().nonnegative(),
+  unpricedCalls: z.number().int().nonnegative(),
 });
 
 const AiUsageModelSchema = AiUsageTotalsSchema.extend({
@@ -91,6 +103,7 @@ const ProviderResponseSchema = z
   .object({
     id: z.string(),
     name: z.string(),
+    billingMode: z.enum(ProviderBillingMode),
   })
   .nullable()
   .optional();

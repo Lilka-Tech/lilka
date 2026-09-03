@@ -1,17 +1,27 @@
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
+import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
+import { CreateCommandUseCase } from '@/server/lilka/commands/domain/use-cases/create-command.use-case';
 import { McpConnectionContract } from '@/server/lilka/mcps/domain/contracts/mcp-connection.contract';
 import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import { CreateMcpUseCase } from '@/server/lilka/mcps/domain/use-cases/create-mcp.use-case';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { CreateSkillUseCase } from '@/server/lilka/skills/domain/use-cases/create-skill.use-case';
+import { SystemBehaviorService } from '@/server/lilka/system-behaviors/domain/services/system-behavior.service';
+import type { SystemBehaviorKey } from '@/server/lilka/system-behaviors/domain/system-behavior';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
+import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
+import { CreateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/create-trigger.use-case';
+import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
+import type { SystemBehaviorPackage } from '@/server/shared/schemas/system-behavior-package.schema';
 import type { UUID } from '@/server/shared/types/uuid';
 import { NativePluginStorageService } from '../../outbound/native-plugin-storage.service';
 import { PluginEntity } from '../entities/plugin.entity';
@@ -20,7 +30,7 @@ import { PluginComponentEntity } from '../entities/plugin-component.entity';
 import { PluginRequirementEntity } from '../entities/plugin-requirement.entity';
 import { PluginSecretEntity } from '../entities/plugin-secret.entity';
 import { PluginVersionEntity } from '../entities/plugin-version.entity';
-import type { NativePluginFormat, NativePluginInspection, PluginScope } from '../plugin.types';
+import type { NativePluginComponentDescriptor, NativePluginFormat, NativePluginInspection, PluginScope } from '../plugin.types';
 import { NativePluginInspectorService } from './native-plugin-inspector.service';
 
 @Injectable()
@@ -38,6 +48,10 @@ export class NativePluginService {
     private readonly createSkill: CreateSkillUseCase,
     private readonly createMcp: CreateMcpUseCase,
     private readonly mcpConnection: McpConnectionContract,
+    @Optional() private readonly createAgent?: CreateAgentUseCase,
+    @Optional() private readonly createCommand?: CreateCommandUseCase,
+    @Optional() private readonly createTrigger?: CreateTriggerUseCase,
+    @Optional() private readonly systemBehaviors?: SystemBehaviorService,
   ) {}
 
   async inspect(sourcePath: string, format?: NativePluginFormat): Promise<NativePluginInspection> {
@@ -55,10 +69,11 @@ export class NativePluginService {
     const staged = await this.storage.stage(sourcePath);
     try {
       const inspection = await this.inspector.inspect(staged.root, format);
+      this.applyScopePolicy(inspection, scope);
       const digest = await this.storage.digest(staged.root);
       const storagePath = await this.storage.commit(staged.root, digest);
       const namespaceBase = this.slug(inspection.name);
-      const namespace = scope === 'project' ? `${namespaceBase}.${String(projectId).slice(0, 8)}` : namespaceBase;
+      const namespace = scope === 'project' ? `${namespaceBase}.${projectId}` : namespaceBase;
       const existing = await this.plugins.findOne({ where: { namespace } });
       if (existing && existing.format !== inspection.format)
         throw new BadRequestException(`Plugin namespace ${namespace} already belongs to ${existing.format}`);
@@ -98,13 +113,15 @@ export class NativePluginService {
             }),
           );
           version = createdVersion;
-          componentRows = await componentRepo.save(
-            inspection.components.map((component) =>
+          componentRows = await componentRepo.save([
+            ...inspection.components.map((component) =>
               componentRepo.create({
                 pluginId: plugin.id,
                 versionId: createdVersion.id,
                 componentRef: component.ref,
-                namespace: component.namespace.replace(namespaceBase, namespace),
+                namespace: component.namespace.startsWith(`${namespaceBase}/`)
+                  ? `${namespace}${component.namespace.slice(namespaceBase.length)}`
+                  : component.namespace,
                 kind: component.kind,
                 name: component.name,
                 description: component.description,
@@ -116,7 +133,26 @@ export class NativePluginService {
                 projectionType: null,
               }),
             ),
-          );
+            ...(inspection.systemBehaviors
+              ? [
+                  componentRepo.create({
+                    pluginId: plugin.id,
+                    versionId: createdVersion.id,
+                    componentRef: 'package:system-behaviors',
+                    namespace: `${namespace}/package/system-behaviors`,
+                    kind: 'unknown',
+                    name: 'System behaviors',
+                    description: 'Global behavior overrides from plugin package',
+                    sourcePath: null,
+                    compatibility: 'supported',
+                    config: { systemBehaviors: inspection.systemBehaviors },
+                    requiredSecrets: [],
+                    projectionId: null,
+                    projectionType: null,
+                  }),
+                ]
+              : []),
+          ]);
         }
         if (!plugin.activeVersionId) {
           plugin.activeVersionId = version.id;
@@ -154,10 +190,15 @@ export class NativePluginService {
       const components = await this.components.find({ where: { versionId: version.id } });
       const componentRefById = new Map(components.map((component) => [component.id, component.componentRef]));
       const bindings = await this.bindings.find({ where: { pluginId: plugin.id, active: true } });
-      const source = version.provenance.startsWith('git:')
-        ? { type: 'git' as const, catalogId: version.provenance.slice(4).split('@')[0], commit: version.provenance.split('@')[1] ?? '' }
-        : version.provenance.startsWith('marketplace:')
-          ? { type: 'marketplace' as const, listingId: version.provenance.slice('marketplace:'.length) }
+      const source = version.provenance.startsWith('marketplace:')
+        ? { type: 'marketplace' as const, listingId: version.provenance.slice('marketplace:'.length) }
+        : version.provenance.startsWith('git:')
+          ? (() => {
+              const body = version.provenance.slice(4);
+              const [catalogId, commitAndPlugin] = body.split('@');
+              const [commit] = (commitAndPlugin ?? '').split('#');
+              return { type: 'git' as const, catalogId: catalogId ?? '', commit: commit ?? '' };
+            })()
           : { type: 'local-import' as const };
       output.push({
         ref: `plugin:${plugin.namespace}`,
@@ -192,8 +233,9 @@ export class NativePluginService {
   ) {
     for (const input of requirements) {
       const existing = await this.requirements.findOne({ where: { projectId, requirementRef: input.ref } });
-      const version = await this.versions.findOne({ where: { digest: input.digest, format: input.format } });
-      const plugin = version ? await this.plugins.findOne({ where: { id: version.pluginId } }) : null;
+      const pluginNamespace = input.ref.replace(/^plugin:/, '');
+      const plugin = await this.plugins.findOne({ where: { namespace: pluginNamespace } });
+      const version = plugin ? await this.versions.findOne({ where: { pluginId: plugin.id, digest: input.digest, format: input.format } }) : null;
       const status =
         !plugin || plugin.status === 'removed' ? 'unresolved' : !plugin.trusted || plugin.activeVersionId !== version?.id ? 'trust-required' : 'resolved';
       const requirement = await this.requirements.save(
@@ -247,8 +289,12 @@ export class NativePluginService {
     const configured = new Set((await this.secrets.find({ where: { pluginId } })).map((secret) => secret.name));
     const missing = [...new Set(components.flatMap((component) => component.requiredSecrets))].filter((name) => !configured.has(name));
     if (missing.length > 0) throw new BadRequestException(`Required plugin secrets are not configured: ${missing.join(', ')}`);
-    for (const component of components.filter((item) => item.compatibility === 'supported' && !item.projectionId))
+    for (const component of this.sortComponentsForProjection(components.filter((item) => item.compatibility === 'supported' && !item.projectionId)))
       await this.createProjection(plugin, version, component);
+    const behaviorComponent = components.find((item) => item.componentRef === 'package:system-behaviors');
+    if (behaviorComponent?.config.systemBehaviors) {
+      await this.applySystemBehaviorPackage(behaviorComponent.config.systemBehaviors as SystemBehaviorPackage, plugin.scope, plugin.projectId);
+    }
     plugin.trusted = true;
     plugin.status = 'active';
     plugin.degradedReason = null;
@@ -322,7 +368,12 @@ export class NativePluginService {
     });
     await this.retireProjections(pluginId, `Plugin ${plugin.name} changed version`);
     try {
-      for (const component of targetComponents.filter((item) => item.compatibility === 'supported')) await this.createProjection(plugin, version, component);
+      for (const component of this.sortComponentsForProjection(targetComponents.filter((item) => item.compatibility === 'supported')))
+        await this.createProjection(plugin, version, component);
+      const behaviorComponent = targetComponents.find((item) => item.componentRef === 'package:system-behaviors');
+      if (behaviorComponent?.config.systemBehaviors) {
+        await this.applySystemBehaviorPackage(behaviorComponent.config.systemBehaviors as SystemBehaviorPackage, plugin.scope, plugin.projectId);
+      }
     } catch (error) {
       await this.retireProjections(pluginId, 'Activation failed');
       throw error;
@@ -464,6 +515,9 @@ export class NativePluginService {
         if (!projectionId) continue;
         if (component.projectionType === 'skill') await manager.getRepository(SkillEntity).delete(projectionId);
         if (component.projectionType === 'mcp') await manager.getRepository(McpEntity).delete(projectionId);
+        if (component.projectionType === 'agent') await manager.getRepository(AgentEntity).delete(projectionId);
+        if (component.projectionType === 'command') await manager.getRepository(CommandEntity).delete(projectionId);
+        if (component.projectionType === 'trigger') await manager.getRepository(TriggerEntity).delete(projectionId);
         await manager.getRepository(PluginComponentEntity).update(component.id, { projectionId: null, projectionType: null });
       }
     });
@@ -479,7 +533,37 @@ export class NativePluginService {
     });
   }
 
+  async applySystemBehaviorPackage(packageDef: SystemBehaviorPackage, scope: PluginScope, projectId?: string | null) {
+    if (!this.systemBehaviors) return;
+    const targetProjectId = scope === 'project' ? (projectId ?? null) : null;
+    for (const [behaviorKey, settings] of Object.entries(packageDef)) {
+      if (!settings) continue;
+      await this.systemBehaviors.update({
+        behaviorKey: behaviorKey as SystemBehaviorKey,
+        projectId: targetProjectId,
+        enabled: settings.enabled,
+        prompts: settings.prompts,
+      });
+    }
+  }
+
+  private applyScopePolicy(inspection: NativePluginInspection, scope: PluginScope) {
+    if (scope === 'project') return;
+    for (const component of inspection.components) {
+      if (component.kind !== 'agent' && component.kind !== 'command' && component.kind !== 'hook') continue;
+      component.compatibility = 'unsupported';
+      component.description = `${component.name} requires project-scoped plugin import`;
+      inspection.diagnostics.push({
+        code: 'plugin.scope-restricted',
+        severity: 'warning',
+        message: `${component.kind} "${component.name}" is only imported for project-scoped plugins`,
+        path: component.sourcePath,
+      });
+    }
+  }
+
   private async createProjection(plugin: PluginEntity, version: PluginVersionEntity, component: PluginComponentEntity) {
+    if (component.componentRef === 'package:system-behaviors') return;
     if (component.kind === 'skill' && component.sourcePath) {
       const skillRoot = path.dirname(path.join(version.storagePath, component.sourcePath));
       const files = await this.readTextTree(skillRoot);
@@ -494,6 +578,58 @@ export class NativePluginService {
       if (error || !skill) throw error ?? new Error('Skill projection was not created');
       component.projectionId = skill.id;
       component.projectionType = 'skill';
+      await this.components.save(component);
+      return;
+    }
+    if (component.kind === 'agent') {
+      if (!plugin.projectId) throw new BadRequestException('Agent projections require a project-scoped plugin');
+      if (!this.createAgent) throw new BadRequestException('Agent projection backend is unavailable');
+      const config = component.config;
+      const created = await this.createAgent.execute({
+        type: AgentType.INTERNAL,
+        name: component.name,
+        description: component.description || `${component.name} from ${plugin.name}`,
+        systemPrompt: typeof config.systemPrompt === 'string' ? config.systemPrompt : null,
+        scopeProjectId: plugin.projectId,
+      });
+      component.projectionId = created.id;
+      component.projectionType = 'agent';
+      await this.components.save(component);
+      return;
+    }
+    if (component.kind === 'command') {
+      if (!plugin.projectId) throw new BadRequestException('Command projections require a project-scoped plugin');
+      if (!this.createCommand) throw new BadRequestException('Command projection backend is unavailable');
+      const config = component.config;
+      const created = await this.createCommand.execute({
+        projectId: plugin.projectId,
+        name: component.name,
+        description: component.description || `${component.name} from ${plugin.name}`,
+        inputTemplate: typeof config.inputTemplate === 'string' ? config.inputTemplate : '',
+      });
+      component.projectionId = created.id;
+      component.projectionType = 'command';
+      await this.components.save(component);
+      return;
+    }
+    if (component.kind === 'hook') {
+      if (!plugin.projectId) throw new BadRequestException('Hook projections require a project-scoped plugin');
+      if (!this.createTrigger) throw new BadRequestException('Trigger projection backend is unavailable');
+      const triggerType = component.config.triggerType;
+      if (typeof triggerType !== 'string' || !Object.values(TriggerType).includes(triggerType as TriggerType)) {
+        throw new BadRequestException(`Hook "${component.name}" has no supported Lilka trigger mapping`);
+      }
+      const agentId = await this.resolveHookAgentId(version.id, plugin, component);
+      const created = await this.createTrigger.execute({
+        projectId: plugin.projectId,
+        type: triggerType as TriggerType,
+        name: component.name,
+        agentId,
+        isActive: false,
+        resumePrompt: typeof component.config.resumePrompt === 'string' ? component.config.resumePrompt : undefined,
+      });
+      component.projectionId = created.id;
+      component.projectionType = 'trigger';
       await this.components.save(component);
       return;
     }
@@ -513,6 +649,36 @@ export class NativePluginService {
       component.projectionType = 'mcp';
       await this.components.save(component);
     }
+  }
+
+  private sortComponentsForProjection(components: PluginComponentEntity[]) {
+    const order: Record<string, number> = { agent: 0, command: 1, skill: 2, mcp: 3, hook: 4 };
+    return [...components].sort((left, right) => (order[left.kind] ?? 99) - (order[right.kind] ?? 99));
+  }
+
+  private async resolveHookAgentId(versionId: string, plugin: PluginEntity, _hookComponent: PluginComponentEntity): Promise<string> {
+    const versionComponents = await this.components.find({ where: { versionId } });
+    const projectedAgent = versionComponents.find((component) => component.kind === 'agent' && component.projectionId);
+    if (projectedAgent?.projectionId) return projectedAgent.projectionId;
+    const projectedHook = versionComponents.find((component) => component.kind === 'hook' && component.projectionType === 'trigger' && component.projectionId);
+    if (projectedHook?.projectionId) {
+      const trigger = await this.dataSource.getRepository(TriggerEntity).findOne({ where: { id: projectedHook.projectionId as UUID } });
+      if (trigger?.agentId) return trigger.agentId;
+    }
+    if (!this.createAgent) throw new BadRequestException('Hook projection requires an agent backend');
+    const runnerName = `${plugin.name} Hook Runner`;
+    const existing = await this.dataSource.getRepository(AgentEntity).findOne({
+      where: { name: runnerName, scopeProjectId: plugin.projectId as UUID },
+    });
+    if (existing) return existing.id;
+    const created = await this.createAgent.execute({
+      type: AgentType.INTERNAL,
+      name: runnerName,
+      description: `Executes mapped hooks imported from ${plugin.name}`,
+      systemPrompt: `Execute mapped plugin hooks for ${plugin.name}.`,
+      scopeProjectId: plugin.projectId ?? undefined,
+    });
+    return created.id;
   }
 
   private async readTextTree(root: string) {

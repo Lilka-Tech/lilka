@@ -7,7 +7,6 @@ export type StepCreateData = {
   subAgencyId?: string;
   name: string;
   description?: string;
-  order?: number;
   parentId?: string;
   numberOfReexecutions?: number;
   allowedNextStepIds?: string[];
@@ -19,7 +18,6 @@ export type StepUpdateData = {
   id: string;
   name?: string;
   description?: string;
-  order?: number;
   agentId?: string | null;
   subAgencyId?: string | null;
   parentId?: string | null;

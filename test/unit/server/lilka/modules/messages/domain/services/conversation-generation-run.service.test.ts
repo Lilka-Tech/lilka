@@ -21,6 +21,7 @@ function createRunRepoMock() {
     },
     findById: async (id: string) => rows.get(id) ?? null,
     findActiveByConversationId: async () => null,
+    findLatestByConversationId: async (conversationId: string) => [...rows.values()].reverse().find((row) => row.conversationId === conversationId) ?? null,
     findByStatuses: async () => [],
   };
 }
@@ -83,6 +84,8 @@ describe('ConversationGenerationRunService', () => {
 
     expect(cancelled.status).toBe('cancelled');
     expect(capturedSignal?.aborted).toBe(true);
+    expect(capturedSignal?.reason).toBeInstanceOf(DOMException);
+    expect(capturedSignal?.reason.name).toBe('AbortError');
     expect(service.queryActiveByConversationId(CONVERSATION_ID)).toBeNull();
   });
 
@@ -102,6 +105,27 @@ describe('ConversationGenerationRunService', () => {
     expect(await observer.next()).toEqual({ done: true, value: undefined });
   });
 
+  it('continues from replay into live events without duplicating the replay boundary', async () => {
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const service = createService(async function* () {
+      yield { type: 'text-delta', text: 'replayed' };
+      await released;
+      yield { type: 'text-delta', text: 'live' };
+      return 'done';
+    });
+
+    const run = await service.start({ conversationId: CONVERSATION_ID, agentId: AGENT_ID, userPrompt: 'hello' } as any);
+    const observer = service.subscribe(run.runId) as AsyncIterator<Record<string, unknown>>;
+
+    expect(await observer.next()).toEqual({ done: false, value: { type: 'text-delta', text: 'replayed' } });
+    release();
+    expect(await observer.next()).toEqual({ done: false, value: { type: 'text-delta', text: 'live' } });
+    expect(await observer.next()).toEqual({ done: true, value: undefined });
+  });
+
   it('rejects a second active run for the same conversation', async () => {
     const service = createService(async function* () {
       await new Promise((resolve) => setTimeout(resolve, 50));
@@ -113,6 +137,23 @@ describe('ConversationGenerationRunService', () => {
     await expect(service.start({ conversationId: CONVERSATION_ID, agentId: AGENT_ID, userPrompt: 'again' } as any)).rejects.toThrow(
       'already has an active generation',
     );
+  });
+
+  it('returns active generation ids for the sidebar in one query', async () => {
+    let release!: () => void;
+    const service = createService(async function* () {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return 'done';
+    });
+
+    await service.start({ conversationId: CONVERSATION_ID, agentId: AGENT_ID, userPrompt: 'hello' } as any);
+
+    expect(service.queryActiveConversationIds([CONVERSATION_ID as any, '019b96d2-8488-7c5f-9a91-7e39bb11d999' as any])).toEqual([CONVERSATION_ID]);
+    release();
+    await waitFor(() => service.queryActiveConversationIds([CONVERSATION_ID as any]).length === 0);
+    expect(service.queryActiveConversationIds([CONVERSATION_ID as any])).toEqual([]);
   });
 
   it('persists run status transitions in the repository', async () => {
@@ -128,5 +169,31 @@ describe('ConversationGenerationRunService', () => {
     const persisted = runRepo.rows.get(run.runId);
     expect(persisted?.status).toBe('completed');
     expect(persisted?.conversationId).toBe(CONVERSATION_ID);
+  });
+
+  it('exposes the latest persisted interruption after a runtime restart', async () => {
+    const runRepo = createRunRepoMock();
+    runRepo.rows.set('interrupted-run', {
+      id: 'interrupted-run',
+      conversationId: CONVERSATION_ID,
+      agentId: AGENT_ID,
+      status: 'error',
+      startedAt: '2026-09-01T14:48:28.039Z',
+      completedAt: '2026-09-01T15:00:00.000Z',
+      error: 'A geração foi interrompida porque o runtime reiniciou.',
+      errorCode: 'runtime_restart',
+      canResend: true,
+    });
+    const service = createService(async function* () {
+      yield* [];
+      return 'done';
+    }, runRepo);
+
+    expect(await service.queryLatestByConversationId(CONVERSATION_ID as any)).toMatchObject({
+      runId: 'interrupted-run',
+      status: 'error',
+      errorCode: 'runtime_restart',
+      canResend: true,
+    });
   });
 });

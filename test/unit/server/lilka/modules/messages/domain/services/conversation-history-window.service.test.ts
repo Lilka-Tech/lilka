@@ -95,7 +95,7 @@ describe('ConversationHistoryWindowService', () => {
     expect(bounded.map((item) => String(item.id))).toEqual(['m-3']);
   });
 
-  it('counts persisted assistant reasoning when applying model context limits', () => {
+  it('budgets consolidated persisted assistant reasoning sent back to the model', () => {
     const service = createService(10);
     const history = [
       message('m-1', 'small user message'),

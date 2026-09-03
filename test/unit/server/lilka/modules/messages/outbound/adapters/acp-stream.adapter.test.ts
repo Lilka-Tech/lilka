@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { afterEach, describe, expect, it } from 'bun:test';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,6 +15,28 @@ import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 type WriteFn = (obj: unknown) => void;
 type ScriptStep = (msg: any, write: WriteFn, ctx: Record<string, any>) => void | Promise<void>;
+
+/**
+ * Tracks every temporary directory a test creates so the suite leaves no residue behind,
+ * even when an assertion throws before an inline cleanup could run. Every filesystem artifact
+ * a test produces (workspaces, fake secrets, generated files, skills, etc.) must live under one
+ * of these tracked directories so it is removed automatically after the test.
+ */
+const trackedTempDirs: string[] = [];
+
+/** Creates a tracked temporary directory. Prefer this over calling mkdtempSync directly. */
+function makeTempDir(prefix: string, parent: string = tmpdir()): string {
+  const dir = realpathSync(mkdtempSync(join(parent, prefix)));
+  trackedTempDirs.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  while (trackedTempDirs.length > 0) {
+    const dir = trackedTempDirs.pop();
+    if (dir) rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 /** A minimal fake ACP subprocess driven by in-memory streams instead of a real child process. */
 function createFakeAcpProcess(onLine: (line: string, write: WriteFn) => void | Promise<void>) {
@@ -81,6 +103,17 @@ function createProcessManager(process: unknown) {
   return { spawn: () => process } as any;
 }
 
+function createSequencedProcessManager(processes: unknown[]) {
+  let index = 0;
+  return {
+    spawn: () => {
+      const process = processes[index++];
+      if (!process) throw new Error(`Unexpected ACP process spawn at index ${index - 1}`);
+      return process;
+    },
+  } as any;
+}
+
 function createFileValidator() {
   return new FileValidationService(createPinoLoggerMock() as any);
 }
@@ -93,6 +126,9 @@ function orchestration(overrides: Record<string, unknown> = {}) {
   return {
     canExitSubagency: false,
     terminalStep: false,
+    completionMode: 'handoff',
+    allowedNextStepIds: ['review-step'],
+    stepCatalog: [{ id: 'review-step', name: 'Review' }],
     postTaskComment: async () => ({ success: true }),
     listTaskComments: async () => ({ comments: [], nextCursor: null }),
     ...overrides,
@@ -273,7 +309,15 @@ describe('AcpStreamAdapter', () => {
         history: [],
         userPrompt: 'go',
         skills: skills as any,
-        memoryContext: 'Remember the project conventions.',
+        memoryContext: {
+          projectMemory: {
+            scopeType: 'project' as any,
+            scopeId: 'project-1',
+            profile: { id: 'profile-1', version: 7, content: 'Use the project release checklist.' },
+            entries: [{ id: 'memory-1', title: 'Conventions', content: 'Remember the project conventions.' }],
+          },
+        },
+        knowledgeContext: 'The deployment uses blue-green releases.',
         onContextReady: (snapshot) => {
           contextSnapshot = snapshot;
         },
@@ -283,19 +327,44 @@ describe('AcpStreamAdapter', () => {
     const promptRequest = received.find((m) => m.method === 'session/prompt');
     const text = promptRequest.params.prompt[0].text as string;
 
-    expect(text).toContain('[System instructions]\nBe extremely concise.');
-    expect(text).toContain('[Attached skills]\nSkills disponíveis neste agente:');
-    expect(text).toContain('## Deploy\n\nDeploy the app\n\n### SKILL.md\n---\nname: deploy\n---\n\nStep 1.\nStep 2.');
+    expect(text).toContain('Be extremely concise.');
+    expect(text).toContain('<instructions>');
+    expect(text).toContain('"source":"skill:skill-1"');
+    expect(text).not.toContain('[LILKA INSTRUCTION:');
     expect(text).not.toContain('DO NOT INJECT ACP SUPPORT FILE');
-    expect(text).toContain('user: go');
-    expect(text.indexOf('[System instructions]')).toBeLessThan(text.indexOf('[Attached skills]'));
-    expect(text.indexOf('[Attached skills]')).toBeLessThan(text.indexOf('user: go'));
-    expect(contextSnapshot?.systemPrompt).toContain('[System instructions]\nBe extremely concise.');
-    expect(contextSnapshot?.systemPrompt).toContain('[Memory context]\nRemember the project conventions.');
-    expect(contextSnapshot?.messages).toEqual([{ role: 'user', content: 'go' }]);
-    expect(contextSnapshot?.skills).toMatchObject([{ id: 'skill-1', name: 'Deploy' }]);
-    expect(contextSnapshot?.skills[0].files).toEqual([{ path: 'SKILL.md' }, { path: 'references/rollback.md' }]);
-    expect(contextSnapshot?.providerEnvelope.prompt[0].text).toBe(text);
+    expect(text).toContain('<messages>');
+    expect(text).toContain('The deployment uses blue-green releases.');
+    expect(text.indexOf('Be extremely concise.')).toBeLessThan(text.indexOf('## Deploy'));
+    expect(text.indexOf('## Deploy')).toBeLessThan(text.indexOf('<messages>'));
+    expect(contextSnapshot?.modelInput.systemPrompt).toBe('Be extremely concise.');
+    expect(contextSnapshot?.modelInput.messages.at(-1)).toEqual({ role: 'user', content: 'go' });
+    expect(contextSnapshot?.modelInput.instructionContexts.map((context: { source: string }) => context.source)).toEqual([
+      'skill:skill-1',
+      'memory:project',
+      'knowledge',
+    ]);
+    expect(contextSnapshot?.modelInput.instructionContexts[0].content).toContain(
+      '## Deploy\n\nDeploy the app\n\n### SKILL.md\n---\nname: deploy\n---\n\nStep 1.\nStep 2.',
+    );
+    const serializedInstructionContexts = JSON.stringify(contextSnapshot?.modelInput.instructionContexts);
+    expect(contextSnapshot?.modelInput.instructionContexts[1]).toMatchObject({
+      source: 'memory:project',
+      private: false,
+      content: expect.stringContaining('Remember the project conventions.'),
+    });
+    expect(serializedInstructionContexts).toContain('Use the project release checklist.');
+    expect(serializedInstructionContexts).not.toContain('Compartilhada · Projeto');
+    expect(serializedInstructionContexts).not.toContain('project-1');
+    expect(serializedInstructionContexts).not.toContain('profile-1');
+    expect(serializedInstructionContexts).not.toContain('version=7');
+    expect(contextSnapshot?.modelInput.messages).toEqual([{ role: 'user', content: 'go' }]);
+    expect(contextSnapshot?.modelInput.prompt).toBeUndefined();
+    expect(contextSnapshot?.requestMetadata.skills).toMatchObject([{ id: 'skill-1', name: 'Deploy' }]);
+    expect(contextSnapshot?.requestMetadata.skills[0].files).toEqual([{ path: 'SKILL.md' }, { path: 'references/rollback.md' }]);
+    expect(contextSnapshot?.requestMetadata).toMatchObject({
+      model: { provider: expect.any(String) },
+      providerEnvelope: { method: 'session/prompt', sessionId: expect.any(String) },
+    });
   });
 
   it('does not inject attached skill content when the ACP agent uses discovery mode', async () => {
@@ -366,10 +435,10 @@ describe('AcpStreamAdapter', () => {
     const orchestrationMcp = sessionNewRequest.params.mcpServers.find((server: { name?: string }) => server.name === 'lilka-orchestration');
     expect(orchestrationMcp).toMatchObject({ type: 'stdio', name: 'lilka-orchestration' });
     expect(orchestrationMcp.env.map((entry: { name: string }) => entry.name)).toEqual(
-      expect.arrayContaining(['LILKA_ORCHESTRATION_URL', 'LILKA_ORCHESTRATION_TOKEN', 'LILKA_ORCHESTRATION_CAN_EXIT_SUBAGENCY']),
+      expect.arrayContaining(['LILKA_ORCHESTRATION_URL', 'LILKA_ORCHESTRATION_TOKEN']),
     );
     const promptRequest = received.find((message) => message.method === 'session/prompt');
-    expect(promptRequest.params.prompt[0].text).toContain('[Agency orchestration]');
+    expect(promptRequest.params.prompt[0].text).toContain('Agency orchestration');
   });
 
   it('re-emits an ACP orchestration intent as a normal Lilka tool call after the ACP turn', async () => {
@@ -410,7 +479,7 @@ describe('AcpStreamAdapter', () => {
       type: 'tool-result',
       toolCallId: expect.any(String),
       toolName: 'send_task',
-      output: { success: true },
+      output: expect.objectContaining({ success: true, targetStepId: 'review-step' }),
     });
     expect(received.some((message) => message.method === 'session/close')).toBe(true);
   });
@@ -466,7 +535,7 @@ describe('AcpStreamAdapter', () => {
   });
 
   it('handles fs/read_text_file, fs/write_text_file, terminal/* and session/request_permission end-to-end', async () => {
-    const workspaceDir = mkdtempSync(join(tmpdir(), 'acp-adapter-test-'));
+    const workspaceDir = makeTempDir('acp-adapter-test-');
     const sourceFilePath = join(workspaceDir, 'note.txt');
     const writeTargetPath = join(workspaceDir, 'output.txt');
     const printScriptPath = join(workspaceDir, 'print-term-output.js');
@@ -577,14 +646,292 @@ describe('AcpStreamAdapter', () => {
     );
     const agent = createAgent({ systemPrompt: 'Be extremely concise.' });
 
-    await drain(adapter.generateStream({ agent, history: [], userPrompt: 'go', memoryContext: 'User prefers metric units.' }));
+    await drain(
+      adapter.generateStream({
+        agent,
+        history: [],
+        userPrompt: 'go',
+        memoryContext: {
+          userMemory: {
+            scopeType: 'user' as any,
+            scopeId: 'user-1',
+            entries: [{ id: 'memory-1', title: 'Units', content: 'User prefers metric units.' }],
+          },
+        },
+      }),
+    );
 
     const promptRequest = received.find((m) => m.method === 'session/prompt');
     const text = promptRequest.params.prompt[0].text as string;
 
-    expect(text).toContain('[Memory context]\nUser prefers metric units.');
-    expect(text.indexOf('[System instructions]')).toBeLessThan(text.indexOf('[Memory context]'));
-    expect(text.indexOf('[Memory context]')).toBeLessThan(text.indexOf('user: go'));
+    expect(text).toContain('User prefers metric units.');
+    expect(text.indexOf('Be extremely concise.')).toBeLessThan(text.indexOf('User prefers metric units.'));
+    expect(text.indexOf('User prefers metric units.')).toBeLessThan(text.indexOf('<messages>'));
+  });
+
+  it('sends only visible role and content for persisted history', async () => {
+    const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
+    const adapter = new AcpStreamAdapter(
+      createProcessManager(process),
+      createFileValidator(),
+      createWorkspaceDispatcher(),
+      { assertExecutableAllowed: () => undefined } as any,
+      createPinoLoggerMock() as any,
+    );
+    let contextSnapshot: Record<string, any> | undefined;
+
+    await drain(
+      adapter.generateStream({
+        agent: createAgent(),
+        history: [
+          {
+            id: 'user-message',
+            role: MessageRole.USER,
+            content: [{ type: 'text', text: 'first question' }],
+            input: 'first question',
+            streamParts: null,
+            usage: null,
+          },
+          {
+            id: 'assistant-message',
+            role: MessageRole.ASSISTANT,
+            content: 'final answer',
+            output: 'final answer',
+            streamParts: [
+              { type: 'reasoning-delta', text: 'private reasoning' },
+              { type: 'text-delta', text: 'final ' },
+              { type: 'text-delta', text: 'answer' },
+            ],
+            finishReason: 'stop',
+          },
+        ] as any,
+        userPrompt: 'follow-up',
+        onContextReady: (snapshot) => {
+          contextSnapshot = snapshot;
+        },
+      }),
+    );
+
+    expect(contextSnapshot?.modelInput.messages).toEqual([
+      { role: 'user', content: 'first question' },
+      { role: 'assistant', content: 'final answer', reasoning: 'private reasoning' },
+      { role: 'user', content: 'follow-up' },
+    ]);
+    expect(JSON.stringify(contextSnapshot?.modelInput)).not.toContain('streamParts');
+    expect(received.find((message) => message.method === 'session/prompt').params.prompt[0].text).toBe(
+      '<history>\n[{"role":"user","content":"first question"},{"role":"assistant","content":"final answer","reasoning":"private reasoning"}]\n</history>\n\n<messages>\n[{"role":"user","content":"follow-up"}]\n</messages>',
+    );
+  });
+
+  it('does not resend instructions or persisted history to an already-seeded warm session', async () => {
+    const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk(), respondOk()]);
+    const adapter = new AcpStreamAdapter(
+      createProcessManager(process),
+      createFileValidator(),
+      createWorkspaceDispatcher(),
+      { assertExecutableAllowed: () => undefined } as any,
+      createPinoLoggerMock() as any,
+    );
+    const agent = createAgent({ systemPrompt: 'Stable instructions.' });
+    const connection = await adapter.openConnection({ agent });
+    const history = [{ id: 'm1', role: MessageRole.USER, content: 'old question', input: 'old question' }] as any;
+
+    await drain(adapter.generateStream({ agent, history, userPrompt: 'first', connection, keepAlive: true }));
+    await drain(adapter.generateStream({ agent, history, userPrompt: 'second', connection, keepAlive: true }));
+
+    const prompts = received.filter((message) => message.method === 'session/prompt').map((message) => message.params.prompt[0].text as string);
+    expect(prompts[0]).toContain('Stable instructions.');
+    expect(prompts[0]).toContain('old question');
+    expect(prompts[1]).toBe('<messages>\n[{"role":"user","content":"second"}]\n</messages>');
+    await adapter.closeConnection(connection);
+  });
+
+  it('applies the global cap to ACP usage without assigning a cost', async () => {
+    const { process } = createScriptedAgent([
+      respondOk(),
+      respondSessionNew(),
+      (msg, write) => {
+        write({
+          jsonrpc: '2.0',
+          method: 'session/update',
+          params: { update: { sessionUpdate: 'usage_update', used: 20_000, size: 200_000 } },
+        });
+        write({ jsonrpc: '2.0', id: msg.id, result: { stopReason: 'end_turn' } });
+      },
+    ]);
+    const adapter = new AcpStreamAdapter(
+      createProcessManager(process),
+      createFileValidator(),
+      createWorkspaceDispatcher(),
+      { assertExecutableAllowed: () => undefined } as any,
+      createPinoLoggerMock() as any,
+    );
+
+    const { chunks, result } = await drain(adapter.generateStream({ agent: createAgent(), history: [], userPrompt: 'go', contextWindowCapTokens: 150_000 }));
+
+    expect(chunks).toContainEqual({ type: 'context-usage', usedTokens: 20_000, contextWindow: 200_000, effectiveContextWindow: 150_000, source: 'acp' });
+    expect(result.usage).toMatchObject({
+      inputTokens: 20_000,
+      contextWindow: 200_000,
+      effectiveContextWindow: 150_000,
+      costStatus: 'unavailable',
+    });
+    expect(result.usage?.costUsd).toBeUndefined();
+  });
+
+  it('preflights ACP compaction at a 15000-token global cap using a conservative multilingual estimate', async () => {
+    const main = createScriptedAgent([respondOk(), respondSessionNew('source-session'), () => undefined]);
+    const compactor = createScriptedAgent([
+      respondOk(),
+      respondSessionNew('summary-session'),
+      (msg, write) => {
+        write({
+          jsonrpc: '2.0',
+          method: 'session/update',
+          params: { update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'resumo compacto' } } },
+        });
+        write({ jsonrpc: '2.0', id: msg.id, result: { stopReason: 'end_turn' } });
+      },
+      () => undefined,
+    ]);
+    const continuation = createScriptedAgent([respondOk(), respondSessionNew('continuation-session'), respondOk()]);
+    const adapter = new AcpStreamAdapter(
+      createSequencedProcessManager([main.process, compactor.process, continuation.process]),
+      createFileValidator(),
+      createWorkspaceDispatcher(),
+      { assertExecutableAllowed: () => undefined } as any,
+      createPinoLoggerMock() as any,
+    );
+    const history = [{ id: 'large-history', role: MessageRole.ASSISTANT, content: 'á'.repeat(26_000), output: 'á'.repeat(26_000) }] as any;
+
+    const { chunks } = await drain(adapter.generateStream({ agent: createAgent(), history, userPrompt: 'continue', contextWindowCapTokens: 15_000 }));
+
+    expect(chunks).toContainEqual(expect.objectContaining({ type: 'context-compaction-started', scope: 'preflight', safeInputTokens: 10_500 }));
+    expect(chunks).toContainEqual(expect.objectContaining({ type: 'context-compaction-completed', scope: 'preflight', summary: 'resumo compacto' }));
+    const continuationPrompt = continuation.received.find((message) => message.method === 'session/prompt').params.prompt[0].text as string;
+    expect(continuationPrompt).toContain('resumo compacto');
+    expect(continuationPrompt).not.toContain('á'.repeat(100));
+  });
+
+  it('cancels, summarizes with an isolated ACP session, and continues in a clean session at the safety threshold', async () => {
+    const main = createScriptedAgent([
+      respondOk(),
+      respondSessionNew('source-session'),
+      (msg, write) => {
+        write({
+          jsonrpc: '2.0',
+          method: 'session/update',
+          params: { update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'partial result' } } },
+        });
+        write({
+          jsonrpc: '2.0',
+          method: 'session/update',
+          params: { update: { sessionUpdate: 'usage_update', used: 70_000, size: 100_000 } },
+        });
+        write({ jsonrpc: '2.0', id: msg.id, result: { stopReason: 'cancelled' } });
+      },
+      () => undefined,
+      () => undefined,
+    ]);
+    const compactor = createScriptedAgent([
+      respondOk(),
+      respondSessionNew('summary-session'),
+      (msg, write) => {
+        write({
+          jsonrpc: '2.0',
+          method: 'session/update',
+          params: { update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'canonical summary' } } },
+        });
+        write({ jsonrpc: '2.0', id: msg.id, result: { stopReason: 'end_turn' } });
+      },
+      () => undefined,
+    ]);
+    const continuation = createScriptedAgent([
+      respondOk(),
+      respondSessionNew('continuation-session'),
+      (msg, write) => {
+        write({
+          jsonrpc: '2.0',
+          method: 'session/update',
+          params: { update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: ' completed' } } },
+        });
+        write({ jsonrpc: '2.0', id: msg.id, result: { stopReason: 'end_turn' } });
+      },
+      () => undefined,
+    ]);
+    const adapter = new AcpStreamAdapter(
+      createSequencedProcessManager([main.process, compactor.process, continuation.process]),
+      createFileValidator(),
+      createWorkspaceDispatcher(),
+      { assertExecutableAllowed: () => undefined } as any,
+      createPinoLoggerMock() as any,
+    );
+    const history = [{ id: 'old-message', role: MessageRole.USER, content: 'obsolete history', input: 'obsolete history' }] as any;
+
+    const { chunks, result } = await drain(adapter.generateStream({ agent: createAgent(), history, userPrompt: 'finish the work' }));
+
+    expect(main.received.some((message) => message.method === 'session/cancel')).toBe(true);
+    expect(chunks.some((chunk) => chunk.type === 'context-compaction-started' && chunk.scope === 'mid-generation')).toBe(true);
+    expect(chunks.some((chunk) => chunk.type === 'context-compaction-completed' && chunk.summary === 'canonical summary')).toBe(true);
+    expect(result.text).toBe('partial result completed');
+    const summaryPrompt = compactor.received.find((message) => message.method === 'session/prompt').params.prompt[0].text as string;
+    expect(summaryPrompt).toContain('partial result');
+    expect(summaryPrompt).toContain('obsolete history');
+    expect(summaryPrompt).toContain('Write the summary in English. Do not use emojis.');
+    expect(summaryPrompt).not.toContain('Resuma o contexto abaixo');
+    const continuationPrompt = continuation.received.find((message) => message.method === 'session/prompt').params.prompt[0].text as string;
+    expect(continuationPrompt).toContain('canonical summary');
+    expect(continuationPrompt).toContain('finish the work');
+    expect(continuationPrompt).not.toContain('obsolete history');
+    expect(continuationPrompt).not.toContain('Continue a execução a partir do resumo');
+  });
+
+  it('fails visibly without fallback when the isolated ACP compactor calls a tool', async () => {
+    const main = createScriptedAgent([respondOk(), respondSessionNew('source-session'), () => undefined]);
+    const compactor = createScriptedAgent([
+      respondOk(),
+      respondSessionNew('summary-session'),
+      (msg, write) => {
+        write({
+          jsonrpc: '2.0',
+          method: 'session/update',
+          params: {
+            update: {
+              sessionUpdate: 'tool_call',
+              toolCallId: 'forbidden-tool',
+              title: 'read_file',
+              rawInput: { path: '/tmp/file' },
+            },
+          },
+        });
+        write({ jsonrpc: '2.0', id: msg.id, result: { stopReason: 'end_turn' } });
+      },
+      () => undefined,
+    ]);
+    const adapter = new AcpStreamAdapter(
+      createSequencedProcessManager([main.process, compactor.process]),
+      createFileValidator(),
+      createWorkspaceDispatcher(),
+      { assertExecutableAllowed: () => undefined } as any,
+      createPinoLoggerMock() as any,
+    );
+    const chunks: any[] = [];
+    const stream = adapter.generateStream({ agent: createAgent(), history: [], userPrompt: 'a prompt that exceeds this tiny cap', contextWindowCapTokens: 10 });
+    let thrown: unknown;
+    try {
+      while (true) {
+        const next = await stream.next();
+        if (next.done) break;
+        chunks.push(next.value);
+      }
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(Error);
+    expect((thrown as Error).message).toBe('ACP_CONTEXT_COMPACTION_TOOL_CALL_REJECTED');
+    expect(chunks.some((chunk) => chunk.type === 'context-compaction-started' && chunk.scope === 'preflight')).toBe(true);
+    expect(chunks.some((chunk) => chunk.type === 'context-compaction-failed' && chunk.error === 'ACP_CONTEXT_COMPACTION_TOOL_CALL_REJECTED')).toBe(true);
   });
 
   it('sends the conversation checkpoint to ACP before the retained history', async () => {
@@ -609,9 +956,10 @@ describe('AcpStreamAdapter', () => {
 
     const promptRequest = received.find((message) => message.method === 'session/prompt');
     const text = promptRequest.params.prompt[0].text as string;
-    expect(text).toContain('[Conversation checkpoint]\n# Resumo compactado da conversa');
-    expect(text.indexOf('[Conversation checkpoint]')).toBeLessThan(text.indexOf('assistant: retained answer'));
-    expect(text.indexOf('assistant: retained answer')).toBeLessThan(text.indexOf('user: go'));
+    expect(text).toContain('# Resumo compactado da conversa');
+    expect(text.indexOf('# Resumo compactado da conversa')).toBeLessThan(text.indexOf('<history>'));
+    expect(text).toContain('{"role":"assistant","content":"retained answer"}');
+    expect(text.indexOf('<history>')).toBeLessThan(text.indexOf('<messages>'));
   });
 
   it('maps agent_thought and agent_message session updates to separate stream chunk types', async () => {
@@ -672,12 +1020,25 @@ describe('AcpStreamAdapter', () => {
     );
     const agent = createAgent();
 
-    await drain(adapter.generateStream({ agent, history: [], userPrompt: 'go' }));
+    let contextSnapshot: Record<string, unknown> | undefined;
+    await drain(
+      adapter.generateStream({
+        agent,
+        history: [],
+        userPrompt: 'go',
+        onContextReady: (snapshot) => {
+          contextSnapshot = snapshot;
+        },
+      }),
+    );
 
     const promptRequest = received.find((m) => m.method === 'session/prompt');
     const text = promptRequest.params.prompt[0].text as string;
 
     expect(text).not.toContain('[Memory context]');
+    expect(JSON.stringify(contextSnapshot?.modelInput)).not.toContain('[Memory context]');
+    expect(contextSnapshot?.requestMetadata).not.toHaveProperty('skills');
+    expect(contextSnapshot?.requestMetadata).not.toHaveProperty('tools');
   });
 
   describe('applySavedAcpOptions', () => {
@@ -749,6 +1110,52 @@ describe('AcpStreamAdapter', () => {
       expect(received.some((m) => m.method === 'session/set_mode')).toBe(false);
     });
 
+    it('uses config options only when an ACP also exposes the same mode through the legacy surface', async () => {
+      const cursorSession: ScriptStep = (msg, write) =>
+        write({
+          jsonrpc: '2.0',
+          id: msg.id,
+          result: {
+            sessionId: 's1',
+            configOptions: [
+              {
+                id: 'mode',
+                name: 'Mode',
+                category: 'mode',
+                type: 'select',
+                currentValue: 'agent',
+                options: [
+                  { value: 'agent', name: 'Agent' },
+                  { value: 'plan', name: 'Plan' },
+                  { value: 'ask', name: 'Ask' },
+                ],
+              },
+            ],
+            modes: {
+              currentModeId: 'agent',
+              availableModes: [
+                { id: 'agent', name: 'Agent' },
+                { id: 'plan', name: 'Plan' },
+                { id: 'ask', name: 'Ask' },
+              ],
+            },
+          },
+        });
+      const { process, received } = createScriptedAgent([respondOk(), cursorSession, respondOk(), respondOk()]);
+      const adapter = new AcpStreamAdapter(
+        createProcessManager(process),
+        createFileValidator(),
+        createWorkspaceDispatcher(),
+        { assertExecutableAllowed: () => undefined } as any,
+        createPinoLoggerMock() as any,
+      );
+
+      await drain(adapter.generateStream({ agent: createAgent({ acpOptions: { mode: 'plan' } }), history: [], userPrompt: 'go' }));
+
+      expect(received.filter((message) => message.method === 'session/set_config_option')).toHaveLength(1);
+      expect(received.some((message) => message.method === 'session/set_mode')).toBe(false);
+    });
+
     it('does not send any session/set_* request when the agent has no saved acpOptions', async () => {
       const { process, received } = createScriptedAgent([respondOk(), respondSessionNewWithOptions(), respondOk()]);
       const adapter = new AcpStreamAdapter(
@@ -808,7 +1215,18 @@ describe('AcpStreamAdapter', () => {
     it('performs the initialize + session/new handshake and returns the parsed configOptions/modes without sending a real prompt', async () => {
       const { process, received } = createScriptedAgent([
         respondOk(),
-        (msg, write) =>
+        (msg, write) => {
+          write({
+            jsonrpc: '2.0',
+            method: 'session/update',
+            params: {
+              sessionId: 's1',
+              update: {
+                sessionUpdate: 'available_commands_update',
+                availableCommands: [{ name: 'review', description: 'Review changes', input: { hint: 'optional scope' } }],
+              },
+            },
+          });
           write({
             jsonrpc: '2.0',
             id: msg.id,
@@ -819,7 +1237,8 @@ describe('AcpStreamAdapter', () => {
               ],
               modes: { currentModeId: 'ask', availableModes: [{ id: 'ask', name: 'Ask' }] },
             },
-          }),
+          });
+        },
       ]);
       const adapter = new AcpStreamAdapter(
         createProcessManager(process),
@@ -844,6 +1263,7 @@ describe('AcpStreamAdapter', () => {
         },
       ]);
       expect(result.modes).toEqual({ currentModeId: 'ask', availableModes: [{ id: 'ask', name: 'Ask', description: null }] });
+      expect(result.availableCommands).toEqual([{ name: 'review', description: 'Review changes', inputHint: 'optional scope' }]);
       expect(received.some((m) => m.method === 'session/prompt')).toBe(false);
       expect(received.some((m) => m.method === 'session/close')).toBe(true);
     });
@@ -864,14 +1284,56 @@ describe('AcpStreamAdapter', () => {
       expect(result.error).toContain('boom');
       expect(result.configOptions).toEqual([]);
       expect(result.modes).toBeNull();
+      expect(result.availableCommands).toEqual([]);
+    });
+
+    it('does not return legacy modes when a mode config option is present', async () => {
+      const { process } = createScriptedAgent([
+        respondOk(),
+        (msg, write) =>
+          write({
+            jsonrpc: '2.0',
+            id: msg.id,
+            result: {
+              sessionId: 's1',
+              configOptions: [
+                {
+                  id: 'mode',
+                  name: 'Mode',
+                  category: 'mode',
+                  type: 'select',
+                  currentValue: 'agent',
+                  options: [
+                    { value: 'agent', name: 'Agent' },
+                    { value: 'plan', name: 'Plan' },
+                    { value: 'ask', name: 'Ask' },
+                  ],
+                },
+              ],
+              modes: { currentModeId: 'agent', availableModes: [{ id: 'agent', name: 'Agent' }] },
+            },
+          }),
+      ]);
+      const adapter = new AcpStreamAdapter(
+        createProcessManager(process),
+        createFileValidator(),
+        createWorkspaceDispatcher(),
+        { assertExecutableAllowed: () => undefined } as any,
+        createPinoLoggerMock() as any,
+      );
+
+      const result = await adapter.discoverOptions({ acpCommand: 'cursor-agent' });
+
+      expect(result.configOptions.map((option) => option.id)).toEqual(['mode']);
+      expect(result.modes).toBeNull();
     });
   });
 });
 
 describe('ACP native terminal filesystem sandbox', () => {
   it.skipIf(process.platform !== 'darwin')('allows workspace writes and rejects writes outside the project boundary', () => {
-    const workspace = realpathSync(mkdtempSync(join(tmpdir(), 'lilka-acp-workspace-')));
-    const outside = join(realpathSync(mkdtempSync(join(tmpdir(), 'lilka-acp-outside-'))), 'escaped.txt');
+    const workspace = makeTempDir('lilka-acp-workspace-');
+    const outside = join(makeTempDir('lilka-acp-outside-'), 'escaped.txt');
     const inside = join(workspace, 'inside.txt');
     const script = 'printf inside > "$1"; printf outside > "$2"';
     const sandboxed = createSandboxedTerminalCommand('/bin/sh', ['-c', script, 'lilka-sandbox', inside, outside], workspace);
@@ -884,8 +1346,8 @@ describe('ACP native terminal filesystem sandbox', () => {
   });
 
   it.skipIf(process.platform !== 'darwin')('rejects reads outside the project boundary', () => {
-    const workspace = realpathSync(mkdtempSync(join(tmpdir(), 'lilka-acp-workspace-')));
-    const secretDirectory = mkdtempSync(join(process.cwd(), '.lilka-acp-secret-'));
+    const workspace = makeTempDir('lilka-acp-workspace-');
+    const secretDirectory = makeTempDir('.lilka-acp-secret-', process.cwd());
     const secret = join(secretDirectory, 'token.txt');
     writeFileSync(secret, 'must-not-leak');
     const sandboxed = createSandboxedTerminalCommand('/bin/cat', [secret], workspace);
@@ -894,12 +1356,11 @@ describe('ACP native terminal filesystem sandbox', () => {
 
     expect(result.status).not.toBe(0);
     expect(result.stdout).not.toContain('must-not-leak');
-    rmSync(secretDirectory, { recursive: true, force: true });
   });
 
   it.skipIf(process.platform !== 'darwin')('rejects reads from the shared temporary filesystem', () => {
-    const workspace = realpathSync(mkdtempSync(join(tmpdir(), 'lilka-acp-workspace-')));
-    const secretDirectory = realpathSync(mkdtempSync(join(tmpdir(), 'lilka-acp-secret-')));
+    const workspace = makeTempDir('lilka-acp-workspace-');
+    const secretDirectory = makeTempDir('lilka-acp-secret-');
     const secret = join(secretDirectory, 'token.txt');
     writeFileSync(secret, 'temporary-secret');
     const sandboxed = createSandboxedTerminalCommand('/bin/cat', [secret], workspace);

@@ -21,14 +21,37 @@ describe('ProjectSnapshotSchema V5', () => {
     expect(ProjectSnapshotSchema.parse(legacy).workspaces).toEqual({ bundles: [], lineages: [], revisionSets: [], promotions: [] });
   });
 
-  test('migrates V4 to V5 and adds an empty plugin requirement set', () => {
+  test('migrates V6 to V8 and adds empty portable capability sets', () => {
     const legacy = structuredClone(EMPTY_PROJECT_SNAPSHOT) as unknown as Record<string, unknown>;
-    legacy.schemaVersion = 4;
+    legacy.schemaVersion = 6;
     const harness = legacy.harness as Record<string, unknown>;
     delete harness.plugins;
     const migrated = ProjectSnapshotSchema.parse(legacy);
-    expect(migrated.schemaVersion).toBe(5);
+    expect(migrated.schemaVersion).toBe(8);
     expect(migrated.harness.plugins).toEqual([]);
+    expect(migrated.harness.tools).toEqual([]);
+    expect(migrated.harness.toolPacks).toEqual([]);
+  });
+
+  test('upgrades V7 comments as flat legacy comments without inferring execution scope', () => {
+    const legacy = structuredClone(EMPTY_PROJECT_SNAPSHOT) as unknown as Record<string, any>;
+    legacy.schemaVersion = 7;
+    legacy.tasks.comments = [
+      {
+        ref: 'comment:legacy',
+        taskRef: 'task:legacy',
+        type: 'note',
+        authorType: 'agent',
+        authorName: 'Legacy agent',
+        body: 'Legacy comment',
+        evidence: [],
+        createdAt: new Date(0).toISOString(),
+      },
+    ];
+
+    const migrated = ProjectSnapshotSchema.parse(legacy);
+    expect(migrated.schemaVersion).toBe(8);
+    expect(migrated.tasks.comments[0]).toMatchObject({ stepRef: null, attempt: null, executionScope: null });
   });
 
   test('keeps plugin requirements portable and rejects private source paths', () => {

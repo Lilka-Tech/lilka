@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -30,9 +30,10 @@ export function OAuthTab() {
     setConnectingProvider(providerName);
     const authWindow = window.open('about:blank', '_blank');
     try {
-      const { authUrl } = await initOAuth.mutateAsync(providerName);
-      if (authWindow) authWindow.location.href = authUrl;
-      else window.location.href = authUrl;
+      const { authUrl, externalBrowserOpened } = await initOAuth.mutateAsync(providerName);
+      if (authUrl && authWindow) authWindow.location.href = authUrl;
+      else if (authUrl) window.location.href = authUrl;
+      else if (externalBrowserOpened) authWindow?.close();
       await completeOAuth.mutateAsync(providerName);
     } catch {
       authWindow?.close();
@@ -46,14 +47,24 @@ export function OAuthTab() {
     const isConnecting = connectingProvider === provider.name;
     const connected = connection?.status === 'connected';
     const requiresReauth = connection?.status === 'requires_reauth';
+    const unavailable = connection?.status === 'subscription_unavailable';
+    const runtimeError = connection?.status === 'runtime_error';
 
     return {
       id: provider.name,
       name: provider.displayName,
       description:
-        connected && connection?.userEmail ? `Conectado como ${connection.userEmail}` : requiresReauth ? 'Conexão expirada' : 'Nenhuma conta conectada',
+        connected && (connection?.userEmail || connection?.userName)
+          ? `Conectado como ${connection.userEmail ?? connection.userName}`
+          : requiresReauth
+            ? 'Autenticação necessária'
+            : unavailable
+              ? 'Assinatura Copilot indisponível'
+              : runtimeError
+                ? 'Runtime oficial indisponível'
+                : 'Nenhuma conta conectada',
       icon: 'User',
-      badges: connected ? <Chip tone="ok">conectado</Chip> : requiresReauth ? <Chip tone="default">expirado</Chip> : undefined,
+      badges: connected ? <Chip tone="ok">conectado</Chip> : requiresReauth || unavailable || runtimeError ? <Chip tone="default">atenção</Chip> : undefined,
       footer: connected ? (
         <Button variant="ghost" size="sm" disabled={disconnectOAuth.isPending} onClick={() => disconnectOAuth.mutate(connection.id)}>
           Desconectar

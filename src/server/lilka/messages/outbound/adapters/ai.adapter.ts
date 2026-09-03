@@ -5,16 +5,22 @@ import { type CallSettings, type ModelMessage, type TextStreamPart, type ToolSet
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { BACKGROUND_PROCESS_SECTION } from '@/server/lilka/agents/outbound/seed/agent-system.prompts';
+import { ExecutionJournalService } from '@/server/lilka/execution-traces/domain/services/execution-journal.service';
+import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
 import { traceSourceReference } from '@/server/lilka/execution-traces/domain/services/trace-source-reference';
+import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
+import { SystemBehaviorService } from '@/server/lilka/system-behaviors/domain/services/system-behavior.service';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { applyAiCallSettingsPolicy } from '@/server/shared/modules/ai/ai-call-settings-policy';
+import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
+import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import {
   type AssistantGenerationResult,
@@ -33,13 +39,16 @@ import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.
 import { MessageEntity } from '../../domain/entities/message.entity';
 import type { ResolvedAgentCapabilities } from '../../domain/services/agent-capability-resolver.service';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
-import { formatDirectSkillInstructions } from '../../domain/services/capability-context.formatter';
+import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context.formatter';
+import { resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
 import { ConversationHistoryWindowService } from '../../domain/services/conversation-history-window.service';
-import { formatAssistantHistoryContent } from '../../domain/services/message-history-context.service';
+import { type InstructionBlock, knowledgeInstructionBlock, memoryInstructionBlocks, resolveSystemMessageMode, snapshotInstructionBlocks, taskMissionInstructionBlock } from '../../domain/services/instruction-context';
+import { formatAssistantHistoryContent, formatAssistantHistoryReasoning } from '../../domain/services/message-history-context.service';
 import { MidGenerationCompactionService } from '../../domain/services/mid-generation-compaction.service';
 import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
-import { AiStreamMapper, type AiStreamState } from '../mappers/ai-stream.mapper';
+import { type AiContextBudgetExceededError, AiStreamMapper, type AiStreamState, type ContextCompactionActivityEvent } from '../mappers/ai-stream.mapper';
 import { AiStreamLogRedactorService } from '../services/ai-stream-log-redactor.service';
+import { GitHubCopilotStreamAdapter } from './github-copilot-stream.adapter';
 
 interface GenerateStreamParams {
   agent: AgentEntity;
@@ -48,7 +57,10 @@ interface GenerateStreamParams {
   history: MessageEntity[];
   model: ModelEntity;
   context?: WorkspaceContext;
-  memoryContext?: string;
+  agencyContext?: string;
+  memoryContext?: MemoryContextBundle;
+  knowledgeContext?: string;
+  taskMissionContext?: string;
   conversationContext?: string;
   projectId?: string;
   taskId?: string;
@@ -58,6 +70,8 @@ interface GenerateStreamParams {
     agencyId: string | null;
     terminalStep?: boolean;
     canExitSubagency?: boolean;
+    completionMode?: import('@/server/lilka/tasks/domain/types/task.types').AgencyCompletionMode;
+    stepVisitId?: string | null;
     finalStepId?: string | null;
     failStepId?: string | null;
     resolveStepExecutions?: () => Promise<
@@ -79,6 +93,7 @@ interface GenerateStreamParams {
   agentId?: string;
   abortSignal?: AbortSignal;
   modelCallId?: string;
+  onProviderRequest?: () => Promise<void> | void;
   onContextReady?: (context: Record<string, unknown>) => Promise<void> | void;
   onStreamPart?: (
     part: MessageStreamChunk,
@@ -120,7 +135,11 @@ export class AiAdapter implements AiContract {
     private readonly logRedactor: AiStreamLogRedactorService,
     private readonly agentCapabilityResolver: AgentCapabilityResolverService,
     private readonly midGenerationCompaction: MidGenerationCompactionService,
+    private readonly githubCopilotStream: GitHubCopilotStreamAdapter,
     @Optional() private readonly moduleRef?: ModuleRef,
+    @Optional() private readonly systemBehaviors?: SystemBehaviorService,
+    @Optional() private readonly executionJournal?: ExecutionJournalService,
+    @Optional() private readonly executionTraces?: ExecutionTraceService,
   ) {}
 
   async *generateStream(params: GenerateStreamParams): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
@@ -132,10 +151,12 @@ export class AiAdapter implements AiContract {
         .join(', ')}]`,
     );
     const { agent, userSettings, parsedPrompt, history } = params;
+    const compressionBehavior = await this.systemBehaviors?.resolve('context-compression', params.projectId);
+    const compressionEnabled = compressionBehavior?.enabled !== false;
     const resolvedCapabilities = await this.agentCapabilityResolver.resolve(agent.id, params.projectId as never);
     const useRtk = await this.resolveProjectRtkPreference(params.projectId);
-    const [systemPrompt, preBuiltTools] = await Promise.all([
-      this.buildSystemPrompt(agent, resolvedCapabilities, params.context, params.memoryContext, params.conversationContext),
+    const [promptContext, preBuiltTools] = await Promise.all([
+      this.buildPromptContext(agent, resolvedCapabilities, params.agencyContext, params.memoryContext, params.conversationContext),
       this.toolSetBuilderContract.buildToolSet(resolvedCapabilities.toolPermissions, {
         toolUseMode: agent.toolUseMode,
         skillUseMode: agent.skillUseMode,
@@ -144,7 +165,7 @@ export class AiAdapter implements AiContract {
         workspaceCwd: params.context?.currentPath,
         skillRefs: this.getSkillRefs(resolvedCapabilities.skills),
         attachedSkills: this.getAttachedSkills(resolvedCapabilities.skills),
-        subagentDiscovery: this.buildSubagentDiscovery(agent, models[0], params.userSettings, params.abortSignal),
+        subagentDiscovery: this.buildSubagentDiscovery(agent, models[0], params.userSettings, params.memoryContext, params.abortSignal),
         subagentToolNames: [...SUBAGENT_TOOL_NAMES],
         abortSignal: params.abortSignal,
         taskContext: params.taskContext,
@@ -154,24 +175,36 @@ export class AiAdapter implements AiContract {
         useRtk,
       }) as Promise<ToolSet>,
     ]);
+    const { systemPrompt, instructionBlocks: baseInstructionBlocks } = promptContext;
+    const knowledgeBlock = knowledgeInstructionBlock(params.knowledgeContext ?? '');
+    const taskMissionBlock = taskMissionInstructionBlock(params.taskMissionContext ?? '');
+    const instructionBlocks = [
+      ...baseInstructionBlocks,
+      ...(taskMissionBlock ? [taskMissionBlock] : []),
+      ...(knowledgeBlock ? [knowledgeBlock] : []),
+    ];
+    const serializedInstructionBlocks = instructionBlocks.map((block) => block.content.trim());
     let lastError: unknown;
     let streamPartIndex = 0;
 
     for (const [index, model] of models.entries()) {
+      const configuredCap = userSettings.contextWindowCapTokens ?? null;
+      const effectiveContextWindow = resolveEffectiveContextWindow(model.contextWindow, configuredCap) ?? undefined;
+      const effectiveModel = effectiveContextWindow === model.contextWindow ? model : ({ ...model, contextWindow: effectiveContextWindow } as ModelEntity);
       const state = this.aiStreamMapper.createState();
       // A caller that owns the durable journal also owns the causal identity.
       // UUID fallback keeps standalone adapter consumers backwards compatible.
       const modelCallId = index === 0 && params.modelCallId ? params.modelCallId : randomUUID();
       try {
-        const settings = this.toCallSettings(model, agent, userSettings, params.abortSignal, { disableTimeout: Boolean(params.taskId) });
+        const settings = this.toCallSettings(model, agent, userSettings, params.abortSignal);
         const tools = preBuiltTools;
-        const providerOptions = this.buildProviderOptions(model, agent, systemPrompt);
+        const providerOptions = this.buildProviderOptions(model, agent);
         const toolOverhead = Object.keys(tools).length * 500;
         const historyWindow = this.conversationHistoryWindow.bound({
           history,
           currentPrompt: parsedPrompt,
-          model,
-          contextOverhead: [systemPrompt, '~'.repeat(toolOverhead), this.stringifyForHistoryBudget(providerOptions)],
+          model: effectiveModel,
+          contextOverhead: [systemPrompt, ...serializedInstructionBlocks, '~'.repeat(toolOverhead), this.stringifyForHistoryBudget(providerOptions)],
         });
         this.logger.info(
           `historyWindow=${JSON.stringify({
@@ -180,57 +213,73 @@ export class AiAdapter implements AiContract {
             sentMessages: historyWindow.length,
           })}`,
         );
-        const message = this.toModelMessages(parsedPrompt, historyWindow);
+        const logicalMessages = this.toModelMessages(parsedPrompt, historyWindow);
 
-        const result = await this.buildStreamResult(settings, message, model, tools, systemPrompt, providerOptions, {
-          contextWindow: model.contextWindow,
+        const result = await this.buildStreamResult(settings, logicalMessages, model, tools, systemPrompt, instructionBlocks, providerOptions, {
+          contextWindow: effectiveContextWindow,
           userPrompt: parsedPrompt
             .map((p) => (p.type === 'text' ? p.text : ''))
             .join('\n')
             .trim(),
-          useCompaction: Boolean(params.taskId),
+          useCompaction: compressionEnabled,
+          preflightPrompt: compressionBehavior?.prompts.preflight,
           taskId: params.taskId,
           stepId: params.taskContext?.stepId,
+          conversationId: params.conversationId,
+          projectId: params.projectId,
+          modelId: model.id,
+          providerKind: model.provider?.name ?? null,
           toolChoice: params.streamControls?.toolChoice,
           activeTools: params.streamControls?.activeTools,
+          onProviderRequest: params.onProviderRequest,
+          workingDirectory: params.context?.currentPath,
+          abortSignal: params.abortSignal,
         });
         this.logger.info(`[stream:start] agent="${agent.name}" model="${model.name}" tools=[${Object.keys(tools).join(', ')}]`);
 
         if (params.onContextReady) {
           try {
+            const snapshotTools = Object.keys(tools).map((name) => {
+              const t = tools[name] as ToolContextSnapshot;
+              return { name, description: t.description || '', parameters: t.parameters || t.inputSchema || {} };
+            });
+            const snapshotProviderOptions = this.withoutProviderInstructions(providerOptions);
             await params.onContextReady({
-              systemPrompt,
-              messages: message,
-              tools: Object.keys(tools).map((name) => {
-                const t = tools[name] as ToolContextSnapshot;
-                return { name, description: t.description || '', parameters: t.parameters || t.inputSchema || {} };
-              }),
-              model: {
-                id: model.id,
-                name: model.name,
-                contextWindow: model.contextWindow ?? null,
-                supportsTools: model.supportsTools,
-                supportsStreaming: model.supportsStreaming,
+              modelInput: {
+                ...(systemPrompt.trim() ? { systemPrompt: systemPrompt.trim() } : {}),
+                ...(instructionBlocks.length ? { instructionContexts: snapshotInstructionBlocks(instructionBlocks) } : {}),
+                messages: logicalMessages,
+                ...(snapshotTools.length ? { tools: snapshotTools } : {}),
               },
-              callSettings: this.snapshotCallSettings(settings),
-              providerEnvelope: {
-                providerName: model.provider?.name ?? null,
-                baseUrl: model.provider?.baseUrl ?? null,
-                sendSystemPrompt: !this.usesOAuthAccountProvider(model),
-                providerOptions,
-                toolChoice: params.streamControls?.toolChoice ?? 'auto',
-                activeTools: params.streamControls?.activeTools ?? Object.keys(tools),
+              requestMetadata: {
+                model: {
+                  id: model.id,
+                  name: model.name,
+                  contextWindow: model.contextWindow ?? null,
+                  supportsTools: model.supportsTools,
+                  supportsStreaming: model.supportsStreaming,
+                },
+                callSettings: this.snapshotCallSettings(settings),
+                providerEnvelope: {
+                  providerName: model.provider?.name ?? null,
+                  baseUrl: model.provider?.baseUrl ?? null,
+                  sendSystemPrompt: !this.usesOAuthAccountProvider(model),
+                  systemMessageMode: resolveSystemMessageMode(model.provider?.name),
+                  ...(Object.keys(snapshotProviderOptions).length ? { providerOptions: snapshotProviderOptions } : {}),
+                  toolChoice: params.streamControls?.toolChoice ?? 'auto',
+                  ...((params.streamControls?.activeTools ?? Object.keys(tools)).length
+                    ? { activeTools: params.streamControls?.activeTools ?? Object.keys(tools) }
+                    : {}),
+                },
+                effectivePermissions: {
+                  toolUseMode: agent.toolUseMode,
+                  skillUseMode: agent.skillUseMode,
+                  mcpUseMode: agent.mcpUseMode,
+                  toolPermissionCount: resolvedCapabilities.toolPermissions.length,
+                },
+                ...(resolvedCapabilities.skills.length ? { skills: this.getAttachedSkills(resolvedCapabilities.skills) } : {}),
+                modelCallId,
               },
-              effectivePermissions: {
-                toolUseMode: agent.toolUseMode,
-                skillUseMode: agent.skillUseMode,
-                mcpUseMode: agent.mcpUseMode,
-                toolPermissionCount: resolvedCapabilities.toolPermissions.length,
-              },
-              attempt: index + 1,
-              modelCallId,
-              modelConfig: providerOptions,
-              timestamp: new Date().toISOString(),
             });
           } catch (err) {
             this.logger.error(`Failed to invoke onContextReady: ${err}`);
@@ -281,14 +330,25 @@ export class AiAdapter implements AiContract {
     onStreamPart?: (part: MessageStreamChunk) => Promise<void>,
   ): AsyncGenerator<MessageStreamChunk> {
     for await (const chunk of result.fullStream) {
+      if (isContextCompactionActivityEvent(chunk)) {
+        const activity = chunk as MessageStreamChunk;
+        state.streamParts.push({ ...activity, occurredAt: new Date().toISOString() });
+        await onStreamPart?.(activity);
+        yield activity;
+        continue;
+      }
       this.logChunk(chunk);
-      if (chunk.type === 'error' && !this.hasMeaningfulStreamOutput(state) && !this.isAbortError(chunk.error)) {
+      if (chunk.type === 'error' && !this.isAbortError(chunk.error)) {
         await onStreamPart?.(this.aiStreamMapper.normalizeChunk(chunk));
         throw new AiModelFallbackError(chunk.error);
       }
       this.aiStreamMapper.captureChunk(chunk, state);
 
-      if (chunk.type === 'tool-call' && (SUBAGENT_TOOL_NAMES as readonly string[]).includes(chunk.toolName)) {
+      if (
+        chunk.type === 'tool-call' &&
+        model.provider?.name !== 'github-copilot-account' &&
+        (SUBAGENT_TOOL_NAMES as readonly string[]).includes(chunk.toolName)
+      ) {
         const subagentResult = yield* this.handleSubagentToolCall(chunk.toolName, chunk.input, agent, model, userSettings, abortSignal);
         this.aiStreamMapper.captureSubagentResult(state, subagentResult);
         continue;
@@ -347,29 +407,67 @@ export class AiAdapter implements AiContract {
     model: ModelEntity,
     tools: ToolSet,
     systemPrompt: string,
+    instructionBlocks: InstructionBlock[],
     providerOptions: Record<string, unknown>,
     options?: {
       contextWindow?: number | null;
       userPrompt?: string;
       useCompaction?: boolean;
+      preflightPrompt?: string;
       toolChoice?: 'auto' | 'none' | 'required' | { type: 'tool'; toolName: string };
       activeTools?: string[];
+      onProviderRequest?: () => Promise<void> | void;
       taskId?: string;
       stepId?: string | null;
+      conversationId?: string;
+      projectId?: string;
+      modelId?: string;
+      providerKind?: string | null;
+      workingDirectory?: string;
+      abortSignal?: AbortSignal;
     },
   ) {
+    if (model.provider?.name === 'github-copilot-account') {
+      return {
+        fullStream: this.githubCopilotStream.stream({
+          model: model.name,
+          messages: message,
+          systemPrompt,
+          instructionBlocks,
+          tools,
+          workingDirectory: options?.workingDirectory,
+          abortSignal: options?.abortSignal,
+          onProviderRequest: options?.onProviderRequest,
+        }),
+        text: Promise.resolve(''),
+      } as Awaited<ReturnType<AiStreamMapper['buildStreamResult']>>;
+    }
     const modelInstance = await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model));
     const buildInput = {
       settings,
       model: modelInstance,
       providerOptions,
       systemPrompt,
+      instructionBlocks,
+      systemMessageMode: resolveSystemMessageMode(model.provider?.name),
       sendSystemPrompt: !this.usesOAuthAccountProvider(model),
       messages: message,
       tools,
       contextWindow: options?.contextWindow,
       toolChoice: options?.toolChoice,
       activeTools: options?.activeTools,
+      onProviderRequest: options?.onProviderRequest,
+      recoverFromContextBudget: options?.useCompaction
+        ? (error: AiContextBudgetExceededError) =>
+            this.compactInitialMessages(buildInput.messages, modelInstance, error, options.preflightPrompt, {
+              taskId: options.taskId,
+              stepId: options.stepId,
+              conversationId: options.conversationId,
+              projectId: options.projectId,
+              modelId: options.modelId,
+              providerKind: options.providerKind,
+            })
+        : undefined,
     };
 
     if (options?.useCompaction && options.contextWindow && options.contextWindow > 0 && options.userPrompt) {
@@ -394,36 +492,152 @@ export class AiAdapter implements AiContract {
     return this.aiStreamMapper.buildStreamResult(buildInput);
   }
 
-  private async buildSystemPrompt(
+  private async compactInitialMessages(
+    messages: ModelMessage[],
+    model: Parameters<AiStreamMapper['buildStreamResult']>[0]['model'],
+    error: AiContextBudgetExceededError,
+    configuredPrompt?: string,
+    audit?: { taskId?: string; stepId?: string | null; conversationId?: string; projectId?: string; modelId?: string; providerKind?: string | null },
+  ): Promise<{ messages: ModelMessage[]; summary: string; fallbackUsed: boolean; modelCallId?: string }> {
+    const currentPromptIndex = messages.findLastIndex((message) => message.role === 'user');
+    if (currentPromptIndex <= 0) {
+      throw new Error(
+        `LILKA_CONTEXT_PREPARATION_FAILED: o request mínimo ocupa cerca de ${error.estimatedInputTokens} tokens para um limite seguro de ${error.safeInputTokens}`,
+      );
+    }
+
+    const previousContext = messages.slice(0, currentPromptIndex);
+    const currentPrompt = messages.slice(currentPromptIndex);
+    const { generateText } = await loadAiRuntime();
+    const trace = audit?.taskId
+      ? await this.executionTraces?.ensureTaskTrace(audit.taskId)
+      : audit?.projectId && audit.conversationId
+        ? await this.executionTraces?.ensureConversationTrace({ projectId: audit.projectId, conversationId: audit.conversationId })
+        : null;
+    const journalCall =
+      trace && this.executionJournal
+        ? await this.executionJournal.startModelCall({
+            executionId: trace.id,
+            idempotencyKey: `preflight-compaction:${audit?.stepId ?? 'conversation'}:${error.estimatedInputTokens}:${error.safeInputTokens}`,
+            phase: 'compaction',
+            providerKind: audit?.providerKind,
+            modelId: audit?.modelId,
+          })
+        : null;
+    if (journalCall && audit?.taskId) {
+      await this.executionTraces?.captureTaskContext(audit.taskId, {
+        stepId: audit.stepId,
+        modelCallId: journalCall.id,
+        context: {
+          kind: 'context-compaction-request',
+          scope: 'preflight',
+          messages: [{ role: 'user', content: configuredPrompt ?? CODEX_COMPACTION_PROMPT }, ...previousContext],
+        },
+      });
+    } else if (journalCall && trace) {
+      await this.executionTraces?.captureConversationContext(trace.id, {
+        modelCallId: journalCall.id,
+        context: {
+          kind: 'context-compaction-request',
+          scope: 'preflight',
+          messages: [{ role: 'user', content: configuredPrompt ?? CODEX_COMPACTION_PROMPT }, ...previousContext],
+        },
+      });
+    }
+    if (journalCall) await this.executionJournal?.markModelCallSent(journalCall.id);
+    let summary: string;
+    let fallbackUsed = false;
+    try {
+      const result = await generateText({
+        model,
+        messages: [
+          {
+            role: 'user',
+            content: [configuredPrompt ?? CODEX_COMPACTION_PROMPT, JSON.stringify(previousContext)].join('\n\n'),
+          },
+        ],
+        maxOutputTokens: Math.max(256, Math.min(1_200, Math.floor(error.safeInputTokens * 0.25))),
+        temperature: 0.2,
+      });
+      summary = result.text.trim();
+      if (!summary) throw new Error('a compactação retornou um resumo vazio');
+      if (journalCall) await this.executionJournal?.closeModelCall(journalCall.id, 'completed', { summary, usage: result.usage });
+    } catch (compactionError) {
+      fallbackUsed = true;
+      this.logger.warn(`Automatic preflight context compaction failed; using bounded local handoff: ${compactionError}`);
+      const maxChars = Math.max(800, Math.floor(error.safeInputTokens * 1.5));
+      summary = this.buildStructuredPreflightFallback(previousContext, maxChars);
+      if (journalCall) {
+        await this.executionJournal?.closeModelCall(journalCall.id, 'failed', {
+          error: compactionError instanceof Error ? compactionError.message : String(compactionError),
+        });
+      }
+    }
+
+    this.logger.info(
+      `Recovered context budget before provider request: ${JSON.stringify({ estimatedInputTokens: error.estimatedInputTokens, safeInputTokens: error.safeInputTokens, previousMessages: previousContext.length })}`,
+    );
+    return {
+      messages: [{ role: 'assistant', content: summary }, ...currentPrompt],
+      summary,
+      fallbackUsed,
+      modelCallId: journalCall?.id,
+    };
+  }
+
+  private buildStructuredPreflightFallback(messages: ModelMessage[], maxChars: number): string {
+    const completeMessages: string[] = [];
+    let used = 0;
+    for (let index = messages.length - 1; index >= 0; index -= 1) {
+      const serialized = JSON.stringify(messages[index]);
+      if (used + serialized.length > maxChars && completeMessages.length > 0) break;
+      const bounded = serialized.length > maxChars ? serialized.slice(serialized.length - maxChars) : serialized;
+      completeMessages.unshift(bounded);
+      used += bounded.length;
+    }
+    const omitted = Math.max(0, messages.length - completeMessages.length);
+    return [omitted > 0 ? `${omitted} earlier message(s) omitted due to the context limit.` : '', ...completeMessages].filter(Boolean).join('\n\n');
+  }
+
+  private async buildPromptContext(
     agent: AgentEntity,
     resolvedCapabilities: ResolvedAgentCapabilities,
-    context?: WorkspaceContext,
-    memoryContext?: string,
+    agencyContext?: string,
+    memoryContext?: MemoryContextBundle,
     conversationContext?: string,
-  ): Promise<string> {
+  ): Promise<{ systemPrompt: string; instructionBlocks: InstructionBlock[] }> {
     const toolInstructions = agent.toolUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.queryToolInstructions() : '';
     const discoverySkillInstructions =
       agent.skillUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.querySkillInstructions() : '';
-    const skillInstructions =
-      agent.skillUseMode === AgentCapabilityMode.DIRECT ? formatDirectSkillInstructions(resolvedCapabilities.skills) : discoverySkillInstructions;
-
     const mcpInstructions = agent.mcpUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.queryMcpInstructions() : '';
 
-    return [
-      agent.systemPrompt || '',
+    const operational = [
       agent.toolExecutionMode === ToolExecutionMode.ASYNC ? BACKGROUND_PROCESS_SECTION : '',
       toolInstructions,
-      skillInstructions,
+      discoverySkillInstructions,
       mcpInstructions,
-      this.formatMemoryContext(memoryContext),
-      this.formatConversationContext(conversationContext),
-      this.formatWorkspaceContext(context),
+      agencyContext?.trim() || '',
     ]
       .filter(Boolean)
       .join('\n\n');
+    const skillBlocks =
+      agent.skillUseMode === AgentCapabilityMode.DIRECT
+        ? buildDirectSkillInstructionBlocks(resolvedCapabilities.skills).map((block) => ({ ...block, source: block.source as InstructionBlock['source'] }))
+        : [];
+    const instructionBlocks: InstructionBlock[] = [
+      ...(operational ? [{ source: 'operational' as const, content: operational }] : []),
+      ...skillBlocks,
+      ...memoryInstructionBlocks(memoryContext),
+      ...(conversationContext?.trim() ? [{ source: 'conversation' as const, content: this.formatConversationContext(conversationContext) }] : []),
+    ];
+
+    return {
+      systemPrompt: agent.systemPrompt || '',
+      instructionBlocks,
+    };
   }
 
-  private buildProviderOptions(model: ModelEntity, agent?: AgentEntity, systemPrompt?: string): Record<string, unknown> {
+  private buildProviderOptions(model: ModelEntity, agent?: AgentEntity): Record<string, unknown> {
     const options: Record<string, unknown> = {};
     const providerName = model.provider?.name?.toLowerCase();
     const existing = (options.providerOptions ?? {}) as Record<string, unknown>;
@@ -431,10 +645,6 @@ export class AiAdapter implements AiContract {
     if (providerName === 'openrouter' && this.isReasoningModel(model.name)) {
       // biome-ignore lint/style/useNamingConvention: OpenRouter provider option uses its documented wire key
       existing.openrouter = { reasoning: { max_tokens: 256 } };
-    }
-
-    if (systemPrompt && this.usesOAuthAccountProvider(model)) {
-      existing.openai = { ...((existing.openai as Record<string, unknown>) ?? {}), instructions: systemPrompt, store: false };
     }
 
     if (agent?.reasoningEffort != null && providerName !== ProviderName.APPLE_INTELLIGENCE) {
@@ -449,6 +659,18 @@ export class AiAdapter implements AiContract {
 
   private usesOAuthAccountProvider(model: ModelEntity): boolean {
     return model.provider?.name?.toLowerCase().endsWith('-account') ?? false;
+  }
+
+  private withoutProviderInstructions(providerOptions: Record<string, unknown>): Record<string, unknown> {
+    const snapshot = structuredClone(providerOptions);
+    const providers = snapshot.providerOptions;
+    if (!providers || typeof providers !== 'object' || Array.isArray(providers)) return snapshot;
+    const openai = (providers as Record<string, unknown>).openai;
+    if (!openai || typeof openai !== 'object' || Array.isArray(openai)) return snapshot;
+    delete (openai as Record<string, unknown>).instructions;
+    if (Object.keys(openai).length === 0) delete (providers as Record<string, unknown>).openai;
+    if (Object.keys(providers).length === 0) delete snapshot.providerOptions;
+    return snapshot;
   }
 
   private getSkillRefs(skills: SkillWithFiles[]): string[] {
@@ -468,6 +690,7 @@ export class AiAdapter implements AiContract {
     agent: AgentEntity,
     model: ModelEntity,
     userSettings: UserSettingsEntity,
+    memoryContext?: MemoryContextBundle,
     abortSignal?: AbortSignal,
   ): SubagentDiscoveryContext {
     return {
@@ -482,6 +705,7 @@ export class AiAdapter implements AiContract {
                 systemPrompt: String(args.systemPrompt ?? ''),
                 depth: 1,
                 userSettings,
+                memoryContext,
                 abortSignal,
               })
             : this.subagentExecutor.executeTeamStream({
@@ -492,6 +716,7 @@ export class AiAdapter implements AiContract {
                 leaderSystemPrompt: String(args.leaderSystemPrompt ?? ''),
                 depth: 1,
                 userSettings,
+                memoryContext,
                 abortSignal,
               });
         return drainSubagentStream(stream);
@@ -520,19 +745,19 @@ export class AiAdapter implements AiContract {
     );
   }
 
-  private toCallSettings(
-    model: ModelEntity,
-    agent: AgentEntity | undefined,
-    userSettings: UserSettingsEntity,
-    abortSignal?: AbortSignal,
-    options: { disableTimeout?: boolean } = {},
-  ): CallSettings {
+  private toCallSettings(model: ModelEntity, agent: AgentEntity | undefined, userSettings: UserSettingsEntity, abortSignal?: AbortSignal): CallSettings {
+    // Local inference speed is hardware/model dependent and can legitimately
+    // spend minutes producing reasoning before visible text. A fixed wall-clock
+    // timeout aborts healthy LM Studio streams; the caller's cancellation signal
+    // remains attached so Stop and task cancellation still work.
+    // Stream liveness is enforced by the orchestration layer as a resettable
+    // idle timeout. A wall-clock timeout here would abort healthy long streams.
     return applyAiCallSettingsPolicy(model, {
       temperature: this.optionalNumber(agent?.temperature ?? userSettings.defaultTemperature),
       topP: this.optionalNumber(agent?.topP ?? userSettings.defaultTopP),
       presencePenalty: this.optionalNumber(agent?.presencePenalty ?? userSettings.defaultPresencePenalty),
       frequencyPenalty: this.optionalNumber(agent?.frequencyPenalty ?? userSettings.defaultFrequencyPenalty),
-      abortSignal: this.buildAbortSignal(options.disableTimeout ? undefined : userSettings.defaultTimeout, abortSignal),
+      abortSignal: this.buildAbortSignal(undefined, abortSignal),
     });
   }
 
@@ -564,14 +789,11 @@ export class AiAdapter implements AiContract {
   private toModelMessages(currentPrompt: ParsedUserPrompt[], history: MessageEntity[]): ModelMessage[] {
     const historyMessages = history.flatMap((msg) => {
       if (msg.input && msg.output) {
-        return [
-          { role: 'user', content: msg.input },
-          { role: 'assistant', content: formatAssistantHistoryContent(msg) },
-        ] as ModelMessage[];
+        return [{ role: 'user', content: msg.input } as ModelMessage, ...this.toAssistantHistoryMessages(msg)];
       }
 
       if (msg.output) {
-        return [{ role: 'assistant', content: formatAssistantHistoryContent(msg) }] as ModelMessage[];
+        return this.toAssistantHistoryMessages(msg);
       }
 
       const content = Array.isArray(msg.content)
@@ -593,19 +815,118 @@ export class AiAdapter implements AiContract {
       ];
     });
 
+    const currentContent = currentPrompt.map((part) => {
+      if (part.type === 'text') return { type: 'text', text: part.text };
+      if (part.delivery === 'native' && part.dataUrl) {
+        if (part.mediaType.startsWith('image/')) return { type: 'image', image: part.dataUrl, mediaType: part.mediaType };
+        return { type: 'file', data: part.dataUrl, mediaType: part.mediaType, filename: part.name };
+      }
+      return { type: 'text', text: this.formatFileAsText(part) };
+    });
     const currentMessage = {
       role: 'user',
-      content: currentPrompt.map((part) => {
-        if (part.type === 'text') return { type: 'text', text: part.text };
-        if (part.delivery === 'native' && part.dataUrl) {
-          if (part.mediaType.startsWith('image/')) return { type: 'image', image: part.dataUrl, mediaType: part.mediaType };
-          return { type: 'file', data: part.dataUrl, mediaType: part.mediaType, filename: part.name };
-        }
-        return { type: 'text', text: this.formatFileAsText(part) };
-      }),
+      content: currentContent.length === 1 && currentContent[0]?.type === 'text' ? currentContent[0].text : currentContent,
     } as ModelMessage;
 
     return [...historyMessages, currentMessage];
+  }
+
+  /**
+   * Rebuild a persisted assistant turn as protocol-native messages. Tool calls
+   * and their results must retain their own assistant/tool roles; flattening
+   * them into assistant prose changes the conversation and makes follow-up
+   * generations unable to reason about work already performed.
+   */
+  private toAssistantHistoryMessages(message: MessageEntity): ModelMessage[] {
+    const visibleText = formatAssistantHistoryContent(message);
+    const streamParts = Array.isArray(message.streamParts) ? message.streamParts : [];
+    if (streamParts.length === 0) {
+      const reasoning = formatAssistantHistoryReasoning(message);
+      return [
+        {
+          role: 'assistant',
+          content: reasoning ? [{ type: 'reasoning', text: reasoning }, ...(visibleText ? [{ type: 'text' as const, text: visibleText }] : [])] : visibleText,
+        } as ModelMessage,
+      ];
+    }
+
+    const resultByCallId = new Map<string, { toolName: string; output: { type: 'text' | 'error-text'; value: string } }>();
+    for (const part of streamParts) {
+      if (part.type !== 'tool-result' && part.type !== 'tool-error') continue;
+      const toolCallId = typeof part.toolCallId === 'string' ? part.toolCallId : '';
+      const toolName = typeof part.toolName === 'string' ? part.toolName : '';
+      if (!toolCallId || !toolName) continue;
+      const rawOutput = part.type === 'tool-result' ? part.output : part.error;
+      resultByCallId.set(toolCallId, {
+        toolName,
+        output: {
+          type: part.type === 'tool-result' ? 'text' : 'error-text',
+          value: this.serializeHistoryToolOutput(rawOutput),
+        },
+      });
+    }
+
+    const messages: ModelMessage[] = [];
+    const assistantParts: Array<Record<string, unknown>> = [];
+    let hasVisibleTextPart = false;
+    const appendTextPart = (type: 'text' | 'reasoning', text: string) => {
+      if (!text) return;
+      const previous = assistantParts.at(-1);
+      if (previous?.type === type && typeof previous.text === 'string') {
+        previous.text += text;
+      } else {
+        assistantParts.push({ type, text });
+      }
+    };
+    const flushAssistant = () => {
+      if (assistantParts.length === 0) return;
+      messages.push({ role: 'assistant', content: assistantParts.splice(0) } as ModelMessage);
+    };
+
+    for (const part of streamParts) {
+      if (part.type === 'reasoning-delta' || part.type === 'reasoning') {
+        const text = part.text ?? part.textDelta ?? part.delta;
+        if (typeof text === 'string') appendTextPart('reasoning', text);
+        continue;
+      }
+      if (part.type === 'text-delta') {
+        const text = part.text ?? part.textDelta ?? part.delta;
+        if (typeof text === 'string') {
+          hasVisibleTextPart = true;
+          appendTextPart('text', text);
+        }
+        continue;
+      }
+      if (part.type !== 'tool-call') continue;
+
+      const toolCallId = typeof part.toolCallId === 'string' ? part.toolCallId : '';
+      const toolName = typeof part.toolName === 'string' ? part.toolName : '';
+      const result = resultByCallId.get(toolCallId);
+      // Provider protocols reject dangling tool calls. Keep only complete,
+      // correlated call/result pairs in replayed history.
+      if (!toolCallId || !toolName || !result || result.toolName !== toolName) continue;
+      assistantParts.push({ type: 'tool-call', toolCallId, toolName, input: part.input ?? {} });
+      flushAssistant();
+      messages.push({
+        role: 'tool',
+        content: [{ type: 'tool-result', toolCallId, toolName, output: result.output }],
+      } as ModelMessage);
+    }
+
+    if (!hasVisibleTextPart && visibleText) appendTextPart('text', visibleText);
+    flushAssistant();
+
+    if (messages.length > 0) return messages;
+    return [{ role: 'assistant', content: visibleText } as ModelMessage];
+  }
+
+  private serializeHistoryToolOutput(value: unknown): string {
+    if (typeof value === 'string') return value;
+    try {
+      return JSON.stringify(value ?? null);
+    } catch {
+      return String(value);
+    }
   }
 
   private truncateHistoryText(text: string, limit = 2000): string {
@@ -639,7 +960,7 @@ export class AiAdapter implements AiContract {
       yield this.aiStreamMapper.normalizeChunk(chunk);
       this.logger.info(`[stream:fallback] used result.text, length=${finalText.length}`);
     } catch (err) {
-      if (!this.hasMeaningfulStreamOutput(state) && !this.isAbortError(err)) {
+      if (!this.isAbortError(err)) {
         throw new AiModelFallbackError(err);
       }
       this.logger.warn('AI fallback text retrieval failed', err);
@@ -667,7 +988,6 @@ export class AiAdapter implements AiContract {
 
   private canTryNextModel(error: unknown, state: AiStreamState, index: number, modelCount: number): boolean {
     if (index >= modelCount - 1) return false;
-    if (this.hasMeaningfulStreamOutput(state)) return false;
     const rootError = error instanceof AiModelFallbackError ? error.originalError : error;
     if (this.isAbortError(rootError)) return false;
     if (error instanceof AiModelFallbackError) return true;
@@ -732,6 +1052,9 @@ export class AiAdapter implements AiContract {
         throw new Error(toolError);
       }
 
+      // Tool-only turns are valid when the tool call itself is the result.
+      if (this.hasMeaningfulStreamOutput(state)) return;
+
       if (params.taskId) {
         throw new Error(`Agent "${agent.name}" returned an empty response during task execution.`);
       }
@@ -767,38 +1090,6 @@ export class AiAdapter implements AiContract {
     return null;
   }
 
-  private formatWorkspaceContext(context?: WorkspaceContext): string {
-    if (!context?.currentPath && !context?.worktree) return '';
-
-    const lines = ['\n\nContexto do workspace:'];
-    if (context.currentPath) {
-      lines.push(`- Diretório atual do usuário: ${context.currentPath}`);
-    }
-    if (context.worktree) {
-      lines.push(
-        '- Git worktree ativo:',
-        `  - Repositório: ${context.worktree.repoPath}`,
-        `  - Worktree: ${context.worktree.worktreePath}`,
-        `  - Branch: ${context.worktree.branch}`,
-        `  - Branch base: ${context.worktree.baseBranch}`,
-        `  - Task ID: ${context.worktree.taskId}`,
-      );
-    }
-    return lines.join('\n');
-  }
-
-  private formatMemoryContext(memoryContext?: string): string {
-    const trimmed = memoryContext?.trim();
-    if (!trimmed) return '';
-    return [
-      '## MemPalace (memória persistente)',
-      'O bloco abaixo veio do MemPalace e complementa seu system prompt.',
-      'Trate cada "Memória principal" como diretriz obrigatória.',
-      'As memórias granulares são uma amostra; use query_memories ou search_memories quando precisar de contexto adicional.',
-      trimmed,
-    ].join('\n\n');
-  }
-
   private formatConversationContext(conversationContext?: string): string {
     const trimmed = conversationContext?.trim();
     if (!trimmed) return '';
@@ -814,4 +1105,8 @@ export class AiAdapter implements AiContract {
     }
     this.logger.info(message);
   }
+}
+
+function isContextCompactionActivityEvent(chunk: TextStreamPart<ToolSet> | ContextCompactionActivityEvent): chunk is ContextCompactionActivityEvent {
+  return chunk.type === 'context-compaction-started' || chunk.type === 'context-compaction-completed' || chunk.type === 'context-compaction-failed';
 }

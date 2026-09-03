@@ -3,8 +3,8 @@ import { parseDocument, stringify } from 'yaml';
 import {
   type HarnessLockV1,
   HarnessLockV1Schema,
-  type HarnessManifestV2,
   HarnessManifestSchema,
+  type HarnessManifestV2,
   type WorkspaceManifestV1,
   WorkspaceManifestV1Schema,
 } from '@/server/shared/schemas/harness-git.schema';

@@ -1,5 +1,4 @@
 import type { DeepPartial } from 'typeorm';
-import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ModelResponseSchema } from '@/server/lilka/models/inbound/dtos/model.dto';
@@ -9,6 +8,7 @@ import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
+import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableJsonObjectSchema } from '@/server/shared/zod/zod.schema';
 
@@ -190,10 +190,12 @@ function toModelResponse(model: NonNullable<AgentEntity['model']>): z.infer<type
     openRouterId: model.openRouterId,
     pricePerMTokensIn: model.pricePerMTokensIn,
     pricePerMTokensOut: model.pricePerMTokensOut,
+    pricePerMTokensCachedIn: model.pricePerMTokensCachedIn,
     provider: model.provider
       ? {
           id: model.provider.id,
           name: model.provider.name,
+          billingMode: model.provider.billingMode,
         }
       : null,
   };

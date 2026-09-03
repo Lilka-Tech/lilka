@@ -1,0 +1,51 @@
+import type { AssistantGenerationResult, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
+
+export type StreamIdlePhase = 'waiting_first_chunk' | 'waiting_next_chunk';
+
+export class StreamIdleTimeoutError extends Error {
+  readonly code = 'stream_idle_timeout' as const;
+
+  constructor(
+    readonly backend: string,
+    readonly timeoutMs: number,
+    readonly phase: StreamIdlePhase,
+    readonly lastEventAt: Date | null,
+  ) {
+    super(`O provider ${backend} ficou ${Math.round(timeoutMs / 1000)} segundos sem responder`);
+    this.name = 'StreamIdleTimeoutError';
+  }
+}
+
+export async function* withStreamIdleTimeout(
+  stream: AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown>,
+  options: { backend: string; timeoutMs: number; onTimeout?: (error: StreamIdleTimeoutError) => void },
+): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
+  let lastEventAt: Date | null = null;
+  let completed = false;
+  try {
+    while (true) {
+      const phase: StreamIdlePhase = lastEventAt ? 'waiting_next_chunk' : 'waiting_first_chunk';
+      let timeout: ReturnType<typeof setTimeout> | undefined;
+      const timeoutResult = new Promise<never>((_, reject) => {
+        timeout = setTimeout(() => {
+          const error = new StreamIdleTimeoutError(options.backend, options.timeoutMs, phase, lastEventAt);
+          reject(error);
+          options.onTimeout?.(error);
+        }, options.timeoutMs);
+      });
+      try {
+        const next = await Promise.race([stream.next(), timeoutResult]);
+        if (next.done) {
+          completed = true;
+          return next.value;
+        }
+        lastEventAt = new Date();
+        yield next.value;
+      } finally {
+        if (timeout) clearTimeout(timeout);
+      }
+    }
+  } finally {
+    if (!completed) void stream.return?.(undefined as never).catch(() => undefined);
+  }
+}

@@ -1,4 +1,5 @@
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import type { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
@@ -23,12 +24,15 @@ export type AcpSessionMode = { id: string; name: string; description?: string | 
 
 export type AcpSessionModeState = { currentModeId: string | null; availableModes: AcpSessionMode[] };
 
+export type AcpAvailableCommand = { name: string; description: string; inputHint?: string | null };
+
 export type AcpDiscoveryResult = {
   ok: boolean;
   error?: string | null;
   agentCapabilities?: Record<string, unknown> | null;
   configOptions: AcpConfigOption[];
   modes: AcpSessionModeState | null;
+  availableCommands: AcpAvailableCommand[];
 };
 
 export type AcpPermittedMcp = {
@@ -75,7 +79,10 @@ export type AcpGenerateStreamParams = {
   skills?: SkillWithFiles[];
   permissions?: ToolCallPermissionEntity[];
   permittedMcps?: AcpPermittedMcp[];
-  memoryContext?: string;
+  agencyContext?: string;
+  memoryContext?: MemoryContextBundle;
+  knowledgeContext?: string;
+  taskMissionContext?: string;
   conversationContext?: string;
   conversationId?: string;
   autoApprove?: boolean;
@@ -86,6 +93,9 @@ export type AcpGenerateStreamParams = {
   configOverrides?: Record<string, string | boolean>;
   connection?: AcpLiveConnectionHandle;
   keepAlive?: boolean;
+  contextWindowCapTokens?: number | null;
+  taskId?: string;
+  stepId?: string | null;
   onContextReady?: (context: Record<string, unknown>) => Promise<void> | void;
   acpCommand?: string | null;
   acpArgs?: string | null;

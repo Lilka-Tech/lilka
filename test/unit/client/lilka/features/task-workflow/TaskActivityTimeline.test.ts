@@ -1,12 +1,29 @@
 import { describe, expect, test } from 'bun:test';
 import type { AgentMsgPart } from '@/client/lilka/components/molecules/AgentMsg/AgentMsg.helpers';
 import {
+  activityGroupSortTime,
+  buildActivityGroups,
+  buildInterleavedActivityTimeline,
+  eventLabel,
+  expandMessageStreamToTimelineItems,
+  expandResponsePartBatches,
+  isAgentStep,
   mergeNarrativeParts,
+  mergeTraceDetails,
+  nestSubagencyActivityGroups,
+  resolveEventSnapshot,
+  resolveStreamToolJournalTiming,
   resolveTimelineRecord,
   toolEventCorrelationKey,
 } from '@/client/lilka/features/task-workflow/components/TaskExecutionHistory/TaskActivityTimeline';
 
 describe('TaskActivityTimeline', () => {
+  test('labels context compression as its own activity lifecycle', () => {
+    expect(eventLabel('context.compaction.started')).toBe('Compressão de contexto iniciada');
+    expect(eventLabel('context.compaction.completed')).toBe('Compressão de contexto concluída');
+    expect(eventLabel('context.compaction.failed')).toBe('Compressão de contexto falhou');
+  });
+
   test('merges narrative blocks split by persisted tool calls into one response', () => {
     const parts: AgentMsgPart[] = [
       { type: 'text', text: 'Primeiro parágrafo.' },
@@ -35,6 +52,309 @@ describe('TaskActivityTimeline', () => {
         payload: { toolName: 'run_shell' },
       }),
     ).toBe('sQwAqSqbfhjLj384FuxnZ99tiybOQs8e');
+  });
+
+  test('correlates a prepared model request with the complete context snapshot', () => {
+    const event = {
+      id: 'prepared-event',
+      sequence: 4,
+      type: 'model.request.prepared',
+      modelCallId: 'model-call-1',
+      occurredAt: '2026-09-01T21:39:28.139Z',
+    };
+    const snapshot = {
+      id: 'snapshot-1',
+      modelCallId: 'model-call-1',
+      requestPreparedEventId: 'prepared-event',
+      transportCaptureLevel: 'logical_only' as const,
+      context: { systemPrompt: 'instruções', messages: [{ role: 'user', content: 'teste' }] },
+      createdAt: '2026-09-01T21:39:28.138Z',
+    };
+
+    expect(resolveEventSnapshot(event, [snapshot])).toEqual(snapshot);
+  });
+
+  test('merges every journal from the task in chronological order', () => {
+    const result = mergeTraceDetails([
+      {
+        events: [{ id: 'new', sequence: 1, type: 'task.started', occurredAt: '2026-09-01T21:39:28.088Z' }],
+        snapshots: [],
+      },
+      {
+        events: [{ id: 'old', sequence: 6, type: 'execution.abandoned', occurredAt: '2026-09-01T21:39:28.079Z' }],
+        snapshots: [{ id: 'old-snapshot', context: {}, createdAt: '2026-09-01T21:38:23.450Z' }],
+      },
+    ]);
+
+    expect(result.events.map((event) => event.id)).toEqual(['old', 'new']);
+    expect(result.snapshots.map((snapshot) => snapshot.id)).toEqual(['old-snapshot']);
+    expect(result.responsePartBatches).toEqual([]);
+  });
+
+  test('expands response part batches in stream order', () => {
+    const events = [
+      {
+        id: 'model-request',
+        sequence: 1,
+        type: 'model.request',
+        modelCallId: 'call-1',
+        stepId: 'executor',
+        occurredAt: '2026-09-02T20:20:13.000Z',
+      },
+      {
+        id: 'tool-started',
+        sequence: 2,
+        type: 'tool.call.started',
+        modelCallId: 'call-1',
+        toolCallId: 'tool-1',
+        stepId: 'executor',
+        occurredAt: '2026-09-02T20:20:15.000Z',
+        payload: { toolName: 'post_task_comment' },
+      },
+    ];
+    const batches = [
+      {
+        id: 'batch-1',
+        modelCallId: 'call-1',
+        messageId: 'message-1',
+        partIndexStart: 0,
+        partIndexEnd: 4,
+        bodyState: 'available' as const,
+        parts: [
+          { partIndex: 0, type: 'reasoning-delta', occurredAt: '2026-09-02T20:20:14.000Z', payload: { text: 'Pensando.' } },
+          { partIndex: 1, type: 'tool-call', occurredAt: '2026-09-02T20:20:15.000Z', payload: { toolName: 'post_task_comment', input: '{}' }, toolCallId: 'tool-1' },
+          { partIndex: 2, type: 'tool-result', occurredAt: '2026-09-02T20:20:16.000Z', payload: { toolName: 'post_task_comment', output: 'ok' }, toolCallId: 'tool-1' },
+          { partIndex: 3, type: 'reasoning-delta', occurredAt: '2026-09-02T20:20:17.000Z', payload: { text: 'Mais raciocínio.' } },
+          { partIndex: 4, type: 'text-delta', occurredAt: '2026-09-02T20:20:20.000Z', payload: { text: 'Resposta final.' } },
+        ],
+      },
+    ];
+
+    const expanded = expandResponsePartBatches(batches, events);
+    expect(expanded.coveredMessageIds).toEqual(new Set(['message-1']));
+    expect(expanded.coveredToolCallIds).toEqual(new Set(['tool-1']));
+    expect(expanded.items.map((item) => item.title)).toEqual(['Raciocínio', 'post_task_comment', 'Raciocínio', 'Resposta']);
+    expect(expanded.items.map((item) => item.occurredAt.toISOString())).toEqual([
+      '2026-09-02T20:20:14.000Z',
+      '2026-09-02T20:20:15.000Z',
+      '2026-09-02T20:20:17.000Z',
+      '2026-09-02T20:20:20.000Z',
+    ]);
+  });
+
+  test('resolves stepId for batch items from legacy payload-only model events', () => {
+    const events = [
+      {
+        id: 'model-request',
+        sequence: 1,
+        type: 'model.request',
+        modelCallId: 'call-1',
+        occurredAt: '2026-09-02T20:20:13.000Z',
+        payload: { stepId: 'executor' },
+      },
+    ];
+    const batches = [
+      {
+        id: 'batch-1',
+        modelCallId: 'call-1',
+        messageId: 'message-1',
+        partIndexStart: 0,
+        partIndexEnd: 0,
+        bodyState: 'available' as const,
+        parts: [{ partIndex: 0, type: 'text-delta', occurredAt: '2026-09-02T20:20:20.000Z', payload: { text: 'Resposta.' } }],
+      },
+    ];
+
+    const expanded = expandResponsePartBatches(batches, events);
+    expect(expanded.items[0]?.stepId).toBe('executor');
+  });
+
+  test('keeps journal tool events when their toolCallId is not covered by available batches', () => {
+    const batches = [
+      {
+        id: 'batch-new',
+        modelCallId: 'call-1',
+        messageId: 'message-1',
+        partIndexStart: 2,
+        partIndexEnd: 2,
+        bodyState: 'available' as const,
+        parts: [{ partIndex: 2, type: 'text-delta', occurredAt: '2026-09-02T20:20:20.000Z', payload: { text: 'Resposta.' } }],
+      },
+      {
+        id: 'batch-old',
+        modelCallId: 'call-1',
+        messageId: 'message-1',
+        partIndexStart: 0,
+        partIndexEnd: 1,
+        bodyState: 'purged' as const,
+        parts: null,
+      },
+    ];
+    const expanded = expandResponsePartBatches(batches, []);
+    expect(expanded.coveredToolCallIds).toEqual(new Set());
+    expect(expanded.coveredMessageIds).toEqual(new Set(['message-1']));
+  });
+
+  test('expands assistant stream parts before journal side effects when batches are unavailable', () => {
+    const events = [
+      {
+        id: 'model-request',
+        sequence: 1,
+        type: 'model.request',
+        modelCallId: 'call-1',
+        stepId: 'executor',
+        occurredAt: '2026-09-02T21:27:20.000Z',
+      },
+      {
+        id: 'tool-started',
+        sequence: 2,
+        type: 'tool.call.started',
+        modelCallId: 'call-1',
+        toolCallId: 'tool-1',
+        stepId: 'executor',
+        occurredAt: '2026-09-02T21:27:28.000Z',
+        payload: { toolName: 'post_task_comment' },
+      },
+      {
+        id: 'comment-posted',
+        sequence: 3,
+        type: 'task.comment.posted',
+        stepId: 'executor',
+        occurredAt: '2026-09-02T21:27:29.000Z',
+      },
+      {
+        id: 'tool-completed',
+        sequence: 4,
+        type: 'tool.result',
+        modelCallId: 'call-1',
+        toolCallId: 'tool-1',
+        stepId: 'executor',
+        occurredAt: '2026-09-02T21:27:30.000Z',
+        payload: { toolName: 'post_task_comment', output: { success: true } },
+      },
+    ];
+    const expanded = expandMessageStreamToTimelineItems(
+      {
+        id: 'message-1',
+        role: 'assistant',
+        stepId: 'executor',
+        createdAt: '2026-09-02T21:27:34.000Z',
+        streamParts: [
+          { type: 'reasoning-delta', text: 'Vou registrar o comentário na task.' },
+          { type: 'tool-call', toolCallId: 'tool-1', toolName: 'post_task_comment', input: { body: 'Teste' } },
+          { type: 'tool-result', toolCallId: 'tool-1', toolName: 'post_task_comment', output: { success: true } },
+          { type: 'reasoning-delta', text: 'Comentário registrado.' },
+          { type: 'text-delta', text: 'Vou registrar o comentário na task e encaminhar ao próximo passo.' },
+        ],
+      },
+      events,
+      0,
+      1,
+    );
+
+    expect(expanded.items.map((item) => item.title)).toEqual(['Raciocínio', 'post_task_comment', 'Raciocínio', 'Resposta']);
+    expect(expanded.items[0]?.occurredAt.getTime()).toBeLessThan(new Date('2026-09-02T21:27:28.000Z').getTime());
+    expect(expanded.items[1]?.occurredAt.toISOString()).toBe('2026-09-02T21:27:28.000Z');
+    expect(expanded.items[2]?.occurredAt.getTime()).toBeGreaterThan(new Date('2026-09-02T21:27:30.000Z').getTime());
+    expect(expanded.items[3]?.occurredAt.getTime()).toBeGreaterThan(expanded.items[2]!.occurredAt.getTime());
+    expect(expanded.coveredToolCallIds).toEqual(new Set(['tool-1']));
+  });
+
+  test('matches stream tools without call ids to journal events in execution order', () => {
+    const events = [
+      {
+        id: 'tool-list-started',
+        sequence: 1,
+        type: 'tool.call.started',
+        toolCallId: 'journal-list',
+        stepId: 'executor',
+        occurredAt: '2026-09-02T21:27:28.000Z',
+        payload: { toolName: 'list_task_comments' },
+      },
+      {
+        id: 'tool-post-started',
+        sequence: 2,
+        type: 'tool.call.started',
+        toolCallId: 'journal-post',
+        stepId: 'executor',
+        occurredAt: '2026-09-02T21:27:29.000Z',
+        payload: { toolName: 'MCP: tool' },
+      },
+      {
+        id: 'tool-post-completed',
+        sequence: 3,
+        type: 'tool.call.completed',
+        toolCallId: 'journal-post',
+        stepId: 'executor',
+        occurredAt: '2026-09-02T21:27:30.000Z',
+        payload: { toolName: 'MCP: tool', output: { success: true } },
+      },
+      {
+        id: 'tool-send-started',
+        sequence: 4,
+        type: 'tool.call.started',
+        toolCallId: 'journal-send',
+        stepId: 'executor',
+        occurredAt: '2026-09-02T21:27:31.000Z',
+        payload: { toolName: 'MCP: tool' },
+      },
+    ];
+    const expanded = expandMessageStreamToTimelineItems(
+      {
+        id: 'message-1',
+        role: 'assistant',
+        stepId: 'executor',
+        createdAt: '2026-09-02T21:27:34.000Z',
+        streamParts: [
+          { type: 'reasoning-delta', text: 'Vou registrar o comentário.' },
+          { type: 'tool-call', toolName: 'list_task_comments', input: { limit: 10 } },
+          { type: 'tool-call', toolName: 'post_task_comment', input: { body: 'Teste' } },
+          { type: 'tool-result', toolName: 'post_task_comment', output: { success: true } },
+          { type: 'tool-call', toolName: 'send_task', input: { instruction: 'Handoff' } },
+          { type: 'reasoning-delta', text: 'Comentário registrado.' },
+          { type: 'text-delta', text: 'Fluxo concluído.' },
+        ],
+      },
+      events,
+      0,
+      1,
+    );
+
+    expect(expanded.items.map((item) => item.title)).toEqual([
+      'Raciocínio',
+      'list_task_comments',
+      'post_task_comment',
+      'send_task',
+      'Raciocínio',
+      'Resposta',
+    ]);
+    expect(expanded.items[1]?.occurredAt.toISOString()).toBe('2026-09-02T21:27:28.000Z');
+    expect(expanded.items[2]?.occurredAt.toISOString()).toBe('2026-09-02T21:27:29.000Z');
+    expect(expanded.items[3]?.occurredAt.toISOString()).toBe('2026-09-02T21:27:31.000Z');
+    expect(expanded.items[4]?.occurredAt.getTime()).toBeGreaterThan(new Date('2026-09-02T21:27:30.000Z').getTime());
+    expect(expanded.coveredToolCallIds).toEqual(new Set(['journal-list', 'journal-post', 'journal-send']));
+  });
+
+  test('filters top-level groups to agent steps and structural parents with children', () => {
+    const records = [
+      { stepId: 'executor', stepName: 'Executor', agentName: 'Cursor Agent', input: 'task', status: 'completed' as const, attempt: 1 },
+      { stepId: 'finalizado', stepName: 'Finalizado', input: 'task', status: 'completed' as const, attempt: 1 },
+      { stepId: 'task-step', stepName: 'Task', input: 'task', status: 'completed' as const, attempt: 1 },
+    ];
+    const groups = buildActivityGroups(
+      [
+        { id: 'executor', occurredAt: new Date('2026-09-02T11:00:30.000Z'), order: 1, stepId: 'executor', kind: 'tool', title: 'tool' },
+        { id: 'finalizado', occurredAt: new Date('2026-09-02T11:01:30.000Z'), order: 2, stepId: 'finalizado', kind: 'step', title: 'done' },
+        { id: 'task-step', occurredAt: new Date('2026-09-02T11:02:30.000Z'), order: 3, stepId: 'task-step', kind: 'step', title: 'task' },
+      ],
+      records,
+      'Task',
+      'Contexto geral da execução',
+    );
+
+    expect(groups.map((group) => group.title)).toEqual(['Executor']);
+    expect(isAgentStep(records[0]!)).toBe(true);
+    expect(isAgentStep(records[1]!)).toBe(false);
   });
 
   test('assigns legacy model requests to the matching attempt time window', () => {
@@ -75,5 +395,130 @@ describe('TaskActivityTimeline', () => {
 
     expect(resolveTimelineRecord({ stepId: 'step-1', attemptHint: 1, occurredAt: new Date('2026-08-19T02:27:02Z') }, records)?.attempt).toBe(1);
     expect(resolveTimelineRecord({ stepId: 'step-1', attemptHint: 2, occurredAt: new Date('2026-08-19T02:27:02Z') }, records)?.attempt).toBe(2);
+  });
+
+  test('nests parallel child groups under the parent step in execution order', () => {
+    const records = [
+      { stepId: 'parallel', stepName: 'Paralelo', input: 'shared', status: 'completed' as const, attempt: 1, startedAt: '2026-09-02T11:00:00.000Z' },
+      { stepId: 'task-1', stepName: 'Tarefa 1', parentStepId: 'parallel', agentName: 'Agent A', input: 'shared', status: 'completed' as const, attempt: 1, startedAt: '2026-09-02T11:01:00.000Z' },
+      { stepId: 'task-2', stepName: 'Tarefa 2', parentStepId: 'parallel', agentName: 'Agent B', input: 'shared', status: 'completed' as const, attempt: 1, startedAt: '2026-09-02T11:02:00.000Z' },
+    ];
+    const groups = buildActivityGroups(
+      [
+        { id: 'a', occurredAt: new Date('2026-09-02T11:02:00.000Z'), order: 1, stepId: 'task-2', kind: 'tool', title: 'tool-b' },
+        { id: 'b', occurredAt: new Date('2026-09-02T11:01:00.000Z'), order: 2, stepId: 'task-1', kind: 'tool', title: 'tool-a' },
+        { id: 'c', occurredAt: new Date('2026-09-02T11:00:30.000Z'), order: 3, stepId: 'parallel', kind: 'step', title: 'parent' },
+      ],
+      records,
+      'Task',
+      'Contexto geral da execução',
+    );
+
+    expect(groups.map((group) => group.title)).toEqual(['Paralelo']);
+    expect(groups[0]?.children.map((child) => child.title)).toEqual(['Tarefa 1', 'Tarefa 2']);
+  });
+
+  test('orders groups by execution sequence even when records arrive out of order', () => {
+    const records = [
+      { stepId: 'task-2', stepName: 'Tarefa 2', agentName: 'Agent B', input: 'shared', status: 'completed' as const, attempt: 1, startedAt: '2026-09-02T11:02:00.000Z' },
+      { stepId: 'task-1', stepName: 'Tarefa 1', agentName: 'Agent A', input: 'shared', status: 'completed' as const, attempt: 1, startedAt: '2026-09-02T11:01:00.000Z' },
+      { stepId: 'executor', stepName: 'Executor', agentName: 'Cursor Agent', input: 'task', status: 'completed' as const, attempt: 1, startedAt: '2026-09-02T11:00:00.000Z' },
+    ];
+    const groups = buildActivityGroups(
+      [
+        { id: 'b', occurredAt: new Date('2026-09-02T11:02:00.000Z'), order: 1, stepId: 'task-2', kind: 'tool', title: 'tool-b' },
+        { id: 'a', occurredAt: new Date('2026-09-02T11:01:00.000Z'), order: 2, stepId: 'task-1', kind: 'tool', title: 'tool-a' },
+        { id: 'c', occurredAt: new Date('2026-09-02T11:00:30.000Z'), order: 3, stepId: 'executor', kind: 'step', title: 'executor' },
+      ],
+      records,
+      'Task',
+      'Contexto geral da execução',
+    );
+
+    expect(groups.map((group) => group.title)).toEqual(['Executor', 'Tarefa 1', 'Tarefa 2']);
+  });
+
+  test('nests sub-agency groups and interleaves them chronologically with root groups', () => {
+    const invocationPath = [
+      {
+        agencyId: 'inner-agency',
+        agencyName: 'Inner',
+        wrapperStepId: 'delegate',
+        wrapperStepName: 'Delegate',
+        wrapperVisitId: 'visit-delegate',
+        wrapperAttempt: 1,
+      },
+    ];
+    const records = [
+      { stepId: 'executor', stepName: 'Executor', agentName: 'Cursor Agent', input: 'task', status: 'completed' as const, attempt: 1, startedAt: '2026-09-02T10:00:00.000Z' },
+      {
+        stepId: 'inner-work',
+        stepName: 'Work',
+        agentName: 'Inner Agent',
+        input: 'delegate',
+        status: 'completed' as const,
+        attempt: 1,
+        startedAt: '2026-09-02T10:05:00.000Z',
+        invocationPath,
+      },
+      { stepId: 'review', stepName: 'Review', agentName: 'Cursor Agent', input: 'continue', status: 'running' as const, attempt: 1, startedAt: '2026-09-02T10:10:00.000Z' },
+    ];
+    const groups = buildActivityGroups(
+      [
+        { id: 'executor', occurredAt: new Date('2026-09-02T10:00:30.000Z'), order: 1, stepId: 'executor', kind: 'tool', title: 'executor-tool' },
+        { id: 'inner', occurredAt: new Date('2026-09-02T10:05:30.000Z'), order: 2, stepId: 'inner-work', kind: 'tool', title: 'inner-tool' },
+        { id: 'review', occurredAt: new Date('2026-09-02T10:10:30.000Z'), order: 3, stepId: 'review', kind: 'tool', title: 'review-tool' },
+      ],
+      records,
+      'Task',
+      'Contexto geral da execução',
+    );
+    const nested = nestSubagencyActivityGroups(groups, records);
+    const timeline = buildInterleavedActivityTimeline(groups, records);
+
+    expect(nested.root.map((group) => group.title)).toEqual(['Executor', 'Review']);
+    expect(nested.subagencyGroups).toHaveLength(1);
+    expect(nested.subagencyGroups[0]?.agencyName).toBe('Inner');
+    expect(timeline.map((entry) => (entry.kind === 'group' ? entry.group.title : entry.group.key))).toEqual([
+      'Executor',
+      'visit-delegate',
+      'Review',
+    ]);
+    expect(activityGroupSortTime(groups[0]!)).toBe(new Date('2026-09-02T10:00:30.000Z').getTime());
+  });
+
+  test('nests sub-agency groups when the execution record has no attempt at index zero', () => {
+    const invocationPath = [
+      {
+        agencyId: 'inner-agency',
+        agencyName: 'Inner',
+        wrapperStepId: 'delegate',
+        wrapperStepName: 'Delegate',
+        wrapperVisitId: 'visit-delegate',
+        wrapperAttempt: 1,
+      },
+    ];
+    const records = [
+      {
+        stepId: 'inner-work',
+        stepName: 'Work',
+        agentName: 'Inner',
+        input: 'delegate',
+        status: 'completed' as const,
+        startedAt: '2026-09-02T10:05:00.000Z',
+        invocationPath,
+      },
+    ];
+    const groups = buildActivityGroups(
+      [{ id: 'inner', occurredAt: new Date('2026-09-02T10:05:30.000Z'), order: 1, stepId: 'inner-work', kind: 'tool', title: 'inner-tool' }],
+      records,
+      'Task',
+      'Contexto geral da execução',
+    );
+    const nested = nestSubagencyActivityGroups(groups, records);
+
+    expect(nested.root).toHaveLength(0);
+    expect(nested.subagencyGroups).toHaveLength(1);
+    expect(nested.subagencyGroups[0]?.groups.map((group) => group.title)).toEqual(['Work']);
   });
 });

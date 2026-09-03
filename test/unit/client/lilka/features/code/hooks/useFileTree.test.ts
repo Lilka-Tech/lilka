@@ -29,6 +29,18 @@ describe('isCodeExplorerVisibleEntryName', () => {
     expect(isCodeExplorerVisibleEntryName('.specs')).toBe(true);
   });
 
+  it('keeps lazy tool and worktree folders visible even in hide mode', () => {
+    const options = {
+      hideConfiguredFiles: true,
+      hiddenPatterns: DEFAULT_CODE_EXPLORER_HIDDEN_PATTERNS,
+    };
+
+    expect(isCodeExplorerVisibleEntryName('.worktrees', options)).toBe(true);
+    expect(isCodeExplorerVisibleEntryName('.codex-tmp', options)).toBe(true);
+    expect(isCodeExplorerVisiblePath('/workspace/.worktrees', options)).toBe(true);
+    expect(isCodeExplorerVisiblePath('/workspace/.codex-tmp', options)).toBe(true);
+  });
+
   it('hides configured and sensitive names when hide mode is enabled', () => {
     const options = {
       hideConfiguredFiles: true,

@@ -5,7 +5,8 @@ import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-setti
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { MemoryRepository, type MemoryScope } from '../../domain/repositories/memory.repository';
-import { ProjectMemoryExtractionCoordinatorService } from '../../domain/services/project-memory-extraction-coordinator.service';
+import { renderMemoryContextBundle } from '../../domain/services/memory-context.types';
+import { resolvePrivateMemoryPrincipal } from '../../domain/services/private-memory-principal';
 import { BuildMemoryContextUseCase } from '../../domain/use-cases/build-memory-context.use-case';
 import { CreateMemoryUseCase } from '../../domain/use-cases/create-memory.use-case';
 import { QueryMemoriesUseCase } from '../../domain/use-cases/query-memories.use-case';
@@ -34,9 +35,6 @@ import {
   QueryMemoryProfilesSchema,
   type QueryMemoryScopeSettingsInput,
   QueryMemoryScopeSettingsSchema,
-  type RetryProjectMemoryExtractionInput,
-  RetryProjectMemoryExtractionResponseSchema,
-  RetryProjectMemoryExtractionSchema,
   toMemoryListResponse,
   toMemoryProfileListResponse,
   toMemoryProfileResponse,
@@ -65,16 +63,14 @@ export class MemoryRouter {
     private readonly createMemoryUseCase: CreateMemoryUseCase,
     private readonly updateMemoryUseCase: UpdateMemoryUseCase,
     private readonly buildMemoryContextUseCase: BuildMemoryContextUseCase,
-    private readonly projectMemoryExtraction: ProjectMemoryExtractionCoordinatorService,
     private readonly memoryRepository: MemoryRepository,
     private readonly getUserSettings: GetOrCreateDefaultUserSettingsUseCase,
   ) {}
 
   private async authoritativeScope(input: MemoryScope): Promise<MemoryScope> {
     if (input.scopeType === MemoryScopeType.USER) {
-      const { activeAccountId } = await this.getUserSettings.execute();
-      if (!activeAccountId) throw new ForbiddenException('Sign in to access private user memory');
-      return { scopeType: MemoryScopeType.USER, scopeId: activeAccountId };
+      const settings = await this.getUserSettings.execute();
+      return { scopeType: MemoryScopeType.USER, scopeId: resolvePrivateMemoryPrincipal(settings) };
     }
     if (!input.scopeId) throw new BadRequestException('Project memory requires a project id');
     return { scopeType: MemoryScopeType.PROJECT, scopeId: input.scopeId };
@@ -87,8 +83,9 @@ export class MemoryRouter {
   }
 
   private async filterAccessible<T extends { scopeType: MemoryScopeType; scopeId?: string | null }>(entities: T[]): Promise<T[]> {
-    const { activeAccountId } = await this.getUserSettings.execute();
-    return entities.filter((entity) => entity.scopeType === MemoryScopeType.PROJECT || (Boolean(activeAccountId) && entity.scopeId === activeAccountId));
+    const settings = await this.getUserSettings.execute();
+    const privateMemoryPrincipal = resolvePrivateMemoryPrincipal(settings);
+    return entities.filter((entity) => entity.scopeType === MemoryScopeType.PROJECT || entity.scopeId === privateMemoryPrincipal);
   }
 
   @Query({ input: QueryMemoryScopeSettingsSchema, output: MemoryScopeSettingListResponseSchema })
@@ -148,10 +145,11 @@ export class MemoryRouter {
 
   @Query({ input: BuildMemoryContextSchema, output: BuildMemoryContextResponseSchema })
   async buildMemoryContext(@Input() input: BuildMemoryContextInput) {
-    const { activeAccountId } = await this.getUserSettings.execute();
-    this.logger.info(`Building memory context ${JSON.stringify({ projectId: input.projectId, hasAuthenticatedUser: Boolean(activeAccountId) })}`);
-    const context = await this.buildMemoryContextUseCase.execute({ ...input, userProfileId: activeAccountId });
-    return { context };
+    const settings = await this.getUserSettings.execute();
+    const privateMemoryPrincipal = resolvePrivateMemoryPrincipal(settings);
+    this.logger.info(`Building memory context ${JSON.stringify({ projectId: input.projectId, hasAuthenticatedUser: Boolean(settings.activeAccountId) })}`);
+    const context = await this.buildMemoryContextUseCase.execute({ ...input, userProfileId: privateMemoryPrincipal });
+    return { context: renderMemoryContextBundle(context) };
   }
 
   @Query({ output: UserMemorySyncResponseSchema })
@@ -214,11 +212,5 @@ export class MemoryRouter {
     }
     if (input.snapshot.scopeSetting) await this.updateMemoryScopeSettingUseCase.execute({ ...scope, ...input.snapshot.scopeSetting });
     return this.exportUserMemory();
-  }
-
-  @Mutation({ input: RetryProjectMemoryExtractionSchema, output: RetryProjectMemoryExtractionResponseSchema })
-  async retryProjectExtraction(@Input() input: RetryProjectMemoryExtractionInput) {
-    this.logger.info(`Scheduling pending project memory extraction ${input.projectId}`);
-    return { scheduledCount: await this.projectMemoryExtraction.scheduleProjectPending(input.projectId as UUID) };
   }
 }

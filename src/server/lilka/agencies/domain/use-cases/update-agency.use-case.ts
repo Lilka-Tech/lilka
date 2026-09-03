@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeepPartial } from 'typeorm';
+import { assertUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
+import { AgencyGraphTopologyService } from '@/server/lilka/steps/domain/services/agency-graph-topology.service';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgencyVersionContract } from '../contracts/agency-version.contract';
 import { AgencyEntity } from '../entities/agency.entity';
@@ -13,12 +15,31 @@ export class UpdateAgencyUseCase {
     private readonly logger: PinoLogger,
     private readonly agencyRepository: AgencyRepository,
     private readonly agencyVersionContract: AgencyVersionContract,
+    private readonly graphTopology: AgencyGraphTopologyService,
   ) {}
 
   async execute(id: UUID, data: DeepPartial<AgencyEntity>): Promise<AgencyEntity> {
     this.logger.info(`Updating agency with id ${id} and data ${JSON.stringify(data)}`);
+    let agencyData = data;
 
-    const agency = await this.agencyRepository.update(id, data);
+    if (data.entryStepId) {
+      const current = await this.agencyRepository.findById(id);
+      this.graphTopology.assertEntryReference(current, data.entryStepId as string);
+    }
+
+    if (data.name) {
+      const current = await this.agencyRepository.findById(id);
+      const agencies = current.projectId ? await this.agencyRepository.findByProjectId(current.projectId as UUID) : await this.agencyRepository.findAll();
+      assertUniqueResourceName(
+        'Agency',
+        data.name,
+        agencies.filter((agency) => agency.projectId === (current.projectId ?? null)),
+        id,
+      );
+      agencyData = { ...data, name: data.name.trim() };
+    }
+
+    const agency = await this.agencyRepository.update(id, agencyData);
 
     await this.agencyVersionContract.updateVersion(agency);
 

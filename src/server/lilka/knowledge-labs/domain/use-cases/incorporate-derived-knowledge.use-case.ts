@@ -4,14 +4,12 @@ import { DataSource } from 'typeorm';
 import { KnowledgeSourceType } from '@/server/shared/enums/knowledge-labs/knowledge-source-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AddKnowledgeSourceUseCase } from './add-knowledge-source.use-case';
-import { ProcessKnowledgeSourceUseCase } from './process-knowledge-source.use-case';
 
 @Injectable()
 export class IncorporateDerivedKnowledgeUseCase {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly addSource: AddKnowledgeSourceUseCase,
-    private readonly processSource: ProcessKnowledgeSourceUseCase,
   ) {}
 
   async execute(input: { kind: 'note' | 'artifact'; id: UUID; createdBy?: string }): Promise<{ sourceId: UUID; reused: boolean }> {
@@ -36,7 +34,6 @@ export class IncorporateDerivedKnowledgeUseCase {
       content: item.content,
       metadata: { derivedKind: input.kind, derivedId: item.id, createdBy: input.createdBy ?? 'user' },
     });
-    await this.processSource.execute(source.id);
     return { sourceId: source.id, reused: false };
   }
 }

@@ -1,4 +1,4 @@
-import { type CSSProperties } from 'react';
+import { type CSSProperties, type ReactNode, type SelectHTMLAttributes } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
@@ -18,32 +18,42 @@ export interface AcpOptionsBarProps {
 const barStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
-  gap: 10,
-  padding: '6px 12px',
-  borderRadius: 8,
-  background: 'var(--lk-bg-2)',
-  border: '1px solid var(--lk-border)',
+  gap: 5,
   flexWrap: 'wrap',
-  fontSize: 11,
-  minWidth: 0,
-};
-
-const labelStyle: CSSProperties = {
   fontSize: 10,
-  fontWeight: 600,
-  color: 'var(--lk-fg-3)',
-  textTransform: 'uppercase',
-  letterSpacing: 0.4,
-  flexShrink: 0,
+  minWidth: 0,
 };
 
 const selectStyle: CSSProperties = {
   ...inputStyle,
-  minHeight: 26,
-  fontSize: 11,
-  padding: '2px 8px',
-  maxWidth: 180,
+  width: 'auto',
+  minHeight: 28,
+  height: 28,
+  appearance: 'none',
+  border: '1px solid var(--lk-border)',
+  borderRadius: 6,
+  background: 'transparent',
+  fontSize: 11.5,
+  fontWeight: 550,
+  padding: '0 20px 0 6px',
+  maxWidth: 140,
+  cursor: 'pointer',
 };
+
+function MinimalSelect({ children, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { children: ReactNode }) {
+  return (
+    <div style={{ position: 'relative', minWidth: 0, display: 'flex', alignItems: 'center' }}>
+      <select {...props} style={selectStyle}>
+        {children}
+      </select>
+      <Icon
+        name="Chev"
+        size="sm"
+        style={{ position: 'absolute', right: 6, width: 10, height: 10, color: 'var(--lk-fg-3)', opacity: 0.6, pointerEvents: 'none' }}
+      />
+    </div>
+  );
+}
 
 function warmStatusLabel(status: AcpWarmSessionStatus): string {
   if (status === 'warming') return 'Aquecendo sessão…';
@@ -72,54 +82,53 @@ export function AcpOptionsBar({ agentId, acpProvider, discovery, warmStatus, onR
 
   if (warmStatus === 'warming' || warmStatus === 'idle') {
     return (
-      <div style={barStyle}>
-        <span style={labelStyle}>{acpProvider.name}</span>
-        <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>{warmStatusLabel(warmStatus)}</span>
+      <div style={barStyle} title={`${acpProvider.name} · ${warmStatusLabel(warmStatus)}`}>
+        <Icon name="Refresh" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
+        <span style={{ color: 'var(--lk-fg-3)' }}>{warmStatusLabel(warmStatus)}</span>
       </div>
     );
   }
 
   if (!discovery) {
     return (
-      <div style={barStyle}>
-        <span style={labelStyle}>{acpProvider.name}</span>
-        <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>Aguardando opções…</span>
+      <div style={barStyle} title={acpProvider.name}>
+        <span style={{ color: 'var(--lk-fg-3)' }}>Aguardando opções…</span>
       </div>
     );
   }
 
   if (!discovery.ok) {
     return (
-      <div style={barStyle}>
-        <span style={labelStyle}>{acpProvider.name}</span>
-        <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>{warmStatusLabel('error')}</span>
-        <Button variant="ghost" size="sm" onClick={onRefresh}>
-          Tentar novamente
-        </Button>
+      <div style={barStyle} title={`${acpProvider.name} · ${warmStatusLabel('error')}`}>
+        <span style={{ color: 'var(--lk-err)' }}>{warmStatusLabel('error')}</span>
+        <Button
+          variant="ghost"
+          size="sm"
+          iconOnly
+          leftIcon={<Icon name="Refresh" size="sm" />}
+          aria-label="Reconectar sessão"
+          title="Reconectar sessão"
+          onClick={onRefresh}
+          style={{ height: 28, width: 28, minHeight: 28, minWidth: 28, border: '1px solid var(--lk-border)', borderRadius: 6 }}
+        />
       </div>
     );
   }
 
-  const hasOptions = discovery.configOptions.length > 0 || discovery.modes;
-
   return (
-    <div style={barStyle}>
-      <span style={labelStyle}>{acpProvider.name}</span>
-      <span style={{ fontSize: 10, color: 'var(--lk-fg-3)' }}>{warmStatusLabel(warmStatus)}</span>
-      {!hasOptions && null}
+    <div style={barStyle} title={`${acpProvider.name} · ${warmStatusLabel(warmStatus)}`}>
       {discovery.modes && (
-        <select
+        <MinimalSelect
           aria-label="Modo da sessão"
           value={typeof options.mode === 'string' ? options.mode : (discovery.modes.currentModeId ?? '')}
           onChange={(e) => updateOption('mode', e.target.value)}
-          style={selectStyle}
         >
           {discovery.modes.availableModes.map((mode) => (
             <option key={mode.id} value={mode.id}>
               {mode.name}
             </option>
           ))}
-        </select>
+        </MinimalSelect>
       )}
       {discovery.configOptions.map((opt) => {
         const savedValue = options[opt.id];
@@ -135,12 +144,11 @@ export function AcpOptionsBar({ agentId, acpProvider, discovery, warmStatus, onR
           );
         }
         return (
-          <select
+          <MinimalSelect
             key={opt.id}
             aria-label={opt.name}
             value={typeof savedValue === 'string' ? savedValue : ((opt.currentValue as string) ?? '')}
             onChange={(e) => updateOption(opt.id, e.target.value)}
-            style={selectStyle}
             title={opt.description ?? opt.name}
           >
             {(opt.options ?? []).map((v) => (
@@ -148,10 +156,19 @@ export function AcpOptionsBar({ agentId, acpProvider, discovery, warmStatus, onR
                 {v.name}
               </option>
             ))}
-          </select>
+          </MinimalSelect>
         );
       })}
-      <Button variant="ghost" size="sm" iconOnly leftIcon={<Icon name="Refresh" size="sm" />} title="Reconectar sessão ACP" onClick={onRefresh} />
+      <Button
+        variant="ghost"
+        size="sm"
+        iconOnly
+        leftIcon={<Icon name="Refresh" size="sm" />}
+        aria-label="Reconectar sessão"
+        title="Reconectar sessão"
+        onClick={onRefresh}
+        style={{ height: 28, width: 28, minHeight: 28, minWidth: 28, border: '1px solid var(--lk-border)', borderRadius: 6 }}
+      />
     </div>
   );
 }

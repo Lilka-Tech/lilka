@@ -23,7 +23,7 @@ export class ParallelStepTopologyService {
     if (tasks.length < 2) throw new Error('An execution-parallel step needs at least two tasks.');
     const parent = await this.stepRepository.findById(parentId);
     if (!parent) return;
-    const children = (await this.stepRepository.findChildrenByParentId(parent.id)).sort((left, right) => left.order - right.order);
+    const children = (await this.stepRepository.findChildrenByParentId(parent.id)).sort((left, right) => left.id.localeCompare(right.id));
 
     for (const [index, task] of tasks.entries()) {
       const child = task.id ? children.find((candidate) => candidate.id === task.id) : children[index];
@@ -35,7 +35,6 @@ export class ParallelStepTopologyService {
           subAgencyId: null,
           name: task.name,
           description: task.description,
-          order: index,
           allowedNextStepIds: [],
           maxRetries: task.maxRetries ?? parent.maxRetries,
         });
@@ -46,7 +45,6 @@ export class ParallelStepTopologyService {
           agentId: task.agentId,
           name: task.name,
           description: task.description,
-          order: index,
           allowedNextStepIds: [],
           maxRetries: task.maxRetries ?? parent.maxRetries,
         });

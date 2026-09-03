@@ -140,7 +140,7 @@ const typeButtonStyle: CSSProperties = {
 };
 
 function sortSteps(steps: StepResponse[]): StepResponse[] {
-  return [...steps].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+  return [...steps].sort((a, b) => a.id.localeCompare(b.id));
 }
 
 function getStepKind(step: StepResponse, steps: StepResponse[]): StepKind {
@@ -330,8 +330,8 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
     return 'Paralelo';
   };
 
-  const createRootStep = async (order: number, draft: AddStepDraft) => {
-    const base = { agencyId, order };
+  const createRootStep = async (draft: AddStepDraft) => {
+    const base = { agencyId };
     if (draft.kind === 'agent') {
       if (!draft.agentId) return setErrorMessage('Selecione o agente do novo passo.');
       const created = await createStep.mutateAsync({
@@ -376,18 +376,16 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
     await createStep.mutateAsync({
       agencyId,
       parentId: parent.id,
-      order: 1,
       description: draft.branchTask,
       ...branchPayload,
     });
     onStepCreated?.(parent.id);
   };
 
-  const addRootStepAtEnd = async () => {
+  const addRootStep = async () => {
     setErrorMessage(null);
-    const lastOrder = rootSteps.at(-1)?.order ?? 0;
     try {
-      await createRootStep(lastOrder + 1, addDraft);
+      await createRootStep(addDraft);
     } catch {
       /* handled by mutation onError */
     }
@@ -406,7 +404,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
         allowedNextOptions={rootSteps}
         errorMessage={errorMessage}
         disabled={canCreate}
-        onSubmit={() => void addRootStepAtEnd()}
+        onSubmit={() => void addRootStep()}
       />
     );
   }
@@ -425,7 +423,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
         allowedNextOptions={rootSteps}
         errorMessage={errorMessage}
         disabled={canCreate}
-        onSubmit={() => void addRootStepAtEnd()}
+        onSubmit={() => void addRootStep()}
       />
     );
   }
@@ -502,21 +500,11 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
     updateStep.mutate({ id: branch.id, description });
   };
 
-  const getInsertOrder = (): number => {
-    const anchor = step.parentId ? steps.find((candidate) => candidate.id === step.parentId) : step;
-    if (!anchor) return rootSteps.length + 1;
-    const anchorIndex = rootSteps.findIndex((candidate) => candidate.id === anchor.id);
-    const next = anchorIndex >= 0 ? rootSteps[anchorIndex + 1] : undefined;
-    if (!next) return anchor.order + 1;
-    return anchor.order + (next.order - anchor.order) / 2;
-  };
-
   const getParallelParent = (): StepResponse => (step.parentId ? (steps.find((candidate) => candidate.id === step.parentId) ?? step) : step);
 
   const addNextStep = async () => {
     setErrorMessage(null);
-    const order = getInsertOrder();
-    const base = { agencyId, order };
+    const base = { agencyId };
     try {
       if (addDraft.kind === 'agent') {
         if (!addDraft.agentId) return setErrorMessage('Selecione o agente do próximo step.');
@@ -545,7 +533,6 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
       if (addDraft.branchKind === 'agent' && !addDraft.branchAgentId) return setErrorMessage('Selecione o agente do primeiro branch.');
       if (addDraft.branchKind === 'subagency' && !addDraft.branchSubAgencyId) return setErrorMessage('Selecione a subagência do primeiro branch.');
       const parent = getParallelParent();
-      const siblingBranches = steps.filter((candidate) => candidate.parentId === parent.id);
       const branchPayload =
         addDraft.branchKind === 'subagency'
           ? {
@@ -559,7 +546,6 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
       await createStep.mutateAsync({
         agencyId,
         parentId: parent.id,
-        order: siblingBranches.length + 1,
         description: addDraft.branchTask,
         ...branchPayload,
       });
@@ -572,7 +558,6 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
   const addParallelBranch = async () => {
     if (stepKind !== 'parallel') return;
     setErrorMessage(null);
-    const order = parallelChildren.length + 1;
     const payload =
       branchDraft.kind === 'subagency'
         ? {
@@ -589,7 +574,6 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
       const branch = await createStep.mutateAsync({
         agencyId,
         parentId: step.id,
-        order,
         description: branchDraft.task,
         ...payload,
       });

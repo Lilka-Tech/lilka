@@ -5,7 +5,10 @@ export type ModelListItem = {
   name: string;
   contextWindow?: number | null;
   openRouterId?: string | null;
-  provider?: { id: string; name: string } | null;
+  pricePerMTokensIn?: number | null;
+  pricePerMTokensOut?: number | null;
+  pricePerMTokensCachedIn?: number | null;
+  provider?: { id: string; name: string; billingMode: 'local' | 'metered' | 'unknown' } | null;
 };
 
 export type ModelMetadataStatus = 'enriched' | 'partial' | 'pending';

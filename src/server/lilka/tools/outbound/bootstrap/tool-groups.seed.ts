@@ -34,6 +34,18 @@ const GROUPS = [
     icon: 'terminal',
   },
   {
+    name: 'Computer Use',
+    slug: 'computer_use',
+    description: 'Ferramentas para perceber e operar a interface gráfica do computador',
+    icon: 'monitor',
+  },
+  {
+    name: 'Custom Tools',
+    slug: 'custom_tools',
+    description: 'Tools HTTP, MCP, compostas e de script criadas no projeto',
+    icon: 'wrench',
+  },
+  {
     name: 'Code',
     slug: 'code',
     description: 'Code intelligence tools: search, edit, AST, LSP, project structure, and debugging.',
@@ -53,15 +65,9 @@ const GROUPS = [
   },
   { name: 'AI', slug: 'ai', description: 'Ferramentas de inteligência artificial', icon: 'brain' },
   {
-    name: 'Browse CLI',
-    slug: 'browser_cli',
-    description: 'Ferramentas de automação de navegador via browse CLI com sessões persistidas',
-    icon: 'globe',
-  },
-  {
     name: 'Conectores de Serviço',
     slug: 'connectors',
-    description: 'Ferramentas de serviços externos conectados via browser (Slack, Gmail, Notion, WhatsApp, etc.)',
+    description: 'Ferramentas de serviços externos conectados por APIs e MCPs',
     icon: 'plug',
   },
   {

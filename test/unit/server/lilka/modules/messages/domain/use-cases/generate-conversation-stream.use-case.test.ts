@@ -18,6 +18,16 @@ function createAcpWarmSession() {
 }
 
 describe('GenerateConversationStreamUseCase', () => {
+  it('treats an unexpectedly closed provider socket as retryable', () => {
+    const useCase = Object.create(GenerateConversationStreamUseCase.prototype) as any;
+
+    expect(useCase.isRetryableError(new Error('The socket connection was closed unexpectedly.'), 'model')).toBe(true);
+    expect(useCase.isRetryableError(new Error('server_error: Error from provider (Console): Upstream request failed: Endpoint is unavailable.'), 'model')).toBe(
+      true,
+    );
+    expect(useCase.isRetryableError(new Error('unclassified provider failure'), 'model')).toBe(true);
+  });
+
   it('fires the immediate agent-response event while preserving conversation-end compatibility', () => {
     const events: Array<{ type: TriggerType; projectId: string; context?: string }> = [];
     const useCase = Object.create(GenerateConversationStreamUseCase.prototype) as any;
@@ -42,11 +52,12 @@ describe('GenerateConversationStreamUseCase', () => {
   it('recomposes model context after an ACP backend fails before producing output', async () => {
     const conversationId = '00000000-0000-0000-0000-000000000040';
     const agentId = '00000000-0000-0000-0000-000000000041';
-    const model = { id: 'model-1', name: 'fallback-model', contextWindow: 8192 };
+    const model = { id: 'model-1', name: 'fallback-model', contextWindow: 8192, provider: { name: 'fallback-provider' } };
     const activeHistory = [{ id: 'history-1', role: 'user', content: [{ type: 'text', text: 'earlier context' }] }];
     const recomposedHistory = [{ id: 'bounded-1', role: 'assistant', content: [{ type: 'text', text: 'compacted context' }] }];
     let prepareCalls = 0;
     let capturedModelInput: any;
+    let persistedGeneration: any;
 
     const useCase = new GenerateConversationStreamUseCase(
       { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
@@ -60,6 +71,7 @@ describe('GenerateConversationStreamUseCase', () => {
       {
         generateStream: async function* (input: any) {
           if (input.abortSignal?.aborted) yield { type: 'text-delta', text: '' } as any;
+          yield { type: 'reasoning-delta', text: 'partial primary reasoning' } as any;
           throw new Error('ACP process exited with code 1');
         },
       } as any,
@@ -68,7 +80,10 @@ describe('GenerateConversationStreamUseCase', () => {
         findHistoryByConversationId: async () => activeHistory,
         findContextHistoryByConversationId: async () => activeHistory,
         createUserConversationMessage: async () => ({ id: 'message-1' }),
-        createAssistantConversationMessage: async () => ({}),
+        createAssistantConversationMessage: async (_conversationId: string, generation: any) => {
+          persistedGeneration = generation;
+          return {};
+        },
       } as any,
       {
         queryAgentById: async () => ({
@@ -104,7 +119,7 @@ describe('GenerateConversationStreamUseCase', () => {
         execute: async (input: any) => {
           prepareCalls += 1;
           expect(input.history).toEqual(activeHistory);
-          expect(input.contextOverhead).toEqual(['remembered context']);
+          expect(input.contextOverhead[0]).toContain('remembered context');
           if (input.backend === 'model') {
             expect(input.model).toBe(model);
             return { history: recomposedHistory, conversationContext: 'checkpoint', excluded: activeHistory };
@@ -112,7 +127,11 @@ describe('GenerateConversationStreamUseCase', () => {
           return { history: activeHistory, excluded: [] };
         },
       } as any,
-      { buildContext: async () => 'remembered context' } as any,
+      {
+        buildContext: async () => ({
+          userMemory: { scopeType: 'user', scopeId: 'user-1', entries: [{ id: 'memory-1', title: 'Remembered', content: 'remembered context' }] },
+        }),
+      } as any,
       createModuleRef(),
       { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
       createAcpWarmSession(),
@@ -125,11 +144,27 @@ describe('GenerateConversationStreamUseCase', () => {
     }
 
     expect(prepareCalls).toBe(2);
-    expect(chunks).toContainEqual({ type: 'provider-fallback', from: 'acp-primary', to: 'fallback-model', providerType: 'model' });
+    expect(chunks).toContainEqual({ type: 'reasoning-delta', text: 'partial primary reasoning' });
+    expect(chunks).toContainEqual({
+      type: 'provider-fallback',
+      from: 'acp-primary',
+      to: 'fallback-provider / fallback-model',
+      providerType: 'model',
+      reason: 'ACP process exited with code 1',
+    });
     expect(capturedModelInput.history).toEqual(recomposedHistory);
     expect(capturedModelInput.conversationContext).toBe('checkpoint');
-    expect(capturedModelInput.memoryContext).toBe('remembered context');
+    expect(capturedModelInput.memoryContext.userMemory.entries[0].content).toBe('remembered context');
     expect(capturedModelInput.agent.fallbackModels).toEqual([]);
+    expect(persistedGeneration.providerMetadata.fallbackEvents).toEqual([
+      {
+        type: 'provider-fallback',
+        from: 'acp-primary',
+        to: 'fallback-provider / fallback-model',
+        providerType: 'model',
+        reason: 'ACP process exited with code 1',
+      },
+    ]);
   });
 
   it('touches an existing conversation before persisting the new user message', async () => {
@@ -185,7 +220,7 @@ describe('GenerateConversationStreamUseCase', () => {
         },
       } as any,
       /* prepareConversationContext */ { execute: async () => ({ history: [], excluded: [] }) } as any,
-      /* memoryContext */ { buildContext: async () => '' } as any,
+      /* memoryContext */ { buildContext: async () => ({}) } as any,
       /* moduleRef */ createModuleRef(),
       /* capabilityResolver */ { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
       /* acpWarmSession */ createAcpWarmSession(),
@@ -203,6 +238,7 @@ describe('GenerateConversationStreamUseCase', () => {
     const conversationId = '00000000-0000-0000-0000-000000000003';
     const agentId = '00000000-0000-0000-0000-000000000004';
     let capturedAcpStreamParams: any;
+    let capturedMemoryContextInput: any;
     let memoryContextBuildCalls = 0;
 
     const useCase = new GenerateConversationStreamUseCase(
@@ -215,7 +251,7 @@ describe('GenerateConversationStreamUseCase', () => {
           return { text: 'acp-ok', streamParts: [] };
         },
       } as any,
-      /* userSettingsService */ { getOrCreateDefault: async () => ({ defaultMaxTokens: 1000 }) } as any,
+      /* userSettingsService */ { getOrCreateDefault: async () => ({ id: 'local-settings-1', activeAccountId: null, defaultMaxTokens: 1000 }) } as any,
       /* messagesRepository */ {
         findHistoryByConversationId: async () => [],
         findContextHistoryByConversationId: async () => [],
@@ -268,9 +304,16 @@ describe('GenerateConversationStreamUseCase', () => {
         }),
       } as any,
       /* memoryContext */ {
-        buildContext: async () => {
+        buildContext: async (input: any) => {
           memoryContextBuildCalls++;
-          return 'remembered: user likes concise answers';
+          capturedMemoryContextInput = input;
+          return {
+            userMemory: {
+              scopeType: 'user',
+              scopeId: 'local-settings-1',
+              entries: [{ id: 'memory-1', title: 'Preference', content: 'remembered: user likes concise answers' }],
+            },
+          };
         },
       } as any,
       /* moduleRef */ createModuleRef(),
@@ -283,7 +326,8 @@ describe('GenerateConversationStreamUseCase', () => {
     for await (const chunk of useCase.execute({ conversationId: conversationId as any, agentId: agentId as any, userPrompt: 'hello' })) chunks.push(chunk);
 
     expect(memoryContextBuildCalls).toBe(1);
-    expect(capturedAcpStreamParams.memoryContext).toBe('remembered: user likes concise answers');
+    expect(capturedMemoryContextInput.userProfileId).toBe('local-settings-1');
+    expect(capturedAcpStreamParams.memoryContext.userMemory.entries[0].content).toBe('remembered: user likes concise answers');
     expect(capturedAcpStreamParams.conversationContext).toBe('checkpoint handoff');
     expect(chunks).toContainEqual({
       type: 'context-compacted',
@@ -344,7 +388,7 @@ describe('GenerateConversationStreamUseCase', () => {
         },
       } as any,
       /* prepareConversationContext */ { execute: async () => ({ history: [], excluded: [] }) } as any,
-      /* memoryContext */ { buildContext: async () => '' } as any,
+      /* memoryContext */ { buildContext: async () => ({}) } as any,
       /* moduleRef */ createModuleRef(),
       /* capabilityResolver */ { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
       /* acpWarmSession */ createAcpWarmSession(),
@@ -411,7 +455,7 @@ describe('GenerateConversationStreamUseCase', () => {
         },
       } as any,
       /* prepareConversationContext */ { execute: async () => ({ history: [], excluded: [] }) } as any,
-      /* memoryContext */ { buildContext: async () => '' } as any,
+      /* memoryContext */ { buildContext: async () => ({}) } as any,
       /* moduleRef */ createModuleRef(),
       /* capabilityResolver */ { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
       /* acpWarmSession */ createAcpWarmSession(),
@@ -479,7 +523,7 @@ describe('GenerateConversationStreamUseCase', () => {
         },
       } as any,
       /* prepareConversationContext */ { execute: async () => ({ history: [], excluded: [] }) } as any,
-      /* memoryContext */ { buildContext: async () => '' } as any,
+      /* memoryContext */ { buildContext: async () => ({}) } as any,
       /* moduleRef */ createModuleRef(),
       /* capabilityResolver */ { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
       /* acpWarmSession */ createAcpWarmSession(),

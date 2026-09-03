@@ -17,10 +17,24 @@ export interface AgentMsgToolCall {
   stepName?: string | null;
 }
 
+export interface AgentMsgActivity {
+  id: string;
+  kind: 'context-compaction';
+  status: 'running' | 'done' | 'error';
+  scope: 'preflight' | 'mid-generation';
+  iteration: number;
+  estimatedInputTokens?: number;
+  safeInputTokens?: number;
+  summary?: string;
+  fallbackUsed?: boolean;
+  error?: string;
+}
+
 export type AgentMsgPart =
   | { type: 'text'; text: string; agentName?: string | null; stepName?: string | null }
   | { type: 'reasoning'; text: string; isActive?: boolean; agentName?: string | null; stepName?: string | null }
-  | { type: 'tool-call'; toolCall: AgentMsgToolCall; agentName?: string | null; stepName?: string | null };
+  | { type: 'tool-call'; toolCall: AgentMsgToolCall; agentName?: string | null; stepName?: string | null }
+  | { type: 'activity'; activity: AgentMsgActivity; agentName?: string | null; stepName?: string | null };
 
 /**
  * Normalize raw tool-call payloads from the stream into the chat-display

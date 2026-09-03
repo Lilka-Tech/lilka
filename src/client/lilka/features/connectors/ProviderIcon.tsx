@@ -6,7 +6,6 @@ const PROVIDER_MAP: Record<string, { icon: IconName; color: string; label: strin
   notion: { icon: 'File', color: '#000000', label: 'Notion' },
   gmail: { icon: 'Mail', color: '#EA4335', label: 'Gmail' },
   slack: { icon: 'Hash', color: '#4A154B', label: 'Slack' },
-  whatsapp: { icon: 'Chat', color: '#25D366', label: 'WhatsApp' },
   jira: { icon: 'Flag', color: '#0052CC', label: 'Jira' },
   asana: { icon: 'Check', color: '#F06A6A', label: 'Asana' },
   teams: { icon: 'Cowork', color: '#6264A7', label: 'Teams' },

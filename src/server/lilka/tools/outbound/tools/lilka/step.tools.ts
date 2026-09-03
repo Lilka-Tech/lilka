@@ -31,7 +31,7 @@ export class StepTools {
         group: WORKSPACE_TOOL_GROUP,
         description:
           'List all discrete steps configured within a specific agency. ' +
-          'Returns a detailed sequence including order, assigned agent, re-execution logic, and quality gate configurations. ' +
+          'Returns the graph routes, assigned agent, re-execution logic, and quality gate configurations. ' +
           'Use this to map out the execution flow of a workflow before performing surgical modifications.',
         parametersSchema: {
           type: 'object',
@@ -50,19 +50,14 @@ export class StepTools {
           'Append or insert a new execution step into an agency workflow. ' +
           'Steps are the atomic units of work in Lilka, usually delegating a task to a specialized agent. ' +
           'Key configurations: ' +
-          '1. Sequential Order: Determines the execution chain (starts at 0). ' +
-          '2. Routing: allowedNextStepIds define the next workflow step. ' +
-          '3. Parallelism: a parallel step is a parent container with multiple agent children; all children receive the same input and complete before the parent continues. ' +
-          '4. Composition: Use subAgencyId to nest an entire workflow within a single step.',
+          '1. Routing: allowedNextStepIds define the next workflow step. ' +
+          '2. Parallelism: a parallel step is a parent container with multiple agent children; all children receive the same input and complete before the parent continues. ' +
+          '3. Composition: Use subAgencyId to nest an entire workflow within a single step.',
         parametersSchema: {
           type: 'object',
           properties: {
             agencyId: { type: 'string', description: 'The unique ID of the agency to modify.' },
             name: { type: 'string', description: 'Action-oriented step label (e.g., "MarketAnalysis", "CodeReview").' },
-            order: {
-              type: 'number',
-              description: 'Sequential index. 0 is the entry point. Omit to append to the end of the current sequence.',
-            },
             agentId: {
               type: 'string',
               description: 'The worker agent ID. Required for standard steps.',
@@ -98,7 +93,6 @@ export class StepTools {
         execute: async ({
           agencyId,
           name,
-          order,
           agentId,
           subAgencyId,
           parentId,
@@ -109,7 +103,6 @@ export class StepTools {
         }: {
           agencyId: string;
           name: string;
-          order?: number;
           agentId?: string;
           subAgencyId?: string;
           parentId?: string;
@@ -121,7 +114,6 @@ export class StepTools {
           const step = await this.createStepUseCase.execute({
             agencyId,
             name,
-            order,
             agentId,
             subAgencyId,
             parentId,
@@ -186,14 +178,13 @@ export class StepTools {
         group: WORKSPACE_TOOL_GROUP,
         description:
           'Modify the configuration of an existing workflow step. ' +
-          'Use this to re-order steps, swap agents, adjust quality gate parameters, or convert a standard step into a sub-agency call.',
+          'Use this to change routes, swap agents, adjust quality gate parameters, or convert a standard step into a sub-agency call.',
         parametersSchema: {
           type: 'object',
           properties: {
             id: { type: 'string', description: 'The unique identifier (UUID) of the step to update.' },
             name: { type: 'string', description: 'Updated step label.' },
             description: { type: 'string', description: 'Updated technical summary.' },
-            order: { type: 'number', description: 'New sequence index. Note: Re-ordering may affect quality gate validity.' },
             agentId: { type: 'string', description: 'ID of the new agent to assign.' },
             subAgencyId: { type: 'string', description: 'ID of the sub-agency to attach (pass null to revert to agent step).' },
             parentId: { type: 'string', description: 'New parent for parallel branching (pass null to make it a root step).' },
@@ -217,7 +208,6 @@ export class StepTools {
           id,
           name,
           description,
-          order,
           agentId,
           subAgencyId,
           parentId,
@@ -228,7 +218,6 @@ export class StepTools {
           id: string;
           name?: string;
           description?: string;
-          order?: number;
           agentId?: string;
           subAgencyId?: string | null;
           parentId?: string | null;
@@ -240,7 +229,6 @@ export class StepTools {
             id,
             name,
             description,
-            order,
             agentId,
             subAgencyId,
             parentId,
@@ -254,7 +242,7 @@ export class StepTools {
       {
         name: 'delete_step',
         group: WORKSPACE_TOOL_GROUP,
-        description: 'Permanently remove a step from an agency sequence. Note: This may break sequential order or parallel branches.',
+        description: 'Permanently remove a step from an agency graph. Note: This may disconnect routes or parallel branches.',
         parametersSchema: {
           type: 'object',
           properties: { id: { type: 'string', description: 'The unique identifier of the step to delete.' } },

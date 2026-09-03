@@ -31,4 +31,25 @@ describe('TaskBootstrapService', () => {
 
     expect(executeCalled).toBe(false);
   });
+
+  it('terminates orphaned pending tasks without executing when automatic recovery is disabled', async () => {
+    let executeCalled = false;
+    let update: Record<string, unknown> | undefined;
+    const service = new TaskBootstrapService(
+      createPinoLoggerMock() as any,
+      {
+        findByStatus: async () => [{ id: 'task-pending', output: 'partial output' }],
+        update: async (value: Record<string, unknown>) => (update = value),
+      } as any,
+      { execute: async () => (executeCalled = true) } as any,
+      { execute: async () => ({ resumeInterruptedTasks: false }) } as any,
+    );
+
+    await service.onApplicationBootstrap();
+
+    expect(executeCalled).toBe(false);
+    expect(update).toEqual(
+      expect.objectContaining({ id: 'task-pending', status: TaskStatus.FAILED, terminalOutcome: expect.objectContaining({ reason: 'interrupted' }) }),
+    );
+  });
 });

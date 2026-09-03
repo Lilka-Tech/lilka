@@ -11,12 +11,26 @@ const config = defineConfig({
       electron({
         main: {
           entry: path.resolve(__dirname, 'electron/main.ts'),
+          vite: {
+            build: {
+              sourcemap: process.env.LILKA_DESKTOP_DIAGNOSTIC_BUILD === 'true',
+              minify: true,
+              rollupOptions: { external: ['electron'] },
+            },
+          },
           onstart({ startup }) {
             void startup([path.resolve(__dirname, 'dist-electron/main.js'), '--no-sandbox']);
           },
         },
         preload: {
           input: path.resolve(__dirname, 'electron/preload.ts'),
+          vite: {
+            build: {
+              sourcemap: process.env.LILKA_DESKTOP_DIAGNOSTIC_BUILD === 'true',
+              minify: true,
+              rollupOptions: { external: ['electron'] },
+            },
+          },
         },
       }),
   ].filter(Boolean),
@@ -50,6 +64,10 @@ const config = defineConfig({
         target: 'http://127.0.0.1:3000',
         changeOrigin: true,
       },
+      '/api/audio-prompts': {
+        target: 'http://127.0.0.1:3000',
+        changeOrigin: true,
+      },
       '/api/workspace-asset': {
         target: 'http://127.0.0.1:3000',
         changeOrigin: true,
@@ -59,6 +77,14 @@ const config = defineConfig({
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, ''),
       },
+      '/v1': {
+        target: 'http://127.0.0.1:3001',
+        changeOrigin: true,
+      },
+      '/webhook/stripe-marketplace': {
+        target: 'http://127.0.0.1:3001',
+        changeOrigin: true,
+      },
     },
   },
   optimizeDeps: {
@@ -67,10 +93,17 @@ const config = defineConfig({
   build: {
     outDir: '../../../dist',
     emptyOutDir: true,
+    manifest: true,
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('monaco-editor')) return 'monaco-editor';
+          if (
+            id.includes('/node_modules/react/') ||
+            id.includes('/node_modules/react-dom/') ||
+            id.includes('/node_modules/scheduler/') ||
+            id.includes('/node_modules/react-router')
+          )
+            return 'vendor-react';
           if (id.includes('pdfjs-dist')) return 'viewer-pdf';
           if (id.includes('/xlsx/') || id.includes('node_modules/xlsx')) return 'viewer-spreadsheet';
           if (id.includes('docx-preview') || id.includes('pptx-preview')) return 'viewer-office';

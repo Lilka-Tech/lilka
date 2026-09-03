@@ -9,8 +9,6 @@ import {
   CreateStepSchema,
   DeleteStepResponseSchema,
   DeleteStepSchema,
-  type MoveStepInput,
-  MoveStepSchema,
   QueryStepByIdSchema,
   QueryStepsByAgencySchema,
   StepListResponseSchema,
@@ -22,7 +20,6 @@ import {
   type UpdateStepInput,
   UpdateStepSchema,
 } from '@/server/lilka/steps/inbound/dtos/steps.dto';
-import { SequentialAgencyFlowService } from '../../domain/services/sequential-agency-flow.service';
 import { ApplyModelConfigToAgencyAgentsUseCase } from '../../domain/use-cases/apply-model-config-to-agency-agents.use-case';
 import { CreateStepUseCase } from '../../domain/use-cases/create-step.use-case';
 import { DeleteStepUseCase } from '../../domain/use-cases/delete-step.use-case';
@@ -43,7 +40,6 @@ export class StepRouter {
     private readonly updateStepUseCase: UpdateStepUseCase,
     private readonly deleteStepUseCase: DeleteStepUseCase,
     private readonly applyModelConfigToAgencyAgentsUseCase: ApplyModelConfigToAgencyAgentsUseCase,
-    private readonly sequentialAgencyFlowService: SequentialAgencyFlowService,
   ) {}
 
   @Query({
@@ -161,11 +157,6 @@ export class StepRouter {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
       throw err;
     }
-  }
-
-  @Mutation({ input: MoveStepSchema, output: z.void() })
-  async moveStep(@Input() data: MoveStepInput) {
-    await this.sequentialAgencyFlowService.moveBefore(data.agencyId, data.stepId, data.beforeStepId);
   }
 
   @Mutation({

@@ -4,17 +4,11 @@ import { harnessEntityGridStyle, harnessEntityItemStyle } from '../../harnessUiS
 const sharedBoundaryItems = [
   'Prompts, Commands, skills e requisitos de modelo',
   'Conversas, tasks, comentários e traces',
-  'Sessões Browser sem cookies autenticados',
   'Metadados de gravações e memórias',
   'Triggers e melhorias para revisão local',
 ] as const;
 
-const privateBoundaryItems = [
-  'Providers e API keys',
-  'Conexões OAuth e tokens',
-  'Cookies e sessões Browser autenticadas',
-  'Arquivos e caminhos locais',
-] as const;
+const privateBoundaryItems = ['Providers e API keys', 'Conexões OAuth e tokens', 'Arquivos e caminhos locais'] as const;
 
 export function HarnessSharingContent() {
   return (
@@ -43,6 +37,11 @@ export function HarnessSharingContent() {
           </div>
         </div>
       </div>
+      <p style={{ margin: 0, color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5 }}>
+        O harness compartilhado é versionado via Git em um único local por projeto: embutido em <code>.lilka/</code> na pasta do projeto ou em um repositório de
+        harness dedicado (ideal para workspaces com vários repositórios Git). Cada projeto tem exatamente um harness, e um repositório dedicado pertence a um
+        único projeto. Configure o local na aba de Configuração.
+      </p>
       <p style={{ margin: 0, color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5 }}>
         Em outro computador, cada agente usa um modelo local compatível com seus requisitos. Triggers importados permanecem desativados até serem revisados.
       </p>

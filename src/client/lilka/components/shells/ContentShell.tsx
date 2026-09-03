@@ -12,7 +12,7 @@ const shellStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   overflow: 'hidden',
-  background: 'var(--lk-bg-2)',
+  background: 'transparent',
 };
 
 const breadcrumbStyle: CSSProperties = {

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { getOAuthConfig, isLlmSubscriptionOAuthProvider } from '../config/oauth-providers.config';
 import type { OAuthConnectionEntity } from '../entities/oauth-connection.entity';
+import { GitHubCopilotRuntimeService } from './github-copilot-runtime.service';
 import { OAuthTokenRefreshService } from './oauth-token-refresh.service';
 
 export type OAuthModel = {
@@ -28,12 +29,24 @@ export class OAuthModelDiscoveryService {
     @InjectPinoLogger(OAuthModelDiscoveryService.name)
     private readonly logger: PinoLogger,
     private readonly tokenRefresh: OAuthTokenRefreshService,
+    private readonly githubCopilotRuntime: GitHubCopilotRuntimeService,
   ) {}
 
   async discoverModels(connection: OAuthConnectionEntity): Promise<OAuthModel[]> {
     const providerKey = connection.providerName.replace('-account', '');
     const config = getOAuthConfig(providerKey);
     if (!config || !isLlmSubscriptionOAuthProvider(config) || !config.codexBaseUrl.trim()) return [];
+
+    if (config.strategy === 'github_copilot_cli') {
+      const result = await this.githubCopilotRuntime.inspectAccount();
+      return result.models.map((model) => ({
+        id: model.id,
+        name: model.name,
+        contextWindow: model.capabilities.limits.max_context_window_tokens || null,
+        supportsTools: true,
+        supportsStreaming: true,
+      }));
+    }
 
     try {
       const token = await this.tokenRefresh.getValidToken(connection);

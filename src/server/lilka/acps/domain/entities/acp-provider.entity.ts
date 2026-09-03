@@ -1,7 +1,7 @@
-import type { UUID } from '@/server/shared/types/uuid';
 import { CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
-import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
+import type { UUID } from '@/server/shared/types/uuid';
+import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 
 @Entity()
@@ -36,6 +36,15 @@ export class AcpProviderEntity {
 
   @ZodColumn({ nullable: true }, z.string().optional())
   installedVersion?: string;
+
+  @ZodColumn({ nullable: true, type: 'int' }, z.number().int().positive().nullable().optional())
+  lastObservedContextWindow?: number | null;
+
+  @ZodColumn({ nullable: true }, z.string().nullable().optional())
+  lastObservedContextSignature?: string | null;
+
+  @ZodColumn({ nullable: true, type: 'datetime' }, z.coerce.date().nullable().optional())
+  contextWindowObservedAt?: Date | null;
 
   @CreateDateColumn()
   createdAt!: Date;

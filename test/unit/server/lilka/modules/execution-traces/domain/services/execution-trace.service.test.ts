@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
+import { ExecutionTraceService, mapResponsePartBatchSummary } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
 import { TraceRedactionService } from '@/server/lilka/execution-traces/domain/services/trace-redaction.service';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
@@ -98,12 +98,15 @@ describe('ExecutionTraceService', () => {
       service.appendTaskEvent(taskId, { type: 'step.completed', payload: { stepId: 'one' } }),
       service.captureTaskContext(taskId, {
         stepId: 'one',
+        modelCallId: 'model-call-one',
         context: { systemPrompt: 'safe', modelConfig: { apiKey: 'sk-never-persist-this' } },
       }),
     ]);
 
     const detail = await service.queryTrace(projectId, trace!.id);
     expect(detail?.events.map((event) => event.sequence)).toEqual([1, 2, 3, 4]);
+    expect(detail?.snapshots[0]).toMatchObject({ modelCallId: 'model-call-one', transportCaptureLevel: 'logical_only' });
+    expect(detail?.responsePartBatches).toEqual([]);
     expect(JSON.stringify(detail?.snapshots)).not.toContain('sk-never-persist-this');
     expect(await service.queryTrace(randomUUID(), trace!.id)).toBeNull();
   });
@@ -150,6 +153,10 @@ describe('ExecutionTraceService', () => {
         skills: [{ name: 'project-skill' }],
         tools: [{ name: 'file_write' }],
         memoryContext: 'Project conventions',
+        conversationContext: '',
+        unused: null,
+        emptyList: [],
+        nested: { empty: null, enabled: false, count: 0 },
         attachments: [{ path: 'brief.md' }],
         model: { provider: 'ACP' },
         providerEnvelope: { method: 'session/prompt', apiKey: 'secret-never-store' },
@@ -166,6 +173,10 @@ describe('ExecutionTraceService', () => {
       attachments: [{ path: 'brief.md' }],
     });
     expect(JSON.stringify(snapshot?.context)).not.toContain('secret-never-store');
+    expect(snapshot?.context).not.toHaveProperty('conversationContext');
+    expect(snapshot?.context).not.toHaveProperty('unused');
+    expect(snapshot?.context).not.toHaveProperty('emptyList');
+    expect(snapshot?.context).toMatchObject({ nested: { enabled: false, count: 0 } });
     expect(events.rows.at(-1)).toMatchObject({ type: 'model.request', payload: { snapshotId: snapshot?.id, taskId: null, stepId: null } });
   });
 
@@ -254,5 +265,49 @@ describe('ExecutionTraceService', () => {
     expect(bodies.rows).toHaveLength(1);
     expect((detail?.snapshots[0].context.messages as Array<{ content: string }>)[0].content).toBe(largeMessage);
     expect(JSON.stringify(detail?.snapshots[0].context)).not.toContain('sk-do-not-store-this');
+  });
+
+  it('maps available, purged and invalid response part batches', () => {
+    const available = mapResponsePartBatchSummary({
+      id: 'batch-1',
+      modelCallId: 'call-1',
+      messageId: 'message-1',
+      partIndexStart: 0,
+      partIndexEnd: 1,
+      partCount: 2,
+      body: JSON.stringify([
+        { partIndex: 0, type: 'reasoning-delta', occurredAt: '2026-09-02T20:20:14.000Z', payload: { text: 'think' } },
+        { partIndex: 1, type: 'text-delta', occurredAt: '2026-09-02T20:20:20.000Z', payload: { text: 'answer' } },
+      ]),
+      purged: false,
+      firstOccurredAt: new Date('2026-09-02T20:20:14.000Z'),
+    } as never);
+    const purged = mapResponsePartBatchSummary({
+      id: 'batch-2',
+      modelCallId: 'call-1',
+      partIndexStart: 0,
+      partIndexEnd: 0,
+      partCount: 1,
+      body: null,
+      purged: true,
+      firstOccurredAt: new Date('2026-09-02T20:20:14.000Z'),
+    } as never);
+    const invalid = mapResponsePartBatchSummary({
+      id: 'batch-3',
+      modelCallId: 'call-2',
+      partIndexStart: 0,
+      partIndexEnd: 0,
+      partCount: 1,
+      body: '{not-json',
+      purged: false,
+      firstOccurredAt: new Date('2026-09-02T20:20:14.000Z'),
+    } as never);
+
+    expect(available.bodyState).toBe('available');
+    expect(available.parts?.map((part) => part.type)).toEqual(['reasoning-delta', 'text-delta']);
+    expect(purged.bodyState).toBe('purged');
+    expect(purged.parts).toBeNull();
+    expect(invalid.bodyState).toBe('available');
+    expect(invalid.parts).toBeNull();
   });
 });

@@ -13,6 +13,10 @@ export class OAuthTokenRefreshService {
   ) {}
 
   async getValidToken(connection: OAuthConnectionEntity): Promise<string> {
+    if (connection.credentialSource === 'official_local_runtime') {
+      throw new Error(`OAuth tokens for ${connection.providerName} are managed by the official local runtime.`);
+    }
+    if (!connection.accessToken || !connection.refreshToken) throw new Error(`OAuth credentials are missing for ${connection.providerName}.`);
     if (!this.isExpired(connection)) return connection.accessToken;
 
     this.logger.info(`Token expired for ${connection.providerName}, refreshing...`);
@@ -34,6 +38,7 @@ export class OAuthTokenRefreshService {
   }
 
   private async refreshTokens(connection: OAuthConnectionEntity) {
+    if (!connection.refreshToken) throw new Error(`Refresh token is missing for ${connection.providerName}`);
     const config = getOAuthConfig(connection.providerName.replace('-account', ''));
     if (!config) throw new Error(`No OAuth config for ${connection.providerName}`);
 

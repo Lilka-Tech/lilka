@@ -1,5 +1,5 @@
-import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
+import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { LspEntity } from '../../domain/entities/lsp.entity';
 
 export const LspSchemas = createEntitySchemas(LspEntity);

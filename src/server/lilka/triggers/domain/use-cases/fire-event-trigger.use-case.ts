@@ -1,5 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { Repository } from 'typeorm';
+import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { SystemBehaviorService } from '@/server/lilka/system-behaviors/domain/services/system-behavior.service';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
 import { TriggerRepository } from '../repositories/trigger.repository';
@@ -13,6 +17,8 @@ export class FireEventTriggerUseCase {
     private readonly triggerRepository: TriggerRepository,
     private readonly taskExecution: TaskExecutionContract,
     private readonly triggerScopePolicy: TriggerScopePolicyService,
+    @Optional() @InjectRepository(AgentEntity) private readonly agents?: Repository<AgentEntity>,
+    @Optional() private readonly systemBehaviors?: SystemBehaviorService,
   ) {}
 
   async execute(event: { type: TriggerType; projectId: string; context?: string }): Promise<void> {
@@ -34,6 +40,11 @@ export class FireEventTriggerUseCase {
       }
 
       if (trigger.agentId) {
+        const agent = await this.agents?.findOne({ where: { id: trigger.agentId as never } });
+        if (agent?.name === 'Conversation Titler' && this.systemBehaviors) {
+          const behavior = await this.systemBehaviors.resolve('conversation-title', projectId);
+          if (!behavior.enabled) continue;
+        }
         const [task, err] = await this.taskExecution.createAgentTask(trigger.agentId, input);
         if (err) {
           this.logger.error({ triggerId: trigger.id, error: err.message }, 'Failed to create agent task for event trigger');

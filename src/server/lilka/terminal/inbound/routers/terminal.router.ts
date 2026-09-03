@@ -1,5 +1,6 @@
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Options, type ProcedureOptions, Query, Router, Subscription } from 'nestjs-trpc';
+import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
 import { CreateTerminalSessionUseCase } from '../../domain/use-cases/create-terminal-session.use-case';
 import { DestroyTerminalSessionUseCase } from '../../domain/use-cases/destroy-terminal-session.use-case';
 import { ListTerminalSessionsUseCase } from '../../domain/use-cases/list-terminal-sessions.use-case';
@@ -42,7 +43,7 @@ export class TerminalRouter {
   }
 
   @Mutation({ input: CreateTerminalInput, output: TerminalSessionResponseSchema })
-  async createSession(@Input() data: { cols: number; rows: number; projectId: string; initialRelativePath?: string }) {
+  async createSession(@Input() data: { cols: number; rows: number; projectId: string; initialRelativePath?: string; selection?: WorkspaceSelection }) {
     this.logger.debug(`input=${JSON.stringify({ cols: data.cols, rows: data.rows, projectId: data.projectId })}`);
 
     const session = await this.createTerminalSessionUseCase.execute(data);

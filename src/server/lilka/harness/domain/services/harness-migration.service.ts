@@ -21,6 +21,8 @@ const RESOURCE_LAYOUT: Array<{ type: HarnessResourceType; directory: string; val
   { type: 'command', directory: 'commands', values: (snapshot) => snapshot.harness.commands },
   { type: 'mcp', directory: 'mcps', values: (snapshot) => snapshot.harness.mcps },
   { type: 'plugin', directory: 'plugins', values: (snapshot) => snapshot.harness.plugins },
+  { type: 'tool', directory: 'tools', values: (snapshot) => snapshot.harness.tools },
+  { type: 'tool-pack', directory: 'tool-packs', values: (snapshot) => snapshot.harness.toolPacks },
   { type: 'trigger', directory: 'triggers', values: (snapshot) => snapshot.triggers },
   {
     type: 'memory',
@@ -31,7 +33,6 @@ const RESOURCE_LAYOUT: Array<{ type: HarnessResourceType; directory: string; val
     ],
   },
   { type: 'recording', directory: 'recordings', values: (snapshot) => snapshot.recordings },
-  { type: 'browser-session', directory: 'browser-sessions', values: (snapshot) => snapshot.browserSessions },
 ];
 
 @Injectable()
@@ -41,13 +42,13 @@ export class HarnessMigrationService {
     private readonly journal: HarnessEventJournal,
   ) {}
 
-  async migrateV4(projectRoot: string, rawSnapshot: unknown): Promise<{ manifest: HarnessManifestV2; events: number }> {
+  async migrateV4(harnessRoot: string, rawSnapshot: unknown, originId?: string | null): Promise<{ manifest: HarnessManifestV2; events: number }> {
     const snapshot = ProjectSnapshotSchema.parse(rawSnapshot);
     const projectId = this.slug(snapshot.meta.name);
     const resources: HarnessManifestV2['resources'] = {};
     const manifest: HarnessManifestV2 = {
       schemaVersion: HARNESS_MANIFEST_VERSION,
-      project: { id: projectId, name: snapshot.meta.name, description: snapshot.meta.description ?? null },
+      project: { id: projectId, originId: originId ?? null, name: snapshot.meta.name, description: snapshot.meta.description ?? null },
       resources,
       trust: { executableChanges: 'review-required', externalLinks: 'review-required' },
     };
@@ -61,7 +62,7 @@ export class HarnessMigrationService {
         defaultBranch: origin.defaultBranch ?? null,
       })),
     };
-    await this.filesystem.initialize(projectRoot, manifest, workspace);
+    await this.filesystem.initialize(harnessRoot, manifest, workspace);
 
     for (const layout of RESOURCE_LAYOUT) {
       const references: Array<{ id: string; path: string }> = [];
@@ -71,27 +72,37 @@ export class HarnessMigrationService {
         let id = this.slug(rawId);
         while (used.has(id)) id = `${id}-${index + 1}`;
         used.add(id);
-        const path = `resources/${layout.directory}/${id}.yaml`;
-        await this.filesystem.writeResource(projectRoot, path, value);
+        const path = layout.type === 'tool' ? `resources/${layout.directory}/${id}/tool.yaml` : `resources/${layout.directory}/${id}.yaml`;
+        await this.filesystem.writeResource(harnessRoot, path, value);
+        if (layout.type === 'tool') {
+          const artifact = (value as { artifact?: { executor?: { type?: string; files?: Record<string, string> } } }).artifact;
+          if (artifact?.executor?.type === 'script') {
+            for (const [sourcePath, source] of Object.entries(artifact.executor.files ?? {})) {
+              if (!/\.(?:ts|tsx|py)$/i.test(sourcePath)) throw new Error(`Unsupported custom tool source file: ${sourcePath}`);
+              if (Buffer.byteLength(source, 'utf8') > 1024 * 1024) throw new Error(`Custom tool source exceeds 1 MiB: ${sourcePath}`);
+              await this.filesystem.writeSource(harnessRoot, `resources/${layout.directory}/${id}/src/${sourcePath}`, source);
+            }
+          }
+        }
         references.push({ id, path });
       }
       if (references.length) resources[layout.type] = references;
     }
-    await this.filesystem.writeManifest(projectRoot, manifest);
+    await this.filesystem.writeManifest(harnessRoot, manifest);
 
     let eventCount = 0;
-    eventCount += await this.appendEvents(projectRoot, projectId, 'conversation', snapshot.conversations.items);
-    eventCount += await this.appendEvents(projectRoot, projectId, 'task', snapshot.tasks.items);
-    eventCount += await this.appendEvents(projectRoot, projectId, 'trace', snapshot.tasks.traces);
-    eventCount += await this.appendEvents(projectRoot, projectId, 'improvement', snapshot.improvements);
+    eventCount += await this.appendEvents(harnessRoot, projectId, 'conversation', snapshot.conversations.items);
+    eventCount += await this.appendEvents(harnessRoot, projectId, 'task', snapshot.tasks.items);
+    eventCount += await this.appendEvents(harnessRoot, projectId, 'trace', snapshot.tasks.traces);
+    eventCount += await this.appendEvents(harnessRoot, projectId, 'improvement', snapshot.improvements);
     return { manifest, events: eventCount };
   }
 
-  private async appendEvents(projectRoot: string, projectRef: string, type: HarnessEventType, values: Array<Record<string, unknown>>): Promise<number> {
+  private async appendEvents(harnessRoot: string, projectRef: string, type: HarnessEventType, values: Array<Record<string, unknown>>): Promise<number> {
     for (const value of values) {
       const entityRef = String(value.ref ?? `${type}:${JSON.stringify(value).slice(0, 64)}`);
       const occurredAt = this.date(value.updatedAt ?? value.createdAt);
-      await this.journal.append(projectRoot, {
+      await this.journal.append(harnessRoot, {
         schemaVersion: 1,
         id: this.deterministicUuid(`${projectRef}:${type}:${entityRef}:${occurredAt}:${this.digest(value)}`),
         type,

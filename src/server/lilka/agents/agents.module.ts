@@ -20,6 +20,7 @@ import { UpdateAgentUseCase } from './domain/use-cases/update-agent.use-case';
 import { AgentRouter } from './inbound/routers/agent.router';
 import { AgentRepositoryAdapter } from './outbound/adapters/agent.repository.adapter';
 import { AgentSeed } from './outbound/seed/agents.seed';
+import { ConversationTitlerAgentSeed } from './outbound/seed/conversation-titler-agent.seed';
 import { ExecutionSequenceMigrationSeed } from './outbound/seed/execution-sequence-migration.seed';
 import { ImprovementManagerAgentSeed } from './outbound/seed/improvement-manager-agent.seed';
 import { MemoryManagerAgentSeed } from './outbound/seed/memory-manager-agent.seed';
@@ -43,6 +44,7 @@ import { MemoryManagerAgentSeed } from './outbound/seed/memory-manager-agent.see
     CopyAgentToProjectUseCase,
     AgentSeed,
     ExecutionSequenceMigrationSeed,
+    ConversationTitlerAgentSeed,
     MemoryManagerAgentSeed,
     ImprovementManagerAgentSeed,
   ],

@@ -11,6 +11,7 @@ export function toUpdateUserProfileCommand(input: UpdateProfileInput): UpdateUse
 
 export function toUpdateUserPreferencesCommand(input: UpdatePreferencesInput): UpdateUserPreferencesCommand {
   return {
+    expectedRevision: input.expectedRevision,
     defaultTemperature: input.defaultTemperature,
     defaultTopP: input.defaultTopP,
     defaultPresencePenalty: input.defaultPresencePenalty,
