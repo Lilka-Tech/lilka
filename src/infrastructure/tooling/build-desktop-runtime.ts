@@ -49,7 +49,10 @@ function writeManifest(): void {
   files.sort((left, right) => right.bytes - left.bytes);
   const totalBytes = files.reduce((total, file) => total + file.bytes, 0);
   const copilotBytes = files.filter((file) => file.path.startsWith('copilot/')).reduce((total, file) => total + file.bytes, 0);
-  const coreBytes = totalBytes - copilotBytes;
+  // node_modules/ is a Bun-resolution staging copy; electron-builder ships modules/ only.
+  const coreBytes = files
+    .filter((file) => !file.path.startsWith('copilot/') && !file.path.startsWith('node_modules/'))
+    .reduce((total, file) => total + file.bytes, 0);
   writeFileSync(
     path.join(outputRoot, 'runtime-manifest.json'),
     `${JSON.stringify({ platform: process.platform, arch: process.arch, bunVersion: Bun.version, totalBytes, coreBytes, copilotBytes, files }, null, 2)}\n`,

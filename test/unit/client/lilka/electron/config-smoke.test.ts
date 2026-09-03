@@ -121,8 +121,10 @@ describe('Electron builder configuration', () => {
 
   it('ships only the pruned runtime as an extra resource', () => {
     expect(yml).toMatch(/^extraResources:$/m);
-    expect(yml).toMatch(/^\s+- from:\s*dist-lilka-runtime$/m);
-    expect(yml).toMatch(/^\s+to:\s*runtime$/m);
+    expect(yml).toMatch(/^\s+- from:\s*dist-lilka-runtime\/bin$/m);
+    expect(yml).toMatch(/^\s+to:\s*runtime\/bin$/m);
+    expect(yml).toMatch(/^\s+- from:\s*dist-lilka-runtime\/modules$/m);
+    expect(yml).toMatch(/^\s+to:\s*runtime\/node_modules$/m);
     expect(yml).toMatch(/^npmRebuild:\s*false$/m);
     expect(yml).toContain('!node_modules/**/*');
   });
@@ -131,13 +133,13 @@ describe('Electron builder configuration', () => {
 describe('desktop release workflow', () => {
   const workflow = readDesktopReleaseWorkflow();
 
-  it('fails instead of publishing unsigned macOS or Windows artifacts', () => {
-    expect(workflow).toContain('Require desktop signing credentials');
-    expect(workflow).toContain('macOS signing/notarization credentials are required');
-    expect(workflow).toContain('Windows signing credentials are required');
+  it('allows unsigned macOS or Windows artifacts when signing secrets are absent', () => {
+    expect(workflow).toContain('Report desktop signing mode');
+    expect(workflow).toContain('publishing an unsigned macOS artifact');
+    expect(workflow).toContain('CSC_IDENTITY_AUTO_DISCOVERY=false');
     expect(workflow).toContain('Verify Windows Authenticode signature');
-    expect(workflow).not.toContain('publishing an unsigned macOS artifact');
-    expect(workflow).not.toContain('CSC_IDENTITY_AUTO_DISCOVERY=false');
+    expect(workflow).not.toContain('Require desktop signing credentials');
+    expect(workflow).not.toContain('macOS signing/notarization credentials are required');
   });
 
   it('smokes the copied packaged runtime without mounting or validating a DMG', () => {

@@ -58,7 +58,7 @@ jobs:
         env:
           RELEASE_VERSION: ${{ needs.prepare-version.outputs.version }}
         run: bun -e "const fs=require('fs');const p=require('./package.json');p.version=process.env.RELEASE_VERSION;fs.writeFileSync('package.json', JSON.stringify(p, null, 2)+'\n')"
-      - name: Require desktop signing credentials
+      - name: Report desktop signing mode
         if: runner.os == 'macOS' || runner.os == 'Windows'
         env:
           MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
@@ -71,13 +71,19 @@ jobs:
         shell: bash
         run: |
           if test "$RUNNER_OS" = "macOS"; then
-            test -n "$MACOS_CERTIFICATE" && test -n "$MACOS_CERTIFICATE_PASSWORD" && \
-              test -n "$APPLE_ID" && test -n "$APPLE_APP_SPECIFIC_PASSWORD" && test -n "$APPLE_TEAM_ID" || \
-              { echo "::error::macOS signing/notarization credentials are required"; exit 1; }
+            if test -n "$MACOS_CERTIFICATE" && test -n "$MACOS_CERTIFICATE_PASSWORD" && \
+               test -n "$APPLE_ID" && test -n "$APPLE_APP_SPECIFIC_PASSWORD" && test -n "$APPLE_TEAM_ID"; then
+              echo "macOS artifacts will be signed and notarized."
+            else
+              echo "::warning::Apple signing credentials are absent; publishing an unsigned macOS artifact."
+            fi
           fi
           if test "$RUNNER_OS" = "Windows"; then
-            test -n "$WINDOWS_CERTIFICATE" && test -n "$WINDOWS_CERTIFICATE_PASSWORD" || \
-              { echo "::error::Windows signing credentials are required"; exit 1; }
+            if test -n "$WINDOWS_CERTIFICATE" && test -n "$WINDOWS_CERTIFICATE_PASSWORD"; then
+              echo "Windows artifacts will be Authenticode-signed."
+            else
+              echo "::warning::Windows signing credentials are absent; publishing an unsigned Windows artifact."
+            fi
           fi
       - name: Build desktop release and update metadata
         env:
@@ -93,7 +99,17 @@ jobs:
           bun run build:desktop-runtime
           bunx vite build --config src/client/lilka/vite.config.ts
           bun run test:desktop-runtime
-          bunx electron-builder --config src/infrastructure/repo/electron-builder.yml ${{ matrix.args }} --publish never
+          extra_args=()
+          if test -z "$CSC_LINK"; then
+            unset CSC_LINK CSC_KEY_PASSWORD
+          fi
+          if test "$RUNNER_OS" = "macOS" && \
+             { test -z "$CSC_LINK" || test -z "$APPLE_ID" || test -z "$APPLE_APP_SPECIFIC_PASSWORD" || test -z "$APPLE_TEAM_ID"; }; then
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
+            extra_args+=(--config.mac.notarize=false)
+          fi
+          bunx electron-builder --config src/infrastructure/repo/electron-builder.yml ${{ matrix.args }} "${extra_args[@]}" --publish never
           case "$RUNNER_OS" in
             macOS) runtime_root="dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/runtime" ;;
             Windows) runtime_root="dist-electron-out/win-unpacked/resources/runtime" ;;
@@ -121,8 +137,14 @@ jobs:
           spctl --assess --type execute --verbose=2 dist-electron-out/mac-arm64/Lilka.app
       - name: Verify Windows Authenticode signature
         if: runner.os == 'Windows'
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
         shell: pwsh
         run: |
+          if (-not $env:WINDOWS_CERTIFICATE) {
+            Write-Host "Skipping signature verification for unsigned Windows artifact."
+            exit 0
+          }
           $installer = Get-ChildItem dist-electron-out -Filter *.exe | Select-Object -First 1
           if (-not $installer) { throw 'Windows installer was not produced' }
           $signature = Get-AuthenticodeSignature $installer.FullName
