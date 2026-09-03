@@ -148,5 +148,15 @@ try {
     `Desktop runtime smoke passed (core ${(manifest.coreBytes / 1024 / 1024).toFixed(1)} MiB, Copilot ${(manifest.copilotBytes / 1024 / 1024).toFixed(1)} MiB)`,
   );
 } finally {
-  rmSync(temp, { recursive: true, force: true });
+  try {
+    rmSync(temp, { recursive: true, force: true });
+  } catch (error) {
+    if (process.platform !== 'win32') throw error;
+    await Bun.sleep(500);
+    try {
+      rmSync(temp, { recursive: true, force: true });
+    } catch {
+      console.warn(`Could not remove smoke temp directory ${temp}`);
+    }
+  }
 }
