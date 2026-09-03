@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { lazyModule } from '@/server/shared/helpers/lazy-module.helper';
+import { resolveUserShell } from '@/server/shared/helpers/resolve-user-shell.helper';
 import { TerminalPtyContract, type TerminalPtyHandle } from '../../domain/contracts/terminal-pty.contract';
 
 const loadBunPty = lazyModule(() => import('bun-pty'));
@@ -8,7 +9,9 @@ const loadBunPty = lazyModule(() => import('bun-pty'));
 export class BunPtyAdapter extends TerminalPtyContract {
   async spawn(options: { cols: number; rows: number; cwd: string; shell: string; args?: string[]; env: Record<string, string> }): Promise<TerminalPtyHandle> {
     const { spawn } = await loadBunPty();
-    const shell = options.shell || process.env.SHELL || '/bin/zsh';
+    // Fall back to the OS default shell (zsh/bash/PowerShell) rather than a
+    // hardcoded /bin/zsh, which would fail on Linux and Windows.
+    const shell = options.shell || resolveUserShell().shell;
     const proc = spawn(shell, options.args ?? [], {
       name: 'xterm-256color',
       cols: options.cols,

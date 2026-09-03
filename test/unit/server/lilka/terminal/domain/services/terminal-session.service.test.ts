@@ -3,6 +3,7 @@ import { NotFoundException, PayloadTooLargeException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { TerminalPtyContract } from '@/server/lilka/terminal/domain/contracts/terminal-pty.contract';
 import { TerminalSessionService } from '@/server/lilka/terminal/domain/services/terminal-session.service';
+import { resolveUserShell } from '@/server/shared/helpers/resolve-user-shell.helper';
 
 let ptyDataHandlers: Array<(data: string) => void> = [];
 const ptyKill = mock();
@@ -64,7 +65,10 @@ describe('TerminalSessionService', () => {
     expect(callArgs?.cols).toBe(80);
     expect(callArgs?.rows).toBe(24);
     expect(callArgs?.cwd).toBe('/tmp');
-    expect(callArgs?.shell).toBe(process.env.SHELL || '/bin/zsh');
+    // Launches the OS default shell as an interactive, profile-loading session.
+    const expected = resolveUserShell();
+    expect(callArgs?.shell).toBe(expected.shell);
+    expect(callArgs?.args).toEqual(expected.interactiveArgs);
   });
 
   test('should enforce the active terminal session quota before spawning', async () => {

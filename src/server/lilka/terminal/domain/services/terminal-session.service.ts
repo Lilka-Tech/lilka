@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { EventEmitter, on } from 'node:events';
+import { mkdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { HttpException, HttpStatus, Inject, Injectable, NotFoundException, Optional, PayloadTooLargeException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { resolveUserShell } from '@/server/shared/helpers/resolve-user-shell.helper';
 import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
 import { TerminalPtyContract, type TerminalPtyHandle } from '../contracts/terminal-pty.contract';
 import type { TerminalOutput, TerminalResize, TerminalSession } from '../entities/terminal-session.entity';
@@ -62,16 +65,20 @@ export class TerminalSessionService {
     this.enforceSessionQuota();
 
     const id = options.id ?? randomUUID();
-    const userShell = process.env.SHELL || '/bin/zsh';
-    const sandbox = this.workspaceCommandSafety?.sandboxProcess(options.sandboxRoot ?? options.cwd, options.deniedReadPaths);
+    const spawn = await this.buildInteractiveShellSpawn({
+      cwd: options.cwd,
+      sandboxRoot: options.sandboxRoot,
+      deniedReadPaths: options.deniedReadPaths,
+      env: options.env,
+    });
 
     const pty = await this.ptyContract.spawn({
       cols: options.cols,
       rows: options.rows,
       cwd: options.cwd,
-      shell: sandbox?.shell ?? userShell,
-      args: sandbox ? [...sandbox.args, userShell] : undefined,
-      env: { ...this.sanitizeEnv(), ...sandbox?.env, ...options.env },
+      shell: spawn.shell,
+      args: spawn.args,
+      env: spawn.env,
     });
 
     const managed: ManagedSession = {
@@ -165,7 +172,10 @@ export class TerminalSessionService {
 
   async runCommand(options: { cwd: string; command: string; timeoutMs?: number; abortSignal?: AbortSignal }): Promise<ShellCommandResult> {
     const timeoutMs = Math.min(options.timeoutMs ?? this.policy.maxShellCommandTimeoutMs, this.policy.maxShellCommandTimeoutMs);
-    const userShell = process.env.SHELL || '/bin/zsh';
+    // Run the one-shot command through the OS default shell, loading the user's
+    // profile so aliases/functions/PATH from their shell config still apply.
+    const userShell = resolveUserShell();
+    const commandArgs = userShell.commandArgs(options.command);
     const sandbox = this.workspaceCommandSafety?.sandboxProcess(options.cwd);
     let output = '';
     let exitCode: number | null = null;
@@ -177,8 +187,8 @@ export class TerminalSessionService {
       cols: 80,
       rows: 24,
       cwd: options.cwd,
-      shell: sandbox?.shell ?? userShell,
-      args: sandbox ? [...sandbox.args, userShell, '-c', options.command] : ['-c', options.command],
+      shell: sandbox?.shell ?? userShell.shell,
+      args: sandbox ? [...sandbox.args, userShell.shell, ...commandArgs] : commandArgs,
       env: { ...this.sanitizeEnv(), ...sandbox?.env },
     });
 
@@ -352,6 +362,43 @@ export class TerminalSessionService {
     const byteLength = Buffer.byteLength(data, 'utf8');
     if (byteLength <= this.policy.maxInputBytes) return;
     throw new PayloadTooLargeException(`Terminal input exceeds maximum ${this.policy.maxInputBytes} bytes`);
+  }
+
+  private async buildInteractiveShellSpawn(options: {
+    cwd: string;
+    sandboxRoot?: string;
+    deniedReadPaths?: string[];
+    env?: Record<string, string>;
+  }): Promise<{ shell: string; args?: string[]; env: Record<string, string> }> {
+    // Resolve the OS default shell (zsh/bash on unix, PowerShell/cmd on Windows)
+    // and the args that start an interactive session loading the user's profile.
+    const userShell = resolveUserShell();
+    const workspaceRoot = options.sandboxRoot ?? options.cwd;
+    const sandbox = this.workspaceCommandSafety?.sandboxProcess(workspaceRoot, options.deniedReadPaths);
+    const sandboxTmp = resolve(workspaceRoot, '.lilka-tmp');
+    await mkdir(sandboxTmp, { recursive: true }).catch(() => undefined);
+
+    const env: Record<string, string> = {
+      ...this.sanitizeEnv(),
+      ...sandbox?.env,
+      ...options.env,
+      // Preserve the user's real HOME so the shell loads their own profile
+      // (.zshrc/.zprofile, .bashrc/.bash_profile, PowerShell $PROFILE). This is
+      // what makes the terminal behave like the user's system shell.
+      // biome-ignore lint/style/useNamingConvention: environment variable names
+      TERM: process.env.TERM ?? 'xterm-256color',
+      // biome-ignore lint/style/useNamingConvention: environment variable names
+      LANG: process.env.LANG ?? 'en_US.UTF-8',
+      // Keep scratch writes inside the sandboxed workspace tmp dir.
+      // biome-ignore lint/style/useNamingConvention: environment variable names
+      TMPDIR: sandboxTmp,
+    };
+
+    if (sandbox) {
+      return { shell: sandbox.shell, args: [...sandbox.args, userShell.shell, ...userShell.interactiveArgs], env };
+    }
+
+    return { shell: userShell.shell, args: userShell.interactiveArgs, env };
   }
 
   private sanitizeEnv(): Record<string, string> {
