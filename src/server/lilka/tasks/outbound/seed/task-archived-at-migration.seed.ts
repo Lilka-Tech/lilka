@@ -1,6 +1,7 @@
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
 export const TASK_ARCHIVED_AT_MIGRATION_ID = '202609020001-task-archived-at';
 
@@ -14,7 +15,7 @@ export class TaskArchivedAtMigrationSeed implements OnApplicationBootstrap {
     );
     const applied = (await this.dataSource.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [TASK_ARCHIVED_AT_MIGRATION_ID])) as unknown[];
     if (applied.length > 0) return;
-    await this.dataSource.transaction(async (manager) => {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
       const columns = (await manager.query('PRAGMA table_info("task_entity")')) as Array<{ name: string }>;
       if (!columns.some(({ name }) => name === 'archivedAt')) {
         await manager.query('ALTER TABLE "task_entity" ADD COLUMN "archivedAt" datetime');

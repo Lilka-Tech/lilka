@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource, type EntityManager, In, IsNull, type Repository } from 'typeorm';
 import { compareAgencySteps } from '@/server/shared/constants/step-kind.constants';
+import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { UUID } from '@/server/shared/types/uuid';
 import { StepEntity } from '../../domain/entities/step.entity';
 import { StepCreateData, StepRepository, StepUpdateData } from '../../domain/repositories/step.repository';
@@ -18,7 +19,9 @@ export class StepRepositoryAdapter implements StepRepository {
   ) {}
 
   async runInTransaction<T>(work: (repository: StepRepository) => Promise<T>): Promise<T> {
-    return this.dataSource.transaction(async (manager) => work(new StepRepositoryAdapter(this.logger, manager.getRepository(StepEntity), this.dataSource)));
+    return runSerializedTransaction(this.dataSource, async (manager) =>
+      work(new StepRepositoryAdapter(this.logger, manager.getRepository(StepEntity), this.dataSource)),
+    );
   }
 
   async remapStepReferences(duplicateIds: string[], canonicalId: string): Promise<boolean> {

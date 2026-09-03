@@ -2,6 +2,7 @@ import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
+import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
 export const IMPROVEMENT_PROPOSAL_SOURCE_MIGRATION_ID = '202608290001-improvement-proposal-source';
 
@@ -13,7 +14,7 @@ export class ImprovementProposalSourceMigrationSeed implements OnApplicationBoot
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
       await manager.query('CREATE TABLE IF NOT EXISTS lilka_schema_migration (id varchar PRIMARY KEY NOT NULL, appliedAt datetime NOT NULL, metadata text)');
       const table = (await manager.query("SELECT name FROM sqlite_master WHERE type='table' AND name='improvement_proposal_entity'")) as Array<{
         name: string;

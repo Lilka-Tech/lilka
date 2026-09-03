@@ -1,6 +1,7 @@
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
 export const TASK_COMMENT_TYPE_REMOVAL_MIGRATION_ID = '202609020001-task-comment-type-removal';
 
@@ -16,7 +17,7 @@ export class TaskCommentTypeRemovalMigrationSeed implements OnApplicationBootstr
       TASK_COMMENT_TYPE_REMOVAL_MIGRATION_ID,
     ])) as unknown[];
     if (applied.length > 0) return;
-    await this.dataSource.transaction(async (manager) => {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
       const tables = (await manager.query("SELECT name FROM sqlite_master WHERE type='table' AND name='task_comment_entity'")) as Array<{
         name: string;
       }>;
