@@ -1,7 +1,7 @@
 import { lstatSync, realpathSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { dirname, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
@@ -106,15 +106,20 @@ export class FileValidationService {
 
     const resolvedRoot = await this.getCachedWorkspaceRootRealpath(workspaceRoot);
 
-    if (resolvedPath === resolvedRoot || resolvedPath.startsWith(`${resolvedRoot}/`)) return;
+    if (this.isPathInsideRoot(resolvedRoot, resolvedPath)) return;
 
     const requested = requestedPath ? resolve(requestedPath) : null;
-    const requestedInsideBundle = requested && (requested === resolve(workspaceRoot) || requested.startsWith(`${resolve(workspaceRoot)}/`));
+    const requestedInsideBundle = requested && this.isPathInsideRoot(resolve(workspaceRoot), requested);
     if (requestedInsideBundle) {
       const memberRoots = await readWorkspaceBundleRoots(workspaceRoot);
-      if (memberRoots.some((root) => resolvedPath === root || resolvedPath.startsWith(`${root}/`))) return;
+      if (memberRoots.some((root) => this.isPathInsideRoot(root, resolvedPath))) return;
     }
     throw new BadRequestException(`Path "${resolvedPath}" is outside the workspace boundary "${resolvedRoot}"`);
+  }
+
+  private isPathInsideRoot(root: string, candidate: string): boolean {
+    const rel = relative(root, candidate);
+    return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
   }
 
   private getCachedWorkspaceRootRealpath(workspaceRoot: string): Promise<string> {
