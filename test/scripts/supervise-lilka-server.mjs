@@ -1,5 +1,19 @@
 import { spawn } from 'node:child_process';
 import { get } from 'node:http';
+import {
+  DEFAULT_ACTIVE_GENERATION_FAILURE_LIMIT,
+  DEFAULT_HEALTH_FAILURE_LIMIT,
+  DEFAULT_HEALTH_INTERVAL_MS,
+  DEFAULT_HEALTH_TIMEOUT_MS,
+  DEFAULT_SIGTERM_GRACE_MS,
+  parseHealthProbeBody,
+} from '../../src/infrastructure/tooling/lilka-supervisor-health.mjs';
+import {
+  completeSupervisorRestart,
+  createSupervisorMonitorState,
+  markSupervisorRestarting,
+  runSupervisorMonitorTick,
+} from './supervisor-monitor.mjs';
 
 const separator = process.argv.indexOf('--');
 const commandOffset = separator >= 0 ? separator + 1 : 2;
@@ -9,15 +23,24 @@ if (!command) throw new Error('Usage: bun supervise-lilka-server.mjs -- <command
 
 const healthUrl = process.env.LILKA_SUPERVISOR_HEALTH_URL ?? 'http://127.0.0.1:3000/health';
 const startupTimeoutMs = Number(process.env.LILKA_SUPERVISOR_STARTUP_TIMEOUT_MS ?? 60_000);
-const healthIntervalMs = Number(process.env.LILKA_SUPERVISOR_HEALTH_INTERVAL_MS ?? 2_000);
-const healthFailureLimit = Number(process.env.LILKA_SUPERVISOR_HEALTH_FAILURE_LIMIT ?? 3);
+const healthIntervalMs = Number(process.env.LILKA_SUPERVISOR_HEALTH_INTERVAL_MS ?? DEFAULT_HEALTH_INTERVAL_MS);
+const healthTimeoutMs = Number(process.env.LILKA_SUPERVISOR_HEALTH_TIMEOUT_MS ?? DEFAULT_HEALTH_TIMEOUT_MS);
+const healthFailureLimit = Number(process.env.LILKA_SUPERVISOR_HEALTH_FAILURE_LIMIT ?? DEFAULT_HEALTH_FAILURE_LIMIT);
+const activeGenerationFailureLimit = Number(
+  process.env.LILKA_SUPERVISOR_ACTIVE_GENERATION_FAILURE_LIMIT ?? DEFAULT_ACTIVE_GENERATION_FAILURE_LIMIT,
+);
+const sigtermGraceMs = Number(process.env.LILKA_SUPERVISOR_SIGTERM_GRACE_MS ?? DEFAULT_SIGTERM_GRACE_MS);
 
 let child;
 let stopping = false;
-let ready = false;
-let startedAt = 0;
-let failedHealthChecks = 0;
-let restartCount = 0;
+const monitorState = createSupervisorMonitorState({
+  healthIntervalMs,
+  healthFailureLimit,
+  activeGenerationFailureLimit,
+  sigtermGraceMs,
+  healthTimeoutMs,
+  startupTimeoutMs,
+});
 
 function stopChild(signal = 'SIGTERM') {
   if (!child?.pid || child.exitCode !== null) return;
@@ -29,52 +52,71 @@ function stopChild(signal = 'SIGTERM') {
 }
 
 function launch() {
-  ready = false;
-  startedAt = Date.now();
-  failedHealthChecks = 0;
+  monitorState.ready = false;
+  monitorState.startedAt = Date.now();
+  monitorState.failedHealthChecks = 0;
+  monitorState.terminating = false;
+  monitorState.lastActiveGenerations = 0;
+  monitorState.lastHealthyAt = 0;
+  monitorState.childExitCode = null;
   child = spawn(command, args, {
     detached: process.platform !== 'win32',
     env: process.env,
     stdio: 'inherit',
   });
   child.once('exit', (code, signal) => {
+    monitorState.childExitCode = code;
+    completeSupervisorRestart(monitorState);
     if (stopping) process.exit(code ?? 0);
     console.error(`[lilka-supervisor] backend exited code=${code ?? 'null'} signal=${signal ?? 'null'}; restarting`);
-    setTimeout(launch, Math.min(30_000, 500 * 2 ** Math.min(restartCount++, 6)));
+    setTimeout(launch, Math.min(30_000, 500 * 2 ** Math.min(monitorState.restartCount++, 6)));
   });
 }
 
-function isHealthy() {
+function probeHealth() {
   return new Promise((resolve) => {
     const request = get(healthUrl, { headers: { 'x-lilka-health-probe': 'supervisor' } }, (response) => {
-      response.resume();
-      response.once('end', () => resolve((response.statusCode ?? 500) < 400));
+      let body = '';
+      response.setEncoding('utf8');
+      response.on('data', (chunk) => {
+        body += chunk;
+      });
+      response.once('end', () => {
+        const ok = (response.statusCode ?? 500) < 400;
+        resolve({ ok, ...parseHealthProbeBody(body) });
+      });
     });
-    request.setTimeout(1_000, () => {
+    request.setTimeout(healthTimeoutMs, () => {
       request.destroy();
-      resolve(false);
+      resolve({ ok: false, activeGenerations: 0, eventLoopLagMs: 0 });
     });
-    request.once('error', () => resolve(false));
+    request.once('error', () => resolve({ ok: false, activeGenerations: 0, eventLoopLagMs: 0 }));
   });
+}
+
+function restartChild(reason, activeGenerations, failureLimit) {
+  if (monitorState.terminating || !child?.pid || child.exitCode !== null) return;
+  markSupervisorRestarting(monitorState);
+  console.error(
+    `[lilka-supervisor] ${reason} (failedHealthChecks=${monitorState.failedHealthChecks}, activeGenerations=${activeGenerations}, failureLimit=${failureLimit}, eventLoopGrace=${activeGenerations > 0})`,
+  );
+  stopChild('SIGTERM');
+  setTimeout(() => {
+    if (child?.exitCode === null) stopChild('SIGKILL');
+    completeSupervisorRestart(monitorState);
+  }, sigtermGraceMs).unref();
 }
 
 async function monitor() {
   if (stopping) return;
-  const healthy = await isHealthy();
-  if (healthy) {
-    ready = true;
-    failedHealthChecks = 0;
-    restartCount = 0;
-  } else if (ready) {
-    failedHealthChecks += 1;
-  } else if (Date.now() - startedAt >= startupTimeoutMs) {
-    failedHealthChecks = healthFailureLimit;
-  }
-
-  if (failedHealthChecks >= healthFailureLimit && child?.exitCode === null) {
-    console.error(`[lilka-supervisor] backend unresponsive after ${failedHealthChecks} health checks; restarting`);
-    stopChild('SIGKILL');
-    failedHealthChecks = 0;
+  const probe = await probeHealth();
+  const tick = runSupervisorMonitorTick(monitorState, probe);
+  if (tick.shouldRestart) {
+    restartChild(
+      `backend unresponsive after ${tick.failedHealthChecks}/${tick.failureLimit} health checks; restarting`,
+      tick.activeGenerations,
+      tick.failureLimit,
+    );
   }
   setTimeout(() => void monitor(), healthIntervalMs);
 }

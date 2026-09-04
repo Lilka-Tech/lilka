@@ -24,6 +24,7 @@ import { ConversationTitlerAgentSeed } from './outbound/seed/conversation-titler
 import { ExecutionSequenceMigrationSeed } from './outbound/seed/execution-sequence-migration.seed';
 import { ImprovementManagerAgentSeed } from './outbound/seed/improvement-manager-agent.seed';
 import { MemoryManagerAgentSeed } from './outbound/seed/memory-manager-agent.seed';
+import { VideoEditorAgentSeed } from './outbound/seed/video-editor-agent.seed';
 
 @Module({
   imports: [
@@ -47,6 +48,7 @@ import { MemoryManagerAgentSeed } from './outbound/seed/memory-manager-agent.see
     ConversationTitlerAgentSeed,
     MemoryManagerAgentSeed,
     ImprovementManagerAgentSeed,
+    VideoEditorAgentSeed,
   ],
   exports: [
     AgentRepository,

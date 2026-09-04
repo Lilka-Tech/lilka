@@ -6,9 +6,9 @@ import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView/NewAgentDialog';
-import { useActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import harnessStyles from '@/client/lilka/features/projects/harness/HarnessEditorial.module.css';
 import { trpc } from '@/client/lilka/service';
+import { WorkshopImportDialog } from './WorkshopImportDialog';
 import { WORKSHOP_RESOURCE_TYPES, type WorkshopResourceType } from './workshop.types';
 
 const explorerStyle: CSSProperties = {
@@ -21,33 +21,6 @@ const explorerStyle: CSSProperties = {
   background: 'var(--lk-bg)',
   overflow: 'hidden',
   flexShrink: 0,
-};
-
-const headerStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  padding: '12px 14px 8px',
-  gap: 8,
-  flexShrink: 0,
-};
-
-const headerTitleStyle: CSSProperties = {
-  fontSize: 12,
-  fontWeight: 700,
-  color: 'var(--lk-fg-2)',
-  display: 'flex',
-  alignItems: 'center',
-  gap: 6,
-};
-
-const countBadgeStyle: CSSProperties = {
-  fontSize: 10,
-  fontWeight: 600,
-  color: 'var(--lk-fg-3)',
-  background: 'var(--lk-bg-2)',
-  borderRadius: 4,
-  padding: '1px 5px',
 };
 
 const searchWrapStyle: CSSProperties = {
@@ -264,7 +237,6 @@ interface WorkshopExplorerProps {
     showSuccess: (msg: string) => void;
     showInfo: (msg: string) => void;
   };
-  onCollapse?: () => void;
 }
 
 export function WorkshopExplorer({
@@ -274,11 +246,10 @@ export function WorkshopExplorer({
   onSelectResource,
   onResourceTypeChange,
   toast,
-  onCollapse,
 }: WorkshopExplorerProps) {
   const [search, setSearch] = useState('');
-  const [filteredCount, setFilteredCount] = useState<number | null>(null);
   const [showNewAgentDialog, setShowNewAgentDialog] = useState(false);
+  const [showImportDialog, setShowImportDialog] = useState(false);
   const [contextMenu, setContextMenu] = useState<ContextMenuState>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirmState>(null);
   const utils = trpc.useUtils();
@@ -531,43 +502,6 @@ export function WorkshopExplorer({
       aria-label={`Explorer de ${typeConfig.label}`}
       data-workshop-explorer
     >
-      <div style={{ ...headerStyle, padding: undefined }} className={harnessStyles.workshopHeader}>
-        <span style={headerTitleStyle}>
-          <Icon name={typeConfig.icon as IconName} size="sm" />
-          {typeConfig.label}
-          {filteredCount !== null && <span style={countBadgeStyle}>{filteredCount}</span>}
-        </span>
-        <Button
-          variant="ghost"
-          size="sm"
-          iconOnly
-          onClick={handleCreate}
-          aria-label={`Criar ${typeConfig.labelSingular}`}
-          disabled={createAgency.isPending || createCommand.isPending}
-          style={{ height: 26, width: 26 }}
-        >
-          <Icon name="Plus" size="sm" />
-        </Button>
-        {resourceType === 'tools' ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            iconOnly
-            onClick={handleCreatePack}
-            aria-label="Criar tool pack"
-            disabled={saveToolPack.isPending}
-            style={{ height: 26, width: 26 }}
-          >
-            <Icon name="Tool" size="sm" />
-          </Button>
-        ) : null}
-        {onCollapse ? (
-          <Button variant="ghost" size="sm" iconOnly onClick={onCollapse} aria-label="Recolher lista de recursos" style={{ height: 26, width: 26 }}>
-            <Icon name="PanelLeftClose" size="sm" />
-          </Button>
-        ) : null}
-      </div>
-
       {onResourceTypeChange ? (
         <nav className={harnessStyles.workshopTypes} aria-label="Tipos de recurso do Workshop">
           {WORKSHOP_RESOURCE_TYPES.map((type) => {
@@ -578,11 +512,11 @@ export function WorkshopExplorer({
                 type="button"
                 className={`${harnessStyles.workshopType} ${active ? harnessStyles.workshopTypeActive : ''}`}
                 aria-current={active ? 'page' : undefined}
+                aria-label={type.label}
                 onClick={() => onResourceTypeChange(type.id)}
                 title={type.label}
               >
                 <Icon name={type.icon as IconName} size="sm" />
-                <span>{type.label}</span>
               </button>
             );
           })}
@@ -616,9 +550,47 @@ export function WorkshopExplorer({
         activeResourceId={activeResourceId}
         onSelectResource={onSelectResource}
         search={search}
-        onCountChange={setFilteredCount}
         onContextMenu={handleContextMenu}
       />
+
+      <div className={harnessStyles.workshopFooter}>
+        {resourceType === 'agents' || resourceType === 'agencies' ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            onClick={() => setShowImportDialog(true)}
+            aria-label={`Importar ${typeConfig.labelSingular.toLowerCase()}`}
+            style={{ height: 28, width: 28 }}
+          >
+            <Icon name="FolderImport" size="sm" />
+          </Button>
+        ) : null}
+        {resourceType === 'tools' ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            onClick={handleCreatePack}
+            aria-label="Criar tool pack"
+            disabled={saveToolPack.isPending}
+            style={{ height: 28, width: 28 }}
+          >
+            <Icon name="Tool" size="sm" />
+          </Button>
+        ) : null}
+        <Button
+          variant="primary"
+          size="sm"
+          iconOnly
+          onClick={handleCreate}
+          aria-label={`Criar ${typeConfig.labelSingular}`}
+          disabled={createAgency.isPending || createCommand.isPending}
+          style={{ height: 28, width: 28 }}
+        >
+          <Icon name="Plus" size="sm" />
+        </Button>
+      </div>
 
       {showNewAgentDialog && (
         <NewAgentDialog
@@ -628,6 +600,18 @@ export function WorkshopExplorer({
             setShowNewAgentDialog(false);
           }}
           onClose={() => setShowNewAgentDialog(false)}
+        />
+      )}
+
+      {showImportDialog && (resourceType === 'agents' || resourceType === 'agencies') && (
+        <WorkshopImportDialog
+          resourceType={resourceType}
+          projectId={projectId}
+          onImported={(resourceId) => {
+            onSelectResource(resourceId);
+            toast.showSuccess(resourceType === 'agents' ? 'Agente importado com sucesso.' : 'Agência importada com sucesso.');
+          }}
+          onClose={() => setShowImportDialog(false)}
         />
       )}
 
@@ -652,11 +636,10 @@ interface ExplorerListProps {
   activeResourceId: string | null;
   onSelectResource: (id: string) => void;
   search: string;
-  onCountChange: (count: number | null) => void;
   onContextMenu: (e: React.MouseEvent, id: string, name: string, isProtected: boolean) => void;
 }
 
-function ExplorerList({ resourceType, projectId, activeResourceId, onSelectResource, search, onCountChange, onContextMenu }: ExplorerListProps) {
+function ExplorerList({ resourceType, projectId, activeResourceId, onSelectResource, search, onContextMenu }: ExplorerListProps) {
   switch (resourceType) {
     case 'agents':
       return (
@@ -665,7 +648,6 @@ function ExplorerList({ resourceType, projectId, activeResourceId, onSelectResou
           activeResourceId={activeResourceId}
           onSelectResource={onSelectResource}
           search={search}
-          onCountChange={onCountChange}
           onContextMenu={onContextMenu}
         />
       );
@@ -676,7 +658,6 @@ function ExplorerList({ resourceType, projectId, activeResourceId, onSelectResou
           activeResourceId={activeResourceId}
           onSelectResource={onSelectResource}
           search={search}
-          onCountChange={onCountChange}
           onContextMenu={onContextMenu}
         />
       );
@@ -687,7 +668,6 @@ function ExplorerList({ resourceType, projectId, activeResourceId, onSelectResou
           activeResourceId={activeResourceId}
           onSelectResource={onSelectResource}
           search={search}
-          onCountChange={onCountChange}
           onContextMenu={onContextMenu}
         />
       );
@@ -698,7 +678,6 @@ function ExplorerList({ resourceType, projectId, activeResourceId, onSelectResou
           activeResourceId={activeResourceId}
           onSelectResource={onSelectResource}
           search={search}
-          onCountChange={onCountChange}
           onContextMenu={onContextMenu}
         />
       );
@@ -710,14 +689,12 @@ function ToolExplorerList({
   activeResourceId,
   onSelectResource,
   search,
-  onCountChange,
   onContextMenu,
 }: {
   projectId: string;
   activeResourceId: string | null;
   onSelectResource: (id: string) => void;
   search: string;
-  onCountChange: (count: number | null) => void;
   onContextMenu: (e: React.MouseEvent, id: string, name: string, isProtected: boolean) => void;
 }) {
   const query = trpc.customToolRouter.list.useQuery({ projectId });
@@ -730,9 +707,6 @@ function ToolExplorerList({
     () => (query.data?.packs ?? []).filter((pack) => `${pack.name} ${pack.description ?? ''}`.toLowerCase().includes(search.toLowerCase())),
     [query.data, search],
   );
-  useEffect(() => {
-    if (!query.isLoading) onCountChange(tools.length + packs.length);
-  }, [packs.length, query.isLoading, onCountChange, tools.length]);
   if (query.isLoading)
     return (
       <InlineStatus icon="Refresh" compact>
@@ -778,14 +752,12 @@ function AgentExplorerList({
   activeResourceId,
   onSelectResource,
   search,
-  onCountChange,
   onContextMenu,
 }: {
   projectId: string;
   activeResourceId: string | null;
   onSelectResource: (id: string) => void;
   search: string;
-  onCountChange: (count: number | null) => void;
   onContextMenu: (e: React.MouseEvent, id: string, name: string, isProtected: boolean) => void;
 }) {
   const agentsQuery = trpc.agentRouter.queryAgentsByProject.useQuery({ projectId }, { staleTime: 30_000 });
@@ -795,12 +767,6 @@ function AgentExplorerList({
     const term = search.toLowerCase();
     return all.filter((a) => a.name.toLowerCase().includes(term) || (a.description ?? '').toLowerCase().includes(term));
   }, [agentsQuery.data, search]);
-
-  useEffect(() => {
-    if (!agentsQuery.isLoading) {
-      onCountChange(agents.length);
-    }
-  }, [agents.length, agentsQuery.isLoading, onCountChange]);
 
   if (agentsQuery.isLoading) {
     return (
@@ -860,36 +826,21 @@ function AgencyExplorerList({
   activeResourceId,
   onSelectResource,
   search,
-  onCountChange,
   onContextMenu,
 }: {
   projectId: string;
   activeResourceId: string | null;
   onSelectResource: (id: string) => void;
   search: string;
-  onCountChange: (count: number | null) => void;
   onContextMenu: (e: React.MouseEvent, id: string, name: string, isProtected: boolean) => void;
 }) {
-  const { scope } = useActiveProject();
-  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, {
-    staleTime: 30_000,
-  });
-  const linkedAgencyIds = useMemo(() => new Set(scope?.linkedAgencies.map((agency) => agency.id) ?? []), [scope?.linkedAgencies]);
+  const agenciesQuery = trpc.agencyRouter.queryAgenciesByProject.useQuery({ projectId }, { staleTime: 30_000 });
   const agencies = useMemo(() => {
-    // Marketplace agencies can be shared across projects. The Workshop is a
-    // project surface, so it must honor both project-owned agencies and the
-    // agency IDs explicitly linked to this project.
-    const all = (agenciesQuery.data ?? []).filter((agency) => agency.projectId === projectId || linkedAgencyIds.has(agency.id));
+    const all = agenciesQuery.data ?? [];
     if (!search.trim()) return all;
     const term = search.toLowerCase();
     return all.filter((a) => a.name.toLowerCase().includes(term) || (a.description ?? '').toLowerCase().includes(term));
-  }, [agenciesQuery.data, linkedAgencyIds, projectId, search]);
-
-  useEffect(() => {
-    if (!agenciesQuery.isLoading) {
-      onCountChange(agencies.length);
-    }
-  }, [agencies.length, agenciesQuery.isLoading, onCountChange]);
+  }, [agenciesQuery.data, search]);
 
   if (agenciesQuery.isLoading) {
     return (
@@ -945,14 +896,12 @@ function CommandExplorerList({
   activeResourceId,
   onSelectResource,
   search,
-  onCountChange,
   onContextMenu,
 }: {
   projectId: string;
   activeResourceId: string | null;
   onSelectResource: (id: string) => void;
   search: string;
-  onCountChange: (count: number | null) => void;
   onContextMenu: (e: React.MouseEvent, id: string, name: string, isProtected: boolean) => void;
 }) {
   const commandsQuery = trpc.commandRouter.queryCommands.useQuery({ projectId }, { staleTime: 10_000 });
@@ -967,12 +916,6 @@ function CommandExplorerList({
     const term = search.toLowerCase();
     return all.filter((c) => c.name.toLowerCase().includes(term) || (c.description ?? '').toLowerCase().includes(term));
   }, [commandsQuery.data, search]);
-
-  useEffect(() => {
-    if (!commandsQuery.isLoading) {
-      onCountChange(commands.length);
-    }
-  }, [commands.length, commandsQuery.isLoading, onCountChange]);
 
   if (commandsQuery.isLoading) {
     return (

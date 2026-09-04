@@ -67,7 +67,7 @@ export const AgencyListResponseSchema = z.array(AgencyResponseSchema);
 
 export const ImportMarketplacePackageInputSchema = z.object({
   packageJson: z.record(z.string(), z.unknown()),
-  projectId: UuidSchema.optional(),
+  projectId: UuidSchema,
 });
 
 export const ImportMarketplacePackageOutputSchema = z.object({

@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'bun:test';
 import { ImportMarketplacePackageUseCase } from '@/server/lilka/agencies/domain/use-cases/import-marketplace-package.use-case';
 
+const projectId = 'project-1';
+const projectRepository = {
+  findById: async (id: string) => ({ id, name: 'Test Project' }),
+} as never;
+const agencyRepository = {
+  findByProjectId: async () => [],
+  update: async () => ({}),
+} as never;
+const importInput = (packageJson: Record<string, unknown>) => ({ packageJson, projectId });
+
 const testAgent = (name: string) => ({
   name,
   description: 'Test agent',
@@ -81,9 +91,12 @@ describe('ImportMarketplacePackageUseCase', () => {
       { execute: async (input) => ({ id: `step-${input.name}` }) } as never,
       { execute: async () => ({}) } as never,
       terminalService as never,
+      undefined,
+      agencyRepository,
+      projectRepository,
     );
 
-    const result = await useCase.execute({ packageJson: GENERAL_ASSISTANT_PACKAGE });
+    const result = await useCase.execute(importInput(GENERAL_ASSISTANT_PACKAGE));
 
     expect(result.success).toBe(true);
     expect(result.type).toBe('agent');
@@ -116,9 +129,11 @@ describe('ImportMarketplacePackageUseCase', () => {
       {
         findOne: async ({ where }: { where: { name: string } }) => ({ id: `tool-${where.name}`, name: where.name }),
       } as never,
+      agencyRepository,
+      projectRepository,
     );
 
-    await useCase.execute({ packageJson: migrationPackage });
+    await useCase.execute(importInput(migrationPackage));
 
     expect(createdInput?.toolCallPermissions).toEqual([
       { kind: 'tool', toolId: 'tool-discover_agent_migration_sources' },
@@ -155,9 +170,12 @@ describe('ImportMarketplacePackageUseCase', () => {
       } as never,
       { execute: async () => ({}) } as never,
       terminalService as never,
+      undefined,
+      agencyRepository,
+      projectRepository,
     );
 
-    const result = await useCase.execute({ packageJson: CONTENT_PIPELINE_PACKAGE });
+    const result = await useCase.execute(importInput(CONTENT_PIPELINE_PACKAGE));
 
     expect(result.success).toBe(true);
     expect(result.type).toBe('agency');
@@ -189,9 +207,12 @@ describe('ImportMarketplacePackageUseCase', () => {
         },
       } as never,
       terminalService as never,
+      undefined,
+      agencyRepository,
+      projectRepository,
     );
 
-    const result = await useCase.execute({ packageJson: TASK_DEVELOPMENT_PACKAGE });
+    const result = await useCase.execute(importInput(TASK_DEVELOPMENT_PACKAGE));
 
     expect(result.success).toBe(true);
     expect(createdSteps.map((step) => step.name)).toEqual(['Gather Context', 'Plan Implementation', 'Implement Plan', 'Review Delivery']);
@@ -222,11 +243,14 @@ describe('ImportMarketplacePackageUseCase', () => {
       } as never,
       { execute: async (input: any) => updates.push(input) } as never,
       terminalService as never,
+      undefined,
+      agencyRepository,
+      projectRepository,
     );
 
     await expect(
-      useCase.execute({
-        packageJson: {
+      useCase.execute(
+        importInput({
           type: 'agency',
           agency: {
             name: 'Legacy',
@@ -235,8 +259,8 @@ describe('ImportMarketplacePackageUseCase', () => {
               { name: 'Work', stepKind: 'normal', order: 10_000, nextStepRefs: ['Finalizado'] },
             ],
           },
-        },
-      }),
+        }),
+      ),
     ).rejects.toThrow(/order.*não é mais aceito/i);
     expect(createdSteps).toHaveLength(0);
     expect(updates).toHaveLength(0);

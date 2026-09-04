@@ -37,6 +37,14 @@ export interface ReviewCommentAttachment {
   comment: string;
 }
 
+export type ReviewLineCommentPayload = {
+  id: string;
+  filePath: string;
+  line: number;
+  content: string;
+  comment: string;
+};
+
 export type ChatComposerAttachment = FileComposerAttachment | ReviewCommentAttachment;
 
 export function isReviewCommentAttachment(attachment: ChatComposerAttachment): attachment is ReviewCommentAttachment {
@@ -172,6 +180,10 @@ export interface ChatComposerProps {
   onAgentChange?: (agentId: string) => void;
   /** When true, the agent picker stays hidden (e.g. conversation already has messages). */
   hideAgentPicker?: boolean;
+  /** Opens the create-agent flow when no agents are available. */
+  onCreateAgent?: () => void;
+  /** Opens the import-agent flow when no agents are available (project scope). */
+  onImportAgent?: () => void;
   value?: string;
   onValueChange?: (value: string) => void;
   attachments?: ChatComposerAttachment[];
@@ -215,6 +227,8 @@ export function ChatComposer({
   selectedAgentId = null,
   onAgentChange,
   hideAgentPicker = false,
+  onCreateAgent,
+  onImportAgent,
   value,
   onValueChange,
   attachments: controlledAttachments,
@@ -375,6 +389,7 @@ export function ChatComposer({
   const handleSubmit = async (mode: 'send' | 'queue' = 'send') => {
     const trimmed = text.trim();
     if ((!trimmed && attachments.length === 0) || disabled || isSubmitting) return;
+    if (requiresAgentSelection && (!selectedAgentId || agents.length === 0)) return;
     const submittedText = text;
     const submittedAttachments = attachments;
     setIsSubmitting(true);
@@ -438,8 +453,14 @@ export function ChatComposer({
     handleAttachmentsChange(attachments.filter((a) => a.id !== id));
   };
 
-  const canSend = !disabled && !isSubmitting && (text.trim().length > 0 || attachments.length > 0);
-  const showAgentPicker = !agentPickerLocked && agents.length > 0 && Boolean(onAgentChange);
+  const requiresAgentSelection = Boolean(onAgentChange);
+  const canSend =
+    !disabled &&
+    !isSubmitting &&
+    (text.trim().length > 0 || attachments.length > 0) &&
+    (!requiresAgentSelection || (agents.length > 0 && Boolean(selectedAgentId)));
+  const showAgentPicker = Boolean(onAgentChange) && agents.length > 0 && (!agentPickerLocked || !selectedAgentId);
+  const showAgentSetupActions = Boolean(onAgentChange) && agents.length === 0 && (onCreateAgent || onImportAgent);
 
   const borderedIconButtonStyle = {
     height: 28,
@@ -524,8 +545,10 @@ export function ChatComposer({
               resizeTextarea(e.target);
             }}
             onKeyDown={handleKeyDown}
-            placeholder={placeholder}
-            disabled={disabled}
+            placeholder={
+              requiresAgentSelection && (!selectedAgentId || agents.length === 0) ? 'Escolha um agente para começar' : placeholder
+            }
+            disabled={disabled || (requiresAgentSelection && (!selectedAgentId || agents.length === 0))}
             style={{
               width: '100%',
               padding: '4px 6px',
@@ -545,6 +568,32 @@ export function ChatComposer({
           {workspaceControl && <div style={{ marginTop: 4, marginBottom: 6 }}>{workspaceControl}</div>}
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, position: 'relative', flexWrap: 'wrap' }}>
             <AttachmentPicker disabled={disabled} onAttachmentsSelected={handleAttachmentsSelected} projectId={projectId} />
+            {showAgentSetupActions && onImportAgent ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                iconOnly
+                onClick={onImportAgent}
+                aria-label="Importar agente"
+                title="Importar agente"
+                style={borderedIconButtonStyle}
+              >
+                <Icon name="FolderImport" size="sm" />
+              </Button>
+            ) : null}
+            {showAgentSetupActions && onCreateAgent ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                iconOnly
+                onClick={onCreateAgent}
+                aria-label="Criar agente"
+                title="Criar agente"
+                style={borderedIconButtonStyle}
+              >
+                <Icon name="Plus" size="sm" />
+              </Button>
+            ) : null}
             {voiceState === 'requesting' && (
               <span role="status" style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
                 Solicitando microfone…

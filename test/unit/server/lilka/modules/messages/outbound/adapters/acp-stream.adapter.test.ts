@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { AcpStreamAdapter, createSandboxedTerminalCommand } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
+import { AcpUserPromptCoordinator } from '@/server/lilka/messages/domain/services/acp-user-prompt-coordinator.service';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
@@ -157,6 +158,7 @@ describe('AcpStreamAdapter', () => {
         createFileValidator(),
         createWorkspaceDispatcher(),
         { assertExecutableAllowed: () => undefined } as any,
+        new AcpUserPromptCoordinator(),
         createPinoLoggerMock() as any,
       );
       expect(adapter.resolveClientCapabilities([])).toEqual({});
@@ -169,6 +171,7 @@ describe('AcpStreamAdapter', () => {
         createFileValidator(),
         createWorkspaceDispatcher(),
         { assertExecutableAllowed: () => undefined } as any,
+        new AcpUserPromptCoordinator(),
         createPinoLoggerMock() as any,
       );
       const capabilities = adapter.resolveClientCapabilities([
@@ -183,6 +186,7 @@ describe('AcpStreamAdapter', () => {
         createFileValidator(),
         createWorkspaceDispatcher(),
         { assertExecutableAllowed: () => undefined } as any,
+        new AcpUserPromptCoordinator(),
         createPinoLoggerMock() as any,
       );
       const capabilities = adapter.resolveClientCapabilities([
@@ -197,6 +201,7 @@ describe('AcpStreamAdapter', () => {
         createFileValidator(),
         createWorkspaceDispatcher(),
         { assertExecutableAllowed: () => undefined } as any,
+        new AcpUserPromptCoordinator(),
         createPinoLoggerMock() as any,
       );
       const capabilities = adapter.resolveClientCapabilities([
@@ -211,6 +216,7 @@ describe('AcpStreamAdapter', () => {
         createFileValidator(),
         createWorkspaceDispatcher(),
         { assertExecutableAllowed: () => undefined } as any,
+        new AcpUserPromptCoordinator(),
         createPinoLoggerMock() as any,
       );
       const capabilities = adapter.resolveClientCapabilities(
@@ -237,6 +243,7 @@ describe('AcpStreamAdapter', () => {
       createFileValidator(),
       workspaceDispatcher,
       { assertExecutableAllowed: () => undefined } as any,
+      new AcpUserPromptCoordinator(),
       createPinoLoggerMock() as any,
       { get: () => ({ findById: async () => ({ useRtk: true }) }) } as any,
     );
@@ -262,6 +269,7 @@ describe('AcpStreamAdapter', () => {
       createFileValidator(),
       createWorkspaceDispatcher(),
       { assertExecutableAllowed: () => undefined } as any,
+      new AcpUserPromptCoordinator(),
       createPinoLoggerMock() as any,
     );
     const agent = createAgent({
@@ -277,6 +285,7 @@ describe('AcpStreamAdapter', () => {
     expect(initializeRequest.params.clientCapabilities).toEqual({
       fs: { readTextFile: true, writeTextFile: true },
       terminal: true,
+      elicitation: { form: {} },
     });
   });
 
@@ -287,6 +296,7 @@ describe('AcpStreamAdapter', () => {
       createFileValidator(),
       createWorkspaceDispatcher(),
       { assertExecutableAllowed: () => undefined } as any,
+      new AcpUserPromptCoordinator(),
       createPinoLoggerMock() as any,
     );
     const agent = createAgent({ systemPrompt: 'Be extremely concise.' });
@@ -374,6 +384,7 @@ describe('AcpStreamAdapter', () => {
       createFileValidator(),
       createWorkspaceDispatcher(),
       { assertExecutableAllowed: () => undefined } as any,
+      new AcpUserPromptCoordinator(),
       createPinoLoggerMock() as any,
     );
     const agent = createAgent({ skillUseMode: AgentCapabilityMode.DISCOVERY });
@@ -401,6 +412,7 @@ describe('AcpStreamAdapter', () => {
       createFileValidator(),
       createWorkspaceDispatcher(),
       { assertExecutableAllowed: () => undefined } as any,
+      new AcpUserPromptCoordinator(),
       createPinoLoggerMock() as any,
     );
     const agent = createAgent();
@@ -413,10 +425,27 @@ describe('AcpStreamAdapter', () => {
     await drain(adapter.generateStream({ agent, history: [], userPrompt: 'go', permittedMcps: permittedMcps as any }));
 
     const sessionNewRequest = received.find((m) => m.method === 'session/new');
-    expect(sessionNewRequest.params.mcpServers).toEqual([
-      { type: 'stdio', name: 'github', command: 'github-mcp', args: ['--flag'], env: [{ name: 'TOKEN', value: 'x' }] },
-      { type: 'http', name: 'search', url: 'https://example.com/mcp', headers: [] },
-    ]);
+    expect(sessionNewRequest.params.mcpServers).toHaveLength(2);
+
+    const githubMcp = sessionNewRequest.params.mcpServers[0];
+    expect(githubMcp.type).toBe('stdio');
+    expect(githubMcp.name).toBe('github');
+    expect(githubMcp.command).toEqual(expect.any(String));
+    expect(githubMcp.command.length).toBeGreaterThan(0);
+    expect(githubMcp.args[0]).toContain('acp-mcp-proxy.ts');
+    expect(Object.fromEntries(githubMcp.env.map(({ name, value }: { name: string; value: string }) => [name, value]))).toMatchObject({
+      LILKA_MCP_NAME: 'github',
+      LILKA_MCP_COMMAND: 'github-mcp',
+      LILKA_MCP_ARGS: '["--flag"]',
+      LILKA_MCP_ENV: '{"TOKEN":"x"}',
+    });
+
+    expect(sessionNewRequest.params.mcpServers[1]).toEqual({
+      type: 'http',
+      name: 'search',
+      url: 'https://example.com/mcp',
+      headers: [],
+    });
   });
 
   it('adds the session-scoped Lilka orchestration MCP only for agency execution', async () => {
@@ -426,6 +455,7 @@ describe('AcpStreamAdapter', () => {
       createFileValidator(),
       createWorkspaceDispatcher(),
       { assertExecutableAllowed: () => undefined } as any,
+      new AcpUserPromptCoordinator(),
       createPinoLoggerMock() as any,
     );
 
@@ -464,6 +494,7 @@ describe('AcpStreamAdapter', () => {
       createFileValidator(),
       createWorkspaceDispatcher(),
       { assertExecutableAllowed: () => undefined } as any,
+      new AcpUserPromptCoordinator(),
       createPinoLoggerMock() as any,
     );
 
@@ -499,6 +530,7 @@ describe('AcpStreamAdapter', () => {
       createFileValidator(),
       createWorkspaceDispatcher(),
       { assertExecutableAllowed: () => undefined } as any,
+      new AcpUserPromptCoordinator(),
       createPinoLoggerMock() as any,
     );
     const agent = createAgent();
@@ -524,6 +556,7 @@ describe('AcpStreamAdapter', () => {
       createFileValidator(),
       createWorkspaceDispatcher(),
       { assertExecutableAllowed: () => undefined } as any,
+      new AcpUserPromptCoordinator(),
       createPinoLoggerMock() as any,
     );
     const agent = createAgent(); // no toolCallPermissions -> no fs capability announced
@@ -616,6 +649,7 @@ describe('AcpStreamAdapter', () => {
       createFileValidator(),
       createWorkspaceDispatcher(),
       { assertExecutableAllowed: () => undefined } as any,
+      new AcpUserPromptCoordinator(),
       createPinoLoggerMock() as any,
     );
     const agent = createAgent({
@@ -642,6 +676,7 @@ describe('AcpStreamAdapter', () => {
       createFileValidator(),
       createWorkspaceDispatcher(),
       { assertExecutableAllowed: () => undefined } as any,
+      new AcpUserPromptCoordinator(),
       createPinoLoggerMock() as any,
     );
     const agent = createAgent({ systemPrompt: 'Be extremely concise.' });
@@ -676,6 +711,7 @@ describe('AcpStreamAdapter', () => {
       createFileValidator(),
       createWorkspaceDispatcher(),
       { assertExecutableAllowed: () => undefined } as any,
+      new AcpUserPromptCoordinator(),
       createPinoLoggerMock() as any,
     );
     let contextSnapshot: Record<string, any> | undefined;
@@ -730,6 +766,7 @@ describe('AcpStreamAdapter', () => {
       createFileValidator(),
       createWorkspaceDispatcher(),
       { assertExecutableAllowed: () => undefined } as any,
+      new AcpUserPromptCoordinator(),
       createPinoLoggerMock() as any,
     );
     const agent = createAgent({ systemPrompt: 'Stable instructions.' });
@@ -764,6 +801,7 @@ describe('AcpStreamAdapter', () => {
       createFileValidator(),
       createWorkspaceDispatcher(),
       { assertExecutableAllowed: () => undefined } as any,
+      new AcpUserPromptCoordinator(),
       createPinoLoggerMock() as any,
     );
 
@@ -800,6 +838,7 @@ describe('AcpStreamAdapter', () => {
       createFileValidator(),
       createWorkspaceDispatcher(),
       { assertExecutableAllowed: () => undefined } as any,
+      new AcpUserPromptCoordinator(),
       createPinoLoggerMock() as any,
     );
     const history = [{ id: 'large-history', role: MessageRole.ASSISTANT, content: 'á'.repeat(26_000), output: 'á'.repeat(26_000) }] as any;
@@ -864,6 +903,7 @@ describe('AcpStreamAdapter', () => {
       createFileValidator(),
       createWorkspaceDispatcher(),
       { assertExecutableAllowed: () => undefined } as any,
+      new AcpUserPromptCoordinator(),
       createPinoLoggerMock() as any,
     );
     const history = [{ id: 'old-message', role: MessageRole.USER, content: 'obsolete history', input: 'obsolete history' }] as any;
@@ -913,6 +953,7 @@ describe('AcpStreamAdapter', () => {
       createFileValidator(),
       createWorkspaceDispatcher(),
       { assertExecutableAllowed: () => undefined } as any,
+      new AcpUserPromptCoordinator(),
       createPinoLoggerMock() as any,
     );
     const chunks: any[] = [];
@@ -941,6 +982,7 @@ describe('AcpStreamAdapter', () => {
       createFileValidator(),
       createWorkspaceDispatcher(),
       { assertExecutableAllowed: () => undefined } as any,
+      new AcpUserPromptCoordinator(),
       createPinoLoggerMock() as any,
     );
     const agent = createAgent({ systemPrompt: 'Continue the task.' });
@@ -1000,6 +1042,7 @@ describe('AcpStreamAdapter', () => {
       createFileValidator(),
       createWorkspaceDispatcher(),
       { assertExecutableAllowed: () => undefined } as any,
+      new AcpUserPromptCoordinator(),
       createPinoLoggerMock() as any,
     );
 
@@ -1016,6 +1059,7 @@ describe('AcpStreamAdapter', () => {
       createFileValidator(),
       createWorkspaceDispatcher(),
       { assertExecutableAllowed: () => undefined } as any,
+      new AcpUserPromptCoordinator(),
       createPinoLoggerMock() as any,
     );
     const agent = createAgent();
@@ -1080,6 +1124,7 @@ describe('AcpStreamAdapter', () => {
         createFileValidator(),
         createWorkspaceDispatcher(),
         { assertExecutableAllowed: () => undefined } as any,
+        new AcpUserPromptCoordinator(),
         createPinoLoggerMock() as any,
       );
       const agent = createAgent({ acpOptions: { model: 'gpt-5', mode: 'code' } });
@@ -1100,6 +1145,7 @@ describe('AcpStreamAdapter', () => {
         createFileValidator(),
         createWorkspaceDispatcher(),
         { assertExecutableAllowed: () => undefined } as any,
+        new AcpUserPromptCoordinator(),
         createPinoLoggerMock() as any,
       );
       const agent = createAgent({ acpOptions: { model: 'gpt-4', mode: 'ask' } });
@@ -1147,6 +1193,7 @@ describe('AcpStreamAdapter', () => {
         createFileValidator(),
         createWorkspaceDispatcher(),
         { assertExecutableAllowed: () => undefined } as any,
+        new AcpUserPromptCoordinator(),
         createPinoLoggerMock() as any,
       );
 
@@ -1163,6 +1210,7 @@ describe('AcpStreamAdapter', () => {
         createFileValidator(),
         createWorkspaceDispatcher(),
         { assertExecutableAllowed: () => undefined } as any,
+        new AcpUserPromptCoordinator(),
         createPinoLoggerMock() as any,
       );
       const agent = createAgent();
@@ -1200,6 +1248,7 @@ describe('AcpStreamAdapter', () => {
         createFileValidator(),
         createWorkspaceDispatcher(),
         { assertExecutableAllowed: () => undefined } as any,
+        new AcpUserPromptCoordinator(),
         createPinoLoggerMock() as any,
       );
       const agent = createAgent({ acpOptions: { model: 'gpt-5' } });
@@ -1245,6 +1294,7 @@ describe('AcpStreamAdapter', () => {
         createFileValidator(),
         createWorkspaceDispatcher(),
         { assertExecutableAllowed: () => undefined } as any,
+        new AcpUserPromptCoordinator(),
         createPinoLoggerMock() as any,
       );
 
@@ -1275,6 +1325,7 @@ describe('AcpStreamAdapter', () => {
         createFileValidator(),
         createWorkspaceDispatcher(),
         { assertExecutableAllowed: () => undefined } as any,
+        new AcpUserPromptCoordinator(),
         createPinoLoggerMock() as any,
       );
 
@@ -1319,6 +1370,7 @@ describe('AcpStreamAdapter', () => {
         createFileValidator(),
         createWorkspaceDispatcher(),
         { assertExecutableAllowed: () => undefined } as any,
+        new AcpUserPromptCoordinator(),
         createPinoLoggerMock() as any,
       );
 

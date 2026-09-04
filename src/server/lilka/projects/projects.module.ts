@@ -69,6 +69,7 @@ import { TypeOrmProjectSyncMappingRepository } from './outbound/adapters/typeorm
 import { AssignOrphansToDefaultProjectSeed } from './outbound/seed/assign-orphans-to-default-project.seed';
 import { ProjectGitOriginsMigrationSeed } from './outbound/seed/project-git-origins-migration.seed';
 import { ProjectRtkPreferenceSeed } from './outbound/seed/project-rtk-preference.seed';
+import { ResourceNameUniquenessMigrationSeed } from './outbound/seed/resource-name-uniqueness-migration.seed';
 
 @Module({
   imports: [
@@ -140,6 +141,7 @@ import { ProjectRtkPreferenceSeed } from './outbound/seed/project-rtk-preference
     AssignOrphansToDefaultProjectSeed,
     ProjectRtkPreferenceSeed,
     ProjectGitOriginsMigrationSeed,
+    ResourceNameUniquenessMigrationSeed,
   ],
   exports: [
     ProjectRepository,

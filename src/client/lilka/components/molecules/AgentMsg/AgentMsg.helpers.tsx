@@ -1,6 +1,9 @@
 import type { CSSProperties } from 'react';
 import type { Components } from 'react-markdown';
 
+import type { AcpUserPromptAnswer, AcpUserPromptOutcome, AcpUserPromptState } from '@/client/lilka/features/chat/components/AcpUserPromptCard';
+import { serializeToolPayload } from '@/client/lilka/utils/tool-payload';
+
 export interface AgentMsgToolCall {
   /** Stable tool-call id from the AI stream, when available. */
   id?: string;
@@ -10,6 +13,8 @@ export interface AgentMsgToolCall {
   input: string;
   /** Optional rendered output summary (e.g. `→ 4.2k linhas`). */
   out?: string;
+  /** ACP-native tool kind when the provider exposes it (read, fetch, execute, ...). */
+  acpKind?: string | null;
   /** Optional recovery state from stream/tool events. */
   status?: 'running' | 'done' | 'error' | 'denied';
   errorMessage?: string;
@@ -34,7 +39,12 @@ export type AgentMsgPart =
   | { type: 'text'; text: string; agentName?: string | null; stepName?: string | null }
   | { type: 'reasoning'; text: string; isActive?: boolean; agentName?: string | null; stepName?: string | null }
   | { type: 'tool-call'; toolCall: AgentMsgToolCall; agentName?: string | null; stepName?: string | null }
-  | { type: 'activity'; activity: AgentMsgActivity; agentName?: string | null; stepName?: string | null };
+  | { type: 'activity'; activity: AgentMsgActivity; agentName?: string | null; stepName?: string | null }
+  | {
+      type: 'acp-user-prompt';
+      prompt: AcpUserPromptState;
+      resolved?: { outcome: AcpUserPromptOutcome; answers?: AcpUserPromptAnswer[] };
+    };
 
 /**
  * Normalize raw tool-call payloads from the stream into the chat-display
@@ -48,15 +58,16 @@ export function toAgentMsgToolCall(raw: unknown): AgentMsgToolCall {
   }
   const r = raw as Record<string, unknown>;
   const name = (r.name as string | undefined) ?? (r.toolName as string | undefined) ?? 'tool';
-  const inputCandidate = r.input ?? r.args ?? '';
+  const inputCandidate = r.input ?? r.args ?? r.rawInput ?? '';
   const outCandidate = r.out ?? r.output ?? r.result;
   const statusCandidate = r.status;
   const errorMessageCandidate = r.errorMessage ?? r.error;
   return {
     id: (r.id as string | undefined) ?? (r.toolCallId as string | undefined),
     name,
-    input: typeof inputCandidate === 'string' ? inputCandidate : safeJsonString(inputCandidate),
+    input: typeof inputCandidate === 'string' ? inputCandidate : serializeToolPayload(inputCandidate),
     out: outCandidate === undefined ? undefined : typeof outCandidate === 'string' ? outCandidate : safeJsonString(outCandidate),
+    acpKind: typeof r.acpKind === 'string' ? r.acpKind : null,
     status: isAgentMsgToolStatus(statusCandidate) ? statusCandidate : undefined,
     errorMessage: typeof errorMessageCandidate === 'string' ? errorMessageCandidate : undefined,
     agentName: (r.agentName as string | undefined) ?? null,

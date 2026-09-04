@@ -5,6 +5,7 @@ import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeConte
 import { ChatPage } from '@/client/lilka/features/chat/ChatPage';
 import { type BrokerArchiveType, BrokerArchiveTypeSwitch } from '../components/BrokerArchiveTypeSwitch';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
+import { useWorkCtrlTShortcut } from '../hooks/useWorkCtrlTShortcut';
 import { ProjectAgenciesPage } from './ProjectAgenciesPage';
 import { ResizableWorkSidePanel } from './ResizableWorkSidePanel';
 import { WorkspaceChangesView } from './WorkspaceChangesView';
@@ -44,15 +45,18 @@ export function ProjectWorkPage() {
   const archiveType: BrokerArchiveType = searchParams.get('archive') === 'tasks' ? 'tasks' : 'conversations';
   const hasGitRepositories = (scope?.project.gitRepositories.length ?? 0) > 0;
   const isHomeProject = scope?.project.workspaceKind === 'home';
+  const showGitReviewPanel = hasGitRepositories;
+  const showHomeFilesPanel = isHomeProject && Boolean(scope?.project.localFolderPath);
 
   useEffect(() => {
-    if (scope && !hasGitRepositories && !isHomeProject) setCodeSidebarHidden(true);
+    if (!scope || isHomeProject || !hasGitRepositories) return;
+    if (codeSidebarTab === 'files') setCodeSidebarTab('changes');
+  }, [codeSidebarTab, hasGitRepositories, isHomeProject, scope, setCodeSidebarTab]);
+
+  useEffect(() => {
+    if (!scope) return;
+    if (!hasGitRepositories && !isHomeProject) setCodeSidebarHidden(true);
   }, [hasGitRepositories, isHomeProject, scope, setCodeSidebarHidden]);
-
-  useEffect(() => {
-    if (!scope || !isHomeProject) return;
-    if (codeSidebarTab === 'changes') setCodeSidebarTab('files');
-  }, [codeSidebarTab, isHomeProject, scope, setCodeSidebarTab]);
 
   const sectionItems = useMemo(
     () =>
@@ -94,6 +98,8 @@ export function ProjectWorkPage() {
     [searchParams, setSearchParams],
   );
 
+  useWorkCtrlTShortcut(Boolean(scope));
+
   if (!scope) return null;
 
   return (
@@ -124,10 +130,10 @@ export function ProjectWorkPage() {
           />
         )}
       </div>
-      {hasGitRepositories && !codeSidebarHidden && codeSidebarTab === 'changes' ? (
+      {showGitReviewPanel && !codeSidebarHidden && (!isHomeProject || codeSidebarTab === 'changes') ? (
         <ResizableChangesPanel projectId={scope.projectId} showChangesOption={!isHomeProject} />
       ) : null}
-      {isHomeProject && scope.project.localFolderPath && !codeSidebarHidden && codeSidebarTab === 'files' ? (
+      {showHomeFilesPanel && !codeSidebarHidden && codeSidebarTab === 'files' ? (
         <ResizableWorkSidePanel resizeAriaLabel="Redimensionar painel de arquivos" storageKey={FILES_PANEL_WIDTH_KEY}>
           <WorkspaceFilesPanel projectId={scope.projectId} localFolderPath={scope.project.localFolderPath} />
         </ResizableWorkSidePanel>

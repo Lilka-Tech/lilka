@@ -1,17 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { trpc } from '@/client/lilka/service';
 import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
+import { useActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import { BrokerReviewWorkspace } from './BrokerReviewWorkspace';
 import { type ReviewAuxiliaryView, ReviewPanelViewToggle } from './ReviewPanelViewToggle';
 import { WorkspaceChangesBar } from './WorkspaceChangesBar';
 
 export function WorkspaceChangesView({ projectId, showChangesOption = true }: { projectId: string; showChangesOption?: boolean }) {
   const utils = trpc.useUtils();
+  const { scope } = useActiveProject();
+  const projectFolderPath = scope?.project.localFolderPath ?? '';
   const worktrees = trpc.worktreeRouter.listProjectWorktrees.useQuery({ projectId }, { refetchInterval: 15_000 });
   const repositories = worktrees.data?.repositories ?? [];
   const [selectedRepositoryPath, setSelectedRepositoryPath] = useState('');
   const [reviewWorktreePaths, setReviewWorktreePaths] = useState<Record<string, string>>({});
-  const [reviewSessions, setReviewSessions] = useState<Array<{ key: string; rootPath: string; selection: WorkspaceSelection }>>([]);
+  const [reviewSessions, setReviewSessions] = useState<Array<{ key: string; rootPath: string; repositoryPath: string; selection: WorkspaceSelection }>>([]);
   const [auxiliaryView, setAuxiliaryView] = useState<ReviewAuxiliaryView>(showChangesOption ? 'changes' : 'files');
   const hasMultipleRepositories = repositories.length > 1;
   const fallbackSelection = useMemo(() => {
@@ -62,6 +65,7 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
         ? {
             key: `${activeMember.repositoryPath}:${activeMember.worktreePath}`,
             rootPath: activeMember.worktreePath,
+            repositoryPath: activeMember.repositoryPath,
             selection: reviewSelection,
           }
         : null,
@@ -95,7 +99,11 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
   const cleanupOrphan = trpc.worktreeRouter.cleanupOrphan.useMutation({
     onSuccess: async () => utils.worktreeRouter.listProjectWorktrees.invalidate({ projectId }),
   });
-  const openReviewTerminalRef = useRef<(() => void) | null>(null);
+  const navigateToFilesRootRef = useRef<(() => void) | null>(null);
+  const [filesToolbarPortalTarget, setFilesToolbarPortalTarget] = useState<HTMLDivElement | null>(null);
+  const handleFilesToolbarSlotRef = useCallback((node: HTMLDivElement | null) => {
+    setFilesToolbarPortalTarget(node);
+  }, []);
 
   return (
     <aside
@@ -120,7 +128,10 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
               active={isActive}
               projectId={projectId}
               sessionKey={session.key}
+              projectFolderPath={projectFolderPath}
               rootPath={session.rootPath}
+              repositoryPath={session.repositoryPath}
+              repositories={repositories}
               selection={isActive && activeSession ? activeSession.selection : session.selection}
               changes={isActive ? visibleChanges : []}
               isLoading={isActive && (worktrees.isLoading || changes.isLoading)}
@@ -128,9 +139,10 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
               auxiliaryView={auxiliaryView}
               onAuxiliaryViewChange={setAuxiliaryView}
               onRefreshChanges={() => void changes.refetch()}
-              onRegisterOpenTerminal={(handler) => {
-                if (isActive) openReviewTerminalRef.current = handler;
+              onRegisterNavigateToFilesRoot={(handler) => {
+                if (isActive) navigateToFilesRootRef.current = handler;
               }}
+              filesToolbarPortalTarget={isActive ? filesToolbarPortalTarget : null}
               onSendLineComment={(comment) => {
                 window.dispatchEvent(new CustomEvent('lilka:work:add-review-to-chat', { detail: comment }));
               }}
@@ -164,7 +176,9 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
             view={auxiliaryView}
             onViewChange={(view) => setAuxiliaryView(view)}
             showChangesOption={showChangesOption}
-            onTerminalClick={() => openReviewTerminalRef.current?.()}
+            filesToolbarSlotRef={handleFilesToolbarSlotRef}
+            onNavigateToFilesRoot={() => navigateToFilesRootRef.current?.()}
+            expandToFill
           />
         }
       />

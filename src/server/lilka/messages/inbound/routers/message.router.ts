@@ -22,6 +22,8 @@ import {
   ConversationGenerationRunHistorySchema,
   ConversationGenerationRunIdSchema,
   type ConversationGenerationRunInput,
+  CancelConversationGenerationInputSchema,
+  type CancelConversationGenerationInput,
   ConversationGenerationRunSchema,
   type ConversationGenerationSubscriptionInput,
   type ConversationStreamAttachmentInput,
@@ -32,6 +34,9 @@ import {
   QueryHasGithubPrCapabilityInputSchema,
   type QueryHasGithubPrCapabilityOutput,
   QueryHasGithubPrCapabilityOutputSchema,
+  type RespondAcpUserPromptInput,
+  RespondAcpUserPromptInputSchema,
+  RespondAcpUserPromptResponseSchema,
   StartConversationGenerationResponseSchema,
   SubscriptionConversationGenerationInput,
   SubscriptionConversationStreamInput,
@@ -110,12 +115,21 @@ export class MessageRouter {
   }
 
   @Mutation({
-    input: ConversationGenerationRunIdSchema,
+    input: CancelConversationGenerationInputSchema,
     output: ConversationGenerationRunSchema,
   })
-  cancelConversationGeneration(@Input() data: ConversationGenerationRunInput) {
+  cancelConversationGeneration(@Input() data: CancelConversationGenerationInput) {
     this.logger.debug(`input=${JSON.stringify(data)}`);
-    return this.conversationGenerationRuns.cancel(data.runId);
+    return this.conversationGenerationRuns.cancel(data);
+  }
+
+  @Mutation({
+    input: RespondAcpUserPromptInputSchema,
+    output: RespondAcpUserPromptResponseSchema,
+  })
+  respondAcpUserPrompt(@Input() data: RespondAcpUserPromptInput) {
+    this.logger.debug(`input=${JSON.stringify({ ...data, answers: data.answers?.length ?? 0 })}`);
+    return this.conversationGenerationRuns.respondAcpUserPrompt(data);
   }
 
   @Query({

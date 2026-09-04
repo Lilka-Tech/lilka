@@ -38,7 +38,6 @@ describe('workspace-tools mappers', () => {
         id: 'step-1',
         name: 'Draft',
         description: 'Draft content',
-        order: 1,
         parent: { id: 'parent-1' },
         agent: { id: 'agent-1', name: 'Writer' },
         subAgency: { id: 'agency-2', name: 'Polisher' },
@@ -47,7 +46,6 @@ describe('workspace-tools mappers', () => {
       id: 'step-1',
       name: 'Draft',
       description: 'Draft content',
-      order: 1,
       parentId: 'parent-1',
       agentId: 'agent-1',
       agentName: 'Writer',
@@ -56,6 +54,30 @@ describe('workspace-tools mappers', () => {
       numberOfReexecutions: null,
       allowedNextStepIds: [],
       maxRetries: undefined,
+      isParallelContainer: false,
+      parallelChildIds: [],
+    });
+
+    expect(
+      mapper.mapStepSummary({
+        id: 'parallel-1',
+        name: 'Paralelo',
+        parallelChildren: [{ id: 'branch-a' }, { id: 'branch-b' }],
+      } as any),
+    ).toEqual({
+      id: 'parallel-1',
+      name: 'Paralelo',
+      description: undefined,
+      parentId: null,
+      agentId: null,
+      agentName: null,
+      subAgencyId: null,
+      subAgencyName: null,
+      numberOfReexecutions: null,
+      allowedNextStepIds: [],
+      maxRetries: undefined,
+      isParallelContainer: true,
+      parallelChildIds: ['branch-a', 'branch-b'],
     });
 
     expect(

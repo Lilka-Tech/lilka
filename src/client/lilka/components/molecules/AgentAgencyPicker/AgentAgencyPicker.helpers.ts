@@ -55,6 +55,13 @@ export function findDefaultChatAgent<T extends { id: string; name: string }>(age
   return null;
 }
 
+/** Ensures chat surfaces always have a valid agent selected when any are available. */
+export function resolveChatAgentSelection(agents: Array<{ id: string }>, selectedId: string | null): string | null {
+  if (agents.length === 0) return null;
+  if (selectedId && agents.some((agent) => agent.id === selectedId)) return selectedId;
+  return agents[0]?.id ?? null;
+}
+
 export function findTurboAgent<T extends { id: string; name: string }>(agents: T[]): T | null {
   for (const turboName of TURBO_AGENT_NAMES) {
     const match = agents.find((agent) => agent.name.toLowerCase() === turboName.toLowerCase());

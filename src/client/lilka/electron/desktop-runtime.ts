@@ -1,5 +1,6 @@
 import { type ChildProcess, spawn } from 'node:child_process';
-import { createWriteStream, existsSync, mkdirSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { createServer } from 'node:net';
 import path from 'node:path';
 import { resolveDesktopEnvPath } from './resolve-desktop-path';
@@ -9,7 +10,11 @@ export const DESKTOP_PORT = 3000;
 export const DESKTOP_HEALTH_TIMEOUT_MS = 15_000;
 export const DESKTOP_STARTUP_TIMEOUT_MS = 45_000;
 export const DESKTOP_RUNTIME_HEALTH_INTERVAL_MS = 2_000;
-export const DESKTOP_RUNTIME_HEALTH_FAILURE_LIMIT = 3;
+export const DESKTOP_RUNTIME_HEALTH_TIMEOUT_MS = 5_000;
+export const DESKTOP_RUNTIME_HEALTH_FAILURE_LIMIT = 10;
+export const DESKTOP_RUNTIME_ACTIVE_GENERATION_FAILURE_LIMIT = 45;
+export const DESKTOP_RUNTIME_ACTIVE_GENERATION_GRACE_MS = 120_000;
+export const DESKTOP_RUNTIME_SIGTERM_GRACE_MS = 8_000;
 
 /** Base HTTP origin for a given desktop server port (no trailing slash). */
 export function desktopBaseUrl(port: number): string {
@@ -48,6 +53,10 @@ export interface DesktopHealth {
   runtime: 'desktop';
   version: string;
   database: 'ready';
+  liveness?: {
+    activeGenerations?: number;
+    eventLoopLagMs?: number;
+  };
 }
 
 export interface DesktopRuntimePaths {
@@ -118,13 +127,58 @@ export function isCompatibleDesktopHealth(value: unknown, version?: string): val
 
 async function queryHealth(fetchImpl: typeof fetch, version: string, port: number): Promise<DesktopHealth | null> {
   try {
-    const response = await fetchImpl(desktopHealthUrl(port), { headers: { 'x-lilka-health-probe': 'desktop' }, signal: AbortSignal.timeout(1_000) });
+    const response = await fetchImpl(desktopHealthUrl(port), {
+      headers: { 'x-lilka-health-probe': 'desktop' },
+      signal: AbortSignal.timeout(DESKTOP_RUNTIME_HEALTH_TIMEOUT_MS),
+    });
     if (!response.ok) return null;
     const value: unknown = await response.json();
     return isCompatibleDesktopHealth(value, version) ? value : null;
   } catch {
     return null;
   }
+}
+
+function resolveDesktopHealthFailureLimit(activeGenerations: number): number {
+  return activeGenerations > 0 ? DESKTOP_RUNTIME_ACTIVE_GENERATION_FAILURE_LIMIT : DESKTOP_RUNTIME_HEALTH_FAILURE_LIMIT;
+}
+
+function shouldApplyDesktopActiveGenerationGrace(lastActiveGenerations: number, lastHealthyAt: number, now: number): boolean {
+  if (lastActiveGenerations <= 0 || lastHealthyAt <= 0) return false;
+  return now - lastHealthyAt <= DESKTOP_RUNTIME_ACTIVE_GENERATION_GRACE_MS;
+}
+
+function resolveDesktopHeartbeatPath(): string {
+  if (process.env.LILKA_RUNTIME_HEARTBEAT_FILE?.trim()) return process.env.LILKA_RUNTIME_HEARTBEAT_FILE.trim();
+  const databasePath = process.env.LILKA_DATABASE_PATH;
+  if (databasePath) return path.join(path.dirname(databasePath), 'runtime-heartbeat.json');
+  return path.join(homedir(), '.lilka', 'runtime-heartbeat.json');
+}
+
+function readDesktopGenerationHeartbeat(now = Date.now()): number {
+  try {
+    const raw = readFileSync(resolveDesktopHeartbeatPath(), 'utf8');
+    const parsed = JSON.parse(raw) as { activeGenerations?: number; updatedAt?: number };
+    const updatedAt = Number(parsed.updatedAt ?? 0);
+    const activeGenerations = Number(parsed.activeGenerations ?? 0);
+    if (!Number.isFinite(updatedAt) || now - updatedAt > DESKTOP_RUNTIME_ACTIVE_GENERATION_GRACE_MS) return 0;
+    return Number.isFinite(activeGenerations) && activeGenerations > 0 ? activeGenerations : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function resolveDesktopActiveGenerationContext(input: {
+  lastActiveGenerations: number;
+  lastHealthyAt: number;
+  probeOk: boolean;
+  now: number;
+}): number {
+  const fromHealth = shouldApplyDesktopActiveGenerationGrace(input.lastActiveGenerations, input.lastHealthyAt, input.now)
+    ? input.lastActiveGenerations
+    : 0;
+  if (input.probeOk) return fromHealth;
+  return Math.max(fromHealth, readDesktopGenerationHeartbeat(input.now));
 }
 
 function stopOwnedProcess(child: ChildProcess, platform: NodeJS.Platform, spawnImpl: typeof spawn): Promise<void> {
@@ -160,7 +214,7 @@ function stopOwnedProcess(child: ChildProcess, platform: NodeJS.Platform, spawnI
         child.kill('SIGKILL');
       }
       finish();
-    }, 5_000);
+    }, DESKTOP_RUNTIME_SIGTERM_GRACE_MS);
   });
 }
 
@@ -207,6 +261,8 @@ export async function startDesktopRuntime(options: StartDesktopRuntimeOptions): 
   let healthTimer: ReturnType<typeof setTimeout> | undefined;
   let replacingUnresponsiveChild = false;
   let restartScheduled = false;
+  let lastActiveGenerations = 0;
+  let lastHealthyAt = 0;
 
   const recordFailureAndBackoff = (details: { code: number | null; signal: NodeJS.Signals | null }): number => {
     const cutoff = now() - 10 * 60_000;
@@ -269,17 +325,36 @@ export async function startDesktopRuntime(options: StartDesktopRuntimeOptions): 
     if (stopping) return;
     if (child !== monitoredChild || restartScheduled) {
       healthFailures = 0;
+      lastActiveGenerations = 0;
+      lastHealthyAt = 0;
     } else if (health) {
       healthFailures = 0;
+      lastHealthyAt = now();
+      lastActiveGenerations = Math.max(0, health.liveness?.activeGenerations ?? 0);
     } else {
       healthFailures += 1;
     }
 
-    if (healthFailures >= DESKTOP_RUNTIME_HEALTH_FAILURE_LIMIT && child === monitoredChild && !restartScheduled) {
+    const activeGenerations = resolveDesktopActiveGenerationContext({
+      lastActiveGenerations,
+      lastHealthyAt,
+      probeOk: Boolean(health),
+      now: now(),
+    });
+    const failureLimit = resolveDesktopHealthFailureLimit(activeGenerations);
+
+    if (healthFailures >= failureLimit && child === monitoredChild && !restartScheduled) {
       replacingUnresponsiveChild = true;
       const backoffMs = recordFailureAndBackoff({ code: null, signal: null });
       serverLog.write(
-        `${JSON.stringify({ event: 'lilka-server-unresponsive', pid: monitoredChild.pid ?? null, failedHealthChecks: healthFailures, backoffMs })}\n`,
+        `${JSON.stringify({
+          event: 'lilka-server-unresponsive',
+          pid: monitoredChild.pid ?? null,
+          failedHealthChecks: healthFailures,
+          failureLimit,
+          activeGenerations,
+          backoffMs,
+        })}\n`,
       );
       await stopOwnedProcess(monitoredChild, platform, spawnImpl);
       if (!stopping && child === monitoredChild) {
@@ -290,6 +365,8 @@ export async function startDesktopRuntime(options: StartDesktopRuntimeOptions): 
       }
       replacingUnresponsiveChild = false;
       healthFailures = 0;
+      lastActiveGenerations = 0;
+      lastHealthyAt = 0;
     }
 
     if (!stopping) healthTimer = setTimeout(() => void monitorHealth(), DESKTOP_RUNTIME_HEALTH_INTERVAL_MS);

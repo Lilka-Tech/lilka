@@ -1,6 +1,8 @@
 import { ConflictException, Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { HarnessRefResolverService } from '@/server/lilka/projects/domain/services/harness-ref-resolver.service';
+import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
+import { resolveUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectLinkContract } from '../contracts/project-link.contract';
@@ -19,6 +21,7 @@ export class CopyAgentToProjectUseCase {
     @Inject(ProjectLinkContract)
     private readonly projectLink?: ProjectLinkContract,
     @Optional() private readonly copyRefs?: HarnessRefResolverService,
+    @Optional() private readonly projectRepository?: ProjectRepository,
   ) {}
 
   async execute(agentId: UUID, targetProjectId: UUID): Promise<AgentEntity> {
@@ -63,9 +66,12 @@ export class CopyAgentToProjectUseCase {
 
     let copy: AgentEntity;
     try {
+      const targetAgents = await this.agentRepository.findByProjectId(targetProjectId);
+      const targetProject = await this.projectRepository?.findById(targetProjectId);
+      const uniqueName = resolveUniqueResourceName(source.name, targetAgents, { projectName: targetProject?.name });
       copy = await this.agentRepository.createAgent({
         type: source.type,
-        name: source.name,
+        name: uniqueName,
         description: source.description,
         emoji: source.emoji,
         systemPrompt: source.systemPrompt,

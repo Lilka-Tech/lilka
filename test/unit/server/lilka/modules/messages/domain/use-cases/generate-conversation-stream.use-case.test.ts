@@ -14,7 +14,11 @@ function createModuleRef() {
 }
 
 function createAcpWarmSession() {
-  return { ensure: async () => null, release: async () => {}, heartbeat: async () => {} } as any;
+  return { ensure: async () => null, release: async () => {}, heartbeat: async () => {}, acquire: () => { throw new Error('unavailable'); }, releaseAcquire: () => {}, invalidate: () => {} } as any;
+}
+
+function createAcpUserPromptCoordinator() {
+  return { hasPending: () => false } as any;
 }
 
 describe('GenerateConversationStreamUseCase', () => {
@@ -135,6 +139,7 @@ describe('GenerateConversationStreamUseCase', () => {
       createModuleRef(),
       { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
       createAcpWarmSession(),
+      createAcpUserPromptCoordinator(),
       createLogger(),
     );
 
@@ -224,6 +229,7 @@ describe('GenerateConversationStreamUseCase', () => {
       /* moduleRef */ createModuleRef(),
       /* capabilityResolver */ { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
       /* acpWarmSession */ createAcpWarmSession(),
+      /* acpUserPromptCoordinator */ createAcpUserPromptCoordinator(),
       /* logger */ createLogger(),
     );
 
@@ -319,6 +325,7 @@ describe('GenerateConversationStreamUseCase', () => {
       /* moduleRef */ createModuleRef(),
       /* capabilityResolver */ { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
       /* acpWarmSession */ createAcpWarmSession(),
+      /* acpUserPromptCoordinator */ createAcpUserPromptCoordinator(),
       /* logger */ createLogger(),
     );
 
@@ -392,6 +399,7 @@ describe('GenerateConversationStreamUseCase', () => {
       /* moduleRef */ createModuleRef(),
       /* capabilityResolver */ { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
       /* acpWarmSession */ createAcpWarmSession(),
+      /* acpUserPromptCoordinator */ createAcpUserPromptCoordinator(),
       /* logger */ createLogger(),
     );
 
@@ -459,6 +467,7 @@ describe('GenerateConversationStreamUseCase', () => {
       /* moduleRef */ createModuleRef(),
       /* capabilityResolver */ { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
       /* acpWarmSession */ createAcpWarmSession(),
+      /* acpUserPromptCoordinator */ createAcpUserPromptCoordinator(),
       /* logger */ createLogger(),
     );
 
@@ -527,6 +536,7 @@ describe('GenerateConversationStreamUseCase', () => {
       /* moduleRef */ createModuleRef(),
       /* capabilityResolver */ { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
       /* acpWarmSession */ createAcpWarmSession(),
+      /* acpUserPromptCoordinator */ createAcpUserPromptCoordinator(),
       /* logger */ createLogger(),
     );
 
@@ -540,5 +550,155 @@ describe('GenerateConversationStreamUseCase', () => {
 
     // The use-case should still persist whatever text was generated before the failure.
     expect(assistantText).toContain('partial');
+  });
+
+  it('persists partial ACP tool calls when the stream is interrupted after tool events', async () => {
+    const conversationId = '00000000-0000-0000-0000-000000000050';
+    const agentId = '00000000-0000-0000-0000-000000000051';
+    let persistedGeneration: any;
+
+    const useCase = new GenerateConversationStreamUseCase(
+      { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
+      { generateStream: async function* () {} } as any,
+      {
+        generateStream: async function* () {
+          yield { type: 'tool-call', toolCallId: 'tool-1', toolName: 'read_file', input: { path: '/tmp/a.txt' } } as any;
+          yield { type: 'tool-result', toolCallId: 'tool-1', toolName: 'read_file', output: 'file contents' } as any;
+          throw new Error('ACP process exited before session/prompt completed');
+        },
+      } as any,
+      { getOrCreateDefault: async () => ({ defaultMaxTokens: 1000, defaultTimeout: 120_000 }) } as any,
+      {
+        findHistoryByConversationId: async () => [],
+        findContextHistoryByConversationId: async () => [],
+        createUserConversationMessage: async () => ({ id: 'user-1' }),
+        createAssistantConversationMessage: async (_conversationId: string, generation: any) => {
+          persistedGeneration = generation;
+          return { id: 'assistant-1' };
+        },
+        updateMessage: async () => ({ id: 'assistant-1' }),
+      } as any,
+      {
+        queryAgentById: async () => ({
+          id: agentId,
+          name: 'ACP Agent',
+          type: AgentType.ACP,
+          acpCommand: 'fake-acp',
+          model: null,
+          resolvedExecutionSequence: [{ type: 'acp', entity: { name: 'acp-primary', command: 'fake-acp', args: [], envData: null } }],
+        }),
+      } as any,
+      {
+        queryById: async () => ({ id: conversationId }),
+        touch: async () => ({
+          id: conversationId,
+          kind: ConversationKind.AGENT,
+          surface: ConversationSurface.CHAT,
+          projectId: null,
+          updatedAt: new Date(),
+        }),
+      } as any,
+      { resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
+      { resolve: async () => [] } as any,
+      {
+        forward: async function* (stream: AsyncIterable<any>, onChunk?: (chunk: any) => Promise<void> | void) {
+          for await (const chunk of stream) {
+            await onChunk?.(chunk);
+            yield chunk;
+          }
+          return undefined;
+        },
+      } as any,
+      { execute: async () => ({ history: [], excluded: [] }) } as any,
+      { buildContext: async () => ({}) } as any,
+      createModuleRef(),
+      { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
+      createAcpWarmSession(),
+      createAcpUserPromptCoordinator(),
+      createLogger(),
+    );
+
+    try {
+      for await (const _chunk of useCase.execute({ conversationId: conversationId as any, agentId: agentId as any, userPrompt: 'hello' })) {
+        // Drain until interruption.
+      }
+    } catch {
+      // Expected ACP interruption.
+    }
+
+    expect(persistedGeneration?.streamParts).toEqual([
+      { type: 'tool-call', toolCallId: 'tool-1', toolName: 'read_file', input: { path: '/tmp/a.txt' } },
+      { type: 'tool-result', toolCallId: 'tool-1', toolName: 'read_file', output: 'file contents' },
+    ]);
+  });
+
+  it('falls back to streamed partial state when the provider return value is empty', async () => {
+    const conversationId = '00000000-0000-0000-0000-000000000060';
+    const agentId = '00000000-0000-0000-0000-000000000061';
+    let persistedGeneration: any;
+
+    const useCase = new GenerateConversationStreamUseCase(
+      { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
+      {
+        generateStream: async function* () {
+          yield { type: 'text-delta', text: 'recovered ' } as any;
+          yield { type: 'text-delta', text: 'answer' } as any;
+          return { text: '', streamParts: [] };
+        },
+      } as any,
+      {} as any,
+      { getOrCreateDefault: async () => ({ defaultMaxTokens: 1000 }) } as any,
+      {
+        findHistoryByConversationId: async () => [],
+        findContextHistoryByConversationId: async () => [],
+        createUserConversationMessage: async () => ({ id: 'user-1' }),
+        createAssistantConversationMessage: async (_conversationId: string, generation: any) => {
+          persistedGeneration = generation;
+          return { id: 'assistant-1' };
+        },
+      } as any,
+      {
+        queryAgentById: async () => ({ id: agentId, name: 'Agent', type: AgentType.USER, model: { name: 'test-model' } }),
+      } as any,
+      {
+        queryById: async () => ({ id: conversationId }),
+        touch: async () => ({
+          id: conversationId,
+          kind: ConversationKind.AGENT,
+          surface: ConversationSurface.CHAT,
+          projectId: null,
+          updatedAt: new Date(),
+        }),
+      } as any,
+      { resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
+      { resolve: async () => [] } as any,
+      {
+        forward: async function* (stream: AsyncIterable<any>, onChunk?: (chunk: any) => Promise<void> | void, onText?: (text: string) => void) {
+          for await (const chunk of stream) {
+            await onChunk?.(chunk);
+            if (chunk.type === 'text-delta' && onText) onText(chunk.text);
+            yield chunk;
+          }
+          return undefined;
+        },
+      } as any,
+      { execute: async () => ({ history: [], excluded: [] }) } as any,
+      { buildContext: async () => ({}) } as any,
+      createModuleRef(),
+      { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
+      createAcpWarmSession(),
+      createAcpUserPromptCoordinator(),
+      createLogger(),
+    );
+
+    for await (const _chunk of useCase.execute({ conversationId: conversationId as any, agentId: agentId as any, userPrompt: 'hello' })) {
+      // Drain the stream.
+    }
+
+    expect(persistedGeneration?.text).toBe('recovered answer');
+    expect(persistedGeneration?.streamParts).toEqual([
+      { type: 'text-delta', text: 'recovered ' },
+      { type: 'text-delta', text: 'answer' },
+    ]);
   });
 });

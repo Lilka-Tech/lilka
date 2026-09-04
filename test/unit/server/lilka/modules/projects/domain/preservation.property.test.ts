@@ -77,7 +77,7 @@ const AGENT_TOOLS = ['list_agents', 'list_tools', 'create_agent', 'update_agent'
 const SKILL_TOOLS = ['list_skills', 'create_skill', 'update_skill', 'delete_skill'] as const;
 const MCP_TOOLS = ['list_mcps', 'create_mcp', 'update_mcp', 'connect_mcp', 'disconnect_mcp', 'delete_mcp'] as const;
 const TRIGGER_TOOLS = ['list_triggers', 'create_trigger', 'update_trigger', 'delete_trigger'] as const;
-const STEP_TOOLS = ['list_steps', 'create_step', 'add_parallel_step', 'set_step_sub_agency', 'update_step', 'delete_step'] as const;
+const STEP_TOOLS = ['list_steps', 'create_step', 'create_parallel_step', 'add_parallel_step', 'set_step_sub_agency', 'update_step', 'delete_step'] as const;
 const COMMAND_TOOLS = ['create_command'] as const;
 
 const ALL_EXISTING_WORKSPACE_TOOLS = [
@@ -104,7 +104,7 @@ describe('Preservation: Existing Operations Unchanged', () => {
 
           expect(err).toBeNull();
           expect(project).not.toBeNull();
-          expect(project!.name).toBe(name);
+          expect(project!.name).toBe(name.trim());
           // Emoji is deprecated for projects: creation always persists null regardless of input.
           expect(project!.emoji).toBeNull();
           expect(project!.description).toBe(description ?? null);
@@ -134,7 +134,7 @@ describe('Preservation: Existing Operations Unchanged', () => {
             name: newName,
           });
 
-          expect(updated.name).toBe(newName);
+          expect(updated.name).toBe(newName.trim());
           // Emoji is deprecated for projects: it is always null (never persisted from input).
           expect(updated.emoji).toBeNull();
           // Unmodified description is preserved

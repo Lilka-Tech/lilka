@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { assertUniqueProjectName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 
 import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
@@ -43,7 +44,10 @@ export class UpdateProjectUseCase {
       const updateData: Partial<ProjectEntity> = {};
 
       if (fields.name !== undefined) {
-        updateData.name = fields.name;
+        const trimmedName = fields.name.trim();
+        if (!trimmedName || trimmedName.length > 100) throw new BadRequestException('Name must be between 1 and 100 characters');
+        assertUniqueProjectName(trimmedName, await this.projectRepository.findAll(), id);
+        updateData.name = trimmedName;
       }
       if (fields.emoji !== undefined) {
         updateData.emoji = null;

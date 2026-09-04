@@ -96,6 +96,32 @@ describe('AcpSessionUpdateMapper', () => {
     expect(mapper.map({ sessionUpdate: 'usage_update', used: 10 })).toEqual([]);
   });
 
+  it('prefers the structured tool name over a generic MCP title', () => {
+    const mapper = new AcpSessionUpdateMapper(extractText);
+    expect(
+      mapper.map({
+        sessionUpdate: 'tool_call',
+        toolCallId: 'call-1',
+        name: 'mcp-of-mcps/list_mcps',
+        title: 'MCP: tool',
+        rawInput: { query: 'available servers' },
+      }),
+    ).toEqual([{ type: 'tool-call', toolCallId: 'call-1', toolName: 'mcp-of-mcps/list_mcps', input: { query: 'available servers' } }]);
+  });
+
+  it('derives read input from ACP locations when rawInput is absent', () => {
+    const mapper = new AcpSessionUpdateMapper(extractText);
+    expect(
+      mapper.map({
+        sessionUpdate: 'tool_call',
+        toolCallId: 'call-1',
+        title: 'Read File',
+        kind: 'read',
+        locations: [{ path: '/tmp/a.ts', line: 4 }],
+      }),
+    ).toEqual([{ type: 'tool-call', toolCallId: 'call-1', toolName: 'Read File', input: { path: '/tmp/a.ts', line: 4 }, acpKind: 'read' }]);
+  });
+
   it('maps the canonical ACP tool_call and merges its partial completion update', () => {
     const mapper = new AcpSessionUpdateMapper(extractText);
     expect(
@@ -107,7 +133,7 @@ describe('AcpSessionUpdateMapper', () => {
         status: 'in_progress',
         rawInput: { query: 'available servers' },
       }),
-    ).toEqual([{ type: 'tool-call', toolCallId: 'call-1', toolName: 'list_mcps', input: { query: 'available servers' } }]);
+    ).toEqual([{ type: 'tool-call', toolCallId: 'call-1', toolName: 'list_mcps', input: { query: 'available servers' }, acpKind: 'fetch' }]);
 
     expect(
       mapper.map({
@@ -129,7 +155,7 @@ describe('AcpSessionUpdateMapper', () => {
         kind: 'fetch',
         status: 'in_progress',
       }),
-    ).toEqual([{ type: 'tool-call', toolCallId: 'call-1', toolName: 'list_mcps', input: {} }]);
+    ).toEqual([{ type: 'tool-call', toolCallId: 'call-1', toolName: 'list_mcps', input: {}, acpKind: 'fetch' }]);
   });
 
   it('preserves the original input when a later update changes only the title', () => {

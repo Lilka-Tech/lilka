@@ -52,7 +52,8 @@ describe('package.json Electron scripts', () => {
   });
 
   it('uses an explicit production profile for the remote API', () => {
-    expect(scripts['start:prd']).toContain('--mode production');
+    expect(scripts['start:remote-api']).toContain('--mode production');
+    expect(scripts['start:prd']).toBeUndefined();
     expect(scripts['start:stg']).toBeUndefined();
   });
 
@@ -69,7 +70,7 @@ describe('package.json Electron scripts', () => {
   });
 
   it('no Electron script references npm, yarn, or pnpm', () => {
-    const electronScriptKeys = ['start:dev', 'start:prd', 'build:electron'];
+    const electronScriptKeys = ['start:dev', 'start:remote-api', 'build:electron'];
 
     expect(electronScriptKeys.length).toBeGreaterThan(0);
 

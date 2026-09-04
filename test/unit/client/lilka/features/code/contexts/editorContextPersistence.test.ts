@@ -28,7 +28,19 @@ describe('EditorContext persistence', () => {
   });
 
   it('does not invent an active file when no tabs can be restored', () => {
-    expect(parseStoredEditorState(null)).toEqual({ openFiles: [], activeFilePath: null });
-    expect(parseStoredEditorState('{invalid')).toEqual({ openFiles: [], activeFilePath: null });
+    expect(parseStoredEditorState(null)).toEqual({ openFiles: [], activeFilePath: null, openTerminals: [] });
+    expect(parseStoredEditorState('{invalid')).toEqual({ openFiles: [], activeFilePath: null, openTerminals: [] });
+  });
+
+  it('restores persisted terminal tabs for the same project surface', () => {
+    const state = parseStoredEditorState(
+      JSON.stringify({
+        openFiles,
+        activeFilePath: '/project/first.ts',
+        openTerminals: [{ id: 'term-1', sessionId: 'session-1', label: 'Terminal 1' }],
+      }),
+    );
+
+    expect(state.openTerminals).toEqual([{ id: 'term-1', sessionId: 'session-1', label: 'Terminal 1' }]);
   });
 });

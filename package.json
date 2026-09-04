@@ -12,7 +12,7 @@
     "dev:optimize": "bunx vite optimize --logLevel error --config src/client/lilka/vite.config.ts",
     "dev:electron": "bun test/scripts/start-electron-dev.mjs",
     "dev:diagnose": "bun test/scripts/diagnose-dev-memory.mjs",
-    "start:prd": "bun run generate && concurrently --kill-others-on-fail \"LILKA_COMPACT_LOGS=true bun test/scripts/supervise-lilka-server.mjs -- bun --env-file=src/infrastructure/env/.env run src/server/lilka/main.ts\" \"LILKA_DEV_WAIT_FOR_API=false bun run test/scripts/wait-for-dev-server.ts && ELECTRON=true bunx vite --mode production --config src/client/lilka/vite.config.ts\"",
+    "start:remote-api": "LILKA_COMPACT_LOGS=true bun run generate && bun run dev:optimize && concurrently --kill-others-on-fail \"LILKA_COMPACT_LOGS=true LILKA_DEV_COMPACT_MEMORY=true bun test/scripts/supervise-lilka-server.mjs -- bun --env-file=src/infrastructure/env/.env run --watch src/server/lilka/main.ts\" \"LILKA_DEV_WAIT_FOR_API=false bun run test/scripts/wait-for-dev-server.ts && ELECTRON=true bunx vite --mode production --config src/client/lilka/vite.config.ts\"",
     "start:website": "bunx vite --config src/client/website/vite.config.ts",
     "build": "bunx vite build --config src/client/lilka/vite.config.ts && bunx vite build --config src/client/website/vite.config.ts && bun build --target=bun --outdir=./dist-runner --external sqlite3 --external @nestjs/websockets --external @nestjs/microservices --external @fastify/view --external @nestjs/platform-express --external class-transformer --external class-validator ./src/server/runner/main.ts",
     "build:desktop-runtime": "bun run src/infrastructure/tooling/build-desktop-runtime.ts",

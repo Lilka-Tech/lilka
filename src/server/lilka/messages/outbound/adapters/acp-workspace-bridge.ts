@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import type { WorkspaceToolDispatcher } from '@/server/lilka/tools/domain/services/workspace-tool-dispatcher.service';
+import { yieldToEventLoop } from '@/server/shared/helpers/yield-event-loop.helper';
 import type { AcpClientCapabilities } from './acp-types';
 
 export type AcpWorkspaceMcpConfig = {
@@ -44,6 +45,7 @@ export class AcpWorkspaceBridge {
     private readonly dispatcher: WorkspaceToolDispatcher,
     private readonly capabilities: AcpClientCapabilities,
     private readonly useRtk = false,
+    private readonly onToolExecute?: (toolName: string, args: Record<string, unknown>) => void,
   ) {
     this.filteredTools = this.resolveFilteredTools();
   }
@@ -119,6 +121,8 @@ export class AcpWorkspaceBridge {
       }
 
       if (toolName === 'run_shell' && this.useRtk) args.useRtk = true;
+      await yieldToEventLoop();
+      this.onToolExecute?.(toolName, args);
       const result = await this.dispatcher.execute(toolName, args);
       this.respond(response, 200, { result });
     } catch (error) {

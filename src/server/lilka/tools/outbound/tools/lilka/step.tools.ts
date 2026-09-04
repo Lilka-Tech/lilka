@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { WORKSPACE_TOOL_GROUP } from '@server/lilka/tools/domain/types/tool.types';
 import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
@@ -10,7 +10,31 @@ import { registerTools } from '../register-tool';
 import { WorkspaceToolResultHelper } from '../tool-result';
 import { WorkspaceToolsMappers } from '../workspace-mappers';
 
-export const STEP_WORKSPACE_TOOL_NAMES = ['list_steps', 'create_step', 'add_parallel_step', 'set_step_sub_agency', 'update_step', 'delete_step'] as const;
+const PARALLEL_TASK_SCHEMA = {
+  type: 'array',
+  minItems: 2,
+  items: {
+    type: 'object',
+    properties: {
+      id: { type: 'string', description: 'Existing branch step ID when updating a parallel group in place.' },
+      name: { type: 'string', description: 'Branch label shown in the workflow graph.' },
+      description: { type: 'string', description: 'What this branch should accomplish.' },
+      agentId: { type: 'string', description: 'Agent that executes this branch.' },
+      maxRetries: { type: 'number', description: 'Maximum retries for this branch (1-10).' },
+    },
+    required: ['name', 'description', 'agentId'],
+  },
+} as const;
+
+export const STEP_WORKSPACE_TOOL_NAMES = [
+  'list_steps',
+  'create_step',
+  'create_parallel_step',
+  'add_parallel_step',
+  'set_step_sub_agency',
+  'update_step',
+  'delete_step',
+] as const;
 
 @Injectable()
 export class StepTools {
@@ -51,7 +75,7 @@ export class StepTools {
           'Steps are the atomic units of work in Lilka, usually delegating a task to a specialized agent. ' +
           'Key configurations: ' +
           '1. Routing: allowedNextStepIds define the next workflow step. ' +
-          '2. Parallelism: a parallel step is a parent container with multiple agent children; all children receive the same input and complete before the parent continues. ' +
+          '2. Parallelism: use create_parallel_step for a new parallel group, or add_parallel_step to add a branch to an existing parent. ' +
           '3. Composition: Use subAgencyId to nest an entire workflow within a single step.',
         parametersSchema: {
           type: 'object',
@@ -130,26 +154,111 @@ export class StepTools {
         },
       },
       {
+        name: 'create_parallel_step',
+        group: WORKSPACE_TOOL_GROUP,
+        description:
+          'Create a parallel execution group with at least two concurrent branches. ' +
+          'This creates the parent container and its child branches in one operation. ' +
+          'All branches receive the same input and must complete before the workflow continues through the parent step.',
+        parametersSchema: {
+          type: 'object',
+          properties: {
+            agencyId: { type: 'string', description: 'The unique ID of the agency to modify.' },
+            name: { type: 'string', description: 'Label for the parallel group container. Defaults to "Paralelo".' },
+            allowedNextStepIds: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'Optional single continuation step after the parallel group finishes.',
+            },
+            parallelTasks: {
+              ...PARALLEL_TASK_SCHEMA,
+              description: 'At least two concurrent branches. Each branch runs one agent.',
+            },
+          },
+          required: ['agencyId', 'parallelTasks'],
+        },
+        execute: async ({
+          agencyId,
+          name,
+          allowedNextStepIds,
+          parallelTasks,
+        }: {
+          agencyId: string;
+          name?: string;
+          allowedNextStepIds?: string[];
+          parallelTasks: Array<{ id?: string; name: string; description: string; agentId: string; maxRetries?: number }>;
+        }) => {
+          if (parallelTasks.length < 2) {
+            throw new BadRequestException('A parallel step needs at least two branches.');
+          }
+          const parent = await this.createStepUseCase.execute({
+            agencyId,
+            name: name?.trim() || 'Paralelo',
+            allowedNextStepIds,
+          });
+          await this.updateStepUseCase.execute({
+            id: parent.id,
+            parallelTasks,
+          });
+          return WorkspaceToolResultHelper.build('step', 'created', {
+            id: parent.id,
+            name: parent.name,
+            navigateTo: { panel: 'AGENCY_DETAIL', agencyId },
+          });
+        },
+      },
+      {
         name: 'add_parallel_step',
         group: WORKSPACE_TOOL_GROUP,
         description:
-          'Create a concurrent branch in the workflow. ' +
-          'Parallel steps are children of a parent step and execute simultaneously when the parent is reached. ' +
-          'Ideal for independent sub-tasks like "FrontEndImplementation" and "BackEndImplementation" that don\'t depend on each other.',
+          'Add one concurrent branch to an existing parallel parent step. ' +
+          'Use create_parallel_step when bootstrapping a new group with two or more branches. ' +
+          'Each branch must be assigned either an agent or a sub-agency.',
         parametersSchema: {
           type: 'object',
           properties: {
             agencyId: { type: 'string', description: 'The unique ID of the agency.' },
-            parentStepId: { type: 'string', description: 'The ID of the step to branch from.' },
+            parentStepId: { type: 'string', description: 'The ID of the parallel parent step.' },
             name: { type: 'string', description: 'Label for the new parallel branch.' },
+            agentId: { type: 'string', description: 'Agent that executes this branch.' },
+            subAgencyId: { type: 'string', description: 'Sub-agency that executes this branch instead of a single agent.' },
+            description: { type: 'string', description: 'What this branch should accomplish.' },
           },
           required: ['agencyId', 'parentStepId', 'name'],
         },
-        execute: async ({ agencyId, parentStepId, name }: { agencyId: string; parentStepId: string; name: string }) => {
-          const step = await this.createStepUseCase.execute({ agencyId, name, parentId: parentStepId });
+        execute: async ({
+          agencyId,
+          parentStepId,
+          name,
+          agentId,
+          subAgencyId,
+          description,
+        }: {
+          agencyId: string;
+          parentStepId: string;
+          name: string;
+          agentId?: string;
+          subAgencyId?: string;
+          description?: string;
+        }) => {
+          if (!agentId && !subAgencyId) {
+            throw new BadRequestException('Provide agentId or subAgencyId for the parallel branch.');
+          }
+          if (agentId && subAgencyId) {
+            throw new BadRequestException('A parallel branch can use either agentId or subAgencyId, not both.');
+          }
+          const step = await this.createStepUseCase.execute({
+            agencyId,
+            name,
+            parentId: parentStepId,
+            agentId,
+            subAgencyId,
+            description,
+          });
           return WorkspaceToolResultHelper.build('step', 'created', {
             id: step.id,
             name: step.name,
+            parentId: parentStepId,
             navigateTo: { panel: 'AGENCY_DETAIL', agencyId },
           });
         },
@@ -201,6 +310,16 @@ export class StepTools {
               type: 'number',
               description: 'Updated maximum iteration count.',
             },
+            parallelTasks: {
+              ...PARALLEL_TASK_SCHEMA,
+              description: 'Replace all branches of a parallel parent step. Requires at least two tasks.',
+            },
+            parallelAgentIds: {
+              type: 'array',
+              minItems: 2,
+              items: { type: 'string' },
+              description: 'Replace parallel branches using only agent IDs. Requires at least two agents.',
+            },
           },
           required: ['id'],
         },
@@ -214,6 +333,8 @@ export class StepTools {
           numberOfReexecutions,
           allowedNextStepIds,
           maxRetries,
+          parallelTasks,
+          parallelAgentIds,
         }: {
           id: string;
           name?: string;
@@ -224,7 +345,12 @@ export class StepTools {
           numberOfReexecutions?: number;
           allowedNextStepIds?: string[];
           maxRetries?: number;
+          parallelTasks?: Array<{ id?: string; name: string; description: string; agentId: string; maxRetries?: number }>;
+          parallelAgentIds?: string[];
         }) => {
+          if (parallelTasks && parallelAgentIds) {
+            throw new BadRequestException('Use either parallelTasks or parallelAgentIds, not both.');
+          }
           const step = await this.updateStepUseCase.execute({
             id,
             name,
@@ -235,6 +361,8 @@ export class StepTools {
             numberOfReexecutions,
             allowedNextStepIds,
             maxRetries,
+            parallelTasks,
+            parallelAgentIds,
           });
           return WorkspaceToolResultHelper.build('step', 'updated', { id: step?.id, name: step?.name });
         },

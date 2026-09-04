@@ -45,6 +45,7 @@ import { ProjectSnapshotUnitOfWorkContract } from '../contracts/project-snapshot
 import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
 import { HarnessRefResolverService } from '../services/harness-ref-resolver.service';
+import { resolveUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 
 /** Imports V4/V5 as project-owned resources while preserving local credentials. */
 @Injectable()
@@ -287,8 +288,11 @@ export class ApplyProjectSnapshotUseCase {
     }
     for (const item of snapshot.harness.agents) {
       const existingId = await this.resolveExistingAgent(projectId, item.ref);
+      const projectAgents =
+        typeof this.agents.findByProjectId === 'function' ? await this.agents.findByProjectId(projectId as UUID) : [];
+      const uniqueName = resolveUniqueResourceName(item.name, projectAgents, { projectName: project.name, excludedId: existingId ?? undefined });
       const payload = {
-        name: item.name,
+        name: uniqueName,
         description: item.description,
         emoji: item.emoji ?? null,
         type: item.type,
@@ -313,9 +317,11 @@ export class ApplyProjectSnapshotUseCase {
     }
     for (const item of snapshot.harness.commands) {
       const existingId = await this.refs.resolveMappedLocalId(projectId, item.ref);
+      const projectCommands = await this.commands.findAllCommands(projectId);
+      const uniqueName = resolveUniqueResourceName(item.name, projectCommands, { projectName: project.name, excludedId: existingId ?? undefined });
       const payload = {
         projectId: projectId as UUID,
-        name: item.name,
+        name: uniqueName,
         description: item.description,
         inputTemplate: item.inputTemplate ?? null,
       };
@@ -372,8 +378,11 @@ export class ApplyProjectSnapshotUseCase {
     const agencyIds: string[] = [];
     for (const item of snapshot.harness.agencies) {
       const existingId = await this.resolveExistingAgency(projectId, item.ref);
+      const projectAgencies =
+        typeof this.agencies.findByProjectId === 'function' ? await this.agencies.findByProjectId(projectId as UUID) : [];
+      const uniqueName = resolveUniqueResourceName(item.name, projectAgencies, { projectName: project.name, excludedId: existingId ?? undefined });
       const payload = {
-        name: item.name,
+        name: uniqueName,
         description: item.description,
         emoji: item.emoji ?? null,
         outputFormat: item.outputFormat ? (item.outputFormat as OutputFormat) : undefined,

@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { trpcClient } from '@/client/lilka/service';
 import { isScratchDocumentPath, registerScratchDocument } from '@/client/lilka/features/code/utils/scratchDocuments';
 
 // --- Tab types ---
@@ -50,6 +51,7 @@ interface EditorContextValue {
   openFiles: OpenFileTab[];
   activeFilePath: string | null;
   openFile: (path: string) => void;
+  openFileInBackground: (path: string) => void;
   closeFile: (path: string) => void;
   closeFiles: (paths: string[]) => void;
   setActiveFile: (path: string) => void;
@@ -60,7 +62,7 @@ interface EditorContextValue {
 
   // Terminal operations
   openTerminals: OpenTerminalTab[];
-  openTerminal: (sessionId: string, label: string) => void;
+  openTerminal: (sessionId: string, label: string, options?: { activate?: boolean }) => void;
   closeTerminal: (id: string) => void;
   closeAllTerminals: () => string[];
   setActiveTab: (key: string) => void;
@@ -74,9 +76,23 @@ export function getEditorStateStorageKey(projectId?: string): string {
   return projectId ? `${CODE_EDITOR_STATE_KEY}:project:${projectId}` : CODE_EDITOR_STATE_KEY;
 }
 
+export interface StoredTerminalTab {
+  id: string;
+  sessionId: string;
+  label: string;
+}
+
 export interface StoredEditorState {
   openFiles: OpenFileTab[];
   activeFilePath: string | null;
+  openTerminals: StoredTerminalTab[];
+}
+
+function toInitialTabs(state: StoredEditorState): OpenTab[] {
+  return [
+    ...state.openFiles,
+    ...state.openTerminals.map((terminal) => ({ type: 'terminal' as const, ...terminal })),
+  ];
 }
 
 function detectLanguage(path: string): string {
@@ -104,18 +120,27 @@ function detectLanguage(path: string): string {
 
 export function parseStoredEditorState(raw: string | null): StoredEditorState {
   try {
-    if (!raw) return { openFiles: [], activeFilePath: null };
+    if (!raw) return { openFiles: [], activeFilePath: null, openTerminals: [] };
     const parsed = JSON.parse(raw) as StoredEditorState;
     const openFiles = Array.isArray(parsed.openFiles)
       ? parsed.openFiles
           .filter((file) => typeof file.path === 'string')
           .map((file) => ({ ...file, type: 'file' as const, language: file.language || detectLanguage(file.path), isDirty: false, changedOnDisk: false }))
       : [];
+    const openTerminals = Array.isArray(parsed.openTerminals)
+      ? parsed.openTerminals.filter(
+          (terminal): terminal is StoredTerminalTab =>
+            Boolean(terminal) &&
+            typeof terminal.id === 'string' &&
+            typeof terminal.sessionId === 'string' &&
+            typeof terminal.label === 'string',
+        )
+      : [];
     const storedActivePath = typeof parsed.activeFilePath === 'string' ? parsed.activeFilePath : null;
     const activeFilePath = openFiles.some((file) => file.path === storedActivePath) ? storedActivePath : (openFiles[0]?.path ?? null);
-    return { openFiles, activeFilePath };
+    return { openFiles, activeFilePath, openTerminals };
   } catch {
-    return { openFiles: [], activeFilePath: null };
+    return { openFiles: [], activeFilePath: null, openTerminals: [] };
   }
 }
 
@@ -125,13 +150,15 @@ function readStoredEditorState(storageKey: string): StoredEditorState {
 
 function writeStoredEditorState(storageKey: string, tabs: OpenTab[], activeKey: string | null): void {
   try {
-    // Only persist file tabs; terminals are ephemeral.
     const openFiles = tabs
       .filter(isFileTab)
       .filter((file) => !isScratchDocumentPath(file.path))
       .map((file) => ({ path: file.path, language: file.language, isDirty: false, changedOnDisk: false }));
+    const openTerminals = tabs
+      .filter(isTerminalTab)
+      .map((terminal) => ({ id: terminal.id, sessionId: terminal.sessionId, label: terminal.label }));
     const activeFilePath = activeKey && !activeKey.startsWith('__terminal__/') && !isScratchDocumentPath(activeKey) ? activeKey : null;
-    localStorage.setItem(storageKey, JSON.stringify({ openFiles, activeFilePath }));
+    localStorage.setItem(storageKey, JSON.stringify({ openFiles, activeFilePath, openTerminals }));
   } catch {
     /* ignore storage failures */
   }
@@ -147,7 +174,7 @@ function nextTerminalId(): string {
 export function EditorProvider({ children, projectId }: { children: ReactNode; projectId?: string }) {
   const storageKey = getEditorStateStorageKey(projectId);
   const [initialEditorState] = useState(() => readStoredEditorState(storageKey));
-  const [openTabs, setOpenTabs] = useState<OpenTab[]>(initialEditorState.openFiles);
+  const [openTabs, setOpenTabs] = useState<OpenTab[]>(() => toInitialTabs(initialEditorState));
   const [activeTabKey, setActiveTabKey] = useState<string | null>(initialEditorState.activeFilePath);
   const [pendingWrites, setPendingWrites] = useState(0);
   const openTabsRef = useRef(openTabs);
@@ -155,6 +182,37 @@ export function EditorProvider({ children, projectId }: { children: ReactNode; p
 
   openTabsRef.current = openTabs;
   activeTabKeyRef.current = activeTabKey;
+
+  useEffect(() => {
+    let cancelled = false;
+    const terminals = openTabsRef.current.filter(isTerminalTab);
+    if (terminals.length === 0) return;
+
+    void trpcClient.terminalRouter.listSessions
+      .query()
+      .then((sessions) => {
+        if (cancelled) return;
+        const liveSessionIds = new Set(sessions.map((session) => session.id));
+        setOpenTabs((previous) => {
+          const next = previous.filter((tab) => !isTerminalTab(tab) || liveSessionIds.has(tab.sessionId));
+          if (next.length === previous.length) return previous;
+
+          const currentKey = activeTabKeyRef.current;
+          if (currentKey?.startsWith('__terminal__/')) {
+            const terminalId = currentKey.slice('__terminal__/'.length);
+            if (!next.some((tab) => isTerminalTab(tab) && tab.id === terminalId)) {
+              setActiveTabKey(resolveNextActiveKey(previous, next, currentKey));
+            }
+          }
+          return next;
+        });
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [storageKey]);
 
   // Persist (debounced)
   useEffect(() => {
@@ -167,7 +225,8 @@ export function EditorProvider({ children, projectId }: { children: ReactNode; p
   // --- Derived state ---
   const openFiles = openTabs.filter(isFileTab);
   const openTerminals = openTabs.filter(isTerminalTab);
-  const activeFilePath = activeTabKey && !activeTabKey.startsWith('__terminal__/') ? activeTabKey : null;
+  const activeFilePath =
+    activeTabKey && !activeTabKey.startsWith('__terminal__/') && activeTabKey !== '__explorer__' ? activeTabKey : null;
 
   // --- File operations ---
   const openFile = useCallback((path: string) => {
@@ -176,6 +235,13 @@ export function EditorProvider({ children, projectId }: { children: ReactNode; p
       return [...prev, { type: 'file', path, language: detectLanguage(path), isDirty: false }];
     });
     setActiveTabKey(path);
+  }, []);
+
+  const openFileInBackground = useCallback((path: string) => {
+    setOpenTabs((prev) => {
+      if (prev.some((tab) => isFileTab(tab) && tab.path === path)) return prev;
+      return [...prev, { type: 'file', path, language: detectLanguage(path), isDirty: false }];
+    });
   }, []);
 
   const closeFiles = useCallback((paths: string[]) => {
@@ -219,11 +285,13 @@ export function EditorProvider({ children, projectId }: { children: ReactNode; p
   }, []);
 
   // --- Terminal operations ---
-  const openTerminal = useCallback((sessionId: string, label: string) => {
+  const openTerminal = useCallback((sessionId: string, label: string, options?: { activate?: boolean }) => {
     const id = nextTerminalId();
     const key = `__terminal__/${id}`;
     setOpenTabs((prev) => [...prev, { type: 'terminal', id, sessionId, label }]);
-    setActiveTabKey(key);
+    if (options?.activate !== false) {
+      setActiveTabKey(key);
+    }
   }, []);
 
   const closeTerminal = useCallback((id: string) => {
@@ -268,6 +336,7 @@ export function EditorProvider({ children, projectId }: { children: ReactNode; p
         openFiles,
         activeFilePath,
         openFile,
+        openFileInBackground,
         closeFile,
         closeFiles,
         setActiveFile,

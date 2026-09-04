@@ -9,6 +9,7 @@ import {
   CodeActivityPlacementSchema,
   CodeChatPlacementSchema,
   CodeExplorerViewModeSchema,
+  CodeExplorerTreeDensitySchema,
   CodePanelPlacementSchema,
   type ColorThemeManifest,
   WorkspaceNavPlacementSchema,
@@ -28,6 +29,7 @@ export const DEFAULT_WORKSPACE_PREFERENCES: WorkspacePreferences = {
   codeShowGitIgnoredFiles: false,
   codeHiddenFilePatterns: [...DEFAULT_CODE_HIDDEN_FILE_PATTERNS],
   codeExplorerViewMode: 'tree',
+  codeExplorerTreeDensity: 'default',
 };
 
 type ActiveTheme = {
@@ -101,6 +103,9 @@ export function normalizeWorkspacePreferences(value: unknown): WorkspacePreferen
 
   const codeExplorerViewMode = CodeExplorerViewModeSchema.safeParse(value.codeExplorerViewMode);
   if (codeExplorerViewMode.success) next.codeExplorerViewMode = codeExplorerViewMode.data;
+
+  const codeExplorerTreeDensity = CodeExplorerTreeDensitySchema.safeParse(value.codeExplorerTreeDensity);
+  if (codeExplorerTreeDensity.success) next.codeExplorerTreeDensity = codeExplorerTreeDensity.data;
 
   return next;
 }

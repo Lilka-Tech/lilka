@@ -1,8 +1,21 @@
-import { type CSSProperties, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
+import type { ReviewLineCommentPayload } from '@/client/lilka/features/chat/components/ChatComposer/ChatComposer';
 import type { DiffLine, FileChangeEntry, FileChangeStatus } from '@/server/lilka/worktrees/domain/file-change.types';
+import { DiffSelectionCommentPopover } from './DiffSelectionCommentPopover';
+import {
+  type DiffSelection,
+  type PinnedDiffComment,
+  computeDiffCommentPopoverPosition,
+  isPrintableCommentKey,
+  linePinnedRole,
+  pointComesBefore,
+  type SelectionPoint,
+  selectionLineNumber,
+  selectionText,
+} from './diffSelectionModel';
 
 // ─── Props ─────────────────────────────────────────────────────────────────────
 
@@ -17,7 +30,7 @@ export interface ChangesPanelProps {
   freshness?: 'live' | 'reconciling' | 'stale' | 'failed' | null;
   repositoryIssues?: Array<{ repositoryRelativePath: string; freshness: 'stale' | 'failed'; statusReason?: string | null }>;
   showRepositoryGroups?: boolean;
-  onSendLineComment?: (comment: { filePath: string; line: number; content: string; comment: string }) => void;
+  onSendLineComment?: (comment: ReviewLineCommentPayload) => void;
   onOpenFile?: (entry: FileChangeEntry) => void;
 }
 
@@ -255,42 +268,53 @@ function StatusBadge({ status }: { status: FileChangeStatus }) {
 
 // ─── Diff Line Component ───────────────────────────────────────────────────────
 
-type SelectionPoint = { line: number; offset: number };
-type DiffSelection = { start: SelectionPoint; end: SelectionPoint };
-
-function pointComesBefore(left: SelectionPoint, right: SelectionPoint): boolean {
-  return left.line < right.line || (left.line === right.line && left.offset < right.offset);
-}
-
-function selectionText(lines: DiffLine[], selection: DiffSelection): string {
-  return lines
-    .slice(selection.start.line, selection.end.line + 1)
-    .map((line, index, selectedLines) => {
-      const start = index === 0 ? selection.start.offset : 0;
-      const end = index === selectedLines.length - 1 ? selection.end.offset : line.content.length;
-      return line.content.slice(start, end);
-    })
-    .join('\n');
-}
-
 function DiffLineRow({
   line,
   lineIndex,
   selection,
+  pinnedComments,
   onDrag,
-  onAdd,
+  onPinnedClick,
 }: {
   line: DiffLine;
   lineIndex: number;
   selection: DiffSelection | null;
+  pinnedComments: PinnedDiffComment[];
   onDrag: (edge: 'start' | 'end') => void;
-  onAdd: () => void;
+  onPinnedClick: (commentId: string) => void;
 }) {
   const lineNum = line.type === '-' ? line.oldLineNumber : line.newLineNumber;
   const rowStyle = line.type === '+' ? lineAddedStyle : line.type === '-' ? lineRemovedStyle : lineContextStyle;
   const isSelected = selection !== null && lineIndex >= selection.start.line && lineIndex <= selection.end.line;
   const start = isSelected && lineIndex === selection.start.line ? selection.start.offset : 0;
   const end = isSelected && lineIndex === selection.end.line ? selection.end.offset : line.content.length;
+  const pinnedOnLine = pinnedComments
+    .map((pinned) => ({ pinned, role: linePinnedRole(lineIndex, pinned) }))
+    .filter((entry): entry is { pinned: PinnedDiffComment; role: 'inside' | 'end' } => entry.role !== null);
+  const pinnedHighlight = !isSelected && pinnedOnLine.length > 0;
+
+  const renderPinnedSegments = () => {
+    if (isSelected || pinnedOnLine.length === 0) return line.content;
+    const pinned = pinnedOnLine[0]!.pinned;
+    const { start: pinStart, end: pinEnd } = pinned.selection;
+    const segmentStart = lineIndex === pinStart.line ? pinStart.offset : 0;
+    const segmentEnd = lineIndex === pinEnd.line ? pinEnd.offset : line.content.length;
+    const endingPinned = pinnedOnLine.find((entry) => entry.role === 'end');
+    return (
+      <>
+        {line.content.slice(0, segmentStart)}
+        <span style={pinnedExcerptStyle}>{line.content.slice(segmentStart, segmentEnd)}</span>
+        {endingPinned ? (
+          <PinnedCommentMarker
+            id={endingPinned.pinned.id}
+            comment={endingPinned.pinned.comment}
+            onClick={() => onPinnedClick(endingPinned.pinned.id)}
+          />
+        ) : null}
+        {line.content.slice(segmentEnd)}
+      </>
+    );
+  };
 
   return (
     <div
@@ -302,7 +326,7 @@ function DiffLineRow({
         color: 'inherit',
         textAlign: 'left',
         cursor: 'text',
-        zIndex: isSelected ? 2 : undefined,
+        zIndex: isSelected ? 2 : pinnedHighlight ? 1 : undefined,
       }}
       className="lk-diff-line-row"
       title="Selecione um trecho para comentar"
@@ -320,11 +344,11 @@ function DiffLineRow({
               {line.content.slice(0, start)}
               {lineIndex === selection.start.line ? <SelectionStick edge="start" onDrag={() => onDrag('start')} /> : null}
               <span style={selectedExcerptStyle}>{line.content.slice(start, end)}</span>
-              {lineIndex === selection.end.line ? <SelectionStick edge="end" onDrag={() => onDrag('end')} onAdd={onAdd} /> : null}
+              {lineIndex === selection.end.line ? <SelectionStick edge="end" onDrag={() => onDrag('end')} anchor="end" /> : null}
               {line.content.slice(end)}
             </>
           ) : (
-            line.content
+            renderPinnedSegments()
           )}
         </span>
       </div>
@@ -336,32 +360,41 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
   const selectionId = useId();
   const [selection, setSelection] = useState<DiffSelection | null>(null);
   const [draggingEdge, setDraggingEdge] = useState<'start' | 'end' | null>(null);
-  const [commenting, setCommenting] = useState(false);
+  const [openCommentId, setOpenCommentId] = useState<string | null>(null);
   const [comment, setComment] = useState('');
+  const [pinnedComments, setPinnedComments] = useState<PinnedDiffComment[]>([]);
+  const [popoverPosition, setPopoverPosition] = useState<{ top: number; left: number } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
-  const selectedText = selection ? selectionText(lines, selection) : '';
+  const editingPinned = openCommentId && openCommentId !== 'new' ? pinnedComments.find((entry) => entry.id === openCommentId) ?? null : null;
+  const composerSelection = editingPinned?.selection ?? selection;
+  const selectedText = composerSelection ? selectionText(lines, composerSelection) : '';
+  const composerLine = composerSelection ? selectionLineNumber(lines, composerSelection) : 0;
+
+  const closeComposer = useCallback(() => {
+    setOpenCommentId(null);
+    setComment('');
+    setSelection(null);
+    setPopoverPosition(null);
+    window.getSelection()?.removeAllRanges();
+  }, []);
 
   useEffect(() => {
     const clearSelection = (event: Event) => {
       const activeId = (event as CustomEvent<{ id?: string }>).detail?.id;
       if (activeId === selectionId) return;
-      setSelection(null);
-      setCommenting(false);
-      setComment('');
+      closeComposer();
     };
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      setSelection(null);
-      setCommenting(false);
-      setComment('');
-      window.getSelection()?.removeAllRanges();
+      closeComposer();
     };
     const handleOutsidePointer = (event: PointerEvent) => {
       const target = event.target;
       if (target instanceof HTMLElement && target.closest('[data-diff-selection-ui]')) return;
+      if (openCommentId) return;
       setSelection(null);
-      setCommenting(false);
-      setComment('');
+      setPopoverPosition(null);
+      window.getSelection()?.removeAllRanges();
     };
     window.addEventListener('lilka:diff-selection-active', clearSelection);
     window.addEventListener('keydown', handleEscape);
@@ -371,7 +404,7 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
       window.removeEventListener('keydown', handleEscape);
       document.removeEventListener('pointerdown', handleOutsidePointer);
     };
-  }, [selectionId]);
+  }, [closeComposer, openCommentId, selectionId]);
 
   const pointFromDom = useCallback(
     (node: Node, offset: number): SelectionPoint | null => {
@@ -427,6 +460,15 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
     };
   }, [draggingEdge, pointAtPointer, selection]);
 
+  const openComposer = useCallback(
+    (nextSelection: DiffSelection, initialComment = '', commentId: string | null = 'new') => {
+      setSelection(nextSelection);
+      setOpenCommentId(commentId);
+      setComment(initialComment);
+    },
+    [],
+  );
+
   const captureSelection = () => {
     if (!onSendLineComment) return;
     const nativeSelection = window.getSelection();
@@ -437,105 +479,134 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
     if (!start || !end || !pointComesBefore(start, end)) return;
     window.dispatchEvent(new CustomEvent('lilka:diff-selection-active', { detail: { id: selectionId } }));
     setSelection({ start, end });
-    setCommenting(false);
+    setOpenCommentId(null);
+    setComment('');
     nativeSelection.removeAllRanges();
   };
 
-  const firstLine = selection ? lines[selection.start.line] : null;
-  const firstLineNumber = firstLine?.type === '-' ? firstLine.oldLineNumber : firstLine?.newLineNumber;
+  useEffect(() => {
+    if (!selection || openCommentId || !onSendLineComment) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (target instanceof HTMLElement && target.closest('input, textarea, [contenteditable="true"]')) return;
+      if (!isPrintableCommentKey(event)) return;
+      event.preventDefault();
+      openComposer(selection, event.key, 'new');
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onSendLineComment, openCommentId, openComposer, selection]);
+
+  const updatePopoverPosition = useCallback(() => {
+    if (!openCommentId || !composerSelection || !rootRef.current) {
+      setPopoverPosition(null);
+      return;
+    }
+    const anchor =
+      rootRef.current.querySelector('[data-selection-anchor="end"]') ??
+      rootRef.current.querySelector(`[data-pinned-comment-id="${openCommentId}"]`);
+    if (!anchor) {
+      setPopoverPosition(null);
+      return;
+    }
+    const anchorRect = anchor.getBoundingClientRect();
+    setPopoverPosition(computeDiffCommentPopoverPosition(anchorRect));
+  }, [composerSelection, openCommentId]);
+
+  useLayoutEffect(() => {
+    updatePopoverPosition();
+  }, [comment, composerSelection, openCommentId, lines, updatePopoverPosition]);
+
+  useEffect(() => {
+    if (!openCommentId) return;
+    const handleReposition = () => updatePopoverPosition();
+    window.addEventListener('resize', handleReposition);
+    document.addEventListener('scroll', handleReposition, true);
+    return () => {
+      window.removeEventListener('resize', handleReposition);
+      document.removeEventListener('scroll', handleReposition, true);
+    };
+  }, [openCommentId, updatePopoverPosition]);
+
+  const handlePinnedClick = useCallback(
+    (commentId: string) => {
+      const pinned = pinnedComments.find((entry) => entry.id === commentId);
+      if (!pinned) return;
+      openComposer(pinned.selection, pinned.comment, pinned.id);
+    },
+    [openComposer, pinnedComments],
+  );
+
+  const handleSubmitComment = () => {
+    if (!comment.trim() || !composerSelection || !onSendLineComment) return;
+    const trimmed = comment.trim();
+    const nextSelectedText = selectionText(lines, composerSelection);
+    const nextLine = selectionLineNumber(lines, composerSelection);
+
+    if (editingPinned) {
+      setPinnedComments((current) =>
+        current.map((entry) => (entry.id === editingPinned.id ? { ...entry, comment: trimmed, selectedText: nextSelectedText, line: nextLine } : entry)),
+      );
+      window.dispatchEvent(
+        new CustomEvent('lilka:work:update-review-to-chat', {
+          detail: { id: editingPinned.id, filePath, line: nextLine, content: nextSelectedText, comment: trimmed },
+        }),
+      );
+      closeComposer();
+      return;
+    }
+
+    const commentId = crypto.randomUUID();
+    onSendLineComment({ id: commentId, filePath, line: nextLine, content: nextSelectedText, comment: trimmed });
+    setPinnedComments((current) => [
+      ...current,
+      {
+        id: commentId,
+        selection: composerSelection,
+        line: nextLine,
+        selectedText: nextSelectedText,
+        comment: trimmed,
+      },
+    ]);
+    closeComposer();
+  };
+
+  const handleDeleteComment = () => {
+    if (!editingPinned) return;
+    setPinnedComments((current) => current.filter((entry) => entry.id !== editingPinned.id));
+    window.dispatchEvent(new CustomEvent('lilka:work:remove-review-from-chat', { detail: { id: editingPinned.id } }));
+    closeComposer();
+  };
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the diff block captures native text selection across multiple rows.
     <div ref={rootRef} onMouseUp={captureSelection}>
       {lines.map((line, lineIndex) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: diff lines are immutable within a parsed hunk.
-        <DiffLineRow key={lineIndex} line={line} lineIndex={lineIndex} selection={selection} onDrag={setDraggingEdge} onAdd={() => setCommenting(true)} />
+        <DiffLineRow
+          key={lineIndex}
+          line={line}
+          lineIndex={lineIndex}
+          selection={selection}
+          pinnedComments={pinnedComments}
+          onDrag={setDraggingEdge}
+          onPinnedClick={handlePinnedClick}
+        />
       ))}
-      {commenting && selection ? (
-        <div
-          data-diff-selection-ui="comment"
-          style={{
-            margin: '14px 8px 10px 44px',
-            padding: 12,
-            border: '1px solid color-mix(in oklab, var(--lk-accent) 28%, var(--lk-border))',
-            borderRadius: 10,
-            background: 'color-mix(in oklab, var(--lk-panel) 96%, var(--lk-accent))',
-            boxShadow: 'var(--lk-sh-pop)',
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 7,
-              marginBottom: 9,
-              color: 'var(--lk-fg)',
-              fontFamily: 'var(--lk-ff-sans)',
-              fontSize: 11.5,
-              fontWeight: 650,
-            }}
-          >
-            <span
-              style={{
-                width: 22,
-                height: 22,
-                display: 'grid',
-                placeItems: 'center',
-                borderRadius: 6,
-                background: 'var(--lk-accent-soft)',
-                color: 'var(--lk-accent)',
-              }}
-            >
-              <Icon name="Chat" size="sm" />
-            </span>
-            Comentar seleção
-          </div>
-          <div
-            style={{
-              marginBottom: 9,
-              padding: '7px 9px',
-              borderLeft: '2px solid var(--lk-accent)',
-              borderRadius: '2px 6px 6px 2px',
-              background: 'color-mix(in oklab, var(--lk-accent) 7%, var(--lk-bg-2))',
-              color: 'var(--lk-fg-2)',
-              fontSize: 10.5,
-              fontFamily: 'var(--lk-ff-mono)',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-            title={selectedText}
-          >
-            “{selectedText}”
-          </div>
-          <textarea
-            className="lk-input"
-            value={comment}
-            onInput={(event) => setComment(event.currentTarget.value)}
-            placeholder="Comente o trecho selecionado…"
-            aria-label={`Comentário em ${filePath}:${firstLineNumber ?? 0}`}
-            style={{ width: '100%', minHeight: 68, resize: 'vertical', fontSize: 11.5, lineHeight: 1.45 }}
-          />
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, marginTop: 6 }}>
-            <button type="button" className="lk-btn lk-ghost lk-sm" onClick={() => setCommenting(false)}>
-              Cancelar
-            </button>
-            <button
-              type="button"
-              className="lk-btn lk-primary lk-sm"
-              disabled={!comment.trim()}
-              onClick={() => {
-                if (!comment.trim() || !selectedText || !onSendLineComment) return;
-                onSendLineComment({ filePath, line: firstLineNumber ?? 0, content: selectedText, comment: comment.trim() });
-                setComment('');
-                setSelection(null);
-                setCommenting(false);
-              }}
-            >
-              Adicionar ao chat
-            </button>
-          </div>
-        </div>
+      {openCommentId && composerSelection && popoverPosition ? (
+        <DiffSelectionCommentPopover
+          top={popoverPosition.top}
+          left={popoverPosition.left}
+          selectedText={selectedText}
+          comment={comment}
+          editing={Boolean(editingPinned)}
+          filePath={filePath}
+          line={composerLine}
+          onCommentChange={setComment}
+          onCancel={closeComposer}
+          onSubmit={handleSubmitComment}
+          onDelete={editingPinned ? handleDeleteComment : undefined}
+        />
       ) : null}
     </div>
   );
@@ -548,10 +619,53 @@ const selectedExcerptStyle: CSSProperties = {
   boxDecorationBreak: 'clone',
 };
 
-function SelectionStick({ edge, onDrag, onAdd }: { edge: 'start' | 'end'; onDrag: () => void; onAdd?: () => void }) {
+const pinnedExcerptStyle: CSSProperties = {
+  background: 'color-mix(in oklab, var(--lk-accent) 12%, transparent)',
+  color: 'var(--lk-fg)',
+  borderRadius: 2,
+  boxDecorationBreak: 'clone',
+};
+
+function PinnedCommentMarker({ id, comment, onClick }: { id: string; comment: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      data-diff-selection-ui="marker"
+      data-pinned-comment-id={id}
+      aria-label="Abrir comentário"
+      title={comment}
+      onClick={(event) => {
+        event.stopPropagation();
+        onClick();
+      }}
+      style={{
+        position: 'relative',
+        zIndex: 3,
+        display: 'inline-grid',
+        placeItems: 'center',
+        width: 18,
+        height: 18,
+        marginLeft: 4,
+        padding: 0,
+        border: '1px solid color-mix(in oklab, var(--lk-accent) 45%, var(--lk-border))',
+        borderRadius: 999,
+        background: 'var(--lk-accent)',
+        color: 'var(--lk-on-accent, white)',
+        boxShadow: 'var(--lk-sh-2)',
+        cursor: 'pointer',
+        verticalAlign: 'text-bottom',
+      }}
+    >
+      <Icon name="Chat" size="sm" style={{ width: 10, height: 10 }} />
+    </button>
+  );
+}
+
+function SelectionStick({ edge, onDrag, anchor }: { edge: 'start' | 'end'; onDrag: () => void; anchor?: 'end' }) {
   return (
     <span
       data-diff-selection-ui="stick"
+      data-selection-anchor={anchor}
       aria-hidden="true"
       onPointerDown={(event) => {
         event.preventDefault();
@@ -592,36 +706,6 @@ function SelectionStick({ edge, onDrag, onAdd }: { edge: 'start' | 'end'; onDrag
           background: 'var(--lk-accent)',
         }}
       />
-      {onAdd ? (
-        <button
-          type="button"
-          aria-label="Adicionar comentário à seleção"
-          title="Comentar seleção"
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={(event) => {
-            event.stopPropagation();
-            onAdd();
-          }}
-          style={{
-            position: 'absolute',
-            left: -9,
-            top: 'calc(100% + 7px)',
-            width: 19,
-            height: 19,
-            display: 'grid',
-            placeItems: 'center',
-            padding: 0,
-            border: '1px solid color-mix(in oklab, var(--lk-accent) 55%, var(--lk-border))',
-            borderRadius: 6,
-            background: 'var(--lk-accent)',
-            color: 'var(--lk-on-accent, white)',
-            boxShadow: 'var(--lk-sh-2)',
-            cursor: 'pointer',
-          }}
-        >
-          <Icon name="Plus" size="sm" />
-        </button>
-      ) : null}
     </span>
   );
 }

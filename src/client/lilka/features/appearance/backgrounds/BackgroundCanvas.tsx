@@ -185,6 +185,7 @@ const ACTIVITY_ENERGY: Record<AppearanceBackgroundActivity, number> = {
   'tool-error': 1,
   compacting: 0.88,
   'compaction-error': 1,
+  'awaiting-user': 0.62,
   completed: 0.82,
   error: 0.9,
   cancelled: 0.25,

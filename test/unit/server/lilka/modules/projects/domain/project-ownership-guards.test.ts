@@ -8,9 +8,10 @@ const foreignProjectId = '22222222-2222-4222-8222-222222222222';
 const resourceId = '33333333-3333-4333-8333-333333333333';
 
 function projectRepository() {
-  let project = { id: projectId, linkedAgentIds: [], linkedAgencyIds: [], linkedAgencyId: null };
+  let project = { id: projectId, name: 'Project A', linkedAgentIds: [], linkedAgencyIds: [], linkedAgencyId: null };
   return {
     findById: async () => project,
+    findAll: async () => [project],
     update: async (_id: string, patch: Record<string, unknown>) => {
       project = { ...project, ...patch } as typeof project;
     },
@@ -42,7 +43,9 @@ describe('project ownership guards', () => {
     const agentRepository = projectRepository();
     const agentUseCase = new LinkAgentToProjectUseCase(createPinoLoggerMock() as any, agentRepository, {
       findAgentById: async () => ({ id: resourceId, scopeProjectId: projectId }),
-    });
+    }, {
+      updateAgent: async () => ({}),
+    } as any);
     await agentUseCase.execute({ projectId, agentId: resourceId });
     await agentUseCase.execute({ projectId, agentId: resourceId });
     expect((await agentRepository.findById()).linkedAgentIds).toEqual([resourceId]);

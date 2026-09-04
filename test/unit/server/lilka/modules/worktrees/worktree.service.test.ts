@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { mkdir, mkdtemp, realpath, rm, symlink, unlink, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DiffParserService } from '@/server/lilka/worktrees/domain/services/diff-parser.service';
 import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
@@ -256,6 +256,72 @@ describe('WorktreeService', () => {
         members: selection.members.map((member, index) => (index === 0 ? { ...member, repositoryPath: tmpdir() } : member)),
       }),
     ).rejects.toThrow();
+  });
+
+  it('opens interactive terminals at the project folder for composite workspaces', async () => {
+    const container = await mkdtemp(join(tmpdir(), 'lilka-terminal-container-'));
+    const repository = join(container, 'postiz');
+    roots.push(container, repository);
+    await mkdir(repository, { recursive: true });
+    await git(repository, 'init', '-b', 'main');
+    await git(repository, 'config', 'user.email', 'test@lilka.local');
+    await git(repository, 'config', 'user.name', 'Lilka Test');
+    await writeFile(join(repository, 'README.md'), 'postiz\n');
+    await git(repository, 'add', '.');
+    await git(repository, 'commit', '-m', 'initial');
+    const canonicalContainer = await realpath(container);
+    const canonicalRepository = await realpath(repository);
+    const projects = {
+      findOneBy: async () => ({ id: projectId, localFolderPath: canonicalContainer, workspaceSelection: null }),
+      update: async () => ({ affected: 1 }),
+    } as never;
+    const owners = { find: async () => [], findOneBy: async () => null, update: async () => ({ affected: 1 }) } as never;
+    const service = new WorktreeService(projects, owners, owners, new DiffParserService());
+
+    const cwd = await service.resolveInteractiveTerminalPath(projectId, {
+      worktreePath: canonicalRepository,
+      repositoryPath: canonicalRepository,
+    });
+
+    expect(cwd).toBe(canonicalContainer);
+  });
+
+  it('opens interactive terminals in a registered checkout without task bundles', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'lilka-terminal-checkout-'));
+    roots.push(root);
+    await git(root, 'init', '-b', 'main');
+    await git(root, 'config', 'user.email', 'test@lilka.local');
+    await git(root, 'config', 'user.name', 'Lilka Test');
+    await writeFile(join(root, 'README.md'), 'base\n');
+    await git(root, 'add', '.');
+    await git(root, 'commit', '-m', 'initial');
+    const canonicalRoot = await realpath(root);
+    const projects = {
+      findOneBy: async () => ({
+        id: projectId,
+        localFolderPath: canonicalRoot,
+        workspaceSelection: {
+          version: 1,
+          members: [
+            {
+              repositoryPath: canonicalRoot,
+              repositoryRelativePath: '.',
+              worktreePath: join(homedir(), '.lilka', 'worktrees', 'stale-managed'),
+              branch: 'feature/old',
+              detached: false,
+              managed: true,
+            },
+          ],
+        },
+      }),
+      update: async () => ({ affected: 1 }),
+    } as never;
+    const owners = { find: async () => [], findOneBy: async () => null, update: async () => ({ affected: 1 }) } as never;
+    const service = new WorktreeService(projects, owners, owners, new DiffParserService());
+
+    const cwd = await service.resolveInteractiveTerminalPath(projectId, { worktreePath: canonicalRoot });
+
+    expect(cwd).toBe(canonicalRoot);
   });
 
   it('removes clean managed worktrees and preserves dirty worktrees as recoverable orphans', async () => {

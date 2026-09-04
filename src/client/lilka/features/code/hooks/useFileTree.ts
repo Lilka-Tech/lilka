@@ -196,6 +196,16 @@ export function applyTargetedDirectoryRefresh(nodes: FileNode[], dirsToRefresh: 
   return mutated ? nextNodes : nodes;
 }
 
+function formatFileTreeLoadError(err: unknown): Error {
+  if (err instanceof Error) {
+    if (/Unexpected end of JSON input/i.test(err.message)) {
+      return new Error('A resposta do servidor veio vazia ao listar arquivos. Verifique se o Lilka está em execução e tente recarregar.');
+    }
+    return err;
+  }
+  return new Error(String(err));
+}
+
 export function useFileTree(rootPath: string, visibilityOptions: CodeExplorerVisibilityOptions = {}, workspaceBoundaryRoot?: string) {
   const [tree, setTree] = useState<FileNode[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -236,7 +246,7 @@ export function useFileTree(rootPath: string, visibilityOptions: CodeExplorerVis
       const nodes = await loadDirectory(rootPath);
       setTree(nodes);
     } catch (err) {
-      setError(err instanceof Error ? err : new Error(String(err)));
+      setError(formatFileTreeLoadError(err));
       setTree([]);
     } finally {
       setIsLoading(false);
@@ -277,7 +287,7 @@ export function useFileTree(rootPath: string, visibilityOptions: CodeExplorerVis
       const nodes = await loadDirectory(rootPath);
       setTree(await refreshExpandedNodes(nodes, previousTree));
     } catch (err) {
-      setError(err instanceof Error ? err : new Error(String(err)));
+      setError(formatFileTreeLoadError(err));
       setTree([]);
     } finally {
       setIsLoading(false);
@@ -323,7 +333,7 @@ export function useFileTree(rootPath: string, visibilityOptions: CodeExplorerVis
           return applyTargetedDirectoryRefresh(rootMerged, dirsToRefresh, freshChildrenByDir);
         });
       } catch (err) {
-        setError(err instanceof Error ? err : new Error(String(err)));
+        setError(formatFileTreeLoadError(err));
       }
     },
     [rootPath, refreshTree, loadDirectory],
@@ -352,7 +362,7 @@ export function useFileTree(rootPath: string, visibilityOptions: CodeExplorerVis
           return setChildren(prev);
         });
       } catch (err) {
-        setError(err instanceof Error ? err : new Error(String(err)));
+        setError(formatFileTreeLoadError(err));
         setTree((prev) => {
           const clearLoading = (nodes: FileNode[]): FileNode[] =>
             nodes.map((node) => {

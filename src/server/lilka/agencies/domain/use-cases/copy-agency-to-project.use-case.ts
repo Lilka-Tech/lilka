@@ -3,7 +3,9 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ProjectLinkContract } from '@/server/lilka/agents/domain/contracts/project-link.contract';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
 import { CopyAgentToProjectUseCase } from '@/server/lilka/agents/domain/use-cases/copy-agent-to-project.use-case';
+import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { HarnessRefResolverService } from '@/server/lilka/projects/domain/services/harness-ref-resolver.service';
+import { resolveUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
@@ -34,6 +36,7 @@ export class CopyAgencyToProjectUseCase {
     @Inject(ProjectLinkContract)
     private readonly projectAgentLinkContract?: ProjectLinkContract,
     @Optional() private readonly copyRefs?: HarnessRefResolverService,
+    @Optional() private readonly projectRepository?: ProjectRepository,
   ) {}
 
   async execute(agencyId: UUID, targetProjectId: UUID): Promise<AgencyEntity> {
@@ -122,8 +125,11 @@ export class CopyAgencyToProjectUseCase {
 
     let copy: AgencyEntity;
     try {
+      const targetAgencies = await this.agencyRepository.findByProjectId(targetProjectId);
+      const targetProject = await this.projectRepository?.findById(targetProjectId);
+      const uniqueName = resolveUniqueResourceName(source.name, targetAgencies, { projectName: targetProject?.name });
       copy = await this.agencyRepository.create({
-        name: source.name,
+        name: uniqueName,
         description: source.description,
         emoji: source.emoji,
         outputPath: source.outputPath,

@@ -43,6 +43,7 @@ import { MemoryContextContract } from '../contracts/memory-context.contract';
 import { UserSettingsContract } from '../contracts/user-settings.contract';
 import { MessagesRepository } from '../repositories/messages.repository';
 import { AcpWarmSessionService } from '../services/acp-warm-session.service';
+import { AcpUserPromptCoordinator } from '../services/acp-user-prompt-coordinator.service';
 import { AgentCapabilityResolverService } from '../services/agent-capability-resolver.service';
 import { AssistantStreamCollectorService } from '../services/assistant-stream-collector.service';
 import { resolveEffectiveContextWindow } from '../services/context-window-policy';
@@ -70,6 +71,7 @@ export class GenerateConversationStreamUseCase {
     private readonly moduleRef: ModuleRef,
     private readonly capabilityResolver: AgentCapabilityResolverService,
     private readonly acpWarmSession: AcpWarmSessionService,
+    private readonly acpUserPromptCoordinator: AcpUserPromptCoordinator,
     @InjectPinoLogger(GenerateConversationStreamUseCase.name)
     private readonly logger: PinoLogger,
     @Optional() private readonly worktrees?: WorktreeService,
@@ -128,7 +130,7 @@ export class GenerateConversationStreamUseCase {
     }
     const conversation = await this.conversationService.touch(conversationId);
     const projectId = conversation.projectId ?? input.projectId;
-    const generationRunId = input.generationRunId ?? randomUUID();
+    const generationRunId: UUID = input.generationRunId ?? (randomUUID() as UUID);
     const workspacePath = conversation.workspaceSelection
       ? await this.worktrees?.resolveExecutionPath('conversation', conversationId, conversation.workspaceSelection)
       : null;
@@ -322,6 +324,7 @@ export class GenerateConversationStreamUseCase {
                   acpEnv: entry.entity.envData ? JSON.stringify(entry.entity.envData) : null,
                   connection: index === 0 ? warmConnection : undefined,
                   keepAlive: index === 0 && Boolean(warmConnection),
+                  generationRunId,
                   onContextReady: (contextSnapshot) =>
                     this.captureConversationTraceContext(
                       conversationTrace?.id,
@@ -384,13 +387,14 @@ export class GenerateConversationStreamUseCase {
                 backend: entryName,
                 timeoutMs: userSettings.defaultTimeout,
                 onTimeout: () => attemptController.abort(),
+                isPaused: () => this.acpUserPromptCoordinator.hasPending(generationRunId),
               });
               completedGeneration = yield* this.streamCollector.forward(
                 guardedStream,
                 async (chunk) => {
                   await journalState.buffer?.append(chunk);
                   if (chunk.type === 'tool-call' || chunk.type === 'tool-result' || chunk.type === 'tool-error') attemptUsedTool = true;
-                  if (chunk.type === 'tool-call' || chunk.type === 'tool-result' || chunk.type === 'tool-error' || chunk.type === 'reasoning-delta') {
+                  if (this.shouldTrackPartialStreamPart(chunk)) {
                     partialStreamParts.push(chunk as StoredStreamPart);
                   }
                 },
@@ -465,16 +469,16 @@ export class GenerateConversationStreamUseCase {
             }
           }
 
-        if (!completedGeneration) {
-          throw lastError instanceof Error ? lastError : new Error(`All execution backends failed for agent ${agent.id}`);
-        }
       } finally {
         if (input.warmSessionId && warmConnection) {
           this.acpWarmSession.releaseAcquire(input.warmSessionId);
         }
       }
 
-      const generation = completedGeneration;
+      const generation = this.resolvePersistedGeneration(completedGeneration, partialText, partialStreamParts);
+      if (!generation) {
+        throw lastError instanceof Error ? lastError : new Error(`All execution backends failed for agent ${agent.id}`);
+      }
       if (fallbackEvents.length > 0) {
         generation.providerMetadata = { ...(generation.providerMetadata ?? {}), fallbackEvents };
       }
@@ -570,19 +574,16 @@ export class GenerateConversationStreamUseCase {
           .catch(() => undefined);
         await this.executionTraces?.closeExecution(conversationTrace.id, 'failed', { error }).catch(() => undefined);
       }
-      if (!assistantPersisted && resolvedConversationId && (partialText.trim().length > 0 || partialStreamParts.length > 0)) {
+      const interruptedGeneration = this.resolvePersistedGeneration(undefined, partialText, partialStreamParts);
+      if (!assistantPersisted && resolvedConversationId && interruptedGeneration) {
         const failedMessage = await this.messagesRepository.createAssistantConversationMessage(
           resolvedConversationId,
-          {
-            text: partialText,
-            streamParts: partialStreamParts,
-          },
+          interruptedGeneration,
           activeAccountId as UUID | null,
         );
         await this.messagesRepository.updateMessage(failedMessage.id, {
-          lifecycleStatus: 'failed',
-          failedAt: new Date(),
-          completedAt: null,
+          lifecycleStatus: this.isAbortError(error) ? 'cancelled' : 'failed',
+          ...(this.isAbortError(error) ? {} : { failedAt: new Date(), completedAt: null }),
           executionId: conversationTrace?.id ?? null,
           modelCallId: journalState.call?.id ?? null,
           generationRunId,
@@ -606,6 +607,98 @@ export class GenerateConversationStreamUseCase {
 
   private errorMessage(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
+  }
+
+  private shouldTrackPartialStreamPart(chunk: MessageStreamChunk): boolean {
+    return (
+      chunk.type === 'text-delta' ||
+      chunk.type === 'reasoning-delta' ||
+      chunk.type === 'reasoning' ||
+      chunk.type === 'tool-call' ||
+      chunk.type === 'tool-result' ||
+      chunk.type === 'tool-error' ||
+      chunk.type === 'acp-user-prompt' ||
+      chunk.type === 'acp-user-prompt-resolved'
+    );
+  }
+
+  private filterPersistableStreamParts(parts: StoredStreamPart[]): StoredStreamPart[] {
+    const ephemeral = new Set([
+      'finish',
+      'finish-step',
+      'context-usage',
+      'acp-commands',
+      'provider-fallback',
+      'generation-interrupted',
+      'conversation-created',
+      'context-compacted',
+      'context-compaction-started',
+      'context-compaction-completed',
+      'context-compaction-failed',
+      'error',
+      'stream-event',
+      'step-start',
+      'step-done',
+      'quality-gate-result',
+    ]);
+    return parts.filter((part) => !ephemeral.has(part.type));
+  }
+
+  private resolvePersistedGeneration(
+    completed: AssistantGenerationResult | undefined,
+    partialText: string,
+    partialStreamParts: StoredStreamPart[],
+  ): AssistantGenerationResult | undefined {
+    const partialParts = this.mergeToolCallStreamParts(this.filterPersistableStreamParts(partialStreamParts));
+    const completedParts = this.mergeToolCallStreamParts(this.filterPersistableStreamParts(completed?.streamParts ?? []));
+    const text = completed?.text?.trim() ? completed.text : partialText;
+    const streamParts = completedParts.length > 0 ? completedParts : partialParts;
+    if (!text.trim() && streamParts.length === 0) return undefined;
+    return {
+      text,
+      streamParts,
+      usage: completed?.usage,
+      finishReason: completed?.finishReason,
+      providerMetadata: completed?.providerMetadata,
+    };
+  }
+
+  private mergeToolCallStreamParts(parts: StoredStreamPart[]): StoredStreamPart[] {
+    const bestById = new Map<string, StoredStreamPart>();
+    for (const part of parts) {
+      if (part.type !== 'tool-call' || !part.toolCallId) continue;
+      const existing = bestById.get(part.toolCallId);
+      if (!existing || this.toolInputScore(part.input) > this.toolInputScore((existing as { input?: unknown }).input)) {
+        bestById.set(part.toolCallId, part);
+      }
+    }
+    if (bestById.size === 0) return parts;
+
+    const seen = new Set<string>();
+    const merged: StoredStreamPart[] = [];
+    for (const part of parts) {
+      if (part.type === 'tool-call' && part.toolCallId) {
+        if (seen.has(part.toolCallId)) continue;
+        seen.add(part.toolCallId);
+        merged.push(bestById.get(part.toolCallId) ?? part);
+        continue;
+      }
+      merged.push(part);
+    }
+    return merged;
+  }
+
+  private toolInputScore(input: unknown): number {
+    if (input === undefined || input === null) return 0;
+    if (typeof input === 'string') {
+      const normalized = input.trim();
+      if (!normalized || normalized === '{}' || normalized === 'null') return 0;
+      return normalized.length;
+    }
+    if (typeof input === 'object' && !Array.isArray(input)) {
+      return Object.keys(input as Record<string, unknown>).length;
+    }
+    return 1;
   }
 
   private interruptionCode(error: unknown): 'stream_idle_timeout' | 'provider_connection_lost' | 'tool_side_effect_boundary' | 'fallback_exhausted' {

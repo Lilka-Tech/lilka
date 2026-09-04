@@ -92,7 +92,10 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
       <div style={{ position: 'relative', minWidth: 0, display: 'flex', alignItems: 'center' }}>
         <select
           value={value ?? ''}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(event) => {
+            if (!event.target.value) return;
+            onChange(event.target.value);
+          }}
           disabled={disabled || agents.length === 0}
           aria-label={selected ? `Agente: ${selected.name}` : 'Selecionar agente'}
           style={{
@@ -113,6 +116,9 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
             textOverflow: 'ellipsis',
           }}
         >
+          <option value="" disabled hidden>
+            Selecionar agente
+          </option>
           {agents.map((agent) => (
             <option key={agent.id} value={agent.id}>
               {agent.name}{isAcpAgent(agent) ? ' · ACP' : ''}

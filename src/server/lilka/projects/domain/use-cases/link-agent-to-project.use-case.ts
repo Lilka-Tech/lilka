@@ -1,5 +1,8 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
+import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
+import type { UUID } from '@/server/shared/types/uuid';
 import { AgentLookupContract } from '../contracts/agent-lookup.contract';
 import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
@@ -16,6 +19,7 @@ export class LinkAgentToProjectUseCase {
     private readonly logger: PinoLogger,
     private readonly projectRepository: ProjectRepository,
     private readonly agentLookupContract: AgentLookupContract,
+    @Optional() private readonly agentRepository?: AgentRepository,
   ) {}
 
   async execute(data: LinkAgentInput): Promise<ProjectEntity> {
@@ -36,6 +40,20 @@ export class LinkAgentToProjectUseCase {
 
       if (agent.scopeProjectId && agent.scopeProjectId !== projectId) {
         throw new ConflictException(`Agent ${agentId} belongs to another project and must be copied instead of linked`);
+      }
+
+      const foreignProject = (await this.projectRepository.findAll()).find(
+        (project) => project.id !== projectId && (project.linkedAgentIds ?? []).includes(agentId),
+      );
+      if (foreignProject) {
+        throw new ConflictException(`Agent ${agentId} is already linked to project "${foreignProject.name}" and must be copied instead`);
+      }
+
+      if (!agent.scopeProjectId && this.agentRepository) {
+        await this.agentRepository.updateAgent(agentId as UUID, {
+          scopeType: AgentScopeType.PROJECT,
+          scopeProjectId: projectId as UUID,
+        });
       }
 
       const linkedAgentIds = Array.from(new Set([...(existing.linkedAgentIds ?? []), agentId]));

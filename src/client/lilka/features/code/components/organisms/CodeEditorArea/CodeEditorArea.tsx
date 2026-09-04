@@ -18,6 +18,7 @@ import { isFileTab, isTerminalTab, tabKey } from '@/client/lilka/features/code/c
 import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
 import { getScratchDocument, getScratchDocumentLabel, isScratchDocumentPath } from '@/client/lilka/features/code/utils/scratchDocuments';
 import { trpc, trpcClient } from '@/client/lilka/service';
+import { resolveTerminalWorktreePath } from '@/client/lilka/features/code/utils/resolveTerminalWorktreePath';
 import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
 import { filesystemContent } from '../../../documents/filesystemContent';
 import { buildDocumentDescriptor, resolveViewerStrategy } from '../../../documents/registry';
@@ -25,7 +26,8 @@ import { htmlBrowserStrategy } from '../../../documents/strategies/html/html-bro
 import { buildWorkspaceAssetUrl } from '../../../documents/useWorkspaceAssetUrl';
 import { DocumentViewerHost } from '../DocumentViewerHost/DocumentViewerHost';
 import { TerminalView } from '../TerminalView/TerminalView';
-import { createCodeEditorTabIconTargets } from './codeEditorTabIconTargets';
+import { createCodeEditorTabIconTargets } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/codeEditorTabIconTargets';
+import { EDITOR_TAB_WIDTH } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabMetrics';
 
 const containerStyle: CSSProperties = {
   flex: 1,
@@ -58,7 +60,9 @@ const MAX_AUTOMATIC_TEXT_BYTES = 10 * 1024 * 1024;
 
 export const EXPLORER_TAB_KEY = '__explorer__';
 
-type LargeTextFile = { path: string; sizeBytes: number };
+function isMacPlatform(): boolean {
+  return typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
+}
 
 function isAiSpecPath(path: string): boolean {
   return path.includes('/.specs/') && /\.(md|mdx)$/i.test(path);
@@ -73,9 +77,7 @@ function tabDisplayName(path: string): string {
   return getScratchDocumentLabel(path) ?? basename(path);
 }
 
-function isMacPlatform(): boolean {
-  return typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
-}
+type LargeTextFile = { path: string; sizeBytes: number };
 
 export interface CodeWorkspaceChange {
   version: number;
@@ -92,6 +94,7 @@ interface CodeEditorAreaProps {
   terminalSelection?: WorkspaceSelection;
   onFileSaved?: (path: string) => void;
   permanentExplorerTab?: boolean;
+  hideExplorerTab?: boolean;
   explorerContent?: ReactNode;
   separateTerminalTabs?: boolean;
   onTerminalShortcut?: () => void;
@@ -113,6 +116,7 @@ export function CodeEditorArea({
   terminalSelection,
   onFileSaved,
   permanentExplorerTab = false,
+  hideExplorerTab = false,
   explorerContent,
   separateTerminalTabs = false,
   onTerminalShortcut,
@@ -155,6 +159,10 @@ export function CodeEditorArea({
     (isScratchDocumentPath(activeFilePath) || activeStrategy?.loadMode === 'monaco-text' || forcedTextPaths.has(activeFilePath));
   const activeOpenFile = openFiles.find((file) => file.path === activeFilePath) ?? null;
   const visibleFileTabs = useMemo(() => openTabs.filter(isFileTab), [openTabs]);
+  const showTabsBar =
+    hideExplorerTab && permanentExplorerTab
+      ? !auxiliaryActive && visibleFileTabs.length > 0
+      : !auxiliaryActive || !permanentExplorerTab || hideExplorerTab;
   const showExplorer =
     permanentExplorerTab && !auxiliaryActive && (activeTabKey === EXPLORER_TAB_KEY || (visibleFileTabs.length === 0 && !activeFilePath));
   const handleOpenAsText = useCallback((path: string) => {
@@ -193,6 +201,7 @@ export function CodeEditorArea({
   }, [handleOpenHtmlInBrowser]);
   useEffect(() => {
     if (!permanentExplorerTab || auxiliaryActive) return;
+    if (activeTabKey?.startsWith('__terminal__/')) return;
     if (visibleFileTabs.length === 0 && activeTabKey !== EXPLORER_TAB_KEY) {
       setActiveTab(EXPLORER_TAB_KEY);
     }
@@ -210,7 +219,7 @@ export function CodeEditorArea({
     if (!activeTabKey || !activeTabKey.startsWith('__terminal__/')) return null;
     return openTerminals.find((t) => `__terminal__/${t.id}` === activeTabKey) ?? null;
   }, [activeTabKey, openTerminals]);
-  const activeIsTerminal = !!activeTerminalTab;
+  const activeIsTerminal = !separateTerminalTabs && !!activeTerminalTab;
 
   const handleCloseTerminal = useCallback(
     (e: MouseEvent, id: string, sessionId: string) => {
@@ -456,7 +465,20 @@ export function CodeEditorArea({
       }
       // Create new terminal
       try {
-        const session = await trpcClient.terminalRouter.createSession.mutate({ cols: 80, rows: 24, projectId, selection: terminalSelection });
+        const worktreePath =
+          terminalSelection?.members[0]?.worktreePath ??
+          resolveTerminalWorktreePath({
+            projectRoot,
+            projectFolderPath: workspaceBoundaryRoot ?? projectRoot,
+            preferredWorktreePath: projectRoot,
+          });
+        if (!worktreePath) return;
+        const session = await trpcClient.terminalRouter.createSession.mutate({
+          cols: 80,
+          rows: 24,
+          projectId,
+          worktreePath,
+        });
         terminalShortcutCounterRef.current += 1;
         onEditorTabActivate?.();
         openTerminal(session.id, `Terminal ${terminalShortcutCounterRef.current}`);
@@ -464,7 +486,7 @@ export function CodeEditorArea({
         /* ignore */
       }
     },
-    [onEditorTabActivate, onTerminalShortcut, openTerminals, openTerminal, projectId, projectRoot, separateTerminalTabs, setActiveTab, terminalSelection],
+    [onEditorTabActivate, onTerminalShortcut, openTerminals, openTerminal, projectId, projectRoot, separateTerminalTabs, setActiveTab, terminalSelection, workspaceBoundaryRoot],
   );
 
   useEffect(() => {
@@ -574,16 +596,16 @@ export function CodeEditorArea({
   const renderedTabs = separateTerminalTabs ? visibleFileTabs : openTabs;
 
   return (
-    <div style={containerStyle}>
-      {!auxiliaryActive || !permanentExplorerTab ? (
+    <div style={containerStyle} data-work-surface={auxiliaryActive ? undefined : 'files'}>
+      {showTabsBar ? (
       <div style={tabsBarStyle} role="tablist" aria-label="Open files">
         {auxiliaryTabs}
-        {permanentExplorerTab ? (
+        {permanentExplorerTab && (!hideExplorerTab || visibleFileTabs.length > 0) ? (
           <div
             role="tab"
             aria-selected={showExplorer}
             tabIndex={0}
-            title="Arquivos"
+            title={hideExplorerTab ? 'Raiz dos arquivos' : 'Arquivos'}
             onClick={handleExplorerTabActivate}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
@@ -611,20 +633,24 @@ export function CodeEditorArea({
               outline: 'none',
             }}
           >
-            <Icon name="Folder" size="sm" style={{ width: 12, height: 12, flexShrink: 0, color: showExplorer ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
+            <Icon
+              name={hideExplorerTab ? 'Home' : 'Folder'}
+              size="sm"
+              style={{ width: 12, height: 12, flexShrink: 0, color: showExplorer ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }}
+            />
           </div>
         ) : null}
         <div style={tabsBarScrollStyle}>
         {renderedTabs.map((tab) => {
           const key = tabKey(tab);
-          const active = !auxiliaryActive && key === activeTabKey;
+          const tabActive = (!auxiliaryActive || hideExplorerTab) && key === activeTabKey;
 
           if (isTerminalTab(tab)) {
             return (
               <div
                 key={key}
                 role="tab"
-                aria-selected={active}
+                aria-selected={tabActive}
                 tabIndex={0}
                 title={tab.label}
                 onClick={() => {
@@ -650,16 +676,16 @@ export function CodeEditorArea({
                   alignItems: 'center',
                   gap: 6,
                   padding: '0 10px',
-                  width: 150,
-                  minWidth: 150,
-                  maxWidth: 150,
+                  width: EDITOR_TAB_WIDTH,
+                  minWidth: EDITOR_TAB_WIDTH,
+                  maxWidth: EDITOR_TAB_WIDTH,
                   height: 34,
                   boxSizing: 'border-box',
                   flexShrink: 0,
-                  background: active ? 'var(--lk-bg)' : 'transparent',
+                  background: tabActive ? 'var(--lk-bg)' : 'transparent',
                   borderRight: '1px solid var(--lk-border)',
-                  borderTop: `2px solid ${active ? 'var(--lk-accent)' : 'transparent'}`,
-                  color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
+                  borderTop: `2px solid ${tabActive ? 'var(--lk-accent)' : 'transparent'}`,
+                  color: tabActive ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
                   fontSize: 11.5,
                   fontFamily: 'var(--lk-ff-mono)',
                   cursor: 'pointer',
@@ -668,7 +694,7 @@ export function CodeEditorArea({
                   overflow: 'hidden',
                 }}
               >
-                <Icon name="Terminal" size="sm" style={{ width: 12, height: 12, flexShrink: 0, color: active ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
+                <Icon name="Terminal" size="sm" style={{ width: 12, height: 12, flexShrink: 0, color: tabActive ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
                 <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tab.label}</span>
                 <button
                   type="button"
@@ -701,7 +727,7 @@ export function CodeEditorArea({
             <div
               key={tab.path}
               role="tab"
-              aria-selected={active}
+              aria-selected={tabActive}
               tabIndex={0}
               title={relativePath}
               onClick={() => {
@@ -715,16 +741,16 @@ export function CodeEditorArea({
                 alignItems: 'center',
                 gap: 6,
                 padding: '0 10px',
-                width: 150,
-                minWidth: 150,
-                maxWidth: 150,
+                width: EDITOR_TAB_WIDTH,
+                minWidth: EDITOR_TAB_WIDTH,
+                maxWidth: EDITOR_TAB_WIDTH,
                 height: 34,
                 boxSizing: 'border-box',
                 flexShrink: 0,
-                background: active ? 'var(--lk-bg)' : 'transparent',
+                background: tabActive ? 'var(--lk-bg)' : 'transparent',
                 borderRight: '1px solid var(--lk-border)',
-                borderTop: `2px solid ${active ? 'var(--lk-accent)' : 'transparent'}`,
-                color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
+                borderTop: `2px solid ${tabActive ? 'var(--lk-accent)' : 'transparent'}`,
+                color: tabActive ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
                 fontSize: 11.5,
                 fontFamily: 'var(--lk-ff-mono)',
                 cursor: 'pointer',

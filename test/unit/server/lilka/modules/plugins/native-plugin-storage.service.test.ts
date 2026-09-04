@@ -27,12 +27,30 @@ describe('NativePluginStorageService', () => {
     expect(await storage.digest(first)).toBe(await storage.digest(second));
   });
 
-  it('rejects symlinks while staging a directory', async () => {
+  it('rejects symlinks that escape the plugin root while staging a directory', async () => {
+    const source = await root();
+    const destination = await root();
+    const outside = await root();
+    process.env.LILKA_PLUGIN_STORAGE_PATH = destination;
+    await fs.writeFile(path.join(outside, 'secret.txt'), 'data');
+    await fs.symlink(path.join(outside, 'secret.txt'), path.join(source, 'link.txt'));
+    await expect(new NativePluginStorageService().stage(source)).rejects.toThrow('symlink escapes root');
+  });
+
+  it('materializes in-root symlinks while staging a directory', async () => {
     const source = await root();
     const destination = await root();
     process.env.LILKA_PLUGIN_STORAGE_PATH = destination;
-    await fs.writeFile(path.join(source, 'real.txt'), 'data');
-    await fs.symlink(path.join(source, 'real.txt'), path.join(source, 'link.txt'));
-    await expect(new NativePluginStorageService().stage(source)).rejects.toThrow('symlinks are not allowed');
+    await fs.writeFile(path.join(source, 'CLAUDE.md'), '# Agent guide');
+    await fs.symlink(path.join(source, 'CLAUDE.md'), path.join(source, 'AGENTS.md'));
+    const staged = await new NativePluginStorageService().stage(source);
+    try {
+      const agents = await fs.readFile(path.join(staged.root, 'AGENTS.md'), 'utf8');
+      const stat = await fs.lstat(path.join(staged.root, 'AGENTS.md'));
+      expect(agents).toBe('# Agent guide');
+      expect(stat.isSymbolicLink()).toBe(false);
+    } finally {
+      await staged.cleanup();
+    }
   });
 });

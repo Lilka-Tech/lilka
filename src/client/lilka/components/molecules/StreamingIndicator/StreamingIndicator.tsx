@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { trpc } from '@/client/lilka/service';
 import { resolveStreamingStatusPhrases } from './streaming-status-phrases';
 
-export type StreamingPhase = 'connecting' | 'compacting' | 'reasoning' | 'tool-calling' | 'generating';
+export type StreamingPhase = 'connecting' | 'compacting' | 'reasoning' | 'tool-calling' | 'generating' | 'awaiting-user';
 
 export interface StreamingIndicatorProps {
   phase?: StreamingPhase;
@@ -15,6 +15,7 @@ const accessibleLabels: Record<StreamingPhase, string> = {
   reasoning: 'Agente raciocinando',
   'tool-calling': 'Agente executando uma ferramenta',
   generating: 'Agente gerando a resposta',
+  'awaiting-user': 'Agente aguardando sua resposta',
 };
 
 export function StreamingIndicator({ phase = 'generating', toolName }: StreamingIndicatorProps) {

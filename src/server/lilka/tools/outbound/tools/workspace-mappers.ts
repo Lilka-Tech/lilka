@@ -45,6 +45,8 @@ export interface WorkspaceStepSummary {
   numberOfReexecutions: number | null;
   allowedNextStepIds: string[];
   maxRetries: number;
+  isParallelContainer: boolean;
+  parallelChildIds: string[];
 }
 
 export interface WorkspaceSkillSummary {
@@ -144,18 +146,21 @@ export class WorkspaceToolsMappers {
   }
 
   mapStepSummary(step: StepEntity): WorkspaceStepSummary {
+    const parallelChildIds = (step.parallelChildren ?? []).map((child) => child.id);
     return {
       id: step.id,
       name: step.name,
       description: step.description,
-      parentId: step.parent?.id ?? null,
-      agentId: step.agent?.id ?? null,
+      parentId: step.parent?.id ?? step.parentId ?? null,
+      agentId: step.agent?.id ?? step.agentId ?? null,
       agentName: step.agent?.name ?? null,
-      subAgencyId: step.subAgency?.id ?? null,
+      subAgencyId: step.subAgency?.id ?? step.subAgencyId ?? null,
       subAgencyName: step.subAgency?.name ?? null,
       numberOfReexecutions: step.numberOfReexecutions ?? null,
       allowedNextStepIds: step.allowedNextStepIds ?? [],
       maxRetries: step.maxRetries,
+      isParallelContainer: parallelChildIds.length > 0,
+      parallelChildIds,
     };
   }
 

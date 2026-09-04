@@ -79,6 +79,9 @@ export const ConversationStreamInputSchema = z
 
 export const ConversationGenerationStatusSchema = z.enum(['pending', 'running', 'completed', 'error', 'cancelled']);
 export const ConversationGenerationRunIdSchema = z.object({ runId: UuidSchema });
+export const CancelConversationGenerationInputSchema = ConversationGenerationRunIdSchema.extend({
+  conversationId: UuidSchema.optional(),
+});
 export const QueryConversationGenerationRunsByAgentInputSchema = z.object({
   agentId: UuidSchema,
   projectId: UuidSchema.optional(),
@@ -126,6 +129,25 @@ export const SubscriptionTaskMessageStreamInput = z.object({
 export const QueryHasGithubPrCapabilityInputSchema = z.object({ agentId: UuidSchema });
 export const QueryHasGithubPrCapabilityOutputSchema = z.object({ hasGithubMcp: z.boolean() });
 
+export const RespondAcpUserPromptInputSchema = z.object({
+  runId: UuidSchema,
+  requestId: z.string().min(1),
+  outcome: z.enum(['answered', 'skipped', 'cancelled', 'declined']),
+  answers: z
+    .array(
+      z.object({
+        questionId: z.string().min(1),
+        selectedOptionIds: z.array(z.string().min(1)).min(1),
+      }),
+    )
+    .optional(),
+  reason: z.string().optional(),
+});
+
+export const RespondAcpUserPromptResponseSchema = z.object({
+  ok: z.literal(true),
+});
+
 export const TaskMessageStreamEventSchema = z
   .object({
     id: z.string(),
@@ -144,6 +166,7 @@ export type ConversationStreamInput = z.infer<typeof ConversationStreamInputSche
 export type ConversationStreamAttachmentInput = z.infer<typeof ConversationStreamAttachmentSchema>;
 export type ConversationGenerationStatus = z.infer<typeof ConversationGenerationStatusSchema>;
 export type ConversationGenerationRunInput = z.infer<typeof ConversationGenerationRunIdSchema>;
+export type CancelConversationGenerationInput = z.infer<typeof CancelConversationGenerationInputSchema>;
 export type QueryConversationGenerationRunsByAgentInput = z.infer<typeof QueryConversationGenerationRunsByAgentInputSchema>;
 export type ConversationGenerationSubscriptionInput = z.infer<typeof ConversationGenerationSubscriptionSchema>;
 export type ConversationGenerationConversationInput = z.infer<typeof ConversationGenerationConversationIdSchema>;
@@ -154,3 +177,5 @@ export type UpdateMessageInput = DeepPartial<MessageEntity> & { id: UUID };
 export type SubscriptionTaskMessageStream = z.infer<typeof SubscriptionTaskMessageStreamInput>;
 export type QueryHasGithubPrCapabilityInput = z.infer<typeof QueryHasGithubPrCapabilityInputSchema>;
 export type QueryHasGithubPrCapabilityOutput = z.infer<typeof QueryHasGithubPrCapabilityOutputSchema>;
+export type RespondAcpUserPromptInput = z.infer<typeof RespondAcpUserPromptInputSchema>;
+export type RespondAcpUserPromptResponse = z.infer<typeof RespondAcpUserPromptResponseSchema>;

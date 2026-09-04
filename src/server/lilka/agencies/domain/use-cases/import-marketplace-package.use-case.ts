@@ -7,11 +7,14 @@ import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/creat
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { QueryModelsUseCase } from '@/server/lilka/models/domain/use-cases/query-models.use-case';
+import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
+import { resolveUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import type { StepKind } from '@/server/shared/constants/step-kind.constants';
+import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
@@ -72,7 +75,7 @@ type MarketplacePackage = {
 
 export type ImportMarketplacePackageInput = {
   packageJson: Record<string, unknown>;
-  projectId?: string;
+  projectId: string;
 };
 
 export type ImportMarketplacePackageOutput = {
@@ -100,16 +103,22 @@ export class ImportMarketplacePackageUseCase {
     @InjectRepository(ToolEntity)
     private readonly tools?: Repository<ToolEntity>,
     @Optional() private readonly agencyRepository?: AgencyRepository,
+    @Optional() private readonly projectRepository?: ProjectRepository,
   ) {}
 
   async execute(input: ImportMarketplacePackageInput): Promise<ImportMarketplacePackageOutput> {
+    const projectId = input.projectId?.trim();
+    if (!projectId) throw new BadRequestException('projectId is required to import marketplace resources into a project workspace.');
+    const project = await this.projectRepository?.findById(projectId);
+    if (!project) throw new BadRequestException(`Project not found: ${projectId}`);
+
     const pkg = parseMarketplacePackage(input.packageJson);
     const agentIdsByName = new Map<string, string>();
     const localModels = await this.queryModelsUseCase.execute();
 
     const agentDefs = collectAgentDefinitions(pkg);
     for (const agentDef of agentDefs) {
-      const agentId = await this.ensureAgent(agentDef, localModels);
+      const agentId = await this.ensureAgent(agentDef, localModels, projectId, project.name);
       agentIdsByName.set(agentDef.name, agentId);
     }
 
@@ -123,7 +132,7 @@ export class ImportMarketplacePackageUseCase {
         type: 'agent',
         agentId,
         agentIds: [...agentIdsByName.values()],
-        projectId: input.projectId,
+        projectId,
       };
     }
 
@@ -133,10 +142,16 @@ export class ImportMarketplacePackageUseCase {
       if (this.containsLegacyOrder(agencyDef.steps ?? []))
         throw new BadRequestException('Pacote de agência v0 inválido: "order" não é mais aceito; use entryStepRef e nextStepRefs.');
 
+      const agencyName = resolveUniqueResourceName(
+        agencyDef.name.trim(),
+        (await this.agencyRepository?.findByProjectId(projectId as never)) ?? [],
+        { projectName: project.name },
+      );
       const agency = await this.createAgencyUseCase.execute({
-        name: agencyDef.name.trim(),
-        description: agencyDef.description?.trim() || `Agência importada do marketplace: ${agencyDef.name.trim()}`,
+        name: agencyName,
+        description: agencyDef.description?.trim() || `Agência importada do marketplace: ${agencyName}`,
         outputFormat: normalizeOutputFormat(agencyDef.outputFormat),
+        projectId: projectId as never,
       });
 
       const stepIdsByName = new Map<string, string>();
@@ -216,7 +231,7 @@ export class ImportMarketplacePackageUseCase {
         type: 'agency',
         agencyId: agency.id,
         agentIds: [...agentIdsByName.values()],
-        projectId: input.projectId,
+        projectId,
       };
     }
 
@@ -227,24 +242,27 @@ export class ImportMarketplacePackageUseCase {
     return steps.some((step) => Object.hasOwn(step, 'order') || this.containsLegacyOrder(step.parallelChildren ?? []));
   }
 
-  private async ensureAgent(agentDef: MarketplacePackageAgent, localModels: ModelEntity[]): Promise<string> {
+  private async ensureAgent(agentDef: MarketplacePackageAgent, localModels: ModelEntity[], projectId: string, projectName: string): Promise<string> {
     const name = agentDef.name.trim();
     if (!name) throw new BadRequestException('Pacote inválido: agente sem nome.');
 
-    const existingAgents = await this.queryAgentsUseCase.execute();
-    const matched = existingAgents.find((agent) => agent.name === name);
+    const projectAgents = (await this.queryAgentsUseCase.execute()).filter((agent) => agent.scopeProjectId === projectId);
+    const matched = projectAgents.find((agent) => agent.name === name);
     if (matched) return matched.id;
 
-    const toolCallPermissions = await this.resolveToolPermissions(agentDef.toolRefs ?? []);
+    const uniqueName = resolveUniqueResourceName(name, projectAgents, { projectName });
+    const toolCallPermissions = await this.resolveToolPermissions(agentDef.toolRefs ?? [], projectId);
     const created = await this.createAgentUseCase.execute({
       type: AgentType.INTERNAL,
-      name,
-      description: agentDef.description?.trim() || `Agente importado do marketplace: ${name}`,
+      name: uniqueName,
+      description: agentDef.description?.trim() || `Agente importado do marketplace: ${uniqueName}`,
       systemPrompt: agentDef.systemPrompt ?? null,
       temperature: agentDef.temperature ?? null,
       topP: agentDef.topP ?? null,
       presencePenalty: agentDef.presencePenalty ?? null,
       frequencyPenalty: agentDef.frequencyPenalty ?? 0,
+      scopeType: AgentScopeType.PROJECT,
+      scopeProjectId: projectId as never,
       ...(agentDef.executionSequence?.length ? { executionSequence: agentDef.executionSequence } : {}),
       ...this.resolveModelBinding(agentDef.modelPolicy, localModels),
       ...(toolCallPermissions.length ? { toolCallPermissions } : {}),
@@ -252,11 +270,17 @@ export class ImportMarketplacePackageUseCase {
     return created.id;
   }
 
-  private async resolveToolPermissions(toolRefs: string[]) {
+  private async resolveToolPermissions(toolRefs: string[], projectId: string) {
     if (toolRefs.length === 0) return [];
     if (!this.tools) throw new BadRequestException('Este pacote requer tools, mas o catálogo de tools local não está disponível.');
     const uniqueNames = [...new Set(toolRefs.map((name) => name.trim()).filter(Boolean))];
-    const resolved = await Promise.all(uniqueNames.map((name) => this.tools?.findOne({ where: { name } })));
+    const resolved = await Promise.all(
+      uniqueNames.map(async (name) => {
+        const projectTool = await this.tools?.findOne({ where: { name, projectId } });
+        if (projectTool) return projectTool;
+        return this.tools?.findOne({ where: { name, projectId: null } });
+      }),
+    );
     const missing = uniqueNames.filter((_, index) => !resolved[index]);
     if (missing.length > 0) throw new BadRequestException(`Tools requeridas pelo pacote não estão disponíveis: ${missing.join(', ')}`);
     return resolved.map((tool) => ({

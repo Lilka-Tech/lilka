@@ -105,6 +105,9 @@ export interface CodeExplorerGridViewProps {
   resolvedIconForPath: (path: string) => ResolvedIcon | undefined;
   statusForPath: (path: string, isDirectory: boolean) => GitTreeStatus | null;
   onOpenFile: (path: string) => void;
+  onOpenFileInBackground: (path: string) => void;
+  gridFontSize?: number;
+  gridLabelFontSize?: number;
   onEnterDirectory: (path: string) => void;
   onGoUp: () => void;
   onNavigateBreadcrumb: (path: string) => void;
@@ -122,6 +125,9 @@ export function CodeExplorerGridView({
   resolvedIconForPath,
   statusForPath,
   onOpenFile,
+  onOpenFileInBackground,
+  gridFontSize = 12,
+  gridLabelFontSize = 11,
   onEnterDirectory,
   onGoUp,
   onNavigateBreadcrumb,
@@ -132,7 +138,7 @@ export function CodeExplorerGridView({
 
   return (
     <>
-      <div style={breadcrumbBarStyle} aria-label="Localização atual">
+      <div style={{ ...breadcrumbBarStyle, fontSize: gridFontSize }} aria-label="Localização atual">
         {canGoUp ? (
           <button type="button" aria-label="Voltar para pasta anterior" onClick={onGoUp} style={{ ...breadcrumbButtonStyle, flexShrink: 0 }}>
             <Icon name="ChevL" size="sm" style={{ width: 12, height: 12 }} />
@@ -187,6 +193,12 @@ export function CodeExplorerGridView({
                   if (node.isDirectory) return;
                   onOpenFile(node.path);
                 }}
+                onAuxClick={(event) => {
+                  if (node.isDirectory || event.button !== 1) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  onOpenFileInBackground(node.path);
+                }}
                 onDoubleClick={() => {
                   if (node.isDirectory) onEnterDirectory(node.path);
                   else onOpenFile(node.path);
@@ -215,6 +227,7 @@ export function CodeExplorerGridView({
                 <span
                   style={{
                     ...gridItemLabelStyle,
+                    fontSize: gridLabelFontSize,
                     textDecoration: deleted ? 'line-through' : 'none',
                   }}
                 >

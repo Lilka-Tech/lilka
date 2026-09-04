@@ -25,6 +25,13 @@ import { GitStashToolsProvider } from '@/server/lilka/tools/outbound/tools/syste
 import { GitTagToolsProvider } from '@/server/lilka/tools/outbound/tools/system/git/git-tag.tools';
 import { LspToolsProvider } from '@/server/lilka/tools/outbound/tools/system/lsp/lsp.tools';
 import { OfficeToolsProvider } from '@/server/lilka/tools/outbound/tools/system/office/office.tools';
+import { VideoEditingToolsProvider } from '@/server/lilka/tools/outbound/tools/system/video/video-editing.tools';
+import { CodeModeToolsProvider } from '@/server/lilka/tools/outbound/tools/system/code-mode/code-mode.tools';
+import { ReviewRouterService } from '@/server/lilka/video-editing/domain/services/review-router.service';
+import { SilenceDetectionService } from '@/server/lilka/video-editing/domain/services/silence-detection.service';
+import { TimelineMapperService } from '@/server/lilka/video-editing/domain/services/timeline-mapper.service';
+import { VideoCompilerService } from '@/server/lilka/video-editing/domain/services/video-compiler.service';
+import { VideoRendererService } from '@/server/lilka/video-editing/domain/services/video-renderer.service';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import type { Result } from '@/server/shared/types/result-helper.type';
@@ -65,7 +72,14 @@ const buildRegistry = () => {
   const lspTools = new LspToolsProvider();
   const dapTools = new DapToolsProvider();
   const transcriptionTools = new TranscriptionToolsProvider({ transcribeAudio: async () => ({}), transcribeVideo: async () => ({}) } as TranscriptionService);
+  const videoEditingTools = new VideoEditingToolsProvider(
+    new VideoCompilerService(new TimelineMapperService()),
+    new VideoRendererService(fileValidator),
+    new ReviewRouterService(),
+    new SilenceDetectionService(fileValidator),
+  );
   const officeTools = new OfficeToolsProvider(fileValidator, {} as any);
+  const codeModeTools = { build: () => ({}) } as CodeModeToolsProvider;
 
   return new ToolRegistry(
     httpTools,
@@ -81,7 +95,9 @@ const buildRegistry = () => {
     lspTools,
     dapTools,
     transcriptionTools,
+    videoEditingTools,
     officeTools,
+    codeModeTools,
   );
 };
 
@@ -98,6 +114,10 @@ describe('ToolRegistryAdapter', () => {
     expect(all.run_shell).toBeDefined();
     expect(all.transcribe_audio).toBeDefined();
     expect(all.transcribe_video).toBeDefined();
+    expect(all.probe_media).toBeDefined();
+    expect(all.compile_video_ir).toBeDefined();
+    expect(all.render_video).toBeDefined();
+    expect(all.route_review_result).toBeDefined();
     expect(all.browse_open).toBeUndefined();
     expect(all.spreadsheet_read).toBeDefined();
     expect(all.document_read).toBeDefined();

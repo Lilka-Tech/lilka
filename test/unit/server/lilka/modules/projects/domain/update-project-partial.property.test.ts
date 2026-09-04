@@ -144,7 +144,7 @@ describe('Feature: chat-projects-agency-view, Property 4: Atualização parcial 
 
           // Verify updated fields have new values
           if (subset.includeName) {
-            expect(updated.name).toBe(newName);
+            expect(updated.name).toBe(newName.trim());
           }
           if (subset.includeEmoji) {
             // Emoji is deprecated for projects: updates always normalize it to null.

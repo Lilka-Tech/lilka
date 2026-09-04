@@ -80,6 +80,8 @@ import { GitStashToolsProvider } from './outbound/tools/system/git/git-stash.too
 import { GitTagToolsProvider } from './outbound/tools/system/git/git-tag.tools';
 import { LspToolsProvider } from './outbound/tools/system/lsp/lsp.tools';
 import { OfficeToolsProvider } from './outbound/tools/system/office/office.tools';
+import { VideoEditingToolsProvider } from './outbound/tools/system/video/video-editing.tools';
+import { VideoEditingModule } from '../video-editing/video-editing.module';
 
 @Module({
   imports: [
@@ -104,6 +106,7 @@ import { OfficeToolsProvider } from './outbound/tools/system/office/office.tools
     FilesystemModule,
     DapModule,
     UserSettingsModule,
+    VideoEditingModule,
   ],
   providers: [
     ToolRepository,
@@ -172,6 +175,7 @@ import { OfficeToolsProvider } from './outbound/tools/system/office/office.tools
     DapToolsProvider,
     TranscriptionService,
     TranscriptionToolsProvider,
+    VideoEditingToolsProvider,
     OfficeConversionService,
     OfficeToolsProvider,
     CodeModeToolsProvider,
@@ -208,6 +212,7 @@ import { OfficeToolsProvider } from './outbound/tools/system/office/office.tools
     CustomToolRuntimeService,
     TranscriptionService,
     TranscriptionToolsProvider,
+    VideoEditingToolsProvider,
   ],
 })
 export class ToolsModule {}

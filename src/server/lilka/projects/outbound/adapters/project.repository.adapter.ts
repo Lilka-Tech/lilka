@@ -42,9 +42,17 @@ export class ProjectRepositoryAdapter implements ProjectRepository {
   async create(data: Partial<ProjectEntity>): Promise<ProjectEntity> {
     this.logger.debug(`input=${JSON.stringify(data)}`);
     const entity = this.repo.create(data);
-    const result = await this.repo.save(entity);
-    this.logger.debug('completed');
-    return this.normalize(result);
+    try {
+      const result = await this.repo.save(entity);
+      this.logger.debug('completed');
+      return this.normalize(result);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (/UNIQUE constraint failed/i.test(message) && /name/i.test(message)) {
+        throw new ConflictException(`Project with name "${data.name}" already exists`);
+      }
+      throw error;
+    }
   }
 
   async update(id: string, data: Partial<ProjectEntity>): Promise<void> {

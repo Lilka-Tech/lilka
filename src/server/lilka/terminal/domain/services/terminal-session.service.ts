@@ -370,34 +370,27 @@ export class TerminalSessionService {
     deniedReadPaths?: string[];
     env?: Record<string, string>;
   }): Promise<{ shell: string; args?: string[]; env: Record<string, string> }> {
-    // Resolve the OS default shell (zsh/bash on unix, PowerShell/cmd on Windows)
-    // and the args that start an interactive session loading the user's profile.
     const userShell = resolveUserShell();
     const workspaceRoot = options.sandboxRoot ?? options.cwd;
-    const sandbox = this.workspaceCommandSafety?.sandboxProcess(workspaceRoot, options.deniedReadPaths);
     const sandboxTmp = resolve(workspaceRoot, '.lilka-tmp');
     await mkdir(sandboxTmp, { recursive: true }).catch(() => undefined);
 
     const env: Record<string, string> = {
       ...this.sanitizeEnv(),
-      ...sandbox?.env,
       ...options.env,
       // Preserve the user's real HOME so the shell loads their own profile
-      // (.zshrc/.zprofile, .bashrc/.bash_profile, PowerShell $PROFILE). This is
-      // what makes the terminal behave like the user's system shell.
+      // (.zshrc/.zprofile, .bashrc/.bash_profile, PowerShell $PROFILE).
       // biome-ignore lint/style/useNamingConvention: environment variable names
       TERM: process.env.TERM ?? 'xterm-256color',
       // biome-ignore lint/style/useNamingConvention: environment variable names
       LANG: process.env.LANG ?? 'en_US.UTF-8',
-      // Keep scratch writes inside the sandboxed workspace tmp dir.
       // biome-ignore lint/style/useNamingConvention: environment variable names
       TMPDIR: sandboxTmp,
     };
 
-    if (sandbox) {
-      return { shell: sandbox.shell, args: [...sandbox.args, userShell.shell, ...userShell.interactiveArgs], env };
-    }
-
+    // Interactive UI PTYs must run the user's shell directly. Wrapping the leader
+    // process in sandbox-exec breaks stdin/echo for many login-shell profiles.
+    // Ephemeral commands still use sandboxProcess() via runCommand().
     return { shell: userShell.shell, args: userShell.interactiveArgs, env };
   }
 

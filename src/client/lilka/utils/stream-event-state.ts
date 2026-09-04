@@ -1,4 +1,5 @@
 import { stripInlineReasoningTags } from '@/client/lilka/utils/reasoningText';
+import { hasMeaningfulToolPayload, mergeToolCallInput, serializeToolPayload } from '@/client/lilka/utils/tool-payload';
 
 export interface StreamUiToolCall {
   id?: string;
@@ -9,6 +10,7 @@ export interface StreamUiToolCall {
   rawOutput?: unknown;
   agentName?: string | null;
   stepName?: string | null;
+  acpKind?: string | null;
 }
 
 export interface StreamUiActivity {
@@ -181,21 +183,23 @@ export function reduceParsedStreamUiEvent(state: StreamUiState, parsed: Exclude<
     const stepName = getPartStepName(event) ?? state.currentStepName;
     const id = getToolCallId(event);
     const name = getToolName(event, id);
-    const rawInput = event.input ?? event.args ?? '';
+    const existing = findToolCall(state, id, name, false);
+    const rawInput = event.input ?? event.args ?? event.rawInput ?? '';
     const toolCall: StreamUiToolCall = {
       id,
       name,
-      input: serializePayload(rawInput),
-      rawInput,
+      input: mergeToolCallInput(existing?.input ?? '', rawInput),
+      rawInput: hasMeaningfulToolPayload(serializeToolPayload(rawInput)) ? rawInput : (existing?.rawInput ?? rawInput),
       agentName,
       stepName,
+      acpKind: typeof event.acpKind === 'string' ? event.acpKind : existing?.acpKind,
     };
-    const existing = findToolCall(state, id, name, false);
     const rendered = existing ?? toolCall;
     if (existing) {
       existing.name = name;
       existing.input = toolCall.input || existing.input;
       existing.rawInput = toolCall.rawInput ?? existing.rawInput;
+      existing.acpKind = toolCall.acpKind ?? existing.acpKind;
       existing.agentName = agentName;
       existing.stepName = stepName;
     } else {

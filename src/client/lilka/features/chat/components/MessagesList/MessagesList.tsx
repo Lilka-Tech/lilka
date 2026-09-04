@@ -5,9 +5,11 @@ import { buildEntry } from '@/client/lilka/components/molecules/AgentAgencyPicke
 import { AgentMsg, type AgentMsgPart, type AgentMsgProps, type AgentMsgToolCall } from '@/client/lilka/components/molecules/AgentMsg';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
 import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
+import { AcpUserPromptCard, type AcpUserPromptAnswer, type AcpUserPromptOutcome } from '@/client/lilka/features/chat/components/AcpUserPromptCard';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import type { ConversationStreamingState } from '@/client/lilka/hooks/useConversationStream';
 import { extractStructuredToolErrorMessage, inferToolOutputStatus } from '@/client/lilka/utils/infer-tool-output-status';
+import { mergeToolCallInput } from '@/client/lilka/utils/tool-payload';
 import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { ConversationContextCheckpoint } from '@/server/shared/types/message-generation.type';
 
@@ -17,6 +19,7 @@ export interface MessagesListProps {
   streaming: ConversationStreamingState | null;
   /** Optional ordered list of step names for agencies (used by `AgencyFlowInline`). */
   agencySteps?: string[];
+  onRespondToAcpUserPrompt?: (input: { outcome: AcpUserPromptOutcome; answers?: AcpUserPromptAnswer[] }) => void | Promise<void>;
 }
 
 const fallbackBadgeStyle: CSSProperties = {
@@ -126,7 +129,7 @@ export function semanticMessageContent(content: ConversationResponse['messages']
  * label. Documented as a gap; a single top-of-thread strip is the defensible
  * minimum until that metadata lands.
  */
-export function MessagesList({ conversation, streaming, agencySteps }: MessagesListProps) {
+export function MessagesList({ conversation, streaming, agencySteps, onRespondToAcpUserPrompt }: MessagesListProps) {
   const streamingPartsCount = streaming?.parts.length ?? 0;
   const streamingAgencyStepsCount = streaming?.agencySteps.length ?? 0;
   const { containerRef } = useAutoScroll([
@@ -326,7 +329,15 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
               groupByAgent={conversation.kind === 'agency'}
               hideIdentity={conversation.kind !== 'agency'}
               isStreaming
+              awaitingUserPrompt={streaming.acpUserPrompt?.status === 'pending'}
             />
+            {streaming.acpUserPrompt ? (
+              <AcpUserPromptCard
+                prompt={streaming.acpUserPrompt}
+                disabled={streaming.acpUserPrompt.status === 'submitting' || !onRespondToAcpUserPrompt}
+                onSubmit={onRespondToAcpUserPrompt ?? (() => undefined)}
+              />
+            ) : null}
           </div>
         )}
       </div>
@@ -457,6 +468,24 @@ export function resolveAgentMsgParts(msg: ConversationResponse['messages'][numbe
       continue;
     }
 
+    if (type === 'acp-user-prompt' && typeof part.requestId === 'string' && Array.isArray(part.questions)) {
+      parts.push({
+        type: 'acp-user-prompt',
+        prompt: {
+          requestId: part.requestId,
+          runId: '',
+          toolCallId: textValue(part.toolCallId),
+          title: textValue(part.title),
+          method: part.method === 'elicitation/create' ? 'elicitation/create' : 'cursor/ask_question',
+          questions: part.questions as Extract<AgentMsgPart, { type: 'acp-user-prompt' }>['prompt']['questions'],
+          status: 'pending',
+        },
+      });
+      currentReasoning = null;
+      currentText = null;
+      continue;
+    }
+
     if (
       type === 'tool-call' ||
       type === 'tool-result' ||
@@ -472,11 +501,15 @@ export function resolveAgentMsgParts(msg: ConversationResponse['messages'][numbe
       const toolCall: AgentMsgToolCall = existing?.toolCall ?? {
         id,
         name,
-        input: stringifyPayload(part.input ?? part.args ?? ''),
+        input: stringifyPayload(part.input ?? part.args ?? part.rawInput ?? ''),
+        acpKind: typeof part.acpKind === 'string' ? part.acpKind : null,
       };
 
       toolCall.name = name;
-      if (part.input !== undefined || part.args !== undefined) toolCall.input = stringifyPayload(part.input ?? part.args ?? '');
+      if (part.input !== undefined || part.args !== undefined || part.rawInput !== undefined) {
+        toolCall.input = mergeToolCallInput(toolCall.input, part.input ?? part.args ?? part.rawInput ?? '');
+      }
+      if (typeof part.acpKind === 'string') toolCall.acpKind = part.acpKind;
       if (type === 'tool-result' || type === 'tool-output-available') {
         toolCall.out = stringifyPayload(part.output ?? part.result ?? '');
         toolCall.status = inferToolOutputStatus(toolCall.out) ?? 'done';
@@ -501,7 +534,10 @@ export function resolveAgentMsgParts(msg: ConversationResponse['messages'][numbe
     }
   }
 
-  const meaningfulParts = parts.filter((part) => part.type === 'tool-call' || part.type === 'activity' || part.text.trim().length > 0);
+  const meaningfulParts = parts.filter((part) => {
+    if (part.type === 'tool-call' || part.type === 'activity' || part.type === 'acp-user-prompt') return true;
+    return part.text.trim().length > 0;
+  });
   return meaningfulParts.length ? meaningfulParts : undefined;
 }
 

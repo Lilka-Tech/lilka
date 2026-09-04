@@ -11,7 +11,6 @@ import { QueryCommandByIdUseCase } from './domain/use-cases/query-command-by-id.
 import { QueryCommandsUseCase } from './domain/use-cases/query-commands.use-case';
 import { UpdateCommandUseCase } from './domain/use-cases/update-command.use-case';
 import { CommandRouter } from './inbound/routers/command.router';
-import { DefaultCommandsSeed } from './outbound/seed/default-commands.seed';
 
 @Module({
   imports: [TypeOrmModule.forFeature([CommandEntity, ProjectEntity]), forwardRef(() => ProjectsModule)],
@@ -24,8 +23,7 @@ import { DefaultCommandsSeed } from './outbound/seed/default-commands.seed';
     UpdateCommandUseCase,
     DeleteCommandUseCase,
     CopyCommandToProjectUseCase,
-    DefaultCommandsSeed,
   ],
-  exports: [CommandRepository, QueryCommandsUseCase, QueryCommandByIdUseCase, CreateCommandUseCase, CopyCommandToProjectUseCase, DefaultCommandsSeed],
+  exports: [CommandRepository, QueryCommandsUseCase, QueryCommandByIdUseCase, CreateCommandUseCase, CopyCommandToProjectUseCase],
 })
 export class CommandsModule {}

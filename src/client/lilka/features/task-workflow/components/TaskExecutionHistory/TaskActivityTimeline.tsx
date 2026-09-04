@@ -314,7 +314,7 @@ function messageParts(message: TaskExecutionMessageLike): AgentMsgPart[] {
 export function mergeNarrativeParts(parts: AgentMsgPart[]): AgentMsgPart[] {
   const merged: AgentMsgPart[] = [];
   for (const part of parts) {
-    if (part.type === 'tool-call' || part.type === 'activity') continue;
+    if (part.type === 'tool-call' || part.type === 'activity' || part.type === 'acp-user-prompt') continue;
     const previous = merged.at(-1);
     if (previous && previous.type === part.type && (part.type === 'text' || part.type === 'reasoning')) {
       previous.text = `${previous.text.trimEnd()}\n\n${part.text.trimStart()}`;

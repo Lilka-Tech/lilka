@@ -363,6 +363,71 @@ export class WorktreeService {
     return this.resolveExecutionPath(ownerKind, ownerId, selection);
   }
 
+  /** Interactive terminals always open in a real checkout — never in task/conversation bundles. */
+  async resolveInteractiveTerminalPath(
+    projectId: string,
+    options: { worktreePath?: string; repositoryPath?: string; selection?: WorkspaceSelection },
+  ): Promise<string> {
+    const { root, repositories } = await this.projectRepositories(projectId);
+    const projectRoot = await realpath(root);
+    const canonicalProjectRoot = canonicalPath(projectRoot);
+    const repositoryRoots = await Promise.all(repositories.map((repositoryPath) => realpath(repositoryPath)));
+    const usesNestedRepositories =
+      repositories.length > 1 || repositoryRoots.some((repositoryRoot) => canonicalPath(repositoryRoot) !== canonicalProjectRoot);
+
+    // Composite workspaces keep the shell at the configured project folder, not inside a child repo.
+    if (usesNestedRepositories) {
+      return projectRoot;
+    }
+
+    if (options.worktreePath?.trim()) {
+      const resolved = await this.resolveRegisteredProjectCheckout(projectId, options.worktreePath.trim());
+      if (options.repositoryPath?.trim()) {
+        const repositoryPath = canonicalPath(options.repositoryPath.trim());
+        const available = await this.listRepositoryWorktrees(repositoryPath);
+        if (!available.some((entry) => canonicalPath(entry.worktreePath) === canonicalPath(resolved))) {
+          throw new BadRequestException('O checkout do terminal não pertence ao repositório selecionado.');
+        }
+      }
+      return resolved;
+    }
+
+    const listed = await this.listProjectWorktrees(projectId);
+    const selection = options.selection ?? listed.selection ?? (await this.defaultSelection(projectId));
+    await this.validateSelection(projectId, selection);
+
+    if (options.repositoryPath?.trim()) {
+      const repositoryPath = canonicalPath(options.repositoryPath.trim());
+      const member = selection.members.find((candidate) => canonicalPath(candidate.repositoryPath) === repositoryPath);
+      if (!member) throw new BadRequestException('O repositório selecionado não pertence ao workspace.');
+      return realpath(member.worktreePath);
+    }
+
+    if (selection.members.length === 1) {
+      return realpath(selection.members[0].worktreePath);
+    }
+
+    throw new BadRequestException('Informe o checkout do terminal para projetos com múltiplos repositórios.');
+  }
+
+  /** Validate a checkout path against live git worktree state, not persisted workspace selection. */
+  async resolveRegisteredProjectCheckout(projectId: string, worktreePath: string): Promise<string> {
+    const requested = await realpath(worktreePath);
+    const { root, repositories } = await this.projectRepositories(projectId);
+    if (!isInside(root, requested)) {
+      throw new BadRequestException('O checkout do terminal está fora da pasta do projeto.');
+    }
+
+    for (const repositoryPath of repositories) {
+      const available = await this.listRepositoryWorktrees(repositoryPath);
+      if (available.some((entry) => canonicalPath(entry.worktreePath) === canonicalPath(requested))) {
+        return requested;
+      }
+    }
+
+    throw new BadRequestException('O checkout do terminal não é um worktree Git registrado neste projeto.');
+  }
+
   private async memberChanges(member: WorkspaceSelectionMember): Promise<FileChangeEntry[]> {
     const cwd = await realpath(member.worktreePath);
     const [stagedDiff, unstagedDiff] = await Promise.all([

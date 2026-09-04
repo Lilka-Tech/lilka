@@ -1,7 +1,5 @@
 import { type CSSProperties, useState } from 'react';
 import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
-import { Button } from '@/client/lilka/components/atoms/Button';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { KnowledgeLabsView } from '@/client/lilka/features/console/views/KnowledgeLabsView';
@@ -88,6 +86,7 @@ function HarnessShell({ toast }: HarnessShellProps) {
   const params = useParams<{ sectionId?: string; '*'?: string }>();
   const navigate = useNavigate();
   const { projectId } = useActiveProject();
+  const { harnessNavigationHidden } = useWorkspaceChrome();
 
   // Derive category and section from URL
   const { activeCategory, activeSection } = resolveFromUrl(params, window.location.pathname);
@@ -115,7 +114,7 @@ function HarnessShell({ toast }: HarnessShellProps) {
   return (
     <>
       <HarnessCategoryNav activeCategory={activeCategory} onCategoryChange={handleCategoryChange} />
-      {activeSections.length > 1 ? (
+      {activeSections.length > 1 && !harnessNavigationHidden ? (
         <HarnessSectionExplorer activeCategory={activeCategory} activeSectionId={activeSection?.id ?? null} onSelectSection={handleSectionSelect} />
       ) : null}
       <HarnessContentArea section={activeSection} category={activeCategory} sections={activeSections} onSectionSelect={handleSectionSelect} toast={toast} />
@@ -139,7 +138,7 @@ function HarnessWorkshopShell({ toast }: HarnessWorkshopShellProps) {
   }>();
   const navigate = useNavigate();
   const { projectId } = useActiveProject();
-  const { workshopExplorerHidden, toggleWorkshopExplorerHidden } = useWorkspaceChrome();
+  const { workshopExplorerHidden } = useWorkspaceChrome();
 
   const resourceType = (params.resourceType ?? 'agents') as WorkshopResourceType;
   const resourceId = params.resourceId ?? null;
@@ -195,11 +194,8 @@ function HarnessWorkshopShell({ toast }: HarnessWorkshopShellProps) {
           onSelectResource={handleResourceSelect}
           onResourceTypeChange={handleResourceTypeChange}
           toast={toast}
-          onCollapse={toggleWorkshopExplorerHidden}
         />
-      ) : (
-        <WorkshopExplorerReveal onReveal={toggleWorkshopExplorerHidden} />
-      )}
+      ) : null}
       <WorkshopEditorArea
         resourceType={activeType}
         resourceId={resourceId}
@@ -209,27 +205,6 @@ function HarnessWorkshopShell({ toast }: HarnessWorkshopShellProps) {
         toast={toast}
       />
     </>
-  );
-}
-
-function WorkshopExplorerReveal({ onReveal }: { onReveal: () => void }) {
-  return (
-    <aside
-      aria-label="Mostrar lista de recursos"
-      style={{
-        width: 42,
-        minWidth: 42,
-        display: 'flex',
-        justifyContent: 'center',
-        paddingTop: 10,
-        borderRight: '1px solid var(--lk-border)',
-        background: 'var(--lk-bg)',
-      }}
-    >
-      <Button variant="ghost" size="sm" iconOnly onClick={onReveal} aria-label="Mostrar lista de agentes, agências e comandos">
-        <Icon name="PanelLeftOpen" size="sm" />
-      </Button>
-    </aside>
   );
 }
 
@@ -247,8 +222,16 @@ interface EditorAreaProps {
 }
 
 function WorkshopEditorArea({ resourceType, resourceId, section, projectId, onSectionChange, toast }: EditorAreaProps) {
+  const navigate = useNavigate();
+
+  const handleResourceCreated = (id: string) => {
+    if (!id) return;
+    const targetSection = section ?? (resourceType === 'agencies' ? 'flow' : 'overview');
+    navigate(`/projects/${projectId}/harness/workshop/${resourceType}/${id}/${targetSection}`);
+  };
+
   if (!resourceId) {
-    return <WorkshopEmptyEditor resourceType={resourceType} />;
+    return <WorkshopEmptyEditor resourceType={resourceType} projectId={projectId} onResourceCreated={handleResourceCreated} toast={toast} />;
   }
 
   switch (resourceType) {

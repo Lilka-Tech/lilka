@@ -5,14 +5,15 @@ interface AppBottomBarProps {
   projectId: string;
   activeTab: ProjectWorkspaceTab;
   workView?: string | null;
+  harnessSubview?: string | null;
   hasGitRepositories?: boolean;
   isHomeProject?: boolean;
 }
 
-export function AppBottomBar({ activeTab, workView, hasGitRepositories, isHomeProject }: AppBottomBarProps) {
+export function AppBottomBar({ activeTab, workView, harnessSubview, hasGitRepositories, isHomeProject }: AppBottomBarProps) {
   return (
     <footer className="lk-electron-bottombar">
-      <BottomBarLeftToggles activeTab={activeTab} workView={workView} />
+      <BottomBarLeftToggles activeTab={activeTab} workView={workView} harnessSubview={harnessSubview} />
       <div className="lk-electron-bottombar__center" />
       <div className="lk-electron-bottombar__right">
         <BottomBarRightToggles activeTab={activeTab} workView={workView} hasGitRepositories={hasGitRepositories} isHomeProject={isHomeProject} />

@@ -1,12 +1,13 @@
 import { useEditor } from '@client/lilka/features/code/contexts/EditorContext';
 import { useProject } from '@client/lilka/features/code/contexts/ProjectContext';
-import { type CSSProperties, useCallback, useRef } from 'react';
+import { type CSSProperties, useCallback, useMemo, useRef } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { useWorkspacePreferences } from '@/client/lilka/contexts/WorkspacePreferencesContext';
-import { trpcClient } from '@/client/lilka/service';
+import { resolveCodeExplorerRoot } from '@/client/lilka/features/code/utils/resolveTerminalWorktreePath';
+import { trpc, trpcClient } from '@/client/lilka/service';
 import { CodeFileSearchField } from '../CodeFileSearchField';
 
-const iconButtonStyle: CSSProperties = {
+export const codeExplorerIconButtonStyle: CSSProperties = {
   width: 28,
   height: 28,
   minWidth: 28,
@@ -18,6 +19,69 @@ const iconButtonStyle: CSSProperties = {
   placeItems: 'center',
   cursor: 'pointer',
   flexShrink: 0,
+};
+
+export interface CodeExplorerToolbarControlsProps {
+  onOpenFile?: (path: string) => void;
+  compact?: boolean;
+}
+
+export function CodeExplorerToolbarControls({ onOpenFile, compact = false }: CodeExplorerToolbarControlsProps) {
+  const { preferences, updatePreferences } = useWorkspacePreferences();
+  const { openFile } = useEditor();
+  const showProtectedFiles = !preferences.codeHideConfiguredFiles;
+  const handleOpenFile = onOpenFile ?? openFile;
+  const iconButtonStyle = compact ? compactIconButtonStyle : codeExplorerIconButtonStyle;
+
+  return (
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'stretch',
+        gap: compact ? 0 : 4,
+        minWidth: 0,
+        width: compact ? '100%' : undefined,
+        flex: compact ? 1 : undefined,
+        height: compact ? 22 : undefined,
+      }}
+    >
+      <button
+        type="button"
+        aria-pressed={!showProtectedFiles}
+        aria-label={showProtectedFiles ? 'Ocultar arquivos protegidos' : 'Mostrar arquivos protegidos'}
+        title={showProtectedFiles ? 'Ocultar arquivos protegidos' : 'Mostrar arquivos protegidos'}
+        onClick={() => updatePreferences({ codeHideConfiguredFiles: showProtectedFiles })}
+        style={{
+          ...iconButtonStyle,
+          height: compact ? '100%' : iconButtonStyle.height,
+          alignSelf: compact ? 'stretch' : undefined,
+          borderRadius: compact ? 0 : iconButtonStyle.borderRadius,
+          color: showProtectedFiles ? 'var(--lk-fg-3)' : 'var(--lk-accent)',
+        }}
+      >
+        <Icon name={showProtectedFiles ? 'Eye' : 'EyeOff'} size="sm" />
+      </button>
+      {compact ? <div aria-hidden style={{ width: 1, background: 'var(--lk-border)', flexShrink: 0 }} /> : null}
+      <CodeFileSearchField onOpenFile={handleOpenFile} compact={compact} />
+    </div>
+  );
+}
+
+const compactIconButtonStyle: CSSProperties = {
+  width: 22,
+  height: 22,
+  minWidth: 22,
+  minHeight: 22,
+  borderRadius: 0,
+  border: 0,
+  background: 'transparent',
+  color: 'var(--lk-fg-3)',
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  cursor: 'pointer',
+  flexShrink: 0,
+  padding: 0,
 };
 
 function toolbarStyle(placement: 'top' | 'bottom'): CSSProperties {
@@ -40,43 +104,40 @@ export interface CodeExplorerToolbarProps {
 }
 
 export function CodeExplorerToolbar({ placement = 'bottom', showTerminalButton = false, onOpenFile }: CodeExplorerToolbarProps) {
-  const { preferences, updatePreferences } = useWorkspacePreferences();
-  const { openFile, openTerminal } = useEditor();
-  const { projectRoot, projectId } = useProject();
-  const showProtectedFiles = !preferences.codeHideConfiguredFiles;
+  const { openTerminal } = useEditor();
+  const { projectRoot, projectId, configuredProjectRoot } = useProject();
   const terminalCounterRef = useRef(0);
-  const handleOpenFile = onOpenFile ?? openFile;
+  const worktrees = trpc.worktreeRouter.listProjectWorktrees.useQuery({ projectId: projectId ?? '' }, { enabled: Boolean(projectId) });
+  const terminalWorktreePath = useMemo(
+    () =>
+      resolveCodeExplorerRoot({
+        preferredWorktreePath: projectRoot,
+        projectRoot,
+        projectFolderPath: configuredProjectRoot || projectRoot,
+        repositories: worktrees.data?.repositories,
+      }),
+    [configuredProjectRoot, projectRoot, worktrees.data?.repositories],
+  );
 
   const handleNewTerminal = useCallback(async () => {
-    if (!projectRoot || !projectId) return;
+    if (!projectRoot || !projectId || !terminalWorktreePath) return;
     try {
       const session = await trpcClient.terminalRouter.createSession.mutate({
         cols: 80,
         rows: 24,
         projectId,
+        worktreePath: terminalWorktreePath,
       });
       terminalCounterRef.current += 1;
-      openTerminal(session.id, `Terminal ${terminalCounterRef.current}`);
+      openTerminal(session.id, `Terminal ${terminalCounterRef.current}`, { activate: false });
     } catch (error) {
       console.warn('[code] failed to create terminal session:', error instanceof Error ? error.message : String(error));
     }
-  }, [openTerminal, projectId, projectRoot]);
+  }, [openTerminal, projectId, projectRoot, terminalWorktreePath]);
 
   return (
     <div role="toolbar" style={toolbarStyle(placement)} aria-label="Ferramentas do explorador">
-      <button
-        type="button"
-        aria-pressed={!showProtectedFiles}
-        aria-label={showProtectedFiles ? 'Ocultar arquivos protegidos' : 'Mostrar arquivos protegidos'}
-        title={showProtectedFiles ? 'Ocultar arquivos protegidos' : 'Mostrar arquivos protegidos'}
-        onClick={() => updatePreferences({ codeHideConfiguredFiles: showProtectedFiles })}
-        style={{
-          ...iconButtonStyle,
-          color: showProtectedFiles ? 'var(--lk-fg-3)' : 'var(--lk-accent)',
-        }}
-      >
-        <Icon name={showProtectedFiles ? 'Eye' : 'EyeOff'} size="sm" />
-      </button>
+      <CodeExplorerToolbarControls onOpenFile={onOpenFile} />
       {showTerminalButton ? (
         <button
           type="button"
@@ -85,7 +146,7 @@ export function CodeExplorerToolbar({ placement = 'bottom', showTerminalButton =
           disabled={!projectRoot || !projectId}
           onClick={() => void handleNewTerminal()}
           style={{
-            ...iconButtonStyle,
+            ...codeExplorerIconButtonStyle,
             color: 'var(--lk-fg-3)',
             opacity: projectRoot ? 1 : 0.4,
             cursor: projectRoot ? 'pointer' : 'not-allowed',
@@ -94,7 +155,6 @@ export function CodeExplorerToolbar({ placement = 'bottom', showTerminalButton =
           <Icon name="Terminal" size="sm" />
         </button>
       ) : null}
-      <CodeFileSearchField onOpenFile={handleOpenFile} />
     </div>
   );
 }

@@ -18,7 +18,7 @@ export class StreamIdleTimeoutError extends Error {
 
 export async function* withStreamIdleTimeout(
   stream: AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown>,
-  options: { backend: string; timeoutMs: number; onTimeout?: (error: StreamIdleTimeoutError) => void },
+  options: { backend: string; timeoutMs: number; onTimeout?: (error: StreamIdleTimeoutError) => void; isPaused?: () => boolean },
 ): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
   let lastEventAt: Date | null = null;
   let completed = false;
@@ -27,11 +27,18 @@ export async function* withStreamIdleTimeout(
       const phase: StreamIdlePhase = lastEventAt ? 'waiting_next_chunk' : 'waiting_first_chunk';
       let timeout: ReturnType<typeof setTimeout> | undefined;
       const timeoutResult = new Promise<never>((_, reject) => {
-        timeout = setTimeout(() => {
-          const error = new StreamIdleTimeoutError(options.backend, options.timeoutMs, phase, lastEventAt);
-          reject(error);
-          options.onTimeout?.(error);
-        }, options.timeoutMs);
+        const schedule = () => {
+          timeout = setTimeout(() => {
+            if (options.isPaused?.()) {
+              schedule();
+              return;
+            }
+            const error = new StreamIdleTimeoutError(options.backend, options.timeoutMs, phase, lastEventAt);
+            reject(error);
+            options.onTimeout?.(error);
+          }, options.timeoutMs);
+        };
+        schedule();
       });
       try {
         const next = await Promise.race([stream.next(), timeoutResult]);

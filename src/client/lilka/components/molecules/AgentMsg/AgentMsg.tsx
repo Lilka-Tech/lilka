@@ -2,6 +2,7 @@ import { memo, useId, useMemo, useState } from 'react';
 import type { Components } from 'react-markdown';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { AcpUserPromptCard } from '@/client/lilka/features/chat/components/AcpUserPromptCard';
 import { extractStructuredToolErrorMessage } from '../../../utils/infer-tool-output-status';
 import { stripInlineReasoningTags } from '../../../utils/reasoningText';
 import { Chip } from '../../atoms/Chip';
@@ -56,6 +57,8 @@ export interface AgentMsgProps {
   hideIdentity?: boolean;
   /** Shows a single activity indicator below partial content while the stream is active. */
   isStreaming?: boolean;
+  /** When true, the stream is paused waiting for an ACP user prompt answer. */
+  awaitingUserPrompt?: boolean;
 }
 
 /**
@@ -79,6 +82,7 @@ export const AgentMsg = memo(function AgentMsg({
   groupByAgent = false,
   hideIdentity = false,
   isStreaming = false,
+  awaitingUserPrompt = false,
 }: AgentMsgProps) {
   const markdownComponents = useMemo(() => buildMarkdownComponents(compact), [compact]);
   const displayBody = stripInlineReasoningTags(messageContentToText(body));
@@ -133,9 +137,23 @@ export const AgentMsg = memo(function AgentMsg({
   const content = (
     <>
       {groupByAgent && renderParts.some((part) => getPartAgentName(part)) ? (
-        <AgentPartGroups parts={renderParts} compact={compact} markdownComponents={markdownComponents} isStreaming={isStreaming} tools={tools} />
+        <AgentPartGroups
+          parts={renderParts}
+          compact={compact}
+          markdownComponents={markdownComponents}
+          isStreaming={isStreaming}
+          awaitingUserPrompt={awaitingUserPrompt}
+          tools={tools}
+        />
       ) : (
-        <OrderedParts parts={renderParts} compact={compact} markdownComponents={markdownComponents} isStreaming={isStreaming} tools={tools} />
+        <OrderedParts
+          parts={renderParts}
+          compact={compact}
+          markdownComponents={markdownComponents}
+          isStreaming={isStreaming}
+          awaitingUserPrompt={awaitingUserPrompt}
+          tools={tools}
+        />
       )}
 
       {handoff && (
@@ -231,7 +249,10 @@ export const AgentMsg = memo(function AgentMsg({
 });
 
 function buildRenderParts(parts: AgentMsgPart[] | undefined, displayBody: string, tools: AgentMsgToolCall[]): AgentMsgPart[] {
-  const meaningfulParts = parts?.filter((part) => part.type === 'tool-call' || part.type === 'activity' || part.text.trim().length > 0);
+  const meaningfulParts = parts?.filter((part) => {
+    if (part.type === 'tool-call' || part.type === 'activity' || part.type === 'acp-user-prompt') return true;
+    return part.text.trim().length > 0;
+  });
   if (meaningfulParts?.length) return meaningfulParts;
   const result: AgentMsgPart[] = [];
   if (displayBody.trim()) result.push({ type: 'text', text: displayBody });
@@ -241,7 +262,8 @@ function buildRenderParts(parts: AgentMsgPart[] | undefined, displayBody: string
   return result;
 }
 
-function deriveStreamingPhase(parts: AgentMsgPart[], tools: AgentMsgToolCall[]): { phase: StreamingPhase; toolName?: string } {
+function deriveStreamingPhase(parts: AgentMsgPart[], tools: AgentMsgToolCall[], awaitingUserPrompt = false): { phase: StreamingPhase; toolName?: string } {
+  if (awaitingUserPrompt) return { phase: 'awaiting-user' };
   const activeCompaction = parts.findLast(
     (part) => part.type === 'activity' && part.activity.kind === 'context-compaction' && part.activity.status === 'running',
   );
@@ -262,15 +284,17 @@ function OrderedParts({
   compact,
   markdownComponents,
   isStreaming,
+  awaitingUserPrompt = false,
   tools,
 }: {
   parts: AgentMsgPart[];
   compact: boolean;
   markdownComponents: Components;
   isStreaming: boolean;
+  awaitingUserPrompt?: boolean;
   tools?: AgentMsgToolCall[];
 }) {
-  const { phase, toolName } = deriveStreamingPhase(parts, tools ?? []);
+  const { phase, toolName } = deriveStreamingPhase(parts, tools ?? [], awaitingUserPrompt);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
       {parts.map((part, index) => (
@@ -287,16 +311,18 @@ function AgentPartGroups({
   compact,
   markdownComponents,
   isStreaming,
+  awaitingUserPrompt = false,
   tools,
 }: {
   parts: AgentMsgPart[];
   compact: boolean;
   markdownComponents: Components;
   isStreaming: boolean;
+  awaitingUserPrompt?: boolean;
   tools?: AgentMsgToolCall[];
 }) {
   const groups = groupPartsByAgent(parts);
-  const { phase, toolName } = deriveStreamingPhase(parts, tools ?? []);
+  const { phase, toolName } = deriveStreamingPhase(parts, tools ?? [], awaitingUserPrompt);
   return (
     <div
       style={{
@@ -357,6 +383,9 @@ function PartView({
 }) {
   if (part.type === 'tool-call') return <ToolCallPart toolCall={part.toolCall} />;
   if (part.type === 'activity') return <ActivityPart activity={part.activity} />;
+  if (part.type === 'acp-user-prompt') {
+    return <AcpUserPromptCard prompt={part.prompt} disabled onSubmit={() => undefined} />;
+  }
   if (part.type === 'reasoning') return <ReasoningPart text={part.text} isActive={part.isActive} />;
   return <ResponsePart text={part.text} compact={compact} markdownComponents={markdownComponents} isStreaming={isStreaming} />;
 }
@@ -560,7 +589,7 @@ function ToolCallPart({ toolCall }: { toolCall: AgentMsgToolCall }) {
           {hasInput ? (
             <ToolPayload label="Entrada" value={toolCall.input} />
           ) : (
-            <div style={{ color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff)', fontSize: 11.5 }}>O ACP não forneceu os argumentos desta ferramenta.</div>
+            <AcpToolMetadata toolCall={toolCall} />
           )}
           {toolCall.out && !htmlRender && <ToolPayload label="Saída" value={toolCall.out} />}
         </div>
@@ -642,6 +671,27 @@ function hasMeaningfulToolPayload(value: string): boolean {
   return normalized !== '' && normalized !== '{}' && normalized !== 'null' && normalized !== 'undefined';
 }
 
+function AcpToolMetadata({ toolCall }: { toolCall: AgentMsgToolCall }) {
+  const [mcpServer, mcpTool] = toolCall.name.includes('/') ? toolCall.name.split('/', 2) : [null, toolCall.name];
+  return (
+    <div style={{ color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff)', fontSize: 11.5, lineHeight: 1.45 }}>
+      {mcpServer ? (
+        <div>
+          MCP <b style={{ color: 'var(--lk-fg-2)' }}>{mcpServer}</b> · ferramenta <b style={{ color: 'var(--lk-fg-2)' }}>{mcpTool}</b>
+        </div>
+      ) : (
+        <div>
+          Ferramenta <b style={{ color: 'var(--lk-fg-2)' }}>{toolCall.name}</b>
+        </div>
+      )}
+      {toolCall.acpKind ? <div style={{ marginTop: 4 }}>Tipo ACP: {toolCall.acpKind}</div> : null}
+      <div style={{ marginTop: 6 }}>
+        O provedor ACP não enviou os argumentos desta chamada. Quando a Lilka executa a ferramenta localmente (arquivos, terminal ou MCP observado), os args aparecem aqui.
+      </div>
+    </div>
+  );
+}
+
 function formatToolPayload(value: string): string {
   const normalized = value.trim();
   if (!normalized) return '';
@@ -714,6 +764,7 @@ function groupPartsByAgent(parts: AgentMsgPart[]): Array<{ name: string; parts: 
 
 function getPartAgentName(part: AgentMsgPart): string | null | undefined {
   if (part.type === 'tool-call') return part.agentName ?? part.toolCall.agentName;
+  if (part.type === 'acp-user-prompt') return undefined;
   return part.agentName;
 }
 

@@ -7,6 +7,8 @@ import type { TaskLike } from '@/client/lilka/features/console/views/AgenciesVie
 import type { StepExecutionCardData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
 import { TaskLaunchFlyAnimation } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
 import { AgencyTaskCreateForm } from '@/client/lilka/features/task-workflow/components/AgencyTaskCreateForm';
+import { resolveWorkSurfaceFromFocus } from '@/client/lilka/features/projects/hooks/useWorkCtrlTShortcut';
+import { WORK_NEW_AGENCY_TASK_EVENT } from '@/client/lilka/lib/events';
 import { AgencyKanbanProvider } from '@/client/lilka/hooks/AgencyKanbanContext';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 
@@ -99,6 +101,15 @@ export function AgencyKanbanMonitorPane({
     return () => document.removeEventListener('keydown', closeOnEscape);
   }, [taskFormOpen]);
 
+  useEffect(() => {
+    const onNewTask = () => {
+      if (resolveWorkSurfaceFromFocus() !== 'agency') return;
+      if (!archived && showTaskForm) setTaskFormOpen(true);
+    };
+    window.addEventListener(WORK_NEW_AGENCY_TASK_EVENT, onNewTask);
+    return () => window.removeEventListener(WORK_NEW_AGENCY_TASK_EVENT, onNewTask);
+  }, [archived, showTaskForm]);
+
   const handleSelectTask = useCallback(
     (card: StepExecutionCardData) => {
       onSelectTask(card.taskId, card);
@@ -122,7 +133,7 @@ export function AgencyKanbanMonitorPane({
   }, []);
 
   return (
-    <section ref={graphTargetRef} style={rootStyle} aria-live="polite" aria-label={`Fluxo operacional da agência ${agencyName || 'Agência'}`}>
+    <section ref={graphTargetRef} data-work-surface="agency" style={rootStyle} aria-live="polite" aria-label={`Fluxo operacional da agência ${agencyName || 'Agência'}`}>
       <BackgroundCanvas />
       <div style={graphStyle}>
         {isLoading && steps.length === 0 && <div style={{ margin: 'auto', color: 'var(--lk-fg-3)', fontSize: 12.5 }}>Carregando…</div>}

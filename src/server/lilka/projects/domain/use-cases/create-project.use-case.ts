@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { assertUniqueProjectName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import type { Result } from '@/server/shared/types/result-helper.type';
 
@@ -34,11 +35,11 @@ export class CreateProjectUseCase {
       if (data.description && data.description.length > 500) {
         throw new BadRequestException('Project description must be at most 500 characters');
       }
-      // The optional fallback keeps direct legacy use-case construction working
-      // while Nest always injects and enforces the production policy.
+      const trimmedName = data.name.trim();
+      assertUniqueProjectName(trimmedName, await this.projectRepository.findAll());
       const localFolderPath = this.workspacePolicy ? await this.workspacePolicy.validateAndNormalize(data.localFolderPath) : (data.localFolderPath ?? null);
-      return this.projectRepository.create({
-        name: data.name,
+      return await this.projectRepository.create({
+        name: trimmedName,
         emoji: null,
         description: data.description ?? null,
         localFolderPath,

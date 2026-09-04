@@ -4,9 +4,12 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { GenerationInterruptionCode, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
+import { RuntimeLivenessService } from '@/server/lilka/runtime/runtime-liveness.service';
 import { ConversationGenerationRunRepository } from '../repositories/conversation-generation-run.repository';
 import { GenerateConversationStreamUseCase } from '../use-cases/generate-conversation-stream.use-case';
-import { isConversationGenerationActiveStatus } from './conversation-orphan.helper';
+import { CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE, isConversationGenerationActiveStatus } from './conversation-orphan.helper';
+import type { ConversationGenerationRunEntity } from '../entities/conversation-generation-run.entity';
+import { AcpUserPromptCoordinator } from './acp-user-prompt-coordinator.service';
 import { StreamIdleTimeoutError } from './stream-idle-timeout';
 
 export type StartConversationGenerationInput = Parameters<GenerateConversationStreamUseCase['execute']>[0];
@@ -34,6 +37,8 @@ type ConversationGenerationRun = Omit<ConversationGenerationRunSnapshot, 'conver
   completedAt?: string;
   error?: string;
   conversationId?: UUID;
+  settlement: Promise<void>;
+  resolveSettlement: () => void;
   waiters: Array<{
     resolve: (conversationId: UUID) => void;
     reject: (error: Error) => void;
@@ -62,6 +67,8 @@ export class ConversationGenerationRunService {
   constructor(
     private readonly generateConversationStreamUseCase: GenerateConversationStreamUseCase,
     private readonly runRepo: ConversationGenerationRunRepository,
+    private readonly runtimeLiveness: RuntimeLivenessService,
+    private readonly acpUserPromptCoordinator: AcpUserPromptCoordinator,
     @InjectPinoLogger(ConversationGenerationRunService.name)
     private readonly logger: PinoLogger,
   ) {
@@ -115,6 +122,10 @@ export class ConversationGenerationRunService {
 
     const runId = randomUUID() as UUID;
     const startedAt = new Date().toISOString();
+    let resolveSettlement!: () => void;
+    const settlement = new Promise<void>((resolve) => {
+      resolveSettlement = resolve;
+    });
     const run: ConversationGenerationRun = {
       runId,
       ...(input.conversationId ? { conversationId: input.conversationId } : {}),
@@ -123,6 +134,8 @@ export class ConversationGenerationRunService {
       startedAt,
       controller: new AbortController(),
       events: [],
+      settlement,
+      resolveSettlement: () => resolveSettlement(),
       waiters: [],
     };
     this.runs.set(runId, run);
@@ -142,25 +155,35 @@ export class ConversationGenerationRunService {
     return this.toResponse({ ...run, conversationId });
   }
 
-  cancel(runId: UUID): ConversationGenerationRunSnapshot {
-    this.logger.debug(`input=runId="${runId}"`);
-    const run = this.requireRun(runId);
-    if (this.isActive(run)) {
-      run.status = 'cancelled';
-      run.completedAt = new Date().toISOString();
-      // Bun's fetch/stream bridge can crash in native allocator code when a
-      // custom Error object is used as the abort reason. The standard
-      // AbortError still cancels provider I/O and is handled as user intent.
-      run.controller.abort();
-      this.deactivate(run);
-      this.publishDone(run.runId);
-      void this.persistRunState(run);
+  async cancel(input: { runId: UUID; conversationId?: UUID }): Promise<ConversationGenerationRunSnapshot> {
+    this.logger.debug(`input=runId="${input.runId}", conversationId="${input.conversationId ?? ''}"`);
+    const liveRun = this.resolveLiveRun(input);
+    if (liveRun) {
+      const snapshot = await this.cancelLiveRun(liveRun);
+      this.logger.debug(`completed runId="${liveRun.runId}", status="${snapshot.status}"`);
+      return snapshot;
     }
-    this.logger.debug(`completed runId="${runId}", status="${run.status}"`);
-    return this.toResponse(run);
+
+    const persisted =
+      (await this.runRepo.findById(input.runId)) ??
+      (input.conversationId ? await this.runRepo.findActiveByConversationId(input.conversationId) : null);
+    if (persisted?.conversationId) {
+      const snapshot = await this.cancelPersistedRun(persisted);
+      this.logger.debug(`completed runId="${snapshot.runId}", status="${snapshot.status}" (persisted)`);
+      return snapshot;
+    }
+
+    this.logger.info(`completed runId="${input.runId}" not found — treating cancel as idempotent`);
+    if (input.conversationId) {
+      const latest = await this.runRepo.findLatestByConversationId(input.conversationId);
+      if (latest?.conversationId) {
+        return this.persistedToSnapshot(latest);
+      }
+    }
+    throw new NotFoundException(`Conversation generation run not found: ${input.runId}`);
   }
 
-  queryActiveByConversationId(conversationId: UUID): ConversationGenerationRunSnapshot | null {
+  async queryActiveByConversationId(conversationId: UUID): Promise<ConversationGenerationRunSnapshot | null> {
     this.logger.debug(`input=conversationId="${conversationId}"`);
     const runId = this.activeByConversationId.get(conversationId);
     if (runId) {
@@ -170,6 +193,11 @@ export class ConversationGenerationRunService {
         return this.toResponse(run);
       }
       this.activeByConversationId.delete(conversationId);
+    }
+
+    const persisted = await this.runRepo.findActiveByConversationId(conversationId);
+    if (persisted) {
+      await this.reconcilePersistedOrphanRun(persisted);
     }
 
     this.logger.info('completed active=false');
@@ -206,7 +234,7 @@ export class ConversationGenerationRunService {
   }
 
   async queryLatestByConversationId(conversationId: UUID): Promise<ConversationGenerationRunSnapshot | null> {
-    const active = this.queryActiveByConversationId(conversationId);
+    const active = await this.queryActiveByConversationId(conversationId);
     if (active) return active;
     const persisted = await this.runRepo.findLatestByConversationId(conversationId);
     if (!persisted?.conversationId) return null;
@@ -222,6 +250,27 @@ export class ConversationGenerationRunService {
       canResend: persisted.canResend,
       interruptedBackend: persisted.interruptedBackend ?? undefined,
     };
+  }
+
+  respondAcpUserPrompt(input: {
+    runId: UUID;
+    requestId: string;
+    outcome: import('@/server/shared/types/acp-user-prompt.type').AcpUserPromptOutcome;
+    answers?: import('@/server/shared/types/acp-user-prompt.type').AcpUserPromptAnswer[];
+    reason?: string;
+  }): { ok: true } {
+    const run = this.requireRun(input.runId);
+    if (!this.isActive(run)) {
+      throw new BadRequestException('A geração não está mais ativa.');
+    }
+    const pending = this.acpUserPromptCoordinator.getPending(input.runId);
+    if (!pending || pending.requestId !== input.requestId) {
+      throw new NotFoundException('Não há pergunta ACP pendente para esta geração.');
+    }
+    const response = { outcome: input.outcome, answers: input.answers, reason: input.reason };
+    this.acpUserPromptCoordinator.assertValidResponse(pending, response);
+    this.acpUserPromptCoordinator.submitResponse(input.runId, input.requestId, response);
+    return { ok: true };
   }
 
   async queryRecentByAgentId(input: { agentId: UUID; projectId?: UUID; limit?: number }) {
@@ -276,6 +325,7 @@ export class ConversationGenerationRunService {
   private execute(run: ConversationGenerationRun, input: StartConversationGenerationInput): void {
     run.status = 'running';
     void this.runRepo.update(run.runId, { status: 'running' });
+    this.runtimeLiveness.acquireGeneration();
     void (async () => {
       try {
         for await (const chunk of this.generateConversationStreamUseCase.execute({
@@ -312,6 +362,8 @@ export class ConversationGenerationRunService {
         this.resolveConversationWaiters(run);
         this.deactivate(run);
         this.publishDone(run.runId);
+        this.runtimeLiveness.releaseGeneration();
+        run.resolveSettlement();
       }
     })();
   }
@@ -369,6 +421,68 @@ export class ConversationGenerationRunService {
     if (run.conversationId && this.activeByConversationId.get(run.conversationId) === run.runId) {
       this.activeByConversationId.delete(run.conversationId);
     }
+  }
+
+  private resolveLiveRun(input: { runId: UUID; conversationId?: UUID }): ConversationGenerationRun | null {
+    const byRunId = this.runs.get(input.runId);
+    if (byRunId) return byRunId;
+
+    if (!input.conversationId) return null;
+    const mappedRunId = this.activeByConversationId.get(input.conversationId);
+    if (!mappedRunId) return null;
+    return this.runs.get(mappedRunId) ?? null;
+  }
+
+  private async cancelLiveRun(run: ConversationGenerationRun): Promise<ConversationGenerationRunSnapshot> {
+    if (this.isActive(run)) {
+      this.acpUserPromptCoordinator.cancelPending(run.runId);
+      run.status = 'cancelled';
+      run.completedAt = new Date().toISOString();
+      run.controller.abort();
+      await run.settlement;
+      this.deactivate(run);
+      await this.persistRunState(run);
+    }
+    return this.toResponse(run);
+  }
+
+  private async cancelPersistedRun(persisted: ConversationGenerationRunEntity): Promise<ConversationGenerationRunSnapshot> {
+    if (!persisted.conversationId) throw new Error(`Conversation generation run ${persisted.id} has no conversationId`);
+    if (isConversationGenerationActiveStatus(persisted.status)) {
+      const completedAt = new Date().toISOString();
+      await this.runRepo.update(persisted.id, { status: 'cancelled', completedAt });
+      return this.persistedToSnapshot({ ...persisted, status: 'cancelled', completedAt });
+    }
+    return this.persistedToSnapshot(persisted);
+  }
+
+  private async reconcilePersistedOrphanRun(persisted: ConversationGenerationRunEntity): Promise<void> {
+    if (!isConversationGenerationActiveStatus(persisted.status)) return;
+    const completedAt = new Date().toISOString();
+    const error = persisted.error ?? CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE;
+    await this.runRepo.update(persisted.id, {
+      status: 'error',
+      error,
+      errorCode: 'runtime_restart',
+      canResend: true,
+      completedAt,
+    });
+  }
+
+  private persistedToSnapshot(persisted: ConversationGenerationRunEntity): ConversationGenerationRunSnapshot {
+    if (!persisted.conversationId) throw new Error(`Conversation generation run ${persisted.id} has no conversationId`);
+    return {
+      runId: persisted.id,
+      conversationId: persisted.conversationId,
+      agentId: persisted.agentId,
+      status: persisted.status,
+      startedAt: persisted.startedAt,
+      completedAt: persisted.completedAt ?? undefined,
+      error: persisted.error ?? undefined,
+      errorCode: persisted.errorCode as GenerationInterruptionCode | undefined,
+      canResend: persisted.canResend,
+      interruptedBackend: persisted.interruptedBackend ?? undefined,
+    };
   }
 
   private requireRun(runId: UUID): ConversationGenerationRun {

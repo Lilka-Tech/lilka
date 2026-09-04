@@ -16,6 +16,7 @@ import { ConversationKind } from '@/server/shared/enums/conversations/conversati
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import type { ConversationContextCheckpoint } from '@/server/shared/types/message-generation.type';
 import type { AgentMsgPart, AgentMsgProps, AgentMsgToolCall } from '../components/molecules/AgentMsg/AgentMsg';
+import type { AcpUserPromptAnswer, AcpUserPromptOutcome, AcpUserPromptState } from '../features/chat/components/AcpUserPromptCard';
 
 export type ConversationMessage = ConversationMessageInput;
 
@@ -38,6 +39,7 @@ export interface ConversationStreamingState {
   /** Provider fallback events that occurred during generation. */
   fallbackEvents: ProviderFallbackEvent[];
   contextCheckpoints: ConversationContextCheckpoint[];
+  acpUserPrompt?: AcpUserPromptState | null;
   /** Final usage metrics. */
   usage?: AgentMsgProps['usage'];
 }
@@ -56,6 +58,26 @@ export interface QueuedConversationMessage {
   id: string;
   userPrompt: string;
   attachments?: ConversationStreamAttachmentInput[];
+}
+
+export function resolveConversationGenerationCancelTarget(input: {
+  subscriptionRunId?: string;
+  activeRun?: { runId: string; status: string } | null;
+  /** When true, do not chase a local subscription id after the server reports no active run. */
+  trustServerActiveState?: boolean;
+}): { runId: string } | null {
+  const active = input.activeRun;
+  if (active && (active.status === 'pending' || active.status === 'running')) {
+    return { runId: active.runId };
+  }
+  if (input.trustServerActiveState && input.activeRun === null) return null;
+  if (input.subscriptionRunId) return { runId: input.subscriptionRunId };
+  return null;
+}
+
+export function isStaleConversationGenerationRunError(message: string): boolean {
+  const normalized = message.toLowerCase();
+  return normalized.includes('conversation generation run not found') || normalized.includes('geração não está mais ativa');
 }
 
 export function updateQueuedConversationMessage(messages: QueuedConversationMessage[], id: string, userPrompt: string): QueuedConversationMessage[] {
@@ -85,6 +107,8 @@ export interface UseConversationStreamOptions {
   taskId?: string;
   /** Workspace context sent to the model and used as default cwd for workspace tools. */
   context?: WorkspaceContextInput;
+  /** When false, the hook keeps server-side generation state but pauses live UI attachment. */
+  surfaceActive?: boolean;
 }
 
 export interface UseConversationStreamReturn {
@@ -92,6 +116,8 @@ export interface UseConversationStreamReturn {
   messages: ConversationMessage[];
   /** In-flight assistant response. `null` when no stream is active. */
   streaming: ConversationStreamingState | null;
+  /** True while a local subscription or server-side generation is still active. */
+  isGenerating: boolean;
   /** Latest stream error (if any). Cleared on the next `send()`. */
   error: Error | null;
   /** Replays the last explicitly sent prompt after a recoverable interruption. */
@@ -107,6 +133,7 @@ export interface UseConversationStreamReturn {
   removeQueuedMessage: (queuedMessageId: string) => void;
   queuedCount: number;
   availableAcpCommands: Array<{ name: string; description: string; inputHint?: string | null }>;
+  respondToAcpUserPrompt: (input: { outcome: AcpUserPromptOutcome; answers?: AcpUserPromptAnswer[] }) => Promise<void>;
   /** Cancel the in-flight stream (no-op if nothing is streaming). */
   cancel: () => Promise<boolean>;
 }
@@ -124,7 +151,13 @@ export interface UseConversationStreamReturn {
  * Tool-call events are displayed in-flight and persisted by the backend on the
  * final assistant message.
  */
-export function useConversationStream({ conversationId, agentId, warmSessionId, context }: UseConversationStreamOptions): UseConversationStreamReturn {
+export function useConversationStream({
+  conversationId,
+  agentId,
+  warmSessionId,
+  context,
+  surfaceActive = true,
+}: UseConversationStreamOptions): UseConversationStreamReturn {
   const utils = trpc.useUtils();
   const conversation = trpc.conversationRouter.queryConversationById.useQuery({
     id: conversationId,
@@ -141,6 +174,9 @@ export function useConversationStream({ conversationId, agentId, warmSessionId, 
   const [queuedCount, setQueuedCount] = useState(0);
   const [queuedMessages, setQueuedMessages] = useState<QueuedConversationMessage[]>([]);
   const [availableAcpCommands, setAvailableAcpCommands] = useState<Array<{ name: string; description: string; inputHint?: string | null }>>([]);
+  const [hasActiveSubscription, setHasActiveSubscription] = useState(false);
+  const [hasServerActiveRun, setHasServerActiveRun] = useState(false);
+  const acpUserPromptRef = useRef<AcpUserPromptState | null>(null);
   const queuedMessagesRef = useRef<QueuedConversationMessage[]>([]);
   const replaceQueuedMessages = useCallback((messages: QueuedConversationMessage[]) => {
     queuedMessagesRef.current = messages;
@@ -174,6 +210,20 @@ export function useConversationStream({ conversationId, agentId, warmSessionId, 
   const throttledSetStreaming = useCallback((state: ConversationStreamingState | null) => {
     streamingSchedulerRef.current?.schedule(state);
   }, []);
+  const replaceAcpUserPrompt = useCallback((prompt: AcpUserPromptState | null) => {
+    acpUserPromptRef.current = prompt;
+    setStreaming((current) => ({ ...createEmptyStreamingState(current), acpUserPrompt: prompt }));
+  }, []);
+  const markSubscriptionActive = useCallback((active: boolean) => {
+    setHasActiveSubscription(active);
+  }, []);
+  const refreshServerActiveRun = useCallback(async () => {
+    const active = await trpcClient.messageRouter.queryActiveConversationGeneration.query({ conversationId }).catch(() => null);
+    const isActive = active?.status === 'pending' || active?.status === 'running';
+    setHasServerActiveRun(isActive);
+    return active;
+  }, [conversationId]);
+  const isGenerating = streaming !== null || hasActiveSubscription || hasServerActiveRun;
   // Clears streaming state immediately and in sync with the throttled ref/rAF above,
   // so a pending animation frame can't resurrect a stale (e.g. errored-out) tool-call
   // display after settle()/reset already cleared it.
@@ -181,6 +231,11 @@ export function useConversationStream({ conversationId, agentId, warmSessionId, 
     streamingSchedulerRef.current?.cancel();
     setStreaming(null);
   }, []);
+  const attachActiveRunRef = useRef<(() => Promise<void>) | null>(null);
+  const surfaceActiveRef = useRef(surfaceActive);
+  useEffect(() => {
+    surfaceActiveRef.current = surfaceActive;
+  }, [surfaceActive]);
   const conversationAgentId =
     conversation.data?.kind === ConversationKind.AGENT && typeof conversation.data.targetId === 'string' ? conversation.data.targetId : undefined;
   const resolvedAgentId = agentId ?? conversationAgentId;
@@ -205,7 +260,29 @@ export function useConversationStream({ conversationId, agentId, warmSessionId, 
     setPendingUserMessage(null);
     setError(null);
     setAvailableAcpCommands([]);
+    acpUserPromptRef.current = null;
+    setHasActiveSubscription(false);
+    setHasServerActiveRun(false);
   }, [conversationId, resetStreaming]);
+
+  useEffect(() => {
+    let disposed = false;
+    const poll = async () => {
+      if (disposed) return;
+      await refreshServerActiveRun();
+    };
+    void poll();
+    const timer = window.setInterval(() => void poll(), isGenerating ? 1_000 : 2_500);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+    };
+  }, [conversationId, isGenerating, refreshServerActiveRun]);
+
+  useEffect(() => {
+    if (!surfaceActive || !hasServerActiveRun || subscriptionRef.current) return;
+    void attachActiveRunRef.current?.();
+  }, [surfaceActive, hasServerActiveRun, conversationId]);
 
   useEffect(() => {
     // React Activity suspends effects while another persistent project surface
@@ -216,7 +293,7 @@ export function useConversationStream({ conversationId, agentId, warmSessionId, 
     let disposed = false;
 
     const attachActiveRun = async () => {
-      if (subscriptionRef.current) return;
+      if (!surfaceActiveRef.current || subscriptionRef.current) return;
       // The conversation query may still contain the pre-navigation snapshot
       // (for example, the user message without the assistant reply). Refresh
       // it independently of active-run discovery so a run that completed
@@ -225,7 +302,13 @@ export function useConversationStream({ conversationId, agentId, warmSessionId, 
         id: conversationId,
       });
       const activeRun = await queryActiveConversationGenerationWithRetry(conversationId, () => {
-        return !disposed && mountedRef.current && visibleConversationIdRef.current === conversationId && !subscriptionRef.current;
+        return (
+          surfaceActiveRef.current &&
+          !disposed &&
+          mountedRef.current &&
+          visibleConversationIdRef.current === conversationId &&
+          !subscriptionRef.current
+        );
       });
       if (
         disposed ||
@@ -256,14 +339,7 @@ export function useConversationStream({ conversationId, agentId, warmSessionId, 
       setError(null);
       setCanResend(false);
       setPendingUserMessage(null);
-      setStreaming({
-        text: '',
-        toolCalls: [],
-        parts: [],
-        agencySteps: [],
-        fallbackEvents: [],
-        contextCheckpoints: [],
-      });
+      setStreaming(createEmptyStreamingState());
       void utils.conversationRouter.queryConversationById.invalidate({
         id: conversationId,
       });
@@ -275,9 +351,12 @@ export function useConversationStream({ conversationId, agentId, warmSessionId, 
         if (subscriptionRef.current?.conversationId === conversationId) {
           subscriptionRef.current = null;
         }
+        markSubscriptionActive(false);
+        void refreshServerActiveRun();
         if (!disposed && mountedRef.current && visibleConversationIdRef.current === conversationId) {
           resetStreaming();
         }
+        acpUserPromptRef.current = null;
         setTimeout(() => {
           void Promise.all([
             utils.conversationRouter.queryConversationById.invalidate({
@@ -313,6 +392,8 @@ export function useConversationStream({ conversationId, agentId, warmSessionId, 
           resolve: settle,
           eventIndexRef,
         };
+        markSubscriptionActive(true);
+        setHasServerActiveRun(true);
       };
       const sub = subscribeConversationGeneration({
         runId: activeRun.runId,
@@ -330,6 +411,8 @@ export function useConversationStream({ conversationId, agentId, warmSessionId, 
         setCanResend,
         setStreaming: throttledSetStreaming,
         setAvailableAcpCommands,
+        setAcpUserPrompt: replaceAcpUserPrompt,
+        getAcpUserPrompt: () => acpUserPromptRef.current,
         utils,
       });
       // Some transports (notably the in-memory E2E transport) can settle
@@ -342,12 +425,13 @@ export function useConversationStream({ conversationId, agentId, warmSessionId, 
       }
     };
 
+    attachActiveRunRef.current = attachActiveRun;
     void attachActiveRun();
 
     return () => {
       disposed = true;
     };
-  }, [conversationId, throttledSetStreaming, resetStreaming, utils]);
+  }, [conversationId, throttledSetStreaming, resetStreaming, utils, replaceAcpUserPrompt, markSubscriptionActive, refreshServerActiveRun, surfaceActive]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -356,22 +440,50 @@ export function useConversationStream({ conversationId, agentId, warmSessionId, 
       subscriptionRef.current?.unsubscribe();
       subscriptionRef.current?.resolve();
       subscriptionRef.current = null;
+      markSubscriptionActive(false);
       streamingSchedulerRef.current?.cancel();
     };
-  }, []);
+  }, [markSubscriptionActive]);
 
   const cancel = useCallback(async () => {
     const current = subscriptionRef.current;
     try {
-      const active = current ? { runId: current.runId } : await trpcClient.messageRouter.queryActiveConversationGeneration.query({ conversationId });
-      if (!active?.runId) {
+      const active = await trpcClient.messageRouter.queryActiveConversationGeneration.query({ conversationId }).catch(() => null);
+      const target = resolveConversationGenerationCancelTarget({
+        subscriptionRunId: current?.runId,
+        activeRun: active ?? null,
+        trustServerActiveState: true,
+      });
+      if (!target) {
+        current?.unsubscribe();
+        current?.resolve();
+        subscriptionRef.current = null;
         resetStreaming();
         setPendingUserMessage(null);
+        markSubscriptionActive(false);
+        setHasServerActiveRun(false);
+        acpUserPromptRef.current = null;
         return true;
       }
-      await trpcClient.messageRouter.cancelConversationGeneration.mutate({ runId: active.runId });
+      await trpcClient.messageRouter.cancelConversationGeneration.mutate({ runId: target.runId, conversationId });
+      await Promise.all([
+        utils.conversationRouter.queryConversationById.invalidate({ id: conversationId }),
+        utils.conversationRouter.queryConversations.invalidate(),
+      ]);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause);
+      if (isStaleConversationGenerationRunError(message)) {
+        current?.unsubscribe();
+        current?.resolve();
+        subscriptionRef.current = null;
+        resetStreaming();
+        setPendingUserMessage(null);
+        markSubscriptionActive(false);
+        setHasServerActiveRun(false);
+        acpUserPromptRef.current = null;
+        void refreshServerActiveRun();
+        return true;
+      }
       setError(new Error(`Não foi possível interromper a geração: ${message}`));
       return false;
     }
@@ -380,19 +492,29 @@ export function useConversationStream({ conversationId, agentId, warmSessionId, 
     subscriptionRef.current = null;
     resetStreaming();
     setPendingUserMessage(null);
+    markSubscriptionActive(false);
+    setHasServerActiveRun(false);
+    acpUserPromptRef.current = null;
+    void refreshServerActiveRun();
+    void drainQueueRef.current?.();
     return true;
-  }, [conversationId, resetStreaming]);
+  }, [conversationId, resetStreaming, markSubscriptionActive, refreshServerActiveRun, utils]);
 
   const send = useCallback(
-    (userPrompt: string, attachments?: ConversationStreamAttachmentInput[]) => {
+    async (userPrompt: string, attachments?: ConversationStreamAttachmentInput[]) => {
       const trimmed = userPrompt.trim();
       if (!trimmed && !attachments?.length) {
         setError(new Error('Prompt vazio: digite uma mensagem antes de enviar.'));
-        return Promise.resolve();
+        return;
       }
       if (subscriptionRef.current) {
-        setError(new Error('Aguarde a resposta em andamento terminar ou cancele antes de enviar outra mensagem.'));
-        return Promise.resolve();
+        await queueRef.current(trimmed, attachments);
+        return;
+      }
+      const active = await trpcClient.messageRouter.queryActiveConversationGeneration.query({ conversationId }).catch(() => null);
+      if (active?.status === 'pending' || active?.status === 'running') {
+        await queueRef.current(trimmed, attachments);
+        return;
       }
 
       setError(null);
@@ -403,14 +525,7 @@ export function useConversationStream({ conversationId, agentId, warmSessionId, 
       const agencySteps: ConversationAgencyStep[] = [];
       const fallbackEvents: ProviderFallbackEvent[] = [];
       const contextCheckpoints: ConversationContextCheckpoint[] = [];
-      setStreaming({
-        text: '',
-        toolCalls: [],
-        parts: [],
-        agencySteps: [],
-        fallbackEvents: [],
-        contextCheckpoints: [],
-      });
+      setStreaming(createEmptyStreamingState());
 
       return new Promise<void>((resolve) => {
         let settled = false;
@@ -421,6 +536,8 @@ export function useConversationStream({ conversationId, agentId, warmSessionId, 
           if (subscriptionRef.current?.conversationId === conversationId) {
             subscriptionRef.current = null;
           }
+          markSubscriptionActive(false);
+          void refreshServerActiveRun();
           if (isVisibleConversation) {
             setPendingUserMessage(null);
             resetStreaming();
@@ -477,6 +594,8 @@ export function useConversationStream({ conversationId, agentId, warmSessionId, 
                 resolve: settle,
                 eventIndexRef,
               };
+              markSubscriptionActive(true);
+              setHasServerActiveRun(true);
             };
             const sub = subscribeConversationGeneration({
               runId: run.runId,
@@ -494,6 +613,8 @@ export function useConversationStream({ conversationId, agentId, warmSessionId, 
               setCanResend,
               setStreaming: throttledSetStreaming,
               setAvailableAcpCommands,
+              setAcpUserPrompt: replaceAcpUserPrompt,
+              getAcpUserPrompt: () => acpUserPromptRef.current,
               utils,
             });
             // A synchronous terminal event can run `settle` before subscribe
@@ -513,9 +634,11 @@ export function useConversationStream({ conversationId, agentId, warmSessionId, 
           });
       });
     },
-    [context, conversationId, resolvedAgentId, utils, throttledSetStreaming, resetStreaming],
+    [context, conversationId, resolvedAgentId, utils, throttledSetStreaming, resetStreaming, markSubscriptionActive, refreshServerActiveRun],
   );
   sendRef.current = send;
+  const queueRef = useRef<(userPrompt: string, attachments?: ConversationStreamAttachmentInput[]) => Promise<void>>(async () => {});
+  const drainQueueRef = useRef<(() => Promise<void>) | null>(null);
   const resend = useCallback(async () => {
     const last = lastSentRef.current;
     if (!last) return;
@@ -528,7 +651,7 @@ export function useConversationStream({ conversationId, agentId, warmSessionId, 
     try {
       while (queuedMessagesRef.current.length > 0) {
         const active = await trpcClient.messageRouter.queryActiveConversationGeneration.query({ conversationId }).catch(() => null);
-        if (active?.status === 'pending' || active?.status === 'running') {
+        if (active?.status === 'pending' || active?.status === 'running' || acpUserPromptRef.current?.status === 'pending') {
           await new Promise((resolve) => setTimeout(resolve, 250));
           continue;
         }
@@ -550,9 +673,12 @@ export function useConversationStream({ conversationId, agentId, warmSessionId, 
     },
     [drainQueue, replaceQueuedMessages],
   );
+  queueRef.current = queue;
+  drainQueueRef.current = drainQueue;
 
   const steer = useCallback(
     async (queuedMessageId: string) => {
+      if (acpUserPromptRef.current?.status === 'pending') return;
       const selected = queuedMessagesRef.current.find((message) => message.id === queuedMessageId);
       if (!selected) return;
       if (!(await cancel())) return;
@@ -576,9 +702,33 @@ export function useConversationStream({ conversationId, agentId, warmSessionId, 
     [replaceQueuedMessages],
   );
 
+  const respondToAcpUserPrompt = useCallback(
+    async (input: { outcome: AcpUserPromptOutcome; answers?: AcpUserPromptAnswer[] }) => {
+      const prompt = acpUserPromptRef.current;
+      const runId =
+        subscriptionRef.current?.runId ??
+        (await trpcClient.messageRouter.queryActiveConversationGeneration.query({ conversationId }).catch(() => null))?.runId;
+      if (!prompt || !runId || prompt.status !== 'pending') return;
+      replaceAcpUserPrompt({ ...prompt, status: 'submitting' });
+      try {
+        await trpcClient.messageRouter.respondAcpUserPrompt.mutate({
+          runId,
+          requestId: prompt.requestId,
+          outcome: input.outcome,
+          answers: input.answers,
+        });
+      } catch (err) {
+        replaceAcpUserPrompt({ ...prompt, status: 'pending' });
+        setError(new Error(formatStreamRecoveryMessage(extractStreamErrorMessage(err))));
+      }
+    },
+    [conversationId, replaceAcpUserPrompt],
+  );
+
   return {
     messages: mergePendingUserMessage((conversation.data?.messages ?? []) as unknown as ConversationMessage[], pendingUserMessage),
     streaming,
+    isGenerating,
     error,
     resend: canResend && lastSentRef.current ? resend : null,
     isLoading: conversation.isLoading,
@@ -590,6 +740,7 @@ export function useConversationStream({ conversationId, agentId, warmSessionId, 
     removeQueuedMessage,
     queuedCount,
     availableAcpCommands,
+    respondToAcpUserPrompt,
     cancel,
   };
 }
@@ -610,6 +761,8 @@ function subscribeConversationGeneration(input: {
   setCanResend?: (canResend: boolean) => void;
   setStreaming: (state: ConversationStreamingState | null) => void;
   setAvailableAcpCommands: (commands: Array<{ name: string; description: string; inputHint?: string | null }>) => void;
+  setAcpUserPrompt: (prompt: AcpUserPromptState | null) => void;
+  getAcpUserPrompt: () => AcpUserPromptState | null;
   utils: ReturnType<typeof trpc.useUtils>;
   fromEventIndex?: number;
 }) {
@@ -636,6 +789,45 @@ function subscribeConversationGeneration(input: {
               )
             : [];
           input.setAvailableAcpCommands(commands);
+          return;
+        }
+        if (p.type === 'acp-user-prompt') {
+          const runId = input.runId;
+          if (!runId || typeof p.requestId !== 'string' || !Array.isArray(p.questions)) return;
+          const nextPrompt: AcpUserPromptState = {
+            requestId: p.requestId,
+            runId,
+            toolCallId: typeof p.toolCallId === 'string' ? p.toolCallId : undefined,
+            title: typeof p.title === 'string' ? p.title : undefined,
+            method: p.method === 'elicitation/create' ? 'elicitation/create' : 'cursor/ask_question',
+            questions: p.questions as AcpUserPromptState['questions'],
+            status: 'pending',
+          };
+          input.setAcpUserPrompt(nextPrompt);
+          input.setStreaming({
+            text: input.streamState.text,
+            toolCalls: input.streamState.toolCalls.map(toAgentToolCall),
+            parts: input.streamState.parts.map(toAgentPart),
+            agencySteps: [...input.agencySteps],
+            fallbackEvents: [...input.fallbackEvents],
+            contextCheckpoints: [...input.contextCheckpoints],
+            usage: input.streamState.usage,
+            acpUserPrompt: nextPrompt,
+          });
+          return;
+        }
+        if (p.type === 'acp-user-prompt-resolved') {
+          input.setAcpUserPrompt(null);
+          input.setStreaming({
+            text: input.streamState.text,
+            toolCalls: input.streamState.toolCalls.map(toAgentToolCall),
+            parts: input.streamState.parts.map(toAgentPart),
+            agencySteps: [...input.agencySteps],
+            fallbackEvents: [...input.fallbackEvents],
+            contextCheckpoints: [...input.contextCheckpoints],
+            usage: input.streamState.usage,
+            acpUserPrompt: null,
+          });
           return;
         }
         if (p.type === 'step-start') {
@@ -708,6 +900,7 @@ function subscribeConversationGeneration(input: {
           fallbackEvents: [...input.fallbackEvents],
           contextCheckpoints: [...input.contextCheckpoints],
           usage: input.streamState.usage,
+          acpUserPrompt: input.getAcpUserPrompt(),
         });
         // `finish` closes the provider protocol, but the server still needs to
         // persist the assistant message. Keep the live bubble visible until
@@ -765,6 +958,7 @@ async function settleAfterProviderFinish(input: Parameters<typeof subscribeConve
       input.settle();
       return;
     }
+    input.settle();
   } finally {
     input.terminalPollingRef.current = false;
   }
@@ -793,6 +987,19 @@ async function recoverSubscriptionOrSettle(input: Parameters<typeof subscribeCon
     input.setError(new Error(formatStreamRecoveryMessage(extractStreamErrorMessage(transportError))));
   }
   input.settle();
+}
+
+function createEmptyStreamingState(current?: ConversationStreamingState | null): ConversationStreamingState {
+  return {
+    text: current?.text ?? '',
+    toolCalls: current?.toolCalls ?? [],
+    parts: current?.parts ?? [],
+    agencySteps: current?.agencySteps ?? [],
+    fallbackEvents: current?.fallbackEvents ?? [],
+    contextCheckpoints: current?.contextCheckpoints ?? [],
+    usage: current?.usage,
+    acpUserPrompt: current?.acpUserPrompt ?? null,
+  };
 }
 
 function buildPendingUserMessage(userPrompt: string, attachments?: ConversationStreamAttachmentInput[]): ConversationMessage {
@@ -863,6 +1070,7 @@ function toAgentToolCall(toolCall: StreamUiToolCall): AgentMsgToolCall {
     name: toolCall.name,
     input: toolCall.input,
     out: toolCall.out,
+    acpKind: toolCall.acpKind,
     status: toolCall.out ? inferToolOutputStatus(toolCall.out) : 'running',
     errorMessage: extractStructuredToolErrorMessage(toolCall.out),
     agentName: toolCall.agentName,

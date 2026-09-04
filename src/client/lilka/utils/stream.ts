@@ -140,7 +140,11 @@ export function executeStream({ input, onChunk, onError, onSubagentEvent, onStre
     cancel: () => {
       if (!settled) {
         cancelRequested = true;
-        if (runId) void trpcClient.messageRouter.cancelConversationGeneration.mutate({ runId }).catch(() => {});
+        if (runId) {
+          void trpcClient.messageRouter.cancelConversationGeneration
+            .mutate({ runId, ...(conversationId ? { conversationId } : {}) })
+            .catch(() => {});
+        }
         fail(new Error('Cancelled by user'));
       }
     },
@@ -240,7 +244,11 @@ export function executeStream({ input, onChunk, onError, onSubagentEvent, onStre
       .mutate(input as ConversationStreamInput)
       .then((run) => {
         if (settled) {
-          if (cancelRequested) void trpcClient.messageRouter.cancelConversationGeneration.mutate({ runId: run.runId }).catch(() => {});
+          if (cancelRequested) {
+            void trpcClient.messageRouter.cancelConversationGeneration
+              .mutate({ runId: run.runId, ...(run.conversationId ? { conversationId: run.conversationId } : {}) })
+              .catch(() => {});
+          }
           return;
         }
         runId = run.runId;

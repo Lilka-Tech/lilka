@@ -73,14 +73,26 @@ export class NativePluginStorageService {
   }
 
   private async copyDirectory(source: string, destination: string): Promise<void> {
+    const sourceRoot = path.resolve(source);
     let count = 0;
     let total = 0;
     const walk = async (current: string, target: string) => {
       await fs.mkdir(target, { recursive: true });
       for (const entry of await fs.readdir(current, { withFileTypes: true })) {
-        if (entry.isSymbolicLink()) throw new Error(`Plugin symlinks are not allowed: ${entry.name}`);
         const from = path.join(current, entry.name);
         const to = path.join(target, entry.name);
+        if (entry.isSymbolicLink()) {
+          const resolved = await this.resolveContainedSymlink(sourceRoot, from);
+          const resolvedStat = await fs.stat(resolved);
+          if (resolvedStat.isDirectory()) await walk(resolved, to);
+          else if (resolvedStat.isFile()) {
+            count += 1;
+            total += resolvedStat.size;
+            this.assertLimits(count, resolvedStat.size, total);
+            await fs.copyFile(resolved, to);
+          }
+          continue;
+        }
         if (entry.isDirectory()) await walk(from, to);
         else if (entry.isFile()) {
           const stat = await fs.stat(from);
@@ -91,7 +103,16 @@ export class NativePluginStorageService {
         }
       }
     };
-    await walk(source, destination);
+    await walk(sourceRoot, destination);
+  }
+
+  private async resolveContainedSymlink(sourceRoot: string, linkPath: string): Promise<string> {
+    const resolved = path.resolve(path.dirname(linkPath), await fs.readlink(linkPath));
+    const canonicalRoot = path.resolve(sourceRoot);
+    if (resolved !== canonicalRoot && !resolved.startsWith(`${canonicalRoot}${path.sep}`)) {
+      throw new Error(`Plugin symlink escapes root: ${path.basename(linkPath)}`);
+    }
+    return resolved;
   }
 
   private async extractZip(source: string, destination: string): Promise<void> {

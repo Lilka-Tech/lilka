@@ -177,7 +177,7 @@ export type StoredStreamPart = {
 export type AssistantDomainStreamChunk =
   | { type: 'text-delta'; text: string }
   | { type: 'reasoning-delta'; text: string }
-  | { type: 'tool-call'; toolCallId?: string; toolName: string; input: unknown }
+  | { type: 'tool-call'; toolCallId?: string; toolName: string; input: unknown; acpKind?: string | null }
   | { type: 'tool-result'; toolCallId?: string; toolName?: string; output: unknown }
   | { type: 'tool-error'; toolCallId?: string; toolName?: string; error: unknown }
   | { type: 'finish'; finishReason?: string; totalUsage?: DomainLanguageModelUsage; providerMetadata?: DomainProviderMetadata }
@@ -186,6 +186,26 @@ export type AssistantDomainStreamChunk =
   | { type: 'stream-event'; eventType: string }
   | { type: 'context-usage'; usedTokens: number; contextWindow: number; effectiveContextWindow?: number; source: 'acp' }
   | { type: 'acp-commands'; commands: Array<{ name: string; description: string; inputHint?: string | null }> }
+  | {
+      type: 'acp-user-prompt';
+      requestId: string;
+      toolCallId?: string;
+      title?: string;
+      method: 'cursor/ask_question' | 'elicitation/create';
+      questions: Array<{
+        id: string;
+        prompt: string;
+        allowMultiple: boolean;
+        options: Array<{ id: string; label: string }>;
+      }>;
+      status: 'pending';
+    }
+  | {
+      type: 'acp-user-prompt-resolved';
+      requestId: string;
+      outcome: 'answered' | 'skipped' | 'cancelled' | 'declined';
+      answers?: Array<{ questionId: string; selectedOptionIds: string[] }>;
+    }
   | { type: 'provider-fallback'; from: string; to: string; providerType: 'model' | 'acp'; reason?: string };
 
 export type GenerationInterruptionCode =

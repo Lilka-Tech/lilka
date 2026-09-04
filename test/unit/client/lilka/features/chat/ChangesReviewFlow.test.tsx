@@ -51,7 +51,7 @@ describe('Changes review flow', () => {
     container.remove();
   });
 
-  it('shows adjustable selection sticks and opens the comment editor from the plus button', async () => {
+  it('opens the floating comment editor when the user starts typing on a selection', async () => {
     const onSendLineComment = mock(() => undefined);
     await act(async () =>
       root.render(
@@ -78,7 +78,7 @@ describe('Changes review flow', () => {
       ),
     );
 
-    expect(container.querySelector('textarea')).toBeNull();
+    expect(document.querySelector('textarea')).toBeNull();
     await act(async () => container.querySelector<HTMLButtonElement>('[data-change-path="src/example.ts"] [aria-expanded]')?.click());
 
     const row = container.querySelector<HTMLElement>('.lk-diff-line-row');
@@ -91,29 +91,35 @@ describe('Changes review flow', () => {
     window.getSelection()?.addRange(range);
     await act(async () => row?.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
 
-    expect(container.querySelector('textarea')).toBeNull();
-    const selectionButton = container.querySelector<HTMLButtonElement>('[aria-label="Adicionar comentário à seleção"]');
-    expect(selectionButton).not.toBeNull();
-    await act(async () => selectionButton?.click());
+    expect(document.querySelector('textarea')).toBeNull();
+    await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'U', bubbles: true })));
 
-    const textarea = container.querySelector<HTMLTextAreaElement>('textarea');
+    const textarea = document.querySelector<HTMLTextAreaElement>('textarea');
     expect(textarea).not.toBeNull();
+    expect(textarea?.value).toBe('U');
     expect(container.textContent).toContain('answer');
+    const popover = document.querySelector<HTMLElement>('[data-diff-selection-ui="comment"]');
+    expect(popover?.style.position).toBe('fixed');
     await act(async () => {
       if (!textarea) return;
       const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
       setValue?.call(textarea, 'Use um nome mais descritivo.');
       textarea.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    const addButton = [...container.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Adicionar ao chat'));
+    const addButton = [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Adicionar ao chat'));
     await act(async () => addButton?.click());
 
-    expect(onSendLineComment).toHaveBeenCalledWith({
-      filePath: 'src/example.ts',
-      line: 12,
-      content: 'answer',
-      comment: 'Use um nome mais descritivo.',
-    });
+    expect(onSendLineComment).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filePath: 'src/example.ts',
+        line: 12,
+        content: 'answer',
+        comment: 'Use um nome mais descritivo.',
+        id: expect.any(String),
+      }),
+    );
+    expect(container.querySelector('[data-diff-selection-ui="marker"]')).not.toBeNull();
+    expect(container.querySelector('[data-diff-selection-ui="stick"]')).toBeNull();
   });
 
   it('renders review context as an app attachment card', async () => {
@@ -149,11 +155,11 @@ describe('Changes review flow', () => {
     range.setEnd(contentNode!, 8);
     window.getSelection()?.addRange(range);
     await act(async () => row?.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
-    expect(container.querySelector('[aria-label="Adicionar comentário à seleção"]')).not.toBeNull();
+    expect(container.querySelector('[data-diff-selection-ui="stick"]')).not.toBeNull();
 
     await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
-    expect(container.querySelector('[aria-label="Adicionar comentário à seleção"]')).toBeNull();
-    expect(container.querySelector('textarea')).toBeNull();
+    expect(container.querySelector('[data-diff-selection-ui="stick"]')).toBeNull();
+    expect(document.querySelector('textarea')).toBeNull();
   });
 
   it('clears the active selection sticks when clicking outside them', async () => {
@@ -181,10 +187,80 @@ describe('Changes review flow', () => {
     range.setEnd(contentNode!, 8);
     window.getSelection()?.addRange(range);
     await act(async () => row?.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
-    expect(container.querySelector('[aria-label="Adicionar comentário à seleção"]')).not.toBeNull();
+    expect(container.querySelector('[data-diff-selection-ui="stick"]')).not.toBeNull();
 
     await act(async () => document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })));
-    expect(container.querySelector('[aria-label="Adicionar comentário à seleção"]')).toBeNull();
+    expect(container.querySelector('[data-diff-selection-ui="stick"]')).toBeNull();
+  });
+
+  it('lets the user edit and delete a pinned diff comment marker', async () => {
+    const onSendLineComment = mock(() => undefined);
+    const removeEvents: Array<{ id: string }> = [];
+    const updateEvents: Array<{ id: string; comment: string }> = [];
+    window.addEventListener('lilka:work:remove-review-from-chat', (event) => {
+      removeEvents.push((event as CustomEvent<{ id: string }>).detail);
+    });
+    window.addEventListener('lilka:work:update-review-to-chat', (event) => {
+      const detail = (event as CustomEvent<{ id: string; comment: string }>).detail;
+      updateEvents.push({ id: detail.id, comment: detail.comment });
+    });
+    await act(async () =>
+      root.render(
+        <ChangesPanel
+          changes={[
+            {
+              path: 'src/example.ts',
+              status: 'modified',
+              hunks: [{ oldStart: 1, oldCount: 1, newStart: 1, newCount: 1, lines: [{ type: '+', content: 'selected text', newLineNumber: 1 }] }],
+            },
+          ]}
+          isLoading={false}
+          error={null}
+          onSendLineComment={onSendLineComment}
+        />,
+      ),
+    );
+    await act(async () => container.querySelector<HTMLButtonElement>('[data-change-path="src/example.ts"] [aria-expanded]')?.click());
+    const row = container.querySelector<HTMLElement>('.lk-diff-line-row');
+    const contentNode = row?.querySelectorAll('span')[2]?.firstChild;
+    const range = document.createRange();
+    range.setStart(contentNode!, 0);
+    range.setEnd(contentNode!, 8);
+    window.getSelection()?.addRange(range);
+    await act(async () => row?.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
+    await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'A', bubbles: true })));
+    const textarea = document.querySelector<HTMLTextAreaElement>('textarea');
+    await act(async () => {
+      if (!textarea) return;
+      const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+      setValue?.call(textarea, 'Primeiro comentário');
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Adicionar ao chat'))?.click());
+
+    const marker = container.querySelector<HTMLButtonElement>('[aria-label="Abrir comentário"]');
+    expect(marker).not.toBeNull();
+    await act(async () => marker?.click());
+    const editArea = document.querySelector<HTMLTextAreaElement>('textarea');
+    expect(editArea?.value).toBe('Primeiro comentário');
+    await act(async () => {
+      if (!editArea) return;
+      const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+      setValue?.call(editArea, 'Comentário atualizado');
+      editArea.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Salvar'))?.click());
+    expect(container.querySelector<HTMLButtonElement>('[aria-label="Abrir comentário"]')?.title).toBe('Comentário atualizado');
+    expect(updateEvents).toHaveLength(1);
+    expect(updateEvents[0]?.comment).toBe('Comentário atualizado');
+
+    const submittedId = onSendLineComment.mock.calls[0]?.[0]?.id;
+    expect(submittedId).toBeTruthy();
+
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Abrir comentário"]')?.click());
+    await act(async () => [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Excluir'))?.click());
+    expect(container.querySelector('[data-diff-selection-ui="marker"]')).toBeNull();
+    expect(removeEvents).toEqual([{ id: submittedId }]);
   });
 
   it('keeps diff expansion separate from the explicit open-file action', async () => {

@@ -1,16 +1,12 @@
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
-import { ActionMenu } from '@/client/lilka/features/chat/components/ActionMenu';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
-import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import { harnessEntityGridStyle, harnessLinkedEntityActionsStyle, harnessLinkedEntityHeaderStyle, harnessLinkedEntityStyle } from '../../harnessUiShared';
 import { projectAgenciesPath, projectHarnessWorkshopPath } from '../../projectWorkspaceStorage';
-
-type AgencyItem = { id: string; name: string; description?: string | null; projectId?: string | null };
 
 interface HarnessAgenciesContentProps {
   toast: { showSuccess: (msg: string) => void; showInfo: (msg: string) => void; showError: (msg: string) => void };
@@ -19,35 +15,9 @@ interface HarnessAgenciesContentProps {
 export function HarnessAgenciesContent({ toast }: HarnessAgenciesContentProps) {
   const navigate = useNavigate();
   const { scope, refetch: refetchProject } = useActiveProject();
-  const { linkAgency, unlinkAgency } = useProjects();
-  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { staleTime: 30_000 });
-  const agencyTriggerRef = useRef<HTMLButtonElement>(null);
+  const { unlinkAgency } = useProjects();
   const projectId = scope?.projectId ?? '';
-  const project = scope?.project;
   const linkedAgencies = scope?.linkedAgencies ?? [];
-  const agencies = useMemo(() => (agenciesQuery.data ?? []) as AgencyItem[], [agenciesQuery.data]);
-
-  const availableAgencies = useMemo(() => {
-    const ids = new Set(project?.linkedAgencyIds ?? []);
-    // Project-owned intelligence is imported from Console. Harness only links global resources.
-    return agencies.filter((agency) => !ids.has(agency.id) && !agency.projectId);
-  }, [agencies, project?.linkedAgencyIds]);
-
-  const handleLinkOrCopyAgency = useCallback(
-    (agencyId: string) => {
-      const agency = agencies.find((a) => a.id === agencyId);
-      if (agency && !agency.projectId) {
-        linkAgency.mutate({ projectId, agencyId } as never, {
-          onSuccess: () => {
-            toast.showSuccess('Agência vinculada ao projeto');
-            refetchProject();
-          },
-          onError: (err) => toast.showError(err.message ?? 'Erro ao vincular agência'),
-        });
-      }
-    },
-    [agencies, projectId, linkAgency, refetchProject, toast],
-  );
 
   const mutateProjectRelation = useCallback(
     // biome-ignore lint/suspicious/noExplicitAny: dynamic mutation type
@@ -65,26 +35,13 @@ export function HarnessAgenciesContent({ toast }: HarnessAgenciesContentProps) {
 
   return (
     <>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginBottom: 4 }}>
-        {linkedAgencies.length > 0 && (
+      {linkedAgencies.length > 0 ? (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginBottom: 4 }}>
           <Button variant="default" size="sm" onClick={() => navigate(projectAgenciesPath(projectId))}>
             <Icon name="Grid" size="sm" /> Abrir no Broker
           </Button>
-        )}
-        <ActionMenu
-          ariaLabel="Agências disponíveis para vincular"
-          items={availableAgencies.map((agency) => ({
-            action: agency.id,
-            label: agency.name,
-          }))}
-          onAction={(agencyId) => handleLinkOrCopyAgency(agencyId)}
-          trigger={(open, toggle) => (
-            <Button ref={agencyTriggerRef} size="sm" onClick={toggle} disabled={availableAgencies.length === 0} aria-haspopup="menu" aria-expanded={open}>
-              <Icon name="Plus" size="sm" /> Vincular agência
-            </Button>
-          )}
-        />
-      </div>
+        </div>
+      ) : null}
 
       <div style={harnessEntityGridStyle}>
         {linkedAgencies.map((agency) => (
@@ -122,18 +79,10 @@ export function HarnessAgenciesContent({ toast }: HarnessAgenciesContentProps) {
         <EmptyState
           icon="Agency"
           title="Nenhuma agência vinculada"
-          description={
-            availableAgencies.length > 0
-              ? 'Vincule uma agência para executar e monitorar workflows no Broker.'
-              : 'Crie agências no Workshop antes de vinculá-las a este projeto.'
-          }
+          description="Crie ou importe agências no Workshop para executar e monitorar workflows no Broker."
           density="inline"
           role="note"
-          actions={
-            availableAgencies.length > 0
-              ? [{ label: 'Vincular agência', variant: 'primary', onClick: () => agencyTriggerRef.current?.click() }]
-              : [{ label: 'Ir para Workshop', variant: 'primary', onClick: () => navigate(projectHarnessWorkshopPath(projectId, 'agencies')) }]
-          }
+          actions={[{ label: 'Ir para Workshop', variant: 'primary', onClick: () => navigate(projectHarnessWorkshopPath(projectId, 'agencies')) }]}
         />
       )}
     </>
