@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'bun:test';
-import { buildAgencyFlowLayout } from '@/client/lilka/features/console/views/AgenciesView/DagView/AgencyDagView';
+import {
+  buildAgencyFlowEdgePath,
+  buildAgencyFlowLayout,
+  classifyAgencyFlowEdge,
+  parseAgencyFlowEdgePathEndpoints,
+} from '@/client/lilka/features/console/views/AgenciesView/DagView/AgencyDagView';
 import type { RunColumnData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 
@@ -9,6 +14,27 @@ function step(id: string, name: string, order: number, overrides: Partial<StepRe
 
 function nodeConnectorY(node: { y: number; height: number }): number {
   return node.y + node.height / 2;
+}
+
+function connectorX(node: { x: number; width: number }): number {
+  return node.x + node.width;
+}
+
+function lilkaVideoAgencySteps(overrides: { reviewNext?: string[] } = {}) {
+  return [
+    step('understand', 'Understand', 1, { allowedNextStepIds: ['editorial'] }),
+    step('editorial', 'Editorial Parallel', 2, { allowedNextStepIds: ['build'] }),
+    step('build', 'Build Video', 3, { allowedNextStepIds: ['review'] }),
+    step('review', 'Review', 4, {
+      allowedNextStepIds: overrides.reviewNext ?? ['final', 'fail'],
+    }),
+    step('final', 'Finalizado', 999_998, { stepKind: 'final' }),
+    step('fail', 'Falha', 999_999, { stepKind: 'fail' }),
+  ];
+}
+
+function layoutVideoAgency(overrides: { reviewNext?: string[] } = {}) {
+  return buildAgencyFlowLayout(lilkaVideoAgencySteps(overrides), null, 'monitor', [], 'understand');
 }
 
 describe('agency operational flow layout', () => {
@@ -151,5 +177,131 @@ describe('agency operational flow layout', () => {
       ['draft', 'review'],
       ['review', 'final'],
     ]);
+  });
+
+  it('routes skip-layer fan-in through a shared vertical trunk before the target', () => {
+    const branchSteps = [
+      step('understand', 'Understand', 1, { allowedNextStepIds: ['editorial', 'review'] }),
+      step('editorial', 'Editorial Parallel', 2, { allowedNextStepIds: ['build', 'review'] }),
+      step('build', 'Build Video', 3, { allowedNextStepIds: ['review'] }),
+      step('review', 'Review', 4, { allowedNextStepIds: ['final', 'fail'] }),
+      step('final', 'Finalizado', 999_998, { stepKind: 'final' }),
+      step('fail', 'Falha', 999_999, { stepKind: 'fail' }),
+    ];
+    const layout = buildAgencyFlowLayout(branchSteps, null, 'monitor', [], 'understand');
+    const review = layout.nodes.find((node) => node.step.id === 'review')!;
+    const skipEdges = layout.edges.filter((edge) => edge.target.step.id === 'review' && edge.source.layer < edge.target.layer - 1);
+    expect(skipEdges.length).toBeGreaterThanOrEqual(2);
+    const approachX = review.x - 28;
+    for (const edge of skipEdges) {
+      const path = buildAgencyFlowEdgePath(edge, layout.nodes);
+      expect(classifyAgencyFlowEdge(edge)).toBe('skip');
+      expect(path).toContain(`L ${approachX}`);
+    }
+  });
+
+  it('routes terminal fan-out through vertical trunks instead of diagonal beziers', () => {
+    const branchSteps = [
+      step('review', 'Review', 1, { allowedNextStepIds: ['final', 'fail'] }),
+      step('final', 'Finalizado', 999_998, { stepKind: 'final' }),
+      step('fail', 'Falha', 999_999, { stepKind: 'fail' }),
+    ];
+    const layout = buildAgencyFlowLayout(branchSteps, null, 'monitor');
+    const review = layout.nodes.find((node) => node.step.id === 'review')!;
+    const finalEdge = layout.edges.find((edge) => edge.target.step.id === 'final')!;
+    const failEdge = layout.edges.find((edge) => edge.target.step.id === 'fail')!;
+    const finalPath = buildAgencyFlowEdgePath(finalEdge!, layout.nodes);
+    const failPath = buildAgencyFlowEdgePath(failEdge!, layout.nodes);
+    expect(finalPath.startsWith(`M ${review.x + review.width} `)).toBe(true);
+    expect(failPath.startsWith(`M ${review.x + review.width} `)).toBe(true);
+    expect(classifyAgencyFlowEdge(finalEdge!)).toBe('branch');
+    expect(classifyAgencyFlowEdge(failEdge!)).toBe('branch');
+    expect(finalPath).not.toBe(failPath);
+  });
+
+  it('keeps the linear agency chain forward-only without phantom skip edges', () => {
+    const layout = layoutVideoAgency();
+    const forwardPairs = layout.edges.map((edge) => [edge.source.step.id, edge.target.step.id]);
+    expect(forwardPairs).toEqual([
+      ['understand', 'editorial'],
+      ['editorial', 'build'],
+      ['build', 'review'],
+      ['review', 'final'],
+      ['review', 'fail'],
+    ]);
+    for (const edge of layout.edges) {
+      expect(classifyAgencyFlowEdge(edge)).not.toBe('skip');
+      expect(classifyAgencyFlowEdge(edge)).not.toBe('back');
+      const endpoints = parseAgencyFlowEdgePathEndpoints(buildAgencyFlowEdgePath(edge, layout.nodes));
+      expect(endpoints.x1).toBe(connectorX(edge.source));
+      expect(endpoints.y1).toBeCloseTo(nodeConnectorY(edge.source), 0);
+      expect(endpoints.x2).toBe(edge.target.x);
+      expect(endpoints.y2).toBeCloseTo(nodeConnectorY(edge.target), 0);
+    }
+    const mainChain = ['understand', 'editorial', 'build', 'review'] as const;
+    const chainYs = mainChain.map((id) => nodeConnectorY(layout.nodes.find((node) => node.step.id === id)!));
+    expect(Math.max(...chainYs) - Math.min(...chainYs)).toBeLessThanOrEqual(1);
+  });
+
+  it('anchors the agency entry step as the leftmost executable card', () => {
+    const layout = layoutVideoAgency({
+      reviewNext: ['final', 'fail', 'understand', 'editorial', 'build'],
+    });
+    const understand = layout.nodes.find((node) => node.step.id === 'understand')!;
+    const editorial = layout.nodes.find((node) => node.step.id === 'editorial')!;
+    const build = layout.nodes.find((node) => node.step.id === 'build')!;
+    const review = layout.nodes.find((node) => node.step.id === 'review')!;
+    const executable = layout.nodes.filter((node) => node.step.stepKind !== 'final' && node.step.stepKind !== 'fail');
+    expect(understand.x).toBe(Math.min(...executable.map((node) => node.x)));
+    expect(understand.layer).toBe(0);
+    expect(editorial.layer).toBe(1);
+    expect(build.layer).toBe(2);
+    expect(review.layer).toBe(3);
+    expect(understand.x).toBeLessThan(editorial.x);
+    expect(editorial.x).toBeLessThan(build.x);
+    expect(build.x).toBeLessThan(review.x);
+  });
+
+  it('routes feedback edges underneath and preserves correct source-to-target direction', () => {
+    const layout = layoutVideoAgency({
+      reviewNext: ['final', 'fail', 'understand', 'editorial', 'build'],
+    });
+    const bottom = Math.max(...layout.nodes.map((node) => node.y + node.height));
+    const backEdges = layout.edges.filter((edge) => classifyAgencyFlowEdge(edge) === 'back');
+    expect(backEdges.map((edge) => [edge.source.step.id, edge.target.step.id]).sort()).toEqual(
+      [
+        ['review', 'build'],
+        ['review', 'editorial'],
+        ['review', 'understand'],
+      ].sort(),
+    );
+    for (const edge of backEdges) {
+      const path = buildAgencyFlowEdgePath(edge, layout.nodes);
+      const endpoints = parseAgencyFlowEdgePathEndpoints(path);
+      expect(endpoints.x1).toBe(connectorX(edge.source));
+      expect(endpoints.x2).toBe(edge.target.x);
+      expect(endpoints.y2).toBeCloseTo(nodeConnectorY(edge.target), 0);
+      const laneYs = [...path.matchAll(/L [\d.]+ ([\d.]+)/g)].map((match) => Number(match[1]));
+      expect(laneYs.some((laneY) => laneY > bottom)).toBe(true);
+    }
+    const understand = layout.nodes.find((node) => node.step.id === 'understand')!;
+    const editorial = layout.nodes.find((node) => node.step.id === 'editorial')!;
+    const build = layout.nodes.find((node) => node.step.id === 'build')!;
+    const review = layout.nodes.find((node) => node.step.id === 'review')!;
+    for (const node of [understand, editorial, build, review]) {
+      expect(nodeConnectorY(node)).toBeCloseTo(nodeConnectorY(review), 0);
+    }
+    expect(layout.height).toBeGreaterThan(bottom + 48);
+  });
+
+  it('does not let feedback edges pull earlier cards out of alignment', () => {
+    const withoutFeedback = layoutVideoAgency();
+    const withFeedback = layoutVideoAgency({ reviewNext: ['final', 'fail', 'understand'] });
+    for (const id of ['understand', 'editorial', 'build', 'review'] as const) {
+      const base = withoutFeedback.nodes.find((node) => node.step.id === id)!;
+      const cycled = withFeedback.nodes.find((node) => node.step.id === id)!;
+      expect(cycled.y).toBe(base.y);
+      expect(cycled.x).toBe(base.x);
+    }
   });
 });

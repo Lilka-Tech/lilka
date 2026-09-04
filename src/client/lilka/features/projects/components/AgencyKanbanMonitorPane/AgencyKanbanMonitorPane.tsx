@@ -85,7 +85,7 @@ export function AgencyKanbanMonitorPane({
   showTaskForm = true,
 }: AgencyKanbanMonitorPaneProps) {
   const kanban = useAgencyKanban(agencyId, { subscribeToVisibleTasks: !archived, archived, projectId });
-  const { columns, steps, isLoading, agencyName } = kanban;
+  const { columns, steps, isLoading, agencyName, entryStepId } = kanban;
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const graphTargetRef = useRef<HTMLElement>(null);
@@ -143,7 +143,15 @@ export function AgencyKanbanMonitorPane({
           </div>
         )}
         {steps.length > 0 ? (
-          <AgencyDagView mode="monitor" steps={steps} columns={columns} agents={[]} agencies={[]} onOpenExecution={handleSelectTask} />
+          <AgencyDagView
+            mode="monitor"
+            steps={steps}
+            columns={columns}
+            agents={[]}
+            agencies={[]}
+            entryStepId={entryStepId}
+            onOpenExecution={handleSelectTask}
+          />
         ) : null}
       </div>
 
