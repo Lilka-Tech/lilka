@@ -9,6 +9,7 @@ import { AcpUserPromptCard, type AcpUserPromptAnswer, type AcpUserPromptOutcome 
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import type { ConversationStreamingState } from '@/client/lilka/hooks/useConversationStream';
 import { extractStructuredToolErrorMessage, inferToolOutputStatus } from '@/client/lilka/utils/infer-tool-output-status';
+import { messageContentToText } from '@/client/lilka/components/molecules/MessageContent';
 import { mergeToolCallInput } from '@/client/lilka/utils/tool-payload';
 import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { ConversationContextCheckpoint } from '@/server/shared/types/message-generation.type';
@@ -153,9 +154,11 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
     conversation.messages.forEach((msg, i) => {
       if (msg.role !== 'assistant') return;
       const parts = resolveAgentMsgParts(msg);
+      const toolsFromParts = parts?.filter((p): p is AgentMsgPart & { type: 'tool-call' } => p.type === 'tool-call').map((p) => p.toolCall) ?? [];
       const tools: AgentMsgToolCall[] =
-        parts?.filter((p): p is AgentMsgPart & { type: 'tool-call' } => p.type === 'tool-call').map((p) => p.toolCall) ??
-        (msg.toolCalls ?? []).map((t) => ({ id: t.id, name: t.name, input: t.input, out: t.output }));
+        toolsFromParts.length > 0
+          ? toolsFromParts
+          : (msg.toolCalls ?? []).map((t) => ({ id: t.id, name: t.name, input: t.input, out: t.output }));
       cache.set(i, { parts, tools });
     });
     return cache;
@@ -248,7 +251,7 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
             // The persisted assistant row can arrive a render before the stream
             // settles. Avoid showing the completed response twice in that small
             // overlap, while keeping partial streaming and prior history visible.
-            const hideDuplicate = Boolean(streaming && i === lastAssistantIndex && msg.content === streaming.text);
+            const hideDuplicate = Boolean(streaming && i === lastAssistantIndex && shouldHideDuplicatePersistedAssistant(msg, streaming));
             if (!hideDuplicate) {
               const cached = resolvedPartsCache.get(i);
               const parts = cached?.parts;
@@ -399,17 +402,45 @@ const checkpointTextStyle: CSSProperties = {
 };
 const checkpointWarningStyle: CSSProperties = { margin: '8px 0 0', color: 'var(--lk-warning)', lineHeight: 1.4 };
 
-export function resolveAgentMsgParts(msg: ConversationResponse['messages'][number]): AgentMsgPart[] | undefined {
-  if (msg.parts?.length) return msg.parts.map(toAgentMsgPart);
-  if (!msg.streamParts?.length) return undefined;
+export function shouldHideDuplicatePersistedAssistant(
+  msg: ConversationResponse['messages'][number],
+  streaming: ConversationStreamingState,
+): boolean {
+  if (messageContentToText(msg.content) !== streaming.text) return false;
+  return streamingHasRenderableContent(streaming);
+}
 
+function streamingHasRenderableContent(streaming: ConversationStreamingState): boolean {
+  if (streaming.text.trim().length > 0) return true;
+  if (streaming.toolCalls.length > 0) return true;
+  return streaming.parts.some((part) => {
+    if (part.type === 'tool-call' || part.type === 'activity' || part.type === 'acp-user-prompt') return true;
+    return part.text.trim().length > 0;
+  });
+}
+
+export function resolveAgentMsgParts(msg: ConversationResponse['messages'][number]): AgentMsgPart[] | undefined {
+  const fromStreamParts = msg.streamParts?.length ? hydrateAgentMsgPartsFromStreamParts(msg.streamParts) : undefined;
+  if (fromStreamParts?.length) return fromStreamParts;
+
+  const legacyParts = msg.parts?.map(toAgentMsgPart).filter(isMeaningfulAgentMsgPart) ?? [];
+  return legacyParts.length > 0 ? legacyParts : undefined;
+}
+
+function isMeaningfulAgentMsgPart(part: AgentMsgPart): boolean {
+  if (part.type === 'tool-call' || part.type === 'activity' || part.type === 'acp-user-prompt') return true;
+  return part.text.trim().length > 0;
+}
+
+function hydrateAgentMsgPartsFromStreamParts(streamParts: NonNullable<ConversationResponse['messages'][number]['streamParts']>): AgentMsgPart[] | undefined {
   const parts: AgentMsgPart[] = [];
   const toolPartByKey = new Map<string, AgentMsgPart & { type: 'tool-call' }>();
+  const toolInputBuffer = new Map<string, string>();
   const activityPartById = new Map<string, AgentMsgPart & { type: 'activity' }>();
   let currentReasoning: (AgentMsgPart & { type: 'reasoning' }) | null = null;
   let currentText: (AgentMsgPart & { type: 'text' }) | null = null;
 
-  for (const raw of msg.streamParts) {
+  for (const raw of streamParts) {
     if (!raw || typeof raw !== 'object') continue;
     const part = raw as Record<string, unknown>;
     const type = typeof part.type === 'string' ? part.type : '';
@@ -486,6 +517,13 @@ export function resolveAgentMsgParts(msg: ConversationResponse['messages'][numbe
       continue;
     }
 
+    if (type === 'tool-input-delta') {
+      const id = textValue(part.toolCallId) ?? textValue(part.id);
+      const delta = typeof part.inputTextDelta === 'string' ? part.inputTextDelta : '';
+      if (id && delta) toolInputBuffer.set(id, `${toolInputBuffer.get(id) ?? ''}${delta}`);
+      continue;
+    }
+
     if (
       type === 'tool-call' ||
       type === 'tool-result' ||
@@ -498,14 +536,18 @@ export function resolveAgentMsgParts(msg: ConversationResponse['messages'][numbe
       const name = textValue(part.toolName) ?? textValue(part.name) ?? id ?? 'tool';
       const key = id ?? name;
       const existing = toolPartByKey.get(key);
+      const bufferedInput = id ? toolInputBuffer.get(id) : undefined;
       const toolCall: AgentMsgToolCall = existing?.toolCall ?? {
         id,
         name,
-        input: stringifyPayload(part.input ?? part.args ?? part.rawInput ?? ''),
+        input: stringifyPayload(part.input ?? part.args ?? part.rawInput ?? bufferedInput ?? ''),
         acpKind: typeof part.acpKind === 'string' ? part.acpKind : null,
       };
 
       toolCall.name = name;
+      if (bufferedInput) {
+        toolCall.input = mergeToolCallInput(toolCall.input, bufferedInput);
+      }
       if (part.input !== undefined || part.args !== undefined || part.rawInput !== undefined) {
         toolCall.input = mergeToolCallInput(toolCall.input, part.input ?? part.args ?? part.rawInput ?? '');
       }
@@ -534,10 +576,7 @@ export function resolveAgentMsgParts(msg: ConversationResponse['messages'][numbe
     }
   }
 
-  const meaningfulParts = parts.filter((part) => {
-    if (part.type === 'tool-call' || part.type === 'activity' || part.type === 'acp-user-prompt') return true;
-    return part.text.trim().length > 0;
-  });
+  const meaningfulParts = parts.filter(isMeaningfulAgentMsgPart);
   return meaningfulParts.length ? meaningfulParts : undefined;
 }
 

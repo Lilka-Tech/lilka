@@ -18,6 +18,15 @@ import { EnsureDefaultProjectUseCase } from '@/server/lilka/projects/domain/use-
 import { StepRepository } from '@/server/lilka/steps/domain/repositories/step.repository';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
 import type { UUID } from '@/server/shared/types/uuid';
+import {
+  buildDuplicateToCanonicalMap,
+  findChildStepByName,
+  findDuplicateStepIds,
+  findRootStepByName,
+  hasCoreVideoEditingSteps,
+  remapAllowedNextStepIds,
+  type StepLike,
+} from './video-editing-agency.seed.utils';
 
 export const AUTOMATED_VIDEO_EDITING_AGENCY_NAME = 'Automated Video Editing';
 export const AUTOMATED_VIDEO_EDITING_AGENCY_ID = '00000000-0000-4000-8000-000000000201';
@@ -112,15 +121,18 @@ export class VideoEditingAgencySeed implements OnApplicationBootstrap {
   }
 
   private async ensureAgencyStructure(agency: AgencyEntity, agentId: string): Promise<void> {
-    const steps = await this.stepRepository.findSequenceByAgency(agency.id);
-    const rootSteps = steps.filter((step) => !step.parentId && step.stepKind !== 'final' && step.stepKind !== 'fail');
+    await this.deduplicateSteps(agency.id);
 
-    if (rootSteps.length === 0) {
+    let steps = await this.stepRepository.findSequenceByAgency(agency.id);
+
+    if (!hasCoreVideoEditingSteps(steps)) {
       await this.createSteps(agency.id, agentId);
+      steps = await this.stepRepository.findSequenceByAgency(agency.id);
     } else {
       await this.reconcileSteps(agency.id, agentId, steps);
     }
 
+    await this.deduplicateSteps(agency.id);
     await this.wireRoutes(agency.id);
     await this.agencyFinalStepService.ensureTerminalSteps(agency.id as UUID);
 
@@ -158,8 +170,10 @@ export class VideoEditingAgencySeed implements OnApplicationBootstrap {
   }
 
   private async reconcileSteps(agencyId: string, agentId: string, steps: Awaited<ReturnType<StepRepository['findSequenceByAgency']>>): Promise<void> {
+    const workingSteps: StepLike[] = [...steps];
+
     for (const definition of VIDEO_EDITING_STEPS) {
-      let parent = steps.find((step) => !step.parentId && step.name === definition.name);
+      let parent = findRootStepByName(workingSteps, definition.name);
       if (!parent) {
         parent = await this.stepRepository.create({
           agencyId,
@@ -169,6 +183,7 @@ export class VideoEditingAgencySeed implements OnApplicationBootstrap {
           maxRetries: definition.maxRetries,
           stepKind: definition.stepKind,
         });
+        workingSteps.push(parent);
       } else {
         await this.stepRepository.update({
           id: parent.id,
@@ -180,9 +195,9 @@ export class VideoEditingAgencySeed implements OnApplicationBootstrap {
       }
 
       for (const childDef of definition.parallelChildren ?? []) {
-        const child = steps.find((step) => step.parentId === parent.id && step.name === childDef.name);
+        const child = findChildStepByName(workingSteps, parent.id, childDef.name);
         if (!child) {
-          await this.stepRepository.create({
+          const created = await this.stepRepository.create({
             agencyId,
             agentId,
             name: childDef.name,
@@ -190,6 +205,7 @@ export class VideoEditingAgencySeed implements OnApplicationBootstrap {
             parentId: parent.id,
             maxRetries: childDef.maxRetries,
           });
+          workingSteps.push(created);
         } else {
           await this.stepRepository.update({
             id: child.id,
@@ -202,15 +218,42 @@ export class VideoEditingAgencySeed implements OnApplicationBootstrap {
     }
   }
 
+  private async deduplicateSteps(agencyId: string): Promise<void> {
+    const steps = await this.stepRepository.findSequenceByAgency(agencyId);
+    const duplicateIds = findDuplicateStepIds(steps);
+    if (duplicateIds.length === 0) return;
+
+    const duplicateToCanonical = buildDuplicateToCanonicalMap(steps);
+
+    for (const step of steps) {
+      if (duplicateIds.includes(step.id)) continue;
+      const allowedNextStepIds = step.allowedNextStepIds ?? [];
+      const remapped = remapAllowedNextStepIds(allowedNextStepIds, duplicateToCanonical);
+      if (remapped.join(',') !== allowedNextStepIds.join(',')) {
+        await this.stepRepository.update({ id: step.id, allowedNextStepIds: remapped });
+      }
+    }
+
+    for (const duplicateId of duplicateIds) {
+      const remapped = await this.stepRepository.remapStepReferences([duplicateId], duplicateToCanonical.get(duplicateId)!);
+      if (!remapped) {
+        this.logger.warn(`Skipping duplicate step deletion ${duplicateId} — references could not be remapped`);
+        continue;
+      }
+      await this.stepRepository.delete(duplicateId);
+    }
+
+    this.logger.info(`Removed ${duplicateIds.length} duplicate steps from "${AUTOMATED_VIDEO_EDITING_AGENCY_NAME}"`);
+  }
+
   private async wireRoutes(agencyId: string): Promise<void> {
     const steps = await this.stepRepository.findSequenceByAgency(agencyId);
-    const byName = new Map(steps.map((step) => [step.name, step]));
     const finalStep = steps.find((step) => step.stepKind === 'final');
 
-    const understand = byName.get(STEP_UNDERSTAND);
-    const parallel = byName.get(STEP_EDITORIAL_PARALLEL);
-    const build = byName.get(STEP_BUILD_VIDEO);
-    const review = byName.get(STEP_REVIEW);
+    const understand = findRootStepByName(steps, STEP_UNDERSTAND);
+    const parallel = findRootStepByName(steps, STEP_EDITORIAL_PARALLEL);
+    const build = findRootStepByName(steps, STEP_BUILD_VIDEO);
+    const review = findRootStepByName(steps, STEP_REVIEW);
 
     if (understand && parallel) {
       await this.stepRepository.update({ id: understand.id, allowedNextStepIds: [parallel.id] });

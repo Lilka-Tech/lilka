@@ -78,7 +78,10 @@ export class CopyAgencyToProjectUseCase {
     const source = await this.agencyRepository.findById(agencyId);
 
     if (source.projectId === targetProjectId) {
-      throw new ConflictException(`Agency ${agencyId} already belongs to project ${targetProjectId}`);
+      if (this.projectAgencyLinkContract) {
+        await this.projectAgencyLinkContract.linkAgencyToProject(targetProjectId, source.id as UUID);
+      }
+      return source;
     }
 
     const existingCopyId = agencyIdMap.get(source.id);

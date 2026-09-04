@@ -234,7 +234,7 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
         const copied = await copyAgencyMutation.mutateAsync({ agencyId: selectedId, targetProjectId: projectId });
         void utils.agencyRouter.queryAgencies.invalidate();
         void utils.agencyRouter.queryAgenciesByProject.invalidate({ projectId });
-        void utils.projectRouter.queryProjects.invalidate();
+        void utils.projectRouter.queryProjectById.invalidate({ id: projectId });
         onImported(copied.id);
       }
       onClose();

@@ -53,4 +53,31 @@ describe('CreateAgencyUseCase', () => {
 
     await expect(useCase.execute({ name: ' delivery ', description: 'desc', projectId })).rejects.toThrow(/already exists/i);
   });
+
+  it('auto-links agencies created inside a project workspace', async () => {
+    const projectId = '00000000-0000-0000-0000-000000000201' as UUID;
+    let linked: { projectId: UUID; agencyId: UUID } | null = null;
+
+    const repo = {
+      findAll: async () => [],
+      findByProjectId: async () => [],
+      create: async (data: any) => ({ ...data, id: agencyId }),
+    } as any;
+
+    const useCase = new CreateAgencyUseCase(
+      createPinoLoggerMock() as any,
+      repo,
+      { createVersion: async () => undefined } as any,
+      { ensureTerminalSteps: async () => ({ finalStep: { id: 'final' }, failStep: { id: 'fail' } }) } as any,
+      {
+        linkAgencyToProject: async (nextProjectId: UUID, nextAgencyId: UUID) => {
+          linked = { projectId: nextProjectId, agencyId: nextAgencyId };
+        },
+      } as any,
+    );
+
+    await useCase.execute({ name: 'Delivery', description: 'desc', projectId });
+
+    expect(linked).toEqual({ projectId, agencyId });
+  });
 });

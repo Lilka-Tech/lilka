@@ -12,7 +12,7 @@ const source = {
 };
 
 describe('CopyAgencyToProjectUseCase', () => {
-  it('rejects same-project copy without mutating membership', async () => {
+  it('links and returns an agency that already belongs to the target project', async () => {
     let links = 0;
     const useCase = new CopyAgencyToProjectUseCase(
       { info: () => {} } as never,
@@ -25,8 +25,11 @@ describe('CopyAgencyToProjectUseCase', () => {
       {} as never,
       { linkAgencyToProject: async () => links++ } as never,
     );
-    await expect(useCase.execute('source' as never, 'project-a' as never)).rejects.toThrow('already belongs');
-    expect(links).toBe(0);
+
+    const result = await useCase.execute('source' as never, 'project-a' as never);
+
+    expect(result).toBe(source);
+    expect(links).toBe(1);
   });
 
   it('copies and remaps foreign agent references before persisting steps', async () => {

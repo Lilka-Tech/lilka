@@ -470,6 +470,7 @@ export function useConversationStream({
         utils.conversationRouter.queryConversationById.invalidate({ id: conversationId }),
         utils.conversationRouter.queryConversations.invalidate(),
       ]);
+      await utils.conversationRouter.queryConversationById.fetch({ id: conversationId }).catch(() => undefined);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause);
       if (isStaleConversationGenerationRunError(message)) {

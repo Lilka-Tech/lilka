@@ -65,6 +65,7 @@ export function WorkshopEmptyEditor({ resourceType, projectId, onResourceCreated
     onSuccess: (agency) => {
       void utils.agencyRouter.queryAgencies.invalidate();
       void utils.agencyRouter.queryAgenciesByProject.invalidate({ projectId });
+      void utils.projectRouter.queryProjectById.invalidate({ id: projectId });
       onResourceCreated(agency.id);
       toast.showSuccess('Agência criada. Complete o fluxo.');
     },

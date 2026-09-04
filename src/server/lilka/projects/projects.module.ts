@@ -70,6 +70,7 @@ import { AssignOrphansToDefaultProjectSeed } from './outbound/seed/assign-orphan
 import { ProjectGitOriginsMigrationSeed } from './outbound/seed/project-git-origins-migration.seed';
 import { ProjectRtkPreferenceSeed } from './outbound/seed/project-rtk-preference.seed';
 import { ResourceNameUniquenessMigrationSeed } from './outbound/seed/resource-name-uniqueness-migration.seed';
+import { SyncProjectAgencyLinksSeed } from './outbound/seed/sync-project-agency-links.seed';
 
 @Module({
   imports: [
@@ -142,6 +143,7 @@ import { ResourceNameUniquenessMigrationSeed } from './outbound/seed/resource-na
     ProjectRtkPreferenceSeed,
     ProjectGitOriginsMigrationSeed,
     ResourceNameUniquenessMigrationSeed,
+    SyncProjectAgencyLinksSeed,
   ],
   exports: [
     ProjectRepository,

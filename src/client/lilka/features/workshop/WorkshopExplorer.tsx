@@ -257,6 +257,8 @@ export function WorkshopExplorer({
   const createAgency = trpc.agencyRouter.createAgency.useMutation({
     onSuccess: (agency) => {
       void utils.agencyRouter.queryAgencies.invalidate();
+      void utils.agencyRouter.queryAgenciesByProject.invalidate({ projectId });
+      void utils.projectRouter.queryProjectById.invalidate({ id: projectId });
       onSelectResource(agency.id);
       toast.showSuccess('Agência criada. Complete o fluxo.');
     },
