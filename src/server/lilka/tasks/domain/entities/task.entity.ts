@@ -7,6 +7,7 @@ import { TaskStatus as TaskStatusEnum } from '@/server/shared/enums/workflows/ta
 import { TaskType as TaskTypeEnum } from '@/server/shared/enums/workflows/task-type.enum';
 import { WorkspaceStrategy } from '../enums/workspace-strategy.enum';
 import type { AgentVersionSnapshot, StepExecutionRecord, TaskStatus, TaskType } from '../types/task.types';
+import type { TriggerExecutionEnvelope } from '@/server/lilka/triggers/domain/types/trigger-execution.types';
 
 @Entity()
 export class TaskEntity {
@@ -51,6 +52,10 @@ export class TaskEntity {
   /** Owning project for authorization and project-scoped diagnostics. */
   @Column({ nullable: true })
   projectId?: string | null;
+
+  /** Immutable server-authored source for tasks created by a user-configured trigger. */
+  @Column('simple-json', { nullable: true })
+  triggerExecution?: TriggerExecutionEnvelope | null;
 
   /** Latest durable execution trace. Nullable for legacy tasks. */
   @Column({ nullable: true })

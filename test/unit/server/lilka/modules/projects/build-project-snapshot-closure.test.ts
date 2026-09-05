@@ -40,7 +40,6 @@ function createUseCase() {
     },
     { findAgentsByIds: async () => [agent] },
     { findAgenciesByIds: async () => [] },
-    { queryMemories: async () => [], findScopeSetting: async () => null },
     { findAllByProjectId: async () => [] },
     { findAllCommands: async () => [] },
     {
@@ -59,13 +58,13 @@ function createUseCase() {
     },
     { getOrCreateHarnessRef: async (_projectId: string, type: string, id: string) => `${type}:${id}` },
     { find: async () => [] },
-    { createQueryBuilder: () => ({ where: () => ({ getMany: async () => [] }) }) },
-    { createQueryBuilder: () => ({ where: () => ({ getMany: async () => [] }) }) },
+    { find: async () => [], createQueryBuilder: () => ({ where: () => ({ getMany: async () => [] }) }) },
+    { find: async () => [], createQueryBuilder: () => ({ where: () => ({ getMany: async () => [] }) }) },
     { find: async () => [] },
     { find: async () => [] },
     { find: async () => [] },
     { find: async () => [] },
-    { find: async () => [] },
+    undefined,
   ) as any;
 }
 

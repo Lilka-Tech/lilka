@@ -1,0 +1,45 @@
+import { z } from 'zod';
+import type { UUID } from '@/server/shared/types/uuid';
+
+export enum MemoryBackendKind {
+  OPERATIONAL = 'operational',
+  INVESTIGATIVE = 'investigative',
+}
+
+export enum MemoryStoreScopeType {
+  USER = 'user',
+  PROJECT = 'project',
+}
+
+export enum MemoryRuntimeStatus {
+  MISSING = 'missing',
+  INSTALLING = 'installing',
+  STOPPED = 'stopped',
+  STARTING = 'starting',
+  READY = 'ready',
+  DEGRADED = 'degraded',
+  FAILED = 'failed',
+  UPGRADING = 'upgrading',
+}
+
+export const MemoryStoreScopeSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal(MemoryStoreScopeType.USER), id: z.string().uuid() }),
+  z.object({ type: z.literal(MemoryStoreScopeType.PROJECT), id: z.string().uuid() }),
+]);
+
+export type MemoryStoreScope = z.infer<typeof MemoryStoreScopeSchema>;
+
+export type MemoryStoreBinding = {
+  backend: MemoryBackendKind;
+  scope: MemoryStoreScope;
+  dataDir: string;
+  runtimeVersion: string;
+  status: MemoryRuntimeStatus;
+  processKey: string;
+};
+
+export type ResolveMemoryStoreInput = {
+  backend: MemoryBackendKind;
+  scope: MemoryStoreScope;
+  project?: { id: UUID | string; localFolderPath?: string | null } | null;
+};

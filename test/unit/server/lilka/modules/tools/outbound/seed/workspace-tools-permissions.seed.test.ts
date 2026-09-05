@@ -26,6 +26,9 @@ describe('WorkspaceToolsPermissionsSeed', () => {
         { name: 'skill_tool', group: 'skills' },
         { name: 'spawn_subagent', group: 'ai' },
         { name: 'git_status', group: 'git' },
+        { name: 'progressive_tool_instructions', group: 'ai', dbSource: 'instruction' },
+        { name: 'execute_tool', group: 'ai' },
+        { name: 'read_skill', group: 'skills' },
       ]),
     };
     const seed = new WorkspaceToolsPermissionsSeed(
@@ -39,6 +42,9 @@ describe('WorkspaceToolsPermissionsSeed', () => {
     await seed.seedPermissions();
 
     expect(giveToolCallPermissionUseCase.execute).toHaveBeenCalledTimes(8);
+    expect(queryToolsUseCase.execute.mock.calls.map(([input]) => input.name)).not.toContain('progressive_tool_instructions');
+    expect(queryToolsUseCase.execute.mock.calls.map(([input]) => input.name)).not.toContain('execute_tool');
+    expect(queryToolsUseCase.execute.mock.calls.map(([input]) => input.name)).not.toContain('read_skill');
     expect(giveToolCallPermissionUseCase.execute).toHaveBeenCalledWith({
       agentId: 'agent-default',
       kind: ToolCallPermissionKind.TOOL,

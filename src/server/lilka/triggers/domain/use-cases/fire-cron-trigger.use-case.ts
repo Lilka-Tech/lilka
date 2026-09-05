@@ -16,6 +16,7 @@ import { TaskExecutionContract } from '../contracts/task-execution.contract';
 import { TriggerRepository } from '../repositories/trigger.repository';
 import { TriggerScopePolicyService } from '../services/trigger-scope-policy.service';
 import { ChangeTriggerStatusUseCase } from './change-trigger-status.use-case';
+import { createTriggerExecutionEnvelope } from '../types/trigger-execution.types';
 
 const DEFAULT_RESUME_PROMPT = 'Continue where you left off.';
 
@@ -62,9 +63,19 @@ export class FireCronTriggerUseCase {
     }
 
     const input = `Cron trigger fired: ${event.cronExpression}`;
+    if (!trigger.projectId) return;
+    const taskContext = {
+      projectId: trigger.projectId,
+      triggerExecution: createTriggerExecutionEnvelope({
+        triggerId: trigger.id,
+        type: trigger.type,
+        projectId: trigger.projectId,
+        firedAt: event.firedAt,
+      }),
+    };
 
     if (trigger.agentId) {
-      const [task, taskErr] = await this.taskExecution.createAgentTask(trigger.agentId, input);
+      const [task, taskErr] = await this.taskExecution.createAgentTask(trigger.agentId, input, taskContext);
       if (taskErr) {
         this.logger.error({ triggerId: trigger.id, error: taskErr.message }, 'Failed to create agent task for cron trigger');
         if (this.createNotificationUseCase) {
@@ -93,7 +104,7 @@ export class FireCronTriggerUseCase {
       }
     }
 
-    const [task, taskErr] = await this.taskExecution.createAgencyTask(trigger.agencyId, input);
+    const [task, taskErr] = await this.taskExecution.createAgencyTask(trigger.agencyId, input, taskContext);
     if (taskErr) {
       this.logger.error({ triggerId: trigger.id, error: taskErr.message }, 'Failed to create task for cron trigger');
       if (this.createNotificationUseCase) {

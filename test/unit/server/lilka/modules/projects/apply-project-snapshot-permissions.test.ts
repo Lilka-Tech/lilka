@@ -33,6 +33,7 @@ describe('ApplyProjectSnapshotUseCase permissions', () => {
     };
     const projects = {
       findById: async () => project,
+      findAll: async () => [project],
       update: async (_id: string, data: any) => Object.assign(project, data),
     };
     const refs = {
@@ -47,8 +48,6 @@ describe('ApplyProjectSnapshotUseCase permissions', () => {
       agentRepository as any,
       {} as any,
       {} as any,
-      { upsertScopeSetting: async () => undefined } as any,
-      { execute: async () => ({ id: 'memory' }) } as any,
       {} as any,
       {} as any,
       {} as any,
@@ -104,7 +103,8 @@ describe('ApplyProjectSnapshotUseCase permissions', () => {
     const entityRepo = { create: (value: any) => value, save: async (value: any) => value };
     const useCase = new ApplyProjectSnapshotUseCase(
       { info: () => undefined, debug: () => undefined } as any,
-      { findById: async () => project, update: async () => undefined },
+      { findById: async () => project,
+      findAll: async () => [project], update: async () => undefined },
       {
         createAgent: async () => ({ id: `agent-${++createdAgent}` }),
         updateAgent: async (id: string, data: unknown) => {
@@ -114,8 +114,6 @@ describe('ApplyProjectSnapshotUseCase permissions', () => {
       },
       { create: async () => ({ id: 'agency-1' }) },
       { create: async () => ({ id: 'step-1' }), update: async () => undefined },
-      { upsertScopeSetting: async () => undefined },
-      { execute: async () => ({ id: 'memory-1' }) },
       { createConversation: async () => ({ id: 'conversation-1' }) },
       { createCommand: async (value: any) => ({ ...value, id: 'command-1' }) },
       { create: async () => ({ id: `mcp-${++createdMcp}` }), update: async () => undefined },

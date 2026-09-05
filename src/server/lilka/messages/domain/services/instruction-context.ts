@@ -24,11 +24,15 @@ export function memoryInstructionBlocks(bundle?: MemoryContextBundle | null): In
   const blocks: InstructionBlock[] = [];
   if (bundle?.userMemory) {
     const content = renderMemoryScopeInstructions(bundle.userMemory);
-    if (content) blocks.push({ source: 'memory:user', private: true, content });
+    if (content) blocks.push({ source: 'memory:user', private: true, content: `USER memory (private; preferences that are not project facts):\n${content}` });
   }
   if (bundle?.projectMemory) {
     const content = renderMemoryScopeInstructions(bundle.projectMemory);
-    if (content) blocks.push({ source: 'memory:project', content });
+    if (content)
+      blocks.push({
+        source: 'memory:project',
+        content: `PROJECT memory (only for the active project; use it over USER memory for project-specific facts):\n${content}`,
+      });
   }
   return blocks;
 }

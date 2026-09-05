@@ -47,18 +47,4 @@ describe('UserRouter integration', () => {
     expect('email' in seller).toBe(false);
   });
 
-  it('stores private memory by authenticated account with optimistic revisions', async () => {
-    const initial = await userRouter.getMyMemory(mockContext as any);
-    expect(initial).toEqual({ revision: 0, snapshot: { profile: null, entries: [], scopeSetting: null } });
-    const snapshot = {
-      profile: { content: '# User memory\n## Working preferences\nConcise.', active: true, version: 1, source: 'test' },
-      entries: [],
-      scopeSetting: { enabled: true, maxContextEntries: 8, config: null },
-    };
-    const updated = await userRouter.updateMyMemory(mockContext as any, { expectedRevision: 0, snapshot });
-    expect(updated.revision).toBe(1);
-    await expect(userRouter.updateMyMemory(mockContext as any, { expectedRevision: 0, snapshot: { ...snapshot, entries: [] } })).rejects.toThrow(
-      'revision changed',
-    );
-  });
 });

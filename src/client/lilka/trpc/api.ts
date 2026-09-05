@@ -20,7 +20,7 @@ import { CheckoutInputSchema, UrlOutputSchema, PortalInputSchema, EntitlementOut
 import { CreateProjectInputSchema, ProjectOutputSchema, QueryProjectByIdInputSchema, DeleteProjectInputSchema, MutationSuccessResponseSchema, JoinByInviteInputSchema, ProjectIdInputSchema, CreatedProjectInviteOutputSchema, ProjectInviteOutputSchema, RevokeProjectInviteInputSchema, RotateProjectInviteInputSchema, ProjectMemberOutputSchema, ManageProjectMemberInputSchema, RemoveProjectMemberInputSchema, SyncProjectInputSchema, SyncResultSchema } from "../../../server/api/projects/inbound/routers/../dtos/project.dto";
 import { SearchSkillsInputSchema, SkillCatalogListingOutputSchema, PublishSkillInputSchema, SkillCatalogEntryOutputSchema, DownloadSkillInputSchema } from "../../../server/api/skill-catalog/inbound/routers/../dtos/skill-catalog.dto";
 import { TenantOutputSchema, ChangeTenantMemberRoleSchema, SuccessSchema, RemoveTenantMemberSchema, TransferTenantOwnershipSchema, InviteTenantMemberSchema, InviteTenantMemberOutputSchema, AcceptTenantInviteSchema } from "../../../server/api/tenancy/inbound/routers/../dtos/tenant.dto";
-import { UserResponseSchema, UpdateProfileInputSchema, SellerProfileInputSchema, SellerProfileResponseSchema, UserPreferencesResponseSchema, UpdatePreferencesInputSchema, UserMemoryResponseSchema, UpdateUserMemoryInputSchema } from "../../../server/api/users/inbound/routers/../dtos/user.dto";
+import { UserResponseSchema, UpdateProfileInputSchema, SellerProfileInputSchema, SellerProfileResponseSchema, UserPreferencesResponseSchema, UpdatePreferencesInputSchema } from "../../../server/api/users/inbound/routers/../dtos/user.dto";
 
 const appRouter = t.router({
   agencyCatalogRouter: t.router({
@@ -215,13 +215,6 @@ const appRouter = t.router({
     updatePreferences: publicProcedure
       .input(UpdatePreferencesInputSchema)
       .output(UserPreferencesResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    getMyMemory: publicProcedure
-      .output(UserMemoryResponseSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    updateMyMemory: publicProcedure
-      .input(UpdateUserMemoryInputSchema)
-      .output(UserMemoryResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     })
 });

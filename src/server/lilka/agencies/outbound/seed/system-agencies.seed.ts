@@ -5,11 +5,13 @@ import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/ag
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import { IMPROVEMENT_MANAGER_AGENT_NAME } from '@/server/lilka/agents/outbound/seed/improvement-manager-agent.seed';
 import { MEMORY_MANAGER_AGENT_NAME } from '@/server/lilka/agents/outbound/seed/memory-manager-agent.seed';
+import { INVESTIGATIVE_MEMORY_CURATOR_AGENT_NAME } from '@/server/lilka/agents/outbound/seed/memory-manager-agent.seed';
 import { EnsureDefaultProjectUseCase } from '@/server/lilka/projects/domain/use-cases/ensure-default-project.use-case';
 import { StepRepository } from '@/server/lilka/steps/domain/repositories/step.repository';
 import { ChangeTriggerStatusUseCase } from '@/server/lilka/triggers/domain/use-cases/change-trigger-status.use-case';
 import { CreateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/create-trigger.use-case';
 import { QueryTriggersUseCase } from '@/server/lilka/triggers/domain/use-cases/query-triggers.use-case';
+import { DeleteTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/delete-trigger.use-case';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { CreateAgencyUseCase } from '../../domain/use-cases/create-agency.use-case';
@@ -22,11 +24,11 @@ export const SELF_IMPROVEMENT_AGENCY_ID = '00000000-0000-4000-8000-000000000102'
 
 export const NOTIFICATION_STEP_NAME = 'Inbox notification';
 
-export const MEMORY_REVIEW_STEP_DESCRIPTION = `Review project conversations updated since the previous extraction. Select only conversations with durable project evidence and a persisted projectId. For each candidate, record the source conversation, exact project scope, and whether it is new or already extracted. Do not create memories in this step; produce an evidence inventory for the next step.`;
+export const MEMORY_REVIEW_STEP_DESCRIPTION = `Read the current task's immutable trigger source. Inspect only that user-selected source and its server-fixed USER or PROJECT scope. Classify durable evidence into concise operational memory, investigative evidence, both as non-duplicated complementary records, or no-op.`;
 
-export const MEMORY_EXTRACT_STEP_DESCRIPTION = `Use the evidence inventory and the Memory Manager's canonical policy to create or update memory only for each conversation's exact project scope. Inspect existing project memories and its principal profile before writing. Do not create user, agent, or agency memory, and do not change ordinary agent prompts, skills, agencies, or triggers.`;
+export const MEMORY_EXTRACT_STEP_DESCRIPTION = `Update ai-memory with only concise, current operational knowledge from the classified evidence. Inspect the exact server-fixed store before writing. Never copy exhaustive source material or choose a different scope.`;
 
-export const MEMORY_CONSOLIDATE_STEP_DESCRIPTION = `Review the project memories and principal project profiles affected by this run. Resolve only evidence-backed conflicts and regenerate a concise operational project profile only when durable knowledge changed. Keep one-off details granular. Produce a structured result with conversations processed, project scopes, records created/updated, profile changes, and skipped candidates.`;
+export const MEMORY_CONSOLIDATE_STEP_DESCRIPTION = `Preserve source-faithful investigative evidence in MemPalace when the classification requires it. Do not duplicate the operational record. Return a structured audit with scope, source, reads, writes, conflicts, and skipped evidence.`;
 
 export const SELF_IMPROVEMENT_EVIDENCE_STEP_DESCRIPTION = `Review recent conversations, completed tasks, explicit user corrections, and failed or retried agency executions. For each candidate, capture the evidence chain: observed gap, root cause, durable target surface, expected validation, and risk. Reject one-off, speculative, secret-bearing, or task-only candidates. Do not edit files, skills, prompts, agencies, or triggers in this step.`;
 
@@ -76,14 +78,14 @@ const SYSTEM_AGENCIES: SystemAgencyDefinition[] = [
   {
     id: MEMORY_EXTRACTION_AGENCY_ID,
     name: MEMORY_EXTRACTION_AGENCY_NAME,
-    description: 'Daily memory extraction from recent conversations.',
+    description: 'User-triggered curation into complementary operational and investigative memory stores.',
     emoji: '🧠',
     agentName: MEMORY_MANAGER_AGENT_NAME,
     cronExpression: '0 12 * * *',
     steps: [
-      { name: 'Selecionar evidências', description: MEMORY_REVIEW_STEP_DESCRIPTION, maxRetries: 1 },
-      { name: 'Extrair memórias por escopo', description: MEMORY_EXTRACT_STEP_DESCRIPTION, maxRetries: 2 },
-      { name: 'Consolidar perfis e registros', description: MEMORY_CONSOLIDATE_STEP_DESCRIPTION, maxRetries: 2 },
+      { name: 'Classificar evidência selecionada', description: MEMORY_REVIEW_STEP_DESCRIPTION, maxRetries: 1 },
+      { name: 'Atualizar memória operacional', description: MEMORY_EXTRACT_STEP_DESCRIPTION, maxRetries: 2 },
+      { name: 'Arquivar memória investigativa', description: MEMORY_CONSOLIDATE_STEP_DESCRIPTION, maxRetries: 2 },
       { name: NOTIFICATION_STEP_NAME, description: MEMORY_NOTIFICATION_STEP_DESCRIPTION, maxRetries: 1 },
     ],
   },
@@ -122,6 +124,7 @@ export class SystemAgenciesSeed {
     private readonly createTriggerUseCase: CreateTriggerUseCase,
     private readonly queryTriggersUseCase: QueryTriggersUseCase,
     private readonly changeTriggerStatusUseCase: ChangeTriggerStatusUseCase,
+    private readonly deleteTriggerUseCase: DeleteTriggerUseCase,
     private readonly ensureDefaultProjectUseCase: EnsureDefaultProjectUseCase,
   ) {}
 
@@ -140,7 +143,11 @@ export class SystemAgenciesSeed {
       const existing = agencies.find((agency) => agency.id === definition.id) ?? agencies.find((agency) => agency.name === definition.name);
       if (existing) {
         await this.ensureAgencyStructure(existing, agent.id, definition);
-        await this.ensureCronTrigger(defaultProject.id, existing.id, definition);
+        if (definition.name === MEMORY_EXTRACTION_AGENCY_NAME) {
+          await this.removeSeededMemoryTriggers(defaultProject.id, existing.id);
+        } else {
+          await this.ensureCronTrigger(defaultProject.id, existing.id, definition);
+        }
         if (definition.name === SELF_IMPROVEMENT_AGENCY_NAME) {
           await this.reconcileLegacyImprovementCronTriggers(existing.id);
         }
@@ -151,6 +158,7 @@ export class SystemAgenciesSeed {
       if (definition.name === SELF_IMPROVEMENT_AGENCY_NAME) {
         await this.reconcileLegacyImprovementCronTriggers(seededAgency.id);
       }
+      if (definition.name === MEMORY_EXTRACTION_AGENCY_NAME) await this.assignInvestigativeStep(seededAgency.id, agents);
     }
 
     await this.repairTaskDevelopmentRoutes(agencies);
@@ -203,7 +211,7 @@ export class SystemAgenciesSeed {
     }
     await this.wireSeedSteps(agency.id, definition);
 
-    await this.createTriggerUseCase.execute({
+    if (definition.name !== MEMORY_EXTRACTION_AGENCY_NAME) await this.createTriggerUseCase.execute({
       projectId,
       type: TriggerType.CRON,
       name: `${definition.name} (daily)`,
@@ -212,7 +220,7 @@ export class SystemAgenciesSeed {
       cronExpression: definition.cronExpression,
     });
 
-    this.logger.info(`Seeded system agency "${definition.name}" with cron trigger "${definition.cronExpression}"`);
+    this.logger.info(`Seeded system agency "${definition.name}"`);
     return agency;
   }
 
@@ -256,7 +264,26 @@ export class SystemAgenciesSeed {
     // their own named steps, but must never erase a custom step or a parallel
     // container during application startup.
     await this.wireSeedSteps(agency.id, definition);
+    if (definition.name === MEMORY_EXTRACTION_AGENCY_NAME) {
+      await this.assignInvestigativeStep(agency.id, await this.queryAgentsUseCase.execute());
+    }
     this.logger.info(`Reconciled ${definition.steps.length} steps for system agency "${definition.name}"`);
+  }
+
+  private async assignInvestigativeStep(agencyId: string, agents: Awaited<ReturnType<QueryAgentsUseCase['execute']>>): Promise<void> {
+    const investigator = agents.find((agent) => agent.type === AgentType.SYSTEM && agent.name === INVESTIGATIVE_MEMORY_CURATOR_AGENT_NAME);
+    if (!investigator) return;
+    const step = (await this.stepRepository.findSequenceByAgency(agencyId)).find((candidate) => candidate.name === 'Arquivar memória investigativa');
+    if (step && step.agentId !== investigator.id) await this.stepRepository.update({ id: step.id, agentId: investigator.id });
+  }
+
+  private async removeSeededMemoryTriggers(projectId: string, agencyId: string): Promise<void> {
+    const triggers = await this.queryTriggersUseCase.execute(projectId);
+    for (const trigger of triggers) {
+      if (trigger.agencyId !== agencyId || trigger.type !== TriggerType.CRON || trigger.name !== `${MEMORY_EXTRACTION_AGENCY_NAME} (daily)`) continue;
+      await this.deleteTriggerUseCase.execute(projectId, trigger.id);
+      this.logger.info({ triggerId: trigger.id }, 'Removed legacy auto-seeded memory trigger');
+    }
   }
 
   private async wireSeedSteps(agencyId: string, definition: SystemAgencyDefinition): Promise<void> {

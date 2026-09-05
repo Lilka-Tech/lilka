@@ -1,0 +1,51 @@
+import { homedir } from 'node:os';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { BadRequestException, Inject, Injectable, Optional } from '@nestjs/common';
+import { MemoryBackendKind, MemoryStoreScopeType, type ResolveMemoryStoreInput } from '../memory-runtime.types';
+
+const MEMORY_BACKEND_DIRECTORY: Record<MemoryBackendKind, string> = {
+  [MemoryBackendKind.OPERATIONAL]: 'ai-memory',
+  [MemoryBackendKind.INVESTIGATIVE]: 'mempalace',
+};
+
+@Injectable()
+export class MemoryStorePathService {
+  private readonly userMemoryRoot: string;
+
+  constructor(@Optional() @Inject('LILKA_MEMORY_USER_ROOT') userMemoryRoot = process.env.LILKA_MEMORY_USER_ROOT?.trim() || join(homedir(), '.lilka', 'memory', 'users')) {
+    this.userMemoryRoot = resolve(userMemoryRoot);
+  }
+
+  resolveDataDir(input: ResolveMemoryStoreInput): string {
+    const backendDirectory = MEMORY_BACKEND_DIRECTORY[input.backend];
+    if (!backendDirectory) throw new BadRequestException(`Unsupported memory backend: ${String(input.backend)}`);
+
+    if (input.scope.type === MemoryStoreScopeType.USER) {
+      return this.containedPath(this.userMemoryRoot, input.scope.id, backendDirectory);
+    }
+
+    const project = input.project;
+    if (!project || project.id !== input.scope.id) {
+      throw new BadRequestException('The active project does not match the requested memory scope');
+    }
+    const projectRoot = project.localFolderPath?.trim();
+    if (!projectRoot || !isAbsolute(projectRoot)) {
+      throw new BadRequestException('Project memory requires an absolute configured local folder');
+    }
+
+    return this.containedPath(resolve(projectRoot), '.lilka', 'memory', backendDirectory);
+  }
+
+  processKey(input: Pick<ResolveMemoryStoreInput, 'backend' | 'scope'>): string {
+    return `${input.backend}:${input.scope.type}:${input.scope.id}`;
+  }
+
+  private containedPath(root: string, ...parts: string[]): string {
+    const target = resolve(root, ...parts);
+    const pathFromRoot = relative(root, target);
+    if (!pathFromRoot || pathFromRoot === '..' || pathFromRoot.startsWith(`..${sep}`) || isAbsolute(pathFromRoot)) {
+      throw new BadRequestException('Resolved memory path escapes or aliases its scope root');
+    }
+    return target;
+  }
+}

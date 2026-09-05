@@ -2,13 +2,10 @@ import type { CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { MemoryExplainerCard } from '@/client/lilka/features/memories/components/MemoryExplainerCard';
 import { MemoryInjectionPreview } from '@/client/lilka/features/memories/components/MemoryInjectionPreview';
 import { MemoryScopeDetail } from '@/client/lilka/features/memories/components/MemoryScopePanel';
 import { MemoryTriggerInfoCard } from '@/client/lilka/features/memories/components/MemoryTriggerInfoCard';
-import { describeMemoryContentSummary } from '@/client/lilka/features/memories/memoryUiShared';
-import { trpc } from '@/client/lilka/service';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import { harnessSyncBarStyle } from '../../harnessUiShared';
@@ -67,14 +64,14 @@ function getSyncVisual(phase: string, isDirty: boolean, isSyncing: boolean): Syn
   if (isDirty) {
     return {
       label: 'Alterações locais pendentes',
-      detail: 'Há mudanças de harness ou memórias ainda não enviadas para a equipe.',
+      detail: 'Há mudanças do harness ainda não enviadas para a equipe. Os stores de memória têm ciclo próprio.',
       color: 'var(--lk-warn)',
       bgColor: 'color-mix(in oklab, var(--lk-warn) 12%, transparent)',
     };
   }
   return {
     label: 'Sincronização em dia',
-    detail: 'A cópia local está alinhada com o servidor. Isso não indica se já há memórias registradas.',
+      detail: 'A cópia local do harness está alinhada. Os stores de memória não fazem parte deste snapshot.',
     color: 'var(--lk-ok)',
     bgColor: 'color-mix(in oklab, var(--lk-ok) 12%, transparent)',
   };
@@ -89,20 +86,7 @@ export function HarnessMemoriesContent() {
   const { projectId } = useActiveProject();
   const { phase, isDirty, isSyncing } = useProjectSync(projectId, { pullOnMount: false });
 
-  const profileQuery = trpc.memoryRouter.queryProfiles.useQuery(projectId ? { scopeType: MemoryScopeType.PROJECT, scopeId: projectId } : undefined, {
-    enabled: Boolean(projectId),
-  });
-  const memoriesQuery = trpc.memoryRouter.queryMemories.useQuery(
-    projectId ? { scopeType: MemoryScopeType.PROJECT, scopeId: projectId, active: true } : { scopeType: MemoryScopeType.USER, active: true },
-    { enabled: Boolean(projectId) },
-  );
-
   const syncVisual = getSyncVisual(phase, isDirty, isSyncing);
-  const contentVisual = describeMemoryContentSummary({
-    loading: profileQuery.isLoading || memoriesQuery.isLoading,
-    hasMainMemory: Boolean(profileQuery.data?.[0]?.content?.trim()),
-    granularCount: memoriesQuery.data?.length ?? 0,
-  });
   const showSyncButton = isDirty && phase !== 'pushing' && phase !== 'pulling';
 
   return (
@@ -117,37 +101,11 @@ export function HarnessMemoriesContent() {
             <span style={syncDetailStyle}>{syncVisual.detail}</span>
           </div>
           {showSyncButton && (
-            <Button variant="ghost" size="sm" onClick={() => projectSyncOrchestrator.schedulePush(projectId)} aria-label="Sincronizar memórias agora">
+            <Button variant="ghost" size="sm" onClick={() => projectSyncOrchestrator.schedulePush(projectId)} aria-label="Sincronizar harness agora">
               Sincronizar agora
             </Button>
           )}
         </div>
-      )}
-
-      {!contentVisual.isEmpty && (
-        <div style={{ ...harnessSyncBarStyle, borderColor: `color-mix(in oklab, ${contentVisual.color} 30%, var(--lk-border))` }}>
-          <div style={{ ...syncIconStyle, background: contentVisual.bgColor }}>
-            <Icon name="DB" size="sm" style={{ color: contentVisual.color }} />
-          </div>
-          <div style={statusBarContentStyle}>
-            <span style={{ ...syncLabelStyle, color: contentVisual.color }}>{contentVisual.label}</span>
-            <span style={syncDetailStyle}>{contentVisual.detail}</span>
-          </div>
-        </div>
-      )}
-
-      {contentVisual.isEmpty && projectId && (
-        <EmptyState
-          icon="DB"
-          title="Nenhuma memória neste projeto"
-          description="Converse com um agente para gerar contexto. A extração acontece em segundo plano conforme os Triggers configurados."
-          density="inline"
-          role="note"
-          actions={[
-            { label: 'Iniciar conversa', variant: 'primary', onClick: () => navigate(projectWorkspacePath(projectId, 'work')) },
-            { label: 'Ver Triggers', variant: 'secondary', onClick: () => navigate(projectHarnessPath(projectId, { section: 'harness-triggers' })) },
-          ]}
-        />
       )}
 
       <MemoryTriggerInfoCard />

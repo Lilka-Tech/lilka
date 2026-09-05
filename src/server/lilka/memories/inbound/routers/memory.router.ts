@@ -1,216 +1,82 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { BadRequestException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { Repository } from 'typeorm';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
-import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
-import type { UUID } from '@/server/shared/types/uuid';
-import { MemoryRepository, type MemoryScope } from '../../domain/repositories/memory.repository';
+import { MemoryStoreScopeType } from '../../domain/memory-runtime.types';
 import { renderMemoryContextBundle } from '../../domain/services/memory-context.types';
 import { resolvePrivateMemoryPrincipal } from '../../domain/services/private-memory-principal';
+import { MemoryRuntimeInstallService } from '../../domain/services/memory-runtime-install.service';
+import { ScopedMemoryMcpGateway } from '../../domain/services/scoped-memory-mcp-gateway.service';
 import { BuildMemoryContextUseCase } from '../../domain/use-cases/build-memory-context.use-case';
-import { CreateMemoryUseCase } from '../../domain/use-cases/create-memory.use-case';
-import { QueryMemoriesUseCase } from '../../domain/use-cases/query-memories.use-case';
-import { QueryMemoryProfilesUseCase } from '../../domain/use-cases/query-memory-profiles.use-case';
-import { QueryMemoryScopeSettingsUseCase } from '../../domain/use-cases/query-memory-scope-settings.use-case';
-import { UpdateMemoryUseCase } from '../../domain/use-cases/update-memory.use-case';
-import { UpdateMemoryScopeSettingUseCase } from '../../domain/use-cases/update-memory-scope-setting.use-case';
-import { UpsertMemoryProfileUseCase } from '../../domain/use-cases/upsert-memory-profile.use-case';
 import {
-  type BuildMemoryContextInput,
-  BuildMemoryContextResponseSchema,
-  BuildMemoryContextSchema,
-  type CreateMemoryInput,
-  CreateMemorySchema,
-  type ImportUserMemoryInput,
-  ImportUserMemorySchema,
-  MemoryListResponseSchema,
-  MemoryProfileListResponseSchema,
-  MemoryProfileResponseSchema,
-  MemoryResponseSchema,
-  MemoryScopeSettingListResponseSchema,
-  MemoryScopeSettingResponseSchema,
-  type QueryMemoriesInput,
-  QueryMemoriesSchema,
-  type QueryMemoryProfilesInput,
-  QueryMemoryProfilesSchema,
-  type QueryMemoryScopeSettingsInput,
-  QueryMemoryScopeSettingsSchema,
-  toMemoryListResponse,
-  toMemoryProfileListResponse,
-  toMemoryProfileResponse,
-  toMemoryResponse,
-  toMemoryScopeSettingListResponse,
-  toMemoryScopeSettingResponse,
-  type UpdateMemoryInput,
-  UpdateMemorySchema,
-  type UpdateMemoryScopeSettingInput,
-  UpdateMemoryScopeSettingSchema,
-  type UpsertMemoryProfileInput,
-  UpsertMemoryProfileSchema,
-  UserMemorySyncResponseSchema,
+  type BuildMemoryContextInput, BuildMemoryContextResponseSchema, BuildMemoryContextSchema,
+  type MemoryRuntimeInstallInput, MemoryRuntimeInstallResponseSchema, MemoryRuntimeInstallSchema,
+  MemoryRuntimeBindingSchema, MemoryRuntimeOverviewSchema, type MemoryRuntimeTargetInput, MemoryRuntimeTargetSchema, MemoryRuntimeToolsSchema,
 } from '../dtos/memory.dto';
 
 @Router()
 export class MemoryRouter {
   constructor(
-    @InjectPinoLogger(MemoryRouter.name)
-    private readonly logger: PinoLogger,
-    private readonly queryMemoryScopeSettingsUseCase: QueryMemoryScopeSettingsUseCase,
-    private readonly updateMemoryScopeSettingUseCase: UpdateMemoryScopeSettingUseCase,
-    private readonly queryMemoryProfilesUseCase: QueryMemoryProfilesUseCase,
-    private readonly upsertMemoryProfileUseCase: UpsertMemoryProfileUseCase,
-    private readonly queryMemoriesUseCase: QueryMemoriesUseCase,
-    private readonly createMemoryUseCase: CreateMemoryUseCase,
-    private readonly updateMemoryUseCase: UpdateMemoryUseCase,
     private readonly buildMemoryContextUseCase: BuildMemoryContextUseCase,
-    private readonly memoryRepository: MemoryRepository,
     private readonly getUserSettings: GetOrCreateDefaultUserSettingsUseCase,
+    private readonly memoryRuntimes: MemoryRuntimeInstallService,
+    private readonly memoryGateway: ScopedMemoryMcpGateway,
+    @InjectRepository(ProjectEntity) private readonly projects: Repository<ProjectEntity>,
   ) {}
 
-  private async authoritativeScope(input: MemoryScope): Promise<MemoryScope> {
-    if (input.scopeType === MemoryScopeType.USER) {
-      const settings = await this.getUserSettings.execute();
-      return { scopeType: MemoryScopeType.USER, scopeId: resolvePrivateMemoryPrincipal(settings) };
-    }
-    if (!input.scopeId) throw new BadRequestException('Project memory requires a project id');
-    return { scopeType: MemoryScopeType.PROJECT, scopeId: input.scopeId };
+  @Query({ input: MemoryRuntimeTargetSchema, output: MemoryRuntimeBindingSchema })
+  async queryRuntimeStatus(@Input() input: MemoryRuntimeTargetInput) {
+    const target = await this.runtimeTarget(input);
+    const binding = await this.memoryGateway.status({ backend: input.backend, ...target });
+    return { ...binding, scopeType: binding.scope.type, scopeId: binding.scope.id };
   }
 
-  private async assertCanAccess(entity: { scopeType: MemoryScopeType; scopeId?: string | null }): Promise<void> {
-    if (entity.scopeType !== MemoryScopeType.USER) return;
-    const expected = await this.authoritativeScope({ scopeType: MemoryScopeType.USER });
-    if (entity.scopeId !== expected.scopeId) throw new ForbiddenException('This private memory belongs to another account');
+  @Mutation({ input: MemoryRuntimeInstallSchema, output: MemoryRuntimeInstallResponseSchema })
+  installRuntime(@Input() input: MemoryRuntimeInstallInput) { return this.memoryRuntimes.install(input.backend); }
+
+  @Query({ input: MemoryRuntimeTargetSchema, output: MemoryRuntimeToolsSchema })
+  async queryRuntimeTools(@Input() input: MemoryRuntimeTargetInput) {
+    const target = await this.runtimeTarget(input);
+    const tools = await this.memoryGateway.listTools({ backend: input.backend, ...target, access: ['read', 'write'] });
+    const binding = await this.memoryGateway.status({ backend: input.backend, ...target });
+    return { binding: { ...binding, scopeType: binding.scope.type, scopeId: binding.scope.id }, tools };
   }
 
-  private async filterAccessible<T extends { scopeType: MemoryScopeType; scopeId?: string | null }>(entities: T[]): Promise<T[]> {
-    const settings = await this.getUserSettings.execute();
-    const privateMemoryPrincipal = resolvePrivateMemoryPrincipal(settings);
-    return entities.filter((entity) => entity.scopeType === MemoryScopeType.PROJECT || entity.scopeId === privateMemoryPrincipal);
-  }
-
-  @Query({ input: QueryMemoryScopeSettingsSchema, output: MemoryScopeSettingListResponseSchema })
-  async queryScopeSettings(@Input() input?: QueryMemoryScopeSettingsInput) {
-    this.logger.info(`Querying memory scope settings ${JSON.stringify(input ?? {})}`);
-    const scoped = input?.scopeType ? { ...input, ...(await this.authoritativeScope(input as MemoryScope)) } : input;
-    const settings = await this.filterAccessible(await this.queryMemoryScopeSettingsUseCase.execute(scoped));
-    return toMemoryScopeSettingListResponse(settings);
-  }
-
-  @Query({ input: QueryMemoryProfilesSchema, output: MemoryProfileListResponseSchema })
-  async queryProfiles(@Input() input?: QueryMemoryProfilesInput) {
-    this.logger.info(`Querying memory profiles ${JSON.stringify(input ?? {})}`);
-    const scoped = input?.scopeType ? { ...input, ...(await this.authoritativeScope(input as MemoryScope)) } : input;
-    const profiles = await this.filterAccessible(await this.queryMemoryProfilesUseCase.execute(scoped));
-    return toMemoryProfileListResponse(profiles);
-  }
-
-  @Mutation({ input: UpsertMemoryProfileSchema, output: MemoryProfileResponseSchema })
-  async upsertProfile(@Input() input: UpsertMemoryProfileInput) {
-    this.logger.info(`Upserting memory profile ${JSON.stringify({ scopeType: input.scopeType, scopeId: input.scopeId })}`);
-    const profile = await this.upsertMemoryProfileUseCase.execute({ ...input, ...(await this.authoritativeScope(input)) });
-    return toMemoryProfileResponse(profile);
-  }
-
-  @Mutation({ input: UpdateMemoryScopeSettingSchema, output: MemoryScopeSettingResponseSchema })
-  async updateScopeSettings(@Input() input: UpdateMemoryScopeSettingInput) {
-    this.logger.info(`Updating memory scope setting ${JSON.stringify({ scopeType: input.scopeType, scopeId: input.scopeId })}`);
-    const setting = await this.updateMemoryScopeSettingUseCase.execute({ ...input, ...(await this.authoritativeScope(input)) });
-    return toMemoryScopeSettingResponse(setting);
-  }
-
-  @Query({ input: QueryMemoriesSchema, output: MemoryListResponseSchema })
-  async queryMemories(@Input() input: QueryMemoriesInput) {
-    this.logger.info(`Querying memories ${JSON.stringify({ scopeType: input.scopeType, scopeId: input.scopeId })}`);
-    const scoped = input.scopeType ? { ...input, ...(await this.authoritativeScope(input as MemoryScope)) } : input;
-    const memories = await this.filterAccessible(await this.queryMemoriesUseCase.execute(scoped));
-    return toMemoryListResponse(memories);
-  }
-
-  @Mutation({ input: CreateMemorySchema, output: MemoryResponseSchema })
-  async createMemory(@Input() input: CreateMemoryInput) {
-    this.logger.info(`Creating memory ${JSON.stringify({ scopeType: input.scopeType, scopeId: input.scopeId, title: input.title })}`);
-    const memory = await this.createMemoryUseCase.execute({ ...input, ...(await this.authoritativeScope(input)) });
-    return toMemoryResponse(memory);
-  }
-
-  @Mutation({ input: UpdateMemorySchema, output: MemoryResponseSchema })
-  async updateMemory(@Input() input: UpdateMemoryInput) {
-    this.logger.info(`Updating memory ${input.id}`);
-    const existing = await this.memoryRepository.findMemoryById(input.id as UUID);
-    if (!existing) throw new BadRequestException(`Memory not found: ${input.id}`);
-    await this.assertCanAccess(existing);
-    const memory = await this.updateMemoryUseCase.execute(input as Parameters<UpdateMemoryUseCase['execute']>[0]);
-    return toMemoryResponse(memory);
+  @Query({ input: MemoryRuntimeTargetSchema, output: MemoryRuntimeOverviewSchema })
+  async queryRuntimeOverview(@Input() input: MemoryRuntimeTargetInput) {
+    const target = await this.runtimeTarget(input);
+    const operation = input.backend === 'operational' ? 'memory_briefing' : 'mempalace_status';
+    const content = await this.memoryGateway.callTool({ backend: input.backend, ...target, access: ['read'], name: operation, args: {} });
+    return { backend: input.backend, operation, content: renderToolContent(content) };
   }
 
   @Query({ input: BuildMemoryContextSchema, output: BuildMemoryContextResponseSchema })
   async buildMemoryContext(@Input() input: BuildMemoryContextInput) {
     const settings = await this.getUserSettings.execute();
-    const privateMemoryPrincipal = resolvePrivateMemoryPrincipal(settings);
-    this.logger.info(`Building memory context ${JSON.stringify({ projectId: input.projectId, hasAuthenticatedUser: Boolean(settings.activeAccountId) })}`);
-    const context = await this.buildMemoryContextUseCase.execute({ ...input, userProfileId: privateMemoryPrincipal });
+    const context = await this.buildMemoryContextUseCase.execute({ ...input, userProfileId: resolvePrivateMemoryPrincipal(settings) });
     return { context: renderMemoryContextBundle(context) };
   }
 
-  @Query({ output: UserMemorySyncResponseSchema })
-  async exportUserMemory() {
-    const scope = await this.authoritativeScope({ scopeType: MemoryScopeType.USER });
-    const [profile, entries, setting] = await Promise.all([
-      this.memoryRepository.findProfile(scope),
-      this.memoryRepository.queryMemories({ ...scope }),
-      this.memoryRepository.findScopeSetting(scope),
-    ]);
-    return {
-      snapshot: {
-        profile: profile ? { content: profile.content, active: profile.active, version: profile.version, source: profile.source ?? null } : null,
-        entries: entries.map((entry) => ({
-          ref: entry.id,
-          title: entry.title,
-          content: entry.content,
-          tags: entry.tags ?? null,
-          active: entry.active,
-          source: entry.source ?? null,
-          updatedAt: entry.updatedAt.toISOString(),
-        })),
-        scopeSetting: setting ? { enabled: setting.enabled, maxContextEntries: setting.maxContextEntries, config: setting.config ?? null } : null,
-      },
-    };
+  private async runtimeTarget(input: MemoryRuntimeTargetInput) {
+    if (input.scopeType === MemoryStoreScopeType.USER) {
+      const settings = await this.getUserSettings.execute();
+      return { scope: { type: MemoryStoreScopeType.USER, id: resolvePrivateMemoryPrincipal(settings) } as const };
+    }
+    if (!input.projectId) throw new BadRequestException('Project memory requires the active project id');
+    const project = await this.projects.findOne({ where: { id: input.projectId as never } });
+    if (!project) throw new BadRequestException('Project not found');
+    return { scope: { type: MemoryStoreScopeType.PROJECT, id: input.projectId } as const, project };
   }
+}
 
-  @Mutation({ input: ImportUserMemorySchema, output: UserMemorySyncResponseSchema })
-  async importUserMemory(@Input() input: ImportUserMemoryInput) {
-    const scope = await this.authoritativeScope({ scopeType: MemoryScopeType.USER });
-    if (input.snapshot.profile) {
-      await this.upsertMemoryProfileUseCase.execute({ ...scope, ...input.snapshot.profile, updatedBy: 'account-sync' });
-    }
-    for (const remote of input.snapshot.entries) {
-      const candidates = await this.memoryRepository.queryMemories({ ...scope, query: remote.title, take: 20 });
-      const existing = candidates.find((entry) => entry.title === remote.title && entry.source === remote.source);
-      if (existing) {
-        if (new Date(remote.updatedAt) > existing.updatedAt) {
-          await this.updateMemoryUseCase.execute({
-            id: existing.id,
-            title: remote.title,
-            content: remote.content,
-            tags: remote.tags ?? null,
-            active: remote.active,
-            source: remote.source ?? 'account-sync',
-            metadata: { accountSyncRef: remote.ref },
-          });
-        }
-      } else {
-        await this.createMemoryUseCase.execute({
-          ...scope,
-          title: remote.title,
-          content: remote.content,
-          tags: remote.tags ?? null,
-          active: remote.active,
-          source: remote.source ?? 'account-sync',
-          metadata: { accountSyncRef: remote.ref },
-        });
-      }
-    }
-    if (input.snapshot.scopeSetting) await this.updateMemoryScopeSettingUseCase.execute({ ...scope, ...input.snapshot.scopeSetting });
-    return this.exportUserMemory();
+function renderToolContent(value: unknown): string {
+  if (Array.isArray(value)) {
+    return value.map((item) => {
+      if (item && typeof item === 'object' && 'text' in item && typeof item.text === 'string') return item.text;
+      return JSON.stringify(item, null, 2);
+    }).join('\n');
   }
+  return typeof value === 'string' ? value : JSON.stringify(value, null, 2);
 }

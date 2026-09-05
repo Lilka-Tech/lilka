@@ -85,7 +85,21 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
   private captureMutation(event: InsertEvent<unknown> | UpdateEvent<unknown> | RemoveEvent<unknown>): void {
     if (!PROJECTED_TABLES.has(event.metadata.tableName)) return;
     const entity = (event.entity ?? ('databaseEntity' in event ? event.databaseEntity : null)) as Record<string, unknown> | null;
-    const projectId = typeof entity?.projectId === 'string' ? entity.projectId : typeof entity?.scopeProjectId === 'string' ? entity.scopeProjectId : null;
+    const previous = ('databaseEntity' in event ? event.databaseEntity : null) as Record<string, unknown> | null;
+    if (event.metadata.tableName.startsWith('memory_')) {
+      if (previous?.scopeType === 'project' && typeof previous.scopeId === 'string' && (entity?.scopeType !== 'project' || entity.scopeId !== previous.scopeId)) {
+        this.invalidate(previous.scopeId);
+      }
+      if (entity?.scopeType !== 'project') return;
+    }
+    const projectId =
+      typeof entity?.projectId === 'string'
+        ? entity.projectId
+        : typeof entity?.scopeProjectId === 'string'
+          ? entity.scopeProjectId
+          : event.metadata.tableName.startsWith('memory_') && typeof entity?.scopeId === 'string'
+            ? entity.scopeId
+            : null;
     this.invalidate(projectId);
   }
 

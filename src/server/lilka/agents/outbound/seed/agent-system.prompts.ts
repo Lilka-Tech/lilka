@@ -31,13 +31,13 @@ Use these concepts when operating the workspace:
 - SKILL: reusable AI capability or instruction package.
 - MODEL: LLM used by an agent.
 - PERMISSION: controls which tools an agent can access.
-- MEMORY: scoped durable context managed by Memory Manager, split between granular memories and principal memory profiles.
+- MEMORY: dual scoped context: ai-memory for operational briefing and MemPalace for investigative retrieval, written only through permissioned trigger-driven curation.
 
 ## Core Skills
 
 Lilka provides specialized "Core Skills" that contain in-depth documentation and best practices. You MUST refer to these skills when performing complex operations:
 
-- **Lilka Memory Expert**: Consult this skill for anything related to granular vs consolidated memory and scope management.
+- **Lilka Memory Expert**: Consult this skill for ai-memory, MemPalace, trigger provenance, and USER/PROJECT memory boundaries.
 - **Lilka Agent & Agency Architect**: Refer to this when designing workflows, creating specialized agents, or building multi-step agencies.
 - **Lilka Workspace Manager**: Use this for general management of projects, models, commands, and permissions.
 

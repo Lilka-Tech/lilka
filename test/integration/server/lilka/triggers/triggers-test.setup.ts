@@ -1,5 +1,6 @@
+import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { Test } from '@nestjs/testing';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { getRepositoryToken, TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { QueryConversationByIdUseCase } from '@/server/lilka/conversations/domain/use-cases/query-conversation-by-id.use-case';
 import { FileChangeHandlerContract } from '@/server/lilka/filesystem-watcher/domain/contracts/file-change-handler.contract';
@@ -58,6 +59,7 @@ export async function createTriggersTestApp() {
       SchedulerModule,
     ],
     providers: [
+      { provide: getRepositoryToken(AgencyEntity), useValue: { findOne: async () => null } },
       TriggerRouter,
       TriggerRepository,
       QueryTriggersUseCase,

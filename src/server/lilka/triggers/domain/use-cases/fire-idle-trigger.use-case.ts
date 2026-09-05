@@ -10,6 +10,7 @@ import { TaskExecutionContract } from '../contracts/task-execution.contract';
 import { TriggerRepository } from '../repositories/trigger.repository';
 import { TriggerScopePolicyService } from '../services/trigger-scope-policy.service';
 import { ChangeTriggerStatusUseCase } from './change-trigger-status.use-case';
+import { createTriggerExecutionEnvelope } from '../types/trigger-execution.types';
 
 @Injectable()
 export class FireIdleTriggerUseCase extends IdleTimerTickHandlerContract {
@@ -48,7 +49,11 @@ export class FireIdleTriggerUseCase extends IdleTimerTickHandlerContract {
 
     const input = `Idle trigger fired: no messages for ${trigger.idleDuration ?? 'unknown duration'}.`;
 
-    const [task, taskErr] = await this.taskExecution.createAgencyTask(trigger.agencyId, input);
+    if (!trigger.projectId) return;
+    const [task, taskErr] = await this.taskExecution.createAgencyTask(trigger.agencyId, input, {
+      projectId: trigger.projectId,
+      triggerExecution: createTriggerExecutionEnvelope({ triggerId: trigger.id, type: trigger.type, projectId: trigger.projectId }),
+    });
     if (taskErr) {
       this.logger.error({ triggerId: trigger.id, error: taskErr.message }, 'Failed to create agency task for idle trigger');
       if (this.createNotificationUseCase) {

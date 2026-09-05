@@ -10,7 +10,6 @@ import { ConversationRepository } from '@/server/lilka/conversations/domain/repo
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
 import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repository';
-import { MemoryRepository } from '@/server/lilka/memories/domain/repositories/memory.repository';
 import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
 import { NativePluginService } from '@/server/lilka/plugins/domain/services/native-plugin.service';
 import { ProvidersRepository } from '@/server/lilka/providers/domain/repositories/providers.repository';
@@ -22,7 +21,6 @@ import { CustomToolPackEntity } from '@/server/lilka/tools/domain/entities/custo
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
-import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { buildHarnessRef } from '@/server/shared/helpers/harness-ref.helper';
 import { redactProjectSnapshotText } from '@/server/shared/helpers/project-snapshot-security.helper';
@@ -51,7 +49,6 @@ export class BuildProjectSnapshotUseCase {
     @Inject(ProjectRepository) private readonly projectRepository: ProjectRepository,
     @Inject(AgentRepository) private readonly agentRepository: AgentRepository,
     @Inject(AgencyRepository) private readonly agencyRepository: AgencyRepository,
-    @Inject(MemoryRepository) private readonly memoryRepository: MemoryRepository,
     @Inject(ConversationRepository) private readonly conversationRepository: ConversationRepository,
     @Inject(CommandRepository) private readonly commandRepository: CommandRepository,
     @Inject(McpRepository) private readonly mcpRepository: McpRepository,
@@ -203,20 +200,6 @@ export class BuildProjectSnapshotUseCase {
       description: s.description,
       files: (s.files ?? []).filter((f) => isSafeText(f.content)).map((f) => ({ path: f.path, content: f.content })),
     }));
-    const memories = await this.memoryRepository.queryMemories({
-      scopeType: MemoryScopeType.PROJECT,
-      scopeId: projectId,
-    });
-    const scopeSetting = await this.memoryRepository.findScopeSetting({
-      scopeType: MemoryScopeType.PROJECT,
-      scopeId: projectId,
-    });
-    const memoryProfile = this.memoryRepository.findProfile
-      ? await this.memoryRepository.findProfile({
-          scopeType: MemoryScopeType.PROJECT,
-          scopeId: projectId,
-        })
-      : null;
     const conversations = await this.conversationRepository.findAllByProjectId(projectId as UUID);
     const conversationItems = await Promise.all(
       conversations.map(async (c) => {
@@ -374,35 +357,9 @@ export class BuildProjectSnapshotUseCase {
           })
           .filter((item): item is NonNullable<typeof item> => item !== null),
       },
-      memories: {
-        profile: memoryProfile
-          ? {
-              content: memoryProfile.content,
-              active: memoryProfile.active,
-              version: memoryProfile.version,
-              source: memoryProfile.source ?? null,
-              updatedAt: memoryProfile.updatedAt.toISOString(),
-            }
-          : null,
-        entries: await Promise.all(
-          memories.map(async (m) => ({
-            ref: await this.harnessRefs.getOrCreateHarnessRef(projectId, 'memory', m.id),
-            title: m.title,
-            content: m.content,
-            tags: m.tags ?? null,
-            active: m.active,
-            source: m.source ?? null,
-            updatedAt: m.updatedAt.toISOString(),
-          })),
-        ),
-        scopeSetting: scopeSetting
-          ? {
-              enabled: scopeSetting.enabled,
-              maxContextEntries: scopeSetting.maxContextEntries,
-              config: sanitizeObject(scopeSetting.config),
-            }
-          : null,
-      },
+      // Dual-memory stores live at the project boundary and are versioned independently.
+      // They are deliberately not duplicated into the Lilka project snapshot payload.
+      memories: { profile: null, entries: [], scopeSetting: null },
       conversations: { items: conversationItems },
       tasks: {
         items: tasks.map((t) => ({

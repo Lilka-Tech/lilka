@@ -36,7 +36,7 @@ import { QueryLabsSchema, LabListResponseSchema, QueryLabByIdSchema, LabDetailRe
 import { SubscribeLspSchema, LspMessageResponseSchema } from "../../../server/lilka/lsp/inbound/routers/../dtos/lsp.dto";
 import { BrowseMarketplaceCatalogInputSchema, MarketplaceCatalogEntriesSchema, DownloadMarketplacePackageInputSchema, DownloadMarketplacePackageOutputSchema, InstallGitPluginInputSchema } from "../../../server/lilka/marketplace-catalog/inbound/../domain/marketplace-catalog.schema";
 import { McpListResponseSchema, QueryMcpByIdSchema, McpResponseSchema, CreateMcpSchema, UpdateMcpSchema, DeleteMcpSchema, ConnectMcpSchema, DisconnectMcpSchema } from "../../../server/lilka/mcps/inbound/routers/../dtos/mcp.dto";
-import { QueryMemoryScopeSettingsSchema, MemoryScopeSettingListResponseSchema, QueryMemoryProfilesSchema, MemoryProfileListResponseSchema, UpsertMemoryProfileSchema, MemoryProfileResponseSchema, UpdateMemoryScopeSettingSchema, MemoryScopeSettingResponseSchema, QueryMemoriesSchema, MemoryListResponseSchema, CreateMemorySchema, MemoryResponseSchema, UpdateMemorySchema, BuildMemoryContextSchema, BuildMemoryContextResponseSchema, UserMemorySyncResponseSchema, ImportUserMemorySchema } from "../../../server/lilka/memories/inbound/routers/../dtos/memory.dto";
+import { MemoryRuntimeTargetSchema, MemoryRuntimeBindingSchema, MemoryRuntimeInstallSchema, MemoryRuntimeInstallResponseSchema, MemoryRuntimeToolsSchema, MemoryRuntimeOverviewSchema, BuildMemoryContextSchema, BuildMemoryContextResponseSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/memory.dto";
 import { SubscriptionConversationStreamInput, StartConversationGenerationResponseSchema, SubscriptionConversationGenerationInput, CancelConversationGenerationInputSchema, ConversationGenerationRunSchema, RespondAcpUserPromptInputSchema, RespondAcpUserPromptResponseSchema, ConversationGenerationConversationIdSchema, ActiveConversationGenerationsInputSchema, ActiveConversationGenerationsResponseSchema, ConversationGenerationRunIdSchema, QueryConversationGenerationRunsByAgentInputSchema, ConversationGenerationRunHistorySchema, UpdateMessageInputSchema, SubscriptionTaskMessageStreamInput, QueryHasGithubPrCapabilityInputSchema, QueryHasGithubPrCapabilityOutputSchema } from "../../../server/lilka/messages/inbound/routers/../dtos/message.dto";
 import { ConversationContextCheckpointSchema } from "@/server/lilka/conversations/inbound/dtos/conversation.dto";
 import { ModelListResponseSchema, AiUsageReportSchema, QueryModelByIdSchema, ModelResponseSchema, QueryModelsByProviderSchema, CreateModelSchema, UpdateModelSchema, EstimateCostSchema, CostResultSchema, DeleteModelSchema } from "../../../server/lilka/models/inbound/routers/../dtos/model.dto";
@@ -846,25 +846,21 @@ const appRouter = t.router({
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   memoryRouter: t.router({
-    queryScopeSettings: publicProcedure
-      .input(QueryMemoryScopeSettingsSchema)
-      .output(MemoryScopeSettingListResponseSchema)
+    queryRuntimeStatus: publicProcedure
+      .input(MemoryRuntimeTargetSchema)
+      .output(MemoryRuntimeBindingSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    queryProfiles: publicProcedure
-      .input(QueryMemoryProfilesSchema)
-      .output(MemoryProfileListResponseSchema)
+    installRuntime: publicProcedure
+      .input(MemoryRuntimeInstallSchema)
+      .output(MemoryRuntimeInstallResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryRuntimeTools: publicProcedure
+      .input(MemoryRuntimeTargetSchema)
+      .output(MemoryRuntimeToolsSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    upsertProfile: publicProcedure
-      .input(UpsertMemoryProfileSchema)
-      .output(MemoryProfileResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    updateScopeSettings: publicProcedure
-      .input(UpdateMemoryScopeSettingSchema)
-      .output(MemoryScopeSettingResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    queryMemories: publicProcedure
-      .input(QueryMemoriesSchema)
-      .output(MemoryListResponseSchema)
+    queryRuntimeOverview: publicProcedure
+      .input(MemoryRuntimeTargetSchema)
+      .output(MemoryRuntimeOverviewSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     createMemory: publicProcedure
       .input(CreateMemorySchema)
@@ -877,14 +873,7 @@ const appRouter = t.router({
     buildMemoryContext: publicProcedure
       .input(BuildMemoryContextSchema)
       .output(BuildMemoryContextResponseSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    exportUserMemory: publicProcedure
-      .output(UserMemorySyncResponseSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    importUserMemory: publicProcedure
-      .input(ImportUserMemorySchema)
-      .output(UserMemorySyncResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   messageRouter: t.router({
     startConversationGeneration: publicProcedure

@@ -28,6 +28,7 @@ function createSystemSeed(options: { agencies?: any[]; triggers?: any[] } = {}) 
   });
   const createTrigger = mock(async (input: any) => input);
   const changeStatus = mock(async () => undefined);
+  const deleteTrigger = mock(async () => undefined);
   const seed = new SystemAgenciesSeed(
     { info() {}, warn() {} } as never,
     { execute: async () => agencies } as never,
@@ -40,16 +41,18 @@ function createSystemSeed(options: { agencies?: any[]; triggers?: any[] } = {}) 
     { update: async () => undefined } as never,
     {
       execute: async () => [
-        { id: 'memory-agent', name: 'Memory Manager', type: AgentType.SYSTEM },
+        { id: 'memory-agent', name: 'Operational Memory Curator', type: AgentType.SYSTEM },
+        { id: 'investigative-memory-agent', name: 'Investigative Memory Archivist', type: AgentType.SYSTEM },
         { id: 'improvement-agent', name: 'Improvement Manager', type: AgentType.SYSTEM },
       ],
     } as never,
     { execute: createTrigger } as never,
     { execute: async () => options.triggers ?? [] } as never,
     { execute: changeStatus } as never,
+    { execute: deleteTrigger } as never,
     { execute: async () => ({ id: DEFAULT_PROJECT_ID }) } as never,
   );
-  return { seed, createAgency, createTrigger, changeStatus };
+  return { seed, createAgency, createTrigger, changeStatus, deleteTrigger };
 }
 
 describe('system agency notification steps', () => {
@@ -106,15 +109,16 @@ describe('SystemAgenciesSeed project isolation', () => {
     expect(createAgency).toHaveBeenCalledWith(expect.objectContaining({ id: SELF_IMPROVEMENT_AGENCY_ID, projectId: DEFAULT_PROJECT_ID }));
   });
 
-  it('preserves a paused canonical cron instead of reactivating or duplicating it', async () => {
+  it('removes the legacy seeded memory cron even when it is paused', async () => {
     const agency = { id: MEMORY_EXTRACTION_AGENCY_ID, name: MEMORY_EXTRACTION_AGENCY_NAME, projectId: DEFAULT_PROJECT_ID };
     const paused = { id: 'paused-trigger', type: TriggerType.CRON, agencyId: agency.id, name: 'Memory Extraction (daily)', isActive: false };
-    const { seed, createTrigger, changeStatus } = createSystemSeed({ agencies: [agency], triggers: [paused] });
+    const { seed, createTrigger, changeStatus, deleteTrigger } = createSystemSeed({ agencies: [agency], triggers: [paused] });
 
     await seed.runBootstrap();
 
     expect(createTrigger).not.toHaveBeenCalledWith(expect.objectContaining({ agencyId: agency.id }));
     expect(changeStatus).not.toHaveBeenCalledWith(DEFAULT_PROJECT_ID, paused.id, true);
+    expect(deleteTrigger).toHaveBeenCalledWith(DEFAULT_PROJECT_ID, paused.id);
   });
 });
 

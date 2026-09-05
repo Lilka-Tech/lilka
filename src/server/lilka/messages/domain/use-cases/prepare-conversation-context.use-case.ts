@@ -188,7 +188,7 @@ export class PrepareConversationContextUseCase {
       try {
         agentModel = await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model));
       } catch (error) {
-        this.logger.warn(`Failed to resolve agent model for compaction, falling back to Memory Manager: ${error}`);
+        this.logger.warn(`Failed to resolve agent model for compaction, using deterministic context fallback: ${error}`);
       }
     }
 

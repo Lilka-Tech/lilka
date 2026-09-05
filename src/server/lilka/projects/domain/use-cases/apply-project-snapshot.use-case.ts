@@ -11,8 +11,6 @@ import { ConversationRepository } from '@/server/lilka/conversations/domain/repo
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
 import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repository';
-import { MemoryRepository } from '@/server/lilka/memories/domain/repositories/memory.repository';
-import { CreateMemoryUseCase } from '@/server/lilka/memories/domain/use-cases/create-memory.use-case';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
 import { NativePluginService } from '@/server/lilka/plugins/domain/services/native-plugin.service';
@@ -31,7 +29,6 @@ import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.e
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AuthFieldTarget } from '@/server/shared/enums/auth/auth-field-target.enum';
 import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
-import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { ProjectSyncStatus } from '@/server/shared/enums/project/project-sync-status.enum';
 import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
@@ -56,8 +53,6 @@ export class ApplyProjectSnapshotUseCase {
     private readonly agents: AgentRepository,
     private readonly agencies: AgencyRepository,
     private readonly steps: StepRepository,
-    private readonly memories: MemoryRepository,
-    private readonly createMemory: CreateMemoryUseCase,
     private readonly conversations: ConversationRepository,
     private readonly commands: CommandRepository,
     private readonly mcps: McpRepository,
@@ -460,34 +455,6 @@ export class ApplyProjectSnapshotUseCase {
           version: 0,
         });
       }
-    }
-    for (const memory of snapshot.memories.entries) {
-      const existingId = await this.refs.resolveMappedLocalId(projectId, memory.ref);
-      const payload = {
-        scopeType: MemoryScopeType.PROJECT,
-        scopeId: projectId as UUID,
-        title: memory.title,
-        content: memory.content,
-        tags: memory.tags ?? null,
-        active: memory.active,
-        source: memory.source ?? null,
-      };
-      const created = existingId ? await this.memories.updateMemory(existingId as UUID, payload) : await this.createMemory.execute(payload);
-      if (!created) throw new NotFoundException(`Imported memory could not be reconciled: ${memory.ref}`);
-      ids.set(memory.ref, created.id);
-      await this.refs.registerMapping({ projectId, entityType: 'memory', harnessRef: memory.ref, localId: created.id, remoteRef: memory.ref });
-    }
-    if (snapshot.memories.scopeSetting)
-      await this.memories.upsertScopeSetting({ scopeType: MemoryScopeType.PROJECT, scopeId: projectId, ...snapshot.memories.scopeSetting });
-    if (snapshot.memories.profile) {
-      await this.memories.upsertProfile({
-        scopeType: MemoryScopeType.PROJECT,
-        scopeId: projectId as UUID,
-        content: snapshot.memories.profile.content,
-        active: snapshot.memories.profile.active,
-        source: snapshot.memories.profile.source ?? 'harness-import',
-        updatedBy: 'harness-import',
-      });
     }
     for (const conversation of snapshot.conversations.items) await this.importConversation(projectId, conversation, ids);
     for (const item of snapshot.tasks.items) {

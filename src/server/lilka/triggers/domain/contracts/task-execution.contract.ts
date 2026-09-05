@@ -1,7 +1,8 @@
 import type { Result } from '@/server/shared/types/result-helper.type';
+import type { TriggeredTaskContext } from '../types/trigger-execution.types';
 
 export abstract class TaskExecutionContract {
-  abstract createAgencyTask(agencyId: string, input: string): Promise<Result<{ id: string }>>;
-  abstract createAgentTask(agentId: string, input: string): Promise<Result<{ id: string }>>;
+  abstract createAgencyTask(agencyId: string, input: string, context?: TriggeredTaskContext): Promise<Result<{ id: string }>>;
+  abstract createAgentTask(agentId: string, input: string, context?: TriggeredTaskContext): Promise<Result<{ id: string }>>;
   abstract executeSafely(taskId: string): void;
 }

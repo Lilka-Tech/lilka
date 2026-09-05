@@ -67,12 +67,14 @@ export class MemoryRepositoryAdapter implements MemoryRepository {
   }
 
   async updateMemory(id: UUID, data: Partial<MemoryEntryEntity>): Promise<MemoryEntryEntity | null> {
-    await this.memoryRepo.update(id, data as QueryDeepPartialEntity<MemoryEntryEntity>);
-    return this.findMemoryById(id);
+    const existing = await this.findMemoryById(id);
+    if (!existing) return null;
+    return this.memoryRepo.save({ ...existing, ...data, id });
   }
 
   async deleteMemory(id: UUID): Promise<void> {
-    await this.memoryRepo.delete(id);
+    const existing = await this.findMemoryById(id);
+    if (existing) await this.memoryRepo.remove(existing);
   }
 
   findProfile(scope: MemoryScope): Promise<MemoryProfileEntity | null> {
@@ -95,6 +97,8 @@ export class MemoryRepositoryAdapter implements MemoryRepository {
     const existing = await this.findProfile(data);
     if (existing) {
       await this.profileRepo.update(existing.id, {
+        scopeType: existing.scopeType,
+        scopeId: existing.scopeId,
         content: data.content ?? existing.content,
         active: data.active ?? existing.active,
         source: data.source === undefined ? existing.source : data.source,

@@ -4,6 +4,7 @@ import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
 import { TriggerRepository } from '../repositories/trigger.repository';
 import { TriggerScopePolicyService } from '../services/trigger-scope-policy.service';
+import { createTriggerExecutionEnvelope } from '../types/trigger-execution.types';
 
 @Injectable()
 export class FireAgencyTaskCompleteTriggerUseCase {
@@ -15,7 +16,7 @@ export class FireAgencyTaskCompleteTriggerUseCase {
     private readonly triggerScopePolicy: TriggerScopePolicyService,
   ) {}
 
-  async execute(projectId: string, sourceAgencyId: string, context?: string): Promise<void> {
+  async execute(projectId: string, sourceAgencyId: string, context?: string, sourceTaskId?: string): Promise<void> {
     const triggers = await this.triggerRepository.findByProjectTypeAndSourceAgency(projectId, TriggerType.AGENCY_TASK_COMPLETE, sourceAgencyId);
     if (!triggers.length) return;
 
@@ -35,7 +36,15 @@ export class FireAgencyTaskCompleteTriggerUseCase {
         continue;
       }
 
-      const [task, err] = await this.taskExecution.createAgencyTask(trigger.agencyId, input);
+      const [task, err] = await this.taskExecution.createAgencyTask(trigger.agencyId, input, {
+        projectId,
+        triggerExecution: createTriggerExecutionEnvelope({
+          triggerId: trigger.id,
+          type: trigger.type,
+          projectId,
+          source: { agencyId: sourceAgencyId, taskId: sourceTaskId },
+        }),
+      });
       if (err) {
         this.logger.error({ triggerId: trigger.id, error: err.message }, 'Failed to create agency task for agency-task-complete trigger');
         continue;

@@ -67,6 +67,7 @@ export type CreateTaskInput = {
   input?: string;
   agencyId?: string;
   projectId?: string;
+  triggerExecution?: import('@/server/lilka/triggers/domain/types/trigger-execution.types').TriggerExecutionEnvelope;
   agentId?: string;
   stepId?: string;
   commandId?: string;

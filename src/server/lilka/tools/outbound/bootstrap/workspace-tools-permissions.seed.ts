@@ -8,10 +8,19 @@ import { GiveToolCallPermissionUseCase } from '@/server/lilka/tool-call-permissi
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ToolRegistryContract } from '../../domain/contracts/tool-registry.contract';
+import { isToolPermissionSelectable } from '../../domain/services/capability-permission-policy.helpers';
 import { SKILL_TOOL_GROUP, WORKSPACE_TOOL_GROUP } from '../../domain/types/tool.types';
 import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
 
-const DEFAULT_AGENT_NAMES = new Set(['Assistente Geral', 'Orch', 'Turbo', 'Memory Manager', 'Improvement Manager', 'Lilka', 'General Assistant']);
+const OPERATIONAL_CURATOR = 'Operational Memory Curator';
+const INVESTIGATIVE_CURATOR = 'Investigative Memory Archivist';
+const MEMORY_CURATORS = new Set([OPERATIONAL_CURATOR, INVESTIGATIVE_CURATOR]);
+const DEFAULT_AGENT_NAMES = new Set(['Assistente Geral', 'Orch', 'Turbo', 'Improvement Manager', 'Lilka', 'General Assistant', ...MEMORY_CURATORS]);
+const MEMORY_WRITE_TOOLS = new Set(['write_operational_memory', 'write_investigative_memory']);
+const CURATOR_COMMON_TOOLS = new Set([
+  'read_trigger_source', 'list_recent_conversations', 'search_conversations', 'read_conversation_messages', 'send_notification',
+  'file_read', 'file_read_range', 'file_stat', 'transcribe_audio', 'transcribe_video',
+]);
 const PERMISSION_TOOL_GROUPS = new Set([WORKSPACE_TOOL_GROUP, SKILL_TOOL_GROUP, 'ai', 'code', 'filesystem', 'git', 'connectors', 'office', 'code_mode']);
 
 @Injectable()
@@ -32,11 +41,27 @@ export class WorkspaceToolsPermissionsSeed {
 
     const toolNames = this.toolRegistry
       .values()
-      .filter((tool) => PERMISSION_TOOL_GROUPS.has(tool.group))
+      .filter((tool) => PERMISSION_TOOL_GROUPS.has(tool.group) && isToolPermissionSelectable(true, tool))
       .map((tool) => tool.name);
 
     for (const defaultAgent of defaultAgents) {
-      for (const toolName of toolNames) {
+      const selectedToolNames = MEMORY_CURATORS.has(defaultAgent.name)
+        ? toolNames.filter((name) =>
+            CURATOR_COMMON_TOOLS.has(name) ||
+            (defaultAgent.name === OPERATIONAL_CURATOR && ['list_operational_memory_tools', 'read_operational_memory', 'write_operational_memory'].includes(name)) ||
+            (defaultAgent.name === INVESTIGATIVE_CURATOR && ['list_investigative_memory_tools', 'read_investigative_memory', 'write_investigative_memory'].includes(name)),
+          )
+        : toolNames.filter((name) => !MEMORY_WRITE_TOOLS.has(name) && name !== 'read_trigger_source');
+
+      if (MEMORY_CURATORS.has(defaultAgent.name)) {
+        const desired = new Set(selectedToolNames);
+        for (const permission of defaultAgent.toolCallPermissions ?? []) {
+          if (permission.kind !== ToolCallPermissionKind.TOOL || !permission.tool || desired.has(permission.tool.name)) continue;
+          await this.toolCallPermissionRepo.delete({ id: permission.id });
+        }
+      }
+
+      for (const toolName of selectedToolNames) {
         const tools = await this.queryToolsUseCase.execute({ name: toolName });
         const toolEntity = tools[0];
         if (!toolEntity) continue;

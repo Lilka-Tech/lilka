@@ -1,57 +1,57 @@
 import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
-import { MemoryRepository, type MemoryScope } from '../repositories/memory.repository';
+import { MemoryBackendKind, MemoryStoreScopeType } from '../memory-runtime.types';
 import type { MemoryContextBundle, MemoryScopeContext } from './memory-context.types';
+import { ScopedMemoryMcpGateway } from './scoped-memory-mcp-gateway.service';
 
-export type BuildMemoryContextInput = {
-  userProfileId?: string | null;
-  projectId?: string | null;
-  conversationId?: string | null;
-  query?: string;
-};
+export type BuildMemoryContextInput = { userProfileId?: string | null; projectId?: string | null; conversationId?: string | null; query?: string };
 
 @Injectable()
 export class MemoryContextService {
-  constructor(private readonly repository: MemoryRepository) {}
+  constructor(private readonly gateway: ScopedMemoryMcpGateway, @InjectRepository(ProjectEntity) private readonly projects: Repository<ProjectEntity>) {}
 
   async build(input: BuildMemoryContextInput): Promise<MemoryContextBundle> {
-    const scopes = this.toScopes(input);
-    if (scopes.length === 0) return {};
-
-    const searchTerm = input.query?.trim();
-    const results = await Promise.all(
-      scopes.map(async (scope) => {
-        const setting = await this.repository.findScopeSetting(scope);
-        const maxEntries = setting?.maxContextEntries ?? 12;
-        const profile = await this.repository.findProfile(scope);
-        const memories = searchTerm ? await this.repository.queryMemories({ ...scope, active: true, query: searchTerm, take: maxEntries }) : [];
-        return { scope, setting, profile, memories, maxEntries };
-      }),
-    );
-
-    const bundle: MemoryContextBundle = {};
-
-    for (const { scope, setting, profile, memories } of results) {
-      if (setting?.enabled === false) continue;
-      if ((!profile?.active || !profile.content.trim()) && memories.length === 0) continue;
-
-      const scopeContext: MemoryScopeContext = {
-        scopeType: scope.scopeType,
-        scopeId: scope.scopeId as string,
-        ...(profile?.active && profile.content.trim() ? { profile: { id: profile.id, version: profile.version ?? 1, content: profile.content.trim() } } : {}),
-        entries: memories.map((memory) => ({ id: memory.id, title: memory.title, content: memory.content })),
-      };
-      if (scope.scopeType === MemoryScopeType.USER) bundle.userMemory = scopeContext;
-      if (scope.scopeType === MemoryScopeType.PROJECT) bundle.projectMemory = scopeContext;
-    }
-    return bundle;
+    const [userMemory, projectMemory] = await Promise.all([
+      input.userProfileId ? this.buildScope(MemoryScopeType.USER, input.userProfileId, input.query ?? '') : undefined,
+      input.projectId ? this.buildProjectScope(input.projectId, input.query ?? '') : undefined,
+    ]);
+    return { ...(userMemory ? { userMemory } : {}), ...(projectMemory ? { projectMemory } : {}) };
   }
 
-  private toScopes(input: BuildMemoryContextInput): MemoryScope[] {
-    const scopes: Array<MemoryScope | null> = [
-      input.userProfileId ? { scopeType: MemoryScopeType.USER, scopeId: input.userProfileId } : null,
-      input.projectId ? { scopeType: MemoryScopeType.PROJECT, scopeId: input.projectId } : null,
-    ];
-    return scopes.filter((scope): scope is MemoryScope => Boolean(scope));
+  private async buildProjectScope(projectId: string, query: string): Promise<MemoryScopeContext | undefined> {
+    const project = await this.projects.findOne({ where: { id: projectId as never } });
+    if (!project?.localFolderPath) return undefined;
+    return this.buildScope(MemoryScopeType.PROJECT, projectId, query, project);
+  }
+
+  private async buildScope(scopeType: MemoryScopeType, scopeId: string, query: string, project?: ProjectEntity): Promise<MemoryScopeContext | undefined> {
+    try {
+      const scope = { type: scopeType === MemoryScopeType.USER ? MemoryStoreScopeType.USER : MemoryStoreScopeType.PROJECT, id: scopeId } as const;
+      const [briefing, relevant] = await Promise.all([
+        this.gateway.callTool({ backend: MemoryBackendKind.OPERATIONAL, scope, project, access: ['read'], name: 'memory_briefing', args: { recent_pages_limit: 10 } }),
+        query.trim() ? this.gateway.callTool({ backend: MemoryBackendKind.OPERATIONAL, scope, project, access: ['read'], name: 'memory_query', args: { query, limit: 6 } }) : null,
+      ]);
+      const briefingText = this.textContent(briefing);
+      const relevantText = this.textContent(relevant);
+      if (!briefingText && !relevantText) return undefined;
+      return {
+        scopeType,
+        scopeId,
+        ...(briefingText ? { profile: { id: `ai-memory:${scopeId}:briefing`, version: 1, content: briefingText } } : {}),
+        entries: relevantText ? [{ id: `ai-memory:${scopeId}:query`, title: 'Relevant operational memory', content: relevantText }] : [],
+      };
+    } catch {
+      return undefined;
+    }
+  }
+
+  private textContent(value: unknown): string {
+    if (!Array.isArray(value)) return '';
+    return value
+      .filter((part): part is { type: 'text'; text: string } => Boolean(part && typeof part === 'object' && (part as { type?: unknown }).type === 'text' && typeof (part as { text?: unknown }).text === 'string'))
+      .map((part) => part.text.trim()).filter(Boolean).join('\n').slice(0, 12_000);
   }
 }

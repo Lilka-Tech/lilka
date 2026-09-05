@@ -1,3 +1,4 @@
+import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
@@ -13,6 +14,10 @@ export class MemoryScopeV2MigrationSeed implements OnModuleInit {
   ) {}
 
   async onModuleInit(): Promise<void> {
+    await serializeDataSourceWrite(this.dataSource, () => this.applyMigration());
+  }
+
+  private async applyMigration(): Promise<void> {
     const runner = this.dataSource.createQueryRunner();
     await runner.connect();
     await runner.startTransaction();

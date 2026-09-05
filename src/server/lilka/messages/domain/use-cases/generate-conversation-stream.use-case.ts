@@ -789,9 +789,9 @@ export class GenerateConversationStreamUseCase {
     try {
       const fireEventTrigger = this.moduleRef.get(FireEventTriggerUseCase, { strict: false });
       const context = `Agent response completed for conversation ${conversationId}.`;
-      fireEventTrigger.execute({ type: TriggerType.AGENT_RESPONSE_COMPLETE, projectId, context }).catch(() => {});
+      fireEventTrigger.execute({ type: TriggerType.AGENT_RESPONSE_COMPLETE, projectId, context, source: { conversationId } }).catch(() => {});
       // Preserve the existing system event for persisted triggers and internal workflows.
-      fireEventTrigger.execute({ type: TriggerType.CONVERSATION_END, projectId, context }).catch(() => {});
+      fireEventTrigger.execute({ type: TriggerType.CONVERSATION_END, projectId, context, source: { conversationId } }).catch(() => {});
     } catch (error) {
       this.logger.warn(`Agent response complete trigger unavailable: ${this.errorMessage(error)}`);
     }

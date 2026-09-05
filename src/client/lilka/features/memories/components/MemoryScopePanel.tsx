@@ -6,359 +6,72 @@ import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { trpc } from '@/client/lilka/service';
+import { MemoryBackendKind, MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runtime.types';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { useMemoryNameMaps } from '../hooks/useMemoryNameMaps';
-import {
-  formatScopeLabel,
-  MEMORY_MANAGER_AGENT_NAME,
-  memoryEntryStyle,
-  memoryGranularProductHint,
-  memoryLabelStyle,
-  scopeInjectionHints,
-  scopeTypeLabels,
-} from '../memoryUiShared';
+import { formatScopeLabel, memoryEntryStyle, memoryLabelStyle, scopeInjectionHints, scopeTypeLabels } from '../memoryUiShared';
 import { MemoryExplainerCard } from './MemoryExplainerCard';
 import { MemoryInjectionPreview } from './MemoryInjectionPreview';
 
-const selectorStyle: CSSProperties = {
-  padding: '12px 16px',
-  borderBottom: '1px solid var(--lk-border)',
-  display: 'flex',
-  gap: 10,
-  flexWrap: 'wrap',
-  alignItems: 'flex-end',
-  background: 'var(--lk-panel)',
-};
-
+const selectorStyle: CSSProperties = { padding: '12px 16px', borderBottom: '1px solid var(--lk-border)', display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end', background: 'var(--lk-panel)' };
 const fieldStyle: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 };
-
 const scopeTypes = [MemoryScopeType.USER, MemoryScopeType.PROJECT] as const;
 type ScopeType = (typeof scopeTypes)[number];
 
-export type MemoryScopeSelection = {
-  scopeType: ScopeType;
-  scopeId: string;
-  effectiveScopeId: string | null;
-  needsScopeId: boolean;
-  ready: boolean;
-  options: Array<{ id: string; name: string }>;
-  setScopeType: (next: ScopeType) => void;
-  setScopeId: (next: string) => void;
-};
+export type MemoryScopeSelection = { scopeType: ScopeType; scopeId: string; effectiveScopeId: string | null; needsScopeId: boolean; ready: boolean; options: Array<{ id: string; name: string }>; setScopeType: (next: ScopeType) => void; setScopeId: (next: string) => void };
 
 export function useMemoryScopeSelection(initialScopeType: ScopeType = MemoryScopeType.USER, fixedScopeId?: string | null): MemoryScopeSelection {
   const [scopeType, setScopeTypeState] = useState<ScopeType>(initialScopeType);
   const [scopeId, setScopeIdState] = useState(fixedScopeId ?? '');
   const projectsQuery = trpc.projectRouter.queryProjects.useQuery();
-
-  const options = useMemo(() => {
-    if (scopeType === MemoryScopeType.PROJECT) return (projectsQuery.data ?? []).map((item) => ({ id: item.id, name: item.name }));
-    return [];
-  }, [projectsQuery.data, scopeType]);
-
+  const options = useMemo(() => scopeType === MemoryScopeType.PROJECT ? (projectsQuery.data ?? []).map((item) => ({ id: item.id, name: item.name })) : [], [projectsQuery.data, scopeType]);
   const lockedScopeId = fixedScopeId ?? null;
   const effectiveScopeId = scopeType === MemoryScopeType.USER ? null : (lockedScopeId ?? (scopeId || null));
   const needsScopeId = scopeType !== MemoryScopeType.USER && lockedScopeId == null;
-  const ready = !needsScopeId || Boolean(effectiveScopeId);
-
-  return {
-    scopeType,
-    setScopeType: (next: ScopeType) => {
-      if (fixedScopeId != null && next !== initialScopeType) return;
-      setScopeTypeState(next);
-      if (fixedScopeId == null) setScopeIdState('');
-    },
-    scopeId: lockedScopeId ?? scopeId,
-    setScopeId: (next: string) => {
-      if (fixedScopeId != null) return;
-      setScopeIdState(next);
-    },
-    effectiveScopeId,
-    needsScopeId,
-    ready,
-    options,
-  };
+  return { scopeType, scopeId: lockedScopeId ?? scopeId, effectiveScopeId, needsScopeId, ready: !needsScopeId || Boolean(effectiveScopeId), options,
+    setScopeType: (next) => { if (fixedScopeId != null && next !== initialScopeType) return; setScopeTypeState(next); if (fixedScopeId == null) setScopeIdState(''); },
+    setScopeId: (next) => { if (fixedScopeId == null) setScopeIdState(next); } };
 }
 
-type MemoryScopeSelectorProps = {
-  scope: MemoryScopeSelection;
-  locked?: boolean;
-};
+export function MemoryScopeSelector({ scope, locked = false }: { scope: MemoryScopeSelection; locked?: boolean }) {
+  const names = useMemoryNameMaps();
+  const label = scope.ready && scope.scopeType !== MemoryScopeType.USER ? formatScopeLabel(scope.scopeType, scope.effectiveScopeId, names) : scopeTypeLabels[scope.scopeType];
+  return <div style={selectorStyle}>
+    {!locked && <><label style={{ ...fieldStyle, flex: '0 1 180px' }}><span style={memoryLabelStyle}>Escopo</span><select value={scope.scopeType} onChange={(event) => scope.setScopeType(event.target.value as ScopeType)} style={inputStyle}>{scopeTypes.map((type) => <option key={type} value={type}>{scopeTypeLabels[type]}</option>)}</select></label>
+      {scope.needsScopeId && <label style={{ ...fieldStyle, flex: '1 1 280px' }}><span style={memoryLabelStyle}>Alvo</span><select value={scope.scopeId} onChange={(event) => scope.setScopeId(event.target.value)} style={inputStyle}><option value="">Selecione</option>{scope.options.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}</select></label>}</>}
+    {locked && <div style={{ ...fieldStyle, flex: '1 1 240px' }}><span style={memoryLabelStyle}>Escopo fixo</span><div style={{ fontSize: 13, fontWeight: 650 }}>{label}</div></div>}
+    <InlineStatus compact>{scopeInjectionHints[scope.scopeType]}</InlineStatus>
+  </div>;
+}
 
-export function MemoryScopeSelector({ scope, locked = false }: MemoryScopeSelectorProps) {
-  const nameMaps = useMemoryNameMaps();
-  const label =
-    scope.ready && scope.scopeType !== MemoryScopeType.USER
-      ? formatScopeLabel(scope.scopeType, scope.effectiveScopeId, nameMaps)
-      : scopeTypeLabels[scope.scopeType];
-
-  return (
-    <div style={selectorStyle}>
-      {!locked && (
-        <>
-          <label style={{ ...fieldStyle, flex: '0 1 180px' }}>
-            <span style={memoryLabelStyle}>Escopo</span>
-            <select
-              value={scope.scopeType}
-              onChange={(event) => scope.setScopeType(event.target.value as ScopeType)}
-              style={inputStyle}
-              aria-label="Escopo da memória"
-            >
-              {scopeTypes.map((type) => (
-                <option key={type} value={type}>
-                  {scopeTypeLabels[type]}
-                </option>
-              ))}
-            </select>
-          </label>
-          {scope.needsScopeId && (
-            <label style={{ ...fieldStyle, flex: '1 1 280px' }}>
-              <span style={memoryLabelStyle}>Alvo</span>
-              <select value={scope.scopeId} onChange={(event) => scope.setScopeId(event.target.value)} style={inputStyle} aria-label="Alvo da memória">
-                <option value="">Selecione</option>
-                {scope.options.map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {option.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-        </>
-      )}
-      {locked && (
-        <div style={{ ...fieldStyle, flex: '1 1 240px' }}>
-          <span style={memoryLabelStyle}>Escopo fixo</span>
-          <div style={{ fontSize: 13, fontWeight: 650, color: 'var(--lk-fg)' }}>{label}</div>
-        </div>
-      )}
-      <InlineStatus compact>{scopeInjectionHints[scope.scopeType]}</InlineStatus>
+export function MemoryScopeDetail({ scopeType, scopeId, ready, showExplainer = false, showInjectionPreview = true, projectIdForPreview }: { scopeType: MemoryScopeType; scopeId: string | null; ready: boolean; showExplainer?: boolean; showInjectionPreview?: boolean; projectIdForPreview?: string | null; editable?: boolean }) {
+  if (!ready) return <EmptyState icon={Brain} title="Escopo incompleto" description="Selecione um alvo para ver as memórias deste escopo." density="inline" />;
+  const target = { scopeType: scopeType === MemoryScopeType.USER ? MemoryStoreScopeType.USER : MemoryStoreScopeType.PROJECT, projectId: scopeType === MemoryScopeType.PROJECT ? scopeId : null };
+  return <>
+    {showExplainer && <MemoryExplainerCard compact focus={scopeType === MemoryScopeType.PROJECT ? 'project' : 'global'} />}
+    {showInjectionPreview && <MemoryInjectionPreview projectId={projectIdForPreview ?? (scopeType === MemoryScopeType.PROJECT ? scopeId : null)} />}
+    <div style={{ display: 'grid', gap: 10 }}>
+      <RuntimeCard backend={MemoryBackendKind.OPERATIONAL} title="ai-memory · memória operacional primária" detail="Briefing e recuperação contextual injetados nas execuções. Escrita somente por agentes autorizados." target={target} />
+      <RuntimeCard backend={MemoryBackendKind.INVESTIGATIVE} title="MemPalace · memória investigativa" detail="Evidência detalhada e recuperação profunda, consultada sob demanda." target={target} />
     </div>
-  );
+    <InlineStatus compact style={{ marginTop: 10 }}>Nenhuma captura é automática. Crie um Trigger do Lilka apontando para a agência Memory Extraction para escolher quando e o que será curado.</InlineStatus>
+  </>;
 }
 
-type MemoryScopeDetailProps = {
-  scopeType: MemoryScopeType;
-  scopeId: string | null;
-  ready: boolean;
-  showExplainer?: boolean;
-  showInjectionPreview?: boolean;
-  projectIdForPreview?: string | null;
-  editable?: boolean;
-};
-
-export function MemoryScopeDetail({
-  scopeType,
-  scopeId,
-  ready,
-  showExplainer = false,
-  showInjectionPreview = true,
-  projectIdForPreview,
-  editable = true,
-}: MemoryScopeDetailProps) {
-  const [showCreateForm, setShowCreateForm] = useState(false);
-  const profileQuery = trpc.memoryRouter.queryProfiles.useQuery(ready ? { scopeType, scopeId } : undefined, { enabled: ready });
-  const memoriesQuery = trpc.memoryRouter.queryMemories.useQuery(
-    ready ? { scopeType, scopeId, active: true } : { scopeType: MemoryScopeType.USER, active: true },
-    { enabled: ready },
+function RuntimeCard({ backend, title, detail, target }: { backend: MemoryBackendKind; title: string; detail: string; target: { scopeType: MemoryStoreScopeType; projectId: string | null } }) {
+  const utils = trpc.useUtils();
+  const status = trpc.memoryRouter.queryRuntimeStatus.useQuery({ backend, ...target });
+  const overview = trpc.memoryRouter.queryRuntimeOverview.useQuery(
+    { backend, ...target },
+    { enabled: status.data?.status !== 'missing' && Boolean(status.data) },
   );
-
-  const profile = profileQuery.data?.[0];
-  const memories = memoriesQuery.data ?? [];
-
-  if (!ready) {
-    return <EmptyState icon={Brain} title="Escopo incompleto" description="Selecione um alvo para ver as memórias deste escopo." density="inline" />;
-  }
-
-  const previewProjectId = projectIdForPreview ?? (scopeType === MemoryScopeType.PROJECT ? scopeId : null);
-
-  return (
-    <>
-      {showExplainer && <MemoryExplainerCard compact focus={scopeFocus(scopeType)} />}
-      {showInjectionPreview && <MemoryInjectionPreview projectId={previewProjectId} />}
-
-      <div style={memoryEntryStyle}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 13, fontWeight: 700 }}>Memória principal</span>
-          <span
-            style={{
-              fontSize: 10,
-              fontWeight: 600,
-              padding: '2px 7px',
-              borderRadius: 999,
-              background: 'var(--lk-accent-soft)',
-              color: 'var(--lk-accent)',
-            }}
-          >
-            injetada automaticamente
-          </span>
-          <span style={{ fontSize: 10.5, color: 'var(--lk-fg-4)', marginLeft: 'auto' }}>v{profile?.version ?? 0}</span>
-        </div>
-        {profileQuery.isLoading && <InlineStatus compact>Carregando memória principal…</InlineStatus>}
-        {profile?.content?.trim() ? (
-          <>
-            <div style={{ fontSize: 12.5, color: 'var(--lk-fg-2)', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{profile.content}</div>
-            <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
-              <InlineStatus compact>{profile.active ? 'Ativa' : 'Inativa'}</InlineStatus>
-              {profile.source && <InlineStatus compact>Fonte: {profile.source}</InlineStatus>}
-            </div>
-          </>
-        ) : (
-          <EmptyState
-            icon={Brain}
-            title="Memória principal ainda não consolidada"
-            description={`O ${MEMORY_MANAGER_AGENT_NAME} gera diretrizes a partir das entradas granulares. Converse com agentes neste escopo e aguarde a próxima consolidação agendada.`}
-            density="inline"
-            role="note"
-          />
-        )}
-      </div>
-
-      <div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-          <span style={{ fontSize: 13, fontWeight: 700 }}>Memórias granulares</span>
-          <span style={{ fontSize: 10.5, color: 'var(--lk-fg-4)' }}>{memories.length} entradas</span>
-          {editable ? (
-            <Button size="sm" variant="ghost" onClick={() => setShowCreateForm((prev) => !prev)} style={{ marginLeft: 'auto' }}>
-              {showCreateForm ? 'Cancelar' : '+ Nova memória'}
-            </Button>
-          ) : (
-            <InlineStatus compact style={{ marginLeft: 'auto' }}>
-              Somente leitura
-            </InlineStatus>
-          )}
-        </div>
-
-        {editable && showCreateForm && (
-          <CreateMemoryInlineForm
-            scopeType={scopeType}
-            scopeId={scopeId}
-            onSuccess={() => {
-              setShowCreateForm(false);
-              memoriesQuery.refetch();
-            }}
-          />
-        )}
-
-        <InlineStatus compact style={{ marginBottom: 10 }}>
-          {memoryGranularProductHint}
-        </InlineStatus>
-        {memoriesQuery.isLoading && <InlineStatus>Carregando memórias granulares…</InlineStatus>}
-        {memoriesQuery.isError && <InlineStatus tone="error">Não foi possível carregar memórias.</InlineStatus>}
-        {!memoriesQuery.isLoading && !memoriesQuery.isError && memories.length === 0 && (
-          <EmptyState
-            icon={Brain}
-            title="Sem memórias granulares"
-            description={`Nenhum fato ou correção registrado ainda. Inicie conversas neste escopo para o ${MEMORY_MANAGER_AGENT_NAME} extrair contexto após cada sessão.`}
-            density="inline"
-            role="note"
-          />
-        )}
-        <div style={{ display: 'grid', gap: 8 }}>
-          {memories.map((memory) => (
-            <div key={memory.id} style={memoryEntryStyle}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ width: 8, height: 8, borderRadius: '50%', background: memory.active ? 'var(--lk-ok)' : 'var(--lk-fg-4)' }} />
-                <span style={{ fontSize: 12.5, fontWeight: 650 }}>{memory.title}</span>
-                {memory.source && <span style={{ fontSize: 10.5, color: 'var(--lk-fg-4)', marginLeft: 'auto' }}>{memory.source}</span>}
-              </div>
-              <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 6, whiteSpace: 'pre-wrap', lineHeight: 1.45 }}>{memory.content}</div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </>
-  );
-}
-
-function scopeFocus(scopeType: MemoryScopeType): 'global' | 'project' {
-  if (scopeType === MemoryScopeType.PROJECT) return 'project';
-  return 'global';
-}
-
-const createFormStyle: CSSProperties = {
-  border: '1px solid var(--lk-border)',
-  borderRadius: 10,
-  background: 'var(--lk-bg-2)',
-  padding: 14,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 10,
-  marginBottom: 12,
-};
-
-const textareaStyle: CSSProperties = {
-  ...inputStyle,
-  height: 'auto',
-  minHeight: 64,
-  paddingBlock: 8,
-  resize: 'vertical',
-};
-
-function CreateMemoryInlineForm({ scopeType, scopeId, onSuccess }: { scopeType: MemoryScopeType; scopeId: string | null; onSuccess: () => void }) {
-  const [title, setTitle] = useState('');
-  const [content, setContent] = useState('');
-  const [tagsText, setTagsText] = useState('');
-
-  const createMemory = trpc.memoryRouter.createMemory.useMutation({
-    onSuccess: () => {
-      setTitle('');
-      setContent('');
-      setTagsText('');
-      onSuccess();
-    },
-  });
-
-  const handleSubmit = () => {
-    const tags = tagsText
-      .split(',')
-      .map((t) => t.trim())
-      .filter(Boolean);
-    createMemory.mutate({
-      scopeType,
-      scopeId: scopeId ?? undefined,
-      title,
-      content,
-      tags: tags.length > 0 ? tags : null,
-      source: 'human',
-      active: true,
-    });
-  };
-
-  const canSubmit = title.trim().length > 0 && content.trim().length > 0 && !createMemory.isPending;
-
-  return (
-    <div style={createFormStyle}>
-      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--lk-fg)' }}>Nova memória</div>
-      {createMemory.isError ? <InlineStatus tone="error">{createMemory.error.message}</InlineStatus> : null}
-      <input
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        placeholder="Título (ex: Preferência de estilo, Contexto do projeto)"
-        style={inputStyle}
-        maxLength={200}
-        aria-label="Título da memória"
-      />
-      <textarea
-        value={content}
-        onChange={(e) => setContent(e.target.value)}
-        placeholder="Conteúdo da memória — fatos, preferências ou instruções que o agente deve lembrar"
-        style={textareaStyle}
-        rows={3}
-        aria-label="Conteúdo da memória"
-      />
-      <input
-        value={tagsText}
-        onChange={(e) => setTagsText(e.target.value)}
-        placeholder="Tags (separadas por vírgula, opcional)"
-        style={inputStyle}
-        aria-label="Tags da memória"
-      />
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-        <Button size="sm" variant="primary" onClick={handleSubmit} disabled={!canSubmit}>
-          {createMemory.isPending ? 'Salvando…' : 'Salvar memória'}
-        </Button>
-      </div>
-    </div>
-  );
+  const install = trpc.memoryRouter.installRuntime.useMutation({ onSuccess: () => void utils.memoryRouter.queryRuntimeStatus.invalidate() });
+  return <div style={memoryEntryStyle}>
+    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><strong style={{ fontSize: 13 }}>{title}</strong><InlineStatus compact style={{ marginLeft: 'auto' }}>{status.data?.status ?? (status.isLoading ? 'verificando' : 'indisponível')}</InlineStatus></div>
+    <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 6 }}>{detail}</div>
+    {status.data && <div style={{ fontSize: 10.5, color: 'var(--lk-fg-4)', marginTop: 8, overflowWrap: 'anywhere' }}>v{status.data.runtimeVersion || 'não instalada'} · {status.data.dataDir}</div>}
+    {overview.data?.content && <details style={{ marginTop: 10 }}><summary style={{ cursor: 'pointer', fontSize: 12, color: 'var(--lk-fg-2)' }}>{backend === MemoryBackendKind.OPERATIONAL ? 'Ver briefing atual' : 'Ver estado investigativo'}</summary><pre style={{ margin: '8px 0 0', maxHeight: 260, overflow: 'auto', whiteSpace: 'pre-wrap', fontSize: 11, color: 'var(--lk-fg-3)' }}>{overview.data.content}</pre></details>}
+    {status.data?.status === 'missing' && <Button size="sm" variant="ghost" disabled={install.isPending} onClick={() => install.mutate({ backend })} style={{ marginTop: 10 }}>{install.isPending ? 'Instalando…' : 'Instalar runtime local'}</Button>}
+    {(status.isError || install.isError || overview.isError) && <InlineStatus tone="error" style={{ marginTop: 8 }}>{install.error?.message ?? status.error?.message ?? overview.error?.message}</InlineStatus>}
+  </div>;
 }

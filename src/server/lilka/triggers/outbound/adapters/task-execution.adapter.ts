@@ -6,6 +6,7 @@ import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execut
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import type { Result } from '@/server/shared/types/result-helper.type';
 import { TaskExecutionContract } from '../../domain/contracts/task-execution.contract';
+import type { TriggeredTaskContext } from '../../domain/types/trigger-execution.types';
 
 @Injectable()
 export class TaskExecutionAdapter implements TaskExecutionContract {
@@ -15,13 +16,14 @@ export class TaskExecutionAdapter implements TaskExecutionContract {
     private readonly moduleRef: ModuleRef,
   ) {}
 
-  async createAgencyTask(agencyId: string, input: string): Promise<Result<{ id: string }>> {
+  async createAgencyTask(agencyId: string, input: string, context?: TriggeredTaskContext): Promise<Result<{ id: string }>> {
     this.logger.info({ agencyId, input }, 'Creating agency task');
     try {
       const task = await this.createTaskUseCase().execute({
         type: TaskType.AGENCY,
         agencyId,
         input,
+        ...(context ? { projectId: context.projectId, triggerExecution: context.triggerExecution } : {}),
         autoStart: false,
       });
       if (!task) {
@@ -37,13 +39,14 @@ export class TaskExecutionAdapter implements TaskExecutionContract {
     }
   }
 
-  async createAgentTask(agentId: string, input: string): Promise<Result<{ id: string }>> {
+  async createAgentTask(agentId: string, input: string, context?: TriggeredTaskContext): Promise<Result<{ id: string }>> {
     this.logger.info({ agentId, input }, 'Creating agent task');
     try {
       const task = await this.createTaskUseCase().execute({
         type: TaskType.AGENT,
         agentId,
         input,
+        ...(context ? { projectId: context.projectId, triggerExecution: context.triggerExecution } : {}),
         autoStart: false,
       });
       if (!task) {
