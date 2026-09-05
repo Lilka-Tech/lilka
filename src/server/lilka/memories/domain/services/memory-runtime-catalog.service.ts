@@ -34,7 +34,7 @@ const AI_MEMORY_ARCHIVES: Record<string, { name: string; sha256: string }> = {
   },
   'win32-x64': {
     name: 'ai-memory-windows-x86_64.zip',
-    sha256: 'f5614fe3da119696ef31182032dc09cb145f71efcc8a401c50a339542a52e9e8b',
+    sha256: 'f5614fe3da119696ef31182032dc09cb145f71efcc8a401c50a339542a52e9e8',
   },
 };
 

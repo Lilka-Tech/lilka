@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { QueryFailedError, Repository } from 'typeorm';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { MemoryCurationWriteEntity } from '../entities/memory-curation-write.entity';
 import { MemoryBackendKind, MemoryStoreScopeType } from '../memory-runtime.types';
@@ -22,11 +22,24 @@ export class MemoryCurationAuditService {
     if (prior?.status === 'completed') return prior.result;
     if (prior?.status === 'running') throw new Error('An identical memory write is already running for this trigger task');
 
-    const row = prior ?? await this.writes.save(this.writes.create({
-      taskId: task.id, triggerExecutionId: task.triggerExecution.id, backend: input.backend, scopeType: input.scopeType,
-      operation: input.operation, requestHash, status: 'running', error: null,
-    }));
-    if (prior) await this.writes.update(row.id, { status: 'running', error: null });
+    let row = prior;
+    if (!row) {
+      try {
+        row = await this.writes.save(this.writes.create({
+          taskId: task.id, triggerExecutionId: task.triggerExecution.id, backend: input.backend, scopeType: input.scopeType,
+          operation: input.operation, requestHash, status: 'running', error: null,
+        }));
+      } catch (error) {
+        if (!isUniqueConstraint(error)) throw error;
+        row = await this.writes.findOne({ where: { taskId: task.id, requestHash } });
+        if (!row) throw error;
+        if (row.status === 'completed') return row.result;
+        if (row.status === 'running') throw new Error('An identical memory write is already running for this trigger task');
+      }
+    } else {
+      await this.writes.update(row.id, { status: 'running', error: null });
+    }
+
     try {
       const result = await input.write();
       row.status = 'completed';
@@ -39,6 +52,13 @@ export class MemoryCurationAuditService {
       throw error;
     }
   }
+}
+
+function isUniqueConstraint(error: unknown): boolean {
+  if (!(error instanceof QueryFailedError)) return false;
+  const driverError = error.driverError as { code?: string; message?: string } | undefined;
+  const message = `${driverError?.code ?? ''} ${driverError?.message ?? ''} ${error.message}`;
+  return /SQLITE_CONSTRAINT|UNIQUE constraint failed/i.test(message);
 }
 
 function stableJson(value: unknown): string {

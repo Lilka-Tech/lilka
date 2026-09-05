@@ -80,8 +80,9 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy {
 
   private scopedArgs(backend: MemoryBackendKind, args?: Record<string, unknown>): Record<string, unknown> {
     const next = { ...(args ?? {}) };
-    if (backend === MemoryBackendKind.OPERATIONAL) {
-      for (const key of ['project', 'workspace', 'scopes', 'scope', 'global', 'any_owner']) delete next[key];
+    const scopeKeys = ['project', 'workspace', 'scopes', 'scope', 'global', 'any_owner', 'palace', 'palace_path', 'data_dir'];
+    if (backend === MemoryBackendKind.OPERATIONAL || backend === MemoryBackendKind.INVESTIGATIVE) {
+      for (const key of scopeKeys) delete next[key];
     }
     return next;
   }

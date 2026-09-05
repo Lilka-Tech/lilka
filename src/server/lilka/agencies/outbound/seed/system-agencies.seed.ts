@@ -233,6 +233,9 @@ export class SystemAgenciesSeed {
         await this.stepRepository.create({ agencyId: agency.id, agentId, name: step.name, description: step.description, maxRetries: step.maxRetries });
       }
       await this.wireSeedSteps(agency.id, definition);
+      if (definition.name === MEMORY_EXTRACTION_AGENCY_NAME) {
+        await this.assignInvestigativeStep(agency.id, await this.queryAgentsUseCase.execute());
+      }
       this.logger.info(`Rebuilt steps for system agency "${definition.name}"`);
       return;
     }

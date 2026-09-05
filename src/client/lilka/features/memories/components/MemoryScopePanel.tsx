@@ -44,21 +44,21 @@ export function MemoryScopeSelector({ scope, locked = false }: { scope: MemorySc
   </div>;
 }
 
-export function MemoryScopeDetail({ scopeType, scopeId, ready, showExplainer = false, showInjectionPreview = true, projectIdForPreview }: { scopeType: MemoryScopeType; scopeId: string | null; ready: boolean; showExplainer?: boolean; showInjectionPreview?: boolean; projectIdForPreview?: string | null; editable?: boolean }) {
+export function MemoryScopeDetail({ scopeType, scopeId, ready, showExplainer = false, showInjectionPreview = true, projectIdForPreview, editable = true }: { scopeType: MemoryScopeType; scopeId: string | null; ready: boolean; showExplainer?: boolean; showInjectionPreview?: boolean; projectIdForPreview?: string | null; editable?: boolean }) {
   if (!ready) return <EmptyState icon={Brain} title="Escopo incompleto" description="Selecione um alvo para ver as memórias deste escopo." density="inline" />;
   const target = { scopeType: scopeType === MemoryScopeType.USER ? MemoryStoreScopeType.USER : MemoryStoreScopeType.PROJECT, projectId: scopeType === MemoryScopeType.PROJECT ? scopeId : null };
   return <>
     {showExplainer && <MemoryExplainerCard compact focus={scopeType === MemoryScopeType.PROJECT ? 'project' : 'global'} />}
     {showInjectionPreview && <MemoryInjectionPreview projectId={projectIdForPreview ?? (scopeType === MemoryScopeType.PROJECT ? scopeId : null)} />}
     <div style={{ display: 'grid', gap: 10 }}>
-      <RuntimeCard backend={MemoryBackendKind.OPERATIONAL} title="ai-memory · memória operacional primária" detail="Briefing e recuperação contextual injetados nas execuções. Escrita somente por agentes autorizados." target={target} />
-      <RuntimeCard backend={MemoryBackendKind.INVESTIGATIVE} title="MemPalace · memória investigativa" detail="Evidência detalhada e recuperação profunda, consultada sob demanda." target={target} />
+      <RuntimeCard backend={MemoryBackendKind.OPERATIONAL} title="ai-memory · memória operacional primária" detail="Briefing e recuperação contextual injetados nas execuções. Escrita somente por agentes autorizados." target={target} editable={editable} />
+      <RuntimeCard backend={MemoryBackendKind.INVESTIGATIVE} title="MemPalace · memória investigativa" detail="Evidência detalhada e recuperação profunda, consultada sob demanda." target={target} editable={editable} />
     </div>
     <InlineStatus compact style={{ marginTop: 10 }}>Nenhuma captura é automática. Crie um Trigger do Lilka apontando para a agência Memory Extraction para escolher quando e o que será curado.</InlineStatus>
   </>;
 }
 
-function RuntimeCard({ backend, title, detail, target }: { backend: MemoryBackendKind; title: string; detail: string; target: { scopeType: MemoryStoreScopeType; projectId: string | null } }) {
+function RuntimeCard({ backend, title, detail, target, editable = true }: { backend: MemoryBackendKind; title: string; detail: string; target: { scopeType: MemoryStoreScopeType; projectId: string | null }; editable?: boolean }) {
   const utils = trpc.useUtils();
   const status = trpc.memoryRouter.queryRuntimeStatus.useQuery({ backend, ...target });
   const overview = trpc.memoryRouter.queryRuntimeOverview.useQuery(
@@ -71,7 +71,7 @@ function RuntimeCard({ backend, title, detail, target }: { backend: MemoryBacken
     <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 6 }}>{detail}</div>
     {status.data && <div style={{ fontSize: 10.5, color: 'var(--lk-fg-4)', marginTop: 8, overflowWrap: 'anywhere' }}>v{status.data.runtimeVersion || 'não instalada'} · {status.data.dataDir}</div>}
     {overview.data?.content && <details style={{ marginTop: 10 }}><summary style={{ cursor: 'pointer', fontSize: 12, color: 'var(--lk-fg-2)' }}>{backend === MemoryBackendKind.OPERATIONAL ? 'Ver briefing atual' : 'Ver estado investigativo'}</summary><pre style={{ margin: '8px 0 0', maxHeight: 260, overflow: 'auto', whiteSpace: 'pre-wrap', fontSize: 11, color: 'var(--lk-fg-3)' }}>{overview.data.content}</pre></details>}
-    {status.data?.status === 'missing' && <Button size="sm" variant="ghost" disabled={install.isPending} onClick={() => install.mutate({ backend })} style={{ marginTop: 10 }}>{install.isPending ? 'Instalando…' : 'Instalar runtime local'}</Button>}
+    {editable && status.data?.status === 'missing' && <Button size="sm" variant="ghost" disabled={install.isPending} onClick={() => install.mutate({ backend })} style={{ marginTop: 10 }}>{install.isPending ? 'Instalando…' : 'Instalar runtime local'}</Button>}
     {(status.isError || install.isError || overview.isError) && <InlineStatus tone="error" style={{ marginTop: 8 }}>{install.error?.message ?? status.error?.message ?? overview.error?.message}</InlineStatus>}
   </div>;
 }

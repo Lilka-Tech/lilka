@@ -28,4 +28,10 @@ describe('MemoryRuntimeCatalogService', () => {
   it('fails closed on an unsupported ai-memory platform', () => {
     expect(() => catalog.resolve(MemoryBackendKind.OPERATIONAL, 'freebsd', 'arm64')).toThrow('not packaged');
   });
+
+  it('pins a 64-character checksum for Windows x64', () => {
+    const artifact = catalog.resolve(MemoryBackendKind.OPERATIONAL, 'win32', 'x64');
+    expect(artifact.sha256).toHaveLength(64);
+    expect(artifact.sha256).toBe('f5614fe3da119696ef31182032dc09cb145f71efcc8a401c50a339542a52e9e8');
+  });
 });

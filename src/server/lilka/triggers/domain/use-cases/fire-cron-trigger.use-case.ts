@@ -63,7 +63,19 @@ export class FireCronTriggerUseCase {
     }
 
     const input = `Cron trigger fired: ${event.cronExpression}`;
-    if (!trigger.projectId) return;
+    if (!trigger.projectId) {
+      const message = 'Cron trigger is missing a project context';
+      this.logger.warn({ triggerId: trigger.id }, message);
+      if (this.createNotificationUseCase) {
+        void this.createNotificationUseCase.execute({
+          type: NotificationType.TRIGGER_FAILED,
+          title: `Trigger falhou: ${trigger.name ?? 'Cron trigger'}`,
+          description: message,
+          metadata: { triggerId: trigger.id, cronExpression: event.cronExpression },
+        });
+      }
+      return;
+    }
     const taskContext = {
       projectId: trigger.projectId,
       triggerExecution: createTriggerExecutionEnvelope({

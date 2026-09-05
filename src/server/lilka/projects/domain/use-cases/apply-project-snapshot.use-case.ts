@@ -84,6 +84,7 @@ export class ApplyProjectSnapshotUseCase {
     const project = await this.projects.findById(projectId);
     if (!project) throw new NotFoundException(`Project not found: ${projectId}`);
     const snapshot = ProjectSnapshotSchema.parse(input);
+    this.warnLegacyNativeMemories(snapshot);
     this.assertAllReferences(snapshot);
     if (!this.unitOfWork) {
       // Kept only for isolated legacy unit tests that construct the use case by
@@ -793,6 +794,23 @@ export class ApplyProjectSnapshotUseCase {
     };
 
     for (const agencyRef of edges.keys()) visit(agencyRef);
+  }
+
+  private warnLegacyNativeMemories(snapshot: ProjectSnapshot): void {
+    const memories = snapshot.memories;
+    const hasLegacy =
+      Boolean(memories.profile) ||
+      (memories.entries?.length ?? 0) > 0 ||
+      Boolean(memories.scopeSetting);
+    if (!hasLegacy) return;
+    this._logger.warn(
+      {
+        profile: Boolean(memories.profile),
+        entries: memories.entries?.length ?? 0,
+        scopeSetting: Boolean(memories.scopeSetting),
+      },
+      'Legacy native memory data in snapshot will not be imported; project memory now lives in local ai-memory/MemPalace stores',
+    );
   }
 }
 

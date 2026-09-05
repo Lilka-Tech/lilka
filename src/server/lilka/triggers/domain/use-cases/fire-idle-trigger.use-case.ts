@@ -49,7 +49,20 @@ export class FireIdleTriggerUseCase extends IdleTimerTickHandlerContract {
 
     const input = `Idle trigger fired: no messages for ${trigger.idleDuration ?? 'unknown duration'}.`;
 
-    if (!trigger.projectId) return;
+    if (!trigger.projectId) {
+      const message = 'Idle trigger is missing a project context';
+      this.logger.warn({ triggerId: trigger.id }, message);
+      if (this.createNotificationUseCase) {
+        void this.createNotificationUseCase.execute({
+          type: NotificationType.TRIGGER_FAILED,
+          title: `Trigger falhou: ${trigger.name ?? 'Idle trigger'}`,
+          description: message,
+          metadata: { triggerId: trigger.id, idleDuration: trigger.idleDuration },
+        });
+      }
+      if (trigger.idleDuration) this.idleTimerRegistry.register(trigger.id, trigger.idleDuration);
+      return;
+    }
     const [task, taskErr] = await this.taskExecution.createAgencyTask(trigger.agencyId, input, {
       projectId: trigger.projectId,
       triggerExecution: createTriggerExecutionEnvelope({ triggerId: trigger.id, type: trigger.type, projectId: trigger.projectId }),

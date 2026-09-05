@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
@@ -11,7 +12,11 @@ export type BuildMemoryContextInput = { userProfileId?: string | null; projectId
 
 @Injectable()
 export class MemoryContextService {
-  constructor(private readonly gateway: ScopedMemoryMcpGateway, @InjectRepository(ProjectEntity) private readonly projects: Repository<ProjectEntity>) {}
+  constructor(
+    private readonly gateway: ScopedMemoryMcpGateway,
+    @InjectRepository(ProjectEntity) private readonly projects: Repository<ProjectEntity>,
+    @Optional() @InjectPinoLogger(MemoryContextService.name) private readonly logger?: PinoLogger,
+  ) {}
 
   async build(input: BuildMemoryContextInput): Promise<MemoryContextBundle> {
     const [userMemory, projectMemory] = await Promise.all([
@@ -43,7 +48,11 @@ export class MemoryContextService {
         ...(briefingText ? { profile: { id: `ai-memory:${scopeId}:briefing`, version: 1, content: briefingText } } : {}),
         entries: relevantText ? [{ id: `ai-memory:${scopeId}:query`, title: 'Relevant operational memory', content: relevantText }] : [],
       };
-    } catch {
+    } catch (error) {
+      this.logger?.warn?.(
+        { scopeType, scopeId, error: error instanceof Error ? error.message : String(error) },
+        'Operational memory context unavailable; continuing without injected memory',
+      );
       return undefined;
     }
   }
