@@ -216,7 +216,7 @@ function editing(t, duration) {
 }
 const scenes = [
   ['section-01-hero', 10, flow],
-  ['section-03-agencias', 14, (t, d) => flow(t, d, true)],
+  ['section-03-agencies', 14, (t, d) => flow(t, d, true)],
   ['section-04-visibility', 10, visibility],
   ['section-05-permissions', 8, permissions],
   ['section-08-remotion', 12, editing],

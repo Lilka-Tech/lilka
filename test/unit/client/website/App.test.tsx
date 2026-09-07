@@ -38,7 +38,7 @@ describe('website App links', () => {
 
   it('provides process navigation, cloud contact and a direct download CTA', () => {
     const html = renderHome();
-    expect(html).toContain('href="#agencias"');
+    expect(html).toContain('href="#agencies"');
     expect(html).toContain('href="https://github.com/Lilka-Tech/lilka#readme"');
     expect(html).toContain('href="mailto:contact@lilka.tech?subject=Lilka%20Cloud"');
     expect(html).toContain('Download Lilka');
@@ -46,7 +46,7 @@ describe('website App links', () => {
 
   it('renders nine sections with explanatory motion and explicit provenance', () => {
     const html = renderHome();
-    const ids = ['top', 'problem', 'agencias', 'visibility', 'permissions', 'sharing', 'cloud', 'remotion', 'download'];
+    const ids = ['top', 'problem', 'agencies', 'visibility', 'permissions', 'sharing', 'cloud', 'remotion', 'download'];
     const positions = ids.map((id) => html.indexOf(`id="${id}"`));
     expect(positions.every((position) => position >= 0)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));

@@ -108,7 +108,7 @@ export function LandingPage() {
             <img className="brand-wordmark" src={wordmark} alt="Lilka" />
           </a>
           <div>
-            <a href="#agencias">Agências</a>
+            <a href="#agencies">Agencies</a>
             <a href="#visibility">Visibility</a>
             <a href="#cloud">Cloud</a>
           </div>
@@ -125,11 +125,11 @@ export function LandingPage() {
           <p>Lilka lets you design the exact steps your AI takes — and watch every single one of them happen.</p>
           <div className="landing-actions">
             {cta}
-            <a className="landing-link" href="#agencias">
+            <a className="landing-link" href="#agencies">
               Watch it think ↓
             </a>
           </div>
-          <Capture slug="section-01-hero" label="Dev Task Agência · Collector → Planner → Executor → Reviewer" hero />
+          <Capture slug="section-01-hero" label="Dev Task Agency · Collector → Planner → Executor → Reviewer" hero />
         </section>
         <Reveal id="problem" className="landing-width landing-row landing-text-first">
           <Copy title="Right now, your agent is doing whatever it wants.">
@@ -138,16 +138,16 @@ export function LandingPage() {
           </Copy>
           <Diagram slug="section-02-problem" alt="Your prompt enters a black box; an unexplained result comes out." />
         </Reveal>
-        <Reveal id="agencias" className="landing-width landing-row">
-          <Capture slug="section-03-agencias" label="Dev Task Agência · context handoff and step re-run" />
-          <Copy title="Agência: the process, not the prompt.">
+        <Reveal id="agencies" className="landing-width landing-row">
+          <Capture slug="section-03-agencies" label="Dev Task Agency · context handoff and step re-run" />
+          <Copy title="Agency: the process, not the prompt.">
             <p>
               Break any task into steps. Give each step its own agent and explicit context — with independent review when you need it. Re-run a step. Go back.
               Rebuild the sequence.
             </p>
             <p>Once the process is defined, execution stops being the hard part.</p>
             <a className="landing-link" href={docs}>
-              See how agências work →
+              See how agencies work →
             </a>
           </Copy>
         </Reveal>
@@ -166,29 +166,29 @@ export function LandingPage() {
         <Reveal id="sharing" className="landing-width landing-row landing-text-first">
           <Copy title="Your best agent shouldn't live on one machine.">
             <p>
-              Version and share your project harness through git: skills, agents, agências, tools, MCP configuration, commands, conversations and tasks. Your
+              Version and share your project harness through git: skills, agents, agencies, tools, MCP configuration, commands, conversations and tasks. Your
               team builds on what already works, instead of rebuilding it.
             </p>
             <p>Project memory and personal memory stay separate. Private memory stores and credentials are excluded from shared project snapshots.</p>
           </Copy>
-          <Diagram slug="section-06-sharing" alt="Skills, agents, agências, tools, MCPs, commands, conversations and tasks connected to a git branch." />
+          <Diagram slug="section-06-sharing" alt="Skills, agents, agencies, tools, MCPs, commands, conversations and tasks connected to a git branch." />
         </Reveal>
         <Reveal id="cloud" className="landing-width landing-centered">
           <Copy title="Run it local. Scale it when it matters.">
             <p>
-              Local, with your own keys or via ACP — same model as Cursor, Claude Code, Codex. When you're ready, move trusted agências to Lilka Cloud and
+              Local, with your own keys or via ACP — same model as Cursor, Claude Code, Codex. When you're ready, move trusted agencies to Lilka Cloud and
               trigger them from anywhere: a webhook, an alert, a schedule.
             </p>
-            <p>Example: a monitoring alert fires → your agência analyzes it, filters noise, resolves what it can.</p>
+            <p>Example: a monitoring alert fires → your agency analyzes it, filters noise, resolves what it can.</p>
             <a className="landing-link" href="mailto:contact@lilka.tech?subject=Lilka%20Cloud">
               Explore Lilka Cloud →
             </a>
           </Copy>
-          <Diagram slug="section-07-local-cloud" alt="Local laptop with BYOK and ACP connected to Lilka Cloud: alert to agência to resolved." />
+          <Diagram slug="section-07-local-cloud" alt="Local laptop with BYOK and ACP connected to Lilka Cloud: alert to agency to resolved." />
         </Reveal>
         <Reveal id="remotion" className="landing-width landing-row">
-          <Capture slug="section-08-remotion" label="Video Editing Agência · seven steps and an output preview" />
-          <Copy title="Agências aren't just for developers.">
+          <Capture slug="section-08-remotion" label="Video Editing Agency · seven steps and an output preview" />
+          <Copy title="Agencies aren't just for developers.">
             <p>
               An editing process can transcribe, analyze, cut, generate assets, mix audio, edit and render — each step handled by a focused agent. This
               illustration shows how the roles fit together; configure the tools and model for your own production workflow.

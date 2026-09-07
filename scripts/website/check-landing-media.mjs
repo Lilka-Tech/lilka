@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 const root = resolve('src/client/website/public/assets/motion');
 const scenes = [
   ['section-01-hero', 10],
-  ['section-03-agencias', 14],
+  ['section-03-agencies', 14],
   ['section-04-visibility', 10],
   ['section-05-permissions', 8],
   ['section-08-remotion', 12],
