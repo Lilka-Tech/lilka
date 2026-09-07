@@ -38,7 +38,10 @@ const pulls = number
   ? [await api(`repos/${policy.repository}/pulls/${number}`)]
   : await api(`repos/${policy.repository}/pulls?state=open&head=Lilka-Tech:dev&base=main`);
 let failed = false;
-for (const pr of pulls) {
+for (const listedPR of pulls) {
+  // The open-PR listing omits the commit count; hydrate the full PR before
+  // comparing the complete immutable history (push events use that listing).
+  const pr = await api(`repos/${policy.repository}/pulls/${listedPR.number}`);
   if (pr.state !== 'open') continue;
   const commits = await collectPullRequestCommits(api, policy.repository, pr);
   const comments = await pages(`repos/${policy.repository}/issues/${pr.number}/comments`);
