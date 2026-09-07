@@ -1,10 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { EntityManager, In, Repository } from 'typeorm';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
 import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
+import { runSerializedManagerTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { UUID } from '@/server/shared/types/uuid';
+import { referencedModelIds } from './model-reference-guard';
 import { ModelEntity } from '../../domain/entities/model.entity';
 import {
   AccountModelSyncData,
@@ -85,7 +87,13 @@ export class ModelsRepositoryAdapter implements ModelsRepository {
       openRouterId: data.openRouterId,
     });
 
-    const result = await this.repo.save(model);
+    const result = await runSerializedManagerTransaction(this.repo.manager, async manager => {
+      const repo = manager.getRepository(ModelEntity);
+      if (await repo.findOneBy({ provider: { id: data.providerId }, name: data.name })) {
+        throw new ConflictException('Já existe um modelo com esse nome neste provider. Selecione o modelo existente ou escolha outro nome.');
+      }
+      return repo.save(model);
+    });
     const hydrated = await this.findById(result.id);
 
     this.logger.info(`Model ${result.id} created`);
@@ -96,7 +104,16 @@ export class ModelsRepositoryAdapter implements ModelsRepository {
   async update(id: string, data: ModelUpdatePayload): Promise<void> {
     this.logger.info(`Updating model with id ${id}`);
 
-    await this.repo.update(id as UUID, data);
+    await runSerializedManagerTransaction(this.repo.manager, async manager => {
+      const repo = manager.getRepository(ModelEntity);
+      const current = await repo.findOne({ where: { id: id as UUID }, relations: ['provider'] });
+      if (!current) throw new NotFoundException('Modelo não encontrado. Atualize a lista.');
+      if (data.name !== undefined && data.name !== current.name && current.provider) {
+        const collision = await repo.findOneBy({ provider: { id: current.provider.id }, name: data.name });
+        if (collision && collision.id !== id) throw new ConflictException('Já existe um modelo com esse nome neste provider. Escolha outro nome. Nenhum recurso foi alterado.');
+      }
+      await repo.update(id as UUID, data);
+    });
 
     this.logger.info(`Model with id ${id} updated`);
   }
@@ -104,7 +121,12 @@ export class ModelsRepositoryAdapter implements ModelsRepository {
   async delete(id: string): Promise<void> {
     this.logger.info(`Deleting model with id ${id}`);
 
-    await this.repo.delete(id as UUID);
+    await runSerializedManagerTransaction(this.repo.manager, async manager => {
+      if ((await referencedModelIds(manager, [id], false)).has(id)) {
+        throw new ConflictException('Este modelo ainda está referenciado por agentes, preferências, Harness ou uma execução ativa. Atualize essas referências antes de excluir.');
+      }
+      await manager.getRepository(ModelEntity).delete(id);
+    });
 
     this.logger.info(`Model with id ${id} deleted`);
   }
@@ -127,7 +149,7 @@ export class ModelsRepositoryAdapter implements ModelsRepository {
   async runInTransaction<T>(fn: (txRepo: ModelTransactionalRepository) => Promise<T>): Promise<T> {
     this.logger.info('Starting transaction');
 
-    const result = await this.repo.manager.transaction(async (manager: EntityManager) => {
+    const result = await runSerializedManagerTransaction(this.repo.manager, async (manager: EntityManager) => {
       const innerRepo = manager.getRepository(ModelEntity);
       const txRepo: ModelTransactionalRepository = {
         async findByProvider(providerId: string) {
@@ -148,8 +170,11 @@ export class ModelsRepositoryAdapter implements ModelsRepository {
           );
         },
         async deleteByIds(ids: string[]) {
-          if (ids.length === 0) return;
-          await innerRepo.delete(ids);
+          if (ids.length === 0) return 0;
+          const referenced = await referencedModelIds(manager, ids, true);
+          const removable = ids.filter(id => !referenced.has(id));
+          if (!removable.length) return 0;
+          return (await innerRepo.delete(removable)).affected ?? 0;
         },
       };
       return fn(txRepo);

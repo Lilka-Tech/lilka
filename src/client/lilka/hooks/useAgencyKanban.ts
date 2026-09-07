@@ -47,6 +47,7 @@ export interface UseAgencyKanbanReturn {
   currentVersionLabel: string;
   agencyName: string;
   agencyEmoji: string | null;
+  entryStepId: string | null;
   agentOptions: Array<{ id: string; name: string }>;
 }
 

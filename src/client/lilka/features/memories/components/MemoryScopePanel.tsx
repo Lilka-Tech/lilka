@@ -1,6 +1,6 @@
 import { Brain } from 'lucide-react';
 import type { CSSProperties } from 'react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
@@ -66,6 +66,9 @@ function RuntimeCard({ backend, title, detail, target, editable = true }: { back
     { enabled: status.data?.status !== 'missing' && Boolean(status.data) },
   );
   const install = trpc.memoryRouter.installRuntime.useMutation({ onSuccess: () => void utils.memoryRouter.queryRuntimeStatus.invalidate() });
+  useEffect(() => {
+    if (overview.dataUpdatedAt || overview.errorUpdatedAt) void utils.memoryRouter.queryRuntimeStatus.invalidate({ backend, scopeType: target.scopeType, projectId: target.projectId });
+  }, [overview.dataUpdatedAt, overview.errorUpdatedAt, backend, target.scopeType, target.projectId, utils]);
   return <div style={memoryEntryStyle}>
     <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><strong style={{ fontSize: 13 }}>{title}</strong><InlineStatus compact style={{ marginLeft: 'auto' }}>{status.data?.status ?? (status.isLoading ? 'verificando' : 'indisponível')}</InlineStatus></div>
     <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 6 }}>{detail}</div>

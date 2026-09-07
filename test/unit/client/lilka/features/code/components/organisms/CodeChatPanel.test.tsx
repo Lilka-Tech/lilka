@@ -55,7 +55,7 @@ describe('CodeChatPanel persisted-conversation migration (04.2)', () => {
 
   it('uses the shared ChatComposer, enriched with fileCandidates and agent switching', () => {
     const code = source();
-    expect(code).toContain("import { ChatComposer, type ChatComposerAttachment } from '@/client/lilka/features/chat/components/ChatComposer'");
+    expect(code).toMatch(/import \{[^}]*\bChatComposer\b[^}]*\} from '@?\/?[^']*chat\/components\/ChatComposer'/);
     expect(code).toContain('<ChatComposer');
     expect(code).toContain('fileCandidates={fileCandidates}');
     // Agent switching is now integrated into the ChatComposer via agents/onAgentChange props

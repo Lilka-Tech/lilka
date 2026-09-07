@@ -1,0 +1,153 @@
+/* Shared native controls. Comfortable is the default; compact keeps the same
+   keyboard semantics for dense desktop forms. Both the control and its popup
+   use Lilka tokens on the Chromium versions shipped with Electron. */
+.lk-select {
+	--lk-control-height: 44px;
+	min-height: var(--lk-control-height);
+	min-width: 0;
+	max-width: 100%;
+	padding: 8px 12px;
+	border: 1px solid var(--lk-border);
+	border-radius: var(--lk-r-sm, 6px);
+	background: var(--lk-bg-2);
+	color: var(--lk-fg);
+	font: inherit;
+	font-size: 13px;
+	line-height: 1.4;
+	cursor: pointer;
+}
+.lk-select.lk-control-compact {
+	--lk-control-height: 32px;
+	padding-block: 4px;
+}
+.lk-select:hover:not(:disabled) {
+	border-color: var(--lk-fg-3);
+}
+.lk-select:focus-visible,
+.lk-checkbox:focus-visible {
+	outline: 2px solid var(--lk-accent);
+	outline-offset: 3px;
+}
+.lk-select:disabled {
+	color: var(--lk-fg-3);
+	background: var(--lk-bg);
+	cursor: not-allowed;
+}
+@supports (appearance: base-select) {
+	.lk-select,
+	.lk-select::picker(select) {
+		appearance: base-select;
+	}
+	.lk-select::picker-icon {
+		color: var(--lk-fg-2);
+		margin-inline-start: auto;
+		padding-inline-start: 12px;
+	}
+	.lk-select::picker(select) {
+		background: var(--lk-panel);
+		color: var(--lk-fg);
+		border: 1px solid var(--lk-border);
+		border-radius: var(--lk-r-sm, 6px);
+		padding: 4px;
+		box-shadow: var(--lk-sh-1);
+		max-height: min(320px, 60vh);
+		overflow-y: auto;
+	}
+	.lk-select option {
+		min-height: var(--lk-control-height);
+		padding: 8px 12px;
+		border-radius: 4px;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+	.lk-select option:checked {
+		background: var(--lk-bg-3);
+		font-weight: 600;
+	}
+	.lk-select option:hover {
+		background: var(--lk-bg-2);
+	}
+	.lk-select option:focus-visible {
+		background: var(--lk-bg-2);
+		outline: 2px solid var(--lk-accent);
+		outline-offset: -2px;
+	}
+	.lk-select option::checkmark {
+		color: var(--lk-fg);
+	}
+	.lk-select option:disabled {
+		color: var(--lk-fg-3);
+		cursor: not-allowed;
+	}
+	.lk-select optgroup + optgroup {
+		border-top: 1px solid var(--lk-border);
+	}
+}
+.lk-checkbox-label {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 44px;
+	cursor: pointer;
+}
+.lk-checkbox-label:has(input:disabled) {
+	cursor: not-allowed;
+	color: var(--lk-fg-3);
+}
+.lk-checkbox {
+	appearance: none;
+	flex: 0 0 20px;
+	width: 20px;
+	height: 20px;
+	margin: 0;
+	border: 1px solid var(--lk-fg-3);
+	border-radius: 5px;
+	background: var(--lk-bg-2);
+	color: var(--lk-bg);
+	display: inline-grid;
+	place-content: center;
+	vertical-align: middle;
+	cursor: pointer;
+}
+.lk-checkbox::after {
+	content: "";
+	width: 10px;
+	height: 6px;
+	border: solid currentColor;
+	border-width: 0 0 2px 2px;
+	transform: translateY(-1px) rotate(-45deg);
+	visibility: hidden;
+}
+.lk-checkbox:checked {
+	background: var(--lk-fg);
+	border-color: var(--lk-fg);
+}
+.lk-checkbox:checked::after {
+	visibility: visible;
+}
+.lk-checkbox:hover:not(:disabled):not(:focus-visible) {
+	outline: 2px solid var(--lk-border);
+	outline-offset: 2px;
+}
+.lk-checkbox:disabled {
+	border-color: var(--lk-border);
+	background: var(--lk-bg-3);
+	color: var(--lk-fg-3);
+	cursor: not-allowed;
+}
+@media (forced-colors: active) {
+	.lk-checkbox {
+		appearance: auto;
+	}
+	.lk-checkbox::after {
+		display: none;
+	}
+}
+.lk-form-actions .lk-btn:disabled {
+	background: var(--lk-bg-3);
+	color: var(--lk-fg-3);
+	border-color: var(--lk-border);
+	box-shadow: none;
+	cursor: not-allowed;
+	transform: none;
+}

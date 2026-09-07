@@ -1,3 +1,4 @@
+import { KnowledgeLabProjectOwnershipMigrationSeed } from './outbound/seed/knowledge-lab-project-ownership-migration.seed';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConnectorsModule } from '@/server/lilka/connectors/connectors.module';
@@ -82,6 +83,7 @@ import { KnowledgeV2MigrationSeed } from './outbound/seed/knowledge-v2-migration
     AgentKnowledgeLabBindingService,
     KnowledgeAccessPolicyService,
     KnowledgeV2MigrationSeed,
+    KnowledgeLabProjectOwnershipMigrationSeed,
     KnowledgeRetrievalService,
     KnowledgeSourceExtractorService,
     LocalEmbeddingProviderService,

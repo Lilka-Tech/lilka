@@ -1,5 +1,6 @@
 import type { MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 import type { ExecutionJournalService, JournalPart } from './execution-journal.service';
+import { coalesceJournalPart } from '@/server/lilka/messages/domain/services/stream-part-coalescence';
 
 /** Coalesces stream deltas so persistence cost grows by batches, not tokens. */
 export class JournalPartBuffer {
@@ -20,6 +21,23 @@ export class JournalPartBuffer {
   ) {}
 
   async append(chunk: MessageStreamChunk): Promise<void> {
+    const coalesced = coalesceJournalPart(this.pending.at(-1), chunk);
+    if (coalesced) {
+      const previous = this.pending.pop();
+      if (previous) {
+        this.pendingBytes -= Buffer.byteLength(JSON.stringify(previous)) + (this.pending.length > 0 ? 1 : 2);
+      }
+      const boundedPart = this.boundPart(coalesced);
+      const partBytes = Buffer.byteLength(JSON.stringify(boundedPart));
+      const separatorBytes = this.pending.length > 0 ? 1 : 2;
+      if (this.pending.length > 0 && this.pendingBytes + partBytes + separatorBytes > this.maxBytes) this.enqueueFlush();
+      this.pending.push(boundedPart);
+      this.pendingBytes += partBytes + (this.pending.length === 1 ? 2 : 1);
+      if (this.pending.length >= this.maxParts || this.pendingBytes >= this.maxBytes) this.enqueueFlush();
+      if (this.queuedBatches >= 4) await new Promise<void>((resolve) => this.capacityWaiters.push(resolve));
+      return;
+    }
+
     const partIndex = this.nextPartIndex++;
     const part: JournalPart = {
       partId: `${this.modelCallId}:${partIndex}`,

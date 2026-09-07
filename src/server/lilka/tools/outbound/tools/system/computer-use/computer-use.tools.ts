@@ -272,17 +272,30 @@ export class ComputerUseToolsProvider {
         const script = `
           tell application "System Events"
             set appList to {}
-            repeat with proc in (every process whose background only is false)
-              set appName to name of proc
+            repeat with proc in (get every application process)
               try
-                set wins to name of every window of proc
-                set end of appList to {appName:appName, windows:wins}
+                if background only of proc is false then
+                  set appName to name of proc
+                  set wins to name of every window of proc
+                  set end of appList to {appName:appName, windows:wins}
+                end if
               end try
             end repeat
             return appList
           end tell
         `;
-        const { stdout } = await this.execAsync(`osascript -e '${script.replace(/'/g, "'\"'\"'")}'`);
+        const command = `osascript -e '${script.replace(/'/g, "'\"'\"'")}'`;
+        let result;
+        try {
+          result = await this.execAsync(command);
+        } catch (error) {
+          // System Events can invalidate its process collection while an app exits.
+          // Retry that specific stale-index error once; permission and persistent errors remain visible.
+          const detail = error instanceof Error ? error.message : String(error);
+          if (!detail.includes('(-1719)')) throw error;
+          result = await this.execAsync(command);
+        }
+        const { stdout } = result;
         return { action: 'list_windows', raw: (stdout as string).trim() };
       },
     };

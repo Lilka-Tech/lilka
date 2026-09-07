@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { Repository } from 'typeorm';
+import type { EntityManager, Repository } from 'typeorm';
+import { runSerializedManagerTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { encryptToken } from '@/server/lilka/oauth-connections/domain/services/token-encryption.service';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { customToolDigest } from '@/server/shared/helpers/custom-tool-digest.helper';
@@ -16,9 +17,10 @@ import {
 import { ToolEntity } from '../entities/tool.entity';
 import { ToolGroupEntity } from '../entities/tool-group.entity';
 
+const PROTECTED_TOOL_STATUSES = new Set<ToolEntity['status']>(['suspended', 'incompatible', 'entitlement-required', 'update-available']);
+
 @Injectable()
 export class CustomToolCatalogService {
-  private readonly removingPacks = new Set<string>();
   constructor(
     @InjectRepository(ToolEntity) private readonly tools: Repository<ToolEntity>,
     @InjectRepository(ToolGroupEntity) private readonly groups: Repository<ToolGroupEntity>,
@@ -30,6 +32,50 @@ export class CustomToolCatalogService {
     @InjectRepository(CustomToolExecutionTraceEntity) private readonly traces: Repository<CustomToolExecutionTraceEntity>,
     @InjectRepository(ToolCallPermissionEntity) private readonly permissions: Repository<ToolCallPermissionEntity>,
   ) {}
+
+  private write<T>(operation: (service: CustomToolCatalogService) => Promise<T>): Promise<T> {
+    return runSerializedManagerTransaction(this.tools.manager, manager => operation(this.scoped(manager)));
+  }
+
+  private scoped(manager: EntityManager): CustomToolCatalogService {
+    return new CustomToolCatalogService(
+      manager.getRepository(this.tools.target), manager.getRepository(this.groups.target), manager.getRepository(this.packs.target),
+      manager.getRepository(this.revisions.target), manager.getRepository(this.secrets.target), manager.getRepository(this.bindings.target),
+      manager.getRepository(this.approvals.target), manager.getRepository(this.traces.target), manager.getRepository(this.permissions.target),
+    );
+  }
+
+  async saveTool(projectId: string, raw: unknown, approve = false): Promise<ToolEntity> {
+    return this.write(service => service.saveToolWithin(projectId, raw, approve));
+  }
+
+  async savePack(projectId: string, raw: unknown): Promise<CustomToolPackEntity> {
+    return this.write(service => service.savePackWithin(projectId, raw));
+  }
+
+  async setSecret(projectId: string, toolRef: string, name: string, value: string): Promise<void> {
+    return this.write(service => service.setSecretWithin(projectId, toolRef, name, value));
+  }
+
+  async removeSecret(projectId: string, toolRef: string, name: string): Promise<void> {
+    return this.write(service => service.removeSecretWithin(projectId, toolRef, name));
+  }
+
+  async bindMcp(projectId: string, toolRef: string, requirementRef: string, mcpId: string): Promise<void> {
+    return this.write(service => service.bindMcpWithin(projectId, toolRef, requirementRef, mcpId));
+  }
+
+  async approve(projectId: string, toolRef: string): Promise<ToolEntity> {
+    return this.write(service => service.approveWithin(projectId, toolRef));
+  }
+
+  async setEnabled(projectId: string, toolRef: string, enabled: boolean): Promise<ToolEntity> {
+    return this.write(service => service.setEnabledWithin(projectId, toolRef, enabled));
+  }
+
+  async applyRevocations(revocations: Array<{ listingVersionId: string; artifactRef: string; version: string; digest: string; reason: string }>): Promise<{ suspended: number }> {
+    return this.write(service => service.applyRevocationsWithin(revocations));
+  }
 
   async list(projectId: string): Promise<{ tools: ToolEntity[]; packs: CustomToolPackEntity[] }> {
     return {
@@ -45,7 +91,7 @@ export class CustomToolCatalogService {
     };
   }
 
-  async saveTool(projectId: string, raw: unknown, approve = false): Promise<ToolEntity> {
+  private async saveToolWithin(projectId: string, raw: unknown, approve = false): Promise<ToolEntity> {
     this.assertWritesEnabled();
     const artifact = ToolArtifactV1Schema.parse(raw);
     await this.assertAvailable(projectId, artifact);
@@ -55,8 +101,10 @@ export class CustomToolCatalogService {
       relations: ['group'],
     });
     if (current?.version === artifact.version && current.digest !== digest) throw new ConflictException('A custom tool version is immutable');
+    const sameRevision = current?.version === artifact.version && current.digest === digest;
     const group = await this.groups.findOneBy({ slug: 'custom_tools' });
-    const status = this.status(artifact, approve);
+    const preserveStatus = current?.status === 'disabled' || (sameRevision && (!approve || PROTECTED_TOOL_STATUSES.has(current.status)));
+    const status = preserveStatus ? current!.status : this.status(artifact, approve);
     const saved = await this.tools.save(
       this.tools.create({
         ...(current ?? {}),
@@ -81,15 +129,18 @@ export class CustomToolCatalogService {
         origin: artifact.source,
       }),
     );
-    await this.revisions.save(
-      this.revisions.create({
-        projectId,
-        toolRef: artifact.ref,
-        version: artifact.version,
-        digest,
-        artifact: artifact as unknown as Record<string, unknown>,
-      }),
-    );
+    const revision = await this.revisions.findOneBy({ projectId, toolRef: artifact.ref, version: artifact.version, digest });
+    if (!revision) {
+      await this.revisions.save(
+        this.revisions.create({
+          projectId,
+          toolRef: artifact.ref,
+          version: artifact.version,
+          digest,
+          artifact: artifact as unknown as Record<string, unknown>,
+        }),
+      );
+    }
     if (approve) {
       await this.approvals.upsert(
         {
@@ -102,10 +153,11 @@ export class CustomToolCatalogService {
         ['projectId', 'toolRef', 'version', 'digest'],
       );
     }
+    if (saved.status === 'configuration-required') saved.status = await this.refreshStatus(saved);
     return saved;
   }
 
-  async savePack(projectId: string, raw: unknown): Promise<CustomToolPackEntity> {
+  private async savePackWithin(projectId: string, raw: unknown): Promise<CustomToolPackEntity> {
     this.assertWritesEnabled();
     const artifact = ToolPackArtifactV1Schema.parse(raw);
     const digest = customToolDigest(artifact);
@@ -134,7 +186,7 @@ export class CustomToolCatalogService {
     );
   }
 
-  async setSecret(projectId: string, toolRef: string, name: string, value: string): Promise<void> {
+  private async setSecretWithin(projectId: string, toolRef: string, name: string, value: string): Promise<void> {
     const tool = await this.requireTool(projectId, toolRef);
     if (!tool.permissionManifest?.secrets.includes(name)) throw new BadRequestException(`Tool does not declare secret ${name}`);
     const existing = await this.secrets.findOneBy({ projectId, toolRef, name });
@@ -150,12 +202,12 @@ export class CustomToolCatalogService {
     await this.refreshStatus(tool);
   }
 
-  async removeSecret(projectId: string, toolRef: string, name: string): Promise<void> {
+  private async removeSecretWithin(projectId: string, toolRef: string, name: string): Promise<void> {
     await this.secrets.delete({ projectId, toolRef, name });
     await this.refreshStatus(await this.requireTool(projectId, toolRef));
   }
 
-  async bindMcp(projectId: string, toolRef: string, requirementRef: string, mcpId: string): Promise<void> {
+  private async bindMcpWithin(projectId: string, toolRef: string, requirementRef: string, mcpId: string): Promise<void> {
     const tool = await this.requireTool(projectId, toolRef);
     if (tool.executor?.type !== 'mcp' || tool.executor.serverRequirementRef !== requirementRef) throw new BadRequestException('Unknown MCP requirement');
     const existing = await this.bindings.findOneBy({
@@ -176,34 +228,8 @@ export class CustomToolCatalogService {
   }
 
   async remove(projectId: string, toolRef: string, force = false): Promise<void> {
-    const tool = await this.requireTool(projectId, toolRef);
-    const granted = await this.permissions.count({
-      where: { toolId: tool.id as never },
-    });
-    const dependents = (await this.tools.find({ where: { projectId, kind: 'custom' } })).filter(
-      (candidate) => candidate.executor?.type === 'composition' && candidate.executor.nodes.some((node) => node.toolRef === toolRef),
-    );
-    const dependentPacks = (await this.packs.find({ where: { projectId } })).filter((pack) => pack.artifact?.tools.some((item) => item.ref === toolRef));
-    if (dependentPacks.some((pack) => !this.removingPacks.has(pack.ref)))
-      throw new ConflictException({
-        code: 'TOOL_BELONGS_TO_PACK',
-        dependentPacks: dependentPacks.map((item) => item.ref),
-      });
-    if (!force && (granted || dependents.length))
-      throw new ConflictException({
-        grantedPermissions: granted,
-        dependentTools: dependents.map((item) => item.ref),
-      });
-    if (force) {
-      for (const dependent of dependents) if (dependent.ref) await this.remove(projectId, dependent.ref, true);
-    }
-    await this.permissions.delete({ toolId: tool.id as never });
-    await this.bindings.delete({ projectId, toolRef });
-    await this.secrets.delete({ projectId, toolRef });
-    await this.approvals.delete({ projectId, toolRef });
-    await this.revisions.delete({ projectId, toolRef });
-    await this.traces.delete({ projectId, toolRef });
-    await this.tools.delete(tool.id);
+    const removed = await this.write(service => service.removeSelectionWithin(projectId, toolRef, null, force));
+    if (force) console.info(JSON.stringify({ event: 'custom_tool_forced_removal', projectId, requestedToolRef: toolRef, removedToolRefs: removed }));
   }
 
   async secretStatus(projectId: string, toolRef: string): Promise<Array<{ name: string; configured: boolean }>> {
@@ -224,9 +250,12 @@ export class CustomToolCatalogService {
 
   async dependencies(projectId: string, toolRef: string) {
     const tool = await this.requireTool(projectId, toolRef);
-    const grantedPermissions = await this.permissions.count({
+    const grants = await this.permissions.find({
       where: { toolId: tool.id as never },
+      select: { agentId: true },
     });
+    const grantedPermissions = grants.length;
+    const grantedAgents = [...new Set(grants.map(grant => grant.agentId))];
     const tools = await this.tools.find({
       where: { projectId, kind: 'custom' },
     });
@@ -239,10 +268,26 @@ export class CustomToolCatalogService {
     const dependentPacks = (await this.packs.find({ where: { projectId } }))
       .filter((pack) => pack.artifact?.tools.some((candidate) => candidate.ref === toolRef))
       .map((pack) => ({ ref: pack.ref, name: pack.name }));
-    return { grantedPermissions, dependentTools, dependentPacks };
+    return { grantedPermissions, grantedAgents, dependentTools, dependentPacks };
   }
 
-  async approve(projectId: string, toolRef: string): Promise<ToolEntity> {
+  async packDependencies(projectId: string, packRef: string) {
+    const pack = await this.packs.findOne({ where: { projectId, ref: packRef } });
+    if (!pack) throw new NotFoundException(`Custom tool pack not found: ${packRef}`);
+    const declared = new Set(pack.artifact?.tools.map(tool => tool.ref) ?? []);
+    const members = (await this.tools.find({ where: { projectId, kind: 'custom' } }))
+      .filter(tool => tool.packRef === packRef || declared.has(tool.ref ?? ''));
+    const memberRefs = new Set(members.map(tool => tool.ref));
+    const tools = await Promise.all(members.map(async tool => {
+      const dependencies = await this.dependencies(projectId, tool.ref!);
+      return { ref: tool.ref!, name: tool.displayName ?? tool.name, ...dependencies,
+        dependentTools: dependencies.dependentTools.filter(other => !memberRefs.has(other.ref)),
+        dependentPacks: dependencies.dependentPacks.filter(other => other.ref !== packRef) };
+    }));
+    return { name: pack.name, tools };
+  }
+
+  private async approveWithin(projectId: string, toolRef: string): Promise<ToolEntity> {
     const tool = await this.requireTool(projectId, toolRef);
     if (!tool.version || !tool.digest || !tool.permissionManifest) throw new BadRequestException('Tool revision is incomplete');
     await this.approvals.upsert(
@@ -259,14 +304,15 @@ export class CustomToolCatalogService {
     return this.requireTool(projectId, toolRef);
   }
 
-  async setEnabled(projectId: string, toolRef: string, enabled: boolean): Promise<ToolEntity> {
+  private async setEnabledWithin(projectId: string, toolRef: string, enabled: boolean): Promise<ToolEntity> {
     const tool = await this.requireTool(projectId, toolRef);
+    if (PROTECTED_TOOL_STATUSES.has(tool.status)) return tool;
     if (!enabled) await this.tools.update(tool.id, { status: 'disabled' });
-    else await this.refreshStatus(tool);
+    else await this.refreshStatus(tool, { enable: true });
     return this.requireTool(projectId, toolRef);
   }
 
-  async applyRevocations(
+  private async applyRevocationsWithin(
     revocations: Array<{
       listingVersionId: string;
       artifactRef: string;
@@ -291,24 +337,46 @@ export class CustomToolCatalogService {
   }
 
   async removePack(projectId: string, packRef: string, force = false): Promise<void> {
-    const pack = await this.packs.findOneBy({ projectId, ref: packRef });
-    if (!pack) throw new NotFoundException(`Custom tool pack not found: ${packRef}`);
-    const packTools = await this.tools.find({ where: { projectId, packRef } });
-    if (!force) {
-      const blockers = await Promise.all(packTools.map((tool) => this.dependencies(projectId, tool.ref ?? '')));
-      if (blockers.some((item) => item.grantedPermissions || item.dependentTools.length))
-        throw new ConflictException({
-          code: 'TOOL_PACK_HAS_DEPENDENCIES',
-          blockers,
-        });
+    const removed = await this.write(service => service.removeSelectionWithin(projectId, null, packRef, force));
+    if (force) console.info(JSON.stringify({ event: 'custom_tool_pack_forced_removal', projectId, requestedPackRef: packRef, removedToolRefs: removed }));
+  }
+
+  private async removeSelectionWithin(projectId: string, toolRef: string | null, packRef: string | null, force: boolean): Promise<string[]> {
+    const allTools = await this.tools.find({ where: { projectId, kind: 'custom' } });
+    const allPacks = await this.packs.find({ where: { projectId } });
+    const pack = packRef ? allPacks.find(item => item.ref === packRef) : null;
+    if (packRef && !pack) throw new NotFoundException(`Custom tool pack not found: ${packRef}`);
+    if (toolRef && !allTools.some(item => item.ref === toolRef)) throw new NotFoundException(`Custom tool not found: ${toolRef}`);
+    const members = new Set(pack?.artifact?.tools.map(item => item.ref) ?? []);
+    const planned = new Set(allTools.filter(item => packRef ? item.packRef === packRef || members.has(item.ref ?? '') : item.ref === toolRef).flatMap(item => item.ref ? [item.ref] : []));
+    let dependentTools: ToolEntity[];
+    do {
+      dependentTools = allTools.filter(item => item.ref && !planned.has(item.ref) && item.executor?.type === 'composition' && item.executor.nodes.some(node => planned.has(node.toolRef)));
+      if (!force) break;
+      for (const item of dependentTools) planned.add(item.ref!);
+    } while (dependentTools.length);
+    const dependentPacks = allPacks.filter(item => item.ref !== packRef && item.artifact?.tools.some(member => planned.has(member.ref)));
+    if (dependentPacks.length) throw new ConflictException(`Esta tool pertence a um pack (${dependentPacks.map(item => item.name).join(', ')}). Remova o pack para excluir seus membros.`);
+    const selected = allTools.filter(item => item.ref && planned.has(item.ref));
+    const granted = (await Promise.all(selected.map(item => this.permissions.count({ where: { toolId: item.id as never } })))).reduce((sum, count) => sum + count, 0);
+    if (!force && (granted || dependentTools.length)) {
+      if (pack) throw new ConflictException(`Não é possível excluir o pack "${pack.name}": há tools associadas a ${granted} agente(s) ou usadas por ${dependentTools.length} outra(s) tool(s). Desassocie as permissões e remova as dependências antes de excluir.`);
+      throw new ConflictException(`Esta tool está associada a ${granted} agente(s) e é usada por ${dependentTools.length} outra(s) tool(s). Desassocie as permissões e remova as dependências antes de excluir.`);
     }
-    this.removingPacks.add(packRef);
-    try {
-      for (const tool of packTools) await this.remove(projectId, tool.ref ?? '', true);
-      await this.packs.delete(pack.id);
-    } finally {
-      this.removingPacks.delete(packRef);
+    // The complete set is validated before any mutation. Internal edges do
+    // not block a pack; each member is deleted once in this transaction.
+    for (const item of selected) {
+      const ref = item.ref!;
+      await this.permissions.delete({ toolId: item.id as never });
+      await this.bindings.delete({ projectId, toolRef: ref });
+      await this.secrets.delete({ projectId, toolRef: ref });
+      await this.approvals.delete({ projectId, toolRef: ref });
+      await this.revisions.delete({ projectId, toolRef: ref });
+      await this.traces.delete({ projectId, toolRef: ref });
+      await this.tools.delete({ id: item.id, projectId });
     }
+    if (pack) await this.packs.delete({ id: pack.id, projectId });
+    return [...planned];
   }
 
   private async assertAvailable(projectId: string, artifact: ToolArtifactV1): Promise<void> {
@@ -334,9 +402,9 @@ export class CustomToolCatalogService {
     return approved ? 'ready' : 'review-required';
   }
 
-  private async refreshStatus(tool: ToolEntity): Promise<void> {
-    if (!tool.projectId || !tool.ref) return;
-    if (tool.status === 'suspended' || tool.status === 'incompatible') return;
+  private async refreshStatus(tool: ToolEntity, options: { enable?: boolean } = {}): Promise<ToolEntity['status']> {
+    if (!tool.projectId || !tool.ref) return tool.status;
+    if (PROTECTED_TOOL_STATUSES.has(tool.status) || (tool.status === 'disabled' && !options.enable)) return tool.status;
     const configuredSecrets = new Set(
       (
         await this.secrets.find({
@@ -364,9 +432,9 @@ export class CustomToolCatalogService {
           digest: tool.digest,
         })),
     );
-    await this.tools.update(tool.id, {
-      status: secretsReady && mcpReady ? (approved ? 'ready' : 'review-required') : 'configuration-required',
-    });
+    const status = secretsReady && mcpReady ? (approved ? 'ready' : 'review-required') : 'configuration-required';
+    await this.tools.update(tool.id, { status });
+    return status;
   }
 
   private requireTool(projectId: string, ref: string): Promise<ToolEntity> {

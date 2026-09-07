@@ -16,7 +16,7 @@ describe('CopyAgencyToProjectUseCase', () => {
     let links = 0;
     const useCase = new CopyAgencyToProjectUseCase(
       { info: () => {} } as never,
-      { findById: async () => source } as never,
+      { findByProjectId: async () => [], findById: async () => source } as never,
       {} as never,
       {} as never,
       {} as never,
@@ -41,6 +41,7 @@ describe('CopyAgencyToProjectUseCase', () => {
     const useCase = new CopyAgencyToProjectUseCase(
       { info: () => {} } as never,
       {
+        findByProjectId: async () => [],
         findById: async (id: string) => (id === 'source' ? sourceWithAgent : { id: 'copy', steps: createdSteps }),
         create: async () => ({ id: 'copy' }),
         update: async () => undefined,
@@ -69,6 +70,7 @@ describe('CopyAgencyToProjectUseCase', () => {
     const createdSteps: any[] = [];
     const updates: any[] = [];
     const repository = {
+      findByProjectId: async () => [],
       findById: async (id: string) => (id === 'source' ? source : { id: 'copy', steps: createdSteps }),
       create: async () => ({ id: 'copy' }),
       update: async () => undefined,
@@ -106,6 +108,7 @@ describe('CopyAgencyToProjectUseCase', () => {
     const useCase = new CopyAgencyToProjectUseCase(
       { info: () => {} } as never,
       {
+        findByProjectId: async () => [],
         findById: async () => source,
         create: async () => ({ id: 'partial-copy' }),
         delete: async (id: string) => deleted.push(id),
@@ -121,7 +124,7 @@ describe('CopyAgencyToProjectUseCase', () => {
       {} as never,
     );
 
-    expect(useCase.execute('source' as never, 'project-b' as never)).rejects.toThrow('create failed');
+    await expect(useCase.execute('source' as never, 'project-b' as never)).rejects.toThrow('create failed');
     await Bun.sleep(0);
     expect(deleted).toEqual(['partial-copy']);
   });
@@ -131,6 +134,7 @@ describe('CopyAgencyToProjectUseCase', () => {
     let creates = 0;
     const sourceWithoutSteps = { ...source, steps: [] };
     const repository = {
+      findByProjectId: async () => [],
       findById: async (id: string) => (id === 'agency-copy' ? { ...sourceWithoutSteps, id, projectId: 'project-b' } : sourceWithoutSteps),
       create: async () => {
         creates++;

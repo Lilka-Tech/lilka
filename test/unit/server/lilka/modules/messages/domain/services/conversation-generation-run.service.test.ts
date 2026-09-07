@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { ConversationGenerationRunService } from '@/server/lilka/messages/domain/services/conversation-generation-run.service';
+import { ConversationGenerationRunSchema } from '@/server/lilka/messages/inbound/dtos/message.dto';
+import { StreamIdleTimeoutError } from '@/server/lilka/messages/domain/services/stream-idle-timeout';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 const CONVERSATION_ID = '019b96d2-8488-7c5f-9a91-7e39bb11d951';
@@ -66,6 +68,20 @@ async function waitForActive(conversationId: string, service: ConversationGenera
 }
 
 describe('ConversationGenerationRunService', () => {
+  it('timestamps actual publication once and preserves the same observed time on replay', async () => {
+    const original = { type: 'text-delta', text: 'timed event' };
+    const service = createService(async function* () { yield original; return 'done'; });
+    try {
+      const run = await service.start({ conversationId: CONVERSATION_ID, agentId: AGENT_ID, userPrompt: 'hello' } as any);
+      await waitForActive(CONVERSATION_ID, service, false);
+      const first: unknown[] = []; for await (const event of service.subscribe(run.runId)) first.push(event);
+      expect(Number.isFinite(Date.parse(String((first[0] as Record<string, unknown>).occurredAt)))).toBe(true);
+      const replay: unknown[] = []; for await (const event of service.subscribe(run.runId)) replay.push(event);
+      expect(replay).toEqual(first);
+      expect(original).toEqual({ type: 'text-delta', text: 'timed event' });
+    } finally { service.onModuleDestroy(); }
+  });
+
   it('keeps generation running when an observer unsubscribes', async () => {
     let capturedSignal: AbortSignal | undefined;
     let release!: () => void;
@@ -126,7 +142,7 @@ describe('ConversationGenerationRunService', () => {
 
     const observer = service.subscribe(run.runId, undefined, { fromEventIndex: 1 }) as AsyncIterator<Record<string, unknown>>;
 
-    expect(await observer.next()).toEqual({ done: false, value: { type: 'text-delta', text: 'second' } });
+    expect(await observer.next()).toEqual({ done: false, value: { type: 'text-delta', text: 'second', occurredAt: expect.any(String) } });
     expect(await observer.next()).toEqual({ done: true, value: undefined });
   });
 
@@ -145,9 +161,9 @@ describe('ConversationGenerationRunService', () => {
     const run = await service.start({ conversationId: CONVERSATION_ID, agentId: AGENT_ID, userPrompt: 'hello' } as any);
     const observer = service.subscribe(run.runId) as AsyncIterator<Record<string, unknown>>;
 
-    expect(await observer.next()).toEqual({ done: false, value: { type: 'text-delta', text: 'replayed' } });
+    expect(await observer.next()).toEqual({ done: false, value: { type: 'text-delta', text: 'replayed', occurredAt: expect.any(String) } });
     release();
-    expect(await observer.next()).toEqual({ done: false, value: { type: 'text-delta', text: 'live' } });
+    expect(await observer.next()).toEqual({ done: false, value: { type: 'text-delta', text: 'live', occurredAt: expect.any(String) } });
     expect(await observer.next()).toEqual({ done: true, value: undefined });
   });
 
@@ -306,6 +322,72 @@ describe('ConversationGenerationRunService', () => {
     await service.cancel({ runId: run.runId, conversationId: CONVERSATION_ID as any });
     await subscriptionDone;
 
-    expect(events).toEqual([{ type: 'text-delta', text: 'partial' }]);
+    expect(events).toEqual([{ type: 'text-delta', text: 'partial', occurredAt: expect.any(String) }]);
   });
+
+  it('persists interruptionTimeoutMs when generation fails with stream idle timeout', async () => {
+    const runRepo = createRunRepoMock();
+    const service = createService(async function* () {
+      throw new StreamIdleTimeoutError('acp-backend', 90_000, 'idle', Date.now());
+    }, runRepo);
+
+    const run = await service.start({ conversationId: CONVERSATION_ID, agentId: AGENT_ID, userPrompt: 'hello' } as any);
+    for (let i = 0; i < 20; i += 1) {
+      const latest = await service.queryLatestByConversationId(CONVERSATION_ID as any);
+      if (latest?.status === 'error') break;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+
+    const latest = await service.queryLatestByConversationId(CONVERSATION_ID as any);
+    expect(latest?.status).toBe('error');
+    expect(latest?.interruptionTimeoutMs).toBe(90_000);
+    expect(runRepo.rows.get(run.runId)?.interruptionTimeoutMs).toBe(90_000);
+  });
+});
+
+it('does not classify a live run as restarted while its terminal error is being persisted', async () => {
+  const repo = createRunRepoMock();
+  const writes: Array<Record<string, unknown>> = [];
+  let release!: () => void;
+  let reached!: () => void;
+  const reachedWrite = new Promise<void>(resolve => { reached = resolve; });
+  const delayed = new Promise<void>(resolve => { release = resolve; });
+  const originalUpdate = repo.update;
+  repo.update = async (id, data) => {
+    writes.push(data);
+    if (data.errorCode === 'fallback_exhausted') { reached(); await delayed; }
+    return originalUpdate(id, data);
+  };
+  const service = createService(async function* () { throw new Error('Agent has no model configured'); }, repo);
+  try {
+    await service.start({ conversationId: CONVERSATION_ID, agentId: AGENT_ID, userPrompt: 'test' } as any);
+    await reachedWrite;
+    const reading = service.queryLatestByConversationId(CONVERSATION_ID as any);
+    await new Promise(resolve => setTimeout(resolve, 5));
+    release();
+    await reading;
+    expect(writes.some(write => write.errorCode === 'runtime_restart')).toBe(false);
+    expect((await repo.findLatestByConversationId(CONVERSATION_ID))?.error).toBe('Agent has no model configured');
+  } finally { release(); service.onModuleDestroy(); }
+});
+
+
+it('serializes nullable persisted history fields into the public response contract', async () => {
+  const {ConversationGenerationRunHistorySchema}=await import('@/server/lilka/messages/inbound/dtos/message.dto');
+  const repo={...createRunRepoMock(),findRecentByAgentId:async()=>[{id:crypto.randomUUID(),conversationId:CONVERSATION_ID,agentId:AGENT_ID,status:'completed',startedAt:new Date().toISOString(),completedAt:null,error:null,errorCode:null,canResend:false,interruptedBackend:null,interruptionTimeoutMs:null,conversation:{title:'QA completed',projectId:null}}]};
+  const service=createService(async function*(){return '';},repo);
+  const runs=await service.queryRecentByAgentId({agentId:AGENT_ID});
+  expect(()=>ConversationGenerationRunHistorySchema.array().parse(runs)).not.toThrow();
+  expect(runs[0].conversationTitle).toBe('QA completed');
+});
+
+
+it('serializes completed persisted runs with nullable error fields through the public contract after restart',async()=>{
+ const repo=createRunRepoMock();
+ await repo.upsert({id:'019b96d2-8488-7c5f-9a91-7e39bb11d953',conversationId:CONVERSATION_ID,agentId:AGENT_ID,status:'completed',startedAt:new Date().toISOString(),completedAt:new Date().toISOString(),error:null,errorCode:null,interruptedBackend:null,interruptionTimeoutMs:null,canResend:false});
+ const service=createService(async function*(){return 'unused';},repo);
+ const latest=await service.queryLatestByConversationId(CONVERSATION_ID as any);
+ expect(ConversationGenerationRunSchema.safeParse(latest).success).toBe(true);
+ expect(latest?.errorCode).toBeUndefined();
+ expect(latest?.status).toBe('completed');
 });

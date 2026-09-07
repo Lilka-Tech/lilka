@@ -1,3 +1,5 @@
+import { buildSkillPublicationContent } from './marketplace-publication-artifacts';
+import { createPortal } from 'react-dom';
 import JSZip from 'jszip';
 import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -21,16 +23,20 @@ type AppearanceThemeEntityLike = {
   description?: string | null;
   tokens: Record<string, string>;
   preview?: Record<string, unknown> | null;
+  background?: Record<string, unknown> | null;
+  ui?: Record<string, unknown> | null;
+  editor?: Record<string, unknown> | null;
 };
 type AppearanceIconEntityLike = {
   name: string;
   description?: string | null;
   definition: Record<string, unknown>;
+  assets?: Record<string, string>;
   fallback?: Record<string, unknown> | null;
 };
 
 const SEMVER_REGEX = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
-const MARKETPLACE_OVERLAY_Z_INDEX = 70;
+const MARKETPLACE_OVERLAY_Z_INDEX = 1200;
 
 const backdropStyle: CSSProperties = {
   position: 'fixed',
@@ -165,14 +171,15 @@ const controlStyle: CSSProperties = {
 
 export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePublishDialogProps) {
   const dialogRef = useRef<HTMLFormElement>(null);
-  const utils = trpc.useUtils();
   const apiUtils = apiTrpc.useUtils();
-  const _trpcClient = trpc.useUtils().client;
+  const localClient = trpc.useUtils().client;
   const { getAccessToken } = useAuth();
-  const [type, setType] = useState<ListingType>('agent');
+  const [type, setType] = useState<ListingType>('tool');
   const [entityId, setEntityId] = useState('');
   const [projectId, setProjectId] = useState('');
   const [priceMinor, setPriceMinor] = useState(0);
+  const [licenseCode, setLicenseCode] = useState('MIT');
+  const [redistributionAttested, setRedistributionAttested] = useState(false);
   const [semver, setSemver] = useState('1.0.0');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -180,6 +187,7 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [isPackaging, setIsPackaging] = useState(false);
+  const [isPublishing, setIsPublishing] = useState(false);
   const [visualMode, setVisualMode] = useState<VisualPublishMode>('new');
   const [themeModeHint, setThemeModeHint] = useState<'dark' | 'light'>('dark');
   const [themeBackground, setThemeBackground] = useState('#282a36');
@@ -196,24 +204,7 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
   const projectsQuery = trpc.projectRouter.queryProjects.useQuery();
   const toolCatalog = trpc.customToolRouter.list.useQuery({ projectId }, { enabled: Boolean(projectId) && (type === 'tool' || type === 'toolPack') });
 
-  const publishAgency = apiTrpc.agencyCatalogRouter.publishAgency.useMutation({
-    onSuccess: (entry) => {
-      void apiUtils.agencyCatalogRouter.browseAgencies.invalidate();
-      void utils.appearanceThemeRouter.queryAppearanceThemes.invalidate();
-      void utils.appearanceThemeRouter.queryActiveAppearanceTheme.invalidate();
-      void utils.appearanceIconRouter.queryAppearanceIcons.invalidate();
-      void utils.appearanceIconRouter.queryActiveAppearanceIcon.invalidate();
-      void utils.appearanceIconRouter.resolveAppearanceIcons.invalidate();
-      const listingId = readString((entry as Record<string, unknown> | null | undefined)?.id, '');
-      if (listingId) onPublished?.(listingId);
-      onClose();
-    },
-    onError: (err) => {
-      setErrorMessage(err.message ?? 'Não foi possível publicar este listing.');
-    },
-  });
-
-  const busy = publishAgency.isPending || isPackaging;
+  const busy = isPackaging || isPublishing;
   const busyRef = useRef(busy);
   busyRef.current = busy;
 
@@ -251,7 +242,7 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
     if (!trimmedTitle) return setErrorMessage('Informe o título público do listing.');
     if (!trimmedDescription) return setErrorMessage('Descreva o que este listing entrega para quem instalar.');
     if (!isVisualCreation && !trimmedEntityId) return setErrorMessage(`Selecione o ${artifactLabel(type).toLowerCase()} que será empacotado.`);
-    if (!SEMVER_REGEX.test(trimmedSemver)) return setErrorMessage('Use uma versão semver, por exemplo 1.0.0 ou 1.2.0-beta.');
+    if (!SEMVER_REGEX.test(trimmedSemver)) return setErrorMessage('Use uma versão no formato 1.0.0 ou 1.2.0-beta.');
 
     setIsPackaging(true);
     try {
@@ -262,45 +253,52 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
             ? toolCatalog.data?.tools.find((item) => item.ref === trimmedEntityId)
             : toolCatalog.data?.packs.find((item) => item.ref === trimmedEntityId);
         if (!selected) throw new Error('Artefato selecionado não encontrado no projeto.');
-        const artifact = type === 'tool' ? toolEntityToArtifact(selected as Record<string, unknown>) : (selected as { artifact?: unknown }).artifact;
-        if (!artifact) throw new Error('O pack selecionado não possui manifesto publicável.');
+        const selectedArtifact = type === 'tool' ? toolEntityToArtifact(selected as Record<string, unknown>) : (selected as { artifact?: unknown }).artifact;
+        if (!selectedArtifact || typeof selectedArtifact !== 'object') throw new Error('O artefato selecionado não possui manifesto publicável.');
+        if (!redistributionAttested) throw new Error('Confirme que você possui o direito de redistribuir este artefato.');
+        const artifact = { ...(selectedArtifact as Record<string, unknown>), version: trimmedSemver };
         const submission = await publishToolArtifact({
           artifact,
           type,
           priceMinor,
+          licenseCode: licenseCode.trim(),
+          redistributionAttested,
+          support: { title: trimmedTitle, description: trimmedDescription, tags },
           getAccessToken,
         });
         onPublished?.(submission.id);
         onClose();
         return;
       }
-      const packageJson =
-        type === 'agency'
-          ? ({ name: trimmedEntityId, version: trimmedSemver } as never)
-          : type === 'agent'
-            ? ({ name: trimmedEntityId, version: trimmedSemver } as never)
-            : type === 'skill'
-              ? ({ name: trimmedEntityId, version: trimmedSemver } as never)
-              : type === 'theme'
-                ? visualMode === 'new'
-                  ? await createThemeArtifact()
-                  : themeEntityToArtifact(requireSelectedTheme(trimmedEntityId) as AppearanceThemeEntityLike, trimmedSemver)
-                : visualMode === 'new'
-                  ? await createIconThemeArtifact()
-                  : iconEntityToArtifact(requireSelectedIconTheme(trimmedEntityId) as AppearanceIconEntityLike, trimmedSemver);
-      publishAgency.mutate({
-        type: type === 'agent' ? 'agent' : 'agency',
-        name: trimmedTitle,
-        description: trimmedDescription,
-        tags,
-        price: 0,
-        currency: 'USD',
-        packageJson: packageJson as Record<string, unknown>,
-      });
+      let listingId: string;
+      if (type === 'skill') {
+        const skill = await localClient.skillRouter.querySkillById.query({ id: trimmedEntityId });
+        if (!skill) throw new Error('Skill selecionada não encontrada.');
+        const content = buildSkillPublicationContent(skill.files ?? [], trimmedSemver);
+        setIsPublishing(true);
+        const entry = await apiUtils.client.skillCatalogRouter.publishSkill.mutate({ name: trimmedTitle, description: trimmedDescription, version: trimmedSemver, ...content, tags, price: 0, currency: 'USD' });
+        listingId = entry.id;
+      } else if (type === 'theme') {
+        const artifact = visualMode === 'new' ? await createThemeArtifact() : themeEntityToArtifact(requireSelectedTheme(trimmedEntityId) as AppearanceThemeEntityLike, trimmedSemver);
+        setIsPublishing(true);
+        const entry = await apiUtils.client.appearanceRouter.publishTheme.mutate({ ...artifact, name: trimmedTitle, description: trimmedDescription, version: trimmedSemver });
+        listingId = entry.id;
+      } else if (type === 'iconTheme') {
+        const artifact = visualMode === 'new' ? await createIconThemeArtifact() : iconEntityToArtifact(requireSelectedIconTheme(trimmedEntityId) as AppearanceIconEntityLike, trimmedSemver);
+        setIsPublishing(true);
+        const entry = await apiUtils.client.appearanceRouter.publishIcon.mutate({ ...artifact, assets: artifact.assets ?? {}, name: trimmedTitle, description: trimmedDescription, version: trimmedSemver });
+        listingId = entry.id;
+      } else {
+        throw new Error('Publicação deste tipo ainda não está disponível.');
+      }
+      void apiUtils.invalidate();
+      onPublished?.(listingId);
+      onClose();
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Falha ao gerar snapshot do pacote.');
     } finally {
       setIsPackaging(false);
+      setIsPublishing(false);
     }
   };
 
@@ -337,6 +335,7 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
       semver: semver.trim(),
       fileIcons: {},
       folderIcons: {},
+      assets: {},
       definition: buildIconThemeDefinition({
         folderSvg,
         fileSvg,
@@ -365,16 +364,14 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
   };
 
   const typeOptions: Array<{ id: ListingType; label: string }> = [
-    { id: 'agent', label: 'Agente' },
-    { id: 'agency', label: 'Agência' },
-    { id: 'skill', label: 'Skill' },
     { id: 'tool', label: 'Tool' },
     { id: 'toolPack', label: 'Tool pack' },
+    { id: 'skill', label: 'Skill' },
     { id: 'theme', label: 'Tema' },
     { id: 'iconTheme', label: 'Ícones' },
   ];
 
-  const busyLabel = isPackaging ? 'Empacotando…' : 'Publicando…';
+  const busyLabel = isPublishing ? 'Publicando…' : 'Empacotando…';
   const isVisualCreation = (type === 'theme' || type === 'iconTheme') && visualMode === 'new';
   const trimmedTitle = title.trim();
   const trimmedDescription = description.trim();
@@ -387,7 +384,7 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
   const statusId = errorMessage || busy ? 'marketplace-publish-status' : undefined;
   const describedBy = ['marketplace-publish-description', statusId].filter(Boolean).join(' ');
 
-  return (
+  const overlay = (
     <div style={backdropStyle}>
       <button
         type="button"
@@ -472,6 +469,12 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
               })}
             </div>
           </fieldset>
+
+          <InlineStatus compact>
+            Escolha o recurso e a versão que deseja disponibilizar no Marketplace.
+            Agentes e agências ainda não têm exportação completa para publicação. Plugins ainda não têm publicação por este diálogo.
+            MCPs, Harness, comandos, providers e modelos não são tipos publicáveis no Marketplace.
+          </InlineStatus>
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <fieldset style={{ ...fieldsetStyle, flex: '1 1 260px' }}>
@@ -614,6 +617,22 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
                       style={controlStyle}
                     />
                   </label>
+                  <label style={fieldStyle}>
+                    <span style={labelStyle}>Licença</span>
+                    <input
+                      value={licenseCode}
+                      onChange={(event) => setLicenseCode(event.target.value)}
+                      pattern="[A-Za-z0-9.+-]{1,64}"
+                      placeholder="MIT"
+                      required
+                      style={controlStyle}
+                    />
+                    <span style={fieldHelpStyle}>Identificador SPDX ou proprietary.</span>
+                  </label>
+                  <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, color: 'var(--lk-fg-2)' }}>
+                    <input type="checkbox" checked={redistributionAttested} onChange={(event) => setRedistributionAttested(event.target.checked)} required />
+                    Confirmo que possuo o direito de redistribuir este artefato e seus arquivos.
+                  </label>
                 </div>
               ) : (
                 <EntityPicker
@@ -636,7 +655,7 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
               )}
             </fieldset>
             <label style={{ ...fieldStyle, flex: '1 1 130px' }}>
-              <span style={labelStyle}>Semver</span>
+              <span style={labelStyle}>Versão</span>
               <input
                 value={semver}
                 onChange={(e) => {
@@ -652,11 +671,11 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
                 style={{ ...controlStyle, fontFamily: 'var(--lk-ff-mono)' }}
               />
               <span id="marketplace-publish-semver-help" style={fieldHelpStyle}>
-                Use major.minor.patch, por exemplo 1.0.0.
+                Use três números separados por pontos, por exemplo 1.0.0. Aumente a versão ao publicar uma atualização.
               </span>
               {showSemverError && (
                 <span id="marketplace-publish-semver-error" role="alert" style={fieldErrorStyle}>
-                  Use uma versão semver, por exemplo 1.0.0 ou 1.2.0-beta.
+                  Use uma versão no formato 1.0.0 ou 1.2.0-beta.
                 </span>
               )}
             </label>
@@ -721,7 +740,7 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
               }}
               disabled={busy}
               maxLength={200}
-              placeholder="Ex.: Analista de concorrência"
+              placeholder={type === 'toolPack' ? 'Ex.: Ferramentas para relatórios' : 'Ex.: Conversor de CSV para JSON'}
               aria-describedby={showTitleError ? 'marketplace-publish-title-error' : 'marketplace-publish-description'}
               aria-invalid={showTitleError || undefined}
               required
@@ -744,7 +763,7 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
                 setErrorMessage(null);
               }}
               disabled={busy}
-              placeholder="Ex.: agente para análise de concorrência com prompt e metadados públicos."
+              placeholder={type === 'toolPack' ? 'Ex.: Conjunto de tools para preparar dados e gerar relatórios.' : 'Ex.: Converte uma tabela CSV em JSON preservando os nomes das colunas.'}
               aria-describedby={showDescriptionError ? 'marketplace-publish-description-error' : 'marketplace-publish-description'}
               aria-invalid={showDescriptionError || undefined}
               required
@@ -809,6 +828,7 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
       </form>
     </div>
   );
+  return typeof document === 'undefined' ? overlay : createPortal(overlay, document.body);
 }
 
 /**
@@ -1014,6 +1034,9 @@ function themeEntityToArtifact(theme: AppearanceThemeEntityLike, semver: string)
     semver,
     modeHint: 'dark' as const,
     tokens: theme.tokens,
+    background: theme.background ?? undefined,
+    ui: theme.ui ?? undefined,
+    editor: theme.editor ?? undefined,
     preview: theme.preview ?? undefined,
   };
 }
@@ -1028,6 +1051,7 @@ function iconEntityToArtifact(iconTheme: AppearanceIconEntityLike, semver: strin
     fileIcons: {},
     folderIcons: {},
     definition: iconTheme.definition,
+    assets: iconTheme.assets ?? {},
     fallback: {
       file: readFallbackIcon(iconTheme.fallback?.file, 'File'),
       folder: readFallbackIcon(iconTheme.fallback?.folder, 'Folder'),
@@ -1124,7 +1148,7 @@ function artifactLabel(type: ListingType): string {
   return 'Tema de ícones';
 }
 
-function toolEntityToArtifact(tool: Record<string, unknown>) {
+export function toolEntityToArtifact(tool: Record<string, unknown>) {
   return {
     schemaVersion: 1,
     type: 'tool',
@@ -1143,19 +1167,28 @@ function toolEntityToArtifact(tool: Record<string, unknown>) {
   };
 }
 
-async function publishToolArtifact({
+export async function publishToolArtifact({
   artifact,
   type,
   priceMinor,
+  licenseCode,
+  redistributionAttested,
+  support,
   getAccessToken,
 }: {
-  artifact: any;
+  artifact: Record<string, unknown>;
   type: 'tool' | 'toolPack';
   priceMinor: number;
+  licenseCode: string;
+  redistributionAttested: boolean;
+  support: { title: string; description: string; tags: string[] };
   getAccessToken: () => Promise<string | null>;
 }) {
+  if (!SEMVER_REGEX.test(String(artifact.version ?? ''))) throw new Error('O manifesto deve usar a mesma versão semver informada no formulário.');
+  if (!/^[A-Za-z0-9-.+]{1,64}$/.test(licenseCode)) throw new Error('Informe uma licença SPDX válida ou proprietary.');
+  if (!redistributionAttested) throw new Error('É necessário atestar o direito de redistribuição.');
   const zip = new JSZip();
-  zip.file(type === 'tool' ? 'tool.json' : 'tool-pack.json', JSON.stringify({ artifact }, null, 2));
+  zip.file(type === 'tool' ? 'tool.json' : 'tool-pack.json', JSON.stringify({ artifact }, null, 2), { date: new Date(0) });
   const bytes = await zip.generateAsync({
     type: 'uint8array',
     compression: 'DEFLATE',
@@ -1171,7 +1204,7 @@ async function publishToolArtifact({
     authorization: `Bearer ${token}`,
     'x-lilka-tenant-id': tenantId,
     'content-type': 'application/json',
-    'idempotency-key': crypto.randomUUID(),
+    'idempotency-key': `publish:${artifact.ref}:${artifact.version}:${digest}`,
   };
   const response = await fetch(`${origin}/v1/marketplace/submissions`, {
     method: 'POST',
@@ -1182,10 +1215,11 @@ async function publishToolArtifact({
       digest,
       priceMinor,
       currency: 'USD',
-      licenseCode: priceMinor > 0 ? 'proprietary' : 'MIT',
+      licenseCode,
       permissions: artifact.permissions,
+      support,
       artifactType: type,
-      pluginMetadata: { artifactType: type, redistributionAttested: true },
+      pluginMetadata: { artifactType: type, redistributionAttested },
     }),
   });
   const created = await response.json();
@@ -1195,9 +1229,10 @@ async function publishToolArtifact({
     body: archive,
   });
   if (!uploaded.ok) throw new Error('Falha ao enviar archive para o storage privado.');
-  const confirmed = await fetch(`${origin}/v1/marketplace/submissions/${created.submission.id}/confirm`, { method: 'POST', headers });
+  const confirmed = await fetch(`${origin}/v1/marketplace/submissions/${created.submission.id}/confirm`, { method: 'POST', headers, body: JSON.stringify({}) });
   const submission = await confirmed.json();
   if (!confirmed.ok) throw new Error(submission.message ?? 'Falha ao validar submissão.');
+  if (submission.status === 'rejected') throw new Error(submission.error ?? 'O pacote foi rejeitado na validação. Revise o artefato e tente novamente.');
   return submission;
 }
 

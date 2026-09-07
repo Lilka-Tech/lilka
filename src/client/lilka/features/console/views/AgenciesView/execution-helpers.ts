@@ -169,6 +169,8 @@ export function groupStepExecutionVisits(records: StepExecutionRecord[]): StepEx
 }
 
 export interface TaskExecutionMessageLike {
+  usage?: Record<string, unknown> | null;
+  generationMetrics?: unknown;
   id?: string;
   role?: string;
   stepId?: string | null;

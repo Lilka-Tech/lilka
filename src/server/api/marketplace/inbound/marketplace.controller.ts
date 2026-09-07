@@ -60,6 +60,7 @@ export class MarketplaceController {
     return this.packages.createSubmission({
       ...body,
       sellerTenantId: tenant.tenantId,
+      actorId: tenant.userId,
       idempotencyKey: idempotencyKey ?? '',
     });
   }
@@ -124,7 +125,9 @@ export class MarketplaceController {
     const tenant = await this.tenant(auth, tenantId, 'tenant:manage');
     return this.marketplace.upsertSeller({
       tenantId: tenant.tenantId,
-      ...body,
+      country: body.country,
+      termsVersion: body.termsVersion,
+      acceptTerms: body.acceptTerms,
     });
   }
   @Post('listings') async createListing(

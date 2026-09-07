@@ -5,6 +5,9 @@ import type { AcpUserPromptAnswer, AcpUserPromptOutcome, AcpUserPromptState } fr
 import { serializeToolPayload } from '@/client/lilka/utils/tool-payload';
 
 export interface AgentMsgToolCall {
+  awaitingConfirmation?: boolean;
+  startedAt?: string;
+  completedAt?: string;
   /** Stable tool-call id from the AI stream, when available. */
   id?: string;
   /** Tool identifier (e.g. `fetch_url`). */
@@ -60,11 +63,13 @@ export function toAgentMsgToolCall(raw: unknown): AgentMsgToolCall {
   const name = (r.name as string | undefined) ?? (r.toolName as string | undefined) ?? 'tool';
   const inputCandidate = r.input ?? r.args ?? r.rawInput ?? '';
   const outCandidate = r.out ?? r.output ?? r.result;
-  const statusCandidate = r.status;
+  const statusCandidate = r.resultStatus ?? r.status;
   const errorMessageCandidate = r.errorMessage ?? r.error;
   return {
     id: (r.id as string | undefined) ?? (r.toolCallId as string | undefined),
     name,
+    startedAt: typeof r.startedAt === 'string' ? r.startedAt : undefined,
+    completedAt: typeof r.completedAt === 'string' ? r.completedAt : undefined,
     input: typeof inputCandidate === 'string' ? inputCandidate : serializeToolPayload(inputCandidate),
     out: outCandidate === undefined ? undefined : typeof outCandidate === 'string' ? outCandidate : safeJsonString(outCandidate),
     acpKind: typeof r.acpKind === 'string' ? r.acpKind : null,
@@ -93,8 +98,9 @@ function safeJsonString(value: unknown): string {
  */
 export function buildMarkdownComponents(compact: boolean): Components {
   const baseFont = compact ? 12 : 13.5;
-  const paragraph: CSSProperties = { margin: 0, fontSize: baseFont, lineHeight: 1.65, overflowWrap: 'anywhere' };
-  const list: CSSProperties = { margin: '6px 0 6px 18px', padding: 0, fontSize: baseFont, lineHeight: 1.6, overflowWrap: 'anywhere' };
+  const scaled = (size: number) => `calc(${size}px * var(--lk-chat-font-scale, 1))`;
+  const paragraph: CSSProperties = { margin: 0, fontSize: scaled(baseFont), lineHeight: 1.65, overflowWrap: 'anywhere' };
+  const list: CSSProperties = { margin: '6px 0 6px 18px', padding: 0, fontSize: scaled(baseFont), lineHeight: 1.6, overflowWrap: 'anywhere' };
   const heading: CSSProperties = {
     margin: '10px 0 4px',
     fontWeight: 650,
@@ -105,7 +111,7 @@ export function buildMarkdownComponents(compact: boolean): Components {
   };
   const codeInline: CSSProperties = {
     fontFamily: 'var(--lk-ff-mono)',
-    fontSize: baseFont - 1,
+    fontSize: scaled(baseFont - 1),
     background: 'var(--lk-bg-3)',
     padding: '1px 5px',
     borderRadius: 4,
@@ -114,7 +120,7 @@ export function buildMarkdownComponents(compact: boolean): Components {
   const codeBlock: CSSProperties = {
     display: 'block',
     fontFamily: 'var(--lk-ff-mono)',
-    fontSize: baseFont - 1,
+    fontSize: scaled(baseFont - 1),
     background: 'var(--lk-bg-2)',
     border: '1px solid var(--lk-border)',
     padding: 10,
@@ -150,9 +156,9 @@ export function buildMarkdownComponents(compact: boolean): Components {
         {children}
       </li>
     ),
-    h1: ({ children }) => <div style={{ ...heading, fontSize: 16 }}>{children}</div>,
-    h2: ({ children }) => <div style={{ ...heading, fontSize: 14 }}>{children}</div>,
-    h3: ({ children }) => <div style={{ ...heading, fontSize: 13 }}>{children}</div>,
+    h1: ({ children }) => <div style={{ ...heading, fontSize: scaled(16) }}>{children}</div>,
+    h2: ({ children }) => <div style={{ ...heading, fontSize: scaled(14) }}>{children}</div>,
+    h3: ({ children }) => <div style={{ ...heading, fontSize: scaled(13) }}>{children}</div>,
     strong: ({ children }) => <strong style={{ fontWeight: 600 }}>{children}</strong>,
     em: ({ children }) => <em style={{ fontStyle: 'italic' }}>{children}</em>,
     table: ({ children }) => (
@@ -163,7 +169,7 @@ export function buildMarkdownComponents(compact: boolean): Components {
             maxWidth: '100%',
             borderCollapse: 'separate',
             borderSpacing: 0,
-            fontSize: baseFont - 0.5,
+            fontSize: scaled(baseFont - 0.5),
             lineHeight: 1.45,
             tableLayout: 'fixed',
           }}
@@ -195,7 +201,7 @@ export function buildMarkdownComponents(compact: boolean): Components {
         href={href}
         target="_blank"
         rel="noopener noreferrer"
-        style={{ color: 'var(--lk-accent)', textDecoration: 'underline', overflowWrap: 'anywhere' }}
+        style={{ color: 'color-mix(in srgb, var(--lk-accent) 70%, var(--lk-fg))', textDecoration: 'underline', overflowWrap: 'anywhere' }}
         dir="auto"
       >
         {children}

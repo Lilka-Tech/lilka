@@ -32,7 +32,6 @@ describe('UpdateMcpUseCase', () => {
           return { ...current, ...(data as object) };
         },
       } as any,
-      { deleteByMcpId: async () => {} } as any,
       { isConnected: () => false, disconnect: async () => {} } as any,
       new McpSecurityPolicyService(),
     );
@@ -58,7 +57,6 @@ describe('UpdateMcpUseCase', () => {
           throw new Error('update should not be called');
         },
       } as any,
-      { deleteByMcpId: async () => {} } as any,
       { isConnected: () => false, disconnect: async () => {} } as any,
       new McpSecurityPolicyService(),
     );
@@ -66,5 +64,25 @@ describe('UpdateMcpUseCase', () => {
 
     await expect(useCase.execute(mcpId, { command: 'sh' })).rejects.toThrow('not allowed');
     await expect(useCase.execute(mcpId, { envData: { PATH: '/bin' } })).rejects.toThrow('not allowed');
+  });
+});
+
+describe('MCP name validation preserves a connected runtime', () => {
+  it('rejects blank and colliding names before disconnecting, deleting tools or updating storage', async () => {
+    const current = { id: mcpId, name: 'Original', originProjectId: null, transport: McpTransport.STDIO, command: 'node', tools: [] };
+    const effects: string[] = [];
+    const useCase = new UpdateMcpUseCase(logger, {
+      findById: async () => current,
+      findAll: async () => [current, { id: 'other', name: 'Taken', originProjectId: null }, { id: 'foreign', name: 'Other scope', originProjectId: 'project-b' }],
+      update: async (_id: string, data: object) => { effects.push('write'); return { ...current, ...data }; },
+    } as any,
+    { isConnected: () => true, disconnect: async () => { effects.push('disconnect'); } } as any, new McpSecurityPolicyService());
+    process.env.LILKA_MCP_STDIO_ALLOWLIST = 'node';
+    for (const name of ['   ', ' taken ']) await expect(useCase.execute(mcpId, { name })).rejects.toThrow();
+    expect(effects).toEqual([]);
+    const saved = await useCase.execute(mcpId, { name: ' Other scope ' });
+    expect(saved.name).toBe('Other scope');
+    expect(effects).toEqual(['write', 'disconnect']);
+    expect(saved.tools).toEqual([]);
   });
 });

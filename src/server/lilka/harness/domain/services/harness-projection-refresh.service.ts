@@ -1,12 +1,14 @@
 import { Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import type { DataSource, EntitySubscriberInterface, InsertEvent, RemoveEvent, UpdateEvent } from 'typeorm';
+import type { DataSource, EntitySubscriberInterface, InsertEvent, RemoveEvent, UpdateEvent, QueryRunner } from 'typeorm';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/build-project-snapshot.use-case';
 import { HarnessFilesystemStore } from './harness-filesystem.store';
 import { HarnessLocationResolver } from './harness-location-resolver.service';
 import { HarnessMigrationService } from './harness-migration.service';
+import { HarnessTrustDecisionEntity } from '../entities/harness-trust-decision.entity';
+import { harnessOriginReviewDigest } from './harness-origin-review-digest';
 
 const INVALIDATION_DEBOUNCE_MS = 300;
 const PROJECTED_TABLES = new Set([
@@ -19,10 +21,32 @@ const PROJECTED_TABLES = new Set([
   'system_behavior_setting_entity',
   'provider_entity',
   'model_entity',
+  'acp_provider_entity',
   'mcp_entity',
   'skill_entity',
   'skill_file_entity',
   'improvement_proposal_entity',
+  'conversation_entity',
+  'message_entity',
+  'task_entity',
+  'task_comment_entity',
+  'execution_trace_entity',
+  'recording_entity',
+  'tools',
+  'custom_tool_pack',
+  'custom_tool_revision',
+  'native_plugin',
+  'native_plugin_version',
+  'native_plugin_component',
+  'native_plugin_requirement',
+  'native_plugin_agent_binding',
+  'agency_version_entity',
+  'tool_call_permission',
+  'project_workspace_bundle_entity',
+  'project_workspace_lineage_entity',
+  'project_workspace_revision_set_entity',
+  'project_workspace_revision_entity',
+  'project_workspace_promotion_entity',
 ]);
 
 /** Keeps configured Git-owned Harness projections and their incremental journal current. */
@@ -30,9 +54,12 @@ const PROJECTED_TABLES = new Set([
 export class HarnessProjectionRefreshService implements OnApplicationBootstrap, OnApplicationShutdown {
   private timer?: ReturnType<typeof setInterval>;
   private running = false;
+  private stopped = false;
   private rerun = false;
   private readonly dirtyProjects = new Set<string>();
   private subscriber?: EntitySubscriberInterface;
+  private readonly activeTransactions = new Set<QueryRunner>();
+  private transactionEpoch = 0;
 
   constructor(
     private readonly projects: ProjectRepository,
@@ -45,8 +72,15 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
   ) {}
 
   onApplicationBootstrap(): void {
+    this.stopped = false;
     void this.refresh().catch((error) => this.logger.warn(`Initial Harness projection refresh failed: ${this.message(error)}`));
     this.subscriber = {
+      afterTransactionStart: (event) => {
+        this.activeTransactions.add(event.queryRunner);
+        this.transactionEpoch++;
+      },
+      afterTransactionCommit: (event) => this.releaseTransaction(event.queryRunner),
+      afterTransactionRollback: (event) => this.releaseTransaction(event.queryRunner),
       afterInsert: (event: InsertEvent<unknown>) => this.captureMutation(event),
       afterUpdate: (event: UpdateEvent<unknown>) => this.captureMutation(event),
       afterRemove: (event: RemoveEvent<unknown>) => this.captureMutation(event),
@@ -55,6 +89,10 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
   }
 
   onApplicationShutdown(): void {
+    this.stopped = true;
+    this.rerun = false;
+    this.dirtyProjects.clear();
+    this.activeTransactions.clear();
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
     if (this.subscriber) {
@@ -64,7 +102,15 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
     this.subscriber = undefined;
   }
 
+  private releaseTransaction(runner: QueryRunner): void {
+    this.transactionEpoch++;
+    if (runner.isTransactionActive) return;
+    this.activeTransactions.delete(runner);
+    if (this.rerun || this.dirtyProjects.size > 0) this.invalidate();
+  }
+
   invalidate(projectId?: string | null): void {
+    if (this.stopped) return;
     if (projectId) this.dirtyProjects.add(projectId);
     else this.dirtyProjects.add('*');
     if (this.running) {
@@ -85,9 +131,11 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
     const projectId =
       typeof entity?.projectId === 'string'
         ? entity.projectId
-        : typeof entity?.scopeProjectId === 'string'
-          ? entity.scopeProjectId
-          : null;
+        : typeof entity?.originProjectId === 'string'
+          ? entity.originProjectId
+          : typeof entity?.scopeProjectId === 'string'
+            ? entity.scopeProjectId
+            : null;
     this.invalidate(projectId);
   }
 
@@ -98,16 +146,24 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
   }
 
   async refresh(projectIds?: Set<string>): Promise<void> {
+    if (this.stopped) return;
+    if (this.activeTransactions.size > 0) {
+      this.rerun = true;
+      return;
+    }
     if (this.running) {
       this.rerun = true;
       return;
     }
     this.running = true;
+    const epoch = this.transactionEpoch;
     try {
       const projects = await this.projects.findAll();
       for (const project of projects) {
+        if (this.stopped) return;
         if (projectIds && !projectIds.has(project.id)) continue;
         if (!project.localFolderPath?.trim() && !project.harnessRepositoryPath?.trim()) continue;
+        if (!project.harnessSharingEnabled || project.harnessAdoptionStatus !== 'adopted') continue;
         let harnessRoot: string;
         try {
           harnessRoot = this.location.resolveForProject(project).harnessRoot;
@@ -116,7 +172,25 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
         }
         if (!(await this.filesystem.isConfigured(harnessRoot))) continue;
         try {
+          const current = await this.projects.findById(project.id);
+          if (!current?.harnessSharingEnabled || current.harnessAdoptionStatus !== 'adopted') continue;
+          const manifest = await this.filesystem.readManifest(harnessRoot);
+          if (manifest.project.originId && manifest.project.originId !== project.id) {
+            const digest = harnessOriginReviewDigest(this.filesystem.root(harnessRoot), manifest);
+            const decision = await this.dataSource.getRepository(HarnessTrustDecisionEntity).findOneBy({
+              projectId: project.id, resourcePath: 'manifest.yaml', resourceType: 'origin', digest,
+            });
+            if (decision?.decision !== 'trusted') {
+              await this.projects.update(project.id, { harnessAdoptionStatus: 'pending_review' });
+              continue;
+            }
+          }
           const snapshot = await this.snapshots.execute(project.id);
+          if (this.stopped) return;
+          if (this.activeTransactions.size > 0 || this.transactionEpoch !== epoch) {
+            this.rerun = true;
+            continue;
+          }
           await this.migration.migrateV4(harnessRoot, snapshot, project.id);
         } catch (error) {
           this.logger.warn(`projectId="${project.id}" Harness projection refresh failed: ${this.message(error)}`);
@@ -124,7 +198,7 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
       }
     } finally {
       this.running = false;
-      if (this.rerun || this.dirtyProjects.size > 0) {
+      if (!this.stopped && (this.rerun || this.dirtyProjects.size > 0)) {
         this.rerun = false;
         this.invalidate();
       }

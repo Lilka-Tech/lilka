@@ -116,6 +116,24 @@ describe('ToolDiscoveryService', () => {
   } as any;
 
   const createService = () => new ToolDiscoveryService(createPinoLoggerMock() as any, mockRegistry, mockDispatcher, mockMcpToolClient);
+  it('lets the custom runtime validate rejected input so it can record the revision attempt', async () => {
+    const service = createService();
+    const attempts: unknown[] = [];
+    const custom = {
+      name: 'owned_custom',
+      description: 'Owned revision',
+      group: 'custom',
+      parametersSchema: { type: 'object', properties: { mode: { type: 'string' } }, required: ['mode'] },
+      execute: async (args: Record<string, unknown>) => {
+        attempts.push(args);
+        throw new Error('Custom tool input does not match the approved schema');
+      },
+    };
+    const result = await service.execute(custom.name, { mode: 7 }, [custom.name], undefined, [], { customTools: new Map([[custom.name, custom]]) });
+    expect(attempts).toEqual([{ mode: 7 }]);
+    expect(result).toMatchObject({ error: expect.stringContaining('input does not match the approved schema') });
+  });
+
   const allPermissions = ['file_read', 'file_write', 'git_status', 'run_shell', 'list_agencies'];
   const destructiveGitPermissions = [...allPermissions, 'git_reset_hard'];
 

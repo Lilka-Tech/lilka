@@ -3,7 +3,7 @@ import path from 'node:path';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { ProjectWorkspacePolicyService } from '@/server/lilka/projects/domain/services/project-workspace-policy.service';
-import { GitWorkspaceKind } from '@/server/shared/helpers/git-workspace.helper';
+import { GitWorkspaceKind, isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 
 export interface ResolvedProjectGitRepository {
   projectRoot: string;
@@ -24,7 +24,7 @@ export class ProjectGitBoundaryService {
       throw new NotFoundException('Projeto não encontrado ou sem pasta de workspace.');
     }
 
-    const inspection = await this.workspacePolicy.validate(project.localFolderPath);
+    const inspection = await this.workspacePolicy.validate(project.localFolderPath, { allowHome: isHomeProjectPath(project.localFolderPath) });
     if (inspection.kind === GitWorkspaceKind.Home) {
       throw new BadRequestException('O projeto Home não suporta operações Git.');
     }

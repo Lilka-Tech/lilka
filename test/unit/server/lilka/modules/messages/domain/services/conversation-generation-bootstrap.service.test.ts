@@ -42,5 +42,6 @@ describe('ConversationGenerationBootstrapService', () => {
     expect(queries.some((query) => query.includes('ADD COLUMN "errorCode"'))).toBe(true);
     expect(queries.some((query) => query.includes('ADD COLUMN "canResend"'))).toBe(true);
     expect(queries.some((query) => query.includes('ADD COLUMN "interruptedBackend"'))).toBe(true);
+    expect(queries.some((query) => query.includes('ADD COLUMN "interruptionTimeoutMs"'))).toBe(true);
   });
 });

@@ -42,7 +42,7 @@ export class AgentSeed implements OnApplicationBootstrap {
         skillUseMode: AgentCapabilityMode.DIRECT,
         mcpUseMode: AgentCapabilityMode.DIRECT,
         toolExecutionMode: ToolExecutionMode.SYNC,
-      });
+      }, { nativeIdentityMigration: true });
       return;
     }
 
@@ -55,7 +55,7 @@ export class AgentSeed implements OnApplicationBootstrap {
       skillUseMode: AgentCapabilityMode.DIRECT,
       mcpUseMode: AgentCapabilityMode.DIRECT,
       toolExecutionMode: ToolExecutionMode.SYNC,
-    });
+    }, { nativeIdentityMigration: true });
   }
 
   private async seedOrchAgent() {
@@ -71,7 +71,7 @@ export class AgentSeed implements OnApplicationBootstrap {
         skillUseMode: AgentCapabilityMode.DIRECT,
         mcpUseMode: AgentCapabilityMode.DIRECT,
         toolExecutionMode: ToolExecutionMode.ASYNC,
-      });
+      }, { nativeIdentityMigration: true });
       return;
     }
 
@@ -84,7 +84,7 @@ export class AgentSeed implements OnApplicationBootstrap {
       skillUseMode: AgentCapabilityMode.DIRECT,
       mcpUseMode: AgentCapabilityMode.DIRECT,
       toolExecutionMode: ToolExecutionMode.ASYNC,
-    });
+    }, { nativeIdentityMigration: true });
   }
 
   private get defaultAgentDescription(): string {
@@ -96,16 +96,16 @@ export class AgentSeed implements OnApplicationBootstrap {
   }
 
   private shouldMigrateDefaultPrompt(systemPrompt?: string | null): boolean {
+    if (systemPrompt === null || systemPrompt === undefined) return true;
     const prompt = systemPrompt?.trim() ?? '';
-    if (!prompt) return true;
     if (prompt.includes(DEFAULT_SYSTEM_PROMPT_VERSION)) return false;
-    return prompt === 'You are the main assistant of Lilka.' || prompt.length < 500 || prompt.includes('## Lilka context');
+    return prompt === 'You are the main assistant of Lilka.';
   }
 
   private shouldMigrateOrchPrompt(systemPrompt?: string | null): boolean {
+    if (systemPrompt === null || systemPrompt === undefined) return true;
     const prompt = systemPrompt?.trim() ?? '';
-    if (!prompt) return true;
     if (prompt.includes(ORCH_SYSTEM_PROMPT_VERSION)) return false;
-    return prompt.includes('You are Orch, the orchestration agent of Lilka.') || prompt.includes('Middleware agent') || prompt.length < 800;
+    return prompt === 'You are Orch, the orchestration agent of Lilka.' || prompt === 'Middleware agent';
   }
 }

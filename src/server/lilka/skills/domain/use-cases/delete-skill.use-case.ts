@@ -1,3 +1,4 @@
+import { SkillMutationService } from '../services/skill-mutation.service';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { DeleteResult } from 'typeorm';
@@ -10,6 +11,7 @@ export class DeleteSkillUseCase {
     @InjectPinoLogger(DeleteSkillUseCase.name)
     private readonly logger: PinoLogger,
     private readonly skillRepository: SkillRepository,
+    private readonly mutations: SkillMutationService,
   ) {}
 
   async execute(id: string): Promise<DeleteResult> {
@@ -17,7 +19,7 @@ export class DeleteSkillUseCase {
     try {
       const current = await this.skillRepository.findById(id);
       if (current?.originCapabilityId) throw new BadRequestException('Plugin-projected skills are read-only; remove the source plugin instead');
-      const result = await this.skillRepository.delete(id);
+      const result = await this.mutations.remove(id);
 
       this.logger.debug(`completed`);
       return result;

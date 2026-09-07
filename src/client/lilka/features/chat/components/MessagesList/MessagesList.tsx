@@ -1,4 +1,5 @@
 import lilkaLogo from '@brand/logo-mark.jpeg';
+import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { type CSSProperties, Fragment, type ReactNode, useMemo } from 'react';
 import { AgencyFlowInline } from '@/client/lilka/components/molecules/AgencyFlowInline';
 import { buildEntry } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
@@ -67,6 +68,9 @@ const listStyle: CSSProperties = {
 const scrollerStyle: CSSProperties = {
   flex: 1,
   overflowY: 'auto',
+  overflowX: 'hidden',
+  minHeight: 0,
+  minWidth: 0,
   padding: '32px clamp(16px, 4vw, 48px)',
   display: 'flex',
   justifyContent: 'center',
@@ -114,6 +118,16 @@ const attachmentChipStyle: CSSProperties = {
   whiteSpace: 'nowrap',
 };
 
+export function messageRecordedDuration(message: ConversationResponse['messages'][number]): string | undefined {
+  const start = message.generationStartedAt ?? message.firstPartAt;
+  const end = message.completedAt ?? message.failedAt ?? message.cancelledAt;
+  if (start && end) {
+    const elapsed = new Date(end).getTime() - new Date(start).getTime();
+    if (Number.isFinite(elapsed) && elapsed >= 0) return `${(elapsed / 1000).toFixed(1)}s`;
+  }
+  return typeof message.durationMs === 'number' && message.durationMs >= 0 ? `${(message.durationMs / 1000).toFixed(1)}s` : undefined;
+}
+
 export function semanticMessageContent(content: ConversationResponse['messages'][number]['content']) {
   return content;
 }
@@ -131,15 +145,16 @@ export function semanticMessageContent(content: ConversationResponse['messages']
  * minimum until that metadata lands.
  */
 export function MessagesList({ conversation, streaming, agencySteps, onRespondToAcpUserPrompt }: MessagesListProps) {
+  const readability = conversationReadabilityStyle(useConversationReadability().preference);
   const streamingPartsCount = streaming?.parts.length ?? 0;
   const streamingAgencyStepsCount = streaming?.agencySteps.length ?? 0;
-  const { containerRef } = useAutoScroll([
+  const { containerRef, isUserAtTop, hasNewContent, scrollToBottom } = useAutoScroll([
     streaming?.text,
     streaming?.toolCalls.length,
     streamingPartsCount,
     streamingAgencyStepsCount,
     conversation.messages.length,
-  ]);
+  ], conversation.id);
 
   const assistantEntry = useMemo(
     () => buildEntry({ id: conversation.targetId ?? conversation.id, name: conversation.targetName ?? 'Assistente', role: '', kind: conversation.kind }),
@@ -212,8 +227,9 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
   );
 
   return (
-    <section ref={containerRef} style={scrollerStyle} aria-label="Mensagens da conversa">
-      <div style={listStyle} role="log" aria-live="polite" aria-relevant="additions text">
+    <div className="lk-conversation-reading">
+    <section ref={containerRef} style={{ ...scrollerStyle, ...readability }} aria-label="Mensagens da conversa">
+      <div style={{ ...listStyle, gap: 'var(--lk-chat-message-gap, 22px)' }} role="log" aria-live="polite" aria-relevant="additions text">
         {showAgencyFlow && (
           <AgencyFlowInline
             agencyName={conversation.targetName ?? 'Agência'}
@@ -271,6 +287,9 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
                     </div>
                   )}
                   <AgentMsg
+                    projectId={conversation.projectId}
+                    executionKey={`${conversation.projectId ?? 'global'}:${conversation.id}:${msg.generationRunId ?? msg.id}`}
+                    executionStatus={msg.lifecycleStatus === 'failed' ? 'error' : msg.lifecycleStatus === 'accepted' ? 'pending' : msg.lifecycleStatus === 'generating' ? 'running' : msg.lifecycleStatus === 'legacy' ? undefined : msg.lifecycleStatus}
                     agentName={assistantEntry.name}
                     agentColor={assistantEntry.color}
                     agentAvatar={assistantEntry.avatar}
@@ -279,7 +298,8 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
                     parts={parts}
                     handoff={msg.handoff}
                     usage={msg.usage as AgentMsgProps['usage']}
-                    duration={msg.durationMs ? `${(msg.durationMs / 1000).toFixed(1)}s` : undefined}
+                    generationMetrics={msg.providerMetadata?.lilkaGenerationMetrics}
+                    duration={messageRecordedDuration(msg)}
                     groupByAgent={conversation.kind === 'agency'}
                     hideIdentity={conversation.kind !== 'agency'}
                   />
@@ -322,6 +342,10 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
               </div>
             )}
             <AgentMsg
+              projectId={conversation.projectId}
+              executionKey={streaming.runId ? `${conversation.projectId ?? 'global'}:${conversation.id}:${streaming.runId}` : undefined}
+              executionStatus="running"
+              progress={streaming.progress}
               agentName={assistantEntry.name}
               agentColor={assistantEntry.color}
               agentAvatar={assistantEntry.avatar}
@@ -332,7 +356,8 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
               groupByAgent={conversation.kind === 'agency'}
               hideIdentity={conversation.kind !== 'agency'}
               isStreaming
-              awaitingUserPrompt={streaming.acpUserPrompt?.status === 'pending'}
+              awaitingToolCallId={streaming.acpUserPrompt?.toolCallId}
+              awaitingUserPrompt={streaming.acpUserPrompt?.status === 'pending' || streaming.acpUserPrompt?.status === 'submitting'}
             />
             {streaming.acpUserPrompt ? (
               <AcpUserPromptCard
@@ -345,6 +370,8 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
         )}
       </div>
     </section>
+    {isUserAtTop && <button type="button" className="lk-conversation-reading__end" onClick={scrollToBottom}>{hasNewContent ? 'Novas mensagens · Ir para o fim' : 'Ir para o fim'}</button>}
+    </div>
   );
 }
 
@@ -517,6 +544,14 @@ function hydrateAgentMsgPartsFromStreamParts(streamParts: NonNullable<Conversati
       continue;
     }
 
+    if (type === 'acp-user-prompt-resolved' && typeof part.requestId === 'string') {
+      const prompt = parts.findLast(candidate => candidate.type === 'acp-user-prompt' && candidate.prompt.requestId === part.requestId);
+      if (prompt?.type === 'acp-user-prompt' && (part.outcome === 'answered' || part.outcome === 'skipped' || part.outcome === 'cancelled' || part.outcome === 'declined')) {
+        prompt.resolved = { outcome: part.outcome, answers: Array.isArray(part.answers) ? part.answers as NonNullable<typeof prompt.resolved>['answers'] : undefined };
+      }
+      continue;
+    }
+
     if (type === 'tool-input-delta') {
       const id = textValue(part.toolCallId) ?? textValue(part.id);
       const delta = typeof part.inputTextDelta === 'string' ? part.inputTextDelta : '';
@@ -545,6 +580,9 @@ function hydrateAgentMsgPartsFromStreamParts(streamParts: NonNullable<Conversati
       };
 
       toolCall.name = name;
+      const observedAt = typeof part.occurredAt === 'string' && Number.isFinite(Date.parse(part.occurredAt)) ? part.occurredAt : undefined;
+      if (type === 'tool-call') toolCall.startedAt ??= observedAt;
+      else toolCall.completedAt = observedAt;
       if (bufferedInput) {
         toolCall.input = mergeToolCallInput(toolCall.input, bufferedInput);
       }

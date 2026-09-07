@@ -21,12 +21,7 @@ type McpServer = {
   originProjectId?: string | null;
 };
 
-function isMcpConnected(mcp: McpServer): boolean {
-  return (mcp.tools?.length ?? 0) > 0;
-}
-
 function toGridItem(mcp: McpServer): ConsoleCatalogGridItem {
-  const connected = isMcpConnected(mcp);
   const toolCount = mcp.tools?.length ?? 0;
 
   return {
@@ -38,7 +33,7 @@ function toGridItem(mcp: McpServer): ConsoleCatalogGridItem {
     searchableText: mcp.command ?? '',
     badges: (
       <>
-        <Chip tone={connected ? 'ok' : 'default'}>{connected ? 'Conectado' : 'Offline'}</Chip>
+<Chip>Ferramentas catalogadas</Chip>
         {mcp.isProjectShadow ? <Chip>Projeto</Chip> : null}
       </>
     ),
@@ -49,7 +44,7 @@ export function McpLayout() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
 
-  const mcpsQuery = trpc.mcpRouter.queryMcps.useQuery();
+  const mcpsQuery = trpc.mcpRouter.queryMcps.useQuery(undefined, { refetchInterval: 5000 });
   const servers = (mcpsQuery.data ?? []) as unknown as McpServer[];
 
   const gridItems = useMemo(() => servers.map(toGridItem), [servers]);
@@ -95,7 +90,7 @@ export function McpLayout() {
   }
 
   return (
-    <ContentShell breadcrumbs={['Console', 'MCP']} title="MCP" description="Gerencie servidores Model Context Protocol." icon="Web">
+    <ContentShell breadcrumbs={['Console', 'MCP']} title="MCP" description="Servidores cadastrados e ferramentas catalogadas. A lista não indica o estado atual da conexão." icon="Web">
       <ConsoleCatalogGrid
         items={gridItems}
         isLoading={mcpsQuery.isLoading}

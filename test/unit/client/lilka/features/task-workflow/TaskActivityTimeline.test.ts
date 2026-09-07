@@ -18,6 +18,41 @@ import {
 } from '@/client/lilka/features/task-workflow/components/TaskExecutionHistory/TaskActivityTimeline';
 
 describe('TaskActivityTimeline', () => {
+  test('recovers full tool payloads only from the matching message and keeps repeated call IDs isolated', () => {
+    const input = { text: 'argument '.repeat(100) };
+    const messages = ['message-a', 'message-b'].map((id, index) => ({ id, role: 'assistant', streamParts: [
+      { type: 'tool-call', toolCallId: 'same-id', toolName: `tool-${index}`, input },
+      { type: 'tool-result', toolCallId: 'same-id', toolName: `tool-${index}`, output: index ? { error: 'Controlled failure' } : { text: 'FULL_OUTPUT_END' } },
+    ] }));
+    const batches = messages.map((message, index) => ({ id: `batch-${index}`, modelCallId: `model-${index}`, messageId: message.id, partIndexStart: 0, partIndexEnd: 1, bodyState: 'available' as const, parts: [
+      { partIndex: 0, type: 'tool-call', toolCallId: 'same-id', occurredAt: '2026-09-05T00:00:00Z', payload: { toolName: `tool-${index}`, input } },
+      { partIndex: 1, type: 'tool-result', toolCallId: 'same-id', occurredAt: '2026-09-05T00:00:01Z', payload: { truncated: true } },
+    ] }));
+    const expanded = expandResponsePartBatches(batches, [], messages);
+    expect(expanded.items).toHaveLength(2);
+    const tools = expanded.items.map(item => (item.content as { props: { parts: Array<{ toolCall: { name: string; input: string; out: string; startedAt: string; completedAt: string } }> } }).props.parts[0].toolCall);
+    expect(tools[0].name).toBe('tool-0');
+    expect(tools[0].out).toContain('FULL_OUTPUT_END');
+    expect(tools[1].name).toBe('tool-1');
+    expect(tools[1].out).toContain('Controlled failure');
+    expect(tools[1].out).not.toContain('FULL_OUTPUT_END');
+    expect(JSON.parse(tools[0].input)).toEqual(input);
+    expect(Date.parse(tools[0].completedAt) - Date.parse(tools[0].startedAt)).toBe(1000);
+    expect(expanded.items[1].attention).toBe(true);
+    expect(expanded.items[1].subtitle).toBe('falhou');
+  });
+
+  test('keeps a denied tool visibly denied in the task timeline', () => {
+    const expanded = expandMessageStreamToTimelineItems({ id: 'denied-message', role: 'assistant', createdAt: '2026-09-05T00:00:02Z', streamParts: [
+      { type: 'tool-call', toolCallId: 'denied-call', toolName: 'write_file', input: { path: 'qa.txt' }, occurredAt: '2026-09-05T00:00:00Z' },
+      { type: 'tool-result', toolCallId: 'denied-call', toolName: 'write_file', output: { type: 'tool-output-denied', error: 'User denied' }, occurredAt: '2026-09-05T00:00:01Z' },
+    ] }, [], 0);
+    const tool = expanded.items.find(item => item.kind === 'tool')!;
+    expect(tool.subtitle).toBe('negada');
+    expect(tool.attention).toBe(true);
+    expect(tool.awaitingConfirmation).toBe(false);
+  });
+
   test('labels context compression as its own activity lifecycle', () => {
     expect(eventLabel('context.compaction.started')).toBe('Compressão de contexto iniciada');
     expect(eventLabel('context.compaction.completed')).toBe('Compressão de contexto concluída');
@@ -521,4 +556,16 @@ describe('TaskActivityTimeline', () => {
     expect(nested.subagencyGroups).toHaveLength(1);
     expect(nested.subagencyGroups[0]?.groups.map((group) => group.title)).toEqual(['Work']);
   });
+});
+
+test('groups raw deltas without losing whitespace or mixing separate model calls', () => {
+  const makeBatch = (id: string, offset: number, deltas: string[]) => ({
+    id, modelCallId: id, messageId: `message-${id}`, partIndexStart: 0, partIndexEnd: deltas.length - 1, bodyState: 'available' as const,
+    parts: deltas.map((text, partIndex) => ({ partIndex, type: 'text-delta', occurredAt: new Date(offset + partIndex).toISOString(), payload: { text } })),
+  });
+  const expanded = expandResponsePartBatches([
+    makeBatch('first', 1000, ['L', 'IL', 'KA', '_AUD', 'IT', '_OK', '\n', ' espaço']),
+    makeBatch('second', 2000, ['ha', 'ha']),
+  ], []);
+  expect(expanded.items.map(item => item.preview)).toEqual(['LILKA_AUDIT_OK\n espaço', 'haha']);
 });

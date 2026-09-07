@@ -2,7 +2,8 @@ import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, Repository, type DeepPartial } from 'typeorm';
+import { runSerializedTransaction, serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
@@ -12,6 +13,7 @@ import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import { CreateMcpUseCase } from '@/server/lilka/mcps/domain/use-cases/create-mcp.use-case';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { CreateSkillUseCase } from '@/server/lilka/skills/domain/use-cases/create-skill.use-case';
+import { SkillFileSyncService } from '@/server/lilka/skills/domain/services/skill-file-sync.service';
 import { SystemBehaviorService } from '@/server/lilka/system-behaviors/domain/services/system-behavior.service';
 import type { SystemBehaviorKey } from '@/server/lilka/system-behaviors/domain/system-behavior';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
@@ -23,6 +25,7 @@ import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-pe
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import type { SystemBehaviorPackage } from '@/server/shared/schemas/system-behavior-package.schema';
 import type { UUID } from '@/server/shared/types/uuid';
+import { PluginRequirementSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 import { NativePluginStorageService } from '../../outbound/native-plugin-storage.service';
 import { PluginEntity } from '../entities/plugin.entity';
 import { PluginAgentBindingEntity } from '../entities/plugin-agent-binding.entity';
@@ -52,6 +55,7 @@ export class NativePluginService {
     @Optional() private readonly createCommand?: CreateCommandUseCase,
     @Optional() private readonly createTrigger?: CreateTriggerUseCase,
     @Optional() private readonly systemBehaviors?: SystemBehaviorService,
+    @Optional() private readonly skillFiles?: SkillFileSyncService,
   ) {}
 
   async inspect(sourcePath: string, format?: NativePluginFormat): Promise<NativePluginInspection> {
@@ -63,7 +67,7 @@ export class NativePluginService {
     }
   }
 
-  async import(sourcePath: string, scope: PluginScope, projectId?: string | null, format?: NativePluginFormat, provenance = 'local-import') {
+  async import(sourcePath: string, scope: PluginScope, projectId?: string | null, format?: NativePluginFormat, provenance = 'local-import', expected?: { digest: string; version: string }) {
     if (scope === 'project' && !projectId) throw new BadRequestException('projectId is required for project-scoped plugins');
     if (scope === 'personal' && projectId) throw new BadRequestException('personal plugins cannot have projectId');
     const staged = await this.storage.stage(sourcePath);
@@ -71,97 +75,101 @@ export class NativePluginService {
       const inspection = await this.inspector.inspect(staged.root, format);
       this.applyScopePolicy(inspection, scope);
       const digest = await this.storage.digest(staged.root);
+      if (expected && expected.digest !== `sha256:${digest}`) throw new BadRequestException('Marketplace plugin digest mismatch');
+      if (expected && expected.version !== inspection.version) throw new BadRequestException('Marketplace plugin identity mismatch');
       const storagePath = await this.storage.commit(staged.root, digest);
       const namespaceBase = this.slug(inspection.name);
       const namespace = scope === 'project' ? `${namespaceBase}.${projectId}` : namespaceBase;
-      const existing = await this.plugins.findOne({ where: { namespace } });
-      if (existing && existing.format !== inspection.format)
-        throw new BadRequestException(`Plugin namespace ${namespace} already belongs to ${existing.format}`);
-      return await this.dataSource.transaction(async (manager) => {
-        const pluginRepo = manager.getRepository(PluginEntity);
-        const versionRepo = manager.getRepository(PluginVersionEntity);
-        const componentRepo = manager.getRepository(PluginComponentEntity);
-        const plugin = await pluginRepo.save(
-          pluginRepo.create({
-            ...(existing ?? {}),
-            namespace,
-            name: inspection.name,
-            description: inspection.description,
-            format: inspection.format,
-            scope,
-            projectId: projectId ?? null,
-            status: existing?.activeVersionId ? existing.status : 'review-required',
-            trusted: existing?.trusted ?? false,
-            degradedReason: existing?.degradedReason ?? null,
-          }),
-        );
-        let version = await versionRepo.findOne({ where: { pluginId: plugin.id, digest } });
-        let componentRows: PluginComponentEntity[];
-        if (version) componentRows = await componentRepo.find({ where: { versionId: version.id } });
-        else {
-          const createdVersion = await versionRepo.save(
-            versionRepo.create({
-              pluginId: plugin.id,
-              version: inspection.version,
+      return await serializeDataSourceWrite(this.dataSource, async () => {
+        const existing = await this.plugins.findOne({ where: { namespace } });
+        if (existing && existing.format !== inspection.format)
+          throw new BadRequestException(`Plugin namespace ${namespace} already belongs to ${existing.format}`);
+        return await this.dataSource.transaction(async (manager) => {
+          const pluginRepo = manager.getRepository(PluginEntity);
+          const versionRepo = manager.getRepository(PluginVersionEntity);
+          const componentRepo = manager.getRepository(PluginComponentEntity);
+          const plugin = await pluginRepo.save(
+            pluginRepo.create({
+              ...(existing ?? {}),
+              namespace,
+              name: inspection.name,
+              description: inspection.description,
               format: inspection.format,
-              digest,
-              storagePath,
-              manifestPath: inspection.manifestPath,
-              license: inspection.license,
-              diagnostics: inspection.diagnostics,
-              provenance,
+              scope,
+              projectId: projectId ?? null,
+              status: existing?.activeVersionId ? existing.status : 'review-required',
+              trusted: existing?.trusted ?? false,
+              degradedReason: existing?.degradedReason ?? null,
             }),
           );
-          version = createdVersion;
-          componentRows = await componentRepo.save([
-            ...inspection.components.map((component) =>
-              componentRepo.create({
+          let version = await versionRepo.findOne({ where: { pluginId: plugin.id, digest } });
+          let componentRows: PluginComponentEntity[];
+          if (version) componentRows = await componentRepo.find({ where: { versionId: version.id } });
+          else {
+            const createdVersion = await versionRepo.save(
+              versionRepo.create({
                 pluginId: plugin.id,
-                versionId: createdVersion.id,
-                componentRef: component.ref,
-                namespace: component.namespace.startsWith(`${namespaceBase}/`)
-                  ? `${namespace}${component.namespace.slice(namespaceBase.length)}`
-                  : component.namespace,
-                kind: component.kind,
-                name: component.name,
-                description: component.description,
-                sourcePath: component.sourcePath,
-                compatibility: component.compatibility,
-                config: component.config,
-                requiredSecrets: component.requiredSecrets,
-                projectionId: null,
-                projectionType: null,
+                version: inspection.version,
+                format: inspection.format,
+                digest,
+                storagePath,
+                manifestPath: inspection.manifestPath,
+                license: inspection.license,
+                diagnostics: inspection.diagnostics,
+                provenance,
               }),
-            ),
-            ...(inspection.systemBehaviors
-              ? [
-                  componentRepo.create({
-                    pluginId: plugin.id,
-                    versionId: createdVersion.id,
-                    componentRef: 'package:system-behaviors',
-                    namespace: `${namespace}/package/system-behaviors`,
-                    kind: 'unknown',
-                    name: 'System behaviors',
-                    description: 'Global behavior overrides from plugin package',
-                    sourcePath: null,
-                    compatibility: 'supported',
-                    config: { systemBehaviors: inspection.systemBehaviors },
-                    requiredSecrets: [],
-                    projectionId: null,
-                    projectionType: null,
-                  }),
-                ]
-              : []),
-          ]);
-        }
-        if (!plugin.activeVersionId) {
-          plugin.activeVersionId = version.id;
-          plugin.pendingVersionId = version.id;
-        } else if (plugin.activeVersionId !== version.id) {
-          plugin.pendingVersionId = version.id;
-        }
-        await pluginRepo.save(plugin);
-        return this.toResponse(plugin, version, componentRows);
+            );
+            version = createdVersion;
+            componentRows = await componentRepo.save([
+              ...inspection.components.map((component) =>
+                componentRepo.create({
+                  pluginId: plugin.id,
+                  versionId: createdVersion.id,
+                  componentRef: component.ref,
+                  namespace: component.namespace.startsWith(`${namespaceBase}/`)
+                    ? `${namespace}${component.namespace.slice(namespaceBase.length)}`
+                    : component.namespace,
+                  kind: component.kind,
+                  name: component.name,
+                  description: component.description,
+                  sourcePath: component.sourcePath,
+                  compatibility: component.compatibility,
+                  config: component.config,
+                  requiredSecrets: component.requiredSecrets,
+                  projectionId: null,
+                  projectionType: null,
+                }),
+              ),
+              ...(inspection.systemBehaviors
+                ? [
+                    componentRepo.create({
+                      pluginId: plugin.id,
+                      versionId: createdVersion.id,
+                      componentRef: 'package:system-behaviors',
+                      namespace: `${namespace}/package/system-behaviors`,
+                      kind: 'unknown',
+                      name: 'System behaviors',
+                      description: 'Global behavior overrides from plugin package',
+                      sourcePath: null,
+                      compatibility: 'supported',
+                      config: { systemBehaviors: inspection.systemBehaviors },
+                      requiredSecrets: [],
+                      projectionId: null,
+                      projectionType: null,
+                    }),
+                  ]
+                : []),
+            ]);
+          }
+          if (!plugin.activeVersionId) {
+            plugin.activeVersionId = version.id;
+            plugin.pendingVersionId = version.id;
+          } else if (plugin.activeVersionId !== version.id) {
+            plugin.pendingVersionId = version.id;
+          }
+          await pluginRepo.save(plugin);
+          return this.toResponse(plugin, version, componentRows);
+        });
       });
     } finally {
       await staged.cleanup();
@@ -180,7 +188,7 @@ export class NativePluginService {
       format: 'codex' | 'claude';
       version: string;
       digest: string;
-      source: { type: 'git'; catalogId: string; commit: string } | { type: 'marketplace'; listingId: string } | { type: 'local-import' };
+      source: { type: 'git'; catalogId: string; commit: string } | { type: 'marketplace'; listingId: string } | { type: 'local-import' } | null;
       componentRefs: string[];
       bindings: Array<{ agentRef: string; componentRef: string }>;
       resolved: boolean;
@@ -215,7 +223,23 @@ export class NativePluginService {
         resolved: true,
       });
     }
-    return output;
+    const installedByRef = new Map(output.map(item => [item.ref, item]));
+    const requirements = await this.requirements.find({ where: { projectId } });
+    const required = requirements.map(requirement => {
+      const installed = installedByRef.get(requirement.requirementRef);
+      return PluginRequirementSnapshotSchema.parse({
+        ref: requirement.requirementRef,
+        format: requirement.format,
+        version: requirement.version,
+        digest: requirement.digest,
+        source: requirement.source,
+        componentRefs: requirement.componentRefs,
+        bindings: requirement.bindings,
+        resolved: requirement.status === 'resolved' && installed?.format === requirement.format && installed.version === requirement.version && installed.digest === requirement.digest,
+      });
+    });
+    const requiredRefs = new Set(required.map(item => item.ref));
+    return [...output.filter(item => !requiredRefs.has(item.ref)), ...required];
   }
 
   async applyPortableRequirements(
@@ -266,6 +290,10 @@ export class NativePluginService {
   }
 
   async setTrust(pluginId: string, trusted: boolean) {
+    return this.runProjectionTransaction(pluginId, touchedSkills => this.setTrustInTransaction(pluginId, trusted, touchedSkills));
+  }
+
+  private async setTrustInTransaction(pluginId: string, trusted: boolean, touchedSkills: Set<string>) {
     const plugin = await this.requirePlugin(pluginId);
     if (!trusted) {
       const components = await this.components.find({ where: { pluginId } });
@@ -274,6 +302,8 @@ export class NativePluginService {
         if (this.mcpConnection.isConnected(id)) await this.mcpConnection.disconnect(id);
       }
       await this.suspendBindings(pluginId, 'Plugin disabled');
+      const triggerIds = components.filter(component => component.projectionType === 'trigger' && component.projectionId).map(component => component.projectionId!);
+      if (triggerIds.length) await this.dataSource.getRepository(TriggerEntity).update(triggerIds, { isActive: false });
       plugin.trusted = false;
       plugin.status = 'disabled';
       await this.plugins.save(plugin);
@@ -289,8 +319,9 @@ export class NativePluginService {
     const configured = new Set((await this.secrets.find({ where: { pluginId } })).map((secret) => secret.name));
     const missing = [...new Set(components.flatMap((component) => component.requiredSecrets))].filter((name) => !configured.has(name));
     if (missing.length > 0) throw new BadRequestException(`Required plugin secrets are not configured: ${missing.join(', ')}`);
+    await this.validateProjectionInputs(plugin, components);
     for (const component of this.sortComponentsForProjection(components.filter((item) => item.compatibility === 'supported' && !item.projectionId)))
-      await this.createProjection(plugin, version, component);
+      await this.createProjection(plugin, version, component, touchedSkills);
     const behaviorComponent = components.find((item) => item.componentRef === 'package:system-behaviors');
     if (behaviorComponent?.config.systemBehaviors) {
       await this.applySystemBehaviorPackage(behaviorComponent.config.systemBehaviors as SystemBehaviorPackage, plugin.scope, plugin.projectId);
@@ -351,6 +382,10 @@ export class NativePluginService {
   }
 
   async activateVersion(pluginId: string, versionId: string) {
+    return this.runProjectionTransaction(pluginId, touchedSkills => this.activateVersionInTransaction(pluginId, versionId, touchedSkills));
+  }
+
+  private async activateVersionInTransaction(pluginId: string, versionId: string, touchedSkills: Set<string>) {
     const plugin = await this.requirePlugin(pluginId);
     const version = await this.versions.findOne({ where: { id: versionId, pluginId } });
     if (!version) throw new NotFoundException('Plugin version not found');
@@ -360,6 +395,7 @@ export class NativePluginService {
     const configured = new Set((await this.secrets.find({ where: { pluginId } })).map((secret) => secret.name));
     const missing = [...new Set(targetComponents.flatMap((component) => component.requiredSecrets))].filter((name) => !configured.has(name));
     if (missing.length) throw new BadRequestException(`Required plugin secrets are not configured: ${missing.join(', ')}`);
+    await this.validateProjectionInputs(plugin, targetComponents);
     const currentComponents = await this.components.find({ where: { pluginId } });
     const componentById = new Map(currentComponents.map((component) => [component.id, component.componentRef]));
     const bindingsToRestore = (await this.bindings.find({ where: { pluginId, active: true } })).flatMap((binding) => {
@@ -367,9 +403,17 @@ export class NativePluginService {
       return componentRef ? [{ agentId: binding.agentId, componentRef }] : [];
     });
     await this.retireProjections(pluginId, `Plugin ${plugin.name} changed version`);
+    // Retired projections still own their directories. Release them before
+    // creating the new version; the outer transaction restores their old files
+    // from SQLite if any later projection or commit fails.
+    for (const component of currentComponents) {
+      if (component.projectionType !== 'skill' || !component.projectionId) continue;
+      touchedSkills.add(component.namespace);
+      await this.skillFiles?.removeSkillDirectory(component.namespace);
+    }
     try {
       for (const component of this.sortComponentsForProjection(targetComponents.filter((item) => item.compatibility === 'supported')))
-        await this.createProjection(plugin, version, component);
+        await this.createProjection(plugin, version, component, touchedSkills);
       const behaviorComponent = targetComponents.find((item) => item.componentRef === 'package:system-behaviors');
       if (behaviorComponent?.config.systemBehaviors) {
         await this.applySystemBehaviorPackage(behaviorComponent.config.systemBehaviors as SystemBehaviorPackage, plugin.scope, plugin.projectId);
@@ -393,6 +437,10 @@ export class NativePluginService {
   }
 
   async setSecret(pluginId: string, name: string, value: string) {
+    return runSerializedTransaction(this.dataSource, () => this.setSecretInTransaction(pluginId, name, value));
+  }
+
+  private async setSecretInTransaction(pluginId: string, name: string, value: string) {
     await this.requirePlugin(pluginId);
     const required = new Set((await this.components.find({ where: { pluginId } })).flatMap((component) => component.requiredSecrets));
     if (!required.has(name)) throw new BadRequestException(`Plugin does not declare secret ${name}`);
@@ -402,10 +450,14 @@ export class NativePluginService {
   }
 
   async deleteSecret(pluginId: string, name: string) {
-    await this.requirePlugin(pluginId);
-    await this.secrets.delete({ pluginId, name });
+    return this.runProjectionTransaction(pluginId, touchedSkills => this.deleteSecretInTransaction(pluginId, name, touchedSkills));
+  }
+
+  private async deleteSecretInTransaction(pluginId: string, name: string, touchedSkills: Set<string>) {
     const plugin = await this.requirePlugin(pluginId);
-    if (plugin.trusted) {
+    const removed = await this.secrets.delete({ pluginId, name });
+    if (plugin.trusted && removed.affected) {
+      await this.setTrustInTransaction(pluginId, false, touchedSkills);
       plugin.trusted = false;
       plugin.status = 'review-required';
       plugin.degradedReason = `Required secret ${name} was removed`;
@@ -422,8 +474,14 @@ export class NativePluginService {
   }
 
   async bind(componentId: string, agentId: string) {
+    return runSerializedTransaction(this.dataSource, () => this.bindInTransaction(componentId, agentId));
+  }
+
+  private async bindInTransaction(componentId: string, agentId: string) {
     const component = await this.components.findOne({ where: { id: componentId } });
     if (!component) throw new NotFoundException('Plugin component not found');
+    if (component.kind !== 'skill' && component.kind !== 'mcp')
+      throw new BadRequestException(`Plugin component ${component.kind} is projected automatically and cannot be attached to an agent`);
     const plugin = await this.requirePlugin(component.pluginId);
     if (!plugin.trusted || plugin.status !== 'active' || !component.projectionId) throw new BadRequestException('Plugin component is not active and trusted');
     const agent = await this.dataSource.getRepository(AgentEntity).findOne({ where: { id: agentId as UUID } });
@@ -473,6 +531,10 @@ export class NativePluginService {
   }
 
   async unbind(componentId: string, agentId: string) {
+    return runSerializedTransaction(this.dataSource, () => this.unbindInTransaction(componentId, agentId));
+  }
+
+  private async unbindInTransaction(componentId: string, agentId: string) {
     const binding = await this.bindings.findOne({ where: { componentId, agentId } });
     if (!binding) throw new NotFoundException('Plugin component binding not found');
     if (binding.permissionId) await this.dataSource.getRepository(ToolCallPermissionEntity).delete(binding.permissionId);
@@ -481,6 +543,10 @@ export class NativePluginService {
   }
 
   async remove(pluginId: string) {
+    return this.runProjectionTransaction(pluginId, () => this.removeInTransaction(pluginId));
+  }
+
+  private async removeInTransaction(pluginId: string) {
     const plugin = await this.requirePlugin(pluginId);
     await this.retireProjections(pluginId, `Plugin ${plugin.name} was removed`);
     await this.dataSource.transaction(async (manager) => {
@@ -495,6 +561,39 @@ export class NativePluginService {
         .update(pluginId, { status: 'removed', trusted: false, degradedReason: 'Plugin removed; dependent agents require review' });
     });
     return { success: true };
+  }
+
+  private async runProjectionTransaction<T>(pluginId: string, work: (touchedSkills: Set<string>) => Promise<T>): Promise<T> {
+    return serializeDataSourceWrite(this.dataSource, async () => {
+      const before = (await this.components.find({ where: { pluginId } })).filter(component => component.projectionType === 'skill' && component.projectionId);
+      const previousByName = new Map(before.map(component => [component.namespace, component.projectionId!]));
+      const touchedSkills = new Set<string>();
+      try {
+        return await this.dataSource.transaction(async () => {
+          const result = await work(touchedSkills);
+          const remaining = new Set((await this.components.find({ where: { pluginId } })).filter(component => component.projectionType === 'skill' && component.projectionId).map(component => component.namespace));
+          for (const name of previousByName.keys()) {
+            if (remaining.has(name)) continue;
+            touchedSkills.add(name);
+            await this.skillFiles?.removeSkillDirectory(name);
+          }
+          return result;
+        });
+      } catch (error) {
+        // SQLite is restored before repairing managed skill directories. Version
+        // changes can reuse a namespace, so restore its old files instead of deleting it.
+        const failures: unknown[] = [];
+        for (const name of touchedSkills) {
+          try {
+            const previousId = previousByName.get(name);
+            if (previousId) await this.skillFiles?.syncToFilesystem(previousId);
+            else await this.skillFiles?.removeSkillDirectory(name);
+          } catch (cleanupError) { failures.push(cleanupError); }
+        }
+        if (failures.length) throw new AggregateError([error, ...failures], 'Plugin activation failed; managed skill files could not be restored');
+        throw error;
+      }
+    });
   }
 
   private async retireProjections(pluginId: string, reason: string) {
@@ -562,11 +661,12 @@ export class NativePluginService {
     }
   }
 
-  private async createProjection(plugin: PluginEntity, version: PluginVersionEntity, component: PluginComponentEntity) {
+  private async createProjection(plugin: PluginEntity, version: PluginVersionEntity, component: PluginComponentEntity, touchedSkills: Set<string>) {
     if (component.componentRef === 'package:system-behaviors') return;
     if (component.kind === 'skill' && component.sourcePath) {
       const skillRoot = path.dirname(path.join(version.storagePath, component.sourcePath));
       const files = await this.readTextTree(skillRoot);
+      touchedSkills.add(component.namespace);
       const [skill, error] = await this.createSkill.execute({
         name: component.namespace,
         description: component.description || `${component.name} from ${plugin.name}`,
@@ -623,7 +723,7 @@ export class NativePluginService {
       const created = await this.createTrigger.execute({
         projectId: plugin.projectId,
         type: triggerType as TriggerType,
-        name: component.name,
+        name: component.namespace,
         agentId,
         isActive: false,
         resumePrompt: typeof component.config.resumePrompt === 'string' ? component.config.resumePrompt : undefined,
@@ -634,17 +734,7 @@ export class NativePluginService {
       return;
     }
     if (component.kind === 'mcp') {
-      const config = component.config;
-      const mcp = await this.createMcp.execute({
-        name: component.namespace,
-        transport: config.transport === 'http' ? McpTransport.STREAMABLE_HTTP : McpTransport.STDIO,
-        command: typeof config.command === 'string' ? config.command : undefined,
-        args: Array.isArray(config.args) ? config.args.filter((item): item is string => typeof item === 'string') : undefined,
-        url: typeof config.url === 'string' ? config.url : undefined,
-        envData: this.safeEnv(config.env),
-        originProjectId: plugin.projectId,
-        originCapabilityId: component.id,
-      });
+      const mcp = await this.createMcp.execute(this.mcpProjectionInput(plugin, component));
       component.projectionId = mcp.id;
       component.projectionType = 'mcp';
       await this.components.save(component);
@@ -679,6 +769,27 @@ export class NativePluginService {
       scopeProjectId: plugin.projectId ?? undefined,
     });
     return created.id;
+  }
+
+  private mcpProjectionInput(plugin: PluginEntity, component: PluginComponentEntity): DeepPartial<McpEntity> {
+    const config = component.config;
+    return {
+      name: component.namespace,
+      transport: config.transport === 'http' ? McpTransport.STREAMABLE_HTTP : McpTransport.STDIO,
+      command: typeof config.command === 'string' ? config.command : undefined,
+      args: Array.isArray(config.args) ? config.args.filter((item): item is string => typeof item === 'string') : undefined,
+      url: typeof config.url === 'string' ? config.url : undefined,
+      envData: this.safeEnv(config.env),
+      originProjectId: plugin.projectId,
+      originCapabilityId: component.id,
+    };
+  }
+
+  private async validateProjectionInputs(plugin: PluginEntity, components: PluginComponentEntity[]): Promise<void> {
+    // Validate all connection policies before projecting any executable resource.
+    for (const component of components.filter(item => item.kind === 'mcp' && item.compatibility === 'supported')) {
+      await this.createMcp.validateConfig(this.mcpProjectionInput(plugin, component));
+    }
   }
 
   private async readTextTree(root: string) {
@@ -729,6 +840,7 @@ export class NativePluginService {
       ...plugin,
       version: version.version,
       digest: version.digest,
+      provenance: version.provenance,
       license: version.license,
       diagnostics: version.diagnostics,
       components: components.map((component) => ({

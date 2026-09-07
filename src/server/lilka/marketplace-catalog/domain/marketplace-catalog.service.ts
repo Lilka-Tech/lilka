@@ -1,3 +1,4 @@
+import { resolveLilkaDataDirectory } from '@/server/shared/helpers/lilka-data-directory';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -32,7 +33,7 @@ const CacheSchema = z.object({
 export class MarketplaceCatalogService {
   private readonly indexUrl =
     process.env.LILKA_MARKETPLACE_CATALOG_URL ?? 'https://raw.githubusercontent.com/Lilka-Tech/lilka-marketplace/main/catalog/index.json';
-  private readonly cachePath = path.join(os.homedir(), '.lilka', 'marketplace-cache', 'index.json');
+  private readonly cachePath = path.join(resolveLilkaDataDirectory(), 'marketplace-cache', 'index.json');
 
   constructor(
     @InjectPinoLogger(MarketplaceCatalogService.name) private readonly logger: PinoLogger,
@@ -96,10 +97,7 @@ export class MarketplaceCatalogService {
       subpath: entry.path || undefined,
     });
     try {
-      const imported = await this.plugins.import(checkout.root, input.scope, input.projectId, entry.pluginFormat, `marketplace:${entry.id}@${entry.version}`);
-      const contentDigest = `sha256:${imported.digest}`;
-      if (contentDigest !== entry.digest) throw new Error(`Marketplace plugin digest mismatch: ${entry.id}@${entry.version}`);
-      return imported;
+      return await this.plugins.import(checkout.root, input.scope, input.projectId, entry.pluginFormat, `marketplace:${entry.id}@${entry.version}`, { digest: entry.digest, version: entry.version });
     } finally {
       await checkout.cleanup();
     }
@@ -107,7 +105,7 @@ export class MarketplaceCatalogService {
 
   private async installLegacyArchivedPlugin(entry: ResolvedMarketplaceCatalogEntry, input: { scope: 'personal' | 'project'; projectId?: string | null }) {
     if (!entry.archivePath || !entry.archiveDigest || !entry.pluginFormat) throw new Error(`Marketplace plugin archive metadata is incomplete: ${entry.id}`);
-    const response = await fetch(`https://raw.githubusercontent.com/${entry.repository}/${entry.commit}/${entry.archivePath}`);
+    const response = await fetch(`https://raw.githubusercontent.com/${entry.repository}/${entry.commit}/${entry.archivePath}`, { signal: AbortSignal.timeout(15_000) });
     if (!response.ok) throw new Error(`Marketplace plugin download failed: HTTP ${response.status}`);
     const declaredSize = Number(response.headers.get('content-length') ?? 0);
     if (declaredSize > 64 * 1024 * 1024) throw new Error('Marketplace plugin exceeds 64 MiB');
@@ -119,7 +117,7 @@ export class MarketplaceCatalogService {
     const archive = path.join(temporary, 'plugin.zip');
     try {
       await writeFile(archive, bytes, { flag: 'wx', mode: 0o600 });
-      const imported = await this.plugins.import(archive, input.scope, input.projectId, entry.pluginFormat, `marketplace:${entry.id}@${entry.version}`);
+      const imported = await this.plugins.import(archive, input.scope, input.projectId, entry.pluginFormat, `marketplace:${entry.id}@${entry.version}`, { digest: entry.digest, version: entry.version });
       return imported;
     } finally {
       await rm(temporary, { recursive: true, force: true });
@@ -135,7 +133,7 @@ export class MarketplaceCatalogService {
   private async fetchPackageJson(entry: ResolvedMarketplaceCatalogEntry): Promise<Record<string, unknown>> {
     const relativePath = this.packageRelativePath(entry, 'package.json');
     const url = `https://raw.githubusercontent.com/${entry.repository}/${entry.commit}/${relativePath}`;
-    const response = await fetch(url);
+    const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
     if (!response.ok) throw new Error(`Marketplace package download failed: HTTP ${response.status}`);
     const body = await response.text();
     if (body.length > 2 * 1024 * 1024) throw new Error('Marketplace package exceeds 2 MiB');
@@ -167,6 +165,7 @@ export class MarketplaceCatalogService {
     const cached = await this.readCache();
     try {
       const response = await fetch(this.indexUrl, {
+        signal: AbortSignal.timeout(15_000),
         headers: cached?.etag ? { 'if-none-match': cached.etag } : undefined,
       });
       if (response.status === 304 && cached) return cached.entries;

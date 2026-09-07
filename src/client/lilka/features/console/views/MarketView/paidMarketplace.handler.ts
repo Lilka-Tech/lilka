@@ -3,6 +3,15 @@ import type { MarketItem } from './types';
 
 type ApiRequest = (path: string, init?: RequestInit) => Promise<unknown>;
 
+export function consumeCancelledMarketplaceCheckout(): boolean {
+  const url = new URL(window.location.href);
+  if (url.searchParams.get('marketplaceCheckout') !== 'cancelled') return false;
+  window.localStorage.removeItem('lilka:pending-marketplace-install');
+  url.searchParams.delete('marketplaceCheckout');
+  window.history.replaceState(window.history.state, '', url);
+  return true;
+}
+
 export async function installPaidMarketplaceTool(input: {
   item: MarketItem;
   projectId: string;
@@ -29,19 +38,27 @@ export async function installPaidMarketplaceTool(input: {
     returnUrl.searchParams.set('marketplaceCheckout', 'success');
     const cancelUrl = new URL(window.location.href);
     cancelUrl.searchParams.set('marketplaceCheckout', 'cancelled');
-    localStorage.setItem('lilka:pending-marketplace-install', JSON.stringify({ listingId, projectId: input.projectId }));
-    const checkout = (await input.request(`/v1/marketplace/orders/${order.id}/checkout`, {
-      method: 'POST',
-      body: JSON.stringify({
-        successUrl: returnUrl.toString(),
-        cancelUrl: cancelUrl.toString(),
-      }),
-    })) as { url: string };
-    window.location.assign(checkout.url);
-    return 'checkout';
+    const pending = JSON.stringify({ listingId, projectId: input.projectId });
+    localStorage.setItem('lilka:pending-marketplace-install', pending);
+    try {
+      const checkout = (await input.request(`/v1/marketplace/orders/${order.id}/checkout`, {
+        method: 'POST',
+        body: JSON.stringify({
+          successUrl: returnUrl.toString(),
+          cancelUrl: cancelUrl.toString(),
+        }),
+      })) as { url: string };
+      window.location.assign(checkout.url);
+      return 'checkout';
+    } catch (error) {
+      if (localStorage.getItem('lilka:pending-marketplace-install') === pending) {
+        localStorage.removeItem('lilka:pending-marketplace-install');
+      }
+      throw error;
+    }
   }
 
-  const ticket = (await input.request(`/v1/marketplace/packages/${listingId}/download-ticket`, { method: 'POST' })) as { ticketId: string; token: string };
+  const ticket = (await input.request(`/v1/marketplace/packages/${listingId}/download-ticket`, { method: 'POST', body: JSON.stringify({}) })) as { ticketId: string; token: string };
   const redeemed = (await input.request('/v1/marketplace/download-tickets/redeem', {
     method: 'POST',
     body: JSON.stringify({ token: ticket.token }),
@@ -77,6 +94,7 @@ export async function installPaidMarketplaceTool(input: {
   }
   await input.request(`/v1/marketplace/download-tickets/${ticket.ticketId}/complete`, {
     method: 'POST',
+    body: JSON.stringify({}),
   });
   localStorage.removeItem('lilka:pending-marketplace-install');
   return 'installed';

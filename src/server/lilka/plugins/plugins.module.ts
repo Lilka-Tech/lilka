@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgentsModule } from '../agents/agents.module';
 import { CommandsModule } from '../commands/commands.module';
@@ -26,7 +26,7 @@ import { PluginSchemaMigrationSeed } from './outbound/plugin-schema-migration.se
   imports: [
     SkillsModule,
     McpsModule,
-    AgentsModule,
+    forwardRef(() => AgentsModule),
     CommandsModule,
     TriggersModule,
     TypeOrmModule.forFeature([

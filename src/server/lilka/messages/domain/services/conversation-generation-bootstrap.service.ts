@@ -52,6 +52,7 @@ export class ConversationGenerationBootstrapService implements OnApplicationBoot
       ['errorCode', 'varchar'],
       ['canResend', 'boolean NOT NULL DEFAULT 0'],
       ['interruptedBackend', 'varchar'],
+      ['interruptionTimeoutMs', 'integer'],
     ];
     for (const [name, definition] of additions) {
       if (!columns.has(name)) await this.dataSource.query(`ALTER TABLE "conversation_generation_run_entity" ADD COLUMN "${name}" ${definition}`);

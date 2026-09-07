@@ -32,18 +32,13 @@ export type MarketInstallDispatch = {
   importPackage: (input: Record<string, unknown>) => Promise<unknown>;
   installCatalogSkill: (input: { ref: string }) => Promise<{ success: boolean; skillId: string | null }>;
   downloadPackage: (input: { id: string; version: string }) => Promise<DownloadedPackage>;
-  installGitPlugin?: (input: {
-    id: string;
-    version: string;
-    scope: 'personal' | 'project';
-    projectId?: string | null;
-  }) => Promise<unknown>;
+  installGitPlugin?: (input: { id: string; version: string; scope: 'personal' | 'project'; projectId?: string | null }) => Promise<unknown>;
   saveTool: (input: { projectId: string; artifact: Record<string, unknown>; approve: boolean }) => Promise<unknown>;
   savePack: (input: { projectId: string; artifact: Record<string, unknown> }) => Promise<unknown>;
   projectId?: string;
 };
 
-export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketInstallDispatch): Promise<void> {
+export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketInstallDispatch): Promise<unknown> {
   if (item.skillCatalogRef && item.installed) return;
 
   if (item.marketplaceCatalogId && item.marketplaceCatalogVersion && item.type === 'theme') {
@@ -55,7 +50,7 @@ export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketIn
     if (isAppearanceCatalogPlaceholder(theme.tokens as Record<string, string>)) {
       throw new Error('Não foi possível baixar o tema. Tente outro item ou busque novamente.');
     }
-    await dispatch.saveAppearanceTheme({
+    return dispatch.saveAppearanceTheme({
       marketplaceId: item.marketplaceCatalogId,
       name: String(theme.name),
       description: typeof theme.description === 'string' ? theme.description : null,
@@ -66,7 +61,6 @@ export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketIn
       preview: (theme.preview as Record<string, unknown> | null) ?? null,
       activate: true,
     });
-    return;
   }
 
   if (item.marketplaceCatalogId && item.marketplaceCatalogVersion && item.type === 'iconTheme') {
@@ -78,7 +72,7 @@ export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketIn
     if (isAppearanceCatalogPlaceholder(icon.definition as Record<string, string>)) {
       throw new Error('Não foi possível baixar o pacote de ícones. Tente outro item ou busque novamente.');
     }
-    await dispatch.saveAppearanceIcon({
+    return dispatch.saveAppearanceIcon({
       marketplaceId: item.marketplaceCatalogId,
       name: String(icon.name),
       description: typeof icon.description === 'string' ? icon.description : null,
@@ -87,7 +81,6 @@ export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketIn
       fallback: (icon.fallback as Record<string, unknown> | null) ?? null,
       activate: true,
     });
-    return;
   }
 
   if (item.marketplaceCatalogId && item.marketplaceCatalogVersion && item.type === 'skill' && !item.installed) {
@@ -97,12 +90,11 @@ export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketIn
     });
     const files = packageJson.files;
     if (!Array.isArray(files) || files.length === 0) throw new Error('Skill package contains no installable files.');
-    await dispatch.saveRemoteSkill({
+    return dispatch.saveRemoteSkill({
       name: String(packageJson.name),
       description: typeof packageJson.description === 'string' ? packageJson.description : '',
       files: files as SaveRemoteSkillInput['files'],
     });
-    return;
   }
 
   if (item.skillCatalogRef && !item.installed) {
@@ -110,7 +102,7 @@ export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketIn
       ref: item.skillCatalogRef,
     });
     if (!installed.success || !installed.skillId) throw new Error('Skill download returned no installable package.');
-    return;
+    return installed;
   }
 
   if (item.marketplaceCatalogId && item.marketplaceCatalogVersion && (item.type === 'agent' || item.type === 'agency')) {
@@ -118,19 +110,17 @@ export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketIn
       id: item.marketplaceCatalogId,
       version: item.marketplaceCatalogVersion,
     });
-    await dispatch.importPackage(entry.packageJson);
-    return;
+    return dispatch.importPackage(entry.packageJson);
   }
 
   if (item.marketplaceCatalogId && item.marketplaceCatalogVersion && item.type === 'plugin') {
     if (!dispatch.installGitPlugin) throw new Error('Plugin installation is unavailable.');
-    await dispatch.installGitPlugin({
+    return dispatch.installGitPlugin({
       id: item.marketplaceCatalogId,
       version: item.marketplaceCatalogVersion,
       scope: dispatch.projectId ? 'project' : 'personal',
       projectId: dispatch.projectId ?? null,
     });
-    return;
   }
 
   if (item.marketplaceCatalogId && item.marketplaceCatalogVersion && (item.type === 'tool' || item.type === 'toolPack')) {
@@ -177,13 +167,12 @@ export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketIn
         : {}),
     };
     if (item.type === 'tool')
-      await dispatch.saveTool({
+      return dispatch.saveTool({
         projectId: dispatch.projectId,
         artifact,
         approve: false,
       });
-    else await dispatch.savePack({ projectId: dispatch.projectId, artifact });
-    return;
+    return dispatch.savePack({ projectId: dispatch.projectId, artifact });
   }
 
   throw new Error('Este item do marketplace não pode ser instalado.');

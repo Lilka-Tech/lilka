@@ -69,10 +69,10 @@ describe('website App links', () => {
   it('communicates the product literally before the detailed tour', () => {
     const html = renderHome();
 
-    expect(html).toContain('Lilka is a source-available desktop app for building, orchestrating and sharing AI agents.');
-    expect(html).toContain('href="#demo"');
-    expect(html).toContain('See a real agent system, end to end.');
-    expect(html).toContain('Real desktop interface');
+    expect(html).toContain('Turn how you work');
+    expect(html).toContain('href="#transformation"');
+    expect(html).toContain('a system that runs.');
+    expect(html).toContain('inspect, run, version, share and improve.');
     expect(html).toContain('Source available');
     expect(html.toLowerCase()).not.toContain('open source');
     expect(html.toLowerCase()).not.toContain('github stars');
@@ -81,7 +81,7 @@ describe('website App links', () => {
 
   it('orders the homepage from hero and demo through comparison, pricing and FAQ', () => {
     const html = renderHome();
-    const orderedIds = ['id="inicio"', 'id="demo"', 'id="product"', 'id="why-lilka"', 'id="pricing"', 'id="faq"'];
+    const orderedIds = ['id="top"', 'id="transformation"', 'id="agent"', 'id="agency"', 'id="why-lilka"', 'id="pricing"', 'id="faq"'];
     const positions = orderedIds.map((id) => html.indexOf(id));
 
     expect(positions.every((position) => position >= 0)).toBe(true);
@@ -134,9 +134,9 @@ describe('website App links', () => {
     const document = await Bun.file(new URL('../../../../src/client/website/index.html', import.meta.url)).text();
 
     expect(document).toContain('<html lang="en">');
-    expect(document).toContain('<title>Lilka — The desktop workspace for visible AI agents</title>');
-    expect(document).toContain('name="description" content="Build, orchestrate and share AI agents in a source-available desktop workspace');
-    expect(document).toContain('property="og:title" content="Lilka — The desktop workspace for visible AI agents"');
+    expect(document).toContain('<title>Lilka — Turn how you work into a system that runs</title>');
+    expect(document).toContain('name="description" content="Lilka turns abstract ways of working into explicit, inspectable systems');
+    expect(document).toContain('property="og:title" content="Lilka — Turn how you work into a system that runs"');
     expect(document).toContain('property="og:image" content="https://lilka.tech/images/lilka-memory-flow-current.png"');
   });
 });

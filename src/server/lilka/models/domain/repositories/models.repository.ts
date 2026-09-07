@@ -46,7 +46,7 @@ export type AccountModelSyncData = {
 export type ModelTransactionalRepository = {
   findByProvider(providerId: string): Promise<ModelEntity[]>;
   createAndSave(data: ModelCreatePayload): Promise<ModelEntity>;
-  deleteByIds(ids: string[]): Promise<void>;
+  deleteByIds(ids: string[]): Promise<number>;
 };
 
 export abstract class ModelsRepository {

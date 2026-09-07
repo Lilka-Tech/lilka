@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { ACP_REGISTRY_ID_PATTERN } from '@/server/shared/types/acp-registry-id';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { DeepPartial } from 'typeorm';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -14,6 +15,11 @@ export class UpdateAcpProviderUseCase {
   ) {}
 
   async execute(id: UUID, data: DeepPartial<AcpProviderEntity>): Promise<AcpProviderEntity> {
+    if (data.registryId !== undefined && !ACP_REGISTRY_ID_PATTERN.test(data.registryId)) throw new BadRequestException('Identificador de registry ACP inválido.');
+    if (data.name !== undefined && !data.name.trim()) throw new BadRequestException('Nome e comando do ACP não podem ficar vazios.');
+    if (data.command !== undefined && !data.command.trim()) throw new BadRequestException('Nome e comando do ACP não podem ficar vazios.');
+    data = { ...data, ...(data.name !== undefined ? { name: data.name.trim() } : {}), ...(data.command !== undefined ? { command: data.command.trim() } : {}) };
+
     this.logger.info(`Updating ACP provider with id ${id}`);
 
     const shouldResetTestStatus = data.command !== undefined || data.args !== undefined || data.envData !== undefined;

@@ -7,9 +7,23 @@ export type ToolDbSource = 'internal' | 'instruction';
 
 export type ToolExecuteIn = 'registry' | 'discovery' | 'subagent';
 
+export type CustomToolResolution = {
+  ref?: string;
+  runtimeName?: string;
+  version?: string;
+  digest?: string;
+  available: boolean;
+  status: string;
+  reasonCode: string;
+  reason: string;
+  delivery?: 'direct' | 'discovery' | 'mcp';
+};
+
 export type ToolDefinition = {
   name: string;
   description: string;
+  /** Explicit effect declaration. Read-only consumers must reject absent values. */
+  readOnly?: boolean;
   /** The code-defined description before any user edits. Set by ToolMetadataSyncSeed. */
   originalDescription?: string;
   group: string;

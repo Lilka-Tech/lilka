@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { NativePluginStorageService } from '@/server/lilka/plugins/outbound/native-plugin-storage.service';
+import { loadJsZip } from '@/server/shared/helpers/jszip-runtime.helper';
 
 const roots: string[] = [];
 async function root() {
@@ -16,6 +17,53 @@ afterEach(async () => {
 });
 
 describe('NativePluginStorageService', () => {
+  it('excludes Git internals from staged plugin content and its portable digest', async () => {
+    const source = await root();
+    process.env.LILKA_PLUGIN_STORAGE_PATH = await root();
+    await fs.mkdir(path.join(source, '.codex-plugin'));
+    await fs.writeFile(path.join(source, '.codex-plugin/plugin.json'), JSON.stringify({ name: 'git-root', version: '1.0.0' }));
+    const storage = new NativePluginStorageService();
+    const expectedDigest = await storage.digest(source);
+    await fs.mkdir(path.join(source, '.git'));
+    await fs.writeFile(path.join(source, '.git/config'), 'QA_PRIVATE_REPOSITORY_CONFIGURATION');
+    const staged = await storage.stage(source);
+    try {
+      expect(await fs.access(path.join(staged.root, '.git')).then(() => true, () => false)).toBe(false);
+      expect(await storage.digest(staged.root)).toBe(expectedDigest);
+      expect(await storage.digest(source)).toBe(expectedDigest);
+    } finally { await staged.cleanup(); }
+  });
+
+  it.each(['', 'package/'])('keeps a minimal archived plugin readable with wrapper %s', async prefix => {
+    const source = await root();
+    process.env.LILKA_PLUGIN_STORAGE_PATH = await root();
+    const JSZip = await loadJsZip();
+    const archive = new JSZip();
+    archive.file(prefix + '.codex-plugin/plugin.json', JSON.stringify({ name: 'archive', version: '1.0.0' }));
+    archive.file(prefix + '.git/config', 'QA_PRIVATE_GIT_CONFIGURATION');
+    const zip = path.join(source, 'plugin.zip');
+    await fs.writeFile(zip, await archive.generateAsync({ type: 'nodebuffer' }));
+    const staged = await new NativePluginStorageService().stage(zip);
+    try {
+      expect(JSON.parse(await fs.readFile(path.join(staged.root, '.codex-plugin/plugin.json'), 'utf8')).name).toBe('archive');
+      expect(await fs.access(path.join(staged.root, '.git')).then(() => true, () => false)).toBe(false);
+    }
+    finally { await staged.cleanup(); }
+  });
+
+  it.each(['.codex-plugin', '.claude-plugin'])('preserves a minimal plugin root containing only %s', async manifestDirectory => {
+    const source = await root();
+    process.env.LILKA_PLUGIN_STORAGE_PATH = await root();
+    await fs.mkdir(path.join(source, manifestDirectory));
+    await fs.writeFile(path.join(source, manifestDirectory, 'plugin.json'), JSON.stringify({ name: 'minimal', version: '1.0.0' }));
+    const storage = new NativePluginStorageService();
+    const staged = await storage.stage(source);
+    try {
+      expect(await storage.digest(staged.root)).toBe(await storage.digest(source));
+      expect(JSON.parse(await fs.readFile(path.join(staged.root, manifestDirectory, 'plugin.json'), 'utf8')).name).toBe('minimal');
+    } finally { await staged.cleanup(); }
+  });
+
   it('produces a stable digest independent of the source directory', async () => {
     const first = await root();
     const second = await root();

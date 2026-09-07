@@ -104,6 +104,10 @@ export function CommandImplementationSection({ command, projectId, toast }: Comm
             placeholder="Defina o template de input do comando..."
             aria-label="Input template do comando"
           />
+          <p style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.5 }}>
+            Todas as ocorrências de <code>{'{{input}}'}</code> recebem a entrada da mensagem. Sem esse marcador, a entrada é acrescentada após o template.
+            Se o template ficar vazio, o comando usa seu nome, descrição e a entrada da mensagem.
+          </p>
           {updateMutation.isError && (
             <InlineStatus tone="error" compact>
               {updateMutation.error?.message ?? 'Erro ao salvar.'}

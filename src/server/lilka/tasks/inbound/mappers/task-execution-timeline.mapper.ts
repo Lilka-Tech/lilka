@@ -30,6 +30,7 @@ function toTaskExecutionMessageResponse(message: TaskExecutionMessage): TaskExec
     output: message.output ?? null,
     streamParts: sanitizeStreamParts(message.streamParts),
     usage: sanitizeUsage(message.usage),
+    generationMetrics: message.generationMetrics,
     finishReason: message.finishReason ?? null,
     createdAt: message.createdAt instanceof Date ? message.createdAt : new Date(message.createdAt),
   };

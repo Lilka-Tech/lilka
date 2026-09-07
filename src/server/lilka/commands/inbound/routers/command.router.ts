@@ -1,3 +1,4 @@
+import { throwDomainError } from '@/server/shared/trpc/domain-error';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { CommandEntity } from '../../domain/entities/command.entity';
@@ -64,7 +65,7 @@ export class CommandRouter {
   async createCommand(@Input() input: CreateCommandInput): Promise<CommandEntity> {
     this.logger.info(`Creating command with name ${input.name}`);
 
-    return await this.createCommandUseCase.execute(input);
+    return await this.createCommandUseCase.execute(input).catch(throwDomainError);
   }
 
   @Mutation({
@@ -75,7 +76,7 @@ export class CommandRouter {
     this.logger.info(`Updating command with id ${input.id}`);
 
     const { id, projectId, ...data } = input;
-    return await this.updateCommandUseCase.execute(projectId, id, data);
+    return await this.updateCommandUseCase.execute(projectId, id, data).catch(throwDomainError);
   }
 
   @Mutation({

@@ -8,8 +8,11 @@ import {
   InitializeHarnessResponseSchema,
   MigrateHarnessInputSchema,
   QueryProjectByIdInput,
+  ReconcileHarnessInputSchema,
   SetHarnessRepositoryInputSchema,
   SetHarnessRepositoryResponseSchema,
+  SetHarnessSharingInputSchema,
+  SetHarnessSharingResponseSchema,
 } from '@/server/lilka/projects/inbound/dtos/project.dto';
 import { type HarnessEventV1, HarnessReconciliationResultSchema } from '@/server/shared/schemas/harness-git.schema';
 import { ProjectHarnessService } from '../../domain/services/project-harness.service';
@@ -38,14 +41,19 @@ export class HarnessRouter {
     return this.harness.setHarnessRepository(input);
   }
 
+  @Mutation({ input: SetHarnessSharingInputSchema, output: SetHarnessSharingResponseSchema })
+  setSharing(@Input() input: { projectId: string; enabled: boolean }) {
+    return this.harness.setSharing(input);
+  }
+
   @Mutation({ input: AppendHarnessEventInputSchema, output: AppendHarnessEventResponseSchema })
   appendEvent(@Input() input: { projectId: string; event: Omit<HarnessEventV1, 'projectRef'> }) {
     return this.harness.append(input.projectId, input.event);
   }
 
-  @Mutation({ input: InitializeHarnessInputSchema, output: HarnessReconciliationResultSchema })
-  reconcile(@Input() input: { projectId: string }) {
-    return this.harness.reconcile(input.projectId);
+  @Mutation({ input: ReconcileHarnessInputSchema, output: HarnessReconciliationResultSchema })
+  reconcile(@Input() input: { projectId: string; acpBindings?: Record<string, string> }) {
+    return this.harness.reconcile(input.projectId, input.acpBindings);
   }
 
   @Mutation({ input: DecideHarnessTrustInputSchema, output: HarnessStatusResponseSchema })

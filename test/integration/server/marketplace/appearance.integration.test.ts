@@ -21,6 +21,7 @@ describe('Marketplace appearance contract', () => {
     const router = app.get(AppearanceRouter);
 
     const published = await router.publishTheme(mockCtx, {
+      version: '1.0.0',
       name: 'Ocean',
       description: 'Ocean theme',
       tokens: { background: '#001122', foreground: '#ddeeff' },
@@ -45,6 +46,7 @@ describe('Marketplace appearance contract', () => {
     const router = app.get(AppearanceRouter);
 
     const published = await router.publishIcon(mockCtx, {
+      version: '1.0.0',
       name: 'Product Icons',
       description: null,
       definition: { fileExtensions: { ts: 'typescript' } },
@@ -68,16 +70,20 @@ describe('Marketplace appearance contract', () => {
 
     const first = await router.publishTheme(mockCtx, {
       marketplaceId: '11111111-1111-4111-8111-111111111111',
+      version: '1.0.0',
       name: 'First',
       tokens: { foreground: '#fff' },
     });
 
     const second = await router.publishTheme(mockCtx, {
       marketplaceId: first.marketplaceId,
+      version: '1.0.1',
       name: 'Second',
       tokens: { foreground: '#000' },
     });
 
+    expect(first.version).toBe('1.0.0');
+    expect(second.version).toBe('1.0.1');
     expect(second.id).toBe(first.id);
     expect(second.name).toBe('Second');
     expect(second.tokens.foreground).toBe('#000');

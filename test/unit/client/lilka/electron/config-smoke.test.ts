@@ -53,7 +53,8 @@ describe('package.json Electron scripts', () => {
 
   it('uses an explicit production profile for the remote API', () => {
     expect(scripts['start:remote-api']).toContain('--mode production');
-    expect(scripts['start:prd']).toBeUndefined();
+    expect(scripts['start:prd']).toContain('--mode production');
+    expect(scripts['start:prd']).toContain('supervise-lilka-server.mjs');
     expect(scripts['start:stg']).toBeUndefined();
   });
 

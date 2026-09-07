@@ -1,3 +1,6 @@
+import { saveManagedAppearance, deleteManagedAppearance } from '@/server/shared/helpers/appearance-managed-mutations.helper';
+import { runSerializedRepositoryWrite, runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { NATIVE_ICON_NAMES } from '@/server/shared/types/appearance-native-names';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
@@ -14,6 +17,14 @@ export class AppearanceIconRepository {
     @InjectPinoLogger(AppearanceIconRepository.name)
     private readonly logger: PinoLogger,
   ) {}
+
+  saveManagedAppearanceIcon(input: { id?: UUID | null; marketplaceId?: string | null; activate?: boolean; name: string }, payload: DeepPartial<AppearanceIconEntity>): Promise<AppearanceIconEntity> {
+    return saveManagedAppearance(this.dataSource, AppearanceIconEntity, NATIVE_ICON_NAMES, input, payload);
+  }
+
+  deleteManagedAppearanceIcon(id: UUID): Promise<AppearanceIconEntity> {
+    return deleteManagedAppearance(this.dataSource, AppearanceIconEntity, NATIVE_ICON_NAMES, id);
+  }
 
   async listAppearanceIcons(): Promise<AppearanceIconEntity[]> {
     this.logger.info('Listing appearance icons');
@@ -81,7 +92,7 @@ export class AppearanceIconRepository {
   async createAppearanceIcon(icon: DeepPartial<AppearanceIconEntity>): Promise<AppearanceIconEntity> {
     this.logger.info(`Creating appearance icon ${icon.name}`);
 
-    const result = await this.iconRepository.save(this.iconRepository.create(icon));
+    const result = await runSerializedRepositoryWrite(this.iconRepository, () => this.iconRepository.save(this.iconRepository.create(icon)));
 
     this.logger.info(`Appearance icon with id ${result.id} created`);
 
@@ -91,7 +102,7 @@ export class AppearanceIconRepository {
   async updateAppearanceIcon(id: UUID, icon: DeepPartial<AppearanceIconEntity>): Promise<AppearanceIconEntity> {
     this.logger.info(`Updating appearance icon with id ${id}`);
 
-    await this.iconRepository.update(id, icon as QueryDeepPartialEntity<AppearanceIconEntity>);
+    await runSerializedRepositoryWrite(this.iconRepository, () => this.iconRepository.update(id, icon as QueryDeepPartialEntity<AppearanceIconEntity>));
 
     const updated = await this.findAppearanceIconById(id);
 
@@ -111,7 +122,7 @@ export class AppearanceIconRepository {
   async activateAppearanceIcon(id: UUID): Promise<AppearanceIconEntity> {
     this.logger.info(`Activating appearance icon with id ${id}`);
 
-    const activatedIcon = await this.dataSource.transaction(async (manager) => {
+    const activatedIcon = await runSerializedTransaction(this.dataSource, async (manager) => {
       await manager.createQueryBuilder().update(AppearanceIconEntity).set({ isActive: false }).execute();
       await manager.update(AppearanceIconEntity, { id }, { isActive: true });
       const icon = await manager.findOne(AppearanceIconEntity, { where: { id } });
@@ -129,7 +140,7 @@ export class AppearanceIconRepository {
 
     const deleted = await this.findAppearanceIconById(id);
 
-    await this.iconRepository.delete(id);
+    await runSerializedRepositoryWrite(this.iconRepository, () => this.iconRepository.delete(id));
 
     this.logger.info(`Appearance icon with id ${id} deleted`);
 

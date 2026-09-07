@@ -27,6 +27,7 @@ const AgentToolCallPermissionInputSchema = z.object({
 const FallbackModelIdsSchema = z.array(UuidSchema);
 
 export const CreateAgentSchema = AgentSchemas.create.extend({
+  name: z.string().trim().min(1),
   type: z.enum(AgentType).default(AgentType.INTERNAL),
   acpCommand: z.string().nullable().optional(),
   acpArgs: z.string().nullable().optional(),
@@ -54,6 +55,7 @@ export const UpdateAgentSchema = z
         id: true,
       })
       .extend({
+        name: z.string().trim().min(1).optional(),
         type: z.enum(AgentType).optional(),
         acpCommand: z.string().nullable().optional(),
         acpArgs: z.string().nullable().optional(),
@@ -157,6 +159,15 @@ export const AgentResponseSchema = z.object({
   toolCallPermissions: AgentToolCallPermissionResponseSchema.array().optional(),
   knowledgeLabIds: z.array(UuidSchema),
   knowledgeLabs: z.array(z.object({ id: UuidSchema, name: z.string(), projectId: UuidSchema })),
+  copyReport: z
+    .object({
+      copiedPermissionCount: z.number().int().nonnegative(),
+      omittedProjectPermissionCount: z.number().int().nonnegative(),
+      resetFields: z.array(z.string()),
+      omittedRelations: z.array(z.string()),
+      remappedPermissions: z.array(z.object({ kind: z.string(), sourceId: UuidSchema, targetId: UuidSchema })).optional(),
+    })
+    .optional(),
 });
 
 export const AgentListResponseSchema = z.array(AgentResponseSchema);
@@ -249,6 +260,7 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
       mcpId: permission.mcpId ?? null,
       skillId: permission.skillId ?? null,
     })),
+    copyReport: entity.copyReport,
   };
 }
 

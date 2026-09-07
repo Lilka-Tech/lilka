@@ -19,6 +19,24 @@ describe('JournalPartBuffer', () => {
     expect(writes.every((write) => write.parts.length <= 16)).toBe(true);
   });
 
+  it('coalesces consecutive reasoning deltas into a single buffered part', async () => {
+    const writes: Array<{ parts: Array<{ payload: Record<string, unknown> }> }> = [];
+    const journal = {
+      appendPartBatch: async (input: (typeof writes)[number]) => {
+        writes.push(input);
+        return null;
+      },
+    };
+    const buffer = new JournalPartBuffer(journal as never, 'execution-1', 'call-1', 16);
+    await buffer.append({ type: 'reasoning-delta', text: 'Need to inspect ' });
+    await buffer.append({ type: 'reasoning-delta', text: 'the MCP servers.' });
+    await buffer.flush();
+
+    expect(writes).toHaveLength(1);
+    expect(writes[0].parts).toHaveLength(1);
+    expect(writes[0].parts[0].payload).toEqual({ type: 'reasoning-delta', text: 'Need to inspect the MCP servers.' });
+  });
+
   it('flushes by serialized byte quota before the part-count quota', async () => {
     const writes: Array<{ parts: Array<{ partIndex: number }> }> = [];
     const journal = {

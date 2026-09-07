@@ -1,9 +1,12 @@
+import { assertAgentIdentityUpdate, type NativeAgentMigrationOptions } from '../native-agent-identity.policy';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeepPartial } from 'typeorm';
 import { AgentKnowledgeLabBindingService } from '@/server/lilka/knowledge-labs/domain/services/agent-knowledge-lab-binding.service';
 import { assertUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { CapabilityPermissionPolicyService } from '@/server/lilka/tools/domain/services/capability-permission-policy.service';
+import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -29,16 +32,33 @@ export class UpdateAgentUseCase {
     @Optional() private readonly knowledgeBindings?: AgentKnowledgeLabBindingService,
   ) {}
 
-  async execute(id: UUID, data: AgentMutationData): Promise<AgentEntity> {
+  async execute(id: UUID, data: AgentMutationData, options: NativeAgentMigrationOptions = {}): Promise<AgentEntity> {
     this.logger.info(`Updating agent with id ${id}`);
 
-    const currentForPermissions = data.toolCallPermissions ? await this.agentRepository.findAgentById(id) : null;
-    await this.capabilityPermissions.assertSelectable(
-      data.toolCallPermissions as never,
-      (data.scopeProjectId ?? currentForPermissions?.scopeProjectId) as string | null | undefined,
-    );
+    const changesIdentity = ['name', 'type', 'scopeType', 'scopeProjectId', 'executionSequence'].some(key => data[key as keyof AgentMutationData] !== undefined);
+    const identity = changesIdentity ? await this.agentRepository.findAgentById(id) : null;
+    if (identity && !options.nativeIdentityMigration) assertAgentIdentityUpdate(identity, data);
+
+    const needsCurrent = Boolean(data.toolCallPermissions) || data.scopeProjectId !== undefined || data.scopeType !== undefined || data.knowledgeLabIds !== undefined;
+    const currentForPermissions = needsCurrent ? await this.agentRepository.findAgentById(id) : null;
+    const targetScopeType = (data.scopeType ?? currentForPermissions?.scopeType ?? AgentScopeType.GLOBAL) as AgentScopeType;
+    const targetProjectId = targetScopeType === AgentScopeType.GLOBAL
+      ? null
+      : data.scopeProjectId !== undefined ? data.scopeProjectId : currentForPermissions?.scopeProjectId;
+    const scopeChanged =
+      (data.scopeProjectId !== undefined || data.scopeType !== undefined) &&
+      (targetProjectId !== currentForPermissions?.scopeProjectId || targetScopeType !== currentForPermissions?.scopeType);
+    const existingToolIds = new Set((currentForPermissions?.toolCallPermissions ?? [])
+      .filter((permission) => permission.kind === ToolCallPermissionKind.TOOL)
+      .map((permission) => permission.toolId));
+    const requestedPermissions = data.toolCallPermissions ?? (scopeChanged ? currentForPermissions?.toolCallPermissions : undefined);
+    // Existing unavailable associations must remain removable. A scope transition,
+    // however, must revalidate every retained tool against the destination project.
+    const permissionsToValidate = scopeChanged ? requestedPermissions : requestedPermissions?.filter((permission) =>
+      permission.kind !== ToolCallPermissionKind.TOOL || !existingToolIds.has(permission.toolId as UUID));
+    await this.capabilityPermissions.assertSelectable(permissionsToValidate as never, targetProjectId as string | null | undefined);
     let mutationData = data;
-    if (data.name) {
+    if (data.name !== undefined) {
       const current = await this.agentRepository.findAgentById(id);
       const agents = current.scopeProjectId
         ? await this.agentRepository.findByProjectId(current.scopeProjectId as UUID)
@@ -52,8 +72,18 @@ export class UpdateAgentUseCase {
       mutationData = { ...data, name: data.name.trim() };
     }
     const normalizedData = this.normalizeExecutionData(mutationData);
+    // Backend selection must not turn a system-owned agent into an ordinary one.
+    if (identity?.type === AgentType.SYSTEM && !options.nativeIdentityMigration) normalizedData.type = AgentType.SYSTEM;
     const { modelId, acpProviderId, fallbackAcpProviderIds, ...agentData } = normalizedData;
-    const { knowledgeLabIds, ...persistedAgentData } = agentData;
+    const { knowledgeLabIds, scopeProjectId, scopeType, ...persistedAgentData } = agentData;
+    const reconciledLabIds = knowledgeLabIds !== undefined ? (knowledgeLabIds as UUID[]) : scopeChanged ? [] : undefined;
+    if ((scopeChanged || reconciledLabIds !== undefined) && !this.knowledgeBindings) {
+      throw new Error('Knowledge Lab binding service is unavailable');
+    }
+    const bindings = this.knowledgeBindings;
+    if (reconciledLabIds !== undefined) {
+      await bindings?.validate(targetProjectId as UUID | null | undefined, reconciledLabIds, targetScopeType);
+    }
     let agent = await this.agentRepository.updateAgent(id, {
       ...persistedAgentData,
       ...(modelId !== undefined ? { model: modelId ? { id: modelId } : null } : {}),
@@ -61,9 +91,11 @@ export class UpdateAgentUseCase {
       ...(fallbackAcpProviderIds !== undefined ? { fallbackAcpProviderIds } : {}),
     });
 
-    if (knowledgeLabIds !== undefined) {
-      if (!this.knowledgeBindings) throw new Error('Knowledge Lab binding service is unavailable');
-      await this.knowledgeBindings.replace(agent, knowledgeLabIds as UUID[]);
+    if (scopeChanged) {
+      await bindings?.replaceWithScope(id, targetProjectId as UUID | null | undefined, targetScopeType, reconciledLabIds ?? []);
+      agent = await this.agentRepository.findAgentById(id);
+    } else if (reconciledLabIds !== undefined) {
+      await bindings?.replace(agent, reconciledLabIds);
       agent = await this.agentRepository.findAgentById(id);
     }
 

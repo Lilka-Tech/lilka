@@ -60,6 +60,9 @@ export function BottomBarLeftToggles({
   harnessSubview?: string | null;
 }) {
   const {
+    workConversationFocus,
+    setWorkConversationFocus,
+    setChatSidebarHidden,
     chatSidebarHidden,
     toggleChatSidebarHidden,
     agenciesSidebarHidden,
@@ -86,10 +89,10 @@ export function BottomBarLeftToggles({
     return (
       <BottomBarSideGroup side="left">
         <BottomBarToggle
-          label={chatSidebarHidden ? 'Mostrar lista de conversas' : 'Ocultar lista de conversas'}
-          pressed={!chatSidebarHidden}
-          icon={chatSidebarHidden ? 'PanelLeftOpen' : 'PanelLeftClose'}
-          onToggle={toggleChatSidebarHidden}
+          label={chatSidebarHidden || workConversationFocus ? 'Mostrar lista de conversas' : 'Ocultar lista de conversas'}
+          pressed={!chatSidebarHidden && !workConversationFocus}
+          icon={chatSidebarHidden || workConversationFocus ? 'PanelLeftOpen' : 'PanelLeftClose'}
+          onToggle={() => { if (workConversationFocus) { setWorkConversationFocus(false); setChatSidebarHidden(false); } else toggleChatSidebarHidden(); }}
         />
       </BottomBarSideGroup>
     );
@@ -135,15 +138,15 @@ export function BottomBarRightToggles({
   hasGitRepositories?: boolean;
   isHomeProject?: boolean;
 }) {
-  const { codeSidebarHidden, codeSidebarTab, setCodeSidebarHidden, setCodeSidebarTab } = useWorkspaceChrome();
+  const { codeSidebarHidden, codeSidebarTab, setCodeSidebarHidden, setCodeSidebarTab, workConversationFocus, setWorkConversationFocus } = useWorkspaceChrome();
 
   if (activeTab === 'work') {
     if (workView === 'agencies') {
       return null;
     }
     if (isHomeProject) {
-      const filesOpen = !codeSidebarHidden && codeSidebarTab === 'files';
-      const changesOpen = hasGitRepositories && !codeSidebarHidden && codeSidebarTab === 'changes';
+      const filesOpen = !workConversationFocus && !codeSidebarHidden && codeSidebarTab === 'files';
+      const changesOpen = hasGitRepositories && !workConversationFocus && !codeSidebarHidden && codeSidebarTab === 'changes';
       return (
         <BottomBarSideGroup side="right">
           <BottomBarToggle
@@ -155,6 +158,7 @@ export function BottomBarRightToggles({
                 setCodeSidebarHidden(true);
                 return;
               }
+              setWorkConversationFocus(false);
               setCodeSidebarTab('files');
               setCodeSidebarHidden(false);
             }}
@@ -169,6 +173,7 @@ export function BottomBarRightToggles({
                   setCodeSidebarHidden(true);
                   return;
                 }
+                setWorkConversationFocus(false);
                 setCodeSidebarTab('changes');
                 setCodeSidebarHidden(false);
               }}
@@ -178,7 +183,7 @@ export function BottomBarRightToggles({
       );
     }
     if (!hasGitRepositories) return null;
-    const changesOpen = !codeSidebarHidden && codeSidebarTab === 'changes';
+    const changesOpen = !workConversationFocus && !codeSidebarHidden && codeSidebarTab === 'changes';
     return (
       <BottomBarSideGroup side="right">
         <BottomBarToggle
@@ -190,7 +195,8 @@ export function BottomBarRightToggles({
               setCodeSidebarHidden(true);
               return;
             }
-            setCodeSidebarTab('changes');
+            setWorkConversationFocus(false);
+                setCodeSidebarTab('changes');
             setCodeSidebarHidden(false);
           }}
         />

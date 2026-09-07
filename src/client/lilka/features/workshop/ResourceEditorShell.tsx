@@ -178,6 +178,7 @@ export interface ResourceEditorShellProps {
   saveStatus?: SaveStatus;
   headerActions?: ReactNode;
   readOnly?: boolean;
+  readOnlyLabel?: string;
   children: ReactNode;
 }
 
@@ -192,6 +193,7 @@ export function ResourceEditorShell({
   saveStatus,
   headerActions,
   readOnly,
+  readOnlyLabel = 'Somente leitura',
   children,
 }: ResourceEditorShellProps) {
   const typeConfig = WORKSHOP_RESOURCE_TYPES.find((t) => t.id === resourceType) ?? WORKSHOP_RESOURCE_TYPES[0];
@@ -223,11 +225,13 @@ export function ResourceEditorShell({
           {resourceDescription && <p style={headerDescStyle}>{resourceDescription}</p>}
         </div>
         <div style={headerRightStyle}>
-          {readOnly && (
+          {readOnly ? (
             <span style={readOnlyBadgeStyle}>
               <Icon name="Lock" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
-              Somente leitura
+              {readOnlyLabel}
             </span>
+          ) : (
+            <span style={readOnlyBadgeStyle}>Edição no projeto</span>
           )}
           {saveStatus && <SaveStatusIndicator status={saveStatus} />}
           {headerActions}
@@ -235,11 +239,11 @@ export function ResourceEditorShell({
       </header>
 
       {/* Body: section nav + content */}
-      <div style={bodyStyle}>
-        <nav style={sectionNavStyle} aria-label="Seções do editor">
+      <div style={bodyStyle} data-resource-editor-body>
+        <nav data-resource-editor-nav style={sectionNavStyle} aria-label="Seções do editor">
           {groups.map(({ group, items }) => (
             <div key={group}>
-              <div style={sectionGroupLabelStyle}>{group}</div>
+              <div data-section-group-label style={sectionGroupLabelStyle}>{group}</div>
               {items.map((section) => {
                 const isActive = section.id === activeSection;
                 return (

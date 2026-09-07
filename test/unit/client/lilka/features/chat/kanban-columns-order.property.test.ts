@@ -4,26 +4,15 @@ import { buildColumns, type TaskLike } from '@/client/lilka/features/console/vie
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 
-/**
- * Property 3: Kanban columns are sorted by the step's `order` property
- *
- * **Validates: Requirements 3.2**
- *
- * For any set of steps with distinct `order` values, the Kanban columns
- * must be sorted such that for every consecutive pair (i, i+1),
- * `order[i] < order[i+1]`.
- */
+import { compareAgencySteps } from '@/server/shared/constants/step-kind.constants';
 
-// ---------------------------------------------------------------------------
-// Arbitraries
-// ---------------------------------------------------------------------------
-
+// Presentation is deterministic by kind and ID; graph edges own execution order.
 /** Generates a minimal StepResponse with a given order. */
 function stepArb(order: number): fc.Arbitrary<StepResponse> {
   return fc.record({
     id: fc.uuid(),
     name: fc.string({ minLength: 1, maxLength: 40 }),
-    order: fc.constant(order),
+    stepKind: fc.constantFrom('normal', 'quality_gate', 'final', 'fail'),
     agentId: fc.oneof(fc.constant(null), fc.uuid()),
     agencyId: fc.constant(undefined),
     description: fc.constant(null),
@@ -45,36 +34,30 @@ const distinctStepsArb: fc.Arbitrary<StepResponse[]> = fc.uniqueArray(fc.integer
 });
 
 // ---------------------------------------------------------------------------
-// Pure sorting + column building logic (mirrors production code)
-// ---------------------------------------------------------------------------
-
-/**
- * Replicates the production pattern:
- * ```ts
- * const sorted = [...steps].sort((a, b) => a.order - b.order);
- * const columns = buildColumns(tasks, sorted, agentMap, agencyName);
- * ```
- */
-function buildSortedColumns(steps: StepResponse[]): { stepId: string; order: number }[] {
-  const sorted = [...steps].sort((a, b) => a.order - b.order);
+function buildSortedColumns(steps: StepResponse[]): { stepId: string }[] {
+  const sorted = [...steps].sort(compareAgencySteps);
   const emptyTasks: TaskLike[] = [];
   const emptyAgentMap = new Map<string, AgentResponse>();
   const columns = buildColumns(emptyTasks, sorted, emptyAgentMap, 'Test Agency');
-  return columns.map((col) => ({ stepId: col.stepId, order: col.order }));
+  return columns.map((col) => ({ stepId: col.stepId }));
 }
 
 // ---------------------------------------------------------------------------
 // Property tests
 // ---------------------------------------------------------------------------
 
-describe("Property 3: Kanban columns are sorted by the step's `order` property", () => {
-  it('every consecutive pair satisfies order[i] < order[i+1]', () => {
+describe("Kanban presentation order", () => {
+  it('normal steps precede final then fail, with stable ID order within each kind', () => {
     fc.assert(
       fc.property(distinctStepsArb, (steps) => {
         const columns = buildSortedColumns(steps);
 
         for (let i = 0; i < columns.length - 1; i++) {
-          expect(columns[i].order).toBeLessThan(columns[i + 1].order);
+          const left = steps.find(s => s.id === columns[i].stepId)!;
+          const right = steps.find(s => s.id === columns[i + 1].stepId)!;
+          const rank = { normal: 0, quality_gate: 0, final: 1, fail: 2 };
+          expect(rank[left.stepKind!]).toBeLessThanOrEqual(rank[right.stepKind!]);
+          if (rank[left.stepKind!] === rank[right.stepKind!]) expect(left.id.localeCompare(right.id)).toBeLessThan(0);
         }
       }),
       { numRuns: 100 },

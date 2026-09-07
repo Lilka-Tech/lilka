@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AgencyBaseSchema } from '@/server/lilka/agencies/domain/dtos/agency.dto';
+import { AgencyBaseSchema, AgencySnapshotSchema } from '@/server/lilka/agencies/domain/dtos/agency.dto';
 import type { UUID } from '@/server/shared/types/uuid';
 import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
@@ -57,11 +57,13 @@ const AgencyVersionShallowResponseSchema = AgencyVersionSchemas.full.omit({
 
 const AgencyVersionAgencySummarySchema = AgencyBaseSchema;
 
-export const AgencyVersionResponseSchema = AgencyVersionSchemas.full.extend({
-  parentAgency: z
-    .lazy(() => AgencyVersionAgencySummarySchema)
-    .nullable()
-    .optional(),
+export const AgencyVersionResponseSchema = z.object({
+  id: UuidSchema,
+  agencyId: UuidSchema,
+  version: z.number().int().nonnegative(),
+  snapshotJson: AgencySnapshotSchema,
+  isCurrent: z.boolean(),
+  agency: AgencyVersionAgencySummarySchema.nullable().optional(),
 });
 
 export const AgencyVersionListResponseSchema = z.array(AgencyVersionResponseSchema);

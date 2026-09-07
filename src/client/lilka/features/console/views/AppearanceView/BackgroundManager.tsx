@@ -261,7 +261,7 @@ export function BackgroundManager() {
         />
       </Card>
       <CollapsibleCard title={editingId ? `Editar ${draft.name}` : 'Criar background'} subtitle={dirty ? 'Alterações não salvas' : 'Preset ajustável'} pad>
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(250px, 1fr) minmax(240px, .8fr)', gap: 18 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))', gap: 18, minWidth: 0 }}>
           <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
             {error ? (
               <InlineStatus tone="error" compact>

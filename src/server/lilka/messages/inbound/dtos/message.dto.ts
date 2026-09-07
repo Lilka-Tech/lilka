@@ -66,6 +66,9 @@ export const ConversationStreamInputSchema = z
     kind: z.enum(ConversationKind).optional(),
     surface: z.enum(ConversationSurface).optional(),
     projectId: UuidSchema.optional(),
+    commandId: UuidSchema.optional(),
+    commandOrigin: z.enum(['harness', 'acp-native']).optional(),
+    commandName: z.string().optional(),
     context: WorkspaceContextSchema.optional(),
     attachments: z.array(ConversationStreamAttachmentSchema).max(10).optional(),
     warmSessionId: UuidSchema.optional(),
@@ -104,6 +107,7 @@ export const ConversationGenerationRunSchema = z.object({
   errorCode: z.string().optional(),
   canResend: z.boolean().optional(),
   interruptedBackend: z.string().optional(),
+  interruptionTimeoutMs: z.number().int().positive().optional(),
 });
 export const ConversationGenerationRunHistorySchema = ConversationGenerationRunSchema.extend({
   conversationTitle: z.string().nullable(),

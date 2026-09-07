@@ -1,4 +1,7 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { ProjectSyncMappingEntity } from '@/server/lilka/projects/domain/entities/project-sync-mapping.entity';
+import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeepPartial, In, QueryDeepPartialEntity, Repository } from 'typeorm';
@@ -70,15 +73,32 @@ export class AcpProviderRepositoryAdapter implements AcpProviderRepository {
     return (await this.repository.findOne({ where: { registryId } })) ?? null;
   }
 
-  async delete(id: UUID): Promise<AcpProviderEntity> {
-    this.logger.info(`Deleting ACP provider with id ${id}`);
-
-    const provider = await this.findById(id);
-
-    await this.repository.delete(id);
-
-    this.logger.info(`ACP provider with id ${id} deleted`);
-
-    return provider;
+  async delete(id: UUID, commitWithInstall?: (provider: AcpProviderEntity, commit: () => Promise<AcpProviderEntity>, removeInstall: boolean) => Promise<AcpProviderEntity>): Promise<AcpProviderEntity> {
+    return serializeDataSourceWrite(this.repository.manager.connection, async () => {
+      const runner = this.repository.manager.connection.createQueryRunner();
+      await runner.connect();
+      await runner.startTransaction();
+      try {
+        const repo = runner.manager.getRepository(AcpProviderEntity);
+        const provider = await repo.findOneBy({ id });
+        if (!provider) throw new NotFoundException('Provedor ACP não encontrado.');
+        if (runner.connection.hasMetadata(AgentEntity)) {
+          const agents = await runner.manager.getRepository(AgentEntity).find({ relations: ['acpProvider'] });
+          const blocked = agents.filter(agent => agent.acpProvider?.id === id || agent.fallbackAcpProviderIds?.includes(id) || agent.executionSequence?.some(entry => entry.type === 'acp' && entry.id === id));
+          if (blocked.length) throw new ConflictException(`ACP ainda utilizado por agentes: ${blocked.map(agent => `${agent.name} (${agent.id})`).join('; ')}. Atualize as referências antes de excluir. Nenhum recurso foi alterado.`);
+        }
+        if (runner.connection.hasMetadata(ProjectSyncMappingEntity)) {
+          const mappings = await runner.manager.getRepository(ProjectSyncMappingEntity).findBy({ entityType: 'acp-provider', localId: id });
+          if (mappings.length) throw new ConflictException(`ACP ainda referenciado pelo Harness dos projetos ${[...new Set(mappings.map(mapping => mapping.projectId))].join(', ')}. Remova a referência pelo projeto antes de excluir.`);
+        }
+        const sharesInstall = provider.registryId ? (await repo.findBy({ registryId: provider.registryId })).some(other => other.id !== id) : false;
+        await repo.delete(id);
+        const commit = async () => { await runner.commitTransaction(); return provider; };
+        return commitWithInstall ? await commitWithInstall(provider, commit, !sharesInstall) : await commit();
+      } catch (error) {
+        if (runner.isTransactionActive) await runner.rollbackTransaction();
+        throw error;
+      } finally { await runner.release(); }
+    });
   }
 }

@@ -82,6 +82,7 @@ interface StartDesktopRuntimeOptions {
   userDataPath: string;
   logsPath: string;
   version: string;
+  reuseLegacyServer?: boolean;
   platform?: NodeJS.Platform;
   arch?: NodeJS.Architecture;
   fetchImpl?: typeof fetch;
@@ -182,14 +183,17 @@ function resolveDesktopActiveGenerationContext(input: {
 }
 
 function stopOwnedProcess(child: ChildProcess, platform: NodeJS.Platform, spawnImpl: typeof spawn): Promise<void> {
-  if (child.exitCode !== null || child.killed || !child.pid) return Promise.resolve();
+  if (child.exitCode !== null || child.signalCode != null || !child.pid) return Promise.resolve();
 
   const pid = child.pid;
   return new Promise((resolve) => {
     let done = false;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
     const finish = () => {
       if (done) return;
       done = true;
+      if (timeout) clearTimeout(timeout);
+      child.removeListener('exit', finish);
       resolve();
     };
     child.once('exit', finish);
@@ -205,7 +209,8 @@ function stopOwnedProcess(child: ChildProcess, platform: NodeJS.Platform, spawnI
       }
     }
 
-    setTimeout(() => {
+    if (done) return;
+    timeout = setTimeout(() => {
       if (done) return;
       try {
         if (platform === 'win32') child.kill();
@@ -235,7 +240,7 @@ export async function startDesktopRuntime(options: StartDesktopRuntimeOptions): 
   // running on the legacy fixed port, reuse it instead of spawning a second
   // one. A responding-but-incompatible service on that port is simply ignored
   // now (we no longer require the port), so an occupied 3000 never blocks us.
-  const legacy = await queryHealth(fetchImpl, options.version, DESKTOP_PORT);
+  const legacy = options.reuseLegacyServer === false ? null : await queryHealth(fetchImpl, options.version, DESKTOP_PORT);
   if (legacy) return { owned: false, pid: null, port: DESKTOP_PORT, baseUrl: desktopBaseUrl(DESKTOP_PORT), health: legacy, stop: async () => undefined };
 
   // Reserve a free ephemeral port and bind the server to it. This decouples the

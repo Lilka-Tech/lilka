@@ -67,7 +67,6 @@ export class ConversationGenerationSubscribeGuardService {
                 | 'stream_idle_timeout'
                 | 'provider_connection_lost'
                 | 'runtime_restart'
-                | 'tool_side_effect_boundary'
                 | 'fallback_exhausted') ?? 'runtime_restart',
             message: persisted.error ?? CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE,
             canResend: persisted.canResend,

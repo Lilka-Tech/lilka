@@ -81,6 +81,8 @@ export class CustomToolExecutionTraceEntity {
   @Column() digest!: string;
   @Column() executor!: string;
   @Column() enforcement!: 'enforced' | 'degraded';
+  @Column({ type: 'varchar', default: 'agent' }) source!: 'agent' | 'workshop' | 'composition';
+  @Column({ type: 'varchar', nullable: true }) actor!: string | null;
   @Column() status!: 'succeeded' | 'failed' | 'cancelled';
   @Column({ type: 'integer' }) durationMs!: number;
   @Column({ type: 'integer', default: 1 }) attempt!: number;

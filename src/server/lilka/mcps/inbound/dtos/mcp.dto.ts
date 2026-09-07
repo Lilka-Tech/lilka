@@ -15,7 +15,7 @@ export const McpSchemas = createEntitySchemas(McpEntity, {
 });
 
 const CreateMcpBaseSchema = z.object({
-  name: z.string().min(1),
+  name: z.string().trim().min(1),
   transport: z.preprocess(normalizeMcpTransport, z.enum(McpTransport)),
   command: z.string().optional(),
   args: z.array(z.string()).optional(),
@@ -71,6 +71,7 @@ export const DisconnectMcpSchema = z.object({
 
 export const McpToolResponseSchema = McpToolSchema;
 export const McpResponseSchema = McpSchemas.full.extend({
+  connectionStatus: z.enum(['connected', 'disconnected']),
   transport: z.preprocess((transport) => (transport === LEGACY_SSE_MCP_TRANSPORT ? McpTransport.STREAMABLE_HTTP : transport), z.enum(McpTransport)),
   command: z.string().nullable().optional(),
   args: z.array(z.string()).nullable().optional(),

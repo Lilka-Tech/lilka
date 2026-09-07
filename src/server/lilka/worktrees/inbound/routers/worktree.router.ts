@@ -8,6 +8,8 @@ import {
   CreateProjectWorktreeInputSchema,
   LegacyWorkspaceCleanupStatusSchema,
   ListProjectWorktreesInputSchema,
+  OpenImportedLineageInputSchema,
+  ImportedLineagesResponseSchema,
   ManagedWorktreeCleanupResultSchema,
   OwnerWorkspaceInputSchema,
   OwnerWorkspaceResponseSchema,
@@ -35,6 +37,16 @@ export class WorktreeRouter {
   @Query({ input: ListProjectWorktreesInputSchema, output: ProjectWorktreesResponseSchema.extend({ selection: WorkspaceSelectionSchema.nullable() }) })
   listProjectWorktrees(@Input() input: { projectId: string }) {
     return this.worktrees.listProjectWorktrees(input.projectId);
+  }
+
+  @Query({ input: ListProjectWorktreesInputSchema, output: ImportedLineagesResponseSchema })
+  listImportedLineages(@Input() input: { projectId: string }) {
+    return this.worktrees.listImportedLineages(input.projectId);
+  }
+
+  @Mutation({ input: OpenImportedLineageInputSchema, output: WorkspaceSelectionSchema })
+  openImportedLineage(@Input() input: { projectId: string; lineageRef: string }) {
+    return this.worktrees.openImportedLineage(input.projectId, input.lineageRef);
   }
 
   @Query({ input: OwnerWorkspaceInputSchema, output: OwnerWorkspaceResponseSchema })

@@ -128,7 +128,7 @@ const qaStep: ExecutableAgencyStep = {
   stepKind: 'quality_gate',
   agent: { id: 'agent-qa', name: 'QA' },
   maxRetries: 2,
-  allowedNextStepIds: ['implement'],
+  allowedNextStepIds: ['implement', 'finalize'],
 } as any;
 
 const finalizeStep: ExecutableAgencyStep = {
@@ -308,7 +308,7 @@ describe('TaskStepTraversalService', () => {
     );
     const runtime = createRuntime();
 
-    const result = await service.executeStepSequence(runtime, defaultSequenceSteps, 'initial input', defaultSequenceOptions);
+    const result = await service.executeStepSequence(runtime, [...defaultSequenceSteps].reverse(), 'initial input', defaultSequenceOptions);
 
     expect(result.output).toBe('[concluído] final output after retry');
     expect(result.bypasses).toHaveLength(0);

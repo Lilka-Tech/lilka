@@ -48,6 +48,9 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.4.0'
+      - name: Prepare Rust for the Harness filesystem module
+        shell: bash
+        run: rustup toolchain install stable --profile minimal
       - run: bun install --frozen-lockfile
       - run: bun run check:runtime-policy
       - name: Install Linux native build dependencies

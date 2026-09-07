@@ -42,13 +42,27 @@ export function ProjectDangerSection() {
 
   if (!project) return null;
 
+  if (project.workspaceKind === 'home') {
+    return (
+      <HarnessSection id="harness-danger" icon="Flag" title="Zona de perigo" description="Ações irreversíveis para este projeto.">
+        <div style={dangerCardStyle}>
+          <div style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>
+            O projeto Default/Home é protegido e não pode ser excluído. Você ainda pode renomeá-lo e editar suas configurações.
+          </div>
+        </div>
+      </HarnessSection>
+    );
+  }
+
   return (
     <HarnessSection id="harness-danger" icon="Flag" title="Zona de perigo" description="Ações irreversíveis para este projeto.">
       <div style={dangerCardStyle}>
         <div style={dangerRowStyle}>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)' }}>Excluir projeto</div>
-            <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>Essa ação é irreversível. Todas as conversas e gravações do projeto serão perdidas.</div>
+            <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
+              Remova os recursos do projeto pelos seus próprios fluxos antes de excluir. Conversas serão preservadas sem vínculo.
+            </div>
           </div>
           <Button
             variant="default"
@@ -64,7 +78,7 @@ export function ProjectDangerSection() {
       <ConfirmDialog
         isOpen={confirmDeleteOpen}
         title="Excluir projeto"
-        message={`Tem certeza que deseja excluir "${project.name}"? Essa ação é irreversível e todas as conversas, gravações e configurações do projeto serão apagadas permanentemente.`}
+        message={`Tem certeza que deseja excluir "${project.name}"? Recursos ainda vinculados bloqueiam esta ação e serão informados. Sem dependências, conversas serão preservadas sem vínculo e comandos e configurações locais serão removidos. A pasta do projeto e seu Harness no disco serão preservados.`}
         confirmLabel="Excluir"
         cancelLabel="Cancelar"
         variant="danger"

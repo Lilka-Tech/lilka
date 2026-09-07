@@ -1,3 +1,10 @@
+import { DataSource } from 'typeorm';
+import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { ProjectSyncMappingEntity } from '@/server/lilka/projects/domain/entities/project-sync-mapping.entity';
+import { AcpProviderRepository } from '@/server/lilka/acps/domain/repositories/acp-provider.repository';
+import { DeleteAcpProviderUseCase } from '@/server/lilka/acps/domain/use-cases/delete-acp-provider.use-case';
+import { UpdateAcpProviderUseCase } from '@/server/lilka/acps/domain/use-cases/update-acp-provider.use-case';
+import { CreateAcpProviderSchema } from '@/server/lilka/acps/inbound/dtos/acp-provider.dto';
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import * as path from 'node:path';
 import type { INestApplication } from '@nestjs/common';
@@ -140,6 +147,51 @@ afterAll(async () => {
 });
 
 describe('AcpsModule integration', () => {
+  it('blocks each agent reference and Harness mapping, and rolls back a failed deletion callback', async () => {
+    const source = app.get(DataSource);
+    const repo = app.get(AcpProviderRepository);
+    const remove = app.get(DeleteAcpProviderUseCase);
+    const provider = await createAcpProvider.execute({ name: 'Guard ACP191', command: 'node', envData: { OWNED: 'preserved' } });
+    for (const references of [{ acpProvider: { id: provider.id } }, { fallbackAcpProviderIds: [provider.id] }, { executionSequence: [{ type: 'acp' as const, id: provider.id }] }]) {
+      const agent = await source.getRepository(AgentEntity).save({ name: 'ACP guard reference', description: 'Owned fixture', ...references });
+      await expect(remove.execute(provider.id)).rejects.toThrow('ACP ainda utilizado');
+      expect((await repo.findById(provider.id)).envData).toEqual({ OWNED: 'preserved' });
+      await source.getRepository(AgentEntity).delete(agent.id);
+    }
+    const mapping = await source.getRepository(ProjectSyncMappingEntity).save({ projectId: crypto.randomUUID(), entityType: 'acp-provider', harnessRef: 'acp:guard', localId: provider.id });
+    await expect(remove.execute(provider.id)).rejects.toThrow('Harness');
+    await source.getRepository(ProjectSyncMappingEntity).delete(mapping.id);
+    await expect(repo.delete(provider.id, async () => { throw new Error('injected filesystem stage failure'); })).rejects.toThrow('injected filesystem stage failure');
+    expect((await repo.findById(provider.id)).envData).toEqual({ OWNED: 'preserved' });
+    await remove.execute(provider.id);
+    await expect(repo.findById(provider.id)).rejects.toThrow('not found');
+  });
+
+  it('preserves a registry installation still used by another configuration', async () => {
+    const repo = app.get(AcpProviderRepository);
+    const first = await createAcpProvider.execute({ name: 'Shared ACP A', command: 'node', registryId: 'owned-shared-install191' });
+    const second = await createAcpProvider.execute({ name: 'Shared ACP B', command: 'node', registryId: 'owned-shared-install191' });
+    await repo.delete(first.id, async (_provider, commit, removeInstall) => { expect(removeInstall).toBe(false); return commit(); });
+    expect((await repo.findById(second.id)).id).toBe(second.id);
+    await repo.delete(second.id, async (_provider, commit, removeInstall) => { expect(removeInstall).toBe(true); return commit(); });
+  });
+
+  it('rejects invalid names, commands and registry paths before persistence', async () => {
+    const update = app.get(UpdateAcpProviderUseCase);
+    const repo = app.get(AcpProviderRepository);
+    for (const input of [{ name: '  ', command: 'node' }, { name: 'ACP', command: '  ' }, { name: 'ACP', command: 'node', registryId: '../outside' }]) {
+      expect(CreateAcpProviderSchema.safeParse(input).success).toBe(false);
+      await expect(createAcpProvider.execute(input)).rejects.toThrow();
+    }
+    const provider = await createAcpProvider.execute({ name: '  Valid ACP  ', command: ' node ' });
+    expect(provider.name).toBe('Valid ACP');
+    expect(provider.command).toBe('node');
+    await expect(update.execute(provider.id, { name: '  ' })).rejects.toThrow('vazios');
+    await expect(update.execute(provider.id, { registryId: '../outside' })).rejects.toThrow('inválido');
+    expect((await repo.findById(provider.id)).name).toBe('Valid ACP');
+    await app.get(DeleteAcpProviderUseCase).execute(provider.id);
+  });
+
   it('queryAcpRegistry returns version and catalog with installed markers', async () => {
     const installed = await createAcpProvider.execute({
       name: 'Kiro Local',

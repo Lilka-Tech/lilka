@@ -74,6 +74,85 @@ const terminalService = {
 };
 
 describe('ImportMarketplacePackageUseCase', () => {
+  it('reconciles an existing agency graph in place for upgrades and downgrades', async () => {
+    const updatedSteps: Array<Record<string, unknown>> = [];
+    const deleted: string[] = [];
+    const existingAgency = { id: 'agency-existing', name: 'Content Pipeline', projectId, steps: [] };
+    const existingSteps = [
+      { id: 'research-existing', name: 'Research Topic', agencyId: existingAgency.id, stepKind: 'normal' },
+      { id: 'obsolete-step', name: 'Obsolete', agencyId: existingAgency.id, stepKind: 'normal' },
+    ];
+    const repository = {
+      findByAgency: async () => existingSteps,
+      runInTransaction: async (work: (repo: unknown) => Promise<unknown>) => work(repository),
+      delete: async (id: string) => deleted.push(id),
+    } as never;
+    const useCase = new ImportMarketplacePackageUseCase(
+      { info: () => {} } as never,
+      { execute: async () => [{ id: 'agent-existing', name: 'General Assistant', scopeProjectId: projectId }] } as never,
+      { execute: async () => [] } as never,
+      { execute: async () => ({ id: 'unexpected' }) } as never,
+      { execute: async () => ({ id: 'unexpected-agency' }) } as never,
+      { execute: async (input) => ({ ...input, id: `new-${input.name}` }) } as never,
+      {
+        execute: async (input: Record<string, unknown>) => {
+          updatedSteps.push(input);
+          return { ...existingSteps.find((step) => step.id === input.id), ...input };
+        },
+      } as never,
+      terminalService as never,
+      undefined,
+      {
+        findByProjectId: async () => [existingAgency],
+        update: async () => existingAgency,
+      } as never,
+      projectRepository,
+      { execute: async () => ({ id: 'agent-existing' }) } as never,
+      repository,
+    );
+
+    const result = await useCase.execute(importInput(CONTENT_PIPELINE_PACKAGE));
+
+    expect(result.agencyId).toBe('agency-existing');
+    expect(updatedSteps).toContainEqual(expect.objectContaining({ id: 'research-existing', name: 'Research Topic' }));
+    expect(deleted).toEqual(['obsolete-step']);
+  });
+
+  it('updates an existing project agent in place when a marketplace version changes', async () => {
+    let updated: Record<string, unknown> | undefined;
+    const existing = { id: 'agent-existing', name: 'General Assistant', description: 'Old', scopeProjectId: projectId };
+    const useCase = new ImportMarketplacePackageUseCase(
+      { info: () => {} } as never,
+      { execute: async () => [existing] } as never,
+      { execute: async () => [] } as never,
+      { execute: async () => ({ id: 'unexpected' }) } as never,
+      { execute: async () => ({ id: 'agency-1' }) } as never,
+      { execute: async () => ({ id: 'step-1' }) } as never,
+      { execute: async () => ({}) } as never,
+      terminalService as never,
+      undefined,
+      agencyRepository,
+      projectRepository,
+      {
+        execute: async (_id: string, input: Record<string, unknown>) => {
+          updated = input;
+          return existing;
+        },
+      } as never,
+    );
+
+    const result = await useCase.execute(
+      importInput({
+        ...GENERAL_ASSISTANT_PACKAGE,
+        semver: '2.0.0',
+        agent: { ...GENERAL_ASSISTANT_PACKAGE.agent, description: 'Updated', systemPrompt: 'New prompt' },
+      }),
+    );
+
+    expect(result.agentId).toBe('agent-existing');
+    expect(updated).toMatchObject({ description: 'Updated', systemPrompt: 'New prompt' });
+  });
+
   it('imports a marketplace agent package', async () => {
     const createdAgents: Array<{ id: string; name: string }> = [];
     const useCase = new ImportMarketplacePackageUseCase(
@@ -223,6 +302,30 @@ describe('ImportMarketplacePackageUseCase', () => {
       { id: 'step-3', allowedNextStepIds: ['step-4'] },
       { id: 'step-4', allowedNextStepIds: ['step-2'] },
     ]);
+  });
+
+  it.each([
+    { name: 'legacy order', agency: { name: 'Invalid', steps: [{ name: 'Work', order: 0 }] } },
+    { name: 'missing name', agency: { steps: [] } },
+    { name: 'missing entry', agency: { name: 'Invalid', entryStepRef: 'Missing', steps: [] } },
+    { name: 'missing edge', agency: { name: 'Invalid', steps: [{ name: 'Work', nextStepRefs: ['Missing'] }] } },
+  ])('rejects $name before creating or changing agents', async ({ agency }) => {
+    for (const existing of [false, true]) {
+      const writes: string[] = [];
+      const useCase = new ImportMarketplacePackageUseCase(
+        { info: () => {} } as never,
+        { execute: async () => existing ? [{ id: 'existing-agent', name: 'Must not persist', scopeProjectId: projectId }] : [] } as never,
+        { execute: async () => [] } as never,
+        { execute: async () => { writes.push('create'); return { id: 'partial-agent' }; } } as never,
+        {} as never, {} as never, {} as never, terminalService as never,
+        undefined, agencyRepository, projectRepository,
+        { execute: async () => { writes.push('update'); } } as never,
+      );
+      await expect(useCase.execute(importInput({
+        type: 'agency', agents: [testAgent('Must not persist')], agency,
+      }))).rejects.toThrow();
+      expect(writes).toEqual([]);
+    }
   });
 
   it('rejects legacy marketplace packages containing order', async () => {

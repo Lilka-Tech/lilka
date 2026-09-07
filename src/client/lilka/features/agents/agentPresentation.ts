@@ -1,6 +1,6 @@
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 
-const LILKA_ASSISTANT_NAMES = new Set(['Assistente Geral', 'Orch', 'Improvement Manager', 'Memory Manager']);
+const LILKA_ASSISTANT_NAMES = new Set(['Assistente Geral', 'Orch', 'Improvement Manager', 'Operational Memory Curator', 'Investigative Memory Archivist']);
 const SYSTEM_AGENT_NAMES = new Set<string>();
 
 export type AgentSidebarGroupId = 'user' | 'acp' | 'system';
@@ -127,4 +127,20 @@ export function findDuplicateAgentNames(agents: AgentSidebarItem[]): Set<string>
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   return new Set([...counts.entries()].filter(([, count]) => count > 1).map(([name]) => name));
+}
+
+export const AGENT_COPY_PREVIEW = 'Copia configuração portátil e associa recursos globais ou já preparados no destino. Segredos, Knowledge, memória e vínculos externos ficam de fora. Backends ausentes impedem a cópia; conflitos de nome recebem um nome único. Reimportar abre a cópia existente, sem atualizá-la.';
+
+export function describeAgentCopy(report?: AgentResponse['copyReport']): string {
+  if (!report) return 'Cópia existente aberta. As alterações da origem não foram aplicadas.';
+  const omitted = report?.omittedProjectPermissionCount ?? 0;
+  const parts = ['Agente copiado.'];
+  const remapped = report?.remappedPermissions?.length ?? 0;
+  if (remapped) parts.push(`${remapped} dependência(s) associadas aos recursos correspondentes deste projeto.`);
+  if (omitted) parts.push(`${omitted} dependência(s) do projeto de origem não foram copiadas.`);
+  parts.push('Segredos, Knowledge, memória e vínculos locais não são copiados.');
+  if (report?.resetFields.some((field) => ['acpCommand', 'acpArgs', 'acpOptions'].includes(field))) {
+    parts.push('A configuração ACP continha credenciais e foi removida ou reduzida. Revise os backends antes de executar.');
+  }
+  return parts.join(' ');
 }

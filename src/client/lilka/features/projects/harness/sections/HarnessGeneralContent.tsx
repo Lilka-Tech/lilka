@@ -8,6 +8,7 @@ import { FormField } from '@/client/lilka/components/molecules/FormField/FormFie
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { trpc } from '@/client/lilka/service';
+import { consoleSectionPath } from '@/client/lilka/layouts/ConsoleSidebar';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 
 type FormSaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
@@ -134,6 +135,7 @@ const harnessStateCopy = {
  * Combines project config and danger zone — HarnessContentShell provides the outer card/header.
  */
 export function HarnessGeneralContent() {
+  const utils = trpc.useUtils();
   const navigate = useNavigate();
   const { projectId, project, refetch } = useActiveProject();
   const fieldPrefix = `proj-config-${useId().replace(/:/g, '')}`;
@@ -146,6 +148,9 @@ export function HarnessGeneralContent() {
   const [folderPickerOpen, setFolderPickerOpen] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [orphanedHarnessPath, setOrphanedHarnessPath] = useState<string | null>(null);
+  const [confirmSharingEnable, setConfirmSharingEnable] = useState(false);
+  const [preservedHarnessPath, setPreservedHarnessPath] = useState<string | null>(null);
 
   useEffect(() => {
     if (!project) return;
@@ -166,9 +171,10 @@ export function HarnessGeneralContent() {
   );
 
   const updateMutation = trpc.projectRouter.updateProject.useMutation({
-    onSuccess: () => {
+    onSuccess: async (updated) => {
+      setOrphanedHarnessPath(updated?.orphanedHarnessPath ?? null);
+      await Promise.all([refetch(), utils.harnessRouter.status.invalidate({ id: projectId })]);
       setLastSavedAt(Date.now());
-      refetch();
     },
   });
 
@@ -180,14 +186,24 @@ export function HarnessGeneralContent() {
     { id: projectId },
     { enabled: Boolean(projectId && (project?.localFolderPath || project?.harnessRepositoryPath)) },
   );
-  const initializeHarness = trpc.harnessRouter.initialize.useMutation({
-    onSuccess: async () => {
+  const [acpBindings, setAcpBindings] = useState<Record<string, string>>({});
+  useEffect(() => setAcpBindings({}), [projectId]);
+  const requiredAcps = harnessStatus.data?.reconciliation?.acpBindings ?? [];
+  const localAcps = trpc.acpRouter.queryAcpProviders.useQuery(undefined, { enabled: requiredAcps.length > 0 });
+  const availableLocalAcps = (localAcps.data ?? []).flatMap(provider => typeof provider.id === 'string' && typeof provider.name === 'string' ? [{ id: provider.id, name: provider.name }] : []);
+  const hasUnboundAcp = requiredAcps.some(item => !availableLocalAcps.some(provider => provider.id === (acpBindings[item.ref] ?? item.localId)));
+  const setSharing = trpc.harnessRouter.setSharing.useMutation({
+    onSuccess: async (result) => {
+      setConfirmSharingEnable(false);
+      setPreservedHarnessPath(result.preservedHarnessPath ?? null);
       await harnessStatus.refetch();
+      refetch();
     },
   });
   const reconcileHarness = trpc.harnessRouter.reconcile.useMutation({
     onSuccess: async () => {
-      await harnessStatus.refetch();
+      await utils.invalidate();
+      setAcpBindings({});
     },
   });
   const decideTrust = trpc.harnessRouter.decideTrust.useMutation({
@@ -198,7 +214,6 @@ export function HarnessGeneralContent() {
 
   const [harnessRepoPath, setHarnessRepoPath] = useState('');
   const [harnessRepoPickerOpen, setHarnessRepoPickerOpen] = useState(false);
-  const [orphanedHarnessPath, setOrphanedHarnessPath] = useState<string | null>(null);
   const setHarnessRepository = trpc.harnessRouter.setHarnessRepository.useMutation({
     onSuccess: async (result) => {
       setOrphanedHarnessPath(result.orphanedHarnessPath ?? null);
@@ -296,7 +311,7 @@ export function HarnessGeneralContent() {
         <p style={helperStyle}>
           {project.workspaceKind === 'repository_container'
             ? `Workspace lógico com ${project.gitRepositories.length} repositório(s). Cada chat ou task pode usar o checkout principal, um worktree existente ou um novo worktree.`
-            : 'Selecione a raiz de um repositório Git ou uma pasta que contenha repositórios.'}
+            : 'Selecione a raiz de um repositório Git ou uma pasta cujos repositórios estejam em filhos diretos.'}
         </p>
       </div>
 
@@ -410,7 +425,8 @@ export function HarnessGeneralContent() {
             <p style={{ ...helperStyle, marginTop: 4 }}>
               Agentes, agências, skills e o histórico colaborativo são versionados via Git. Escolha onde o harness deste projeto é salvo: embutido em{' '}
               <code>.lilka/</code> na pasta do projeto, ou em um repositório de harness dedicado. Cada projeto tem exatamente um harness, e um repositório
-              dedicado pertence a um único projeto. Credenciais, providers e arquivos privados continuam apenas nesta máquina.
+              dedicado pertence a um único projeto. Metadados de providers e models podem ser compartilhados; API keys, valores de autenticação e arquivos privados
+              continuam apenas nesta máquina.
             </p>
           </div>
           {harnessStatus.data ? (
@@ -419,6 +435,49 @@ export function HarnessGeneralContent() {
             </InlineStatus>
           ) : null}
         </div>
+
+        <Toggle
+          on={project.harnessSharingEnabled}
+          disabled={setSharing.isPending}
+          onChange={(enabled) => {
+            if (enabled) setConfirmSharingEnable(true);
+            else setSharing.mutate({ projectId, enabled: false });
+          }}
+          label="Compartilhar Harness deste projeto"
+          helpText="Sim mantém recursos portáveis em Git; Não impede novas projeções e preserva os arquivos que já existem."
+          ariaLabel="Compartilhar Harness deste projeto"
+        />
+
+        {confirmSharingEnable ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 10, border: '1px solid var(--lk-border)', borderRadius: 8 }}>
+            <strong style={{ fontSize: 12.5 }}>Confirmar compartilhamento?</strong>
+            <p style={helperStyle}>
+              O Lilka criará ou adotará o Harness em <code>{harnessStatus.data?.harnessPath}</code>. O snapshot inclui agentes, agências, skills, comandos, tools,
+              MCPs, plugins, conversas, tasks e traces. Memórias, credenciais, secrets, approvals, entitlements, caches e <code>.runtime</code>{' '}
+              permanecem locais. Nenhum commit ou push será executado.
+            </p>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <Button size="sm" variant="accent" onClick={() => setSharing.mutate({ projectId, enabled: true })} disabled={setSharing.isPending}>
+                Sim, compartilhar
+              </Button>
+              <Button size="sm" variant="default" onClick={() => setConfirmSharingEnable(false)} disabled={setSharing.isPending}>
+                Não, cancelar
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
+        {preservedHarnessPath ? (
+          <InlineStatus tone="warning" compact>
+            O compartilhamento foi desativado. O Harness permanece preservado em <code>{preservedHarnessPath}</code>; nenhum arquivo foi removido ou movido.
+          </InlineStatus>
+        ) : null}
+
+        {setSharing.isError ? (
+          <InlineStatus tone="error" compact role="alert">
+            {setSharing.error?.message ?? 'Não foi possível alterar o compartilhamento do Harness.'}
+          </InlineStatus>
+        ) : null}
 
         <div style={fieldGroupStyle}>
           <label style={labelStyle} htmlFor={`${fieldPrefix}-harness-repo`}>
@@ -445,7 +504,7 @@ export function HarnessGeneralContent() {
               size="sm"
               variant="accent"
               style={compactButtonStyle}
-              disabled={setHarnessRepository.isPending || harnessRepoPath.trim() === (project?.harnessRepositoryPath ?? '')}
+              disabled={project.harnessSharingEnabled || setHarnessRepository.isPending || harnessRepoPath.trim() === (project?.harnessRepositoryPath ?? '')}
               onClick={() => setHarnessRepository.mutate({ projectId, repositoryPath: harnessRepoPath.trim() || null })}
             >
               {harnessRepoPath.trim() ? 'Vincular repositório' : 'Usar .lilka embutido'}
@@ -455,7 +514,7 @@ export function HarnessGeneralContent() {
                 size="sm"
                 variant="default"
                 style={compactButtonStyle}
-                disabled={setHarnessRepository.isPending}
+                disabled={project.harnessSharingEnabled || setHarnessRepository.isPending}
                 onClick={() => {
                   setHarnessRepoPath('');
                   setHarnessRepository.mutate({ projectId, repositoryPath: null });
@@ -478,11 +537,15 @@ export function HarnessGeneralContent() {
           ) : null}
         </div>
 
-        {harnessStatus.data?.repositoryPath ? (
+        {harnessStatus.data?.harnessPath ? (
           <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', overflowWrap: 'anywhere' }}>
-            {harnessStatus.data.harnessMode === 'dedicated' ? 'Repositório de harness dedicado' : 'Harness embutido no projeto'}:{' '}
-            {harnessStatus.data.repositoryPath}
+            {harnessStatus.data.harnessMode === 'dedicated' ? 'Raiz do Harness dedicado' : 'Harness embutido no projeto'}: {harnessStatus.data.harnessPath}
           </div>
+        ) : null}
+        {harnessStatus.data?.manifestVersion ? (
+          <InlineStatus tone="info" compact>
+            Manifesto v{harnessStatus.data.manifestVersion} · {Object.values(harnessStatus.data.resourceCounts ?? {}).reduce((total, count) => total + count, 0)} recursos declarados.
+          </InlineStatus>
         ) : null}
 
         {project?.harnessRepositoryPath && harnessStatus.data && !harnessStatus.data.configured ? (
@@ -492,10 +555,22 @@ export function HarnessGeneralContent() {
         ) : null}
 
         {harnessStatus.data?.provenanceMismatch ? (
-          <InlineStatus tone="warning" compact>
-            Este harness foi originado por outro projeto. Reconcilie com cuidado — os recursos executáveis permanecem em revisão até serem aprovados
-            explicitamente.
-          </InlineStatus>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <InlineStatus tone="warning" compact>
+              Este harness foi originado por outro projeto: {harnessStatus.data.originReview?.name} ({harnessStatus.data.originReview?.originId}).
+              Confirme esta origem para importar neste projeto. Os recursos executáveis continuam exigindo aprovação individual.
+            </InlineStatus>
+            <Button size="sm" variant="default" disabled={!project.harnessSharingEnabled || decideTrust.isPending || !harnessStatus.data.originReview?.digest}
+              onClick={() => {
+                const review = harnessStatus.data?.originReview;
+                if (review) decideTrust.mutate({ projectId, path: 'manifest.yaml', digest: review.digest, decision: 'trusted', reason: `Origem ${review.originId} confirmada explicitamente na revisão do Harness` });
+              }}>
+              Confirmar origem e revisar recursos
+            </Button>
+          </div>
+        ) : null}
+        {harnessStatus.data?.originReview?.trusted ? (
+          <InlineStatus tone="info" compact>Origem confirmada para este projeto. Revise os recursos e use “Validar e reconciliar” para importar.</InlineStatus>
         ) : null}
 
         {(harnessStatus.data?.changedPaths.length ?? 0) > 0 ? (
@@ -542,37 +617,50 @@ export function HarnessGeneralContent() {
           </div>
         ) : null}
 
-        {harnessStatus.data?.error || initializeHarness.error || reconcileHarness.error ? (
+        {requiredAcps.length > 0 ? (
+          <div style={{ display: 'grid', gap: 8 }}>
+            <strong>Backends ACP locais</strong>
+            <InlineStatus compact>Escolha o ACP deste dispositivo para cada requisito importado. Comandos e credenciais da origem não são transferidos; a escolha será preservada nas próximas importações.</InlineStatus>
+            {requiredAcps.map(item => (
+              <label key={item.ref} style={fieldGroupStyle}>
+                <span style={labelStyle}>ACP local para {item.name}</span>
+                <select style={inputStyle} value={acpBindings[item.ref] ?? item.localId ?? ''} onChange={event => setAcpBindings(current => ({ ...current, [item.ref]: event.target.value }))}>
+                  <option value="">Selecione um ACP local</option>
+                  {availableLocalAcps.map(provider => <option key={provider.id} value={provider.id}>{provider.name}</option>)}
+                </select>
+              </label>
+            ))}
+            {localAcps.error ? <InlineStatus tone="error" role="alert">{localAcps.error.message}</InlineStatus> : null}
+            <Button variant="ghost" size="sm" onClick={() => navigate(consoleSectionPath('acp'))}>Configurar ACPs locais</Button>
+          </div>
+        ) : null}
+
+        {harnessStatus.data?.error || reconcileHarness.error || decideTrust.error ? (
           <InlineStatus tone="error" compact role="alert">
-            {harnessStatus.data?.error ?? initializeHarness.error?.message ?? reconcileHarness.error?.message}
+            {harnessStatus.data?.error ?? reconcileHarness.error?.message ?? decideTrust.error?.message}
           </InlineStatus>
         ) : null}
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {!harnessStatus.data?.configured ? (
-            <Button
-              variant="accent"
-              size="sm"
-              disabled={(!project.localFolderPath && !project.harnessRepositoryPath) || initializeHarness.isPending}
-              onClick={() => initializeHarness.mutate({ projectId })}
-            >
-              {initializeHarness.isPending ? 'Preparando harness…' : 'Ativar harness no Git'}
-            </Button>
-          ) : (
-            <Button variant="default" size="sm" disabled={reconcileHarness.isPending} onClick={() => reconcileHarness.mutate({ projectId })}>
+          {harnessStatus.data?.configured ? (
+            <Button variant="default" size="sm" disabled={!project.harnessSharingEnabled || reconcileHarness.isPending || hasUnboundAcp} onClick={() => reconcileHarness.mutate({ projectId, ...(Object.keys(acpBindings).length ? { acpBindings } : {}) })}>
               {reconcileHarness.isPending ? 'Validando…' : 'Validar e reconciliar'}
             </Button>
-          )}
+          ) : null}
         </div>
       </div>
 
       {/* Danger zone */}
-      <div style={dangerSeparatorStyle}>
+      {project.workspaceKind === 'home' ? (
+        <div style={dangerSeparatorStyle}>
+          <InlineStatus tone="info" compact>O projeto Default/Home é protegido. Ele pode ser renomeado e configurado, mas não excluído.</InlineStatus>
+        </div>
+      ) : <div style={dangerSeparatorStyle}>
         <div style={dangerCardStyle}>
           <div style={dangerRowStyle}>
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)' }}>Excluir projeto</div>
-              <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>Essa ação é irreversível. Todas as conversas e gravações do projeto serão perdidas.</div>
+              <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>Recursos vinculados bloqueiam a exclusão. Remova-os pelos seus próprios fluxos primeiro.</div>
             </div>
             <Button
               variant="default"
@@ -584,12 +672,12 @@ export function HarnessGeneralContent() {
             </Button>
           </div>
         </div>
-      </div>
+      </div>}
 
       <ConfirmDialog
         isOpen={confirmDeleteOpen}
         title="Excluir projeto"
-        message={`Tem certeza que deseja excluir "${project.name}"? Essa ação é irreversível e todas as conversas, gravações e configurações do projeto serão apagadas permanentemente.`}
+        message={`Tem certeza que deseja excluir "${project.name}"? Recursos ainda vinculados bloqueiam esta ação e serão informados. Sem dependências, conversas serão preservadas sem vínculo e comandos e configurações locais serão removidos. A pasta do projeto e seu Harness no disco serão preservados.`}
         confirmLabel="Excluir"
         cancelLabel="Cancelar"
         variant="danger"

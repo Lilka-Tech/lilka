@@ -1,5 +1,6 @@
 import { type CSSProperties, memo, useState } from 'react';
 import { Icon } from '../../atoms/Icon';
+import { ToolPayloadInspector } from './ToolPayloadInspector';
 
 export interface CodeModeHtmlPreviewProps {
   html: string;
@@ -41,20 +42,6 @@ const iframeStyle: CSSProperties = {
   display: 'block',
 };
 
-const sourceStyle: CSSProperties = {
-  margin: 0,
-  padding: 10,
-  maxHeight: 300,
-  overflowY: 'auto',
-  whiteSpace: 'pre-wrap',
-  overflowWrap: 'anywhere',
-  wordBreak: 'break-word',
-  fontSize: 11,
-  fontFamily: 'var(--lk-ff-mono)',
-  color: 'var(--lk-fg-2)',
-  background: 'var(--lk-bg-2)',
-};
-
 /**
  * Inline HTML preview rendered inside a sandboxed iframe.
  * Used by `render_html` tool output in chat messages.
@@ -82,9 +69,7 @@ export const CodeModeHtmlPreview = memo(function CodeModeHtmlPreview({ html, tit
         </button>
       </div>
       {showSource ? (
-        <pre style={sourceStyle} dir="auto">
-          {html}
-        </pre>
+        <ToolPayloadInspector label="Código HTML" value={html} />
       ) : (
         <iframe title={title} srcDoc={html} sandbox="allow-scripts allow-forms" style={iframeStyle} aria-label={`HTML preview: ${title}`} />
       )}

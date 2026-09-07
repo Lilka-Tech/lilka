@@ -3,7 +3,9 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeepPartial, Repository } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
+import { AgencySnapshotSchema } from '@/server/lilka/agencies/domain/dtos/agency.dto';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
+import { runSerializedManagerTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgencyVersionEntity } from '../entities/agency-version.entity';
 
@@ -57,22 +59,22 @@ export class AgencyVersionRepository {
   async markVersionAsCurrent(agencyId: UUID, versionId: UUID): Promise<AgencyVersionEntity> {
     this.logger.info(`Marking version ${versionId} as current for agency ${agencyId}`);
 
-    return await this.repository.manager.transaction(async (manager) => {
+    return await runSerializedManagerTransaction(this.repository.manager, async (manager) => {
       const agencyVersionRepository = manager.getRepository(AgencyVersionEntity);
       const agencyRepository = manager.getRepository(AgencyEntity);
 
-      await agencyVersionRepository.update({ agencyId }, { isCurrent: false });
-
-      await agencyVersionRepository.update({ id: versionId }, { isCurrent: true });
-
-      const version = await agencyVersionRepository.findOne({ where: { id: versionId } });
+      const version = await agencyVersionRepository.findOne({ where: { id: versionId, agencyId } });
 
       if (!version) {
         this.logger.error(`Version with id ${versionId} not found`);
         throw new NotFoundException(`Version with id ${versionId} not found`);
       }
 
-      await agencyRepository.update(agencyId, version.snapshotJson);
+      const { projectId: _projectId, ...snapshot } = AgencySnapshotSchema.parse(version.snapshotJson);
+      await agencyVersionRepository.update({ agencyId }, { isCurrent: false });
+      await agencyVersionRepository.update({ id: versionId, agencyId }, { isCurrent: true });
+      await agencyRepository.update(agencyId, snapshot);
+      version.isCurrent = true;
 
       return version;
     });
@@ -109,7 +111,7 @@ export class AgencyVersionRepository {
   async saveAsNewVersion(agencyId: UUID): Promise<AgencyVersionEntity> {
     this.logger.info(`Saving as new version for agency: ${agencyId}`);
 
-    return await this.repository.manager.transaction(async (manager) => {
+    return await runSerializedManagerTransaction(this.repository.manager, async (manager) => {
       const agency = await manager.findOne(AgencyEntity, { where: { id: agencyId } });
 
       if (!agency) {
@@ -128,7 +130,7 @@ export class AgencyVersionRepository {
       const newVersion = manager.create(AgencyVersionEntity, {
         agencyId,
         version: nextVersion,
-        snapshotJson: Object.fromEntries(Object.entries(agency)),
+        snapshotJson: AgencySnapshotSchema.parse(agency),
         isCurrent: true,
       });
 

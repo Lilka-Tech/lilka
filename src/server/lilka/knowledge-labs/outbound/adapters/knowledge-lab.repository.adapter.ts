@@ -1,9 +1,12 @@
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { randomUUID } from 'node:crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { type DeepPartial, Repository } from 'typeorm';
 import type { UUID } from '@/server/shared/types/uuid';
+import { runSerializedManagerTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { assertUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { KnowledgeLabEntity } from '../../domain/entities/knowledge-lab.entity';
 import { KnowledgeLabRepository } from '../../domain/repositories/knowledge-lab.repository';
 
@@ -16,6 +19,10 @@ export class KnowledgeLabRepositoryAdapter implements KnowledgeLabRepository {
     private readonly repository: Repository<KnowledgeLabEntity>,
     @InjectPinoLogger(KnowledgeLabRepository.name) readonly _logger: PinoLogger,
   ) {}
+
+  async projectExists(projectId: UUID): Promise<boolean> {
+    return this.repository.manager.getRepository(ProjectEntity).existsBy({ id: projectId });
+  }
 
   async findAll(): Promise<KnowledgeLabEntity[]> {
     return this.repository.find({ relations: [...this.labRelations], order: { updatedAt: 'DESC' } });
@@ -32,19 +39,30 @@ export class KnowledgeLabRepositoryAdapter implements KnowledgeLabRepository {
   }
 
   async create(data: DeepPartial<KnowledgeLabEntity>): Promise<KnowledgeLabEntity> {
-    const result = await this.repository.save(data);
-    return this.findById(result.id as UUID);
+    return runSerializedManagerTransaction(this.repository.manager, async (manager) => {
+      const repository = manager.getRepository(KnowledgeLabEntity);
+      const existing = await repository.findBy({ projectId: data.projectId as UUID });
+      assertUniqueResourceName('Knowledge Lab', data.name ?? '', existing);
+      const result = await repository.save(data);
+      return repository.findOneOrFail({ where: { id: result.id as UUID }, relations: [...this.labRelations] });
+    });
   }
 
   async update(id: UUID, data: DeepPartial<KnowledgeLabEntity>): Promise<KnowledgeLabEntity> {
-    await this.findById(id);
-    await this.repository.update(id, data as unknown as Record<string, unknown>);
-    return this.findById(id);
+    return runSerializedManagerTransaction(this.repository.manager, async (manager) => {
+      const repository = manager.getRepository(KnowledgeLabEntity);
+      const current = await repository.findOneOrFail({ where: { id } });
+      if (data.name !== undefined) {
+        assertUniqueResourceName('Knowledge Lab', data.name, await repository.findBy({ projectId: current.projectId }), id);
+      }
+      await repository.update(id, data as unknown as Record<string, unknown>);
+      return repository.findOneOrFail({ where: { id }, relations: [...this.labRelations] });
+    });
   }
 
   async delete(id: UUID): Promise<KnowledgeLabEntity> {
     const lab = await this.findById(id);
-    await this.repository.manager.transaction(async (manager) => {
+    await runSerializedManagerTransaction(this.repository.manager, async (manager) => {
       await manager.query(
         "UPDATE knowledge_ingestion_job_entity SET status = 'cancelled', leaseOwner = NULL, leaseExpiresAt = NULL, updatedAt = CURRENT_TIMESTAMP WHERE labId = ? AND status IN ('pending', 'running')",
         [id],
@@ -52,8 +70,9 @@ export class KnowledgeLabRepositoryAdapter implements KnowledgeLabRepository {
       await manager.query('DELETE FROM agent_knowledge_lab_binding_entity WHERE labId = ?', [id]);
       try {
         await manager.query('DELETE FROM knowledge_chunk_fts WHERE labId = ?', [id]);
-      } catch {
+      } catch (error) {
         // Legacy databases may not have completed the FTS preparation yet.
+        if (!/no such table:\s*(?:main\.)?knowledge_chunk_fts/i.test(error instanceof Error ? error.message : String(error))) throw error;
       }
       await manager.query(
         'INSERT INTO knowledge_audit_event (id, projectId, labId, action, actor, details, createdAt) VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)',

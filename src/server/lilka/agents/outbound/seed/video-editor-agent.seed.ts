@@ -39,7 +39,7 @@ export class VideoEditorAgentSeed implements OnApplicationBootstrap {
       };
 
       if (Object.keys(patch).length > 0) {
-        await this.updateAgentUseCase.execute(existing.id, patch);
+        await this.updateAgentUseCase.execute(existing.id, patch, { nativeIdentityMigration: true });
         this.logger.info('Video Editor agent migrated');
       }
       return;
@@ -56,7 +56,7 @@ export class VideoEditorAgentSeed implements OnApplicationBootstrap {
       mcpUseMode: AgentCapabilityMode.DIRECT,
       toolExecutionMode: ToolExecutionMode.SYNC,
       ...(bootstrapModelId ? { modelId: bootstrapModelId } : {}),
-    });
+    }, { nativeIdentityMigration: true });
     this.logger.info('Video Editor agent created');
   }
 }

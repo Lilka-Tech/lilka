@@ -51,7 +51,7 @@ export class MemoryManagerAgentSeed implements OnApplicationBootstrap {
           description: definition.description,
           ...(shouldMigrateMemoryManagerPrompt(existing.systemPrompt) ? { systemPrompt: definition.prompt } : {}),
           ...(!existing.model && bootstrapModelId ? { modelId: bootstrapModelId } : {}),
-        });
+        }, { nativeIdentityMigration: true });
         continue;
       }
       await this.createAgentUseCase.execute({
@@ -59,7 +59,7 @@ export class MemoryManagerAgentSeed implements OnApplicationBootstrap {
         type: AgentType.SYSTEM, toolUseMode: AgentCapabilityMode.DIRECT, skillUseMode: AgentCapabilityMode.DIRECT,
         mcpUseMode: AgentCapabilityMode.DIRECT, toolExecutionMode: ToolExecutionMode.SYNC,
         ...(bootstrapModelId ? { modelId: bootstrapModelId } : {}),
-      });
+      }, { nativeIdentityMigration: true });
       this.logger.info({ agentName: definition.name }, 'Memory curator agent created');
     }
   }

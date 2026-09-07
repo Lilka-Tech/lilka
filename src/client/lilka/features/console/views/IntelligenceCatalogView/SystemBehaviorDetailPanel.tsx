@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { trpc } from '@/client/lilka/service';
@@ -118,7 +119,7 @@ export function SystemBehaviorDetailPanel({ behaviorKey, fixedProjectId }: { beh
       {!isStreamingStatus && fixedProjectId === undefined ? (
         <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
           Escopo
-          <select value={projectId} onChange={(event) => setProjectId(event.target.value)} style={{ maxWidth: 360, padding: 8 }}>
+          <select value={projectId} onChange={(event) => setProjectId(event.target.value)} style={{ ...inputStyle, maxWidth: 360 }}>
             <option value="">Global</option>
             {(projects.data ?? []).map((project) => (
               <option key={project.id} value={project.id}>
@@ -136,9 +137,9 @@ export function SystemBehaviorDetailPanel({ behaviorKey, fixedProjectId }: { beh
       )}
 
       {!isStreamingStatus ? (
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+        <label className="lk-checkbox-label" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
           <input
-            type="checkbox"
+            className="lk-checkbox" type="checkbox"
             checked={enabled}
             disabled={compressionGloballyBlocked || (behaviorKey === 'conversation-title' && !projectId)}
             onChange={(event) => setEnabled(event.target.checked)}
@@ -172,7 +173,7 @@ export function SystemBehaviorDetailPanel({ behaviorKey, fixedProjectId }: { beh
                       aria-label={`${group.label} ${index + 1}`}
                       value={phrase}
                       onChange={(event) => updatePhrase(group.key, index, event.target.value)}
-                      style={{ flex: 1, minWidth: 0, padding: '8px 10px' }}
+                      style={{ ...inputStyle, flex: 1 }}
                     />
                     <Button variant="ghost" size="sm" disabled={phrases.length <= 1} onClick={() => removePhrase(group.key, index)}>
                       Remover
@@ -194,7 +195,7 @@ export function SystemBehaviorDetailPanel({ behaviorKey, fixedProjectId }: { beh
                 value={value}
                 onChange={(event) => setPrompts((current) => ({ ...current, [name]: event.target.value }))}
                 rows={10}
-                style={{ width: '100%', resize: 'vertical', padding: 12, fontFamily: 'var(--lk-font-mono)' }}
+                style={{ ...inputStyle, height: 'auto', minHeight: 160, resize: 'vertical', padding: 12, fontFamily: 'var(--lk-ff-mono)' }}
               />
             </label>
           ))}

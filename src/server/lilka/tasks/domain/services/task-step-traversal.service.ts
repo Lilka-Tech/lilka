@@ -475,8 +475,7 @@ export class TaskStepTraversalService {
           }
 
           if (finalStepId && targetStepId === finalStepId) {
-            const fromTerminalWorkStep =
-              step.completionMode === 'task_terminal' || step.completionMode === 'subagency_terminal' || step.terminalCapable;
+            const fromTerminalWorkStep = step.completionMode === 'task_terminal' || step.completionMode === 'subagency_terminal' || step.terminalCapable;
             if (!fromTerminalWorkStep && (runtime.task.collaborationProtocolVersion ?? 1) >= 2) {
               throw new Error('SEND_TASK_TERMINAL_TARGET: final transitions require the final work step.');
             }
@@ -492,12 +491,15 @@ export class TaskStepTraversalService {
           }
 
           if (failStepId && targetStepId === failStepId) {
-            const fromTerminalWorkStep =
-              step.completionMode === 'task_terminal' || step.completionMode === 'subagency_terminal' || step.terminalCapable;
+            const fromTerminalWorkStep = step.completionMode === 'task_terminal' || step.completionMode === 'subagency_terminal' || step.terminalCapable;
             if (!fromTerminalWorkStep && (runtime.task.collaborationProtocolVersion ?? 1) >= 2) {
               throw new Error('SEND_TASK_TERMINAL_TARGET: failure transitions require the final work step.');
             }
-            validRoutes.push({ targetStepId, input: sendTask.instruction, label: sendTask.label && isAgencyOutcomeLabel(sendTask.label) ? sendTask.label : 'falha' });
+            validRoutes.push({
+              targetStepId,
+              input: sendTask.instruction,
+              label: sendTask.label && isAgencyOutcomeLabel(sendTask.label) ? sendTask.label : 'falha',
+            });
             continue;
           }
 
@@ -538,9 +540,7 @@ export class TaskStepTraversalService {
             try {
               const destinationHints = destinations.map((id) => {
                 const candidate = steps.find((entry) => entry.id === id);
-                const name =
-                  candidate?.name ??
-                  (id === finalStepId ? AGENCY_FINAL_STEP_NAME : id === failStepId ? AGENCY_FAIL_STEP_NAME : 'Unknown step');
+                const name = candidate?.name ?? (id === finalStepId ? AGENCY_FINAL_STEP_NAME : id === failStepId ? AGENCY_FAIL_STEP_NAME : 'Unknown step');
                 return `${id} (${name})`;
               });
               const nudgeResult = await this.executeAgentStep(
@@ -792,25 +792,16 @@ export class TaskStepTraversalService {
         throw new Error(`Step "${step.name}" completed without calling send_task. Every agent must use send_task to route the task forward.`);
       }
 
-      // If we reach here from a quality gate that passed (and didn't send_task),
-      // quality gates are an exception: they advance sequentially since they are
-      // automated evaluators, not agents that make routing decisions.
+      // Automated gates follow the declared graph, independent of storage order.
       if (isQualityGateStepKind(step.stepKind)) {
-        const nextIndex = steps.findIndex((s, i) => i > stepIndex && !isTerminalStepKind(s.stepKind) && this.prep.isExecutableStep(s));
-        if (nextIndex >= 0) {
-          stepIndex = nextIndex;
-          continue;
-        }
-        // No next executable step — route to final step with 'concluído'
-        if (finalStepId) {
-          const finalIndex = steps.findIndex((candidate) => candidate.id === finalStepId);
-          if (finalIndex >= 0) {
-            pendingFinalLabel = 'concluído';
-            stepIndex = finalIndex;
-            continue;
-          }
-        }
-        break;
+        const destinations = (step.allowedNextStepIds ?? []).filter(id => !this.isQualityGateFeedbackTarget(steps, id, step.id));
+        if (destinations.length !== 1) throw new Error(`Quality gate "${step.name}" must have exactly one next step.`);
+        const nextIndex = steps.findIndex((candidate) => candidate.id === destinations[0]);
+        if (nextIndex < 0) throw new Error(`Quality gate "${step.name}" targets a step outside this agency.`);
+        if (destinations[0] === finalStepId) pendingFinalLabel = 'concluído';
+        if (destinations[0] === failStepId) pendingFinalLabel = 'falha';
+        stepIndex = nextIndex;
+        continue;
       }
 
       // Consume pending routes if available
@@ -863,11 +854,23 @@ export class TaskStepTraversalService {
   }
 
   private resolveQualityGateRetryIndex(steps: ExecutableAgencyStep[], stepIndex: number, step: ExecutableAgencyStep): number {
-    const allowedPrevious = (step.allowedNextStepIds ?? [])
-      .map((stepId) => steps.findIndex((candidate) => candidate.id === stepId))
-      .filter((index) => index >= 0 && index < stepIndex)
-      .sort((left, right) => left - right);
-
-    return allowedPrevious.at(0) ?? stepIndex;
+    const retryId = (step.allowedNextStepIds ?? []).find(id => this.isQualityGateFeedbackTarget(steps, id, step.id));
+    return retryId ? steps.findIndex(candidate => candidate.id === retryId) : stepIndex;
   }
+
+  private isQualityGateFeedbackTarget(steps: ExecutableAgencyStep[], targetId: string, gateId: string): boolean {
+    const byId = new Map(steps.map(candidate => [candidate.id, candidate]));
+    const pending = [targetId];
+    const visited = new Set<string>();
+    while (pending.length) {
+      const id = pending.pop()!;
+      if (id === gateId) return true;
+      if (visited.has(id)) continue;
+      visited.add(id);
+      const candidate = byId.get(id);
+      if (candidate && !isTerminalStepKind(candidate.stepKind)) pending.push(...(candidate.allowedNextStepIds ?? []));
+    }
+    return false;
+  }
+
 }

@@ -2,7 +2,7 @@ import { createContext, type ReactNode, useCallback, useContext, useState } from
 import type { SidebarView } from '@/client/lilka/components/molecules/SidebarViewToggle';
 import type { ConversationStreamAttachmentInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
 import { readStoredChatDrafts, writeStoredChatDrafts, writeStoredSidebarView } from '../chatPageStorage';
-import type { ChatComposerAttachment } from '../components/ChatComposer';
+import type { ChatComposerAttachment, CommandInvocation } from '../components/ChatComposer';
 
 export type UploadedChatAttachment = ConversationStreamAttachmentInput;
 
@@ -10,6 +10,7 @@ export type PendingInitialSend = {
   conversationId: string;
   text: string;
   attachments?: UploadedChatAttachment[];
+  command?: CommandInvocation;
 };
 
 export type ChatShellSnapshot = {

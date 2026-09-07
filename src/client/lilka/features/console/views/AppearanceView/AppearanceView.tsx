@@ -1,3 +1,5 @@
+import { NATIVE_THEME_NAMES, NATIVE_ICON_NAMES } from '@/server/shared/types/appearance-native-names';
+import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import type { CSSProperties, ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
@@ -114,10 +116,12 @@ export function AppearanceView() {
 }
 
 export function ThemeManager() {
-  const { activeThemeId, availableThemes, busy, errorMessage, isLoading, localThemes, message, removeTheme, saveTheme, selectTheme } = useAppearanceThemes();
+  const { clearError, activeThemeId, availableThemes, busy, errorMessage, isLoading, localThemes, message, removeTheme, saveTheme, selectTheme } = useAppearanceThemes();
   const selectedTheme = useMemo(() => localThemes.find((theme) => theme.id === activeThemeId) ?? localThemes[0] ?? null, [activeThemeId, localThemes]);
   const [draft, setDraft] = useState<ThemeDraft>(() => (selectedTheme ? themeDraftFromLocal(selectedTheme) : createThemeDraft()));
   const hasThemes = availableThemes.length > 0;
+  const [pendingRemove, setPendingRemove] = useState<{ id: string; name: string } | null>(null);
+  const nativeDraft = Boolean(selectedTheme && draft.id === selectedTheme.id && NATIVE_THEME_NAMES.some(name => name === selectedTheme.name));
 
   useEffect(() => {
     setDraft(selectedTheme ? themeDraftFromLocal(selectedTheme) : createThemeDraft());
@@ -153,7 +157,7 @@ export function ThemeManager() {
           {!isLoading && hasThemes ? (
             <ConsoleCatalogGrid
               items={availableThemes.map((theme) =>
-                themeToGridItem(theme, Boolean(activeThemeId && theme.id === activeThemeId), busy, selectTheme, removeTheme),
+                themeToGridItem(theme, Boolean(activeThemeId && theme.id === activeThemeId), busy, selectTheme, id => { clearError(); setPendingRemove({ id, name: theme.label }); }),
               )}
               searchPlaceholder="Buscar temas..."
               ariaLabel="Temas disponíveis"
@@ -163,15 +167,22 @@ export function ThemeManager() {
       </Card>
 
       <CollapsibleCard defaultExpanded title="Editor visual" subtitle={selectedTheme?.name ?? 'Tema custom'} pad>
-        <ThemeSurfaceEditorBody draft={draft} busy={busy} onChange={setDraft} onSave={() => void handleSaveTheme()} saving={busy} />
+        {nativeDraft ? <div style={{ display: 'grid', gap: 12 }}>
+          <InlineStatus>Este tema é nativo e é mantido pelo Lilka. Crie uma cópia personalizada para editar sem alterar o original.</InlineStatus>
+          <Button onClick={() => setDraft(current => ({ ...current, id: null, name: `${selectedTheme?.name ?? 'Tema'} personalizado` }))} disabled={busy}>Criar cópia personalizada</Button>
+        </div> : <ThemeSurfaceEditorBody draft={draft} busy={busy} onChange={setDraft} onSave={() => void handleSaveTheme()} saving={busy} />}
       </CollapsibleCard>
+      <ConfirmDialog isOpen={Boolean(pendingRemove)} title="Remover tema" message={pendingRemove ? `Remover "${pendingRemove.name}" deste dispositivo? Os projetos continuam disponíveis. O item pode ser instalado novamente.` : ''} confirmLabel="Remover tema" isPending={busy} errorMessage={errorMessage} onCancel={() => { if (!busy) setPendingRemove(null); }} onConfirm={() => { if (pendingRemove) void removeTheme(pendingRemove.id).then(removed => { if (removed) setPendingRemove(null); }); }} />
     </div>
   );
 }
 
 export function IconThemeManager() {
-  const { activeIconThemeId, availableIconThemes, busy, errorMessage, isLoading, message, removeIconTheme, selectIconTheme } = useAppearanceIcons();
+  const { clearError, activeIconThemeId, availableIconThemes, busy, errorMessage, isLoading, message, removeIconTheme, renameIconTheme, selectIconTheme } = useAppearanceIcons();
   const hasIconThemes = availableIconThemes.length > 0;
+  const [pendingRemove, setPendingRemove] = useState<{ id: string; name: string } | null>(null);
+
+  const [editingIcon, setEditingIcon] = useState<{ id: string; name: string } | null>(null);
 
   return (
     <div style={responsiveManagerGridStyle}>
@@ -203,7 +214,13 @@ export function IconThemeManager() {
           {!isLoading && hasIconThemes ? (
             <ConsoleCatalogGrid
               items={availableIconThemes.map((theme) =>
-                iconThemeToGridItem(theme, Boolean(activeIconThemeId && theme.id === activeIconThemeId), busy, selectIconTheme, removeIconTheme),
+                iconThemeToGridItem(theme, Boolean(activeIconThemeId && theme.id === activeIconThemeId), busy, selectIconTheme,
+                  id => { clearError(); setPendingRemove({ id, name: theme.label }); },
+                  () => { clearError(); setEditingIcon({ id: theme.id, name: theme.label }); },
+                  editingIcon?.id === theme.id ? <IconThemeRenameForm key={theme.id} initialName={editingIcon.name} busy={busy} errorMessage={errorMessage}
+                    onCancel={() => { if (!busy) { clearError(); setEditingIcon(null); } }}
+                    onSave={name => { void renameIconTheme(theme.id, name).then(saved => { if (saved) setEditingIcon(null); }); }} /> : null)
+,
               )}
               searchPlaceholder="Buscar pacotes de ícones..."
               ariaLabel="Ícones disponíveis"
@@ -211,6 +228,7 @@ export function IconThemeManager() {
           ) : null}
         </div>
       </CollapsibleCard>
+      <ConfirmDialog isOpen={Boolean(pendingRemove)} title="Remover pacote de ícones" message={pendingRemove ? `Remover "${pendingRemove.name}" deste dispositivo? Os projetos continuam disponíveis. O item pode ser instalado novamente.` : ''} confirmLabel="Remover pacote de ícones" isPending={busy} errorMessage={errorMessage} onCancel={() => { if (!busy) setPendingRemove(null); }} onConfirm={() => { if (pendingRemove) void removeIconTheme(pendingRemove.id).then(removed => { if (removed) setPendingRemove(null); }); }} />
     </div>
   );
 }
@@ -228,10 +246,10 @@ function themeToGridItem(
     meta: sourceLabel(theme.sourceExtensionId),
     iconNode: <ThemePreview theme={theme} />,
     searchableText: theme.sourceExtensionId ?? '',
-    badges: active ? <Chip tone="ok">ativo</Chip> : undefined,
+    badges: <>{active ? <Chip tone="ok">ativo</Chip> : null}{NATIVE_THEME_NAMES.some(name => name === theme.label) ? <Chip>Nativo</Chip> : null}</>,
     footer: (
       <div style={actionRowStyle}>
-        {!active ? (
+        {!active && !NATIVE_THEME_NAMES.some(name => name === theme.label) ? (
           <Button size="sm" variant="ghost" disabled={disabled} onClick={() => void onRemove(theme.id)} leftIcon={<Icon name="Trash" size="sm" />}>
             Remover
           </Button>
@@ -250,6 +268,8 @@ function iconThemeToGridItem(
   disabled: boolean | undefined,
   onSelect: (themeId: string) => void,
   onRemove: (themeId: string) => void,
+  onRename: () => void,
+  renameForm: ReactNode,
 ): ConsoleCatalogGridItem {
   return {
     id: theme.id,
@@ -260,13 +280,15 @@ function iconThemeToGridItem(
     badges: (
       <>
         {active ? <Chip tone="ok">ativo</Chip> : null}
+        {NATIVE_ICON_NAMES.some(name => name === theme.label) ? <Chip>Nativo</Chip> : null}
         {theme.capabilities?.font ? <Chip>font</Chip> : null}
         {theme.capabilities?.svg ? <Chip>svg</Chip> : null}
       </>
     ),
     footer: (
-      <div style={actionRowStyle}>
-        {!active ? (
+      <div style={{ ...actionRowStyle, width: '100%' }}>
+        {renameForm || (!NATIVE_ICON_NAMES.some(name => name === theme.label) ? <Button size="sm" variant="ghost" disabled={disabled} onClick={onRename}>Renomear</Button> : null)}
+        {!active && !NATIVE_ICON_NAMES.some(name => name === theme.label) ? (
           <Button size="sm" variant="ghost" disabled={disabled} onClick={() => void onRemove(theme.id)} leftIcon={<Icon name="Trash" size="sm" />}>
             Remover
           </Button>
@@ -277,6 +299,23 @@ function iconThemeToGridItem(
       </div>
     ),
   };
+}
+
+export function IconThemeRenameForm({ initialName, busy, errorMessage, onSave, onCancel }: {
+  initialName: string; busy: boolean; errorMessage: string | null;
+  onSave: (name: string) => void; onCancel: () => void;
+}) {
+  const [name, setName] = useState(initialName);
+  return <form style={{ width: '100%', minWidth: 0, display: 'grid', gap: 8 }} onSubmit={event => { event.preventDefault(); if (name.trim() && !busy) onSave(name.trim()); }}>
+    <label style={{ ...fieldLabelStyle, display: 'grid', gap: 6 }}>Novo nome do pacote de ícones
+      <input autoFocus maxLength={120} value={name} disabled={busy} onChange={event => setName(event.target.value)} style={inputStyle} />
+    </label>
+    {errorMessage ? <p role="alert" style={{ margin: 0, color: 'var(--lk-err)', overflowWrap: 'anywhere' }}>{errorMessage}</p> : null}
+    <div style={actionRowStyle}>
+      <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onCancel}>Cancelar</Button>
+      <Button type="submit" size="sm" disabled={busy || !name.trim()}>{busy ? 'Salvando...' : 'Salvar nome'}</Button>
+    </div>
+  </form>;
 }
 
 function ThemePreview({ theme }: { theme: ColorThemeManifest }) {

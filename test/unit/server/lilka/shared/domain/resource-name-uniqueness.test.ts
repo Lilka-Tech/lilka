@@ -1,5 +1,8 @@
+import { CreateAgentSchema, UpdateAgentSchema } from '@/server/lilka/agents/inbound/dtos/agent.dto';
+import { CreateAgencySchema, UpdateAgencySchema } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import { describe, expect, it } from 'bun:test';
 import {
+  assertUniqueResourceName,
   buildProjectScopedResourceName,
   isResourceNameTaken,
   normalizeResourceName,
@@ -37,4 +40,22 @@ describe('resource-name-uniqueness', () => {
     expect(isResourceNameTaken('Commit', [{ id: '1', name: 'commit' }])).toBe(true);
     expect(isResourceNameTaken('Commit', [{ id: '1', name: 'commit' }], '1')).toBe(false);
   });
+});
+
+for (const name of ['', '   ', '\t\n', '\u00a0']) {
+  it(`rejects a blank resource name before collision lookup: ${JSON.stringify(name)}`, () => {
+    expect(() => assertUniqueResourceName('Agent', name, [])).toThrow('name must not be blank');
+  });
+}
+
+it('rejects whitespace in resource input schemas while retaining omitted update names', () => {
+  const id = 'c9e66b7a-b9eb-4c19-9e40-582e56ae5d0b';
+  for (const schema of [UpdateAgentSchema, UpdateAgencySchema]) {
+    expect(schema.safeParse({ id }).success).toBe(true);
+    for (const name of ['', '  ', '\t\n', '\u00a0']) expect(schema.safeParse({ id, name }).success).toBe(false);
+    expect(schema.parse({ id, name: '  Valid name  ' }).name).toBe('Valid name');
+  }
+  for (const schema of [CreateAgentSchema, CreateAgencySchema]) {
+    for (const name of ['', '  ', '\t\n', '\u00a0']) expect(schema.safeParse({ name, description: 'Fixture' }).success).toBe(false);
+  }
 });

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { ProviderEntity } from '../entities/provider.entity';
 import { type ProviderCreateData, ProvidersRepository } from '../repositories/providers.repository';
@@ -13,6 +13,9 @@ export class CreateProviderUseCase {
   ) {}
 
   async execute(data: ProviderCreateData): Promise<ProviderEntity> {
+    const name = data.name.trim();
+    if (!name) throw new BadRequestException('O nome do provider não pode ficar vazio.');
+    data = { ...data, name };
     this.logger.info(`Creating provider: ${data.name}`);
     const provider = await this.providersRepository.create({ ...data, billingMode: data.billingMode ?? ProviderClassifier.defaultBillingMode(data.name) });
     this.logger.info(`Completed creating provider: ${data.name}`);

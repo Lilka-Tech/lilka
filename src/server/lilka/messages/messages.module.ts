@@ -1,3 +1,4 @@
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyCoreModule } from '@/server/lilka/agencies/agencies-core.module';
@@ -43,6 +44,8 @@ import { ConversationGenerationRunRepository } from './domain/repositories/conve
 import { MessagesRepository } from './domain/repositories/messages.repository';
 import { AcpWarmSessionService } from './domain/services/acp-warm-session.service';
 import { AcpUserPromptCoordinator } from './domain/services/acp-user-prompt-coordinator.service';
+import { FallbackContinuationService } from './domain/services/fallback-continuation.service';
+import { StreamIdlePauseTracker } from './domain/services/stream-idle-pause-tracker.service';
 import { AgentCapabilityResolverService } from './domain/services/agent-capability-resolver.service';
 import { AssistantStreamCollectorService } from './domain/services/assistant-stream-collector.service';
 import { ConversationCompactionService } from './domain/services/conversation-compaction.service';
@@ -86,7 +89,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([MessageEntity, ConversationCompactionEntity, ConversationGenerationRunEntity]),
+    TypeOrmModule.forFeature([MessageEntity, ConversationCompactionEntity, ConversationGenerationRunEntity, ProjectEntity]),
     UserSettingsModule,
     ToolsModule,
     AgentsModule,
@@ -123,6 +126,8 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     UpdateMessageUseCase,
     AssistantStreamCollectorService,
     AcpUserPromptCoordinator,
+    StreamIdlePauseTracker,
+    FallbackContinuationService,
     ConversationGenerationRunService,
     ConversationGenerationBootstrapService,
     ConversationGenerationSubscribeGuardService,

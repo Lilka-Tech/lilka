@@ -26,7 +26,7 @@ export class SolarizedAppearanceThemeData {
         '--lk-accent-soft': '#494161',
         '--lk-ok': '#50fa7b',
         '--lk-run': '#f1fa8c',
-        '--lk-err': '#ff5555',
+        '--lk-err': '#ff8080',
         '--lk-info': '#8be9fd',
       },
       background: {
@@ -55,7 +55,7 @@ export class SolarizedAppearanceThemeData {
         semantic: {
           success: '#50fa7b',
           warning: '#f1fa8c',
-          danger: '#ff5555',
+          danger: '#ff8080',
           info: '#8be9fd',
         },
       },
@@ -78,7 +78,7 @@ export class SolarizedAppearanceThemeData {
           activeLine: '#303241',
           changedLine: '#f1fa8c',
           addedLine: '#50fa7b',
-          deletedLine: '#ff5555',
+          deletedLine: '#ff8080',
           searchMatch: '#bd93f9',
         },
       },

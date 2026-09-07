@@ -1,3 +1,4 @@
+import type { CustomToolResolution, ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
@@ -17,6 +18,8 @@ import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/p
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { WorkspaceToolDispatcher } from '@/server/lilka/tools/domain/services/workspace-tool-dispatcher.service';
+import { CustomToolRuntimeService } from '@/server/lilka/tools/domain/services/custom-tool-runtime.service';
+import { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts/tool-registry.contract';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
@@ -30,6 +33,7 @@ import type { AcpUserPrompt, AcpUserPromptResponse } from '@/server/shared/types
 import type { UUID } from '@/server/shared/types/uuid';
 import type { MessageEntity } from '../../domain/entities/message.entity';
 import { AcpUserPromptCoordinator } from '../../domain/services/acp-user-prompt-coordinator.service';
+import { StreamIdlePauseTracker } from '../../domain/services/stream-idle-pause-tracker.service';
 import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context.formatter';
 import {
   mapCursorAskQuestionParams,
@@ -38,7 +42,7 @@ import {
   toElicitationCreateResponse,
 } from './acp-user-prompt.mapper';
 import { contextCompactionThreshold, resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
-import { type InstructionBlock, knowledgeInstructionBlock, memoryInstructionBlocks, snapshotInstructionBlocks, taskMissionInstructionBlock } from '../../domain/services/instruction-context';
+import { type InstructionBlock, knowledgeInstructionBlock, lilkaExecutionInstructionBlock, memoryInstructionBlocks, snapshotInstructionBlocks, taskMissionInstructionBlock } from '../../domain/services/instruction-context';
 import { formatAssistantHistoryContent, formatAssistantHistoryReasoning } from '../../domain/services/message-history-context.service';
 import type { AcpIncomingRequestContext, AcpLiveConnection, AcpTerminalHandle, JsonRpcMessageType } from './acp-live-connection.type';
 import { AcpMcpObservabilityBridge } from './acp-mcp-observability-bridge';
@@ -47,6 +51,7 @@ import { AcpProcessManager } from './acp-process-manager.adapter';
 import { AcpSessionUpdateMapper } from './acp-session-update.mapper';
 import { AcpToolInputTracker } from './acp-tool-input-tracker';
 import { AcpWorkspaceBridge } from './acp-workspace-bridge';
+import { resolveAcpToolStrategy } from './resolve-acp-tool-strategy';
 
 type JsonRpcRequest = {
   jsonrpc: '2.0';
@@ -153,13 +158,16 @@ export class AcpStreamAdapter {
     private readonly processManager: AcpProcessManager,
     private readonly fileValidator: FileValidationService,
     private readonly workspaceDispatcher: WorkspaceToolDispatcher,
+    private readonly toolRegistry: ToolRegistryContract,
     private readonly workspaceCommandSafety: WorkspaceCommandSafetyService,
     private readonly acpUserPromptCoordinator: AcpUserPromptCoordinator,
+    private readonly streamIdlePauseTracker: StreamIdlePauseTracker,
     @InjectPinoLogger(AcpStreamAdapter.name)
     private readonly logger: PinoLogger,
     @Optional() private readonly moduleRef?: ModuleRef,
     @Optional() private readonly contextCheckpoints?: ContextCheckpointService,
     @Optional() @InjectDataSource() private readonly dataSource?: DataSource,
+    @Optional() private readonly customToolRuntime?: CustomToolRuntimeService,
   ) {}
 
   async *generateStream(params: {
@@ -204,7 +212,7 @@ export class AcpStreamAdapter {
       connection: existingConnection,
       keepAlive = false,
     } = params;
-    const useRtk = await this.resolveProjectRtkPreference(params.projectId);
+    const [useRtk, activeProject] = await Promise.all([this.resolveProjectRtkPreference(params.projectId), this.resolveActiveProject(params.projectId)]);
 
     let connection =
       existingConnection ??
@@ -223,6 +231,8 @@ export class AcpStreamAdapter {
         generationRunId: params.generationRunId,
       }));
     connection.requestContext.useRtk = useRtk;
+    const bindExecutionContext = () => connection.workspaceBridge?.setExecutionContext({ taskId: params.taskId, conversationId: params.conversationId });
+    bindExecutionContext();
 
     const streamParts: StoredStreamPart[] = [];
     let accumulatedText = '';
@@ -232,6 +242,45 @@ export class AcpStreamAdapter {
     let currentConversationContext = conversationContext;
     let compactionIteration = 0;
     const knownAcpWindow = await this.resolveKnownAcpContextWindow(agent);
+    const currentInstructionBlocks = () => {
+      const instructionBlocks = this.buildInstructionBlocks(
+        agent,
+        skills,
+        agencyContext,
+        memoryContext,
+        currentConversationContext,
+        knowledgeContext,
+        taskMissionContext,
+        Boolean(connection.orchestrationBridge),
+        useRtk,
+        (connection.workspaceBridge?.toolCount ?? 0) > 0,
+      );
+      instructionBlocks.splice(
+        agent.systemPrompt?.trim() ? 1 : 0,
+        0,
+        lilkaExecutionInstructionBlock({
+          agentName: agent.name,
+          project: activeProject,
+          hasWorkspace: Boolean(params.workspaceCwd ?? connection.requestContext.workspaceCwd),
+          workspacePath: params.workspaceCwd ?? connection.requestContext.workspaceCwd,
+          toolNames: connection.workspaceBridge?.toolNames ?? [],
+          toolMode: connection.workspaceBridge?.toolCount ? 'direct' : 'none',
+          nativeCapabilities: [
+            ...(connection.requestContext.clientCapabilities.fs?.readTextFile ? ['fs/read_text_file'] : []),
+            ...(connection.requestContext.clientCapabilities.fs?.writeTextFile ? ['fs/write_text_file'] : []),
+            ...(connection.requestContext.clientCapabilities.terminal ? ['terminal'] : []),
+          ],
+          skillNames: skills.map((skill) => skill.name),
+          skillMode: skills.length ? agent.skillUseMode : 'none',
+          mcpNames: connection.mcpServerNames,
+          mcpMode: connection.mcpServerNames.length ? 'direct' : 'none',
+          hasKnowledge: Boolean(knowledgeContext.trim()),
+          hasUserMemory: Boolean(memoryContext.userMemory),
+          hasProjectMemory: Boolean(memoryContext.projectMemory),
+        }),
+      );
+      return instructionBlocks;
+    };
     const replaceConnection = async () => {
       const sourceSessionId = connection.sessionId;
       await this.closeConnection(connection, { closeSession: true, killProcess: true });
@@ -255,10 +304,15 @@ export class AcpStreamAdapter {
       } else {
         connection = replacement;
       }
+      bindExecutionContext();
       return sourceSessionId;
     };
 
     try {
+      // A borrowed session may contain a previous retrieval or project identity.
+      // Re-seed a fresh session instead of retaining conflicting instructions.
+      const currentFingerprint = createHash('sha256').update(JSON.stringify(currentInstructionBlocks())).digest('hex');
+      if (connection.contextSeeded && connection.contextInstructionFingerprint !== currentFingerprint) await replaceConnection();
       const initialContextWindow = connection.lastContextUsage?.contextWindow ?? knownAcpWindow;
       const initialEffectiveWindow = resolveEffectiveContextWindow(initialContextWindow, params.contextWindowCapTokens);
       const nextPromptTokens = Math.ceil(this.buildTransportPrompt([], userPrompt, []).length / ACP_ESTIMATED_CHARACTERS_PER_TOKEN);
@@ -278,6 +332,7 @@ export class AcpStreamAdapter {
                 taskMissionContext,
                 Boolean(connection.orchestrationBridge),
                 useRtk,
+                (connection.workspaceBridge?.toolCount ?? 0) > 0,
               ),
             ).length / ACP_ESTIMATED_CHARACTERS_PER_TOKEN,
           );
@@ -347,17 +402,7 @@ export class AcpStreamAdapter {
       }));
       const tools = params.permittedMcps ?? [];
       while (true) {
-        const instructionBlocks = this.buildInstructionBlocks(
-          agent,
-          skills,
-          agencyContext,
-          memoryContext,
-          currentConversationContext,
-          knowledgeContext,
-          taskMissionContext,
-          Boolean(connection.orchestrationBridge),
-          useRtk,
-        );
+        const instructionBlocks = currentInstructionBlocks();
         const sentInstructionBlocks = connection.contextSeeded ? [] : instructionBlocks;
         const sentSystemPrompt = sentInstructionBlocks.find((block) => block.source === 'agent')?.content.trim() ?? '';
         const sentInstructionContexts = sentInstructionBlocks.filter((block) => block.source !== 'agent');
@@ -368,6 +413,7 @@ export class AcpStreamAdapter {
           sentInstructionBlocks,
         );
         connection.contextSeeded = true;
+        connection.contextInstructionFingerprint = createHash('sha256').update(JSON.stringify(instructionBlocks)).digest('hex');
         await params.onContextReady?.({
           modelInput: {
             ...(sentSystemPrompt ? { systemPrompt: sentSystemPrompt } : {}),
@@ -386,7 +432,9 @@ export class AcpStreamAdapter {
               ? { workspace: { cwd: params.workspaceCwd ?? connection.requestContext.workspaceCwd } }
               : {}),
             ...(serializedSkills.length ? { skills: serializedSkills } : {}),
+            ...(connection.mcpServerNames.length ? { mcpServers: connection.mcpServerNames } : {}),
             ...(tools.length ? { tools } : {}),
+            ...(connection.customToolResolutions?.length ? { customToolResolutions: connection.customToolResolutions } : {}),
           },
         });
         const promptRequest = connection.writeRequest('session/prompt', {
@@ -402,7 +450,8 @@ export class AcpStreamAdapter {
           toolInputTracker: connection.requestContext.toolInputTracker,
           pendingToolInputChunks: connection.pendingToolInputChunks,
         })) {
-          streamParts.push(chunk);
+          const observedChunk = chunk.type === 'tool-call' || chunk.type === 'tool-result' || chunk.type === 'tool-error' ? { ...chunk, occurredAt: new Date().toISOString() } : chunk;
+          streamParts.push(observedChunk);
           if (chunk.type === 'text-delta') accumulatedText += chunk.text;
           if (chunk.type === 'context-usage') {
             const effectiveContextWindow = resolveEffectiveContextWindow(chunk.contextWindow, params.contextWindowCapTokens) ?? chunk.contextWindow;
@@ -415,7 +464,7 @@ export class AcpStreamAdapter {
               connection.writeNotification('session/cancel', { sessionId: connection.sessionId });
             }
           }
-          yield chunk;
+          yield observedChunk;
         }
         if (!cancelForCompaction) break;
         if (++compactionIteration > 3) throw new Error('ACP_CONTEXT_COMPACTION_DID_NOT_REDUCE_USAGE');
@@ -464,6 +513,7 @@ export class AcpStreamAdapter {
         }
       }
 
+      abortSignal?.throwIfAborted();
       for (const intent of connection.orchestrationBridge?.drain() ?? []) {
         const toolCallId = `acp-orchestration-${randomUUID()}`;
         const callChunk: MessageStreamChunk = { type: 'tool-call', toolCallId, toolName: intent.toolName, input: intent.input };
@@ -484,7 +534,7 @@ export class AcpStreamAdapter {
       yield { type: 'finish', finishReason: 'stop' };
     } finally {
       this.cleanupTerminals(connection.terminals);
-      if (!keepAlive) {
+      if (!keepAlive || abortSignal?.aborted) {
         await this.closeConnection(connection, { closeSession: false, killProcess: true });
       }
     }
@@ -590,6 +640,11 @@ export class AcpStreamAdapter {
     params: Parameters<AcpStreamAdapter['generateStream']>[0],
     context: { history: MessageEntity[]; userPrompt: string; previousSummary: string; accumulatedText: string; streamParts: StoredStreamPart[] },
   ): Promise<string> {
+    const runPaused = async <T>(fn: () => Promise<T>): Promise<T> => {
+      if (!params.generationRunId) return fn();
+      return this.streamIdlePauseTracker.runPaused(params.generationRunId, 'compaction', fn);
+    };
+    return runPaused(async () => {
     const isolatedCwd = await mkdtemp(resolve(tmpdir(), 'lilka-acp-compaction-'));
     const isolatedAgent = { ...params.agent, toolCallPermissions: [] } as AgentEntity;
     let connection: AcpLiveConnection | null = null;
@@ -640,6 +695,7 @@ export class AcpStreamAdapter {
       if (connection) await this.closeConnection(connection, { closeSession: true, killProcess: true }).catch(() => undefined);
       await rm(isolatedCwd, { recursive: true, force: true });
     }
+    });
   }
 
   async openConnection(params: OpenAcpConnectionParams): Promise<AcpLiveConnection> {
@@ -695,17 +751,14 @@ export class AcpStreamAdapter {
   private async openConnectionOnce(params: OpenAcpConnectionParams): Promise<AcpLiveConnection> {
     const { agent, workspaceCwd, abortSignal, permittedMcps = [], orchestration } = params;
     const useRtk = params.useRtk ?? (await this.resolveProjectRtkPreference(params.projectId));
-    const acpProcess = this.processManager.spawn(agent, abortSignal, {
-      command: params.acpCommand ?? undefined,
-      args: params.acpArgs ?? undefined,
-      env: params.acpEnv ?? undefined,
-    });
-    const rl = createInterface({ input: acpProcess.stdout as NodeJS.ReadableStream });
-    const iterator = rl[Symbol.asyncIterator]();
     const requestId = { current: 0 };
     const stderrOutput = { value: '' };
     const terminals = new Map<string, AcpTerminalHandle>();
-    const clientCapabilities = this.resolveClientCapabilities(agent.toolCallPermissions ?? [], { disableNativeTerminal: useRtk });
+    const toolStrategy = resolveAcpToolStrategy(agent);
+    const clientCapabilities = this.resolveClientCapabilities(agent.toolCallPermissions ?? [], {
+      disableNativeTerminal: useRtk || toolStrategy === 'mcp',
+      disableNativeFs: toolStrategy === 'mcp',
+    });
     const toolInputTracker = new AcpToolInputTracker();
     const pendingToolInputChunks: MessageStreamChunk[] = [];
     const enqueueToolInput = (chunk: MessageStreamChunk | null) => {
@@ -720,8 +773,26 @@ export class AcpStreamAdapter {
       toolInputTracker,
       enqueueToolInput,
     };
-    const orchestrationBridge = orchestration ? new AcpOrchestrationBridge(orchestration) : null;
-    const workspaceBridge = this.createWorkspaceBridge(agent, clientCapabilities, useRtk, enqueueToolInput, toolInputTracker);
+    const runId = params.generationRunId;
+    const bridgePauseHooks = runId
+      ? {
+          onExecuteStart: () => this.streamIdlePauseTracker.enter(runId),
+          onExecuteEnd: () => this.streamIdlePauseTracker.exit(runId),
+        }
+      : undefined;
+    const orchestrationBridge = orchestration ? new AcpOrchestrationBridge(orchestration, bridgePauseHooks) : null;
+    const customToolResolutions: CustomToolResolution[] = [];
+    const workspaceBridge =
+      toolStrategy === 'native'
+        ? null
+        : await this.createWorkspaceBridge(agent, params.projectId, clientCapabilities, useRtk, enqueueToolInput, toolInputTracker, runId, (resolution) => customToolResolutions.push({ ...resolution, delivery: 'mcp' }));
+    const acpProcess = this.processManager.spawn(agent, abortSignal, {
+      command: params.acpCommand ?? undefined,
+      args: params.acpArgs ?? undefined,
+      env: params.acpEnv ?? undefined,
+    });
+    const rl = createInterface({ input: acpProcess.stdout as NodeJS.ReadableStream });
+    const iterator = rl[Symbol.asyncIterator]();
     const mcpObservabilityBridges: AcpMcpObservabilityBridge[] = [];
 
     const writeRequest = (method: string, requestParams: Record<string, unknown>): JsonRpcRequest => {
@@ -751,8 +822,13 @@ export class AcpStreamAdapter {
       acpProcess.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, result })}\n`);
     };
 
-    const handleClientRequest = (message: JsonRpcMessage) =>
-      this.handleIncomingClientRequest(message, requestContext, writeResult, writeMethodNotFound, writeError);
+    const handleClientRequest = (message: JsonRpcMessage) => {
+      const runId = requestContext.generationRunId;
+      if (!runId) return this.handleIncomingClientRequest(message, requestContext, writeResult, writeMethodNotFound, writeError);
+      return this.streamIdlePauseTracker.runPaused(runId as UUID, 'client-request', () =>
+        this.handleIncomingClientRequest(message, requestContext, writeResult, writeMethodNotFound, writeError),
+      );
+    };
 
     acpProcess.stderr.on('data', (chunk: Buffer) => {
       stderrOutput.value += chunk.toString();
@@ -771,17 +847,22 @@ export class AcpStreamAdapter {
           version: '0.0.0',
         },
       });
-      await this.readUntilResponse(iterator, initializeRequest, handleClientRequest);
+      await this.readUntilResponsePaused(runId, iterator, initializeRequest, handleClientRequest);
 
       const orchestrationMcp = orchestrationBridge ? await orchestrationBridge.open() : null;
       const workspaceMcp = workspaceBridge && workspaceBridge.toolCount > 0 ? await workspaceBridge.open() : null;
       const observedMcpServers = await this.buildObservedMcpServers(permittedMcps, mcpObservabilityBridges, toolInputTracker, enqueueToolInput);
+      const mcpServerNames = [
+        ...observedMcpServers.map((server) => server.name),
+        ...(orchestrationMcp ? [orchestrationMcp.name] : []),
+        ...(workspaceMcp ? [workspaceMcp.name] : []),
+      ];
       const sessionRequest = writeRequest('session/new', {
         cwd: workspaceCwd || process.cwd(),
         mcpServers: [...observedMcpServers, ...(orchestrationMcp ? [orchestrationMcp] : []), ...(workspaceMcp ? [workspaceMcp] : [])],
       });
       let availableCommands: AcpDiscoveryResult['availableCommands'] = [];
-      const sessionResult = await this.readUntilResponse(iterator, sessionRequest, handleClientRequest, (update) => {
+      const sessionResult = await this.readUntilResponsePaused(runId, iterator, sessionRequest, handleClientRequest, (update) => {
         const next = this.parseAvailableCommandsUpdate(update);
         if (next) availableCommands = next;
       });
@@ -793,7 +874,7 @@ export class AcpStreamAdapter {
         sessionResult,
         acpOptions: agent.acpOptions,
         writeRequest,
-        readUntilResponse: (request) => this.readUntilResponse(iterator, request, handleClientRequest),
+        readUntilResponse: (request) => this.readUntilResponsePaused(runId, iterator, request, handleClientRequest),
       });
 
       const discovery: AcpDiscoveryResult = { ok: true, error: null, ...this.parseDiscoveryOptions(sessionResult), availableCommands };
@@ -808,9 +889,11 @@ export class AcpStreamAdapter {
         requestContext,
         orchestrationBridge,
         workspaceBridge,
+        customToolResolutions,
         mcpObservabilityBridges,
         pendingToolInputChunks,
         stderrOutput: stderrOutput.value,
+        mcpServerNames,
         discovery,
         contextSeeded: false,
         lastContextUsage: null,
@@ -860,6 +943,19 @@ export class AcpStreamAdapter {
     return connection.discovery;
   }
 
+  private async readUntilResponsePaused(
+    runId: UUID | undefined,
+    iterator: AsyncIterator<string>,
+    request: JsonRpcRequest,
+    handleClientRequest: (message: JsonRpcMessage) => Promise<void>,
+    onSessionUpdate?: (update: unknown) => void,
+  ): Promise<unknown> {
+    if (!runId) return this.readUntilResponse(iterator, request, handleClientRequest, onSessionUpdate);
+    return this.streamIdlePauseTracker.runPaused(runId, 'connection-setup', () =>
+      this.readUntilResponse(iterator, request, handleClientRequest, onSessionUpdate),
+    );
+  }
+
   private async readUntilResponse(
     iterator: AsyncIterator<string>,
     request: JsonRpcRequest,
@@ -907,7 +1003,7 @@ export class AcpStreamAdapter {
 
     while (true) {
       await yieldToEventLoop();
-      const next = await iterator.next();
+      const next = await nextAcpMessage(iterator, promptContext?.abortSignal);
       if (next.done) throw new Error('ACP process exited before session/prompt completed');
       const message = this.parseMessage(next.value);
       if (!message) continue;
@@ -927,6 +1023,12 @@ export class AcpStreamAdapter {
           if (chunk.type === 'tool-call' && chunk.toolCallId && promptContext?.toolInputTracker) {
             promptContext.toolInputTracker.registerToolCall(chunk.toolCallId, chunk.toolName, chunk.acpKind ?? undefined, chunk.input);
           }
+          if (chunk.type === 'tool-call' && chunk.toolCallId && promptContext?.generationRunId) {
+            this.streamIdlePauseTracker.markToolStarted(promptContext.generationRunId, chunk.toolCallId);
+          }
+          if ((chunk.type === 'tool-result' || chunk.type === 'tool-error') && chunk.toolCallId && promptContext?.generationRunId) {
+            this.streamIdlePauseTracker.markToolFinished(promptContext.generationRunId, chunk.toolCallId);
+          }
           yield chunk;
           yield* this.flushPendingToolInputChunks(promptContext);
         }
@@ -935,6 +1037,7 @@ export class AcpStreamAdapter {
 
       if (message.id === request.id) {
         if (message.error) throw new Error(`ACP session/prompt failed: ${JSON.stringify(message.error)}`);
+        if (promptContext?.generationRunId) this.streamIdlePauseTracker.clearInFlightTools(promptContext.generationRunId);
         return;
       }
     }
@@ -1224,6 +1327,17 @@ export class AcpStreamAdapter {
     }
   }
 
+  private async resolveActiveProject(projectId?: string): Promise<{ name: string; description?: string | null } | null> {
+    if (!projectId || !this.moduleRef) return null;
+    try {
+      const projects = this.moduleRef.get(ProjectRepository, { strict: false });
+      const project = await projects.findById(projectId);
+      return project ? { name: project.name, description: project.description } : null;
+    } catch {
+      return null;
+    }
+  }
+
   /** Client truncates from the beginning of the output to stay within outputByteLimit, at a UTF-8 character boundary. */
   private truncateTerminalOutput(handle: AcpTerminalHandle): void {
     if (!Number.isFinite(handle.outputByteLimit)) return;
@@ -1266,19 +1380,18 @@ export class AcpStreamAdapter {
   }
 
   /**
-   * Gates `fs`/`terminal` ACP client capabilities by the agent's Filesystem/Git/`run_shell`
-   * TOOL permissions — the same permissions an internal agent would have. ACP does not support
-   * direct function-calling, so other TOOL permissions the agent may hold are simply not
-   * relevant to this capability negotiation (they aren't stripped or filtered anymore).
+   * Native protocol operations require the corresponding built-in permission.
+   * A read-only filesystem or Git tool never grants arbitrary writing or a shell.
    */
-  resolveClientCapabilities(toolPermissions: ToolCallPermissionEntity[], options: { disableNativeTerminal?: boolean } = {}): AcpClientCapabilities {
-    const toolPerms = toolPermissions.filter((permission) => permission.kind === ToolCallPermissionKind.TOOL && permission.tool);
-    const hasFilesystem = toolPerms.some((permission) => permission.tool?.group?.slug === 'filesystem');
-    const hasTerminal = toolPerms.some((permission) => permission.tool?.group?.slug === 'git' || permission.tool?.name === 'run_shell');
+  resolveClientCapabilities(toolPermissions: ToolCallPermissionEntity[], options: { disableNativeTerminal?: boolean; disableNativeFs?: boolean } = {}): AcpClientCapabilities {
+    const names = new Set(toolPermissions.filter((permission) => permission.kind === ToolCallPermissionKind.TOOL && permission.tool &&
+      permission.tool.kind !== 'custom' && (!permission.tool.status || permission.tool.status === 'ready')).map((permission) => permission.tool!.name));
+    const canRead = names.has('file_read');
+    const canWrite = names.has('file_write');
 
     const capabilities: AcpClientCapabilities = {};
-    if (hasFilesystem) capabilities.fs = { readTextFile: true, writeTextFile: true };
-    if (hasTerminal && !options.disableNativeTerminal) capabilities.terminal = true;
+    if ((canRead || canWrite) && !options.disableNativeFs) capabilities.fs = { ...(canRead ? { readTextFile: true } : {}), ...(canWrite ? { writeTextFile: true } : {}) };
+    if (names.has('run_shell') && !options.disableNativeTerminal) capabilities.terminal = true;
     return capabilities;
   }
 
@@ -1287,27 +1400,50 @@ export class AcpStreamAdapter {
    * Returns null if the agent has no TOOL permissions (only MCP/SKILL permissions are not
    * relevant here since those go through their own channels).
    */
-  private createWorkspaceBridge(
+  private async createWorkspaceBridge(
     agent: AgentEntity,
+    activeProjectId: string | undefined,
     capabilities: AcpClientCapabilities,
     useRtk = false,
     enqueueToolInput?: (chunk: MessageStreamChunk | null) => void,
     toolInputTracker?: AcpToolInputTracker,
-  ): AcpWorkspaceBridge | null {
+    generationRunId?: UUID,
+    onResolution?: (resolution: CustomToolResolution) => void,
+  ): Promise<AcpWorkspaceBridge | null> {
     const toolPermissions = agent.toolCallPermissions ?? [];
+    const permittedCustomRefs = new Set<string>();
+    const customTools = new Map<string, ToolDefinition>();
+    for (const permission of toolPermissions) {
+      const entity = permission.kind === ToolCallPermissionKind.TOOL && permission.tool?.kind === 'custom' ? permission.tool : null;
+      const definition = entity ? await this.customToolRuntime?.definition(entity, activeProjectId, permittedCustomRefs, onResolution) : null;
+      if (definition) {
+        customTools.set(definition.name, definition);
+        if (entity?.ref) permittedCustomRefs.add(entity.ref);
+      }
+    }
     const permittedToolNames = toolPermissions
-      .filter((permission) => permission.kind === ToolCallPermissionKind.TOOL && permission.tool?.name)
-      .map((permission) => permission.tool?.name)
+      .filter((permission) => permission.kind === ToolCallPermissionKind.TOOL && permission.tool)
+      .map((permission) =>
+        permission.tool?.kind === 'custom' ? customTools.get(permission.tool.runtimeName ?? '')?.name : permission.tool?.name,
+      )
       .filter((name): name is string => Boolean(name));
 
     if (permittedToolNames.length === 0) return null;
 
+    const onExecuteStart = generationRunId ? () => this.streamIdlePauseTracker.enter(generationRunId) : undefined;
+    const onExecuteEnd = generationRunId ? () => this.streamIdlePauseTracker.exit(generationRunId) : undefined;
+
     return new AcpWorkspaceBridge(
       permittedToolNames,
       this.workspaceDispatcher,
+      this.toolRegistry,
       capabilities,
       useRtk,
       (toolName, args) => enqueueToolInput?.(toolInputTracker?.observeWorkspaceTool(toolName, args) ?? null),
+      onExecuteStart,
+      onExecuteEnd,
+      customTools,
+      activeProjectId,
     );
   }
 
@@ -1367,14 +1503,18 @@ export class AcpStreamAdapter {
     taskMissionContext = '',
     hasOrchestrationMcp = false,
     useRtk = false,
+    hasWorkspaceMcp = false,
   ): InstructionBlock[] {
     const operational = [
       agencyContext.trim(),
       hasOrchestrationMcp
         ? 'Agency orchestration\nUse the lilka-orchestration MCP tools to hand off work. Lilka validates every route; do not encode a handoff only as prose.'
         : '',
-      useRtk
+      hasWorkspaceMcp && useRtk
         ? 'Workspace tool policy\nNever use the ACP native terminal capability. For every shell command, use run_shell from the lilka-workspace MCP server. Use the other lilka-workspace MCP tools for workspace operations whenever available. This rule is mandatory because Lilka applies the project RTK output filter and security controls through that bridge.'
+        : '',
+      hasWorkspaceMcp && !useRtk
+        ? 'Workspace tools (lilka-workspace MCP)\nUse tools from the lilka-workspace MCP server for Lilka workspace operations permitted to this agent. Prefer lilka-workspace over native fs/terminal when both are available.'
         : '',
     ]
       .filter(Boolean)
@@ -1712,4 +1852,20 @@ export class AcpStreamAdapter {
     messages.push({ role: MessageRole.USER, content: userPrompt });
     return messages;
   }
+}
+
+/** Warm connections outlive their spawn signal; each prompt must observe its own cancellation. */
+async function nextAcpMessage(iterator: AsyncIterator<string>, signal?: AbortSignal): Promise<IteratorResult<string>> {
+  if (!signal) return iterator.next();
+  signal.throwIfAborted();
+  let onAbort: () => void = () => undefined;
+  const aborted = new Promise<never>((_resolve,reject) => {
+    onAbort = () => reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+  try {
+    const next = await Promise.race([iterator.next(), aborted]);
+    signal.throwIfAborted();
+    return next;
+  } finally { signal.removeEventListener('abort', onAbort); }
 }

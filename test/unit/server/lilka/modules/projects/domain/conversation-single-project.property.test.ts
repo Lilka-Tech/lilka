@@ -118,52 +118,55 @@ function createInMemoryConversationProjectContract(conversations: InMemoryConver
 /**
  * Arbitrary: valid project name (1-100 printable characters).
  */
-const projectNameArb = fc.string({ minLength: 1, maxLength: 100 }).filter((s) => s.length >= 1 && s.length <= 100);
+const projectNameArb = fc.string({ minLength: 1, maxLength: 100 }).filter((s) => s.trim().length > 0);
 
 describe('Feature: chat-projects-agency-view, Property 7: Conversa pertence a no máximo um projeto', () => {
-  it('adding a conversation to project A then to project B results in projectId = B and conversation not in A', () => {
-    fc.assert(
-      fc.asyncProperty(projectNameArb, projectNameArb, async (nameA, nameB) => {
-        const repo = createInMemoryProjectRepository();
+  it('adding a conversation to project A then to project B results in projectId = B and conversation not in A', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.uniqueArray(projectNameArb, { minLength: 2, maxLength: 2, selector: (name) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase() }),
+        async ([nameA, nameB]) => {
+          const repo = createInMemoryProjectRepository();
 
-        // Create two distinct projects
-        const createUseCase = new CreateProjectUseCase(makeLogger(), repo);
-        const [projectA, errA] = await createUseCase.execute({ name: nameA });
-        expect(errA).toBeNull();
-        const [projectB, errB] = await createUseCase.execute({ name: nameB });
-        expect(errB).toBeNull();
+          // Create two distinct projects
+          const createUseCase = new CreateProjectUseCase(makeLogger(), repo);
+          const [projectA, errA] = await createUseCase.execute({ name: nameA });
+          expect(errA).toBeNull();
+          const [projectB, errB] = await createUseCase.execute({ name: nameB });
+          expect(errB).toBeNull();
 
-        // Generate a single conversation with no project association
-        const conversationId = crypto.randomUUID();
-        const conversations: InMemoryConversation[] = [{ id: conversationId, projectId: null }];
-        const { contract, getConversation } = createInMemoryConversationProjectContract(conversations);
+          // Generate a single conversation with no project association
+          const conversationId = crypto.randomUUID();
+          const conversations: InMemoryConversation[] = [{ id: conversationId, projectId: null }];
+          const { contract, getConversation } = createInMemoryConversationProjectContract(conversations);
 
-        const addUseCase = new AddConversationToProjectUseCase(makeLogger(), repo, contract);
+          const addUseCase = new AddConversationToProjectUseCase(makeLogger(), repo, contract);
 
-        // Add conversation to project A
-        await addUseCase.execute({ projectId: projectA!.id, conversationId });
+          // Add conversation to project A
+          await addUseCase.execute({ projectId: projectA!.id, conversationId });
 
-        // Verify: conversation belongs to project A
-        const afterAddA = getConversation(conversationId);
-        expect(afterAddA).toBeDefined();
-        expect(afterAddA!.projectId).toBe(projectA!.id);
+          // Verify: conversation belongs to project A
+          const afterAddA = getConversation(conversationId);
+          expect(afterAddA).toBeDefined();
+          expect(afterAddA!.projectId).toBe(projectA!.id);
 
-        // Add conversation to project B (should move it from A to B)
-        await addUseCase.execute({ projectId: projectB!.id, conversationId });
+          // Add conversation to project B (should move it from A to B)
+          await addUseCase.execute({ projectId: projectB!.id, conversationId });
 
-        // Verify: conversation now has projectId equal to B's ID
-        const afterAddB = getConversation(conversationId);
-        expect(afterAddB).toBeDefined();
-        expect(afterAddB!.projectId).toBe(projectB!.id);
+          // Verify: conversation now has projectId equal to B's ID
+          const afterAddB = getConversation(conversationId);
+          expect(afterAddB).toBeDefined();
+          expect(afterAddB!.projectId).toBe(projectB!.id);
 
-        // Verify: conversation does NOT appear in project A's conversation list
-        const projectAConversations = await contract.findConversationIdsByProjectId(projectA!.id);
-        expect(projectAConversations).not.toContain(conversationId);
+          // Verify: conversation does NOT appear in project A's conversation list
+          const projectAConversations = await contract.findConversationIdsByProjectId(projectA!.id);
+          expect(projectAConversations).not.toContain(conversationId);
 
-        // Verify: conversation DOES appear in project B's conversation list
-        const projectBConversations = await contract.findConversationIdsByProjectId(projectB!.id);
-        expect(projectBConversations).toContain(conversationId);
-      }),
+          // Verify: conversation DOES appear in project B's conversation list
+          const projectBConversations = await contract.findConversationIdsByProjectId(projectB!.id);
+          expect(projectBConversations).toContain(conversationId);
+        },
+      ),
       { numRuns: 100 },
     );
   });

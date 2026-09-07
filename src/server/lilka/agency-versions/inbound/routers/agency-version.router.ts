@@ -58,7 +58,7 @@ export class AgencyVersionRouter {
   async setCurrentVersion(@Input() data: SetCurrentAgencyVersionInput): Promise<AgencyVersionEntity> {
     this.logger.info(`Setting current agency version with id ${data.id}`);
 
-    return await this.setCurrentVersionUseCase.execute(data.id, data.agencyId);
+    return await this.setCurrentVersionUseCase.execute(data.agencyId, data.id);
   }
 
   @Mutation({

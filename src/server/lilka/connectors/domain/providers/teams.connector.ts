@@ -72,6 +72,7 @@ export class TeamsConnector extends ConnectorProviderContract {
     return [
       {
         name: 'teams_list_chats',
+        readOnly: true,
         description: 'Lista as conversas (chats) ativas do usuário no Microsoft Teams.',
         group: 'connectors',
         parametersSchema: {
@@ -88,6 +89,7 @@ export class TeamsConnector extends ConnectorProviderContract {
       },
       {
         name: 'teams_read_messages',
+        readOnly: true,
         description: 'Lê as últimas mensagens de um chat específico do Teams.',
         group: 'connectors',
         parametersSchema: {
@@ -106,6 +108,7 @@ export class TeamsConnector extends ConnectorProviderContract {
       },
       {
         name: 'teams_send_message',
+        readOnly: false,
         description: 'Envia uma mensagem de texto para uma conversa específica do Teams.',
         group: 'connectors',
         parametersSchema: {

@@ -30,6 +30,19 @@ function emptyStreamingState(overrides: Partial<ConversationStreamingState> = {}
 }
 
 describe('resolveAgentMsgParts on reload', () => {
+  it('replays a resolved ACP request without making the answered request pending again', () => {
+    for (const outcome of ['answered', 'skipped', 'declined', 'cancelled'] as const) {
+      const answers = [{ questionId: 'allow', selectedOptionIds: ['no'] }];
+      const parts = resolveAgentMsgParts(assistantMessage({ id: 'resolved-request', streamParts: [
+        { type: 'acp-user-prompt', requestId: 'run:42', toolCallId: 'call', questions: [{ id: 'allow', prompt: 'Allow?', allowMultiple: false, options: [{ id: 'no', label: 'Do not allow' }] }] },
+        { type: 'acp-user-prompt-resolved', requestId: 'run:42', outcome, answers },
+        { type: 'text-delta', text: 'Finished' },
+      ] }));
+      const prompt = parts?.find(part => part.type === 'acp-user-prompt');
+      expect(prompt?.type === 'acp-user-prompt' ? prompt.resolved : undefined).toEqual({ outcome, answers });
+    }
+  });
+
   it('renders tool calls from persisted streamParts when assistant text is empty', () => {
     const parts = resolveAgentMsgParts(
       assistantMessage({

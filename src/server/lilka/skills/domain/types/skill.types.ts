@@ -10,6 +10,7 @@ export namespace SkillDto {
 
   const SkillName = z
     .string()
+    .trim()
     .min(3, 'Nome precisa ter pelo menos 3 caracteres')
     .refine((name) => !InvalidSkillNamePatterns.some((re) => re.test(name.trim())), {
       message: 'Nome de skill inválido (use algo mais descritivo)',

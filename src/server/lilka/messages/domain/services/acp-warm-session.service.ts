@@ -1,6 +1,7 @@
+import { ConversationTargetScopeService } from '@/server/lilka/conversations/domain/services/conversation-target-scope.service';
 import { createHash, randomUUID } from 'node:crypto';
-import { Injectable, NotFoundException, type OnModuleDestroy, Optional } from '@nestjs/common';
-import type { ModuleRef } from '@nestjs/core';
+import { ConflictException, Inject, Injectable, NotFoundException, type OnModuleDestroy, Optional } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
@@ -33,6 +34,8 @@ export type AcpWarmSessionSnapshot = {
 
 type WarmSessionEntry = {
   warmSessionId: UUID;
+  providerId?: string;
+  conversationId: UUID;
   key: string;
   status: AcpWarmSessionStatus;
   fingerprint: string;
@@ -41,6 +44,7 @@ type WarmSessionEntry = {
   lastHeartbeatAt: number;
   warmPromise: Promise<AcpWarmSessionSnapshot> | null;
   releaseRequested: boolean;
+  workspaceCwd?: string;
   error?: string;
 };
 
@@ -58,7 +62,8 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     private readonly worktrees: WorktreeService,
     @InjectPinoLogger(AcpWarmSessionService.name)
     private readonly logger: PinoLogger,
-    @Optional() private readonly moduleRef?: ModuleRef,
+    private readonly targetScope: ConversationTargetScopeService,
+    @Optional() @Inject(ModuleRef) private readonly moduleRef?: ModuleRef,
   ) {
     this.cleanupTimer = setInterval(() => void this.pruneIdleSessions(), 30_000);
   }
@@ -71,10 +76,11 @@ export class AcpWarmSessionService implements OnModuleDestroy {
   }
 
   async ensure(input: EnsureAcpWarmSessionInput): Promise<AcpWarmSessionSnapshot> {
+    await this.targetScope.assertAgentExecution(input);
     const key = this.buildKey(input);
     const agent = await this.agentService.queryAgentById(input.agentId);
     const useRtk = await this.resolveProjectRtkPreference(input.projectId);
-    const fingerprint = await this.buildFingerprint(agent, useRtk);
+    const fingerprint = await this.buildFingerprint(agent, useRtk, input.projectId);
 
     const existingId = this.keyIndex.get(key);
     if (existingId) {
@@ -94,6 +100,8 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     const warmSessionId = randomUUID() as UUID;
     const entry: WarmSessionEntry = {
       warmSessionId,
+      providerId: this.resolvePrimaryProvider(agent)?.id,
+      conversationId: input.conversationId,
       key,
       status: 'warming',
       fingerprint,
@@ -113,11 +121,41 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     return entry.warmPromise;
   }
 
-  acquire(warmSessionId: UUID): AcpLiveConnectionHandle {
+  assertProviderAvailableForDeletion(providerId: string): void {
+    if ([...this.sessions.values()].some(entry => entry.providerId === providerId)) {
+      throw new ConflictException('ACP possui uma sessão ativa. Encerre a execução e feche a conversa que utiliza esse backend antes de excluir. Nenhum recurso foi alterado.');
+    }
+  }
+
+  async releaseForConversation(conversationId: UUID): Promise<void> {
+    for (const entry of [...this.sessions.values()].filter(session => session.conversationId === conversationId)) {
+      if (entry.warmPromise) await entry.warmPromise;
+      if (this.sessions.get(entry.warmSessionId) !== entry) continue;
+      if (entry.status === 'busy') throw new ConflictException('A conversa ainda possui uma execução ACP ativa. Encerre a execução antes de excluir.');
+      // Unlike idle cleanup, deletion must preserve the record if process
+      // termination fails, so callers can retry without orphaning the runtime.
+      if (entry.connection) await this.acpStream.closeConnection(entry.connection, { closeSession: true, killProcess: true });
+      this.sessions.delete(entry.warmSessionId);
+      if (this.keyIndex.get(entry.key) === entry.warmSessionId) this.keyIndex.delete(entry.key);
+    }
+  }
+
+  async acquire(warmSessionId: UUID, scope: EnsureAcpWarmSessionInput): Promise<AcpLiveConnectionHandle> {
+    await this.targetScope.assertAgentExecution(scope);
     const entry = this.requireEntry(warmSessionId);
+    if (entry.key !== this.buildKey(scope)) throw new Error('ACP warm session does not belong to this execution scope');
     if (entry.status !== 'ready' || !entry.connection) {
       throw new Error(`ACP warm session ${warmSessionId} is not ready (status=${entry.status})`);
     }
+    const agent = await this.agentService.queryAgentById(scope.agentId);
+    const useRtk = await this.resolveProjectRtkPreference(scope.projectId);
+    if (entry.fingerprint !== await this.buildFingerprint(agent, useRtk, scope.projectId) || (scope.workspaceCwd && entry.workspaceCwd !== scope.workspaceCwd)) {
+      await this.release(warmSessionId);
+      throw new Error('ACP warm session configuration changed; create a fresh execution session');
+    }
+    // Metadata reads above are asynchronous. Another request may have acquired
+    // or released this entry while they were pending.
+    if (this.sessions.get(warmSessionId) !== entry || entry.status !== 'ready' || !entry.connection) throw new Error('ACP warm session is no longer available');
     entry.status = 'busy';
     entry.lastHeartbeatAt = Date.now();
     return entry.connection;
@@ -145,10 +183,11 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     void this.release(warmSessionId);
   }
 
-  heartbeat(warmSessionId: UUID): void {
+  heartbeat(warmSessionId: UUID): boolean {
     const entry = this.sessions.get(warmSessionId);
-    if (!entry) throw new NotFoundException(`ACP warm session not found: ${warmSessionId}`);
+    if (!entry) return false;
     entry.lastHeartbeatAt = Date.now();
+    return true;
   }
 
   async release(warmSessionId: UUID): Promise<void> {
@@ -185,6 +224,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
         this.worktrees.getOwnerSelection({ kind: 'conversation', id: input.conversationId }),
       ]);
       const workspaceCwd = selection ? await this.worktrees.resolveExecutionPath('conversation', input.conversationId, selection) : input.workspaceCwd;
+      entry.workspaceCwd = workspaceCwd;
       const provider = this.resolvePrimaryProvider(agent);
       if (!provider) {
         throw new Error(`Agent ${agent.id} has no ACP provider configured`);
@@ -240,19 +280,86 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     return `${input.projectId}:${input.conversationId}:${input.agentId}`;
   }
 
-  private async buildFingerprint(agent: AgentEntity, useRtk = false): Promise<string> {
+  private async buildFingerprint(agent: AgentEntity, useRtk = false, projectId?: UUID): Promise<string> {
     const provider = this.resolvePrimaryProvider(agent);
     const pluginDigests = await this.resolvePluginDigests(agent);
+    const customToolConfiguration = await this.resolveCustomToolConfiguration(agent);
+    const { skills } = await this.capabilityResolver.resolve(agent.id, projectId ?? agent.scopeProjectId ?? undefined);
     return createHash('sha256')
       .update(
         JSON.stringify({
+          agent: { name: agent.name, systemPrompt: agent.systemPrompt, knowledgeLabIds: agent.knowledgeLabIds },
+          skills: skills.map(skill => ({ id: skill.id, name: skill.name, description: skill.description, files: (skill.files ?? []).map(file => ({ path: file.path, content: file.content })).sort((a, b) => a.path.localeCompare(b.path)) })).sort((a, b) => a.id.localeCompare(b.id)),
           provider: provider ? { command: provider.command, args: provider.args, envData: provider.envData } : null,
           acpOptions: agent.acpOptions ?? {},
           pluginDigests,
+          customToolConfiguration,
           useRtk,
+          toolPermissions: (agent.toolCallPermissions ?? [])
+            .filter((permission) => permission.kind === ToolCallPermissionKind.TOOL && permission.tool?.name)
+            .map((permission) => ({
+              id: permission.toolId,
+              name: permission.tool?.name,
+              kind: permission.tool?.kind,
+              projectId: permission.tool?.projectId,
+              ref: permission.tool?.ref,
+              runtimeName: permission.tool?.runtimeName,
+              version: permission.tool?.version,
+              digest: permission.tool?.digest,
+              status: permission.tool?.status,
+            }))
+            .filter(Boolean)
+            .sort((a, b) => String(a.id).localeCompare(String(b.id))),
+          mcpPermissions: (agent.toolCallPermissions ?? [])
+            .filter((permission) => permission.kind === ToolCallPermissionKind.MCP && permission.mcp?.name)
+            .map((permission) => {
+              const mcp = permission.mcp!;
+              return { name: mcp.name, transport: mcp.transport, command: mcp.command, args: mcp.args, url: mcp.url, envData: mcp.envData };
+            })
+            .sort((a, b) => a.name.localeCompare(b.name)),
+          capabilityModes: {
+            toolUseMode: agent.toolUseMode,
+            mcpUseMode: agent.mcpUseMode,
+            skillUseMode: agent.skillUseMode,
+          },
         }),
       )
       .digest('hex');
+  }
+
+  private async resolveCustomToolConfiguration(agent: AgentEntity): Promise<unknown[]> {
+    const tools = (agent.toolCallPermissions ?? []).flatMap((permission) =>
+      permission.kind === ToolCallPermissionKind.TOOL && permission.tool?.kind === 'custom' && permission.tool.projectId && permission.tool.ref
+        ? [{ projectId: permission.tool.projectId, ref: permission.tool.ref }]
+        : [],
+    );
+    if (!tools.length || !this.moduleRef) return [];
+    try {
+      const { DataSource } = await import('typeorm');
+      const dataSource = this.moduleRef.get(DataSource, { strict: false });
+      const rows = await Promise.all(
+        tools.map(async (tool) => {
+          const [secrets, bindings, approvals] = await Promise.all([
+            dataSource.query(
+              'SELECT name, updatedAt FROM custom_tool_secret WHERE projectId = ? AND toolRef = ? ORDER BY name',
+              [tool.projectId, tool.ref],
+            ),
+            dataSource.query(
+              'SELECT requirementRef, mcpId, updatedAt FROM custom_tool_mcp_binding WHERE projectId = ? AND toolRef = ? ORDER BY requirementRef',
+              [tool.projectId, tool.ref],
+            ),
+            dataSource.query(
+              'SELECT version, digest, approvedAt FROM custom_tool_approval WHERE projectId = ? AND toolRef = ? ORDER BY version, digest',
+              [tool.projectId, tool.ref],
+            ),
+          ]);
+          return { ...tool, secrets, bindings, approvals };
+        }),
+      );
+      return rows.sort((a, b) => `${a.projectId}:${a.ref}`.localeCompare(`${b.projectId}:${b.ref}`));
+    } catch {
+      return tools.sort((a, b) => `${a.projectId}:${a.ref}`.localeCompare(`${b.projectId}:${b.ref}`));
+    }
   }
 
   private async resolvePluginDigests(agent: AgentEntity): Promise<string[]> {
@@ -287,12 +394,12 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     }
   }
 
-  private resolvePrimaryProvider(agent: AgentEntity): { command: string; args?: string[]; envData?: Record<string, string> } | null {
+  private resolvePrimaryProvider(agent: AgentEntity): { id?: string; command: string; args?: string[]; envData?: Record<string, string> } | null {
     const sequenceProvider = agent.resolvedExecutionSequence?.find((entry) => entry.type === 'acp')?.entity as
-      | { command?: string; args?: string[]; envData?: Record<string, string> }
+      | { id?: string; command?: string; args?: string[]; envData?: Record<string, string> }
       | undefined;
     if (sequenceProvider?.command) {
-      return { command: sequenceProvider.command, args: sequenceProvider.args, envData: sequenceProvider.envData };
+      return { id: sequenceProvider.id, command: sequenceProvider.command, args: sequenceProvider.args, envData: sequenceProvider.envData };
     }
     if (agent.acpProvider) return agent.acpProvider;
     if (agent.acpCommand) {

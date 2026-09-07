@@ -71,6 +71,7 @@ export const PluginResponseSchema = z.object({
   pendingVersionId: z.uuid().nullable(),
   version: z.string(),
   digest: z.string(),
+  provenance: z.string(),
   license: z.string().nullable(),
   diagnostics: z.array(PluginDiagnosticSchema),
   components: z.array(PluginComponentResponseSchema),

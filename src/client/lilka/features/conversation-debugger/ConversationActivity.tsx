@@ -1,4 +1,4 @@
-import { type CSSProperties, useMemo } from 'react';
+import { type CSSProperties, useEffect, useMemo, useRef } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { TaskExecutionMessageLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
@@ -32,6 +32,19 @@ export function activityRunsRefetchInterval(live: boolean, hasRunningExecution: 
 }
 
 export function ConversationActivity({ projectId, conversationId, messages = [], live = false, overlay = false, onClose }: ConversationActivityProps) {
+  const panelRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!overlay) return;
+    let previousFocus: HTMLElement | null = null;
+    const frame = requestAnimationFrame(() => {
+      previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      panelRef.current?.querySelector<HTMLButtonElement>('button[aria-label="Fechar atividade"]')?.focus();
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      if (previousFocus?.isConnected) previousFocus.focus();
+    };
+  }, [overlay]);
   const runsQuery = trpc.executionTraceRouter.listExecutionRuns.useQuery(
     { projectId, conversationId, limit: 50 },
     { refetchInterval: (query) => activityRunsRefetchInterval(live, query.state.data?.runs.some((run) => run.status === 'running') === true) },
@@ -64,7 +77,18 @@ export function ConversationActivity({ projectId, conversationId, messages = [],
   const traceError = traceQueries.find((query) => query.isError)?.error;
 
   return (
-    <section style={{ ...rootStyle, ...(overlay ? overlayRootStyle : {}) }} aria-label="Atividade da conversa">
+    <section
+      ref={panelRef}
+      style={{ ...rootStyle, ...(overlay ? overlayRootStyle : {}) }}
+      aria-label="Atividade da conversa"
+      onKeyDown={(event) => {
+        if (overlay && onClose && event.key === 'Escape' && !event.defaultPrevented) {
+          event.preventDefault();
+          event.stopPropagation();
+          onClose();
+        }
+      }}
+    >
       <header style={headerStyle}>
         <Icon name="Activity" size="sm" />
         <strong style={{ fontSize: 13 }}>Atividade</strong>
@@ -85,6 +109,7 @@ export function ConversationActivity({ projectId, conversationId, messages = [],
         )}
         {!isLoading && mergedEvents.length > 0 && (
           <AgentActivityTimeline
+            presentationKey={`${projectId}:${conversationId}:activity`}
             events={mergedEvents}
             snapshots={mergedSnapshots}
             responsePartBatches={responsePartBatches}

@@ -12,6 +12,7 @@ export interface ProjectActionsMenuProject {
   description?: string | null;
   localFolderPath?: string | null;
   recordingsTtlDays?: number | null;
+  workspaceKind?: string;
 }
 
 export interface ProjectActionsMenuProps {
@@ -192,7 +193,7 @@ export function ProjectActionsMenu({ project, onDeleted, align = 'right', size =
 
       {menuOpen && (
         <div role="menu" aria-label={`Ações do projeto ${project.name}`} style={{ ...menuStyle, [align]: 0 }}>
-          <button
+          {project.workspaceKind !== 'home' ? <button
             type="button"
             role="menuitem"
             style={menuItemStyle}
@@ -209,7 +210,7 @@ export function ProjectActionsMenu({ project, onDeleted, align = 'right', size =
             }}
           >
             <Icon name="Settings" size="sm" /> Editar projeto
-          </button>
+          </button> : null}
           <button
             type="button"
             role="menuitem"
@@ -284,7 +285,7 @@ export function ProjectActionsMenu({ project, onDeleted, align = 'right', size =
       <ConfirmDialog
         isOpen={confirmOpen}
         title="Excluir projeto"
-        message={`Tem certeza que deseja excluir "${project.name}"? Esta ação não pode ser desfeita. A pasta local no disco não é removida.`}
+        message={`Tem certeza que deseja excluir "${project.name}"? Recursos ainda vinculados bloqueiam esta ação e serão informados. Sem dependências, conversas serão preservadas sem vínculo e comandos e configurações locais serão removidos. A pasta do projeto e seu Harness no disco serão preservados.`}
         confirmLabel="Excluir projeto"
         variant="danger"
         isPending={remove.isPending}

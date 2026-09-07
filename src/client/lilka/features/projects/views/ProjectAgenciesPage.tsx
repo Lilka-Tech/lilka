@@ -23,6 +23,7 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import type { StepExecutionCardData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
 import { useActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
+import { useProjectAgencySelection } from '@/client/lilka/features/projects/hooks/useProjectAgencySelection';
 import { projectHarnessPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 
 // Task execution and history are intentionally deferred. This leaves the
@@ -119,27 +120,6 @@ interface TaskHistorySelection {
 
 const EMPTY_AGENCIES: never[] = [];
 
-function activeAgencyStorageKey(projectId: string): string {
-  return `lilka:project:${projectId}:activeAgency`;
-}
-
-function readStoredActiveAgency(projectId: string): string | null {
-  try {
-    const stored = sessionStorage.getItem(activeAgencyStorageKey(projectId));
-    return stored?.trim() ? stored : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeStoredActiveAgency(projectId: string, agencyId: string): void {
-  try {
-    sessionStorage.setItem(activeAgencyStorageKey(projectId), agencyId);
-  } catch {
-    /* sessionStorage unavailable */
-  }
-}
-
 // --- Component ---
 
 export interface ProjectAgenciesPageProps {
@@ -157,7 +137,7 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
 
   const linkedAgencies = scope?.linkedAgencies ?? EMPTY_AGENCIES;
   const [activeContext, setActiveContext] = useState<AgencyContext>('agencies');
-  const [activeAgencyId, setActiveAgencyId] = useState<string | null>(null);
+  const { activeAgencyId, selectAgency } = useProjectAgencySelection(projectId, linkedAgencies.map(agency => agency.id));
   const [historyTask, setHistoryTask] = useState<TaskHistorySelection | null>(null);
   const [search, setSearch] = useState('');
   const [agenciesListWidth, setAgenciesListWidth] = useState(readAgenciesListWidth);
@@ -237,60 +217,12 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
     [resizeContainerWidth],
   );
 
-  // Stable ID list to avoid re-triggering effects when the array reference changes
-  // but the actual agency IDs haven't changed.
-  const linkedAgencyIdsKey = linkedAgencies.map((a) => a.id).join(',');
-  // biome-ignore lint/correctness/useExhaustiveDependencies: intentionally keyed on stringified IDs for stability
-  const linkedAgencyIds = useMemo(() => linkedAgencies.map((a) => a.id), [linkedAgencyIdsKey]);
-
-  // Keep refs for values we need to read in effects without depending on them.
-  const searchParamsRef = useRef(searchParams);
-  searchParamsRef.current = searchParams;
-  const linkedAgenciesRef = useRef(linkedAgencies);
-  linkedAgenciesRef.current = linkedAgencies;
-
-  // Single effect: resolve which agency should be active based on URL, storage,
-  // or fallback — only when the available set of agencies or the project changes.
-  useEffect(() => {
-    const agencies = linkedAgenciesRef.current;
-    const requestedAgencyId = searchParamsRef.current.get('agency');
-
-    if (requestedAgencyId && linkedAgencyIds.includes(requestedAgencyId)) {
-      setActiveAgencyId(requestedAgencyId);
-      return;
-    }
-
-    if (linkedAgencyIds.length === 0) {
-      setActiveAgencyId(null);
-      return;
-    }
-
-    const stored = readStoredActiveAgency(projectId);
-    if (stored && linkedAgencyIds.includes(stored)) {
-      setActiveAgencyId(stored);
-      return;
-    }
-
-    setActiveAgencyId(agencies[0]?.id ?? null);
-  }, [linkedAgencyIds, projectId]);
-
-  // Sync local state → URL when activeAgencyId changes.
-  useEffect(() => {
-    if (!activeAgencyId) return;
-    writeStoredActiveAgency(projectId, activeAgencyId);
-    const current = searchParamsRef.current.get('agency');
-    if (current === activeAgencyId) return;
-    const next = new URLSearchParams(searchParamsRef.current);
-    next.set('agency', activeAgencyId);
-    setSearchParams(next, { replace: true });
-  }, [activeAgencyId, projectId, setSearchParams]);
-
   useEffect(() => {
     const taskId = searchParams.get('task');
-    if (!taskId || !activeAgencyId) return;
+    if (!taskId || !activeAgencyId) { setHistoryTask(null); return; }
     const agency = linkedAgencies.find((item) => item.id === activeAgencyId);
     setHistoryTask((current) =>
-      current?.taskId === taskId
+      current?.taskId === taskId && current.agencyId === activeAgencyId && current.agencyName === agency?.name
         ? current
         : {
             taskId,
@@ -302,9 +234,9 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
   }, [activeAgencyId, linkedAgencies, searchParams]);
 
   const handleSelectAgency = useCallback((agencyId: string) => {
-    setActiveAgencyId(agencyId);
+    selectAgency(agencyId);
     setHistoryTask(null);
-  }, []);
+  }, [selectAgency]);
 
   const handleSelectTask = useCallback(
     (_taskId: string, card: StepExecutionCardData) => {
@@ -427,7 +359,7 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
                       isActive={agency.id === activeAgencyId}
                       onSelect={handleSelectAgency}
                       icon="Agency"
-                      badges={agency.steps?.length ? [`${agency.steps.length} agentes`] : undefined}
+                      badges={agency.steps?.length ? [`${agency.steps.length} passos`] : undefined}
                     />
                   ))
                 )}
@@ -526,7 +458,7 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
               />
             </div>
           )}
-          {historyTask ? (
+          {historyTask && historyTask.agencyId === activeAgencyId && historyTask.taskId === searchParams.get('task') ? (
             <Suspense fallback={null}>
               <AgencyTaskHistoryModal
                 isOpen

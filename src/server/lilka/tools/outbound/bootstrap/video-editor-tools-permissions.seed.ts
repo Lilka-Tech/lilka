@@ -8,6 +8,7 @@ import { GiveToolCallPermissionUseCase } from '@/server/lilka/tool-call-permissi
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ToolRegistryContract } from '../../domain/contracts/tool-registry.contract';
+import { isToolPermissionSelectable } from '../../domain/services/capability-permission-policy.helpers';
 import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
 
 const VIDEO_EDITOR_TOOL_GROUPS = new Set(['video', 'ai', 'filesystem', 'system']);
@@ -30,7 +31,7 @@ export class VideoEditorToolsPermissionsSeed {
 
     const toolNames = this.toolRegistry
       .values()
-      .filter((tool) => VIDEO_EDITOR_TOOL_GROUPS.has(tool.group))
+      .filter((tool) => VIDEO_EDITOR_TOOL_GROUPS.has(tool.group) && isToolPermissionSelectable(true, tool))
       .map((tool) => tool.name);
 
     for (const toolName of toolNames) {

@@ -1,12 +1,12 @@
-import { execFile } from 'node:child_process';
+import { harnessGit } from './harness-native-filesystem';
 import { access, mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { promisify } from 'node:util';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/build-project-snapshot.use-case';
 import { UpdateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/update-project.use-case';
+import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { cloneGitRepository } from '@/server/shared/helpers/git-origin-url.helper';
-import { GitWorkspaceKind, inspectGitWorkspace, invalidateGitRepositoryDiscoveryCache } from '@/server/shared/helpers/git-workspace.helper';
+import { GitWorkspaceKind, inspectGitWorkspace, invalidateGitRepositoryDiscoveryCache, isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import { type HarnessEventV1, HarnessEventV1Schema } from '@/server/shared/schemas/harness-git.schema';
 import { HarnessEventJournal } from './harness-event-journal.service';
 import { HarnessFilesystemStore } from './harness-filesystem.store';
@@ -15,7 +15,6 @@ import { HarnessLocationResolver, type HarnessRepositoryMode } from './harness-l
 import { HarnessMigrationService } from './harness-migration.service';
 import { HarnessReconciliationService } from './harness-reconciliation.service';
 
-const execFileAsync = promisify(execFile);
 
 @Injectable()
 export class ProjectHarnessService {
@@ -28,26 +27,45 @@ export class ProjectHarnessService {
     private readonly journal: HarnessEventJournal,
     private readonly gitStatus: HarnessGitStatusService,
     private readonly reconciliation: HarnessReconciliationService,
+    private readonly projects: ProjectRepository,
   ) {}
 
+  private readonly initializingProjects = new Set<string>();
+
   async initialize(projectId: string) {
-    const { harnessRoot, mode } = await this.location.resolve(projectId);
-    if (await this.filesystem.isConfigured(harnessRoot)) throw new ConflictException('The project harness is already configured');
-    const snapshot = await this.snapshots.execute(projectId);
-    const migrated = await this.migration.migrateV4(harnessRoot, snapshot, projectId);
-    await this.ensureGitOwnership(harnessRoot, mode);
-    return { projectId, projectRef: migrated.manifest.project.id, events: migrated.events, status: await this.status(projectId) };
+    return this.initializeSnapshot(projectId, () => this.snapshots.execute(projectId));
   }
 
   async migrate(projectId: string, snapshot: unknown) {
-    const { harnessRoot, mode } = await this.location.resolve(projectId);
-    if (await this.filesystem.isConfigured(harnessRoot)) throw new ConflictException('The project harness is already configured');
-    const migrated = await this.migration.migrateV4(harnessRoot, snapshot, projectId);
-    await this.ensureGitOwnership(harnessRoot, mode);
-    return { projectId, projectRef: migrated.manifest.project.id, events: migrated.events, status: await this.status(projectId) };
+    return this.initializeSnapshot(projectId, async () => snapshot);
+  }
+
+  private async initializeSnapshot(projectId: string, buildSnapshot: () => Promise<unknown>) {
+    if (this.initializingProjects.has(projectId)) throw new ConflictException('A ativação do Harness já está em andamento.');
+    this.initializingProjects.add(projectId);
+    try {
+      const { harnessRoot, mode, project } = await this.location.resolve(projectId);
+      if (project.harnessAdoptionStatus === 'initializing') throw new ConflictException('A ativação anterior do Harness precisa ser recuperada no reinício.');
+      if (await this.filesystem.isConfigured(harnessRoot)) throw new ConflictException('The project harness is already configured');
+      const snapshot = await buildSnapshot();
+      const previousStatus = project.harnessAdoptionStatus;
+      await this.projects.update(projectId, { harnessAdoptionStatus: 'initializing', harnessSharingEnabled: false });
+      try {
+        await this.filesystem.recoverInterruptedWrites(harnessRoot);
+        const migrated = await this.migration.migrateV4(harnessRoot, snapshot, projectId, { beforePublish: () => this.ensureGitOwnership(harnessRoot, mode) });
+        await this.projects.update(projectId, { harnessAdoptionStatus: 'adopted', harnessSharingEnabled: true });
+        return { projectId, projectRef: migrated.manifest.project.id, events: migrated.events, status: await this.status(projectId) };
+      } catch (error) {
+        await this.projects.update(projectId, { harnessAdoptionStatus: previousStatus, harnessSharingEnabled: false });
+        throw error;
+      }
+    } finally {
+      this.initializingProjects.delete(projectId);
+    }
   }
 
   async append(projectId: string, input: Omit<HarnessEventV1, 'projectRef'>) {
+    await this.assertSharingEnabled(projectId);
     const { harnessRoot } = await this.location.resolve(projectId);
     const manifest = await this.filesystem.readManifest(harnessRoot);
     const event = HarnessEventV1Schema.parse({ ...input, projectRef: manifest.project.id });
@@ -58,40 +76,77 @@ export class ProjectHarnessService {
     const { harnessRoot, mode } = await this.location.resolve(projectId);
     const status = await this.gitStatus.inspect(harnessRoot, mode);
     if (!status.configured || status.state === 'incompatible') return { ...status, provenanceMismatch: false, reconciliation: null };
-    const provenanceMismatch = await this.hasProvenanceMismatch(harnessRoot, projectId);
+    const manifest = await this.filesystem.readManifest(harnessRoot);
+    const originReview = await this.getOriginReview(harnessRoot, projectId);
+    const provenanceMismatch = originReview?.trusted === false;
     const reconciliation = await this.reconciliation.inspect(harnessRoot, projectId);
     return {
       ...status,
       provenanceMismatch,
+      originReview,
+      manifestVersion: manifest.schemaVersion,
+      resourceCounts: Object.fromEntries(Object.entries(manifest.resources).map(([type, entries]) => [type, entries.length])),
       state: reconciliation.rejected.length ? ('incompatible' as const) : reconciliation.pendingReview.length ? ('pending-review' as const) : status.state,
       reconciliation,
     };
   }
 
   /**
-   * True when the harness at this location was originated by a different project
-   * (its manifest `project.originId` does not match the current project). Guards
-   * against silently adopting a foreign `.lilka` — for example after unlinking a
-   * dedicated repository over a pre-existing embedded harness. Manifests written
-   * before provenance tracking (no `originId`) are treated as belonging to the
-   * project to avoid false positives on legacy data.
+   * A foreign manifest requires an explicit local origin decision bound to its
+   * digest and root. Executable resources retain their separate trust decisions.
+   * Legacy manifests without originId keep the existing compatibility behavior.
    */
-  private async hasProvenanceMismatch(harnessRoot: string, projectId: string): Promise<boolean> {
-    try {
-      const manifest = await this.filesystem.readManifest(harnessRoot);
-      const originId = manifest.project.originId;
-      return Boolean(originId) && originId !== projectId;
-    } catch {
-      return false;
-    }
+  private async getOriginReview(harnessRoot: string, projectId: string) {
+    const manifest = await this.filesystem.readManifest(harnessRoot);
+    if (!manifest.project.originId || manifest.project.originId === projectId) return null;
+    return this.reconciliation.reviewOrigin(harnessRoot, projectId);
   }
 
-  async reconcile(projectId: string) {
+  async reconcile(projectId: string, acpBindings?: Record<string, string>) {
+    await this.assertSharingEnabled(projectId);
     const { harnessRoot } = await this.location.resolve(projectId);
-    return this.reconciliation.apply(projectId, harnessRoot);
+    if ((await this.getOriginReview(harnessRoot, projectId))?.trusted === false) {
+      await this.projects.update(projectId, { harnessAdoptionStatus: 'pending_review' });
+      throw new ConflictException(
+        'Este Harness pertence a outro projeto. Confirme a origem antes de importar para evitar aplicar recursos de um projeto diferente.',
+      );
+    }
+    const result = await this.reconciliation.apply(projectId, harnessRoot, acpBindings);
+    const adopted = result.conflicts.length === 0 && result.rejected.length === 0 && result.pendingReview.length === 0;
+    await this.projects.update(projectId, { harnessAdoptionStatus: adopted ? 'adopted' : 'pending_review' });
+    return result;
+  }
+
+  async setSharing(input: { projectId: string; enabled: boolean }) {
+    const location = await this.location.resolve(input.projectId);
+    if (location.project.harnessAdoptionStatus === 'initializing') throw new ConflictException('Aguarde a ativação do Harness em andamento.');
+    if (!input.enabled) {
+      const configured = await this.filesystem.isConfigured(location.harnessRoot);
+      await this.projects.update(input.projectId, { harnessSharingEnabled: false, harnessAdoptionStatus: 'declined' });
+      return {
+        enabled: false,
+        preservedHarnessPath: configured ? location.harnessRoot : null,
+        status: await this.status(input.projectId),
+      };
+    }
+
+    if (!(await this.filesystem.isConfigured(location.harnessRoot))) {
+      const initialized = await this.initialize(input.projectId);
+      return { enabled: true, preservedHarnessPath: null, status: initialized.status };
+    }
+
+    const status = await this.status(input.projectId);
+    if (status.state === 'incompatible' || status.provenanceMismatch || status.reconciliation?.conflicts.length || status.reconciliation?.rejected.length) {
+      await this.projects.update(input.projectId, { harnessSharingEnabled: true, harnessAdoptionStatus: 'pending_review' });
+      return { enabled: true, preservedHarnessPath: null, status };
+    }
+    const pendingReview = (status.reconciliation?.pendingReview.length ?? 0) > 0;
+    await this.projects.update(input.projectId, { harnessSharingEnabled: true, harnessAdoptionStatus: pendingReview ? 'pending_review' : 'adopted' });
+    return { enabled: true, preservedHarnessPath: null, status };
   }
 
   async decideTrust(projectId: string, input: { path: string; digest: string; decision: 'trusted' | 'rejected'; reason?: string; userId?: string }) {
+    await this.assertSharingEnabled(projectId);
     const { harnessRoot } = await this.location.resolve(projectId);
     await this.reconciliation.decide(projectId, harnessRoot, input);
     return this.status(projectId);
@@ -111,6 +166,10 @@ export class ProjectHarnessService {
       .then((location) => location)
       .catch(() => null);
     const previousRoot = previous?.harnessRoot ?? null;
+    if (previous?.project.harnessAdoptionStatus === 'initializing') throw new ConflictException('Aguarde a ativação do Harness antes de alterar sua localização.');
+    if (previous?.project.harnessSharingEnabled) {
+      throw new ConflictException('Desative o compartilhamento do Harness antes de alterar sua localização. Os arquivos existentes serão preservados.');
+    }
 
     let targetPath = input.repositoryPath?.trim() || null;
 
@@ -157,15 +216,21 @@ export class ProjectHarnessService {
         .then(() => true)
         .catch(() => false);
       if (!alreadyGit) {
-        await execFileAsync('git', ['init', '-b', 'main'], { cwd: harnessRoot, encoding: 'utf8', maxBuffer: 1024 * 1024 });
+        await harnessGit(harnessRoot, ['init', '-b', 'main']);
       }
       return;
     }
     // Embedded harness: only take Git ownership for composite multi-repo workspaces.
     const projectRoot = join(harnessRoot, '..');
+    if (isHomeProjectPath(projectRoot)) return;
     const inspection = await inspectGitWorkspace(projectRoot, { fresh: true });
     if (inspection.kind !== GitWorkspaceKind.RepositoryContainer || inspection.workspaceControlRepository) return;
-    await execFileAsync('git', ['init', '-b', 'main'], { cwd: harnessRoot, encoding: 'utf8', maxBuffer: 1024 * 1024 });
+    await harnessGit(harnessRoot, ['init', '-b', 'main']);
     await invalidateGitRepositoryDiscoveryCache(projectRoot);
+  }
+
+  private async assertSharingEnabled(projectId: string): Promise<void> {
+    const project = await this.projects.findById(projectId);
+    if (!project?.harnessSharingEnabled) throw new ConflictException('Ative explicitamente o compartilhamento do Harness antes desta ação.');
   }
 }

@@ -3,6 +3,7 @@ import { LilkaToolsOrchestrator } from '@/server/lilka/tools/outbound/tools/lilk
 
 function buildOrchestrator() {
   const toolGroups = {
+    agentMigrationTools: { registerAll: mock(() => {}) },
     agencyTools: { registerAll: mock(() => {}) },
     agentTools: { registerAll: mock(() => {}) },
     modelTools: { registerAll: mock(() => {}) },
@@ -24,6 +25,7 @@ function buildOrchestrator() {
 
   const orchestrator = new LilkaToolsOrchestrator(
     toolGroups.agencyTools as any,
+    toolGroups.agentMigrationTools as any,
     toolGroups.agentTools as any,
     toolGroups.modelTools as any,
     toolGroups.projectTools as any,

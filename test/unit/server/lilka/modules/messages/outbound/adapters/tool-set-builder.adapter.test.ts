@@ -114,6 +114,66 @@ describe('ToolSetBuilderAdapter', () => {
       expect(keys).toEqual(['file_read', 'file_write']);
     });
 
+    it('sends only a ready custom tool from the active project and executes its validated definition', async () => {
+      const adapter = createAdapter();
+      const executed: unknown[] = [];
+      (adapter as any).customToolRuntime = {
+        definition: (entity: { status: string; projectId: string; runtimeName: string }, projectId: string) =>
+          entity.status === 'ready' && entity.projectId === projectId
+            ? {
+                name: entity.runtimeName,
+                description: 'Project tool',
+                group: 'custom_tools',
+                parametersSchema: { type: 'object' },
+                execute: async (input: unknown) => {
+                  executed.push(input);
+                  return { ok: true };
+                },
+              }
+            : null,
+      };
+      const permissions = [
+        {
+          tool: {
+            id: 'custom-1',
+            kind: 'custom',
+            projectId: 'project-a',
+            ref: 'deploy',
+            name: 'Deploy',
+            runtimeName: 'deploy_local',
+            version: '1.0.0',
+            digest: 'sha256:one',
+            status: 'ready',
+          },
+        },
+      ];
+
+      const tools = (await adapter.buildToolSet(permissions as any, {
+        projectId: 'project-a',
+        toolUseMode: AgentCapabilityMode.DIRECT,
+      } as any)) as Record<string, any>;
+      expect(Object.keys(tools)).toContain('deploy_local');
+      expect(Object.keys(tools)).not.toContain('Deploy');
+      await tools.deploy_local.execute({ dryRun: true });
+      expect(executed).toEqual([{ dryRun: true }]);
+    });
+
+    it('passes only eligible project refs to composition executors in both modes', async () => {
+      for (const mode of [AgentCapabilityMode.DIRECT, AgentCapabilityMode.DISCOVERY]) {
+        const adapter = createAdapter();
+        (adapter as any).customToolRuntime = { definition: async (entity: any, projectId: string, refs: Set<string>) =>
+          entity.projectId === projectId && entity.approved !== false ? { name: entity.runtimeName, description: 'Parent', group: 'custom_tools', parametersSchema: { type: 'object' }, execute: async () => [...refs].sort() } : null };
+        (adapter as any).discoveryBuilder = { build: async (_names: string[], _mcps: string[], options: any) => ({ parent_runtime: { execute: () => options.customTools.get('parent_runtime').execute({}) } }) };
+        const permissions = [
+          { tool: { id: 'parent', kind: 'custom', name: 'parent_runtime', runtimeName: 'parent_runtime', projectId: 'project-a', ref: 'parent' } },
+          { tool: { id: 'foreign', kind: 'custom', name: 'foreign_runtime', runtimeName: 'foreign_runtime', projectId: 'project-b', ref: 'shared-child' } },
+          { tool: { id: 'unapproved', kind: 'custom', name: 'pending_runtime', runtimeName: 'pending_runtime', projectId: 'project-a', ref: 'pending-child', approved: false } },
+        ];
+        const tools: any = await adapter.buildToolSet(permissions as any, { projectId: 'project-a', toolUseMode: mode });
+        expect(await tools.parent_runtime.execute({})).toEqual(['parent']);
+      }
+    });
+
     it('limits direct list_skills to skills attached to the agent', async () => {
       const adapter = createAdapter();
       const tools = (await adapter.buildToolSet([{ tool: { name: 'list_skills' } }] as any, {
@@ -178,7 +238,10 @@ describe('ToolSetBuilderAdapter', () => {
       const discoveryService: any = {
         search: () => [],
         execute: async () => ({}),
-        findMcp: async () => [{ name: 'myserver_tool', description: 'mcp tool', parameters: {} }],
+        findMcp: async () => [
+          { name: 'myserver_tool', description: 'mcp tool', parameters: { type: 'object', additionalProperties: false } },
+          { name: 'myserver_query', description: 'query tool', parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'], additionalProperties: false } },
+        ],
         executeMcp: async () => ({}),
       };
       const backgroundProcessRegistry = new BackgroundProcessRegistry(createPinoLoggerMock() as any);
@@ -201,7 +264,9 @@ describe('ToolSetBuilderAdapter', () => {
       })) as Record<string, unknown>;
       const keys = Object.keys(tools).filter((k) => k !== 'check_process' && k !== 'await_process');
 
-      expect(keys).toEqual(['myserver_tool']);
+      expect(keys).toEqual(['myserver_tool', 'myserver_query']);
+      expect((tools.myserver_query as any).inputSchema.jsonSchema).toEqual({ type: 'object', properties: { query: { type: 'string' } }, required: ['query'], additionalProperties: false });
+      expect((tools.myserver_tool as any).inputSchema.jsonSchema).toEqual({ type: 'object', properties: {}, additionalProperties: false });
     });
 
     it('handles empty permissions without exposing tools', async () => {

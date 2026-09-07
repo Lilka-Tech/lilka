@@ -32,8 +32,16 @@ describe('entity-zod compatibility', () => {
     expect(schemas.create.parse({ name: 'name', note: null })).toEqual({ name: 'name', note: null, enabled: true });
     expect(schemas.update.safeParse({ id: crypto.randomUUID(), name: 'changed' }).success).toBe(true);
     expect(schemas.update.safeParse({ name: 'missing id' }).success).toBe(false);
-    expect(schemas.patch.parse({ name: 'changed' })).toEqual({ name: 'changed', enabled: true });
-    expect(schemas.query.parse({ note: null })).toEqual({ note: null, enabled: true });
+    expect(schemas.patch.parse({ name: 'changed' })).toEqual({ name: 'changed' });
+    expect(schemas.query.parse({ note: null })).toEqual({ note: null });
+  });
+
+  it('preserves absent defaults in mutations and accepts explicit false and null', () => {
+    const id = crypto.randomUUID();
+    expect(schemas.update.parse({ id })).toEqual({ id });
+    expect(schemas.patch.parse({})).toEqual({});
+    expect(schemas.patch.parse({ enabled: false, note: null })).toEqual({ enabled: false, note: null });
+    expect(schemas.patch.safeParse({ enabled: 'false' }).success).toBe(false);
   });
 
   it('registers TypeORM columns through the primary TypeORM installation', () => {

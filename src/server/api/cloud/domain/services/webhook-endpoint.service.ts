@@ -42,6 +42,7 @@ export class WebhookEndpointService {
     id: string,
     input: { mapping?: Record<string, string>; callback?: { url: string; secretRef: string; allowedDomains: string[] } | null; retentionDays?: number },
   ): Promise<WebhookEndpointEntity> {
+    await this.limits.assertCanUseWebhook(tenantId);
     const endpoint = await this.requireEndpoint(tenantId, id);
     if (input.mapping !== undefined) endpoint.mapping = input.mapping;
     if (input.callback !== undefined) endpoint.callback = input.callback;
@@ -54,6 +55,7 @@ export class WebhookEndpointService {
   }
 
   async rotate(tenantId: string, id: string, overlapSeconds = 0): Promise<{ endpoint: WebhookEndpointEntity; secret: string }> {
+    await this.limits.assertCanUseWebhook(tenantId);
     const endpoint = await this.requireEndpoint(tenantId, id);
     if (!Number.isInteger(overlapSeconds) || overlapSeconds < 0 || overlapSeconds > 86_400)
       throw new BadRequestException('overlapSeconds must be between 0 and 86400');
@@ -71,6 +73,7 @@ export class WebhookEndpointService {
   }
 
   async preview(tenantId: string, id: string, payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+    await this.limits.assertCanUseWebhook(tenantId);
     const endpoint = await this.requireEndpoint(tenantId, id);
     return endpoint.provider === 'datadog' ? this.mapper.datadog(payload) : this.mapper.map(payload, endpoint.mapping);
   }
@@ -78,7 +81,7 @@ export class WebhookEndpointService {
   async create(command: CreateWebhookEndpointCommand): Promise<{ endpoint: WebhookEndpointEntity; secret: string }> {
     await this.limits.assertCanCreateWebhook(command.tenantId);
     if (!(await this.deployments.isActive(command.tenantId, command.deploymentRevisionId)))
-      throw new BadRequestException('Deployment revision is not active for this tenant');
+      throw new BadRequestException('An active agency deployment revision is required');
     const secret = this.security.generateSecret();
     const endpoint = await this.endpoints.save(
       this.endpoints.create({
@@ -109,6 +112,7 @@ export class WebhookEndpointService {
     if (payloadBytes > maxPayloadBytes) throw new BadRequestException(`Webhook payload exceeds ${maxPayloadBytes} bytes`);
     const endpoint = await this.endpoints.findOneBy({ publicId, status: 'active' });
     if (!endpoint || endpoint.deletedAt) throw new NotFoundException('Webhook endpoint not found');
+    await this.limits.assertCanUseWebhook(endpoint.tenantId);
     const previousValid = Boolean(
       endpoint.previousSecretHash &&
         endpoint.previousSecretExpiresAt &&

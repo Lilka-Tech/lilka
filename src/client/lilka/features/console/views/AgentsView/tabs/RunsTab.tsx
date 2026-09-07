@@ -1,5 +1,7 @@
 import type { CSSProperties } from 'react';
 import { useMemo } from 'react';
+import { Link } from 'react-router-dom';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { StatusChip, type StatusKind } from '@/client/lilka/components/molecules/StatusChip';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
@@ -21,6 +23,7 @@ type ConversationRun = {
   completedAt?: string;
   error?: string;
   conversationTitle: string | null;
+  projectId: string | null;
 };
 
 type RunRow =
@@ -36,6 +39,7 @@ type RunRow =
     }
   | {
       source: 'conversation';
+      projectId: string | null;
       id: string;
       conversationId: string;
       createdAt: string;
@@ -163,7 +167,7 @@ function formatDuration(ms: number | null | undefined): string {
  * `finish` with usage).
  */
 export function RunsTab({ agent, projectId }: RunsTabProps) {
-  const tasksQuery = trpc.taskRouter.queryTasks.useQuery();
+  const tasksQuery = trpc.taskRouter.queryTasks.useQuery(projectId ? { projectId } : undefined);
   const stepsQuery = trpc.stepRouter.querySteps.useQuery();
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
   const conversationRunsQuery = trpc.messageRouter.queryConversationGenerationRunsByAgent.useQuery({ agentId: agent.id, projectId });
@@ -187,6 +191,7 @@ export function RunsTab({ agent, projectId }: RunsTabProps) {
   const runs = useMemo<RunRow[]>(() => {
     const conversationRuns = ((conversationRunsQuery.data ?? []) as ConversationRun[]).map((run) => ({
       source: 'conversation' as const,
+      projectId: run.projectId,
       id: run.runId,
       conversationId: run.conversationId,
       createdAt: run.startedAt,
@@ -230,6 +235,7 @@ export function RunsTab({ agent, projectId }: RunsTabProps) {
             <InlineStatus tone="error" compact>
               {blockingError}
             </InlineStatus>
+            <Button variant="default" size="sm" onClick={() => { void tasksQuery.refetch(); void stepsQuery.refetch(); void conversationRunsQuery.refetch(); }}>Tentar novamente</Button>
           </div>
         ) : runs.length === 0 ? (
           <EmptyState
@@ -285,7 +291,7 @@ export function RunsTab({ agent, projectId }: RunsTabProps) {
                           <StatusChip status={mapRunStatus(r.status)} />
                         </td>
                         <td data-label="Detalhes" style={{ ...cellStyle, color: 'var(--lk-fg-2)' }}>
-                          {r.source === 'conversation' ? (r.title ?? r.error ?? 'Conversa sem título') : formatTokens(tokensTotal > 0 ? tokensTotal : null)}
+                          {r.source === 'conversation' ? (projectId ?? r.projectId) ? <Link to={`/projects/${projectId ?? r.projectId}/work?conversation=${r.conversationId}`}>{r.title ?? r.error ?? 'Conversa sem título'}</Link> : (r.title ?? r.error ?? 'Conversa sem título') : formatTokens(tokensTotal > 0 ? tokensTotal : null)}
                         </td>
                         <td data-label="Duração" style={{ ...cellStyle, fontFamily: 'var(--lk-ff-mono)', color: 'var(--lk-fg-2)' }}>
                           {formatDuration(r.durationMs)}

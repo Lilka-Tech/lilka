@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { CustomToolRuntimeService } from './custom-tool-runtime.service';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { ToolRegistryContract } from '../contracts/tool-registry.contract';
 import { ToolRepository } from '../repositories/tool.repository';
@@ -13,6 +14,7 @@ export class CapabilityPermissionPolicyService {
   constructor(
     private readonly tools: ToolRepository,
     private readonly registry: ToolRegistryContract,
+    @Optional() private readonly customToolRuntime?: CustomToolRuntimeService,
   ) {}
 
   async assertSelectable(permissions: PermissionInput[] | undefined, projectId?: string | null): Promise<void> {
@@ -23,6 +25,11 @@ export class CapabilityPermissionPolicyService {
       if (entity.kind === 'custom') {
         if (!entity.projectId || !entity.executor || !entity.runtimeName) throw new BadRequestException(`Custom tool "${entity.name}" is incomplete`);
         if (!projectId || entity.projectId !== projectId) throw new BadRequestException(`Custom tool "${entity.name}" belongs to another project`);
+        if (entity.status !== 'ready') {
+          throw new BadRequestException(`Custom tool "${entity.name}" is not ready for association (${entity.status})`);
+        }
+        const readiness = await this.customToolRuntime?.readiness(entity, projectId);
+        if (readiness && !readiness.available) throw new BadRequestException(readiness.reason);
         continue;
       }
       const definition = this.registry.get(entity.name);

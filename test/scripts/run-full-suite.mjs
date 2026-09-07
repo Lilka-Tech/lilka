@@ -2,11 +2,20 @@ import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { extname, join } from 'node:path';
 
+const nativeBuild = spawnSync(process.execPath, ['test/scripts/run-bounded-command.mjs', 'bun', 'run', 'build:harness-fs'], { stdio: 'inherit' });
+if (nativeBuild.error) throw nativeBuild.error;
+if (nativeBuild.status !== 0) process.exit(nativeBuild.status ?? 1);
+const nativeTests = spawnSync(process.execPath, ['test/scripts/run-bounded-command.mjs', 'cargo', 'test', '--locked', '--manifest-path', 'src/infrastructure/native/harness-fs/Cargo.toml', '--target-dir', 'output/native/harness-fs'], { stdio: 'inherit' });
+if (nativeTests.error) throw nativeTests.error;
+if (nativeTests.status !== 0) process.exit(nativeTests.status ?? 1);
+
+
 const roots = ['test/unit', 'test/integration', 'test/e2e/marketplace'];
 const explicit = [
   'test/e2e/lilka/agencies.e2e.test.ts',
   'test/e2e/lilka/agents.e2e.test.ts',
   'test/e2e/lilka/models.e2e.test.ts',
+  'test/e2e/lilka/plugins.e2e.test.ts',
   'test/e2e/lilka/providers.e2e.test.ts',
   'test/e2e/lilka/skills.e2e.test.ts',
   'test/e2e/lilka/tasks.e2e.test.ts',

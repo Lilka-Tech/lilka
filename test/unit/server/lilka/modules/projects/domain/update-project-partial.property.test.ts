@@ -66,7 +66,7 @@ function createInMemoryProjectRepository() {
 /**
  * Arbitrary: valid project name (1-100 printable characters).
  */
-const projectNameArb = fc.string({ minLength: 1, maxLength: 100 }).filter((s) => s.length >= 1 && s.length <= 100);
+const projectNameArb = fc.string({ minLength: 1, maxLength: 100 }).filter((s) => s.trim().length >= 1 && s.length <= 100);
 
 /**
  * Arbitrary: optional emoji (undefined or a short string up to 10 chars).
@@ -93,7 +93,7 @@ const fieldSubsetArb = fc
 
 describe('Feature: chat-projects-agency-view, Property 4: Atualização parcial preserva campos não-alterados', () => {
   it('updating a subset of fields preserves non-updated fields and reflects new values', () => {
-    fc.assert(
+    return fc.assert(
       fc.asyncProperty(
         // Original project data
         projectNameArb,
@@ -176,4 +176,12 @@ describe('Feature: chat-projects-agency-view, Property 4: Atualização parcial 
       { numRuns: 100 },
     );
   });
+});
+
+it('rejects whitespace-only renames without changing persisted project fields', async () => {
+  const repository = createInMemoryProjectRepository();
+  const original = await repository.create({ name: 'Original', description: 'Preserved' });
+  const useCase = new UpdateProjectUseCase(makeLogger(), repository as any);
+  await expect(useCase.execute({ id: original.id, name: ' ', description: 'Must not save' })).rejects.toThrow('Name must be');
+  expect(await repository.findById(original.id)).toMatchObject({ name: 'Original', description: 'Preserved' });
 });

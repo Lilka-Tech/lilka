@@ -3,6 +3,7 @@ import type { Repository } from 'typeorm';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts/tool-registry.contract';
 import type { ToolRepository } from '@/server/lilka/tools/domain/repositories/tool.repository';
+import { CapabilityCatalogResponseSchema } from '@/server/lilka/tools/inbound/dtos/capability-catalog.dto';
 import { CapabilityCatalogService } from '@/server/lilka/tools/domain/services/capability-catalog.service';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
@@ -153,4 +154,127 @@ describe('CapabilityCatalogService', () => {
       reasonCode: 'MCP_METADATA_CACHED_NOT_PROBED',
     });
   });
+
+  it('lists only custom tools owned by the agent project with revision and eligibility state', async () => {
+    const service = makeService({ scopeProjectId: 'project-a', toolCallPermissions: [] });
+    const tools = (service as unknown as { tools: { findAll: () => Promise<unknown[]> } }).tools;
+    const base = await tools.findAll();
+    tools.findAll = async () => [
+      ...base,
+      {
+        id: 'custom-ready',
+        kind: 'custom',
+        projectId: 'project-a',
+        name: 'duplicated-name',
+        displayName: 'Deploy local',
+        description: 'Runs the local deployment flow',
+        runtimeName: 'deploy_local',
+        ref: 'deploy-local-ref',
+        packRef: 'deployment-pack',
+        executor: { type: 'command', command: 'true' },
+        parametersSchema: { type: 'object' },
+        version: '1.2.0',
+        digest: 'sha256:ready',
+        status: 'ready',
+        group: null,
+      },
+      {
+        id: 'custom-review',
+        kind: 'custom',
+        projectId: 'project-a',
+        name: 'duplicated-name',
+        description: 'Pending review',
+        runtimeName: 'pending_review',
+        executor: { type: 'command', command: 'true' },
+        parametersSchema: { type: 'object' },
+        version: '2.0.0',
+        digest: 'sha256:review',
+        status: 'review-required',
+        group: null,
+      },
+      {
+        id: 'foreign-tool',
+        kind: 'custom',
+        projectId: 'project-b',
+        name: 'foreign',
+        description: 'Must stay isolated',
+        runtimeName: 'foreign',
+        executor: { type: 'command', command: 'true' },
+        parametersSchema: {},
+        status: 'ready',
+        group: null,
+      },
+    ];
+
+    const catalog = CapabilityCatalogResponseSchema.parse(await service.query({ agentId: AGENT_ID, projectId: 'project-a' }));
+
+    expect(catalog.find((item) => item.key === 'project-tool:custom-ready')).toMatchObject({
+      name: 'Deploy local',
+      runtimeName: 'deploy_local',
+      ref: 'deploy-local-ref',
+      packRef: 'deployment-pack',
+      selectable: true,
+      availability: 'conditional',
+      permission: { kind: 'tool', id: 'custom-ready' },
+      revision: { version: '1.2.0', digest: 'sha256:ready', status: 'ready' },
+    });
+    expect(catalog.find((item) => item.key === 'project-tool:custom-review')).toMatchObject({
+      selectable: false,
+      availability: 'unavailable',
+      reasonCode: 'PROJECT_TOOL_NOT_READY',
+    });
+    expect(catalog.some((item) => item.key === 'project-tool:foreign-tool')).toBe(false);
+    expect(catalog.filter((item) => item.name === 'duplicated-name')).toHaveLength(1);
+  });
 });
+
+
+describe('ACP catalog transport matches the configured execution strategy', () => {
+  for (const strategy of ['native', 'mcp', 'hybrid']) {
+    it(`projects exact native capabilities and workspace tools for ${strategy}`, async () => {
+      const names = ['file_read', 'file_write', 'git_status', 'run_shell', 'read_trigger_source'];
+      const rows = names.map(name => ({ id: name, name, kind: 'builtin', status: 'ready' }));
+      rows.push({ id: 'custom-id', name: 'custom-runtime', kind: 'custom', status: 'ready',
+        projectId: 'project-a', runtimeName: 'custom-runtime', ref: 'custom-ref',
+        description: 'Custom operation', executor: { type: 'script' }, version: '1.0.0', digest: 'digest' } as any);
+      const service = makeService({ type: AgentType.ACP, scopeProjectId: 'project-a', acpOptions: { acpToolStrategy: strategy },
+        toolCallPermissions: rows.map(tool => ({ kind: ToolCallPermissionKind.TOOL, toolId: tool.id, tool })) as any });
+      (service as any).tools.findAll = async () => rows;
+      (service as any).registry.values = () => names.map(name => ({ name, group: name.startsWith('git') ? 'git' : 'filesystem', description: name, parametersSchema: {} }));
+      const catalog = CapabilityCatalogResponseSchema.parse(await service.query({ agentId: AGENT_ID }));
+      for (const name of names) {
+        const item = catalog.find(item => item.name === name)!;
+        const native = name === 'file_read' || name === 'file_write' ? 'fs' : name === 'run_shell' ? 'terminal' : 'ignored';
+        const transport = strategy === 'mcp' ? 'mcp' : strategy === 'hybrid' && native === 'ignored' ? 'mcp' : native;
+        expect(item).toMatchObject({ protocolEffect: transport, effective: transport !== 'ignored' });
+      }
+      expect(catalog.find(item => item.permission?.id === 'custom-id')).toMatchObject({
+        protocolEffect: strategy === 'native' ? 'ignored' : 'mcp', effective: strategy !== 'native',
+      });
+    });
+  }
+});
+
+
+describe('custom tool eligibility across all persisted states', () => {
+  it('keeps only ready selectable and effective, including already-associated tools', async () => {
+    const statuses = ['ready', 'review-required', 'configuration-required', 'entitlement-required', 'incompatible', 'suspended', 'disabled', 'update-available'];
+    const rows = statuses.map(status => ({ id: status, name: 'Same name', displayName: 'Same name', kind: 'custom', projectId: 'project-a',
+      ref: `ref-${status}`, runtimeName: `runtime_${status}`, executor: { type: 'script' }, description: status, status }));
+    const service = makeService({ scopeProjectId: 'project-a', toolCallPermissions: rows.map(tool => ({ kind: ToolCallPermissionKind.TOOL, toolId: tool.id, tool })) as any });
+    (service as any).tools.findAll = async () => rows;
+    const catalog = await service.query({ agentId: AGENT_ID });
+    for (const status of statuses) {
+      expect(catalog.find(item => item.permission?.id === status)).toMatchObject({ selected: true, selectable: status === 'ready', effective: status === 'ready', revision: { status } });
+    }
+  });
+});
+
+ it('explains missing approval instead of trusting a legacy ready flag', async () => {
+    const tool = { id: 'legacy-ready', kind: 'custom', projectId: 'project-a', name: 'owned_runtime', runtimeName: 'owned_runtime', ref: 'owned-ref', description: 'Owned tool', executor: {}, status: 'ready', version: '1.0.0', digest: 'owned' };
+    const service = makeService({ scopeProjectId: 'project-a', toolCallPermissions: [{ kind: ToolCallPermissionKind.TOOL, toolId: tool.id, tool }] as any });
+    (service as any).tools.findAll = async () => [tool];
+    (service as any).customToolRuntime = { readiness: async () => ({ available: false, status: 'review-required', reasonCode: 'CUSTOM_TOOL_APPROVAL_REQUIRED', reason: 'A revisão atual precisa de aprovação de capacidades.' }) };
+    const catalog = CapabilityCatalogResponseSchema.parse(await service.query({ agentId: AGENT_ID, projectId: 'project-a' }));
+    expect(catalog.find(item => item.permission?.id === tool.id)).toMatchObject({ selected: true, selectable: false, effective: false, revision: { status: 'review-required' }, reasonCode: 'CUSTOM_TOOL_APPROVAL_REQUIRED' });
+  });

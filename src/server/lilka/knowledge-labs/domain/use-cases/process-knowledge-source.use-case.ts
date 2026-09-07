@@ -17,6 +17,7 @@ import { LocalEmbeddingProviderService } from '../services/local-embedding-provi
 
 @Injectable()
 export class ProcessKnowledgeSourceUseCase {
+  private readonly processing = new Map<UUID, Promise<void>>();
   constructor(
     @InjectPinoLogger(ProcessKnowledgeSourceUseCase.name)
     private readonly logger: PinoLogger,
@@ -30,13 +31,26 @@ export class ProcessKnowledgeSourceUseCase {
     private readonly jobRepository: Repository<KnowledgeIngestionJobEntity>,
   ) {}
 
-  async execute(sourceId: UUID) {
+  async execute(sourceId: UUID): Promise<void> {
+    const pending = this.processing.get(sourceId);
+    if (pending) return pending;
+    const processing = this.processSource(sourceId);
+    this.processing.set(sourceId, processing);
+    try {
+      await processing;
+    } finally {
+      this.processing.delete(sourceId);
+    }
+  }
+
+  private async processSource(sourceId: UUID) {
     const source = await this.sourceRepository.findById(sourceId);
+    if (source.status === KnowledgeSourceStatus.DISABLED) throw new BadRequestException('Disabled Knowledge sources cannot be processed');
     this.logger.info(`Processing source ${source.id} (${source.sourceType})`);
 
     const jobKey = `source:${source.id}:revision:${source.updatedAt?.toISOString() ?? source.contentHash ?? 'pending'}`;
     let job = await this.jobRepository.findOne({ where: { idempotencyKey: jobKey } });
-    if (job?.status === 'running' || job?.status === 'completed') return;
+    if (job?.status === 'running') return;
     const maxConcurrentJobs = Number(process.env.LILKA_KNOWLEDGE_MAX_CONCURRENT_JOBS_PER_PROJECT ?? 4);
     const runningJobs = await this.jobRepository.count({ where: { projectId: source.lab.projectId, status: 'running' } });
     if (runningJobs >= maxConcurrentJobs) {
@@ -60,25 +74,13 @@ export class ProcessKnowledgeSourceUseCase {
     );
     await this.sourceRepository.update(source.id, { status: KnowledgeSourceStatus.EXTRACTING });
 
+    let processingVersionId: UUID | null = null;
     try {
       const extracted = await this.extractor.extract(source);
       const rawContent = extracted.content;
 
-      if (!rawContent) {
-        await this.sourceRepository.update(source.id, {
-          status: KnowledgeSourceStatus.FAILED,
-          errorMessage: 'No content could be resolved from source',
-        });
-        await this.jobRepository.update(job.id, {
-          status: 'failed',
-          stage: 'extracting',
-          progress: 1,
-          errorMessage: 'No content could be resolved from source',
-          leaseOwner: null,
-          leaseExpiresAt: null,
-        });
-        return;
-      }
+      if (!rawContent.trim()) throw new BadRequestException('No content could be resolved from source');
+      if ((await this.jobRepository.findOne({ where: { id: job.id } }))?.status === 'cancelled') return;
 
       const contentHash = this.computeHash(rawContent);
       let version = await this.versionRepository.findOne({ where: { sourceId: source.id, contentHash } });
@@ -96,15 +98,19 @@ export class ProcessKnowledgeSourceUseCase {
           }),
         );
       }
+      processingVersionId = version.id;
       await this.jobRepository.update(job.id, { sourceVersionId: version.id, stage: 'indexing', progress: 0.55 });
       await this.sourceRepository.update(source.id, { status: KnowledgeSourceStatus.INDEXING });
       const chunks = this.chunkContent(rawContent, source);
       const maxChunks = Number(process.env.LILKA_KNOWLEDGE_MAX_CHUNKS_PER_SOURCE ?? 10_000);
       if (chunks.length > maxChunks) throw new BadRequestException(`Knowledge source chunk quota exceeded (${maxChunks})`);
       const vectors = await this.embeddings.embedMany(chunks.map((chunk) => chunk.content));
-      const savedChunks = await this.chunkRepository.replaceSourceChunks(
-        source.id,
-        chunks.map((chunk, index) => ({
+      const savedChunks = await this.chunkRepository.publishSource({
+        sourceId: source.id,
+        sourceVersionId: version.id,
+        jobId: job.id,
+        contentHash,
+        chunks: chunks.map((chunk, index) => ({
           sourceId: source.id,
           labId: source.labId,
           chunkType: chunk.type,
@@ -116,26 +122,31 @@ export class ProcessKnowledgeSourceUseCase {
           embedding: vectors?.[index] ?? null,
           metadata: { ...(chunk.metadata ?? {}), embeddingModel: vectors ? this.embeddings.model : null },
         })),
-      );
-
-      await this.versionRepository.update(version.id, { status: 'ready' });
-      await this.sourceRepository.update(source.id, {
-        status: KnowledgeSourceStatus.READY,
-        chunkCount: savedChunks.length,
-        contentHash,
-        publishedVersionId: version.id,
-        errorMessage: null,
       });
-      await this.jobRepository.update(job.id, { status: 'completed', stage: 'published', progress: 1, leaseOwner: null, leaseExpiresAt: null });
 
       this.logger.info(`Source ${source.id} processed: ${savedChunks.length} chunks created`);
     } catch (error) {
+      const currentJob = await this.jobRepository.findOne({ where: { id: job.id } });
+      if (currentJob?.status === 'cancelled') {
+        if (processingVersionId && processingVersionId !== source.publishedVersionId)
+          await this.versionRepository.update(processingVersionId, { status: 'disabled' });
+        return;
+      }
+      const currentSource = await this.sourceRepository.findById(source.id);
+      if (currentSource.status === KnowledgeSourceStatus.DISABLED) {
+        await this.jobRepository.update(job.id, { status: 'cancelled', leaseOwner: null, leaseExpiresAt: null });
+        return;
+      }
       const errorMsg = error instanceof Error ? error.message : String(error);
       this.logger.error(`Failed to process source ${source.id}: ${errorMsg}`);
+      const hasPublishedVersion = Boolean(source.publishedVersionId);
       await this.sourceRepository.update(source.id, {
-        status: KnowledgeSourceStatus.FAILED,
+        status: hasPublishedVersion ? KnowledgeSourceStatus.READY : KnowledgeSourceStatus.FAILED,
         errorMessage: errorMsg,
       });
+      if (processingVersionId && processingVersionId !== source.publishedVersionId) {
+        await this.versionRepository.update(processingVersionId, { status: 'failed', errorMessage: errorMsg.slice(0, 2_000) });
+      }
       await this.jobRepository.update(job.id, {
         status: 'failed',
         stage: 'failed',

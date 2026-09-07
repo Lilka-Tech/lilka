@@ -1,13 +1,20 @@
+import { DataSource } from 'typeorm';
+import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
+import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
+import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
+import { buildHarnessRef } from '@/server/shared/helpers/harness-ref.helper';
 import { ConflictException, Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { HarnessRefResolverService } from '@/server/lilka/projects/domain/services/harness-ref-resolver.service';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { resolveUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
+import { redactProjectSnapshotText, redactProjectSnapshotValue } from '@/server/shared/helpers/project-snapshot-security.helper';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectLinkContract } from '../contracts/project-link.contract';
 import { AgentEntity } from '../entities/agent.entity';
 import { AgentRepository } from '../repositories/agent.repository';
+import { CreateAgentUseCase } from './create-agent.use-case';
 
 @Injectable()
 export class CopyAgentToProjectUseCase {
@@ -17,11 +24,13 @@ export class CopyAgentToProjectUseCase {
     @InjectPinoLogger(CopyAgentToProjectUseCase.name)
     private readonly logger: PinoLogger,
     private readonly agentRepository: AgentRepository,
+    private readonly createAgent: CreateAgentUseCase,
     @Optional()
     @Inject(ProjectLinkContract)
     private readonly projectLink?: ProjectLinkContract,
     @Optional() private readonly copyRefs?: HarnessRefResolverService,
     @Optional() private readonly projectRepository?: ProjectRepository,
+    @Optional() private readonly dataSource?: DataSource,
   ) {}
 
   async execute(agentId: UUID, targetProjectId: UUID): Promise<AgentEntity> {
@@ -53,6 +62,11 @@ export class CopyAgentToProjectUseCase {
       }
     }
 
+    const resolvedBackends = new Set((source.resolvedExecutionSequence ?? []).map((entry) => `${entry.type}:${entry.id}`));
+    if ((source.executionSequence ?? []).some((entry) => !resolvedBackends.has(`${entry.type}:${entry.id}`))) {
+      throw new ConflictException('Configure os backends ausentes do agente de origem antes de copiá-lo. Nenhum backend será ignorado na cópia.');
+    }
+
     let reservationToken: string | null = null;
     if (this.copyRefs) {
       const reservation = await this.copyRefs.reserveCopy(targetProjectId, 'agent', lineageRef);
@@ -64,21 +78,79 @@ export class CopyAgentToProjectUseCase {
       }
     }
 
+    const portablePermissions = (source.toolCallPermissions ?? [])
+      .filter((permission) => {
+        if (permission.kind === 'tool') return Boolean(permission.tool) && !permission.tool?.projectId && permission.tool?.kind !== 'custom';
+        if (permission.kind === 'mcp') return Boolean(permission.mcp) && !permission.mcp?.originProjectId;
+        if (permission.kind === 'skill') return Boolean(permission.skill) && !permission.skill?.originProjectId;
+        return false;
+      })
+      .map((permission) => ({
+        kind: permission.kind,
+        toolId: permission.toolId,
+        mcpId: permission.mcpId,
+        skillId: permission.skillId,
+      }));
+    const remappedPermissions: Array<{ kind: string; sourceId: UUID; targetId: UUID }> = [];
     let copy: AgentEntity;
+    const resetFields = ['acpEnv', 'knowledgeLabIds'];
+    const portableText = (field: 'name' | 'description' | 'emoji' | 'systemPrompt') => {
+      const value = source[field];
+      if (typeof value !== 'string') return value;
+      const sanitized = redactProjectSnapshotText(value);
+      if (sanitized !== value) resetFields.push(field);
+      return sanitized;
+    };
+    const portableLaunchField = (field: 'acpCommand' | 'acpArgs') => {
+      const value = source[field];
+      if (value && (redactProjectSnapshotText(value) !== value || /--(?:api[-_]?key|access[-_]?token|refresh[-_]?token|authorization|password|secret|token|credential)(?:\s|=)/i.test(value))) {
+        resetFields.push(field);
+        return null;
+      }
+      return value;
+    };
+    const acpOptions = omitRedactedOptions(redactProjectSnapshotValue(source.acpOptions)) as AgentEntity['acpOptions'];
+    if (JSON.stringify(acpOptions) !== JSON.stringify(source.acpOptions)) resetFields.push('acpOptions');
     try {
+      // Only a durable mapping plus an existing destination-owned resource can
+      // enable a project capability. Never fall back to parsing a source PK.
+      if (this.copyRefs && this.dataSource) {
+        for (const permission of source.toolCallPermissions ?? []) {
+          const sourceId = permission.kind === 'tool' ? permission.toolId : permission.kind === 'mcp' ? permission.mcpId : permission.skillId;
+          const owned = permission.kind === 'tool' ? Boolean(permission.tool?.projectId) : permission.kind === 'mcp' ? Boolean(permission.mcp?.originProjectId) : Boolean(permission.skill?.originProjectId);
+          if (!owned || !sourceId) continue;
+          const ref = permission.kind === 'tool' ? permission.tool?.ref : buildHarnessRef(permission.kind, sourceId);
+          if (!ref) continue;
+          const destinationId = await this.copyRefs.resolveMappedLocalId(targetProjectId, ref);
+          if (!destinationId || destinationId === sourceId) continue;
+          const destination = permission.kind === 'tool'
+            ? await this.dataSource.getRepository(ToolEntity).findOneBy({ id: destinationId as UUID, projectId: targetProjectId })
+            : permission.kind === 'mcp'
+              ? await this.dataSource.getRepository(McpEntity).findOneBy({ id: destinationId as UUID, originProjectId: targetProjectId })
+              : await this.dataSource.getRepository(SkillEntity).findOneBy({ id: destinationId as UUID, originProjectId: targetProjectId });
+          if (!destination) continue;
+          portablePermissions.push({ kind: permission.kind,
+            toolId: permission.kind === 'tool' ? destinationId as UUID : undefined,
+            mcpId: permission.kind === 'mcp' ? destinationId as UUID : undefined,
+            skillId: permission.kind === 'skill' ? destinationId as UUID : undefined });
+          remappedPermissions.push({ kind: permission.kind, sourceId, targetId: destinationId as UUID });
+        }
+      }
       const targetAgents = await this.agentRepository.findByProjectId(targetProjectId);
       const targetProject = await this.projectRepository?.findById(targetProjectId);
-      const uniqueName = resolveUniqueResourceName(source.name, targetAgents, { projectName: targetProject?.name });
-      copy = await this.agentRepository.createAgent({
+      const uniqueName = resolveUniqueResourceName(portableText('name') as string, targetAgents, { projectName: targetProject?.name });
+      copy = await this.createAgent.execute({
         type: source.type,
         name: uniqueName,
-        description: source.description,
-        emoji: source.emoji,
-        systemPrompt: source.systemPrompt,
-        acpCommand: source.acpCommand,
-        acpArgs: source.acpArgs,
-        acpEnv: source.acpEnv,
-        acpOptions: source.acpOptions,
+        description: portableText('description') as string,
+        emoji: portableText('emoji'),
+        systemPrompt: portableText('systemPrompt'),
+        acpCommand: portableLaunchField('acpCommand'),
+        acpArgs: portableLaunchField('acpArgs'),
+        // ACP environment values are credentials/configuration owned by the source.
+        // The destination must configure them explicitly.
+        acpEnv: null,
+        acpOptions,
         toolUseMode: source.toolUseMode,
         skillUseMode: source.skillUseMode,
         mcpUseMode: source.mcpUseMode,
@@ -98,12 +170,7 @@ export class CopyAgentToProjectUseCase {
         scopeProjectId: targetProjectId,
         ...(source.model ? { model: { id: source.model.id } } : {}),
         ...(source.acpProvider ? { acpProvider: { id: source.acpProvider.id } } : {}),
-        toolCallPermissions: source.toolCallPermissions?.map((p) => ({
-          kind: p.kind,
-          toolId: p.toolId,
-          mcpId: p.mcpId,
-          skillId: p.skillId,
-        })),
+        toolCallPermissions: portablePermissions,
       });
     } catch (error) {
       if (reservationToken) await this.copyRefs?.releaseCopy(targetProjectId, lineageRef, reservationToken);
@@ -113,7 +180,6 @@ export class CopyAgentToProjectUseCase {
     this.logger.info(`Agent ${agentId} copied to project ${targetProjectId} as ${copy.id}`);
 
     try {
-      await this.projectLink?.linkAgentToProject(targetProjectId, copy.id as UUID);
       await this.copyRefs?.registerMapping({
         projectId: targetProjectId,
         entityType: 'agent',
@@ -121,10 +187,18 @@ export class CopyAgentToProjectUseCase {
         localId: copy.id,
         remoteRef: agentId,
       });
+      copy.copyReport = {
+        copiedPermissionCount: portablePermissions.length,
+        omittedProjectPermissionCount: (source.toolCallPermissions?.length ?? 0) - portablePermissions.length,
+        resetFields,
+        remappedPermissions,
+        omittedRelations: ['agent-memory', 'triggers', 'agencies', 'commands', 'conversations', 'tasks', 'history'],
+      };
       return copy;
     } catch (error) {
       // The repositories do not currently share an EntityManager. Compensate the
       // only externally observable partial state until that boundary is unified.
+      await this.projectLink?.unlinkAgentFromAllProjects(copy.id as UUID).catch(() => undefined);
       await this.agentRepository.deleteAgent(copy.id);
       if (reservationToken) await this.copyRefs?.releaseCopy(targetProjectId, lineageRef, reservationToken);
       throw error;
@@ -136,4 +210,13 @@ export class CopyAgentToProjectUseCase {
     await this.projectLink?.unlinkAgentFromAllProjects(agentId).catch(() => undefined);
     await this.agentRepository.deleteAgent(agentId);
   }
+}
+
+function omitRedactedOptions(value: unknown): unknown {
+  if (typeof value === 'string' && value.includes('<redacted>')) return undefined;
+  if (Array.isArray(value)) return value.map(omitRedactedOptions).filter((item) => item !== undefined);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, omitRedactedOptions(item)]).filter(([, item]) => item !== undefined));
+  }
+  return value;
 }

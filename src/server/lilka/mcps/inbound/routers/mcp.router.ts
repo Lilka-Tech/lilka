@@ -1,3 +1,5 @@
+import { throwDomainError } from '@/server/shared/trpc/domain-error';
+import { McpConnectionContract } from '../../domain/contracts/mcp-connection.contract';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import type { McpEntity } from '../../domain/entities/mcp.entity';
@@ -32,7 +34,12 @@ export class McpRouter {
     private readonly deleteMcpUseCase: DeleteMcpUseCase,
     private readonly connectMcpUseCase: ConnectMcpUseCase,
     private readonly disconnectMcpUseCase: DisconnectMcpUseCase,
+    private readonly connection: McpConnectionContract,
   ) {}
+
+  private withConnectionStatus(mcp: McpEntity) {
+    return { ...mcp, connectionStatus: this.connection.isConnected(mcp.id) ? 'connected' as const : 'disconnected' as const };
+  }
 
   @Query({
     output: McpListResponseSchema,
@@ -40,7 +47,7 @@ export class McpRouter {
   async queryMcps(): Promise<McpEntity[]> {
     this.logger.info('Querying MCPs');
 
-    return await this.queryMcpsUseCase.execute();
+    return (await this.queryMcpsUseCase.execute()).map(mcp => this.withConnectionStatus(mcp));
   }
 
   @Query({
@@ -50,7 +57,7 @@ export class McpRouter {
   async queryMcpById(@Input() data: QueryMcpByIdInput): Promise<McpEntity> {
     this.logger.info(`Querying MCP with id ${data.id}`);
 
-    return await this.queryMcpByIdUseCase.execute(data.id);
+    return this.withConnectionStatus(await this.queryMcpByIdUseCase.execute(data.id));
   }
 
   @Mutation({
@@ -60,7 +67,7 @@ export class McpRouter {
   async createMcp(@Input() data: CreateMcpInput): Promise<McpEntity> {
     this.logger.info(`Creating MCP with name ${data.name}`);
 
-    return await this.createMcpUseCase.execute(data);
+    return this.withConnectionStatus(await this.createMcpUseCase.execute(data).catch(throwDomainError));
   }
 
   @Mutation({
@@ -72,7 +79,7 @@ export class McpRouter {
 
     const { id, ...payload } = data;
 
-    return await this.updateMcpUseCase.execute(id, payload);
+    return this.withConnectionStatus(await this.updateMcpUseCase.execute(id, payload).catch(throwDomainError));
   }
 
   @Mutation({
@@ -82,7 +89,7 @@ export class McpRouter {
   async deleteMcp(@Input() data: DeleteMcpInput): Promise<McpEntity> {
     this.logger.info(`Deleting MCP with id ${data.id}`);
 
-    return await this.deleteMcpUseCase.execute(data.id);
+    return this.withConnectionStatus(await this.deleteMcpUseCase.execute(data.id));
   }
 
   @Mutation({
@@ -92,7 +99,7 @@ export class McpRouter {
   async connectMcp(@Input() data: ConnectMcpInput): Promise<McpEntity> {
     this.logger.info(`Connecting MCP with id ${data.id}`);
 
-    return await this.connectMcpUseCase.execute(data.id);
+    return this.withConnectionStatus(await this.connectMcpUseCase.execute(data.id));
   }
 
   @Mutation({
@@ -102,6 +109,6 @@ export class McpRouter {
   async disconnectMcp(@Input() data: DisconnectMcpInput): Promise<McpEntity> {
     this.logger.info(`Disconnecting MCP with id ${data.id}`);
 
-    return await this.disconnectMcpUseCase.execute(data.id);
+    return this.withConnectionStatus(await this.disconnectMcpUseCase.execute(data.id));
   }
 }

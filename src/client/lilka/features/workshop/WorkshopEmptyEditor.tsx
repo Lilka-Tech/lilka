@@ -1,3 +1,4 @@
+import { describeAgentCopy } from '@/client/lilka/features/agents/agentPresentation';
 import type { CSSProperties } from 'react';
 import { useMemo, useState } from 'react';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
@@ -35,6 +36,7 @@ export function WorkshopEmptyEditor({ resourceType, projectId, onResourceCreated
   const [showNewAgentDialog, setShowNewAgentDialog] = useState(false);
   const [showImportDialog, setShowImportDialog] = useState(false);
   const utils = trpc.useUtils();
+  const feminine = resourceType === 'agencies' || resourceType === 'tools';
   const config = WORKSHOP_RESOURCE_TYPES.find((t) => t.id === resourceType) ?? WORKSHOP_RESOURCE_TYPES[0];
 
   const agentsQuery = trpc.agentRouter.queryAgentsByProject.useQuery({ projectId }, { enabled: resourceType === 'agents', staleTime: 30_000 });
@@ -163,11 +165,11 @@ export function WorkshopEmptyEditor({ resourceType, projectId, onResourceCreated
     <div style={rootStyle}>
       <EmptyState
         icon={config.icon as IconName}
-        title={isEmpty ? `Nenhum ${config.labelSingular.toLowerCase()} neste projeto` : `Selecione um ${config.labelSingular.toLowerCase()}`}
+        title={isEmpty ? `${feminine ? 'Nenhuma' : 'Nenhum'} ${config.labelSingular.toLowerCase()} neste projeto` : `Selecione ${feminine ? 'uma' : 'um'} ${config.labelSingular.toLowerCase()}`}
         description={
           isEmpty
-            ? `Crie ou importe um ${config.labelSingular.toLowerCase()} para começar a configurar no Workshop.`
-            : 'Escolha um item na lista à esquerda para visualizar e editar.'
+            ? `Crie ou importe ${feminine ? 'uma' : 'um'} ${config.labelSingular.toLowerCase()} para começar a configurar no Workshop.`
+            : 'Escolha um item na lista para visualizar e editar.'
         }
         density="fill"
         actions={
@@ -207,9 +209,11 @@ export function WorkshopEmptyEditor({ resourceType, projectId, onResourceCreated
         <WorkshopImportDialog
           resourceType={resourceType}
           projectId={projectId}
-          onImported={(resourceId) => {
+          onImported={(resourceId, copyReport) => {
             onResourceCreated(resourceId);
-            toast.showSuccess(resourceType === 'agents' ? 'Agente importado com sucesso.' : 'Agência importada com sucesso.');
+            toast.showSuccess(
+              resourceType === 'agents' ? describeAgentCopy(copyReport) : 'Agência importada com sucesso.',
+            );
           }}
           onClose={() => setShowImportDialog(false)}
         />

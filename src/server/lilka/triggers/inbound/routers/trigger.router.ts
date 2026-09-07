@@ -1,3 +1,4 @@
+import { throwDomainError } from '@/server/shared/trpc/domain-error';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import * as cron from 'node-cron';
@@ -79,7 +80,7 @@ export class TriggerRouter {
   async createTrigger(@Input() data: CreateTriggerInput) {
     this.logger.debug(`input=${JSON.stringify({ type: data.type, agencyId: data.agencyId })}`);
 
-    const trigger = await this.createTriggerUseCase.execute(data);
+    const trigger = await this.createTriggerUseCase.execute(data).catch(throwDomainError);
 
     this.logger.debug(`completed id=${trigger.id}`);
     return toTriggerResponse(trigger);
@@ -92,7 +93,7 @@ export class TriggerRouter {
   async updateTrigger(@Input() data: UpdateTriggerInput) {
     this.logger.debug(`input=${JSON.stringify({ id: data.id })}`);
 
-    const trigger = await this.updateTriggerUseCase.execute(data);
+    const trigger = await this.updateTriggerUseCase.execute(data).catch(throwDomainError);
 
     this.logger.debug(`completed found=${Boolean(trigger)}`);
     return trigger ? toTriggerResponse(trigger) : null;

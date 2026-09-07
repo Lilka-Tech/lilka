@@ -296,75 +296,42 @@ function monitorNodeHeight(): number {
   return MONITOR_NODE_HEIGHT;
 }
 
-function isLayoutForwardStepEdge(source: StepResponse, target: StepResponse): boolean {
-  if (isTerminal(target)) return !isTerminal(source);
-  if (isTerminal(source)) return false;
-  if (source.order !== target.order) return source.order < target.order;
-  return compareAgencySteps(source, target) < 0;
-}
-
-function assignForwardFlowLayers(
-  visibleSteps: StepResponse[],
-  byId: Map<string, StepResponse>,
-  entryStepId?: string | null,
-): Map<string, number> {
-  const forwardAdjacency = new Map(
-    visibleSteps.map((step) => [
-      step.id,
-      (step.allowedNextStepIds ?? []).filter((targetId) => {
-        const target = byId.get(targetId);
-        return target ? isLayoutForwardStepEdge(step, target) : false;
-      }),
-    ]),
-  );
-  const entryCandidate = entryStepId ? byId.get(entryStepId) : undefined;
-  const entryId =
-    entryCandidate && !isTerminal(entryCandidate)
-      ? entryCandidate.id
-      : visibleSteps.filter((step) => !isTerminal(step)).sort(compareAgencySteps)[0]?.id;
+function assignForwardFlowLayers(visibleSteps: StepResponse[], byId: Map<string, StepResponse>, entryStepId?: string | null): Map<string, number> {
+  const executable = visibleSteps.filter((step) => !isTerminal(step)).sort(compareAgencySteps);
+  const incoming = new Set(executable.flatMap((step) => step.allowedNextStepIds ?? []));
+  const explicitEntry = entryStepId ? byId.get(entryStepId) : undefined;
+  const entry = explicitEntry && !isTerminal(explicitEntry) ? explicitEntry : (executable.find((step) => !incoming.has(step.id)) ?? executable[0]);
+  const state = new Map<string, 'visiting' | 'visited'>();
+  const forward = new Map<string, string[]>();
+  const postorder: string[] = [];
+  // Only edges to the active DFS path are feedback. IDs are presentation data,
+  // and must never decide whether a declared graph transition points forward.
+  const visit = (step: StepResponse) => {
+    state.set(step.id, 'visiting');
+    const targets: string[] = [];
+    for (const targetId of step.allowedNextStepIds ?? []) {
+      const target = byId.get(targetId);
+      if (!target || isTerminal(target) || state.get(targetId) === 'visiting' || layers.has(targetId)) continue;
+      targets.push(targetId);
+      if (!state.has(targetId)) visit(target);
+    }
+    forward.set(step.id, targets);
+    state.set(step.id, 'visited');
+    postorder.push(step.id);
+  };
   const layers = new Map<string, number>();
-  for (const step of visibleSteps) {
-    if (!isTerminal(step)) layers.set(step.id, -1);
-  }
-  if (entryId) layers.set(entryId, 0);
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const step of visibleSteps) {
-      if (isTerminal(step)) continue;
-      const sourceLayer = layers.get(step.id);
-      if (sourceLayer === undefined || sourceLayer < 0) continue;
-      for (const targetId of forwardAdjacency.get(step.id) ?? []) {
-        const target = byId.get(targetId);
-        if (!target || isTerminal(target)) continue;
-        const nextLayer = sourceLayer + 1;
-        if ((layers.get(targetId) ?? -1) < nextLayer) {
-          layers.set(targetId, nextLayer);
-          changed = true;
-        }
+  for (const root of entry ? [entry, ...executable.filter((step) => step.id !== entry.id)] : []) {
+    if (state.has(root.id)) continue;
+    const start = postorder.length;
+    visit(root);
+    layers.set(root.id, Math.max(-1, ...layers.values()) + 1);
+    for (const id of postorder.slice(start).reverse()) {
+      for (const targetId of forward.get(id) ?? []) {
+        layers.set(targetId, Math.max(layers.get(targetId) ?? 0, (layers.get(id) ?? 0) + 1));
       }
     }
   }
-  let orphanChanged = true;
-  while (orphanChanged) {
-    orphanChanged = false;
-    for (const step of visibleSteps) {
-      if (isTerminal(step) || (layers.get(step.id) ?? -1) >= 0) continue;
-      const parents = visibleSteps.filter(
-        (parent) => (forwardAdjacency.get(parent.id) ?? []).includes(step.id) && (layers.get(parent.id) ?? -1) >= 0,
-      );
-      if (parents.length === 0) continue;
-      const nextLayer = Math.max(...parents.map((parent) => layers.get(parent.id)!)) + 1;
-      layers.set(step.id, nextLayer);
-      orphanChanged = true;
-    }
-  }
-  let fallbackLayer = Math.max(-1, ...[...layers.values()].filter((layer) => layer >= 0)) + 1;
-  for (const step of visibleSteps.filter((candidate) => !isTerminal(candidate) && (layers.get(candidate.id) ?? -1) < 0).sort(compareAgencySteps)) {
-    layers.set(step.id, fallbackLayer);
-    fallbackLayer += 1;
-  }
-  const terminalLayer = (Math.max(-1, ...visibleSteps.filter((step) => !isTerminal(step)).map((step) => layers.get(step.id) ?? 0)) || 0) + 1;
+  const terminalLayer = Math.max(0, ...layers.values()) + 1;
   for (const step of visibleSteps) if (isTerminal(step)) layers.set(step.id, terminalLayer);
   return layers;
 }
@@ -523,8 +490,7 @@ export function buildAgencyFlowLayout(
     };
   });
   const width = Math.max(700, ...nodes.map((node) => node.x + node.width + LEFT));
-  const bottomLaneReserve =
-    rawEdges.some((edge) => isBackLayoutEdge(edge)) ? Math.max(...nodes.map((node) => node.y + node.height)) + 24 + TOP + 48 : 0;
+  const bottomLaneReserve = rawEdges.some((edge) => isBackLayoutEdge(edge)) ? Math.max(...nodes.map((node) => node.y + node.height)) + 24 + TOP + 48 : 0;
   const height = Math.max(420, ...nodes.map((node) => node.y + node.height + TOP), bottomLaneReserve);
   return { nodes, edges, width, height };
 }
@@ -1049,10 +1015,7 @@ export function AgencyDagView({
   const canvasRef = useRef<HTMLDivElement>(null);
   const hasFramedFlow = useRef(false);
   const panStart = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
-  const flow = useMemo(
-    () => buildAgencyFlowLayout(steps, activeStepId, mode, columns, entryStepId),
-    [steps, activeStepId, mode, columns, entryStepId],
-  );
+  const flow = useMemo(() => buildAgencyFlowLayout(steps, activeStepId, mode, columns, entryStepId), [steps, activeStepId, mode, columns, entryStepId]);
   const columnByStepId = useMemo(() => new Map(columns.map((column) => [column.stepId, column])), [columns]);
   const frameFlow = useCallback(() => {
     if (!viewport.width || !viewport.height) return;
@@ -1207,14 +1170,7 @@ export function AgencyDagView({
                 orient="auto"
                 markerUnits="userSpaceOnUse"
               >
-                <path
-                  d="M1.5 2.25 L8.25 5 L1.5 7.75"
-                  fill="none"
-                  stroke="context-stroke"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
+                <path d="M1.5 2.25 L8.25 5 L1.5 7.75" fill="none" stroke="context-stroke" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
               </marker>
             </defs>
             {flow.edges.map((edge) => {
@@ -1307,12 +1263,7 @@ export function AgencyDagView({
                 />
               ))
             : flow.nodes.map((node) => (
-                <MonitorStepNode
-                  key={node.step.id}
-                  node={node}
-                  column={columnByStepId.get(node.step.id)}
-                  onOpenExecution={onOpenExecution}
-                />
+                <MonitorStepNode key={node.step.id} node={node} column={columnByStepId.get(node.step.id)} onOpenExecution={onOpenExecution} />
               ))}
         </div>
         {mode === 'edit' && selectedFlowEdge && selectedEdgePosition ? (

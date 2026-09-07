@@ -1,3 +1,4 @@
+import { runSerializedManagerTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
@@ -103,7 +104,7 @@ export class UserSettingsRepository {
 
   async saveSettings(entity: UserSettingsEntity): Promise<UserSettingsEntity> {
     this.logger.debug(`input=${entity.id}`);
-    const result = this.settingsRepo.save(entity);
+    const result = runSerializedManagerTransaction(this.settingsRepo.manager, manager => manager.getRepository(UserSettingsEntity).save(entity));
     this.logger.debug('completed');
     return result;
   }
@@ -133,7 +134,7 @@ export class UserSettingsRepository {
       model: { id: data.modelId } as ModelPreferenceEntity['model'],
       userSettings: { id: data.settingsId } as ModelPreferenceEntity['userSettings'],
     });
-    const result = this.preferenceRepo.save(preference);
+    const result = runSerializedManagerTransaction(this.preferenceRepo.manager, manager => manager.getRepository(ModelPreferenceEntity).save(preference));
     this.logger.debug('completed');
     return result;
   }
@@ -151,7 +152,7 @@ export class UserSettingsRepository {
 
   async savePreferences(entities: ModelPreferenceEntity[]): Promise<ModelPreferenceEntity[]> {
     this.logger.debug(`input=count=${entities.length}`);
-    const result = this.preferenceRepo.save(entities);
+    const result = runSerializedManagerTransaction(this.preferenceRepo.manager, manager => manager.getRepository(ModelPreferenceEntity).save(entities));
     this.logger.debug('completed');
     return result;
   }

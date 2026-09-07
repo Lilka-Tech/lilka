@@ -4,7 +4,8 @@ import { resolveApiRestOrigin } from '@/client/lilka/config';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { apiTrpc, apiTrpcClient } from '@/client/lilka/service';
 
-type RecordRow = { id: string; name?: string; status?: string; createdAt?: string; activeRevisionId?: string; revision?: number };
+type RecordRow = { id: string; name?: string; status?: string; createdAt?: string; activeRevisionId?: string; revision?: number; targetKind?: string };
+type AgencyDeploymentOption = { revisionId: string; name: string };
 class CloudRequestError extends Error {
   constructor(
     readonly status: number,
@@ -21,7 +22,9 @@ export function CloudPage() {
   const { getAccessToken } = useAuth();
   const tenants = apiTrpc.tenants.list.useQuery();
   const [tenantId, setTenantId] = useState(() => localStorage.getItem(ACTIVE_TENANT_KEY) ?? '');
-  const [section, setSection] = useState<'billing' | 'deployments' | 'endpoints' | 'runs' | 'api-keys'>('billing');
+  const [section, setSection] = useState<'billing' | 'deployments' | 'endpoints' | 'runs' | 'api-keys'>(() =>
+    new URLSearchParams(window.location.search).get('section') === 'endpoints' ? 'endpoints' : 'billing',
+  );
   const [rows, setRows] = useState<RecordRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -33,6 +36,7 @@ export function CloudPage() {
   const [selected, setSelected] = useState<RecordRow | null>(null);
   const [detail, setDetail] = useState<any>(null);
   const [billing, setBilling] = useState<any>(null);
+  const [agencyDeployments, setAgencyDeployments] = useState<AgencyDeploymentOption[]>([]);
   const apiOrigin = useMemo(() => resolveApiRestOrigin(), []);
   useEffect(() => {
     if (!tenantId && tenants.data?.[0]) setTenantId(tenants.data[0].id);
@@ -77,10 +81,27 @@ export function CloudPage() {
     setSelected(null);
     setDetail(null);
     try {
+      const billingSummary = await request('/v1/billing/summary');
+      setBilling(billingSummary);
       if (section === 'billing') {
-        setBilling(await request('/v1/billing/summary'));
         setRows([]);
         return;
+      }
+      if (section === 'endpoints') {
+        const deployments = await request('/v1/cloud/deployments');
+        const activeDeployments = (Array.isArray(deployments) ? deployments : []).filter(
+          (deployment: RecordRow) => deployment.status === 'active' && deployment.activeRevisionId,
+        );
+        const options = await Promise.all(
+          activeDeployments.map(async (deployment: RecordRow) => {
+            const revisions = await request(`/v1/cloud/deployments/${deployment.id}/revisions`);
+            const activeRevision = (Array.isArray(revisions) ? revisions : []).find(
+              (revision: RecordRow) => revision.id === deployment.activeRevisionId && revision.targetKind === 'agency',
+            );
+            return activeRevision ? { revisionId: activeRevision.id, name: deployment.name ?? deployment.id } : null;
+          }),
+        );
+        setAgencyDeployments(options.filter((option): option is AgencyDeploymentOption => option !== null));
       }
       const path =
         section === 'deployments'
@@ -98,6 +119,7 @@ export function CloudPage() {
       setLoading(false);
     }
   }, [request, section, tenantId]);
+  const canUseWebhooks = Boolean(billing?.entitlement?.capabilities?.includes('webhooks'));
   useEffect(() => {
     void reload();
   }, [reload]);
@@ -148,9 +170,10 @@ export function CloudPage() {
     try {
       const endpoint = await request('/v1/webhooks', {
         method: 'POST',
-        body: JSON.stringify({ deploymentRevisionId: endpointRevisionId, provider: 'datadog', mapping: {} }),
+        body: JSON.stringify({ deploymentRevisionId: endpointRevisionId, provider: 'generic', mapping: {} }),
       });
-      window.prompt('Copie o segredo do webhook agora:', endpoint.secret);
+      const webhookUrl = `${apiOrigin}/v1/hooks/${endpoint.endpoint.publicId}`;
+      window.prompt('Copie agora a URL e o segredo. O segredo não será exibido novamente:', `URL: ${webhookUrl}\nSecret: ${endpoint.secret}`);
       setEndpointRevisionId('');
       await reload();
     } catch (cause) {
@@ -320,15 +343,36 @@ export function CloudPage() {
         </section>
       ) : null}
       {section === 'endpoints' ? (
-        <section aria-label="Criar endpoint Datadog" style={{ display: 'flex', gap: 8 }}>
-          <input
-            aria-label="Revisão do deployment"
+        <section aria-label="Criar trigger webhook" style={{ display: 'grid', gap: 10 }}>
+          <div style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: 14 }}>
+            <strong>Webhook · Pro</strong>
+            <p style={{ color: 'var(--lk-fg-3)', marginBottom: canUseWebhooks ? 0 : 10 }}>
+              Receba um POST autenticado e use o payload como entrada de uma agência publicada na Lilka Cloud.
+            </p>
+            {!canUseWebhooks ? (
+              <Button size="sm" onClick={() => void billingAction('checkout')}>
+                Assinar Pro para criar e usar webhooks
+              </Button>
+            ) : null}
+          </div>
+          <select
+            aria-label="Agência publicada"
             value={endpointRevisionId}
             onChange={(event) => setEndpointRevisionId(event.target.value)}
-            placeholder="ID da revisão ativa"
-          />
-          <Button disabled={!endpointRevisionId} onClick={() => void createEndpoint()}>
-            Criar endpoint Datadog
+            disabled={!canUseWebhooks}
+          >
+            <option value="">Selecione uma agência publicada</option>
+            {agencyDeployments.map((deployment) => (
+              <option key={deployment.revisionId} value={deployment.revisionId}>
+                {deployment.name}
+              </option>
+            ))}
+          </select>
+          {canUseWebhooks && agencyDeployments.length === 0 ? (
+            <small style={{ color: 'var(--lk-fg-3)' }}>Publique e ative uma agência antes de criar o webhook.</small>
+          ) : null}
+          <Button disabled={!canUseWebhooks || !endpointRevisionId} onClick={() => void createEndpoint()}>
+            Criar webhook para a agência
           </Button>
         </section>
       ) : null}

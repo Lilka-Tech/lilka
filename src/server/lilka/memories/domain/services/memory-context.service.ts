@@ -35,9 +35,19 @@ export class MemoryContextService {
   private async buildScope(scopeType: MemoryScopeType, scopeId: string, query: string, project?: ProjectEntity): Promise<MemoryScopeContext | undefined> {
     try {
       const scope = { type: scopeType === MemoryScopeType.USER ? MemoryStoreScopeType.USER : MemoryStoreScopeType.PROJECT, id: scopeId } as const;
+      if (!await this.gateway.hasStore({ backend: MemoryBackendKind.OPERATIONAL, scope, project })) return undefined;
       const [briefing, relevant] = await Promise.all([
-        this.gateway.callTool({ backend: MemoryBackendKind.OPERATIONAL, scope, project, access: ['read'], name: 'memory_briefing', args: { recent_pages_limit: 10 } }),
-        query.trim() ? this.gateway.callTool({ backend: MemoryBackendKind.OPERATIONAL, scope, project, access: ['read'], name: 'memory_query', args: { query, limit: 6 } }) : null,
+        this.gateway.callTool({
+          backend: MemoryBackendKind.OPERATIONAL,
+          scope,
+          project,
+          access: ['read'],
+          name: 'memory_briefing',
+          args: { recent_pages_limit: 10 },
+        }),
+        query.trim()
+          ? this.gateway.callTool({ backend: MemoryBackendKind.OPERATIONAL, scope, project, access: ['read'], name: 'memory_query', args: { query, limit: 6 } })
+          : null,
       ]);
       const briefingText = this.textContent(briefing);
       const relevantText = this.textContent(relevant);
@@ -57,10 +67,33 @@ export class MemoryContextService {
     }
   }
 
+  private withoutRecordIds(text: string): string {
+    const strip = (value: unknown): unknown => {
+      if (Array.isArray(value)) return value.map(strip);
+      if (value && typeof value === 'object')
+        return Object.fromEntries(
+          Object.entries(value)
+            .filter(([key]) => key !== 'id')
+            .map(([key, item]) => [key, strip(item)]),
+        );
+      return value;
+    };
+    try {
+      return JSON.stringify(strip(JSON.parse(text)));
+    } catch {
+      return text;
+    }
+  }
+
   private textContent(value: unknown): string {
     if (!Array.isArray(value)) return '';
     return value
-      .filter((part): part is { type: 'text'; text: string } => Boolean(part && typeof part === 'object' && (part as { type?: unknown }).type === 'text' && typeof (part as { text?: unknown }).text === 'string'))
-      .map((part) => part.text.trim()).filter(Boolean).join('\n').slice(0, 12_000);
+      .filter((part): part is { type: 'text'; text: string } =>
+        Boolean(part && typeof part === 'object' && (part as { type?: unknown }).type === 'text' && typeof (part as { text?: unknown }).text === 'string'),
+      )
+      .map((part) => this.withoutRecordIds(part.text.trim()))
+      .filter(Boolean)
+      .join('\n')
+      .slice(0, 12_000);
   }
 }

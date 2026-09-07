@@ -333,6 +333,7 @@ export function PopoverActionItem({ icon, label, onClick, disabled = false }: { 
 
 const barStyle: CSSProperties = {
   display: 'flex',
+  flexWrap: 'wrap',
   alignItems: 'center',
   gap: 3,
   minHeight: 30,
@@ -348,7 +349,7 @@ const barStyle: CSSProperties = {
 const barTrailingStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
-  flex: 1,
+  flex: '1 1 220px',
   minWidth: 0,
   justifyContent: 'flex-end',
   marginLeft: 8,

@@ -1,3 +1,6 @@
+import { useNavigate } from 'react-router-dom';
+import { Button } from '@/client/lilka/components/atoms/Button';
+import { projectAgenciesPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { AgencyConfigPanel } from '@/client/lilka/features/chat/components/AgencyConfigDrawer';
@@ -21,7 +24,8 @@ interface AgencyEditorShellProps {
   toast: { showSuccess: (msg: string) => void; showInfo: (msg: string) => void };
 }
 
-export function AgencyEditorShell({ agencyId, section, onSectionChange, projectId: _projectId, toast: _toast }: AgencyEditorShellProps) {
+export function AgencyEditorShell({ agencyId, section, onSectionChange, projectId, toast: _toast }: AgencyEditorShellProps) {
+  const navigate = useNavigate();
   const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery({ id: agencyId }, { staleTime: 15_000 });
   const agency = agencyQuery.data as AgencyResponse | null | undefined;
 
@@ -48,10 +52,10 @@ export function AgencyEditorShell({ agencyId, section, onSectionChange, projectI
     );
   }
 
-  if (!agency) {
+  if (!agency || agency.projectId !== projectId) {
     return (
       <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--lk-bg-2)' }}>
-        <EmptyState icon="Agency" title="Agência não encontrada" description="A agência pode ter sido removida." density="fill" />
+        <EmptyState icon="Agency" title="Agência não encontrada" description="A agência não pertence a este projeto ou foi removida." density="fill" />
       </div>
     );
   }
@@ -66,6 +70,11 @@ export function AgencyEditorShell({ agencyId, section, onSectionChange, projectI
       sections={AGENCY_SECTIONS}
       activeSection={validSection}
       onSectionChange={onSectionChange}
+      headerActions={
+        <Button size="sm" title="Abrir a agência no Work para configurar e iniciar uma execução" onClick={() => navigate(projectAgenciesPath(projectId, agencyId))}>
+          Abrir execução
+        </Button>
+      }
     >
       <AgencySectionContent agency={agency} agencyId={agencyId} section={validSection} onSectionChange={onSectionChange} />
     </ResourceEditorShell>
@@ -93,9 +102,9 @@ function AgencySectionContent({
     case 'participants':
       return <AgencyParticipantsSection agency={agency} />;
     case 'variables':
-      return <AgencyVariablesSection agency={agency} />;
+      return <AgencyVariablesSection agency={agency} onNavigate={onSectionChange} />;
     case 'rules':
-      return <AgencyRulesSection agency={agency} />;
+      return <AgencyRulesSection agency={agency} onNavigate={onSectionChange} />;
     case 'executions':
       return <AgencyExecutionsSection agency={agency} />;
     case 'versions':

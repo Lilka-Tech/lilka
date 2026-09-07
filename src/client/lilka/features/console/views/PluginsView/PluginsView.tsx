@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
+import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { trpc } from '@/client/lilka/service';
 
@@ -11,6 +14,12 @@ export function PluginsView() {
   const [projectId, setProjectId] = useState('');
   const [secretValues, setSecretValues] = useState<Record<string, string>>({});
   const [expandedPluginId, setExpandedPluginId] = useState<string | null>(null);
+  const [pendingRemoval, setPendingRemoval] = useState<{ id: string; name: string; components: number } | null>(null);
+  const [actionErrors, setActionErrors] = useState<Record<string, string>>({});
+  const actionFeedback = {
+    onMutate: ({ pluginId }: { pluginId: string }) => setActionErrors(current => ({ ...current, [pluginId]: '' })),
+    onError: (error: { message: string }, { pluginId }: { pluginId: string }) => setActionErrors(current => ({ ...current, [pluginId]: error.message })),
+  };
   const plugins = trpc.pluginRouter.listPlugins.useQuery();
   const projects = trpc.projectRouter.queryProjects.useQuery();
   const versions = trpc.pluginRouter.listPluginVersions.useQuery(
@@ -33,16 +42,23 @@ export function PluginsView() {
       await refresh();
     },
   });
-  const trust = trpc.pluginRouter.setPluginTrust.useMutation({ onSuccess: refresh });
+  const trust = trpc.pluginRouter.setPluginTrust.useMutation({ ...actionFeedback, onSuccess: refresh });
   const activate = trpc.pluginRouter.activatePluginVersion.useMutation({
+    ...actionFeedback,
     onSuccess: async () => {
       await refresh();
       await utils.pluginRouter.listPluginVersions.invalidate();
     },
   });
-  const setSecret = trpc.pluginRouter.setPluginSecret.useMutation({ onSuccess: refresh });
-  const deleteSecret = trpc.pluginRouter.deletePluginSecret.useMutation({ onSuccess: refresh });
-  const remove = trpc.pluginRouter.removePlugin.useMutation({ onSuccess: refresh });
+  const setSecret = trpc.pluginRouter.setPluginSecret.useMutation({ ...actionFeedback, onSuccess: refresh });
+  const deleteSecret = trpc.pluginRouter.deletePluginSecret.useMutation({ ...actionFeedback, onSuccess: refresh });
+  const remove = trpc.pluginRouter.removePlugin.useMutation({
+    onSuccess: async () => {
+      setPendingRemoval(null);
+      await refresh();
+    },
+  });
+  const isPluginPending = (pluginId: string) => [trust, activate, setSecret, deleteSecret].some(mutation => mutation.isPending && mutation.variables?.pluginId === pluginId);
   const activeInspection = inspectGit.data ?? inspect.data;
   const gitInspection = inspectGit.data;
   const chooseSource = async () => {
@@ -103,10 +119,12 @@ export function PluginsView() {
                 inspect.reset();
               }}
               placeholder="owner/repo ou owner/repo@tag"
-              style={{ width: '100%' }}
+              style={inputStyle}
             />
           </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'end' }}>
+            <label style={{...labelStyle,display:'grid',gap:6,flex:'1 1 320px'}}>
+              <span>Pasta ou arquivo ZIP</span>
             <input
               aria-label="Plugin path"
               value={sourcePath}
@@ -116,12 +134,15 @@ export function PluginsView() {
                 inspectGit.reset();
               }}
               placeholder="Pasta local ou arquivo .zip"
-              style={{ flex: '1 1 420px' }}
+              style={inputStyle}
             />
-            <button type="button" onClick={chooseSource} disabled={!window.electronAPI?.selectPluginSource}>
+            </label>
+            <Button type="button" onClick={chooseSource} disabled={!window.electronAPI?.selectPluginSource}>
               Selecionar…
-            </button>
-            <select
+            </Button>
+            <label style={{...labelStyle,display:'grid',gap:6,minWidth:160}}>
+              <span>Formato do plugin</span>
+            <select style={inputStyle}
               aria-label="Plugin format"
               value={format}
               onChange={(event) => {
@@ -134,11 +155,12 @@ export function PluginsView() {
               <option value="codex">Codex</option>
               <option value="claude">Claude</option>
             </select>
-            <button type="button" onClick={inspectSource} disabled={(!sourcePath.trim() && !gitRepo.trim()) || inspect.isPending || inspectGit.isPending}>
+            </label>
+            <Button type="button" onClick={inspectSource} disabled={(!sourcePath.trim() && !gitRepo.trim()) || inspect.isPending || inspectGit.isPending}>
               Inspecionar
-            </button>
+            </Button>
           </div>
-          {inspect.error || inspectGit.error ? <p role="alert">{(inspect.error ?? inspectGit.error)?.message}</p> : null}
+          {inspect.error || inspectGit.error || importPlugin.error || importGitPlugin.error ? <p role="alert">{(inspect.error ?? inspectGit.error ?? importPlugin.error ?? importGitPlugin.error)?.message}</p> : null}
           {activeInspection ? (
             <div style={{ display: 'grid', gap: 8 }}>
               <div>
@@ -153,7 +175,7 @@ export function PluginsView() {
               {gitInspection?.marketplace ? (
                 <div style={{ display: 'grid', gap: 6 }}>
                   <span>Marketplace detectado — escolha o plugin:</span>
-                  <select
+                  <select style={inputStyle}
                     aria-label="Marketplace plugin"
                     value={selectedMarketplacePlugin}
                     onChange={(event) => {
@@ -183,12 +205,12 @@ export function PluginsView() {
                 </div>
               ))}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <select value={scope} onChange={(event) => setScope(event.target.value as typeof scope)}>
+                <select style={inputStyle} aria-label="Escopo de instalação" value={scope} onChange={(event) => setScope(event.target.value as typeof scope)}>
                   <option value="personal">Pessoal</option>
                   <option value="project">Projeto</option>
                 </select>
                 {scope === 'project' ? (
-                  <select aria-label="Project" value={projectId} onChange={(event) => setProjectId(event.target.value)}>
+                  <select style={inputStyle} aria-label="Project" value={projectId} onChange={(event) => setProjectId(event.target.value)}>
                     <option value="">Selecione o projeto</option>
                     {projects.data?.map((project) => (
                       <option key={project.id} value={project.id}>
@@ -197,7 +219,7 @@ export function PluginsView() {
                     ))}
                   </select>
                 ) : null}
-                <button
+                <Button
                   type="button"
                   onClick={install}
                   disabled={
@@ -209,7 +231,7 @@ export function PluginsView() {
                   }
                 >
                   Importar para revisão
-                </button>
+                </Button>
               </div>
             </div>
           ) : null}
@@ -226,27 +248,29 @@ export function PluginsView() {
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <button type="button" onClick={() => setExpandedPluginId(expandedPluginId === plugin.id ? null : plugin.id)}>
+                <Button type="button" onClick={() => setExpandedPluginId(expandedPluginId === plugin.id ? null : plugin.id)}>
                   {expandedPluginId === plugin.id ? 'Fechar versões' : 'Versões'}
-                </button>
+                </Button>
                 {plugin.trusted ? (
-                  <button type="button" onClick={() => trust.mutate({ pluginId: plugin.id, trusted: false })}>
+                  <Button type="button" disabled={isPluginPending(plugin.id)} onClick={() => trust.mutate({ pluginId: plugin.id, trusted: false })}>
                     Desativar
-                  </button>
+                  </Button>
                 ) : (
-                  <button
+                  <Button
                     type="button"
                     onClick={() => trust.mutate({ pluginId: plugin.id, trusted: true })}
-                    disabled={plugin.secrets.some((secret) => !secret.configured)}
+                    disabled={isPluginPending(plugin.id) || plugin.secrets.some((secret) => !secret.configured)}
                   >
                     Revisado — ativar
-                  </button>
+                  </Button>
                 )}
-                <button type="button" onClick={() => remove.mutate({ pluginId: plugin.id })}>
-                  Remover
-                </button>
+                <Button type="button" disabled={isPluginPending(plugin.id)} onClick={() => setPendingRemoval({ id: plugin.id, name: plugin.name, components: plugin.components.length })}>
+                  Retirar plugin
+                </Button>
               </div>
             </header>
+            {isPluginPending(plugin.id) ? <p role="status">Aplicando alteração…</p> : null}
+            {actionErrors[plugin.id] ? <p role="alert">{actionErrors[plugin.id]}</p> : null}
             {plugin.degradedReason ? <p role="alert">{plugin.degradedReason}</p> : null}
             {plugin.pendingVersionId ? <p>Uma versão importada aguarda revisão. Veja-a em “Versões”.</p> : null}
             <div>
@@ -263,23 +287,24 @@ export function PluginsView() {
                 <div key={secret.name} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                   <code>{secret.name}</code>
                   <span style={mutedStyle}>{secret.configured ? 'configurado' : 'pendente'}</span>
-                  <input
+                  <input style={inputStyle}
                     type="password"
                     aria-label={`Secret ${secret.name}`}
                     value={secretValues[key] ?? ''}
                     onChange={(event) => setSecretValues((current) => ({ ...current, [key]: event.target.value }))}
                     placeholder="valor local"
                   />
-                  <button
+                  <Button
                     type="button"
+                    disabled={isPluginPending(plugin.id) || !secretValues[key]}
                     onClick={() => secretValues[key] && setSecret.mutate({ pluginId: plugin.id, name: secret.name, value: secretValues[key] })}
                   >
                     Salvar
-                  </button>
+                  </Button>
                   {secret.configured ? (
-                    <button type="button" onClick={() => deleteSecret.mutate({ pluginId: plugin.id, name: secret.name })}>
+                    <Button type="button" disabled={isPluginPending(plugin.id)} onClick={() => deleteSecret.mutate({ pluginId: plugin.id, name: secret.name })}>
                       Remover
-                    </button>
+                    </Button>
                   ) : null}
                 </div>
               );
@@ -293,9 +318,9 @@ export function PluginsView() {
                       {version.version} · {version.digest.slice(0, 12)} · {version.provenance}
                     </span>
                     {version.id !== plugin.activeVersionId ? (
-                      <button type="button" onClick={() => activate.mutate({ pluginId: plugin.id, versionId: version.id })}>
+                      <Button type="button" disabled={isPluginPending(plugin.id)} onClick={() => activate.mutate({ pluginId: plugin.id, versionId: version.id })}>
                         Revisar e ativar
-                      </button>
+                      </Button>
                     ) : (
                       <span>ativa</span>
                     )}
@@ -311,6 +336,24 @@ export function PluginsView() {
           </article>
         ))}
       </section>
+      <ConfirmDialog
+        isOpen={Boolean(pendingRemoval)}
+        title="Retirar plugin"
+        message={
+          pendingRemoval
+            ? `Retirar "${pendingRemoval.name}"? ${pendingRemoval.components} componente(s) projetado(s) serão aposentados, bindings e permissões serão desativados. O histórico de versões permanece administrado pelo plugin.`
+            : ''
+        }
+        confirmLabel="Retirar plugin"
+        cancelLabel="Cancelar"
+        variant="danger"
+        isPending={remove.isPending}
+        errorMessage={remove.error?.message ?? null}
+        onConfirm={() => pendingRemoval && remove.mutate({ pluginId: pendingRemoval.id })}
+        onCancel={() => {
+          if (!remove.isPending) setPendingRemoval(null);
+        }}
+      />
     </ContentShell>
   );
 }

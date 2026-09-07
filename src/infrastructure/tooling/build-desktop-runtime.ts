@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -68,6 +69,9 @@ function writeManifest(): void {
 }
 
 async function main(): Promise<void> {
+  const nativeBuild = spawnSync(process.execPath, ['run', 'build:harness-fs'], { cwd: projectRoot, stdio: 'inherit' });
+  if (nativeBuild.error) throw nativeBuild.error;
+  if (nativeBuild.status !== 0) throw new Error('Harness native filesystem build failed');
   rmSync(outputRoot, { recursive: true, force: true });
   mkdirSync(path.join(outputRoot, 'bin'), { recursive: true });
   mkdirSync(path.join(outputRoot, 'server'), { recursive: true });
@@ -75,7 +79,12 @@ async function main(): Promise<void> {
   mkdirSync(path.join(outputRoot, 'modules'), { recursive: true });
 
   const build = await Bun.build({
-    entrypoints: [path.join(projectRoot, 'src/server/lilka/main.ts')],
+    entrypoints: [
+      path.join(projectRoot, 'src/server/lilka/main.ts'),
+      path.join(projectRoot, 'src/server/lilka/messages/outbound/adapters/acp-workspace-mcp.ts'),
+      path.join(projectRoot, 'src/server/lilka/messages/outbound/adapters/acp-mcp-proxy.ts'),
+      path.join(projectRoot, 'src/server/lilka/messages/outbound/adapters/acp-orchestration-mcp.ts'),
+    ],
     outdir: path.join(outputRoot, 'server'),
     target: 'bun',
     format: 'esm',
@@ -95,7 +104,14 @@ async function main(): Promise<void> {
   copyFileSync(process.execPath, path.join(outputRoot, 'bin', bunName));
   if (process.platform !== 'win32') chmodSync(path.join(outputRoot, 'bin', bunName), 0o755);
   copyPrunedNativeDependencies();
+  copy('output/native/harness-fs/harness-fs.node', 'native/harness-fs.node');
+  if (process.platform === 'linux') {
+    copy('output/native/harness-fs/memory-sandbox', 'native/memory-sandbox');
+    chmodSync(path.join(outputRoot, 'native/memory-sandbox'), 0o755);
+  }
   copyCopilotRuntime();
+  // PDF.js resolves its fake worker relative to the bundled server entrypoint.
+  copy('node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs', 'server/pdf.worker.mjs');
 
   const packageJson = JSON.parse(readFileSync(path.join(projectRoot, 'package.json'), 'utf8')) as { version: string };
   writeFileSync(

@@ -41,11 +41,16 @@ describe('project ownership guards', () => {
 
   it('keeps same-project and global resources linkable idempotently', async () => {
     const agentRepository = projectRepository();
-    const agentUseCase = new LinkAgentToProjectUseCase(createPinoLoggerMock() as any, agentRepository, {
-      findAgentById: async () => ({ id: resourceId, scopeProjectId: projectId }),
-    }, {
-      updateAgent: async () => ({}),
-    } as any);
+    const agentUseCase = new LinkAgentToProjectUseCase(
+      createPinoLoggerMock() as any,
+      agentRepository,
+      {
+        findAgentById: async () => ({ id: resourceId, scopeProjectId: projectId }),
+      },
+      {
+        updateAgent: async () => ({}),
+      } as any,
+    );
     await agentUseCase.execute({ projectId, agentId: resourceId });
     await agentUseCase.execute({ projectId, agentId: resourceId });
     expect((await agentRepository.findById()).linkedAgentIds).toEqual([resourceId]);

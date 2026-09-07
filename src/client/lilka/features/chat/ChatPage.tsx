@@ -1,3 +1,5 @@
+import { collectPresentationSecrets, redactPresentationText, redactPresentationValue } from '@/shared/helpers/presentation-redaction.helper';
+import { useConversationRouteSelection } from './hooks/useConversationRouteSelection';
 import lilkaLogo from '@brand/logo-mark.jpeg';
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -31,7 +33,7 @@ import { useWorkspaceSurfaceActive } from '../projects/contexts/WorkspaceSurface
 import { WORK_NEW_CHAT_EVENT } from '@/client/lilka/lib/events';
 import { AgencyConversationExecutionPanel } from './components/AgencyConversationExecutionPanel/AgencyConversationExecutionPanel';
 import type { ChatAction } from './components/ChatActionsMenu';
-import { ChatComposer, type ChatComposerAttachment } from './components/ChatComposer';
+import { ChatComposer, type ChatComposerAttachment, type CommandInvocation } from './components/ChatComposer';
 import { type ChatCategory, ChatContextNav } from './components/ChatContextNav/ChatContextNav';
 import { type ActiveConversationMenuOptions, ChatSidebar } from './components/ChatSidebar';
 import { MessagesList } from './components/MessagesList';
@@ -124,26 +126,33 @@ function exportConversationAsJson(conversation: ConversationResponse) {
     updatedAt: conversation.updatedAt,
     messages: conversation.messages,
   };
-  const filename = `${conversation.title.replace(/[^\w-]+/g, '_') || 'conversa'}.json`;
-  downloadBlob(filename, JSON.stringify(payload, null, 2), 'application/json');
+  const filename = `${redactPresentationText(conversation.title, collectPresentationSecrets(conversation)).replace(/[^\w-]+/g, '_') || 'conversa'}.json`;
+  downloadBlob(filename, JSON.stringify(redactPresentationValue(payload), null, 2), 'application/json');
 }
 
 function exportConversationAsMarkdown(conversation: ConversationResponse) {
+  const secrets = collectPresentationSecrets(conversation);
   const lines: string[] = [];
-  lines.push(`# ${conversation.title}`);
+  lines.push(`# ${redactPresentationText(conversation.title, secrets)}`);
   lines.push('');
   lines.push(`- **Tipo:** ${conversation.kind}`);
-  if (conversation.targetName) lines.push(`- **Agente/Agência:** ${conversation.targetName}`);
+  if (conversation.targetName) lines.push(`- **Agente/Agência:** ${redactPresentationText(conversation.targetName, secrets)}`);
   lines.push(`- **Criada em:** ${conversation.createdAt}`);
   lines.push('');
   for (const msg of conversation.messages) {
     const label = msg.role === 'user' ? 'Usuário' : msg.role === 'assistant' ? 'Assistente' : msg.role;
     lines.push(`## ${label}`);
     lines.push('');
-    lines.push(messageContentToText(msg.content));
+    lines.push(redactPresentationText(messageContentToText(msg.content), secrets));
     lines.push('');
+    const toolParts = msg.streamParts?.filter(part => part.type === 'tool-call' || part.type === 'tool-result' || part.type === 'tool-error') ?? [];
+    if (toolParts.length) {
+      const content = JSON.stringify(redactPresentationValue(toolParts, secrets), null, 2);
+      const fence = '`'.repeat([...content.matchAll(/`+/g)].reduce((length, match) => Math.max(length, match[0].length + 1), 3));
+      lines.push('### Ferramentas — eventos registrados, com proteção de credenciais', '', `${fence}json`, content, fence, '');
+    }
   }
-  const filename = `${conversation.title.replace(/[^\w-]+/g, '_') || 'conversa'}.md`;
+  const filename = `${redactPresentationText(conversation.title, secrets).replace(/[^\w-]+/g, '_') || 'conversa'}.md`;
   downloadBlob(filename, lines.join('\n'), 'text/markdown');
 }
 
@@ -173,7 +182,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
   const { chatSidebarHidden } = useWorkspaceChrome();
   const {
     activeConversationId,
-    setActiveConversationId,
+    setActiveConversationId: setShellActiveConversationId,
     isDraftOpen,
     setIsDraftOpen,
     selectedAgentId,
@@ -181,13 +190,26 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     pendingInitialSend,
     setPendingInitialSend,
     handleInitialSendConsumed,
-    handleSelectConversation,
-    handleStartDraft,
-    handleManageAgent,
+    handleStartDraft: startShellDraft,
     getDraft,
     setDraft,
     clearDraft,
   } = useChatShellState();
+  const setActiveConversationId = useConversationRouteSelection(setShellActiveConversationId);
+  const handleManageAgent = useCallback((agentId: string) => {
+    navigate(projectScope
+      ? `/projects/${projectScope.projectId}/harness/workshop/agents/${encodeURIComponent(agentId)}/identity`
+      : '/console/intelligence/catalog');
+  }, [navigate, projectScope]);
+  const handleSelectConversation = useCallback((id: string | null) => {
+    setIsDraftOpen(false);
+    setActiveConversationId(id, { replace: false });
+  }, [setActiveConversationId, setIsDraftOpen]);
+  const handleStartDraft = useCallback(() => {
+    startShellDraft();
+    setActiveConversationId(null, { replace: false });
+  }, [setActiveConversationId, startShellDraft]);
+  const previousConversationParam = useRef<string | null>(null);
   useEffect(() => {
     const resolveDraftId = () => (isDraftOpen || !activeConversationId ? 'new' : activeConversationId);
 
@@ -213,6 +235,8 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     const handleReviewCommentUpdate = (event: Event) => {
       const detail = (event as CustomEvent<{ id?: string; filePath?: string; line?: number; content?: string; comment?: string }>).detail;
       if (!detail?.id || !detail.filePath || !detail.comment) return;
+      const filePath = detail.filePath;
+      const comment = detail.comment;
       const draftId = resolveDraftId();
       const current = getDraft(draftId);
       setDraft(
@@ -222,10 +246,10 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
           attachment.kind === 'review-comment' && attachment.id === detail.id
             ? {
                 ...attachment,
-                filePath: detail.filePath,
+                filePath,
                 line: detail.line ?? attachment.line,
                 selectedText: detail.content ?? attachment.selectedText,
-                comment: detail.comment,
+                comment,
               }
             : attachment,
         ),
@@ -461,14 +485,17 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     if (conversationId) {
       setActiveConversationId(conversationId);
       setIsDraftOpen(false);
-      nextParams.delete('conversation');
-      changed = true;
+    } else if (previousConversationParam.current && !agentId && !agencyId) {
+      setActiveConversationId(null);
+      setIsDraftOpen(true);
     }
+    previousConversationParam.current = conversationId;
     if (agentId) {
       setSelectedAgentId(agentId);
       setIsDraftOpen(true);
       setActiveConversationId(null);
       nextParams.delete('agent');
+      nextParams.delete('conversation');
       changed = true;
     }
     if (agencyId) {
@@ -544,7 +571,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
   // `ActiveChatPane` (03.7): both create a fresh AGENT conversation and hand
   // off the first message via `pendingInitialSend`.
   const startAgentConversation = useCallback(
-    async (agentId: string, text: string, attachments: ChatComposerAttachment[]) => {
+    async (agentId: string, text: string, attachments: ChatComposerAttachment[], command?: CommandInvocation) => {
       const selectedAgent = agents.find((agent) => agent.id === agentId) ?? null;
       if (!selectedAgent) {
         showError('Agente selecionado não está disponível');
@@ -577,6 +604,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
         conversationId: next.id,
         text,
         attachments: uploaded.length > 0 ? uploaded : undefined,
+        command,
       });
       setIsDraftOpen(false);
       setActiveConversationId(next.id);
@@ -600,12 +628,12 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
   );
 
   const handleStartDraftSend = useCallback(
-    async (text: string, attachments: ChatComposerAttachment[], target?: AgentAgencyPickerValue | null) => {
+    async (text: string, attachments: ChatComposerAttachment[], target?: AgentAgencyPickerValue | null, command?: CommandInvocation) => {
       if (!target || target.kind !== 'agent') {
         showError('Escolha um agente para iniciar a conversa');
         return;
       }
-      await startAgentConversation(target.id, text, attachments);
+      await startAgentConversation(target.id, text, attachments, command);
     },
     [showError, startAgentConversation],
   );
@@ -657,7 +685,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
         return;
       }
       if (action === 'rename') {
-        const target = conversations.find((conversation) => conversation.id === conversationId);
+        const target = typedAllConversations.find((conversation) => conversation.id === conversationId);
         setRenameError(null);
         setRenameTarget({ id: conversationId, title: target?.title ?? '' });
         return;
@@ -675,7 +703,9 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
         );
         return;
       }
-      if (!window.confirm('Deletar esta conversa? Esta ação não pode ser desfeita.')) return;
+      const target = typedAllConversations.find(conversation => conversation.id === conversationId);
+      const title = target?.title?.trim() || conversationId;
+      if (!window.confirm(`Deletar a conversa "${title}"? O histórico será apagado permanentemente e qualquer execução desta conversa será interrompida. Worktrees gerenciados limpos podem ser removidos; alterações locais serão preservadas.`)) return;
       remove.mutate(
         { id: conversationId },
         {
@@ -687,7 +717,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
         },
       );
     },
-    [activeConversationId, conversations, remove, setActiveConversationId, showError, showInfo, update.mutate],
+    [activeConversationId, typedAllConversations, remove, setActiveConversationId, showError, showInfo, update.mutate],
   );
 
   const handleRenameConfirm = (nextTitle: string) => {
@@ -729,6 +759,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
         : undefined;
     return (
       <ChatSidebar
+        archived={chatCategory === 'archived'}
         conversations={filteredConversations as unknown as ConversationListItemResponse[]}
         generatingConversationIds={generatingConversationIds}
         activeId={isDraftOpen ? null : activeConversationId}
@@ -763,8 +794,8 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
       return (
         <div className="flex-1 flex flex-col min-h-0">
           <EmptyState
-            onSend={async (text, attachments, target) => {
-              await handleStartDraftSend(text, attachments, target);
+            onSend={async (text, attachments, target, command) => {
+              await handleStartDraftSend(text, attachments, target, command);
               clearDraft('new');
             }}
             agents={agents}
@@ -1135,12 +1166,14 @@ function ActiveChatPane({
   );
   const agent = agentQuery.data as ChatAgent | undefined;
   const resolvedAgentName = agent?.name ?? (typeof conversation.targetName === 'string' ? conversation.targetName : null);
-  const selectedAssistant =
-    conversation.kind === ConversationKind.AGENT
-      ? (agents.find((item) => item.id === selectedAgentId) ??
-        agent ??
-        (conversationTargetId ? { id: conversationTargetId, name: resolvedAgentName ?? 'Agente' } : null))
-      : null;
+  const activeAgentId = resolveChatAgentSelection(agents, selectedAgentId, conversationTargetId ?? null);
+  const selectedAssistant = conversation.kind === ConversationKind.AGENT
+    ? (agents.find((item) => item.id === activeAgentId) ?? (agent?.id === activeAgentId ? agent : null))
+    : null;
+  const agentStatus = conversation.kind !== ConversationKind.AGENT || selectedAssistant
+    ? 'ready' : agentQuery.isLoading ? 'loading' : 'unavailable';
+  const composerAgents = selectedAssistant && !agents.some((item) => item.id === selectedAssistant.id)
+    ? [selectedAssistant, ...agents] : agents;
   const acpProvider = selectedAssistant && isAcpAgent(selectedAssistant as ChatAgent) ? getPrimaryAcpProvider(selectedAssistant as ChatAgent) : null;
   const warmAgentId = selectedAssistant?.id ?? null;
   const projectId = projectScope?.projectId ?? conversation.projectId ?? null;
@@ -1229,6 +1262,7 @@ function ActiveChatPane({
         targetId: nextAgent.id,
         targetName: nextAgent.name,
       });
+      onSelectedAgentChange(agentId);
       onToastSuccess('Agente da conversa atualizado');
     },
     [agents, conversation.id, conversation.kind, conversationTargetId, onSelectedAgentChange, onToastError, onToastSuccess, updateConversation],
@@ -1237,7 +1271,7 @@ function ActiveChatPane({
   useEffect(() => {
     if (!pendingInitialSend || pendingInitialSend.conversationId !== conversation.id || streaming || isLoading) return;
     onInitialSendConsumed(conversation.id);
-    void send(pendingInitialSend.text, pendingInitialSend.attachments);
+    void send(pendingInitialSend.text, pendingInitialSend.attachments, pendingInitialSend.command);
   }, [conversation.id, isLoading, onInitialSendConsumed, pendingInitialSend, send, streaming]);
 
   const handleMenuAction = useCallback(
@@ -1364,8 +1398,9 @@ function ActiveChatPane({
       selectedAssistant={selectedAssistant}
       updateConversation={updateConversation}
       promptFileCandidates={promptFileCandidates}
-      agents={agents}
-      selectedAgentId={selectedAgentId}
+      agents={composerAgents}
+      selectedAgentId={activeAgentId}
+      agentStatus={agentStatus}
       handleComposerAgentChange={handleComposerAgentChange}
       acpProvider={acpProvider}
       warmAgentId={warmAgentId}
@@ -1413,6 +1448,7 @@ function ActiveChatPaneWithChanges({
   promptFileCandidates,
   agents,
   selectedAgentId,
+  agentStatus,
   handleComposerAgentChange,
   acpProvider,
   warmAgentId,
@@ -1435,8 +1471,8 @@ function ActiveChatPaneWithChanges({
   error: any;
   resend: (() => Promise<void>) | null;
   isLoading: boolean;
-  send: (text: string, attachments?: ConversationStreamAttachmentInput[]) => Promise<void>;
-  queue: (text: string, attachments?: ConversationStreamAttachmentInput[]) => Promise<void>;
+  send: (text: string, attachments?: ConversationStreamAttachmentInput[], command?: CommandInvocation) => Promise<void>;
+  queue: (text: string, attachments?: ConversationStreamAttachmentInput[], command?: CommandInvocation) => Promise<void>;
   steer: (queuedMessageId: string) => Promise<void>;
   queuedMessages: import('@/client/lilka/hooks/useConversationStream').QueuedConversationMessage[];
   updateQueuedMessage: (queuedMessageId: string, userPrompt: string) => void;
@@ -1458,6 +1494,7 @@ function ActiveChatPaneWithChanges({
   promptFileCandidates: any;
   agents: ChatAgent[];
   selectedAgentId: string | null;
+  agentStatus: 'ready' | 'loading' | 'unavailable';
   handleComposerAgentChange: (agentId: string) => Promise<void>;
   // biome-ignore lint/suspicious/noExplicitAny: internal passthrough — ACP provider shape
   acpProvider: any;
@@ -1493,6 +1530,7 @@ function ActiveChatPaneWithChanges({
           conversation={
             {
               id: conversation.id,
+              projectId: conversation.projectId,
               title: conversation.title,
               kind: conversation.kind,
               surface: conversation.surface,
@@ -1519,12 +1557,18 @@ function ActiveChatPaneWithChanges({
           </div>
         )}
 
+        {agentStatus !== 'ready' && (
+          <p role={agentStatus === 'loading' ? 'status' : 'alert'} className="px-5 py-1.5 text-[11.5px] text-center">
+            {agentStatus === 'loading' ? 'Carregando agente da conversa…' : 'Agente da conversa indisponível. Selecione um agente disponível para continuar.'}
+          </p>
+        )}
         <ChatComposer
           value={draftValue}
           onValueChange={onDraftValueChange}
           attachments={draftAttachments}
           onAttachmentsChange={onDraftAttachmentsChange}
-          onSend={async (text, attachments) => {
+          onSend={async (text, attachments, command) => {
+            if (agentStatus !== 'ready' || updateConversation.isPending) return;
             const uploaded = await uploadAttachments(attachments, onToastError);
             if (attachments.length > 0 && uploaded.length === 0 && text.trim().length === 0) {
               return;
@@ -1532,20 +1576,14 @@ function ActiveChatPaneWithChanges({
             if (uploaded.length < attachments.length) {
               onToastInfo(`${attachments.length - uploaded.length} anexo(s) com falha no upload`);
             }
-            if (selectedAssistant && conversation.targetId !== selectedAssistant.id) {
-              await updateConversation.mutateAsync({
-                id: conversation.id,
-                targetId: selectedAssistant.id,
-                targetName: selectedAssistant.name,
-              });
-            }
-            await send(text, uploaded.length > 0 ? uploaded : undefined);
+            await send(text, uploaded.length > 0 ? uploaded : undefined, command);
             onClearDraft();
           }}
-          onQueue={async (text, attachments) => {
+          onQueue={async (text, attachments, command) => {
+            if (agentStatus !== 'ready' || updateConversation.isPending) return;
             const uploaded = await uploadAttachments(attachments, onToastError);
             if (attachments.length > 0 && uploaded.length === 0 && text.trim().length === 0) return;
-            await queue(text, uploaded.length > 0 ? uploaded : undefined);
+            await queue(text, uploaded.length > 0 ? uploaded : undefined, command);
             onClearDraft();
           }}
           queuedMessages={queuedMessages}
@@ -1554,7 +1592,7 @@ function ActiveChatPaneWithChanges({
           onSteerQueuedMessage={steer}
           onStop={cancel}
           generating={isGenerating}
-          disabled={isLoading}
+          disabled={isLoading || agentStatus !== 'ready' || updateConversation.isPending}
           projectId={projectScope?.projectId ?? null}
           fileCandidates={promptFileCandidates}
           agents={agents}
@@ -1609,7 +1647,7 @@ function ActiveChatPaneWithChanges({
 }
 
 interface EmptyStateProps {
-  onSend: (text: string, attachments: ChatComposerAttachment[], target?: AgentAgencyPickerValue | null) => void | Promise<void>;
+  onSend: (text: string, attachments: ChatComposerAttachment[], target?: AgentAgencyPickerValue | null, command?: CommandInvocation) => void | Promise<void>;
   agents: ChatAgent[];
   selectedAgentId: string | null;
   onSelectedAgentChange: (agentId: string) => void;
@@ -1697,9 +1735,9 @@ function EmptyState({
         onValueChange={onDraftValueChange}
         attachments={draftAttachments}
         onAttachmentsChange={onDraftAttachmentsChange}
-        onSend={async (text, attachments) => {
+        onSend={async (text, attachments, command) => {
           if (!target) return;
-          await onSend(text, attachments, target);
+          await onSend(text, attachments, target, command);
         }}
         agents={allowedAgents}
         selectedAgentId={selectedAgent}

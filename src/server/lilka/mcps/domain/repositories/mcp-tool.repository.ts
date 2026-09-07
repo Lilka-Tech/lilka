@@ -22,21 +22,19 @@ export class McpToolRepository {
       return [];
     }
 
-    const normalizedNames = mcpNames.map((name) => this.normalizeMcpName(name));
-    const mcps = await this.repository.find();
-    const tools = mcps.flatMap((mcp) => mcp.tools ?? []);
-    const filtered = tools.filter((tool) => normalizedNames.some((name) => tool.name.startsWith(`${name}_`)));
+    const mcps = await this.repository.find({ where: { name: In(mcpNames) } });
+    const filtered = mcps.filter((mcp) => mcpNames.includes(mcp.name)).flatMap((mcp) => mcp.tools ?? []);
 
     this.logger.info({ count: filtered.length }, 'MCP tools queried by server names');
 
     return filtered;
   }
 
-  async findByName(name: string): Promise<McpTool | null> {
+  async findByName(name: string, mcpId?: string): Promise<McpTool | null> {
     this.logger.info({ name }, 'Querying MCP tool by name');
 
-    const mcps = await this.repository.find();
-    const tool = mcps.flatMap((mcp) => mcp.tools ?? []).find((item) => item.name === name) ?? null;
+    const mcps = await this.repository.find(mcpId ? { where: { id: mcpId as UUID } } : undefined);
+    const tool = mcps.filter((mcp) => !mcpId || mcp.id === mcpId).flatMap((mcp) => mcp.tools ?? []).find((item) => item.name === name && (!mcpId || item.mcpId === mcpId)) ?? null;
 
     this.logger.info({ name, found: Boolean(tool) }, 'MCP tool query completed');
 

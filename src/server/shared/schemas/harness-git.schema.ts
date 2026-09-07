@@ -1,3 +1,4 @@
+import { HarnessReferenceAliasesSchema } from './harness-reference-aliases.schema';
 import { z } from 'zod';
 
 export const HARNESS_MANIFEST_VERSION = 2 as const;
@@ -58,6 +59,7 @@ export const HarnessTrustDecisionSchema = z.enum(['trusted', 'review-required', 
 export type HarnessTrustDecision = z.infer<typeof HarnessTrustDecisionSchema>;
 
 export const HarnessResourceTypeSchema = z.enum([
+  'acp-provider',
   'provider',
   'model',
   'agent',
@@ -71,6 +73,7 @@ export const HarnessResourceTypeSchema = z.enum([
   'plugin',
   'tool',
   'tool-pack',
+  'workspace',
 ]);
 export type HarnessResourceType = z.infer<typeof HarnessResourceTypeSchema>;
 
@@ -99,6 +102,7 @@ export const HarnessManifestV1Schema = z
       name: z.string().min(1).max(100),
       description: z.string().max(500).nullable().optional(),
     }),
+    referenceAliases: HarnessReferenceAliasesSchema.optional(),
     resources: z.partialRecord(HarnessResourceTypeSchema, z.array(HarnessResourceReferenceSchema).max(10_000)).default({}),
     trust: z
       .object({
@@ -114,7 +118,7 @@ export const HarnessManifestSchema = z
   .union([HarnessManifestV2Schema, HarnessManifestV1Schema])
   .transform((value): z.infer<typeof HarnessManifestV2Schema> => (value.schemaVersion === 1 ? { ...value, schemaVersion: 2 } : value));
 
-export const HarnessEventTypeSchema = z.enum(['conversation', 'task', 'trace', 'improvement']);
+export const HarnessEventTypeSchema = z.enum(['conversation', 'task', 'task-comment', 'trace', 'improvement']);
 export type HarnessEventType = z.infer<typeof HarnessEventTypeSchema>;
 
 export const HarnessEventV1Schema = z
@@ -141,6 +145,7 @@ export const HarnessLockV1Schema = z
   .strict();
 
 export const HarnessReconciliationResultSchema = z.object({
+  acpBindings: z.array(z.object({ ref: z.string(), name: z.string(), localId: z.uuid().nullable() })).optional(),
   created: z.array(z.string()),
   updated: z.array(z.string()),
   archived: z.array(z.string()),

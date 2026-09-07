@@ -1,7 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
+import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { referencedModelIds } from '@/server/lilka/models/outbound/adapters/model-reference-guard';
+import { ProjectSyncMappingEntity } from '@/server/lilka/projects/domain/entities/project-sync-mapping.entity';
+import { runSerializedManagerTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { ProviderEntity } from '../../domain/entities/provider.entity';
 import { ProviderCreateData, ProvidersRepository, ProviderUpdatePayload } from '../../domain/repositories/providers.repository';
 import { sanitizeProviderForLog } from '../../domain/services/provider-log-sanitizer.service';
@@ -44,7 +48,17 @@ export class ProvidersRepositoryAdapter implements ProvidersRepository {
 
   async delete(id: string): Promise<void> {
     this.logger.debug(`input=${id}`);
-    await this.repo.delete(id as string);
+    await runSerializedManagerTransaction(this.repo.manager, async manager => {
+      const models = await manager.getRepository(ModelEntity).find({ where: { provider: { id } }, select: { id: true, name: true } });
+      const referenced = await referencedModelIds(manager, models.map(model => model.id), false);
+      const blocked = models.filter(model => referenced.has(model.id));
+      if (blocked.length) throw new ConflictException(`Não é possível excluir o provider: modelos ainda utilizados por agentes, preferências, Harness ou execução ativa: ${blocked.map(model => `${model.name} (${model.id})`).join('; ')}. Atualize essas referências antes de excluir. Nenhum recurso foi alterado.`);
+      if (manager.connection.hasMetadata(ProjectSyncMappingEntity)) {
+        const mappings = await manager.getRepository(ProjectSyncMappingEntity).findBy({ entityType: 'provider', localId: id });
+        if (mappings.length) throw new ConflictException(`Não é possível excluir o provider: referenciado pelo Harness dos projetos ${[...new Set(mappings.map(mapping => mapping.projectId))].join(', ')}. Remova a referência pelo projeto antes de excluir.`);
+      }
+      await manager.getRepository(ProviderEntity).delete(id);
+    });
     this.logger.debug('completed');
   }
 }

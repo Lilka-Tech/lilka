@@ -1,3 +1,4 @@
+import { runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
@@ -55,7 +56,9 @@ export class ConversationGenerationRunRepositoryAdapter implements ConversationG
       ...data,
       ...(data.conversationId ? { conversation: { id: data.conversationId } } : {}),
     };
-    const saved = existing ? await this.repository.save({ ...existing, ...payload }) : await this.repository.save(this.repository.create(payload));
+    const saved = existing
+      ? await runSerializedRepositoryWrite(this.repository, () => this.repository.save({ ...existing, ...payload }))
+      : await runSerializedRepositoryWrite(this.repository, () => this.repository.save(this.repository.create(payload)));
     this.logger.debug('completed');
     return saved;
   }
@@ -63,7 +66,10 @@ export class ConversationGenerationRunRepositoryAdapter implements ConversationG
   async update(
     id: UUID,
     data: Partial<
-      Pick<ConversationGenerationRunUpsert, 'conversationId' | 'status' | 'completedAt' | 'error' | 'errorCode' | 'canResend' | 'interruptedBackend'>
+      Pick<
+        ConversationGenerationRunUpsert,
+        'conversationId' | 'status' | 'completedAt' | 'error' | 'errorCode' | 'canResend' | 'interruptedBackend' | 'interruptionTimeoutMs'
+      >
     >,
   ): Promise<ConversationGenerationRunEntity | null> {
     this.logger.debug(`input=runId="${id}", fields=${JSON.stringify(Object.keys(data))}`);
@@ -72,11 +78,13 @@ export class ConversationGenerationRunRepositoryAdapter implements ConversationG
       this.logger.info('completed found=false');
       return null;
     }
-    const saved = await this.repository.save({
-      ...existing,
-      ...data,
-      ...(data.conversationId ? { conversation: { id: data.conversationId } } : {}),
-    });
+    const saved = await runSerializedRepositoryWrite(this.repository, () =>
+      this.repository.save({
+        ...existing,
+        ...data,
+        ...(data.conversationId ? { conversation: { id: data.conversationId } } : {}),
+      }),
+    );
     this.logger.debug('completed');
     return saved;
   }

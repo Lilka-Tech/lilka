@@ -57,10 +57,11 @@ export class ModelsSeed {
     }
 
     const authConfig = this.buildProviderAuth(providerConfig, apiKey);
-    const discoveredModelNames = await this.fetchProviderModelNames(providerConfig, authConfig.headers, authConfig.query, apiKey);
+    let diagnostic = 'Não foi possível acessar o endpoint de modelos do provider.';
+    const discoveredModelNames = await this.fetchProviderModelNames(providerConfig, authConfig.headers, authConfig.query, apiKey, message => { diagnostic = message; });
 
     if (discoveredModelNames === null) {
-      return { ok: false, error: 'Não foi possível autenticar ou acessar o endpoint de modelos do provider.' };
+      return { ok: false, error: diagnostic };
     }
 
     return { ok: true, modelCount: discoveredModelNames.length };
@@ -106,9 +107,10 @@ export class ModelsSeed {
     headers: Record<string, string>,
     queryAuth?: Record<string, string>,
     apiKey?: string,
+    onFailure?: (message: string) => void,
   ): Promise<string[] | null> {
     if (providerConfig.name === ProviderName.REPLICATE) {
-      return this.fetchReplicateModelNames(providerConfig, headers);
+      return this.fetchReplicateModelNames(providerConfig, headers, onFailure);
     }
 
     const query = {
@@ -116,21 +118,27 @@ export class ModelsSeed {
       ...(queryAuth ?? {}),
     };
     const url = `${providerConfig.baseUrl}/models`;
-    const response = await this.requestProviderEndpoint(providerConfig.name, url, headers, Object.keys(query).length ? query : undefined);
+    const response = await this.requestProviderEndpoint(providerConfig.name, url, headers, Object.keys(query).length ? query : undefined, onFailure);
     if (!response) return null;
 
+    const payload = this.asRecord(response);
+    if (!payload || !Array.isArray(payload.data ?? payload.models)) {
+      onFailure?.('Resposta inválida: o endpoint não retornou uma lista de modelos.');
+      return null;
+    }
     return this.extractProviderModelNames(providerConfig.name, response);
   }
 
-  private async fetchReplicateModelNames(providerConfig: ProviderSeedConfig, headers: Record<string, string>): Promise<string[] | null> {
+  private async fetchReplicateModelNames(providerConfig: ProviderSeedConfig, headers: Record<string, string>, onFailure?: (message: string) => void): Promise<string[] | null> {
     const discoveredNames = new Set<string>();
     let nextPageUrl: string | null = `${providerConfig.baseUrl}/models`;
 
     while (nextPageUrl) {
-      const pageBody = await this.requestProviderEndpoint<ReplicateModelsResponse>(providerConfig.name, nextPageUrl, headers);
+      const pageBody = await this.requestProviderEndpoint<ReplicateModelsResponse>(providerConfig.name, nextPageUrl, headers, undefined, onFailure);
       if (!pageBody) return null;
 
-      const results = Array.isArray(pageBody.results) ? pageBody.results : [];
+      if (!Array.isArray(pageBody.results)) { onFailure?.('Resposta inválida: o endpoint não retornou uma lista de modelos.'); return null; }
+      const results = pageBody.results;
       for (const model of results) {
         const modelName = this.formatReplicateModelName(model);
         if (modelName) discoveredNames.add(modelName);
@@ -147,6 +155,7 @@ export class ModelsSeed {
     url: string,
     headers: Record<string, string>,
     query?: Record<string, string>,
+    onFailure?: (message: string) => void,
   ): Promise<T | null> {
     const isLocalProvider = ProviderClassifier.isLocal(providerName);
     const [response, error] = await RetryHelper.withBackoff(
@@ -173,11 +182,15 @@ export class ModelsSeed {
     );
 
     if (error || !response) {
+      const timeout = /timeout|timed out|abort/i.test(`${error?.name ?? ''} ${error?.message ?? ''}`);
+      onFailure?.(error instanceof SyntaxError ? 'Resposta inválida: o endpoint retornou conteúdo que não é JSON válido.' : timeout ? 'Tempo limite ao acessar o provider. Verifique o serviço e tente novamente.' : 'Serviço indisponível: não foi possível conectar ao provider. Verifique o endereço e se o serviço está iniciado.');
       this.logProviderFetchFailure(providerName, `Error: ${error?.message ?? 'unknown'}`);
       return null;
     }
 
     if (response.statusCode !== 200) {
+      const status = response.statusCode;
+      onFailure?.(status === 401 || status === 403 ? `Autenticação recusada (HTTP ${status}). Revise as credenciais configuradas.` : status === 404 ? 'Endpoint de modelos não encontrado (HTTP 404). Revise a URL base.' : `Provider retornou HTTP ${status}. Verifique a disponibilidade do serviço.`);
       this.logProviderFetchFailure(providerName, `Status: ${response.statusCode}`);
       return null;
     }

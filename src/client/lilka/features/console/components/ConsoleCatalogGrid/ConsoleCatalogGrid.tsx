@@ -43,6 +43,8 @@ export type ConsoleCatalogGridProps = {
   emptyTitle?: string;
   emptyDescription?: string;
   searchPlaceholder?: string;
+  searchValue?: string;
+  onSearchChange?: (value: string) => void;
   toolbar?: ReactNode;
   onItemClick?: (id: string) => void;
   selectedId?: string | null;
@@ -124,12 +126,16 @@ export function ConsoleCatalogGrid({
   emptyTitle = 'Nenhum item encontrado',
   emptyDescription = 'Ajuste os filtros ou crie um novo item.',
   searchPlaceholder = 'Buscar...',
+  searchValue,
+  onSearchChange,
   toolbar,
   onItemClick,
   selectedId = null,
   ariaLabel = 'Catálogo',
 }: ConsoleCatalogGridProps) {
-  const [search, setSearch] = useState('');
+  const [localSearch, setLocalSearch] = useState('');
+  const search = searchValue ?? localSearch;
+  const setSearch = onSearchChange ?? setLocalSearch;
   const term = search.trim().toLowerCase();
   const interactive = Boolean(onItemClick);
 

@@ -16,7 +16,7 @@ import { AcpEditorPanel, type AcpProvider, type PanelMode } from './AcpEditorPan
 type AcpCategory = 'installed' | 'registry';
 
 const ACP_CATEGORIES: ContextNavItem[] = [
-  { id: 'installed', label: 'Instalados', icon: 'Check' },
+  { id: 'installed', label: 'Configurados', icon: 'Check' },
   { id: 'registry', label: 'Registry', icon: 'Web' },
 ];
 
@@ -26,7 +26,7 @@ function commandPreview(provider: AcpProvider): string {
 
 function toInstalledGridItem(provider: AcpProvider): ConsoleCatalogGridItem {
   const status = providerConnectStatus(provider);
-  const statusLabel = status === 'connected' ? 'Conectado' : status === 'error' ? 'Erro' : 'Não testado';
+  const statusLabel = status === 'connected' ? 'Teste validado' : status === 'error' ? 'Erro no teste' : 'Não testado';
 
   return {
     id: provider.id,
@@ -63,7 +63,7 @@ export function AcpLayout() {
     }
   }, [searchParams, setSearchParams]);
 
-  const installedProviders = useMemo(() => providers.filter((p) => p.registryId), [providers]);
+  const installedProviders = providers;
 
   const categoryCounts = useMemo(
     () =>
@@ -177,15 +177,15 @@ export function AcpLayout() {
     <WorkspaceShell>
       <ContextNav items={categoriesWithCounts} activeId={category} onSelect={handleCategorySelect} ariaLabel="Categorias ACP" />
       <ContentShell
-        breadcrumbs={['Console', 'ACP', 'Instalados']}
-        title="Provedores instalados"
+        breadcrumbs={['Console', 'ACP', 'Configurados']}
+        title="Provedores configurados"
         description="Gerencie provedores Agent Communication Protocol."
         icon="Model"
       >
         {installedProviders.length === 0 && !providersQuery.isLoading && !providersQuery.isError ? (
           <EmptyState
             icon={Cpu}
-            title="Instale um agente ACP"
+            title="Configure um provedor ACP"
             description="Escolha um agente do registry oficial (Claude, Codex, Kiro, Cursor...) ou configure um provedor personalizado."
             density="fill"
             actions={[
@@ -202,7 +202,7 @@ export function AcpLayout() {
             emptyDescription="Instale um agente do catálogo ou crie um provedor personalizado."
             searchPlaceholder="Buscar ACP..."
             onItemClick={setSelectedId}
-            ariaLabel="Provedores ACP instalados"
+            ariaLabel="Provedores ACP configurados"
             toolbar={
               <>
                 <Button variant="ghost" size="sm" onClick={openCatalog} leftIcon={<Icon name="Web" size="sm" />}>

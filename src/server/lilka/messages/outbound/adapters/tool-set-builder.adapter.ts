@@ -1,3 +1,5 @@
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
@@ -14,8 +16,10 @@ import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-m
 import { validateSendTaskRoute } from '../../domain/services/send-task-route-validation';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import type { AttachedSkillMetadata, DomainToolSet, ToolSetBuildOptions } from '@/server/shared/types/message-generation.type';
+import type { UUID } from '@/server/shared/types/uuid';
 import { SUBAGENT_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
+import { StreamIdlePauseTracker } from '../../domain/services/stream-idle-pause-tracker.service';
 import { ToolSetBuilderService } from '../../domain/services/tool-set-builder.service';
 
 const CONVERSATION_MEMORY_TOOL_NAMES = [
@@ -31,7 +35,14 @@ const CONVERSATION_MEMORY_TOOL_NAMES = [
   'delete_memory',
   'query_memory_profiles',
   'update_memory_profile',
+  'list_operational_memory_tools',
+  'read_operational_memory',
+  'write_operational_memory',
+  'list_investigative_memory_tools',
+  'read_investigative_memory',
+  'write_investigative_memory',
 ] as const;
+const MEMORY_CURATION_WRITE_TOOL_NAMES = ['write_operational_memory', 'write_investigative_memory'] as const;
 
 @Injectable()
 export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
@@ -49,6 +60,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     private readonly backgroundProcessRegistry: BackgroundProcessRegistry,
     @Optional() private readonly taskComments?: TaskCommentService,
     @Optional() private readonly customToolRuntime?: CustomToolRuntimeService,
+    @Optional() private readonly streamIdlePauseTracker?: StreamIdlePauseTracker,
   ) {}
 
   async buildToolSet(permissions: ToolCallPermissionEntity[], options?: ToolSetBuildOptions): Promise<DomainToolSet> {
@@ -58,6 +70,19 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     const skillUseMode = options?.skillUseMode ?? AgentCapabilityMode.DIRECT;
     const mcpUseMode = options?.mcpUseMode ?? AgentCapabilityMode.DIRECT;
     const toolExecutionMode = options?.toolExecutionMode ?? ToolExecutionMode.SYNC;
+    const permittedCustomRefs = new Set<string>();
+    const customDefinitions = new Map<string, ToolDefinition>();
+    for (const permission of permissions) {
+      if (permission.kind && permission.kind !== ToolCallPermissionKind.TOOL) continue;
+      const entity = permission.tool?.kind === 'custom' ? permission.tool : null;
+      if (!entity) continue;
+      const definition = await this.customToolRuntime?.definition(entity, options?.projectId, permittedCustomRefs,
+        (resolution) => options?.onCustomToolResolution?.({ ...resolution, delivery: toolUseMode === AgentCapabilityMode.DISCOVERY ? 'discovery' : 'direct' }));
+      if (definition) {
+        customDefinitions.set(entity.id, definition);
+        if (entity.ref) permittedCustomRefs.add(entity.ref);
+      }
+    }
     const permittedNames = this.domainService.extractPermittedNames(permissions, options);
     const permittedMcpNames = this.domainService.extractPermittedMcpNames(permissions);
     const skillNames = this.domainService.extractSkillAccessNames(options);
@@ -69,7 +94,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     ];
 
     const tools: DomainToolSet = {};
-    Object.assign(tools, this.buildDirectTools(directNames, permissions, options, toolExecutionMode));
+    Object.assign(tools, await this.buildDirectTools(directNames, permissions, options, toolExecutionMode, customDefinitions));
 
     if (options?.taskContext?.agencyId) {
       const completionMode =
@@ -247,14 +272,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
 
     const includeDiscoveryMcp = mcpUseMode === AgentCapabilityMode.DISCOVERY && permittedMcpNames.length > 0;
     if (progressiveNames.length > 0 || includeDiscoveryMcp) {
-      const customTools = new Map(
-        permissions.flatMap((permission) => {
-          const entity = permission.tool?.kind === 'custom' ? permission.tool : null;
-          const permittedRefs = new Set(permissions.flatMap((item) => (item.tool?.kind === 'custom' && item.tool.ref ? [item.tool.ref] : [])));
-          const definition = entity ? (this.customToolRuntime?.definition(entity, options?.projectId, permittedRefs) ?? null) : null;
-          return definition ? [[definition.name, definition] as const] : [];
-        }),
-      );
+      const customTools = new Map([...customDefinitions.values()].map((definition) => [definition.name, definition]));
       Object.assign(
         tools,
         (await this.discoveryBuilder.build(progressiveNames, includeDiscoveryMcp ? permittedMcpNames : [], {
@@ -273,22 +291,22 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     return toolExecutionMode === ToolExecutionMode.ASYNC ? this.injectBackgroundProcessTools(tools, options?.abortSignal) : tools;
   }
 
-  private buildDirectTools(
+  private async buildDirectTools(
     names: string[],
     permissions: ToolCallPermissionEntity[],
     options?: ToolSetBuildOptions,
     toolExecutionMode: ToolExecutionMode = ToolExecutionMode.SYNC,
-  ): DomainToolSet {
+    customDefinitions: Map<string, ToolDefinition> = new Map(),
+  ): Promise<DomainToolSet> {
     const tools: DomainToolSet = {};
     const abortSignal = options?.abortSignal;
     const workspaceCwd = options?.workspaceCwd;
     const skillRefs = options?.skillRefs ?? [];
     const permittedNames = Array.from(new Set(names));
-    const permittedCustomRefs = new Set(permissions.flatMap((item) => (item.tool?.kind === 'custom' && item.tool.ref ? [item.tool.ref] : [])));
     for (const name of permittedNames) {
       const customEntity = permissions.find((permission) => permission.tool?.name === name && permission.tool.kind === 'custom')?.tool ?? null;
       const definition = customEntity
-        ? (this.customToolRuntime?.definition(customEntity, options?.projectId, permittedCustomRefs) ?? null)
+        ? (customDefinitions.get(customEntity.id) ?? null)
         : (this.workspaceDispatcher.getSchema(name) ?? this.toolRegistry.get(name));
       if (!definition) continue;
 
@@ -329,7 +347,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                   args.conversationId = options.conversationId;
                 }
 
-                return this.executeTool(() => this.workspaceDispatcher.execute(definition.name, args, signal ?? abortSignal));
+                return this.executeTool(() => this.workspaceDispatcher.execute(definition.name, args, signal ?? abortSignal), options?.generationRunId);
               }
             : definitionExecute
               ? async (input: unknown, signal?: AbortSignal) => {
@@ -361,7 +379,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                     args.conversationId = options.conversationId;
                   }
                   try {
-                    return await this.executeTool(() => definitionExecute(args, signal ?? abortSignal));
+                    return await this.executeTool(() => definitionExecute(args, signal ?? abortSignal), options?.generationRunId);
                   } catch (error) {
                     return this.toToolFailure(definition.name, error);
                   }
@@ -403,13 +421,16 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     }));
   }
 
-  private async executeTool<T>(execute: () => Promise<T>): Promise<T> {
-    return execute();
+  private async executeTool<T>(execute: () => Promise<T>, generationRunId?: string): Promise<T> {
+    if (!generationRunId || !this.streamIdlePauseTracker) return execute();
+    return this.streamIdlePauseTracker.runPaused(generationRunId as UUID, 'tool-execute', execute);
   }
 
   private applyProjectOutputFilters(name: string, args: Record<string, unknown>, options?: ToolSetBuildOptions): Record<string, unknown> {
     if (name === 'run_shell' && options?.useRtk) args.useRtk = true;
     if ((CONVERSATION_MEMORY_TOOL_NAMES as readonly string[]).includes(name)) args.__activeProjectId = options?.projectId ?? null;
+    if ((MEMORY_CURATION_WRITE_TOOL_NAMES as readonly string[]).includes(name)) args.__activeTaskId = options?.taskContext?.taskId ?? null;
+    if (name === 'read_trigger_source') args.__activeTaskId = options?.taskContext?.taskId ?? null;
     if (name === 'rename_current_conversation') args.__activeConversationId = options?.conversationId ?? null;
     return args;
   }
@@ -431,9 +452,13 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     const tools: DomainToolSet = {};
     const mcpTools = await this.discoveryService.findMcp('', true, permittedMcpNames);
     for (const mcpTool of mcpTools) {
+      // MCP permits an object schema without properties. OpenAI-compatible
+      // providers may require the explicit empty map even for no-argument tools.
+      const parameters = mcpTool.parameters ?? { type: 'object' };
+      const inputSchema = parameters.properties === undefined ? { ...parameters, properties: {} } : parameters;
       tools[mcpTool.name] = this.tool({
         description: mcpTool.description,
-        inputSchema: this.jsonSchema((mcpTool.parameters ?? {}) as never),
+        inputSchema: this.jsonSchema(inputSchema as never),
         execute: async (input: unknown) => this.discoveryService.executeMcp(mcpTool.name, this.toToolInput(input), permittedMcpNames, abortSignal),
       } as never) as unknown as DomainToolSet[string];
     }

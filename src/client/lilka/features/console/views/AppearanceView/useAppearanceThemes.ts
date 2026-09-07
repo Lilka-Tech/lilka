@@ -92,8 +92,10 @@ export function useAppearanceThemes() {
     setMessage(null);
     try {
       await deleteTheme.mutateAsync({ id });
+      return true;
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Falha ao deletar tema.');
+      return false;
     }
   };
 
@@ -117,6 +119,7 @@ export function useAppearanceThemes() {
   };
 
   return {
+    clearError: () => setErrorMessage(null),
     activeThemeId,
     availableThemes,
     busy,

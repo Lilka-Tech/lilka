@@ -1,4 +1,5 @@
 import { homedir } from 'node:os';
+import { lstatSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { BadRequestException, Inject, Injectable, Optional } from '@nestjs/common';
 import { MemoryBackendKind, MemoryStoreScopeType, type ResolveMemoryStoreInput } from '../memory-runtime.types';
@@ -45,6 +46,18 @@ export class MemoryStorePathService {
     const pathFromRoot = relative(root, target);
     if (!pathFromRoot || pathFromRoot === '..' || pathFromRoot.startsWith(`..${sep}`) || isAbsolute(pathFromRoot)) {
       throw new BadRequestException('Resolved memory path escapes or aliases its scope root');
+    }
+    let current = root;
+    for (const segment of ['', ...pathFromRoot.split(sep)]) {
+      current = segment ? join(current, segment) : current;
+      try {
+        if (lstatSync(current).isSymbolicLink()) {
+          throw new BadRequestException('Memory store path contains a symbolic link');
+        }
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') break;
+        throw error;
+      }
     }
     return target;
   }

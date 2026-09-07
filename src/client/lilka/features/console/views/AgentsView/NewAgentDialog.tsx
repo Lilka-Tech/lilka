@@ -180,6 +180,7 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
   const createAgent = trpc.agentRouter.createAgent.useMutation({
     onSuccess: (agent) => {
       void utils.agentRouter.queryAgents.invalidate();
+      if (scopeProjectId) void utils.agentRouter.queryAgentsByProject.invalidate({ projectId: scopeProjectId });
       onCreated(agent.id);
       onClose();
     },

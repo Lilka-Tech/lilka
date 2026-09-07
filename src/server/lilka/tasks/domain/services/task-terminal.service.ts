@@ -101,7 +101,11 @@ export class TaskTerminalService {
       } catch (error) {
         this.logger.warn(`taskId="${task.id}" failed to trace terminal outcome: ${error instanceof Error ? error.message : String(error)}`);
       }
-      void this.moduleRef?.get(HarnessCheckpointService, { strict: false })?.taskCompleted(task);
+      try {
+        await this.moduleRef?.get(HarnessCheckpointService, { strict: false })?.taskCompleted(task);
+      } catch (error) {
+        this.logger.warn(`taskId="${task.id}" harness checkpoint unavailable: ${error instanceof Error ? error.message : String(error)}`);
+      }
     }
     const acceptedOutcome = task?.terminalOutcome ?? terminalOutcome;
     const acceptedAttemptId = acceptedOutcome.executionAttemptId ?? input.executionAttemptId ?? 'unscoped';

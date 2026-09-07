@@ -1,9 +1,8 @@
+import { marketplaceTypeLabel as kindLabel, marketplaceTypeIcon as kindIcon } from './marketplaceTypes';
 import type { CSSProperties } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
-import { MiniFlowPreview } from '@/client/lilka/components/molecules/MiniFlowPreview';
 import type { ListingSummary } from './types';
 
 type MarketCardItem = ListingSummary & {
@@ -12,6 +11,7 @@ type MarketCardItem = ListingSummary & {
   installable?: boolean;
   active?: boolean;
   appearanceThemeId?: string;
+  themePreviewTokens?: Record<string, string>;
   appearanceIconThemeId?: string;
   installUnavailableReason?: string;
 };
@@ -48,21 +48,7 @@ const actionRowStyle: CSSProperties = {
   marginTop: 'auto',
 };
 
-function kindLabel(kind: ListingSummary['type']): string {
-  if (kind === 'agency') return 'agência';
-  if (kind === 'agent') return 'agente';
-  if (kind === 'skill') return 'skill';
-  if (kind === 'theme') return 'tema';
-  return 'ícones';
-}
 
-function kindIcon(kind: ListingSummary['type']): IconName {
-  if (kind === 'agency') return 'Agency';
-  if (kind === 'agent') return 'Agents';
-  if (kind === 'skill') return 'Sparkles';
-  if (kind === 'theme') return 'Settings';
-  return 'File';
-}
 
 function sellerLabel(sellerName: string | null): string {
   const normalized = sellerName?.trim();
@@ -124,14 +110,14 @@ export function MarketCard({ item, compact, onOpen, onInstall }: MarketCardProps
       </div>
       {!compact && item.type === 'agency' && (
         <div style={{ padding: '8px 10px', background: 'var(--lk-bg-2)', borderRadius: 6, border: '1px solid var(--lk-border)' }}>
-          <MiniFlowPreview agentsCount={4} />
+          <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>Abra o preview para consultar as etapas declaradas pelo autor.</span>
         </div>
       )}
       {!compact && (item.type === 'theme' || item.type === 'iconTheme') && (
         <div style={{ padding: '8px 10px', background: 'var(--lk-bg-2)', borderRadius: 6, border: '1px solid var(--lk-border)', display: 'flex', gap: 6 }}>
           <Icon name={kindIcon(item.type)} size="sm" style={{ color: 'var(--lk-accent)' }} />
           <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
-            {item.type === 'theme' ? 'Preview visual disponível após instalação.' : 'Ícones aplicados ao explorer do Code.'}
+            {item.type === 'theme' ? (item.themePreviewTokens ? 'Prévia de cores disponível sem aplicar o tema.' : 'Prévia visual indisponível: cores não disponíveis localmente.') : 'Ícones aplicados ao explorer do Code.'}
           </span>
         </div>
       )}

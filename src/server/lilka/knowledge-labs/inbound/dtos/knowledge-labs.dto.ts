@@ -1,3 +1,4 @@
+import {knowledgeSourceUriError} from '../../domain/knowledge-source-input';
 import { z } from 'zod';
 import { KnowledgeArtifactType } from '@/server/shared/enums/knowledge-labs/knowledge-artifact-type.enum';
 import { KnowledgeChunkType } from '@/server/shared/enums/knowledge-labs/knowledge-chunk-type.enum';
@@ -13,7 +14,7 @@ import type { KnowledgeSourceEntity } from '../../domain/entities/knowledge-sour
 // --- Input Schemas ---
 
 export const CreateLabSchema = z.object({
-  name: z.string().min(1),
+  name: z.string().trim().min(1, 'Knowledge Lab name is required'),
   description: z.string().nullable().optional(),
   projectId: UuidSchema,
   tags: z.array(z.string()).optional(),
@@ -22,7 +23,7 @@ export const CreateLabSchema = z.object({
 export const UpdateLabSchema = z.object({
   id: UuidSchema,
   projectId: UuidSchema,
-  name: z.string().min(1).optional(),
+  name: z.string().trim().min(1, 'Knowledge Lab name is required').optional(),
   description: z.string().nullable().optional(),
   tags: z.array(z.string()).optional(),
   status: z.enum(['active', 'archived']).optional(),
@@ -32,16 +33,36 @@ export const QueryLabByIdSchema = z.object({ id: UuidSchema, projectId: UuidSche
 export const QueryLabsSchema = z.object({ projectId: UuidSchema });
 export const DeleteLabSchema = z.object({ id: UuidSchema, projectId: UuidSchema });
 
-export const AddSourceSchema = z.object({
-  labId: UuidSchema,
-  projectId: UuidSchema,
-  sourceType: z.enum(KnowledgeSourceType),
-  name: z.string().min(1),
-  uri: z.string().nullable().optional(),
-  content: z.string().nullable().optional(),
-  mimeType: z.string().nullable().optional(),
-  metadata: z.record(z.string(), z.unknown()).nullable().optional(),
-});
+export const AddSourceSchema = z
+  .object({
+    labId: UuidSchema,
+    projectId: UuidSchema,
+    sourceType: z.enum(KnowledgeSourceType),
+    name: z.string().trim().min(1),
+    uri: z.string().nullable().optional(),
+    content: z.string().nullable().optional(),
+    mimeType: z.string().nullable().optional(),
+    metadata: z.record(z.string(), z.unknown()).nullable().optional(),
+  })
+  .superRefine((input, context) => {
+    const uriError = knowledgeSourceUriError(input.sourceType, input.uri);
+    if (uriError) context.addIssue({code: 'custom', path: ['uri'], message: uriError});
+    if ([KnowledgeSourceType.TEXT, KnowledgeSourceType.CODE].includes(input.sourceType) && !input.content?.trim()) {
+      context.addIssue({ code: 'custom', path: ['content'], message: `${input.sourceType} sources require non-empty content` });
+    }
+    if ([KnowledgeSourceType.FILE, KnowledgeSourceType.URL, KnowledgeSourceType.REPOSITORY].includes(input.sourceType) && !input.uri?.trim()) {
+      context.addIssue({ code: 'custom', path: ['uri'], message: `${input.sourceType} sources require a URI or project-relative path` });
+    }
+    if (
+      input.sourceType === KnowledgeSourceType.CONNECTOR &&
+      (typeof input.metadata?.connectorId !== 'string' ||
+        !input.metadata.connectorId.trim() ||
+        typeof input.metadata?.toolName !== 'string' ||
+        !input.metadata.toolName.trim())
+    ) {
+      context.addIssue({ code: 'custom', path: ['metadata'], message: 'Connector sources require connectorId and toolName metadata' });
+    }
+  });
 
 export const RemoveSourceSchema = z.object({ id: UuidSchema, projectId: UuidSchema });
 export const ProcessSourceSchema = z.object({ id: UuidSchema, projectId: UuidSchema });
@@ -79,14 +100,15 @@ export const RetrieveKnowledgeResponseSchema = z.object({
   query: z.string(),
   labIds: z.array(UuidSchema),
   degradedMode: z.enum(['lexical', 'hybrid']),
+  lexicalMode: z.enum(['fts5', 'like', 'none']),
   citations: z.array(KnowledgeCitationResponseSchema),
 });
 
 export const CreateNoteSchema = z.object({
   labId: UuidSchema,
   projectId: UuidSchema,
-  title: z.string().min(1),
-  content: z.string().min(1),
+  title: z.string().trim().min(1),
+  content: z.string().min(1).refine(value => value.trim().length > 0, 'Conteúdo não pode ser vazio'),
   proposedBy: z.string().nullable().optional(),
   sourceIds: z.array(UuidSchema).optional(),
   tags: z.array(z.string()).optional(),
@@ -96,8 +118,8 @@ export const CreateNoteSchema = z.object({
 export const UpdateNoteSchema = z.object({
   id: UuidSchema,
   projectId: UuidSchema,
-  title: z.string().min(1).optional(),
-  content: z.string().min(1).optional(),
+  title: z.string().trim().min(1).optional(),
+  content: z.string().min(1).refine(value => value.trim().length > 0, 'Conteúdo não pode ser vazio').optional(),
   status: z.enum(['proposed', 'accepted', 'rejected']).optional(),
   tags: z.array(z.string()).optional(),
 });
@@ -112,8 +134,8 @@ export const CreateArtifactSchema = z.object({
   labId: UuidSchema,
   projectId: UuidSchema,
   artifactType: z.enum(KnowledgeArtifactType),
-  title: z.string().min(1),
-  content: z.string().min(1),
+  title: z.string().trim().min(1),
+  content: z.string().min(1).refine(value => value.trim().length > 0, 'Conteúdo não pode ser vazio'),
   sourceIds: z.array(UuidSchema).optional(),
   citations: z.array(z.string()).optional(),
   metadata: z.record(z.string(), z.unknown()).nullable().optional(),
@@ -164,8 +186,8 @@ export const IngestionJobPageResponseSchema = z.object({ items: z.array(Ingestio
 export const UpdateArtifactSchema = z.object({
   id: UuidSchema,
   projectId: UuidSchema,
-  title: z.string().min(1).optional(),
-  content: z.string().min(1).optional(),
+  title: z.string().trim().min(1).optional(),
+  content: z.string().min(1).refine(value => value.trim().length > 0, 'Conteúdo não pode ser vazio').optional(),
   status: z.enum(['draft', 'published']).optional(),
 });
 

@@ -111,8 +111,10 @@ export function ProjectConfigSection() {
         (recordingsTtlDays.trim() || null) !== (project.recordingsTtlDays ? String(project.recordingsTtlDays) : null)),
   );
 
+  const [orphanedHarnessPath, setOrphanedHarnessPath] = useState<string | null>(null);
   const updateMutation = trpc.projectRouter.updateProject.useMutation({
-    onSuccess: () => {
+    onSuccess: (updated) => {
+      setOrphanedHarnessPath(updated?.orphanedHarnessPath ?? null);
       setLastSavedAt(Date.now());
       refetch();
     },
@@ -196,7 +198,7 @@ export function ProjectConfigSection() {
         <p style={helperStyle}>
           {project.workspaceKind === 'repository_container'
             ? `Workspace compartilhado com ${project.gitRepositories.length} repositório(s). O Lilka não altera a estrutura Git e não cria worktrees por conversa neste modo.`
-            : 'Selecione a raiz de um repositório Git ou uma pasta que contenha repositórios.'}
+            : 'Selecione a raiz de um repositório Git ou uma pasta cujos repositórios estejam em filhos diretos.'}
         </p>
       </div>
 
@@ -268,6 +270,11 @@ export function ProjectConfigSection() {
             </InlineStatus>
           ) : null}
           {saveStatus === 'idle' ? <span style={idleHintStyle}>Nenhuma alteração pendente</span> : null}
+          {orphanedHarnessPath ? (
+            <InlineStatus tone="warning" compact>
+              O Harness anterior continua no disco em <code>{orphanedHarnessPath}</code> e não está mais vinculado ao projeto.
+            </InlineStatus>
+          ) : null}
         </div>
         <Button
           variant={saveStatus === 'dirty' || saveStatus === 'error' ? 'accent' : 'default'}

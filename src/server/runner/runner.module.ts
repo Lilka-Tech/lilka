@@ -1,3 +1,4 @@
+import { createConfiguredSecretVault } from '@/server/api/cloud/domain/services/secret-vault.factory';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
@@ -13,7 +14,7 @@ import {
 } from '@/server/api/cloud/domain/entities/cloud-execution.entity';
 import { SecretBindingEntity, SecretMetadataEntity } from '@/server/api/cloud/domain/entities/secret-metadata.entity';
 import { EgressPolicyService } from '@/server/api/cloud/domain/services/egress-policy.service';
-import { createConfiguredSecretVault, SecretVaultPort } from '@/server/api/cloud/domain/services/secret-vault.service';
+import { SecretVaultPort } from '@/server/api/cloud/domain/services/secret-vault.service';
 import { LocalCloudArtifactStore } from '@/server/api/cloud/outbound/local-cloud-artifact.store';
 import { PortableExecutionContextLoader, PortableTrustedRunnerExecution } from './domain/portable-runner-execution';
 import { FailClosedRunnerArtifactPublisher, RunnerArtifactPublisher } from './domain/runner-artifact.publisher';

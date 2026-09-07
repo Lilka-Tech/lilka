@@ -38,7 +38,7 @@ const NullableFilePatternSchema = z
 const FileWatchCreateSchema = z.object({
   projectId: z.uuid(),
   type: z.literal(TriggerType.FILE_WATCH),
-  name: z.string().min(1).optional(),
+  name: z.string().trim().min(1).optional(),
   folderPath: z.string().min(1),
   agencyId: z.uuid(),
   isActive: z.boolean().default(true),
@@ -50,7 +50,7 @@ const FileWatchCreateSchema = z.object({
 const CronCreateSchema = z.object({
   projectId: z.uuid(),
   type: z.literal(TriggerType.CRON),
-  name: z.string().min(1).optional(),
+  name: z.string().trim().min(1).optional(),
   cronExpression: z.string().min(1),
   timezone: z.string().optional(),
   agencyId: z.uuid().optional(),
@@ -70,7 +70,7 @@ const EventCreateSchema = z.object({
     TriggerType.ERROR_DETECTED,
     TriggerType.RECORDING_COMPLETE,
   ]),
-  name: z.string().min(1).optional(),
+  name: z.string().trim().min(1).optional(),
   agencyId: z.uuid().optional(),
   agentId: z.uuid().optional(),
   isActive: z.boolean().default(true),
@@ -79,7 +79,7 @@ const EventCreateSchema = z.object({
 const IdleCreateSchema = z.object({
   projectId: z.uuid(),
   type: z.literal(TriggerType.IDLE),
-  name: z.string().min(1).optional(),
+  name: z.string().trim().min(1).optional(),
   idleDuration: z
     .string()
     .min(1)
@@ -92,7 +92,7 @@ const IdleCreateSchema = z.object({
 const AgencyTaskCompleteCreateSchema = z.object({
   projectId: z.uuid(),
   type: z.literal(TriggerType.AGENCY_TASK_COMPLETE),
-  name: z.string().min(1).optional(),
+  name: z.string().trim().min(1).optional(),
   sourceAgencyId: z.uuid(),
   agencyId: z.uuid(),
   isActive: z.boolean().default(true),
@@ -111,7 +111,7 @@ export const UpdateTriggerSchema = z
     id: z.uuid(),
     projectId: z.uuid(),
     type: z.enum(TriggerType).optional(),
-    name: z.string().min(1).nullable().optional(),
+    name: z.string().trim().min(1).optional(),
     folderPath: z.string().min(1).nullable().optional(),
     agencyId: z.uuid().nullable().optional(),
     agentId: z.uuid().nullable().optional(),

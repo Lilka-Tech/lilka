@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Test } from '@nestjs/testing';
@@ -46,6 +46,8 @@ const { AcpInstallService } = require('@/server/lilka/acps/domain/services/acp-i
     logger: unknown,
   ) => {
     getInstallRoot: (registryId: string) => string;
+    removeInstall: (registryId: string) => Promise<void>;
+    removeInstallAtomically: <T>(registryId: string, commit: () => Promise<T>) => Promise<T>;
     installBinary: (
       registryId: string,
       platformSpec: {
@@ -107,6 +109,37 @@ describe('AcpInstallService', () => {
   afterEach(() => {
     globalThis.fetch = originalFetch;
     spawnMock.mockClear();
+  });
+
+  it('rejects traversal and symlink roots before touching external files', async () => {
+    const service = await createService();
+    for (const id of ['../outside', '../../outside', '/tmp/outside', 'a/b', 'a\\b', '.', '..', '']) {
+      expect(() => service.getInstallRoot(id)).toThrow('inválido');
+    }
+    const outside = join(testHome, 'outside');
+    mkdirSync(join(outside, 'fixture'), { recursive: true });
+    writeFileSync(join(outside, 'fixture', 'sentinel'), 'preserved');
+    mkdirSync(join(testHome, '.lilka'), { recursive: true });
+    symlinkSync(outside, join(testHome, '.lilka', 'acp'));
+    await expect(service.removeInstall('fixture')).rejects.toThrow('links simbólicos');
+    expect(readFileSync(join(outside, 'fixture', 'sentinel'), 'utf8')).toBe('preserved');
+    rmSync(outside, { recursive: true, force: true });
+  });
+
+  it('restores installation on commit failure and removes it only after successful commit', async () => {
+    const service = await createService();
+    const install = service.getInstallRoot('owned-rollback');
+    mkdirSync(install, { recursive: true });
+    writeFileSync(join(install, 'sentinel'), 'preserved');
+    await expect(service.removeInstallAtomically('owned-rollback', async () => {
+      expect(existsSync(install)).toBe(false);
+      throw new Error('injected database commit failure');
+    })).rejects.toThrow('injected database commit failure');
+    expect(readFileSync(join(install, 'sentinel'), 'utf8')).toBe('preserved');
+    expect(readdirSync(join(testHome, '.lilka', 'acp'))).toEqual(['owned-rollback']);
+    expect(await service.removeInstallAtomically('owned-rollback', async () => 'committed')).toBe('committed');
+    expect(existsSync(install)).toBe(false);
+    expect(readdirSync(join(testHome, '.lilka', 'acp'))).toEqual([]);
   });
 
   it('getInstallRoot returns ~/.lilka/acp/<registryId>', async () => {

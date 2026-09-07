@@ -9,5 +9,5 @@ export abstract class AcpProviderRepository {
   abstract create(data: DeepPartial<AcpProviderEntity>): Promise<AcpProviderEntity>;
   abstract update(id: UUID, data: DeepPartial<AcpProviderEntity>): Promise<AcpProviderEntity>;
   abstract findByRegistryId(registryId: string): Promise<AcpProviderEntity | null>;
-  abstract delete(id: UUID): Promise<AcpProviderEntity>;
+  abstract delete(id: UUID, commitWithInstall?: (provider: AcpProviderEntity, commit: () => Promise<AcpProviderEntity>, removeInstall: boolean) => Promise<AcpProviderEntity>): Promise<AcpProviderEntity>;
 }

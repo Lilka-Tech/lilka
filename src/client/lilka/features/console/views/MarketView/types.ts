@@ -17,12 +17,14 @@ export interface ListingSummary {
   publishedAt: string | null;
 }
 
-export type MarketFilterId = 'all' | 'agent' | 'agency' | 'skill' | 'theme' | 'iconTheme' | 'tool' | 'toolPack';
+export type MarketFilterId = 'all' | ListingType;
 export type MarketSortId = 'recent' | 'trending' | 'famous';
 
 export type MarketItem = ListingSummary & {
+  apiCatalogRef?: string;
   appearanceExtensionId?: string;
   appearanceThemeId?: string;
+  themePreviewTokens?: Record<string, string>;
   appearanceIconThemeId?: string;
   appearanceMarketplaceId?: string;
   agencyCatalogId?: string;
@@ -30,10 +32,24 @@ export type MarketItem = ListingSummary & {
   marketplaceCatalogVersion?: string;
   paidListingVersionId?: string;
   paidDigest?: string;
+  artifactRef?: string;
   skillCatalogRef?: string;
   sourceLabel?: string;
   installed?: boolean;
   installable?: boolean;
   active?: boolean;
   installUnavailableReason?: string;
+  versionChangeAvailable?: boolean;
+  detail?: {
+    version: string;
+    digest: string;
+    licenseCode: string;
+    permissions: Record<string, unknown>;
+    support: Record<string, unknown>;
+    availableVersions: string[];
+  };
+  removalTarget?:
+    | { kind: 'tool'; projectId: string; ref: string }
+    | { kind: 'toolPack'; projectId: string; ref: string }
+    | { kind: 'plugin'; pluginId: string };
 };

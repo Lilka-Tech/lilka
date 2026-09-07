@@ -1,3 +1,4 @@
+import { MarketplaceVersionSchema } from '@/server/shared/marketplace/policies/publication-version.policy';
 import { z } from 'zod';
 
 export const AgencyCatalogTypeSchema = z.enum(['agent', 'agency']);
@@ -14,7 +15,7 @@ export const PublishAgencyInputSchema = z.object({
   name: z.string().min(1),
   description: z.string().min(1),
   packageJson: z.record(z.string(), z.unknown()),
-  version: z.string().optional(),
+  version: MarketplaceVersionSchema.optional(),
   price: z.number().min(0).default(0),
   currency: z.string().default('USD'),
   tags: z.array(z.string()).default([]),

@@ -7,6 +7,7 @@ import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-c
 
 const MIGRATION_ID = 'knowledge-v2-core-2026-08-27.2';
 const MANUAL_SYNC_MIGRATION_ID = '202609010003-knowledge-manual-sync-only';
+const LAB_NAME_UNIQUENESS_MIGRATION_ID = '202609040001-knowledge-lab-name-uniqueness';
 
 @Injectable()
 export class KnowledgeV2MigrationSeed implements OnModuleInit {
@@ -26,6 +27,7 @@ export class KnowledgeV2MigrationSeed implements OnModuleInit {
     const applied = (await this.dataSource.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [MIGRATION_ID])) as Array<{ id: string }>;
     if (applied.length > 0) {
       await this.applyManualSyncMigration();
+      await this.applyLabNameUniquenessMigration();
       return;
     }
 
@@ -128,6 +130,7 @@ export class KnowledgeV2MigrationSeed implements OnModuleInit {
       this.logger.info({ deletedEmptyOrphans: orphaned.length }, 'Knowledge V2 migration applied');
     });
     await this.applyManualSyncMigration();
+    await this.applyLabNameUniquenessMigration();
   }
 
   private async applyManualSyncMigration(): Promise<void> {
@@ -141,6 +144,25 @@ export class KnowledgeV2MigrationSeed implements OnModuleInit {
       await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
         MANUAL_SYNC_MIGRATION_ID,
         JSON.stringify({ kind: 'data-fix', behavior: 'manual-sync-only' }),
+      ]);
+    });
+  }
+
+  private async applyLabNameUniquenessMigration(): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const applied = (await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [LAB_NAME_UNIQUENESS_MIGRATION_ID])) as Array<{
+        id: string;
+      }>;
+      if (applied.length) return;
+      const duplicates = (await manager.query(`SELECT projectId, LOWER(TRIM(name)) AS normalizedName, COUNT(*) AS count
+        FROM knowledge_lab_entity GROUP BY projectId, LOWER(TRIM(name)) HAVING COUNT(*) > 1 LIMIT 1`)) as Array<Record<string, unknown>>;
+      if (duplicates.length) {
+        throw new Error('Knowledge Lab name uniqueness migration blocked: duplicate names exist in the same project');
+      }
+      await manager.query('CREATE UNIQUE INDEX IF NOT EXISTS uq_knowledge_lab_project_name ON knowledge_lab_entity(projectId, LOWER(TRIM(name)))');
+      await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
+        LAB_NAME_UNIQUENESS_MIGRATION_ID,
+        JSON.stringify({ policy: 'unique normalized name per project' }),
       ]);
     });
   }

@@ -55,8 +55,9 @@ export function findDefaultChatAgent<T extends { id: string; name: string }>(age
   return null;
 }
 
-/** Ensures chat surfaces always have a valid agent selected when any are available. */
-export function resolveChatAgentSelection(agents: Array<{ id: string }>, selectedId: string | null): string | null {
+/** Existing conversations retain their target; only drafts may choose an available default. */
+export function resolveChatAgentSelection(agents: Array<{ id: string }>, selectedId: string | null, conversationTargetId?: string | null): string | null {
+  if (conversationTargetId !== undefined) return conversationTargetId;
   if (agents.length === 0) return null;
   if (selectedId && agents.some((agent) => agent.id === selectedId)) return selectedId;
   return agents[0]?.id ?? null;

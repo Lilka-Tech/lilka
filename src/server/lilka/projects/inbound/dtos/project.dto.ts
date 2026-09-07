@@ -63,6 +63,21 @@ export const ProjectListItemResponseSchema = z.object({
   workspaceKind: z.enum(GitWorkspaceKind),
   gitRepositories: z.string().array(),
   harnessRepositoryPath: z.string().nullable().optional(),
+  orphanedHarnessPath: z.string().nullable().optional(),
+  harnessAdoptionStatus: z.enum(['not_checked', 'initializing', 'absent', 'invalid', 'pending_review', 'adopted', 'declined']),
+  harnessSharingEnabled: z.boolean(),
+  harnessDiscovery: z
+    .object({
+      status: z.enum(['absent', 'invalid', 'pending_review', 'adopted', 'declined']),
+      harnessPath: z.string(),
+      manifestVersion: z.number().int().nullable(),
+      originId: z.string().nullable(),
+      resourceCounts: z.record(z.string(), z.number().int().nonnegative()),
+      eventCount: z.number().int().nonnegative(),
+      diagnostics: z.array(z.string()),
+    })
+    .nullable()
+    .optional(),
   recordingsTtlDays: z.number().int().nullable().optional(),
   useRtk: z.boolean(),
   /** Null for local-only projects. Remote projects retain their authoritative owner. */
@@ -95,9 +110,11 @@ export const SaveRemoteProjectSchema = z.object({
 export const SaveRemoteProjectsInputSchema = z.array(SaveRemoteProjectSchema);
 
 export const BuildProjectSnapshotInputSchema = z.object({ projectId: z.uuid() });
+export const AcpBindingSelectionSchema = z.record(z.string().startsWith('acp-provider:').max(512), z.uuid());
 export const ApplyProjectSnapshotInputSchema = z.object({
   projectId: z.uuid(),
   snapshot: ProjectSnapshotSchema,
+  acpBindings: AcpBindingSelectionSchema.optional(),
 });
 export const GetProjectSyncStateInputSchema = z.object({ projectId: z.uuid() });
 export const LinkProjectToRemoteInputSchema = z.object({
@@ -166,13 +183,24 @@ export const HarnessStatusResponseSchema = z.object({
   configured: z.boolean(),
   repositoryMode: z.enum(['project', 'dedicated', 'none']),
   harnessMode: z.enum(['project', 'dedicated']).nullable(),
+  harnessPath: z.string(),
   repositoryPath: z.string().nullable(),
   changedPaths: z.array(z.string()),
   error: z.string().nullable(),
   provenanceMismatch: z.boolean(),
+  originReview: z.object({ originId: z.string().nullable(), name: z.string(), digest: z.string().regex(/^[a-f0-9]{64}$/), trusted: z.boolean() }).nullable().optional(),
+  manifestVersion: z.number().int().positive().optional(),
+  resourceCounts: z.record(z.string(), z.number().int().nonnegative()).optional(),
   reconciliation: HarnessReconciliationResultSchema.nullable(),
 });
 export const InitializeHarnessInputSchema = z.object({ projectId: z.uuid() });
+export const ReconcileHarnessInputSchema = InitializeHarnessInputSchema.extend({ acpBindings: AcpBindingSelectionSchema.optional() });
+export const SetHarnessSharingInputSchema = z.object({ projectId: z.uuid(), enabled: z.boolean() });
+export const SetHarnessSharingResponseSchema = z.object({
+  enabled: z.boolean(),
+  preservedHarnessPath: z.string().nullable(),
+  status: HarnessStatusResponseSchema,
+});
 export const InitializeHarnessResponseSchema = z.object({
   projectId: z.uuid(),
   projectRef: z.string(),

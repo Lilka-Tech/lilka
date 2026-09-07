@@ -1,3 +1,4 @@
+import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
@@ -11,7 +12,7 @@ export class ProviderBillingMigrationSeed implements OnModuleInit {
   constructor(private readonly dataSource: DataSource) {}
 
   async onModuleInit(): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
       const providerColumns = new Set(((await manager.query('PRAGMA table_info("provider_entity")')) as Array<{ name: string }>).map(({ name }) => name));
       if (providerColumns.size === 0) return;
       if (!providerColumns.has('billingMode')) {

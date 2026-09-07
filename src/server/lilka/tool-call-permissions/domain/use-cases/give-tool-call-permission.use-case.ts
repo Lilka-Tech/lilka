@@ -1,5 +1,9 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import type { Repository } from 'typeorm';
+import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { CapabilityPermissionPolicyService } from '@/server/lilka/tools/domain/services/capability-permission-policy.service';
 import { ToolCallPermissionKind } from '../../../../shared/enums/tools/tool-call-permission-kind.enum';
 import type { ToolCallPermissionEntity } from '../entities/tool-call-permission.entity';
 import { ToolCallPermissionRepository } from '../repositories/tool-call-permission.repository';
@@ -10,6 +14,8 @@ export class GiveToolCallPermissionUseCase {
     @InjectPinoLogger(GiveToolCallPermissionUseCase.name)
     private readonly logger: PinoLogger,
     private readonly repository: ToolCallPermissionRepository,
+    @InjectRepository(AgentEntity) private readonly agents: Repository<AgentEntity>,
+    private readonly capabilityPolicy: CapabilityPermissionPolicyService,
   ) {}
 
   async execute(entity: ToolCallPermissionEntity): Promise<ToolCallPermissionEntity> {
@@ -18,6 +24,9 @@ export class GiveToolCallPermissionUseCase {
     );
 
     this.validateTarget(entity);
+    const agent = await this.agents.findOneBy({ id: entity.agentId });
+    if (!agent) throw new NotFoundException(`Agent with id ${entity.agentId} not found`);
+    await this.capabilityPolicy.assertSelectable([entity], agent.scopeProjectId);
 
     const result = await this.repository.givePermission(entity);
 

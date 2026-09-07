@@ -27,6 +27,9 @@ export interface SubagentState {
 }
 
 export interface ToolCallState {
+  startedAt?: string;
+  completedAt?: string;
+  resultStatus?: 'running' | 'done' | 'error' | 'denied';
   id?: string;
   toolName: string;
   args?: unknown;

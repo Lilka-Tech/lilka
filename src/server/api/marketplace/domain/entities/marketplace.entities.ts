@@ -54,6 +54,15 @@ export class MarketplacePackageSubmissionEntity {
     licenseCode?: string;
     permissions?: Record<string, unknown>;
     support?: Record<string, unknown>;
+    redistributionAttestation?: {
+      actorId: string;
+      tenantId: string;
+      termsVersion: string;
+      acceptedAt: string;
+      artifactRef: string;
+      artifactVersion: string;
+      digest: string;
+    };
   };
   @Column(jsonColumn({})) pluginMetadata!: MarketplaceArtifactMetadata | Record<string, never>;
   @Column() temporaryObjectKey!: string;

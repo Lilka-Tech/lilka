@@ -5,7 +5,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import type { Readable } from 'node:stream';
 import { promisify } from 'node:util';
-import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { HttpException, Injectable, type OnModuleInit } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import type { FastifyInstance } from 'fastify';
 import { TranscriptionService } from '@/server/lilka/tools/domain/services/transcription.service';
@@ -102,7 +102,7 @@ export class RecordingFileServer implements OnModuleInit {
 
           return reply.status(201).send(toRecordingResponse(recording));
         } catch (err) {
-          return reply.status(500).send({ error: err instanceof Error ? err.message : 'Upload failed' });
+          return reply.status(err instanceof HttpException ? err.getStatus() : 500).send({ error: err instanceof Error ? err.message : 'Upload failed' });
         }
       },
     );

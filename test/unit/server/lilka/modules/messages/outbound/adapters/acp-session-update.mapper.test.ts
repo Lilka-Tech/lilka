@@ -88,6 +88,22 @@ describe('AcpSessionUpdateMapper', () => {
     ).toEqual([{ type: 'reasoning-delta', text: 'Need to list available MCP servers.' }]);
   });
 
+  it('emits only the suffix for agent_thought upsert after chunks', () => {
+    const mapper = new AcpSessionUpdateMapper(extractText);
+    mapper.map({
+      sessionUpdate: 'agent_thought_chunk',
+      messageId: 'thought-1',
+      content: { type: 'text', text: 'Need to check' },
+    });
+    expect(
+      mapper.map({
+        sessionUpdate: 'agent_thought',
+        messageId: 'thought-1',
+        content: [{ type: 'text', text: 'Need to check MCP servers.' }],
+      }),
+    ).toEqual([{ type: 'reasoning-delta', text: ' MCP servers.' }]);
+  });
+
   it('maps ACP usage updates with the reported context window', () => {
     const mapper = new AcpSessionUpdateMapper(extractText);
     expect(mapper.map({ sessionUpdate: 'usage_update', used: 105_000, size: 200_000 })).toEqual([

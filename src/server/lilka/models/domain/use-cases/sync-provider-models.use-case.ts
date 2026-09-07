@@ -85,8 +85,7 @@ export class SyncProviderModelsUseCase {
       const [, ...duplicateModels] = existingModels;
 
       if (duplicateModels.length > 0) {
-        await txRepo.deleteByIds(duplicateModels.map((model) => model.id));
-        deduplicated += duplicateModels.length;
+        deduplicated += await txRepo.deleteByIds(duplicateModels.map((model) => model.id));
       }
     }
 
@@ -97,8 +96,6 @@ export class SyncProviderModelsUseCase {
     const staleModelIds = existingModels.filter((model) => !desiredModelNameSet.has(model.name)).map((model) => model.id);
     if (staleModelIds.length === 0) return 0;
 
-    await txRepo.deleteByIds(staleModelIds);
-
-    return staleModelIds.length;
+    return txRepo.deleteByIds(staleModelIds);
   }
 }

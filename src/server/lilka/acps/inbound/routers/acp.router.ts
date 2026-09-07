@@ -1,3 +1,5 @@
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { TRPCError } from '@trpc/server';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { AcpWarmSessionService } from '@/server/lilka/messages/domain/services/acp-warm-session.service';
@@ -102,7 +104,7 @@ export class AcpRouter {
   async createAcpProvider(@Input() data: CreateAcpProviderInput): Promise<AcpProviderEntity> {
     this.logger.info(`Creating ACP provider with name ${data.name}`);
 
-    return await this.createAcpProviderUseCase.execute(data);
+    try { return await this.createAcpProviderUseCase.execute(data); } catch (error) { throwAcpMutationError(error); }
   }
 
   @Mutation({
@@ -114,7 +116,7 @@ export class AcpRouter {
 
     const { id, ...payload } = data;
 
-    return await this.updateAcpProviderUseCase.execute(id, payload);
+    try { return await this.updateAcpProviderUseCase.execute(id, payload); } catch (error) { throwAcpMutationError(error); }
   }
 
   @Mutation({
@@ -124,7 +126,7 @@ export class AcpRouter {
   async deleteAcpProvider(@Input() data: DeleteAcpProviderInput): Promise<AcpProviderEntity> {
     this.logger.info(`Deleting ACP provider with id ${data.id}`);
 
-    return await this.deleteAcpProviderUseCase.execute(data.id);
+    try { return await this.deleteAcpProviderUseCase.execute(data.id); } catch (error) { throwAcpMutationError(error); }
   }
 
   @Mutation({
@@ -196,7 +198,13 @@ export class AcpRouter {
     output: ReleaseAcpWarmSessionResponseSchema,
   })
   async heartbeatWarmSession(@Input() data: AcpWarmSessionIdInput): Promise<{ ok: boolean }> {
-    this.acpWarmSession.heartbeat(data.warmSessionId);
-    return { ok: true };
+    return { ok: this.acpWarmSession.heartbeat(data.warmSessionId) };
   }
+}
+
+function throwAcpMutationError(error: unknown): never {
+  if (error instanceof BadRequestException) throw new TRPCError({ code: 'BAD_REQUEST', message: error.message, cause: error });
+  if (error instanceof ConflictException) throw new TRPCError({ code: 'CONFLICT', message: error.message, cause: error });
+  if (error instanceof NotFoundException) throw new TRPCError({ code: 'NOT_FOUND', message: error.message, cause: error });
+  throw error;
 }

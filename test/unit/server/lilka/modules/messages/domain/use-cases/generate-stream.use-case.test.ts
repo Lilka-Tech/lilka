@@ -1,10 +1,24 @@
 import { describe, expect, it } from 'bun:test';
+import { FallbackContinuationService } from '@/server/lilka/messages/domain/services/fallback-continuation.service';
+import { StreamIdlePauseTracker } from '@/server/lilka/messages/domain/services/stream-idle-pause-tracker.service';
 import { AssistantStreamCollectorService } from '@/server/lilka/messages/domain/services/assistant-stream-collector.service';
 import { PromptDirectiveResolverService } from '@/server/lilka/messages/domain/services/prompt-directive-resolver.service';
 import { GenerateTaskStepMessageUseCase } from '@/server/lilka/messages/domain/use-cases/generate-task-step-message.use-case';
 
 function createLogger() {
   return { setContext: () => {}, info: () => {}, warn: () => {}, error: () => {}, debug: () => {} } as any;
+}
+
+function createStreamIdlePauseTracker() {
+  return new StreamIdlePauseTracker();
+}
+
+function createFallbackContinuation() {
+  return new FallbackContinuationService();
+}
+
+function createAcpUserPromptCoordinator() {
+  return { hasPending: () => false, cancelPending: () => undefined } as any;
 }
 
 function createStreamCollector() {
@@ -121,6 +135,9 @@ describe('GenerateTaskStepMessageUseCase', () => {
       } as any,
       { execute: async () => ({}) } as any,
       { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
+      createStreamIdlePauseTracker(),
+      createFallbackContinuation(),
+      createAcpUserPromptCoordinator(),
       logger,
     );
 
@@ -214,6 +231,9 @@ describe('GenerateTaskStepMessageUseCase', () => {
       createMemoryContext(),
       { execute: async () => ({}) } as any,
       { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
+      createStreamIdlePauseTracker(),
+      createFallbackContinuation(),
+      createAcpUserPromptCoordinator(),
       logger,
     );
 
@@ -284,6 +304,9 @@ describe('GenerateTaskStepMessageUseCase', () => {
       createMemoryContext(),
       { execute: async () => ({}) } as any,
       { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
+      createStreamIdlePauseTracker(),
+      createFallbackContinuation(),
+      createAcpUserPromptCoordinator(),
       createLogger(),
     );
 
@@ -341,6 +364,9 @@ describe('GenerateTaskStepMessageUseCase', () => {
       createMemoryContext(),
       { execute: async () => ({}) } as any,
       { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
+      createStreamIdlePauseTracker(),
+      createFallbackContinuation(),
+      createAcpUserPromptCoordinator(),
       createLogger(),
       {
         ensureTaskTrace: async () => ({ id: 'trace-1' }),
@@ -404,6 +430,9 @@ describe('GenerateTaskStepMessageUseCase', () => {
       createMemoryContext(),
       { execute: async () => ({}) } as any,
       { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
+      createStreamIdlePauseTracker(),
+      createFallbackContinuation(),
+      createAcpUserPromptCoordinator(),
       logger,
     );
 

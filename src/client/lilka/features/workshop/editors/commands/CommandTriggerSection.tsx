@@ -16,15 +16,16 @@ type CommandData = { id: string; name: string; description?: string | null; inpu
 
 interface CommandTriggerSectionProps {
   command: CommandData;
+  onNavigate?: (section: string) => void;
 }
 
 /**
  * Command Trigger section. Configures how the command is triggered.
  */
-export function CommandTriggerSection({ command: _command }: CommandTriggerSectionProps) {
+export function CommandTriggerSection({ command: _command, onNavigate }: CommandTriggerSectionProps) {
   return (
     <div style={rootStyle}>
-      <EmptyState icon="Zap" title="Trigger do comando" description="Configure como e quando o comando é disparado." density="panel" />
+      <EmptyState icon="Settings" title="Execução manual" description="Execute este comando pelo seletor / no Work do projeto. Agendamento próprio do comando não está disponível nesta versão." density="panel" actions={onNavigate ? [{label: 'Abrir Implementação', onClick: () => onNavigate('implementation')}] : undefined} />
     </div>
   );
 }

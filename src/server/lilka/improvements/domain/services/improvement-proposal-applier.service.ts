@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { UpdateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/update-agency.use-case';
 import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/query-agent-by-id.use-case';
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
@@ -12,6 +12,7 @@ import { GiveToolCallPermissionUseCase } from '@/server/lilka/tool-call-permissi
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { UUID } from '@/server/shared/types/uuid';
+import { ImprovementProjectScopeService } from './improvement-project-scope.service';
 import type { ImprovementProposalEntity } from '../entities/improvement-proposal.entity';
 
 export type ImprovementApplyResult = {
@@ -33,9 +34,12 @@ export class ImprovementProposalApplierService {
     private readonly createStepUseCase: CreateStepUseCase,
     private readonly updateStepUseCase: UpdateStepUseCase,
     private readonly giveToolCallPermissionUseCase: GiveToolCallPermissionUseCase,
+    @Optional() private readonly projectScope?: ImprovementProjectScopeService,
   ) {}
 
   async apply(proposal: ImprovementProposalEntity): Promise<ImprovementApplyResult> {
+    if (proposal.projectId && !this.projectScope) throw new BadRequestException('Validação de escopo indisponível.');
+    await this.projectScope?.assertAllowed(proposal);
     const change = proposal.proposedChange ?? {};
     switch (proposal.targetType) {
       case ImprovementTargetType.AGENT_PROMPT:

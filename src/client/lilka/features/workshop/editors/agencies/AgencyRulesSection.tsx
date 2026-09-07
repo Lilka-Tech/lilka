@@ -15,15 +15,16 @@ const rootStyle: CSSProperties = {
 
 interface AgencyRulesSectionProps {
   agency: AgencyResponse;
+  onNavigate?: (section: string) => void;
 }
 
 /**
  * Agency Rules section. Shows business rules and constraints for the agency workflow.
  */
-export function AgencyRulesSection({ agency: _agency }: AgencyRulesSectionProps) {
+export function AgencyRulesSection({ agency: _agency, onNavigate }: AgencyRulesSectionProps) {
   return (
     <div style={rootStyle}>
-      <EmptyState icon="Flag" title="Regras da agência" description="Defina regras de execução, limites e condições para o workflow." density="panel" />
+      <EmptyState icon="Flag" title="Regras globais indisponíveis" description="Não há um editor de regras globais da agência nesta versão. Abra o Fluxo para configurar os passos e suas condições de execução." actions={onNavigate ? [{label: 'Abrir Fluxo', onClick: () => onNavigate('flow')}] : undefined} density="panel" />
     </div>
   );
 }

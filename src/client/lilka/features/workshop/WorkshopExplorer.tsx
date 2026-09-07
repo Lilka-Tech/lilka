@@ -1,3 +1,5 @@
+import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
+import { describeAgentCopy } from '@/client/lilka/features/agents/agentPresentation';
 import type { CSSProperties } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
@@ -225,7 +227,6 @@ type DeleteConfirmState = {
   type: WorkshopResourceType;
 } | null;
 
-const PROTECTED_AGENT_NAMES = ['Assistente Geral', 'Orch', 'Memory Manager'];
 
 interface WorkshopExplorerProps {
   resourceType: WorkshopResourceType;
@@ -287,13 +288,16 @@ export function WorkshopExplorer({
 
   const deleteAgent = trpc.agentRouter.deleteAgent.useMutation({
     onSuccess: (_data, variables) => {
+      setDeleteConfirm(null);
       void utils.agentRouter.queryAgents.invalidate();
+      void utils.agentRouter.queryAgentsByProject.invalidate({ projectId });
       if (activeResourceId === variables.id) onSelectResource('');
       toast.showInfo('Agente deletado.');
     },
   });
   const deleteAgency = trpc.agencyRouter.deleteAgency.useMutation({
     onSuccess: (_data, variables) => {
+      setDeleteConfirm(null);
       void utils.agencyRouter.queryAgencies.invalidate();
       void utils.agencyRouter.queryAgenciesByIds.invalidate();
       void utils.agencyRouter.queryAgenciesByProject.invalidate({ projectId });
@@ -304,6 +308,7 @@ export function WorkshopExplorer({
   });
   const deleteCommand = trpc.commandRouter.deleteCommand.useMutation({
     onSuccess: (_data, variables) => {
+      setDeleteConfirm(null);
       void utils.commandRouter.queryCommands.invalidate({ projectId });
       if (activeResourceId === variables.id) onSelectResource('');
       toast.showInfo('Comando deletado.');
@@ -311,6 +316,7 @@ export function WorkshopExplorer({
   });
   const deleteTool = trpc.customToolRouter.remove.useMutation({
     onSuccess: () => {
+      setDeleteConfirm(null);
       void utils.customToolRouter.list.invalidate({ projectId });
       onSelectResource('');
       toast.showInfo('Tool removida.');
@@ -318,6 +324,7 @@ export function WorkshopExplorer({
   });
   const deleteToolPack = trpc.customToolRouter.removePack.useMutation({
     onSuccess: () => {
+      setDeleteConfirm(null);
       void utils.customToolRouter.list.invalidate({ projectId });
       onSelectResource('');
       toast.showInfo('Tool pack removido.');
@@ -362,7 +369,6 @@ export function WorkshopExplorer({
     else if (type === 'commands') deleteCommand.mutate({ projectId, id });
     else if (type === 'tools' && id.startsWith('pack:')) deleteToolPack.mutate({ projectId, packRef: id.slice(5), force: false });
     else if (type === 'tools') deleteTool.mutate({ projectId, toolRef: id, force: false });
-    setDeleteConfirm(null);
   }, [deleteConfirm, deleteAgent, deleteAgency, deleteCommand, deleteTool, deleteToolPack, projectId]);
 
   const handleCancelDelete = useCallback(() => {
@@ -519,6 +525,7 @@ export function WorkshopExplorer({
                 title={type.label}
               >
                 <Icon name={type.icon as IconName} size="sm" />
+                <span>{type.label}</span>
               </button>
             );
           })}
@@ -609,9 +616,11 @@ export function WorkshopExplorer({
         <WorkshopImportDialog
           resourceType={resourceType}
           projectId={projectId}
-          onImported={(resourceId) => {
+          onImported={(resourceId, copyReport) => {
             onSelectResource(resourceId);
-            toast.showSuccess(resourceType === 'agents' ? 'Agente importado com sucesso.' : 'Agência importada com sucesso.');
+            toast.showSuccess(
+              resourceType === 'agents' ? describeAgentCopy(copyReport) : 'Agência importada com sucesso.',
+            );
           }}
           onClose={() => setShowImportDialog(false)}
         />
@@ -627,7 +636,18 @@ export function WorkshopExplorer({
         />
       )}
 
-      {deleteConfirm && <DeleteConfirmDialog name={deleteConfirm.name} onConfirm={handleConfirmDelete} onCancel={handleCancelDelete} />}
+      {deleteConfirm && (
+        <DeleteConfirmDialog
+          projectId={projectId}
+          resourceId={deleteConfirm.id}
+          name={deleteConfirm.name}
+          type={deleteConfirm.type}
+          onConfirm={handleConfirmDelete}
+          onCancel={handleCancelDelete}
+          isPending={deleteAgent.isPending || deleteAgency.isPending || deleteCommand.isPending || deleteTool.isPending || deleteToolPack.isPending}
+          errorMessage={deleteAgent.error?.message ?? deleteAgency.error?.message ?? deleteCommand.error?.message ?? deleteTool.error?.message ?? deleteToolPack.error?.message}
+        />
+      )}
     </aside>
   );
 }
@@ -804,7 +824,7 @@ function AgentExplorerList({
   return (
     <div style={{ ...listStyle, padding: undefined }} className={harnessStyles.workshopList} role="listbox" aria-label="Lista de agentes">
       {agents.map((agent) => {
-        const isProtected = agent.type === 'system' || PROTECTED_AGENT_NAMES.includes(agent.name);
+        const isProtected = isNativeAgentIdentity(agent);
         return (
           <ResourceListItem
             key={agent.id}
@@ -1073,7 +1093,36 @@ function ExplorerContextMenu({
   );
 }
 
-function DeleteConfirmDialog({ name, onConfirm, onCancel }: { name: string; onConfirm: () => void; onCancel: () => void }) {
+function DeleteConfirmDialog({
+  projectId,
+  resourceId,
+  name,
+  type,
+  onConfirm,
+  onCancel,
+  isPending,
+  errorMessage,
+}: {
+  projectId: string;
+  resourceId: string;
+  name: string;
+  type: WorkshopResourceType;
+  onConfirm: () => void;
+  onCancel: () => void;
+  isPending: boolean;
+  errorMessage?: string;
+}) {
+  const isTool = type === 'tools';
+  const isPack = isTool && resourceId.startsWith('pack:');
+  const toolDependencies = trpc.customToolRouter.dependencies.useQuery(
+    { projectId, toolRef: resourceId }, { enabled: isTool && !isPack, retry: false, staleTime: 0 });
+  const packDependencies = trpc.customToolRouter.packDependencies.useQuery(
+    { projectId, packRef: resourceId.slice(5) }, { enabled: isPack, retry: false, staleTime: 0 });
+  const dependencyQuery = isPack ? packDependencies : toolDependencies;
+  const checkingDependencies = isTool && dependencyQuery.isLoading;
+  const dependencyError = isTool ? dependencyQuery.error : null;
+  const dependencyRows = isPack ? packDependencies.data?.tools ?? []
+    : toolDependencies.data ? [{ ref: resourceId, name, ...toolDependencies.data }] : [];
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onCancel();
@@ -1094,13 +1143,32 @@ function DeleteConfirmDialog({ name, onConfirm, onCancel }: { name: string; onCo
     >
       <div role="dialog" style={dialogStyle} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
         <span style={dialogTitleStyle}>Tem certeza que deseja deletar &apos;{name}&apos;?</span>
-        <span style={dialogDescStyle}>Esta ação não pode ser desfeita.</span>
+        <span style={dialogDescStyle}>
+          {type === 'tools'
+            ? 'A identidade, versão e digest são imutáveis. A remoção sem força será bloqueada se houver agentes, packs ou permissões dependentes.'
+            : 'A remoção será bloqueada se houver workflows, tasks ou triggers dependentes. Nenhuma cascata forçada será executada.'}
+        </span>
+        {checkingDependencies ? <span role="status">Consultando dependências…</span> : null}
+        {dependencyError ? <div role="alert">{dependencyError.message}<button type="button" onClick={() => void dependencyQuery.refetch()}>Tentar novamente</button></div> : null}
+        {isTool && !checkingDependencies && !dependencyError ? (
+          <div aria-label="Dependências da remoção" style={{ maxHeight: 240, overflowY: 'auto', overflowWrap: 'anywhere' }}>
+            {dependencyRows.map(row => <div key={row.ref}>
+              <strong>{row.name}</strong>
+              {row.grantedAgents.length || row.dependentTools.length || row.dependentPacks.length ? <ul>
+                {row.grantedAgents.map(id => <li key={`agent:${id}`}>Agente: {id}</li>)}
+                {row.dependentTools.map(tool => <li key={`tool:${tool.ref}`}>Tool: {tool.name} ({tool.ref})</li>)}
+                {row.dependentPacks.map(pack => <li key={`pack:${pack.ref}`}>Pack: {pack.name} ({pack.ref})</li>)}
+              </ul> : <p>Sem dependentes externos.</p>}
+            </div>)}
+          </div>
+        ) : null}
+        {errorMessage ? <span style={{ ...dialogDescStyle, color: 'var(--lk-err)' }}>{errorMessage}</span> : null}
         <div style={dialogActionsStyle}>
-          <button type="button" style={dialogCancelBtnStyle} onClick={onCancel}>
+          <button type="button" style={dialogCancelBtnStyle} onClick={onCancel} disabled={isPending}>
             Cancelar
           </button>
-          <button type="button" style={dialogDeleteBtnStyle} onClick={onConfirm}>
-            Deletar
+          <button type="button" style={dialogDeleteBtnStyle} onClick={onConfirm} disabled={isPending || checkingDependencies || Boolean(dependencyError)}>
+            {isPending ? 'Validando dependências…' : 'Deletar'}
           </button>
         </div>
       </div>

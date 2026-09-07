@@ -1,5 +1,5 @@
 import { type CSSProperties, useState } from 'react';
-import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { KnowledgeLabsView } from '@/client/lilka/features/console/views/KnowledgeLabsView';
@@ -10,9 +10,10 @@ import { ToolEditorShell } from '@/client/lilka/features/workshop/editors/tools/
 import { ToolPackEditorShell } from '@/client/lilka/features/workshop/editors/tools/ToolPackEditorShell';
 import { WorkshopEmptyEditor } from '@/client/lilka/features/workshop/WorkshopEmptyEditor';
 import { WorkshopExplorer } from '@/client/lilka/features/workshop/WorkshopExplorer';
-import type { WorkshopResourceType } from '@/client/lilka/features/workshop/workshop.types';
+import { getSectionsForType, type WorkshopResourceType } from '@/client/lilka/features/workshop/workshop.types';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
 import { ProjectRecordingsSection } from '../views/sections/ProjectRecordingsSection';
+import { HarnessRedirect } from './HarnessRedirect';
 import { HarnessCategoryNav } from './HarnessCategoryNav';
 import { HarnessContentShell } from './HarnessContentShell';
 import { HarnessSectionExplorer } from './HarnessSectionExplorer';
@@ -40,13 +41,21 @@ const rootStyle: CSSProperties = {
 
 const HARNESS_RESPONSIVE_CSS = `
 @media (max-width: 1200px) {
-  [data-harness-category-nav] { width: 52px !important; min-width: 52px !important; }
-  [data-harness-category-nav] [data-label] { display: none; }
+  [data-harness-category-nav] { width: 80px !important; min-width: 80px !important; }
+  [data-harness-category-nav] [data-label] { white-space: normal; overflow-wrap: anywhere; }
   [data-harness-category-nav] [data-count] { display: none; }
 }
 @media (max-width: 900px) {
   [data-harness-explorer] { display: none; }
-  [data-workshop-explorer] { display: none; }
+  [data-workshop-pane] { flex-direction: column !important; }
+  [data-workshop-pane] [data-workshop-explorer] { width: 100% !important; min-width: 0 !important; max-width: none !important; max-height: 42%; border-right: 0; border-bottom: 1px solid var(--lk-border); }
+  [data-workshop-pane][data-has-selection="true"] [data-workshop-explorer] { max-height: 200px; }
+  [data-resource-editor-body] { flex-direction: column !important; }
+  [data-resource-editor-nav] { width: 100% !important; min-width: 0 !important; box-sizing: border-box; flex-direction: row !important; overflow-x: auto; border-right: 0 !important; border-bottom: 1px solid var(--lk-border); padding: 4px !important; }
+  [data-resource-editor-nav] > div { display: flex; flex-shrink: 0; }
+  [data-resource-editor-nav] [data-section-group-label] { display: none; }
+  [data-resource-editor-nav] button { width: auto !important; white-space: nowrap; }
+
 }
 `;
 
@@ -58,16 +67,17 @@ export function HarnessLayout() {
       {/* biome-ignore lint/security/noDangerouslySetInnerHtml: static responsive CSS, no user input */}
       <style dangerouslySetInnerHTML={{ __html: HARNESS_RESPONSIVE_CSS }} />
       <Routes>
-        <Route index element={<Navigate to="resources/sharing" replace />} />
-        <Route path="overview" element={<Navigate to="../resources/sharing" replace />} />
+        <Route index element={<HarnessRedirect to="resources/sharing" />} />
+        <Route path="overview" element={<HarnessRedirect to="resources/sharing" />} />
         <Route path="resources/:sectionId" element={<HarnessShell toast={{ showSuccess, showInfo, showError }} />} />
-        <Route path="harness-improvements" element={<Navigate to="resources/improvements" replace />} />
-        <Route path="settings/team" element={<Navigate to="../settings/general" replace />} />
+        <Route path="harness-improvements" element={<HarnessRedirect to="resources/improvements" />} />
+        <Route path="settings/team" element={<HarnessRedirect to="settings/general" />} />
         <Route path="settings/:sectionId" element={<HarnessShell toast={{ showSuccess, showInfo, showError }} />} />
-        <Route path="workshop" element={<Navigate to="workshop/agents" replace />} />
+        <Route path="workshop" element={<HarnessRedirect to="workshop/agents" />} />
         <Route path="workshop/:resourceType" element={<HarnessWorkshopShell toast={{ showSuccess, showInfo, showError }} />} />
         <Route path="workshop/:resourceType/:resourceId" element={<HarnessWorkshopShell toast={{ showSuccess, showInfo, showError }} />} />
         <Route path="workshop/:resourceType/:resourceId/:section" element={<HarnessWorkshopShell toast={{ showSuccess, showInfo, showError }} />} />
+        <Route path="*" element={<HarnessRedirect to="resources/sharing" />} />
       </Routes>
       <ToastRenderer toast={toast} hideToast={hideToast} />
     </div>
@@ -89,8 +99,10 @@ function HarnessShell({ toast }: HarnessShellProps) {
   const { harnessNavigationHidden } = useWorkspaceChrome();
 
   // Derive category and section from URL
-  const { activeCategory, activeSection } = resolveFromUrl(params, window.location.pathname);
+  const { activeCategory, activeSection, canonicalPath } = useHarnessRoute(params);
   const activeSections = getSectionsForCategory(activeCategory);
+
+  if (canonicalPath) return <Navigate to={`/projects/${projectId}/harness/${canonicalPath}`} replace />;
 
   const handleCategoryChange = (category: HarnessCategory) => {
     if (category === 'workshop') {
@@ -146,6 +158,11 @@ function HarnessWorkshopShell({ toast }: HarnessWorkshopShellProps) {
 
   const validTypes: WorkshopResourceType[] = ['agents', 'agencies', 'commands', 'tools'];
   const activeType = validTypes.includes(resourceType) ? resourceType : 'agents';
+  if (!validTypes.includes(resourceType)) return <Navigate to={`/projects/${projectId}/harness/workshop/agents`} replace />;
+  if (section && !getSectionsForType(activeType).some((candidate) => candidate.id === section)) {
+    const fallback = activeType === 'agencies' ? 'flow' : 'overview';
+    return <Navigate to={`/projects/${projectId}/harness/workshop/${activeType}/${resourceId}/${fallback}`} replace />;
+  }
 
   const handleCategoryChange = (category: HarnessCategory) => {
     if (category === 'workshop') {
@@ -186,6 +203,7 @@ function HarnessWorkshopShell({ toast }: HarnessWorkshopShellProps) {
   return (
     <>
       <HarnessCategoryNav activeCategory="workshop" onCategoryChange={handleCategoryChange} />
+      <div data-workshop-pane data-has-selection={Boolean(resourceId)} style={{ display: 'flex', flex: 1, minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
       {!workshopExplorerHidden ? (
         <WorkshopExplorer
           resourceType={activeType}
@@ -204,6 +222,7 @@ function HarnessWorkshopShell({ toast }: HarnessWorkshopShellProps) {
         onSectionChange={handleSectionChange}
         toast={toast}
       />
+      </div>
     </>
   );
 }
@@ -247,41 +266,47 @@ function WorkshopEditorArea({ resourceType, resourceId, section, projectId, onSe
       return resourceId.startsWith('pack:') ? (
         <ToolPackEditorShell packRef={resourceId.slice(5)} projectId={projectId} toast={toast} />
       ) : (
-        <ToolEditorShell toolRef={resourceId} section={section ?? 'overview'} projectId={projectId} toast={toast} />
+        <ToolEditorShell toolRef={resourceId} section={section ?? 'overview'} projectId={projectId} toast={toast} onSectionChange={onSectionChange} />
       );
     default:
-      return <WorkshopEmptyEditor resourceType={resourceType} />;
+      return <WorkshopEmptyEditor resourceType={resourceType} projectId={projectId} onResourceCreated={handleResourceCreated} toast={toast} />;
   }
 }
 
-function resolveFromUrl(
+export function useHarnessRoute(params: Parameters<typeof resolveFromUrl>[0]) {
+  const { pathname } = useLocation();
+  return resolveFromUrl(params, pathname);
+}
+
+export function resolveFromUrl(
   params: { sectionId?: string },
   pathname: string,
 ): {
   activeCategory: HarnessCategory;
   activeSection: HarnessSectionDef | null;
+  canonicalPath: string | null;
 } {
   // pathname pattern: /projects/:id/harness/resources/:sectionId | /projects/:id/harness/settings/:sectionId
   const pathAfterHarness = pathname.split('/harness/')[1] ?? 'resources/sharing';
 
   // Workshop category is handled by a separate shell
   if (pathAfterHarness.startsWith('workshop')) {
-    return { activeCategory: 'workshop', activeSection: null };
+    return { activeCategory: 'workshop', activeSection: null, canonicalPath: null };
   }
 
   const section = HARNESS_SECTIONS.find((s) => s.path === pathAfterHarness);
   if (section) {
-    return { activeCategory: section.category, activeSection: section };
+    return { activeCategory: section.category, activeSection: section, canonicalPath: null };
   }
 
   // Fallback: try to find by sectionId param
   if (params.sectionId) {
     const byId = HARNESS_SECTIONS.find((s) => s.id === params.sectionId);
-    if (byId) return { activeCategory: byId.category, activeSection: byId };
+    if (byId) return { activeCategory: byId.category, activeSection: byId, canonicalPath: byId.path === pathAfterHarness ? null : byId.path };
   }
 
   const resourcesSection = getSectionsForCategory('resources')[0] ?? null;
-  return { activeCategory: 'resources', activeSection: resourcesSection };
+  return { activeCategory: 'resources', activeSection: resourcesSection, canonicalPath: resourcesSection?.path ?? 'resources/sharing' };
 }
 
 interface ContentAreaProps {

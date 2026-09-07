@@ -1,3 +1,4 @@
+import { mapResponsePartBatchSummary } from './response-part-batch-summary.helper';
 import { createHash, randomUUID } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -5,7 +6,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource, type EntityManager, In, Repository } from 'typeorm';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
-import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { runSerializedRepositoryWrite, serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { ContextCheckpointEntity } from '../entities/context-checkpoint.entity';
 import { ContextCheckpointSourceEntity } from '../entities/context-checkpoint-source.entity';
 import { ContextSnapshotEntity } from '../entities/context-snapshot.entity';
@@ -77,7 +78,7 @@ export class ExecutionTraceService {
       if (this.dataSource) {
         await this.closeExecution(current.id, 'abandoned', { reason: 'superseded_by_new_attempt', executionAttemptId });
       } else {
-        await this.traces.update(current.id, { status: 'abandoned', completedAt: new Date() });
+        await runSerializedRepositoryWrite(this.traces, () => this.traces.update(current.id, { status: 'abandoned', completedAt: new Date() }));
       }
     }
     const trace =
@@ -109,17 +110,19 @@ export class ExecutionTraceService {
     if (existing) return existing;
     try {
       return await this.withSqliteWriteRetry(() =>
-        this.traces.save(
-          this.traces.create({
-            projectId: input.projectId,
-            conversationId: input.conversationId,
-            generationRunId: input.generationRunId ?? null,
-            kind: 'conversation',
-            status: 'running',
-            schemaVersion: 2,
-            lastEventSequence: 0,
-            startedAt: new Date(),
-          }),
+        runSerializedRepositoryWrite(this.traces, () =>
+          this.traces.save(
+            this.traces.create({
+              projectId: input.projectId,
+              conversationId: input.conversationId,
+              generationRunId: input.generationRunId ?? null,
+              kind: 'conversation',
+              status: 'running',
+              schemaVersion: 2,
+              lastEventSequence: 0,
+              startedAt: new Date(),
+            }),
+          ),
         ),
       );
     } catch (error) {
@@ -166,27 +169,30 @@ export class ExecutionTraceService {
     const serialized = JSON.stringify(context);
     const byteLength = Buffer.byteLength(serialized, 'utf8');
     const bodyDigest = byteLength > 128 * 1024 && this.snapshotBodies ? createHash('sha256').update(serialized).digest('hex') : null;
-    if (bodyDigest) {
-      await this.snapshotBodies?.upsert({ digest: bodyDigest, byteLength, content: serialized }, ['digest']);
+    const snapshotBodies = this.snapshotBodies;
+    if (bodyDigest && snapshotBodies) {
+      await runSerializedRepositoryWrite(snapshotBodies, () => snapshotBodies.upsert({ digest: bodyDigest, byteLength, content: serialized }, ['digest']));
     }
-    const snapshot = await this.snapshots.save(
-      this.snapshots.create({
-        traceId: trace.id,
-        taskId: input.taskId ?? null,
-        stepId: input.stepId ?? null,
-        spanId: input.spanId ?? null,
-        modelCallId: input.modelCallId ?? null,
-        transportCaptureLevel: 'logical_only',
-        schemaVersion: 1,
-        context: bodyDigest ? null : context,
-        bodyDigest,
-        byteLength,
-      }),
+    const snapshot = await runSerializedRepositoryWrite(this.snapshots, () =>
+      this.snapshots.save(
+        this.snapshots.create({
+          traceId: trace.id,
+          taskId: input.taskId ?? null,
+          stepId: input.stepId ?? null,
+          spanId: input.spanId ?? null,
+          modelCallId: input.modelCallId ?? null,
+          transportCaptureLevel: 'logical_only',
+          schemaVersion: 1,
+          context: bodyDigest ? null : context,
+          bodyDigest,
+          byteLength,
+        }),
+      ),
     );
     if (input.modelCallId && this.dataSource?.hasMetadata(ExecutionModelCallEntity)) {
-      await this.dataSource.manager
-        .getRepository(ExecutionModelCallEntity)
-        .update({ id: input.modelCallId, executionId: trace.id }, { requestSnapshotId: snapshot.id });
+      const modelCallId = input.modelCallId;
+      const modelCalls = this.dataSource.manager.getRepository(ExecutionModelCallEntity);
+      await runSerializedRepositoryWrite(modelCalls, () => modelCalls.update({ id: modelCallId, executionId: trace.id }, { requestSnapshotId: snapshot.id }));
     }
     await this.appendEvent(trace.id, {
       type: 'model.request',
@@ -309,10 +315,12 @@ export class ExecutionTraceService {
       source: 'task',
       payload: payload ?? { taskId, status },
     });
-    await this.traces.update(trace.id, {
-      status,
-      completedAt: status === 'running' ? null : new Date(),
-    });
+    await runSerializedRepositoryWrite(this.traces, () =>
+      this.traces.update(trace.id, {
+        status,
+        completedAt: status === 'running' ? null : new Date(),
+      }),
+    );
   }
 
   async queryTrace(projectId: string, traceId: string) {
@@ -684,7 +692,7 @@ export class ExecutionTraceService {
 
     const existing = await this.traces.findOne({ where: { projectId: task.projectId, taskId }, order: { createdAt: 'DESC' } });
     if (existing) {
-      if (task.debugTraceId !== existing.id) await this.tasks.update(taskId, { debugTraceId: existing.id });
+      if (task.debugTraceId !== existing.id) await runSerializedRepositoryWrite(this.tasks, () => this.tasks.update(taskId, { debugTraceId: existing.id }));
       return existing;
     }
 
@@ -692,19 +700,21 @@ export class ExecutionTraceService {
   }
 
   private async createTaskTrace(task: TaskEntity, executionAttemptId?: string): Promise<ExecutionTraceEntity> {
-    const trace = await this.traces.save(
-      this.traces.create({
-        projectId: task.projectId as string,
-        agencyId: task.agencyId ?? null,
-        taskId: task.id,
-        taskStepId: task.stepId ?? null,
-        status: 'running',
-        schemaVersion: 2,
-        startedAt: new Date(),
-        metadata: executionAttemptId ? { executionAttemptId } : null,
-      }),
+    const trace = await runSerializedRepositoryWrite(this.traces, () =>
+      this.traces.save(
+        this.traces.create({
+          projectId: task.projectId as string,
+          agencyId: task.agencyId ?? null,
+          taskId: task.id,
+          taskStepId: task.stepId ?? null,
+          status: 'running',
+          schemaVersion: 2,
+          startedAt: new Date(),
+          metadata: executionAttemptId ? { executionAttemptId } : null,
+        }),
+      ),
     );
-    await this.tasks.update(task.id, { debugTraceId: trace.id });
+    await runSerializedRepositoryWrite(this.tasks, () => this.tasks.update(task.id, { debugTraceId: trace.id }));
     return trace;
   }
 
@@ -764,10 +774,9 @@ export class ExecutionTraceService {
 
   async closeExecution(traceId: string, status: Exclude<TraceStatus, 'running'>, payload?: unknown): Promise<void> {
     if (!this.dataSource) throw new Error('Execution close requires a transactional data source');
-    await this.serialize(
-      traceId,
-      () =>
-        this.dataSource?.transaction(async (manager) => {
+    await this.serialize(traceId, () =>
+      this.withSqliteWriteRetry(() =>
+        this.dataSource!.transaction(async (manager) => {
           const repository = manager.getRepository(ExecutionTraceEntity);
           const trace = await repository.findOne({ where: { id: traceId } });
           if (!trace) throw new Error(`Execution trace not found: ${traceId}`);
@@ -785,7 +794,8 @@ export class ExecutionTraceService {
             idempotencyKey: `execution:${traceId}:terminal`,
             payload,
           });
-        }) ?? Promise.resolve(),
+        }),
+      ),
     );
   }
 
@@ -811,26 +821,28 @@ export class ExecutionTraceService {
     if (!trace) throw new Error(`Execution trace not found: ${traceId}`);
     const sequence = (trace.lastEventSequence ?? 0) + 1;
     const redactedPayload = this.redaction.sanitizeWithMetadata(input.payload ?? {});
-    const event = await this.events.save(
-      this.events.create({
-        traceId,
-        sequence,
-        type: input.type,
-        spanId: input.spanId ?? randomUUID(),
-        parentSpanId: input.parentSpanId ?? null,
-        actorType: input.actorType ?? 'system',
-        actorId: input.actorId ?? null,
-        source: input.source ?? 'runtime',
-        sourceReference: input.sourceReference ?? null,
-        idempotencyKey,
-        payloadVersion: 2,
-        payload: redactedPayload.value,
-        redactionMetadata: redactedPayload.metadata,
-        occurredAt: input.occurredAt ?? new Date(),
-        ingestedAt: new Date(),
-      }),
+    const event = await runSerializedRepositoryWrite(this.events, () =>
+      this.events.save(
+        this.events.create({
+          traceId,
+          sequence,
+          type: input.type,
+          spanId: input.spanId ?? randomUUID(),
+          parentSpanId: input.parentSpanId ?? null,
+          actorType: input.actorType ?? 'system',
+          actorId: input.actorId ?? null,
+          source: input.source ?? 'runtime',
+          sourceReference: input.sourceReference ?? null,
+          idempotencyKey,
+          payloadVersion: 2,
+          payload: redactedPayload.value,
+          redactionMetadata: redactedPayload.metadata,
+          occurredAt: input.occurredAt ?? new Date(),
+          ingestedAt: new Date(),
+        }),
+      ),
     );
-    await this.traces.update(traceId, { lastEventSequence: sequence, schemaVersion: 2 });
+    await runSerializedRepositoryWrite(this.traces, () => this.traces.update(traceId, { lastEventSequence: sequence, schemaVersion: 2 }));
     return event;
   }
 
@@ -876,39 +888,4 @@ export class ExecutionTraceService {
     }
     throw lastError;
   }
-}
-
-export function mapResponsePartBatchSummary(batch: ResponsePartBatchEntity) {
-  let parts: Array<{ partIndex: number; type: string; occurredAt: Date; payload: Record<string, unknown>; toolCallId?: string | null }> | null = null;
-  if (batch.body && !batch.purged) {
-    try {
-      const parsed = JSON.parse(batch.body) as unknown;
-      if (Array.isArray(parsed)) {
-        parts = parsed
-          .filter((part): part is Record<string, unknown> => Boolean(part && typeof part === 'object'))
-          .map((part) => ({
-            partIndex: typeof part.partIndex === 'number' ? part.partIndex : 0,
-            type: typeof part.type === 'string' ? part.type : 'unknown',
-            occurredAt: part.occurredAt instanceof Date ? part.occurredAt : new Date(String(part.occurredAt ?? batch.firstOccurredAt)),
-            payload:
-              part.payload && typeof part.payload === 'object' && !Array.isArray(part.payload)
-                ? (part.payload as Record<string, unknown>)
-                : {},
-            toolCallId: typeof part.toolCallId === 'string' ? part.toolCallId : null,
-          }));
-      }
-    } catch {
-      parts = null;
-    }
-  }
-  return {
-    id: batch.id,
-    modelCallId: batch.modelCallId,
-    messageId: batch.messageId ?? null,
-    partIndexStart: batch.partIndexStart,
-    partIndexEnd: batch.partIndexEnd,
-    partCount: batch.partCount,
-    bodyState: batch.purged ? ('purged' as const) : batch.body ? ('available' as const) : ('unavailable' as const),
-    parts,
-  };
 }

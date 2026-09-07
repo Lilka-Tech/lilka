@@ -1,4 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { DataSource } from 'typeorm';
+import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { UpdateModelUseCase } from '@/server/lilka/models/domain/use-cases/update-model.use-case';
+import { CreateModelSchema, UpdateModelSchema } from '@/server/lilka/models/inbound/dtos/model.dto';
+import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
+import { ProjectSyncMappingEntity } from '@/server/lilka/projects/domain/entities/project-sync-mapping.entity';
+import { ModelPreferenceEntity } from '@/server/lilka/user-settings/domain/entities/model-preference.entity';
+import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
 import { DeleteModelUseCase } from '@/server/lilka/models/domain/use-cases/delete-model.use-case';
 import { EstimateCostUseCase } from '@/server/lilka/models/domain/use-cases/estimate-cost.use-case';
@@ -44,6 +53,78 @@ afterAll(async () => {
 });
 
 describe('Models module integration', () => {
+  it('rejects blank names and provider-local collisions without changing identity, references or prices', async () => {
+    const update = app.get(UpdateModelUseCase) as UpdateModelUseCase;
+    const source = app.get(DataSource) as DataSource;
+    const provider = await createProvider.execute({ name: 'Model lifecycle190', baseUrl: 'http://127.0.0.1:9/v1' });
+    const other = await createProvider.execute({ name: 'Other model lifecycle190', baseUrl: 'http://127.0.0.1:9/v1' });
+    expect(CreateModelSchema.safeParse({ providerId: provider.id, name: '  ' }).success).toBe(false);
+    await expect(createModelUc.execute({ providerId: provider.id, name: '  ' })).rejects.toThrow('vazio');
+    const first = await createModelUc.execute({ providerId: provider.id, name: '  primary190  ', pricePerMTokensIn: 4 });
+    const taken = await createModelUc.execute({ providerId: provider.id, name: 'taken190' });
+    const foreign = await createModelUc.execute({ providerId: other.id, name: 'taken190' });
+    const agent = await source.getRepository(AgentEntity).save({ name: 'Model rename reference190', description: 'Owned fixture', executionSequence: [{ type: 'model', id: first.id }] });
+    expect(first.name).toBe('primary190');
+    expect(UpdateModelSchema.safeParse({ id: first.id, name: '  ' }).success).toBe(false);
+    await expect(update.execute(first.id, { name: '  ' })).rejects.toThrow('vazio');
+    await expect(update.execute(first.id, { name: 'taken190', pricePerMTokensIn: 9 })).rejects.toThrow('Já existe');
+    expect((await queryModelByIdUc.execute(first.id))?.pricePerMTokensIn).toBe(4);
+    expect((await queryModelByIdUc.execute(first.id))?.name).toBe('primary190');
+    expect((await update.execute(first.id, { name: '  renamed190  ' }))?.name).toBe('renamed190');
+    expect((await source.getRepository(AgentEntity).findOneBy({ id: agent.id }))?.executionSequence).toEqual([{ type: 'model', id: first.id }]);
+    await expect(deleteModelUc.execute(first.id)).rejects.toThrow('referenciado');
+    const results = await Promise.allSettled([1, 2].map(() => createModelUc.execute({ providerId: provider.id, name: 'concurrent190' })));
+    expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter(result => result.status === 'rejected')).toHaveLength(1);
+    expect((await queryModelsByProviderUc.execute(provider.id)).filter(model => model.name === 'concurrent190')).toHaveLength(1);
+    expect((await queryModelByIdUc.execute(foreign.id))?.name).toBe('taken190');
+    expect((await queryModelByIdUc.execute(taken.id))?.name).toBe('taken190');
+    await source.getRepository(AgentEntity).delete(agent.id);
+  });
+
+  it('preserves direct, JSON, preference, history and portable model references during catalog pruning', async () => {
+    const source = app.get(DataSource) as DataSource;
+    const provider = await createProvider.execute({ name: 'Reference preservation', baseUrl: 'http://127.0.0.1:1235/v1' });
+    const models = await Promise.all(['direct', 'sequence', 'fallback', 'preference', 'history', 'mapping', 'unused'].map(name => createModelUc.execute({ providerId: provider.id, name })));
+    const [direct, sequence, fallback, preference, history, mapping, unused] = models;
+    const agents = source.getRepository(AgentEntity);
+    const agent = await agents.save(agents.create({ name: 'Reference fixture', description: 'Owned test', model: direct, executionSequence: [{ type: 'model', id: sequence!.id }], fallbackModelIds: [fallback!.id] }));
+    const settings = await source.getRepository(UserSettingsEntity).save({});
+    await source.getRepository(ModelPreferenceEntity).save({ purpose: 'reference-fixture', userSettings: settings, model: preference });
+    await source.getRepository(ExecutionModelCallEntity).save({ executionId: crypto.randomUUID(), idempotencyKey: 'fixture', modelId: history!.id, preparedAt: new Date(), status: 'completed' });
+    await source.getRepository(ProjectSyncMappingEntity).save({ projectId: crypto.randomUUID(), entityType: 'model', harnessRef: 'model:main', localId: mapping!.id });
+    expect(await syncProviderModelsUc.execute(provider.id, [])).toEqual({ created: 0, removed: 1, deduplicated: 0 });
+    for (const model of models.slice(0, -1)) expect((await queryModelByIdUc.execute(model!.id))?.id).toBe(model!.id);
+    expect(await queryModelByIdUc.execute(unused!.id)).toBeNull();
+    const retained = await agents.findOneOrFail({ where: { id: agent.id }, relations: ['model'] });
+    expect(retained.model?.id).toBe(direct!.id);
+    expect(retained.executionSequence).toEqual([{ type: 'model', id: sequence!.id }]);
+    for (const model of [direct, sequence, fallback, preference, mapping]) await expect(deleteModelUc.execute(model!.id)).rejects.toThrow(/referenciado/);
+    expect(await syncProviderModelsUc.execute(provider.id, models.slice(0, -1).map(model => model!.name))).toEqual({ created: 0, removed: 0, deduplicated: 0 });
+    await deleteModelUc.execute(history!.id);
+    expect(await queryModelByIdUc.execute(history!.id)).toBeNull();
+    expect((await source.getRepository(ExecutionModelCallEntity).findOneByOrFail({ modelId: history!.id })).modelId).toBe(history!.id);
+    const active = await createModelUc.execute({ providerId: provider.id, name: 'active' });
+    const call = await source.getRepository(ExecutionModelCallEntity).save({ executionId: crypto.randomUUID(), idempotencyKey: 'active', modelId: active.id, preparedAt: new Date(), status: 'streaming' });
+    await expect(deleteModelUc.execute(active.id)).rejects.toThrow(/referenciado/);
+    await source.getRepository(ExecutionModelCallEntity).update(call.id, { status: 'completed' });
+    await deleteModelUc.execute(active.id);
+    expect(await queryModelByIdUc.execute(active.id)).toBeNull();
+  });
+
+  it('does not deduplicate away an identity used by an agent', async () => {
+    const source = app.get(DataSource) as DataSource;
+    const provider = await createProvider.execute({ name: 'Duplicate preservation', baseUrl: 'http://127.0.0.1:1235/v1' });
+    const first = await createModelUc.execute({ providerId: provider.id, name: 'same' });
+    // Simulate legacy duplicates written before the manual-create collision guard.
+    const referenced = await source.getRepository(ModelEntity).save({ provider: { id: provider.id }, name: 'same' });
+    await source.getRepository(ModelEntity).save({ provider: { id: provider.id }, name: 'same' });
+    await source.getRepository(AgentEntity).save({ name: 'Duplicate fixture', description: 'Owned test', executionSequence: [{ type: 'model', id: referenced.id }] });
+    expect(await syncProviderModelsUc.execute(provider.id, ['same'])).toEqual({ created: 0, removed: 0, deduplicated: 1 });
+    expect((await queryModelByIdUc.execute(first.id))?.id).toBe(first.id);
+    expect((await queryModelByIdUc.execute(referenced.id))?.id).toBe(referenced.id);
+  });
+
   let modelId: string;
 
   it('creates a model', async () => {

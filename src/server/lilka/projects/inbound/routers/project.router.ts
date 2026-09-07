@@ -1,8 +1,10 @@
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import { TRPCError } from '@trpc/server';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
 import type { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { GitWorkspaceKind, isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import {
   type AddConversationInput,
   ApplyProjectSnapshotInputSchema,
@@ -104,10 +106,10 @@ export class ProjectRouter {
   private async inspectWorkspace(project: ProjectEntity) {
     if (!project.localFolderPath) return undefined;
     try {
-      return await this.projectWorkspacePolicy.validate(project.localFolderPath);
+      return await this.projectWorkspacePolicy.validate(project.localFolderPath, { allowHome: isHomeProjectPath(project.localFolderPath) });
     } catch (error) {
       this.logger.warn(`Could not inspect project workspace ${project.id}: ${error instanceof Error ? error.message : String(error)}`);
-      return undefined;
+      return { root: project.localFolderPath, kind: GitWorkspaceKind.Unconfigured, repositories: [] };
     }
   }
 
@@ -153,8 +155,13 @@ export class ProjectRouter {
   @Mutation({ input: MutationDeleteProjectInput, output: DeleteProjectResponseSchema })
   async deleteProject(@Input() data: { id: string }) {
     this.logger.info(`Deleting project with id ${data.id}`);
-    await this.deleteProjectUseCase.execute(data.id);
-    return { success: true };
+    try {
+      await this.deleteProjectUseCase.execute(data.id);
+      return { success: true };
+    } catch (error) {
+      if (error instanceof ConflictException) throw new TRPCError({ code: 'CONFLICT', message: error.message, cause: error });
+      throw error;
+    }
   }
 
   @Mutation({ input: MutationLinkAgentInput, output: ProjectDetailResponseSchema })
@@ -200,9 +207,9 @@ export class ProjectRouter {
   }
 
   @Mutation({ input: ApplyProjectSnapshotInputSchema, output: ProjectDetailResponseSchema })
-  async applyProjectSnapshot(@Input() data: { projectId: string; snapshot: unknown }) {
+  async applyProjectSnapshot(@Input() data: { projectId: string; snapshot: unknown; acpBindings?: Record<string, string> }) {
     this.logger.info(`Applying snapshot for project ${data.projectId}`);
-    const project = await this.applyProjectSnapshotUseCase.execute(data.projectId, data.snapshot as never);
+    const project = await this.applyProjectSnapshotUseCase.execute(data.projectId, data.snapshot as never, { acpBindings: data.acpBindings });
     return this.toProjectDetail(project);
   }
 

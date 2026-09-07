@@ -91,9 +91,10 @@ interface AgentOverviewSectionProps {
 }
 
 export function AgentOverviewSection({ agent, onNavigate }: AgentOverviewSectionProps) {
-  const skills = (agent as AgentResponse & { skills?: unknown[] }).skills ?? [];
-  const tools = (agent as AgentResponse & { tools?: unknown[] }).tools ?? [];
-  const mcps = (agent as AgentResponse & { mcps?: unknown[] }).mcps ?? [];
+  const permissions = agent.toolCallPermissions ?? [];
+  const skills = new Set(permissions.filter((item) => item.kind === 'skill' && item.skillId).map((item) => item.skillId));
+  const tools = new Set(permissions.filter((item) => item.kind === 'tool' && item.toolId).map((item) => item.toolId));
+  const mcps = new Set(permissions.filter((item) => item.kind === 'mcp' && item.mcpId).map((item) => item.mcpId));
 
   return (
     <div style={rootStyle}>
@@ -110,9 +111,9 @@ export function AgentOverviewSection({ agent, onNavigate }: AgentOverviewSection
             <span style={metricPillStyle}>
               <Icon name="User" size="sm" /> {agent.type === 'system' ? 'Sistema' : 'Usuário'}
             </span>
-            {agent.model && (
+            {agent.type !== 'acp' && agent.model && (
               <span style={metricPillStyle}>
-                <Icon name="Model" size="sm" /> {String(agent.model)}
+                <Icon name="Model" size="sm" /> {typeof agent.model.name === 'string' ? agent.model.name : 'Modelo não identificado'}
               </span>
             )}
             {agent.acpProvider && (
@@ -137,13 +138,13 @@ export function AgentOverviewSection({ agent, onNavigate }: AgentOverviewSection
         <div style={cardBodyStyle}>
           <div style={metricRowStyle}>
             <span style={metricPillStyle}>
-              <Icon name="Sparkles" size="sm" /> {skills.length} skills
+              <Icon name="Sparkles" size="sm" /> {skills.size} skills selecionadas
             </span>
             <span style={metricPillStyle}>
-              <Icon name="Tool" size="sm" /> {tools.length} tools
+              <Icon name="Tool" size="sm" /> {tools.size} tools selecionadas
             </span>
             <span style={metricPillStyle}>
-              <Icon name="Web" size="sm" /> {mcps.length} MCPs
+              <Icon name="Web" size="sm" /> {mcps.size} MCPs selecionados
             </span>
           </div>
         </div>

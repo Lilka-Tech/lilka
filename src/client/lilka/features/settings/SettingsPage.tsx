@@ -1,3 +1,5 @@
+import { ConversationPresentationSettings } from './ConversationPresentationSettings';
+import { ConversationReadabilityManager } from '@/client/lilka/features/console/views/AppearanceView/ConversationReadabilityManager';
 import { GoogleLogin } from '@react-oauth/google';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
@@ -211,7 +213,9 @@ function AppearanceSettings() {
       description="A seleção pertence ao seu perfil; recursos customizados continuam instalados somente neste dispositivo."
       icon="Settings"
     >
-      <div style={{ display: 'grid', gap: 18 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0, gap: 18 }}>
+        <ConversationPresentationSettings />
+        <section aria-label="Leitura e movimento" style={{ display: 'grid', gap: 12, minWidth: 0 }}><h2>Leitura e movimento</h2><ConversationReadabilityManager /></section>
         <ThemeManager />
         <IconThemeManager />
         <FileExplorerLayoutManager />

@@ -5,7 +5,7 @@ import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSys
 import { trpc } from '@/client/lilka/service';
 import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
 
-type PromptCommand = { name: string; description?: string };
+type PromptCommand = { id: string; name: string; description?: string };
 
 export interface PromptFileCandidate {
   path: string;
@@ -25,6 +25,8 @@ export interface PromptAssistOption {
   isDirectory?: boolean;
   icon?: IconName;
   resolvedIcon?: ResolvedIcon;
+  commandId?: string;
+  commandOrigin?: 'harness' | 'acp-native';
 }
 
 export interface PromptAssistState {
@@ -104,14 +106,16 @@ function iconForKind(kind: TriggerKind): IconName {
 }
 
 export function getTrailingPromptTrigger(value: string): PromptTrigger | null {
-  const command = /(^|\s)\/([^/\s]*)$/.exec(value);
+  // Harness and ACP commands are leading directives. Do not suggest a command
+  // in a position the server intentionally treats as ordinary text.
+  const command = /^\s*\/([^/\s]*)$/.exec(value);
   const file = /(^|\s)@([^\s]*)$/.exec(value);
   const match = command ?? file;
   if (!match || match.index === undefined) return null;
-  const prefixLength = match[1]?.length ?? 0;
+  const prefixLength = command ? match[0].indexOf('/') : (match[1]?.length ?? 0);
   const token = match[0].slice(prefixLength);
   const start = match.index + prefixLength;
-  const query = match[2] ?? '';
+  const query = command ? (match[1] ?? '') : (match[2] ?? '');
   if (token.startsWith('/')) return { kind: 'command', start, end: value.length, query };
   if (token.startsWith('@')) return { kind: 'file', start, end: value.length, query };
   return null;
@@ -184,12 +188,13 @@ export function usePromptAssist({ value, projectId, fileCandidates = [], limit =
         return [stateOption('command', 'loading', 'Carregando comandos', 'A lista aparecerá aqui em instantes.')];
       }
       const harnessCommands = (commandsQuery.data ?? []) as PromptCommand[];
-      const harnessNames = new Set(harnessCommands.map((command) => command.name?.trim().toLocaleLowerCase()).filter(Boolean));
       const commands = [
-        ...harnessCommands,
-        ...nativeCommands
-          .filter((command) => !harnessNames.has(command.name.trim().toLocaleLowerCase()))
-          .map((command) => ({ name: command.name, description: [command.description, command.inputHint].filter(Boolean).join(' · ') })),
+        ...harnessCommands.map((command) => ({ ...command, origin: 'harness' as const })),
+        ...nativeCommands.map((command) => ({
+          name: command.name,
+          description: [command.description, command.inputHint].filter(Boolean).join(' · '),
+          origin: 'acp-native' as const,
+        })),
       ];
       const matches = commands
         .filter((command) => command.name?.trim())
@@ -198,8 +203,10 @@ export function usePromptAssist({ value, projectId, fileCandidates = [], limit =
         .map((command) => ({
           kind: 'command' as const,
           label: cleanText(command.name, 'Comando sem nome'),
-          description: command.description?.trim() || undefined,
+          description: `${command.origin === 'harness' ? 'Harness · Projeto' : 'ACP · Sessão'}${command.description?.trim() ? ` · ${command.description.trim()}` : ''}`,
           replacement: `/${command.name} `,
+          commandId: 'id' in command ? command.id : undefined,
+          commandOrigin: command.origin,
         }));
       return matches.length > 0 ? matches : [noMatchesOption(trigger)];
     }
@@ -250,7 +257,7 @@ export function PromptAssistPanel({
         return (
           <button
             type="button"
-            key={`${option.kind}-${option.replacement}`}
+            key={`${option.kind}:${option.commandOrigin ?? 'file'}:${option.commandId ?? option.replacement}`}
             id={`${optionIdPrefix}-${index}`}
             role="option"
             aria-selected={isActive}

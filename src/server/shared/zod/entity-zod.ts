@@ -84,6 +84,11 @@ function schemaFor(entityClass: Constructor, variant: SchemaVariant, options: Sc
         schema = schema.default(item.columnOptions.default as never);
       }
     }
+    // Zod 4 evaluates defaults inside optional fields. Partial operations must
+    // short-circuit omitted input before the creation default can overwrite data.
+    if (variant === 'patch' || variant === 'update' || variant === 'query') {
+      schema = z.union([z.undefined(), schema]);
+    }
     shape[item.propertyKey] = schema;
   }
   return z.object(shape);

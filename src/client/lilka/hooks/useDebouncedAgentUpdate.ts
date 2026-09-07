@@ -133,6 +133,7 @@ export function useDebouncedAgentUpdate(agentId: string, delay = 800): UseDeboun
           setLastSavedAt(Date.now());
           void utilsRef.current.agentRouter.queryAgentById.invalidate({ id: agentId });
           void utilsRef.current.agentRouter.queryAgents.invalidate();
+          void utilsRef.current.agentRouter.queryAgentsByProject.invalidate();
         },
         onError: (err) => {
           pendingRef.current = { ...patch, ...pendingRef.current };

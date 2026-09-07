@@ -1,7 +1,5 @@
-import * as fs from 'node:fs/promises';
-import * as os from 'node:os';
-import * as path from 'node:path';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { removeRecordingFileAtomically } from '../services/recording-storage';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { RecordingEntity } from '../entities/recording.entity';
 import { RecordingRepository } from '../repositories/recording.repository';
 
@@ -9,13 +7,11 @@ import { RecordingRepository } from '../repositories/recording.repository';
 export class DeleteRecordingUseCase {
   constructor(private readonly recordingRepository: RecordingRepository) {}
 
-  async execute(id: string): Promise<RecordingEntity> {
+  async execute(id: string, projectId?: string): Promise<RecordingEntity> {
     const recording = await this.recordingRepository.findById(id);
     if (!recording) throw new NotFoundException(`Recording ${id} not found`);
-    await this.recordingRepository.deleteById(id);
-
-    const filePath = path.join(os.homedir(), '.lilka', 'recordings', recording.projectId, recording.filename);
-    await fs.unlink(filePath).catch(() => {});
+    if (projectId !== undefined && recording.projectId !== projectId) throw new ForbiddenException('A gravação pertence a outro projeto.');
+    await removeRecordingFileAtomically(recording.projectId, recording.filename, () => this.recordingRepository.deleteById(id));
 
     return recording;
   }

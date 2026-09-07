@@ -37,6 +37,9 @@ export class ConversationGenerationRunEntity {
   @ZodColumn({ type: 'text', nullable: true }, z.string().nullable().optional())
   interruptedBackend?: string | null;
 
+  @ZodColumn({ type: 'integer', nullable: true }, z.number().int().nullable().optional())
+  interruptionTimeoutMs?: number | null;
+
   @ZodColumn({ type: 'text' }, z.string())
   startedAt!: string;
 

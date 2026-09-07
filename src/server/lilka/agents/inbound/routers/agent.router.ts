@@ -1,3 +1,6 @@
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { TRPCError } from '@trpc/server';
+import { throwResourceDeletionError } from '@/server/shared/trpc/resource-deletion-error';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { CopyAgentToProjectUseCase } from '../../domain/use-cases/copy-agent-to-project.use-case';
@@ -100,7 +103,7 @@ export class AgentRouter {
   async createAgent(@Input() data: CreateAgentInput): Promise<AgentResponse> {
     this.logger.info(`Creating agent with name ${data.name}`);
 
-    const agent = await this.createAgentUseCase.execute(data);
+    const agent = await this.createAgentUseCase.execute(data).catch(throwAgentMutationError);
 
     return toAgentResponse(agent);
   }
@@ -112,7 +115,7 @@ export class AgentRouter {
   async updateAgent(@Input() data: UpdateAgentInput): Promise<AgentResponse> {
     this.logger.info(`Updating agent with id ${data.id}`);
 
-    const agent = await this.updateAgentUseCase.execute(data.id, data);
+    const agent = await this.updateAgentUseCase.execute(data.id, data).catch(throwAgentMutationError);
 
     return toAgentResponse(agent);
   }
@@ -124,9 +127,12 @@ export class AgentRouter {
   async deleteAgent(@Input() data: DeleteAgentInput): Promise<AgentResponse> {
     this.logger.info(`Deleting agent with id ${data.id}`);
 
-    const agent = await this.deleteAgentUseCase.execute(data.id);
-
-    return toAgentResponse(agent);
+    try {
+      const agent = await this.deleteAgentUseCase.execute(data.id);
+      return toAgentResponse(agent);
+    } catch (error) {
+      throwResourceDeletionError(error);
+    }
   }
 
   @Mutation({
@@ -140,4 +146,13 @@ export class AgentRouter {
 
     return toAgentResponse(agent);
   }
+}
+
+function throwAgentMutationError(error: unknown): never {
+  const code = error instanceof ForbiddenException ? 'FORBIDDEN'
+    : error instanceof ConflictException ? 'CONFLICT'
+    : error instanceof BadRequestException ? 'BAD_REQUEST'
+    : error instanceof NotFoundException ? 'NOT_FOUND' : null;
+  if (code) throw new TRPCError({ code, message: (error as Error).message, cause: error });
+  throw error;
 }

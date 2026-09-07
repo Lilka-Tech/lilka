@@ -258,7 +258,7 @@ export class StepTools {
           return WorkspaceToolResultHelper.build('step', 'created', {
             id: step.id,
             name: step.name,
-            parentId: parentStepId,
+            extra: { parentId: parentStepId },
             navigateTo: { panel: 'AGENCY_DETAIL', agencyId },
           });
         },

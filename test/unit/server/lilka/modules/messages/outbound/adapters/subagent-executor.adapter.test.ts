@@ -33,6 +33,63 @@ describe('SubagentExecutorAdapter', () => {
   const createService = () =>
     new SubagentExecutorAdapter(createPinoLoggerMock() as any, mockAiPort, mockToolSetBuilder, mockProgressiveInstructions, mockBindingResolver);
 
+  it('uses the authoritative execution project instead of the agent ownership project', async () => {
+    let received: any;
+    const builder = { buildToolSet: async (_permissions: any, options: any) => { received = options; return {}; } };
+    const service = new SubagentExecutorAdapter(createPinoLoggerMock() as any, mockAiPort, builder as any, mockProgressiveInstructions, mockBindingResolver);
+    await (service as any).buildToolsForDepth({ id: 'parent', scopeProjectId: 'owner-project' }, {}, mockUserSettings, 1, 'worker', { toolPermissions: [], skills: [] }, undefined, undefined, { projectId: 'active-project', conversationId: 'active-conversation' });
+    expect(received.projectId).toBe('active-project');
+    expect(received.conversationId).toBe('active-conversation');
+  });
+
+  it('does not invent an active project from ownership when execution has no project', async () => {
+    let received: any;
+    const builder = { buildToolSet: async (_permissions: any, options: any) => { received = options; return {}; } };
+    const service = new SubagentExecutorAdapter(createPinoLoggerMock() as any, mockAiPort, builder as any, mockProgressiveInstructions, mockBindingResolver);
+    await (service as any).buildToolsForDepth({ id: 'parent', scopeProjectId: 'owner-project' }, {}, mockUserSettings, 1, 'worker', { toolPermissions: [], skills: [] }, undefined, undefined, { projectId: null });
+    expect(received.projectId).toBeUndefined();
+  });
+
+  it('omits conversation tools without authoritative context while preserving unrelated permissions', async () => {
+    let received: any;
+    const builder = { buildToolSet: async (permissions: any) => { received = permissions; return {}; } };
+    const service = new SubagentExecutorAdapter(createPinoLoggerMock() as any, mockAiPort, builder as any, mockProgressiveInstructions, mockBindingResolver);
+    const permissions = ['search_conversations', 'read_conversation_messages', 'rename_current_conversation', 'other_tool'].map(name => ({ tool: { name } }));
+    await (service as any).buildToolsForDepth({ id: 'parent' }, {}, mockUserSettings, 1, 'worker', { toolPermissions: permissions, skills: [] }, undefined, undefined, { projectId: null });
+    expect(received.map((p: any) => p.tool.name)).toEqual(['other_tool']);
+    await (service as any).buildToolsForDepth({ id: 'parent' }, {}, mockUserSettings, 1, 'worker', { toolPermissions: permissions, skills: [] }, undefined, undefined, { projectId: 'active-project' });
+    expect(received.map((p: any) => p.tool.name)).toEqual(['search_conversations', 'read_conversation_messages', 'other_tool']);
+  });
+
+  it('preserves authoritative context through nested discovery and direct delegation', async () => {
+    const service = createService();
+    const seen: any[] = [];
+    (service as any).executeSubagentStream = async function* (params: any) { seen.push(params); return { text: 'done' }; };
+    (service as any).executeTeamStream = async function* (params: any) { seen.push(params); return { text: 'done' }; };
+    const context = { projectId: 'active-project', conversationId: 'active-conversation' };
+    const discovery = (service as any).buildSubagentDiscovery({ id: 'parent' }, {}, mockUserSettings, 1, undefined, undefined, context);
+    for (const name of ['spawn_subagent', 'spawn_subagent_team']) {
+      const args = { prompt: 'read history', systemPrompt: 'scoped', objective: 'history', suggestedTasks: ['read'], leaderSystemPrompt: 'scoped' };
+      await discovery.executeSubagent(name, args);
+      const stream = (service as any).handleSubagentToolCall(name, args, {}, {}, mockUserSettings, 'child', 1, undefined, context);
+      for await (const _event of stream) {}
+    }
+    expect(seen).toHaveLength(4);
+    expect(seen.every(params => params.executionContext === context)).toBe(true);
+  });
+
+  it('reports an explicit failure when tool steps end without a final result', async () => {
+    const service = createService();
+    const result = { fullStream: (async function* () { yield { type: 'finish', finishReason: 'tool-calls' }; })() };
+    const stream = (service as any).processStream(result, 'child', 1, {}, {}, mockUserSettings);
+    const event = await stream.next();
+    expect(event.value.type).toBe('subagent-error');
+    expect(event.value.error).toContain('without a final result');
+    const completed = await stream.next();
+    expect(completed.done).toBe(true);
+    expect(completed.value.text).toContain('Error:');
+  });
+
   describe('static properties', () => {
     it('has MAX_DEPTH of 3', () => {
       expect(SubagentExecutorAdapter.MAX_DEPTH).toBe(3);

@@ -62,11 +62,16 @@ describe('ApplyProjectSnapshotUseCase permissions', () => {
       entityRepo as any,
       entityRepo as any,
     ) as any;
+    const sourceModel = '00000000-0000-4000-8000-000000000099';
+    useCase.providers = { create: async () => ({ id: 'local-provider' }) };
+    useCase.models = { create: async () => ({ id: 'local-model' }) };
     const snapshot = {
       ...EMPTY_PROJECT_SNAPSHOT,
       meta: { ...EMPTY_PROJECT_SNAPSHOT.meta, name: 'Stable', linkedAgentRefs: ['agent:stable'] },
       harness: {
         ...EMPTY_PROJECT_SNAPSHOT.harness,
+        providers: [{ ref: 'provider:portable', name: 'Portable', baseUrl: 'https://example.com' }],
+        models: [{ ref: `model:${sourceModel}`, providerRef: 'provider:portable', name: 'Portable model' }],
         agents: [
           {
             ref: 'agent:stable',
@@ -91,7 +96,11 @@ describe('ApplyProjectSnapshotUseCase permissions', () => {
     expect(creates).toBe(1);
     expect(mappedId).toBe('agent-1');
     expect(agents.get('agent-1')?.scopeProjectId).toBe(projectId);
-    expect(agents.get('agent-1')?.executionSequence).toEqual(snapshot.harness.agents[0]?.executionSequence);
+    expect(agents.get('agent-1')?.executionSequence).toEqual([{ type: 'model', id: 'local-model' }]);
+    snapshot.harness.models = [];
+    const before = JSON.stringify([...agents]);
+    await expect(useCase.execute(projectId, snapshot as any)).rejects.toThrow('execution model ref is missing');
+    expect(JSON.stringify([...agents])).toBe(before);
   });
 
   it('rejects non-portable internal tool refs before importing portable permissions', async () => {

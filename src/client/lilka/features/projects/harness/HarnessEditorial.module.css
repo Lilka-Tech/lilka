@@ -311,6 +311,7 @@
 
 .workshopItem {
   position: relative;
+  flex-shrink: 0;
   min-height: 54px;
   padding: 9px 11px;
   border: 0;
@@ -341,10 +342,13 @@
 
 .workshopType {
   display: inline-flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 10px;
   align-items: center;
   justify-content: center;
   min-width: 0;
-  height: 30px;
+  min-height: 42px;
   padding: 0;
   border: 0;
   border-radius: var(--lk-r-sm);

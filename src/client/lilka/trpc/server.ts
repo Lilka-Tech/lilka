@@ -28,13 +28,14 @@ import { QueryExecutionTraceInputSchema, ExecutionTraceDetailResponseSchema, Lis
 import { ListDirectorySchema, DirectoryListingResponseSchema, ReadFileSchema, FilesystemResponseSchema, GetFileStatSchema, SearchFilesSchema, FilesystemListResponseSchema, DiffFilesSchema, WriteFileSchema, WriteFileBinarySchema, DeleteFileSchema, CreateDirectorySchema, DeleteDirectorySchema, MovePathSchema, CopyPathSchema } from "../../../server/lilka/filesystem/inbound/routers/../dtos/filesystem.dto";
 import { FilesystemWatcherListResponseSchema, QueryWatcherByIdSchema, FilesystemWatcherResponseSchema, CreateWatcherSchema, UpdateWatcherSchema, DeleteWatcherSchema, SubscribeFolderChangesSchema } from "../../../server/lilka/filesystem-watcher/inbound/routers/../dtos/filesystem-watcher.dto";
 import { CurrentBranchInputSchema, CurrentBranchResponseSchema, StatusInputSchema, StatusResponseSchema, ProjectGitOverviewInputSchema, ProjectGitOverviewResponseSchema, ProjectGitScopedInputSchema, RepositoryBranchesResponseSchema } from "../../../server/lilka/git-status/inbound/routers/../dtos/git-status.dto";
-import { QueryProjectByIdInput, HarnessStatusResponseSchema, InitializeHarnessInputSchema, InitializeHarnessResponseSchema, MigrateHarnessInputSchema, SetHarnessRepositoryInputSchema, SetHarnessRepositoryResponseSchema, AppendHarnessEventInputSchema, AppendHarnessEventResponseSchema, DecideHarnessTrustInputSchema, ProjectListResponseSchema, ProjectDetailResponseSchema, MutationCreateProjectInput, MutationUpdateProjectInput, MutationDeleteProjectInput, DeleteProjectResponseSchema, MutationLinkAgentInput, MutationUnlinkAgentInput, MutationLinkAgencyInput, MutationUnlinkAgencyInput, MutationAddConversationInput, MutationRemoveConversationInput, BuildProjectSnapshotInputSchema, ApplyProjectSnapshotInputSchema, GetProjectSyncStateInputSchema, ProjectSyncStateResponseSchema, LinkProjectToRemoteInputSchema, ImportRemoteProjectsInputSchema, SaveRemoteProjectsInputSchema, SyncProjectGitOriginsInputSchema, ProjectGitOriginsResponseSchema, UpdateProjectGitOriginsInputSchema, CloneProjectGitOriginsInputSchema, CloneProjectGitOriginsResultSchema } from "@/server/lilka/projects/inbound/dtos/project.dto";
+import { QueryProjectByIdInput, HarnessStatusResponseSchema, InitializeHarnessInputSchema, InitializeHarnessResponseSchema, MigrateHarnessInputSchema, SetHarnessRepositoryInputSchema, SetHarnessRepositoryResponseSchema, SetHarnessSharingInputSchema, SetHarnessSharingResponseSchema, AppendHarnessEventInputSchema, AppendHarnessEventResponseSchema, ReconcileHarnessInputSchema, DecideHarnessTrustInputSchema, ProjectListResponseSchema, ProjectDetailResponseSchema, MutationCreateProjectInput, MutationUpdateProjectInput, MutationDeleteProjectInput, DeleteProjectResponseSchema, MutationLinkAgentInput, MutationUnlinkAgentInput, MutationLinkAgencyInput, MutationUnlinkAgencyInput, MutationAddConversationInput, MutationRemoveConversationInput, BuildProjectSnapshotInputSchema, ApplyProjectSnapshotInputSchema, GetProjectSyncStateInputSchema, ProjectSyncStateResponseSchema, LinkProjectToRemoteInputSchema, ImportRemoteProjectsInputSchema, SaveRemoteProjectsInputSchema, SyncProjectGitOriginsInputSchema, ProjectGitOriginsResponseSchema, UpdateProjectGitOriginsInputSchema, CloneProjectGitOriginsInputSchema, CloneProjectGitOriginsResultSchema } from "@/server/lilka/projects/inbound/dtos/project.dto";
 import { HarnessReconciliationResultSchema } from "@/server/shared/schemas/harness-git.schema";
 import { ImprovementProposalStatus } from "@/server/shared/enums/improvements/improvement-proposal-status.enum";
 import { ImprovementTargetType } from "@/server/shared/enums/improvements/improvement-target-type.enum";
 import { QueryLabsSchema, LabListResponseSchema, QueryLabByIdSchema, LabDetailResponseSchema, CreateLabSchema, LabResponseSchema, UpdateLabSchema, DeleteLabSchema, QuerySourcesSchema, SourceListResponseSchema, AddSourceSchema, SourceResponseSchema, RemoveSourceSchema, ProcessSourceSchema, KnowledgePageInputSchema, SourceVersionPageResponseSchema, IngestionJobPageResponseSchema, SearchKnowledgeSchema, ChunkListResponseSchema, RetrieveKnowledgeSchema, RetrieveKnowledgeResponseSchema, QueryNotesSchema, NoteListResponseSchema, CreateNoteSchema, NoteResponseSchema, UpdateNoteSchema, DeleteNoteSchema, QueryArtifactsSchema, ArtifactListResponseSchema, CreateArtifactSchema, ArtifactResponseSchema, UpdateArtifactSchema, DeleteArtifactSchema, IncorporateDerivedSchema, IncorporateDerivedResponseSchema } from "../../../server/lilka/knowledge-labs/inbound/routers/../dtos/knowledge-labs.dto";
 import { SubscribeLspSchema, LspMessageResponseSchema } from "../../../server/lilka/lsp/inbound/routers/../dtos/lsp.dto";
 import { BrowseMarketplaceCatalogInputSchema, MarketplaceCatalogEntriesSchema, DownloadMarketplacePackageInputSchema, DownloadMarketplacePackageOutputSchema, InstallGitPluginInputSchema } from "../../../server/lilka/marketplace-catalog/inbound/../domain/marketplace-catalog.schema";
+import { AgencyPublicPreviewSchema } from "../../../server/lilka/marketplace-catalog/inbound/../domain/agency-public-preview";
 import { McpListResponseSchema, QueryMcpByIdSchema, McpResponseSchema, CreateMcpSchema, UpdateMcpSchema, DeleteMcpSchema, ConnectMcpSchema, DisconnectMcpSchema } from "../../../server/lilka/mcps/inbound/routers/../dtos/mcp.dto";
 import { MemoryRuntimeTargetSchema, MemoryRuntimeBindingSchema, MemoryRuntimeInstallSchema, MemoryRuntimeInstallResponseSchema, MemoryRuntimeToolsSchema, MemoryRuntimeOverviewSchema, BuildMemoryContextSchema, BuildMemoryContextResponseSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/memory.dto";
 import { SubscriptionConversationStreamInput, StartConversationGenerationResponseSchema, SubscriptionConversationGenerationInput, CancelConversationGenerationInputSchema, ConversationGenerationRunSchema, RespondAcpUserPromptInputSchema, RespondAcpUserPromptResponseSchema, ConversationGenerationConversationIdSchema, ActiveConversationGenerationsInputSchema, ActiveConversationGenerationsResponseSchema, ConversationGenerationRunIdSchema, QueryConversationGenerationRunsByAgentInputSchema, ConversationGenerationRunHistorySchema, UpdateMessageInputSchema, SubscriptionTaskMessageStreamInput, QueryHasGithubPrCapabilityInputSchema, QueryHasGithubPrCapabilityOutputSchema } from "../../../server/lilka/messages/inbound/routers/../dtos/message.dto";
@@ -55,13 +56,13 @@ import { QueryTasksInput, TaskListResponseSchema, QueryTaskByIdInput, TaskRespon
 import { TerminalSessionListResponseSchema, CreateTerminalInput, TerminalSessionResponseSchema, TerminalWriteInput, TerminalSuccessResponseSchema, TerminalResizeInput, TerminalDestroyInput, TerminalSubscribeInput } from "../../../server/lilka/terminal/inbound/routers/../dtos/terminal.dto";
 import { GiveToolCallPermissionSchema, ToolCallPermissionResponseSchema, RemoveToolCallPermissionSchema } from "../../../server/lilka/tool-call-permissions/inbound/routers/../dtos/tool-call-permission.dto";
 import { AppPermissionListResponseSchema, AlwaysAllowAppSchema, AlwaysAllowAppResponseSchema, RevokeAppSchema } from "@/server/lilka/tools/inbound/dtos/app-permission.dto";
-import { CustomToolProjectInputSchema, SaveCustomToolInputSchema, SaveCustomToolPackInputSchema, CustomToolSecretInputSchema, RemoveCustomToolSecretInputSchema, CustomToolSecretStatusInputSchema, CustomToolRefInputSchema, SetCustomToolEnabledInputSchema, ApplyCustomToolRevocationsInputSchema, DeleteCustomToolPackInputSchema, BindCustomToolMcpInputSchema, DeleteCustomToolInputSchema, TestCustomToolInputSchema, CustomToolTraceInputSchema } from "../../../server/lilka/tools/inbound/routers/../dtos/custom-tool.dto";
+import { CustomToolProjectInputSchema, SaveCustomToolInputSchema, SaveCustomToolPackInputSchema, CustomToolSecretInputSchema, RemoveCustomToolSecretInputSchema, CustomToolSecretStatusInputSchema, CustomToolRefInputSchema, DeleteCustomToolPackInputSchema, SetCustomToolEnabledInputSchema, ApplyCustomToolRevocationsInputSchema, BindCustomToolMcpInputSchema, DeleteCustomToolInputSchema, TestCustomToolInputSchema, CustomToolTraceInputSchema } from "../../../server/lilka/tools/inbound/routers/../dtos/custom-tool.dto";
 import { OfficeDocumentToMarkdownSchema, OfficeMarkdownResponseSchema, OfficeMarkdownToDocumentSchema, OfficeBinaryResponseSchema } from "../../../server/lilka/tools/inbound/routers/../dtos/office.dto";
 import { ToolGroupListResponseSchema, QueryToolGroupBySlugInput, ToolGroupResponseSchema, ToolListResponseSchema, QueryToolByIdInput, ToolResponseSchema } from "@/server/lilka/tools/inbound/dtos/tool.dto";
 import { QueryCapabilityCatalogInput, CapabilityCatalogResponseSchema } from "@/server/lilka/tools/inbound/dtos/capability-catalog.dto";
 import { QueryTriggersInput, TriggerListResponseSchema, QueryTriggerByIdInput, TriggerResponseSchema, QueryValidateCronInput, ValidateCronResponseSchema, MutationCreateTriggerInput, MutationUpdateTriggerInput, MutationDeleteTriggerInput, DeleteTriggerResponseSchema } from "../../../server/lilka/triggers/inbound/routers/../dtos/trigger.dto";
 import { QueryUserSettingsSchema, UserSettingsResponseSchema, UpdateUserSettingsSchema, AddModelPreferenceSchema, ModelPreferenceResponseSchema, RemoveModelPreferenceSchema, RemoveModelPreferenceResponseSchema, QueryModelPreferencesSchema, ModelPreferenceListResponseSchema, SaveRemotePreferencesSchema, SyncActiveAccountSchema } from "@/server/lilka/user-settings/inbound/dtos/user-settings.dto";
-import { LegacyWorkspaceCleanupStatusSchema, ListProjectWorktreesInputSchema, ProjectWorktreesResponseSchema, WorkspaceSelectionSchema, OwnerWorkspaceInputSchema, OwnerWorkspaceResponseSchema, SetProjectWorkspaceSelectionInputSchema, SetOwnerWorkspaceInputSchema, CreateManagedWorktreeInputSchema, WorkspaceSelectionMemberSchema, CreateProjectWorktreeInputSchema, QueryWorkspaceChangesInputSchema, WorkspaceChangesResponseSchema, CleanupOrphanInputSchema, ManagedWorktreeCleanupResultSchema } from "../../../server/lilka/worktrees/inbound/routers/../dtos/worktree.dto";
+import { LegacyWorkspaceCleanupStatusSchema, ListProjectWorktreesInputSchema, ProjectWorktreesResponseSchema, WorkspaceSelectionSchema, ImportedLineagesResponseSchema, OpenImportedLineageInputSchema, OwnerWorkspaceInputSchema, OwnerWorkspaceResponseSchema, SetProjectWorkspaceSelectionInputSchema, SetOwnerWorkspaceInputSchema, CreateManagedWorktreeInputSchema, WorkspaceSelectionMemberSchema, CreateProjectWorktreeInputSchema, QueryWorkspaceChangesInputSchema, WorkspaceChangesResponseSchema, CleanupOrphanInputSchema, ManagedWorktreeCleanupResultSchema } from "../../../server/lilka/worktrees/inbound/routers/../dtos/worktree.dto";
 
 const appRouter = t.router({
   acpRouter: t.router({
@@ -569,12 +570,16 @@ const appRouter = t.router({
       .input(SetHarnessRepositoryInputSchema)
       .output(SetHarnessRepositoryResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    setSharing: publicProcedure
+      .input(SetHarnessSharingInputSchema)
+      .output(SetHarnessSharingResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     appendEvent: publicProcedure
       .input(AppendHarnessEventInputSchema)
       .output(AppendHarnessEventResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     reconcile: publicProcedure
-      .input(InitializeHarnessInputSchema)
+      .input(ReconcileHarnessInputSchema)
       .output(HarnessReconciliationResultSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     decideTrust: publicProcedure
@@ -803,6 +808,25 @@ const appRouter = t.router({
       .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   marketplaceCatalogRouter: t.router({
+    listMarketplaceInstallations: publicProcedure
+      .output(z.array(z.unknown()))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    recordMarketplaceInstallation: publicProcedure
+      .input(z.object({
+      catalog: z.enum(['public', 'paid']),
+      artifactType: z.enum(['agent', 'agency', 'skill', 'plugin', 'theme', 'iconTheme', 'tool', 'toolPack']),
+      catalogId: z.string().min(1),
+      version: z.string().min(1),
+      digest: z.string(),
+      projectId: z.string().optional(),
+      target: z.record(z.string(), z.unknown()).nullable().optional(),
+    }))
+      .output(z.unknown())
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    forgetMarketplaceInstallation: publicProcedure
+      .input(z.object({ catalog: z.enum(['public', 'paid']), artifactType: z.string(), catalogId: z.string(), projectId: z.string().optional() }))
+      .output(z.object({ success: z.boolean() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     browseMarketplaceCatalog: publicProcedure
       .input(BrowseMarketplaceCatalogInputSchema)
       .output(MarketplaceCatalogEntriesSchema)
@@ -811,6 +835,10 @@ const appRouter = t.router({
       .input(DownloadMarketplacePackageInputSchema)
       .output(DownloadMarketplacePackageOutputSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    previewMarketplaceAgency: publicProcedure
+      .input(DownloadMarketplacePackageInputSchema)
+      .output(AgencyPublicPreviewSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     installGitPlugin: publicProcedure
       .input(InstallGitPluginInputSchema)
       .output(z.unknown())
@@ -862,14 +890,6 @@ const appRouter = t.router({
       .input(MemoryRuntimeTargetSchema)
       .output(MemoryRuntimeOverviewSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    createMemory: publicProcedure
-      .input(CreateMemorySchema)
-      .output(MemoryResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    updateMemory: publicProcedure
-      .input(UpdateMemorySchema)
-      .output(MemoryResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     buildMemoryContext: publicProcedure
       .input(BuildMemoryContextSchema)
       .output(BuildMemoryContextResponseSchema)
@@ -1565,6 +1585,9 @@ const appRouter = t.router({
     dependencies: publicProcedure
       .input(CustomToolRefInputSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    packDependencies: publicProcedure
+      .input(DeleteCustomToolPackInputSchema.omit({ force: true }))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     approve: publicProcedure
       .input(CustomToolRefInputSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
@@ -1686,6 +1709,14 @@ const appRouter = t.router({
       .input(ListProjectWorktreesInputSchema)
       .output(ProjectWorktreesResponseSchema.extend({ selection: WorkspaceSelectionSchema.nullable() }))
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listImportedLineages: publicProcedure
+      .input(ListProjectWorktreesInputSchema)
+      .output(ImportedLineagesResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    openImportedLineage: publicProcedure
+      .input(OpenImportedLineageInputSchema)
+      .output(WorkspaceSelectionSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     getOwnerWorkspace: publicProcedure
       .input(OwnerWorkspaceInputSchema)
       .output(OwnerWorkspaceResponseSchema)

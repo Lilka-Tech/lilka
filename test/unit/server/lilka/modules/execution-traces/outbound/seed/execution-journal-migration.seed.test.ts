@@ -28,7 +28,8 @@ describe('ExecutionJournalMigrationSeed', () => {
       await migration.onApplicationBootstrap();
       const markers = (await dataSource.query('SELECT id FROM lilka_schema_migration')) as Array<{ id: string }>;
       const trace = (await dataSource.query("SELECT * FROM execution_trace_entity WHERE id='e1'")) as Array<Record<string, unknown>>;
-      expect(markers).toHaveLength(5);
+      expect(markers).toHaveLength(6);
+      expect(markers.some(marker => marker.id === '202609040001-conversation-generation-interruption-timeout')).toBe(true);
       expect(trace[0]?.kind).toBe('conversation');
       expect(trace[0]?.lastEventSequence).toBe(1);
       const eventColumns = (await dataSource.query('PRAGMA table_info(trace_event_entity)')) as Array<{ name: string }>;

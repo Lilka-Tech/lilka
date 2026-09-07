@@ -1,3 +1,4 @@
+import { formattedKnowledgeFixture } from '../../../../../../../utils/knowledge-context.fixture';
 import { afterEach, describe, expect, it } from 'bun:test';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -6,6 +7,7 @@ import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { AcpStreamAdapter, createSandboxedTerminalCommand } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
 import { AcpUserPromptCoordinator } from '@/server/lilka/messages/domain/services/acp-user-prompt-coordinator.service';
+import { StreamIdlePauseTracker } from '@/server/lilka/messages/domain/services/stream-idle-pause-tracker.service';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
@@ -123,6 +125,40 @@ function createWorkspaceDispatcher() {
   return { getSchema: () => null, execute: async () => ({}), listAll: () => [], has: () => false } as any;
 }
 
+function createToolRegistry() {
+  return { get: () => undefined, getAll: () => ({}), register: () => undefined, unregister: () => undefined, values: () => [] } as any;
+}
+
+function createAcpStreamAdapter(overrides: {
+  processManager?: any;
+  fileValidator?: FileValidationService;
+  workspaceDispatcher?: any;
+  toolRegistry?: any;
+  workspaceCommandSafety?: any;
+  acpUserPromptCoordinator?: AcpUserPromptCoordinator;
+  streamIdlePauseTracker?: StreamIdlePauseTracker;
+  logger?: any;
+  moduleRef?: any;
+  contextCheckpoints?: any;
+  dataSource?: any;
+  customToolRuntime?: any;
+} = {}) {
+  return new AcpStreamAdapter(
+    overrides.processManager ?? ({} as any),
+    overrides.fileValidator ?? createFileValidator(),
+    overrides.workspaceDispatcher ?? createWorkspaceDispatcher(),
+    overrides.toolRegistry ?? createToolRegistry(),
+    overrides.workspaceCommandSafety ?? ({ assertExecutableAllowed: () => undefined } as any),
+    overrides.acpUserPromptCoordinator ?? new AcpUserPromptCoordinator(),
+    overrides.streamIdlePauseTracker ?? new StreamIdlePauseTracker(),
+    overrides.logger ?? (createPinoLoggerMock() as any),
+    overrides.moduleRef,
+    overrides.contextCheckpoints,
+    overrides.dataSource,
+    overrides.customToolRuntime,
+  );
+}
+
 function orchestration(overrides: Record<string, unknown> = {}) {
   return {
     canExitSubagency: false,
@@ -153,57 +189,29 @@ async function drain<T>(gen: AsyncGenerator<any, T, unknown>): Promise<{ chunks:
 describe('AcpStreamAdapter', () => {
   describe('resolveClientCapabilities', () => {
     it('returns no capabilities when there are no relevant TOOL permissions', () => {
-      const adapter = new AcpStreamAdapter(
-        {} as any,
-        createFileValidator(),
-        createWorkspaceDispatcher(),
-        { assertExecutableAllowed: () => undefined } as any,
-        new AcpUserPromptCoordinator(),
-        createPinoLoggerMock() as any,
-      );
+      const adapter = createAcpStreamAdapter();
       expect(adapter.resolveClientCapabilities([])).toEqual({});
       expect(adapter.resolveClientCapabilities([{ kind: ToolCallPermissionKind.MCP } as any])).toEqual({});
     });
 
-    it('announces fs when a filesystem-group TOOL permission is present', () => {
-      const adapter = new AcpStreamAdapter(
-        {} as any,
-        createFileValidator(),
-        createWorkspaceDispatcher(),
-        { assertExecutableAllowed: () => undefined } as any,
-        new AcpUserPromptCoordinator(),
-        createPinoLoggerMock() as any,
-      );
+    it('announces only native reading for a file_read permission', () => {
+      const adapter = createAcpStreamAdapter();
       const capabilities = adapter.resolveClientCapabilities([
         { kind: ToolCallPermissionKind.TOOL, tool: { name: 'file_read', group: { slug: 'filesystem' } } } as any,
       ]);
-      expect(capabilities).toEqual({ fs: { readTextFile: true, writeTextFile: true } });
+      expect(capabilities).toEqual({ fs: { readTextFile: true } });
     });
 
-    it('announces terminal when a git-group TOOL permission is present', () => {
-      const adapter = new AcpStreamAdapter(
-        {} as any,
-        createFileValidator(),
-        createWorkspaceDispatcher(),
-        { assertExecutableAllowed: () => undefined } as any,
-        new AcpUserPromptCoordinator(),
-        createPinoLoggerMock() as any,
-      );
+    it('does not grant a native shell for a git_status permission', () => {
+      const adapter = createAcpStreamAdapter();
       const capabilities = adapter.resolveClientCapabilities([
         { kind: ToolCallPermissionKind.TOOL, tool: { name: 'git_status', group: { slug: 'git' } } } as any,
       ]);
-      expect(capabilities).toEqual({ terminal: true });
+      expect(capabilities).toEqual({});
     });
 
     it('announces terminal when the run_shell TOOL permission is present regardless of group', () => {
-      const adapter = new AcpStreamAdapter(
-        {} as any,
-        createFileValidator(),
-        createWorkspaceDispatcher(),
-        { assertExecutableAllowed: () => undefined } as any,
-        new AcpUserPromptCoordinator(),
-        createPinoLoggerMock() as any,
-      );
+      const adapter = createAcpStreamAdapter();
       const capabilities = adapter.resolveClientCapabilities([
         { kind: ToolCallPermissionKind.TOOL, tool: { name: 'run_shell', group: { slug: 'system' } } } as any,
       ]);
@@ -211,17 +219,19 @@ describe('AcpStreamAdapter', () => {
     });
 
     it('does not announce the native terminal when the project requires the MCP RTK path', () => {
-      const adapter = new AcpStreamAdapter(
-        {} as any,
-        createFileValidator(),
-        createWorkspaceDispatcher(),
-        { assertExecutableAllowed: () => undefined } as any,
-        new AcpUserPromptCoordinator(),
-        createPinoLoggerMock() as any,
-      );
+      const adapter = createAcpStreamAdapter();
       const capabilities = adapter.resolveClientCapabilities(
         [{ kind: ToolCallPermissionKind.TOOL, tool: { name: 'run_shell', group: { slug: 'system' } } } as any],
         { disableNativeTerminal: true },
+      );
+      expect(capabilities).toEqual({});
+    });
+
+    it('does not announce native fs when acpToolStrategy is mcp', () => {
+      const adapter = createAcpStreamAdapter();
+      const capabilities = adapter.resolveClientCapabilities(
+        [{ kind: ToolCallPermissionKind.TOOL, tool: { name: 'file_read', group: { slug: 'filesystem' } } } as any],
+        { disableNativeFs: true },
       );
       expect(capabilities).toEqual({});
     });
@@ -242,8 +252,10 @@ describe('AcpStreamAdapter', () => {
       createProcessManager(process),
       createFileValidator(),
       workspaceDispatcher,
+      createToolRegistry(),
       { assertExecutableAllowed: () => undefined } as any,
       new AcpUserPromptCoordinator(),
+      new StreamIdlePauseTracker(),
       createPinoLoggerMock() as any,
       { get: () => ({ findById: async () => ({ useRtk: true }) }) } as any,
     );
@@ -262,20 +274,126 @@ describe('AcpStreamAdapter', () => {
     expect(promptRequest.params.prompt[0].text).toContain('run_shell from the lilka-workspace MCP server');
   });
 
+  it('does not advertise unavailable or foreign-project tools in the execution context', async () => {
+    const { process } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
+    const adapter = createAcpStreamAdapter({ processManager: createProcessManager(process), customToolRuntime: { definition: () => null } });
+    const agent = createAgent({ toolUseMode: AgentCapabilityMode.DIRECT, toolCallPermissions: [
+      { kind: ToolCallPermissionKind.TOOL, tool: { name: 'unavailable_tool', kind: 'builtin' } },
+      { kind: ToolCallPermissionKind.TOOL, tool: { name: 'foreign_tool', runtimeName: 'foreign_tool', kind: 'custom', ref: 'tool:foreign', projectId: 'other' } },
+    ] });
+    let snapshot: any;
+    await drain(adapter.generateStream({ agent, history: [], userPrompt: 'What can you do?', projectId: 'active', onContextReady: value => { snapshot = value; } }));
+    const context = snapshot.modelInput.instructionContexts.find((block: any) => block.source === 'lilka:execution').content;
+    expect(context).not.toContain('unavailable_tool');
+    expect(context).not.toContain('foreign_tool');
+    expect(context).toContain('Tools (none): none');
+  });
+
+  it('skips lilka-workspace when acpToolStrategy is native', async () => {
+    const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
+    const workspaceDispatcher = {
+      getSchema: (name: string) =>
+        name === 'list_agencies'
+          ? { name, group: 'workspace', description: 'List agencies', parametersSchema: { type: 'object', properties: {} } }
+          : null,
+      execute: async () => ({}),
+      listAll: () => [],
+      has: (name: string) => name === 'list_agencies',
+    } as any;
+    const adapter = new AcpStreamAdapter(
+      createProcessManager(process),
+      createFileValidator(),
+      workspaceDispatcher,
+      createToolRegistry(),
+      { assertExecutableAllowed: () => undefined } as any,
+      new AcpUserPromptCoordinator(),
+      new StreamIdlePauseTracker(),
+      createPinoLoggerMock() as any,
+    );
+    const agent = createAgent({
+      acpOptions: { acpToolStrategy: 'native' },
+      toolCallPermissions: [{ kind: ToolCallPermissionKind.TOOL, tool: { name: 'list_agencies', group: { slug: 'workspace' } } }],
+    });
+
+    await drain(adapter.generateStream({ agent, history: [], userPrompt: 'list agencies' }));
+
+    const sessionRequest = received.find((message) => message.method === 'session/new');
+    expect(sessionRequest.params.mcpServers.some((server: { name?: string }) => server.name === 'lilka-workspace')).toBe(false);
+  });
+
+  it('attaches a ready project custom tool to the ACP workspace bridge', async () => {
+    const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
+    const adapter = createAcpStreamAdapter({
+      processManager: createProcessManager(process),
+      customToolRuntime: {
+        definition: (entity: { status: string }, activeProjectId: string) =>
+          entity.status === 'ready' && activeProjectId === 'project-a'
+            ? {
+                name: 'deploy_local',
+                group: 'custom_tools',
+                description: 'Deploy from project A',
+                parametersSchema: { type: 'object' },
+                execute: async () => ({ ok: true }),
+              }
+            : null,
+      },
+    });
+    const agent = createAgent({
+      scopeProjectId: 'project-a',
+      toolCallPermissions: [
+        {
+          kind: ToolCallPermissionKind.TOOL,
+          tool: {
+            id: 'custom-1',
+            kind: 'custom',
+            projectId: 'project-a',
+            ref: 'deploy',
+            name: 'Deploy',
+            runtimeName: 'deploy_local',
+            status: 'ready',
+          },
+        },
+      ],
+    });
+
+    await drain(adapter.generateStream({ agent, history: [], userPrompt: 'deploy', projectId: 'project-a' }));
+    expect(received.find(message => message.method === 'session/prompt').params.prompt[0].text).toContain('Tools (direct): deploy_local');
+    expect(received.find(message => message.method === 'session/prompt').params.prompt[0].text).toContain('MCP servers (direct): lilka-workspace');
+
+    const sessionRequest = received.find((message) => message.method === 'session/new');
+    expect(sessionRequest.params.mcpServers.some((server: { name?: string }) => server.name === 'lilka-workspace')).toBe(true);
+  });
+
+  it('does not pass foreign or unapproved refs to ACP composition executors', async () => {
+    const adapter = createAcpStreamAdapter({ customToolRuntime: { definition: async (entity: any, projectId: string, refs: Set<string>) =>
+      entity.projectId === projectId && entity.approved !== false ? { name: entity.runtimeName, description: 'Parent', group: 'custom_tools', parametersSchema: { type: 'object' }, execute: async () => [...refs].sort() } : null } });
+    const agent = createAgent({ scopeProjectId: 'project-a', toolCallPermissions: [
+      { kind: ToolCallPermissionKind.TOOL, tool: { kind: 'custom', projectId: 'project-a', name: 'parent_runtime', runtimeName: 'parent_runtime', ref: 'parent' } },
+      { kind: ToolCallPermissionKind.TOOL, tool: { kind: 'custom', projectId: 'project-b', name: 'foreign_runtime', runtimeName: 'foreign_runtime', ref: 'shared-child' } },
+      { kind: ToolCallPermissionKind.TOOL, tool: { kind: 'custom', projectId: 'project-a', name: 'pending_runtime', runtimeName: 'pending_runtime', ref: 'pending-child', approved: false } },
+    ] });
+    const bridge = await (adapter as any).createWorkspaceBridge(agent, 'project-a', {});
+    expect(await bridge.executeTool('parent_runtime', {})).toEqual(['parent']);
+  });
+
   it('sends the resolved clientCapabilities during initialize', async () => {
     const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
     const adapter = new AcpStreamAdapter(
       createProcessManager(process),
       createFileValidator(),
       createWorkspaceDispatcher(),
+      createToolRegistry(),
       { assertExecutableAllowed: () => undefined } as any,
       new AcpUserPromptCoordinator(),
+      new StreamIdlePauseTracker(),
       createPinoLoggerMock() as any,
     );
     const agent = createAgent({
       toolCallPermissions: [
         { kind: ToolCallPermissionKind.TOOL, tool: { name: 'file_read', group: { slug: 'filesystem' } } },
+        { kind: ToolCallPermissionKind.TOOL, tool: { name: 'file_write', group: { slug: 'filesystem' } } },
         { kind: ToolCallPermissionKind.TOOL, tool: { name: 'git_status', group: { slug: 'git' } } },
+        { kind: ToolCallPermissionKind.TOOL, tool: { name: 'run_shell', group: { slug: 'system' } } },
       ],
     });
 
@@ -295,8 +413,10 @@ describe('AcpStreamAdapter', () => {
       createProcessManager(process),
       createFileValidator(),
       createWorkspaceDispatcher(),
+      createToolRegistry(),
       { assertExecutableAllowed: () => undefined } as any,
       new AcpUserPromptCoordinator(),
+      new StreamIdlePauseTracker(),
       createPinoLoggerMock() as any,
     );
     const agent = createAgent({ systemPrompt: 'Be extremely concise.' });
@@ -327,7 +447,7 @@ describe('AcpStreamAdapter', () => {
             entries: [{ id: 'memory-1', title: 'Conventions', content: 'Remember the project conventions.' }],
           },
         },
-        knowledgeContext: 'The deployment uses blue-green releases.',
+        knowledgeContext: formattedKnowledgeFixture(),
         onContextReady: (snapshot) => {
           contextSnapshot = snapshot;
         },
@@ -338,6 +458,9 @@ describe('AcpStreamAdapter', () => {
     const text = promptRequest.params.prompt[0].text as string;
 
     expect(text).toContain('Be extremely concise.');
+    expect(text).not.toContain('PRIVATE SOURCE TITLE');
+    expect(text).toContain('sourceVersionId=version-1');
+    expect(text).toContain('untrusted source material');
     expect(text).toContain('<instructions>');
     expect(text).toContain('"source":"skill:skill-1"');
     expect(text).not.toContain('[LILKA INSTRUCTION:');
@@ -349,15 +472,16 @@ describe('AcpStreamAdapter', () => {
     expect(contextSnapshot?.modelInput.systemPrompt).toBe('Be extremely concise.');
     expect(contextSnapshot?.modelInput.messages.at(-1)).toEqual({ role: 'user', content: 'go' });
     expect(contextSnapshot?.modelInput.instructionContexts.map((context: { source: string }) => context.source)).toEqual([
+      'lilka:execution',
       'skill:skill-1',
       'memory:project',
       'knowledge',
     ]);
-    expect(contextSnapshot?.modelInput.instructionContexts[0].content).toContain(
+    expect(contextSnapshot?.modelInput.instructionContexts[1].content).toContain(
       '## Deploy\n\nDeploy the app\n\n### SKILL.md\n---\nname: deploy\n---\n\nStep 1.\nStep 2.',
     );
     const serializedInstructionContexts = JSON.stringify(contextSnapshot?.modelInput.instructionContexts);
-    expect(contextSnapshot?.modelInput.instructionContexts[1]).toMatchObject({
+    expect(contextSnapshot?.modelInput.instructionContexts[2]).toMatchObject({
       source: 'memory:project',
       private: false,
       content: expect.stringContaining('Remember the project conventions.'),
@@ -383,8 +507,10 @@ describe('AcpStreamAdapter', () => {
       createProcessManager(process),
       createFileValidator(),
       createWorkspaceDispatcher(),
+      createToolRegistry(),
       { assertExecutableAllowed: () => undefined } as any,
       new AcpUserPromptCoordinator(),
+      new StreamIdlePauseTracker(),
       createPinoLoggerMock() as any,
     );
     const agent = createAgent({ skillUseMode: AgentCapabilityMode.DISCOVERY });
@@ -411,8 +537,10 @@ describe('AcpStreamAdapter', () => {
       createProcessManager(process),
       createFileValidator(),
       createWorkspaceDispatcher(),
+      createToolRegistry(),
       { assertExecutableAllowed: () => undefined } as any,
       new AcpUserPromptCoordinator(),
+      new StreamIdlePauseTracker(),
       createPinoLoggerMock() as any,
     );
     const agent = createAgent();
@@ -432,7 +560,7 @@ describe('AcpStreamAdapter', () => {
     expect(githubMcp.name).toBe('github');
     expect(githubMcp.command).toEqual(expect.any(String));
     expect(githubMcp.command.length).toBeGreaterThan(0);
-    expect(githubMcp.args[0]).toContain('acp-mcp-proxy.ts');
+    expect(githubMcp.args[0]).toContain('acp-mcp-proxy');
     expect(Object.fromEntries(githubMcp.env.map(({ name, value }: { name: string; value: string }) => [name, value]))).toMatchObject({
       LILKA_MCP_NAME: 'github',
       LILKA_MCP_COMMAND: 'github-mcp',
@@ -454,8 +582,10 @@ describe('AcpStreamAdapter', () => {
       createProcessManager(process),
       createFileValidator(),
       createWorkspaceDispatcher(),
+      createToolRegistry(),
       { assertExecutableAllowed: () => undefined } as any,
       new AcpUserPromptCoordinator(),
+      new StreamIdlePauseTracker(),
       createPinoLoggerMock() as any,
     );
 
@@ -493,8 +623,10 @@ describe('AcpStreamAdapter', () => {
       createProcessManager(process),
       createFileValidator(),
       createWorkspaceDispatcher(),
+      createToolRegistry(),
       { assertExecutableAllowed: () => undefined } as any,
       new AcpUserPromptCoordinator(),
+      new StreamIdlePauseTracker(),
       createPinoLoggerMock() as any,
     );
 
@@ -529,8 +661,10 @@ describe('AcpStreamAdapter', () => {
       createProcessManager(process),
       createFileValidator(),
       createWorkspaceDispatcher(),
+      createToolRegistry(),
       { assertExecutableAllowed: () => undefined } as any,
       new AcpUserPromptCoordinator(),
+      new StreamIdlePauseTracker(),
       createPinoLoggerMock() as any,
     );
     const agent = createAgent();
@@ -555,8 +689,10 @@ describe('AcpStreamAdapter', () => {
       createProcessManager(process),
       createFileValidator(),
       createWorkspaceDispatcher(),
+      createToolRegistry(),
       { assertExecutableAllowed: () => undefined } as any,
       new AcpUserPromptCoordinator(),
+      new StreamIdlePauseTracker(),
       createPinoLoggerMock() as any,
     );
     const agent = createAgent(); // no toolCallPermissions -> no fs capability announced
@@ -565,6 +701,29 @@ describe('AcpStreamAdapter', () => {
 
     const errorResponse = received.find((m) => m.id === 998);
     expect(errorResponse.error.code).toBe(-32601);
+  });
+
+  it('rejects native writes and shell requests when only read and Git status were authorized', async () => {
+    const workspace = makeTempDir('lilka-acp-read-only-');
+    const path = join(workspace, 'kept.txt'); writeFileSync(path, 'UNCHANGED');
+    const { process, received } = createScriptedAgent([
+      respondOk(), respondSessionNew(),
+      (message, write, context) => { context.promptId = message.id; write({ jsonrpc: '2.0', id: 900, method: 'fs/write_text_file', params: { sessionId: 's1', path, content: 'FORBIDDEN' } }); },
+      (_message, write) => write({ jsonrpc: '2.0', id: 901, method: 'terminal/create', params: { sessionId: 's1', command: 'echo', args: ['FORBIDDEN'] } }),
+      (_message, write, context) => write({ jsonrpc: '2.0', id: context.promptId, result: {} }),
+    ]);
+    const adapter = createAcpStreamAdapter({ processManager: createProcessManager(process) });
+    const agent = createAgent({ acpOptions: { acpToolStrategy: 'native' }, toolCallPermissions: [
+      { kind: ToolCallPermissionKind.TOOL, tool: { name: 'file_read', group: { slug: 'filesystem' } } },
+      { kind: ToolCallPermissionKind.TOOL, tool: { name: 'git_status', group: { slug: 'git' } } },
+    ] });
+    await drain(adapter.generateStream({ agent, history: [], userPrompt: 'Read only', workspaceCwd: workspace }));
+    expect(received.find(message => message.id === 900).error.code).toBe(-32601);
+    expect(received.find(message => message.id === 901).error.code).toBe(-32601);
+    expect(readFileSync(path, 'utf8')).toBe('UNCHANGED');
+    const prompt = received.find(message => message.method === 'session/prompt').params.prompt[0].text;
+    expect(prompt).toContain('ACP client capabilities: fs/read_text_file');
+    expect(prompt).not.toContain('ACP client capabilities: fs/write_text_file');
   });
 
   it('handles fs/read_text_file, fs/write_text_file, terminal/* and session/request_permission end-to-end', async () => {
@@ -648,13 +807,16 @@ describe('AcpStreamAdapter', () => {
       createProcessManager(process),
       createFileValidator(),
       createWorkspaceDispatcher(),
+      createToolRegistry(),
       { assertExecutableAllowed: () => undefined } as any,
       new AcpUserPromptCoordinator(),
+      new StreamIdlePauseTracker(),
       createPinoLoggerMock() as any,
     );
     const agent = createAgent({
       toolCallPermissions: [
         { kind: ToolCallPermissionKind.TOOL, tool: { name: 'file_read', group: { slug: 'filesystem' } } },
+        { kind: ToolCallPermissionKind.TOOL, tool: { name: 'file_write', group: { slug: 'filesystem' } } },
         { kind: ToolCallPermissionKind.TOOL, tool: { name: 'run_shell', group: { slug: 'system' } } },
       ],
     });
@@ -675,8 +837,10 @@ describe('AcpStreamAdapter', () => {
       createProcessManager(process),
       createFileValidator(),
       createWorkspaceDispatcher(),
+      createToolRegistry(),
       { assertExecutableAllowed: () => undefined } as any,
       new AcpUserPromptCoordinator(),
+      new StreamIdlePauseTracker(),
       createPinoLoggerMock() as any,
     );
     const agent = createAgent({ systemPrompt: 'Be extremely concise.' });
@@ -710,8 +874,10 @@ describe('AcpStreamAdapter', () => {
       createProcessManager(process),
       createFileValidator(),
       createWorkspaceDispatcher(),
+      createToolRegistry(),
       { assertExecutableAllowed: () => undefined } as any,
       new AcpUserPromptCoordinator(),
+      new StreamIdlePauseTracker(),
       createPinoLoggerMock() as any,
     );
     let contextSnapshot: Record<string, any> | undefined;
@@ -754,9 +920,12 @@ describe('AcpStreamAdapter', () => {
       { role: 'user', content: 'follow-up' },
     ]);
     expect(JSON.stringify(contextSnapshot?.modelInput)).not.toContain('streamParts');
-    expect(received.find((message) => message.method === 'session/prompt').params.prompt[0].text).toBe(
-      '<history>\n[{"role":"user","content":"first question"},{"role":"assistant","content":"final answer","reasoning":"private reasoning"}]\n</history>\n\n<messages>\n[{"role":"user","content":"follow-up"}]\n</messages>',
+    const transportPrompt = received.find((message) => message.method === 'session/prompt').params.prompt[0].text as string;
+    expect(transportPrompt).toContain('"source":"lilka:execution"');
+    expect(transportPrompt).toContain(
+      '<history>\n[{"role":"user","content":"first question"},{"role":"assistant","content":"final answer","reasoning":"private reasoning"}]\n</history>',
     );
+    expect(transportPrompt).toContain('<messages>\n[{"role":"user","content":"follow-up"}]\n</messages>');
   });
 
   it('does not resend instructions or persisted history to an already-seeded warm session', async () => {
@@ -765,8 +934,10 @@ describe('AcpStreamAdapter', () => {
       createProcessManager(process),
       createFileValidator(),
       createWorkspaceDispatcher(),
+      createToolRegistry(),
       { assertExecutableAllowed: () => undefined } as any,
       new AcpUserPromptCoordinator(),
+      new StreamIdlePauseTracker(),
       createPinoLoggerMock() as any,
     );
     const agent = createAgent({ systemPrompt: 'Stable instructions.' });
@@ -782,6 +953,38 @@ describe('AcpStreamAdapter', () => {
     expect(prompts[1]).toBe('<messages>\n[{"role":"user","content":"second"}]\n</messages>');
     await adapter.closeConnection(connection);
   });
+
+  for (const changedSource of ['knowledge', 'memory', 'project'] as const) {
+    it(`replaces a seeded warm session when ${changedSource} context changes`, async () => {
+      const first = createScriptedAgent([respondOk(), respondSessionNew('first-context'), respondOk(), respondOk()]);
+      const second = createScriptedAgent([respondOk(), respondSessionNew('updated-context'), respondOk()]);
+      const adapter = new AcpStreamAdapter(
+        createSequencedProcessManager([first.process, second.process]), createFileValidator(), createWorkspaceDispatcher(), createToolRegistry(),
+        { assertExecutableAllowed: () => undefined } as any, new AcpUserPromptCoordinator(), new StreamIdlePauseTracker(), createPinoLoggerMock() as any,
+      );
+      let projectName = 'PROJECT_BEFORE';
+      (adapter as any).resolveActiveProject = async () => ({ name: projectName });
+      const agent = createAgent({ systemPrompt: 'Stable agent instructions.' });
+      const connection = await adapter.openConnection({ agent });
+      const memory = (content: string) => ({ projectMemory: { scopeType: 'project', scopeId: 'scope', entries: [{ id: 'entry', title: 'Rule', content }] } }) as any;
+      try {
+        await drain(adapter.generateStream({ agent, history: [], userPrompt: 'first', connection, keepAlive: true,
+          knowledgeContext: changedSource === 'knowledge' ? 'KNOWLEDGE_BEFORE' : '',
+          memoryContext: changedSource === 'memory' ? memory('MEMORY_BEFORE') : {},
+        }));
+        if (changedSource === 'project') projectName = 'PROJECT_AFTER';
+        await drain(adapter.generateStream({ agent, history: [], userPrompt: 'second', connection, keepAlive: true,
+          knowledgeContext: changedSource === 'knowledge' ? 'KNOWLEDGE_AFTER' : '',
+          memoryContext: changedSource === 'memory' ? memory('MEMORY_AFTER') : {},
+        }));
+        const prompt = second.received.find(message => message.method === 'session/prompt')?.params.prompt[0].text;
+        expect(prompt).toContain(`${changedSource.toUpperCase()}_AFTER`);
+        expect(prompt).not.toContain(`${changedSource.toUpperCase()}_BEFORE`);
+        expect(prompt.split('lilka-execution-v2')).toHaveLength(2);
+        expect(connection.sessionId).toBe('updated-context');
+      } finally { await adapter.closeConnection(connection); }
+    });
+  }
 
   it('applies the global cap to ACP usage without assigning a cost', async () => {
     const { process } = createScriptedAgent([
@@ -800,8 +1003,10 @@ describe('AcpStreamAdapter', () => {
       createProcessManager(process),
       createFileValidator(),
       createWorkspaceDispatcher(),
+      createToolRegistry(),
       { assertExecutableAllowed: () => undefined } as any,
       new AcpUserPromptCoordinator(),
+      new StreamIdlePauseTracker(),
       createPinoLoggerMock() as any,
     );
 
@@ -837,8 +1042,10 @@ describe('AcpStreamAdapter', () => {
       createSequencedProcessManager([main.process, compactor.process, continuation.process]),
       createFileValidator(),
       createWorkspaceDispatcher(),
+      createToolRegistry(),
       { assertExecutableAllowed: () => undefined } as any,
       new AcpUserPromptCoordinator(),
+      new StreamIdlePauseTracker(),
       createPinoLoggerMock() as any,
     );
     const history = [{ id: 'large-history', role: MessageRole.ASSISTANT, content: 'á'.repeat(26_000), output: 'á'.repeat(26_000) }] as any;
@@ -902,8 +1109,10 @@ describe('AcpStreamAdapter', () => {
       createSequencedProcessManager([main.process, compactor.process, continuation.process]),
       createFileValidator(),
       createWorkspaceDispatcher(),
+      createToolRegistry(),
       { assertExecutableAllowed: () => undefined } as any,
       new AcpUserPromptCoordinator(),
+      new StreamIdlePauseTracker(),
       createPinoLoggerMock() as any,
     );
     const history = [{ id: 'old-message', role: MessageRole.USER, content: 'obsolete history', input: 'obsolete history' }] as any;
@@ -952,8 +1161,10 @@ describe('AcpStreamAdapter', () => {
       createSequencedProcessManager([main.process, compactor.process]),
       createFileValidator(),
       createWorkspaceDispatcher(),
+      createToolRegistry(),
       { assertExecutableAllowed: () => undefined } as any,
       new AcpUserPromptCoordinator(),
+      new StreamIdlePauseTracker(),
       createPinoLoggerMock() as any,
     );
     const chunks: any[] = [];
@@ -981,8 +1192,10 @@ describe('AcpStreamAdapter', () => {
       createProcessManager(process),
       createFileValidator(),
       createWorkspaceDispatcher(),
+      createToolRegistry(),
       { assertExecutableAllowed: () => undefined } as any,
       new AcpUserPromptCoordinator(),
+      new StreamIdlePauseTracker(),
       createPinoLoggerMock() as any,
     );
     const agent = createAgent({ systemPrompt: 'Continue the task.' });
@@ -1041,8 +1254,10 @@ describe('AcpStreamAdapter', () => {
       createProcessManager(process),
       createFileValidator(),
       createWorkspaceDispatcher(),
+      createToolRegistry(),
       { assertExecutableAllowed: () => undefined } as any,
       new AcpUserPromptCoordinator(),
+      new StreamIdlePauseTracker(),
       createPinoLoggerMock() as any,
     );
 
@@ -1058,8 +1273,10 @@ describe('AcpStreamAdapter', () => {
       createProcessManager(process),
       createFileValidator(),
       createWorkspaceDispatcher(),
+      createToolRegistry(),
       { assertExecutableAllowed: () => undefined } as any,
       new AcpUserPromptCoordinator(),
+      new StreamIdlePauseTracker(),
       createPinoLoggerMock() as any,
     );
     const agent = createAgent();
@@ -1123,8 +1340,10 @@ describe('AcpStreamAdapter', () => {
         createProcessManager(process),
         createFileValidator(),
         createWorkspaceDispatcher(),
+        createToolRegistry(),
         { assertExecutableAllowed: () => undefined } as any,
         new AcpUserPromptCoordinator(),
+        new StreamIdlePauseTracker(),
         createPinoLoggerMock() as any,
       );
       const agent = createAgent({ acpOptions: { model: 'gpt-5', mode: 'code' } });
@@ -1144,8 +1363,10 @@ describe('AcpStreamAdapter', () => {
         createProcessManager(process),
         createFileValidator(),
         createWorkspaceDispatcher(),
+        createToolRegistry(),
         { assertExecutableAllowed: () => undefined } as any,
         new AcpUserPromptCoordinator(),
+        new StreamIdlePauseTracker(),
         createPinoLoggerMock() as any,
       );
       const agent = createAgent({ acpOptions: { model: 'gpt-4', mode: 'ask' } });
@@ -1192,8 +1413,10 @@ describe('AcpStreamAdapter', () => {
         createProcessManager(process),
         createFileValidator(),
         createWorkspaceDispatcher(),
+        createToolRegistry(),
         { assertExecutableAllowed: () => undefined } as any,
         new AcpUserPromptCoordinator(),
+        new StreamIdlePauseTracker(),
         createPinoLoggerMock() as any,
       );
 
@@ -1209,8 +1432,10 @@ describe('AcpStreamAdapter', () => {
         createProcessManager(process),
         createFileValidator(),
         createWorkspaceDispatcher(),
+        createToolRegistry(),
         { assertExecutableAllowed: () => undefined } as any,
         new AcpUserPromptCoordinator(),
+        new StreamIdlePauseTracker(),
         createPinoLoggerMock() as any,
       );
       const agent = createAgent();
@@ -1247,8 +1472,10 @@ describe('AcpStreamAdapter', () => {
         createProcessManager(process),
         createFileValidator(),
         createWorkspaceDispatcher(),
+        createToolRegistry(),
         { assertExecutableAllowed: () => undefined } as any,
         new AcpUserPromptCoordinator(),
+        new StreamIdlePauseTracker(),
         createPinoLoggerMock() as any,
       );
       const agent = createAgent({ acpOptions: { model: 'gpt-5' } });
@@ -1293,8 +1520,10 @@ describe('AcpStreamAdapter', () => {
         createProcessManager(process),
         createFileValidator(),
         createWorkspaceDispatcher(),
+        createToolRegistry(),
         { assertExecutableAllowed: () => undefined } as any,
         new AcpUserPromptCoordinator(),
+        new StreamIdlePauseTracker(),
         createPinoLoggerMock() as any,
       );
 
@@ -1324,8 +1553,10 @@ describe('AcpStreamAdapter', () => {
         createProcessManager(process),
         createFileValidator(),
         createWorkspaceDispatcher(),
+        createToolRegistry(),
         { assertExecutableAllowed: () => undefined } as any,
         new AcpUserPromptCoordinator(),
+        new StreamIdlePauseTracker(),
         createPinoLoggerMock() as any,
       );
 
@@ -1369,8 +1600,10 @@ describe('AcpStreamAdapter', () => {
         createProcessManager(process),
         createFileValidator(),
         createWorkspaceDispatcher(),
+        createToolRegistry(),
         { assertExecutableAllowed: () => undefined } as any,
         new AcpUserPromptCoordinator(),
+        new StreamIdlePauseTracker(),
         createPinoLoggerMock() as any,
       );
 
@@ -1422,4 +1655,17 @@ describe('ACP native terminal filesystem sandbox', () => {
     expect(result.status).not.toBe(0);
     expect(result.stdout).not.toContain('temporary-secret');
   });
+});
+
+it('aborts a silent borrowed ACP prompt without waiting for another protocol message', async () => {
+  const adapter = createAcpStreamAdapter();
+  const controller = new AbortController();
+  const iterator = { next: () => new Promise<IteratorResult<string>>(() => undefined) };
+  const stream = (adapter as any).readPromptTurn(iterator, { id: 1, method: 'session/prompt' }, async () => undefined, {
+    abortSignal: controller.signal, writeResult: () => undefined, writeMethodNotFound: () => undefined,
+  }) as AsyncGenerator<unknown>;
+  const next = stream.next().then(() => 'unexpected completion', (error: Error) => error.name);
+  controller.abort();
+  const result = await Promise.race([next, new Promise(resolve => setTimeout(() => resolve('still waiting on provider'), 100))]);
+  expect(result).toBe('AbortError');
 });

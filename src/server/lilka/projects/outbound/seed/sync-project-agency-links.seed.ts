@@ -21,7 +21,7 @@ export class SyncProjectAgencyLinksSeed implements OnModuleInit {
   ) {}
 
   async onModuleInit(): Promise<void> {
-    const projects = await this.projectRepository.findAll({ limit: 500 });
+    const projects = await this.projectRepository.findAll();
     let repaired = 0;
 
     for (const project of projects) {

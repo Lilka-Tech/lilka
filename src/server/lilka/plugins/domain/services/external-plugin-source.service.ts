@@ -52,15 +52,15 @@ export class ExternalPluginSourceService {
     const workspace = await fs.mkdtemp(path.join(os.tmpdir(), 'lilka-plugin-git-'));
     const repoUrl = `https://github.com/${repository}.git`;
     try {
-      await ExecHelper.execFile('git', ['clone', '--depth=1', repoUrl, workspace], { timeout: 120_000 });
+      await this.runGit(['clone', '--depth=1', repoUrl, workspace], { timeout: 120_000 });
       let resolvedRef = 'HEAD';
       if (parsed.ref) {
-        await ExecHelper.execFile('git', ['fetch', '--depth=1', 'origin', parsed.ref], { cwd: workspace, timeout: 120_000 });
-        await ExecHelper.execFile('git', ['checkout', '--detach', 'FETCH_HEAD'], { cwd: workspace, timeout: 60_000 });
-        const rev = await ExecHelper.execFile('git', ['rev-parse', 'HEAD'], { cwd: workspace, timeout: 10_000 });
+        await this.runGit(['fetch', '--depth=1', 'origin', parsed.ref], { cwd: workspace, timeout: 120_000 });
+        await this.runGit(['checkout', '--detach', 'FETCH_HEAD'], { cwd: workspace, timeout: 60_000 });
+        const rev = await this.runGit(['rev-parse', 'HEAD'], { cwd: workspace, timeout: 10_000 });
         resolvedRef = rev.stdout.trim();
       } else {
-        const rev = await ExecHelper.execFile('git', ['rev-parse', 'HEAD'], { cwd: workspace, timeout: 10_000 });
+        const rev = await this.runGit(['rev-parse', 'HEAD'], { cwd: workspace, timeout: 10_000 });
         resolvedRef = rev.stdout.trim();
       }
       const root = parsed.subpath ? this.resolveSubpath(workspace, parsed.subpath) : workspace;
@@ -74,6 +74,12 @@ export class ExternalPluginSourceService {
       await fs.rm(workspace, { recursive: true, force: true });
       throw error;
     }
+  }
+
+  private async runGit(args: string[], options: { cwd?: string; timeout: number }) {
+    const result = await ExecHelper.execFile('git', args, options);
+    if (result.exitCode !== 0) throw new BadRequestException(`Git ${args[0]} failed: ${(result.stderr || result.stdout || 'process exited without success').trim()}`);
+    return result;
   }
 
   private resolveSubpath(workspace: string, subpath: string): string {

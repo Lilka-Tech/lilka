@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { MessageContent, type RenderableMessageContent } from '../MessageContent';
 
 export interface UserMsgProps {
@@ -13,16 +14,17 @@ export interface UserMsgProps {
  * Mirrors mock `UserMsg` (chat-mode.jsx:146-155).
  */
 export const UserMsg = memo(function UserMsg({ text, authorInitials = 'YN' }: UserMsgProps) {
+  const readability = conversationReadabilityStyle(useConversationReadability().preference);
   const initials = authorInitials.trim().slice(0, 2).toUpperCase() || 'YN';
   return (
-    <article aria-label="Mensagem do usuário" style={{ display: 'flex', gap: 12, alignSelf: 'flex-end', maxWidth: 'min(85%, 72ch)', minWidth: 0 }}>
+    <article aria-label="Mensagem do usuário" style={{ ...readability, display: 'flex', gap: 12, alignSelf: 'flex-end', maxWidth: 'min(85%, 72ch)', minWidth: 0 }}>
       <div
         style={{
           flex: 1,
           minWidth: 0,
-          fontSize: 13.5,
+          fontSize: 'var(--lk-chat-font-size, 13.5px)',
           lineHeight: 1.6,
-          padding: '10px 14px',
+          padding: 'var(--lk-chat-user-padding, 10px 14px)',
           background: 'var(--lk-bg-2)',
           borderRadius: 12,
           border: '1px solid var(--lk-border)',

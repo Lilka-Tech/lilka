@@ -72,6 +72,7 @@ export class SlackConnector extends ConnectorProviderContract {
     return [
       {
         name: 'slack_list_channels',
+        readOnly: true,
         description: 'Lista os canais públicos no workspace do Slack.',
         group: 'connectors',
         parametersSchema: {
@@ -96,6 +97,7 @@ export class SlackConnector extends ConnectorProviderContract {
       },
       {
         name: 'slack_read_messages',
+        readOnly: true,
         description: 'Lê o histórico de mensagens de um canal ou conversa do Slack.',
         group: 'connectors',
         parametersSchema: {
@@ -118,6 +120,7 @@ export class SlackConnector extends ConnectorProviderContract {
       },
       {
         name: 'slack_send_message',
+        readOnly: false,
         description: 'Envia uma mensagem para um canal ou conversa do Slack.',
         group: 'connectors',
         parametersSchema: {
@@ -138,6 +141,7 @@ export class SlackConnector extends ConnectorProviderContract {
       },
       {
         name: 'slack_reply_thread',
+        readOnly: false,
         description: 'Responde a uma mensagem específica criando ou adicionando a uma thread no Slack.',
         group: 'connectors',
         parametersSchema: {
@@ -160,6 +164,7 @@ export class SlackConnector extends ConnectorProviderContract {
       },
       {
         name: 'slack_search',
+        readOnly: true,
         description: 'Busca mensagens no Slack.',
         group: 'connectors',
         parametersSchema: {
@@ -180,6 +185,7 @@ export class SlackConnector extends ConnectorProviderContract {
       },
       {
         name: 'slack_list_users',
+        readOnly: true,
         description: 'Lista os membros (usuários) no workspace do Slack.',
         group: 'connectors',
         parametersSchema: {
@@ -199,6 +205,7 @@ export class SlackConnector extends ConnectorProviderContract {
       },
       {
         name: 'slack_send_dm',
+        readOnly: false,
         description: 'Envia uma mensagem direta (DM) para um usuário do Slack.',
         group: 'connectors',
         parametersSchema: {

@@ -119,6 +119,7 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
           <option value="" disabled hidden>
             Selecionar agente
           </option>
+          {value && !selected && <option value={value} disabled>Agente indisponível</option>}
           {agents.map((agent) => (
             <option key={agent.id} value={agent.id}>
               {agent.name}{isAcpAgent(agent) ? ' · ACP' : ''}

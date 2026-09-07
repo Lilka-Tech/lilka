@@ -21,6 +21,7 @@ import { TaskEntity } from '../entities/task.entity';
 import { isTaskCancelledError } from '../errors/task-cancelled.error';
 import { TaskRepository } from '../repositories/task.repository';
 import { QualityGateEvaluator } from '../services/quality-gate-evaluator.service';
+import { CommandTaskValidationService } from '../services/command-task-validation.service';
 import { StepPreparationService } from '../services/step-preparation.service';
 import { TaskAbortRegistryService } from '../services/task-abort-registry.service';
 import { TaskDependencyService } from '../services/task-dependency.service';
@@ -75,6 +76,7 @@ export class ExecuteTaskUseCase {
     @Optional() private readonly executionTraces?: ExecutionTraceService,
     @Optional() private readonly taskTerminal?: TaskTerminalService,
     @Optional() private readonly graphTopology?: AgencyGraphTopologyService,
+    private readonly commandTasks?: CommandTaskValidationService,
   ) {}
 
   async execute(taskId: string): Promise<void> {
@@ -114,6 +116,10 @@ export class ExecuteTaskUseCase {
     let caughtError: unknown = null;
 
     try {
+      if (task.type === TaskType.COMMAND) {
+        if (!this.commandTasks) throw new Error('Command task validation is unavailable');
+        await this.commandTasks.validate(task);
+      }
       worktreeInfo = await this.prepareWorktree(task);
       executionResult = await this.runExecution(task, usage, abortController.signal, worktreeInfo, runnerId);
       terminalStatus = executionResult.terminalStatus ?? TaskStatus.COMPLETED;
@@ -378,7 +384,7 @@ export class ExecuteTaskUseCase {
     // reference/value, so downstream code is unaffected.
     const executionTask: TaskEntity = worktreeInfo ? ({ ...task, context: this.buildExecutionContext(task, worktreeInfo) } as TaskEntity) : task;
 
-    if (executionTask.type === TaskType.AGENT) {
+    if (executionTask.type === TaskType.AGENT || executionTask.type === TaskType.COMMAND) {
       return { text: await this.runAgentExecution(executionTask, usage, abortSignal) };
     }
     if (!executionTask.agencyId) throw new Error(`Task ${executionTask.id} has no agencyId`);
@@ -538,6 +544,7 @@ export class ExecuteTaskUseCase {
       const result = await this.messageService.generateStepMessage({
         taskId: task.id,
         projectId: task.projectId,
+        commandId: task.type === TaskType.COMMAND ? task.commandId : null,
         stepId: null,
         agentId: task.agentId,
         stepName: 'Agent task',

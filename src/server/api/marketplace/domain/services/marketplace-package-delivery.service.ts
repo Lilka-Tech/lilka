@@ -30,6 +30,7 @@ export class MarketplacePackageDeliveryService {
 
   async createSubmission(input: {
     sellerTenantId: string;
+    actorId: string;
     idempotencyKey: string;
     artifactRef: string;
     version: string;
@@ -44,6 +45,8 @@ export class MarketplacePackageDeliveryService {
   }) {
     if ((input.artifactType === 'tool' || input.artifactType === 'toolPack') && process.env.LILKA_CUSTOM_TOOLS_PUBLISH_ENABLED === 'false')
       throw new BadRequestException('Custom tool publication is disabled by feature flag');
+    if (!input.actorId?.trim()) throw new BadRequestException('An authenticated publication actor is required');
+    if (input.pluginMetadata?.redistributionAttested !== true) throw new BadRequestException('Explicit redistribution attestation is required');
     if (!input.idempotencyKey.trim()) throw new BadRequestException('Idempotency-Key is required');
     if (!/^[a-f0-9]{64}$/i.test(input.digest)) throw new BadRequestException('A SHA-256 digest is required');
     if (!/^[A-Za-z0-9-.+]{1,64}$/.test(input.licenseCode)) throw new BadRequestException('A valid SPDX-style license code is required');
@@ -76,6 +79,15 @@ export class MarketplacePackageDeliveryService {
             licenseCode: input.licenseCode,
             permissions: input.permissions,
             support: input.support,
+            redistributionAttestation: {
+              actorId: input.actorId,
+              tenantId: input.sellerTenantId,
+              termsVersion: 'redistribution-v1',
+              acceptedAt: new Date().toISOString(),
+              artifactRef: input.artifactRef,
+              artifactVersion: input.version,
+              digest: input.digest.toLowerCase(),
+            },
           },
           pluginMetadata: input.pluginMetadata ?? {},
           temporaryObjectKey: `marketplace/submissions/${input.sellerTenantId}/${randomUUID()}`,
@@ -117,6 +129,7 @@ export class MarketplacePackageDeliveryService {
           await this.storage.readObject(submission.temporaryObjectKey, MAX_PACKAGE_BYTES),
           submission.artifactType,
           submission.pluginMetadata as MarketplaceArtifactMetadata,
+          { artifactRef: submission.artifactRef, version: submission.version },
         );
       }
       const immutableObjectKey = `marketplace/packages/${object.digest}`;
@@ -188,10 +201,20 @@ export class MarketplacePackageDeliveryService {
     const candidate = await this.dataSource.getRepository(MarketplacePackageSubmissionEntity).findOneBy({ id });
     if (!candidate) throw new NotFoundException('Submission not found');
     if (!this.gitPublication) throw new BadRequestException('Marketplace Git publication is unavailable');
-    await this.gitPublication.verifyMergedPublication(candidate, commitSha);
+    if (candidate.status === 'published') {
+      if (candidate.publicationRef !== commitSha) throw new ConflictException('Submission was published at another commit');
+      return candidate;
+    }
+    if (candidate.status !== 'publishing' || !candidate.listingVersionId || !candidate.immutableObjectKey)
+      throw new ConflictException('Submission is not publishing');
+    await this.gitPublication.verifyMergedPublication(candidate, commitSha,
+      await this.storage.readObject(candidate.immutableObjectKey, MAX_PACKAGE_BYTES));
     return this.dataSource.transaction(async (manager) => {
       const submission = await manager.findOneByOrFail(MarketplacePackageSubmissionEntity, { id });
-      if (submission.status === 'published') return submission;
+      if (submission.status === 'published') {
+        if (submission.publicationRef !== commitSha) throw new ConflictException('Submission was published at another commit');
+        return submission;
+      }
       if (submission.status !== 'publishing' || !submission.listingVersionId) throw new ConflictException('Submission is not publishing');
       const listing = await manager.findOneByOrFail(MarketplaceListingVersionEntity, { id: submission.listingVersionId });
       listing.status = 'published';
@@ -236,6 +259,10 @@ export class MarketplacePackageDeliveryService {
       });
       if (!ticket || ticket.tenantId !== tenantId) throw new ForbiddenException('Invalid download ticket');
       if (ticket.consumedAt || ticket.expiresAt <= new Date()) throw new ForbiddenException('Download ticket is expired or already used');
+      // An issued ticket is not a durable entitlement: refund or moderation may revoke access.
+      const listing = await this.marketplace.requirePackageAccess(tenantId, ticket.listingVersionId, manager);
+      if (listing.digest !== ticket.digest || listing.objectKey !== ticket.objectKey)
+        throw new ForbiddenException('Package identity changed after ticket issuance');
       ticket.consumedAt = new Date();
       await manager.save(ticket);
       return {

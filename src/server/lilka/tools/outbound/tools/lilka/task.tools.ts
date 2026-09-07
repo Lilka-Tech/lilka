@@ -82,7 +82,8 @@ export class TaskTools {
         description:
           'Initialize a new task for future execution. ' +
           'Tasks are created in a "pending" state and must be manually started using execute_task. ' +
-          'A task can represent an agency workflow, a parameterized command, or a raw interaction.',
+          'A task can represent an agency workflow, a parameterized command, or a raw interaction. ' +
+          'Command tasks require a project-owned agent and use the current command template when started; deleting the command makes pending execution fail.',
         parametersSchema: {
           type: 'object',
           properties: {
@@ -93,6 +94,7 @@ export class TaskTools {
             },
             agencyId: { type: 'string', description: 'The unique ID of the agency to execute (required for type="agency").' },
             commandId: { type: 'string', description: 'The unique ID of the command to execute (required for type="command").' },
+            agentId: { type: 'string', description: 'Project-owned agent that executes the command (required for type="command").' },
             input: { type: 'string', description: 'The initial prompt or data payload for the task.' },
             spawnedByTaskId: {
               type: 'string',
@@ -114,6 +116,7 @@ export class TaskTools {
           type,
           agencyId,
           commandId,
+          agentId,
           input,
           spawnedByTaskId,
           conversationId,
@@ -123,6 +126,7 @@ export class TaskTools {
           type: string;
           agencyId?: string;
           commandId?: string;
+          agentId?: string;
           input?: string;
           spawnedByTaskId?: string;
           conversationId?: string;
@@ -133,6 +137,7 @@ export class TaskTools {
             type: type as TaskType,
             agencyId,
             commandId,
+            agentId,
             input,
             spawnedByTaskId,
             conversationId,

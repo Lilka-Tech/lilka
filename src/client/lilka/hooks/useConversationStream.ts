@@ -1,3 +1,5 @@
+import {extractStreamErrorMessage,formatStreamRecoveryMessage,formatStructuredInterruptionMessage} from './conversation-stream-errors';
+import { advanceConversationProgress, type ConversationProgress } from '@/client/lilka/utils/conversation-progress';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { projectSyncOrchestrator } from '@/client/lilka/features/projects/sync/ProjectSyncOrchestrator';
 import { trpc, trpcClient } from '@/client/lilka/service';
@@ -25,9 +27,12 @@ export interface ProviderFallbackEvent {
   to: string;
   providerType: 'model' | 'acp';
   reason?: string;
+  hadToolActivity?: boolean;
 }
 
 export interface ConversationStreamingState {
+  progress?: ConversationProgress;
+  runId?: string;
   /** Accumulated assistant text (token-by-token). */
   text: string;
   /** Tool calls emitted so far, normalized to chat-display shape. */
@@ -58,7 +63,12 @@ export interface QueuedConversationMessage {
   id: string;
   userPrompt: string;
   attachments?: ConversationStreamAttachmentInput[];
+  commandId?: string;
+  commandOrigin?: 'harness' | 'acp-native';
+  commandName?: string;
 }
+
+export type ConversationCommandInvocation = { commandId?: string; commandOrigin: 'harness' | 'acp-native'; commandName: string };
 
 export function resolveConversationGenerationCancelTarget(input: {
   subscriptionRunId?: string;
@@ -125,8 +135,8 @@ export interface UseConversationStreamReturn {
   /** Whether the conversation query is loading. */
   isLoading: boolean;
   /** Send a user prompt with optional persisted attachments (uploaded beforehand). */
-  send: (userPrompt: string, attachments?: ConversationStreamAttachmentInput[]) => Promise<void>;
-  queue: (userPrompt: string, attachments?: ConversationStreamAttachmentInput[]) => Promise<void>;
+  send: (userPrompt: string, attachments?: ConversationStreamAttachmentInput[], command?: ConversationCommandInvocation) => Promise<void>;
+  queue: (userPrompt: string, attachments?: ConversationStreamAttachmentInput[], command?: ConversationCommandInvocation) => Promise<void>;
   steer: (queuedMessageId: string) => Promise<void>;
   queuedMessages: QueuedConversationMessage[];
   updateQueuedMessage: (queuedMessageId: string, userPrompt: string) => void;
@@ -170,6 +180,7 @@ export function useConversationStream({
   const lastSentRef = useRef<{
     userPrompt: string;
     attachments?: ConversationStreamAttachmentInput[];
+    command?: ConversationCommandInvocation;
   } | null>(null);
   const [queuedCount, setQueuedCount] = useState(0);
   const [queuedMessages, setQueuedMessages] = useState<QueuedConversationMessage[]>([]);
@@ -192,7 +203,9 @@ export function useConversationStream({
     if (request) lastSentRef.current = request;
   }, [conversation.data?.messages]);
   const drainingQueueRef = useRef(false);
-  const sendRef = useRef<(userPrompt: string, attachments?: ConversationStreamAttachmentInput[]) => Promise<void>>(async () => {});
+  const sendRef = useRef<(userPrompt: string, attachments?: ConversationStreamAttachmentInput[], command?: ConversationCommandInvocation) => Promise<void>>(
+    async () => {},
+  );
   const subscriptionRef = useRef<{
     runId: string;
     conversationId: string;
@@ -323,7 +336,16 @@ export function useConversationStream({
           });
           const latestRun = await trpcClient.messageRouter.queryLatestConversationGeneration.query({ conversationId }).catch(() => null);
           if (latestRun?.status === 'error' && latestRun.error) {
-            setError(new Error(formatStreamRecoveryMessage(latestRun.error)));
+            setError(
+              new Error(
+                formatStructuredInterruptionMessage(
+                  typeof latestRun.errorCode === 'string' ? latestRun.errorCode : undefined,
+                  latestRun.error,
+                  typeof latestRun.interruptedBackend === 'string' ? latestRun.interruptedBackend : undefined,
+                  typeof latestRun.interruptionTimeoutMs === 'number' ? latestRun.interruptionTimeoutMs : undefined,
+                ),
+              ),
+            );
             setCanResend(latestRun.canResend === true);
           }
         }
@@ -397,6 +419,7 @@ export function useConversationStream({
       };
       const sub = subscribeConversationGeneration({
         runId: activeRun.runId,
+        startedAt: activeRun.startedAt,
         conversationId,
         streamState,
         agencySteps,
@@ -502,25 +525,26 @@ export function useConversationStream({
   }, [conversationId, resetStreaming, markSubscriptionActive, refreshServerActiveRun, utils]);
 
   const send = useCallback(
-    async (userPrompt: string, attachments?: ConversationStreamAttachmentInput[]) => {
+    async (userPrompt: string, attachments?: ConversationStreamAttachmentInput[], command?: ConversationCommandInvocation) => {
+      const requestProjectId = projectIdRef.current;
       const trimmed = userPrompt.trim();
       if (!trimmed && !attachments?.length) {
         setError(new Error('Prompt vazio: digite uma mensagem antes de enviar.'));
         return;
       }
       if (subscriptionRef.current) {
-        await queueRef.current(trimmed, attachments);
+        await queueRef.current(trimmed, attachments, command);
         return;
       }
       const active = await trpcClient.messageRouter.queryActiveConversationGeneration.query({ conversationId }).catch(() => null);
       if (active?.status === 'pending' || active?.status === 'running') {
-        await queueRef.current(trimmed, attachments);
+        await queueRef.current(trimmed, attachments, command);
         return;
       }
 
       setError(null);
       setCanResend(false);
-      lastSentRef.current = { userPrompt: trimmed, attachments };
+      lastSentRef.current = { userPrompt: trimmed, attachments, command };
       setPendingUserMessage(buildPendingUserMessage(trimmed, attachments));
       const streamState = createStreamUiState();
       const agencySteps: ConversationAgencyStep[] = [];
@@ -573,11 +597,14 @@ export function useConversationStream({
         trpcClient.messageRouter.startConversationGeneration
           .mutate({
             conversationId,
+            ...(requestProjectId ? { projectId: requestProjectId } : {}),
             userPrompt: trimmed,
             attachments,
             ...(resolvedAgentId ? { agentId: resolvedAgentId } : {}),
             ...(context ? { context } : {}),
             ...(warmSessionIdRef.current ? { warmSessionId: warmSessionIdRef.current } : {}),
+            ...(command?.commandId ? { commandId: command.commandId } : {}),
+            ...(command?.commandOrigin ? { commandOrigin: command.commandOrigin, commandName: command.commandName } : {}),
           })
           .then((run) => {
             if (settled) return;
@@ -600,6 +627,7 @@ export function useConversationStream({
             };
             const sub = subscribeConversationGeneration({
               runId: run.runId,
+              startedAt: run.startedAt,
               conversationId,
               streamState,
               agencySteps,
@@ -638,12 +666,14 @@ export function useConversationStream({
     [context, conversationId, resolvedAgentId, utils, throttledSetStreaming, resetStreaming, markSubscriptionActive, refreshServerActiveRun],
   );
   sendRef.current = send;
-  const queueRef = useRef<(userPrompt: string, attachments?: ConversationStreamAttachmentInput[]) => Promise<void>>(async () => {});
+  const queueRef = useRef<(userPrompt: string, attachments?: ConversationStreamAttachmentInput[], command?: ConversationCommandInvocation) => Promise<void>>(
+    async () => {},
+  );
   const drainQueueRef = useRef<(() => Promise<void>) | null>(null);
   const resend = useCallback(async () => {
     const last = lastSentRef.current;
     if (!last) return;
-    await send(last.userPrompt, last.attachments);
+    await send(last.userPrompt, last.attachments, last.command);
   }, [send]);
 
   const drainQueue = useCallback(async () => {
@@ -659,7 +689,13 @@ export function useConversationStream({
         const [next, ...remaining] = queuedMessagesRef.current;
         replaceQueuedMessages(remaining);
         if (!next) continue;
-        await sendRef.current(next.userPrompt, next.attachments);
+        await sendRef.current(
+          next.userPrompt,
+          next.attachments,
+          next.commandOrigin && next.commandName
+            ? { commandId: next.commandId, commandOrigin: next.commandOrigin, commandName: next.commandName }
+            : undefined,
+        );
       }
     } finally {
       drainingQueueRef.current = false;
@@ -667,8 +703,18 @@ export function useConversationStream({
   }, [conversationId, replaceQueuedMessages]);
 
   const queue = useCallback(
-    (userPrompt: string, attachments?: ConversationStreamAttachmentInput[]) => {
-      replaceQueuedMessages([...queuedMessagesRef.current, { id: crypto.randomUUID(), userPrompt, attachments }]);
+    (userPrompt: string, attachments?: ConversationStreamAttachmentInput[], command?: ConversationCommandInvocation) => {
+      replaceQueuedMessages([
+        ...queuedMessagesRef.current,
+        {
+          id: crypto.randomUUID(),
+          userPrompt,
+          attachments,
+          commandId: command?.commandId,
+          commandOrigin: command?.commandOrigin,
+          commandName: command?.commandName,
+        },
+      ]);
       void drainQueue();
       return Promise.resolve();
     },
@@ -747,6 +793,8 @@ export function useConversationStream({
 }
 
 function subscribeConversationGeneration(input: {
+  startedAt?: string;
+  progress?: ConversationProgress;
   runId: string;
   conversationId: string;
   streamState: ReturnType<typeof createStreamUiState>;
@@ -767,6 +815,16 @@ function subscribeConversationGeneration(input: {
   utils: ReturnType<typeof trpc.useUtils>;
   fromEventIndex?: number;
 }) {
+  const publish = (event: Record<string, unknown>) => {
+    input.progress = advanceConversationProgress(input.progress ?? { phase: 'preparing', startedAt: input.startedAt }, event, input.streamState.toolCalls);
+    input.setStreaming({
+      runId: input.runId, progress: input.progress, text: input.streamState.text,
+      toolCalls: input.streamState.toolCalls.map(toAgentToolCall), parts: input.streamState.parts.map(toAgentPart),
+      agencySteps: [...input.agencySteps], fallbackEvents: [...input.fallbackEvents], contextCheckpoints: [...input.contextCheckpoints],
+      usage: input.streamState.usage, acpUserPrompt: input.getAcpUserPrompt(),
+    });
+  };
+  publish({});
   let structuredInterruptionSeen = false;
   return trpcClient.messageRouter.subscribeConversationGeneration.subscribe(
     {
@@ -780,6 +838,7 @@ function subscribeConversationGeneration(input: {
         if (!part || typeof part !== 'object') return;
         const p = part as { type?: string } & Record<string, unknown>;
         if (p.type === 'conversation-created') {
+          publish(p);
           return;
         }
         if (p.type === 'acp-commands') {
@@ -790,6 +849,7 @@ function subscribeConversationGeneration(input: {
               )
             : [];
           input.setAvailableAcpCommands(commands);
+          publish(p);
           return;
         }
         if (p.type === 'acp-user-prompt') {
@@ -805,33 +865,17 @@ function subscribeConversationGeneration(input: {
             status: 'pending',
           };
           input.setAcpUserPrompt(nextPrompt);
-          input.setStreaming({
-            text: input.streamState.text,
-            toolCalls: input.streamState.toolCalls.map(toAgentToolCall),
-            parts: input.streamState.parts.map(toAgentPart),
-            agencySteps: [...input.agencySteps],
-            fallbackEvents: [...input.fallbackEvents],
-            contextCheckpoints: [...input.contextCheckpoints],
-            usage: input.streamState.usage,
-            acpUserPrompt: nextPrompt,
-          });
+          publish(p);
           return;
         }
         if (p.type === 'acp-user-prompt-resolved') {
           input.setAcpUserPrompt(null);
-          input.setStreaming({
-            text: input.streamState.text,
-            toolCalls: input.streamState.toolCalls.map(toAgentToolCall),
-            parts: input.streamState.parts.map(toAgentPart),
-            agencySteps: [...input.agencySteps],
-            fallbackEvents: [...input.fallbackEvents],
-            contextCheckpoints: [...input.contextCheckpoints],
-            usage: input.streamState.usage,
-            acpUserPrompt: null,
-          });
+          publish(p);
           return;
         }
-        if (p.type === 'step-start') {
+        if (p.type === 'generation-progress') {
+          // The backend reports preparation/dispatch/persistence boundaries.
+        } else if (p.type === 'step-start') {
           const parsed = parseStreamUiEvent(p);
           if (parsed && parsed.type !== 'error') reduceParsedStreamUiEvent(input.streamState, parsed);
           upsertAgencyStep(input.agencySteps, p, 'run');
@@ -868,6 +912,7 @@ function subscribeConversationGeneration(input: {
                 typeof p.code === 'string' ? p.code : undefined,
                 typeof p.message === 'string' ? p.message : undefined,
                 typeof p.interruptedBackend === 'string' ? p.interruptedBackend : undefined,
+                typeof p.timeoutMs === 'number' ? p.timeoutMs : undefined,
               ),
             ),
           );
@@ -883,7 +928,8 @@ function subscribeConversationGeneration(input: {
           const to = typeof p.to === 'string' ? p.to : '';
           const providerType = p.providerType === 'acp' ? 'acp' : 'model';
           const reason = typeof p.reason === 'string' ? p.reason : undefined;
-          input.fallbackEvents.push({ from, to, providerType, reason });
+          const hadToolActivity = p.hadToolActivity === true ? true : undefined;
+          input.fallbackEvents.push({ from, to, providerType, reason, hadToolActivity });
         } else if (p.type === 'context-compacted') {
           const checkpoint = p.checkpoint as ConversationContextCheckpoint | undefined;
           if (checkpoint?.id && !input.contextCheckpoints.some((existing) => existing.id === checkpoint.id)) {
@@ -893,16 +939,7 @@ function subscribeConversationGeneration(input: {
         } else {
           return;
         }
-        input.setStreaming({
-          text: input.streamState.text,
-          toolCalls: input.streamState.toolCalls.map(toAgentToolCall),
-          parts: input.streamState.parts.map(toAgentPart),
-          agencySteps: [...input.agencySteps],
-          fallbackEvents: [...input.fallbackEvents],
-          contextCheckpoints: [...input.contextCheckpoints],
-          usage: input.streamState.usage,
-          acpUserPrompt: input.getAcpUserPrompt(),
-        });
+        publish(p);
         // `finish` closes the provider protocol, but the server still needs to
         // persist the assistant message. Keep the live bubble visible until
         // the generation subscription completes; settling here creates a gap
@@ -954,7 +991,16 @@ async function settleAfterProviderFinish(input: Parameters<typeof subscribeConve
 
       if (runSnapshot.status === 'error' && runSnapshot.error) {
         input.setCanResend?.(runSnapshot.canResend === true);
-        input.setError(new Error(formatStructuredInterruptionMessage(runSnapshot.errorCode, runSnapshot.error, runSnapshot.interruptedBackend)));
+        input.setError(
+          new Error(
+            formatStructuredInterruptionMessage(
+              runSnapshot.errorCode,
+              runSnapshot.error,
+              runSnapshot.interruptedBackend,
+              typeof runSnapshot.interruptionTimeoutMs === 'number' ? runSnapshot.interruptionTimeoutMs : undefined,
+            ),
+          ),
+        );
       }
       input.settle();
       return;
@@ -979,7 +1025,16 @@ async function recoverSubscriptionOrSettle(input: Parameters<typeof subscribeCon
   const runSnapshot = await trpcClient.messageRouter.queryConversationGenerationRun.query({ runId: input.runId }).catch(() => null);
   if (runSnapshot?.status === 'error' && runSnapshot.error) {
     input.setCanResend?.(runSnapshot.canResend === true);
-    input.setError(new Error(formatStructuredInterruptionMessage(runSnapshot.errorCode, runSnapshot.error, runSnapshot.interruptedBackend)));
+    input.setError(
+      new Error(
+        formatStructuredInterruptionMessage(
+          runSnapshot.errorCode,
+          runSnapshot.error,
+          runSnapshot.interruptedBackend,
+          typeof runSnapshot.interruptionTimeoutMs === 'number' ? runSnapshot.interruptionTimeoutMs : undefined,
+        ),
+      ),
+    );
     input.settle();
     return;
   }
@@ -992,6 +1047,8 @@ async function recoverSubscriptionOrSettle(input: Parameters<typeof subscribeCon
 
 function createEmptyStreamingState(current?: ConversationStreamingState | null): ConversationStreamingState {
   return {
+    runId: current?.runId,
+    progress: current?.progress ?? { phase: 'submitting' },
     text: current?.text ?? '',
     toolCalls: current?.toolCalls ?? [],
     parts: current?.parts ?? [],
@@ -1069,10 +1126,12 @@ function toAgentToolCall(toolCall: StreamUiToolCall): AgentMsgToolCall {
   return {
     id: toolCall.id,
     name: toolCall.name,
+    startedAt: toolCall.startedAt,
+    completedAt: toolCall.completedAt,
     input: toolCall.input,
     out: toolCall.out,
     acpKind: toolCall.acpKind,
-    status: toolCall.out ? inferToolOutputStatus(toolCall.out) : 'running',
+    status: toolCall.status ?? (toolCall.out ? inferToolOutputStatus(toolCall.out) : 'running'),
     errorMessage: extractStructuredToolErrorMessage(toolCall.out),
     agentName: toolCall.agentName,
     stepName: toolCall.stepName,
@@ -1116,47 +1175,4 @@ function upsertAgencyStep(agencySteps: ConversationAgencyStep[], part: Record<st
     return;
   }
   agencySteps.push(next);
-}
-
-function extractStreamErrorMessage(err: unknown): string {
-  if (err instanceof Error) return err.message;
-  if (typeof err === 'string') return err;
-  if (err && typeof err === 'object') {
-    const e = err as {
-      data?: { error?: { message?: string } };
-      message?: string;
-      shape?: { message?: string };
-    };
-    return e.shape?.message || e.data?.error?.message || e.message || 'Erro na geração';
-  }
-  return 'Erro na geração';
-}
-
-function formatStreamRecoveryMessage(rawMessage: string): string {
-  const message = rawMessage.trim() || 'Erro na geração';
-  if (message.includes('Reenvie a mensagem')) return message;
-  const lower = message.toLowerCase();
-  if (lower.includes('lilka_context_preparation_failed')) {
-    return `O Lilka não conseguiu reduzir o payload mínimo do agente para a janela disponível: ${message}. A mensagem não chegou ao modelo. O problema foi registrado como uma falha interna de preparação de contexto.`;
-  }
-  const likelyWhy =
-    lower.includes('timeout') || lower.includes('timed out')
-      ? 'Provável causa: timeout, provider lento ou ferramenta local sem resposta.'
-      : lower.includes('unauthorized') || lower.includes('forbidden') || lower.includes('permission') || lower.includes('denied')
-        ? 'Provável causa: credencial, permissão de ferramenta ou provider não configurado.'
-        : lower.includes('model') || lower.includes('provider') || lower.includes('api key')
-          ? 'Provável causa: modelo ou provider incompleto na configuração do agente.'
-          : 'Provável causa: falha no stream, provider indisponível ou erro em uma ferramenta chamada pelo agente.';
-  return `A geração foi interrompida: ${message}. ${likelyWhy} Próximo passo: abra Logs para ver o evento completo, ajuste a configuração do agente ou da ferramenta e reenvie a mensagem.`;
-}
-
-function formatStructuredInterruptionMessage(code?: string, message?: string, backend?: string): string {
-  if (code === 'runtime_restart') return 'A geração foi interrompida porque o serviço local reiniciou.';
-  if (code === 'stream_idle_timeout') return message?.trim() || `O provider ${backend || 'selecionado'} ficou 120 segundos sem responder.`;
-  if (code === 'tool_side_effect_boundary') {
-    return 'A geração foi interrompida após o início de uma ferramenta. Reenvie manualmente para evitar repetir efeitos.';
-  }
-  if (code === 'provider_connection_lost') return `A conexão com o provider ${backend || 'selecionado'} foi interrompida.`;
-  if (code === 'fallback_exhausted') return 'Nenhum provider configurado conseguiu concluir a geração.';
-  return formatStreamRecoveryMessage(message || 'Erro na geração');
 }

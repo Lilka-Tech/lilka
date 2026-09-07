@@ -1,6 +1,6 @@
+import { resolveLilkaDataDirectory } from '@/server/shared/helpers/lilka-data-directory';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
-import * as os from 'node:os';
 import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
@@ -43,7 +43,7 @@ export class LilkaMarketplaceCatalogSourceAdapter implements SkillCatalogSourceC
   readonly source = 'lilka-marketplace' as const;
   private readonly indexUrl =
     process.env.LILKA_MARKETPLACE_INDEX_URL ?? 'https://raw.githubusercontent.com/Lilka-Tech/lilka-marketplace/main/catalog/skills.json';
-  private readonly cachePath = path.join(os.homedir(), '.lilka', 'marketplace-cache', 'skills.json');
+  private readonly cachePath = path.join(resolveLilkaDataDirectory(), 'marketplace-cache', 'skills.json');
 
   constructor(
     @InjectPinoLogger(LilkaMarketplaceCatalogSourceAdapter.name) private readonly logger: PinoLogger,

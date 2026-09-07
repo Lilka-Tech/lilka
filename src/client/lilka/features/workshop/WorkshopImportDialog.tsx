@@ -1,3 +1,4 @@
+import { AGENT_COPY_PREVIEW } from '@/client/lilka/features/agents/agentPresentation';
 import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
@@ -10,7 +11,15 @@ import type { WorkshopResourceType } from './workshop.types';
 export interface WorkshopImportDialogProps {
   resourceType: 'agents' | 'agencies';
   projectId: string;
-  onImported: (resourceId: string) => void;
+  onImported: (
+    resourceId: string,
+    copyReport?: {
+      copiedPermissionCount: number;
+      omittedProjectPermissionCount: number;
+      resetFields: string[];
+      omittedRelations: string[];
+    },
+  ) => void;
   onClose: () => void;
 }
 
@@ -183,7 +192,7 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
           name: agent.name,
           description: agent.description ?? null,
           projectLabel: projectLabel(agent.scopeProjectId),
-          emoji: agent.emoji,
+          emoji: typeof agent.emoji === 'string' ? agent.emoji : null,
         }));
     }
 
@@ -193,8 +202,8 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
         id: agency.id,
         name: agency.name,
         description: agency.description ?? null,
-        projectLabel: projectLabel(agency.projectId),
-        emoji: agency.emoji,
+        projectLabel: projectLabel(typeof agency.projectId === 'string' ? agency.projectId : null),
+        emoji: typeof agency.emoji === 'string' ? agency.emoji : null,
       }));
   }, [agenciesQuery.data, agentsQuery.data, projectId, projectsById, resourceType]);
 
@@ -229,7 +238,7 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
         void utils.agentRouter.queryAgents.invalidate();
         void utils.agentRouter.queryAgentsByProject.invalidate({ projectId });
         void utils.projectRouter.queryProjects.invalidate();
-        onImported(copied.id);
+        onImported(copied.id, copied.copyReport);
       } else {
         const copied = await copyAgencyMutation.mutateAsync({ agencyId: selectedId, targetProjectId: projectId });
         void utils.agencyRouter.queryAgencies.invalidate();
@@ -246,7 +255,7 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
   const title = resourceType === 'agents' ? 'Importar agente' : 'Importar agência';
   const description =
     resourceType === 'agents'
-      ? 'Selecione um agente de qualquer projeto. Uma cópia independente será criada neste projeto.'
+      ? AGENT_COPY_PREVIEW
       : 'Selecione uma agência de qualquer projeto. A agência e todos os seus agentes serão copiados para este projeto.';
 
   return (

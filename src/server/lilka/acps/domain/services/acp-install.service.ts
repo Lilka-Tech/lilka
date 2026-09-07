@@ -1,11 +1,12 @@
+import { ACP_REGISTRY_ID_PATTERN } from '@/server/shared/types/acp-registry-id';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
-import { chmod, mkdir, readFile, rm, stat } from 'node:fs/promises';
+import { chmod, lstat, mkdir, mkdtemp, readFile, rename, rm, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { fetch as undiciFetch } from 'undici';
 import type { AcpRegistryBinaryPlatform } from '../types/acp-registry.types';
@@ -24,17 +25,52 @@ export class AcpInstallService {
   ) {}
 
   getInstallRoot(registryId: string): string {
+    if (!ACP_REGISTRY_ID_PATTERN.test(registryId)) throw new BadRequestException('Identificador de registry ACP inválido.');
     return join(homedir(), '.lilka', 'acp', registryId);
   }
 
-  async removeInstall(registryId: string): Promise<void> {
+  private async assertInstallPath(registryId: string): Promise<string> {
     const installRoot = this.getInstallRoot(registryId);
-    await rm(installRoot, { recursive: true, force: true });
-    this.logger.info(`Removed ACP install directory for ${registryId} at ${installRoot}`);
+    for (const path of [join(homedir(), '.lilka'), join(homedir(), '.lilka', 'acp'), installRoot]) {
+      try {
+        if ((await lstat(path)).isSymbolicLink()) throw new BadRequestException('A instalação ACP não pode atravessar links simbólicos.');
+      } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+    }
+    return installRoot;
+  }
+
+  async removeInstall(registryId: string): Promise<void> {
+    await this.removeInstallAtomically(registryId, async () => undefined);
+  }
+
+  async removeInstallAtomically<T>(registryId: string, commit: () => Promise<T>): Promise<T> {
+    const installRoot = await this.assertInstallPath(registryId);
+    try { await lstat(installRoot); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return commit(); throw error; }
+    const temporary = await mkdtemp(join(homedir(), '.lilka', 'acp', '.lilka-removal-'));
+    const backup = join(temporary, 'previous');
+    let backedUp = false;
+    let committed = false;
+    try {
+      await rename(installRoot, backup);
+      backedUp = true;
+      const result = await commit();
+      committed = true;
+      return result;
+    } catch (error) {
+      if (backedUp) {
+        try { await rename(backup, installRoot); backedUp = false; }
+        catch (rollbackError) { throw new AggregateError([error, rollbackError], `ACP recovery required; preserved backup: ${backup}`); }
+      }
+      throw error;
+    } finally {
+      // Do not report a committed deletion as failed because temporary cleanup failed.
+      if (committed || !backedUp) await rm(temporary, { recursive: true, force: true }).catch(error => this.logger.warn(`ACP temporary cleanup pending: ${temporary}: ${String(error)}`));
+    }
   }
 
   async installBinary(registryId: string, platformSpec: AcpRegistryBinaryPlatform): Promise<InstalledBinarySpec> {
-    const installRoot = this.getInstallRoot(registryId);
+    const installRoot = await this.assertInstallPath(registryId);
     await rm(installRoot, { recursive: true, force: true });
     await mkdir(installRoot, { recursive: true });
 

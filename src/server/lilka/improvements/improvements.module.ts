@@ -10,6 +10,7 @@ import { ToolCallPermissionsModule } from '@/server/lilka/tool-call-permissions/
 import { ImprovementProposalEntity } from './domain/entities/improvement-proposal.entity';
 import { ImprovementProposalRepository } from './domain/repositories/improvement-proposal.repository';
 import { ImprovementApprovalPolicyService } from './domain/services/improvement-approval-policy.service';
+import { ImprovementProjectScopeService } from './domain/services/improvement-project-scope.service';
 import { ImprovementProposalApplierService } from './domain/services/improvement-proposal-applier.service';
 import { ApplyImprovementProposalUseCase } from './domain/use-cases/apply-improvement-proposal.use-case';
 import { CreateImprovementProposalUseCase } from './domain/use-cases/create-improvement-proposal.use-case';
@@ -35,6 +36,7 @@ import { ImprovementProposalSourceMigrationSeed } from './outbound/seed/improvem
     ImprovementProposalSourceMigrationSeed,
     ImprovementProposalRepository,
     ImprovementApprovalPolicyService,
+    ImprovementProjectScopeService,
     ImprovementProposalApplierService,
     CreateImprovementProposalUseCase,
     QueryImprovementProposalsUseCase,

@@ -1,9 +1,9 @@
+import { AgencyPublicPreviewPanel } from './AgencyPublicPreviewPanel';
+import { marketplaceTypeLabel as kindLabel, marketplaceTypeIcon as kindIcon } from './marketplaceTypes';
 import type { CSSProperties, ReactNode } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
-import { MiniFlowPreview } from '@/client/lilka/components/molecules/MiniFlowPreview';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import styles from './MarketplaceEditorial.module.css';
 import type { ListingSummary, MarketItem } from './types';
@@ -24,21 +24,7 @@ const labelStyle: CSSProperties = {
   overflowWrap: 'anywhere',
 };
 
-function kindLabel(kind: ListingSummary['type']): string {
-  if (kind === 'agency') return 'agência';
-  if (kind === 'agent') return 'agente';
-  if (kind === 'skill') return 'skill';
-  if (kind === 'theme') return 'tema';
-  return 'ícones';
-}
 
-function kindIcon(kind: ListingSummary['type']): IconName {
-  if (kind === 'agency') return 'Agency';
-  if (kind === 'agent') return 'Agents';
-  if (kind === 'skill') return 'Sparkles';
-  if (kind === 'theme') return 'Settings';
-  return 'File';
-}
 
 export function MarketplaceDetailPanel({ item, isInstalling, installError, onPreview }: MarketplaceDetailPanelProps) {
   const seller = item.sellerName?.trim() || 'Marketplace';
@@ -96,6 +82,7 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
 
       <section className={styles.section}>
         <div className={styles.sectionLabel}>Detalhes do pacote</div>
+        {item.marketplaceCatalogVersion && !item.detail && <div style={{ marginTop: 8, fontSize: 12, color: 'var(--lk-fg-2)' }}>Versão: {item.marketplaceCatalogVersion}</div>}
         {item.tags.length > 0 && (
           <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 4, minWidth: 0 }}>
             {item.tags.map((tag) => (
@@ -107,11 +94,23 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
         )}
       </section>
 
+      {item.detail && (
+        <section className={styles.section} aria-label="Metadados verificados do listing">
+          <div className={styles.sectionLabel}>Listing publicado</div>
+          <div style={{ display: 'grid', gap: 6, marginTop: 8, fontSize: 12, color: 'var(--lk-fg-3)' }}>
+            <span>Versão: {item.detail.version}</span>
+            <span>Licença: {item.detail.licenseCode}</span>
+            <span title={item.detail.digest}>SHA-256: {item.detail.digest.slice(0, 16)}…</span>
+            <span>Versões disponíveis: {item.detail.availableVersions.join(', ') || item.detail.version}</span>
+            <span>Permissões declaradas: {Object.keys(item.detail.permissions).length ? Object.keys(item.detail.permissions).join(', ') : 'nenhuma'}</span>
+          </div>
+        </section>
+      )}
+
       {/* Flow preview for agencies */}
       {item.type === 'agency' && (
         <section style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: 12, background: 'var(--lk-bg)' }}>
-          <div style={{ ...labelStyle, marginBottom: 8 }}>Fluxo público</div>
-          <MiniFlowPreview agentsCount={4} />
+          <AgencyPublicPreviewPanel catalogId={item.marketplaceCatalogId} version={item.marketplaceCatalogVersion} />
         </section>
       )}
 
@@ -130,7 +129,7 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
         >
           <Icon name={kindIcon(item.type)} size="sm" style={{ color: 'var(--lk-accent)' }} />
           <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>
-            {item.type === 'theme' ? 'Preview visual disponível após instalação.' : 'Ícones aplicados ao explorer do Code.'}
+            {item.type === 'theme' ? (item.themePreviewTokens ? 'Prévia de cores disponível sem aplicar o tema.' : 'Prévia visual indisponível: cores não disponíveis localmente.') : 'Ícones aplicados ao explorer do Code.'}
           </span>
         </section>
       )}

@@ -73,6 +73,12 @@ export const ConversationMessageSchema = z.object({
   tokens: z.string().optional(),
   durationMs: z.number().optional(),
   generationRunId: z.string().nullable().optional(),
+  lifecycleStatus: z.enum(['accepted', 'generating', 'completed', 'failed', 'cancelled', 'legacy']).optional(),
+  generationStartedAt: z.coerce.date().nullable().optional(),
+  firstPartAt: z.coerce.date().nullable().optional(),
+  completedAt: z.coerce.date().nullable().optional(),
+  failedAt: z.coerce.date().nullable().optional(),
+  cancelledAt: z.coerce.date().nullable().optional(),
   input: z.string().max(100_000).nullable().optional(),
   output: z.string().max(200_000).nullable().optional(),
   streamParts: z
@@ -106,7 +112,7 @@ export const ConversationContextCheckpointSchema = z.object({
 });
 
 export const CreateConversationSchema = z.object({
-  title: z.string().min(1).max(200),
+  title: z.string().trim().min(1).max(200),
   kind: z.enum(ConversationKind),
   surface: z.enum(ConversationSurface).optional(),
   targetId: UuidSchema.optional(),
@@ -126,7 +132,7 @@ export const CreateConversationSchema = z.object({
 
 export const UpdateConversationSchema = z.object({
   id: UuidSchema,
-  title: z.string().min(1).max(200).optional(),
+  title: z.string().trim().min(1).max(200).optional(),
   targetId: UuidSchema.optional(),
   targetName: z.string().nullable().optional(),
   projectId: UuidSchema.nullable().optional(),

@@ -19,7 +19,7 @@ export class LilkaMarketplaceMetadataVerifier {
   async verifyCatalog(indexUrl: string, catalogBody: string, previousVersion: number): Promise<number> {
     const base = new URL('../metadata/', indexUrl).toString();
     const [root, snapshot, timestamp] = await Promise.all(
-      ['root.json', 'snapshot.json', 'timestamp.json'].map(async (name) => EnvelopeSchema.parse(await (await fetch(`${base}${name}`)).json())),
+      ['root.json', 'snapshot.json', 'timestamp.json'].map(async (name) => EnvelopeSchema.parse(await (await fetch(`${base}${name}`, { signal: AbortSignal.timeout(15_000) })).json())),
     );
     this.verifyEnvelope(root, PINNED_ROOT_JWK);
     const rootSigned = root.signed as { expiresAt?: string; keys?: Record<string, JsonWebKey> };
@@ -53,6 +53,7 @@ export class LilkaMarketplaceMetadataVerifier {
       throw new Error('Marketplace metadata signature is invalid');
   }
   private notExpired(value: string | undefined, name: string): void {
-    if (!value || new Date(value) <= new Date()) throw new Error(`Marketplace ${name} metadata is expired`);
+    const expiration = typeof value === 'string' ? Date.parse(value) : Number.NaN;
+    if (!Number.isFinite(expiration) || expiration <= Date.now()) throw new Error(`Marketplace ${name} metadata is expired or invalid`);
   }
 }

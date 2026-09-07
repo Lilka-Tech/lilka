@@ -1,0 +1,32 @@
+import { existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { basename, dirname, resolve } from 'node:path';
+
+interface NativeFilesystem {
+  harnessIo(root: string, relative: string, operation: string, content: string, immutable: boolean, temporary: string): Promise<string>;
+}
+export interface HarnessDirectoryEntry { name: string; directory: boolean; file: boolean; symbolic: boolean }
+let native: NativeFilesystem | undefined;
+
+/** Fail closed if the packaged directory-relative filesystem is unavailable. */
+export async function harnessFilesystemIo<T>(root: string, relative: string, operation: 'read' | 'write' | 'remove' | 'list' | 'mkdir' | 'ensureRoot' | 'ensurePrivateRoot' | 'git' | 'stat' | 'appendIgnore', content = '', immutable = false): Promise<T> {
+  if (!native) {
+    const candidates = [
+      resolve(dirname(process.execPath), '../native/harness-fs.node'),
+      resolve(__dirname, '../../../../../../output/native/harness-fs/harness-fs.node'),
+    ];
+    const binary = candidates.find(existsSync);
+    if (!binary) throw new Error('Harness filesystem protection is missing. Run bun run build:harness-fs or reinstall the desktop application.');
+    native = createRequire(resolve(__dirname, 'package.json'))(binary) as NativeFilesystem;
+  }
+  const temporary = `${basename(relative)}.${process.pid}-${crypto.randomUUID()}.tmp`;
+  const result = JSON.parse(await native.harnessIo(root, relative, operation, content, immutable, temporary)) as { value: T; error?: string; code?: string };
+  if (operation === 'remove' && result.code === 'ENOENT') return undefined as T;
+  if (result.error) throw Object.assign(new Error(`${result.code}: ${result.error}`), { code: result.code });
+  return result.value;
+}
+
+/** Restricted Git operations run inside the directory captured by the native module. */
+export function harnessGit(root: string, args: string[]): Promise<string> {
+  return harnessFilesystemIo<string>(root, 'root', 'git', JSON.stringify(args));
+}

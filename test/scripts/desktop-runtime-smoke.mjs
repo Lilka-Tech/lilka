@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createTRPCClient, httpLink } from '@trpc/client';
 
 const root = process.cwd();
+const ownedChildren = new Set();
 const runtime = process.env.LILKA_RUNTIME_ROOT ? path.resolve(process.env.LILKA_RUNTIME_ROOT) : path.join(root, 'dist-lilka-runtime');
 const manifest = JSON.parse(readFileSync(path.join(runtime, 'runtime-manifest.json'), 'utf8'));
 const bun = path.join(runtime, 'bin', process.platform === 'win32' ? 'bun.exe' : 'bun');
@@ -53,6 +54,22 @@ async function validateApplicationBoundary() {
   });
   const projects = await client.projectRouter.queryProjects.query();
   if (!projects.some((candidate) => candidate.id === project.id)) throw new Error('Created project was not readable');
+
+  const pdfPath = path.join(workspace, 'knowledge-marker.pdf');
+  writeFileSync(pdfPath, readFileSync(path.join(root, 'test/fixtures/knowledge/marker.pdf')));
+  const lab = await client.knowledgeLabsRouter.createLab.mutate({ projectId: project.id, name: 'Runtime PDF' });
+  const source = await client.knowledgeLabsRouter.addSource.mutate({
+    projectId: project.id,
+    labId: lab.id,
+    sourceType: 'file',
+    name: 'PDF marker',
+    uri: pdfPath,
+  });
+  const processed = await client.knowledgeLabsRouter.processSource.mutate({ projectId: project.id, id: source.id });
+  if (processed.status !== 'ready') throw new Error('Bundled PDF extraction failed');
+  const retrieved = await client.knowledgeLabsRouter.retrieveKnowledge.query({ projectId: project.id, labId: lab.id, query: 'FORMAT_PDF_7391' });
+  if (!retrieved.citations.some((citation) => citation.sourceId === source.id && citation.content.includes('FORMAT_PDF_7391')))
+    throw new Error('Bundled PDF content was not retrievable');
 
   const theme = await client.appearanceThemeRouter.queryActiveAppearanceTheme.query();
   if (!theme) throw new Error('Default appearance theme was not bootstrapped');
@@ -104,12 +121,14 @@ async function boot(label) {
       LILKA_DESKTOP_RUNTIME: 'true',
       LILKA_APP_VERSION: 'runtime-smoke',
       LILKA_DATABASE_PATH: database,
+      LILKA_DATA_DIR: path.join(temp, 'runtime-data'),
       LILKA_COMPACT_LOGS: 'true',
       BUN_PTY_LIB: path.join(runtime, 'native', ptyName),
       NODE_PATH: path.join(runtime, 'node_modules'),
       LILKA_COPILOT_CLI_PATH: copilot,
     },
   });
+  ownedChildren.add(child);
   const stdoutPromise = new Response(child.stdout).text();
   const stderrPromise = new Response(child.stderr).text();
 
@@ -149,6 +168,7 @@ async function bootDynamic(label) {
       LILKA_DESKTOP_RUNTIME: 'true',
       LILKA_APP_VERSION: 'runtime-smoke',
       LILKA_DATABASE_PATH: database,
+      LILKA_DATA_DIR: path.join(temp, 'runtime-data'),
       LILKA_DESKTOP_ENDPOINT_FILE: endpointFile,
       LILKA_COMPACT_LOGS: 'true',
       BUN_PTY_LIB: path.join(runtime, 'native', ptyName),
@@ -156,6 +176,7 @@ async function bootDynamic(label) {
       LILKA_COPILOT_CLI_PATH: copilot,
     },
   });
+  ownedChildren.add(child);
   const stdoutPromise = new Response(child.stdout).text();
   const stderrPromise = new Response(child.stderr).text();
 
@@ -198,6 +219,7 @@ try {
     `Desktop runtime smoke passed (core ${(manifest.coreBytes / 1024 / 1024).toFixed(1)} MiB, Copilot ${(manifest.copilotBytes / 1024 / 1024).toFixed(1)} MiB, dynamic port ${dynamic.port})`,
   );
 } finally {
+  for (const child of ownedChildren) await stop(child);
   try {
     rmSync(temp, { recursive: true, force: true });
   } catch (error) {

@@ -81,11 +81,11 @@ function createInMemoryAgencyLookupContract(agencies: Array<{ id: string }>): Ag
 /**
  * Arbitrary: valid project name (1-100 printable characters).
  */
-const projectNameArb = fc.string({ minLength: 1, maxLength: 100 }).filter((s) => s.length >= 1 && s.length <= 100);
+const projectNameArb = fc.string({ minLength: 1, maxLength: 100 }).filter((s) => s.trim().length > 0);
 
 describe('Feature: chat-projects-agency-view, Property 9: Round-trip de vinculação de agência', () => {
   it('linking an agency then unlinking results in linkedAgencyId being null', () => {
-    fc.assert(
+    return fc.assert(
       fc.asyncProperty(projectNameArb, async (name) => {
         const repo = createInMemoryProjectRepository();
 

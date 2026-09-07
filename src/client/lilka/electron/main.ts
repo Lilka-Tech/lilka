@@ -1,6 +1,6 @@
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import path from 'node:path';
+import { homedir } from 'node:os';
 import type { Event as ElectronEvent, WebContents } from 'electron';
 import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, screen, session, shell, systemPreferences, webContents } from 'electron';
 import type { AutoUpdateState, BrowserCookie, BrowserCookieImportRequest } from '../types/electron';
@@ -9,6 +9,19 @@ import { AutoUpdatePreferencesStore } from './auto-update-preferences';
 import { CursorOverlay } from './cursor-overlay';
 import { startCursorOverlayBridge } from './cursor-overlay-bridge';
 import { type DesktopRuntimeController, startDesktopRuntime } from './desktop-runtime';
+import { resolveDesktopDataDirectory } from './desktop-data-directory';
+
+const desktopDataDirectory = resolveDesktopDataDirectory();
+if (process.env.LILKA_DATA_DIR?.trim()) {
+  mkdirSync(desktopDataDirectory, { recursive: true });
+  app.setPath('userData', path.join(desktopDataDirectory, 'electron'));
+  app.setPath('logs', path.join(desktopDataDirectory, 'logs'));
+}
+
+process.on('uncaughtExceptionMonitor', (error) => {
+  appendMainLog('desktop-uncaught-exception', { message: error.message, stack: error.stack });
+});
+
 
 // Electron 39+/macOS 14.2+ defaults to CoreAudio Tap loopback, which currently yields
 // an immediately-ended "System audio" track and silent WebM output. Force the legacy
@@ -175,7 +188,7 @@ async function setupComputerUseOverlay(): Promise<CursorOverlay | null> {
 
     const bridge = await startCursorOverlayBridge(overlay);
 
-    const baseDir = path.join(homedir(), '.lilka');
+    const baseDir = desktopDataDirectory;
     mkdirSync(baseDir, { recursive: true });
     writeFileSync(path.join(baseDir, 'cursor-overlay-bridge.json'), JSON.stringify({ host: bridge.host, port: bridge.port, token: bridge.token }), {
       mode: 0o600,
@@ -220,7 +233,8 @@ app.whenReady().then(async () => {
     try {
       desktopRuntime = await startDesktopRuntime({
         resourcesPath: process.resourcesPath,
-        userDataPath: path.join(homedir(), '.lilka'),
+        userDataPath: desktopDataDirectory,
+        reuseLegacyServer: !process.env.LILKA_DATA_DIR?.trim(),
         logsPath: app.getPath('logs'),
         version,
         onUnexpectedExit: ({ code, signal, logPath }) => {

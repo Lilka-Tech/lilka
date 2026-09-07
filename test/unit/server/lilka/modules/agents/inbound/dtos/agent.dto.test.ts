@@ -7,6 +7,11 @@ const fallbackModelId = '00000000-0000-4000-8000-000000000404';
 const toolId = '00000000-0000-4000-8000-000000000403';
 
 describe('Agent DTOs', () => {
+  it('does not reset omitted agent settings during an association-only update', () => {
+    const input = { id: agentId, toolCallPermissions: [{ kind: 'tool', toolId }] };
+    expect(UpdateAgentSchema.parse(input)).toEqual(input);
+  });
+
   it('accepts modelId and toolCallPermissions when updating an agent', () => {
     const result = UpdateAgentSchema.safeParse({
       id: agentId,

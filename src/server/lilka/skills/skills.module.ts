@@ -1,3 +1,4 @@
+import { SkillMutationService } from './domain/services/skill-mutation.service';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
@@ -57,6 +58,7 @@ import { CoreSkillsSeed } from './outbound/seed/core-skills.seed';
 @Module({
   imports: [TypeOrmModule.forFeature([SkillEntity, SkillFileEntity, SkillGroupEntity])],
   providers: [
+    SkillMutationService,
     SkillGroupService,
     SkillRouter,
     SkillGroupRouter,

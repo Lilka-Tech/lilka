@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SkillRepository } from '../repositories/skill.repository';
 import { SkillFileSyncService } from '../services/skill-file-sync.service';
@@ -22,7 +22,7 @@ export class DeleteSkillWithFileUseCase {
         this.logger.warn(`error=Skill ${id} not found`);
         return;
       }
-      await this.fileSyncService.removeSkillDirectory(skill.name);
+      if (skill.originCapabilityId) throw new BadRequestException('Plugin-projected skills are read-only; remove the source plugin instead');
       await this.deleteSkillUseCase.execute(id);
       this.logger.debug(`completed`);
     } catch (error) {

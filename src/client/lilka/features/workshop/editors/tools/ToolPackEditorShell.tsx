@@ -31,7 +31,9 @@ export function ToolPackEditorShell({
     onError: (error) => toast.showError(error.message),
   });
   const enabled = trpc.customToolRouter.setEnabled.useMutation({
-    onSuccess: () => void utils.customToolRouter.list.invalidate({ projectId }),
+    onSuccess: () => {
+      void utils.customToolRouter.list.invalidate({ projectId });
+    },
     onError: (error) => toast.showError(error.message),
   });
   if (!pack)

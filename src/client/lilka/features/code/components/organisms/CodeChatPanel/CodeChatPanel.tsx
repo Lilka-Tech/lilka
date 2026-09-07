@@ -15,7 +15,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { PromptFileCandidate } from '@/client/lilka/components/molecules/PromptAssist';
 import { resolveChatAgentSelection } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
-import { ChatComposer, type ChatComposerAttachment } from '@/client/lilka/features/chat/components/ChatComposer';
+import { ChatComposer, type ChatComposerAttachment, type CommandInvocation } from '@/client/lilka/features/chat/components/ChatComposer';
 import { MessagesList } from '@/client/lilka/features/chat/components/MessagesList';
 import { uploadAttachments } from '@/client/lilka/features/chat/uploadAttachments';
 import { useCoworkWorkspace } from '@/client/lilka/features/code/contexts/CoworkWorkspaceContext';
@@ -201,7 +201,7 @@ export function CodeChatPanel({
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
 
   const agents = useMemo(() => {
-    const all = (agentsQuery.data ?? []) as Array<{ id: string; name: string; description?: string | null; emoji?: string | null }>;
+    const all = agentsQuery.data ?? [];
     if (!allowedAgentIds) return all;
     return all.filter((agent) => allowedAgentIds.includes(agent.id));
   }, [agentsQuery.data, allowedAgentIds]);
@@ -648,17 +648,17 @@ function ActiveAgentChat({
   );
 
   const handleSend = useCallback(
-    async (text: string, nextAttachments: ChatComposerAttachment[]) => {
+    async (text: string, nextAttachments: ChatComposerAttachment[], command?: CommandInvocation) => {
       const uploaded = await uploadAttachments(nextAttachments);
-      await send(text, uploaded.length > 0 ? uploaded : undefined);
+      await send(text, uploaded.length > 0 ? uploaded : undefined, command);
     },
     [send],
   );
 
   const handleQueue = useCallback(
-    async (text: string, nextAttachments: ChatComposerAttachment[]) => {
+    async (text: string, nextAttachments: ChatComposerAttachment[], command?: CommandInvocation) => {
       const uploaded = await uploadAttachments(nextAttachments);
-      await queue(text, uploaded.length > 0 ? uploaded : undefined);
+      await queue(text, uploaded.length > 0 ? uploaded : undefined, command);
     },
     [queue],
   );

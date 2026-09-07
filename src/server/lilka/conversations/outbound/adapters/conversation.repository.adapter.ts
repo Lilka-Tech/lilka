@@ -1,3 +1,4 @@
+import { runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
@@ -75,7 +76,7 @@ export class ConversationRepositoryAdapter implements ConversationRepository {
   async createConversation(data: DeepPartial<ConversationEntity>): Promise<ConversationEntity> {
     this.logger.info(`Creating conversation with title ${data.title}`);
 
-    const conversation = await this.repository.save(this.repository.create(data));
+    const conversation = await runSerializedRepositoryWrite(this.repository, () => this.repository.save(this.repository.create(data)));
 
     this.logger.info(`Conversation with id ${conversation.id} created`);
 
@@ -86,7 +87,7 @@ export class ConversationRepositoryAdapter implements ConversationRepository {
     this.logger.info(`Updating conversation with id ${id}`);
 
     await this.findConversationById(id);
-    await this.repository.update(id, data as QueryDeepPartialEntity<ConversationEntity>);
+    await runSerializedRepositoryWrite(this.repository, () => this.repository.update(id, data as QueryDeepPartialEntity<ConversationEntity>));
 
     this.logger.info(`Conversation with id ${id} updated`);
 
@@ -97,7 +98,7 @@ export class ConversationRepositoryAdapter implements ConversationRepository {
     this.logger.info(`Deleting conversation with id ${id}`);
 
     const conversation = await this.findConversationById(id);
-    await this.repository.delete(id);
+    await runSerializedRepositoryWrite(this.repository, () => this.repository.delete(id));
 
     this.logger.info(`Conversation with id ${id} deleted`);
 

@@ -3,6 +3,7 @@ import type { UUID } from '@/server/shared/types/uuid';
 import type { KnowledgeLabEntity } from '../entities/knowledge-lab.entity';
 
 export abstract class KnowledgeLabRepository {
+  abstract projectExists(projectId: UUID): Promise<boolean>;
   abstract findAll(): Promise<KnowledgeLabEntity[]>;
   abstract findById(id: UUID): Promise<KnowledgeLabEntity>;
   abstract findByProjectId(projectId: UUID): Promise<KnowledgeLabEntity[]>;

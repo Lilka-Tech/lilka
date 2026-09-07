@@ -6,6 +6,22 @@ import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 describe('UpdateProviderUseCase', () => {
   const loggerMock = { setContext: () => {}, info: () => {}, debug: () => {} };
 
+  it('rejects blank and reserved identity changes before persistence or model sync', async () => {
+    let writes = 0;
+    let syncs = 0;
+    let name = ProviderName.OPENAI as string;
+    const useCase = new UpdateProviderUseCase(loggerMock as any,
+      { update: async () => { writes++; } } as any,
+      { seedModels: async () => { syncs++; }, clearPricing: async () => { syncs++; } } as any,
+      { execute: async () => ({ id: 'p-1', name }) } as any);
+    await expect(useCase.execute({ id: 'p-1', name: 'renamed-system' })).rejects.toThrow('provider de sistema');
+    await expect(useCase.execute({ id: 'p-1', name: '   ' })).rejects.toThrow('vazio');
+    name = 'custom';
+    await expect(useCase.execute({ id: 'p-1', name: 'OPENAI' })).rejects.toThrow('provider de sistema');
+    expect(writes).toBe(0);
+    expect(syncs).toBe(0);
+  });
+
   it('returns null when the provider does not exist', async () => {
     const queryByIdMock = { execute: async () => null };
     const repoMock = { update: async () => {} };

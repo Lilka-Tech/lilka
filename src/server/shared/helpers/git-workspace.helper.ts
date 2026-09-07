@@ -23,7 +23,7 @@ export const GIT_DISCOVERY_PRUNED_DIR_NAMES = new Set([
   '.codex-tmp',
 ]);
 const MAX_REPOS = 65;
-const MAX_DEPTH = 6;
+const DISCOVERY_CONCURRENCY = 8;
 const DISCOVERY_CACHE_TTL_MS = 15_000;
 
 export enum GitWorkspaceKind {
@@ -62,40 +62,35 @@ async function isGitRepository(dirPath: string): Promise<boolean> {
 }
 
 async function runDiscovery(normalizedRoot: string): Promise<string[]> {
-  const repos: string[] = [];
-  const seen = new Set<string>();
-  const queue: Array<{ dir: string; depth: number }> = [{ dir: normalizedRoot, depth: 0 }];
+  if (await isGitRepository(normalizedRoot)) return [normalizedRoot];
 
-  while (queue.length > 0 && repos.length < MAX_REPOS) {
-    const current = queue.shift();
-    if (!current) break;
-    const { dir, depth } = current;
-    if (seen.has(dir)) continue;
-    seen.add(dir);
-
-    if (await isGitRepository(dir)) {
-      repos.push(dir);
-      // A repository owns everything below its root, including submodules and
-      // nested Git metadata. Composite workspaces only contain independent,
-      // top-level repositories.
-      continue;
-    }
-    if (depth >= MAX_DEPTH) continue;
-
-    let entries: import('node:fs').Dirent<string>[];
-    try {
-      entries = await readdir(dir, { withFileTypes: true, encoding: 'utf-8' });
-    } catch {
-      continue;
-    }
-
-    for (const entry of entries) {
-      if (!entry.isDirectory() || entry.name === '.git' || GIT_DISCOVERY_PRUNED_DIR_NAMES.has(entry.name)) continue;
-      if (entry.name.startsWith('.') && entry.name !== '.lilka') continue;
-      queue.push({ dir: path.join(dir, entry.name), depth: depth + 1 });
-    }
+  let entries: import('node:fs').Dirent<string>[];
+  try {
+    entries = await readdir(normalizedRoot, { withFileTypes: true, encoding: 'utf-8' });
+  } catch {
+    return [];
   }
 
+  // Composite projects may contain repositories only as direct children.
+  // Dirent.isDirectory deliberately excludes symlinks so discovery can never
+  // expand the project boundary through a linked folder.
+  const candidates = entries
+    .filter((entry) => {
+      if (!entry.isDirectory() || entry.name === '.git' || GIT_DISCOVERY_PRUNED_DIR_NAMES.has(entry.name)) return false;
+      return !entry.name.startsWith('.') || entry.name === '.lilka';
+    })
+    .map((entry) => path.join(normalizedRoot, entry.name))
+    .sort((left, right) => left.localeCompare(right));
+
+  const repos: string[] = [];
+  for (let offset = 0; offset < candidates.length && repos.length < MAX_REPOS; offset += DISCOVERY_CONCURRENCY) {
+    const batch = candidates.slice(offset, offset + DISCOVERY_CONCURRENCY);
+    const matches = await Promise.all(batch.map(async (candidate) => ((await isGitRepository(candidate)) ? candidate : null)));
+    for (const repository of matches) {
+      if (repository) repos.push(repository);
+      if (repos.length === MAX_REPOS) break;
+    }
+  }
   return repos;
 }
 
@@ -111,9 +106,6 @@ export async function discoverGitRepositories(workspaceRoot: string, options?: {
 
 export async function inspectGitWorkspace(workspaceRoot: string, options?: { fresh?: boolean }): Promise<GitWorkspaceInspection> {
   const root = await realpath(workspaceRoot);
-  const canonicalHome = await realpath(homedir());
-  if (root === canonicalHome) return { root, kind: GitWorkspaceKind.Home, repositories: [] };
-
   try {
     const { stdout } = await execFileAsync('git', ['rev-parse', '--show-toplevel'], {
       cwd: root,
@@ -131,7 +123,7 @@ export async function inspectGitWorkspace(workspaceRoot: string, options?: { fre
   }
 }
 
-/** True when a project's configured folder is the user's home directory (the default Lilka project). */
+/** True when an already-persisted project is the home-backed Default project. */
 export function isHomeProjectPath(localFolderPath: string | null | undefined): boolean {
   return Boolean(localFolderPath?.trim() && localFolderPath === homedir());
 }

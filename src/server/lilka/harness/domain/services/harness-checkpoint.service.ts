@@ -20,9 +20,9 @@ export class HarnessCheckpointService {
     try {
       const status = await this.harness.status(task.projectId);
       if (!status.configured || status.state === 'incompatible') return;
-      const taskRef = await this.refs.getOrCreateHarnessRef(task.projectId, 'tool', task.id);
+      const taskRef = await this.refs.getOrCreateHarnessRef(task.projectId, 'task', task.id);
       const agencyRef = task.agencyId ? await this.refs.getOrCreateHarnessRef(task.projectId, 'agency', task.agencyId) : null;
-      const traceRef = task.debugTraceId ? await this.refs.getOrCreateHarnessRef(task.projectId, 'tool', task.debugTraceId) : null;
+      const traceRef = task.debugTraceId ? await this.refs.getOrCreateHarnessRef(task.projectId, 'trace', task.debugTraceId) : null;
       await this.harness.append(task.projectId, {
         schemaVersion: 1,
         id: this.uuid(`task:${task.id}:${task.updatedAt?.toISOString() ?? task.status}`),

@@ -6,6 +6,7 @@ import { ChatPage } from '@/client/lilka/features/chat/ChatPage';
 import { type BrokerArchiveType, BrokerArchiveTypeSwitch } from '../components/BrokerArchiveTypeSwitch';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
 import { useWorkCtrlTShortcut } from '../hooks/useWorkCtrlTShortcut';
+import { useCompactConversationPanels } from '../hooks/useCompactConversationPanels';
 import { ProjectAgenciesPage } from './ProjectAgenciesPage';
 import { ResizableWorkSidePanel } from './ResizableWorkSidePanel';
 import { WorkspaceChangesView } from './WorkspaceChangesView';
@@ -40,13 +41,18 @@ export function ProjectWorkPage() {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { scope } = useActiveProject();
-  const { codeSidebarHidden, codeSidebarTab, setCodeSidebarHidden, setCodeSidebarTab } = useWorkspaceChrome();
+  const { codeSidebarHidden, codeSidebarTab, setCodeSidebarHidden, setCodeSidebarTab, workConversationFocus, setWorkConversationFocus } = useWorkspaceChrome();
   const activeSection = workSectionFromLocation(location.pathname, searchParams.get('view'));
   const archiveType: BrokerArchiveType = searchParams.get('archive') === 'tasks' ? 'tasks' : 'conversations';
   const hasGitRepositories = (scope?.project.gitRepositories.length ?? 0) > 0;
   const isHomeProject = scope?.project.workspaceKind === 'home';
+  const conversationSurface = activeSection !== 'agencies' && !(activeSection === 'archived' && archiveType === 'tasks');
+  const compactPanels = useCompactConversationPanels();
+  const focus = conversationSurface && (compactPanels.compact ? !compactPanels.panelsVisible : workConversationFocus);
   const showGitReviewPanel = hasGitRepositories;
   const showHomeFilesPanel = isHomeProject && Boolean(scope?.project.localFolderPath);
+  const changesVisible = showGitReviewPanel && !codeSidebarHidden && (!isHomeProject || codeSidebarTab === 'changes');
+  const filesVisible = showHomeFilesPanel && !codeSidebarHidden && codeSidebarTab === 'files';
 
   useEffect(() => {
     if (!scope || isHomeProject || !hasGitRepositories) return;
@@ -104,16 +110,32 @@ export function ProjectWorkPage() {
 
   return (
     <div
+      className="lk-work-layout"
+      data-conversation-focus={focus}
+      data-side-panel={changesVisible || filesVisible}
       style={{
         flex: 1,
         minWidth: 0,
         minHeight: 0,
-        display: 'flex',
         overflow: 'hidden',
       }}
     >
-      <ContextNav items={sectionItems} footerItems={WORK_FOOTER_SECTIONS} activeId={activeSection} onSelect={handleSectionChange} ariaLabel="Áreas do Work" />
-      <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex' }}>
+      <div className="lk-work-layout__navigation">
+        <ContextNav items={sectionItems} footerItems={WORK_FOOTER_SECTIONS} activeId={activeSection} onSelect={handleSectionChange} ariaLabel="Áreas do Work" />
+      </div>
+      <div className="lk-work-layout__workspace" style={{ minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+        {conversationSurface && (
+          <div className="lk-work-layout__focus-bar">
+            <button
+              type="button"
+              aria-pressed={focus}
+              onClick={() => compactPanels.compact ? compactPanels.togglePanels() : setWorkConversationFocus(!focus)}
+              title="Recolhe os painéis secundários. Ao sair, restaura o layout anterior."
+            >
+              {focus ? compactPanels.compact ? 'Mostrar painéis' : 'Sair do foco' : 'Foco na conversa'}
+            </button>
+          </div>
+        )}
         {activeSection === 'agencies' || (activeSection === 'archived' && archiveType === 'tasks') ? (
           <ProjectAgenciesPage
             hideContextNav
@@ -130,10 +152,8 @@ export function ProjectWorkPage() {
           />
         )}
       </div>
-      {showGitReviewPanel && !codeSidebarHidden && (!isHomeProject || codeSidebarTab === 'changes') ? (
-        <ResizableChangesPanel projectId={scope.projectId} showChangesOption={!isHomeProject} />
-      ) : null}
-      {showHomeFilesPanel && !codeSidebarHidden && codeSidebarTab === 'files' ? (
+      {changesVisible ? <ResizableChangesPanel projectId={scope.projectId} showChangesOption={!isHomeProject} /> : null}
+      {filesVisible && scope.project.localFolderPath ? (
         <ResizableWorkSidePanel resizeAriaLabel="Redimensionar painel de arquivos" storageKey={FILES_PANEL_WIDTH_KEY}>
           <WorkspaceFilesPanel projectId={scope.projectId} localFolderPath={scope.project.localFolderPath} />
         </ResizableWorkSidePanel>

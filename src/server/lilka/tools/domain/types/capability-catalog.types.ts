@@ -9,6 +9,7 @@ export type CapabilityCatalogOrigin =
   | 'subagent-runtime'
   | 'mcp'
   | 'execution-runtime'
+  | 'project-tool'
   | 'acp';
 export type CapabilityCatalogScope = 'agent' | 'project-workspace' | 'agency-task' | 'subagency' | 'skill' | 'mcp' | 'subagent' | 'system';
 export type CapabilityAvailability = 'available' | 'conditional' | 'unavailable' | 'dynamic' | 'error';
@@ -17,6 +18,9 @@ export type CapabilityCatalogItem = {
   key: string;
   kind: CapabilityCatalogKind;
   name: string;
+  ref?: string;
+  runtimeName?: string;
+  packRef?: string;
   description: string;
   parametersSchema?: ToolParametersSchema;
   group: { key: string; name: string; icon?: string };
@@ -32,6 +36,7 @@ export type CapabilityCatalogItem = {
   reason: string;
   effectiveWhen?: string;
   permission?: { kind: 'tool' | 'skill' | 'mcp'; id: string };
-  protocolEffect?: 'native-tool' | 'fs' | 'terminal' | 'ignored';
+  protocolEffect?: 'native-tool' | 'fs' | 'terminal' | 'mcp' | 'ignored';
   dynamicState?: 'not-requested' | 'cached' | 'connected' | 'disconnected' | 'failed';
+  revision?: { version: string | null; digest: string | null; status: string };
 };

@@ -1,4 +1,8 @@
-import { describe, expect, it } from 'bun:test';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { describe, expect, it, mock } from 'bun:test';
 import path from 'node:path';
 import { isCompatibleDesktopHealth, resolveDesktopRuntimePaths, startDesktopRuntime } from '@/client/lilka/electron/desktop-runtime';
 
@@ -42,6 +46,13 @@ describe('desktop runtime lifecycle', () => {
     await controller.stop();
   });
 
+  it('never attaches an isolated profile to the legacy server', async () => {
+    const fetchImpl = mock(async () => Response.json(healthy));
+    await expect(startDesktopRuntime({ resourcesPath: '/unused', userDataPath: '/isolated', logsPath: '/unused',
+      version: '1.2.3', reuseLegacyServer: false, fetchImpl: fetchImpl as typeof fetch })).rejects.toThrow('Runtime desktop incompleto');
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it('ignores an incompatible responder on the legacy port and proceeds to a dynamic port', async () => {
     // With dynamic ports, a responding-but-incompatible service on the legacy
     // fixed port no longer blocks startup. The runtime reserves a free port and
@@ -56,4 +67,60 @@ describe('desktop runtime lifecycle', () => {
       }),
     ).rejects.toThrow('Runtime desktop incompleto');
   });
+});
+
+
+describe('owned backend exit acknowledgement', () => {
+  for (const alreadyExited of [true, false]) {
+    it(alreadyExited ? 'does not wait again after a real SIGKILL exit' : 'waits for a living backend even when killed reports a signal was sent', async () => {
+      const root = await mkdtemp(path.join(tmpdir(), 'lilka-owned-exit-'));
+      let child: ChildProcess | undefined;
+      let controller: Awaited<ReturnType<typeof startDesktopRuntime>> | undefined;
+      try {
+        const paths = resolveDesktopRuntimePaths(root);
+        for (const file of [paths.executable, paths.serverEntry, paths.ptyLibrary]) {
+          await mkdir(path.dirname(file), { recursive: true });
+          await writeFile(file, 'isolated runtime fixture');
+        }
+        let ready!: Promise<unknown>;
+        controller = await startDesktopRuntime({
+          resourcesPath: root, userDataPath: path.join(root, 'data'), logsPath: path.join(root, 'logs'),
+          version: '1.2.3', reuseLegacyServer: false, resolvePathImpl: () => process.env.PATH ?? '',
+          fetchImpl: (async () => Response.json(healthy)) as typeof fetch,
+          spawnImpl: (() => {
+            child = spawn(process.execPath, ['-e', "process.on('SIGTERM',()=>setTimeout(()=>process.exit(0),250));setInterval(()=>{},1000);console.log('READY');"],
+              { detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+            ready = once(child.stdout!, 'data');
+            return child;
+          }) as typeof spawn,
+        });
+        await ready;
+        const exited = once(child!, 'exit');
+        if (alreadyExited) {
+          process.kill(child!.pid!, 'SIGKILL');
+          await exited;
+          expect(child!.signalCode).toBe('SIGKILL');
+        } else {
+          child!.kill('SIGTERM');
+          expect(child!.killed).toBe(true);
+          expect(child!.exitCode).toBeNull();
+        }
+        const started = Date.now();
+        await controller.stop();
+        controller = undefined;
+        const elapsed = Date.now() - started;
+        if (alreadyExited) expect(elapsed).toBeLessThan(1000);
+        else {
+          expect(elapsed).toBeGreaterThanOrEqual(100);
+          expect(child!.exitCode).toBe(0);
+        }
+      } finally {
+        if (controller) await controller.stop();
+        if (child && child.exitCode === null && !child.signalCode) {
+          const exited = once(child, 'exit'); child.kill('SIGKILL'); await exited;
+        }
+        await rm(root, { recursive: true, force: true });
+      }
+    });
+  }
 });

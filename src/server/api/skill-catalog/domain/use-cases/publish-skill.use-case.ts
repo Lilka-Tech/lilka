@@ -1,4 +1,5 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { resolvePublicationVersion } from '@/server/shared/marketplace/policies/publication-version.policy';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { CatalogArtifactStore } from '@/server/shared/marketplace/contracts/catalog-artifact-store.contract';
 import { arePublishedArtifactsEqual } from '@/server/shared/marketplace/policies/published-artifact-comparison.policy';
@@ -17,6 +18,13 @@ export class PublishSkillUseCase {
 
   async execute(publisherId: string, input: PublishSkillCommand): Promise<SkillCatalogEntryEntity> {
     this.logger.info(`Publishing skill name="${input.name}" by publisher=${publisherId}`);
+    const manifestFile = input.files.find(file => file.path === 'manifest.json');
+    let manifest: Record<string, unknown> | undefined;
+    if (manifestFile) {
+      try { manifest = JSON.parse(manifestFile.content); } catch { throw new BadRequestException('Invalid skill manifest'); }
+      if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) throw new BadRequestException('Invalid skill manifest');
+    }
+    const version = resolvePublicationVersion(input.version, manifest);
     const ref = `lilka-published:${publisherId}/${input.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
     const existing = await this.repository.findByRef(ref);
     const existingArtifact = existing?.artifactId
@@ -26,7 +34,7 @@ export class PublishSkillUseCase {
     const existingFiles = existingPayload?.files ?? existing?.files;
     const existingScripts = existingPayload?.scripts ?? existing?.scripts;
     if (
-      existing?.status === 'published' &&
+      existing?.status === 'published' && (existing.version ?? null) === version &&
       (!arePublishedArtifactsEqual(existingFiles, input.files) || !arePublishedArtifactsEqual(existingScripts, input.scripts))
     ) {
       throw new ConflictException('Published skill artifact is immutable');
@@ -34,7 +42,7 @@ export class PublishSkillUseCase {
     const artifact = await this.catalogPublishing.saveArtifact({
       ref,
       kind: 'skill',
-      version: input.version ?? null,
+      version,
       publisherId,
       payload: { files: input.files, scripts: input.scripts },
     });
@@ -46,7 +54,7 @@ export class PublishSkillUseCase {
       files: input.files,
       scripts: input.scripts,
       artifactId: artifact.id,
-      version: input.version ?? null,
+      version,
       publisherId,
       price: input.price,
       currency: input.currency,

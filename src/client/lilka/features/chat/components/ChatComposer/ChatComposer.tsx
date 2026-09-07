@@ -46,6 +46,7 @@ export type ReviewLineCommentPayload = {
 };
 
 export type ChatComposerAttachment = FileComposerAttachment | ReviewCommentAttachment;
+export type CommandInvocation = { commandId?: string; commandOrigin: 'harness' | 'acp-native'; commandName: string };
 
 export function isReviewCommentAttachment(attachment: ChatComposerAttachment): attachment is ReviewCommentAttachment {
   return attachment.kind === 'review-comment';
@@ -164,8 +165,8 @@ function QueuedMessageRow({
 }
 
 export interface ChatComposerProps {
-  onSend: (text: string, attachments: ChatComposerAttachment[]) => void | Promise<void>;
-  onQueue?: (text: string, attachments: ChatComposerAttachment[]) => void | Promise<void>;
+  onSend: (text: string, attachments: ChatComposerAttachment[], command?: CommandInvocation) => void | Promise<void>;
+  onQueue?: (text: string, attachments: ChatComposerAttachment[], command?: CommandInvocation) => void | Promise<void>;
   onStop?: () => void | Promise<unknown>;
   queuedMessages?: QueuedConversationMessage[];
   onUpdateQueuedMessage?: (id: string, text: string) => void;
@@ -245,16 +246,27 @@ export function ChatComposer({
 }: ChatComposerProps) {
   const [internalText, setInternalText] = useState('');
   const [internalAttachments, setInternalAttachments] = useState<ChatComposerAttachment[]>([]);
+  const [selectedCommand, setSelectedCommand] = useState<CommandInvocation | undefined>();
+  const draftRevision = useRef(0);
+  const [submissionError, setSubmissionError] = useState<{ message: string; text: string; attachmentNames: string[] } | null>(null);
 
   const text = value !== undefined ? value : internalText;
   const attachments = controlledAttachments !== undefined ? controlledAttachments : internalAttachments;
 
   const handleTextChange = (v: string) => {
+    draftRevision.current++;
+    setSelectedCommand((current) => {
+      if (!current) return undefined;
+      const leading = v.trimStart().toLocaleLowerCase();
+      const command = `/${current.commandName.toLocaleLowerCase()}`;
+      return leading === command || leading.startsWith(`${command} `) ? current : undefined;
+    });
     setInternalText(v);
     onValueChange?.(v);
   };
 
   const handleAttachmentsChange = (v: ChatComposerAttachment[]) => {
+    draftRevision.current++;
     setInternalAttachments(v);
     onAttachmentsChange?.(v);
   };
@@ -392,18 +404,25 @@ export function ChatComposer({
     if (requiresAgentSelection && (!selectedAgentId || agents.length === 0)) return;
     const submittedText = text;
     const submittedAttachments = attachments;
+    const submittedCommand = selectedCommand;
     setIsSubmitting(true);
     handleTextChange('');
     handleAttachmentsChange([]);
+    const clearedRevision = draftRevision.current;
+    setSubmissionError(null);
     try {
       const submission = buildComposerSubmission(trimmed, submittedAttachments);
       const action = mode === 'queue' ? onQueue : onSend;
-      await action?.(submission.text, submission.attachments);
+      await action?.(submission.text, submission.attachments, submittedCommand);
       setAgentPickerLocked(true);
     } catch (error) {
       console.error('Failed to send message:', error);
-      handleTextChange(submittedText);
-      handleAttachmentsChange(submittedAttachments);
+      setSubmissionError({ message: error instanceof Error ? error.message : 'Não foi possível enviar a mensagem.', text: submittedText, attachmentNames: submittedAttachments.map(item => item.name ?? item.id) });
+      if (draftRevision.current === clearedRevision) {
+        handleTextChange(submittedText);
+        handleAttachmentsChange(submittedAttachments);
+        setSelectedCommand(submittedCommand);
+      }
       window.requestAnimationFrame(() => textareaRef.current?.focus());
     } finally {
       setIsSubmitting(false);
@@ -442,6 +461,9 @@ export function ChatComposer({
 
   const selectAssistOption = (option: (typeof assist.options)[number]) => {
     handleTextChange(assist.apply(option));
+    if (option.commandOrigin) {
+      setSelectedCommand({ commandId: option.commandId, commandOrigin: option.commandOrigin, commandName: option.label });
+    }
     window.requestAnimationFrame(() => textareaRef.current?.focus());
   };
 
@@ -475,6 +497,14 @@ export function ChatComposer({
   return (
     <div style={{ width: '100%', padding: '12px 20px 20px', display: 'flex', justifyContent: 'center' }}>
       <div style={{ width: '100%', maxWidth: CHAT_CONTENT_MAX_WIDTH, position: 'relative' }}>
+        {submissionError && (
+          <div role="alert" style={{ marginBottom: 8, color: 'var(--lk-danger)', overflowWrap: 'anywhere' }}>
+            Falha ao enviar: {submissionError.message}
+            <details><summary>Mensagem não enviada</summary><pre style={{ whiteSpace: 'pre-wrap' }}>{submissionError.text}</pre>
+              {submissionError.attachmentNames.length > 0 && <p>Anexos: {submissionError.attachmentNames.join(', ')}</p>}
+            </details>
+          </div>
+        )}
         {assistOpen && <PromptAssistPanel options={assist.options} activeIndex={assistIndex} onSelect={selectAssistOption} />}
         <div
           style={{
@@ -620,6 +650,7 @@ export function ChatComposer({
             )}
             {acpProvider && acpAgentId && (
               <AcpOptionsBar
+                projectId={projectId}
                 agentId={acpAgentId}
                 acpProvider={acpProvider}
                 discovery={acpDiscovery}

@@ -29,6 +29,8 @@ describe('VideoEditorToolsPermissionsSeed', () => {
           { name: 'file_write', group: 'filesystem' },
           { name: 'run_shell', group: 'system' },
           { name: 'git_status', group: 'git' },
+          { name: 'progressive_tool_instructions', group: 'ai', dbSource: 'instruction' },
+          { name: 'execute_tool', group: 'ai' },
         ]),
       } as never,
     );

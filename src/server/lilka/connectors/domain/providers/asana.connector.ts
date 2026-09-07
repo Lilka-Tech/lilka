@@ -66,6 +66,7 @@ export class AsanaConnector extends ConnectorProviderContract {
     return [
       {
         name: 'asana_list_projects',
+        readOnly: true,
         description: 'Lista todos os projetos no workspace do Asana do usuário.',
         group: 'connectors',
         parametersSchema: {
@@ -82,6 +83,7 @@ export class AsanaConnector extends ConnectorProviderContract {
       },
       {
         name: 'asana_list_tasks',
+        readOnly: true,
         description: 'Lista as tarefas de um projeto ou seção específica do Asana.',
         group: 'connectors',
         parametersSchema: {
@@ -100,6 +102,7 @@ export class AsanaConnector extends ConnectorProviderContract {
       },
       {
         name: 'asana_create_task',
+        readOnly: false,
         description: 'Cria uma nova tarefa no Asana em um projeto específico.',
         group: 'connectors',
         parametersSchema: {
@@ -124,6 +127,7 @@ export class AsanaConnector extends ConnectorProviderContract {
       },
       {
         name: 'asana_update_task',
+        readOnly: false,
         description: 'Atualiza detalhes de uma tarefa existente no Asana.',
         group: 'connectors',
         parametersSchema: {

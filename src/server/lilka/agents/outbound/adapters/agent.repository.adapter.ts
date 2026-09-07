@@ -1,3 +1,4 @@
+import { runSerializedManagerTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
@@ -122,17 +123,15 @@ export class AgentRepositoryAdapter implements AgentRepository {
     this.logger.info(`Creating agent with data ${JSON.stringify(agent)}`);
 
     const { toolCallPermissions, ...agentData } = agent as DeepPartial<AgentEntity>;
-    const result = toolCallPermissions
-      ? await this.toolCallPermissionRepository.manager.transaction(async (manager) => {
-          const savedAgent = await manager.getRepository(AgentEntity).save(agentData);
-          if (toolCallPermissions.length > 0) {
-            const permissionRepository = manager.getRepository(ToolCallPermissionEntity);
-            const permissions = toolCallPermissions as ToolCallPermissionMutation[];
-            await permissionRepository.save(this.buildPermissionRows(permissionRepository, savedAgent.id, permissions));
-          }
-          return savedAgent;
-        })
-      : await this.repository.save(agentData);
+    const result = await runSerializedManagerTransaction(this.toolCallPermissionRepository.manager, async (manager) => {
+      const savedAgent = await manager.getRepository(AgentEntity).save(agentData);
+      if (toolCallPermissions?.length) {
+        const permissionRepository = manager.getRepository(ToolCallPermissionEntity);
+        const permissions = toolCallPermissions as ToolCallPermissionMutation[];
+        await permissionRepository.save(this.buildPermissionRows(permissionRepository, savedAgent.id, permissions));
+      }
+      return savedAgent;
+    });
 
     this.logger.info(`Agent ${result.id} created`);
 
@@ -163,7 +162,7 @@ export class AgentRepositoryAdapter implements AgentRepository {
     const hasAgentUpdates = Object.keys(agentData).length > 0;
 
     if (toolCallPermissions) {
-      await this.toolCallPermissionRepository.manager.transaction(async (manager) => {
+      await runSerializedManagerTransaction(this.toolCallPermissionRepository.manager, async (manager) => {
         if (hasAgentUpdates) {
           await manager.getRepository(AgentEntity).update(id, agentData as QueryDeepPartialEntity<AgentEntity>);
         }

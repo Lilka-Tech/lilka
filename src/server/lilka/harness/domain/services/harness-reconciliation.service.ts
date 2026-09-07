@@ -1,4 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import { canonicalHarnessValue, harnessOriginReviewDigest } from './harness-origin-review-digest';
 import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, type Repository } from 'typeorm';
@@ -10,13 +12,14 @@ import {
   type HarnessReconciliationResult,
   type HarnessResourceType,
 } from '@/server/shared/schemas/harness-git.schema';
-import type { ProjectSnapshot } from '@/server/shared/schemas/project-snapshot.schema';
+import { AcpProviderRequirementSchema, type ProjectSnapshot, snapshotExecutionBackendRef } from '@/server/shared/schemas/project-snapshot.schema';
 import { HarnessProjectionStateEntity } from '../entities/harness-projection-state.entity';
 import { HarnessTrustDecisionEntity } from '../entities/harness-trust-decision.entity';
 import { HarnessFilesystemStore } from './harness-filesystem.store';
 import { HarnessTrustPolicy } from './harness-trust-policy.service';
 
 const DIRECTORY_TO_TYPE: Record<string, HarnessResourceType> = {
+  'acp-providers': 'acp-provider',
   providers: 'provider',
   models: 'model',
   agents: 'agent',
@@ -30,6 +33,7 @@ const DIRECTORY_TO_TYPE: Record<string, HarnessResourceType> = {
   triggers: 'trigger',
   memories: 'memory',
   recordings: 'recording',
+  workspaces: 'workspace',
 };
 type Document = {
   path: string;
@@ -52,7 +56,30 @@ export class HarnessReconciliationService {
   ) {}
 
   async inspect(harnessRoot: string, projectId?: string): Promise<HarnessReconciliationResult> {
-    return (await this.analyze(harnessRoot, projectId)).result;
+    const analysis = await this.analyze(harnessRoot, projectId);
+    if (!projectId) return analysis.result;
+    const requirements = new Map<string, { ref: string; name: string }>();
+    for (const document of analysis.documents.filter(item => item.type === 'acp-provider')) {
+      const parsed = AcpProviderRequirementSchema.safeParse(document.value);
+      if (parsed.success) requirements.set(parsed.data.ref, parsed.data);
+    }
+    for (const document of analysis.documents.filter(item => item.type === 'agent')) {
+      const sequence = document.value.executionSequence;
+      if (!Array.isArray(sequence)) continue;
+      for (const entry of sequence) if (entry?.type === 'acp' && typeof entry.id === 'string') {
+        const ref = snapshotExecutionBackendRef(entry);
+        if (!requirements.has(ref)) requirements.set(ref, { ref, name: `ACP — ${String(document.value.name ?? 'agente importado')}` });
+      }
+    }
+    if (!requirements.size) return analysis.result;
+    return { ...analysis.result, acpBindings: await this.applySnapshot.describeAcpBindings(projectId, [...requirements.values()]) };
+  }
+
+  async reviewOrigin(harnessRoot: string, projectId: string) {
+    const manifest = await this.filesystem.readManifest(harnessRoot);
+    const digest = harnessOriginReviewDigest(this.filesystem.root(harnessRoot), manifest);
+    const decision = await this.decisions.findOneBy({ projectId, resourcePath: 'manifest.yaml', resourceType: 'origin', digest });
+    return { originId: manifest.project.originId ?? null, name: manifest.project.name, digest, trusted: decision?.decision === 'trusted' };
   }
 
   async decide(
@@ -66,6 +93,16 @@ export class HarnessReconciliationService {
       userId?: string;
     },
   ): Promise<void> {
+    if (input.path === 'manifest.yaml') {
+      const review = await this.reviewOrigin(harnessRoot, projectId);
+      if (!review.originId || review.originId === projectId || review.digest !== input.digest) {
+        throw new ConflictException('A origem mudou; atualize a revisão antes de confirmar.');
+      }
+      const key = { projectId, resourcePath: input.path, digest: input.digest };
+      const existing = await this.decisions.findOneBy(key);
+      await this.decisions.upsert({ ...key, id: existing?.id ?? randomUUID(), resourceType: 'origin', decision: input.decision, reason: input.reason ?? null, userId: input.userId ?? null }, ['projectId', 'resourcePath', 'digest']);
+      return;
+    }
     const document = (await this.analyze(harnessRoot, projectId)).documents.find((item) => item.path === input.path && item.digest === input.digest);
     if (!document) throw new ConflictException('The reviewed resource changed; refresh the diff before deciding');
     await this.decisions.upsert(
@@ -83,17 +120,28 @@ export class HarnessReconciliationService {
     );
   }
 
-  async apply(projectId: string, harnessRoot: string): Promise<HarnessReconciliationResult> {
+  async apply(projectId: string, harnessRoot: string, acpBindings?: Record<string, string>): Promise<HarnessReconciliationResult> {
     const analysis = await this.analyze(harnessRoot, projectId);
     if (analysis.result.conflicts.length || analysis.result.rejected.length) return analysis.result;
     const approved = analysis.documents.filter((item) => item.approved);
     if (!approved.length) return analysis.result;
     const snapshot = await this.snapshots.execute(projectId);
     this.projectDocuments(snapshot, approved);
+    // Older Harness documents have ACP entries but no requirement collection.
+    // They still require an explicit local binding; never use the source UUID.
+    if (!analysis.documents.some(item => item.type === 'acp-provider')) {
+      const requirements = new Map((snapshot.harness.acpProviders ?? []).map(item => [item.ref, item]));
+      for (const agent of snapshot.harness.agents) for (const entry of agent.executionSequence ?? []) if (entry.type === 'acp') {
+        const ref = snapshotExecutionBackendRef(entry);
+        if (!requirements.has(ref)) requirements.set(ref, { ref, name: `ACP — ${agent.name}` });
+      }
+      if (requirements.size) snapshot.harness.acpProviders = [...requirements.values()];
+    }
     await this.projectEvents(harnessRoot, snapshot);
     try {
       await this.applySnapshot.execute(projectId, snapshot, {
         reviewedHarness: true,
+        ...(acpBindings ? { acpBindings } : {}),
       });
       await this.persistStates(projectId, approved, 'applied', null);
     } catch (error) {
@@ -256,19 +304,31 @@ export class HarnessReconciliationService {
   }
 
   private projectDocuments(snapshot: ProjectSnapshot, documents: Document[]): void {
+    const merge = <T>(current: T[], incoming: Record<string, unknown>[]): T[] => {
+      const merged = new Map<string | symbol, T>();
+      for (const value of [...current, ...incoming as T[]]) {
+        const item = value as { ref?: string; artifact?: { ref?: string } };
+        const ref = item.ref ?? item.artifact?.ref;
+        merged.set(typeof ref === 'string' ? ref : Symbol(), value);
+      }
+      return [...merged.values()];
+    };
     const grouped = new Map<HarnessResourceType, Record<string, unknown>[]>();
     for (const item of documents) grouped.set(item.type, [...(grouped.get(item.type) ?? []), item.value]);
-    if (grouped.has('provider')) snapshot.harness.providers = grouped.get('provider') as ProjectSnapshot['harness']['providers'];
-    if (grouped.has('model')) snapshot.harness.models = grouped.get('model') as ProjectSnapshot['harness']['models'];
-    if (grouped.has('agent')) snapshot.harness.agents = grouped.get('agent') as ProjectSnapshot['harness']['agents'];
-    if (grouped.has('agency')) snapshot.harness.agencies = grouped.get('agency') as ProjectSnapshot['harness']['agencies'];
-    if (grouped.has('skill')) snapshot.harness.skills = grouped.get('skill') as ProjectSnapshot['harness']['skills'];
-    if (grouped.has('command')) snapshot.harness.commands = grouped.get('command') as ProjectSnapshot['harness']['commands'];
-    if (grouped.has('mcp')) snapshot.harness.mcps = grouped.get('mcp') as ProjectSnapshot['harness']['mcps'];
-    if (grouped.has('plugin')) snapshot.harness.plugins = grouped.get('plugin') as ProjectSnapshot['harness']['plugins'];
-    if (grouped.has('tool')) snapshot.harness.tools = grouped.get('tool') as ProjectSnapshot['harness']['tools'];
-    if (grouped.has('tool-pack')) snapshot.harness.toolPacks = grouped.get('tool-pack') as ProjectSnapshot['harness']['toolPacks'];
-    if (grouped.has('trigger')) snapshot.triggers = grouped.get('trigger') as ProjectSnapshot['triggers'];
+    if (grouped.has('provider')) snapshot.harness.providers = merge(snapshot.harness.providers, grouped.get('provider')!);
+    if (grouped.has('model')) snapshot.harness.models = merge(snapshot.harness.models, grouped.get('model')!);
+    if (grouped.has('acp-provider')) snapshot.harness.acpProviders = merge(snapshot.harness.acpProviders ?? [], grouped.get('acp-provider')!);
+    if (grouped.has('agent')) snapshot.harness.agents = merge(snapshot.harness.agents, grouped.get('agent')!);
+    if (grouped.has('agency')) snapshot.harness.agencies = merge(snapshot.harness.agencies, grouped.get('agency')!);
+    if (grouped.has('skill')) snapshot.harness.skills = merge(snapshot.harness.skills, grouped.get('skill')!);
+    if (grouped.has('command')) snapshot.harness.commands = merge(snapshot.harness.commands, grouped.get('command')!);
+    if (grouped.has('mcp')) snapshot.harness.mcps = merge(snapshot.harness.mcps, grouped.get('mcp')!);
+    if (grouped.has('plugin')) snapshot.harness.plugins = merge(snapshot.harness.plugins, grouped.get('plugin')!);
+    if (grouped.has('tool')) snapshot.harness.tools = merge(snapshot.harness.tools, grouped.get('tool')!);
+    if (grouped.has('tool-pack')) snapshot.harness.toolPacks = merge(snapshot.harness.toolPacks, grouped.get('tool-pack')!);
+    if (grouped.has('trigger')) snapshot.triggers = merge(snapshot.triggers, grouped.get('trigger')!);
+    if (grouped.has('agent')) snapshot.meta.linkedAgentRefs = [...new Set([...snapshot.meta.linkedAgentRefs, ...grouped.get('agent')!.map(item => String(item.ref))])];
+    if (grouped.has('agency')) snapshot.meta.linkedAgencyRefs = [...new Set([...snapshot.meta.linkedAgencyRefs, ...grouped.get('agency')!.map(item => String(item.ref))])];
     if (grouped.has('memory')) {
       const memories = grouped.get('memory') ?? [];
       const profile = memories.find((value) => value.kind === 'profile');
@@ -281,15 +341,30 @@ export class HarnessReconciliationService {
             updatedAt: profile.updatedAt,
           } as ProjectSnapshot['memories']['profile'])
         : snapshot.memories.profile;
-      snapshot.memories.entries = memories.filter((value) => value.kind !== 'profile') as ProjectSnapshot['memories']['entries'];
+      const scopeSetting = memories.find((value) => value.kind === 'scope-setting');
+      if (scopeSetting) snapshot.memories.scopeSetting = { enabled: scopeSetting.enabled, maxContextEntries: scopeSetting.maxContextEntries, config: scopeSetting.config } as ProjectSnapshot['memories']['scopeSetting'];
+      snapshot.memories.entries = memories.filter((value) => value.kind !== 'profile' && value.kind !== 'scope-setting') as ProjectSnapshot['memories']['entries'];
     }
-    if (grouped.has('recording')) snapshot.recordings = grouped.get('recording') as ProjectSnapshot['recordings'];
+    const workspace = grouped.get('workspace')?.[0];
+    if (workspace) snapshot.workspaces = { bundles: workspace.bundles, lineages: workspace.lineages, revisionSets: workspace.revisionSets, promotions: workspace.promotions } as ProjectSnapshot['workspaces'];
+    if (grouped.has('recording')) snapshot.recordings = merge(snapshot.recordings, grouped.get('recording')!);
   }
 
   private async projectEvents(harnessRoot: string, snapshot: ProjectSnapshot): Promise<void> {
+    const aliases = (await this.filesystem.readManifest(harnessRoot)).referenceAliases ?? {};
     const events: HarnessEventV1[] = [];
     for (const path of await this.filesystem.listEventFiles(harnessRoot)) {
       const event = HarnessEventV1Schema.parse(JSON.parse(await this.filesystem.readText(harnessRoot, path)));
+      // Older task checkpoints incorrectly used the tool namespace for both
+      // task and trace identities. Normalize only these typed event fields;
+      // immutable journal files and arbitrary content remain untouched.
+      if (event.type === 'task') {
+        event.entityRef = this.legacyCheckpointRef(event.entityRef, 'task');
+        if (typeof event.payload.ref === 'string') event.payload.ref = this.legacyCheckpointRef(event.payload.ref, 'task');
+        if (typeof event.payload.traceRef === 'string') event.payload.traceRef = this.legacyCheckpointRef(event.payload.traceRef, 'trace');
+      }
+      event.entityRef = aliases[event.entityRef] ?? event.entityRef;
+      event.payload = this.canonicalEventReferences(event.payload, aliases);
       events.push(event);
     }
     events.sort((a, b) => a.occurredAt.localeCompare(b.occurredAt) || a.id.localeCompare(b.id));
@@ -318,18 +393,36 @@ export class HarnessReconciliationService {
           upsert(snapshot.conversations.items, event.payload as ProjectSnapshot['conversations']['items'][number]);
         }
       } else if (event.type === 'task') upsert(snapshot.tasks.items, event.payload as ProjectSnapshot['tasks']['items'][number]);
+      else if (event.type === 'task-comment') upsert(snapshot.tasks.comments, event.payload as ProjectSnapshot['tasks']['comments'][number]);
       else if (event.type === 'trace') upsert(snapshot.tasks.traces, event.payload as ProjectSnapshot['tasks']['traces'][number]);
       else if (event.type === 'improvement') upsert(snapshot.improvements, event.payload as ProjectSnapshot['improvements'][number]);
     }
   }
 
+  private canonicalEventReferences(payload: Record<string, unknown>, aliases: Record<string, string>): Record<string, unknown> {
+    const result = { ...payload };
+    // Only schema reference fields are identities. Never rewrite message text,
+    // proposed changes, input/output or arbitrary structured content.
+    for (const key of ['ref', 'targetRef', 'agencyRef', 'traceRef', 'taskRef', 'stepRef', 'conversationRef', 'wrapperStepRef']) {
+      const value = result[key];
+      if (typeof value === 'string') result[key] = aliases[value] ?? value;
+    }
+    for (const key of ['messages', 'evidence', 'invocationPath']) {
+      if (Array.isArray(result[key])) result[key] = result[key].map(item =>
+        item && typeof item === 'object' ? this.canonicalEventReferences(item as Record<string, unknown>, aliases) : item);
+    }
+    for (const key of ['patch', 'executionScope']) {
+      const value = result[key];
+      if (value && typeof value === 'object' && !Array.isArray(value)) result[key] = this.canonicalEventReferences(value as Record<string, unknown>, aliases);
+    }
+    return result;
+  }
+
+  private legacyCheckpointRef(ref: string, type: 'task' | 'trace'): string {
+    return ref.startsWith('tool:') && z.uuid().safeParse(ref.slice(5)).success ? `${type}:${ref.slice(5)}` : ref;
+  }
+
   private canonical(value: unknown): string {
-    if (Array.isArray(value)) return `[${value.map((item) => this.canonical(item)).join(',')}]`;
-    if (value && typeof value === 'object')
-      return `{${Object.entries(value as Record<string, unknown>)
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([key, item]) => `${JSON.stringify(key)}:${this.canonical(item)}`)
-        .join(',')}}`;
-    return JSON.stringify(value);
+    return canonicalHarnessValue(value);
   }
 }

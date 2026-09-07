@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { McpLifecycleCoordinator } from '../services/mcp-lifecycle-coordinator.service';
+import { ConflictException, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { UUID } from '@/server/shared/types/uuid';
 import { McpConnectionContract } from '../contracts/mcp-connection.contract';
@@ -14,21 +15,38 @@ export class ConnectMcpUseCase {
     private readonly mcpRepository: McpRepository,
     private readonly mcpToolRepository: McpToolRepository,
     private readonly mcpConnection: McpConnectionContract,
+    @Optional() private readonly lifecycle: McpLifecycleCoordinator = new McpLifecycleCoordinator(),
   ) {}
 
   async execute(id: UUID): Promise<McpEntity> {
     this.logger.info(`Connecting MCP with id ${id}`);
 
-    const mcp = await this.mcpRepository.findById(id);
+    const { mcp, attempt } = await this.lifecycle.run(id, async () => {
+      const mcp = await this.mcpRepository.findById(id);
+      // A failed catalogue write must leave the existing session intact.
+      await this.mcpToolRepository.deleteByMcpId(id);
+      this.lifecycle.invalidateConnection(id);
+      await this.mcpConnection.disconnect(id);
+      return { mcp, attempt: this.lifecycle.beginConnection(id) };
+    });
 
-    if (this.mcpConnection.isConnected(id)) {
-      await Promise.all([this.mcpConnection.disconnect(id), this.mcpToolRepository.deleteByMcpId(id)]);
+    let connected: McpEntity;
+    try {
+      if (!this.lifecycle.isCurrentConnection(id, attempt)) throw new ConflictException('MCP connection was cancelled by a newer operation.');
+      const discoveredTools = await this.mcpConnection.connect(mcp);
+      connected = await this.lifecycle.run(id, async () => {
+        if (!this.lifecycle.isCurrentConnection(id, attempt)) throw new ConflictException('MCP connection was cancelled by a newer operation.');
+        await this.mcpToolRepository.replaceForMcp(mcp, discoveredTools);
+        return this.mcpRepository.findById(id);
+      });
+    } catch (error) {
+      await this.lifecycle.run(id, async () => {
+        if (this.lifecycle.isCurrentConnection(id, attempt)) await this.mcpConnection.disconnect(id);
+      });
+      throw error;
+    } finally {
+      this.lifecycle.finishConnection(id, attempt);
     }
-
-    const discoveredTools = await this.mcpConnection.connect(mcp);
-    await this.mcpToolRepository.replaceForMcp(mcp, discoveredTools);
-
-    const connected = await this.mcpRepository.findById(id);
 
     this.logger.info(`MCP with id ${id} connected`);
 

@@ -60,3 +60,14 @@ describe('desktop auto-update controller', () => {
     controller.stop();
   });
 });
+
+it('recognizes a packaged desktop with automatic checks disabled and reports manual check failures', async () => {
+  delete process.env.LILKA_DISABLE_AUTO_UPDATE;
+  const controller=startAutoUpdates(true,()=>{},()=>{},{checkAutomatically:false,downloadAutomatically:false,installOnlyOnExplicitRestart:true});
+  try {
+    expect(controller.getState()).toEqual({status:'idle'});
+    updater.checkForUpdates.mockRejectedValueOnce(new Error('Release feed unavailable'));
+    expect(await controller.checkForUpdates()).toBe(false);
+    expect(controller.getState()).toMatchObject({status:'error',message:expect.stringContaining('Release feed unavailable')});
+  }finally{controller.stop();}
+});

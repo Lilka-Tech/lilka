@@ -148,10 +148,14 @@ export class ToolDiscoveryService {
       return { error: `Permission denied for skill "${String(args.ref ?? '')}"` };
     }
 
-    const validation = await this.validate(tool.parametersSchema, args);
-    if (!validation.valid) {
-      this.logger.debug(`completed`);
-      return { error: `Validation error: ${validation.message}` };
+    // Custom runtimes validate the approved revision and record rejected attempts.
+    // Rejecting here would omit that revision's execution trace.
+    if (!context?.customTools?.has(name)) {
+      const validation = await this.validate(tool.parametersSchema, args);
+      if (!validation.valid) {
+        this.logger.debug(`completed`);
+        return { error: `Validation error: ${validation.message}` };
+      }
     }
 
     try {

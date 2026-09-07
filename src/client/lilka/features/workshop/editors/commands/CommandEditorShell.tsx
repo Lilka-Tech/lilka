@@ -89,13 +89,13 @@ function CommandSectionContent({
     case 'overview':
       return <CommandOverviewSection command={command} onNavigate={onSectionChange} />;
     case 'trigger':
-      return <CommandTriggerSection command={command} />;
+      return <CommandTriggerSection command={command} onNavigate={onSectionChange} />;
     case 'implementation':
       return <CommandImplementationSection command={command} projectId={projectId} toast={toast} />;
     case 'parameters':
-      return <CommandParametersSection command={command} />;
+      return <CommandParametersSection command={command} onNavigate={onSectionChange} />;
     case 'permissions':
-      return <CommandPermissionsSection command={command} />;
+      return <CommandPermissionsSection command={command} onNavigate={onSectionChange} />;
     case 'history':
       return <CommandHistorySection command={command} />;
     default:

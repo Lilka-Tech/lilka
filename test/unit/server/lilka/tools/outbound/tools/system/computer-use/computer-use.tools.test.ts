@@ -140,3 +140,30 @@ describe('ComputerUseToolsProvider — shell-backed tools (real, safe targets on
     expect(result.app).toBe('Finder');
   }, 15_000);
 });
+
+
+describe('computer_list_windows transient process enumeration', () => {
+  it('retries a stale System Events process index once', async () => {
+    const provider = new ComputerUseToolsProvider();
+    const execute = mock(async () => ({ stdout: 'appName:Finder, windows:{}' }));
+    execute.mockRejectedValueOnce(new Error('System Events: invalid index (-1719)'));
+    Object.defineProperty(provider, 'execAsync', { value: execute });
+    const result = await provider.build().computer_list_windows.execute!({}, undefined);
+    expect(result).toEqual({action:'list_windows',raw:'appName:Finder, windows:{}'});
+    expect(execute).toHaveBeenCalledTimes(2);
+  });
+  it('surfaces a persistent stale-index failure after one retry', async () => {
+    const provider = new ComputerUseToolsProvider();
+    const execute = mock(async () => {throw new Error('System Events: invalid index (-1719)');});
+    Object.defineProperty(provider, 'execAsync', { value: execute });
+    await expect(provider.build().computer_list_windows.execute!({}, undefined)).rejects.toThrow('(-1719)');
+    expect(execute).toHaveBeenCalledTimes(2);
+  });
+  it('does not retry or hide an automation permission error', async () => {
+    const provider = new ComputerUseToolsProvider();
+    const execute = mock(async () => {throw new Error('Not authorized to send Apple events (-1743)');});
+    Object.defineProperty(provider, 'execAsync', { value: execute });
+    await expect(provider.build().computer_list_windows.execute!({}, undefined)).rejects.toThrow('(-1743)');
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+});

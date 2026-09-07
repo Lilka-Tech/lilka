@@ -8,12 +8,12 @@
   "license": "Elastic-2.0",
   "main": "src/client/lilka/dist-electron/main.js",
   "scripts": {
-    "start:dev": "LILKA_COMPACT_LOGS=true bun run generate && bun run dev:optimize && concurrently --kill-others-on-fail \"LILKA_COMPACT_LOGS=true LILKA_DEV_COMPACT_MEMORY=true bun test/scripts/supervise-lilka-server.mjs -- bun --env-file=src/infrastructure/env/.env run --watch src/server/lilka/main.ts\" \"PORT=3001 LILKA_COMPACT_LOGS=true bun --env-file=src/infrastructure/env/.env run --watch src/server/api/main.ts\" \"bun run test/scripts/wait-for-dev-server.ts && concurrently --kill-others-on-fail 'bunx vite --config src/client/lilka/vite.config.ts' 'bun run dev:electron'\"",
+    "start:dev": "bun run build:harness-fs && LILKA_COMPACT_LOGS=true bun run generate && bun run dev:optimize && concurrently --kill-others-on-fail \"LILKA_COMPACT_LOGS=true LILKA_DEV_COMPACT_MEMORY=true bun test/scripts/supervise-lilka-server.mjs -- bun --env-file=src/infrastructure/env/.env run --watch src/server/lilka/main.ts\" \"PORT=3001 LILKA_COMPACT_LOGS=true bun --env-file=src/infrastructure/env/.env run --watch src/server/api/main.ts\" \"bun run test/scripts/wait-for-dev-server.ts && concurrently --kill-others-on-fail 'bunx vite --config src/client/lilka/vite.config.ts' 'bun run dev:electron'\"",
     "dev:optimize": "bunx vite optimize --logLevel error --config src/client/lilka/vite.config.ts",
     "dev:electron": "bun test/scripts/start-electron-dev.mjs",
     "dev:diagnose": "bun test/scripts/diagnose-dev-memory.mjs",
-    "start:remote-api": "LILKA_COMPACT_LOGS=true bun run generate && bun run dev:optimize && concurrently --kill-others-on-fail \"LILKA_COMPACT_LOGS=true LILKA_DEV_COMPACT_MEMORY=true bun test/scripts/supervise-lilka-server.mjs -- bun --env-file=src/infrastructure/env/.env run --watch src/server/lilka/main.ts\" \"LILKA_DEV_WAIT_FOR_API=false bun run test/scripts/wait-for-dev-server.ts && ELECTRON=true bunx vite --mode production --config src/client/lilka/vite.config.ts\"",
-    "start:prd": "LILKA_COMPACT_LOGS=true bun run generate && bun run dev:optimize && concurrently --kill-others-on-fail \"LILKA_COMPACT_LOGS=true LILKA_DEV_COMPACT_MEMORY=true bun test/scripts/supervise-lilka-server.mjs -- bun --env-file=src/infrastructure/env/.env run src/server/lilka/main.ts\" \"LILKA_DEV_WAIT_FOR_API=false bun run test/scripts/wait-for-dev-server.ts && ELECTRON=true bunx vite --mode production --config src/client/lilka/vite.config.ts\"",
+    "start:remote-api": "bun run build:harness-fs && LILKA_COMPACT_LOGS=true bun run generate && bun run dev:optimize && concurrently --kill-others-on-fail \"LILKA_COMPACT_LOGS=true LILKA_DEV_COMPACT_MEMORY=true bun test/scripts/supervise-lilka-server.mjs -- bun --env-file=src/infrastructure/env/.env run --watch src/server/lilka/main.ts\" \"LILKA_DEV_WAIT_FOR_API=false bun run test/scripts/wait-for-dev-server.ts && ELECTRON=true bunx vite --mode production --config src/client/lilka/vite.config.ts\"",
+    "start:prd": "bun run build:harness-fs && LILKA_COMPACT_LOGS=true bun run generate && bun run dev:optimize && concurrently --kill-others-on-fail \"LILKA_COMPACT_LOGS=true LILKA_DEV_COMPACT_MEMORY=true bun test/scripts/supervise-lilka-server.mjs -- bun --env-file=src/infrastructure/env/.env run src/server/lilka/main.ts\" \"LILKA_DEV_WAIT_FOR_API=false bun run test/scripts/wait-for-dev-server.ts && ELECTRON=true bunx vite --mode production --config src/client/lilka/vite.config.ts\"",
     "start:website": "bunx vite --config src/client/website/vite.config.ts",
     "build": "bunx vite build --config src/client/lilka/vite.config.ts && bunx vite build --config src/client/website/vite.config.ts && bun build --target=bun --outdir=./dist-runner --external sqlite3 --external @nestjs/websockets --external @nestjs/microservices --external @fastify/view --external @nestjs/platform-express --external class-transformer --external class-validator ./src/server/runner/main.ts",
     "build:desktop-runtime": "bun run src/infrastructure/tooling/build-desktop-runtime.ts",
@@ -22,6 +22,7 @@
     "test": "bun test/scripts/run-full-suite.mjs",
     "test:e2e": "bun run test:bounded -- playwright test --config src/infrastructure/repo/playwright.config.ts",
     "test:desktop-runtime": "bun run test:bounded -- bun test/scripts/desktop-runtime-smoke.mjs",
+    "test:mutation": "LILKA_TEST_MAX_RSS_MIB=4096 bun run test:bounded -- bunx stryker run",
     "test:soak": "LILKA_PERFORMANCE_SMOKE_CDP_PORT=9222 LILKA_TEST_TIMEOUT_MS=3900000 LILKA_TEST_MAX_RSS_MIB=3072 LILKA_TEST_MAX_PROCESSES=24 bun run test:bounded -- bun test/scripts/workspace-electron-soak.mjs",
     "test:bounded": "bun test/scripts/run-bounded-command.mjs",
     "lint": "biome check --config-path src/infrastructure/repo/biome.json .",
@@ -31,7 +32,8 @@
     "check": "bun run check:runtime-policy && bun run typecheck && bun run lint && knip --config src/infrastructure/repo/knip.json && depcruise src --config src/infrastructure/repo/dependency-cruiser.cjs && bun run src/infrastructure/tooling/check-repo-health.ts",
     "db:bootstrap": "bun --env-file=src/infrastructure/env/.env run src/server/lilka/bootstrap/run-local-bootstrap.ts",
     "db:migrate": "bun --env-file=src/infrastructure/env/.env run src/server/api/migrate.ts",
-    "generate": "bun --env-file=src/infrastructure/env/.env x nestjs-trpc generate --entrypoint src/server/lilka/app.module.ts --output src/client/lilka/trpc && bun --env-file=src/infrastructure/env/.env x nestjs-trpc generate --entrypoint src/server/api/app.module.ts --output src/client/lilka/trpc/api.ts"
+    "generate": "bun --env-file=src/infrastructure/env/.env x nestjs-trpc generate --entrypoint src/server/lilka/app.module.ts --output src/client/lilka/trpc && bun --env-file=src/infrastructure/env/.env x nestjs-trpc generate --entrypoint src/server/api/app.module.ts --output src/client/lilka/trpc/api.ts",
+    "build:harness-fs": "bun run src/infrastructure/tooling/build-harness-fs.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.58",
@@ -124,6 +126,7 @@
     "@biomejs/biome": "^2.4.7",
     "@nestjs/testing": "^11.2.3",
     "@playwright/test": "^1.60.0",
+    "@stryker-mutator/core": "^10.0.0",
     "@tailwindcss/typography": "^0.5.19",
     "@types/bun": "^1.3.10",
     "@types/node": "^25.5.0",

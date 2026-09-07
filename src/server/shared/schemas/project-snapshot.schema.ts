@@ -1,3 +1,5 @@
+import { SkillFilePathPolicy } from '@/server/shared/helpers/skill-file-path-policy';
+import { HarnessReferenceAliasesSchema } from './harness-reference-aliases.schema';
 import { z } from 'zod';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
@@ -10,6 +12,7 @@ import { ProjectVisibility } from '@/server/shared/enums/project/project-visibil
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { projectSnapshotByteLength, redactProjectSnapshotValue } from '@/server/shared/helpers/project-snapshot-security.helper';
 import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
+import { buildHarnessRef } from '@/server/shared/helpers/harness-ref.helper';
 import {
   ToolArtifactV1Schema,
   ToolCompatibilitySchema,
@@ -24,6 +27,10 @@ export const PROJECT_SNAPSHOT_VERSION = 8 as const;
 export const PROJECT_SNAPSHOT_SCHEMA_VERSION = PROJECT_SNAPSHOT_VERSION;
 
 const RefSchema = z.string().min(1).max(512);
+export const SnapshotExecutionBackendSchema = ExecutionBackendEntrySchema.extend({ ref: RefSchema.optional() });
+export function snapshotExecutionBackendRef(entry: z.infer<typeof SnapshotExecutionBackendSchema>): string {
+  return entry.ref ?? buildHarnessRef(entry.type === 'acp' ? 'acp-provider' : 'model', entry.id);
+}
 export const MAX_PROJECT_SNAPSHOT_BYTES = 16 * 1024 * 1024;
 export const MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS = 10_000;
 export const MAX_PROJECT_SNAPSHOT_NESTED_ITEMS = 5_000;
@@ -47,6 +54,7 @@ export const ProjectGitOriginSchema = z.object({
 });
 
 export const ProjectSnapshotMetaSchema = z.object({
+  referenceAliases: HarnessReferenceAliasesSchema.optional(),
   name: z.string().min(1).max(100),
   emoji: z.string().max(10).nullable().optional(),
   description: z.string().max(500).nullable().optional(),
@@ -84,6 +92,12 @@ export const ModelSnapshotSchema = z.object({
   pricePerMTokensCachedIn: z.number().nonnegative().nullable().optional(),
 });
 
+/** A local ACP must be selected explicitly; launch configuration is never portable. */
+export const AcpProviderRequirementSchema = z.object({
+  ref: RefSchema.refine(ref => ref.startsWith('acp-provider:') && z.uuid().safeParse(ref.slice('acp-provider:'.length)).success, 'Invalid ACP requirement ref'),
+  name: z.string().min(1).max(200),
+}).strict();
+
 export const SafeMcpSnapshotSchema = z.object({
   ref: RefSchema,
   name: z.string().min(1).max(200),
@@ -105,9 +119,20 @@ export const SkillSnapshotSchema = z.object({
   description: z.string().max(20_000),
   /** Only files that pass local secret detection are exported. */
   files: z
-    .array(z.object({ path: z.string().min(1).max(1024), content: SafeTextSchema }))
+    .array(z.object({ path: z.string().min(1).max(1024).superRefine((path, ctx) => {
+      try { SkillFilePathPolicy.assertSkillFilePath(path); }
+      catch (error) { ctx.addIssue({ code: 'custom', message: error instanceof Error ? error.message : 'Invalid skill file path' }); }
+    }), content: SafeTextSchema }))
     .max(MAX_PROJECT_SNAPSHOT_NESTED_ITEMS)
-    .default([]),
+    .default([])
+    .superRefine((files, ctx) => {
+      const seen = new Set<string>();
+      for (const [index, file] of files.entries()) {
+        const identity = file.path.replace(/\\/g, '/').split('/').filter(segment => segment && segment !== '.').join('/').toLowerCase();
+        if (seen.has(identity)) ctx.addIssue({ code: 'custom', path: [index, 'path'], message: 'Conflicting skill file path' });
+        seen.add(identity);
+      }
+    }),
 });
 
 /** Portable requirement only: native plugin bytes, local paths and secrets are intentionally excluded. */
@@ -189,7 +214,7 @@ export const AgentSnapshotSchema = z
     presencePenalty: z.number().nullable().optional(),
     frequencyPenalty: z.number().nullable().optional(),
     reasoningEffort: z.number().nullable().optional(),
-    executionSequence: z.array(ExecutionBackendEntrySchema).optional(),
+    executionSequence: z.array(SnapshotExecutionBackendSchema).optional(),
     toolPermissionRefs: BoundedRefsSchema.default([]),
     mcpRefs: BoundedRefsSchema.default([]),
     skillRefs: BoundedRefsSchema.default([]),
@@ -392,7 +417,15 @@ function pathLikeAbsolute(value: string): boolean {
 export const ProjectSnapshotWorkspacesSchema = z
   .object({
     bundles: z
-      .array(z.object({ ref: RefSchema, status: z.string(), schemaVersion: z.number().int().positive() }))
+      .array(
+        z.object({
+          ref: RefSchema,
+          status: z.string().max(64),
+          schemaVersion: z.number().int().positive(),
+          trust: z.enum(['untrusted', 'trusted']).default('untrusted'),
+          reviewStatus: z.enum(['pending', 'approved', 'rejected']).default('pending'),
+        }),
+      )
       .max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS)
       .default([]),
     lineages: z
@@ -406,12 +439,48 @@ export const ProjectSnapshotWorkspacesSchema = z
           continuationHeadSha: z.string().max(512),
           status: z.string(),
           pendingFeedback: z.boolean(),
+          trust: z.enum(['untrusted', 'trusted']).default('untrusted'),
+          reviewStatus: z.enum(['pending', 'approved', 'rejected']).default('pending'),
         }),
       )
       .max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS)
       .default([]),
-    revisionSets: z.array(z.record(z.string(), z.unknown())).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),
-    promotions: z.array(z.record(z.string(), z.unknown())).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),
+    revisionSets: z
+      .array(
+        z.object({
+          ref: RefSchema,
+          bundleRef: RefSchema,
+          status: z.string().max(64),
+          revisions: z
+            .array(
+              z.object({
+                repositoryRelativePath: PortableWorkspacePathSchema,
+                baseSha: z.string().max(512),
+                headSha: z.string().max(512),
+              }),
+            )
+            .max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS),
+          trust: z.enum(['untrusted', 'trusted']).default('untrusted'),
+          reviewStatus: z.enum(['pending', 'approved', 'rejected']).default('pending'),
+        }),
+      )
+      .max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS)
+      .default([]),
+    promotions: z
+      .array(
+        z.object({
+          ref: RefSchema,
+          lineageRef: RefSchema,
+          revisionSetRef: RefSchema,
+          destinationBranch: z.string().max(256),
+          promotedSha: z.string().max(512).nullable(),
+          status: z.string().max(64),
+          trust: z.enum(['untrusted', 'trusted']).default('untrusted'),
+          reviewStatus: z.enum(['pending', 'approved', 'rejected']).default('pending'),
+        }),
+      )
+      .max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS)
+      .default([]),
   })
   .default({ bundles: [], lineages: [], revisionSets: [], promotions: [] });
 
@@ -425,6 +494,8 @@ const HarnessV4Schema = z.object({
   skills: z.array(SkillSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS),
 });
 const HarnessV5Schema = HarnessV4Schema.extend({
+  acpProviders: z.array(AcpProviderRequirementSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS)
+    .refine(items => new Set(items.map(item => item.ref)).size === items.length, 'Duplicate ACP requirement ref').optional(),
   plugins: z.array(PluginRequirementSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),
   tools: z.array(CustomToolSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),
   toolPacks: z.array(CustomToolPackSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),

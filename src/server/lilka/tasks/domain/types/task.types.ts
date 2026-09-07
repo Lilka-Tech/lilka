@@ -173,6 +173,7 @@ export type TaskStepMessageInput = {
   /** Stable identity of one traversal visit; repeated executions in the visit share it. */
   stepVisitId?: string | null;
   projectId?: string | null;
+  commandId?: string | null;
   stepId?: string | null;
   agentId?: string | null;
   agencyId?: string | null;

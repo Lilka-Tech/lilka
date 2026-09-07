@@ -27,6 +27,7 @@ export type ConversationGenerationRunSnapshot = {
   errorCode?: GenerationInterruptionCode;
   canResend?: boolean;
   interruptedBackend?: string;
+  interruptionTimeoutMs?: number;
 };
 
 type ConversationGenerationRun = Omit<ConversationGenerationRunSnapshot, 'conversationId'> & {
@@ -197,7 +198,15 @@ export class ConversationGenerationRunService {
 
     const persisted = await this.runRepo.findActiveByConversationId(conversationId);
     if (persisted) {
-      await this.reconcilePersistedOrphanRun(persisted);
+      const knownRun = this.runs.get(persisted.id);
+      if (knownRun) {
+        if (this.isActive(knownRun)) return this.toResponse(knownRun);
+        // A terminal run can still have an active row until its final write settles.
+        // It belongs to this process and must never be repaired as a restart orphan.
+        await knownRun.settlement;
+      } else {
+        await this.reconcilePersistedOrphanRun(persisted);
+      }
     }
 
     this.logger.info('completed active=false');
@@ -227,9 +236,10 @@ export class ConversationGenerationRunService {
       startedAt: persisted.startedAt,
       completedAt: persisted.completedAt ?? undefined,
       error: persisted.error ?? undefined,
-      errorCode: persisted.errorCode as GenerationInterruptionCode | undefined,
+      errorCode: (persisted.errorCode ?? undefined) as GenerationInterruptionCode | undefined,
       canResend: persisted.canResend,
       interruptedBackend: persisted.interruptedBackend ?? undefined,
+      interruptionTimeoutMs: persisted.interruptionTimeoutMs ?? undefined,
     };
   }
 
@@ -246,9 +256,10 @@ export class ConversationGenerationRunService {
       startedAt: persisted.startedAt,
       completedAt: persisted.completedAt ?? undefined,
       error: persisted.error ?? undefined,
-      errorCode: persisted.errorCode as GenerationInterruptionCode | undefined,
+      errorCode: (persisted.errorCode ?? undefined) as GenerationInterruptionCode | undefined,
       canResend: persisted.canResend,
       interruptedBackend: persisted.interruptedBackend ?? undefined,
+      interruptionTimeoutMs: persisted.interruptionTimeoutMs ?? undefined,
     };
   }
 
@@ -285,9 +296,10 @@ export class ConversationGenerationRunService {
         startedAt: run.startedAt,
         completedAt: run.completedAt ?? undefined,
         error: run.error ?? undefined,
-        errorCode: run.errorCode as GenerationInterruptionCode | undefined,
+        errorCode: (run.errorCode ?? undefined) as GenerationInterruptionCode | undefined,
         canResend: run.canResend,
         interruptedBackend: run.interruptedBackend ?? undefined,
+        interruptionTimeoutMs: run.interruptionTimeoutMs ?? undefined,
         conversationTitle: run.conversation?.title ?? null,
         projectId: run.conversation?.projectId ?? null,
       }));
@@ -345,12 +357,14 @@ export class ConversationGenerationRunService {
           run.errorCode = interruption.code;
           run.canResend = true;
           run.interruptedBackend = interruption.backend;
+          run.interruptionTimeoutMs = interruption.timeoutMs;
           this.publishChunk(run, {
             type: 'generation-interrupted',
             code: interruption.code,
             message: run.error,
             canResend: true,
             interruptedBackend: interruption.backend,
+            ...(interruption.timeoutMs ? { timeoutMs: interruption.timeoutMs } : {}),
           });
           this.publishChunk(run, { type: 'error', error: run.error });
         }
@@ -377,6 +391,7 @@ export class ConversationGenerationRunService {
       errorCode: run.errorCode ?? null,
       canResend: run.canResend ?? false,
       interruptedBackend: run.interruptedBackend ?? null,
+      interruptionTimeoutMs: run.interruptionTimeoutMs ?? null,
     });
   }
 
@@ -390,8 +405,9 @@ export class ConversationGenerationRunService {
   }
 
   private publishChunk(run: ConversationGenerationRun, chunk: MessageStreamChunk): void {
-    run.events.push(chunk);
-    this.emitter.emit(this.eventName(run.runId), { kind: 'chunk', chunk, index: run.events.length - 1 } satisfies ConversationGenerationInternalEvent);
+    const observed = { ...chunk, occurredAt: chunk.occurredAt ?? new Date().toISOString() };
+    run.events.push(observed);
+    this.emitter.emit(this.eventName(run.runId), { kind: 'chunk', chunk: observed, index: run.events.length - 1 } satisfies ConversationGenerationInternalEvent);
   }
 
   private publishDone(runId: UUID): void {
@@ -479,9 +495,10 @@ export class ConversationGenerationRunService {
       startedAt: persisted.startedAt,
       completedAt: persisted.completedAt ?? undefined,
       error: persisted.error ?? undefined,
-      errorCode: persisted.errorCode as GenerationInterruptionCode | undefined,
+      errorCode: (persisted.errorCode ?? undefined) as GenerationInterruptionCode | undefined,
       canResend: persisted.canResend,
       interruptedBackend: persisted.interruptedBackend ?? undefined,
+      interruptionTimeoutMs: persisted.interruptionTimeoutMs ?? undefined,
     };
   }
 
@@ -508,6 +525,7 @@ export class ConversationGenerationRunService {
       errorCode: run.errorCode,
       canResend: run.canResend,
       interruptedBackend: run.interruptedBackend,
+      interruptionTimeoutMs: run.interruptionTimeoutMs,
     };
   }
 
@@ -519,11 +537,10 @@ export class ConversationGenerationRunService {
     return error instanceof Error ? error.message : String(error);
   }
 
-  private interruption(error: unknown): { code: GenerationInterruptionCode; backend?: string } {
-    if (error instanceof StreamIdleTimeoutError) return { code: error.code, backend: error.backend };
+  private interruption(error: unknown): { code: GenerationInterruptionCode; backend?: string; timeoutMs?: number } {
+    if (error instanceof StreamIdleTimeoutError) return { code: error.code, backend: error.backend, timeoutMs: error.timeoutMs };
     const message = this.errorMessage(error).toLowerCase();
     if (message.includes('socket') || message.includes('connection') || message.includes('fetch failed')) return { code: 'provider_connection_lost' };
-    if (message.includes('tool') && message.includes('fallback')) return { code: 'tool_side_effect_boundary' };
     return { code: 'fallback_exhausted' };
   }
 }

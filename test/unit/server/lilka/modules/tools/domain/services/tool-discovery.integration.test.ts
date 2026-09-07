@@ -63,7 +63,9 @@ describe('ToolDiscoveryService (integration with real registry)', () => {
     { build: () => ({}) } as any, // lspToolsProvider
     { build: () => ({}) } as any, // dapToolsProvider
     { build: () => ({}) } as any, // transcriptionToolsProvider
+    { build: () => ({}) } as any, // videoEditingToolsProvider
     { build: () => ({}) } as any, // officeToolsProvider
+    { build: () => ({}) } as any, // codeModeToolsProvider
   );
   const dispatcher = new WorkspaceToolDispatcher(createPinoLoggerMock() as any, registry);
   const mcpToolClient = {

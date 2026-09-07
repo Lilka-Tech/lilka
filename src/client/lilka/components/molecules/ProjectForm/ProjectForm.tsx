@@ -139,6 +139,8 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
         <div className="flex min-w-0 items-center gap-2">
           <input
             id={`${fieldPrefix}-localFolderPath`}
+            aria-describedby={`${fieldPrefix}-localFolderPath-help`}
+            aria-invalid={Boolean(errors.localFolderPath)}
             value={localFolderPath}
             onChange={(e) => {
               setLocalFolderPath(e.target.value);
@@ -161,8 +163,13 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
           </Button>
         </div>
         {errors.localFolderPath && (
-          <p role="alert" className={errorHelperClassName}>
+          <p id={`${fieldPrefix}-localFolderPath-help`} role="alert" className={errorHelperClassName}>
             {errors.localFolderPath as string}
+          </p>
+        )}
+        {!errors.localFolderPath && (
+          <p id={`${fieldPrefix}-localFolderPath-help`} className="m-0 max-w-[65ch] text-[11.5px] leading-5 text-[var(--lk-fg-3)] [overflow-wrap:anywhere]">
+            Selecione a raiz de um repositório Git ou uma pasta cujos repositórios estejam em filhos diretos.
           </p>
         )}
       </div>

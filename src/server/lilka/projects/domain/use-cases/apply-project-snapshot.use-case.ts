@@ -1,7 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
+import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
 import { AgencyVersionRepository } from '@/server/lilka/agency-versions/domain/repositories/agency-version.repository';
 import { CreateVersionUseCase } from '@/server/lilka/agency-versions/domain/use-cases/create-version.use-case';
@@ -34,15 +35,19 @@ import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { customToolDigest } from '@/server/shared/helpers/custom-tool-digest.helper';
+import { type HarnessRefType } from '@/server/shared/helpers/harness-ref.helper';
 import type { ToolArtifactV1 } from '@/server/shared/schemas/custom-tool.schema';
-import { type ProjectSnapshot, ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
+import { type ProjectSnapshot, ProjectSnapshotSchema, snapshotExecutionBackendRef } from '@/server/shared/schemas/project-snapshot.schema';
 import type { MessageContentPart } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectSnapshotUnitOfWorkContract } from '../contracts/project-snapshot-unit-of-work.contract';
 import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
+import { ProjectWorkspaceSnapshotRepository } from '../repositories/project-workspace-snapshot.repository';
 import { HarnessRefResolverService } from '../services/harness-ref-resolver.service';
 import { resolveUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
+
+export type ProjectSnapshotApplyOptions = { reviewedHarness?: boolean; acpBindings?: Record<string, string> };
 
 /** Imports V4/V5 as project-owned resources while preserving local credentials. */
 @Injectable()
@@ -69,7 +74,7 @@ export class ApplyProjectSnapshotUseCase {
     private readonly agencyFinalStepService: AgencyFinalStepService,
     @Optional() private readonly createAgencyVersion?: CreateVersionUseCase,
     @Optional() private readonly unitOfWork?: ProjectSnapshotUnitOfWorkContract,
-    @Optional() private readonly agencyVersions?: AgencyVersionRepository,
+    @Optional() @Inject(AgencyVersionRepository) private readonly agencyVersions?: AgencyVersionRepository,
     @Optional() private readonly models?: ModelsRepository,
     @Optional() private readonly providers?: ProvidersRepository,
     @Optional() private readonly plugins?: NativePluginService,
@@ -78,9 +83,11 @@ export class ApplyProjectSnapshotUseCase {
     @Optional() @InjectRepository(CustomToolRevisionEntity) private readonly customToolRevisions?: Repository<CustomToolRevisionEntity>,
     @Optional() @InjectRepository(CustomToolPackEntity) private readonly customToolPacks?: Repository<CustomToolPackEntity>,
     @Optional() @InjectRepository(CustomToolApprovalEntity) private readonly customToolApprovals?: Repository<CustomToolApprovalEntity>,
+    @Optional() private readonly workspaceSnapshots?: ProjectWorkspaceSnapshotRepository,
+    @Optional() @InjectRepository(AcpProviderEntity) private readonly acpProviders?: Repository<AcpProviderEntity>,
   ) {}
 
-  async execute(projectId: string, input: ProjectSnapshot, options: { reviewedHarness?: boolean } = {}): Promise<ProjectEntity> {
+  async execute(projectId: string, input: ProjectSnapshot, options: ProjectSnapshotApplyOptions = {}): Promise<ProjectEntity> {
     const project = await this.projects.findById(projectId);
     if (!project) throw new NotFoundException(`Project not found: ${projectId}`);
     const snapshot = ProjectSnapshotSchema.parse(input);
@@ -98,12 +105,23 @@ export class ApplyProjectSnapshotUseCase {
     projectId: string,
     snapshot: ProjectSnapshot,
     project: ProjectEntity,
-    options: { reviewedHarness?: boolean },
+    options: ProjectSnapshotApplyOptions,
   ): Promise<ProjectEntity> {
+    const acpBindings = await this.resolveAcpBindings(projectId, snapshot, options.acpBindings ?? {});
     await this.projects.update(projectId, { lastSyncStatus: ProjectSyncStatus.SYNCING, lastSyncError: null });
     const ids = new Map<string, string>();
+    for (const [ref, id] of acpBindings) ids.set(ref, id);
     const resolvedToolRefs = new Set<string>();
     const newAgencyIds = new Set<string>();
+    if (
+      (snapshot.workspaces.bundles.length ||
+        snapshot.workspaces.lineages.length ||
+        snapshot.workspaces.revisionSets.length ||
+        snapshot.workspaces.promotions.length) &&
+      !this.workspaceSnapshots
+    ) {
+      throw new NotFoundException('Workspace repository is unavailable for Harness v8 import');
+    }
     const providersRepository = this.providers;
     const modelsRepository = this.models;
     if ((snapshot.harness.providers.length || snapshot.harness.models.length) && (!providersRepository || !modelsRepository)) {
@@ -118,6 +136,7 @@ export class ApplyProjectSnapshotUseCase {
     const customToolRevisions = this.customToolRevisions;
     const customToolPacks = this.customToolPacks;
     const customToolGroup = await this.toolGroups?.findOneBy({ slug: 'custom_tools' });
+    for (const [ref, localId] of acpBindings) await this.refs.registerMapping({ projectId, entityType: 'acp-provider', harnessRef: ref, localId, remoteRef: ref });
     for (const item of snapshot.harness.tools) {
       const artifact: ToolArtifactV1 | null = item.delivery === 'embedded' ? item.artifact : null;
       const reference = item.delivery === 'marketplace' ? item : null;
@@ -197,7 +216,7 @@ export class ApplyProjectSnapshotUseCase {
       const digest = item.delivery === 'embedded' ? customToolDigest(item.artifact) : item.digest;
       const existing = await customToolPacks!.findOneBy({ projectId, ref });
       if (existing?.version === version && existing.digest !== digest) throw new BadRequestException(`Custom tool pack digest conflict: ${ref}`);
-      await customToolPacks!.save(
+      const saved = await customToolPacks!.save(
         customToolPacks!.create({
           ...(existing ?? {}),
           projectId,
@@ -214,6 +233,8 @@ export class ApplyProjectSnapshotUseCase {
               : { type: 'local' },
         }),
       );
+      ids.set(ref, saved.id);
+      await this.refs.registerMapping({ projectId, entityType: 'tool-pack', harnessRef: ref, localId: saved.id, remoteRef: ref });
     }
     for (const item of snapshot.harness.providers) {
       const existingId = await this.refs.resolveMappedLocalId(projectId, item.ref);
@@ -284,8 +305,7 @@ export class ApplyProjectSnapshotUseCase {
     }
     for (const item of snapshot.harness.agents) {
       const existingId = await this.resolveExistingAgent(projectId, item.ref);
-      const projectAgents =
-        typeof this.agents.findByProjectId === 'function' ? await this.agents.findByProjectId(projectId as UUID) : [];
+      const projectAgents = typeof this.agents.findByProjectId === 'function' ? await this.agents.findByProjectId(projectId as UUID) : [];
       const uniqueName = resolveUniqueResourceName(item.name, projectAgents, { projectName: project.name, excludedId: existingId ?? undefined });
       const payload = {
         name: uniqueName,
@@ -304,7 +324,9 @@ export class ApplyProjectSnapshotUseCase {
         presencePenalty: item.presencePenalty ?? null,
         frequencyPenalty: item.frequencyPenalty ?? null,
         reasoningEffort: item.reasoningEffort ?? null,
-        executionSequence: item.executionSequence ?? [],
+        executionSequence: (item.executionSequence ?? []).map((entry) => entry.type === 'model'
+          ? { type: entry.type, id: this.requiredMapping(ids, snapshotExecutionBackendRef(entry), 'execution model') as UUID }
+          : { type: entry.type, id: this.requiredMapping(ids, snapshotExecutionBackendRef(entry), 'execution ACP') as UUID }),
         model: item.modelRef ? ({ id: this.requiredMapping(ids, item.modelRef, 'agent model') } as never) : null,
       };
       const created = existingId ? await this.agents.updateAgent(existingId as UUID, payload) : await this.agents.createAgent(payload);
@@ -374,8 +396,7 @@ export class ApplyProjectSnapshotUseCase {
     const agencyIds: string[] = [];
     for (const item of snapshot.harness.agencies) {
       const existingId = await this.resolveExistingAgency(projectId, item.ref);
-      const projectAgencies =
-        typeof this.agencies.findByProjectId === 'function' ? await this.agencies.findByProjectId(projectId as UUID) : [];
+      const projectAgencies = typeof this.agencies.findByProjectId === 'function' ? await this.agencies.findByProjectId(projectId as UUID) : [];
       const uniqueName = resolveUniqueResourceName(item.name, projectAgencies, { projectName: project.name, excludedId: existingId ?? undefined });
       const payload = {
         name: uniqueName,
@@ -399,7 +420,9 @@ export class ApplyProjectSnapshotUseCase {
       for (const step of agency.steps) {
         const terminalKind = this.agencyFinalStepService.classifyTerminalStep({ name: step.name, stepKind: step.stepKind as never });
         if (terminalKind) {
-          stepIds.set(step.ref, terminalKind === 'final' ? terminals.finalStep.id : terminals.failStep.id);
+          const terminalId = terminalKind === 'final' ? terminals.finalStep.id : terminals.failStep.id;
+          stepIds.set(step.ref, terminalId);
+          await this.refs.registerMapping({ projectId, entityType: 'step', harnessRef: step.ref, localId: terminalId, remoteRef: step.ref });
           continue;
         }
         const existingStepId = await this.resolveExistingStep(projectId, step.ref, agencyId);
@@ -414,7 +437,7 @@ export class ApplyProjectSnapshotUseCase {
         const created = existingStepId ? await this.steps.update({ id: existingStepId, ...stepPayload }) : await this.steps.create(stepPayload);
         if (!created) throw new NotFoundException(`Imported step could not be reconciled: ${step.ref}`);
         stepIds.set(step.ref, created.id);
-        await this.refs.registerMapping({ projectId, entityType: 'tool', harnessRef: step.ref, localId: created.id, remoteRef: step.ref });
+        await this.refs.registerMapping({ projectId, entityType: 'step', harnessRef: step.ref, localId: created.id, remoteRef: step.ref });
       }
       for (const step of agency.steps) {
         if (this.agencyFinalStepService.classifyTerminalStep({ name: step.name, stepKind: step.stepKind as never })) continue;
@@ -437,14 +460,27 @@ export class ApplyProjectSnapshotUseCase {
       if (agency.versions.length && this.agencyVersions) {
         const existingVersions = await this.agencyVersions.findVersionsByAgency(agencyId as UUID);
         for (const version of agency.versions) {
+          const { id: _id, projectId: _project, entryStepId, parentAgencyId, entryStepRef, parentAgencyRef, steps: _steps, parentAgency: _parent, ...configuration } = version.snapshotJson;
+          const portableEntry = entryStepRef ?? (typeof entryStepId === 'string' ? `step:${entryStepId}` : null);
+          const portableParent = parentAgencyRef ?? (typeof parentAgencyId === 'string' ? `agency:${parentAgencyId}` : null);
+          const snapshotJson = {
+            ...configuration,
+            projectId,
+            ...(entryStepRef !== undefined || entryStepId !== undefined ? {
+              entryStepId: portableEntry ? this.requiredMapping(stepIds, String(portableEntry), 'agency version entry step') : null,
+            } : {}),
+            ...(parentAgencyRef !== undefined || parentAgencyId !== undefined ? {
+              parentAgencyId: portableParent ? this.requiredMapping(ids, String(portableParent), 'agency version parent') : null,
+            } : {}),
+          };
           const existingVersion = existingVersions.find((candidate) => candidate.version === version.version);
           if (existingVersion) {
             await this.agencyVersions.updateVersion(existingVersion.id, {
-              snapshotJson: version.snapshotJson as never,
+              snapshotJson: snapshotJson as never,
               isCurrent: version.isCurrent,
             });
           } else {
-            await this.agencyVersions.saveVersion({ agencyId, ...version, snapshotJson: version.snapshotJson as never });
+            await this.agencyVersions.saveVersion({ agencyId, ...version, snapshotJson: snapshotJson as never });
           }
         }
       } else if (newAgencyIds.has(agencyId)) {
@@ -473,7 +509,7 @@ export class ApplyProjectSnapshotUseCase {
         }),
       );
       ids.set(item.ref, created.id);
-      await this.refs.registerMapping({ projectId, entityType: 'tool', harnessRef: item.ref, localId: created.id, remoteRef: item.ref });
+      await this.refs.registerMapping({ projectId, entityType: 'task', harnessRef: item.ref, localId: created.id, remoteRef: item.ref });
     }
     for (const item of snapshot.tasks.traces) {
       const existingId = await this.refs.resolveMappedLocalId(projectId, item.ref);
@@ -489,7 +525,7 @@ export class ApplyProjectSnapshotUseCase {
         }),
       );
       ids.set(item.ref, created.id);
-      await this.refs.registerMapping({ projectId, entityType: 'tool', harnessRef: item.ref, localId: created.id, remoteRef: item.ref });
+      await this.refs.registerMapping({ projectId, entityType: 'trace', harnessRef: item.ref, localId: created.id, remoteRef: item.ref });
     }
     for (const item of snapshot.tasks.comments) {
       const taskId = ids.get(item.taskRef);
@@ -522,7 +558,7 @@ export class ApplyProjectSnapshotUseCase {
             : null,
         }),
       );
-      await this.refs.registerMapping({ projectId, entityType: 'tool', harnessRef: item.ref, localId: saved.id, remoteRef: item.ref });
+      await this.refs.registerMapping({ projectId, entityType: 'task-comment', harnessRef: item.ref, localId: saved.id, remoteRef: item.ref });
     }
     // Recordings are metadata only: a recipient never receives a source path or media file.
     for (const item of snapshot.recordings) {
@@ -539,7 +575,7 @@ export class ApplyProjectSnapshotUseCase {
           sources: item.sources,
         }),
       );
-      await this.refs.registerMapping({ projectId, entityType: 'tool', harnessRef: item.ref, localId: saved.id, remoteRef: item.ref });
+      await this.refs.registerMapping({ projectId, entityType: 'recording', harnessRef: item.ref, localId: saved.id, remoteRef: item.ref });
     }
     // Desired activation is preserved, but unsafe absolute paths never activate.
     for (const item of snapshot.triggers) {
@@ -567,7 +603,7 @@ export class ApplyProjectSnapshotUseCase {
         ? await this.triggers.save(Object.assign(await this.triggers.findOneByOrFail({ id: existingId, projectId }), payload))
         : await this.triggers.save(this.triggers.create(payload));
       ids.set(item.ref, saved.id);
-      await this.refs.registerMapping({ projectId, entityType: 'tool', harnessRef: item.ref, localId: saved.id, remoteRef: item.ref });
+      await this.refs.registerMapping({ projectId, entityType: 'trigger', harnessRef: item.ref, localId: saved.id, remoteRef: item.ref });
     }
     // Crossing machines never carries permission to apply a proposal automatically.
     for (const item of snapshot.improvements) {
@@ -588,10 +624,24 @@ export class ApplyProjectSnapshotUseCase {
           metadata: { sharedImport: { sourceRef: item.ref, originalStatus: item.status, requiresReview: true } },
         }),
       );
-      await this.refs.registerMapping({ projectId, entityType: 'tool', harnessRef: item.ref, localId: saved.id, remoteRef: item.ref });
+      await this.refs.registerMapping({ projectId, entityType: 'improvement', harnessRef: item.ref, localId: saved.id, remoteRef: item.ref });
+    }
+    if (this.workspaceSnapshots) {
+      const workspaceMappings = await this.workspaceSnapshots.reconcile(projectId, snapshot.workspaces, options.reviewedHarness === true);
+      const mappingTypes = new Map<string, HarnessRefType>([
+        ...snapshot.workspaces.bundles.map((item) => [item.ref, 'workspace-bundle'] as const),
+        ...snapshot.workspaces.lineages.map((item) => [item.ref, 'workspace-lineage'] as const),
+        ...snapshot.workspaces.revisionSets.map((item) => [item.ref, 'revision-set'] as const),
+        ...snapshot.workspaces.promotions.map((item) => [item.ref, 'promotion'] as const),
+      ]);
+      for (const [ref, localId] of workspaceMappings) {
+        const entityType = mappingTypes.get(ref);
+        if (!entityType) throw new NotFoundException(`Snapshot workspace mapping ref is missing: ${ref}`);
+        await this.refs.registerMapping({ projectId, entityType, harnessRef: ref, localId, remoteRef: ref });
+      }
     }
     await this.projects.update(projectId, {
-      name: snapshot.meta.name,
+      name: resolveUniqueResourceName(snapshot.meta.name, await this.projects.findAll(), { excludedId: projectId }),
       emoji: snapshot.meta.emoji ?? null,
       description: snapshot.meta.description ?? null,
       useRtk: snapshot.meta.useRtk,
@@ -628,19 +678,39 @@ export class ApplyProjectSnapshotUseCase {
       : await this.conversations.createConversation(payload);
     ids.set(source.ref, conversation.id);
     await this.refs.registerMapping({ projectId, entityType: 'conversation', harnessRef: source.ref, localId: conversation.id, remoteRef: source.ref });
-    if (existingId) await this.messages.delete({ conversationId: conversation.id as UUID });
-    await this.messages.save(
-      source.messages.map((m) =>
-        this.messages.create({
-          conversationId: conversation.id as UUID,
-          role: m.role,
-          content: m.content as string | MessageContentPart[],
-          input: m.input ?? null,
-          output: m.output ?? null,
-          createdAt: new Date(m.createdAt),
-        }),
-      ),
-    );
+    const persisted = await this.messages.find({ where: { conversationId: conversation.id as UUID } });
+    const byId = new Map(persisted.map(message => [message.id as string, message]));
+    const claimed = new Set<string>();
+    for (const message of source.messages) {
+      const mappedId = await this.refs.resolveMappedLocalId(projectId, message.ref);
+      let existing = mappedId ? byId.get(mappedId) : undefined;
+      if (mappedId && !existing && await this.messages.findOneBy({ id: mappedId as UUID })) {
+        throw new BadRequestException(`Snapshot message belongs to another conversation: ${message.ref}`);
+      }
+      if (!mappedId) {
+        // Older imports did not persist message mappings. Adopt only an
+        // unambiguous matching legacy row; never overwrite a mapped local reply.
+        const candidates: MessageEntity[] = [];
+        for (const candidate of persisted) {
+          if (claimed.has(candidate.id) || candidate.role !== message.role || candidate.createdAt.getTime() !== new Date(message.createdAt).getTime()) continue;
+          if (!await this.refs.findMappedHarnessRef(projectId, 'message', candidate.id)) candidates.push(candidate);
+        }
+        const exact = candidates.filter(candidate => JSON.stringify(candidate.content) === JSON.stringify(message.content));
+        existing = candidates.length === 1 ? candidates[0] : exact.length === 1 ? exact[0] : undefined;
+      }
+      const saved = await this.messages.save(this.messages.create({
+        ...(existing ?? {}),
+        ...(mappedId ? { id: mappedId as UUID } : {}),
+        conversationId: conversation.id as UUID,
+        role: message.role,
+        content: message.content as string | MessageContentPart[],
+        input: message.input ?? null,
+        output: message.output ?? null,
+        createdAt: new Date(message.createdAt),
+      }));
+      claimed.add(saved.id);
+      await this.refs.registerMapping({ projectId, entityType: 'message', harnessRef: message.ref, localId: saved.id, remoteRef: message.ref });
+    }
   }
 
   private async resolveExistingAgent(projectId: string, ref: string): Promise<string | null> {
@@ -685,6 +755,31 @@ export class ApplyProjectSnapshotUseCase {
     return id;
   }
 
+  async describeAcpBindings(projectId: string, requirements: Array<{ ref: string; name: string }>) {
+    return Promise.all(requirements.map(async requirement => {
+      const id = await this.refs.resolveMappedLocalId(projectId, requirement.ref);
+      const local = id ? await this.acpProviders?.findOneBy({ id: id as UUID }) : null;
+      return { ...requirement, localId: local?.id ?? null };
+    }));
+  }
+
+  private async resolveAcpBindings(projectId: string, snapshot: ProjectSnapshot, selected: Record<string, string>) {
+    const refs = new Set([
+      ...(snapshot.harness.acpProviders ?? []).map(item => item.ref),
+      ...snapshot.harness.agents.flatMap(agent => (agent.executionSequence ?? [])
+        .filter(entry => entry.type === 'acp').map(snapshotExecutionBackendRef)),
+    ]);
+    for (const ref of Object.keys(selected)) if (!refs.has(ref)) throw new BadRequestException(`ACP local binding is not referenced by this import: ${ref}`);
+    const bindings = new Map<string, string>();
+    for (const ref of refs) {
+      const id = selected[ref] ?? await this.refs.resolveMappedLocalId(projectId, ref);
+      const local = id ? await this.acpProviders?.findOneBy({ id: id as UUID }) : null;
+      if (!local) throw new BadRequestException(`Selecione um ACP local para importar: ${snapshot.harness.acpProviders?.find(item => item.ref === ref)?.name ?? ref}`);
+      bindings.set(ref, local.id);
+    }
+    return bindings;
+  }
+
   private isLocallySafeTrigger(item: ProjectSnapshot['triggers'][number]): boolean {
     const path = item.folderPath ?? item.filePattern;
     if (path && (path.startsWith('/') || /^[A-Za-z]:[\\/]/.test(path) || path.split(/[\\/]/).includes('..'))) return false;
@@ -693,6 +788,22 @@ export class ApplyProjectSnapshotUseCase {
   }
 
   private assertAllReferences(snapshot: ProjectSnapshot): void {
+    const reservedRefs = new Set([
+      ...snapshot.harness.providers, ...snapshot.harness.models, ...(snapshot.harness.acpProviders ?? []),
+      ...snapshot.harness.agents, ...snapshot.harness.agencies, ...snapshot.harness.commands,
+      ...snapshot.harness.mcps, ...snapshot.harness.skills, ...snapshot.harness.plugins,
+      ...snapshot.harness.agencies.flatMap(agency => agency.steps),
+      ...snapshot.conversations.items, ...snapshot.tasks.items, ...snapshot.tasks.comments, ...snapshot.tasks.traces,
+      ...snapshot.recordings, ...snapshot.triggers, ...snapshot.improvements,
+      ...snapshot.workspaces.bundles, ...snapshot.workspaces.lineages, ...snapshot.workspaces.revisionSets, ...snapshot.workspaces.promotions,
+    ].map(item => item.ref));
+    for (const item of [...snapshot.harness.tools, ...snapshot.harness.toolPacks]) {
+      reservedRefs.add(item.delivery === 'embedded' ? item.artifact.ref : item.ref);
+    }
+    for (const conversation of snapshot.conversations.items) for (const message of conversation.messages) {
+      if (reservedRefs.has(message.ref)) throw new BadRequestException(`Snapshot message ref is duplicated or aliases another resource: ${message.ref}`);
+      reservedRefs.add(message.ref);
+    }
     const agencies = new Set(snapshot.harness.agencies.map((item) => item.ref));
     const agents = new Set(snapshot.harness.agents.map((item) => item.ref));
     const mcps = new Set(snapshot.harness.mcps.map((item) => item.ref));
@@ -700,6 +811,7 @@ export class ApplyProjectSnapshotUseCase {
     const conversations = new Set(snapshot.conversations.items.map((item) => item.ref));
     const providers = new Set(snapshot.harness.providers.map((item) => item.ref));
     const models = new Set(snapshot.harness.models.map((item) => item.ref));
+    const acpProviders = snapshot.harness.acpProviders ? new Set(snapshot.harness.acpProviders.map(item => item.ref)) : null;
     const tasks = new Set(snapshot.tasks.items.map((item) => item.ref));
     const tools = new Set(snapshot.harness.tools.map((item) => (item.delivery === 'embedded' ? item.artifact.ref : item.ref)));
     const allSteps = new Set(snapshot.harness.agencies.flatMap((agency) => agency.steps.map((step) => step.ref)));
@@ -712,6 +824,14 @@ export class ApplyProjectSnapshotUseCase {
     }
     for (const agent of snapshot.harness.agents) {
       if (agent.modelRef && !models.has(agent.modelRef)) throw new NotFoundException(`Snapshot agent model ref is missing: ${agent.modelRef}`);
+      for (const entry of agent.executionSequence ?? []) {
+        if (entry.type === 'acp' && acpProviders && !acpProviders.has(snapshotExecutionBackendRef(entry))) {
+          throw new NotFoundException(`Snapshot execution ACP ref is missing: ${snapshotExecutionBackendRef(entry)}`);
+        }
+        if (entry.type === 'model' && !models.has(snapshotExecutionBackendRef(entry))) {
+          throw new NotFoundException(`Snapshot execution model ref is missing: ${snapshotExecutionBackendRef(entry)}`);
+        }
+      }
       for (const ref of agent.toolPermissionRefs) {
         if (!tools.has(ref)) throw new NotFoundException(`Snapshot internal tool permission ref is not portable: ${ref}`);
       }
@@ -724,6 +844,13 @@ export class ApplyProjectSnapshotUseCase {
     for (const agency of snapshot.harness.agencies) {
       const steps = new Set(agency.steps.map((step) => step.ref));
       const parallelParents = new Set(agency.steps.flatMap((step) => (step.parentRef ? [step.parentRef] : [])));
+      for (const version of agency.versions) {
+        const config = version.snapshotJson;
+        const entry = config.entryStepRef ?? (typeof config.entryStepId === 'string' ? `step:${config.entryStepId}` : null);
+        const parent = config.parentAgencyRef ?? (typeof config.parentAgencyId === 'string' ? `agency:${config.parentAgencyId}` : null);
+        if (entry != null && (typeof entry !== 'string' || !steps.has(entry))) throw new NotFoundException('Snapshot agency version entry ref is missing or outside its agency');
+        if (parent != null && (typeof parent !== 'string' || !agencies.has(parent))) throw new NotFoundException('Snapshot agency version parent ref is missing');
+      }
       if (agency.entryStepRef && !steps.has(agency.entryStepRef)) throw new NotFoundException(`Snapshot agency entry ref is missing: ${agency.entryStepRef}`);
       for (const step of agency.steps) {
         if (step.agentRef && !agents.has(step.agentRef)) throw new NotFoundException(`Snapshot step agent ref is missing: ${step.agentRef}`);
@@ -775,6 +902,20 @@ export class ApplyProjectSnapshotUseCase {
         throw new NotFoundException(`Snapshot improvement target ref is missing: ${improvement.targetRef}`);
       }
     }
+    const bundles = new Set(snapshot.workspaces.bundles.map((item) => item.ref));
+    const lineages = new Set(snapshot.workspaces.lineages.map((item) => item.ref));
+    const revisionSets = new Set(snapshot.workspaces.revisionSets.map((item) => item.ref));
+    for (const lineage of snapshot.workspaces.lineages) {
+      if (!bundles.has(lineage.bundleRef)) throw new NotFoundException(`Snapshot workspace bundle ref is missing: ${lineage.bundleRef}`);
+    }
+    for (const revisionSet of snapshot.workspaces.revisionSets) {
+      if (!bundles.has(revisionSet.bundleRef)) throw new NotFoundException(`Snapshot revision set bundle ref is missing: ${revisionSet.bundleRef}`);
+    }
+    for (const promotion of snapshot.workspaces.promotions) {
+      if (!lineages.has(promotion.lineageRef)) throw new NotFoundException(`Snapshot promotion lineage ref is missing: ${promotion.lineageRef}`);
+      if (!revisionSets.has(promotion.revisionSetRef))
+        throw new NotFoundException(`Snapshot promotion revision set ref is missing: ${promotion.revisionSetRef}`);
+    }
   }
 
   private assertAcyclicSubAgencies(snapshot: ProjectSnapshot): void {
@@ -798,10 +939,7 @@ export class ApplyProjectSnapshotUseCase {
 
   private warnLegacyNativeMemories(snapshot: ProjectSnapshot): void {
     const memories = snapshot.memories;
-    const hasLegacy =
-      Boolean(memories.profile) ||
-      (memories.entries?.length ?? 0) > 0 ||
-      Boolean(memories.scopeSetting);
+    const hasLegacy = Boolean(memories.profile) || (memories.entries?.length ?? 0) > 0 || Boolean(memories.scopeSetting);
     if (!hasLegacy) return;
     this._logger.warn(
       {

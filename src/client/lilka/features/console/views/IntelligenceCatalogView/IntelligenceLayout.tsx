@@ -1,6 +1,4 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { ContextNav, type ContextNavItem } from '@/client/lilka/components/shells/ContextNav';
@@ -72,7 +70,7 @@ function toGridItem(item: CatalogItem): ConsoleCatalogGridItem {
     id: item.id,
     name: item.name,
     description: item.description,
-    meta: item.projectName ? `${item.projectEmoji || '📁'} ${item.projectName}` : 'Sem projeto',
+    meta: item.projectName ? `${item.projectEmoji || '📁'} ${item.projectName}` : 'Global · sem projeto',
     icon: typeIcon(item.type),
     searchableText: `${item.type} ${item.projectName ?? ''}`,
     badges: <Chip>{typeLabel(item.type)}</Chip>,
@@ -80,9 +78,10 @@ function toGridItem(item: CatalogItem): ConsoleCatalogGridItem {
 }
 
 export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } = {}) {
-  const navigate = useNavigate();
   const [category, setCategory] = useState<IntelligenceCategory>('by-project');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [lastSelectedId, setLastSelectedId] = useState<string | null>(null);
 
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { staleTime: 30_000 });
@@ -93,19 +92,6 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
     const map = new Map<string, { name: string; emoji: string | null }>();
     for (const project of projectsQuery.data ?? []) {
       map.set(project.id, { name: project.name, emoji: project.emoji ?? null });
-    }
-    return map;
-  }, [projectsQuery.data]);
-
-  const entityToProject = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const project of projectsQuery.data ?? []) {
-      for (const agentId of project.linkedAgentIds ?? []) {
-        map.set(agentId, project.id);
-      }
-      for (const agencyId of project.linkedAgencyIds ?? []) {
-        map.set(agencyId, project.id);
-      }
     }
     return map;
   }, [projectsQuery.data]);
@@ -147,7 +133,7 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
     }
 
     for (const agent of agentsQuery.data ?? []) {
-      const projectId = entityToProject.get(agent.id) ?? null;
+      const projectId = agent.scopeType === 'project' ? agent.scopeProjectId ?? null : null;
       const project = projectId ? projectsById.get(projectId) : null;
       items.push({
         id: agent.id,
@@ -161,7 +147,7 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
     }
 
     for (const agency of agenciesQuery.data ?? []) {
-      const projectId = entityToProject.get(agency.id) ?? null;
+      const projectId = typeof agency.projectId === 'string' ? agency.projectId : null;
       const project = projectId ? projectsById.get(projectId) : null;
       items.push({
         id: agency.id,
@@ -190,7 +176,7 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
     }
 
     return items;
-  }, [agentsQuery.data, agenciesQuery.data, behaviorsQuery.data, entityToProject, projectsById, projectsQuery.data, commandsByProject]);
+  }, [agentsQuery.data, agenciesQuery.data, behaviorsQuery.data, projectsById, projectsQuery.data, commandsByProject]);
 
   const categoryFilteredItems = useMemo(() => {
     switch (category) {
@@ -265,24 +251,15 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
 
   if (selectedItem) {
     if (readOnly) {
-      const resourceType = selectedItem.type === 'agent' ? 'agents' : selectedItem.type === 'agency' ? 'agencies' : 'commands';
       return (
         <ContentShell
           breadcrumbs={['Console', 'Intelligence', selectedItem.name]}
           title={selectedItem.name}
-          description="Catálogo somente leitura. A configuração pertence ao projeto."
+          description="Catálogo somente leitura. Para editar ou executar, abra ou instale uma cópia no projeto."
+          headerActions={<ConsoleBackButton onClick={() => setSelectedId(null)} />}
           icon={typeIcon(selectedItem.type)}
         >
-          <div style={{ display: 'grid', gap: 12 }}>
-            <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>{selectedItem.projectName ?? 'Recurso sem projeto vinculado'}</div>
-            {selectedItem.projectId ? (
-              <div>
-                <Button variant="primary" onClick={() => navigate(`/projects/${selectedItem.projectId}/harness/workshop/${resourceType}/${selectedItem.id}`)}>
-                  Abrir no projeto
-                </Button>
-              </div>
-            ) : null}
-          </div>
+          <IntelligenceDetailPanel item={selectedItem} />
         </ContentShell>
       );
     }
@@ -328,7 +305,7 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
       <ContentShell
         breadcrumbs={['Console', 'Intelligence', title]}
         title={title}
-        description="Catálogo global de agentes, agências e comandos de todos os projetos."
+        description="Consulta de agentes, agências e comandos. O escopo aparece em cada recurso; edição e execução ficam no projeto."
         icon="Agents"
       >
         <ConsoleCatalogGrid
@@ -339,7 +316,10 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
           emptyTitle="Nenhum item encontrado"
           emptyDescription="Crie agentes, agências ou comandos em um projeto para visualizá-los aqui."
           searchPlaceholder="Buscar agente, agência ou comando..."
-          onItemClick={setSelectedId}
+          searchValue={search}
+          onSearchChange={setSearch}
+          selectedId={lastSelectedId}
+          onItemClick={(id) => { setLastSelectedId(id); setSelectedId(id); }}
           ariaLabel="Catálogo de inteligência"
         />
       </ContentShell>

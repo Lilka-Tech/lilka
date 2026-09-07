@@ -79,6 +79,7 @@ export class NativePluginStorageService {
     const walk = async (current: string, target: string) => {
       await fs.mkdir(target, { recursive: true });
       for (const entry of await fs.readdir(current, { withFileTypes: true })) {
+        if (entry.name.toLowerCase() === '.git') continue;
         const from = path.join(current, entry.name);
         const to = path.join(target, entry.name);
         if (entry.isSymbolicLink()) {
@@ -124,6 +125,7 @@ export class NativePluginStorageService {
       const normalized = path.posix.normalize(name);
       if (normalized.startsWith('../') || normalized.startsWith('/') || normalized.includes('/../'))
         throw new Error(`Archive path escapes plugin root: ${name}`);
+      if (normalized.split('/').some(segment => segment.toLowerCase() === '.git')) continue;
       if (entry.dir) continue;
       const content = await entry.async('nodebuffer');
       count += 1;
@@ -146,6 +148,7 @@ export class NativePluginStorageService {
     const output: string[] = [];
     const walk = async (relative: string) => {
       for (const entry of await fs.readdir(path.join(root, relative), { withFileTypes: true })) {
+        if (entry.name.toLowerCase() === '.git') continue;
         const child = path.join(relative, entry.name);
         if (entry.isSymbolicLink()) throw new Error(`Plugin symlinks are not allowed: ${child}`);
         if (entry.isDirectory()) await walk(child);
@@ -158,6 +161,7 @@ export class NativePluginStorageService {
 
   private async unwrapSingleDirectory(root: string): Promise<string> {
     const entries = await fs.readdir(root, { withFileTypes: true });
-    return entries.length === 1 && entries[0].isDirectory() ? path.join(root, entries[0].name) : root;
+    const only = entries[0];
+    return entries.length === 1 && only.isDirectory() && !['.codex-plugin', '.claude-plugin'].includes(only.name) ? path.join(root, only.name) : root;
   }
 }

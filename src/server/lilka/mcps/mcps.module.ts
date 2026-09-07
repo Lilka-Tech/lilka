@@ -1,3 +1,4 @@
+import { McpLifecycleCoordinator } from './domain/services/mcp-lifecycle-coordinator.service';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { McpConnectionContract } from './domain/contracts/mcp-connection.contract';
@@ -25,6 +26,7 @@ import { McpConnectionAdapter } from './outbound/adapters/mcp-connection.adapter
     McpRouter,
     { provide: McpRepository, useClass: McpRepositoryAdapter },
     McpToolRepository,
+    McpLifecycleCoordinator,
     McpSecurityPolicyService,
     PluginMcpSecretResolverService,
     QueryMcpsUseCase,

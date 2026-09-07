@@ -61,9 +61,6 @@ export async function createTestApp(modules: any[] = []) {
   try {
     builder.overrideProvider(WorkspaceToolsPermissionsSeed).useClass(NoOpSeed);
   } catch {}
-  try {
-    builder.overrideProvider(AgentBindingsMigrationBootstrap).useClass(NoOpSeed);
-  } catch {}
 
   const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication();

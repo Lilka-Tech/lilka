@@ -1,3 +1,6 @@
+import {mkdtempSync,mkdirSync,symlinkSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import { describe, expect, it } from 'bun:test';
 import { MemoryBackendKind, MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runtime.types';
 import { MemoryStorePathService } from '@/server/lilka/memories/domain/services/memory-store-path.service';
@@ -65,5 +68,17 @@ describe('MemoryStorePathService', () => {
     expect(
       service.processKey({ backend: MemoryBackendKind.OPERATIONAL, scope: { type: MemoryStoreScopeType.PROJECT, id: PROJECT_ID } }),
     ).toBe(`operational:project:${PROJECT_ID}`);
+  });
+});
+
+describe('Memory store filesystem boundary', () => {
+  it.each(['project', 'user'] as const)('rejects a %s store redirected through a symlink', (kind) => {
+    const root=mkdtempSync(join(tmpdir(),'lilka-memory-boundary-'));
+    try {
+      const owned=join(root,'owned');const outside=join(root,'outside');mkdirSync(owned);mkdirSync(outside);
+      symlinkSync(outside,join(owned,kind==='project'?'.lilka':USER_ID),'dir');
+      const service=new MemoryStorePathService(owned);
+      expect(()=>service.resolveDataDir({backend:MemoryBackendKind.OPERATIONAL,scope:{type:kind==='project'?MemoryStoreScopeType.PROJECT:MemoryStoreScopeType.USER,id:kind==='project'?PROJECT_ID:USER_ID},...(kind==='project'?{project:{id:PROJECT_ID,localFolderPath:owned}}:{})})).toThrow('symbolic link');
+    } finally {rmSync(root,{recursive:true,force:true});}
   });
 });

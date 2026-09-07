@@ -3,12 +3,13 @@ import { harnessEntityGridStyle, harnessEntityItemStyle } from '../../harnessUiS
 
 const sharedBoundaryItems = [
   'Prompts, Commands, skills e requisitos de modelo',
+  'Metadados de providers e modelos: nome, endpoint e requisitos de autenticação',
   'Conversas, tasks, comentários e traces',
-  'Metadados de gravações e memórias',
+  'Metadados de gravações',
   'Triggers e melhorias para revisão local',
 ] as const;
 
-const privateBoundaryItems = ['Providers e API keys', 'Conexões OAuth e tokens', 'Arquivos e caminhos locais'] as const;
+const privateBoundaryItems = ['API keys e valores de autenticação dos providers', 'Conexões OAuth e tokens', 'Arquivos e caminhos locais', 'Memórias do usuário e dos projetos'] as const;
 
 export function HarnessSharingContent() {
   return (
@@ -43,7 +44,7 @@ export function HarnessSharingContent() {
         único projeto. Configure o local na aba de Configuração.
       </p>
       <p style={{ margin: 0, color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5 }}>
-        Em outro computador, cada agente usa um modelo local compatível com seus requisitos. Triggers importados permanecem desativados até serem revisados.
+        Configure os providers e modelos no computador de destino antes de executar os agentes importados. Triggers importados permanecem desativados até serem revisados.
       </p>
     </>
   );

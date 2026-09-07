@@ -11,12 +11,12 @@ export function recordingFilePath(projectId: string, filename: string): string {
 export const ListRecordingsInput = z.object({ projectId: UuidSchema });
 export const CreateRecordingInput = z.object({
   projectId: UuidSchema,
-  name: z.string().max(255),
+  name: z.string().trim().min(1).max(255),
   durationMs: z.number().int().positive(),
   data: z.string().max(67_108_864),
   sources: z.array(z.object({ type: z.enum(['display', 'audio']), label: z.string().max(100) })).optional(),
 });
-export const DeleteRecordingInput = z.object({ id: UuidSchema });
+export const DeleteRecordingInput = z.object({ id: UuidSchema, projectId: UuidSchema });
 
 export const RecordingResponseSchema = z.object({
   id: z.string(),

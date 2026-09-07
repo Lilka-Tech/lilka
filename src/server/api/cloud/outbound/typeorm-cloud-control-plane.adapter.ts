@@ -21,7 +21,7 @@ export class TypeOrmDeploymentRevisionReader extends DeploymentRevisionReader {
 
   async isActive(tenantId: string, revisionId: string): Promise<boolean> {
     const revision = await this.revisions.findOneBy({ id: revisionId, tenantId });
-    if (!revision) return false;
+    if (!revision || revision.targetKind !== 'agency') return false;
     return this.deployments.existsBy({ id: revision.deploymentId, tenantId, activeRevisionId: revisionId, status: 'active' });
   }
 }
@@ -39,6 +39,10 @@ export class BillingTenantLimitReader extends TenantLimitReader {
     const entitlement = await this.entitlements.require(tenantId, 'webhooks');
     const active = await this.endpoints.countBy({ tenantId, status: 'active' });
     if (active >= entitlement.limits.webhookEndpoints) throw new BadRequestException('Webhook endpoint quota exceeded');
+  }
+
+  async assertCanUseWebhook(tenantId: string): Promise<void> {
+    await this.entitlements.require(tenantId, 'webhooks');
   }
 }
 

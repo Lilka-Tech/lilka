@@ -12,11 +12,13 @@ Knowledge Labs and Agents are two separate concepts:
 - **Agent** = behavior (how to act)
 - **Knowledge Lab** = knowledge (what to know)
 
-Agents interact with Knowledge Labs exclusively through **workspace tools**, not via tight coupling. The `knowledgeLabIds` field on `AgentEntity` is an optional binding that signals "this agent primarily works with these labs" — useful for context injection and tool scoping in future iterations.
+Agents receive automatic Knowledge context only through explicit project-local bindings. Workspace tools are a separate, independently permissioned interaction surface. The binding table is authoritative; `knowledgeLabIds` is a compatibility mirror.
 
 ### 2. Project-Owned
 
 Every Knowledge Lab has a required `projectId`. Global labs do not exist. Automatic retrieval requires an explicit `AgentKnowledgeLabBinding`; workspace tools remain independently permissioned but must prove the active project and can never cross that boundary.
+
+Lab names are unique inside a project after trimming and case-insensitive comparison. The same name may be used in different projects. Archived Labs stay visible and manageable so they can be reactivated, but cannot be newly bound or retrieved while archived.
 
 ### 3. Source → Chunk Pipeline
 
@@ -29,6 +31,18 @@ This separation allows:
 - Re-processing without re-adding sources
 - Source-level metadata and error tracking
 - Content hash–based change detection
+
+#### Ingestion channels and limits
+
+| Type | Channels | Required data | Limit / behavior |
+|---|---|---|---|
+| `text`, `code` | UI, API, workspace tool | non-empty `content` | 5,000,000 characters by default |
+| `file` | managed upload, UI path, API, workspace tool | project-local `uri` | 25 MiB; supported text, office, PDF and image formats |
+| `repository` | UI, API, workspace tool | project-local Git worktree `uri` | 2,000 textual files, 2 MiB each, 25 MiB total |
+| `url` | UI, API, workspace tool | public HTTP(S) `uri` | 25 MiB, no redirects or private addresses |
+| `connector` | API, workspace tool | `metadata.connectorId`, read-only `toolName`, optional `arguments`/pagination | at most 100 pages; repeated cursors stop pagination |
+
+Managed upload and extraction share `LILKA_KNOWLEDGE_MAX_SOURCE_BYTES` (25 MiB by default). Processing is manual. Disabling a source cancels its future use and excludes all chunks from searches while retaining versions and managed files as historical evidence.
 
 ### 4. Agent-Proposed Notes (Not Direct Writes)
 
@@ -127,7 +141,7 @@ src/server/lilka/knowledge-labs/
 ## tRPC API (17 Procedures)
 
 ### Queries
-- `queryLabs` — list all labs (optional project filter)
+- `queryLabs` — list all labs belonging to the required project
 - `queryLabById` — get lab with sources and artifacts
 - `querySources` — list sources for a lab
 - `searchKnowledge` — keyword search across indexed chunks
@@ -145,18 +159,35 @@ src/server/lilka/knowledge-labs/
 ### V2 Runtime Contract
 
 - Sources publish immutable `KnowledgeSourceVersion` rows. A failed replacement never invalidates the previously published version.
-- Durable ingestion jobs have idempotency keys, leases, attempts, progress, retry scheduling, and restart recovery.
+- Durable ingestion jobs record idempotency keys, leases, attempts and progress. Ingestion and retries require an explicit user action; a nextAttemptAt timestamp does not schedule background work. Restart recovers expired jobs or jobs owned by a stopped local process, preserves live owners, and keeps the last published version searchable.
 - Text, code, HTML, PDF, DOCX, PPTX, spreadsheets, OCR images, Git worktrees, public URLs, and configured connector read tools share one extraction pipeline.
 - Files and repositories are constrained to the project folder; public URLs block private/local addresses and redirects.
 - Retrieval combines SQLite FTS5/BM25 and optional local Ollama-compatible embeddings. Embedding outages degrade to lexical retrieval.
 - Retrieved material is explicitly untrusted, token-bounded, and cited by source version and chunk.
 - The same generated Knowledge context is supplied to internal chat, task steps, fallback models, and ACP execution.
 - Notes and artifacts remain outside retrieval until explicitly incorporated as a versioned source.
-- File events plus periodic reconciliation keep enabled sources fresh and recover abandoned jobs after restart.
+- Sources are manual-only: startup recovers abandoned jobs and disables legacy automatic sync flags without starting extraction, network requests or embeddings. Changed files become new versions only when explicitly processed.
 
 ### Operational Configuration
 
 - `LILKA_KNOWLEDGE_V2=false` disables automatic context injection without deleting V2 data.
 - `LILKA_EMBEDDING_BASE_URL` and `LILKA_EMBEDDING_MODEL` select the local embedding endpoint/model.
-- `LILKA_KNOWLEDGE_RECONCILE_MS` controls reconciliation frequency.
+- Automatic reconciliation intervals are not active; synchronization is explicitly initiated in the UI or API.
 - `LILKA_KNOWLEDGE_MAX_SOURCES_PER_LAB` controls the per-lab source quota.
+
+### Ingestion boundaries verified in the current checkout
+
+- File paths and Git repositories are resolved inside the configured project folder. Managed uploads check each real directory before creating children, rejecting symlinks that escape the project.
+- Upload, file read and URL response limit: 25 MiB by default (`LILKA_KNOWLEDGE_MAX_SOURCE_BYTES`). Upload streams stop when they exceed this limit. Expanded DOCX/PPTX XML shares the same total limit.
+- Upload accepts text/code/HTML, PDF, DOCX/PPTX, CSV/TSV/XLS/XLSX/XLSM and PNG/JPEG/GIF/WebP/TIFF. OCR requires the local `tesseract` executable; its absence produces a processing error. Binary formats are checked by signature and extension. Text extraction requires valid UTF-8.
+- Public URL connections use the exact validated DNS address, preserve the original hostname for HTTP/TLS, reject private/non-public addresses and redirects, and time out after 15 seconds. The complete Undici package is imported explicitly because Bun's compatibility module does not implement the required dispatcher lifecycle.
+- Reprocessing identical content preserves version and chunk citation IDs while refreshing embeddings. New content keeps historical chunks addressable and replaces only the current FTS projection. Empty extraction or failed publication preserves the previously published version.
+- Removing a source disables it and cancels active jobs. A late extractor/embedding response cannot reactivate or publish it; an unfinished version becomes disabled. Historical sources/versions/chunks remain available to existing evidence but are excluded from active retrieval.
+- Connector sources are API/tool-only until a configured read-only connector can be supplied. The UI does not offer an unconfigurable connector option. Connector pagination is bounded to 100 pages.
+- Validation evidence, including runtime-only regressions and pending cases: `docs/board-completion-plan.md` and `output/playwright/board-completion/`.
+
+Repository limits are hard errors, never silent partial indexing: 2,000 eligible files, 2 MiB per file, 25 MiB total. Git paths use NUL delimiters so Unicode, spaces and newlines remain intact. Symlinks escaping the selected worktree are rejected. PDF documents over 500 pages or the extracted byte budget are rejected. Connector reads require explicit readOnly metadata (unknown operations are denied), stop at 100 pages, and enforce the same total byte limit. Missing Tesseract is reported as a local dependency error.
+
+### Citation validation
+
+The prepared context carries a structured allowlist of only the chunks admitted by the 12,000-character budget. Chat and task-step responses are checked against that exact chunk/source/version/location tuple. Complete Knowledge markers copied by the model are classified as valid or invalid; malformed or invented markers receive a visible warning, retained in message text, stream/journal parts and providerMetadata. Source text cannot add entries to this allowlist. Location object key order does not change identity. This validates provenance of Knowledge markers, not the truth of unrestricted prose.

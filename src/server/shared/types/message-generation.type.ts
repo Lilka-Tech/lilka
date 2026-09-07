@@ -1,3 +1,4 @@
+import type { CustomToolResolution } from '@/server/lilka/tools/domain/types/tool.types';
 import type { AgentCapabilityMode } from '../enums/agents/agent-capability-mode.enum';
 import type { ToolExecutionMode } from '../enums/agents/tool-execution-mode.enum';
 
@@ -48,6 +49,7 @@ export type SubagentDiscoveryContext = {
 export type SubagentRole = 'team-leader' | 'worker';
 
 export type ToolSetBuildOptions = {
+  onCustomToolResolution?: (resolution: CustomToolResolution) => void;
   toolUseMode?: AgentCapabilityMode;
   skillUseMode?: AgentCapabilityMode;
   mcpUseMode?: AgentCapabilityMode;
@@ -92,6 +94,13 @@ export type ToolSetBuildOptions = {
   agentId?: string;
   projectId?: string;
   useRtk?: boolean;
+  generationRunId?: string;
+};
+
+export type FallbackContinuationHandoff = {
+  partialText: string;
+  partialStreamParts: StoredStreamPart[];
+  failedBackends: Array<{ name: string; type: 'acp' | 'model'; reason: string }>;
 };
 
 export type SubagentStreamEvent =
@@ -119,6 +128,7 @@ export type ConversationContextCheckpoint = {
 };
 
 export type ConversationStreamEvent =
+  | { type: 'generation-progress'; phase: 'preparing' | 'waiting-provider' | 'finalizing' }
   | { type: 'conversation-created'; conversationId: string }
   | { type: 'context-compacted'; checkpoint: ConversationContextCheckpoint }
   | {
@@ -206,13 +216,20 @@ export type AssistantDomainStreamChunk =
       outcome: 'answered' | 'skipped' | 'cancelled' | 'declined';
       answers?: Array<{ questionId: string; selectedOptionIds: string[] }>;
     }
-  | { type: 'provider-fallback'; from: string; to: string; providerType: 'model' | 'acp'; reason?: string };
+  | {
+      type: 'provider-fallback';
+      from: string;
+      to: string;
+      providerType: 'model' | 'acp';
+      reason?: string;
+      hadToolActivity?: boolean;
+      continuationPartsCount?: number;
+    };
 
 export type GenerationInterruptionCode =
   | 'stream_idle_timeout'
   | 'provider_connection_lost'
   | 'runtime_restart'
-  | 'tool_side_effect_boundary'
   | 'fallback_exhausted';
 
 export type GenerationInterruptedChunk = {
@@ -221,9 +238,10 @@ export type GenerationInterruptedChunk = {
   message: string;
   canResend: boolean;
   interruptedBackend?: string;
+  timeoutMs?: number;
 };
 
-export type MessageStreamChunk = AssistantDomainStreamChunk | SubagentStreamEvent | ConversationStreamEvent | GenerationInterruptedChunk;
+export type MessageStreamChunk = (AssistantDomainStreamChunk | SubagentStreamEvent | ConversationStreamEvent | GenerationInterruptedChunk) & { occurredAt?: string };
 
 export type AssistantGenerationResult = {
   text: string;

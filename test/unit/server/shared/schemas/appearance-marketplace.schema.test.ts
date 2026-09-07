@@ -114,7 +114,7 @@ describe('appearance marketplace schemas', () => {
 
   test('accepts all marketplace listing types', () => {
     const types = Object.values(ListingType).map(String);
-    expect(types).toEqual(['agency', 'agent', 'skill', 'theme', 'iconTheme']);
+    expect(types).toEqual(['agency', 'agent', 'skill', 'theme', 'iconTheme', 'plugin']);
   });
 
   test('defaults appearance settings to built-in color and icon themes', () => {

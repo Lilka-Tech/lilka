@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { GenerationMetricsSchema } from '@/shared/schemas/generation-metrics.schema';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
@@ -52,6 +53,7 @@ export const TaskExecutionMessageSchema = z.object({
     .nullable()
     .optional(),
   usage: UsageSchema.optional(),
+  generationMetrics: GenerationMetricsSchema.optional(),
   finishReason: z.string().nullable().optional(),
   createdAt: z.coerce.date(),
 });

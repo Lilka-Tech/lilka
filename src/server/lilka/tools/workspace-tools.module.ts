@@ -1,3 +1,4 @@
+import { ToolPermissionAuditSeed } from './outbound/bootstrap/tool-permission-audit.seed';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyModule } from '../agencies/agencies.module';
@@ -9,6 +10,8 @@ import { KnowledgeLabsModule } from '../knowledge-labs/knowledge-labs.module';
 import { McpsModule } from '../mcps/mcps.module';
 import { MemoriesModule } from '../memories/memories.module';
 import { MessageEntity } from '../messages/domain/entities/message.entity';
+import { ProjectEntity } from '../projects/domain/entities/project.entity';
+import { TaskEntity } from '../tasks/domain/entities/task.entity';
 import { ModelsModule } from '../models/models.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { ProjectsModule } from '../projects/projects.module';
@@ -47,7 +50,7 @@ import { ToolsModule } from './tools.module';
 @Module({
   imports: [
     ToolsModule,
-    TypeOrmModule.forFeature([ConversationEntity, MessageEntity]),
+    TypeOrmModule.forFeature([ConversationEntity, MessageEntity, ProjectEntity, TaskEntity]),
     AgencyModule,
     AgentsModule,
     ModelsModule,
@@ -88,6 +91,7 @@ import { ToolsModule } from './tools.module';
     ToolGroupsSeed,
     ToolMetadataSyncSeed,
     ToolBootstrapService,
+    ToolPermissionAuditSeed,
     WorkspaceToolsPermissionsSeed,
     VideoEditorToolsPermissionsSeed,
   ],

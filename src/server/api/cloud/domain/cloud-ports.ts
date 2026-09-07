@@ -16,6 +16,7 @@ export abstract class DeploymentRevisionReader {
 
 export abstract class TenantLimitReader {
   abstract assertCanCreateWebhook(tenantId: string): Promise<void>;
+  abstract assertCanUseWebhook(tenantId: string): Promise<void>;
 }
 
 export class UnconfiguredCloudRunDispatcher extends CloudRunDispatcher {
@@ -32,4 +33,5 @@ export class PermissiveDeploymentRevisionReader extends DeploymentRevisionReader
 
 export class PermissiveTenantLimitReader extends TenantLimitReader {
   async assertCanCreateWebhook(): Promise<void> {}
+  async assertCanUseWebhook(): Promise<void> {}
 }

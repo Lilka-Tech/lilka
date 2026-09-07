@@ -101,7 +101,7 @@ export function AgencyOverviewSection({ agency, onNavigate }: AgencyOverviewSect
         <div style={cardBodyStyle}>
           <div style={metricRowStyle}>
             <span style={metricPillStyle}>
-              <Icon name="Split" size="sm" /> {steps.length} steps
+              <Icon name="Split" size="sm" /> {steps.length} passos
             </span>
             <span style={metricPillStyle}>
               <Icon name="Agency" size="sm" /> Agência

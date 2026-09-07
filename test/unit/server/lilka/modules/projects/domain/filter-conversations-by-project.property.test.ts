@@ -111,7 +111,7 @@ const testDataArb = fc
 
 describe('Feature: chat-projects-agency-view, Property 11: Filtragem de conversas por projectId', () => {
   it('filtering by a target projectId returns exactly the conversations with that projectId', () => {
-    fc.assert(
+    return fc.assert(
       fc.asyncProperty(testDataArb, async ({ targetProjectId, otherProjectId, matchingIds, otherIds, nullIds }) => {
         // Build conversations
         const matchingConvs = matchingIds.map((id) => makeConversation(id, targetProjectId));

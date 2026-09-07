@@ -1,6 +1,7 @@
+import { mapResponsePartBatchSummary } from '@/server/lilka/execution-traces/domain/services/response-part-batch-summary.helper';
 import { describe, expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { ExecutionTraceService, mapResponsePartBatchSummary } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
+import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
 import { TraceRedactionService } from '@/server/lilka/execution-traces/domain/services/trace-redaction.service';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 

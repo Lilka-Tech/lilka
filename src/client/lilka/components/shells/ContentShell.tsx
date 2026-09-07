@@ -164,6 +164,8 @@ export interface ContentShellProps {
   breadcrumbs: string[];
   /** Resource name shown in header. */
   title: string;
+  /** Parent surface already owns the title and breadcrumb. */
+  hideHeader?: boolean;
   /** Optional description below title. */
   description?: string | null;
   /** Icon displayed before the title. */
@@ -199,6 +201,7 @@ export function ContentShell({
   onSectionChange,
   constrainWidth = true,
   variant = 'default',
+  hideHeader = false,
   children,
 }: ContentShellProps) {
   const hasSectionNav = sections && sections.length > 0;
@@ -207,7 +210,7 @@ export function ContentShell({
   return (
     <div style={shellStyle} className={editorial ? styles.contentShell : undefined}>
       {/* Breadcrumb */}
-      {!editorial && (
+      {!hideHeader && !editorial && (
         <nav style={breadcrumbStyle} aria-label="Breadcrumb">
           {breadcrumbs.map((segment, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: breadcrumb segments may repeat, index ensures uniqueness
@@ -220,7 +223,7 @@ export function ContentShell({
       )}
 
       {/* Header */}
-      <header
+      {!hideHeader && <header
         style={editorial ? { ...headerStyle, padding: undefined, background: undefined } : headerStyle}
         className={editorial ? styles.contentHeader : undefined}
       >
@@ -250,7 +253,7 @@ export function ContentShell({
           )}
         </div>
         {headerActions && <div style={headerRightStyle}>{headerActions}</div>}
-      </header>
+      </header>}
 
       {/* Body */}
       {hasSectionNav ? (

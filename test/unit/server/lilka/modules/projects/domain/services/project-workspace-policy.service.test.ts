@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, realpath } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, symlink } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -20,8 +20,9 @@ describe('ProjectWorkspacePolicyService', () => {
     }
   });
 
-  it('keeps the home project as the only non-Git exception', async () => {
-    expect(await service.validateAndNormalize(homedir())).toBe(homedir());
+  it('reserves the home bypass for the persisted Default project', async () => {
+    await expect(service.validateAndNormalize(homedir())).rejects.toThrow('reservada ao projeto Default');
+    expect(await service.validateAndNormalize(homedir(), { allowHome: true })).toBe(await realpath(homedir()));
   });
 
   it('accepts the canonical root of a Git repository', async () => {
@@ -30,6 +31,20 @@ describe('ProjectWorkspacePolicyService', () => {
     await execFileAsync('git', ['init'], { cwd: repository });
 
     expect(await service.validateAndNormalize(repository)).toBe(await realpath(repository));
+  });
+
+  it('canonicalizes a selected root symlink to its repository target', async () => {
+    const parent = await mkdtemp(join(tmpdir(), 'lilka-project-link-'));
+    const repository = await mkdtemp(join(tmpdir(), 'lilka-project-target-'));
+    temporaryDirectories.push(parent, repository);
+    await execFileAsync('git', ['init'], { cwd: repository });
+    const linkedRoot = join(parent, 'linked-root');
+    await symlink(repository, linkedRoot);
+
+    const inspection = await service.validate(linkedRoot);
+
+    expect(inspection.root).toBe(await realpath(repository));
+    expect(inspection.repositories).toEqual([await realpath(repository)]);
   });
 
   it('rejects a repository subdirectory and reports the required root', async () => {
@@ -46,17 +61,17 @@ describe('ProjectWorkspacePolicyService', () => {
     const workspace = await mkdtemp(join(tmpdir(), 'lilka-project-workspace-'));
     temporaryDirectories.push(workspace);
     const apiRepository = join(workspace, 'api');
-    const webRepository = join(workspace, 'apps', 'web');
+    const ignoredRepository = join(workspace, 'apps', 'web');
     await mkdir(apiRepository, { recursive: true });
-    await mkdir(webRepository, { recursive: true });
+    await mkdir(ignoredRepository, { recursive: true });
     await execFileAsync('git', ['init'], { cwd: apiRepository });
-    await execFileAsync('git', ['init'], { cwd: webRepository });
+    await execFileAsync('git', ['init'], { cwd: ignoredRepository });
 
     const inspection = await service.validate(workspace);
 
     expect(inspection.root).toBe(await realpath(workspace));
     expect(inspection.kind).toBe(GitWorkspaceKind.RepositoryContainer);
-    expect(inspection.repositories.toSorted()).toEqual([await realpath(apiRepository), await realpath(webRepository)].toSorted());
+    expect(inspection.repositories).toEqual([await realpath(apiRepository)]);
     expect(await service.validateAndNormalize(workspace)).toBe(await realpath(workspace));
   });
 
@@ -65,8 +80,17 @@ describe('ProjectWorkspacePolicyService', () => {
     temporaryDirectories.push(directory);
 
     await expect(service.validateAndNormalize(null)).rejects.toBeInstanceOf(BadRequestException);
-    // Plain (non-git) folders are now accepted as Unconfigured workspaces
-    const result = await service.validateAndNormalize(directory);
-    expect(result).toBe(await realpath(directory));
+    await expect(service.validateAndNormalize(join(directory, 'missing'))).rejects.toThrow('não existe ou não pode ser acessada');
+    await expect(service.validateAndNormalize(directory)).rejects.toThrow('Nenhum repositório Git encontrado');
+  });
+
+  it('rejects a workspace whose only repository is below a direct child', async () => {
+    const workspace = await mkdtemp(join(tmpdir(), 'lilka-project-deep-'));
+    temporaryDirectories.push(workspace);
+    const repository = join(workspace, 'apps', 'web');
+    await mkdir(repository, { recursive: true });
+    await execFileAsync('git', ['init'], { cwd: repository });
+
+    await expect(service.validate(workspace)).rejects.toThrow('filhos diretos');
   });
 });

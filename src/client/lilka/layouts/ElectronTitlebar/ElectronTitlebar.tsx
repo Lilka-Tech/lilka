@@ -113,7 +113,7 @@ export function ElectronTitlebar({
             <NavLink
               key={tab.id}
               to={projectWorkspacePath(projectId, tab.id)}
-              title={tab.label}
+              title={tab.id === 'work' ? 'Work — conversar, executar e acompanhar' : 'Harness — gerenciar recursos e configurar o projeto'}
               style={() => ({ ...tabStyle, ...(activeTab === tab.id ? activeTabStyle : {}) })}
               onClick={() => writeProjectLastTab(projectId, tab.id)}
               aria-current={activeTab === tab.id ? 'page' : undefined}

@@ -1,15 +1,18 @@
+import { normalizeMarketplaceAgencyPackage } from './normalize-marketplace-agency-package';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
-import type { Repository } from 'typeorm';
+import { IsNull, type Repository } from 'typeorm';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
 import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
+import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { QueryModelsUseCase } from '@/server/lilka/models/domain/use-cases/query-models.use-case';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { resolveUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
+import { StepRepository } from '@/server/lilka/steps/domain/repositories/step.repository';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
@@ -104,6 +107,8 @@ export class ImportMarketplacePackageUseCase {
     private readonly tools?: Repository<ToolEntity>,
     @Optional() private readonly agencyRepository?: AgencyRepository,
     @Optional() private readonly projectRepository?: ProjectRepository,
+    @Optional() private readonly updateAgentUseCase?: UpdateAgentUseCase,
+    @Optional() private readonly stepRepository?: StepRepository,
   ) {}
 
   async execute(input: ImportMarketplacePackageInput): Promise<ImportMarketplacePackageOutput> {
@@ -112,7 +117,17 @@ export class ImportMarketplacePackageUseCase {
     const project = await this.projectRepository?.findById(projectId);
     if (!project) throw new BadRequestException(`Project not found: ${projectId}`);
 
-    const pkg = parseMarketplacePackage(input.packageJson);
+    const normalized = normalizeMarketplaceAgencyPackage(input.packageJson);
+    const pkg = parseMarketplacePackage(normalized.packageJson);
+    // Validate the package before any agent creation or update can persist.
+    if (pkg.type === 'agency') {
+      const agencyDef = pkg.agency;
+      if (!agencyDef?.name?.trim()) throw new BadRequestException('Pacote de agência inválido: nome ausente.');
+      if (this.containsLegacyOrder(agencyDef.steps ?? []))
+        throw new BadRequestException('Pacote de agência v0 inválido: "order" não é mais aceito; use entryStepRef e nextStepRefs.');
+
+      this.validateAgencyGraph(agencyDef);
+    }
     const agentIdsByName = new Map<string, string>();
     const localModels = await this.queryModelsUseCase.execute();
 
@@ -137,23 +152,28 @@ export class ImportMarketplacePackageUseCase {
     }
 
     if (pkg.type === 'agency') {
-      const agencyDef = pkg.agency;
-      if (!agencyDef?.name?.trim()) throw new BadRequestException('Pacote de agência inválido: nome ausente.');
-      if (this.containsLegacyOrder(agencyDef.steps ?? []))
-        throw new BadRequestException('Pacote de agência v0 inválido: "order" não é mais aceito; use entryStepRef e nextStepRefs.');
-
-      const agencyName = resolveUniqueResourceName(
-        agencyDef.name.trim(),
-        (await this.agencyRepository?.findByProjectId(projectId as never)) ?? [],
-        { projectName: project.name },
-      );
-      const agency = await this.createAgencyUseCase.execute({
-        name: agencyName,
-        description: agencyDef.description?.trim() || `Agência importada do marketplace: ${agencyName}`,
-        outputFormat: normalizeOutputFormat(agencyDef.outputFormat),
-        projectId: projectId as never,
+      const agencyDef = pkg.agency!;
+      const projectAgencies = (await this.agencyRepository?.findByProjectId(projectId as never)) ?? [];
+      const existingAgency = projectAgencies.find((candidate) => candidate.name === agencyDef.name.trim());
+      const agencyName = resolveUniqueResourceName(agencyDef.name.trim(), existingAgency ? [] : projectAgencies, {
+        projectName: project.name,
       });
+      const agencyDescription = agencyDef.description?.trim() || `Agência importada do marketplace: ${agencyName}`;
+      const agency = existingAgency
+        ? await this.agencyRepository!.update(existingAgency.id, {
+            description: agencyDescription,
+            outputFormat: normalizeOutputFormat(agencyDef.outputFormat),
+          })
+        : await this.createAgencyUseCase.execute({
+            name: agencyName,
+            description: agencyDescription,
+            outputFormat: normalizeOutputFormat(agencyDef.outputFormat),
+            projectId: projectId as never,
+          });
 
+      const persistedSteps = this.stepRepository ? await this.stepRepository.findByAgency(agency.id) : [];
+      const persistedByName = new Map(persistedSteps.map((step) => [step.name, step]));
+      const retainedStepIds = new Set<string>();
       const stepIdsByName = new Map<string, string>();
       const steps = [...(agencyDef.steps ?? [])];
       const terminalSteps = await this.agencyFinalStepService.ensureTerminalSteps(agency.id);
@@ -163,34 +183,61 @@ export class ImportMarketplacePackageUseCase {
           stepKind: stepDef.stepKind ?? 'normal',
         });
         if (terminalKind) {
-          stepIdsByName.set(stepDef.name, terminalKind === 'final' ? terminalSteps.finalStep.id : terminalSteps.failStep.id);
+          const terminalId = terminalKind === 'final' ? terminalSteps.finalStep.id : terminalSteps.failStep.id;
+          stepIdsByName.set(stepDef.name, terminalId);
+          retainedStepIds.add(terminalId);
           continue;
         }
         const agentId = stepDef.agentRef ? agentIdsByName.get(stepDef.agentRef) : undefined;
-        const step = await this.createStepUseCase.execute({
-          agencyId: agency.id,
-          name: stepDef.name,
-          description: stepDef.description ?? undefined,
-          agentId,
-          maxRetries: stepDef.maxRetries ?? 3,
-          numberOfReexecutions: stepDef.numberOfReexecutions ?? undefined,
-          stepKind: stepDef.stepKind,
-        });
+        const priorStep = persistedByName.get(stepDef.name);
+        const step = priorStep
+          ? ((await this.updateStepUseCase.execute({
+              id: priorStep.id,
+              name: stepDef.name,
+              description: stepDef.description ?? undefined,
+              agentId: agentId ?? null,
+              maxRetries: stepDef.maxRetries ?? 3,
+              numberOfReexecutions: stepDef.numberOfReexecutions ?? undefined,
+              stepKind: stepDef.stepKind,
+            })) ?? priorStep)
+          : await this.createStepUseCase.execute({
+              agencyId: agency.id,
+              name: stepDef.name,
+              description: stepDef.description ?? undefined,
+              agentId,
+              maxRetries: stepDef.maxRetries ?? 3,
+              numberOfReexecutions: stepDef.numberOfReexecutions ?? undefined,
+              stepKind: stepDef.stepKind,
+            });
         stepIdsByName.set(stepDef.name, step.id);
+        retainedStepIds.add(step.id);
 
         for (const child of stepDef.parallelChildren ?? []) {
           const childAgentId = child.agentRef ? agentIdsByName.get(child.agentRef) : undefined;
-          const childStep = await this.createStepUseCase.execute({
-            agencyId: agency.id,
-            name: child.name,
-            description: child.description ?? undefined,
-            agentId: childAgentId,
-            parentId: step.id,
-            maxRetries: child.maxRetries ?? 3,
-            numberOfReexecutions: child.numberOfReexecutions ?? undefined,
-            stepKind: child.stepKind,
-          });
+          const priorChild = persistedByName.get(child.name);
+          const childStep = priorChild
+            ? ((await this.updateStepUseCase.execute({
+                id: priorChild.id,
+                name: child.name,
+                description: child.description ?? undefined,
+                agentId: childAgentId ?? null,
+                parentId: step.id,
+                maxRetries: child.maxRetries ?? 3,
+                numberOfReexecutions: child.numberOfReexecutions ?? undefined,
+                stepKind: child.stepKind,
+              })) ?? priorChild)
+            : await this.createStepUseCase.execute({
+                agencyId: agency.id,
+                name: child.name,
+                description: child.description ?? undefined,
+                agentId: childAgentId,
+                parentId: step.id,
+                maxRetries: child.maxRetries ?? 3,
+                numberOfReexecutions: child.numberOfReexecutions ?? undefined,
+                stepKind: child.stepKind,
+              });
           stepIdsByName.set(child.name, childStep.id);
+          retainedStepIds.add(childStep.id);
         }
       }
 
@@ -225,10 +272,20 @@ export class ImportMarketplacePackageUseCase {
         }
       }
 
+      if (this.stepRepository && existingAgency) {
+        await this.stepRepository.runInTransaction(async (repository) => {
+          const current = await repository.findByAgency(agency.id);
+          for (const stale of current) {
+            if (!retainedStepIds.has(stale.id) && !this.agencyFinalStepService.classifyTerminalStep(stale)) await repository.delete(stale.id);
+          }
+        });
+      }
+
       this.logger.info(`Imported marketplace agency id=${agency.id}`);
       return {
         success: true,
         type: 'agency',
+        ...(normalized.migration ? { migration: normalized.migration } : {}),
         agencyId: agency.id,
         agentIds: [...agentIdsByName.values()],
         projectId,
@@ -242,13 +299,39 @@ export class ImportMarketplacePackageUseCase {
     return steps.some((step) => Object.hasOwn(step, 'order') || this.containsLegacyOrder(step.parallelChildren ?? []));
   }
 
+  private validateAgencyGraph(agency: MarketplacePackageAgency): void {
+    const flattened = (agency.steps ?? []).flatMap((step) => [step, ...(step.parallelChildren ?? [])]);
+    const names = new Set(flattened.map((step) => step.name));
+    if (agency.entryStepRef && !names.has(agency.entryStepRef)) throw new BadRequestException(`Entrada da agência não encontrada: ${agency.entryStepRef}`);
+    for (const step of flattened) {
+      for (const ref of [...(step.nextStepRefs ?? []), ...(step.returnToStepRef ? [step.returnToStepRef] : []), ...(step.parentRef ? [step.parentRef] : [])]) {
+        if (!names.has(ref)) throw new BadRequestException(`Referência de step não encontrada: ${step.name} -> ${ref}`);
+      }
+    }
+  }
+
   private async ensureAgent(agentDef: MarketplacePackageAgent, localModels: ModelEntity[], projectId: string, projectName: string): Promise<string> {
     const name = agentDef.name.trim();
     if (!name) throw new BadRequestException('Pacote inválido: agente sem nome.');
 
     const projectAgents = (await this.queryAgentsUseCase.execute()).filter((agent) => agent.scopeProjectId === projectId);
     const matched = projectAgents.find((agent) => agent.name === name);
-    if (matched) return matched.id;
+    if (matched) {
+      if (!this.updateAgentUseCase) return matched.id;
+      const toolCallPermissions = await this.resolveToolPermissions(agentDef.toolRefs ?? [], projectId);
+      await this.updateAgentUseCase.execute(matched.id, {
+        description: agentDef.description?.trim() || matched.description,
+        systemPrompt: agentDef.systemPrompt ?? null,
+        temperature: agentDef.temperature ?? null,
+        topP: agentDef.topP ?? null,
+        presencePenalty: agentDef.presencePenalty ?? null,
+        frequencyPenalty: agentDef.frequencyPenalty ?? 0,
+        ...(agentDef.executionSequence ? { executionSequence: agentDef.executionSequence } : {}),
+        ...this.resolveModelBinding(agentDef.modelPolicy, localModels),
+        toolCallPermissions,
+      });
+      return matched.id;
+    }
 
     const uniqueName = resolveUniqueResourceName(name, projectAgents, { projectName });
     const toolCallPermissions = await this.resolveToolPermissions(agentDef.toolRefs ?? [], projectId);
@@ -278,7 +361,7 @@ export class ImportMarketplacePackageUseCase {
       uniqueNames.map(async (name) => {
         const projectTool = await this.tools?.findOne({ where: { name, projectId } });
         if (projectTool) return projectTool;
-        return this.tools?.findOne({ where: { name, projectId: null } });
+        return this.tools?.findOne({ where: { name, projectId: IsNull() } });
       }),
     );
     const missing = uniqueNames.filter((_, index) => !resolved[index]);

@@ -1,6 +1,18 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import type { AcpClientCapabilities } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
 import { AcpWorkspaceBridge } from '@/server/lilka/messages/outbound/adapters/acp-workspace-bridge';
+import { StreamIdlePauseTracker } from '@/server/lilka/messages/domain/services/stream-idle-pause-tracker.service';
+
+function createMockRegistry(tools: Array<{ name: string; group: string; description: string; parametersSchema: Record<string, unknown>; execute?: (args: Record<string, unknown>) => Promise<unknown> }>) {
+  const toolMap = new Map(tools.map((tool) => [tool.name, tool]));
+  return {
+    get: (name: string) => toolMap.get(name) ?? undefined,
+    getAll: () => Object.fromEntries(toolMap),
+    register: () => undefined,
+    unregister: () => undefined,
+    values: () => Array.from(toolMap.values()),
+  } as any;
+}
 
 function createMockDispatcher(tools: Array<{ name: string; group: string; description: string; parametersSchema: Record<string, unknown> }>) {
   const toolMap = new Map(tools.map((t) => [t.name, t]));
@@ -23,7 +35,7 @@ describe('AcpWorkspaceBridge', () => {
     const dispatcher = createMockDispatcher([
       { name: 'list_agencies', group: 'workspace', description: 'List agencies', parametersSchema: { type: 'object', properties: {} } },
     ]);
-    const bridge = new AcpWorkspaceBridge(['list_agencies'], dispatcher, {});
+    const bridge = new AcpWorkspaceBridge(['list_agencies'], dispatcher, createMockRegistry([]), {});
     bridges.push(bridge);
 
     const config = await bridge.open();
@@ -40,7 +52,7 @@ describe('AcpWorkspaceBridge', () => {
       { name: 'create_step', group: 'workspace', description: 'Create step', parametersSchema: { type: 'object', properties: { name: { type: 'string' } } } },
       { name: 'other_tool', group: 'workspace', description: 'Other', parametersSchema: { type: 'object', properties: {} } },
     ]);
-    const bridge = new AcpWorkspaceBridge(['list_agencies', 'create_step'], dispatcher, {});
+    const bridge = new AcpWorkspaceBridge(['list_agencies', 'create_step'], dispatcher, createMockRegistry([]), {});
     bridges.push(bridge);
     const config = await bridge.open();
     const env = Object.fromEntries(config.env.map(({ name, value }) => [name, value]));
@@ -59,7 +71,7 @@ describe('AcpWorkspaceBridge', () => {
     const dispatcher = createMockDispatcher([
       { name: 'list_agencies', group: 'workspace', description: 'List agencies', parametersSchema: { type: 'object', properties: {} } },
     ]);
-    const bridge = new AcpWorkspaceBridge(['list_agencies'], dispatcher, {});
+    const bridge = new AcpWorkspaceBridge(['list_agencies'], dispatcher, createMockRegistry([]), {});
     bridges.push(bridge);
     const config = await bridge.open();
     const env = Object.fromEntries(config.env.map(({ name, value }) => [name, value]));
@@ -75,6 +87,119 @@ describe('AcpWorkspaceBridge', () => {
     expect(data.result).toEqual({ executed: 'list_agencies', args: {} });
   });
 
+  it('injects the authoritative project into ACP workspace history calls', async () => {
+    const dispatcher = createMockDispatcher([
+      { name: 'search_conversations', group: 'workspace', description: 'Search conversations', parametersSchema: { type: 'object', properties: {} } },
+    ]);
+    const bridge = new AcpWorkspaceBridge(
+      ['search_conversations'],
+      dispatcher,
+      createMockRegistry([]),
+      {},
+      false,
+      undefined,
+      undefined,
+      undefined,
+      new Map(),
+      'authoritative-project',
+    );
+    bridges.push(bridge);
+    const config = await bridge.open();
+    const env = Object.fromEntries(config.env.map(({ name, value }) => [name, value]));
+
+    const response = await fetch(`${env.LILKA_WORKSPACE_URL}/execute`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.LILKA_WORKSPACE_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'search_conversations', arguments: { projectId: 'forged-project', query: 'needle' } }),
+    });
+
+    expect(await response.json()).toEqual({
+      result: {
+        executed: 'search_conversations',
+        args: { projectId: 'forged-project', query: 'needle', __activeProjectId: 'authoritative-project' },
+      },
+    });
+  });
+
+  it('exposes and executes an attached custom tool through the ACP MCP bridge', async () => {
+    const dispatcher = createMockDispatcher([]);
+    const customTools = new Map([
+      [
+        'deploy_local',
+        {
+          name: 'deploy_local',
+          group: 'custom_tools',
+          description: 'Deploy from the active project',
+          parametersSchema: { type: 'object', properties: { dryRun: { type: 'boolean' } } },
+          execute: async (args: Record<string, unknown>) => ({ custom: true, args }),
+        },
+      ],
+    ]);
+    const bridge = new AcpWorkspaceBridge(
+      ['deploy_local'],
+      dispatcher,
+      createMockRegistry([]),
+      {},
+      false,
+      undefined,
+      undefined,
+      undefined,
+      customTools,
+    );
+    bridges.push(bridge);
+    const config = await bridge.open();
+    const env = Object.fromEntries(config.env.map(({ name, value }) => [name, value]));
+
+    const listed = await fetch(`${env.LILKA_WORKSPACE_URL}/tools`, {
+      headers: { Authorization: `Bearer ${env.LILKA_WORKSPACE_TOKEN}` },
+    });
+    expect(await listed.json()).toMatchObject({ tools: [{ name: 'deploy_local' }] });
+
+    const executed = await fetch(`${env.LILKA_WORKSPACE_URL}/execute`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.LILKA_WORKSPACE_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'deploy_local', arguments: { dryRun: true } }),
+    });
+    expect(await executed.json()).toEqual({ result: { custom: true, args: { dryRun: true } } });
+  });
+
+  it('pauses idle tracking while a workspace tool is executing', async () => {
+    const tracker = new StreamIdlePauseTracker();
+    const runId = '00000000-0000-0000-0000-000000000099' as const;
+    let pausedDuringExecute = false;
+    const dispatcher = createMockDispatcher([
+      { name: 'list_agencies', group: 'workspace', description: 'List agencies', parametersSchema: { type: 'object', properties: {} } },
+    ]);
+    dispatcher.execute = async () => {
+      pausedDuringExecute = tracker.isPaused(runId);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return { ok: true };
+    };
+    const bridge = new AcpWorkspaceBridge(
+      ['list_agencies'],
+      dispatcher,
+      createMockRegistry([]),
+      {},
+      false,
+      undefined,
+      () => tracker.enter(runId),
+      () => tracker.exit(runId),
+    );
+    bridges.push(bridge);
+    const config = await bridge.open();
+    const env = Object.fromEntries(config.env.map(({ name, value }) => [name, value]));
+
+    const response = await fetch(`${env.LILKA_WORKSPACE_URL}/execute`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.LILKA_WORKSPACE_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'list_agencies', arguments: {} }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(pausedDuringExecute).toBe(true);
+    expect(tracker.isPaused(runId)).toBe(false);
+  });
+
   it('excludes filesystem tools when fs capability is active', async () => {
     const dispatcher = createMockDispatcher([
       { name: 'list_agencies', group: 'workspace', description: 'List agencies', parametersSchema: { type: 'object', properties: {} } },
@@ -82,7 +207,7 @@ describe('AcpWorkspaceBridge', () => {
       { name: 'file_write', group: 'filesystem', description: 'Write file', parametersSchema: { type: 'object', properties: {} } },
     ]);
     const capabilities: AcpClientCapabilities = { fs: { readTextFile: true, writeTextFile: true } };
-    const bridge = new AcpWorkspaceBridge(['list_agencies', 'file_read', 'file_write'], dispatcher, capabilities);
+    const bridge = new AcpWorkspaceBridge(['list_agencies', 'file_read', 'file_write'], dispatcher, createMockRegistry([]), capabilities);
     bridges.push(bridge);
     const config = await bridge.open();
     const env = Object.fromEntries(config.env.map(({ name, value }) => [name, value]));
@@ -96,7 +221,7 @@ describe('AcpWorkspaceBridge', () => {
     expect(data.tools[0].name).toBe('list_agencies');
   });
 
-  it('excludes git tools and run_shell when terminal capability is active', async () => {
+  it('keeps explicit Git tools while excluding the duplicate native shell', async () => {
     const dispatcher = createMockDispatcher([
       { name: 'list_agencies', group: 'workspace', description: 'List agencies', parametersSchema: { type: 'object', properties: {} } },
       { name: 'git_status', group: 'git', description: 'Git status', parametersSchema: { type: 'object', properties: {} } },
@@ -104,7 +229,7 @@ describe('AcpWorkspaceBridge', () => {
       { name: 'run_shell', group: 'system', description: 'Run shell', parametersSchema: { type: 'object', properties: {} } },
     ]);
     const capabilities: AcpClientCapabilities = { terminal: true };
-    const bridge = new AcpWorkspaceBridge(['list_agencies', 'git_status', 'git_commit', 'run_shell'], dispatcher, capabilities);
+    const bridge = new AcpWorkspaceBridge(['list_agencies', 'git_status', 'git_commit', 'run_shell'], dispatcher, createMockRegistry([]), capabilities);
     bridges.push(bridge);
     const config = await bridge.open();
     const env = Object.fromEntries(config.env.map(({ name, value }) => [name, value]));
@@ -114,15 +239,15 @@ describe('AcpWorkspaceBridge', () => {
     });
 
     const data = (await response.json()) as { tools: Array<{ name: string }> };
-    expect(data.tools).toHaveLength(1);
-    expect(data.tools[0].name).toBe('list_agencies');
+    expect(data.tools.map(tool => tool.name)).toEqual(['list_agencies', 'git_status', 'git_commit']);
+    expect(bridge.toolNames).toEqual(data.tools.map(tool => tool.name));
   });
 
   it('keeps run_shell in the MCP bridge and forces RTK when native terminal is disabled', async () => {
     const dispatcher = createMockDispatcher([
       { name: 'run_shell', group: 'system', description: 'Run shell', parametersSchema: { type: 'object', properties: {} } },
     ]);
-    const bridge = new AcpWorkspaceBridge(['run_shell'], dispatcher, {}, true);
+    const bridge = new AcpWorkspaceBridge(['run_shell'], dispatcher, createMockRegistry([]), {}, true);
     bridges.push(bridge);
     const config = await bridge.open();
     const env = Object.fromEntries(config.env.map(({ name, value }) => [name, value]));
@@ -147,7 +272,7 @@ describe('AcpWorkspaceBridge', () => {
       { name: 'list_agencies', group: 'workspace', description: 'List agencies', parametersSchema: { type: 'object', properties: {} } },
       { name: 'delete_agency', group: 'workspace', description: 'Delete', parametersSchema: { type: 'object', properties: {} } },
     ]);
-    const bridge = new AcpWorkspaceBridge(['list_agencies'], dispatcher, {});
+    const bridge = new AcpWorkspaceBridge(['list_agencies'], dispatcher, createMockRegistry([]), {});
     bridges.push(bridge);
     const config = await bridge.open();
     const env = Object.fromEntries(config.env.map(({ name, value }) => [name, value]));
@@ -165,7 +290,7 @@ describe('AcpWorkspaceBridge', () => {
     const dispatcher = createMockDispatcher([
       { name: 'list_agencies', group: 'workspace', description: 'List agencies', parametersSchema: { type: 'object', properties: {} } },
     ]);
-    const bridge = new AcpWorkspaceBridge(['list_agencies'], dispatcher, {});
+    const bridge = new AcpWorkspaceBridge(['list_agencies'], dispatcher, createMockRegistry([]), {});
     bridges.push(bridge);
     const config = await bridge.open();
     const env = Object.fromEntries(config.env.map(({ name, value }) => [name, value]));
@@ -183,7 +308,7 @@ describe('AcpWorkspaceBridge', () => {
       { name: 'file_read', group: 'filesystem', description: 'Read file', parametersSchema: { type: 'object', properties: {} } },
     ]);
     const capabilities: AcpClientCapabilities = { fs: { readTextFile: true, writeTextFile: true } };
-    const bridge = new AcpWorkspaceBridge(['list_agencies', 'file_read'], dispatcher, capabilities);
+    const bridge = new AcpWorkspaceBridge(['list_agencies', 'file_read'], dispatcher, createMockRegistry([]), capabilities);
 
     expect(bridge.toolCount).toBe(1);
   });
@@ -193,7 +318,7 @@ describe('AcpWorkspaceBridge', () => {
       { name: 'file_read', group: 'filesystem', description: 'Read file', parametersSchema: { type: 'object', properties: {} } },
     ]);
     const capabilities: AcpClientCapabilities = { fs: { readTextFile: true, writeTextFile: true } };
-    const bridge = new AcpWorkspaceBridge(['file_read'], dispatcher, capabilities);
+    const bridge = new AcpWorkspaceBridge(['file_read'], dispatcher, createMockRegistry([]), capabilities);
 
     expect(bridge.toolCount).toBe(0);
   });
@@ -202,7 +327,7 @@ describe('AcpWorkspaceBridge', () => {
     const dispatcher = createMockDispatcher([
       { name: 'list_agencies', group: 'workspace', description: 'List agencies', parametersSchema: { type: 'object', properties: {} } },
     ]);
-    const bridge = new AcpWorkspaceBridge(['list_agencies'], dispatcher, {});
+    const bridge = new AcpWorkspaceBridge(['list_agencies'], dispatcher, createMockRegistry([]), {});
     bridges.push(bridge);
     const config = await bridge.open();
     const env = Object.fromEntries(config.env.map(({ name, value }) => [name, value]));
@@ -227,7 +352,7 @@ describe('AcpWorkspaceBridge', () => {
     dispatcher.execute = async () => {
       throw new Error('DB connection failed');
     };
-    const bridge = new AcpWorkspaceBridge(['list_agencies'], dispatcher, {});
+    const bridge = new AcpWorkspaceBridge(['list_agencies'], dispatcher, createMockRegistry([]), {});
     bridges.push(bridge);
     const config = await bridge.open();
     const env = Object.fromEntries(config.env.map(({ name, value }) => [name, value]));
@@ -247,7 +372,7 @@ describe('AcpWorkspaceBridge', () => {
     const dispatcher = createMockDispatcher([
       { name: 'list_agencies', group: 'workspace', description: 'List agencies', parametersSchema: { type: 'object', properties: {} } },
     ]);
-    const bridge = new AcpWorkspaceBridge(['list_agencies'], dispatcher, {});
+    const bridge = new AcpWorkspaceBridge(['list_agencies'], dispatcher, createMockRegistry([]), {});
     bridges.push(bridge);
     const config = await bridge.open();
     const env = Object.fromEntries(config.env.map(({ name, value }) => [name, value]));
@@ -266,7 +391,7 @@ describe('AcpWorkspaceBridge', () => {
       { name: 'list_agencies', group: 'workspace', description: 'List agencies', parametersSchema: { type: 'object', properties: {} } },
     ]);
     // 'ghost_tool' is permitted but not in the dispatcher
-    const bridge = new AcpWorkspaceBridge(['list_agencies', 'ghost_tool'], dispatcher, {});
+    const bridge = new AcpWorkspaceBridge(['list_agencies', 'ghost_tool'], dispatcher, createMockRegistry([]), {});
 
     expect(bridge.toolCount).toBe(1);
   });
@@ -275,7 +400,7 @@ describe('AcpWorkspaceBridge', () => {
     const dispatcher = createMockDispatcher([
       { name: 'list_agencies', group: 'workspace', description: 'List agencies', parametersSchema: { type: 'object', properties: {} } },
     ]);
-    const bridge = new AcpWorkspaceBridge(['list_agencies'], dispatcher, {});
+    const bridge = new AcpWorkspaceBridge(['list_agencies'], dispatcher, createMockRegistry([]), {});
     bridges.push(bridge);
     await bridge.open();
 
@@ -286,7 +411,7 @@ describe('AcpWorkspaceBridge', () => {
     const dispatcher = createMockDispatcher([
       { name: 'list_agencies', group: 'workspace', description: 'List agencies', parametersSchema: { type: 'object', properties: {} } },
     ]);
-    const bridge = new AcpWorkspaceBridge(['list_agencies'], dispatcher, {});
+    const bridge = new AcpWorkspaceBridge(['list_agencies'], dispatcher, createMockRegistry([]), {});
 
     // Should not throw
     await bridge.close();
@@ -296,7 +421,7 @@ describe('AcpWorkspaceBridge', () => {
     const dispatcher = createMockDispatcher([
       { name: 'list_agencies', group: 'workspace', description: 'List agencies', parametersSchema: { type: 'object', properties: {} } },
     ]);
-    const bridge = new AcpWorkspaceBridge(['list_agencies'], dispatcher, {});
+    const bridge = new AcpWorkspaceBridge(['list_agencies'], dispatcher, createMockRegistry([]), {});
     bridges.push(bridge);
     const config = await bridge.open();
     const env = Object.fromEntries(config.env.map(({ name, value }) => [name, value]));

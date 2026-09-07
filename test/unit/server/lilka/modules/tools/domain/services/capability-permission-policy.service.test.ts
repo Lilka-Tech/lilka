@@ -37,4 +37,32 @@ describe('CapabilityPermissionPolicyService', () => {
       policy('progressive_tools_instruction', 'instruction').assertSelectable([{ kind: ToolCallPermissionKind.TOOL, toolId: ID }]),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
+
+  it('accepts only ready custom tools from the same project', async () => {
+    let status = 'ready';
+    const tools = {
+      findById: async () => ({
+        id: ID,
+        name: 'local-tool',
+        kind: 'custom',
+        projectId: 'project-a',
+        executor: { type: 'command', command: 'true' },
+        runtimeName: 'local_tool',
+        status,
+      }),
+    } as unknown as ToolRepository;
+    const service = new CapabilityPermissionPolicyService(tools, { get: () => undefined } as unknown as ToolRegistryContract);
+    const permission = [{ kind: ToolCallPermissionKind.TOOL, toolId: ID }];
+
+    await expect(service.assertSelectable(permission, 'project-a')).resolves.toBeUndefined();
+    await expect(service.assertSelectable(permission, 'project-b')).rejects.toThrow('belongs to another project');
+    status = 'review-required';
+    await expect(service.assertSelectable(permission, 'project-a')).rejects.toThrow('not ready for association');
+  });
 });
+
+ it('rejects a legacy ready row when its actual revision lacks approval', async () => {
+    const tools = { findById: async () => ({ id: ID, name: 'owned', kind: 'custom', projectId: 'project-a', executor: {}, runtimeName: 'owned_runtime', status: 'ready' }) } as any;
+    const service = new CapabilityPermissionPolicyService(tools, {} as any, { readiness: async () => ({ available: false, reason: 'A revisão atual precisa de aprovação de capacidades.' }) } as any);
+    await expect(service.assertSelectable([{ kind: ToolCallPermissionKind.TOOL, toolId: ID }], 'project-a')).rejects.toThrow('aprovação');
+  });

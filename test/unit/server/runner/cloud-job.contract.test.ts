@@ -102,8 +102,9 @@ describe('cloud runner contracts', () => {
           snapshot: {
             kind: 'agency' as const,
             systemPrompt: 'incident agency',
+            entryStepId: 'triage',
             steps: [
-              { id: 'triage', prompt: 'triage', qualityGate: { includes: 'PASS' } },
+              { id: 'triage', prompt: 'triage', allowedNextStepIds: ['report'], qualityGate: { includes: 'PASS' } },
               { id: 'report', prompt: 'report' },
             ],
           },

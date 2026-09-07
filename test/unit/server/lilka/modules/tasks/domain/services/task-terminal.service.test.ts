@@ -65,4 +65,24 @@ describe('TaskTerminalService', () => {
     expect(task.status).toBe('completed');
     expect(task.terminalOutcome.executionAttemptId).toBe('attempt-new');
   });
+  for (const failure of ['lookup', 'checkpoint']) {
+    it(`preserves completion when optional Harness ${failure} fails`, async () => {
+      const task: any = { id: 'task-1', status: 'running' };
+      const logger = createPinoLoggerMock();
+      const service = new TaskTerminalService({
+        update: async (_where: unknown, patch: object) => { Object.assign(task, patch); return { affected: 1 }; },
+        findOne: async () => task,
+      } as any, { publishTask() {}, publish() {} } as any, logger as any, undefined, {
+        get() {
+          if (failure === 'lookup') throw new Error('missing provider');
+          return { taskCompleted: async () => { throw new Error('checkpoint unavailable'); } };
+        },
+      } as any);
+      const result = await service.finalize({ taskId: task.id, status: 'completed' as any });
+      expect(result.applied).toBe(true);
+      expect(result.task?.status).toBe('completed');
+      expect(logger.warn).toHaveBeenCalled();
+    });
+  }
+
 });

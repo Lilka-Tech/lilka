@@ -1,9 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { join } from 'node:path';
-
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import type { AcpPermittedMcp } from '../../domain/contracts/acp-stream.port';
+import { resolveAcpMcpScript } from './acp-mcp-script-path';
 
 type AcpMcpServerConfig = {
   type: 'stdio';
@@ -44,7 +43,7 @@ export class AcpMcpObservabilityBridge {
       type: 'stdio',
       name: this.mcp.name,
       command: process.execPath,
-      args: [join(__dirname, 'acp-mcp-proxy.ts')],
+      args: [resolveAcpMcpScript('acp-mcp-proxy')],
       env: [
         { name: 'LILKA_MCP_OBSERVE_URL', value: `http://127.0.0.1:${address.port}` },
         { name: 'LILKA_MCP_OBSERVE_TOKEN', value: this.token },

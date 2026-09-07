@@ -18,7 +18,13 @@ export class LocalEmbeddingProviderService {
       const payload = (await response.json()) as { embeddings?: number[][] };
       if (!payload.embeddings || payload.embeddings.length !== input.length) return null;
       const dimension = payload.embeddings[0]?.length ?? 0;
-      if (dimension === 0 || payload.embeddings.some((embedding) => embedding.length !== dimension)) return null;
+      if (
+        dimension === 0 ||
+        payload.embeddings.some(
+          (embedding) => embedding.length !== dimension || embedding.some((value) => typeof value !== 'number' || !Number.isFinite(value)),
+        )
+      )
+        return null;
       return payload.embeddings;
     } catch {
       return null;

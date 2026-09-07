@@ -91,6 +91,7 @@ export class JiraConnector extends ConnectorProviderContract {
     return [
       {
         name: 'jira_search_issues',
+        readOnly: true,
         description: 'Busca por tarefas (issues) no Jira usando a sintaxe JQL (Jira Query Language).',
         group: 'connectors',
         parametersSchema: {
@@ -111,6 +112,7 @@ export class JiraConnector extends ConnectorProviderContract {
       },
       {
         name: 'jira_create_issue',
+        readOnly: false,
         description: 'Cria uma nova tarefa (issue) em um projeto do Jira.',
         group: 'connectors',
         parametersSchema: {
@@ -158,6 +160,7 @@ export class JiraConnector extends ConnectorProviderContract {
       },
       {
         name: 'jira_transition_issue',
+        readOnly: false,
         description: 'Modifica o status de uma tarefa no Jira (transição de fluxo de trabalho).',
         group: 'connectors',
         parametersSchema: {
@@ -179,6 +182,7 @@ export class JiraConnector extends ConnectorProviderContract {
       },
       {
         name: 'jira_add_comment',
+        readOnly: false,
         description: 'Adiciona um comentário em uma tarefa do Jira.',
         group: 'connectors',
         parametersSchema: {

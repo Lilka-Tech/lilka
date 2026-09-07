@@ -23,6 +23,16 @@ function capability(overrides: Partial<ToolItem>): ToolItem {
 }
 
 describe('SkillsTab capability catalog projection', () => {
+  it('searches stable ref, runtime name and pack even when display names repeat', () => {
+    const tools = [
+      capability({ id: 'a', name: 'Deploy', ref: 'deploy-local-ref', runtimeName: 'deploy_local', packRef: 'deployment-pack' } as Partial<ToolItem>),
+      capability({ id: 'b', name: 'Deploy', ref: 'deploy-remote-ref', runtimeName: 'deploy_remote' } as Partial<ToolItem>),
+    ];
+    for (const query of ['deploy-local-ref', 'deploy_local', 'deployment-pack']) {
+      expect(groupTools(tools, query).flatMap(group => group.items).map(tool => tool.id)).toEqual(['a']);
+    }
+  });
+
   it('keeps automatic non-selectable capabilities visible in their own section', () => {
     const sections = groupTools([capability({})], '');
     expect(sections).toHaveLength(1);
@@ -35,5 +45,15 @@ describe('SkillsTab capability catalog projection', () => {
     expect(groupTools(tools, 'agency-task')).toHaveLength(1);
     expect(groupTools(tools, 'requires')).toHaveLength(1);
     expect(groupTools(tools, 'mcp')).toHaveLength(0);
+  });
+
+  it('keeps same-name project tools distinct by stable id and searchable revision state', () => {
+    const tools = [
+      capability({ id: 'tool-a', key: 'project-tool:tool-a', name: 'Deploy', origin: 'project-tool', reason: 'v1.0.0 ready' }),
+      capability({ id: 'tool-b', key: 'project-tool:tool-b', name: 'Deploy', origin: 'project-tool', reason: 'v2.0.0 review-required' }),
+    ];
+
+    const sections = groupTools(tools, 'review-required');
+    expect(sections.flatMap((section) => section.items).map((tool) => tool.id)).toEqual(['tool-b']);
   });
 });

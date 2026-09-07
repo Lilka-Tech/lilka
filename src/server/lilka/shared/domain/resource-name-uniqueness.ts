@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 
 export function normalizeResourceName(name: string): string {
   return name.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
@@ -59,6 +59,7 @@ export function resolveUniqueResourceName(
 }
 
 export function assertUniqueResourceName(resourceLabel: string, name: string, resources: Array<{ id: string; name: string }>, excludedId?: string): void {
+  if (!name.trim()) throw new BadRequestException(`${resourceLabel} name must not be blank`);
   if (isResourceNameTaken(name, resources, excludedId)) {
     throw new ConflictException(`${resourceLabel} with name "${name.trim()}" already exists in this project`);
   }

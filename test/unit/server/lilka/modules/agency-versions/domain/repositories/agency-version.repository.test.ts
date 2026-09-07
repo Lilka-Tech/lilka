@@ -42,6 +42,7 @@ describe('AgencyVersionRepository', () => {
     const classRepository = {
       findOne: classRepositoryFindOne,
       manager: {
+        connection: {},
         transaction: mock(async (callback: (transactionManager: typeof manager) => unknown) => callback(manager)),
       },
     };
@@ -55,8 +56,8 @@ describe('AgencyVersionRepository', () => {
     expect(manager.getRepository).toHaveBeenCalledWith(AgencyVersionEntity);
     expect(manager.getRepository).toHaveBeenCalledWith(AgencyEntity);
     expect(agencyVersionRepository.update).toHaveBeenNthCalledWith(1, { agencyId }, { isCurrent: false });
-    expect(agencyVersionRepository.update).toHaveBeenNthCalledWith(2, { id: versionId }, { isCurrent: true });
-    expect(agencyVersionRepository.findOne).toHaveBeenCalledWith({ where: { id: versionId } });
+    expect(agencyVersionRepository.update).toHaveBeenNthCalledWith(2, { id: versionId, agencyId }, { isCurrent: true });
+    expect(agencyVersionRepository.findOne).toHaveBeenCalledWith({ where: { id: versionId, agencyId } });
     expect(agencyRepository.update).toHaveBeenCalledWith(agencyId, version.snapshotJson);
   });
 });

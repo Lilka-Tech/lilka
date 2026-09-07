@@ -180,14 +180,15 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
     return () => cancelAnimationFrame(frame);
   }, [isOpen]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handler = (e: globalThis.KeyboardEvent) => {
+  const handleDialogKeyDown = (e: KeyboardEvent<HTMLElement>) => {
       if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
         onCancel();
         return;
       }
       if (e.key !== 'Tab') return;
+      e.stopPropagation();
       const dialog = dialogRef.current;
       if (!dialog) return;
       const focusable = Array.from(
@@ -209,10 +210,7 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
         e.preventDefault();
         first.focus();
       }
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [isOpen, onCancel]);
+  };
 
   const navigateTo = useCallback((path: string) => {
     setCurrentPath(path);
@@ -259,7 +257,7 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
         tabIndex={-1}
         onClick={onCancel}
       />
-      <section ref={dialogRef} style={dialogStyle} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
+      <section ref={dialogRef} style={dialogStyle} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} onKeyDown={handleDialogKeyDown}>
         {/* Header */}
         <div style={headerStyle}>
           <div style={{ flex: 1, minWidth: 0 }}>

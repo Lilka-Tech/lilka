@@ -1,3 +1,7 @@
+import { throwDomainError } from '@/server/shared/trpc/domain-error';
+import { BadRequestException } from '@nestjs/common';
+import { TRPCError } from '@trpc/server';
+import { throwResourceDeletionError } from '@/server/shared/trpc/resource-deletion-error';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { CreateAgencySchema } from '../../domain/dtos/agency.dto';
@@ -96,7 +100,7 @@ export class AgencyRouter {
   async createAgency(@Input() data: CreateAgencyInput): Promise<AgencyEntity> {
     this.logger.info(`Creating agency with name ${data.name}`);
 
-    return await this.createAgencyUseCase.execute(data);
+    return await this.createAgencyUseCase.execute(data).catch(throwDomainError);
   }
 
   @Mutation({
@@ -106,7 +110,7 @@ export class AgencyRouter {
   async updateAgency(@Input() data: UpdateAgencyInput): Promise<AgencyEntity> {
     this.logger.info(`Updating agency with id ${data.id}`);
 
-    return await this.updateAgencyUseCase.execute(data.id, data);
+    return await this.updateAgencyUseCase.execute(data.id, data).catch(throwDomainError);
   }
 
   @Mutation({
@@ -116,8 +120,12 @@ export class AgencyRouter {
   async deleteAgency(@Input() data: DeleteAgencyInput): Promise<DeleteAgencyResponse> {
     this.logger.info(`Deleting agency with id ${data.id}`);
 
-    await this.deleteAgencyUseCase.execute(data.id);
-    return { success: true };
+    try {
+      await this.deleteAgencyUseCase.execute(data.id);
+      return { success: true };
+    } catch (error) {
+      throwResourceDeletionError(error);
+    }
   }
 
   @Mutation({
@@ -136,6 +144,11 @@ export class AgencyRouter {
   })
   async importMarketplacePackage(@Input() data: ImportMarketplacePackageInput) {
     this.logger.info('Importing marketplace package');
-    return this.importMarketplacePackageUseCase.execute(data);
+    try {
+      return await this.importMarketplacePackageUseCase.execute(data);
+    } catch (error) {
+      if (error instanceof BadRequestException) throw new TRPCError({ code: 'BAD_REQUEST', message: error.message, cause: error });
+      throw error;
+    }
   }
 }

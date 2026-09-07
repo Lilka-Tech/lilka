@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { CustomToolRuntimeService } from './custom-tool-runtime.service';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
@@ -28,6 +29,7 @@ export class CapabilityCatalogService {
     @InjectRepository(AgentEntity) private readonly agents: Repository<AgentEntity>,
     private readonly tools: ToolRepository,
     private readonly registry: ToolRegistryContract,
+    @Optional() private readonly customToolRuntime?: CustomToolRuntimeService,
   ) {}
 
   async query(input: {
@@ -48,7 +50,7 @@ export class CapabilityCatalogService {
     }
 
     const persisted = await this.tools.findAll();
-    const persistedByName = new Map(persisted.map((tool) => [tool.name, tool]));
+    const persistedByName = new Map(persisted.filter((tool) => tool.kind !== 'custom').map((tool) => [tool.name, tool]));
     const selectedToolIds = new Set<string>(
       (agent.toolCallPermissions ?? []).flatMap((permission) =>
         permission.kind === ToolCallPermissionKind.TOOL && permission.toolId ? [permission.toolId] : [],
@@ -58,6 +60,7 @@ export class CapabilityCatalogService {
     const selectedMcps = (agent.toolCallPermissions ?? []).filter((permission) => permission.kind === ToolCallPermissionKind.MCP && permission.mcp);
     const isAcp = agent.type === AgentType.ACP;
     const toolMode = agent.toolUseMode ?? AgentCapabilityMode.DIRECT;
+    const activeProjectId = input.projectId ?? agent.scopeProjectId ?? undefined;
 
     const result = this.registry.values().map((definition) => {
       const entity = persistedByName.get(definition.name);
@@ -71,7 +74,7 @@ export class CapabilityCatalogService {
       const discoveryEffective =
         discovery && this.discoveryProxyEffective(definition.name, selectedToolIds.size, selectedSkills.length, selectedMcps.length, agent);
       const effective = isAcp
-        ? selected && this.protocolEffect(definition) !== 'ignored'
+        ? selected && this.protocolEffect(definition, agent) !== 'ignored'
         : background
           ? agent.toolExecutionMode === ToolExecutionMode.ASYNC
           : skill
@@ -108,7 +111,7 @@ export class CapabilityCatalogService {
         reasonCode: this.reasonCode({ selected, selectable, effective, instruction, discovery, skill, background, isAcp }),
         reason: this.reason({ selected, selectable, effective, instruction, discovery, skill, background, isAcp }),
         permission: selectable && entity ? { kind: 'tool', id: entity.id } : undefined,
-        protocolEffect: isAcp ? this.protocolEffect(definition) : 'native-tool',
+        protocolEffect: isAcp ? this.protocolEffect(definition, agent) : 'native-tool',
       });
     });
 
@@ -132,6 +135,44 @@ export class CapabilityCatalogService {
           scopes: [definition.catalogScope, 'system'],
         }),
       );
+    }
+
+    for (const tool of persisted.filter((candidate) => candidate.kind === 'custom' && candidate.projectId === activeProjectId)) {
+      const readiness = await this.customToolRuntime?.readiness(tool, activeProjectId);
+      const selectable = readiness?.available ?? (Boolean(tool.executor && tool.runtimeName && tool.projectId) && tool.status === 'ready');
+      const selected = selectedToolIds.has(tool.id);
+      const customTransport = isAcp ? (agent.acpOptions?.acpToolStrategy === 'native' ? 'ignored' : 'mcp') : 'native-tool';
+      const effective = selectable && selected && (isAcp ? customTransport !== 'ignored' : toolMode === AgentCapabilityMode.DIRECT);
+      const displayName = tool.displayName?.trim() || tool.name;
+      result.push({
+        key: `project-tool:${tool.id}`,
+        kind: 'tool',
+        name: displayName,
+        ref: tool.ref ?? undefined,
+        runtimeName: tool.runtimeName ?? undefined,
+        packRef: tool.packRef ?? undefined,
+        description: tool.description.slice(0, 2000),
+        parametersSchema: this.sanitizeSchema(tool.parametersSchema),
+        group: {
+          key: tool.group?.id ?? 'project-tools',
+          name: tool.group?.name ?? 'Ferramentas do projeto',
+        },
+        origin: 'project-tool',
+        owner: { type: 'project', id: tool.projectId ?? undefined, name: 'Projeto atual' },
+        scopes: ['agent', 'project-workspace'],
+        selectable,
+        selected,
+        automatic: false,
+        availability: selectable ? (effective ? 'available' : 'conditional') : 'unavailable',
+        effective,
+        reasonCode: selectable ? (selected ? (effective ? 'EFFECTIVE_IN_AGENT_CONTEXT' : 'SELECTED_MODE_INACTIVE') : 'NOT_SELECTED') : (readiness?.reasonCode ?? 'PROJECT_TOOL_NOT_READY'),
+        reason: selectable
+          ? `${selected ? 'Associada' : 'Disponível'} neste projeto · v${tool.version ?? 'sem versão'} · ${tool.status}.`
+          : (readiness?.reason ?? `Indisponível para associação: estado ${tool.status}; revise executor, runtime e aprovação da revisão.`),
+        permission: { kind: 'tool', id: tool.id },
+        protocolEffect: customTransport,
+        revision: { version: tool.version, digest: tool.digest, status: readiness?.status ?? tool.status },
+      });
     }
 
     for (const permission of selectedMcps) {
@@ -185,10 +226,12 @@ export class CapabilityCatalogService {
     return (toolCount > 0 && agent.toolUseMode === AgentCapabilityMode.DISCOVERY) || (skillCount > 0 && agent.skillUseMode === AgentCapabilityMode.DISCOVERY);
   }
 
-  private protocolEffect(definition: Pick<ToolDefinition, 'name' | 'group'>): 'fs' | 'terminal' | 'ignored' {
-    if (definition.group === 'filesystem' || definition.name.includes('file') || definition.name.includes('directory')) return 'fs';
-    if (definition.group === 'git' || definition.name === 'run_shell' || definition.name.startsWith('git_')) return 'terminal';
-    return 'ignored';
+  private protocolEffect(definition: Pick<ToolDefinition, 'name'>, agent: AgentEntity): 'fs' | 'terminal' | 'mcp' | 'ignored' {
+    const strategy = agent.acpOptions?.acpToolStrategy;
+    if (strategy === 'mcp') return 'mcp';
+    if (definition.name === 'file_read' || definition.name === 'file_write') return 'fs';
+    if (definition.name === 'run_shell') return 'terminal';
+    return strategy === 'native' ? 'ignored' : 'mcp';
   }
 
   private reasonCode(input: {
@@ -222,7 +265,7 @@ export class CapabilityCatalogService {
   }): string {
     if (input.effective)
       return input.isAcp
-        ? 'A permissão selecionada é traduzida para uma capacidade suportada pelo protocolo ACP.'
+        ? 'A permissão selecionada é disponibilizada pela estratégia ACP configurada (protocolo nativo ou bridge MCP).'
         : 'Incluída no conjunto efetivo para a configuração atual do agente.';
     if (input.instruction) return 'Instrução interna enviada pelo runtime quando o modo progressivo correspondente está ativo.';
     if (input.discovery) return 'Proxy automático; só fica efetivo quando há capacidades autorizadas em modo progressivo.';
