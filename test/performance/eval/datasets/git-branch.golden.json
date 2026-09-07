@@ -1,0 +1,20 @@
+{
+  "description": "Golden dataset for git branch helpers. sanitizeGitBranchName must produce a git-check-ref-format-safe value; suggestBranchNameFromTitle slugifies a title. Deterministic: expected exact-match rate is 1.0. Verify expected values against the current helper before trusting a first run — update them if the helper's rules intentionally change.",
+  "target": "@/server/shared/helpers/git-branch.helper",
+  "sanitize": [
+    { "id": "spaces", "input": "fix the login bug", "expected": "fix-the-login-bug" },
+    { "id": "forbidden-chars", "input": "feature/add~thing^stuff:now", "expected": "feature/add-thing-stuff-now" },
+    { "id": "leading-dash", "input": "-rf dangerous", "expected": "rf-dangerous" },
+    { "id": "double-dots", "input": "a..b", "expected": "a-b" },
+    { "id": "reserved-head", "input": "HEAD", "expected": "" },
+    { "id": "reserved-at", "input": "@", "expected": "" },
+    { "id": "trailing-slash", "input": "feature/", "expected": "feature" },
+    { "id": "empty", "input": "", "expected": "" },
+    { "id": "already-clean", "input": "lilka/task-123", "expected": "lilka/task-123" }
+  ],
+  "suggest": [
+    { "id": "pt-accents", "input": "Corrigir bug crítico no checkout", "expected": "corrigir-bug-critico-no-checkout" },
+    { "id": "conventional", "input": "feat: Add SDUI charge action", "expected": "feat-add-sdui-charge-action" },
+    { "id": "symbols", "input": "Refatoração & limpeza (v2)", "expected": "refatoracao-limpeza-v2" }
+  ]
+}

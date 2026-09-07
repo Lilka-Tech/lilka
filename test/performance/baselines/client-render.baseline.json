@@ -1,0 +1,30 @@
+{
+  "suite": "Client render — ConvItem list (happy-dom + react-dom)",
+  "kind": "client-render",
+  "capturedAt": "2026-09-05T22:03:20.310Z",
+  "environment": {
+    "runtime": "bun 1.4.0",
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpus": 14,
+    "cpuModel": "Apple M3 Max",
+    "totalMemMiB": 36864,
+    "nodeEnv": null
+  },
+  "cases": {
+    "mount+unmount list (200 rows)": {
+      "opsPerSecond": 29.0289,
+      "medianMs": 34.1105,
+      "p95Ms": 37.8046,
+      "covPercent": 6.7137,
+      "heapUsedDeltaMiB": 47.0747
+    },
+    "re-render list (200 rows, prop change)": {
+      "opsPerSecond": 365.0138,
+      "medianMs": 2.4387,
+      "p95Ms": 4.8614,
+      "covPercent": 38.1365,
+      "heapUsedDeltaMiB": -39.2161
+    }
+  }
+}

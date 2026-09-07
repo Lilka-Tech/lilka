@@ -1,0 +1,79 @@
+{
+  "suite": "Microbenchmarks — project-snapshot v8",
+  "kind": "microbenchmark",
+  "capturedAt": "2026-09-05T22:03:18.489Z",
+  "environment": {
+    "runtime": "bun 1.4.0",
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpus": 14,
+    "cpuModel": "Apple M3 Max",
+    "totalMemMiB": 36864,
+    "nodeEnv": null
+  },
+  "cases": {
+    "byteLength/medium (TextEncoder+JSON)": {
+      "opsPerSecond": 2262.9815,
+      "medianMs": 0.4269,
+      "p95Ms": 0.5206,
+      "covPercent": 14.6731,
+      "heapUsedDeltaMiB": 32.9809
+    },
+    "byteLength/large (TextEncoder+JSON)": {
+      "opsPerSecond": 417.701,
+      "medianMs": 2.3122,
+      "p95Ms": 2.8592,
+      "covPercent": 9.095,
+      "heapUsedDeltaMiB": 32.4239
+    },
+    "JSON.stringify/large": {
+      "opsPerSecond": 472.3589,
+      "medianMs": 2.0577,
+      "p95Ms": 2.4942,
+      "covPercent": 8.1705,
+      "heapUsedDeltaMiB": 75.1068
+    },
+    "JSON.parse/large": {
+      "opsPerSecond": 584.1847,
+      "medianMs": 1.6599,
+      "p95Ms": 1.9043,
+      "covPercent": 12.1595,
+      "heapUsedDeltaMiB": 25.2
+    },
+    "redact/medium": {
+      "opsPerSecond": 523.2812,
+      "medianMs": 1.8706,
+      "p95Ms": 2.3315,
+      "covPercent": 9.1682,
+      "heapUsedDeltaMiB": 10.6407
+    },
+    "redact/large": {
+      "opsPerSecond": 91.5789,
+      "medianMs": 10.7717,
+      "p95Ms": 11.6846,
+      "covPercent": 11.8405,
+      "heapUsedDeltaMiB": 29.4592
+    },
+    "ProjectSnapshotSchema.parse/medium (preprocess+validate)": {
+      "opsPerSecond": 287.5109,
+      "medianMs": 3.3399,
+      "p95Ms": 4.2048,
+      "covPercent": 9.8445,
+      "heapUsedDeltaMiB": 17.2205
+    },
+    "ProjectSnapshotSchema.parse/large (preprocess+validate)": {
+      "opsPerSecond": 50.0523,
+      "medianMs": 19.8818,
+      "p95Ms": 21.4508,
+      "covPercent": 3.9906,
+      "heapUsedDeltaMiB": 35.3002
+    },
+    "roundtrip/large (stringify+parse+validate)": {
+      "opsPerSecond": 52.4334,
+      "medianMs": 19.0287,
+      "p95Ms": 20.7048,
+      "covPercent": 5.0132,
+      "heapUsedDeltaMiB": 78.2517
+    }
+  }
+}

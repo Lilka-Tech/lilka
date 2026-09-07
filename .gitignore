@@ -36,3 +36,5 @@ docs/agent-guides/*
 graphify-out/
 
 /src/infrastructure/native/harness-fs/target/
+
+/test/performance/reports/
