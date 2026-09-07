@@ -25,6 +25,11 @@
 - Agreement checker ran against the actual PR #16: all human authors covered as the existing project licensor; no acceptance comment was posted by automation.
 - Passed locally: 20 unit tests / 72 assertions, full TypeScript check, frozen installation, runtime policy, actionlint and production bundle. Website CI and CLA verification also passed on GitHub at a5f93b0c; current-head checks are tracked in PR #16.
 
+## Packaging correction
+
+- The first PR matrix exposed Linux core size of 102.9 MiB against its 100 MiB budget. Keep the budget and compact internal identifiers in an esbuild pass that preserves observable names. Bun identifier minification with keepNames failed the fresh-database smoke and was rejected.
+- The selected compaction reduced the main bundle from about 20.6 MB to 14.6 MB. The macOS runtime smoke passed fresh database, restart/dynamic port, PDF retrieval, project filesystem boundary and terminal checks (79.8 MiB core); Linux/Windows are verified in the new PR matrix.
+
 ## External constraints
 
 - GitHub Actions previously failed only on artifact upload because the repository storage quota was exhausted. Deleting old temporary artifacts requires the user's separate approval; public GitHub Releases and the latest successful desktop artifacts must be preserved. Quota recalculation can lag cleanup.

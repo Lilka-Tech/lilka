@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { transform } from 'esbuild';
 
 const projectRoot = path.resolve(process.cwd());
 const outputRoot = path.join(projectRoot, 'dist-lilka-runtime');
@@ -89,7 +90,7 @@ async function main(): Promise<void> {
     target: 'bun',
     format: 'esm',
     // TypeORM and Nest decorators observe class/function names at runtime. Keep
-    // identifiers stable while still compacting syntax and whitespace.
+    // identifiers stable in Bun; its name preservation changes decorated entity names.
     minify: { syntax: true, whitespace: true, identifiers: false },
     sourcemap: process.env.LILKA_DESKTOP_DIAGNOSTIC_BUILD === 'true' ? 'external' : 'none',
     external: ['sqlite3', '@nestjs/websockets', '@nestjs/microservices', '@fastify/view', '@nestjs/platform-express', 'class-transformer', 'class-validator'],
@@ -98,6 +99,23 @@ async function main(): Promise<void> {
   if (!build.success) {
     for (const log of build.logs) console.error(log);
     process.exit(1);
+  }
+
+  // A second pass preserves observable class/function names, including decorated
+  // TypeORM entities, while removing long internal identifiers from the bundle.
+  // Diagnostic bundles retain Bun's original external source maps unchanged.
+  if (process.env.LILKA_DESKTOP_DIAGNOSTIC_BUILD !== 'true') {
+    for (const artifact of build.outputs) {
+      if (!artifact.path.endsWith('.js')) continue;
+      const compact = await transform(await artifact.text(), {
+        loader: 'js',
+        target: 'esnext',
+        minifyIdentifiers: true,
+        minifyWhitespace: true,
+        keepNames: true,
+      });
+      writeFileSync(artifact.path, compact.code);
+    }
   }
 
   const bunName = process.platform === 'win32' ? 'bun.exe' : 'bun';
