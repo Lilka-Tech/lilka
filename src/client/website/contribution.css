@@ -99,7 +99,7 @@
 .contributor-card span {
   color: var(--lk-muted);
 }
-.contributor-initial {
+.contributor-card .contributor-initial {
   display: grid;
   place-items: center;
   width: 64px;
@@ -107,7 +107,7 @@
   border-radius: 50%;
   background: var(--lk-accent-wash);
   font-size: 28px;
-  color: var(--lk-accent-soft) !important;
+  color: var(--lk-accent-soft);
 }
 @media (max-width: 767px) {
   .contribution-accept {
@@ -124,4 +124,9 @@
   .contributor-card:hover {
     transform: none;
   }
+}
+
+.legal-main .contributor-card {
+  text-decoration: none;
+  color: var(--lk-text);
 }

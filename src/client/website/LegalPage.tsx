@@ -1,4 +1,3 @@
-import officialLogo from '@brand/logo-mark.jpeg';
 import officialWordmark from '@brand/logo-wordmark.jpeg';
 import { ArrowRight } from 'lucide-react';
 import { type LegalKind, legalDocuments, legalRelatedLinks, legalVersion } from './legal-content';
@@ -7,7 +6,6 @@ export function LegalHeader() {
   return (
     <header className="legal-header">
       <a className="brand" href="/">
-        <img className="brand-mark" src={officialLogo} alt="" />
         <img className="brand-wordmark legal-brand-wordmark" src={officialWordmark} alt="Lilka" />
       </a>
       <a className="text-link" href="/">

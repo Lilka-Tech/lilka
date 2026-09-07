@@ -10,6 +10,7 @@
 ## Completed
 
 - Five 2880×1800, 60fps clips (10/14/10/8/12 seconds), each with silent H.264 MP4, VP9 WebM, PNG/WebP poster and SHA-256 provenance. Reproducible Canvas/ffmpeg scripts and three SVG/PNG/WebP diagrams live under the website assets workflow.
+- Legal/credit pages share the dark design tokens and the correctly sized wordmark; verified at 320px without overflow.
 - Responsive landing, consistent section reveals, reduced-motion posters, manual pause, offscreen pause, error fallback, local fonts and download links. Desktop hero fits two lines. Mobile assets stack above copy.
 - Privacy, retention and terms updated. Original versioned contributor agreement preserves ownership while licensing incorporation and commercial distribution. The page prepares a declaration; personal GitHub comments are the acceptance evidence.
 - CLA checker verifies current version/hash and linked human PR/commit/coauthors. Existing rights holders are explicitly distinguished from signers; known tool coauthor attributions are identified separately and do not exempt the responsible human.
@@ -22,7 +23,7 @@
 - Media inspection and ffprobe gate passed for every MP4/WebM/PNG/WebP output.
 - Browser: 1440px desktop and 390px mobile, 44px mobile hero, no horizontal overflow; decoded all five MP4s at 2880×1800. Hero plays; offscreen clips pause. Agency anchor and local contribution declaration/copy/PR link work. No console errors observed.
 - Agreement checker ran against the actual PR #16: all human authors covered as the existing project licensor; no acceptance comment was posted by automation.
-- Unit tests, full TypeScript check, frozen installation, runtime policy and production bundle are required before commit; remote head checks are tracked in the PR.
+- Passed locally: 20 unit tests / 72 assertions, full TypeScript check, frozen installation, runtime policy, actionlint and production bundle. Website CI and CLA verification also passed on GitHub at a5f93b0c; current-head checks are tracked in PR #16.
 
 ## External constraints
 
