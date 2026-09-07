@@ -7,18 +7,27 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: desktop-release-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   prepare-version:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.0'
+      - name: Test complete release requirements
+        run: bun run test:bounded -- bun test test/unit/tooling/desktop-release-assets.test.ts
       - id: version
         shell: bash
         run: |
@@ -26,6 +35,14 @@ jobs:
           version="0.${release_date}.${GITHUB_RUN_NUMBER}"
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "tag=v${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Prepare draft public release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.LILKA_RELEASES_TOKEN }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: bun scripts/releases/publish-desktop.mjs prepare
 
   build:
     needs: prepare-version
@@ -43,6 +60,7 @@ jobs:
             args: --linux AppImage --x64
             artifact: Lilka-Linux-x64
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     permissions:
       contents: read
     steps:
@@ -154,42 +172,30 @@ jobs:
           if (-not $installer) { throw 'Windows installer was not produced' }
           $signature = Get-AuthenticodeSignature $installer.FullName
           if ($signature.Status -ne 'Valid') { throw "Invalid Authenticode signature: $($signature.Status)" }
-      - uses: actions/upload-artifact@v4
-        with:
-          retention-days: 2
-          name: ${{ matrix.artifact }}
-          path: |
-            dist-electron-out/*.exe
-            dist-electron-out/*.dmg
-            dist-electron-out/*.zip
-            dist-electron-out/*.AppImage
-            dist-electron-out/*.blockmap
-            dist-electron-out/latest*.yml
-            dist-bundle-report.json
-          if-no-files-found: error
+      - name: Verify distributable filenames
+        shell: bash
+        run: >-
+          bun -e "import { assertPlatformAssets } from './scripts/releases/desktop-assets.mjs';
+          import { readdirSync } from 'node:fs';
+          assertPlatformAssets(readdirSync('dist-electron-out'), process.env.RUNNER_OS);"
+      - name: Upload installers to draft release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.LILKA_RELEASES_TOKEN }}
+          RELEASE_TAG: ${{ needs.prepare-version.outputs.tag }}
+        run: bun scripts/releases/publish-desktop.mjs upload
 
   publish:
     needs: [prepare-version, build]
     runs-on: ubuntu-latest
     if: github.event_name != 'pull_request'
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
         with:
-          path: release-assets
-          merge-multiple: true
-      - name: Create public release and publish update assets
+          bun-version: '1.4.0'
+      - name: Publish only the complete draft release
         env:
-          GH_TOKEN: ${{ github.event_name != 'pull_request' && secrets.LILKA_RELEASES_TOKEN || '' }}
+          GH_TOKEN: ${{ secrets.LILKA_RELEASES_TOKEN }}
           RELEASE_TAG: ${{ needs.prepare-version.outputs.tag }}
-          SOURCE_SHA: ${{ github.sha }}
-        shell: bash
-        run: |
-          mapfile -d '' release_files < <(find release-assets -type f -print0)
-          if ((${#release_files[@]} == 0)); then
-            echo "::error::No release files were downloaded from build artifacts"
-            exit 1
-          fi
-          gh release create "$RELEASE_TAG" "${release_files[@]}" \
-            --repo Lilka-Tech/lilka-releases \
-            --title "Lilka $RELEASE_TAG" \
-            --notes "Automatic desktop release from Lilka-Tech/lilka commit $SOURCE_SHA."
+        run: bun scripts/releases/publish-desktop.mjs publish

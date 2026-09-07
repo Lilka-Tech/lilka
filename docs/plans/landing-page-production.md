@@ -16,7 +16,7 @@
 - CLA checker verifies current version/hash and linked human PR/commit/coauthors. Existing rights holders are explicitly distinguished from signers; known tool coauthor attributions are identified separately and do not exempt the responsible human.
 - Public contributor credits are derived from GitHub profiles and refreshed at deployment. No invented names or signatures.
 - Dedicated website CI validates metadata/codecs/dimensions/fps/duration/no audio/hashes, website tests and distributable assets. Normal builds verify committed hashes without adding ffmpeg as a production-host prerequisite.
-- Desktop PR builds validate all three packaging targets without publishing releases or receiving release signing secrets. Artifact retention reduced to two days. Cloud validation applies to all dev/main PRs.
+- Desktop PR builds validate all three packaging targets without publishing releases or receiving release signing secrets. Desktop binaries now upload directly to a draft Release after validation; publication requires every installer/update file/report, and PRs perform packaging without uploading duplicate binaries. SBOM artifact retention is two days. Cloud validation applies to all dev/main PRs.
 
 ## Validation evidence
 
@@ -32,6 +32,6 @@
 
 ## External constraints
 
-- GitHub Actions previously failed only on artifact upload because the repository storage quota was exhausted. Deleting old temporary artifacts requires the user's separate approval; public GitHub Releases and the latest successful desktop artifacts must be preserved. Quota recalculation can lag cleanup.
+- With explicit user approval, removed 41 artifacts from 28 completed runs (7.15 GiB), preserving all Releases and the latest successful desktop artifacts. Those three remaining artifacts total 1.04 GiB against the Free plan's 500 MB allowance; additional cleanup authorization is pending. Quota recalculation can lag cleanup. Six release lifecycle/asset tests cover complete drafts, per-platform reports, missing/empty files, and rejecting PR/public-release mutations.
 - GitHub rejects branch-protection configuration for this private repository under its current plan. The CLA workflow is not by itself a merge lock. Enable its required status when the plan supports protection. Initial trusted CLA workflow activation occurs when this implementation reaches main; the dev push workflow validates the current integration PR meanwhile.
 - No production deployment or release is claimed before main is merged. No successful model-backed demo execution is claimed by these assets.
