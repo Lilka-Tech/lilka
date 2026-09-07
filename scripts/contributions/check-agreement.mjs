@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { evaluateContributors } from './agreement-policy.mjs';
+import { collectPullRequestCommits } from './pull-request-commits.mjs';
 
 const policy = JSON.parse(readFileSync(new URL('./policy.json', import.meta.url), 'utf8'));
 const raw = readFileSync(policy.agreementPath, 'utf8'),
@@ -11,6 +12,7 @@ if (!token) throw new Error('GitHub read token required');
 async function api(path, method = 'GET', body) {
   const response = await fetch(`https://api.github.com/${path}`, {
     method,
+    signal: AbortSignal.timeout(30000),
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
@@ -38,7 +40,7 @@ const pulls = number
 let failed = false;
 for (const pr of pulls) {
   if (pr.state !== 'open') continue;
-  const commits = await pages(`repos/${policy.repository}/pulls/${pr.number}/commits`);
+  const commits = await collectPullRequestCommits(api, policy.repository, pr);
   const comments = await pages(`repos/${policy.repository}/issues/${pr.number}/comments`);
   const authors = [],
     unknownAuthors = [];
@@ -65,7 +67,7 @@ for (const pr of pulls) {
     }
   }
   const result = evaluateContributors({ authors, comments, version: agreement.version, hash, licensors: policy.projectLicensors, unknownAuthors });
-  console.log(`PR #${pr.number}: ${JSON.stringify(result)}`);
+  console.log(`PR #${pr.number} (${commits.length} commits): ${JSON.stringify(result)}`);
   if (process.env.GITHUB_STEP_SUMMARY)
     appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,

@@ -22,13 +22,13 @@
 
 - Media inspection and ffprobe gate passed for every MP4/WebM/PNG/WebP output.
 - Browser: 1440px desktop and 390px mobile, 44px mobile hero, no horizontal overflow; decoded all five MP4s at 2880×1800. Hero plays; offscreen clips pause. Agency anchor and local contribution declaration/copy/PR link work. No console errors observed.
-- Agreement checker ran against the actual PR #16: all human authors covered as the existing project licensor; no acceptance comment was posted by automation.
-- Passed locally: 20 unit tests / 72 assertions, full TypeScript check, frozen installation, runtime policy, actionlint and production bundle. Website CI and CLA verification also passed on GitHub at a5f93b0c; current-head checks are tracked in PR #16.
+- Agreement checker scanned all 886 commits of the actual PR #16 using the immutable paginated comparison (the PR-list REST/GraphQL APIs truncate at 250); missing pages, inconsistent counts and duplicate commits fail closed. Result: all human authors covered as the existing project licensor; no acceptance comment was posted by automation.
+- Passed locally: 22 unit tests / 79 assertions, full TypeScript check, frozen installation, runtime policy, actionlint and production bundle. Website CI and CLA verification also passed on GitHub at a5f93b0c; current-head checks are tracked in PR #16.
 
 ## Packaging correction
 
 - The first PR matrix exposed Linux core size of 102.9 MiB against its 100 MiB budget. Keep the budget and compact internal identifiers in an esbuild pass that preserves observable names. Bun identifier minification with keepNames failed the fresh-database smoke and was rejected.
-- The selected compaction reduced the main bundle from about 20.6 MB to 14.6 MB. The macOS runtime smoke passed fresh database, restart/dynamic port, PDF retrieval, project filesystem boundary and terminal checks (79.8 MiB core); Linux/Windows are verified in the new PR matrix.
+- The selected compaction reduced the main bundle from about 20.6 MB to 14.6 MB. The macOS runtime smoke passed fresh database, restart/dynamic port, PDF retrieval, project filesystem boundary and terminal checks (79.8 MiB core); PR matrix at ab86630b passed runtime smoke before and after packaging: Linux 97.2 MiB core, macOS 79.8 MiB, Windows 103.9 MiB (110 MiB Windows budget). All three failed only at artifact upload because of quota.
 
 ## External constraints
 
