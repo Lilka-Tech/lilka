@@ -33,7 +33,11 @@
     "db:bootstrap": "bun --env-file=src/infrastructure/env/.env run src/server/lilka/bootstrap/run-local-bootstrap.ts",
     "db:migrate": "bun --env-file=src/infrastructure/env/.env run src/server/api/migrate.ts",
     "generate": "bun --env-file=src/infrastructure/env/.env x nestjs-trpc generate --entrypoint src/server/lilka/app.module.ts --output src/client/lilka/trpc && bun --env-file=src/infrastructure/env/.env x nestjs-trpc generate --entrypoint src/server/api/app.module.ts --output src/client/lilka/trpc/api.ts",
-    "build:harness-fs": "bun run src/infrastructure/tooling/build-harness-fs.ts"
+    "build:harness-fs": "bun run src/infrastructure/tooling/build-harness-fs.ts",
+    "render:website-assets": "bun run test:bounded -- node scripts/website/render-motion.mjs && node scripts/website/render-diagrams.mjs",
+    "check:website-assets": "node scripts/website/check-landing-media.mjs && node scripts/contributions/build-agreement.mjs --check",
+    "test:website": "bun run test:bounded -- bun test test/unit/client/website test/unit/contributions",
+    "build:website": "node scripts/website/check-landing-media.mjs --integrity-only && node scripts/contributions/build-agreement.mjs --check && bunx vite build --config src/client/website/vite.config.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.58",
@@ -93,6 +97,7 @@
     "electron-updater": "^6.8.9",
     "fastify": "5.11.3",
     "fastify-raw-body": "^6.0.1",
+    "framer-motion": "^13.2.0",
     "jose": "^6.0.11",
     "jszip": "^3.10.1",
     "lucide-react": "^1.8.0",
@@ -124,6 +129,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.4.7",
+    "@napi-rs/canvas": "0.1.80",
     "@nestjs/testing": "^11.2.3",
     "@playwright/test": "^1.60.0",
     "@stryker-mutator/core": "^10.0.0",

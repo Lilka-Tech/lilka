@@ -1,9 +1,9 @@
 import officialLogo from '@brand/logo-mark.jpeg';
 import officialWordmark from '@brand/logo-wordmark.jpeg';
 import { ArrowRight } from 'lucide-react';
-import { legalDocuments, legalRelatedLinks, legalVersion, type LegalKind } from './legal-content';
+import { type LegalKind, legalDocuments, legalRelatedLinks, legalVersion } from './legal-content';
 
-function LegalHeader() {
+export function LegalHeader() {
   return (
     <header className="legal-header">
       <a className="brand" href="/">
@@ -17,7 +17,7 @@ function LegalHeader() {
   );
 }
 
-function LegalFooter() {
+export function LegalFooter() {
   return (
     <footer className="footer legal-footer">
       <div className="page-width footer-inner legal-footer-inner">
@@ -26,6 +26,8 @@ function LegalFooter() {
           <a href="/privacy">Privacidade</a>
           <a href="/retention">Retenção</a>
           <a href="/terms">Termos</a>
+          <a href="/contribute">Acordo de contribuição</a>
+          <a href="/contributors">Colaboradores</a>
         </div>
         <div className="footer-group footer-contact">
           <strong>Contato</strong>
@@ -54,8 +56,8 @@ export function LegalPage({ kind }: { kind: LegalKind }) {
         </div>
 
         <aside className="legal-notice">
-          Documento público do beta Lilka. Será revisado antes do lançamento comercial e de expansões regionais. Em caso de conflito entre traduções, prevalece a
-          versão em português publicada neste site.
+          Documento público do beta Lilka. Será revisado antes do lançamento comercial e de expansões regionais. Em caso de conflito entre traduções, prevalece
+          a versão em português publicada neste site.
         </aside>
 
         <section className="legal-summary" aria-label="Resumo">

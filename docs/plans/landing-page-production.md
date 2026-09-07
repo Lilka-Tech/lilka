@@ -1,0 +1,31 @@
+# Landing production — 2026-09-07
+
+## Decided
+
+- Preserve the existing React/Vite website; no Next.js migration. Reuse background #121214, panel #18181b, text #f4f4f5, muted #b4b4b8 and blue accent #0070f3 / #3b9eff, Inter and DM Mono, and existing 128px section rhythm.
+- The user's follow-up explicitly authorizes script-generated motion and supersedes the earlier live Electron capture prerequisite. These are explanatory illustrations, visibly labelled as such, without manufactured app windows or claimed execution evidence.
+- Keep nine sections and the requested positioning. Correct claims that conflict with product behavior: private memory stores are excluded from shared snapshots; independent review does not guarantee zero bias; the editing clip illustrates a pipeline instead of claiming a real agency produced it.
+- Publish all source scripts, media variants, local font licenses, legal documents and checks together on dev; update the existing dev-to-main PR. Production promotion remains the main-branch workflow after merge.
+
+## Completed
+
+- Five 2880×1800, 60fps clips (10/14/10/8/12 seconds), each with silent H.264 MP4, VP9 WebM, PNG/WebP poster and SHA-256 provenance. Reproducible Canvas/ffmpeg scripts and three SVG/PNG/WebP diagrams live under the website assets workflow.
+- Responsive landing, consistent section reveals, reduced-motion posters, manual pause, offscreen pause, error fallback, local fonts and download links. Desktop hero fits two lines. Mobile assets stack above copy.
+- Privacy, retention and terms updated. Original versioned contributor agreement preserves ownership while licensing incorporation and commercial distribution. The page prepares a declaration; personal GitHub comments are the acceptance evidence.
+- CLA checker verifies current version/hash and linked human PR/commit/coauthors. Existing rights holders are explicitly distinguished from signers; known tool coauthor attributions are identified separately and do not exempt the responsible human.
+- Public contributor credits are derived from GitHub profiles and refreshed at deployment. No invented names or signatures.
+- Dedicated website CI validates metadata/codecs/dimensions/fps/duration/no audio/hashes, website tests and distributable assets. Normal builds verify committed hashes without adding ffmpeg as a production-host prerequisite.
+- Desktop PR builds validate all three packaging targets without publishing releases or receiving release signing secrets. Artifact retention reduced to two days. Cloud validation applies to all dev/main PRs.
+
+## Validation evidence
+
+- Media inspection and ffprobe gate passed for every MP4/WebM/PNG/WebP output.
+- Browser: 1440px desktop and 390px mobile, 44px mobile hero, no horizontal overflow; decoded all five MP4s at 2880×1800. Hero plays; offscreen clips pause. Agency anchor and local contribution declaration/copy/PR link work. No console errors observed.
+- Agreement checker ran against the actual PR #16: all human authors covered as the existing project licensor; no acceptance comment was posted by automation.
+- Unit tests, full TypeScript check, frozen installation, runtime policy and production bundle are required before commit; remote head checks are tracked in the PR.
+
+## External constraints
+
+- GitHub Actions previously failed only on artifact upload because the repository storage quota was exhausted. Deleting old temporary artifacts requires the user's separate approval; public GitHub Releases and the latest successful desktop artifacts must be preserved. Quota recalculation can lag cleanup.
+- GitHub rejects branch-protection configuration for this private repository under its current plan. The CLA workflow is not by itself a merge lock. Enable its required status when the plan supports protection. Initial trusted CLA workflow activation occurs when this implementation reaches main; the dev push workflow validates the current integration PR meanwhile.
+- No production deployment or release is claimed before main is merged. No successful model-backed demo execution is claimed by these assets.

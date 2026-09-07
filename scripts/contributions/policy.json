@@ -1,0 +1,12 @@
+{
+  "repository": "Lilka-Tech/lilka",
+  "projectLicensors": ["Caleul"],
+  "agreementPath": "src/client/website/public/legal/contributor-agreement.json",
+  "toolAttributions": [
+    {
+      "login": "cursoragent",
+      "databaseId": 199161495,
+      "reason": "Cursor automated co-author trailers; the human PR and commit authors remain responsible."
+    }
+  ]
+}

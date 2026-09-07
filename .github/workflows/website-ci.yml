@@ -1,0 +1,33 @@
+name: website-ci
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [main, dev]
+permissions:
+  contents: read
+concurrency:
+  group: website-ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.0'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: bun install --frozen-lockfile
+      - run: bun run check:runtime-policy
+      - run: bun run check:website-assets
+      - run: bun run test:website
+      - run: bun run build:website
+      - name: Validate built routes and local assets
+        run: node scripts/website/check-bundle.mjs
