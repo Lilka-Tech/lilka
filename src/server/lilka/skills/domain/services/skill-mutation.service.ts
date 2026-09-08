@@ -61,6 +61,7 @@ export class SkillMutationService {
           description: data.description,
           promptTemplate: data.content ?? data.promptTemplate ?? `# ${name}\n\n${data.description}\n`,
           groupId: data.groupId,
+          installationOrigin: data.installationOrigin ?? 'local',
           originProjectId: data.originProjectId ?? null,
           originCapabilityId: data.originCapabilityId ?? null,
         }),

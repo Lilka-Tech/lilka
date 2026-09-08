@@ -10,10 +10,10 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { FileExplorerLayoutManager } from '@/client/lilka/features/appearance/FileExplorerLayoutManager';
 import { OwnershipChip } from '@/client/lilka/features/console/components/OwnershipChip';
+import { AcpRegistryBindingsManager } from '@/client/lilka/features/console/views/AcpView/AcpRegistryBindingsManager';
 import { OAuthTab } from '@/client/lilka/features/console/views/AiView/OAuthTab';
 import { IconThemeManager, ThemeManager } from '@/client/lilka/features/console/views/AppearanceView/AppearanceView';
 import { BackgroundManager } from '@/client/lilka/features/console/views/AppearanceView/BackgroundManager';
-import { ConversationReadabilityManager } from '@/client/lilka/features/console/views/AppearanceView/ConversationReadabilityManager';
 import { MemoryScopeDetail } from '@/client/lilka/features/memories/components/MemoryScopePanel';
 import { trpc } from '@/client/lilka/service';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
@@ -66,6 +66,7 @@ function PersonalSection({ section }: { section: PersonalSettingsSection }): Rea
           icon="Lock"
         >
           <OAuthTab />
+          <AcpRegistryBindingsManager />
         </PersonalContent>
       );
     case 'appearance':
@@ -215,10 +216,6 @@ function AppearanceSettings() {
     >
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0, gap: 18 }}>
         <ConversationPresentationSettings />
-        <section aria-label="Leitura e movimento" style={{ display: 'grid', gap: 12, minWidth: 0 }}>
-          <h2>Leitura e movimento</h2>
-          <ConversationReadabilityManager />
-        </section>
         <ThemeManager />
         <IconThemeManager />
         <FileExplorerLayoutManager />

@@ -5,9 +5,8 @@ import { ContextNav } from '@/client/lilka/components/shells/ContextNav';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { OwnershipChip } from './components/OwnershipChip';
-import { type ConsoleSectionId, consolePath, findConsoleLocation, legacyConsolePath } from './console-navigation';
+import { type ConsoleSectionId, consolePath, findConsoleLocation, legacyConsolePath, retiredConsoleDestination } from './console-navigation';
 import { UsageTab } from './views/AiView/UsageTab';
-import { GlobalBehaviorsView } from './views/IntelligenceCatalogView/GlobalBehaviorsView';
 import { ComputerUseTab } from './views/SettingsView/tabs/ComputerUseTab';
 import { ExecutionRecoveryTab } from './views/SettingsView/tabs/ExecutionRecoveryTab';
 import { ModelsTab } from './views/SettingsView/tabs/ModelsTab';
@@ -41,7 +40,7 @@ export function ConsolePage() {
         // Storage is optional.
       }
     }
-    navigate(destination, { replace: true });
+    navigate(retiredConsoleDestination(destination), { replace: true });
   }, [category, location.search, navigate, section]);
 
   useEffect(() => {
@@ -54,6 +53,8 @@ export function ConsolePage() {
   }, [resolved]);
 
   if (!category && !section) return null;
+  const retired = retiredConsoleDestination(location.pathname);
+  if (retired !== location.pathname) return <Navigate to={retired} replace />;
   if (!resolved) return <Navigate to={legacyConsolePath(null)} replace />;
 
   return (
@@ -79,10 +80,6 @@ function ConsoleSection({ section, owner }: { section: ConsoleSectionId; owner: 
       return <IntelligenceCatalogView readOnly />;
     case 'knowledge':
       return <KnowledgeLabsView readOnly />;
-    case 'memory':
-      return <RuntimeMemoryOverview />;
-    case 'behaviors':
-      return <GlobalBehaviorsView />;
     case 'skills':
       return <SkillsView />;
     case 'plugins':
@@ -157,20 +154,6 @@ function TechnicalContent({
   return (
     <ContentShell breadcrumbs={['Console', title]} title={title} description={description} icon={icon} headerActions={<OwnershipChip owner={owner} />}>
       {children}
-    </ContentShell>
-  );
-}
-
-function RuntimeMemoryOverview() {
-  return (
-    <ContentShell
-      breadcrumbs={['Console', 'Inteligência', 'Memory']}
-      title="Memory runtime"
-      description="Estado global do mecanismo de memória. Memória privada vive nas configurações pessoais; memória de projeto vive no Harness."
-      icon="Brain"
-      headerActions={<OwnershipChip owner="runtime" />}
-    >
-      <InlineStatus compact>Memory Extraction é controlado em Comportamentos. Nenhuma memória pessoal ou de projeto é editada nesta tela.</InlineStatus>
     </ContentShell>
   );
 }

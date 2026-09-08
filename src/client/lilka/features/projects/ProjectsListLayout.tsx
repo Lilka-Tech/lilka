@@ -5,25 +5,15 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { ProjectFormValues } from '@/client/lilka/components/molecules/ProjectForm';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
-import { ContextNav, type ContextNavItem } from '@/client/lilka/components/shells/ContextNav';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
-import { apiTrpc, trpc } from '@/client/lilka/service';
-import type { ProjectListItemResponse } from '@/server/lilka/projects/inbound/dtos/project.dto';
+import { trpc } from '@/client/lilka/service';
 import { NewProjectDialog } from './components/NewProjectDialog';
 import { projectWorkspacePath, writeLastActiveProjectId } from './projectWorkspaceStorage';
 import { projectSyncOrchestrator } from './sync/ProjectSyncOrchestrator';
-
-type FilterId = 'all' | 'owned' | 'member';
-
-const FILTERS: ContextNavItem[] = [
-  { id: 'all', label: 'Todos', icon: 'Grid' },
-  { id: 'owned', label: 'Meus projetos', icon: 'User' },
-  { id: 'member', label: 'Participo', icon: 'Share' },
-];
 
 const gridStyle: CSSProperties = {
   display: 'grid',
@@ -63,15 +53,6 @@ function relativeTime(dateString: string): string {
   return `${Math.floor(hours / 24)} d`;
 }
 
-function isMyProject(project: ProjectListItemResponse, currentUserId: string | null): boolean {
-  // A project that exists only in this Lilka workspace belongs to this user.
-  if (!project.remoteId) return true;
-  // Remote project metadata is authoritative once it is available. Until the
-  // profile request resolves, leave it visible under "Meus projetos" rather
-  // than incorrectly treating an owned project as participation-only.
-  return !currentUserId || project.ownerId === currentUserId;
-}
-
 export function ProjectsListLayout() {
   const navigate = useNavigate();
   const { toast, showSuccess, showError, hideToast } = useToast();
@@ -79,15 +60,8 @@ export function ProjectsListLayout() {
   const utils = trpc.useUtils();
   const importStartedRef = useRef(false);
   const { projects, isLoading, isError, error, refetch, create } = useProjects();
-  const profileQuery = apiTrpc.userRouter.getMyProfile.useQuery(undefined, {
-    enabled: isAuthenticated && isAuthEnabled,
-    staleTime: 60_000,
-  });
-
-  const [activeFilter, setActiveFilter] = useState<FilterId>('all');
   const [query, setQuery] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
-  const currentUserId = profileQuery.data?.id ?? null;
 
   useEffect(() => {
     if (authLoading || !isAuthenticated || !isAuthEnabled || importStartedRef.current) return;
@@ -105,22 +79,10 @@ export function ProjectsListLayout() {
   const filteredProjects = useMemo(() => {
     const normalized = query.trim().toLowerCase();
     return sortedProjects.filter((project) => {
-      const owned = isMyProject(project, currentUserId);
-      if (activeFilter === 'owned' && !owned) return false;
-      if (activeFilter === 'member' && owned) return false;
       if (!normalized) return true;
       return [project.name, project.description, project.localFolderPath].filter(Boolean).join(' ').toLowerCase().includes(normalized);
     });
-  }, [activeFilter, currentUserId, query, sortedProjects]);
-
-  const counts = useMemo(
-    () => ({
-      all: projects.length,
-      owned: projects.filter((project) => isMyProject(project, currentUserId)).length,
-      member: projects.filter((project) => !isMyProject(project, currentUserId)).length,
-    }),
-    [currentUserId, projects],
-  );
+  }, [query, sortedProjects]);
 
   const openProject = useCallback(
     (projectId: string) => {
@@ -154,11 +116,8 @@ export function ProjectsListLayout() {
     [create, openProject, showError, showSuccess, navigate],
   );
 
-  const filterItems = useMemo<ContextNavItem[]>(() => FILTERS.map((filter) => ({ ...filter, count: counts[filter.id as FilterId] })), [counts]);
-
   return (
-    <WorkspaceShell responsiveCss="@media (max-width: 900px) { [data-context-nav] { width: 80px !important; min-width: 80px !important; } [data-context-nav] [data-count] { display: none; } }">
-      <ContextNav items={filterItems} activeId={activeFilter} onSelect={(id) => setActiveFilter(id as FilterId)} ariaLabel="Categorias de projetos" />
+    <WorkspaceShell>
       <ContentShell
         breadcrumbs={['Projetos']}
         title="Projetos"
@@ -172,7 +131,16 @@ export function ProjectsListLayout() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <label style={{ position: 'relative', width: 'min(360px, 100%)' }}>
             <span className="lk-sr-only">Buscar projetos</span>
-            <Icon name="Search" size="sm" style={{ position: 'absolute', top: 8, left: 9, color: 'var(--lk-fg-3)' }} />
+            <Icon
+              name="Search"
+              size="sm"
+              style={{
+                position: 'absolute',
+                top: 8,
+                left: 9,
+                color: 'var(--lk-fg-3)',
+              }}
+            />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
@@ -202,7 +170,13 @@ export function ProjectsListLayout() {
               density="inline"
               tone="error"
               role="alert"
-              actions={[{ label: 'Recarregar projetos', variant: 'primary', onClick: () => void refetch() }]}
+              actions={[
+                {
+                  label: 'Recarregar projetos',
+                  variant: 'primary',
+                  onClick: () => void refetch(),
+                },
+              ]}
             />
           ) : filteredProjects.length === 0 ? (
             <EmptyState
@@ -244,12 +218,19 @@ export function ProjectsListLayout() {
                           whiteSpace: 'nowrap',
                         }}
                       >
-                        {project.description ||
-                          project.localFolderPath ||
-                          (isMyProject(project, currentUserId) ? 'Seu projeto' : 'Você participa deste projeto')}
+                        {project.description || project.localFolderPath || 'Projeto'}
                       </span>
                     </span>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: 'var(--lk-fg-3)', fontSize: 11, whiteSpace: 'nowrap' }}>
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        color: 'var(--lk-fg-3)',
+                        fontSize: 11,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
                       Atualizado {relativeTime(project.updatedAt)}
                       <Icon name="ChevR" size="sm" />
                     </span>

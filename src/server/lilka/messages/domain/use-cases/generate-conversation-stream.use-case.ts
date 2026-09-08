@@ -561,6 +561,7 @@ export class GenerateConversationStreamUseCase {
       if (!generation) {
         throw lastError instanceof Error ? lastError : new Error(`All execution backends failed for agent ${agent.id}`);
       }
+      generation.providerMetadata = { ...(generation.providerMetadata ?? {}), agent: { id: agent.id, name: agent.name } };
       yield { type: 'generation-progress', phase: 'finalizing' };
       const citationValidation = this.knowledgeContext?.validateResponse?.(preparedKnowledge, generation.text);
       if (citationValidation && (citationValidation.valid.length || citationValidation.invalid.length)) {

@@ -65,3 +65,10 @@ it('keeps ACP model and mode editing on the agent screen while chat shows sessio
     browser.happyDOM.abort();
   }
 });
+
+it('never renders private upstream error text and keeps a reconnect in progress visible', async () => {
+  const { acpFailureHint } = await import('@/client/lilka/features/chat/components/AcpOptionsBar/AcpOptionsBar');
+  expect(acpFailureHint('ENOENT /private/secret --token=private-token')).toBe('Configure um ACP disponível no Perfil.');
+  expect(acpFailureHint('auth error private-token')).toBe('Autentique o ACP no Perfil e reconecte.');
+  expect(acpFailureHint('unexpected private-token')).not.toContain('private-token');
+});

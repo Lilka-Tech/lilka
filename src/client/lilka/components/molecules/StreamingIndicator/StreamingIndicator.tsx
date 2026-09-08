@@ -1,10 +1,12 @@
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { ConversationProgressContext } from '@/client/lilka/contexts/ConversationProgressContext';
 import { useReducedDecorativeMotion } from '@/client/lilka/contexts/ConversationReadabilityContext';
+import { useOptionalActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import { trpc } from '@/client/lilka/service';
 import { redactPresentationText } from '@/shared/helpers/presentation-redaction.helper';
 import type { StreamingPhase } from './streaming-phase';
 import { resolveStreamingStatusPhrases } from './streaming-status-phrases';
+import { useActivityPhrase } from './useActivityPhrase';
 
 export type { StreamingPhase } from './streaming-phase';
 
@@ -24,6 +26,9 @@ const accessibleLabels: Record<StreamingPhase, string> = {
 
 export function StreamingIndicator({ phase: fallbackPhase = 'generating', toolName: fallbackToolName }: StreamingIndicatorProps) {
   const reducedMotion = useReducedDecorativeMotion();
+  const projectId = useOptionalActiveProject()?.projectId;
+  const generate = trpc.systemBehaviorRouter.generateActivityMessage.useMutation();
+  const [generatedPhrase, setGeneratedPhrase] = useState<string | null>(null);
   const progress = useContext(ConversationProgressContext);
   const factualPhase = progress?.phase ?? fallbackPhase;
   const phase: StreamingPhase =
@@ -55,7 +60,7 @@ export function StreamingIndicator({ phase: fallbackPhase = 'generating', toolNa
             ? 'Finalizando o registro da execução'
             : accessibleLabels[phase];
   const phaseLabel = factualPhase === 'tool-calling' && toolName ? `${factualLabel}: ${redactPresentationText(toolName)}` : factualLabel;
-  const behaviors = trpc.systemBehaviorRouter.querySystemBehaviors.useQuery(undefined, {
+  const behaviors = trpc.systemBehaviorRouter.querySystemBehaviors.useQuery(projectId ? { projectId } : undefined, {
     staleTime: 60_000,
   });
   const behavior = behaviors.data?.find((item) => item.key === 'streaming-status');
@@ -63,16 +68,32 @@ export function StreamingIndicator({ phase: fallbackPhase = 'generating', toolNa
     () => resolveStreamingStatusPhrases(phase, behavior?.enabled === false ? undefined : behavior?.prompts, toolName),
     [behavior?.enabled, behavior?.prompts, phase, toolName],
   );
-  const [phraseIndex, setPhraseIndex] = useState(0);
-
+  const generateAsync = generate.mutateAsync;
   useEffect(() => {
-    setPhraseIndex(0);
-    if (phrases.length < 2 || reducedMotion) return;
-    const interval = globalThis.setInterval(() => setPhraseIndex((current) => (current + 1) % phrases.length), 8_000);
-    return () => globalThis.clearInterval(interval);
-  }, [phrases, reducedMotion]);
-
-  const phrase = phrases[phraseIndex] ?? phrases[0];
+    setGeneratedPhrase(null);
+    if (behavior?.mode !== 'agent' || !behavior.enabled || !progress?.runId) return;
+    let stopped = false;
+    let busy = false;
+    const refresh = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        const value = await generateAsync({ runId: progress.runId! });
+        if (!stopped) setGeneratedPhrase(value.text);
+      } catch {
+        if (!stopped) setGeneratedPhrase(null);
+      } finally {
+        busy = false;
+      }
+    };
+    void refresh();
+    const timer = setInterval(() => void refresh(), 15_000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [behavior?.mode, behavior?.enabled, progress?.runId, generateAsync]);
+  const phrase = useActivityPhrase(generatedPhrase ? [generatedPhrase] : phrases, progress?.runId ?? progress?.startedAt, reducedMotion);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4, padding: '8px 12px', fontSize: 12, overflowWrap: 'anywhere' }}>

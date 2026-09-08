@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -12,6 +12,7 @@ import { ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/
 import { consolePanelContentStyle, consolePanelStyle, consoleTabSectionsCss, consoleViewRootStyle } from '@/client/lilka/features/console/consoleViewLayout';
 import type { ColorThemeManifest, IconThemeManifest } from '@/server/shared/schemas/appearance-schemas';
 import { NATIVE_ICON_NAMES, NATIVE_THEME_NAMES } from '@/server/shared/types/appearance-native-names';
+import { MarketplacePublishDialog } from '../MarketView/MarketplacePublishDialog';
 import { createThemeDraft, sourceLabel, type ThemeDraft, themeDraftFromLocal, themeDraftToArtifact } from './appearanceView.mappers';
 import { useAppearanceIcons } from './useAppearanceIcons';
 import { useAppearanceThemes } from './useAppearanceThemes';
@@ -118,16 +119,11 @@ export function AppearanceView() {
 export function ThemeManager() {
   const { clearError, activeThemeId, availableThemes, busy, errorMessage, isLoading, localThemes, message, removeTheme, saveTheme, selectTheme } =
     useAppearanceThemes();
-  const selectedTheme = useMemo(() => localThemes.find((theme) => theme.id === activeThemeId) ?? localThemes[0] ?? null, [activeThemeId, localThemes]);
-  const [draft, setDraft] = useState<ThemeDraft>(() => (selectedTheme ? themeDraftFromLocal(selectedTheme) : createThemeDraft()));
+  const [draft, setDraft] = useState<ThemeDraft>(() => createThemeDraft());
+  const [editing, setEditing] = useState(false);
+  const [publishing, setPublishing] = useState<{ id: string; name: string; description: string; semver: string } | null>(null);
   const hasThemes = availableThemes.length > 0;
   const [pendingRemove, setPendingRemove] = useState<{ id: string; name: string } | null>(null);
-  const nativeDraft = Boolean(selectedTheme && draft.id === selectedTheme.id && NATIVE_THEME_NAMES.some((name) => name === selectedTheme.name));
-
-  useEffect(() => {
-    setDraft(selectedTheme ? themeDraftFromLocal(selectedTheme) : createThemeDraft());
-  }, [selectedTheme]);
-
   const handleSaveTheme = async () => {
     const savedTheme = await saveTheme(draft);
     if (savedTheme) setDraft(themeDraftFromLocal(savedTheme));
@@ -137,6 +133,16 @@ export function ThemeManager() {
     <div style={responsiveManagerGridStyle}>
       <Card title="Temas disponíveis" subtitle={`${availableThemes.length} itens instalados`} right={<Chip>{availableThemes.length}</Chip>} pad={false}>
         <div style={listBodyStyle}>
+          <Button
+            variant="primary"
+            onClick={() => {
+              setDraft(createThemeDraft());
+              clearError();
+              setEditing(true);
+            }}
+          >
+            Criar tema
+          </Button>
           {errorMessage ? (
             <InlineStatus tone="error" icon="X" compact>
               Não foi possível atualizar a aparência. {errorMessage}
@@ -151,17 +157,39 @@ export function ThemeManager() {
             <EmptyState
               icon="Settings"
               title="Nenhum tema instalado"
-              description="Salve o rascunho abaixo para criar um tema local. Temas instalados aparecerão nesta lista."
+              description="Use Criar tema para criar um tema local. Temas instalados aparecerão nesta lista."
               density="inline"
             />
           ) : null}
           {!isLoading && hasThemes ? (
             <ConsoleCatalogGrid
               items={availableThemes.map((theme) =>
-                themeToGridItem(theme, Boolean(activeThemeId && theme.id === activeThemeId), busy, selectTheme, (id) => {
-                  clearError();
-                  setPendingRemove({ id, name: theme.label });
-                }),
+                themeToGridItem(
+                  theme,
+                  Boolean(activeThemeId && theme.id === activeThemeId),
+                  busy,
+                  selectTheme,
+                  (id) => {
+                    clearError();
+                    setPendingRemove({ id, name: theme.label });
+                  },
+                  (id) => {
+                    const theme = localThemes.find((item) => item.id === id);
+                    if (theme) {
+                      setDraft(themeDraftFromLocal(theme));
+                      clearError();
+                      setEditing(true);
+                    }
+                  },
+                  async (id) => {
+                    const theme = editing && draft.id === id ? await saveTheme(draft) : localThemes.find((item) => item.id === id);
+                    if (theme) {
+                      const value = themeDraftFromLocal(theme);
+                      if (editing && draft.id === id) setDraft(value);
+                      setPublishing({ id, name: value.name, description: value.description, semver: value.semver });
+                    }
+                  },
+                ),
               )}
               searchPlaceholder="Buscar temas..."
               ariaLabel="Temas disponíveis"
@@ -170,18 +198,15 @@ export function ThemeManager() {
         </div>
       </Card>
 
-      <CollapsibleCard defaultExpanded title="Editor visual" subtitle={selectedTheme?.name ?? 'Tema custom'} pad>
-        {nativeDraft ? (
-          <div style={{ display: 'grid', gap: 12 }}>
-            <InlineStatus>Este tema é nativo e é mantido pelo Lilka. Crie uma cópia personalizada para editar sem alterar o original.</InlineStatus>
-            <Button onClick={() => setDraft((current) => ({ ...current, id: null, name: `${selectedTheme?.name ?? 'Tema'} personalizado` }))} disabled={busy}>
-              Criar cópia personalizada
-            </Button>
-          </div>
-        ) : (
+      {editing && (
+        <Card title={draft.id ? 'Editar tema' : 'Criar tema'} pad>
           <ThemeSurfaceEditorBody draft={draft} busy={busy} onChange={setDraft} onSave={() => void handleSaveTheme()} saving={busy} />
-        )}
-      </CollapsibleCard>
+          <Button variant="ghost" disabled={busy} onClick={() => setEditing(false)}>
+            Fechar editor
+          </Button>
+        </Card>
+      )}
+      {publishing && <MarketplacePublishDialog initialTheme={publishing} onClose={() => setPublishing(null)} />}
       <ConfirmDialog
         isOpen={Boolean(pendingRemove)}
         title="Remover tema"
@@ -312,6 +337,8 @@ function themeToGridItem(
   disabled: boolean | undefined,
   onSelect: (themeId: string) => void,
   onRemove: (themeId: string) => void,
+  onEdit: (themeId: string) => void,
+  onPublish: (themeId: string) => void,
 ): ConsoleCatalogGridItem {
   return {
     id: theme.id,
@@ -327,6 +354,16 @@ function themeToGridItem(
     ),
     footer: (
       <div style={actionRowStyle}>
+        {!NATIVE_THEME_NAMES.some((name) => name === theme.label) && (
+          <>
+            <Button size="sm" variant="ghost" disabled={disabled} onClick={() => onEdit(theme.id)}>
+              Editar
+            </Button>
+            <Button size="sm" variant="ghost" disabled={disabled} onClick={() => onPublish(theme.id)}>
+              Publicar no Marketplace
+            </Button>
+          </>
+        )}
         {!active && !NATIVE_THEME_NAMES.some((name) => name === theme.label) ? (
           <Button size="sm" variant="ghost" disabled={disabled} onClick={() => void onRemove(theme.id)} leftIcon={<Icon name="Trash" size="sm" />}>
             Remover

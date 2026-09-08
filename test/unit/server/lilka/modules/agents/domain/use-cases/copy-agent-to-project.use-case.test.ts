@@ -62,10 +62,11 @@ describe('CopyAgentToProjectUseCase', () => {
     });
     expect(created?.acpEnv).toBeNull();
     expect(created?.knowledgeLabIds).toEqual([]);
-    expect(copied.copyReport).toMatchObject({ copiedPermissionCount: 2, omittedProjectPermissionCount: 3 });
+    expect(copied.copyReport).toMatchObject({ copiedPermissionCount: 3, omittedProjectPermissionCount: 2 });
     expect(created?.toolCallPermissions).toEqual([
       { kind: 'tool', toolId: 'builtin', mcpId: undefined, skillId: undefined },
       { kind: 'skill', toolId: undefined, mcpId: undefined, skillId: 'skill-global' },
+      { kind: 'skill', toolId: undefined, mcpId: undefined, skillId: 'skill-source' },
     ]);
   });
 
@@ -226,59 +227,62 @@ describe('CopyAgentToProjectUseCase', () => {
 
 describe('destination capability mappings', () => {
   for (const kind of ['tool', 'mcp', 'skill'] as const) {
-    it(`resolves a ${kind} to a new owned destination ID and reports it`, async () => {
-      const sourceId = `${kind}-a`;
-      const targetId = `${kind}-b`;
-      const permission = {
-        kind,
-        [`${kind}Id`]: sourceId,
-        [kind]: kind === 'tool' ? { projectId: 'project-a', kind: 'custom', ref: 'tool:portable' } : { originProjectId: 'project-a' },
-      };
-      let created: Record<string, unknown> | undefined;
-      const lookups: unknown[] = [];
-      const useCase = new CopyAgentToProjectUseCase(
-        { info() {} } as never,
-        { findAgentById: async () => ({ ...source, toolCallPermissions: [permission] }), findByProjectId: async () => [] } as never,
-        {
-          execute: async (input: Record<string, unknown>) => {
-            created = input;
-            return { ...input, id: 'copy' };
-          },
-        } as never,
-        undefined,
-        {
-          resolveLocalId: async () => null,
-          reserveCopy: async () => ({ ownerToken: 'owner' }),
-          resolveMappedLocalId: async (project: string, ref: string) => {
-            expect(project).toBe('project-b');
-            expect(ref).toBe(kind === 'tool' ? 'tool:portable' : `${kind}:${sourceId}`);
-            return targetId;
-          },
-          registerMapping: async () => undefined,
-        } as never,
-        undefined,
-        {
-          getRepository: () => ({
-            findOneBy: async (where: unknown) => {
-              lookups.push(where);
-              return { id: targetId };
-            },
-          }),
-        } as never,
-      );
-      const copy = await useCase.execute('agent-a' as never, 'project-b' as never);
-      expect(created?.toolCallPermissions).toEqual([
-        {
+    it(
+      kind === 'skill' ? 'retains the global skill ID regardless of project provenance' : `resolves a ${kind} to a new owned destination ID and reports it`,
+      async () => {
+        const sourceId = `${kind}-a`;
+        const targetId = `${kind}-b`;
+        const permission = {
           kind,
-          toolId: kind === 'tool' ? targetId : undefined,
-          mcpId: kind === 'mcp' ? targetId : undefined,
-          skillId: kind === 'skill' ? targetId : undefined,
-        },
-      ]);
-      expect(lookups).toEqual([{ id: targetId, [kind === 'tool' ? 'projectId' : 'originProjectId']: 'project-b' }]);
-      expect(copy.copyReport?.remappedPermissions).toEqual([{ kind, sourceId, targetId }]);
-      expect(copy.copyReport?.omittedProjectPermissionCount).toBe(0);
-    });
+          [`${kind}Id`]: sourceId,
+          [kind]: kind === 'tool' ? { projectId: 'project-a', kind: 'custom', ref: 'tool:portable' } : { originProjectId: 'project-a' },
+        };
+        let created: Record<string, unknown> | undefined;
+        const lookups: unknown[] = [];
+        const useCase = new CopyAgentToProjectUseCase(
+          { info() {} } as never,
+          { findAgentById: async () => ({ ...source, toolCallPermissions: [permission] }), findByProjectId: async () => [] } as never,
+          {
+            execute: async (input: Record<string, unknown>) => {
+              created = input;
+              return { ...input, id: 'copy' };
+            },
+          } as never,
+          undefined,
+          {
+            resolveLocalId: async () => null,
+            reserveCopy: async () => ({ ownerToken: 'owner' }),
+            resolveMappedLocalId: async (project: string, ref: string) => {
+              expect(project).toBe('project-b');
+              expect(ref).toBe(kind === 'tool' ? 'tool:portable' : `${kind}:${sourceId}`);
+              return targetId;
+            },
+            registerMapping: async () => undefined,
+          } as never,
+          undefined,
+          {
+            getRepository: () => ({
+              findOneBy: async (where: unknown) => {
+                lookups.push(where);
+                return { id: targetId };
+              },
+            }),
+          } as never,
+        );
+        const copy = await useCase.execute('agent-a' as never, 'project-b' as never);
+        expect(created?.toolCallPermissions).toEqual([
+          {
+            kind,
+            toolId: kind === 'tool' ? targetId : undefined,
+            mcpId: kind === 'mcp' ? targetId : undefined,
+            skillId: kind === 'skill' ? sourceId : undefined,
+          },
+        ]);
+        expect(lookups).toEqual(kind === 'skill' ? [] : [{ id: targetId, [kind === 'tool' ? 'projectId' : 'originProjectId']: 'project-b' }]);
+        expect(copy.copyReport?.remappedPermissions).toEqual(kind === 'skill' ? [] : [{ kind, sourceId, targetId }]);
+        expect(copy.copyReport?.omittedProjectPermissionCount).toBe(0);
+      },
+    );
   }
 
   it('omits stale or foreign mappings and releases reservation when lookup fails', async () => {
@@ -288,7 +292,7 @@ describe('destination capability mappings', () => {
       const useCase = new CopyAgentToProjectUseCase(
         { info() {} } as never,
         {
-          findAgentById: async () => ({ ...source, toolCallPermissions: [{ kind: 'skill', skillId: 'skill-a', skill: { originProjectId: 'project-a' } }] }),
+          findAgentById: async () => ({ ...source, toolCallPermissions: [{ kind: 'mcp', mcpId: 'mcp-a', mcp: { originProjectId: 'project-a' } }] }),
           findByProjectId: async () => [],
         } as never,
         {
@@ -304,7 +308,7 @@ describe('destination capability mappings', () => {
           reserveCopy: async () => ({ ownerToken: 'owner' }),
           resolveMappedLocalId: async () => {
             if (result === 'error') throw Error('lookup failed');
-            return result === 'missing' ? null : result === 'source' ? 'skill-a' : 'skill-foreign';
+            return result === 'missing' ? null : result === 'source' ? 'mcp-a' : 'mcp-foreign';
           },
           registerMapping: async () => undefined,
           releaseCopy: async () => {

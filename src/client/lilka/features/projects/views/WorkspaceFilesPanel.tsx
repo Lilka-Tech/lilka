@@ -33,11 +33,14 @@ const panelBarStyle: CSSProperties = {
   minWidth: 0,
 };
 
-function WorkspaceFilesPanelContent() {
+function WorkspaceFilesPanelContent({ showChangesOption }: { showChangesOption: boolean }) {
   const { projectRoot, projectRootStatus, workspaceBoundaryRoot, projectId } = useProject();
   const { openFile, openTerminal, setActiveTab, openScratchDocument } = useEditor();
   const [workspaceChange, setWorkspaceChange] = useState<CodeWorkspaceChange | null>(null);
   const [auxiliaryView, setAuxiliaryView] = useState<ReviewAuxiliaryView>('files');
+  useEffect(() => {
+    if (!showChangesOption && auxiliaryView === 'changes') setAuxiliaryView('files');
+  }, [showChangesOption, auxiliaryView]);
   const [explorerResetKey, setExplorerResetKey] = useState(0);
   const terminalCounter = useRef(0);
   const worktrees = trpc.worktreeRouter.listProjectWorktrees.useQuery({ projectId: projectId ?? '' }, { enabled: Boolean(projectId) });
@@ -59,7 +62,10 @@ function WorkspaceFilesPanelContent() {
       onData: (event: unknown) => {
         const changedPaths = (event as { changedPaths?: unknown } | null)?.changedPaths;
         const paths = Array.isArray(changedPaths) ? changedPaths.filter((path): path is string => typeof path === 'string') : [];
-        setWorkspaceChange((current) => ({ version: (current?.version ?? 0) + 1, changedPaths: paths }));
+        setWorkspaceChange((current) => ({
+          version: (current?.version ?? 0) + 1,
+          changedPaths: paths,
+        }));
       },
     },
   );
@@ -90,7 +96,9 @@ function WorkspaceFilesPanelContent() {
         worktreePath: terminalWorktreePath,
       });
       terminalCounter.current += 1;
-      openTerminal(session.id, `Terminal ${terminalCounter.current}`, { activate: false });
+      openTerminal(session.id, `Terminal ${terminalCounter.current}`, {
+        activate: false,
+      });
       setAuxiliaryView('terminal');
     } catch (terminalError) {
       console.warn('[workspace-files] failed to create terminal:', terminalError instanceof Error ? terminalError.message : String(terminalError));
@@ -130,8 +138,23 @@ function WorkspaceFilesPanelContent() {
 
   return (
     <>
-      <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-        <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: auxiliaryView === 'terminal' ? 'none' : 'flex' }}>
+      <div
+        style={{
+          flex: 1,
+          minWidth: 0,
+          minHeight: 0,
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
+        <div
+          style={{
+            flex: 1,
+            minHeight: 0,
+            minWidth: 0,
+            display: auxiliaryView === 'files' ? 'flex' : 'none',
+          }}
+        >
           <CodeEditorArea
             workspaceChange={workspaceChange}
             auxiliaryActive={false}
@@ -144,15 +167,27 @@ function WorkspaceFilesPanelContent() {
             onTerminalShortcut={() => void handleNewTerminal()}
           />
         </div>
-        <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: auxiliaryView === 'terminal' ? 'flex' : 'none' }}>
+        <div
+          style={{
+            flex: 1,
+            minHeight: 0,
+            minWidth: 0,
+            display: auxiliaryView === 'terminal' ? 'flex' : 'none',
+          }}
+        >
           <ReviewTerminalPanel visible={auxiliaryView === 'terminal'} onRequestCreateTerminal={handleNewTerminal} />
         </div>
       </div>
+      {auxiliaryView === 'changes' && (
+        <p role="status" style={{ padding: 16 }}>
+          Nenhum repositório Git configurado neste projeto. Arquivos e terminais continuam disponíveis.
+        </p>
+      )}
       <div style={panelBarStyle} role="group" aria-label="Visualização do painel lateral">
         <ReviewPanelViewToggle
           view={auxiliaryView}
           onViewChange={setAuxiliaryView}
-          showChangesOption={false}
+          showChangesOption={showChangesOption}
           filesToolbarContent={<CodeExplorerToolbarControls onOpenFile={handleExplorerOpenFile} compact />}
           onNavigateToFilesRoot={navigateToFilesRoot}
           expandToFill
@@ -162,7 +197,15 @@ function WorkspaceFilesPanelContent() {
   );
 }
 
-export function WorkspaceFilesPanel({ projectId, localFolderPath }: { projectId: string; localFolderPath: string }) {
+export function WorkspaceFilesPanel({
+  projectId,
+  localFolderPath,
+  showChangesOption = false,
+}: {
+  projectId: string;
+  localFolderPath: string;
+  showChangesOption?: boolean;
+}) {
   const worktrees = trpc.worktreeRouter.listProjectWorktrees.useQuery({ projectId }, { enabled: Boolean(projectId) });
   const explorerRoot = useMemo(
     () =>
@@ -191,7 +234,7 @@ export function WorkspaceFilesPanel({ projectId, localFolderPath }: { projectId:
           }}
           aria-label="Arquivos do workspace"
         >
-          <WorkspaceFilesPanelContent />
+          <WorkspaceFilesPanelContent showChangesOption={showChangesOption} />
         </aside>
       </EditorProvider>
     </ProjectProvider>

@@ -2,6 +2,7 @@ import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
 import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
 import { SystemBehaviorKeySchema } from '@/server/shared/types/system-behavior';
+import { ActivityMessageService } from '../../application/services/activity-message.service';
 
 const ScopeInput = z.object({ projectId: z.string().uuid().nullable().optional() }).optional();
 const BehaviorSchema = z.object({
@@ -17,6 +18,9 @@ const BehaviorSchema = z.object({
   hasOverride: z.boolean(),
   prompts: z.record(z.string(), z.string()),
   customized: z.boolean(),
+  agentId: z.string().nullable(),
+  promptRevision: z.string().nullable(),
+  mode: z.enum(['fixed', 'agent']),
   configuredTriggerCount: z.number().int(),
   activeTriggerCount: z.number().int(),
   blockedReason: z.string().nullable(),
@@ -25,20 +29,36 @@ const UpdateInput = z.object({
   behaviorKey: SystemBehaviorKeySchema,
   projectId: z.string().uuid().nullable().optional(),
   enabled: z.boolean().optional(),
+  expectedRevision: z.string().optional(),
+  reason: z.string().max(2000).optional(),
   prompts: z.record(z.string(), z.string()).optional(),
 });
-const RestoreInput = z.object({ behaviorKey: SystemBehaviorKeySchema, projectId: z.string().uuid().nullable().optional() });
+const RestoreInput = z.object({ behaviorKey: SystemBehaviorKeySchema, projectId: z.string().uuid(), expectedRevision: z.string().optional() });
 
 @Router()
 export class SystemBehaviorRouter {
-  constructor(private readonly service: SystemBehaviorService) {}
+  constructor(
+    private readonly service: SystemBehaviorService,
+    private readonly activity: ActivityMessageService,
+  ) {}
+  @Mutation({ input: z.object({ runId: z.string().uuid() }), output: z.object({ runId: z.string(), text: z.string().nullable() }) })
+  generateActivityMessage(@Input() input: { runId: string }) {
+    return this.activity.generate(input.runId);
+  }
   @Query({ input: ScopeInput, output: z.array(BehaviorSchema) }) querySystemBehaviors(@Input() input?: { projectId?: string | null }) {
     return this.service.list(input?.projectId);
+  }
+  @Query({
+    input: z.object({ projectId: z.string().uuid() }),
+    output: z.object({ selectedVariant: z.string().nullable(), alternatives: z.array(z.object({ key: z.string(), label: z.string(), prompt: z.string() })) }),
+  })
+  queryCompressionPromptAlternatives(@Input() input: { projectId: string }) {
+    return this.service.compressionPromptAlternatives(input.projectId);
   }
   @Mutation({ input: UpdateInput, output: BehaviorSchema }) updateSystemBehavior(@Input() input: z.infer<typeof UpdateInput>) {
     return this.service.update(input);
   }
   @Mutation({ input: RestoreInput, output: BehaviorSchema }) restoreSystemBehavior(@Input() input: z.infer<typeof RestoreInput>) {
-    return this.service.restore(input.behaviorKey, input.projectId);
+    return this.service.restore(input.behaviorKey, input.projectId, input.expectedRevision);
   }
 }

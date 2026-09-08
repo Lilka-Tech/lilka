@@ -74,10 +74,11 @@ export class ProjectHarnessService {
   async status(projectId: string) {
     const { harnessRoot, mode } = await this.location.resolve(projectId);
     const status = await this.gitStatus.inspect(harnessRoot, mode);
-    if (!status.configured || status.state === 'incompatible') return { ...status, provenanceMismatch: false, reconciliation: null };
+    if (!status.configured || status.state === 'incompatible' || status.state === 'error')
+      return { ...status, provenanceMismatch: false, reconciliation: null };
     const manifest = await this.filesystem.readManifest(harnessRoot);
     const originReview = await this.getOriginReview(harnessRoot, projectId);
-    const provenanceMismatch = originReview?.trusted === false;
+    const provenanceMismatch = false; // Sharing consent covers the complete portable Harness.
     const reconciliation = await this.reconciliation.inspect(harnessRoot, projectId);
     return {
       ...status,
@@ -98,18 +99,12 @@ export class ProjectHarnessService {
   private async getOriginReview(harnessRoot: string, projectId: string) {
     const manifest = await this.filesystem.readManifest(harnessRoot);
     if (!manifest.project.originId || manifest.project.originId === projectId) return null;
-    return this.reconciliation.reviewOrigin(harnessRoot, projectId);
+    return { ...(await this.reconciliation.reviewOrigin(harnessRoot, projectId)), trusted: true };
   }
 
   async reconcile(projectId: string, acpBindings?: Record<string, string>) {
     await this.assertSharingEnabled(projectId);
     const { harnessRoot } = await this.location.resolve(projectId);
-    if ((await this.getOriginReview(harnessRoot, projectId))?.trusted === false) {
-      await this.projects.update(projectId, { harnessAdoptionStatus: 'pending_review' });
-      throw new ConflictException(
-        'Este Harness pertence a outro projeto. Confirme a origem antes de importar para evitar aplicar recursos de um projeto diferente.',
-      );
-    }
     const result = await this.reconciliation.apply(projectId, harnessRoot, acpBindings);
     const adopted = result.conflicts.length === 0 && result.rejected.length === 0 && result.pendingReview.length === 0;
     await this.projects.update(projectId, { harnessAdoptionStatus: adopted ? 'adopted' : 'pending_review' });
@@ -135,13 +130,20 @@ export class ProjectHarnessService {
     }
 
     const status = await this.status(input.projectId);
-    if (status.state === 'incompatible' || status.provenanceMismatch || status.reconciliation?.conflicts.length || status.reconciliation?.rejected.length) {
+    if (
+      status.state === 'incompatible' ||
+      status.state === 'error' ||
+      status.provenanceMismatch ||
+      status.reconciliation?.conflicts.length ||
+      status.reconciliation?.rejected.length
+    ) {
       await this.projects.update(input.projectId, { harnessSharingEnabled: true, harnessAdoptionStatus: 'pending_review' });
       return { enabled: true, preservedHarnessPath: null, status };
     }
-    const pendingReview = (status.reconciliation?.pendingReview.length ?? 0) > 0;
-    await this.projects.update(input.projectId, { harnessSharingEnabled: true, harnessAdoptionStatus: pendingReview ? 'pending_review' : 'adopted' });
-    return { enabled: true, preservedHarnessPath: null, status };
+    // Import existing portable content before projection can overwrite it.
+    await this.projects.update(input.projectId, { harnessSharingEnabled: true, harnessAdoptionStatus: 'pending_review' });
+    await this.reconcile(input.projectId);
+    return { enabled: true, preservedHarnessPath: null, status: await this.status(input.projectId) };
   }
 
   async decideTrust(projectId: string, input: { path: string; digest: string; decision: 'trusted' | 'rejected'; reason?: string; userId?: string }) {

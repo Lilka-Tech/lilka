@@ -46,7 +46,11 @@ export type ReviewLineCommentPayload = {
 };
 
 export type ChatComposerAttachment = FileComposerAttachment | ReviewCommentAttachment;
-export type CommandInvocation = { commandId?: string; commandOrigin: 'harness' | 'acp-native'; commandName: string };
+export type CommandInvocation = {
+  commandId?: string;
+  commandOrigin: 'harness' | 'acp-native';
+  commandName: string;
+};
 
 export function isReviewCommentAttachment(attachment: ChatComposerAttachment): attachment is ReviewCommentAttachment {
   return attachment.kind === 'review-comment';
@@ -103,7 +107,14 @@ function QueuedMessageRow({
   };
 
   return (
-    <div style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: '7px 8px', background: 'var(--lk-bg)' }}>
+    <div
+      style={{
+        border: '1px solid var(--lk-border)',
+        borderRadius: 8,
+        padding: '7px 8px',
+        background: 'var(--lk-bg)',
+      }}
+    >
       {editing ? (
         <textarea
           aria-label={`Editar mensagem ${index + 1} da fila`}
@@ -122,12 +133,27 @@ function QueuedMessageRow({
           }}
         />
       ) : (
-        <div style={{ fontSize: 12, lineHeight: 1.4, color: 'var(--lk-fg)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+        <div
+          style={{
+            fontSize: 12,
+            lineHeight: 1.4,
+            color: 'var(--lk-fg)',
+            whiteSpace: 'pre-wrap',
+            overflowWrap: 'anywhere',
+          }}
+        >
           {message.userPrompt || `${attachmentCount} anexo(s)`}
         </div>
       )}
       {attachmentCount > 0 && <div style={{ marginTop: 3, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>{attachmentCount} anexo(s)</div>}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 4, marginTop: 5 }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'flex-end',
+          gap: 4,
+          marginTop: 5,
+        }}
+      >
         {editing ? (
           <>
             <Button
@@ -179,8 +205,7 @@ export interface ChatComposerProps {
   agents?: AgentPickerItem[];
   selectedAgentId?: string | null;
   onAgentChange?: (agentId: string) => void;
-  /** When true, the agent picker stays hidden (e.g. conversation already has messages). */
-  hideAgentPicker?: boolean;
+  agentSelectionDisabled?: boolean;
   /** Opens the create-agent flow when no agents are available. */
   onCreateAgent?: () => void;
   /** Opens the import-agent flow when no agents are available (project scope). */
@@ -201,7 +226,12 @@ export interface ChatComposerProps {
   nativeAudioInput?: boolean;
   contextWindow?: {
     conversationId: string;
-    usage?: { inputTokens?: number; totalTokens?: number; contextWindow?: number; effectiveContextWindow?: number } | null;
+    usage?: {
+      inputTokens?: number;
+      totalTokens?: number;
+      contextWindow?: number;
+      effectiveContextWindow?: number;
+    } | null;
     fallbackContextWindow?: number | null;
   };
 }
@@ -227,7 +257,7 @@ export function ChatComposer({
   agents = [],
   selectedAgentId = null,
   onAgentChange,
-  hideAgentPicker = false,
+  agentSelectionDisabled = false,
   onCreateAgent,
   onImportAgent,
   value,
@@ -248,7 +278,11 @@ export function ChatComposer({
   const [internalAttachments, setInternalAttachments] = useState<ChatComposerAttachment[]>([]);
   const [selectedCommand, setSelectedCommand] = useState<CommandInvocation | undefined>();
   const draftRevision = useRef(0);
-  const [submissionError, setSubmissionError] = useState<{ message: string; text: string; attachmentNames: string[] } | null>(null);
+  const [submissionError, setSubmissionError] = useState<{
+    message: string;
+    text: string;
+    attachmentNames: string[];
+  } | null>(null);
 
   const text = value !== undefined ? value : internalText;
   const attachments = controlledAttachments !== undefined ? controlledAttachments : internalAttachments;
@@ -273,11 +307,15 @@ export function ChatComposer({
 
   const [assistIndex, setAssistIndex] = useState(0);
   const { textareaRef, resizeTextarea } = useAutoResizeTextarea(text);
-  const assist = usePromptAssist({ value: text, projectId: projectId ?? undefined, fileCandidates, nativeCommands: acpDiscovery?.availableCommands ?? [] });
+  const assist = usePromptAssist({
+    value: text,
+    projectId: projectId ?? undefined,
+    fileCandidates,
+    nativeCommands: acpDiscovery?.availableCommands ?? [],
+  });
   const assistOpen = assist.isOpen && assistIndex < assist.options.length;
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [agentPickerLocked, setAgentPickerLocked] = useState(hideAgentPicker);
   const [voiceState, setVoiceState] = useState<'idle' | 'requesting' | 'recording' | 'processing' | 'error'>('idle');
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [voiceModel, setVoiceModel] = useState<string | null>(null);
@@ -285,10 +323,6 @@ export function ChatComposer({
   const voiceStreamRef = useRef<MediaStream | null>(null);
   const voiceChunksRef = useRef<Blob[]>([]);
   const retryBlobRef = useRef<Blob | null>(null);
-
-  useEffect(() => {
-    if (hideAgentPicker) setAgentPickerLocked(true);
-  }, [hideAgentPicker]);
 
   useEffect(
     () => () =>
@@ -367,7 +401,9 @@ export function ChatComposer({
           track.stop();
         });
         voiceStreamRef.current = null;
-        const blob = new Blob(voiceChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        const blob = new Blob(voiceChunksRef.current, {
+          type: recorder.mimeType || 'audio/webm',
+        });
         voiceChunksRef.current = [];
         if (blob.size > 0) void processVoiceBlob(blob);
         else {
@@ -414,7 +450,6 @@ export function ChatComposer({
       const submission = buildComposerSubmission(trimmed, submittedAttachments);
       const action = mode === 'queue' ? onQueue : onSend;
       await action?.(submission.text, submission.attachments, submittedCommand);
-      setAgentPickerLocked(true);
     } catch (error) {
       console.error('Failed to send message:', error);
       setSubmissionError({
@@ -466,7 +501,11 @@ export function ChatComposer({
   const selectAssistOption = (option: (typeof assist.options)[number]) => {
     handleTextChange(assist.apply(option));
     if (option.commandOrigin) {
-      setSelectedCommand({ commandId: option.commandId, commandOrigin: option.commandOrigin, commandName: option.label });
+      setSelectedCommand({
+        commandId: option.commandId,
+        commandOrigin: option.commandOrigin,
+        commandName: option.label,
+      });
     }
     window.requestAnimationFrame(() => textareaRef.current?.focus());
   };
@@ -485,7 +524,7 @@ export function ChatComposer({
     !isSubmitting &&
     (text.trim().length > 0 || attachments.length > 0) &&
     (!requiresAgentSelection || (agents.length > 0 && Boolean(selectedAgentId)));
-  const showAgentPicker = Boolean(onAgentChange) && agents.length > 0 && (!agentPickerLocked || !selectedAgentId);
+  const showAgentPicker = Boolean(onAgentChange) && agents.length > 0;
   const showAgentSetupActions = Boolean(onAgentChange) && agents.length === 0 && (onCreateAgent || onImportAgent);
 
   const borderedIconButtonStyle = {
@@ -499,10 +538,30 @@ export function ChatComposer({
   } as const;
 
   return (
-    <div style={{ width: '100%', padding: '12px 20px 20px', display: 'flex', justifyContent: 'center' }}>
-      <div style={{ width: '100%', maxWidth: CHAT_CONTENT_MAX_WIDTH, position: 'relative' }}>
+    <div
+      style={{
+        width: '100%',
+        padding: '12px 20px 20px',
+        display: 'flex',
+        justifyContent: 'center',
+      }}
+    >
+      <div
+        style={{
+          width: '100%',
+          maxWidth: CHAT_CONTENT_MAX_WIDTH,
+          position: 'relative',
+        }}
+      >
         {submissionError && (
-          <div role="alert" style={{ marginBottom: 8, color: 'var(--lk-danger)', overflowWrap: 'anywhere' }}>
+          <div
+            role="alert"
+            style={{
+              marginBottom: 8,
+              color: 'var(--lk-danger)',
+              overflowWrap: 'anywhere',
+            }}
+          >
             Falha ao enviar: {submissionError.message}
             <details>
               <summary>Mensagem não enviada</summary>
@@ -523,8 +582,25 @@ export function ChatComposer({
           }}
         >
           {queuedMessages.length > 0 && (
-            <div role="region" aria-label="Fila de mensagens" style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
-              <div style={{ fontSize: 11, fontWeight: 650, color: 'var(--lk-fg-2)' }}>Fila ({queuedMessages.length})</div>
+            <div
+              role="region"
+              aria-label="Fila de mensagens"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+                marginBottom: 10,
+              }}
+            >
+              <div
+                style={{
+                  fontSize: 11,
+                  fontWeight: 650,
+                  color: 'var(--lk-fg-2)',
+                }}
+              >
+                Fila ({queuedMessages.length})
+              </div>
               {queuedMessages.map((message, index) => (
                 <QueuedMessageRow
                   key={message.id}
@@ -539,14 +615,28 @@ export function ChatComposer({
             </div>
           )}
           {attachments.length > 0 && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 8,
+                marginBottom: 10,
+              }}
+            >
               {attachments.map((attachment) =>
                 isReviewCommentAttachment(attachment) ? (
                   <ReviewCommentAttachmentCard key={attachment.id} attachment={attachment} onRemove={() => removeAttachment(attachment.id)} />
                 ) : attachment.mimeType?.startsWith('audio/') && attachment.previewUrl ? (
                   <div
                     key={attachment.id}
-                    style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 6px', border: '1px solid var(--lk-border)', borderRadius: 6 }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '4px 6px',
+                      border: '1px solid var(--lk-border)',
+                      borderRadius: 6,
+                    }}
                   >
                     {/* biome-ignore lint/a11y/useMediaCaption: this is the user's unsubmitted raw prompt; a transcript does not exist on the native-audio path. */}
                     <audio
@@ -600,7 +690,16 @@ export function ChatComposer({
             aria-label="Mensagem"
           />
           {workspaceControl && <div style={{ marginTop: 4, marginBottom: 6 }}>{workspaceControl}</div>}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, position: 'relative', flexWrap: 'wrap' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              marginTop: 4,
+              position: 'relative',
+              flexWrap: 'wrap',
+            }}
+          >
             <AttachmentPicker disabled={disabled} onAttachmentsSelected={handleAttachmentsSelected} projectId={projectId} />
             {showAgentSetupActions && onImportAgent ? (
               <Button
@@ -634,7 +733,14 @@ export function ChatComposer({
               <span
                 role="alert"
                 title={voiceError ?? undefined}
-                style={{ maxWidth: 240, fontSize: 11, color: 'var(--lk-err)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                style={{
+                  maxWidth: 240,
+                  fontSize: 11,
+                  color: 'var(--lk-err)',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
               >
                 {voiceError}
               </span>
@@ -657,8 +763,21 @@ export function ChatComposer({
             <div style={{ flex: 1 }} />
             {contextWindow && <ContextWindowControl {...contextWindow} disabled={disabled || generating} />}
             {showAgentPicker && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                <AgentPicker agents={agents} value={selectedAgentId} onChange={(agentId) => onAgentChange?.(agentId)} disabled={false} compact />
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  minWidth: 0,
+                }}
+              >
+                <AgentPicker
+                  agents={agents}
+                  value={selectedAgentId}
+                  onChange={(agentId) => onAgentChange?.(agentId)}
+                  disabled={agentSelectionDisabled}
+                  compact
+                />
               </div>
             )}
             {voiceState === 'recording' ? (

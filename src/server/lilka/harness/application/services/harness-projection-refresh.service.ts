@@ -3,10 +3,8 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { DataSource, EntitySubscriberInterface, InsertEvent, QueryRunner, RemoveEvent, UpdateEvent } from 'typeorm';
 import { HarnessLocationResolver } from '@/server/lilka/harness/application/services/harness-location-resolver.service';
-import { HarnessTrustDecisionEntity } from '@/server/lilka/harness/domain/entities/harness-trust-decision.entity';
 import { HarnessFilesystemStore } from '@/server/lilka/harness/domain/services/harness-filesystem.store';
 import { HarnessMigrationService } from '@/server/lilka/harness/domain/services/harness-migration.service';
-import { harnessOriginReviewDigest } from '@/server/lilka/harness/domain/services/harness-origin-review-digest';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/build-project-snapshot.use-case';
 
@@ -174,20 +172,7 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
         try {
           const current = await this.projects.findById(project.id);
           if (!current?.harnessSharingEnabled || current.harnessAdoptionStatus !== 'adopted') continue;
-          const manifest = await this.filesystem.readManifest(harnessRoot);
-          if (manifest.project.originId && manifest.project.originId !== project.id) {
-            const digest = harnessOriginReviewDigest(this.filesystem.root(harnessRoot), manifest);
-            const decision = await this.dataSource.getRepository(HarnessTrustDecisionEntity).findOneBy({
-              projectId: project.id,
-              resourcePath: 'manifest.yaml',
-              resourceType: 'origin',
-              digest,
-            });
-            if (decision?.decision !== 'trusted') {
-              await this.projects.update(project.id, { harnessAdoptionStatus: 'pending_review' });
-              continue;
-            }
-          }
+          await this.filesystem.readManifest(harnessRoot);
           const snapshot = await this.snapshots.execute(project.id);
           if (this.stopped) return;
           if (this.activeTransactions.size > 0 || this.transactionEpoch !== epoch) {

@@ -31,17 +31,30 @@ function warmStatusLabel(status: AcpWarmSessionStatus): string {
   return 'Aguardando sessão…';
 }
 
+/** Deliberately return fixed copy: upstream errors can contain command arguments or secrets. */
+export function acpFailureHint(error?: string | null): string {
+  if (/auth|login|credential|unauthorized|401|403/i.test(error ?? '')) return 'Autentique o ACP no Perfil e reconecte.';
+  if (/ENOENT|not found|não encontrado|no ACP provider|mapeamento|not configured/i.test(error ?? '')) return 'Configure um ACP disponível no Perfil.';
+  if (/timeout|timed out|network|ECONN|closed|exited/i.test(error ?? '')) return 'A conexão com o ACP foi interrompida. Tente reconectar.';
+  if (/protocol|handshake|initialize|json.?rpc/i.test(error ?? '')) return 'O ACP não concluiu a conexão. Verifique sua instalação no Perfil.';
+  return 'Não foi possível iniciar a sessão ACP. Tente reconectar.';
+}
+
 /** Chat reports session state; ACP-native configuration belongs to the agent editor. */
 export function AcpOptionsBar({ agentId, projectId, acpProvider, discovery, warmStatus, onRefresh }: AcpOptionsBarProps) {
-  const status = discovery?.ok === false ? 'error' : warmStatus;
+  const status = warmStatus === 'warming' ? 'warming' : discovery?.ok === false ? 'error' : warmStatus;
   return (
     <div style={barStyle}>
       <span role="status" style={{ color: status === 'error' ? 'var(--lk-err)' : 'var(--lk-fg-3)' }}>
         {acpProvider.name} · {warmStatusLabel(status)}
       </span>
+      {status === 'error' && <span role="alert">{acpFailureHint(discovery?.error)}</span>}
       {projectId && (
-        <Link to={`/projects/${projectId}/harness/workshop/agents/${agentId}/identity`} style={{ color: 'var(--lk-accent)' }}>
-          Configurar agente
+        <Link
+          to={status === 'error' ? '/settings' : `/projects/${projectId}/harness/workshop/agents/${agentId}/identity`}
+          style={{ color: 'var(--lk-accent)' }}
+        >
+          {status === 'error' ? 'Configurar ACP no Perfil' : 'Configurar agente'}
         </Link>
       )}
       {status === 'error' && (

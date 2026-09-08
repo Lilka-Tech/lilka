@@ -20,7 +20,7 @@ function serviceFixture(options?: { configured?: boolean; sharingEnabled?: boole
     {} as never,
     {} as never,
     { inspect: async () => cleanStatus } as never,
-    { reviewOrigin: async () => ({ trusted: false }), inspect: async () => cleanStatus.reconciliation } as never,
+    { reviewOrigin: async () => ({ trusted: false }), inspect: async () => cleanStatus.reconciliation, apply: async () => cleanStatus.reconciliation } as never,
     projects as never,
   );
   return { service, project, projects, filesystem };
@@ -73,7 +73,8 @@ describe('ProjectHarnessService sharing consent', () => {
     const result = await service.setSharing({ projectId: project.id, enabled: true });
 
     expect(result.enabled).toBe(true);
-    expect(projects.update).toHaveBeenCalledWith(project.id, { harnessSharingEnabled: true, harnessAdoptionStatus: 'adopted' });
+    expect(projects.update).toHaveBeenCalledWith(project.id, { harnessSharingEnabled: true, harnessAdoptionStatus: 'pending_review' });
+    expect(projects.update).toHaveBeenCalledWith(project.id, { harnessAdoptionStatus: 'adopted' });
   });
 
   it('keeps conflicted existing content in review instead of projecting it', async () => {
@@ -94,11 +95,11 @@ describe('ProjectHarnessService sharing consent', () => {
     await expect(service.append('project-1', {} as never)).rejects.toThrow('Ative explicitamente');
   });
 
-  it('blocks reconciliation of a Harness whose provenance belongs to another project', async () => {
+  it('uses sharing consent for all resources regardless of origin without another approval', async () => {
     const { service, projects } = serviceFixture({ sharingEnabled: true, originId: 'another-project' });
 
-    await expect(service.reconcile('project-1')).rejects.toThrow('pertence a outro projeto');
-    expect(projects.update).toHaveBeenCalledWith('project-1', { harnessAdoptionStatus: 'pending_review' });
+    expect(await service.reconcile('project-1')).toEqual(cleanStatus.reconciliation);
+    expect(projects.update).toHaveBeenCalledWith('project-1', { harnessAdoptionStatus: 'adopted' });
   });
   it('persists initialization intent before filesystem writes and restores disabled state on failure', async () => {
     const project = { id: 'pending', harnessAdoptionStatus: 'absent', harnessSharingEnabled: false };

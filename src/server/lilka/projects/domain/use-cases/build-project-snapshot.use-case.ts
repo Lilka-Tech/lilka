@@ -15,6 +15,8 @@ import { NativePluginService } from '@/server/lilka/plugins/application/services
 import { ProvidersRepository } from '@/server/lilka/providers/domain/repositories/providers.repository';
 import { RecordingEntity } from '@/server/lilka/recordings/domain/entities/recording.entity';
 import { SkillRepository } from '@/server/lilka/skills/domain/repositories/skill.repository';
+import { behaviorAgentId } from '@/server/lilka/system-behaviors/application/services/behavior-prompt';
+import { SystemBehaviorSettingEntity } from '@/server/lilka/system-behaviors/domain/entities/system-behavior-setting.entity';
 import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { CustomToolPackEntity } from '@/server/lilka/tools/domain/entities/custom-tool-support.entities';
@@ -69,6 +71,7 @@ export class BuildProjectSnapshotUseCase {
     @Optional() @InjectRepository(ToolEntity) private readonly customTools?: Repository<ToolEntity>,
     @Optional() @InjectRepository(CustomToolPackEntity) private readonly customToolPacks?: Repository<CustomToolPackEntity>,
     @Optional() private readonly workspaceSnapshots?: ProjectWorkspaceSnapshotRepository,
+    @Optional() @InjectRepository(SystemBehaviorSettingEntity) private readonly behaviorSettings?: Repository<SystemBehaviorSettingEntity>,
   ) {}
 
   async execute(projectId: string): Promise<ProjectSnapshot> {
@@ -80,7 +83,7 @@ export class BuildProjectSnapshotUseCase {
     const refreshedProject = (await this.projectRepository.findById(projectId)) ?? project;
     const agents = await this.agentRepository.findAgentsByIds((project.linkedAgentIds ?? []) as UUID[]);
     const acpRefs = new Map<string, string>();
-    const acpProviders: Array<{ ref: string; name: string }> = [];
+    const acpProviders: Array<{ ref: string; name: string; registryId?: string }> = [];
     for (const agent of agents)
       for (const entry of agent.executionSequence ?? []) {
         if (entry.type !== 'acp' || acpRefs.has(entry.id)) continue;
@@ -90,7 +93,7 @@ export class BuildProjectSnapshotUseCase {
         if (!provider?.name) throw new NotFoundException(`ACP backend is unavailable for export: ${entry.id}`);
         const ref = await this.harnessRefs.getOrCreateHarnessRef(projectId, 'acp-provider', entry.id);
         acpRefs.set(entry.id, ref);
-        acpProviders.push({ ref, name: provider.name });
+        acpProviders.push({ ref, name: provider.name, ...(provider.registryId ? { registryId: provider.registryId } : {}) });
       }
     const modelIds = unique(
       agents.flatMap((agent) => [
@@ -316,6 +319,20 @@ export class BuildProjectSnapshotUseCase {
         gitOrigins: snapshotGitOrigins(refreshedProject.gitOrigins),
       },
       harness: {
+        behaviors: ((await this.behaviorSettings?.find({ where: { projectId } })) ?? []).map((value) => ({
+          ref: `behavior:${value.behaviorKey}`,
+          key: value.behaviorKey as ProjectSnapshot['harness']['behaviors'][number]['key'],
+          enabled: value.enabled,
+          prompts: Object.fromEntries(
+            Object.entries(value.prompts).filter(
+              ([key]) =>
+                key !== '__agentId' &&
+                key !== 'prompt' &&
+                (value.behaviorKey !== 'context-compression' || !['conversation', 'preflight', 'toolCalls'].includes(key)),
+            ),
+          ),
+          agentRef: agentRefs.get(value.prompts.__agentId ?? behaviorAgentId(projectId, value.behaviorKey)) ?? null,
+        })),
         acpProviders,
         plugins: this.plugins ? await this.plugins.portableRequirements(projectId, agentRefs) : [],
         providers: providers.map((provider) => ({

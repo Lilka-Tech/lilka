@@ -209,21 +209,13 @@ export class PromptDirectiveResolverService {
     const skills = await this.skillContract.querySkills();
     if (!skills?.length) return { prompt, parts: [], skills: [] };
 
-    const available = skills
-      .filter((skill) => !skill.originProjectId || skill.originProjectId === projectId)
-      .sort(
-        (left, right) => Number(Boolean(projectId) && right.originProjectId === projectId) - Number(Boolean(projectId) && left.originProjectId === projectId),
-      );
-    const matches = this.findNamedDirectiveMatches(prompt, SKILL_DIRECTIVE_MARKER, available);
-    const foreignMatches = this.findNamedDirectiveMatches(
-      prompt,
-      SKILL_DIRECTIVE_MARKER,
-      skills.filter((skill) => skill.originProjectId && skill.originProjectId !== projectId),
-    );
-    // A same-named (or more specific) local/global skill may satisfy the directive.
-    // Otherwise fail before any foreign skill content becomes a user prompt part.
-    if (foreignMatches.some((foreign) => !matches.some((allowed) => allowed.start === foreign.start && allowed.end >= foreign.end))) {
-      throw new TRPCError({ code: 'FORBIDDEN', message: 'Skill directive is not available in the active project' });
+    // Provenance does not restrict globally installed skills. Ambiguous names
+    // must not select content by project or database order.
+    const matches = this.findNamedDirectiveMatches(prompt, SKILL_DIRECTIVE_MARKER, skills);
+    for (const match of matches) {
+      if (skills.filter((skill) => skill.name.trim().toLowerCase() === match.candidate.name.trim().toLowerCase()).length > 1) {
+        throw new TRPCError({ code: 'CONFLICT', message: 'Skill name is ambiguous; rename the duplicate skills before using this directive' });
+      }
     }
     if (matches.length === 0) return { prompt, parts: [], skills: [] };
 

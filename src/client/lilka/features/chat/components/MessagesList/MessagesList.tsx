@@ -1,5 +1,5 @@
 import lilkaLogo from '@brand/logo-mark.jpeg';
-import { type CSSProperties, Fragment, type ReactNode, useMemo } from 'react';
+import { type CSSProperties, Fragment, type ReactNode, useMemo, useRef } from 'react';
 import { type AcpUserPromptAnswer, AcpUserPromptCard, type AcpUserPromptOutcome } from '@/client/lilka/components/molecules/AcpUserPromptCard/index';
 import { AgencyFlowInline } from '@/client/lilka/components/molecules/AgencyFlowInline';
 import { buildEntry } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
@@ -28,22 +28,22 @@ const fallbackBadgeStyle: CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
   gap: 4,
-  padding: '2px 8px',
+  padding: '10px 12px',
   borderRadius: 6,
-  background: 'color-mix(in oklab, var(--lk-warning) 12%, transparent)',
-  border: '1px solid color-mix(in oklab, var(--lk-warning) 25%, var(--lk-border))',
+  background: 'var(--lk-bg-2)',
+  border: '1px solid var(--lk-border)',
   color: 'var(--lk-fg-2)',
   fontSize: 11,
   fontWeight: 500,
   fontFamily: 'var(--lk-ff)',
 };
 
-function FallbackBadge({ from, to, reason }: { from: string; to: string; providerType: 'model' | 'acp'; reason?: string }) {
+function FallbackBadge({ from, to }: { from: string; to: string; providerType: 'model' | 'acp'; reason?: string }) {
   return (
-    <div style={fallbackBadgeStyle} title={reason}>
+    <div style={fallbackBadgeStyle} role="note" aria-label="Uso de fallback">
       <span style={{ opacity: 0.7 }}>⚡</span>
       <span>
-        {from} com erro, utilizando provider fallback {to}
+        Fallback utilizado: {from || 'origem indisponível'} → {to || 'destino indisponível'}
       </span>
     </div>
   );
@@ -154,9 +154,24 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
   );
 
   const assistantEntry = useMemo(
-    () => buildEntry({ id: conversation.targetId ?? conversation.id, name: conversation.targetName ?? 'Assistente', role: '', kind: conversation.kind }),
+    () =>
+      buildEntry({
+        id: conversation.targetId ?? conversation.id,
+        name: conversation.targetName ?? 'Assistente',
+        role: '',
+        kind: conversation.kind,
+      }),
     [conversation.id, conversation.targetId, conversation.targetName, conversation.kind],
   );
+
+  const streamingIdentity = useRef<{
+    key: string;
+    entry: typeof assistantEntry;
+  } | null>(null);
+  const streamingKey = streaming ? `${conversation.id}:${streaming.runId ?? 'active'}` : null;
+  if (!streamingKey) streamingIdentity.current = null;
+  else if (streamingIdentity.current?.key !== streamingKey) streamingIdentity.current = { key: streamingKey, entry: assistantEntry };
+  const runningAssistantEntry = streamingIdentity.current?.entry ?? assistantEntry;
 
   const assistantCount = useMemo(() => conversation.messages.filter((m) => m.role === 'assistant').length, [conversation.messages]);
 
@@ -168,7 +183,14 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
       const parts = resolveAgentMsgParts(msg);
       const toolsFromParts = parts?.filter((p): p is AgentMsgPart & { type: 'tool-call' } => p.type === 'tool-call').map((p) => p.toolCall) ?? [];
       const tools: AgentMsgToolCall[] =
-        toolsFromParts.length > 0 ? toolsFromParts : (msg.toolCalls ?? []).map((t) => ({ id: t.id, name: t.name, input: t.input, out: t.output }));
+        toolsFromParts.length > 0
+          ? toolsFromParts
+          : (msg.toolCalls ?? []).map((t) => ({
+              id: t.id,
+              name: t.name,
+              input: t.input,
+              out: t.output,
+            }));
       cache.set(i, { parts, tools });
     });
     return cache;
@@ -188,7 +210,10 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
   const contextCheckpoints = useMemo(() => {
     const merged = new Map<string, ConversationContextCheckpoint>();
     for (const checkpoint of conversation.contextCheckpoints ?? []) {
-      merged.set(checkpoint.id, { ...checkpoint, createdAt: new Date(checkpoint.createdAt).toISOString() });
+      merged.set(checkpoint.id, {
+        ...checkpoint,
+        createdAt: new Date(checkpoint.createdAt).toISOString(),
+      });
     }
     for (const checkpoint of streaming?.contextCheckpoints ?? []) merged.set(checkpoint.id, checkpoint);
     return [...merged.values()].sort((left, right) => left.version - right.version);
@@ -245,12 +270,37 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
                 <div key={`u-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {hasVisibleBody && <UserMsg text={visibleContent} />}
                   {msg.attachments && msg.attachments.length > 0 && (
-                    <fieldset style={{ ...attachmentListStyle, marginBlock: 0, padding: 0, border: 0 }}>
-                      <legend style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Anexos da mensagem</legend>
+                    <fieldset
+                      style={{
+                        ...attachmentListStyle,
+                        marginBlock: 0,
+                        padding: 0,
+                        border: 0,
+                      }}
+                    >
+                      <legend
+                        style={{
+                          position: 'absolute',
+                          width: 1,
+                          height: 1,
+                          overflow: 'hidden',
+                          clip: 'rect(0 0 0 0)',
+                        }}
+                      >
+                        Anexos da mensagem
+                      </legend>
                       {msg.attachments.map((att) => (
                         <span key={att.id} title={`${att.name} · ${att.mimeType} · ${(att.size / 1024).toFixed(1)} KB`} style={attachmentChipStyle}>
                           <span aria-hidden="true">📎</span>
-                          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{att.name}</span>
+                          <span
+                            style={{
+                              minWidth: 0,
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                            }}
+                          >
+                            {att.name}
+                          </span>
                         </span>
                       ))}
                     </fieldset>
@@ -264,11 +314,23 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
               // overlap, while keeping partial streaming and prior history visible.
               const hideDuplicate = Boolean(streaming && i === lastAssistantIndex && shouldHideDuplicatePersistedAssistant(msg, streaming));
               if (!hideDuplicate) {
+                const origin = msg.providerMetadata?.agent as { id?: unknown; name?: unknown } | undefined;
+                const messageAgent = buildEntry({
+                  id: typeof origin?.id === 'string' ? origin.id : msg.id,
+                  name: typeof origin?.name === 'string' ? origin.name : 'Assistente',
+                  role: '',
+                  kind: conversation.kind,
+                });
                 const cached = resolvedPartsCache.get(i);
                 const parts = cached?.parts;
                 const tools = cached?.tools ?? [];
                 const persistedFallbacks = msg.providerMetadata?.fallbackEvents as
-                  | Array<{ from: string; to: string; providerType: 'model' | 'acp'; reason?: string }>
+                  | Array<{
+                      from: string;
+                      to: string;
+                      providerType: 'model' | 'acp';
+                      reason?: string;
+                    }>
                   | undefined;
                 messageNode = (
                   // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
@@ -295,9 +357,9 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
                                 ? undefined
                                 : msg.lifecycleStatus
                       }
-                      agentName={assistantEntry.name}
-                      agentColor={assistantEntry.color}
-                      agentAvatar={assistantEntry.avatar}
+                      agentName={messageAgent.name}
+                      agentColor={messageAgent.color}
+                      agentAvatar={messageAgent.avatar}
                       body={msg.content}
                       tools={tools}
                       parts={parts}
@@ -351,9 +413,9 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
                 executionKey={streaming.runId ? `${conversation.projectId ?? 'global'}:${conversation.id}:${streaming.runId}` : undefined}
                 executionStatus="running"
                 progress={streaming.progress}
-                agentName={assistantEntry.name}
-                agentColor={assistantEntry.color}
-                agentAvatar={assistantEntry.avatar}
+                agentName={runningAssistantEntry.name}
+                agentColor={runningAssistantEntry.color}
+                agentAvatar={runningAssistantEntry.avatar}
                 body={streaming.text}
                 tools={streaming.toolCalls}
                 parts={streaming.parts}
@@ -419,9 +481,23 @@ const checkpointStyle: CSSProperties = {
   fontSize: 12,
 };
 
-const checkpointRuleStyle: CSSProperties = { height: 1, background: 'var(--lk-border)', marginBottom: 8 };
-const checkpointSummaryStyle: CSSProperties = { cursor: 'pointer', display: 'flex', justifyContent: 'space-between', gap: 12, fontWeight: 650 };
-const checkpointMetaStyle: CSSProperties = { fontWeight: 400, color: 'var(--lk-fg-3)', textAlign: 'right' };
+const checkpointRuleStyle: CSSProperties = {
+  height: 1,
+  background: 'var(--lk-border)',
+  marginBottom: 8,
+};
+const checkpointSummaryStyle: CSSProperties = {
+  cursor: 'pointer',
+  display: 'flex',
+  justifyContent: 'space-between',
+  gap: 12,
+  fontWeight: 650,
+};
+const checkpointMetaStyle: CSSProperties = {
+  fontWeight: 400,
+  color: 'var(--lk-fg-3)',
+  textAlign: 'right',
+};
 const checkpointBodyStyle: CSSProperties = {
   marginTop: 8,
   padding: '10px 12px',
@@ -436,7 +512,11 @@ const checkpointTextStyle: CSSProperties = {
   lineHeight: 1.5,
   color: 'var(--lk-fg)',
 };
-const checkpointWarningStyle: CSSProperties = { margin: '8px 0 0', color: 'var(--lk-warning)', lineHeight: 1.4 };
+const checkpointWarningStyle: CSSProperties = {
+  margin: '8px 0 0',
+  color: 'var(--lk-warning)',
+  lineHeight: 1.4,
+};
 
 export function shouldHideDuplicatePersistedAssistant(msg: ConversationResponse['messages'][number], streaming: ConversationStreamingState): boolean {
   if (messageContentToText(msg.content) !== streaming.text) return false;
@@ -523,7 +603,10 @@ function hydrateAgentMsgPartsFromStreamParts(streamParts: NonNullable<Conversati
       const existing = activityPartById.get(id);
       if (existing) existing.activity = activity;
       else {
-        const next: AgentMsgPart & { type: 'activity' } = { type: 'activity', activity };
+        const next: AgentMsgPart & { type: 'activity' } = {
+          type: 'activity',
+          activity,
+        };
         activityPartById.set(id, next);
         parts.push(next);
       }
@@ -617,7 +700,10 @@ function hydrateAgentMsgPartsFromStreamParts(streamParts: NonNullable<Conversati
       if (existing) {
         existing.toolCall = toolCall;
       } else {
-        const next: AgentMsgPart & { type: 'tool-call' } = { type: 'tool-call', toolCall };
+        const next: AgentMsgPart & { type: 'tool-call' } = {
+          type: 'tool-call',
+          toolCall,
+        };
         toolPartByKey.set(key, next);
         parts.push(next);
       }
@@ -642,12 +728,28 @@ function toAgentMsgPart(part: NonNullable<ConversationResponse['messages'][numbe
       agentName: part.agentName,
       stepName: part.stepName,
     };
-    return { type: 'tool-call', toolCall, agentName: part.agentName, stepName: part.stepName };
+    return {
+      type: 'tool-call',
+      toolCall,
+      agentName: part.agentName,
+      stepName: part.stepName,
+    };
   }
   if (part.type === 'reasoning') {
-    return { type: 'reasoning', text: part.text, isActive: part.isActive, agentName: part.agentName, stepName: part.stepName };
+    return {
+      type: 'reasoning',
+      text: part.text,
+      isActive: part.isActive,
+      agentName: part.agentName,
+      stepName: part.stepName,
+    };
   }
-  return { type: 'text', text: part.text, agentName: part.agentName, stepName: part.stepName };
+  return {
+    type: 'text',
+    text: part.text,
+    agentName: part.agentName,
+    stepName: part.stepName,
+  };
 }
 
 function textValue(value: unknown): string | undefined {

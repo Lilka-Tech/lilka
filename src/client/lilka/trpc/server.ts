@@ -68,6 +68,13 @@ import { CleanupOrphanInputSchema, CreateManagedWorktreeInputSchema, CreateProje
 
 const appRouter = t.router({
   acpRouter: t.router({
+    queryRegistryBindings: publicProcedure
+      .output(z.array(z.object({ registryId: z.string(), providerId: z.string().nullable(), name: z.string().optional() })))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    setRegistryBinding: publicProcedure
+      .input(z.object({ registryId: z.string(), providerId: z.uuid().nullable() }))
+      .output(z.object({ ok: z.boolean() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryAcpProviders: publicProcedure
       .output(AcpProviderListResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
@@ -1435,6 +1442,10 @@ const appRouter = t.router({
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   systemBehaviorRouter: t.router({
+    generateActivityMessage: publicProcedure
+      .input(z.object({ runId: z.string().uuid() }))
+      .output(z.object({ runId: z.string(), text: z.string().nullable() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     querySystemBehaviors: publicProcedure
       .input(z.object({ projectId: z.string().uuid().nullable().optional() }).optional())
       .output(z.array(z.object({
@@ -1450,16 +1461,25 @@ const appRouter = t.router({
   hasOverride: z.boolean(),
   prompts: z.record(z.string(), z.string()),
   customized: z.boolean(),
+  agentId: z.string().nullable(),
+  promptRevision: z.string().nullable(),
+  mode: z.enum(['fixed', 'agent']),
   configuredTriggerCount: z.number().int(),
   activeTriggerCount: z.number().int(),
   blockedReason: z.string().nullable(),
 })))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryCompressionPromptAlternatives: publicProcedure
+      .input(z.object({ projectId: z.string().uuid() }))
+      .output(z.object({ selectedVariant: z.string().nullable(), alternatives: z.array(z.object({ key: z.string(), label: z.string(), prompt: z.string() })) }))
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     updateSystemBehavior: publicProcedure
       .input(z.object({
   behaviorKey: SystemBehaviorKeySchema,
   projectId: z.string().uuid().nullable().optional(),
   enabled: z.boolean().optional(),
+  expectedRevision: z.string().optional(),
+  reason: z.string().max(2000).optional(),
   prompts: z.record(z.string(), z.string()).optional(),
 }))
       .output(z.object({
@@ -1475,13 +1495,16 @@ const appRouter = t.router({
   hasOverride: z.boolean(),
   prompts: z.record(z.string(), z.string()),
   customized: z.boolean(),
+  agentId: z.string().nullable(),
+  promptRevision: z.string().nullable(),
+  mode: z.enum(['fixed', 'agent']),
   configuredTriggerCount: z.number().int(),
   activeTriggerCount: z.number().int(),
   blockedReason: z.string().nullable(),
 }))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     restoreSystemBehavior: publicProcedure
-      .input(z.object({ behaviorKey: SystemBehaviorKeySchema, projectId: z.string().uuid().nullable().optional() }))
+      .input(z.object({ behaviorKey: SystemBehaviorKeySchema, projectId: z.string().uuid(), expectedRevision: z.string().optional() }))
       .output(z.object({
   key: SystemBehaviorKeySchema,
   name: z.string(),
@@ -1495,6 +1518,9 @@ const appRouter = t.router({
   hasOverride: z.boolean(),
   prompts: z.record(z.string(), z.string()),
   customized: z.boolean(),
+  agentId: z.string().nullable(),
+  promptRevision: z.string().nullable(),
+  mode: z.enum(['fixed', 'agent']),
   configuredTriggerCount: z.number().int(),
   activeTriggerCount: z.number().int(),
   blockedReason: z.string().nullable(),

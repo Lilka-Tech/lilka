@@ -17,6 +17,7 @@ type AjvConstructor = new (options?: import('ajv').Options) => Ajv;
 const loadAjv = lazyModule(async () => (await import('ajv')).default as unknown as AjvConstructor);
 
 export type ToolDiscoveryExecuteContext = {
+  executionScope?: { projectId?: string | null; agentId?: string | null };
   attachedSkills?: AttachedSkillMetadata[];
   subagentDiscovery?: SubagentDiscoveryContext;
   customTools?: Map<string, ToolDefinition>;
@@ -161,7 +162,7 @@ export class ToolDiscoveryService {
     try {
       let result: unknown;
       if (this.workspaceDispatcher.has(name)) {
-        result = await this.workspaceDispatcher.execute(name, args, abortSignal);
+        result = await this.workspaceDispatcher.execute(name, args, abortSignal, context?.executionScope);
       } else if (tool.execute) {
         result = await tool.execute(args, abortSignal);
       } else {

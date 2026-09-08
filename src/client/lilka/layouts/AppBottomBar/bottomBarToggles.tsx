@@ -1,10 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { useMemo } from 'react';
-import { useLocation } from 'react-router-dom';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
-import { useActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import type { ProjectWorkspaceTab } from '@/client/lilka/features/projects/types';
 import { normalizeProjectWorkspaceTab } from '@/client/lilka/lib/routes';
 
@@ -135,81 +132,24 @@ export function BottomBarLeftToggles({
 export function BottomBarRightToggles({
   activeTab,
   workView,
-  hasGitRepositories = false,
-  isHomeProject = false,
 }: {
   activeTab: ProjectWorkspaceTab;
   workView?: string | null;
   hasGitRepositories?: boolean;
   isHomeProject?: boolean;
 }) {
-  const { codeSidebarHidden, codeSidebarTab, setCodeSidebarHidden, setCodeSidebarTab, workConversationFocus, setWorkConversationFocus } = useWorkspaceChrome();
-
-  if (activeTab === 'work') {
-    if (workView === 'agencies') {
-      return null;
-    }
-    if (isHomeProject) {
-      const filesOpen = !workConversationFocus && !codeSidebarHidden && codeSidebarTab === 'files';
-      const changesOpen = hasGitRepositories && !workConversationFocus && !codeSidebarHidden && codeSidebarTab === 'changes';
-      return (
-        <BottomBarSideGroup side="right">
-          <BottomBarToggle
-            label={filesOpen ? 'Ocultar arquivos' : 'Mostrar arquivos'}
-            pressed={filesOpen}
-            icon={filesOpen ? 'PanelRightClose' : 'PanelRightOpen'}
-            onToggle={() => {
-              if (filesOpen) {
-                setCodeSidebarHidden(true);
-                return;
-              }
-              setWorkConversationFocus(false);
-              setCodeSidebarTab('files');
-              setCodeSidebarHidden(false);
-            }}
-          />
-          {hasGitRepositories ? (
-            <BottomBarToggle
-              label={changesOpen ? 'Ocultar alterações' : 'Mostrar alterações'}
-              pressed={changesOpen}
-              icon={changesOpen ? 'PanelRightClose' : 'PanelRightOpen'}
-              onToggle={() => {
-                if (changesOpen) {
-                  setCodeSidebarHidden(true);
-                  return;
-                }
-                setWorkConversationFocus(false);
-                setCodeSidebarTab('changes');
-                setCodeSidebarHidden(false);
-              }}
-            />
-          ) : null}
-        </BottomBarSideGroup>
-      );
-    }
-    if (!hasGitRepositories) return null;
-    const changesOpen = !workConversationFocus && !codeSidebarHidden && codeSidebarTab === 'changes';
-    return (
-      <BottomBarSideGroup side="right">
-        <BottomBarToggle
-          label={changesOpen ? 'Ocultar alterações' : 'Mostrar alterações'}
-          pressed={changesOpen}
-          icon={changesOpen ? 'PanelRightClose' : 'PanelRightOpen'}
-          onToggle={() => {
-            if (changesOpen) {
-              setCodeSidebarHidden(true);
-              return;
-            }
-            setWorkConversationFocus(false);
-            setCodeSidebarTab('changes');
-            setCodeSidebarHidden(false);
-          }}
-        />
-      </BottomBarSideGroup>
-    );
-  }
-
-  return null;
+  const { codeSidebarHidden, setCodeSidebarHidden } = useWorkspaceChrome();
+  if (activeTab !== 'work' || workView === 'agencies') return null;
+  return (
+    <BottomBarSideGroup side="right">
+      <BottomBarToggle
+        label={codeSidebarHidden ? 'Mostrar arquivos e terminais' : 'Ocultar painel lateral'}
+        pressed={!codeSidebarHidden}
+        icon={codeSidebarHidden ? 'PanelRightOpen' : 'PanelRightClose'}
+        onToggle={() => setCodeSidebarHidden(!codeSidebarHidden)}
+      />
+    </BottomBarSideGroup>
+  );
 }
 
 export function projectWorkspaceContextFromPath(pathname: string, search: string) {

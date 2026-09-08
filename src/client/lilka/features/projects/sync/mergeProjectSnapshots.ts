@@ -196,6 +196,17 @@ function mergeConversations(local: ProjectSnapshot, remote: ProjectSnapshot): Pr
   return { items: [...byRef.values()] };
 }
 
+function mergeBehaviors(local: ProjectSnapshot, remote: ProjectSnapshot, conflicts: SnapshotSectionConflict[]): ProjectSnapshot['harness']['behaviors'] {
+  const merged = new Map((remote.harness.behaviors ?? []).map((item) => [item.key, item]));
+  for (const item of local.harness.behaviors ?? []) {
+    const other = merged.get(item.key);
+    if (!other) merged.set(item.key, item);
+    else if (stableJson(item) !== stableJson(other))
+      conflicts.push({ section: 'harness', key: `Behavior:${item.key}`, label: `Comportamento ${item.key}`, localValue: item, remoteValue: other });
+  }
+  return [...merged.values()];
+}
+
 export function mergeProjectSnapshots(local: ProjectSnapshot, remote: ProjectSnapshot): MergeProjectSnapshotsResult {
   const conflicts: SnapshotSectionConflict[] = [];
 
@@ -203,6 +214,8 @@ export function mergeProjectSnapshots(local: ProjectSnapshot, remote: ProjectSna
     schemaVersion: PROJECT_SNAPSHOT_VERSION,
     meta: mergeMeta(local, remote, conflicts),
     harness: {
+      behaviors: mergeBehaviors(local, remote, conflicts),
+      acpProviders: mergeByRef(local.harness.acpProviders ?? [], remote.harness.acpProviders ?? []),
       providers: mergeByRef(local.harness.providers, remote.harness.providers),
       models: mergeByRef(local.harness.models, remote.harness.models),
       agents: mergeHarnessEntities(local.harness.agents, remote.harness.agents, 'Agente', conflicts),
@@ -252,6 +265,12 @@ export function applyConflictResolutions(
 
     if (conflict.section === 'meta' && conflict.key in next.meta) {
       (next.meta as Record<string, unknown>)[conflict.key] = value;
+      continue;
+    }
+
+    if (conflict.section === 'harness' && conflict.key.startsWith('Behavior:')) {
+      const behavior = value as ProjectSnapshot['harness']['behaviors'][number];
+      next.harness.behaviors = next.harness.behaviors.filter((item) => item.key !== behavior.key).concat(behavior);
       continue;
     }
 

@@ -61,7 +61,10 @@ type ChatAgent = {
     args?: string[];
     envData?: Record<string, string> | null;
   } | null;
-  model?: { inputModalities?: string[] | null; contextWindow?: number | null } | null;
+  model?: {
+    inputModalities?: string[] | null;
+    contextWindow?: number | null;
+  } | null;
   executionSequence?: Array<{
     type: string;
     id: string;
@@ -220,7 +223,15 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     const resolveDraftId = () => (isDraftOpen || !activeConversationId ? 'new' : activeConversationId);
 
     const handleReviewComment = (event: Event) => {
-      const detail = (event as CustomEvent<{ id?: string; filePath?: string; line?: number; content?: string; comment?: string }>).detail;
+      const detail = (
+        event as CustomEvent<{
+          id?: string;
+          filePath?: string;
+          line?: number;
+          content?: string;
+          comment?: string;
+        }>
+      ).detail;
       if (!detail?.filePath || !detail.comment) return;
       const draftId = resolveDraftId();
       const current = getDraft(draftId);
@@ -239,7 +250,15 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     };
 
     const handleReviewCommentUpdate = (event: Event) => {
-      const detail = (event as CustomEvent<{ id?: string; filePath?: string; line?: number; content?: string; comment?: string }>).detail;
+      const detail = (
+        event as CustomEvent<{
+          id?: string;
+          filePath?: string;
+          line?: number;
+          content?: string;
+          comment?: string;
+        }>
+      ).detail;
       if (!detail?.id || !detail.filePath || !detail.comment) return;
       const filePath = detail.filePath;
       const comment = detail.comment;
@@ -461,9 +480,19 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
 
   useEffect(() => {
     let disposed = false;
+    let refreshing = false;
     const refresh = async () => {
-      const active = await trpcClient.messageRouter.queryActiveConversationGenerations.query({ conversationIds }).catch(() => null);
-      if (!disposed) setGeneratingConversationIds(new Set(active?.conversationIds.map(String) ?? []));
+      if (refreshing) return;
+      refreshing = true;
+      try {
+        const active = await trpcClient.messageRouter.queryActiveConversationGenerations.query({ conversationIds });
+        if (!disposed) setGeneratingConversationIds(new Set(active.conversationIds.map(String)));
+      } catch {
+        // A failed status read is not a terminal run event. Preserve the last
+        // confirmed state and reconcile on the next successful request.
+      } finally {
+        refreshing = false;
+      }
     };
     void refresh();
     const timer = window.setInterval(() => void refresh(), 1_500);
@@ -601,7 +630,13 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
         ...(projectScope ? { projectId: projectScope.projectId } : {}),
         ...(projectScope
           ? {
-              workspace: chatUseWorkspace ? { mode: 'isolated' as const, baseBranches, ...(branchNames ? { branchNames } : {}) } : { mode: 'current' as const },
+              workspace: chatUseWorkspace
+                ? {
+                    mode: 'isolated' as const,
+                    baseBranches,
+                    ...(branchNames ? { branchNames } : {}),
+                  }
+                : { mode: 'current' as const },
             }
           : {}),
       });
@@ -933,14 +968,27 @@ export function NewChatWorktreeBasePicker({
   return (
     <div style={{ display: 'grid', gap: 8, minWidth: 0 }}>
       {repositories.length > 1 ? (
-        <label style={{ display: 'grid', gap: 4, minWidth: 0, color: 'var(--lk-fg-3)', fontSize: 10.5 }}>
+        <label
+          style={{
+            display: 'grid',
+            gap: 4,
+            minWidth: 0,
+            color: 'var(--lk-fg-3)',
+            fontSize: 10.5,
+          }}
+        >
           Repositório
           <select
             className="lk-input"
             aria-label="Repositório da nova worktree"
             value={selectedRepository.repositoryPath}
             onChange={(event) => setSelectedRepositoryPath(event.target.value)}
-            style={{ width: '100%', height: 30, padding: '2px 26px 2px 8px', fontSize: 11.5 }}
+            style={{
+              width: '100%',
+              height: 30,
+              padding: '2px 26px 2px 8px',
+              fontSize: 11.5,
+            }}
           >
             {repositories.map((repository) => (
               <option key={repository.repositoryPath} value={repository.repositoryPath}>
@@ -950,14 +998,33 @@ export function NewChatWorktreeBasePicker({
           </select>
         </label>
       ) : null}
-      <label style={{ display: 'grid', gap: 4, minWidth: 0, color: 'var(--lk-fg-3)', fontSize: 10.5 }}>
-        Branch base{repositories.length === 1 ? ` · ${selectedRepository.repositoryRelativePath}` : ''}
+      <label
+        style={{
+          display: 'grid',
+          gap: 4,
+          minWidth: 0,
+          color: 'var(--lk-fg-3)',
+          fontSize: 10.5,
+        }}
+      >
+        Branch base
+        {repositories.length === 1 ? ` · ${selectedRepository.repositoryRelativePath}` : ''}
         <select
           className="lk-input"
           aria-label={`Branch base de ${selectedRepository.repositoryRelativePath}`}
           value={selectedBranch}
-          onChange={(event) => onValuesChange({ ...values, [selectedRepository.repositoryPath]: `__new__:${event.target.value}` })}
-          style={{ width: '100%', height: 30, padding: '2px 26px 2px 8px', fontSize: 11.5 }}
+          onChange={(event) =>
+            onValuesChange({
+              ...values,
+              [selectedRepository.repositoryPath]: `__new__:${event.target.value}`,
+            })
+          }
+          style={{
+            width: '100%',
+            height: 30,
+            padding: '2px 26px 2px 8px',
+            fontSize: 11.5,
+          }}
         >
           {selectedRepository.branches.map((branch) => (
             <option key={branch} value={branch}>
@@ -966,7 +1033,15 @@ export function NewChatWorktreeBasePicker({
           ))}
         </select>
       </label>
-      <label style={{ display: 'grid', gap: 4, minWidth: 0, color: 'var(--lk-fg-3)', fontSize: 10.5 }}>
+      <label
+        style={{
+          display: 'grid',
+          gap: 4,
+          minWidth: 0,
+          color: 'var(--lk-fg-3)',
+          fontSize: 10.5,
+        }}
+      >
         Nome da branch
         <input
           className="lk-input"
@@ -976,7 +1051,12 @@ export function NewChatWorktreeBasePicker({
           value={rawBranchName}
           placeholder="ex.: minha-feature"
           maxLength={100}
-          onChange={(event) => onBranchNamesChange({ ...branchNames, [selectedRepository.repositoryPath]: event.target.value })}
+          onChange={(event) =>
+            onBranchNamesChange({
+              ...branchNames,
+              [selectedRepository.repositoryPath]: event.target.value,
+            })
+          }
           style={{
             width: '100%',
             height: 30,
@@ -1263,10 +1343,10 @@ function ActiveChatPane({
   const resolvedLinkedTaskId =
     (conversationDetailQuery.data as { linkedTaskId?: string | null } | undefined)?.linkedTaskId ?? conversation.linkedTaskId ?? null;
 
+  const agentSwitchPending = useRef(false);
   const handleComposerAgentChange = useCallback(
     async (agentId: string) => {
-      onSelectedAgentChange(agentId);
-      if (conversation.kind !== ConversationKind.AGENT || conversationTargetId === agentId) return;
+      if (agentSwitchPending.current || conversation.kind !== ConversationKind.AGENT || activeAgentId === agentId) return;
 
       const nextAgent = agents.find((item) => item.id === agentId);
       if (!nextAgent) {
@@ -1274,15 +1354,22 @@ function ActiveChatPane({
         return;
       }
 
-      await updateConversation.mutateAsync({
-        id: conversation.id,
-        targetId: nextAgent.id,
-        targetName: nextAgent.name,
-      });
-      onSelectedAgentChange(agentId);
-      onToastSuccess('Agente da conversa atualizado');
+      agentSwitchPending.current = true;
+      try {
+        await updateConversation.mutateAsync({
+          id: conversation.id,
+          targetId: nextAgent.id,
+          targetName: nextAgent.name,
+        });
+        onSelectedAgentChange(agentId);
+        onToastSuccess('Agente selecionado para as próximas mensagens');
+      } catch (error) {
+        onToastError(error instanceof Error ? error.message : 'Não foi possível trocar o agente');
+      } finally {
+        agentSwitchPending.current = false;
+      }
     },
-    [agents, conversation.id, conversation.kind, conversationTargetId, onSelectedAgentChange, onToastError, onToastSuccess, updateConversation],
+    [activeAgentId, agents, conversation.id, conversation.kind, onSelectedAgentChange, onToastError, onToastSuccess, updateConversation],
   );
 
   useEffect(() => {
@@ -1518,7 +1605,11 @@ function ActiveChatPaneWithChanges({
   warmAgentId: string | null;
   // biome-ignore lint/suspicious/noExplicitAny: internal passthrough — ACP warm session shape
   acpWarm: any;
-  availableAcpCommands: Array<{ name: string; description: string; inputHint?: string | null }>;
+  availableAcpCommands: Array<{
+    name: string;
+    description: string;
+    inputHint?: string | null;
+  }>;
   respondToAcpUserPrompt: (input: {
     outcome: import('@/client/lilka/components/molecules/AcpUserPromptCard/index').AcpUserPromptOutcome;
     answers?: import('@/client/lilka/components/molecules/AcpUserPromptCard/index').AcpUserPromptAnswer[];
@@ -1615,14 +1706,17 @@ function ActiveChatPaneWithChanges({
           agents={agents}
           selectedAgentId={selectedAgentId}
           onAgentChange={(agentId) => void handleComposerAgentChange(agentId)}
-          hideAgentPicker={messages.length > 0}
+          agentSelectionDisabled={isLoading || updateConversation.isPending}
           onCreateAgent={agentSetupActions?.onCreateAgent}
           onImportAgent={agentSetupActions?.onImportAgent}
           acpProvider={acpProvider}
           acpAgentId={warmAgentId}
           acpDiscovery={
             acpWarm.discovery
-              ? { ...acpWarm.discovery, availableCommands: availableAcpCommands.length ? availableAcpCommands : acpWarm.discovery.availableCommands }
+              ? {
+                  ...acpWarm.discovery,
+                  availableCommands: availableAcpCommands.length ? availableAcpCommands : acpWarm.discovery.availableCommands,
+                }
               : null
           }
           acpWarmStatus={isGenerating ? 'busy' : acpWarm.status}

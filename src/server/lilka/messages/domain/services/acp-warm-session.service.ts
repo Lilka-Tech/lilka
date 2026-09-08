@@ -302,7 +302,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
               files: (skill.files ?? []).map((file) => ({ path: file.path, content: file.content })).sort((a, b) => a.path.localeCompare(b.path)),
             }))
             .sort((a, b) => a.id.localeCompare(b.id)),
-          provider: provider ? { command: provider.command, args: provider.args, envData: provider.envData } : null,
+          provider: provider ? { id: provider.id, command: provider.command, args: provider.args, envData: provider.envData } : null,
           acpOptions: agent.acpOptions ?? {},
           pluginDigests,
           customToolConfiguration,

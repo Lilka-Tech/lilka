@@ -21,7 +21,7 @@ const installSuccessCardStyle: CSSProperties = {
   color: 'var(--lk-fg-2)',
 };
 
-export type CatalogEntityType = 'agent' | 'agency' | 'command' | 'system-behavior';
+export type CatalogEntityType = 'agent' | 'agency' | 'command' | 'custom-tool';
 
 export interface CatalogItem {
   id: string;
@@ -41,8 +41,8 @@ function typeLabel(type: CatalogEntityType): string {
       return 'Agência';
     case 'command':
       return 'Comando';
-    case 'system-behavior':
-      return 'Comportamento do sistema';
+    case 'custom-tool':
+      return 'Tool personalizada';
   }
 }
 
@@ -54,7 +54,7 @@ function typeIcon(type: CatalogEntityType) {
       return 'Agency' as const;
     case 'command':
       return 'Terminal' as const;
-    case 'system-behavior':
+    case 'custom-tool':
       return 'Bolt' as const;
   }
 }
@@ -137,9 +137,9 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
   const copyCommandMutation = trpc.commandRouter.copyCommandToProject.useMutation();
 
   const handleOpenInProject = useCallback(() => {
-    if (!item.projectId || item.type === 'system-behavior') return;
-    const typeSegment = item.type === 'agent' ? 'agents' : item.type === 'agency' ? 'agencies' : 'commands';
-    navigate(`/projects/${item.projectId}/harness/workshop/${typeSegment}/${item.id}/${item.type === 'agent' ? 'identity' : 'overview'}`);
+    if (!item.projectId) return;
+    const typeSegment = item.type === 'agent' ? 'agents' : item.type === 'agency' ? 'agencies' : item.type === 'custom-tool' ? 'tools' : 'commands';
+    navigate(`/projects/${item.projectId}/harness/workshop/${typeSegment}/${encodeURIComponent(item.id)}/${item.type === 'agent' ? 'identity' : 'overview'}`);
   }, [item, navigate]);
 
   const handleInstallToProject = useCallback(() => {
@@ -153,7 +153,7 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
       if (!copyTarget) return;
       setCopyPending(true);
       try {
-        if (copyTarget.type === 'system-behavior') return;
+        if (copyTarget.type === 'custom-tool') return;
         let resourceId: string | null = null;
         if (copyTarget.type === 'agent') {
           const copied = await copyAgentMutation.mutateAsync({ agentId: copyTarget.itemId, targetProjectId });
@@ -232,16 +232,18 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
         </div>
 
         <div style={actionsRowStyle}>
-          {item.projectId && item.type !== 'system-behavior' && (
+          {item.projectId && (
             <Button size="sm" variant="default" onClick={handleOpenInProject}>
               <Icon name="Arrow" size="sm" />
               Abrir no projeto
             </Button>
           )}
-          <Button size="sm" variant="primary" onClick={handleInstallToProject} disabled={item.type === 'system-behavior'}>
-            <Icon name="Download" size="sm" />
-            Instalar no projeto
-          </Button>
+          {item.type !== 'custom-tool' && (
+            <Button size="sm" variant="primary" onClick={handleInstallToProject}>
+              <Icon name="Download" size="sm" />
+              Instalar no projeto
+            </Button>
+          )}
         </div>
       </div>
 

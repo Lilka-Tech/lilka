@@ -100,6 +100,10 @@ export const AcpProviderRequirementSchema = z
       'Invalid ACP requirement ref',
     ),
     name: z.string().min(1).max(200),
+    registryId: z
+      .string()
+      .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/)
+      .optional(),
   })
   .strict();
 
@@ -517,6 +521,19 @@ const HarnessV4Schema = z.object({
   skills: z.array(SkillSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS),
 });
 const HarnessV5Schema = HarnessV4Schema.extend({
+  behaviors: z
+    .array(
+      z.object({
+        ref: z.string(),
+        key: z.enum(['context-compression', 'conversation-title', 'memory-extraction', 'self-improvement', 'streaming-status']),
+        enabled: z.boolean(),
+        prompts: z.record(z.string(), z.string()),
+        agentRef: z.string().nullable(),
+      }),
+    )
+    .max(5)
+    .refine((items) => new Set(items.map((item) => item.key)).size === items.length, 'Duplicate behavior key')
+    .default([]),
   acpProviders: z
     .array(AcpProviderRequirementSchema)
     .max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS)
@@ -595,7 +612,7 @@ export const EMPTY_PROJECT_SNAPSHOT: ProjectSnapshot = {
     linkedAgencyRefs: [],
     gitOrigins: [],
   },
-  harness: { providers: [], models: [], agents: [], agencies: [], commands: [], mcps: [], skills: [], plugins: [], tools: [], toolPacks: [] },
+  harness: { behaviors: [], providers: [], models: [], agents: [], agencies: [], commands: [], mcps: [], skills: [], plugins: [], tools: [], toolPacks: [] },
   memories: { profile: null, entries: [], scopeSetting: null },
   conversations: { items: [] },
   tasks: { items: [], comments: [], traces: [] },

@@ -823,7 +823,7 @@ function subscribeConversationGeneration(input: {
     input.progress = advanceConversationProgress(input.progress ?? { phase: 'preparing', startedAt: input.startedAt }, event, input.streamState.toolCalls);
     input.setStreaming({
       runId: input.runId,
-      progress: input.progress,
+      progress: { ...input.progress, runId: input.runId, conversationId: input.conversationId },
       text: input.streamState.text,
       toolCalls: input.streamState.toolCalls.map(toAgentToolCall),
       parts: input.streamState.parts.map(toAgentPart),

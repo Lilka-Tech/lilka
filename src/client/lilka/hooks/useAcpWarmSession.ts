@@ -86,7 +86,7 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
 
         warmSessionIdRef.current = result.warmSessionId;
         setWarmSessionId(result.warmSessionId);
-        setStatus(result.status === 'error' || !result.ok ? 'error' : result.status === 'ready' ? 'ready' : 'warming');
+        setStatus(result.status === 'error' || !result.ok ? 'error' : result.status === 'ready' ? 'ready' : result.status === 'busy' ? 'busy' : 'warming');
         setDiscovery({
           ok: result.ok,
           error: result.error ?? null,
@@ -121,7 +121,7 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
   }, [enabled, projectId, conversationId, agentId, refreshToken]);
 
   useEffect(() => {
-    if (!warmSessionId || status !== 'ready') return;
+    if (!warmSessionId || (status !== 'ready' && status !== 'busy')) return;
 
     const intervalId = window.setInterval(() => {
       void trpcClient.acpRouter.heartbeatWarmSession

@@ -9,41 +9,24 @@ import { ConsoleBackButton, ConsoleCatalogGrid, type ConsoleCatalogGridItem } fr
 import { trpc } from '@/client/lilka/service';
 import type { SkillResponse } from '@/server/lilka/skills/inbound/dtos/skill.dto';
 import { SkillEditorPanel } from './SkillEditorPanel';
+import { effectiveSkillGroup } from './skill-groups';
 
-type SkillCategory = 'library' | 'groups' | 'project' | 'imported' | 'system';
-
+type SkillCategory = 'library' | 'groups';
 const SKILL_CATEGORIES: ContextNavItem[] = [
-  { id: 'library', label: 'Library', icon: 'Book' },
-  { id: 'groups', label: 'Groups', icon: 'Layers' },
-  { id: 'project', label: 'Project', icon: 'FolderOpen' },
-  { id: 'imported', label: 'Imported', icon: 'Download' },
-  { id: 'system', label: 'System', icon: 'Settings' },
+  { id: 'library', label: 'Biblioteca', icon: 'Book' },
+  { id: 'groups', label: 'Grupos', icon: 'Layers' },
 ];
-
-function categoryTitle(category: SkillCategory): string {
-  switch (category) {
-    case 'groups':
-      return 'Groups';
-    case 'project':
-      return 'Project';
-    case 'imported':
-      return 'Imported';
-    case 'system':
-      return 'System';
-    default:
-      return 'Library';
-  }
-}
+const categoryTitle = (category: SkillCategory) => (category === 'groups' ? 'Grupos' : 'Biblioteca');
 
 function toGridItem(skill: SkillResponse): ConsoleCatalogGridItem {
   return {
     id: skill.id,
     name: skill.name,
     description: skill.description,
-    meta: skill.group?.name ?? undefined,
+    meta: effectiveSkillGroup(skill).name,
     icon: 'Sparkles',
-    searchableText: skill.group?.name ?? '',
-    badges: skill.group?.name ? <Chip>{skill.group.name}</Chip> : undefined,
+    searchableText: effectiveSkillGroup(skill).name,
+    badges: <Chip>{effectiveSkillGroup(skill).name}</Chip>,
   };
 }
 
@@ -51,6 +34,15 @@ export function SkillsLayout() {
   const [category, setCategory] = useState<SkillCategory>('library');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
+  const [groupFilter, setGroupFilter] = useState<string | null>(null);
+  const [newGroup, setNewGroup] = useState('');
+  const utils = trpc.useUtils();
+  const createGroup = trpc.skillGroupRouter.createSkillGroup.useMutation({
+    onSuccess: () => {
+      setNewGroup('');
+      void utils.skillGroupRouter.querySkillGroups.invalidate();
+    },
+  });
 
   const skillsQuery = trpc.skillRouter.querySkills.useQuery({});
   const groupsQuery = trpc.skillGroupRouter.querySkillGroups.useQuery();
@@ -61,10 +53,7 @@ export function SkillsLayout() {
     () =>
       ({
         library: skills.length,
-        groups: groups.length,
-        project: 0,
-        imported: 0,
-        system: 0,
+        groups: new Set([...skills.map((skill) => effectiveSkillGroup(skill).id), ...groups.map((group) => `custom:${group.id}`)]).size,
       }) as Record<SkillCategory, number>,
     [skills, groups],
   );
@@ -72,9 +61,9 @@ export function SkillsLayout() {
   const categoriesWithCounts = useMemo(() => SKILL_CATEGORIES.map((c) => ({ ...c, count: categoryCounts[c.id as SkillCategory] })), [categoryCounts]);
 
   const filteredSkills = useMemo(() => {
-    if (category === 'groups') return skills.filter((skill) => skill.groupId);
+    if (category === 'groups' && groupFilter) return skills.filter((skill) => effectiveSkillGroup(skill).id === groupFilter);
     return skills;
-  }, [category, skills]);
+  }, [category, skills, groupFilter]);
 
   const gridItems = useMemo(() => filteredSkills.map(toGridItem), [filteredSkills]);
   const selected = useMemo(() => skills.find((skill) => skill.id === selectedId) ?? null, [skills, selectedId]);
@@ -125,6 +114,36 @@ export function SkillsLayout() {
     <WorkspaceShell>
       <ContextNav items={categoriesWithCounts} activeId={category} onSelect={(id) => setCategory(id as SkillCategory)} ariaLabel="Categorias de Skills" />
       <ContentShell breadcrumbs={['Console', 'Skills', title]} title={title} description="Gerencie skills reutilizáveis para agentes." icon="Sparkles">
+        {category === 'groups' && (
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+            <Button onClick={() => setGroupFilter(null)}>Todos</Button>
+            {[
+              ...new Map([
+                ...skills.map((skill) => {
+                  const group = effectiveSkillGroup(skill);
+                  return [group.id, group] as const;
+                }),
+                ...groups.map((group) => [`custom:${group.id}`, { id: `custom:${group.id}`, name: group.name }] as const),
+              ]).values(),
+            ].map((group) => (
+              <Button key={group.id} variant={groupFilter === group.id ? 'primary' : 'ghost'} onClick={() => setGroupFilter(group.id)}>
+                {group.name} · {skills.filter((skill) => effectiveSkillGroup(skill).id === group.id).length}
+              </Button>
+            ))}
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (newGroup.trim()) createGroup.mutate({ name: newGroup.trim() });
+              }}
+            >
+              <input aria-label="Nome do novo grupo" value={newGroup} onChange={(event) => setNewGroup(event.target.value)} />
+              <Button type="submit" disabled={!newGroup.trim() || createGroup.isPending}>
+                Criar grupo
+              </Button>
+              {createGroup.error && <span role="alert">{createGroup.error.message}</span>}
+            </form>
+          </div>
+        )}
         <ConsoleCatalogGrid
           items={gridItems}
           isLoading={skillsQuery.isLoading}

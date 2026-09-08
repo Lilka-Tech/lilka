@@ -110,11 +110,12 @@ export const InstallSkillMutationInput = SkillDto.InstallSkillMutationInput;
 export const DeleteSkillFileMutationInput = SkillDto.DeleteSkillFileMutationInput;
 
 export type SkillCreateData = z.infer<typeof SkillDto.CreateInput> & {
+  installationOrigin?: 'system' | 'downloaded' | 'local';
   promptTemplate?: string;
   originProjectId?: string | null;
   originCapabilityId?: string | null;
 };
-export type SkillUpdateData = z.infer<typeof SkillDto.UpdateInput> & { promptTemplate?: string };
+export type SkillUpdateData = z.infer<typeof SkillDto.UpdateInput> & { promptTemplate?: string; installationOrigin?: 'system' | 'downloaded' | 'local' };
 export type SkillFileCreateData = z.infer<typeof SkillDto.CreateSkillFileInput>;
 export type SkillFileUpdateData = z.infer<typeof SkillDto.UpdateSkillFileInput>;
 

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { SystemBehaviorDetailPanel } from '@/client/lilka/features/console/views/IntelligenceCatalogView/SystemBehaviorDetailPanel';
+import { SystemBehaviorDetailPanel } from '@/client/lilka/features/projects/harness/sections/SystemBehaviorDetailPanel';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 
 const BEHAVIORS = [

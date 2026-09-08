@@ -12,6 +12,7 @@ import { apiTrpc, trpc } from '@/client/lilka/service';
 import { buildSkillPublicationContent } from './marketplace-publication-artifacts';
 
 export interface MarketplacePublishDialogProps {
+  initialTheme?: { id: string; name: string; description: string; semver: string };
   onClose: () => void;
   onPublished?: (listingId: string) => void;
 }
@@ -169,26 +170,26 @@ const controlStyle: CSSProperties = {
   minHeight: 44,
 };
 
-export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePublishDialogProps) {
+export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }: MarketplacePublishDialogProps) {
   const dialogRef = useRef<HTMLFormElement>(null);
   const apiUtils = apiTrpc.useUtils();
   const localClient = trpc.useUtils().client;
   const { getAccessToken } = useAuth();
-  const [type, setType] = useState<ListingType>('tool');
-  const [entityId, setEntityId] = useState('');
+  const [type, setType] = useState<ListingType>(initialTheme ? 'theme' : 'tool');
+  const [entityId, setEntityId] = useState(initialTheme?.id ?? '');
   const [projectId, setProjectId] = useState('');
   const [priceMinor, setPriceMinor] = useState(0);
   const [licenseCode, setLicenseCode] = useState('MIT');
   const [redistributionAttested, setRedistributionAttested] = useState(false);
-  const [semver, setSemver] = useState('1.0.0');
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
+  const [semver, setSemver] = useState(initialTheme?.semver ?? '1.0.0');
+  const [title, setTitle] = useState(initialTheme?.name ?? '');
+  const [description, setDescription] = useState(initialTheme?.description ?? '');
   const [tagsRaw, setTagsRaw] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [isPackaging, setIsPackaging] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
-  const [visualMode, setVisualMode] = useState<VisualPublishMode>('new');
+  const [visualMode, setVisualMode] = useState<VisualPublishMode>(initialTheme ? 'existing' : 'new');
   const [themeModeHint, setThemeModeHint] = useState<'dark' | 'light'>('dark');
   const [themeBackground, setThemeBackground] = useState('#282a36');
   const [themePanel, setThemePanel] = useState('#303241');

@@ -306,6 +306,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       Object.assign(
         tools,
         (await this.discoveryBuilder.build(progressiveNames, includeDiscoveryMcp ? permittedMcpNames : [], {
+          executionScope: { projectId: options?.projectId, agentId: options?.agentId },
           abortSignal: options?.abortSignal,
           permittedSkillRefs: options?.skillRefs ?? [],
           attachedSkills: options?.attachedSkills,
@@ -399,7 +400,14 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                   args.conversationId = options.conversationId;
                 }
 
-                return this.executeTool(() => this.workspaceDispatcher.execute(definition.name, args, signal ?? abortSignal), options?.generationRunId);
+                return this.executeTool(
+                  () =>
+                    this.workspaceDispatcher.execute(definition.name, args, signal ?? abortSignal, {
+                      projectId: options?.projectId,
+                      agentId: options?.agentId,
+                    }),
+                  options?.generationRunId,
+                );
               }
             : definitionExecute
               ? async (input: unknown, signal?: AbortSignal) => {

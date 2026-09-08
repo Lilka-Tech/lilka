@@ -124,10 +124,11 @@ const harnessGitCardStyle: CSSProperties = {
 const harnessStateCopy = {
   unconfigured: { label: 'Não configurado', tone: 'info' as const },
   valid: { label: 'Sincronizado com o Git', tone: 'success' as const },
-  dirty: { label: 'Alterações aguardando revisão no Git', tone: 'warning' as const },
+  dirty: { label: 'Alterações locais no Git', tone: 'warning' as const },
   conflicted: { label: 'Conflito Git no harness', tone: 'error' as const },
+  error: { label: 'Não foi possível verificar o Harness', tone: 'error' as const },
   incompatible: { label: 'Harness incompatível', tone: 'error' as const },
-  'pending-review': { label: 'Mudanças executáveis aguardando confiança', tone: 'warning' as const },
+  'pending-review': { label: 'Harness aguardando configuração', tone: 'warning' as const },
 } as const;
 
 /**
@@ -186,15 +187,8 @@ export function HarnessGeneralContent() {
     { id: projectId },
     { enabled: Boolean(projectId && (project?.localFolderPath || project?.harnessRepositoryPath)) },
   );
-  const [acpBindings, setAcpBindings] = useState<Record<string, string>>({});
-  // biome-ignore lint/correctness/useExhaustiveDependencies: These keys intentionally reset or refresh state when the owning context changes.
-  useEffect(() => setAcpBindings({}), [projectId]);
   const requiredAcps = harnessStatus.data?.reconciliation?.acpBindings ?? [];
-  const localAcps = trpc.acpRouter.queryAcpProviders.useQuery(undefined, { enabled: requiredAcps.length > 0 });
-  const availableLocalAcps = (localAcps.data ?? []).flatMap((provider) =>
-    typeof provider.id === 'string' && typeof provider.name === 'string' ? [{ id: provider.id, name: provider.name }] : [],
-  );
-  const hasUnboundAcp = requiredAcps.some((item) => !availableLocalAcps.some((provider) => provider.id === (acpBindings[item.ref] ?? item.localId)));
+  const hasUnboundAcp = requiredAcps.some((item) => !item.localId);
   const setSharing = trpc.harnessRouter.setSharing.useMutation({
     onSuccess: async (result) => {
       setConfirmSharingEnable(false);
@@ -206,15 +200,8 @@ export function HarnessGeneralContent() {
   const reconcileHarness = trpc.harnessRouter.reconcile.useMutation({
     onSuccess: async () => {
       await utils.invalidate();
-      setAcpBindings({});
     },
   });
-  const decideTrust = trpc.harnessRouter.decideTrust.useMutation({
-    onSuccess: async () => {
-      await harnessStatus.refetch();
-    },
-  });
-
   const [harnessRepoPath, setHarnessRepoPath] = useState('');
   const [harnessRepoPickerOpen, setHarnessRepoPickerOpen] = useState(false);
   const setHarnessRepository = trpc.harnessRouter.setHarnessRepository.useMutation({
@@ -455,9 +442,10 @@ export function HarnessGeneralContent() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 10, border: '1px solid var(--lk-border)', borderRadius: 8 }}>
             <strong style={{ fontSize: 12.5 }}>Confirmar compartilhamento?</strong>
             <p style={helperStyle}>
-              O Lilka criará ou adotará o Harness em <code>{harnessStatus.data?.harnessPath}</code>. O snapshot inclui agentes, agências, skills, comandos,
-              tools, MCPs, plugins, conversas, tasks e traces. Memórias, credenciais, secrets, approvals, entitlements, caches e <code>.runtime</code>{' '}
-              permanecem locais. Nenhum commit ou push será executado.
+              Esta escolha autoriza todos os recursos portáteis, sem revisão individual. O Lilka criará ou adotará o Harness em{' '}
+              <code>{harnessStatus.data?.harnessPath}</code>. O snapshot inclui agentes, agências, skills, comandos, tools, MCPs, plugins, conversas, tasks e
+              traces. Memórias, credenciais, secrets, approvals, entitlements, caches e <code>.runtime</code> permanecem locais. Nenhum commit ou push será
+              executado.
             </p>
             <div style={{ display: 'flex', gap: 6 }}>
               <Button size="sm" variant="accent" onClick={() => setSharing.mutate({ projectId, enabled: true })} disabled={setSharing.isPending}>
@@ -558,120 +546,24 @@ export function HarnessGeneralContent() {
           </InlineStatus>
         ) : null}
 
-        {harnessStatus.data?.provenanceMismatch ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <InlineStatus tone="warning" compact>
-              Este harness foi originado por outro projeto: {harnessStatus.data.originReview?.name} ({harnessStatus.data.originReview?.originId}). Confirme esta
-              origem para importar neste projeto. Os recursos executáveis continuam exigindo aprovação individual.
-            </InlineStatus>
-            <Button
-              size="sm"
-              variant="default"
-              disabled={!project.harnessSharingEnabled || decideTrust.isPending || !harnessStatus.data.originReview?.digest}
-              onClick={() => {
-                const review = harnessStatus.data?.originReview;
-                if (review)
-                  decideTrust.mutate({
-                    projectId,
-                    path: 'manifest.yaml',
-                    digest: review.digest,
-                    decision: 'trusted',
-                    reason: `Origem ${review.originId} confirmada explicitamente na revisão do Harness`,
-                  });
-              }}
-            >
-              Confirmar origem e revisar recursos
-            </Button>
-          </div>
-        ) : null}
-        {harnessStatus.data?.originReview?.trusted ? (
-          <InlineStatus tone="info" compact>
-            Origem confirmada para este projeto. Revise os recursos e use “Validar e reconciliar” para importar.
-          </InlineStatus>
-        ) : null}
-
         {(harnessStatus.data?.changedPaths.length ?? 0) > 0 ? (
           <div style={{ fontSize: 11.5, color: 'var(--lk-fg-2)' }}>
             {harnessStatus.data?.changedPaths.length} arquivo(s) alterado(s), sem commit ou push automático.
           </div>
         ) : null}
 
-        {(harnessStatus.data?.reconciliation?.pendingReview.length ?? 0) > 0 ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <InlineStatus tone="warning" compact>
-              {harnessStatus.data?.reconciliation?.pendingReview.length} recurso(s) executável(is) precisam de revisão.
-            </InlineStatus>
-            {harnessStatus.data?.reconciliation?.pendingReview.map((item) => {
-              const digest = item.reason.match(/sha256:([a-f0-9]{64})/)?.[1];
-              return (
-                <div key={item.path} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 11.5 }}>
-                  <span style={{ overflowWrap: 'anywhere' }}>{item.path}</span>
-                  <span style={{ display: 'flex', gap: 6 }}>
-                    <Button
-                      size="sm"
-                      variant="default"
-                      disabled={!digest || decideTrust.isPending}
-                      onClick={() =>
-                        digest && decideTrust.mutate({ projectId, path: item.path, digest, decision: 'rejected', reason: 'Rejected in harness review' })
-                      }
-                    >
-                      Rejeitar
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="accent"
-                      disabled={!digest || decideTrust.isPending}
-                      onClick={() =>
-                        digest && decideTrust.mutate({ projectId, path: item.path, digest, decision: 'trusted', reason: 'Approved in harness review' })
-                      }
-                    >
-                      Confiar neste digest
-                    </Button>
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        ) : null}
-
-        {requiredAcps.length > 0 ? (
-          <div style={{ display: 'grid', gap: 8 }}>
-            <strong>Backends ACP locais</strong>
-            <InlineStatus compact>
-              Escolha o ACP deste dispositivo para cada requisito importado. Comandos e credenciais da origem não são transferidos; a escolha será preservada
-              nas próximas importações.
-            </InlineStatus>
-            {requiredAcps.map((item) => (
-              <label key={item.ref} style={fieldGroupStyle}>
-                <span style={labelStyle}>ACP local para {item.name}</span>
-                <select
-                  style={inputStyle}
-                  value={acpBindings[item.ref] ?? item.localId ?? ''}
-                  onChange={(event) => setAcpBindings((current) => ({ ...current, [item.ref]: event.target.value }))}
-                >
-                  <option value="">Selecione um ACP local</option>
-                  {availableLocalAcps.map((provider) => (
-                    <option key={provider.id} value={provider.id}>
-                      {provider.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ))}
-            {localAcps.error ? (
-              <InlineStatus tone="error" role="alert">
-                {localAcps.error.message}
-              </InlineStatus>
-            ) : null}
-            <Button variant="ghost" size="sm" onClick={() => navigate(consoleSectionPath('acp'))}>
-              Configurar ACPs locais
+        {hasUnboundAcp ? (
+          <InlineStatus tone="warning" compact>
+            Configure os backends ACP no Perfil. A escolha será usada em todos os projetos.
+            <Button variant="ghost" size="sm" onClick={() => navigate('/settings')}>
+              Abrir Perfil
             </Button>
-          </div>
+          </InlineStatus>
         ) : null}
 
-        {harnessStatus.data?.error || reconcileHarness.error || decideTrust.error ? (
+        {harnessStatus.data?.error || reconcileHarness.error ? (
           <InlineStatus tone="error" compact role="alert">
-            {harnessStatus.data?.error ?? reconcileHarness.error?.message ?? decideTrust.error?.message}
+            {harnessStatus.data?.error ?? reconcileHarness.error?.message}
           </InlineStatus>
         ) : null}
 
@@ -681,7 +573,7 @@ export function HarnessGeneralContent() {
               variant="default"
               size="sm"
               disabled={!project.harnessSharingEnabled || reconcileHarness.isPending || hasUnboundAcp}
-              onClick={() => reconcileHarness.mutate({ projectId, ...(Object.keys(acpBindings).length ? { acpBindings } : {}) })}
+              onClick={() => reconcileHarness.mutate({ projectId })}
             >
               {reconcileHarness.isPending ? 'Validando…' : 'Validar e reconciliar'}
             </Button>

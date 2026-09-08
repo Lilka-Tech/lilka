@@ -112,7 +112,11 @@ function bucketConversations(conversations: ConversationListItemResponse[]): Con
 
   const ordered = [...sections.values()];
   if (placeholders.length > 0) {
-    ordered.unshift({ key: 'placeholders', label: 'Sem mensagens', items: placeholders });
+    ordered.unshift({
+      key: 'placeholders',
+      label: 'Sem mensagens',
+      items: placeholders,
+    });
   }
   return ordered;
 }
@@ -123,13 +127,20 @@ function bucketConversationsByAgent(conversations: ConversationListItemResponse[
   for (const conversation of conversations) {
     const targetKey = conversation.targetId ? `${conversation.kind}:${conversation.targetId}` : 'unassigned';
     const label = conversation.targetId ? getTargetLabel(conversation, targetIdentity) : 'Sem agente';
-    const current = sections.get(targetKey) ?? { key: targetKey, label, items: [] };
+    const current = sections.get(targetKey) ?? {
+      key: targetKey,
+      label,
+      items: [],
+    };
     current.items.push(conversation);
     sections.set(targetKey, current);
   }
 
   return [...sections.values()]
-    .map((section) => ({ ...section, items: [...section.items].sort((left, right) => toDate(right.updatedAt).getTime() - toDate(left.updatedAt).getTime()) }))
+    .map((section) => ({
+      ...section,
+      items: [...section.items].sort((left, right) => toDate(right.updatedAt).getTime() - toDate(left.updatedAt).getTime()),
+    }))
     .sort((left, right) => toDate(right.items[0]?.updatedAt ?? 0).getTime() - toDate(left.items[0]?.updatedAt ?? 0).getTime());
 }
 
@@ -139,7 +150,10 @@ function getConversationSection(date: Date, diffDays: number): Omit<Conversation
   if (diffDays < 7) return { key: 'week', label: '7 dias anteriores' };
   if (diffDays < 30) return { key: 'month', label: '30 dias anteriores' };
 
-  const month = date.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  const month = date.toLocaleDateString('pt-BR', {
+    month: 'long',
+    year: 'numeric',
+  });
   return {
     key: `${date.getFullYear()}-${date.getMonth()}`,
     label: month.charAt(0).toUpperCase() + month.slice(1),
@@ -183,20 +197,40 @@ function rowActionItems(
   activeConversationMenu?: ActiveConversationMenuOptions,
 ): ActionMenuItem<ConversationRowAction>[] {
   const lifecycleItems: ActionMenuItem<ConversationRowAction>[] = [
-    { action: conversation.archived ? 'unarchive' : 'archive', label: conversation.archived ? 'Desarquivar conversa' : 'Arquivar conversa' },
+    {
+      action: conversation.archived ? 'unarchive' : 'archive',
+      label: conversation.archived ? 'Desarquivar conversa' : 'Arquivar conversa',
+    },
     { action: 'share', label: 'Compartilhar conversa' },
     { action: 'rename', label: 'Renomear conversa' },
-    { action: 'delete', label: 'Deletar conversa', danger: true, separatorBefore: true },
+    {
+      action: 'delete',
+      label: 'Deletar conversa',
+      danger: true,
+      separatorBefore: true,
+    },
   ];
 
   if (conversation.id !== activeId || !activeConversationMenu) return lifecycleItems;
 
   const activeItems: ActionMenuItem<ConversationRowAction>[] = [
     ...(activeConversationMenu.canManageAgent
-      ? [{ action: 'manage-agent' as const, label: 'Gerenciar agente', description: 'Editar o agente no projeto' }]
+      ? [
+          {
+            action: 'manage-agent' as const,
+            label: 'Gerenciar agente',
+            description: 'Editar o agente no projeto',
+          },
+        ]
       : []),
     ...(activeConversationMenu.canInspect
-      ? [{ action: 'inspect' as const, label: 'Ver atividade', description: 'Inspecionar esta conversa sem executar novamente' }]
+      ? [
+          {
+            action: 'inspect' as const,
+            label: 'Ver atividade',
+            description: 'Inspecionar esta conversa sem executar novamente',
+          },
+        ]
       : []),
     {
       action: 'export-json',
@@ -204,7 +238,11 @@ function rowActionItems(
       description: 'Baixar o histórico estruturado',
       separatorBefore: activeConversationMenu.canManageAgent || activeConversationMenu.canInspect,
     },
-    { action: 'export-md', label: 'Exportar markdown', description: 'Baixar uma cópia para leitura' },
+    {
+      action: 'export-md',
+      label: 'Exportar markdown',
+      description: 'Baixar uma cópia para leitura',
+    },
   ];
 
   return [...activeItems, ...lifecycleItems.map((item, index) => (index === 0 ? { ...item, separatorBefore: true } : item))];
@@ -272,6 +310,9 @@ function ConversationRow({
 
   return (
     <li
+      className="lk-conversation-row"
+      data-selected={isActive}
+      data-running={Boolean(generating)}
       style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
@@ -285,10 +326,6 @@ function ConversationRow({
           display: 'flex',
           alignItems: 'center',
           gap: 4,
-          padding: isActive ? '0 6px 0 0' : 0,
-          borderRadius: isActive ? 7 : 0,
-          background: isActive ? 'var(--lk-accent-soft)' : 'transparent',
-          border: isActive ? '1px solid color-mix(in oklab, var(--lk-accent) 30%, var(--lk-border))' : '1px solid transparent',
         }}
       >
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -302,23 +339,8 @@ function ConversationRow({
             onClick={() => onSelect(conversation.id)}
           />
           {generating && (
-            <span
-              role="status"
-              aria-label="Execução em andamento"
-              title="Execução em andamento"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '0 8px 5px', color: 'var(--lk-accent)', fontSize: 10.5 }}
-            >
-              <span
-                aria-hidden="true"
-                style={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: 999,
-                  background: 'currentColor',
-                  boxShadow: '0 0 0 3px color-mix(in oklab, currentColor 18%, transparent)',
-                }}
-              />{' '}
-              Em execução
+            <span className="lk-sr-only" role="status">
+              Execução em andamento
             </span>
           )}
         </div>
@@ -371,8 +393,24 @@ export function ChatSidebar({
       <div style={listStyle} aria-live="polite">
         {sections.map((section, sectionIndex) => (
           <section key={section.key} aria-label={section.label}>
-            <div style={{ ...sectionHeaderStyle, paddingTop: sectionIndex > 0 ? 14 : 8 }}>{section.label}</div>
-            <ul style={{ display: 'flex', flexDirection: 'column', gap: 2, margin: 0, padding: 0, listStyle: 'none' }}>
+            <div
+              style={{
+                ...sectionHeaderStyle,
+                paddingTop: sectionIndex > 0 ? 14 : 8,
+              }}
+            >
+              {section.label}
+            </div>
+            <ul
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 2,
+                margin: 0,
+                padding: 0,
+                listStyle: 'none',
+              }}
+            >
               {section.items.map((conversation) => (
                 <ConversationRow
                   key={conversation.id}
@@ -400,12 +438,27 @@ export function ChatSidebar({
 
       <div style={footerStyle}>
         <div style={{ position: 'relative' }}>
-          <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
+          <Icon
+            name="Search"
+            size="sm"
+            style={{
+              position: 'absolute',
+              left: 10,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              color: 'var(--lk-fg-3)',
+            }}
+          />
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Buscar por título ou destino"
-            style={{ ...sidebarControlStyle, paddingLeft: 32, width: '100%', boxSizing: 'border-box' }}
+            style={{
+              ...sidebarControlStyle,
+              paddingLeft: 32,
+              width: '100%',
+              boxSizing: 'border-box',
+            }}
             aria-label="Buscar conversas por título ou agente"
           />
         </div>
@@ -438,7 +491,11 @@ function NewConversationButton({
   worktreeCreationDisabledReason?: string;
 }) {
   const [worktreeMenuOpen, setWorktreeMenuOpen] = useState(false);
-  const [worktreeMenuPosition, setWorktreeMenuPosition] = useState({ left: 12, top: 12, width: 380 });
+  const [worktreeMenuPosition, setWorktreeMenuPosition] = useState({
+    left: 12,
+    top: 12,
+    width: 380,
+  });
   const anchorRef = useRef<HTMLFieldSetElement | null>(null);
   const worktreeMenuRef = useRef<HTMLDivElement | null>(null);
   const canChooseWorkspace = Boolean(onWorktree && worktreeBasePicker);
@@ -504,7 +561,13 @@ function NewConversationButton({
     <fieldset
       ref={anchorRef}
       aria-label="Criar nova conversa"
-      style={{ position: 'relative', minWidth: 0, margin: 0, padding: 0, border: 0 }}
+      style={{
+        position: 'relative',
+        minWidth: 0,
+        margin: 0,
+        padding: 0,
+        border: 0,
+      }}
       onBlurCapture={(event) => {
         const nextTarget = event.relatedTarget as Node | null;
         if (nextTarget && !event.currentTarget.contains(nextTarget) && !worktreeMenuRef.current?.contains(nextTarget)) setWorktreeMenuOpen(false);
@@ -525,7 +588,15 @@ function NewConversationButton({
         >
           Nova conversa
         </Button>
-        <span style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', textAlign: 'center' }}>No workspace atual</span>
+        <span
+          style={{
+            fontSize: 10.5,
+            color: 'var(--lk-fg-3)',
+            textAlign: 'center',
+          }}
+        >
+          No workspace atual
+        </span>
         <Button
           ref={worktreeTriggerRef}
           size="sm"
@@ -589,7 +660,15 @@ function NewConversationButton({
             >
               <div style={{ display: 'grid', gap: 2 }}>
                 <strong style={{ color: 'var(--lk-fg)', fontSize: 12.5 }}>Nova conversa isolada</strong>
-                <span style={{ color: 'var(--lk-fg-3)', fontSize: 10.5, lineHeight: 1.35 }}>Escolha a branch usada como base da worktree.</span>
+                <span
+                  style={{
+                    color: 'var(--lk-fg-3)',
+                    fontSize: 10.5,
+                    lineHeight: 1.35,
+                  }}
+                >
+                  Escolha a branch usada como base da worktree.
+                </span>
               </div>
               {worktreeBasePicker}
               <Button
@@ -610,7 +689,15 @@ function NewConversationButton({
                 Cancelar
               </Button>
               {worktreeCreationDisabled && worktreeCreationDisabledReason ? (
-                <span id="lk-worktree-create-reason" role="alert" style={{ color: 'var(--lk-err)', fontSize: 10.5, lineHeight: 1.35 }}>
+                <span
+                  id="lk-worktree-create-reason"
+                  role="alert"
+                  style={{
+                    color: 'var(--lk-err)',
+                    fontSize: 10.5,
+                    lineHeight: 1.35,
+                  }}
+                >
                   {worktreeCreationDisabledReason}
                 </span>
               ) : null}

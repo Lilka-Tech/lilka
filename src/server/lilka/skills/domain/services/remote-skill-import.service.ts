@@ -81,6 +81,7 @@ export class RemoteSkillImportService {
         ? [existing, null]
         : await this.createSkillUseCase.execute({
             name,
+            installationOrigin: 'downloaded',
             description,
             promptTemplate: skillMd?.content,
           });
@@ -88,8 +89,8 @@ export class RemoteSkillImportService {
       if (createError || !skill) throw createError ?? new Error(`Failed to import skill "${name}"`);
 
       await this.syncImportedFiles(skill.id, files, !existing);
-      if (existing && existing.description !== description) {
-        await this.updateSkillUseCase.execute({ id: existing.id, description });
+      if (existing && (existing.description !== description || existing.installationOrigin !== 'downloaded')) {
+        await this.updateSkillUseCase.execute({ id: existing.id, description, installationOrigin: 'downloaded' });
       }
       this.logger.debug(`completed skillId=${skill.id}`);
       return { skillId: skill.id };
@@ -106,6 +107,7 @@ export class RemoteSkillImportService {
     const [createdResult, createError] = existing
       ? [existing, null]
       : await this.createSkillUseCase.execute({
+          installationOrigin: 'downloaded',
           name: input.name,
           description: input.description,
           promptTemplate: skillMd?.content,
@@ -113,8 +115,8 @@ export class RemoteSkillImportService {
     const skill = existing ?? createdResult;
     if (createError || !skill) throw createError ?? new Error(`Failed to import skill "${input.name}"`);
     await this.syncImportedFiles(skill.id, input.files, !existing);
-    if (existing && existing.description !== input.description) {
-      await this.updateSkillUseCase.execute({ id: existing.id, description: input.description });
+    if (existing && (existing.description !== input.description || existing.installationOrigin !== 'downloaded')) {
+      await this.updateSkillUseCase.execute({ id: existing.id, description: input.description, installationOrigin: 'downloaded' });
     }
     this.logger.debug(`completed skillId=${skill.id}`);
     return { skillId: skill.id };
