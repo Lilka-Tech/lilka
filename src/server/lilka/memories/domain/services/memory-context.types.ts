@@ -17,17 +17,45 @@ export type MemoryScopeContext = {
   scopeId: string;
   profile?: MemoryContextProfile;
   entries: MemoryContextEntry[];
+  /**
+   * Set when the scope's context could not be built or the underlying store was
+   * degraded. The scope may still carry partial content; upstream can surface
+   * this signal without blocking generation.
+   */
+  degraded?: MemoryDegradation;
+};
+
+/**
+ * Visible degradation signal for a memory scope. Emitted alongside logger.warn
+ * so upstream (generate-conversation-stream / instruction-context / UI) can
+ * report that memory did not load without blocking generation.
+ */
+export type MemoryDegradation = {
+  scopeType: MemoryScopeType;
+  scopeId: string;
+  reason: string;
 };
 
 export type MemoryContextBundle = {
   userMemory?: MemoryScopeContext;
   projectMemory?: MemoryScopeContext;
+  /**
+   * Top-level, additive degradation channel. Present only when one or more
+   * scopes failed to load or reported a degraded store. Absent on the happy
+   * path so existing consumers and `hasMemoryContext` are unaffected.
+   */
+  warnings?: MemoryDegradation[];
 };
 
 export const EMPTY_MEMORY_CONTEXT: MemoryContextBundle = {};
 
 export function hasMemoryContext(bundle?: MemoryContextBundle | null): boolean {
   return Boolean(bundle?.userMemory || bundle?.projectMemory);
+}
+
+/** True when the bundle carries any degradation signal. */
+export function hasMemoryDegradation(bundle?: MemoryContextBundle | null): boolean {
+  return Boolean(bundle?.warnings && bundle.warnings.length > 0);
 }
 
 export function renderMemoryScopeContext(scope: MemoryScopeContext): string {

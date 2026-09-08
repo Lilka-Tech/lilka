@@ -5,7 +5,7 @@ import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { Repository } from 'typeorm';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
-import { MemoryStoreScopeType } from '../../domain/memory-runtime.types';
+import { MemoryBackendKind, MemoryStoreScopeType } from '../../domain/memory-runtime.types';
 import { renderMemoryContextBundle } from '../../domain/services/memory-context.types';
 import { resolvePrivateMemoryPrincipal } from '../../domain/services/private-memory-principal';
 import { MemoryRuntimeInstallService } from '../../domain/services/memory-runtime-install.service';
@@ -14,6 +14,7 @@ import { memoryResultObject } from '../../domain/services/memory-result';
 import { BuildMemoryContextUseCase } from '../../domain/use-cases/build-memory-context.use-case';
 import {
   type BuildMemoryContextInput, BuildMemoryContextResponseSchema, BuildMemoryContextSchema,
+  type ExportProjectMemoryInput, ExportProjectMemoryResponseSchema, ExportProjectMemorySchema,
   type MemoryRuntimeInstallInput, MemoryRuntimeInstallResponseSchema, MemoryRuntimeInstallSchema,
   MemoryRuntimeBindingSchema, MemoryRuntimeOverviewSchema, type MemoryRuntimeTargetInput, MemoryRuntimeTargetSchema, MemoryRuntimeToolsSchema,
 } from '../dtos/memory.dto';
@@ -74,6 +75,27 @@ export class MemoryRouter {
     const settings = await this.getUserSettings.execute();
     const context = await this.buildMemoryContextUseCase.execute({ ...input, userProfileId: resolvePrivateMemoryPrincipal(settings) });
     return { context: renderMemoryContextBundle(context) };
+  }
+
+  /** Share project memory into the project's Git by exporting each backend's
+   * source-of-truth text into `.lilka/memory/shared/`. Runs under the exclusive
+   * stopped-store lease so the export is a consistent point-in-time copy. */
+  @Mutation({ input: ExportProjectMemorySchema, output: ExportProjectMemoryResponseSchema })
+  async exportProjectMemory(@Input() input: ExportProjectMemoryInput) {
+    const project = await this.projects.findOne({ where: { id: input.projectId as never } });
+    if (!project) throw new BadRequestException('Project not found');
+    const scope = { type: MemoryStoreScopeType.PROJECT, id: input.projectId } as const;
+    const backends: Array<{ backend: MemoryBackendKind; files: number; skipped: boolean }> = [];
+    for (const backend of [MemoryBackendKind.OPERATIONAL, MemoryBackendKind.INVESTIGATIVE]) {
+      const target = { backend, scope, project };
+      if (!(await this.memoryGateway.hasStore(target))) {
+        backends.push({ backend, files: 0, skipped: true });
+        continue;
+      }
+      const { files } = await this.memoryGateway.exportProjectMemory(target);
+      backends.push({ backend, files, skipped: false });
+    }
+    return { projectId: input.projectId, backends };
   }
 
   private async runtimeTarget(input: MemoryRuntimeTargetInput) {

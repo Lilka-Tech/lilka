@@ -136,7 +136,6 @@ export class ConversationTools {
                 projectId: c.projectId,
                 createdAt: c.createdAt,
                 updatedAt: c.updatedAt,
-                lastMemoryExtractionAt: c.lastMemoryExtractionAt,
               })),
             },
           });

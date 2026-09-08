@@ -18,12 +18,15 @@ describe('MemoryContextService dual-memory context', () => {
     expect(new Set(calls.map((call: any) => call.scope.id))).toEqual(new Set(['user-1', 'project-1']));
   });
 
-  it('degrades to empty context when the local runtime is unavailable', async () => {
+  it('surfaces a degradation signal (without blocking) when the local runtime is unavailable', async () => {
     const service = new MemoryContextService(
       { hasStore: async () => true, callTool: async () => { throw new Error('runtime missing'); } } as any,
       { findOne: async () => null } as any,
     );
-    expect(await service.build({ userProfileId: 'user-1', query: 'x' })).toEqual({});
+    const result = await service.build({ userProfileId: 'user-1', query: 'x' });
+    expect(result.warnings).toEqual([{ scopeType: 'user', scopeId: 'user-1', reason: 'runtime missing' }]);
+    // No usable content, so the scope is not attached as injectable memory.
+    expect(result.userMemory).toBeUndefined();
   });
 });
 

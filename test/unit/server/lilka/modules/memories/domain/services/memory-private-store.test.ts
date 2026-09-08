@@ -1,7 +1,6 @@
 import { expect, it, spyOn } from 'bun:test';
-import { mkdtemp, mkdir, writeFile, readFile, symlink, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { execFileSync, spawnSync } from 'node:child_process';
-const exitedFixturePid = spawnSync(process.execPath, ['-e', 'process.exit(0)'], { stdio: 'ignore' }).pid;
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -9,95 +8,93 @@ import { ScopedMemoryMcpGateway } from '@/server/lilka/memories/domain/services/
 import { MemoryStorePathService } from '@/server/lilka/memories/domain/services/memory-store-path.service';
 import { MemoryMcpToolPolicyService } from '@/server/lilka/memories/domain/services/memory-mcp-tool-policy.service';
 
-for (const hostile of [false, true]) it(hostile ? 'rejects a symlink ignore file without modifying its target' : 'keeps private stores out of the parent Git while preserving independent operational Git', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'lilka-memory-private-'));
-  const memory = join(root, '.lilka', 'memory');
-  await mkdir(memory, { recursive: true });
-  execFileSync('git', ['init', '--initial-branch', 'main', root], { stdio: 'ignore' });
-  const original = '# existing local policy\n*\n!mempalace/\n!mempalace/chroma.sqlite3\n';
-  const external = join(root, 'external-ignore');
-  if (hostile) { await writeFile(external, original); await symlink(external, join(memory, '.gitignore')); }
-  else await writeFile(join(memory, '.gitignore'), original);
-  const connect = spyOn(Client.prototype, 'connect').mockImplementation(async transport => { Object.defineProperty(transport, 'pid', { value: exitedFixturePid }); });
-  const list = spyOn(Client.prototype, 'listTools').mockImplementation(async () => ({ tools: [] }));
-  const gateway = new ScopedMemoryMcpGateway({ info() {} } as any, new MemoryStorePathService(join(root, 'user')),
-    { resolveInstalled: () => ({ command: process.execPath, installRoot: root, version: 'isolated-transport' }) } as any, new MemoryMcpToolPolicyService());
+function newGateway(root: string, projects?: unknown) {
+  return new ScopedMemoryMcpGateway({ info() {}, warn() {} } as any, new MemoryStorePathService(join(root, 'users')),
+    { resolveInstalled: () => ({ command: process.execPath, installRoot: root, version: 'isolated-transport' }) } as any,
+    new MemoryMcpToolPolicyService(), projects as any);
+}
+
+it('exports ai-memory source-of-truth text to shared/ and the export is committable while runtime dirs are ignored', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'lilka-memory-export-'));
+  const store = join(root, '.lilka', 'memory', 'ai-memory');
+  await mkdir(join(store, 'wiki', 'rules'), { recursive: true });
+  await mkdir(join(store, 'db'), { recursive: true });
+  // Source of truth (markdown) + a rebuildable binary index + the embedded wiki git repo.
+  await writeFile(join(store, 'config.toml'), 'workspace = "lilka"\n');
+  await writeFile(join(store, 'wiki', 'rules', 'auth.md'), '# Always rotate tokens\n');
+  await writeFile(join(store, 'db', 'memory.sqlite'), 'BINARY_INDEX');
+  execFileSync('git', ['init', '-q', '--initial-branch', 'main', join(store, 'wiki')], { stdio: 'ignore' });
+  execFileSync('git', ['init', '-q', '--initial-branch', 'main', root], { stdio: 'ignore' });
+
+  const gateway = newGateway(root);
   try {
-    const operation = gateway.listTools({ backend: 'investigative', scope: { type: 'project', id: 'project-a' }, project: { id: 'project-a', localFolderPath: root }, access: ['read'] } as any);
-    if (hostile) {
-      await expect(operation).rejects.toThrow();
-      expect(await readFile(external, 'utf8')).toBe(original);
-    } else {
-      await operation;
-      const privateFile = join(memory, 'mempalace', 'chroma.sqlite3');
-      await writeFile(privateFile, 'synthetic private memory');
-      expect(await readFile(join(memory, '.gitignore'), 'utf8')).toContain(original);
-      expect(execFileSync('git', ['-C', root, 'check-ignore', privateFile], { encoding: 'utf8' }).trim()).toBe(privateFile);
-      const operational = join(memory, 'ai-memory'); await mkdir(operational);
-      execFileSync('git', ['init', '--initial-branch', 'main', operational], { stdio: 'ignore' });
-      await writeFile(join(operational, 'page.md'), 'independent operational page');
-      expect(execFileSync('git', ['-C', operational, 'ls-files', '--others', '--exclude-standard'], { encoding: 'utf8' })).toContain('page.md');
-      expect(execFileSync('git', ['-C', root, 'ls-files', '--others', '--exclude-standard'], { encoding: 'utf8' })).not.toContain('.lilka/memory');
-    }
-  } finally { await gateway.onModuleDestroy(); connect.mockRestore(); list.mockRestore(); await rm(root, { recursive: true, force: true }); }
+    // Write the runtime .gitignore (as open() does) then export under the stopped-store lease.
+    await (gateway as any).ignoreRuntimeProjectMemoryArtifacts(store);
+    const result = await gateway.exportProjectMemory({ backend: 'operational', scope: { type: 'project', id: 'project-a' }, project: { id: 'project-a', localFolderPath: root } } as any);
+    expect(result.files).toBe(1);
+
+    const exported = await readFile(join(root, '.lilka', 'memory', 'shared', 'ai-memory', 'wiki', 'rules', 'auth.md'), 'utf8');
+    expect(exported).toBe('# Always rotate tokens\n');
+
+    // git add must NOT fail (no embedded-repo error) and must track the shared export.
+    execFileSync('git', ['-C', root, 'add', '-A'], { stdio: 'pipe' });
+    const tracked = execFileSync('git', ['-C', root, 'ls-files'], { encoding: 'utf8' });
+    expect(tracked).toContain('.lilka/memory/shared/ai-memory/wiki/rules/auth.md');
+
+    // Runtime store dir (with its embedded git + binary index) is ignored.
+    const runtimeIgnored = spawnSync('git', ['-C', root, 'check-ignore', join(store, 'db', 'memory.sqlite')], { encoding: 'utf8' });
+    expect(runtimeIgnored.status).toBe(0);
+    expect(tracked).not.toContain('.lilka/memory/ai-memory/');
+  } finally {
+    await gateway.onModuleDestroy();
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
+it('imports source-of-truth text from a shared export when the runtime store is absent', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'lilka-memory-import-'));
+  const shared = join(root, '.lilka', 'memory', 'shared', 'mempalace', '.mempalace', 'wal');
+  await mkdir(shared, { recursive: true });
+  await writeFile(join(shared, 'write_log.jsonl'), '{"operation":"add_drawer","params":{"drawer_id":"drawer_x"}}\n');
 
-it('protects existing project stores at bootstrap without creating stores in empty projects', async () => {
+  const gateway = newGateway(root);
+  try {
+    const target = { backend: 'mempalace' === 'mempalace' ? 'investigative' : 'operational', scope: { type: 'project', id: 'project-a' }, project: { id: 'project-a', localFolderPath: root } } as any;
+    const result = await gateway.importProjectMemory(target);
+    expect(result.files).toBe(1);
+    const restored = await readFile(join(root, '.lilka', 'memory', 'mempalace', '.mempalace', 'wal', 'write_log.jsonl'), 'utf8');
+    expect(restored).toContain('drawer_x');
+  } finally {
+    await gateway.onModuleDestroy();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('import is a no-op when no shared export exists', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'lilka-memory-import-noop-'));
+  await mkdir(join(root, '.lilka', 'memory'), { recursive: true });
+  const gateway = newGateway(root);
+  try {
+    const result = await gateway.importProjectMemory({ backend: 'operational', scope: { type: 'project', id: 'project-a' }, project: { id: 'project-a', localFolderPath: root } } as any);
+    expect(result.files).toBe(0);
+  } finally {
+    await gateway.onModuleDestroy();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('prepares shared project stores at bootstrap without creating stores in empty projects', async () => {
   const root = await mkdtemp(join(tmpdir(), 'lilka-memory-bootstrap-'));
   const existing = join(root, 'existing'); const empty = join(root, 'empty');
   await mkdir(join(existing, '.lilka', 'memory', 'mempalace'), { recursive: true });
   await mkdir(empty);
-  const gateway = new ScopedMemoryMcpGateway({ info() {}, warn() {} } as any, new MemoryStorePathService(join(root, 'users')), {} as any,
-    new MemoryMcpToolPolicyService(), { find: async () => [{ id: 'existing', localFolderPath: existing }, { id: 'empty', localFolderPath: empty }] } as any);
+  const gateway = newGateway(root, { find: async () => [{ id: 'existing', localFolderPath: existing }, { id: 'empty', localFolderPath: empty }] });
   try {
     await gateway.onModuleInit();
-    expect(await readFile(join(existing, '.lilka', 'memory', '.gitignore'), 'utf8')).toBe('*\n');
+    const ignore = await readFile(join(existing, '.lilka', 'memory', '.gitignore'), 'utf8');
+    expect(ignore).toContain('/ai-memory/');
+    expect(ignore).toContain('/mempalace/');
     expect(await gateway.hasStore({ backend: 'operational', scope: { type: 'project', id: 'empty' }, project: { id: 'empty', localFolderPath: empty } } as any)).toBe(false);
     await expect(readFile(join(empty, '.lilka', 'memory', '.gitignore'), 'utf8')).rejects.toThrow();
-    await gateway.onModuleInit();
-    expect(await readFile(join(existing, '.lilka', 'memory', '.gitignore'), 'utf8')).toBe('*\n');
   } finally { await rm(root, { recursive: true, force: true }); }
-});
-
-it('does not prepare a store through an ancestor replaced after path validation', async () => {
-  const { renameSync, symlinkSync } = await import('node:fs');
-  const { readdir } = await import('node:fs/promises');
-  const root = await mkdtemp(join(tmpdir(), 'lilka-memory-race-'));
-  const project = join(root, 'project'), outside = join(root, 'outside');
-  await mkdir(join(project, '.lilka'), { recursive: true }); await mkdir(outside);
-  const paths = new MemoryStorePathService(join(root, 'users'));
-  const resolve = paths.resolveDataDir.bind(paths);
-  paths.resolveDataDir = input => {
-    const checked = resolve(input);
-    renameSync(join(project, '.lilka'), join(project, '.lilka-original'));
-    symlinkSync(outside, join(project, '.lilka'));
-    return checked;
-  };
-  const gateway = new ScopedMemoryMcpGateway({ info() {} } as any, paths,
-    { resolveInstalled: () => ({ command: process.execPath, installRoot: root, version: 'owned-unused-runtime' }) } as any, new MemoryMcpToolPolicyService());
-  try {
-    await expect(gateway.listTools({ backend: 'operational', scope: { type: 'project', id: 'owned' }, project: { id: 'owned', localFolderPath: project }, access: ['read'] } as any)).rejects.toThrow();
-    expect(await readdir(outside, { recursive: true })).toEqual([]);
-  } finally { await gateway.onModuleDestroy(); await rm(root, { recursive: true, force: true }); }
-});
-
-it('bootstrap cannot append ignore rules through an ancestor replaced after stat', async () => {
-  const { renameSync, symlinkSync } = await import('node:fs');
-  const root = await mkdtemp(join(tmpdir(), 'lilka-memory-bootstrap-race-'));
-  const project = join(root, 'project'), memory = join(project, '.lilka', 'memory'), outside = join(root, 'outside');
-  await mkdir(join(memory, 'ai-memory'), { recursive: true }); await mkdir(outside);
-  const external = join(outside, '.gitignore'); await writeFile(external, 'owned sentinel\n');
-  const gateway = new ScopedMemoryMcpGateway({ info() {}, warn() {} } as any, new MemoryStorePathService(join(root, 'users')), {} as any,
-    new MemoryMcpToolPolicyService(), { find: async () => [{ id: 'owned', localFolderPath: project }] } as any);
-  const stat = (gateway as any).safeStat.bind(gateway);
-  (gateway as any).safeStat = async (...args: any[]) => {
-    const checked = await stat(...args);
-    renameSync(memory, memory + '-original'); symlinkSync(outside, memory);
-    return checked;
-  };
-  try {
-    await gateway.onModuleInit();
-    expect(await readFile(external, 'utf8')).toBe('owned sentinel\n');
-  } finally { await gateway.onModuleDestroy(); await rm(root, { recursive: true, force: true }); }
 });

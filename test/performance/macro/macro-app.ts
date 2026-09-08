@@ -24,7 +24,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
 import { DesktopHealthController } from '@/server/lilka/desktop-health.controller';
-import { ProjectSyncNotifierModule } from '@/server/lilka/projects/project-sync-notifier.module';
+import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { ProvidersSeed } from '@/server/lilka/providers/outbound/seed/provider.seed';
 import { ToolBootstrapService } from '@/server/lilka/tools/outbound/bootstrap/tool-bootstrap.service';
 import { WorkspaceToolsPermissionsSeed } from '@/server/lilka/tools/outbound/bootstrap/workspace-tools-permissions.seed';
@@ -59,7 +59,7 @@ export async function createMacroApp(modules: any[] = [], options: MacroAppOptio
       }),
       TRPCModule.forRoot({}),
       GlobalModule,
-      ProjectSyncNotifierModule,
+      ProjectsModule,
       LoggerModule.forRoot({
         pinoHttp: { transport: { target: 'pino-pretty', options: { singleLine: true } } },
       }),

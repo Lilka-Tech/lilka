@@ -32,9 +32,6 @@ import { ConversationEntity } from '@/server/lilka/conversations/domain/entities
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
 import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
-import { MemoryEntryEntity } from '@/server/lilka/memories/domain/entities/memory-entry.entity';
-import { MemoryProfileEntity } from '@/server/lilka/memories/domain/entities/memory-profile.entity';
-import { MemoryScopeSettingEntity } from '@/server/lilka/memories/domain/entities/memory-scope-setting.entity';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
@@ -64,7 +61,6 @@ import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
-import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { GlobalModule } from '@/server/shared/modules/global.module';
@@ -335,9 +331,6 @@ describe('project snapshot comprehensive integration', () => {
     McpEntity,
     SkillEntity,
     SkillFileEntity,
-    MemoryEntryEntity,
-    MemoryProfileEntity,
-    MemoryScopeSettingEntity,
     ProviderEntity,
     ModelEntity,
     ConversationEntity,
@@ -370,10 +363,7 @@ describe('project snapshot comprehensive integration', () => {
       observed.push(currentTable);
     };
     const portableEntities = [
-      ...aggregateEntities.filter(
-        (entity) =>
-          entity !== ProjectSyncMappingEntity && entity !== MemoryEntryEntity && entity !== MemoryProfileEntity && entity !== MemoryScopeSettingEntity,
-      ),
+      ...aggregateEntities.filter((entity) => entity !== ProjectSyncMappingEntity),
       ProjectEntity,
       ToolEntity,
       CustomToolPackEntity,
@@ -414,8 +404,6 @@ describe('project snapshot comprehensive integration', () => {
       McpEntity: 1,
       SkillEntity: 1,
       SkillFileEntity: 1,
-      MemoryEntryEntity: 0,
-      MemoryScopeSettingEntity: 0,
       ConversationEntity: 1,
       MessageEntity: 1,
       TaskEntity: 1,
@@ -426,7 +414,6 @@ describe('project snapshot comprehensive integration', () => {
       ImprovementProposalEntity: 1,
       ProviderEntity: 1,
       ModelEntity: 1,
-      MemoryProfileEntity: 0,
       ProjectWorkspaceBundleEntity: 1,
       ProjectWorkspaceLineageEntity: 1,
       ProjectWorkspaceRevisionSetEntity: 1,
@@ -438,17 +425,9 @@ describe('project snapshot comprehensive integration', () => {
     expect(importedProvider).toMatchObject({ baseUrl: 'https://models.example.test/v1', configurationRequired: true });
     expect(importedProvider.apiKey).toBeFalsy();
     expect(importedProvider.authFields?.[0]).toMatchObject({ name: 'Authorization', value: '' });
-    await dataSource.getRepository(MemoryEntryEntity).save({
-      scopeType: MemoryScopeType.USER,
-      scopeId: project.id,
-      title: 'Private user memory',
-      content: 'PRIVATE_USER_MEMORY_MUST_NOT_BE_SHARED',
-      active: true,
-    });
     const roundTrip = await buildSnapshot.execute(project.id);
     expect(roundTrip.harness.providers[0]).not.toHaveProperty('apiKey');
     expect(JSON.stringify(roundTrip)).not.toContain('value');
-    expect(JSON.stringify(roundTrip)).not.toContain('PRIVATE_USER_MEMORY_MUST_NOT_BE_SHARED');
     expect(JSON.stringify(roundTrip.tasks.traces)).not.toContain('instructionContexts');
     expect(roundTrip.harness.agents[0]?.modelRef).toBe(roundTrip.harness.models[0]?.ref);
     expect(roundTrip.memories).toEqual({ entries: [], profile: null, scopeSetting: null });

@@ -4,8 +4,8 @@ import Ajv2020 from 'ajv/dist/2020';
 import { normalizeMemPalaceName } from './mempalace-drawer-id';
 import { memoryRecordAbsent } from './memory-record-absence';
 import { createHash } from 'node:crypto';
-import { basename, dirname, join } from 'node:path';
-import { harnessFilesystemIo, harnessGit } from '@/server/lilka/harness/domain/services/harness-native-filesystem';
+import { basename, dirname, join, relative } from 'node:path';
+import { harnessFilesystemIo, type HarnessDirectoryEntry } from '@/server/lilka/harness/domain/services/harness-native-filesystem';
 import { Injectable, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -73,9 +73,9 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
           if (error.code === 'ENOENT') return null;
           throw error;
         });
-        if (directory?.directory && !directory.symbolic) await this.excludeProjectMemoryFromParentGit(dataDir);
+        if (directory?.directory && !directory.symbolic) await this.ignoreRuntimeProjectMemoryArtifacts(dataDir);
       } catch (error) {
-        this.logger.warn?.({ projectId: project.id, error: error instanceof Error ? error.message : String(error) }, 'Could not protect existing private memory store');
+        this.logger.warn?.({ projectId: project.id, error: error instanceof Error ? error.message : String(error) }, 'Could not prepare shared project memory store');
       }
     }
   }
@@ -93,12 +93,128 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
     }
   }
 
-  private async excludeProjectMemoryFromParentGit(dataDir: string): Promise<void> {
-    await harnessFilesystemIo(dirname(dataDir), '.gitignore', 'appendIgnore');
+  /** Project memory is shared through the project's Git as a text export under
+   * `.lilka/memory/shared/` (see MemoryShareService). The live runtime stores
+   * (`ai-memory/`, `mempalace/`) are NOT tracked: `ai-memory/wiki` keeps its own
+   * embedded Git repo (which would break `git add` in the parent), and the
+   * SQLite/Chroma indexes are large, binary, and rebuildable. We ignore the
+   * runtime directories and version only the mergeable text export. */
+  private async ignoreRuntimeProjectMemoryArtifacts(dataDir: string): Promise<void> {
+    await harnessFilesystemIo(dirname(dataDir), '.gitignore', 'write',
+      [
+        '# Live memory runtime stores are local and rebuildable; only shared/ is versioned.',
+        '/ai-memory/',
+        '/mempalace/',
+        '*-wal',
+        '*-shm',
+        '*.db-journal',
+        'logs/',
+        'tmp/',
+        '',
+      ].join('\n'), true);
   }
 
   private safeStat(root: string, relative: string): Promise<{ file: boolean; directory: boolean; symbolic: boolean }> {
     return harnessFilesystemIo(root, relative, 'stat');
+  }
+
+  /** Source-of-truth text, relative to the backend's data dir, that is exported
+   * to the shared Git-tracked location. Binary/derived indexes are excluded. */
+  private sharedSourcePaths(backend: MemoryBackendKind): { dir: string; file: string }[] {
+    return backend === MemoryBackendKind.OPERATIONAL
+      ? [{ dir: 'wiki', file: '.md' }] // ai-memory: markdown wiki is the source of truth (SQLite is a rebuildable index)
+      : [{ dir: '.mempalace/wal', file: '.jsonl' }]; // mempalace: append-only write log replays the store
+  }
+
+  private sharedExportRoot(dataDir: string): string {
+    // `.lilka/memory/shared/<backend>` — sibling of the runtime store dir.
+    return join(dirname(dataDir), 'shared', basename(dataDir));
+  }
+
+  /** Export a project store's source-of-truth text into the shared Git-tracked
+   * location. Runs under the exclusive stopped-store lease so the export is a
+   * consistent point-in-time copy while the provider process is not writing. */
+  async exportProjectMemory(input: Parameters<MemoryStorePathService['resolveDataDir']>[0], authorize: () => Promise<void> = async () => {}): Promise<{ files: number }> {
+    if (input.scope.type !== MemoryStoreScopeType.PROJECT) throw new Error('Only project memory is shared');
+    return this.withStoppedStore(input, authorize, async (dataDir) => {
+      const exportRoot = this.sharedExportRoot(dataDir);
+      const memoryRoot = dirname(dataDir);
+      let files = 0;
+      for (const source of this.sharedSourcePaths(input.backend)) {
+        files += await this.copyTextTree(dataDir, source.dir, exportRoot, source.file, memoryRoot);
+      }
+      return { files };
+    });
+  }
+
+  /** Restore a project store's source-of-truth text from the shared export when
+   * the runtime store is absent (e.g. a fresh clone). The provider rebuilds its
+   * derived index from these files on first serve. No-op when nothing to import. */
+  async importProjectMemory(input: Parameters<MemoryStorePathService['resolveDataDir']>[0]): Promise<{ files: number }> {
+    if (input.scope.type !== MemoryStoreScopeType.PROJECT) return { files: 0 };
+    if (await this.hasStore(input)) return { files: 0 };
+    const dataDir = this.paths.resolveDataDir(input);
+    const exportRoot = this.sharedExportRoot(dataDir);
+    let exportExists: boolean;
+    try {
+      const stat = await this.safeStat(dirname(exportRoot), basename(exportRoot));
+      exportExists = stat.directory && !stat.symbolic;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { files: 0 };
+      throw error;
+    }
+    if (!exportExists) return { files: 0 };
+    await harnessFilesystemIo(dataDir, 'root', 'ensurePrivateRoot');
+    const memoryRoot = dirname(dataDir);
+    let files = 0;
+    for (const source of this.sharedSourcePaths(input.backend)) {
+      files += await this.copyTextTree(exportRoot, source.dir, dataDir, source.file, memoryRoot);
+    }
+    return { files };
+  }
+
+  /** Recursively copy files with the given extension from `<srcRoot>/<subdir>`
+   * into `<destRoot>/<subdir>`, using only directory-relative native I/O so the
+   * copy cannot escape either root via symlink or traversal. `memoryRoot` is a
+   * known-existing ancestor (`.lilka/memory`) used to create `destRoot`. Bounded
+   * by per-file size and total file count to stay safe under the store lease. */
+  private async copyTextTree(srcRoot: string, subdir: string, destRoot: string, extension: string, memoryRoot: string): Promise<number> {
+    const MAX_FILE_BYTES = 4 * 1024 * 1024;
+    const MAX_FILES = 10_000;
+    let destReady = false;
+    let total = 0;
+    const ensureDest = async () => {
+      if (destReady) return;
+      await harnessFilesystemIo(memoryRoot, relative(memoryRoot, destRoot), 'mkdir');
+      destReady = true;
+    };
+    const walk = async (rel: string): Promise<number> => {
+      let entries: HarnessDirectoryEntry[];
+      try {
+        entries = await harnessFilesystemIo<HarnessDirectoryEntry[]>(srcRoot, rel, 'list');
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 0;
+        throw error;
+      }
+      let copied = 0;
+      for (const entry of entries) {
+        if (entry.symbolic) continue; // never follow symlinks out of the confined root
+        const childRelative = rel ? `${rel}/${entry.name}` : entry.name;
+        if (entry.directory) {
+          copied += await walk(childRelative);
+        } else if (entry.file && entry.name.endsWith(extension)) {
+          if (total >= MAX_FILES) throw new Error(`Shared memory copy exceeded ${MAX_FILES} files`);
+          await ensureDest();
+          const body = await harnessFilesystemIo<string>(srcRoot, childRelative, 'readBounded', String(MAX_FILE_BYTES));
+          // immutable=false: re-export/re-import overwrites changed content.
+          await harnessFilesystemIo(destRoot, childRelative, 'write', body, false);
+          copied += 1;
+          total += 1;
+        }
+      }
+      return copied;
+    };
+    return walk(subdir);
   }
 
   private async observeInvestigativeStore(binding: StoreLifecycleBinding): Promise<void> {
@@ -504,12 +620,17 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
     if (installed.embeddingAssetsPresent === false) throw new Error('MemPalace embedding assets are missing. Prepare the local runtime before using memory.');
     await harnessFilesystemIo(dataDir, 'root', 'ensurePrivateRoot');
     signal.throwIfAborted();
-    if (input.scope.type === MemoryStoreScopeType.PROJECT) await this.excludeProjectMemoryFromParentGit(dataDir);
+    // Project memory is shared through the project's own Git under `.lilka`. We
+    // Project memory is shared through the project's Git as a text export under
+    // `.lilka/memory/shared/`; the live runtime store dirs are ignored (they hold
+    // an embedded wiki Git repo and rebuildable binary indexes). Restoring a
+    // shared export into an absent store (fresh clone) is handled explicitly via
+    // importProjectMemory — NOT automatically here — because provider rebuild
+    // semantics (ai-memory init over restored wiki, mempalace WAL replay) are
+    // provider-specific and must be driven by a verified restore flow.
+    if (input.scope.type === MemoryStoreScopeType.PROJECT) await this.ignoreRuntimeProjectMemoryArtifacts(dataDir);
     signal.throwIfAborted();
     if (input.backend === MemoryBackendKind.OPERATIONAL) await this.ensureAiMemoryInitialized(installed, dataDir, signal);
-    signal.throwIfAborted();
-    if (input.backend === MemoryBackendKind.OPERATIONAL && input.scope.type === MemoryStoreScopeType.PROJECT)
-      await this.ensureIndependentProjectRepository(dataDir);
     signal.throwIfAborted();
 
     const args =
@@ -586,24 +707,6 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
     }
     await this.run(isolateMemoryProcess(runtime, dataDir, ['--data-dir', dataDir, 'init']), signal);
     this.logger.info(`Initialized operational memory store at ${dataDir}`);
-  }
-
-  private async ensureIndependentProjectRepository(dataDir: string): Promise<void> {
-    try {
-      const existing = await this.safeStat(dataDir, '.git');
-      if (!existing.directory || existing.symbolic) throw new Error('Memory Git root must be a real directory');
-      return;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-    }
-    await harnessGit(dataDir, ['init', '-b', 'main']);
-    try {
-      const ignore = await this.safeStat(dataDir, '.gitignore');
-      if (ignore.symbolic || !ignore.file) throw new Error('Memory Git ignore must be a regular file');
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-      await harnessFilesystemIo(dataDir, '.gitignore', 'write', ['*.db', '*.db-*', '*.sqlite', '*.sqlite-*', 'logs/', 'tmp/', ''].join('\n'), true);
-    }
   }
 
   private run(execution: ReturnType<typeof isolateMemoryProcess>, signal: AbortSignal): Promise<void> {

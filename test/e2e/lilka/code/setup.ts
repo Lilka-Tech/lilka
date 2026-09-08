@@ -22,7 +22,6 @@ import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-c
 import { CreateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/create-project.use-case';
 import { LinkAgencyToProjectUseCase } from '@/server/lilka/projects/domain/use-cases/link-agency-to-project.use-case';
 import { LinkAgentToProjectUseCase } from '@/server/lilka/projects/domain/use-cases/link-agent-to-project.use-case';
-import { ProjectSyncNotifierModule } from '@/server/lilka/projects/project-sync-notifier.module';
 import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
 import { ProvidersSeed } from '@/server/lilka/providers/outbound/seed/provider.seed';
@@ -89,7 +88,6 @@ export async function createCodeE2EServer(): Promise<CodeE2EContext> {
       OAuthConnectionsModule,
       AgencyModule,
       ProjectsModule,
-      ProjectSyncNotifierModule,
     ],
   });
 

@@ -44,7 +44,6 @@ import { ModelsModule } from './models/models.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { OAuthConnectionsModule } from './oauth-connections/oauth-connections.module';
 import { PluginsModule } from './plugins/plugins.module';
-import { ProjectSyncNotifierModule } from './projects/project-sync-notifier.module';
 import { ProjectsModule } from './projects/projects.module';
 import { ProvidersModule } from './providers/providers.module';
 import { RecordingsModule } from './recordings/recordings.module';
@@ -125,7 +124,6 @@ const DomainModules = [
   ModelsModule,
   NotificationsModule,
   OAuthConnectionsModule,
-  ProjectSyncNotifierModule,
   PluginsModule,
   ProjectsModule,
   ProvidersModule,

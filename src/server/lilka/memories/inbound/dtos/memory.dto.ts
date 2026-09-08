@@ -53,6 +53,13 @@ export const BuildMemoryContextSchema = z.object({
 
 export const BuildMemoryContextResponseSchema = z.object({ context: z.string() });
 
+export const ExportProjectMemorySchema = z.object({ projectId: z.uuid() });
+export const ExportProjectMemoryResponseSchema = z.object({
+  projectId: z.string(),
+  backends: z.array(z.object({ backend: z.enum(MemoryBackendKind), files: z.number().int().nonnegative(), skipped: z.boolean() })),
+});
+export type ExportProjectMemoryInput = z.infer<typeof ExportProjectMemorySchema>;
+
 export type MemoryRuntimeTargetInput = z.infer<typeof MemoryRuntimeTargetSchema>;
 export type MemoryRuntimeInstallInput = z.infer<typeof MemoryRuntimeInstallSchema>;
 export type BuildMemoryContextInput = z.infer<typeof BuildMemoryContextSchema>;
