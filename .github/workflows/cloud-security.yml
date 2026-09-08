@@ -24,6 +24,8 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: '1.4.0' }
       - run: bun install --frozen-lockfile
+      - name: Verify tRPC artifacts are up to date
+        run: bun run generate:check
       - run: bun run check:runtime-policy
       - run: bun run test:bounded -- bunx tsc --noEmit --pretty false
       - name: Run database migrations
