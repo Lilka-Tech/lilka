@@ -3,9 +3,13 @@ import { Injectable, Optional } from '@nestjs/common';
 import { CursorOverlayPort } from '@/server/lilka/tools/domain/contracts/cursor-overlay.port';
 import { COMPUTER_USE_TOOL_GROUP, type ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
 import type { OverlaySink } from './input/input.service';
-import { createOverlaySink, inputModeForPlatform } from './input/overlay-sink';
+import type { InputTarget } from './input/input.strategy';
+import { createOverlaySink } from './input/overlay-sink';
+import { createPgrepPidResolver } from './input/pid-resolver';
+import type { PidResolver } from './input/targeted-mac.strategy';
+import { parseAxSnapshot, resolveAxElement } from './native/ax-snapshot';
 import { resolveElementToPoint } from './perception/accessibility.provider';
-import { AppPermissionPolicy } from './permissions/app-permission.policy';
+import { AppPermissionPolicy, isBlockedApp } from './permissions/app-permission.policy';
 import { systemPermissionRequirements } from './permissions/system-permission.check';
 import { detectPlatform } from './platform';
 import { ComputerUseServiceFactory } from './service.factory';
@@ -31,17 +35,88 @@ export class ComputerUseToolsProvider {
   private readonly factory: ComputerUseServiceFactory;
   private readonly overlay: OverlaySink;
   private readonly permissions: AppPermissionPolicy;
+  private readonly pidResolver: PidResolver;
 
-  constructor(@Optional() factory?: ComputerUseServiceFactory, @Optional() overlayPort?: CursorOverlayPort, @Optional() permissions?: AppPermissionPolicy) {
+  constructor(
+    @Optional() factory?: ComputerUseServiceFactory,
+    @Optional() overlayPort?: CursorOverlayPort,
+    @Optional() permissions?: AppPermissionPolicy,
+    @Optional() cursorId?: string,
+  ) {
     this.factory = factory ?? new ComputerUseServiceFactory();
     // When an overlay port is available (Electron running with the feature on),
-    // build a sink that animates the virtual cursor; otherwise a no-op sink.
-    this.overlay = overlayPort ? createOverlaySink(overlayPort) : {};
+    // build a sink that animates the virtual cursor tagged with this provider's
+    // cursorId (one per agent/task for parallel cursors); otherwise a no-op sink.
+    this.overlay = overlayPort ? createOverlaySink(overlayPort, cursorId ?? 'default') : {};
     this.permissions = permissions ?? new AppPermissionPolicy();
+    this.pidResolver = createPgrepPidResolver();
   }
 
-  private get mode(): 'background' | 'foreground' {
-    return inputModeForPlatform(this.factory.resolvedPlatform);
+  /**
+   * Build an InputTarget from tool args so the macOS targeted strategy can
+   * prefer AX/background actuation. On other platforms/strategies these are
+   * simply ignored (the global strategy takes only coordinates).
+   */
+  private targetFrom(args: { appName?: string; snapshotId?: number; elementId?: number }): InputTarget | undefined {
+    if (args.appName === undefined && args.snapshotId === undefined && args.elementId === undefined) return undefined;
+    const target: InputTarget = {};
+    if (args.appName !== undefined) target.appName = args.appName;
+    if (args.snapshotId !== undefined) target.snapshotId = args.snapshotId;
+    if (args.elementId !== undefined) target.elementId = args.elementId;
+    return target;
+  }
+
+  /**
+   * Enforce the per-app deny-list before any targeted (macOS) actuation. When an
+   * `appName` is supplied and it is blocked (terminals, Lilka itself), return a
+   * structured error the tool surfaces instead of actuating. No `appName` means
+   * the legacy coordinate path, which is not app-scoped and stays unchanged.
+   */
+  /**
+   * Enforce the per-app deny-list before any actuation.
+   *
+   * - With an `appName`: block if that app is deny-listed (terminals, Lilka).
+   * - Without an `appName` (legacy coordinate path): a coordinate click hits
+   *   whatever is frontmost, so resolve the frontmost app and block if IT is
+   *   deny-listed. This closes the bypass where the model could drive a terminal
+   *   or Lilka itself simply by omitting `appName`.
+   *
+   * Best-effort on the frontmost lookup: if it can't be resolved, we do not block
+   * the anonymous path (fail-open only for the *unknown* case, never for a known
+   * blocked app). Frontmost ≠ the exact window under the point, but it is the app
+   * that will receive a global coordinate click.
+   */
+  private async denyTargeted(appName: string | undefined): Promise<{ error: string; blocked: true } | null> {
+    if (appName) {
+      const decision = this.permissions.check(appName);
+      if (!decision.allowed && decision.reason === 'blocked') {
+        return { error: `Computer Use is not allowed to operate "${appName}" (terminals and Lilka itself are blocked for security).`, blocked: true };
+      }
+      return null;
+    }
+    const frontmost = await this.resolveFrontmostApp();
+    if (frontmost && isBlockedApp(frontmost)) {
+      return {
+        error: `Computer Use is not allowed to operate the frontmost app "${frontmost}" (terminals and Lilka itself are blocked for security).`,
+        blocked: true,
+      };
+    }
+    return null;
+  }
+
+  /** Frontmost app name (macOS) for the anonymous coordinate path; null if unknown. */
+  private async resolveFrontmostApp(): Promise<string | null> {
+    if (this.factory.resolvedPlatform !== 'macos') return null;
+    try {
+      const { stdout } = (await this.execAsync(
+        `osascript -e 'tell application "System Events" to get name of first application process whose frontmost is true'`,
+        { timeout: 3000 },
+      )) as { stdout: string };
+      const name = stdout.trim();
+      return name.length > 0 ? name : null;
+    } catch {
+      return null;
+    }
   }
 
   // Resolved lazily so tests can mock node:child_process regardless of import order.
@@ -98,7 +173,8 @@ export class ComputerUseToolsProvider {
   private click(): ToolDefinition {
     return {
       name: 'computer_click',
-      description: 'Click at specific screen coordinates. Supports left/right/middle button and single/double/triple click.',
+      description:
+        'Click at specific screen coordinates. Supports left/right/middle button and single/double/triple click. On macOS you may pass `appName` (and optionally `snapshotId`+`elementId` from computer_get_accessibility_tree findElement) to actuate the app in the background without moving the physical cursor.',
       group: COMPUTER_USE_TOOL_GROUP,
       parametersSchema: {
         type: 'object',
@@ -107,14 +183,27 @@ export class ComputerUseToolsProvider {
           y: { type: 'number', description: 'Y coordinate on screen' },
           button: { type: 'string', enum: ['left', 'right', 'middle'], description: 'Mouse button. Default: left' },
           clickCount: { type: 'number', enum: [1, 2, 3], description: 'Number of clicks. Default: 1' },
+          appName: { type: 'string', description: 'Target app (macOS background actuation). Enables clicking without moving the physical cursor.' },
+          snapshotId: { type: 'number', description: 'Accessibility snapshot id from computer_get_accessibility_tree (macOS AX actuation).' },
+          elementId: { type: 'number', description: 'Accessibility element id from computer_get_accessibility_tree (macOS AX actuation).' },
         },
         required: ['x', 'y'],
       },
-      execute: async (args: { x: number; y: number; button?: 'left' | 'right' | 'middle'; clickCount?: number }) => {
+      execute: async (args: {
+        x: number;
+        y: number;
+        button?: 'left' | 'right' | 'middle';
+        clickCount?: number;
+        appName?: string;
+        snapshotId?: number;
+        elementId?: number;
+      }) => {
         const { x, y, button = 'left', clickCount = 1 } = args;
+        const denied = await this.denyTargeted(args.appName);
+        if (denied) return { action: 'click', x, y, button, clickCount, ...denied };
         const input = this.factory.createInputService(this.overlay);
-        await input.click({ x, y, button, clickCount });
-        return { action: 'click', x, y, button, clickCount, mode: this.mode };
+        const result = await input.click({ x, y, button, clickCount }, this.targetFrom(args));
+        return { action: 'click', x, y, button, clickCount, mode: result.mode, ...(result.detail ? { detail: result.detail } : {}) };
       },
     };
   }
@@ -129,13 +218,16 @@ export class ComputerUseToolsProvider {
         properties: {
           x: { type: 'number', description: 'X coordinate on screen' },
           y: { type: 'number', description: 'Y coordinate on screen' },
+          appName: { type: 'string', description: 'Target app (macOS background actuation).' },
         },
         required: ['x', 'y'],
       },
-      execute: async (args: { x: number; y: number }) => {
+      execute: async (args: { x: number; y: number; appName?: string }) => {
+        const denied = await this.denyTargeted(args.appName);
+        if (denied) return { action: 'move', x: args.x, y: args.y, ...denied };
         const input = this.factory.createInputService(this.overlay);
-        await input.move(args.x, args.y);
-        return { action: 'move', x: args.x, y: args.y, mode: this.mode };
+        const result = await input.move(args.x, args.y, this.targetFrom(args));
+        return { action: 'move', x: args.x, y: args.y, mode: result.mode, ...(result.detail ? { detail: result.detail } : {}) };
       },
     };
   }
@@ -152,13 +244,22 @@ export class ComputerUseToolsProvider {
           startY: { type: 'number', description: 'Start Y coordinate' },
           endX: { type: 'number', description: 'End X coordinate' },
           endY: { type: 'number', description: 'End Y coordinate' },
+          appName: { type: 'string', description: 'Target app (macOS background actuation).' },
         },
         required: ['startX', 'startY', 'endX', 'endY'],
       },
-      execute: async (args: { startX: number; startY: number; endX: number; endY: number }) => {
+      execute: async (args: { startX: number; startY: number; endX: number; endY: number; appName?: string }) => {
+        const denied = await this.denyTargeted(args.appName);
+        if (denied) return { action: 'drag', from: { x: args.startX, y: args.startY }, to: { x: args.endX, y: args.endY }, ...denied };
         const input = this.factory.createInputService(this.overlay);
-        await input.drag(args);
-        return { action: 'drag', from: { x: args.startX, y: args.startY }, to: { x: args.endX, y: args.endY }, mode: this.mode };
+        const result = await input.drag(args, this.targetFrom(args));
+        return {
+          action: 'drag',
+          from: { x: args.startX, y: args.startY },
+          to: { x: args.endX, y: args.endY },
+          mode: result.mode,
+          ...(result.detail ? { detail: result.detail } : {}),
+        };
       },
     };
   }
@@ -166,19 +267,25 @@ export class ComputerUseToolsProvider {
   private type(): ToolDefinition {
     return {
       name: 'computer_type',
-      description: 'Type text at the current cursor position. Use for entering text into focused input fields.',
+      description:
+        'Type text at the current cursor position. Use for entering text into focused input fields. On macOS you may pass `appName` to type in the background. If you also pass `snapshotId`+`elementId` of a text field (from computer_get_accessibility_tree), the field value is SET (replaced) via the accessibility API — this overwrites existing content, does not append, and may skip per-keystroke input events (validation/masks). Omit snapshotId/elementId to send real keystrokes instead.',
       group: COMPUTER_USE_TOOL_GROUP,
       parametersSchema: {
         type: 'object',
         properties: {
           text: { type: 'string', description: 'Text to type' },
+          appName: { type: 'string', description: 'Target app (macOS background actuation).' },
+          snapshotId: { type: 'number', description: 'Accessibility snapshot id (macOS AX set-value).' },
+          elementId: { type: 'number', description: 'Accessibility element id of the text field (macOS AX set-value).' },
         },
         required: ['text'],
       },
-      execute: async (args: { text: string }) => {
+      execute: async (args: { text: string; appName?: string; snapshotId?: number; elementId?: number }) => {
+        const denied = await this.denyTargeted(args.appName);
+        if (denied) return { action: 'type', length: args.text.length, ...denied };
         const input = this.factory.createInputService(this.overlay);
-        input.type(args.text);
-        return { action: 'type', length: args.text.length };
+        const result = await input.type(args.text, this.targetFrom(args));
+        return { action: 'type', length: args.text.length, mode: result.mode, ...(result.detail ? { detail: result.detail } : {}) };
       },
     };
   }
@@ -186,7 +293,8 @@ export class ComputerUseToolsProvider {
   private key(): ToolDefinition {
     return {
       name: 'computer_key',
-      description: 'Press a keyboard key or combination. Use for shortcuts (e.g. command+c) and special keys (enter, tab, escape, etc).',
+      description:
+        'Press a keyboard key or combination. Use for shortcuts (e.g. command+c) and special keys (enter, tab, escape, etc). On macOS pass `appName` to send the key to that app in the background.',
       group: COMPUTER_USE_TOOL_GROUP,
       parametersSchema: {
         type: 'object',
@@ -200,13 +308,16 @@ export class ComputerUseToolsProvider {
             items: { type: 'string', enum: ['command', 'control', 'alt', 'shift'] },
             description: 'Modifier keys to hold while pressing the key',
           },
+          appName: { type: 'string', description: 'Target app (macOS background actuation).' },
         },
         required: ['key'],
       },
-      execute: async (args: { key: string; modifiers?: string[] }) => {
+      execute: async (args: { key: string; modifiers?: string[]; appName?: string }) => {
+        const denied = await this.denyTargeted(args.appName);
+        if (denied) return { action: 'key', key: args.key, modifiers: args.modifiers ?? [], ...denied };
         const input = this.factory.createInputService(this.overlay);
-        input.key({ key: args.key, modifiers: args.modifiers });
-        return { action: 'key', key: args.key, modifiers: args.modifiers ?? [] };
+        const result = await input.key({ key: args.key, modifiers: args.modifiers }, this.targetFrom(args));
+        return { action: 'key', key: args.key, modifiers: args.modifiers ?? [], mode: result.mode, ...(result.detail ? { detail: result.detail } : {}) };
       },
     };
   }
@@ -285,7 +396,7 @@ export class ComputerUseToolsProvider {
           end tell
         `;
         const command = `osascript -e '${script.replace(/'/g, "'\"'\"'")}'`;
-        let result;
+        let result: { stdout: string; stderr: string };
         try {
           result = await this.execAsync(command);
         } catch (error) {
@@ -321,7 +432,7 @@ export class ComputerUseToolsProvider {
           findElement: {
             type: 'string',
             description:
-              'Optional free-text query (matches name/value/role). When set, also returns the center coordinate of the best matching actionable element.',
+              'Optional free-text query (matches name/value/role). When set, also returns the best matching actionable element: its center coordinate and, on macOS with the native addon, a `snapshotId`+`elementId` you can pass to computer_click/computer_type for background AX actuation (no pointer movement).',
           },
         },
       },
@@ -330,7 +441,20 @@ export class ComputerUseToolsProvider {
         const perception = this.factory.createPerceptionService();
         const result = await perception.getAccessibilityTree(args.appName, maxDepth);
 
+        // Native AX resolution is independent of (and often richer than) the
+        // AppleScript perception tree, so attempt it whenever a query is given —
+        // even if the AppleScript walk failed — so AX actuation still works.
+        const ax = args.findElement ? this.resolveAxTarget(args.appName, args.findElement) : null;
+
         if (!result.ok) {
+          if (ax) {
+            return {
+              action: 'get_accessibility_tree',
+              app: result.app,
+              treeError: result.error,
+              match: { x: ax.x, y: ax.y, role: ax.role, name: ax.name, snapshotId: ax.snapshotId, elementId: ax.elementId },
+            };
+          }
           return { action: 'get_accessibility_tree', app: result.app, error: result.error };
         }
 
@@ -338,7 +462,7 @@ export class ComputerUseToolsProvider {
           action: string;
           app: string;
           tree: unknown;
-          match?: { x: number; y: number; role: string; name?: string };
+          match?: { x: number; y: number; role: string; name?: string; snapshotId?: number; elementId?: number };
         };
 
         if (args.findElement) {
@@ -346,11 +470,45 @@ export class ComputerUseToolsProvider {
           if (point) {
             base.match = { x: point.x, y: point.y, role: point.node.role, name: point.node.name };
           }
+          if (ax) {
+            base.match = { ...(base.match ?? { x: ax.x, y: ax.y, role: ax.role, name: ax.name }), snapshotId: ax.snapshotId, elementId: ax.elementId };
+          }
         }
 
         return base;
       },
     };
+  }
+
+  /**
+   * macOS-only: capture a native AX snapshot of `appName` and resolve `query`
+   * to a retained `elementId`. Returns null when the addon is unavailable, no
+   * app name/PID is known, or nothing matches. The snapshot is retained in the
+   * addon (TTL-GC'd) so a subsequent computer_click can AXPress the element.
+   */
+  private resolveAxTarget(
+    appName: string | undefined,
+    query: string,
+  ): { snapshotId: number; elementId: number; x: number; y: number; role: string; name?: string } | null {
+    const native = this.factory.getNativeAddon();
+    if (!native || !appName) return null;
+    const pid = this.pidResolver(appName);
+    if (pid === null) return null;
+    try {
+      const snapshot = parseAxSnapshot(native.getAxElements(pid, 16));
+      if (!snapshot) return null;
+      const element = resolveAxElement(snapshot, query);
+      if (!element) {
+        native.releaseSnapshot(snapshot.snapshotId);
+        return null;
+      }
+      const b = element.bounds;
+      const x = b ? Math.round(b.x + b.width / 2) : 0;
+      const y = b ? Math.round(b.y + b.height / 2) : 0;
+      return { snapshotId: snapshot.snapshotId, elementId: element.elementId, x, y, role: element.role, name: element.name };
+    } catch {
+      return null;
+    }
   }
 
   private requestAppPermission(): ToolDefinition {

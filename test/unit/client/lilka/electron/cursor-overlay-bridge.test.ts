@@ -33,6 +33,37 @@ describe('translateCommand', () => {
     expect(translateCommand(overlay, { command: 'state', state: 'bogus' })).toBe(false);
     expect(overlay.calls.length).toBe(0);
   });
+
+  it('rejects an invalid cursorId (too long, wrong chars, or non-string)', () => {
+    const overlay = makeOverlay();
+    expect(translateCommand(overlay, { command: 'show', cursorId: 'a'.repeat(65) })).toBe(false);
+    expect(translateCommand(overlay, { command: 'show', cursorId: 'bad id!' })).toBe(false);
+    expect(translateCommand(overlay, { command: 'show', cursorId: '../etc' })).toBe(false);
+    expect(translateCommand(overlay, { command: 'show', cursorId: 42 })).toBe(false);
+    expect(translateCommand(overlay, { command: 'show', cursorId: '' })).toBe(false);
+    expect(overlay.calls.length).toBe(0);
+    // A valid id is still accepted.
+    expect(translateCommand(overlay, { command: 'show', cursorId: 'agent_1.task-2' })).toBe(true);
+  });
+
+  it('forwards cursorId to the overlay (default when absent)', () => {
+    const seen: Array<{ method: string; cursorId: unknown }> = [];
+    const overlay: OverlayLike = {
+      show: (id?: string) => seen.push({ method: 'show', cursorId: id }),
+      hide: (id?: string) => seen.push({ method: 'hide', cursorId: id }),
+      moveTo: (_p: unknown, id?: string) => seen.push({ method: 'moveTo', cursorId: id }),
+      animatePath: (_p: unknown, id?: string) => seen.push({ method: 'animatePath', cursorId: id }),
+      setState: (_s: unknown, id?: string) => seen.push({ method: 'setState', cursorId: id }),
+    };
+    translateCommand(overlay, { command: 'show', cursorId: 'agent-1' });
+    translateCommand(overlay, { command: 'moveTo', point: { x: 1, y: 1 }, cursorId: 'agent-2' });
+    translateCommand(overlay, { command: 'hide' });
+    expect(seen).toEqual([
+      { method: 'show', cursorId: 'agent-1' },
+      { method: 'moveTo', cursorId: 'agent-2' },
+      { method: 'hide', cursorId: 'default' },
+    ]);
+  });
 });
 
 describe('startCursorOverlayBridge (loopback round-trip)', () => {

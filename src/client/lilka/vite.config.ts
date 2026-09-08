@@ -22,16 +22,28 @@ const config = defineConfig({
             void startup([path.resolve(__dirname, 'dist-electron/main.js'), '--no-sandbox']);
           },
         },
-        preload: {
-          input: path.resolve(__dirname, 'electron/preload.ts'),
-          vite: {
-            build: {
-              sourcemap: process.env.LILKA_DESKTOP_DIAGNOSTIC_BUILD === 'true',
-              minify: true,
-              rollupOptions: { external: ['electron'] },
+        preload: [
+          {
+            input: path.resolve(__dirname, 'electron/preload.ts'),
+            vite: {
+              build: {
+                sourcemap: process.env.LILKA_DESKTOP_DIAGNOSTIC_BUILD === 'true',
+                minify: true,
+                rollupOptions: { external: ['electron'] },
+              },
             },
           },
-        },
+          {
+            input: path.resolve(__dirname, 'electron/overlay-preload.ts'),
+            vite: {
+              build: {
+                sourcemap: process.env.LILKA_DESKTOP_DIAGNOSTIC_BUILD === 'true',
+                minify: true,
+                rollupOptions: { external: ['electron'] },
+              },
+            },
+          },
+        ],
       }),
   ].filter(Boolean),
   resolve: {

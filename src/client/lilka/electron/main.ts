@@ -175,6 +175,7 @@ async function setupComputerUseOverlay(): Promise<CursorOverlay | null> {
       BrowserWindow,
       ipcMain,
       screen,
+      preloadPath: path.join(__dirname, 'overlay-preload.js'),
       getAccentColor: () => {
         try {
           // macOS/Windows expose a system accent; fall back to Lilka's brand color.

@@ -1,4 +1,4 @@
-import { describe, expect, it, type Mock, mock } from 'bun:test';
+import { describe, expect, it, mock } from 'bun:test';
 import { buildOverlayHtml, CursorOverlay, type CursorOverlayDeps } from '@/client/lilka/electron/cursor-overlay';
 
 type SentMessage = { channel: string; payload: unknown };
@@ -93,6 +93,16 @@ describe('CursorOverlay window creation', () => {
     expect(loadedUrl.startsWith('data:text/html')).toBe(true);
     expect(decodeURIComponent(loadedUrl)).toContain('#ff0000');
   });
+
+  it('wires the overlay preload into webPreferences when provided (contextBridge bridge)', () => {
+    const { deps, instances } = makeDeps({ preloadPath: '/app/dist-electron/overlay-preload.js' });
+    const overlay = new CursorOverlay(deps);
+    overlay.show();
+    const opts = (instances[0] as any).options;
+    expect(opts.webPreferences.preload).toBe('/app/dist-electron/overlay-preload.js');
+    expect(opts.webPreferences.nodeIntegration).toBe(false);
+    expect(opts.webPreferences.contextIsolation).toBe(true);
+  });
 });
 
 describe('CursorOverlay coordinate translation', () => {
@@ -134,7 +144,76 @@ describe('CursorOverlay IPC registration', () => {
     overlay.registerIpc();
     ipcHandlers['overlay:state'](null, 'thinking');
     const msg = sent.find((s) => (s.payload as any)?.type === 'state')?.payload as any;
-    expect(msg).toEqual({ type: 'state', state: 'thinking' });
+    expect(msg).toEqual({ type: 'state', cursorId: 'default', state: 'thinking' });
+  });
+
+  it('routes an IPC call with an explicit cursorId', () => {
+    const { deps, sent, ipcHandlers } = makeDeps();
+    const overlay = new CursorOverlay(deps);
+    overlay.registerIpc();
+    ipcHandlers['overlay:moveTo'](null, { x: 5, y: 6 }, 'agent-7');
+    const msg = sent.find((s) => (s.payload as any)?.type === 'moveTo')?.payload as any;
+    expect(msg).toMatchObject({ type: 'moveTo', cursorId: 'agent-7', x: 5, y: 6 });
+  });
+});
+
+describe('CursorOverlay parallel cursors', () => {
+  it('tracks multiple cursors and gives non-default cursors a distinct, stable color', () => {
+    const { deps, sent } = makeDeps({ getAccentColor: () => '#aabbcc' });
+    const overlay = new CursorOverlay(deps);
+    overlay.show('default');
+    overlay.show('agent-a');
+    overlay.show('agent-b');
+    expect(overlay.activeCursorIds.sort()).toEqual(['agent-a', 'agent-b', 'default']);
+
+    const colorOf = (id: string) => (sent.find((s) => (s.payload as any)?.cursorId === id && (s.payload as any)?.color)?.payload as any)?.color;
+    // default uses the system accent; agents use palette entries (not the accent).
+    expect(colorOf('default')).toBe('#aabbcc');
+    const a = colorOf('agent-a');
+    const b = colorOf('agent-b');
+    expect(a).not.toBe('#aabbcc');
+    expect(a).not.toBe(b);
+    // Stable: the same id resolves to the same color on a later call.
+    overlay.moveTo({ x: 1, y: 1 }, 'agent-a');
+    const aAgain = (sent.filter((s) => (s.payload as any)?.cursorId === 'agent-a' && (s.payload as any)?.color).at(-1)?.payload as any)?.color;
+    expect(aAgain).toBe(a);
+  });
+
+  it('hiding one cursor removes only that cursor and keeps the window while others remain', () => {
+    const { deps, sent, instances } = makeDeps();
+    const overlay = new CursorOverlay(deps);
+    overlay.show('agent-a');
+    overlay.show('agent-b');
+    overlay.hide('agent-a');
+    expect(overlay.activeCursorIds).toEqual(['agent-b']);
+    const hideMsg = sent.find((s) => (s.payload as any)?.type === 'hide')?.payload as any;
+    expect(hideMsg.cursorId).toBe('agent-a');
+    // Window not hidden because agent-b remains.
+    expect((instances[0] as any).hide).not.toHaveBeenCalled();
+    // Hiding the last cursor hides the window.
+    overlay.hide('agent-b');
+    expect((instances[0] as any).hide).toHaveBeenCalled();
+  });
+
+  it('caps concurrent cursors at MAX_CURSORS, evicting the least-recently-touched', () => {
+    const { deps } = makeDeps();
+    const overlay = new CursorOverlay(deps);
+    // Create 16 cursors (the cap), then a 17th — the oldest (c0) must be evicted.
+    for (let i = 0; i < 16; i++) overlay.show(`c${i}`);
+    expect(overlay.activeCursorIds.length).toBe(16);
+    overlay.show('c16');
+    expect(overlay.activeCursorIds.length).toBe(16);
+    expect(overlay.activeCursorIds).toContain('c16');
+    expect(overlay.activeCursorIds).not.toContain('c0');
+  });
+
+  it('destroy clears cursors and the GC timer', () => {
+    const { deps } = makeDeps();
+    const overlay = new CursorOverlay(deps);
+    overlay.show('agent-a');
+    expect(overlay.activeCursorIds.length).toBe(1);
+    overlay.destroy();
+    expect(overlay.activeCursorIds.length).toBe(0);
   });
 });
 
@@ -144,6 +223,9 @@ describe('buildOverlayHtml', () => {
     const decoded = decodeURIComponent(url);
     expect(decoded).toContain('#123456');
     expect(decoded).toContain('@keyframes wiggle');
-    expect(decoded).toContain('overlay:render');
+    // Renderer receives messages via the contextBridge-exposed overlayApi
+    // (preload), not require('electron') — see overlay-preload.ts.
+    expect(decoded).toContain('overlayApi');
+    expect(decoded).not.toContain("require('electron')");
   });
 });

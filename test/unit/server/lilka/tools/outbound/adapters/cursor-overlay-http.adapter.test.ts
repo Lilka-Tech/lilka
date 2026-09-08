@@ -33,7 +33,23 @@ describe('CursorOverlayHttpAdapter', () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('http://127.0.0.1:51234/overlay');
     expect((init.headers as Record<string, string>)['x-lilka-overlay-token']).toBe('secret-token');
-    expect(JSON.parse(init.body as string)).toEqual({ command: 'moveTo', point: { x: 5, y: 9 } });
+    expect(JSON.parse(init.body as string)).toEqual({ command: 'moveTo', cursorId: 'default', point: { x: 5, y: 9 } });
+  });
+
+  it('forwards an explicit cursorId for parallel cursors', async () => {
+    const adapter = new CursorOverlayHttpAdapter(
+      makeConfig({
+        LILKA_CURSOR_OVERLAY_HOST: '127.0.0.1',
+        LILKA_CURSOR_OVERLAY_PORT: 51234,
+        LILKA_CURSOR_OVERLAY_TOKEN: 'secret-token',
+      }),
+    );
+
+    await adapter.animatePath([{ x: 1, y: 2 }], 'agent-42');
+    await adapter.setState('thinking', 'agent-42');
+
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string)).toEqual({ command: 'animatePath', cursorId: 'agent-42', points: [{ x: 1, y: 2 }] });
+    expect(JSON.parse(fetchMock.mock.calls[1]![1].body as string)).toEqual({ command: 'state', cursorId: 'agent-42', state: 'thinking' });
   });
 
   it('is a no-op when port or token are missing', async () => {

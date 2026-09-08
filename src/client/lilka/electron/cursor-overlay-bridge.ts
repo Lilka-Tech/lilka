@@ -13,39 +13,48 @@ import type { CursorOverlay, OverlayPoint, OverlayState } from './cursor-overlay
  */
 
 export type OverlayCommandMessage =
-  | { command: 'show' }
-  | { command: 'hide' }
-  | { command: 'moveTo'; point: OverlayPoint }
-  | { command: 'animatePath'; points: OverlayPoint[] }
-  | { command: 'state'; state: OverlayState };
+  | { command: 'show'; cursorId?: string }
+  | { command: 'hide'; cursorId?: string }
+  | { command: 'moveTo'; point: OverlayPoint; cursorId?: string }
+  | { command: 'animatePath'; points: OverlayPoint[]; cursorId?: string }
+  | { command: 'state'; state: OverlayState; cursorId?: string };
 
 export type OverlayLike = Pick<CursorOverlay, 'show' | 'hide' | 'moveTo' | 'animatePath' | 'setState'>;
 
 /**
  * Apply a validated command message to the overlay. Returns true when the
- * command was recognized and dispatched, false otherwise.
+ * command was recognized and dispatched, false otherwise. `cursorId` (default
+ * `'default'`) selects which virtual cursor the command targets so multiple
+ * agents can drive parallel cursors.
  */
 export function translateCommand(overlay: OverlayLike, message: unknown): boolean {
   if (!message || typeof message !== 'object') return false;
-  const msg = message as { command?: string; point?: OverlayPoint; points?: OverlayPoint[]; state?: OverlayState };
+  const msg = message as { command?: string; point?: OverlayPoint; points?: OverlayPoint[]; state?: OverlayState; cursorId?: unknown };
+  // Validate cursorId: reject anything that isn't a short, safe identifier so a
+  // caller can't inject huge/odd ids that inflate the overlay DOM.
+  let cursorId = 'default';
+  if (msg.cursorId !== undefined) {
+    if (typeof msg.cursorId !== 'string' || !/^[A-Za-z0-9._-]{1,64}$/.test(msg.cursorId)) return false;
+    cursorId = msg.cursorId;
+  }
   switch (msg.command) {
     case 'show':
-      overlay.show();
+      overlay.show(cursorId);
       return true;
     case 'hide':
-      overlay.hide();
+      overlay.hide(cursorId);
       return true;
     case 'moveTo':
       if (!msg.point) return false;
-      overlay.moveTo(msg.point);
+      overlay.moveTo(msg.point, cursorId);
       return true;
     case 'animatePath':
       if (!Array.isArray(msg.points)) return false;
-      overlay.animatePath(msg.points);
+      overlay.animatePath(msg.points, cursorId);
       return true;
     case 'state':
       if (msg.state !== 'idle' && msg.state !== 'thinking') return false;
-      overlay.setState(msg.state);
+      overlay.setState(msg.state, cursorId);
       return true;
     default:
       return false;

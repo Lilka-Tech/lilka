@@ -34,6 +34,7 @@
     "db:migrate": "bun --env-file=src/infrastructure/env/.env run src/server/api/migrate.ts",
     "generate": "bun --env-file=src/infrastructure/env/.env x nestjs-trpc generate --entrypoint src/server/lilka/app.module.ts --output src/client/lilka/trpc && bun --env-file=src/infrastructure/env/.env x nestjs-trpc generate --entrypoint src/server/api/app.module.ts --output src/client/lilka/trpc/api.ts",
     "build:harness-fs": "bun run src/infrastructure/tooling/build-harness-fs.ts",
+    "build:computer-use": "bun run src/infrastructure/tooling/build-computer-use.ts",
     "render:website-assets": "bun run test:bounded -- node scripts/website/render-motion.mjs && node scripts/website/render-diagrams.mjs",
     "check:website-assets": "node scripts/website/check-landing-media.mjs && node scripts/contributions/build-agreement.mjs --check",
     "test:website": "bun run test:bounded -- bun test test/unit/client/website test/unit/contributions",
