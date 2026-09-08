@@ -123,13 +123,12 @@ describe('Lilka server workflows E2E', () => {
       description: 'Agency used by endpoint coverage',
       outputPath: './outputs/nvidia-server-e2e',
     });
-    const firstStep = await trpc.stepRouter.createStep.mutate({ agencyId: agency.id, agentId: agent.id, name: 'Plan', order: 0 });
-    const childStep = await trpc.stepRouter.createStep.mutate({ agencyId: agency.id, subAgencyId: childAgency.id, name: 'Delegate', order: 1 });
+    const firstStep = await trpc.stepRouter.createStep.mutate({ agencyId: agency.id, agentId: agent.id, name: 'Plan' });
+    const childStep = await trpc.stepRouter.createStep.mutate({ agencyId: agency.id, subAgencyId: childAgency.id, name: 'Delegate' });
     const gateStep = await trpc.stepRouter.createStep.mutate({
       agencyId: agency.id,
       agentId: agent.id,
       name: 'Review',
-      order: 2,
       allowedNextStepIds: [firstStep.id],
     });
 
@@ -203,7 +202,7 @@ describe('Lilka server workflows E2E', () => {
     const savedModel = await repository(ModelEntity).findOne({ where: { id: model.id }, relations: ['provider'] });
     const savedAgent = await repository(AgentEntity).findOne({ where: { id: agent.id }, relations: ['model', 'model.provider'] });
     const savedAgency = await repository(AgencyEntity).findOneByOrFail({ id: agency.id });
-    const savedSteps = await repository(StepEntity).find({ where: { agencyId: agency.id }, order: { order: 'ASC' } });
+    const savedSteps = await repository(StepEntity).find({ where: { agencyId: agency.id }, order: { name: 'ASC' } });
     const savedTask = await repository(TaskEntity).findOneByOrFail({ id: task.id });
     const savedConversation = await repository(ConversationEntity).findOneByOrFail({ id: conversation.id });
     const savedProject = await repository(ProjectEntity).findOneByOrFail({ id: project.id });

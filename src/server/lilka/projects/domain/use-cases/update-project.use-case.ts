@@ -1,9 +1,12 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { assertUniqueProjectName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
+import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 
 import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
 import { HarnessRepositoryPolicyService } from '../services/harness-repository-policy.service';
+import { inspectProjectHarnessWorkspaceTransition } from '../services/project-harness-workspace-transition.service';
 import { ProjectWorkspacePolicyService } from '../services/project-workspace-policy.service';
 import { SyncProjectGitOriginsUseCase } from './sync-project-git-origins.use-case';
 
@@ -39,11 +42,18 @@ export class UpdateProjectUseCase {
         throw new NotFoundException(`Project ${data.id} not found`);
       }
 
+      if (existing.harnessAdoptionStatus === 'initializing' && (data.localFolderPath !== undefined || data.harnessRepositoryPath !== undefined)) {
+        throw new BadRequestException('Aguarde a ativação do Harness antes de alterar sua localização.');
+      }
+
       const { id, ...fields } = data;
       const updateData: Partial<ProjectEntity> = {};
 
       if (fields.name !== undefined) {
-        updateData.name = fields.name;
+        const trimmedName = fields.name.trim();
+        if (!trimmedName || trimmedName.length > 100) throw new BadRequestException('Name must be between 1 and 100 characters');
+        assertUniqueProjectName(trimmedName, await this.projectRepository.findAll(), id);
+        updateData.name = trimmedName;
       }
       if (fields.emoji !== undefined) {
         updateData.emoji = null;
@@ -52,7 +62,9 @@ export class UpdateProjectUseCase {
         updateData.description = fields.description;
       }
       if (fields.localFolderPath !== undefined) {
-        updateData.localFolderPath = this.workspacePolicy ? await this.workspacePolicy.validateAndNormalize(fields.localFolderPath) : fields.localFolderPath;
+        updateData.localFolderPath = this.workspacePolicy
+          ? await this.workspacePolicy.validateAndNormalize(fields.localFolderPath, { allowHome: isHomeProjectPath(existing.localFolderPath), fresh: true })
+          : fields.localFolderPath;
       }
       if (fields.harnessRepositoryPath !== undefined) {
         updateData.harnessRepositoryPath = this.harnessRepositoryPolicy
@@ -65,6 +77,14 @@ export class UpdateProjectUseCase {
       if (fields.useRtk !== undefined) {
         updateData.useRtk = fields.useRtk;
       }
+      const harnessTransition =
+        fields.localFolderPath !== undefined || fields.harnessRepositoryPath !== undefined
+          ? await inspectProjectHarnessWorkspaceTransition(existing, {
+              localFolderPath: fields.localFolderPath !== undefined ? updateData.localFolderPath : existing.localFolderPath,
+              harnessRepositoryPath: fields.harnessRepositoryPath !== undefined ? updateData.harnessRepositoryPath : existing.harnessRepositoryPath,
+            })
+          : { orphanedHarnessPath: null, locationChanged: false };
+      if (harnessTransition.locationChanged) updateData.harnessAdoptionStatus = 'declined';
       if (Object.keys(updateData).length > 0) {
         await this.projectRepository.update(id, updateData);
       }
@@ -78,6 +98,7 @@ export class UpdateProjectUseCase {
         this.logger.error(`error=Project ${id} not found after update`);
         throw new NotFoundException(`Project ${id} not found after update`);
       }
+      updated.orphanedHarnessPath = harnessTransition.orphanedHarnessPath;
 
       this.logger.debug(`completed id=${updated.id}`);
       return updated;

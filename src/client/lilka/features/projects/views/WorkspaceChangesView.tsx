@@ -1,22 +1,41 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import { trpc } from '@/client/lilka/service';
 import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
 import { BrokerReviewWorkspace } from './BrokerReviewWorkspace';
 import { type ReviewAuxiliaryView, ReviewPanelViewToggle } from './ReviewPanelViewToggle';
 import { WorkspaceChangesBar } from './WorkspaceChangesBar';
+import { selectProjectWorkspace, toWorkspaceSelectionInput } from './workspace-selection-input';
 
 export function WorkspaceChangesView({ projectId, showChangesOption = true }: { projectId: string; showChangesOption?: boolean }) {
   const utils = trpc.useUtils();
+  const { scope } = useActiveProject();
+  const projectFolderPath = scope?.project.localFolderPath ?? '';
   const worktrees = trpc.worktreeRouter.listProjectWorktrees.useQuery({ projectId }, { refetchInterval: 15_000 });
+  const importedLineages = trpc.worktreeRouter.listImportedLineages.useQuery({ projectId });
+  const [importedLineageRef, setImportedLineageRef] = useState('');
+  const openImportedLineage = trpc.worktreeRouter.openImportedLineage.useMutation({
+    onSuccess: async (opened) => {
+      setReviewWorktreePaths(Object.fromEntries(opened.members.map((member) => [member.repositoryPath, member.worktreePath])));
+      await utils.worktreeRouter.listProjectWorktrees.invalidate({ projectId });
+    },
+  });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: These keys intentionally reset or refresh state when the owning context changes.
+  useEffect(() => {
+    setImportedLineageRef('');
+  }, [projectId]);
   const repositories = worktrees.data?.repositories ?? [];
   const [selectedRepositoryPath, setSelectedRepositoryPath] = useState('');
   const [reviewWorktreePaths, setReviewWorktreePaths] = useState<Record<string, string>>({});
-  const [reviewSessions, setReviewSessions] = useState<Array<{ key: string; rootPath: string; selection: WorkspaceSelection }>>([]);
+  const [reviewSessions, setReviewSessions] = useState<Array<{ key: string; rootPath: string; repositoryPath: string; selection: WorkspaceSelection }>>([]);
   const [auxiliaryView, setAuxiliaryView] = useState<ReviewAuxiliaryView>(showChangesOption ? 'changes' : 'files');
   const hasMultipleRepositories = repositories.length > 1;
   const fallbackSelection = useMemo(() => {
     if (!repositories.length) return null;
-    const members = repositories.map((repository) => repository.worktrees.find((worktree) => worktree.isMain) ?? repository.worktrees[0]).filter(Boolean);
+    const members = repositories.flatMap((repository) => {
+      const member = repository.worktrees.find((worktree) => worktree.isMain) ?? repository.worktrees[0];
+      return member ? [toWorkspaceSelectionInput(member)] : [];
+    });
     return members.length === repositories.length ? { version: 1 as const, members } : null;
   }, [repositories]);
   const selection = useMemo(() => {
@@ -45,7 +64,12 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
   const reviewSelection = useMemo(
     () =>
       selection && activeMember
-        ? { version: 1 as const, members: selection.members.map((member) => (member.repositoryPath === activeMember.repositoryPath ? activeMember : member)) }
+        ? {
+            version: 1 as const,
+            members: selection.members.map((member) =>
+              toWorkspaceSelectionInput(member.repositoryPath === activeMember.repositoryPath ? activeMember : member),
+            ),
+          }
         : selection,
     [activeMember, selection],
   );
@@ -62,6 +86,7 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
         ? {
             key: `${activeMember.repositoryPath}:${activeMember.worktreePath}`,
             rootPath: activeMember.worktreePath,
+            repositoryPath: activeMember.repositoryPath,
             selection: reviewSelection,
           }
         : null,
@@ -95,7 +120,11 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
   const cleanupOrphan = trpc.worktreeRouter.cleanupOrphan.useMutation({
     onSuccess: async () => utils.worktreeRouter.listProjectWorktrees.invalidate({ projectId }),
   });
-  const openReviewTerminalRef = useRef<(() => void) | null>(null);
+  const navigateToFilesRootRef = useRef<(() => void) | null>(null);
+  const [filesToolbarPortalTarget, setFilesToolbarPortalTarget] = useState<HTMLDivElement | null>(null);
+  const handleFilesToolbarSlotRef = useCallback((node: HTMLDivElement | null) => {
+    setFilesToolbarPortalTarget(node);
+  }, []);
 
   return (
     <aside
@@ -120,17 +149,30 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
               active={isActive}
               projectId={projectId}
               sessionKey={session.key}
+              projectFolderPath={projectFolderPath}
               rootPath={session.rootPath}
+              repositoryPath={session.repositoryPath}
+              repositories={repositories}
               selection={isActive && activeSession ? activeSession.selection : session.selection}
               changes={isActive ? visibleChanges : []}
               isLoading={isActive && (worktrees.isLoading || changes.isLoading)}
-              error={isActive ? ((worktrees.error ?? changes.error) as Error | null) : null}
+              error={
+                isActive
+                  ? ((worktrees.error ??
+                      changes.error ??
+                      setProjectWorkspace.error ??
+                      cleanupOrphan.error ??
+                      openImportedLineage.error ??
+                      importedLineages.error) as Error | null)
+                  : null
+              }
               auxiliaryView={auxiliaryView}
               onAuxiliaryViewChange={setAuxiliaryView}
               onRefreshChanges={() => void changes.refetch()}
-              onRegisterOpenTerminal={(handler) => {
-                if (isActive) openReviewTerminalRef.current = handler;
+              onRegisterNavigateToFilesRoot={(handler) => {
+                if (isActive) navigateToFilesRootRef.current = handler;
               }}
+              filesToolbarPortalTarget={isActive ? filesToolbarPortalTarget : null}
               onSendLineComment={(comment) => {
                 window.dispatchEvent(new CustomEvent('lilka:work:add-review-to-chat', { detail: comment }));
               }}
@@ -138,6 +180,40 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
           );
         })}
       </div>
+      {importedLineages.data?.length ? (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: '6px 8px', borderTop: '1px solid var(--lk-border)', alignItems: 'center' }}>
+          <select
+            aria-label="Workspace compartilhado"
+            value={importedLineageRef}
+            onChange={(event) => setImportedLineageRef(event.target.value)}
+            style={{
+              flex: '1 1 160px',
+              minWidth: 0,
+              height: 28,
+              background: 'var(--lk-bg-2)',
+              color: 'var(--lk-fg)',
+              border: '1px solid var(--lk-border)',
+              borderRadius: 4,
+            }}
+          >
+            <option value="">Workspaces compartilhados</option>
+            {importedLineages.data.map((item) => (
+              <option key={item.ref} value={item.ref} disabled={!item.reviewed}>
+                {item.repositoryRelativePath} · {item.destinationBranch} · {item.headSha.slice(0, 8)}
+                {item.reviewed ? '' : ' · revisão pendente'}
+              </option>
+            ))}
+          </select>
+          <button
+            className="lk-btn lk-ghost"
+            type="button"
+            disabled={!importedLineages.data.some((item) => item.ref === importedLineageRef && item.reviewed) || openImportedLineage.isPending}
+            onClick={() => openImportedLineage.mutate({ projectId, lineageRef: importedLineageRef })}
+          >
+            {openImportedLineage.isPending ? 'Abrindo…' : 'Abrir workspace'}
+          </button>
+        </div>
+      ) : null}
       <WorkspaceChangesBar
         repositories={repositories}
         activeRepository={activeRepository}
@@ -147,13 +223,17 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
         onSelectRepository={setSelectedRepositoryPath}
         onSelectWorktree={choose}
         onActivateWorkspace={(worktree) => {
-          const alreadyActive = activeMember?.worktreePath === worktree.worktreePath;
-          if (alreadyActive) return;
-          const baseMembers = selection?.members ?? fallbackSelection?.members ?? [];
-          const nextMembers = baseMembers.map((member) => (member.repositoryPath === worktree.repositoryPath ? worktree : member));
-          if (nextMembers.length !== repositories.length || !nextMembers.some((member) => member.repositoryPath === worktree.worktreePath)) return;
+          const next = selectProjectWorkspace(selection ?? fallbackSelection, repositories, worktree);
+          if (!next) return;
           if (!window.confirm('Trocar o workspace ativo do projeto para este worktree? Arquivos e terminais abertos podem ser afetados.')) return;
-          setProjectWorkspace.mutate({ projectId, selection: { version: 1, members: nextMembers } });
+          setProjectWorkspace.mutate(
+            { projectId, selection: next },
+            {
+              onSuccess: () => {
+                setReviewWorktreePaths((current) => ({ ...current, [worktree.repositoryPath]: worktree.worktreePath }));
+              },
+            },
+          );
         }}
         onCopyPath={(worktree) => {
           navigator.clipboard.writeText(worktree.worktreePath).catch(() => undefined);
@@ -164,7 +244,9 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
             view={auxiliaryView}
             onViewChange={(view) => setAuxiliaryView(view)}
             showChangesOption={showChangesOption}
-            onTerminalClick={() => openReviewTerminalRef.current?.()}
+            filesToolbarSlotRef={handleFilesToolbarSlotRef}
+            onNavigateToFilesRoot={() => navigateToFilesRootRef.current?.()}
+            expandToFill
           />
         }
       />

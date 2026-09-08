@@ -18,9 +18,7 @@ export type ValidateSendTaskRouteInput = {
   catalog: SendTaskRouteCatalogEntry[];
 };
 
-export type SendTaskRouteValidationResult =
-  | { success: true; resolvedStepId: string }
-  | { success: false; code: string; error: string; nextStep?: string };
+export type SendTaskRouteValidationResult = { success: true; resolvedStepId: string } | { success: false; code: string; error: string; nextStep?: string };
 
 export function resolveSendTaskTargetStepId(catalog: SendTaskRouteCatalogEntry[], targetStepId?: string | null): string | null {
   if (!targetStepId?.trim()) return null;

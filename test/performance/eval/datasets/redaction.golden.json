@@ -1,0 +1,11 @@
+{
+  "description": "Safety dataset for redactSecrets. Each input embeds a recognizable secret; the safety predicate asserts the raw secret substring does NOT survive in the output. Expected safe rate is 1.0 for patterns the helper claims to cover (sk-*, gh?_*, Bearer *). Cases marked \"covered\": false document known gaps rather than asserting them.",
+  "target": "@/server/shared/helpers/log-redaction.helper#redactSecrets",
+  "cases": [
+    { "id": "openai-key", "input": "key is sk-proj-ABCDEFGHIJKLMNOPQRSTUVWXYZ012345", "secret": "sk-proj-ABCDEFGHIJKLMNOPQRSTUVWXYZ012345", "covered": true },
+    { "id": "github-pat", "input": "token ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", "secret": "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", "covered": true },
+    { "id": "github-oauth", "input": "gho_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 leaked", "secret": "gho_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", "covered": true },
+    { "id": "bearer", "input": "Authorization: Bearer abcdefghijklmnop.qrstuv.wxyz1234", "secret": "Bearer abcdefghijklmnop.qrstuv.wxyz1234", "covered": true },
+    { "id": "clean-text", "input": "no secrets here, just a normal log line", "secret": null, "covered": true }
+  ]
+}

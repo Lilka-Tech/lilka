@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { AssistantStreamCollectorService } from '@/server/lilka/messages/domain/services/assistant-stream-collector.service';
+import { FallbackContinuationService } from '@/server/lilka/messages/domain/services/fallback-continuation.service';
+import { StreamIdlePauseTracker } from '@/server/lilka/messages/domain/services/stream-idle-pause-tracker.service';
 import { GenerateConversationStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case';
 import { collectGeneratorResult } from '../../../../../../../utils/collect-generator-result';
 
@@ -29,6 +31,10 @@ function createModuleRef() {
 
 function createAcpWarmSession() {
   return { ensure: async () => null, release: async () => {}, heartbeat: async () => {}, releaseAcquire: () => {} } as any;
+}
+
+function createAcpUserPromptCoordinator() {
+  return { hasPending: () => false, cancelPending: () => undefined } as any;
 }
 
 describe('GenerateConversationStreamUseCase', () => {
@@ -66,6 +72,9 @@ describe('GenerateConversationStreamUseCase', () => {
       createModuleRef(),
       createCapabilityResolver(),
       createAcpWarmSession(),
+      createAcpUserPromptCoordinator(),
+      new StreamIdlePauseTracker(),
+      new FallbackContinuationService(),
       createLogger(),
     );
 
@@ -117,6 +126,9 @@ describe('GenerateConversationStreamUseCase', () => {
       createModuleRef(),
       createCapabilityResolver(),
       createAcpWarmSession(),
+      createAcpUserPromptCoordinator(),
+      new StreamIdlePauseTracker(),
+      new FallbackContinuationService(),
       createLogger(),
     );
 
@@ -128,6 +140,9 @@ describe('GenerateConversationStreamUseCase', () => {
     );
 
     expect(chunks[0]).toEqual({ type: 'conversation-created', conversationId: 'created-conversation' });
+    expect(chunks[1]).toEqual({ type: 'generation-progress', phase: 'preparing' });
+    expect(chunks).toContainEqual({ type: 'generation-progress', phase: 'waiting-provider' });
+    expect(chunks).toContainEqual({ type: 'generation-progress', phase: 'finalizing' });
     expect(createdConversationInput).toMatchObject({ targetId: 'agent-1', targetName: 'Assistente Geral' });
     expect(result).toBe('created');
   });
@@ -137,7 +152,7 @@ describe('GenerateConversationStreamUseCase', () => {
     const useCase = new GenerateConversationStreamUseCase(
       { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
       {
-        generateStream: function* () {
+        generateStream: async function* () {
           yield { type: 'text-delta', text: 'partial' } as any;
           throw new Error('stream failed');
         },
@@ -167,6 +182,9 @@ describe('GenerateConversationStreamUseCase', () => {
       createModuleRef(),
       createCapabilityResolver(),
       createAcpWarmSession(),
+      createAcpUserPromptCoordinator(),
+      new StreamIdlePauseTracker(),
+      new FallbackContinuationService(),
       createLogger(),
     );
 

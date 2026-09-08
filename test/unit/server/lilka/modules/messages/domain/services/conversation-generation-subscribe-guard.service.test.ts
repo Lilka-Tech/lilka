@@ -26,7 +26,10 @@ describe('ConversationGenerationSubscribeGuardService', () => {
     const prepared = await service.prepare('run-1' as any);
 
     expect(prepared.continueLive).toBe(false);
-    expect(prepared.replay).toEqual([{ type: 'error', error: CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE }]);
+    expect(prepared.replay).toEqual([
+      { type: 'generation-interrupted', code: 'runtime_restart', message: CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE, canResend: true },
+      { type: 'error', error: CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE },
+    ]);
   });
 
   it('replays persisted terminal error when run is no longer live', async () => {
@@ -37,6 +40,8 @@ describe('ConversationGenerationSubscribeGuardService', () => {
         agentId: '019b96d2-8488-7c5f-9a91-7e39bb11d952',
         status: 'error',
         error: CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE,
+        errorCode: 'runtime_restart',
+        canResend: true,
         startedAt: new Date().toISOString(),
       }),
       update: async () => null,
@@ -47,7 +52,16 @@ describe('ConversationGenerationSubscribeGuardService', () => {
     const prepared = await service.prepare('run-2' as any);
 
     expect(prepared.continueLive).toBe(false);
-    expect(prepared.replay[0]).toEqual({ type: 'error', error: CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE });
+    expect(prepared.replay).toEqual([
+      {
+        type: 'generation-interrupted',
+        code: 'runtime_restart',
+        message: CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE,
+        canResend: true,
+        interruptedBackend: undefined,
+      },
+      { type: 'error', error: CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE },
+    ]);
   });
 
   it('returns lost message when run is unknown', async () => {

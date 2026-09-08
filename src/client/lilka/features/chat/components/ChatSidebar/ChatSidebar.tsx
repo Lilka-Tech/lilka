@@ -35,6 +35,7 @@ export interface ChatSidebarProps {
   targetIdentity: TargetIdentityMap;
   groupByAgent?: boolean;
   header?: ReactNode;
+  archived?: boolean;
 }
 
 type TargetIdentityMap = Map<string, { name: string; emoji?: string | null }>;
@@ -191,10 +192,19 @@ function rowActionItems(
   if (conversation.id !== activeId || !activeConversationMenu) return lifecycleItems;
 
   const activeItems: ActionMenuItem<ConversationRowAction>[] = [
-    ...(activeConversationMenu.canManageAgent ? [{ action: 'manage-agent' as const, label: 'Gerenciar agente' }] : []),
-    ...(activeConversationMenu.canInspect ? [{ action: 'inspect' as const, label: 'Ver atividade' }] : []),
-    { action: 'export-json', label: 'Exportar JSON', separatorBefore: activeConversationMenu.canManageAgent || activeConversationMenu.canInspect },
-    { action: 'export-md', label: 'Exportar markdown' },
+    ...(activeConversationMenu.canManageAgent
+      ? [{ action: 'manage-agent' as const, label: 'Gerenciar agente', description: 'Editar o agente no projeto' }]
+      : []),
+    ...(activeConversationMenu.canInspect
+      ? [{ action: 'inspect' as const, label: 'Ver atividade', description: 'Inspecionar esta conversa sem executar novamente' }]
+      : []),
+    {
+      action: 'export-json',
+      label: 'Exportar JSON',
+      description: 'Baixar o histórico estruturado',
+      separatorBefore: activeConversationMenu.canManageAgent || activeConversationMenu.canInspect,
+    },
+    { action: 'export-md', label: 'Exportar markdown', description: 'Baixar uma cópia para leitura' },
   ];
 
   return [...activeItems, ...lifecycleItems.map((item, index) => (index === 0 ? { ...item, separatorBefore: true } : item))];
@@ -216,6 +226,7 @@ function ConversationRowMenu({
   return (
     <ActionMenu
       items={rowActionItems(conversation, activeId, activeConversationMenu)}
+      minWidth={260}
       onAction={onAction}
       ariaLabel="Ações da conversa"
       trigger={(open, toggle) => (
@@ -293,8 +304,8 @@ function ConversationRow({
           {generating && (
             <span
               role="status"
-              aria-label="Geração em andamento"
-              title="Geração em andamento"
+              aria-label="Execução em andamento"
+              title="Execução em andamento"
               style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '0 8px 5px', color: 'var(--lk-accent)', fontSize: 10.5 }}
             >
               <span
@@ -307,7 +318,7 @@ function ConversationRow({
                   boxShadow: '0 0 0 3px color-mix(in oklab, currentColor 18%, transparent)',
                 }}
               />{' '}
-              Gerando
+              Em execução
             </span>
           )}
         </div>
@@ -340,6 +351,7 @@ export function ChatSidebar({
   targetIdentity,
   groupByAgent = false,
   header,
+  archived = false,
 }: ChatSidebarProps) {
   const [query, setQuery] = useState('');
 
@@ -377,7 +389,11 @@ export function ChatSidebar({
         ))}
         {sections.length === 0 && (
           <div style={emptyStateStyle} role="status">
-            {query ? 'Nenhuma conversa corresponde à busca.' : 'Nenhuma conversa ainda. Crie uma conversa com um agente para começar.'}
+            {query
+              ? 'Nenhuma conversa corresponde à busca.'
+              : archived
+                ? 'Nenhuma conversa arquivada. As conversas arquivadas aparecem aqui para consulta e recuperação.'
+                : 'Nenhuma conversa ainda. Crie uma conversa com um agente para começar.'}
           </div>
         )}
       </div>
@@ -394,7 +410,7 @@ export function ChatSidebar({
           />
         </div>
 
-        {onNewConversation && (
+        {onNewConversation && !archived && (
           <NewConversationButton
             onCurrent={onNewConversation}
             onWorktree={onNewConversationInWorktree}
@@ -421,41 +437,35 @@ function NewConversationButton({
   worktreeCreationDisabled?: boolean;
   worktreeCreationDisabledReason?: string;
 }) {
-  const [expanded, setExpanded] = useState(false);
   const [worktreeMenuOpen, setWorktreeMenuOpen] = useState(false);
   const [worktreeMenuPosition, setWorktreeMenuPosition] = useState({ left: 12, top: 12, width: 380 });
-  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const anchorRef = useRef<HTMLFieldSetElement | null>(null);
   const worktreeMenuRef = useRef<HTMLDivElement | null>(null);
   const canChooseWorkspace = Boolean(onWorktree && worktreeBasePicker);
 
-  const cancelScheduledClose = () => {
-    if (closeTimerRef.current) {
-      clearTimeout(closeTimerRef.current);
-      closeTimerRef.current = null;
+  const worktreeTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const openNativeSelect = useRef<HTMLSelectElement | null>(null);
+  const closeWorktreeMenu = () => {
+    setWorktreeMenuOpen(false);
+    requestAnimationFrame(() => worktreeTriggerRef.current?.focus());
+  };
+
+  useEffect(() => {
+    if (!worktreeMenuOpen) {
+      openNativeSelect.current = null;
+      return;
     }
-  };
-
-  const expand = () => {
-    cancelScheduledClose();
-    setExpanded(true);
-  };
-
-  const scheduleClose = () => {
-    cancelScheduledClose();
-    closeTimerRef.current = setTimeout(() => {
-      setExpanded(false);
-      setWorktreeMenuOpen(false);
-      closeTimerRef.current = null;
-    }, 160);
-  };
-
-  useEffect(
-    () => () => {
-      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
-    },
-    [],
-  );
+    const frame = requestAnimationFrame(() => worktreeMenuRef.current?.querySelector<HTMLElement>('input, select, button, [tabindex="0"]')?.focus());
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (target && !anchorRef.current?.contains(target) && !worktreeMenuRef.current?.contains(target)) setWorktreeMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [worktreeMenuOpen]);
 
   useLayoutEffect(() => {
     if (!worktreeMenuOpen) return;
@@ -495,98 +505,70 @@ function NewConversationButton({
       ref={anchorRef}
       aria-label="Criar nova conversa"
       style={{ position: 'relative', minWidth: 0, margin: 0, padding: 0, border: 0 }}
-      onMouseEnter={expand}
-      onMouseLeave={scheduleClose}
-      onFocusCapture={expand}
       onBlurCapture={(event) => {
         const nextTarget = event.relatedTarget as Node | null;
-        if (!event.currentTarget.contains(nextTarget) && !worktreeMenuRef.current?.contains(nextTarget)) {
-          cancelScheduledClose();
-          setExpanded(false);
-          setWorktreeMenuOpen(false);
-        }
+        if (nextTarget && !event.currentTarget.contains(nextTarget) && !worktreeMenuRef.current?.contains(nextTarget)) setWorktreeMenuOpen(false);
       }}
     >
-      <div style={{ position: 'relative', height: 32, width: '100%' }}>
+      <div style={{ display: 'grid', gap: 6 }}>
         <Button
           variant="primary"
           size="sm"
           leftIcon={<Icon name="Pencil" size="sm" />}
-          onClick={onCurrent}
-          aria-label="Nova conversa"
-          title="Nova conversa"
-          aria-hidden={expanded}
-          tabIndex={expanded ? -1 : 0}
-          style={{
-            position: 'absolute',
-            inset: 0,
-            width: '100%',
-            minHeight: 32,
-            height: 32,
-            justifyContent: 'center',
-            color: 'var(--lk-accent-contrast)',
-            background: 'var(--lk-accent)',
-            borderColor: 'var(--lk-accent)',
-            opacity: expanded ? 0 : 1,
-            pointerEvents: expanded ? 'none' : 'auto',
-            transition: 'opacity 100ms ease',
+          onClick={() => {
+            setWorktreeMenuOpen(false);
+            onCurrent();
           }}
-        />
-        <div
-          aria-hidden={!expanded}
-          style={{
-            position: 'absolute',
-            inset: 0,
-            display: 'grid',
-            gridTemplateColumns: '3fr 7fr',
-            gap: 6,
-            width: '100%',
-            height: 32,
-            opacity: expanded ? 1 : 0,
-            pointerEvents: expanded ? 'auto' : 'none',
-            transition: 'opacity 120ms ease',
-          }}
+          aria-label="Nova conversa no workspace atual"
+          title="Abrir um rascunho no workspace atual; nada é enviado ainda"
+          style={{ width: '100%', justifyContent: 'center' }}
         >
-          <button
-            type="button"
-            onClick={() => setWorktreeMenuOpen((open) => !open)}
-            aria-label="Nova conversa em uma worktree"
-            aria-haspopup="menu"
-            aria-expanded={worktreeMenuOpen}
-            tabIndex={expanded ? 0 : -1}
-            style={{
-              ...newConversationSegmentStyle,
-              borderRadius: 6,
-              transform: expanded ? 'translateX(0)' : 'translateX(115%)',
-            }}
-            title="Criar em worktree"
-          >
-            <Icon name="Git" size="sm" />
-          </button>
-          <button
-            type="button"
-            onClick={onCurrent}
-            aria-label="Nova conversa no workspace atual"
-            tabIndex={expanded ? 0 : -1}
-            style={{
-              ...newConversationSegmentStyle,
-              borderRadius: 6,
-              transform: expanded ? 'translateX(0)' : 'translateX(-45%)',
-            }}
-            title="Criar no workspace atual"
-          >
-            <Icon name="Folder" size="sm" />
-          </button>
-        </div>
+          Nova conversa
+        </Button>
+        <span style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', textAlign: 'center' }}>No workspace atual</span>
+        <Button
+          ref={worktreeTriggerRef}
+          size="sm"
+          leftIcon={<Icon name="Git" size="sm" />}
+          onClick={() => setWorktreeMenuOpen((open) => !open)}
+          aria-label="Nova conversa em uma worktree"
+          aria-haspopup="dialog"
+          aria-expanded={worktreeMenuOpen}
+          title="Escolher a base de uma worktree isolada antes de criar a conversa"
+          style={{ width: '100%', justifyContent: 'center' }}
+        >
+          Em worktree…
+        </Button>
       </div>
       {worktreeMenuOpen
         ? createPortal(
             <div
               ref={worktreeMenuRef}
-              role="menu"
+              role="dialog"
               aria-label="Selecionar base da nova worktree"
-              onMouseEnter={cancelScheduledClose}
-              onMouseLeave={scheduleClose}
+              onPointerDownCapture={(event) => {
+                if (event.target instanceof HTMLSelectElement) openNativeSelect.current = event.target;
+              }}
+              onChangeCapture={(event) => {
+                if (event.target instanceof HTMLSelectElement) openNativeSelect.current = null;
+              }}
+              onKeyDownCapture={(event) => {
+                if (!(event.target instanceof HTMLSelectElement)) return;
+                if (event.key === ' ' || event.key === 'F4' || (event.altKey && event.key === 'ArrowDown')) openNativeSelect.current = event.target;
+                else if (event.key === 'Enter') openNativeSelect.current = null;
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' && !event.defaultPrevented) {
+                  if (event.target === openNativeSelect.current) {
+                    openNativeSelect.current = null;
+                    event.stopPropagation();
+                    return;
+                  }
+                  event.preventDefault();
+                  event.stopPropagation();
+                  closeWorktreeMenu();
+                }
+              }}
               style={{
                 position: 'fixed',
                 left: worktreeMenuPosition.left,
@@ -613,13 +595,19 @@ function NewConversationButton({
               <Button
                 variant="primary"
                 size="sm"
-                onClick={onWorktree}
+                onClick={() => {
+                  setWorktreeMenuOpen(false);
+                  onWorktree?.();
+                }}
                 disabled={worktreeCreationDisabled}
                 title={worktreeCreationDisabled ? worktreeCreationDisabledReason : undefined}
                 aria-describedby={worktreeCreationDisabled && worktreeCreationDisabledReason ? 'lk-worktree-create-reason' : undefined}
                 style={{ width: '100%', justifyContent: 'center' }}
               >
                 Criar em worktree
+              </Button>
+              <Button size="sm" variant="ghost" onClick={closeWorktreeMenu}>
+                Cancelar
               </Button>
               {worktreeCreationDisabled && worktreeCreationDisabledReason ? (
                 <span id="lk-worktree-create-reason" role="alert" style={{ color: 'var(--lk-err)', fontSize: 10.5, lineHeight: 1.35 }}>
@@ -633,19 +621,3 @@ function NewConversationButton({
     </fieldset>
   );
 }
-
-const newConversationSegmentStyle: CSSProperties = {
-  height: 32,
-  padding: '0 8px',
-  border: 0,
-  color: 'var(--lk-accent-contrast)',
-  background: 'var(--lk-accent)',
-  fontSize: 11.5,
-  fontWeight: 650,
-  cursor: 'pointer',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  gap: 5,
-  transition: 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background 120ms ease',
-};

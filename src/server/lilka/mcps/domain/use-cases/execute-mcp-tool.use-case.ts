@@ -13,10 +13,10 @@ export class ExecuteMcpToolUseCase {
     private readonly mcpConnection: McpConnectionContract,
   ) {}
 
-  async execute(name: string, args: Record<string, unknown>, abortSignal?: AbortSignal): Promise<unknown> {
+  async execute(name: string, args: Record<string, unknown>, abortSignal?: AbortSignal, mcpId?: string): Promise<unknown> {
     this.logger.info(`Executing MCP tool ${name}`);
 
-    const tool = await this.mcpToolRepository.findByName(name);
+    const tool = mcpId ? await this.mcpToolRepository.findByName(name, mcpId) : await this.mcpToolRepository.findByName(name);
     if (!tool) {
       this.logger.info(`MCP tool ${name} not found`);
       return { error: `MCP tool "${name}" not found` };

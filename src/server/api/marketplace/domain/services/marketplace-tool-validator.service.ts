@@ -3,6 +3,7 @@ import Ajv from 'ajv';
 import { loadJsZip } from '@/server/shared/helpers/jszip-runtime.helper';
 import { MarketplaceToolArtifactSchema } from '@/server/shared/schemas/custom-tool.schema';
 import type { MarketplaceArtifactMetadata, MarketplaceArtifactType } from '../entities/marketplace.entities';
+import { assertMarketplaceZipSafe } from './marketplace-zip-safety';
 
 const MAX_FILES = 1_000;
 const MAX_EXTRACTED_BYTES = 32 * 1024 * 1024;
@@ -17,8 +18,10 @@ export class MarketplaceToolValidatorService {
     bytes: Uint8Array,
     type: Exclude<MarketplaceArtifactType, 'plugin'>,
     declared: MarketplaceArtifactMetadata,
+    identity: { artifactRef: string; version: string },
   ): Promise<MarketplaceArtifactMetadata> {
     if (!declared.redistributionAttested) throw new BadRequestException('Tool redistribution rights must be attested');
+    await assertMarketplaceZipSafe(bytes, { files: MAX_FILES, extractedBytes: MAX_EXTRACTED_BYTES, fileBytes: 2 * 1024 * 1024, depth: MAX_DEPTH });
     const JSZip = await loadJsZip();
     const zip = await JSZip.loadAsync(bytes, {
       checkCRC32: true,
@@ -69,6 +72,8 @@ export class MarketplaceToolValidatorService {
         ].flatMap((key) => (key in (manifest as Record<string, unknown>) ? [[key, (manifest as Record<string, unknown>)[key]] as const] : [])),
       );
     const artifact = MarketplaceToolArtifactSchema.parse(artifactInput);
+    if (artifact.version !== identity.version) throw new BadRequestException('Declared artifact version does not match package manifest');
+    if (artifact.ref !== identity.artifactRef) throw new BadRequestException('Declared artifact ref does not match package manifest');
     if ((type === 'tool' && artifact.type !== 'tool') || (type === 'toolPack' && artifact.type !== 'toolPack'))
       throw new BadRequestException('Declared artifact type does not match package manifest');
     const tools = artifact.type === 'tool' ? [artifact] : artifact.tools;

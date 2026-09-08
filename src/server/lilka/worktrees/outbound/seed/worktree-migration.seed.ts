@@ -1,12 +1,13 @@
 import type { Dir } from 'node:fs';
 import { access, opendir, rm } from 'node:fs/promises';
-import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 import { ExecHelper } from '@/server/shared/helpers/exec.helper';
+import { resolveLilkaDataDirectory } from '@/server/shared/helpers/lilka-data-directory';
+import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
 export const WORKTREE_SELECTION_MIGRATION_ID = '202608300001-simple-worktree-selection';
 export const LEGACY_WORKSPACE_CLEANUP_ID = '202608300002-remove-legacy-tig';
@@ -48,7 +49,7 @@ export class WorktreeMigrationSeed implements OnModuleInit {
       WORKSPACE_EXECUTION_SNAPSHOT_MIGRATION_ID,
     ])) as unknown[];
     if (!snapshotApplied.length) {
-      await this.dataSource.transaction(async (manager) => {
+      await runSerializedTransaction(this.dataSource, async (manager) => {
         const columns = new Set(((await manager.query('PRAGMA table_info("task_entity")')) as Array<{ name: string }>).map(({ name }) => name));
         if (!columns.has('workspaceExecutionSnapshot')) await manager.query('ALTER TABLE "task_entity" ADD COLUMN "workspaceExecutionSnapshot" text');
         await manager.query('INSERT OR IGNORE INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
@@ -159,7 +160,7 @@ export class WorktreeMigrationSeed implements OnModuleInit {
     const legacyTables = [...tables].filter(
       (name) => name.startsWith('tig_') || name.startsWith('change_scope') || name === 'change_snapshot_entity' || name === 'workspace_lease_entity',
     );
-    await this.dataSource.transaction(async (manager) => {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
       for (const table of legacyTables) await manager.query(`DROP TABLE IF EXISTS "${table.replaceAll('"', '""')}"`);
       for (const table of ['project_entity', 'conversation_entity', 'task_entity', 'task_comment_entity']) {
         if (!tables.has(table)) continue;
@@ -209,6 +210,6 @@ async function findGitWorktrees(root: string): Promise<string[]> {
   return found;
 }
 
-function legacyTigRoot(): string {
-  return resolve(process.env.LILKA_LEGACY_TIG_ROOT || join(homedir(), '.lilka', 'tig'));
+export function legacyTigRoot(): string {
+  return resolve(process.env.LILKA_LEGACY_TIG_ROOT || join(resolveLilkaDataDirectory(), 'tig'));
 }

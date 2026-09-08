@@ -3,9 +3,68 @@ import {
   displayChatAgentName,
   findDefaultChatAgent,
   isBuiltInChatAgent,
+  resolveChatAgentSelection,
 } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
 
 describe('AgentAgencyPicker helpers', () => {
+  it('preserves the persisted conversation target even when it is outside the project picker', () => {
+    expect((resolveChatAgentSelection as any)([{ id: 'project-agent' }], 'project-agent', 'global-target')).toBe('global-target');
+    expect((resolveChatAgentSelection as any)([], null, 'unavailable-target')).toBe('unavailable-target');
+  });
+
+  it('does not visually select another agent when the persisted target is unavailable', async () => {
+    const { Window } = await import('happy-dom');
+    const { act, createElement } = await import('react');
+    const browser = new Window();
+    const names = ['window', 'document', 'navigator', 'HTMLElement', 'IS_REACT_ACT_ENVIRONMENT'];
+    const previous = Object.fromEntries(names.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
+    Object.assign(globalThis, {
+      window: browser,
+      document: browser.document,
+      navigator: browser.navigator,
+      HTMLElement: browser.HTMLElement,
+      IS_REACT_ACT_ENVIRONMENT: true,
+    });
+    const { createRoot } = await import('react-dom/client');
+    const { AgentPicker } = await import('@/client/lilka/components/molecules/AgentPicker/AgentPicker');
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    let selected: string | null = null;
+    try {
+      await act(async () =>
+        root.render(
+          createElement(AgentPicker, {
+            value: 'missing',
+            agents: [{ id: 'available', name: 'Available' }],
+            onChange: (id) => {
+              selected = id;
+            },
+            compact: true,
+          }),
+        ),
+      );
+      const select = container.querySelector('select')!;
+      expect(select.value).toBe('missing');
+      expect(select.selectedOptions[0].textContent).toBe('Agente indisponível');
+      expect(selected).toBeNull();
+      await act(async () => {
+        select.value = 'available';
+        select.dispatchEvent(new browser.Event('change', { bubbles: true }) as any);
+      });
+      expect(selected).toBe('available');
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+      await browser.happyDOM.abort();
+      for (const name of names) {
+        const descriptor = previous[name];
+        if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+        else delete (globalThis as any)[name];
+      }
+    }
+  });
+
   it('recognizes Assistente Geral as the default chat agent', () => {
     const agents = [
       { id: 'custom', name: 'Custom' },
@@ -16,5 +75,17 @@ describe('AgentAgencyPicker helpers', () => {
     expect(findDefaultChatAgent(agents)?.id).toBe('default');
     expect(isBuiltInChatAgent({ name: 'Assistente Geral' })).toBe(true);
     expect(displayChatAgentName('Assistente Geral')).toBe('Assistente Geral');
+  });
+
+  it('resolves chat agent selection to the first available agent', () => {
+    const agents = [
+      { id: 'first', name: 'First' },
+      { id: 'second', name: 'Second' },
+    ];
+
+    expect(resolveChatAgentSelection(agents, null)).toBe('first');
+    expect(resolveChatAgentSelection(agents, 'second')).toBe('second');
+    expect(resolveChatAgentSelection(agents, 'missing')).toBe('first');
+    expect(resolveChatAgentSelection([], null)).toBeNull();
   });
 });

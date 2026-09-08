@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'bun:test';
 import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
+import { CreateProviderSchema, UpdateProviderSchema } from '@/server/lilka/providers/inbound/dtos/provider.dto';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 
 describe('CreateProviderUseCase', () => {
+  it('rejects blank provider names at the API boundary', () => {
+    expect(CreateProviderSchema.safeParse({ name: '   ', baseUrl: 'http://localhost/v1' }).success).toBe(false);
+    expect(UpdateProviderSchema.safeParse({ id: '9c8149e1-8c85-4aee-979d-13789b6e8aaf', name: '\t ' }).success).toBe(false);
+  });
+
   it('persists the provider via the repository', async () => {
     let createdData: any = null;
     const loggerMock = { setContext: () => {}, info: () => {}, debug: () => {} };

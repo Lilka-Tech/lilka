@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import type { VideoTranscriptionResult } from '@/server/lilka/tools/domain/services/transcription.service';
-import { TranscriptionService } from '@/server/lilka/tools/domain/services/transcription.service';
+import type { VideoTranscriptionResult } from '@/server/lilka/tools/application/services/transcription.service';
+import { TranscriptionService } from '@/server/lilka/tools/application/services/transcription.service';
 import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
 
 @Injectable()

@@ -18,6 +18,77 @@ import {
 } from '@/client/lilka/features/task-workflow/components/TaskExecutionHistory/TaskActivityTimeline';
 
 describe('TaskActivityTimeline', () => {
+  test('recovers full tool payloads only from the matching message and keeps repeated call IDs isolated', () => {
+    const input = { text: 'argument '.repeat(100) };
+    const messages = ['message-a', 'message-b'].map((id, index) => ({
+      id,
+      role: 'assistant',
+      streamParts: [
+        { type: 'tool-call', toolCallId: 'same-id', toolName: `tool-${index}`, input },
+        {
+          type: 'tool-result',
+          toolCallId: 'same-id',
+          toolName: `tool-${index}`,
+          output: index ? { error: 'Controlled failure' } : { text: 'FULL_OUTPUT_END' },
+        },
+      ],
+    }));
+    const batches = messages.map((message, index) => ({
+      id: `batch-${index}`,
+      modelCallId: `model-${index}`,
+      messageId: message.id,
+      partIndexStart: 0,
+      partIndexEnd: 1,
+      bodyState: 'available' as const,
+      parts: [
+        { partIndex: 0, type: 'tool-call', toolCallId: 'same-id', occurredAt: '2026-09-05T00:00:00Z', payload: { toolName: `tool-${index}`, input } },
+        { partIndex: 1, type: 'tool-result', toolCallId: 'same-id', occurredAt: '2026-09-05T00:00:01Z', payload: { truncated: true } },
+      ],
+    }));
+    const expanded = expandResponsePartBatches(batches, [], messages);
+    expect(expanded.items).toHaveLength(2);
+    const tools = expanded.items.map(
+      (item) =>
+        (item.content as { props: { parts: Array<{ toolCall: { name: string; input: string; out: string; startedAt: string; completedAt: string } }> } }).props
+          .parts[0].toolCall,
+    );
+    expect(tools[0].name).toBe('tool-0');
+    expect(tools[0].out).toContain('FULL_OUTPUT_END');
+    expect(tools[1].name).toBe('tool-1');
+    expect(tools[1].out).toContain('Controlled failure');
+    expect(tools[1].out).not.toContain('FULL_OUTPUT_END');
+    expect(JSON.parse(tools[0].input)).toEqual(input);
+    expect(Date.parse(tools[0].completedAt) - Date.parse(tools[0].startedAt)).toBe(1000);
+    expect(expanded.items[1].attention).toBe(true);
+    expect(expanded.items[1].subtitle).toBe('falhou');
+  });
+
+  test('keeps a denied tool visibly denied in the task timeline', () => {
+    const expanded = expandMessageStreamToTimelineItems(
+      {
+        id: 'denied-message',
+        role: 'assistant',
+        createdAt: '2026-09-05T00:00:02Z',
+        streamParts: [
+          { type: 'tool-call', toolCallId: 'denied-call', toolName: 'write_file', input: { path: 'qa.txt' }, occurredAt: '2026-09-05T00:00:00Z' },
+          {
+            type: 'tool-result',
+            toolCallId: 'denied-call',
+            toolName: 'write_file',
+            output: { type: 'tool-output-denied', error: 'User denied' },
+            occurredAt: '2026-09-05T00:00:01Z',
+          },
+        ],
+      },
+      [],
+      0,
+    );
+    const tool = expanded.items.find((item) => item.kind === 'tool')!;
+    expect(tool.subtitle).toBe('negada');
+    expect(tool.attention).toBe(true);
+    expect(tool.awaitingConfirmation).toBe(false);
+  });
+
   test('labels context compression as its own activity lifecycle', () => {
     expect(eventLabel('context.compaction.started')).toBe('Compressão de contexto iniciada');
     expect(eventLabel('context.compaction.completed')).toBe('Compressão de contexto concluída');
@@ -122,8 +193,20 @@ describe('TaskActivityTimeline', () => {
         bodyState: 'available' as const,
         parts: [
           { partIndex: 0, type: 'reasoning-delta', occurredAt: '2026-09-02T20:20:14.000Z', payload: { text: 'Pensando.' } },
-          { partIndex: 1, type: 'tool-call', occurredAt: '2026-09-02T20:20:15.000Z', payload: { toolName: 'post_task_comment', input: '{}' }, toolCallId: 'tool-1' },
-          { partIndex: 2, type: 'tool-result', occurredAt: '2026-09-02T20:20:16.000Z', payload: { toolName: 'post_task_comment', output: 'ok' }, toolCallId: 'tool-1' },
+          {
+            partIndex: 1,
+            type: 'tool-call',
+            occurredAt: '2026-09-02T20:20:15.000Z',
+            payload: { toolName: 'post_task_comment', input: '{}' },
+            toolCallId: 'tool-1',
+          },
+          {
+            partIndex: 2,
+            type: 'tool-result',
+            occurredAt: '2026-09-02T20:20:16.000Z',
+            payload: { toolName: 'post_task_comment', output: 'ok' },
+            toolCallId: 'tool-1',
+          },
           { partIndex: 3, type: 'reasoning-delta', occurredAt: '2026-09-02T20:20:17.000Z', payload: { text: 'Mais raciocínio.' } },
           { partIndex: 4, type: 'text-delta', occurredAt: '2026-09-02T20:20:20.000Z', payload: { text: 'Resposta final.' } },
         ],
@@ -320,14 +403,7 @@ describe('TaskActivityTimeline', () => {
       1,
     );
 
-    expect(expanded.items.map((item) => item.title)).toEqual([
-      'Raciocínio',
-      'list_task_comments',
-      'post_task_comment',
-      'send_task',
-      'Raciocínio',
-      'Resposta',
-    ]);
+    expect(expanded.items.map((item) => item.title)).toEqual(['Raciocínio', 'list_task_comments', 'post_task_comment', 'send_task', 'Raciocínio', 'Resposta']);
     expect(expanded.items[1]?.occurredAt.toISOString()).toBe('2026-09-02T21:27:28.000Z');
     expect(expanded.items[2]?.occurredAt.toISOString()).toBe('2026-09-02T21:27:29.000Z');
     expect(expanded.items[3]?.occurredAt.toISOString()).toBe('2026-09-02T21:27:31.000Z');
@@ -400,8 +476,26 @@ describe('TaskActivityTimeline', () => {
   test('nests parallel child groups under the parent step in execution order', () => {
     const records = [
       { stepId: 'parallel', stepName: 'Paralelo', input: 'shared', status: 'completed' as const, attempt: 1, startedAt: '2026-09-02T11:00:00.000Z' },
-      { stepId: 'task-1', stepName: 'Tarefa 1', parentStepId: 'parallel', agentName: 'Agent A', input: 'shared', status: 'completed' as const, attempt: 1, startedAt: '2026-09-02T11:01:00.000Z' },
-      { stepId: 'task-2', stepName: 'Tarefa 2', parentStepId: 'parallel', agentName: 'Agent B', input: 'shared', status: 'completed' as const, attempt: 1, startedAt: '2026-09-02T11:02:00.000Z' },
+      {
+        stepId: 'task-1',
+        stepName: 'Tarefa 1',
+        parentStepId: 'parallel',
+        agentName: 'Agent A',
+        input: 'shared',
+        status: 'completed' as const,
+        attempt: 1,
+        startedAt: '2026-09-02T11:01:00.000Z',
+      },
+      {
+        stepId: 'task-2',
+        stepName: 'Tarefa 2',
+        parentStepId: 'parallel',
+        agentName: 'Agent B',
+        input: 'shared',
+        status: 'completed' as const,
+        attempt: 1,
+        startedAt: '2026-09-02T11:02:00.000Z',
+      },
     ];
     const groups = buildActivityGroups(
       [
@@ -420,9 +514,33 @@ describe('TaskActivityTimeline', () => {
 
   test('orders groups by execution sequence even when records arrive out of order', () => {
     const records = [
-      { stepId: 'task-2', stepName: 'Tarefa 2', agentName: 'Agent B', input: 'shared', status: 'completed' as const, attempt: 1, startedAt: '2026-09-02T11:02:00.000Z' },
-      { stepId: 'task-1', stepName: 'Tarefa 1', agentName: 'Agent A', input: 'shared', status: 'completed' as const, attempt: 1, startedAt: '2026-09-02T11:01:00.000Z' },
-      { stepId: 'executor', stepName: 'Executor', agentName: 'Cursor Agent', input: 'task', status: 'completed' as const, attempt: 1, startedAt: '2026-09-02T11:00:00.000Z' },
+      {
+        stepId: 'task-2',
+        stepName: 'Tarefa 2',
+        agentName: 'Agent B',
+        input: 'shared',
+        status: 'completed' as const,
+        attempt: 1,
+        startedAt: '2026-09-02T11:02:00.000Z',
+      },
+      {
+        stepId: 'task-1',
+        stepName: 'Tarefa 1',
+        agentName: 'Agent A',
+        input: 'shared',
+        status: 'completed' as const,
+        attempt: 1,
+        startedAt: '2026-09-02T11:01:00.000Z',
+      },
+      {
+        stepId: 'executor',
+        stepName: 'Executor',
+        agentName: 'Cursor Agent',
+        input: 'task',
+        status: 'completed' as const,
+        attempt: 1,
+        startedAt: '2026-09-02T11:00:00.000Z',
+      },
     ];
     const groups = buildActivityGroups(
       [
@@ -450,7 +568,15 @@ describe('TaskActivityTimeline', () => {
       },
     ];
     const records = [
-      { stepId: 'executor', stepName: 'Executor', agentName: 'Cursor Agent', input: 'task', status: 'completed' as const, attempt: 1, startedAt: '2026-09-02T10:00:00.000Z' },
+      {
+        stepId: 'executor',
+        stepName: 'Executor',
+        agentName: 'Cursor Agent',
+        input: 'task',
+        status: 'completed' as const,
+        attempt: 1,
+        startedAt: '2026-09-02T10:00:00.000Z',
+      },
       {
         stepId: 'inner-work',
         stepName: 'Work',
@@ -461,7 +587,15 @@ describe('TaskActivityTimeline', () => {
         startedAt: '2026-09-02T10:05:00.000Z',
         invocationPath,
       },
-      { stepId: 'review', stepName: 'Review', agentName: 'Cursor Agent', input: 'continue', status: 'running' as const, attempt: 1, startedAt: '2026-09-02T10:10:00.000Z' },
+      {
+        stepId: 'review',
+        stepName: 'Review',
+        agentName: 'Cursor Agent',
+        input: 'continue',
+        status: 'running' as const,
+        attempt: 1,
+        startedAt: '2026-09-02T10:10:00.000Z',
+      },
     ];
     const groups = buildActivityGroups(
       [
@@ -479,11 +613,7 @@ describe('TaskActivityTimeline', () => {
     expect(nested.root.map((group) => group.title)).toEqual(['Executor', 'Review']);
     expect(nested.subagencyGroups).toHaveLength(1);
     expect(nested.subagencyGroups[0]?.agencyName).toBe('Inner');
-    expect(timeline.map((entry) => (entry.kind === 'group' ? entry.group.title : entry.group.key))).toEqual([
-      'Executor',
-      'visit-delegate',
-      'Review',
-    ]);
+    expect(timeline.map((entry) => (entry.kind === 'group' ? entry.group.title : entry.group.key))).toEqual(['Executor', 'visit-delegate', 'Review']);
     expect(activityGroupSortTime(groups[0]!)).toBe(new Date('2026-09-02T10:00:30.000Z').getTime());
   });
 
@@ -521,4 +651,21 @@ describe('TaskActivityTimeline', () => {
     expect(nested.subagencyGroups).toHaveLength(1);
     expect(nested.subagencyGroups[0]?.groups.map((group) => group.title)).toEqual(['Work']);
   });
+});
+
+test('groups raw deltas without losing whitespace or mixing separate model calls', () => {
+  const makeBatch = (id: string, offset: number, deltas: string[]) => ({
+    id,
+    modelCallId: id,
+    messageId: `message-${id}`,
+    partIndexStart: 0,
+    partIndexEnd: deltas.length - 1,
+    bodyState: 'available' as const,
+    parts: deltas.map((text, partIndex) => ({ partIndex, type: 'text-delta', occurredAt: new Date(offset + partIndex).toISOString(), payload: { text } })),
+  });
+  const expanded = expandResponsePartBatches(
+    [makeBatch('first', 1000, ['L', 'IL', 'KA', '_AUD', 'IT', '_OK', '\n', ' espaço']), makeBatch('second', 2000, ['ha', 'ha'])],
+    [],
+  );
+  expect(expanded.items.map((item) => item.preview)).toEqual(['LILKA_AUDIT_OK\n espaço', 'haha']);
 });

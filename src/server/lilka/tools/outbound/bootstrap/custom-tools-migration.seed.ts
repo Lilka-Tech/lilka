@@ -1,5 +1,6 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
 @Injectable()
 export class CustomToolsMigrationSeed implements OnModuleInit {
@@ -26,7 +27,7 @@ export class CustomToolsMigrationSeed implements OnModuleInit {
       ['origin', 'text'],
       ['packRef', 'varchar'],
     ];
-    await this.dataSource.transaction(async (manager) => {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
       for (const [name, declaration] of additions) {
         if (!names.has(name)) await manager.query(`ALTER TABLE tools ADD COLUMN "${name}" ${declaration}`);
       }
@@ -46,14 +47,18 @@ export class CustomToolsMigrationSeed implements OnModuleInit {
         `CREATE TABLE IF NOT EXISTS custom_tool_approval (id varchar PRIMARY KEY NOT NULL, projectId varchar NOT NULL, toolRef varchar NOT NULL, version varchar NOT NULL, digest varchar NOT NULL, permissions text NOT NULL, approvedAt datetime NOT NULL DEFAULT (datetime('now')), UNIQUE(projectId, toolRef, version, digest))`,
       );
       await manager.query(
-        `CREATE TABLE IF NOT EXISTS custom_tool_execution_trace (id varchar PRIMARY KEY NOT NULL, projectId varchar NOT NULL, toolRef varchar NOT NULL, version varchar NOT NULL, digest varchar NOT NULL, executor varchar NOT NULL, enforcement varchar NOT NULL, status varchar NOT NULL, durationMs integer NOT NULL, attempt integer NOT NULL DEFAULT 1, nodeId varchar, error text, resultSummary text, createdAt datetime NOT NULL DEFAULT (datetime('now')))`,
+        `CREATE TABLE IF NOT EXISTS custom_tool_execution_trace (id varchar PRIMARY KEY NOT NULL, projectId varchar NOT NULL, toolRef varchar NOT NULL, version varchar NOT NULL, digest varchar NOT NULL, executor varchar NOT NULL, enforcement varchar NOT NULL, source varchar NOT NULL DEFAULT 'agent', actor varchar, status varchar NOT NULL, durationMs integer NOT NULL, attempt integer NOT NULL DEFAULT 1, nodeId varchar, error text, resultSummary text, createdAt datetime NOT NULL DEFAULT (datetime('now')))`,
       );
+      const traceColumns = (await manager.query(`PRAGMA table_info('custom_tool_execution_trace')`)) as Array<{ name: string }>;
+      const traceNames = new Set(traceColumns.map((column) => column.name));
+      if (!traceNames.has('source')) await manager.query(`ALTER TABLE custom_tool_execution_trace ADD COLUMN source varchar NOT NULL DEFAULT 'agent'`);
+      if (!traceNames.has('actor')) await manager.query(`ALTER TABLE custom_tool_execution_trace ADD COLUMN actor varchar`);
       await manager.query(
         `CREATE INDEX IF NOT EXISTS IDX_custom_tool_execution_trace_project_tool ON custom_tool_execution_trace(projectId, toolRef, createdAt)`,
       );
     });
     await this.removeLegacyGlobalNameConstraint();
-    await this.dataSource.transaction(async (manager) => {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
       await manager.query(`CREATE UNIQUE INDEX IF NOT EXISTS IDX_tools_project_runtime_name ON tools(projectId, runtimeName) WHERE projectId IS NOT NULL`);
       await manager.query(`CREATE UNIQUE INDEX IF NOT EXISTS IDX_tools_project_ref ON tools(projectId, ref) WHERE projectId IS NOT NULL`);
     });

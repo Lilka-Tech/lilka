@@ -168,6 +168,7 @@ export class StepRepositoryAdapter implements StepRepository {
       agentId: data.agentId as UUID | undefined,
       subAgencyId: data.subAgencyId as UUID | undefined,
       name: data.name,
+      curationStage: data.curationStage ?? null,
       description: data.description,
       parentId: data.parentId as UUID | undefined,
       numberOfReexecutions: data.numberOfReexecutions,

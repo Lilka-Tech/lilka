@@ -4,6 +4,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
+import { PushRepositoryInputSchema } from '@/server/lilka/git-status/inbound/dtos/git-status.dto';
 import { GitServiceAdapter } from '@/server/lilka/git-status/outbound/adapters/git-service.adapter';
 import { isUserFacingGitBranch } from '@/server/shared/helpers/git-branch.helper';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
@@ -60,7 +61,7 @@ describe('GitServiceAdapter repository operations', () => {
 
       expect(overview.hasOrigin).toBe(false);
 
-      await expect(adapter.pushRepository(workspace)).rejects.toThrow('Nenhum remote origin configurado.');
+      expect('pushRepository' in adapter).toBe(false);
     } finally {
       await rm(workspace, { recursive: true, force: true });
     }
@@ -85,21 +86,9 @@ describe('GitServiceAdapter repository operations', () => {
     }
   });
 
-  it('rejects conflicting force push options', async () => {
-    const workspace = await mkdtemp(join(tmpdir(), 'lilka-git-force-conflict-'));
-    try {
-      await git(workspace, ['init']);
-      await writeFile(join(workspace, 'README.md'), '# test\n');
-      await git(workspace, ['add', 'README.md']);
-      await git(workspace, ['-c', 'user.name=Test', '-c', 'user.email=test@local', 'commit', '-m', 'init']);
-
-      const logger = createPinoLoggerMock() as any;
-      const adapter = new GitServiceAdapter(logger);
-      await expect(adapter.pushRepository(workspace, undefined, undefined, { force: true, forceWithLease: true })).rejects.toThrow(
-        'Escolha apenas um tipo de push forçado.',
-      );
-    } finally {
-      await rm(workspace, { recursive: true, force: true });
-    }
+  it('rejects conflicting force push options at the input contract', () => {
+    expect(() =>
+      PushRepositoryInputSchema.parse({ projectId: '00000000-0000-4000-8000-000000000001', repositoryPath: '/fixture', force: true, forceWithLease: true }),
+    ).toThrow('Escolha apenas um tipo de push forçado.');
   });
 });

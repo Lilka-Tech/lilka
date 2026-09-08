@@ -5,13 +5,11 @@ import type { Repository } from 'typeorm';
 import { ProjectSnapshotUnitOfWorkContract } from '@/server/lilka/projects/domain/contracts/project-snapshot-unit-of-work.contract';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
-import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectLinkContract } from '../contracts/project-link.contract';
 import { AgentEntity } from '../entities/agent.entity';
 import { AgentRepository } from '../repositories/agent.repository';
-
-const PROTECTED_AGENT_NAMES = new Set(['Assistente Geral', 'Orch', 'Memory Manager']);
 
 @Injectable()
 export class DeleteAgentUseCase {
@@ -36,7 +34,7 @@ export class DeleteAgentUseCase {
     this.logger.info(`Deleting agent with id ${id}`);
 
     const agent = await this.agentRepository.findAgentById(id);
-    if (agent.type === AgentType.SYSTEM || PROTECTED_AGENT_NAMES.has(agent.name)) {
+    if (isNativeAgentIdentity(agent)) {
       throw new BadRequestException(`Built-in or system agent cannot be deleted: ${agent.name}`);
     }
 

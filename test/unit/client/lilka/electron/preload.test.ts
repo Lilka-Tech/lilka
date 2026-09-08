@@ -12,6 +12,7 @@ const mockContextBridge = {
 };
 
 const mockIpcRenderer = {
+  sendSync: mock((_channel: string) => ({ appVersion: '1.0.0', localServerUrl: null })),
   invoke: mock(async (_channel: string) => '1.0.0'),
   on: mock((_channel: string, _handler: (...args: unknown[]) => void) => {}),
   removeListener: mock((_channel: string, _handler: (...args: unknown[]) => void) => {}),
@@ -33,6 +34,7 @@ const mockApp = {
 };
 
 const mockIpcMain = {
+  on: () => {},
   handle: () => {},
 };
 
@@ -158,7 +160,8 @@ describe('Electron Preload Script', () => {
 
       expect(api).toBeDefined();
       expect(api.appVersion).toBe('1.0.0');
-      expect(mockIpcRenderer.invoke).toHaveBeenCalledWith('get-app-version');
+      expect(mockIpcRenderer.sendSync).toHaveBeenCalledWith('get-desktop-bootstrap');
+      expect(api.localServerUrl).toBeNull();
     });
 
     it('exposes isElectron as true', async () => {
@@ -181,14 +184,17 @@ describe('Electron Preload Script', () => {
         'getAutoUpdatePreferences',
         'getAutoUpdateState',
         'getDesktopSources',
+        'getHistoryCaptureStatus',
         'getScreenAccess',
         'injectCookies',
         'isElectron',
+        'localServerUrl',
         'onAutoUpdateState',
         'openPath',
         'platform',
         'restartToUpdate',
         'selectFiles',
+        'selectHistorySurface',
         'selectPluginSource',
         'setPendingDesktopCaptureSource',
         'updateAutoUpdatePreferences',

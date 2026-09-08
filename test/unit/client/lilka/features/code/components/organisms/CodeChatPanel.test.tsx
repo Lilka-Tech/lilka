@@ -14,14 +14,16 @@ describe('CodeChatPanel persisted-conversation migration (04.2)', () => {
 
   it('drives agent conversations through the shared useConversationStream hook', () => {
     const code = source();
+    expect(code).toContain("import { useAcpWarmSession } from '@/client/lilka/hooks/useAcpWarmSession'");
     expect(code).toContain("import { useConversationStream } from '@/client/lilka/hooks/useConversationStream'");
-    expect(code).toContain('useConversationStream({ conversationId, agentId, context })');
+    expect(code).toContain('warmSessionId: acpWarm.warmSessionId');
+    expect(code).toContain('acpWarmStatus={isGenerating ?');
   });
 
   it('renders messages through the shared MessagesList instead of an inline loop', () => {
     const code = source();
     expect(code).toContain("import { MessagesList } from '@/client/lilka/features/chat/components/MessagesList'");
-    expect(code).toContain('<MessagesList conversation={conversationForList} streaming={streaming} />');
+    expect(code).toContain('<MessagesList conversation={conversationForList} streaming={streaming} onRespondToAcpUserPrompt={respondToAcpUserPrompt} />');
     expect(code).not.toContain('messages.map(');
   });
 
@@ -38,16 +40,22 @@ describe('CodeChatPanel persisted-conversation migration (04.2)', () => {
     expect(code).toContain('startChat(agent');
   });
 
-  it('wires the useConversationStream cancel action into a visible stop control', () => {
+  it('wires the useConversationStream cancel action into the shared ChatComposer stop control', () => {
     const code = source();
     expect(code).toContain('cancel');
-    expect(code).toContain('onClick={cancel}');
-    expect(code).toContain('aria-label="Parar geração"');
+    expect(code).toContain('onStop={cancel}');
+  });
+
+  it('supports queuing follow-up messages and steering them from the queue', () => {
+    const code = source();
+    expect(code).toContain('onSteerQueuedMessage={steer}');
+    expect(code).toContain('onQueue={handleQueue}');
+    expect(code).toContain('queuedMessages={queuedMessages}');
   });
 
   it('uses the shared ChatComposer, enriched with fileCandidates and agent switching', () => {
     const code = source();
-    expect(code).toContain("import { ChatComposer, type ChatComposerAttachment } from '@/client/lilka/features/chat/components/ChatComposer'");
+    expect(code).toMatch(/import \{[^}]*\bChatComposer\b[^}]*\} from '@?\/?[^']*chat\/components\/ChatComposer'/);
     expect(code).toContain('<ChatComposer');
     expect(code).toContain('fileCandidates={fileCandidates}');
     // Agent switching is now integrated into the ChatComposer via agents/onAgentChange props

@@ -1,10 +1,10 @@
 import { Injectable, Optional } from '@nestjs/common';
 import type { LanguageModel } from 'ai';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
 import type { ContextCheckpointEntity } from '@/server/lilka/execution-traces/domain/entities/context-checkpoint.entity';
-import { ContextCheckpointService } from '@/server/lilka/execution-traces/domain/services/context-checkpoint.service';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
-import { SystemBehaviorService } from '@/server/lilka/system-behaviors/domain/services/system-behavior.service';
+import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
@@ -188,7 +188,7 @@ export class PrepareConversationContextUseCase {
       try {
         agentModel = await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model));
       } catch (error) {
-        this.logger.warn(`Failed to resolve agent model for compaction, falling back to Memory Manager: ${error}`);
+        this.logger.warn(`Failed to resolve agent model for compaction, using deterministic context fallback: ${error}`);
       }
     }
 

@@ -34,28 +34,35 @@ export class AgentSeed implements OnApplicationBootstrap {
     const existing = agents.find((agent) => agent.name === this.defaultAgentName) ?? agents.find((agent) => this.legacyDefaultAgentNames.includes(agent.name));
 
     if (existing) {
-      await this.updateAgentUseCase.execute(existing.id, {
+      await this.updateAgentUseCase.execute(
+        existing.id,
+        {
+          name: this.defaultAgentName,
+          description: this.defaultAgentDescription,
+          ...(this.shouldMigrateDefaultPrompt(existing.systemPrompt) ? { systemPrompt: DEFAULT_SYSTEM_PROMPT } : {}),
+          toolUseMode: AgentCapabilityMode.DIRECT,
+          skillUseMode: AgentCapabilityMode.DIRECT,
+          mcpUseMode: AgentCapabilityMode.DIRECT,
+          toolExecutionMode: ToolExecutionMode.SYNC,
+        },
+        { nativeIdentityMigration: true },
+      );
+      return;
+    }
+
+    await this.createAgentUseCase.execute(
+      {
         name: this.defaultAgentName,
         description: this.defaultAgentDescription,
-        ...(this.shouldMigrateDefaultPrompt(existing.systemPrompt) ? { systemPrompt: DEFAULT_SYSTEM_PROMPT } : {}),
+        systemPrompt: DEFAULT_SYSTEM_PROMPT,
+        temperature: 0.7,
         toolUseMode: AgentCapabilityMode.DIRECT,
         skillUseMode: AgentCapabilityMode.DIRECT,
         mcpUseMode: AgentCapabilityMode.DIRECT,
         toolExecutionMode: ToolExecutionMode.SYNC,
-      });
-      return;
-    }
-
-    await this.createAgentUseCase.execute({
-      name: this.defaultAgentName,
-      description: this.defaultAgentDescription,
-      systemPrompt: DEFAULT_SYSTEM_PROMPT,
-      temperature: 0.7,
-      toolUseMode: AgentCapabilityMode.DIRECT,
-      skillUseMode: AgentCapabilityMode.DIRECT,
-      mcpUseMode: AgentCapabilityMode.DIRECT,
-      toolExecutionMode: ToolExecutionMode.SYNC,
-    });
+      },
+      { nativeIdentityMigration: true },
+    );
   }
 
   private async seedOrchAgent() {
@@ -63,28 +70,35 @@ export class AgentSeed implements OnApplicationBootstrap {
     const existing = agents.find((a) => a.name === this.orchAgentName) ?? agents.find((a) => this.legacyOrchAgentNames.includes(a.name));
 
     if (existing) {
-      await this.updateAgentUseCase.execute(existing.id, {
+      await this.updateAgentUseCase.execute(
+        existing.id,
+        {
+          name: this.orchAgentName,
+          description: this.orchAgentDescription,
+          ...(this.shouldMigrateOrchPrompt(existing.systemPrompt) ? { systemPrompt: ORCH_SYSTEM_PROMPT } : {}),
+          toolUseMode: AgentCapabilityMode.DIRECT,
+          skillUseMode: AgentCapabilityMode.DIRECT,
+          mcpUseMode: AgentCapabilityMode.DIRECT,
+          toolExecutionMode: ToolExecutionMode.ASYNC,
+        },
+        { nativeIdentityMigration: true },
+      );
+      return;
+    }
+
+    await this.createAgentUseCase.execute(
+      {
         name: this.orchAgentName,
         description: this.orchAgentDescription,
-        ...(this.shouldMigrateOrchPrompt(existing.systemPrompt) ? { systemPrompt: ORCH_SYSTEM_PROMPT } : {}),
+        systemPrompt: ORCH_SYSTEM_PROMPT,
+        temperature: 0.4,
         toolUseMode: AgentCapabilityMode.DIRECT,
         skillUseMode: AgentCapabilityMode.DIRECT,
         mcpUseMode: AgentCapabilityMode.DIRECT,
         toolExecutionMode: ToolExecutionMode.ASYNC,
-      });
-      return;
-    }
-
-    await this.createAgentUseCase.execute({
-      name: this.orchAgentName,
-      description: this.orchAgentDescription,
-      systemPrompt: ORCH_SYSTEM_PROMPT,
-      temperature: 0.4,
-      toolUseMode: AgentCapabilityMode.DIRECT,
-      skillUseMode: AgentCapabilityMode.DIRECT,
-      mcpUseMode: AgentCapabilityMode.DIRECT,
-      toolExecutionMode: ToolExecutionMode.ASYNC,
-    });
+      },
+      { nativeIdentityMigration: true },
+    );
   }
 
   private get defaultAgentDescription(): string {
@@ -96,16 +110,16 @@ export class AgentSeed implements OnApplicationBootstrap {
   }
 
   private shouldMigrateDefaultPrompt(systemPrompt?: string | null): boolean {
+    if (systemPrompt === null || systemPrompt === undefined) return true;
     const prompt = systemPrompt?.trim() ?? '';
-    if (!prompt) return true;
     if (prompt.includes(DEFAULT_SYSTEM_PROMPT_VERSION)) return false;
-    return prompt === 'You are the main assistant of Lilka.' || prompt.length < 500 || prompt.includes('## Lilka context');
+    return prompt === 'You are the main assistant of Lilka.';
   }
 
   private shouldMigrateOrchPrompt(systemPrompt?: string | null): boolean {
+    if (systemPrompt === null || systemPrompt === undefined) return true;
     const prompt = systemPrompt?.trim() ?? '';
-    if (!prompt) return true;
     if (prompt.includes(ORCH_SYSTEM_PROMPT_VERSION)) return false;
-    return prompt.includes('You are Orch, the orchestration agent of Lilka.') || prompt.includes('Middleware agent') || prompt.length < 800;
+    return prompt === 'You are Orch, the orchestration agent of Lilka.' || prompt === 'Middleware agent';
   }
 }

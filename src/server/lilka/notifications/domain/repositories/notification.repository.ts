@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
 import type { NotificationType } from '@/server/shared/enums/notifications/notification-type.enum';
+import { runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { NotificationEntity } from '../entities/notification.entity';
 
 @Injectable()
@@ -21,7 +22,7 @@ export class NotificationRepository {
     metadata?: Record<string, unknown> | null;
   }): Promise<NotificationEntity> {
     this.logger.info(`Creating notification: ${data.title}`);
-    return this.repository.save(this.repository.create(data));
+    return runSerializedRepositoryWrite(this.repository, () => this.repository.save(this.repository.create(data)));
   }
 
   async findAll(opts?: { unreadOnly?: boolean; limit?: number }): Promise<NotificationEntity[]> {
@@ -33,11 +34,11 @@ export class NotificationRepository {
   }
 
   async markAsRead(id: string): Promise<void> {
-    await this.repository.update(id, { read: true });
+    await runSerializedRepositoryWrite(this.repository, () => this.repository.update(id, { read: true }));
   }
 
   async markAllAsRead(): Promise<void> {
-    await this.repository.update({ read: false }, { read: true });
+    await runSerializedRepositoryWrite(this.repository, () => this.repository.update({ read: false }, { read: true }));
   }
 
   async countUnread(): Promise<number> {

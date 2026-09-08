@@ -5,14 +5,15 @@ import { type CallSettings, type ModelMessage, type TextStreamPart, type ToolSet
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { BACKGROUND_PROCESS_SECTION } from '@/server/lilka/agents/outbound/seed/agent-system.prompts';
-import { ExecutionJournalService } from '@/server/lilka/execution-traces/domain/services/execution-journal.service';
-import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
+import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
+import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
 import { traceSourceReference } from '@/server/lilka/execution-traces/domain/services/trace-source-reference';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
-import { SystemBehaviorService } from '@/server/lilka/system-behaviors/domain/services/system-behavior.service';
+import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
+import type { CustomToolResolution } from '@/server/lilka/tools/domain/types/tool.types';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
@@ -32,9 +33,10 @@ import {
   type SubagentGenerationResult,
   type WorkspaceContext,
 } from '@/server/shared/types/message-generation.type';
+import type { UUID } from '@/server/shared/types/uuid';
 import { AiContract } from '../../domain/contracts/ai.contract';
 import { ProgressiveInstructionContract } from '../../domain/contracts/progressive-instruction.contract';
-import { SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
+import { type SubagentExecutionContext, SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import { MessageEntity } from '../../domain/entities/message.entity';
 import type { ResolvedAgentCapabilities } from '../../domain/services/agent-capability-resolver.service';
@@ -42,10 +44,20 @@ import { AgentCapabilityResolverService } from '../../domain/services/agent-capa
 import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context.formatter';
 import { resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
 import { ConversationHistoryWindowService } from '../../domain/services/conversation-history-window.service';
-import { type InstructionBlock, knowledgeInstructionBlock, memoryInstructionBlocks, resolveSystemMessageMode, snapshotInstructionBlocks, taskMissionInstructionBlock } from '../../domain/services/instruction-context';
+import { GenerationMetrics } from '../../domain/services/generation-metrics';
+import {
+  type InstructionBlock,
+  knowledgeInstructionBlock,
+  lilkaExecutionInstructionBlock,
+  memoryInstructionBlocks,
+  resolveSystemMessageMode,
+  snapshotInstructionBlocks,
+  taskMissionInstructionBlock,
+} from '../../domain/services/instruction-context';
 import { formatAssistantHistoryContent, formatAssistantHistoryReasoning } from '../../domain/services/message-history-context.service';
 import { MidGenerationCompactionService } from '../../domain/services/mid-generation-compaction.service';
 import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
+import { hasSuccessfulCorrelatedToolResult } from '../../domain/services/task-control-tool-result';
 import { type AiContextBudgetExceededError, AiStreamMapper, type AiStreamState, type ContextCompactionActivityEvent } from '../mappers/ai-stream.mapper';
 import { AiStreamLogRedactorService } from '../services/ai-stream-log-redactor.service';
 import { GitHubCopilotStreamAdapter } from './github-copilot-stream.adapter';
@@ -63,6 +75,7 @@ interface GenerateStreamParams {
   taskMissionContext?: string;
   conversationContext?: string;
   projectId?: string;
+  generationRunId?: UUID;
   taskId?: string;
   taskContext?: {
     taskId: string;
@@ -155,9 +168,11 @@ export class AiAdapter implements AiContract {
     const compressionEnabled = compressionBehavior?.enabled !== false;
     const resolvedCapabilities = await this.agentCapabilityResolver.resolve(agent.id, params.projectId as never);
     const useRtk = await this.resolveProjectRtkPreference(params.projectId);
-    const [promptContext, preBuiltTools] = await Promise.all([
+    const customToolResolutions = new Map<string, CustomToolResolution>();
+    const [promptContext, preBuiltTools, activeProject] = await Promise.all([
       this.buildPromptContext(agent, resolvedCapabilities, params.agencyContext, params.memoryContext, params.conversationContext),
       this.toolSetBuilderContract.buildToolSet(resolvedCapabilities.toolPermissions, {
+        onCustomToolResolution: (resolution) => customToolResolutions.set(resolution.ref ?? resolution.reasonCode, resolution),
         toolUseMode: agent.toolUseMode,
         skillUseMode: agent.skillUseMode,
         mcpUseMode: agent.mcpUseMode,
@@ -165,7 +180,10 @@ export class AiAdapter implements AiContract {
         workspaceCwd: params.context?.currentPath,
         skillRefs: this.getSkillRefs(resolvedCapabilities.skills),
         attachedSkills: this.getAttachedSkills(resolvedCapabilities.skills),
-        subagentDiscovery: this.buildSubagentDiscovery(agent, models[0], params.userSettings, params.memoryContext, params.abortSignal),
+        subagentDiscovery: this.buildSubagentDiscovery(agent, models[0], params.userSettings, params.memoryContext, params.abortSignal, {
+          projectId: params.projectId,
+          conversationId: params.conversationId,
+        }),
         subagentToolNames: [...SUBAGENT_TOOL_NAMES],
         abortSignal: params.abortSignal,
         taskContext: params.taskContext,
@@ -173,12 +191,29 @@ export class AiAdapter implements AiContract {
         agentId: params.agentId,
         projectId: params.projectId,
         useRtk,
+        generationRunId: params.generationRunId,
       }) as Promise<ToolSet>,
+      this.resolveActiveProject(params.projectId),
     ]);
     const { systemPrompt, instructionBlocks: baseInstructionBlocks } = promptContext;
     const knowledgeBlock = knowledgeInstructionBlock(params.knowledgeContext ?? '');
     const taskMissionBlock = taskMissionInstructionBlock(params.taskMissionContext ?? '');
     const instructionBlocks = [
+      lilkaExecutionInstructionBlock({
+        agentName: agent.name,
+        project: activeProject,
+        hasWorkspace: Boolean(params.context?.currentPath),
+        workspacePath: params.context?.currentPath,
+        toolNames: Object.keys(preBuiltTools),
+        toolMode: Object.keys(preBuiltTools).length ? (agent.toolUseMode === AgentCapabilityMode.DISCOVERY ? 'progressive' : 'direct') : 'none',
+        skillNames: this.getAttachedSkills(resolvedCapabilities.skills).map((skill) => skill.name),
+        skillMode: resolvedCapabilities.skills.length ? agent.skillUseMode : 'none',
+        mcpNames: resolvedCapabilities.toolPermissions.filter((permission) => permission.mcp).map((permission) => permission.mcp?.name ?? ''),
+        mcpMode: resolvedCapabilities.toolPermissions.some((permission) => permission.mcp) ? agent.mcpUseMode : 'none',
+        hasKnowledge: Boolean(params.knowledgeContext?.trim()),
+        hasUserMemory: Boolean(params.memoryContext?.userMemory),
+        hasProjectMemory: Boolean(params.memoryContext?.projectMemory),
+      }),
       ...baseInstructionBlocks,
       ...(taskMissionBlock ? [taskMissionBlock] : []),
       ...(knowledgeBlock ? [knowledgeBlock] : []),
@@ -192,6 +227,7 @@ export class AiAdapter implements AiContract {
       const effectiveContextWindow = resolveEffectiveContextWindow(model.contextWindow, configuredCap) ?? undefined;
       const effectiveModel = effectiveContextWindow === model.contextWindow ? model : ({ ...model, contextWindow: effectiveContextWindow } as ModelEntity);
       const state = this.aiStreamMapper.createState();
+      state.generationMetrics = new GenerationMetrics();
       // A caller that owns the durable journal also owns the causal identity.
       // UUID fallback keeps standalone adapter consumers backwards compatible.
       const modelCallId = index === 0 && params.modelCallId ? params.modelCallId : randomUUID();
@@ -231,7 +267,10 @@ export class AiAdapter implements AiContract {
           providerKind: model.provider?.name ?? null,
           toolChoice: params.streamControls?.toolChoice,
           activeTools: params.streamControls?.activeTools,
-          onProviderRequest: params.onProviderRequest,
+          onProviderRequest: async () => {
+            await params.onProviderRequest?.();
+            state.generationMetrics?.sent();
+          },
           workingDirectory: params.context?.currentPath,
           abortSignal: params.abortSignal,
         });
@@ -271,6 +310,7 @@ export class AiAdapter implements AiContract {
                     ? { activeTools: params.streamControls?.activeTools ?? Object.keys(tools) }
                     : {}),
                 },
+                ...(customToolResolutions.size ? { customToolResolutions: [...customToolResolutions.values()] } : {}),
                 effectivePermissions: {
                   toolUseMode: agent.toolUseMode,
                   skillUseMode: agent.skillUseMode,
@@ -287,9 +327,18 @@ export class AiAdapter implements AiContract {
         }
 
         const modelAttempt = { attempt: index + 1, modelId: model.id, modelName: model.name, modelCallId };
-        yield* this.processStream(agent, model, params.userSettings, result, state, params.abortSignal, async (part) => {
-          await params.onStreamPart?.(part, `${modelCallId}:${traceSourceReference(part, streamPartIndex++)}`, modelAttempt);
-        });
+        yield* this.processStream(
+          agent,
+          model,
+          params.userSettings,
+          result,
+          state,
+          params.abortSignal,
+          async (part) => {
+            await params.onStreamPart?.(part, `${modelCallId}:${traceSourceReference(part, streamPartIndex++)}`, modelAttempt);
+          },
+          { projectId: params.projectId, conversationId: params.conversationId },
+        );
         yield* this.tryFallbackText(result, state);
         this.assertMeaningfulGeneration(params, agent, state);
 
@@ -313,7 +362,7 @@ export class AiAdapter implements AiContract {
           yield fallback;
           continue;
         }
-        throw lastError;
+        throw lastError instanceof Error ? lastError : new Error(AiAdapter.rateLimitErrorMessage(lastError), { cause: lastError });
       }
     }
 
@@ -328,6 +377,7 @@ export class AiAdapter implements AiContract {
     state: AiStreamState,
     abortSignal?: AbortSignal,
     onStreamPart?: (part: MessageStreamChunk) => Promise<void>,
+    executionContext?: SubagentExecutionContext,
   ): AsyncGenerator<MessageStreamChunk> {
     for await (const chunk of result.fullStream) {
       if (isContextCompactionActivityEvent(chunk)) {
@@ -346,15 +396,17 @@ export class AiAdapter implements AiContract {
 
       if (
         chunk.type === 'tool-call' &&
+        !('invalid' in chunk && chunk.invalid) &&
         model.provider?.name !== 'github-copilot-account' &&
         (SUBAGENT_TOOL_NAMES as readonly string[]).includes(chunk.toolName)
       ) {
-        const subagentResult = yield* this.handleSubagentToolCall(chunk.toolName, chunk.input, agent, model, userSettings, abortSignal);
+        const subagentResult = yield* this.handleSubagentToolCall(chunk.toolName, chunk.input, agent, model, userSettings, abortSignal, executionContext);
         this.aiStreamMapper.captureSubagentResult(state, subagentResult);
         continue;
       }
 
-      const normalized = this.aiStreamMapper.normalizeChunk(chunk);
+      const mapped = this.aiStreamMapper.normalizeChunk(chunk);
+      const normalized = ['tool-call', 'tool-result', 'tool-error'].includes(mapped.type) ? { ...mapped, occurredAt: new Date().toISOString() } : mapped;
       await onStreamPart?.(normalized);
       yield normalized;
     }
@@ -367,6 +419,7 @@ export class AiAdapter implements AiContract {
     model: ModelEntity,
     userSettings: UserSettingsEntity,
     abortSignal?: AbortSignal,
+    executionContext?: SubagentExecutionContext,
   ): AsyncGenerator<MessageStreamChunk, SubagentGenerationResult, unknown> {
     const args = input as {
       prompt?: string;
@@ -386,6 +439,7 @@ export class AiAdapter implements AiContract {
             depth: 1,
             userSettings,
             abortSignal,
+            executionContext,
           })
         : this.subagentExecutor.executeTeamStream({
             parentAgent: agent,
@@ -396,6 +450,7 @@ export class AiAdapter implements AiContract {
             depth: 1,
             userSettings,
             abortSignal,
+            executionContext,
           });
 
     return yield* stream;
@@ -692,6 +747,7 @@ export class AiAdapter implements AiContract {
     userSettings: UserSettingsEntity,
     memoryContext?: MemoryContextBundle,
     abortSignal?: AbortSignal,
+    executionContext?: SubagentExecutionContext,
   ): SubagentDiscoveryContext {
     return {
       depth: 1,
@@ -707,6 +763,7 @@ export class AiAdapter implements AiContract {
                 userSettings,
                 memoryContext,
                 abortSignal,
+                executionContext,
               })
             : this.subagentExecutor.executeTeamStream({
                 parentAgent: agent,
@@ -718,6 +775,7 @@ export class AiAdapter implements AiContract {
                 userSettings,
                 memoryContext,
                 abortSignal,
+                executionContext,
               });
         return drainSubagentStream(stream);
       },
@@ -977,6 +1035,17 @@ export class AiAdapter implements AiContract {
     }
   }
 
+  private async resolveActiveProject(projectId?: string): Promise<{ name: string; description?: string | null } | null> {
+    if (!projectId || !this.moduleRef) return null;
+    try {
+      const projects = this.moduleRef.get(ProjectRepository, { strict: false });
+      const project = await projects.findById(projectId);
+      return project ? { name: project.name, description: project.description } : null;
+    } catch {
+      return null;
+    }
+  }
+
   private resolveModelSequence(primaryModel: ModelEntity, fallbackModels: ModelEntity[]): ModelEntity[] {
     const seen = new Set<string>();
     return [primaryModel, ...fallbackModels].filter((model) => {
@@ -1027,6 +1096,7 @@ export class AiAdapter implements AiContract {
   static rateLimitErrorMessage(error: unknown): string {
     if (error instanceof Error) return error.message;
     if (typeof error === 'string') return error;
+    if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string') return error.message;
     try {
       return JSON.stringify(error);
     } catch {
@@ -1046,6 +1116,17 @@ export class AiAdapter implements AiContract {
       if (streamError) {
         throw new Error(`Agent "${agent.name}" failed: ${streamError}`);
       }
+
+      // An acknowledged route is the step's output; it no longer needs an
+      // additional prose generation. Keep earlier tool failures in the trace,
+      // while durable curation/provider coverage still determines batch status.
+      if (
+        params.taskId &&
+        state.streamParts.some(
+          (part) => part.type === 'tool-call' && part.toolName === 'send_task' && hasSuccessfulCorrelatedToolResult(state.streamParts, part, 'send_task'),
+        )
+      )
+        return;
 
       const toolError = this.extractFailedToolMessage(state);
       if (toolError) {

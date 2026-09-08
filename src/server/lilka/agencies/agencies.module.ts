@@ -23,6 +23,7 @@ import { UpdateAgencyUseCase } from './domain/use-cases/update-agency.use-case';
 import { AgencyRouter } from './inbound/routers/agency.router';
 import { AgencyVersionAdapter } from './outbound/adapters/agency-version.adapter';
 import { SystemAgenciesSeed } from './outbound/seed/system-agencies.seed';
+import { VideoEditingAgencySeed } from './outbound/seed/video-editing-agency.seed';
 
 @Module({
   imports: [
@@ -46,6 +47,7 @@ import { SystemAgenciesSeed } from './outbound/seed/system-agencies.seed';
     ImportMarketplacePackageUseCase,
     CopyAgencyToProjectUseCase,
     SystemAgenciesSeed,
+    VideoEditingAgencySeed,
     {
       provide: AgencyVersionContract,
       useClass: AgencyVersionAdapter,

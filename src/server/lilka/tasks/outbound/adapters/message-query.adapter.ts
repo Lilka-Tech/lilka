@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { MessageQueryService } from '@/server/lilka/messages/domain/services/message-query.service';
 import type { UUID } from '@/server/shared/types/uuid';
+import { GenerationMetricsSchema } from '@/shared/schemas/generation-metrics.schema';
 import { MessageQueryContract } from '../../domain/contracts/message-query.contract';
 import type { TaskExecutionMessage } from '../../domain/dtos/task-execution.dto';
 
@@ -20,6 +21,7 @@ export class MessageQueryAdapter implements MessageQueryContract {
       output: message.output ?? null,
       streamParts: Array.isArray(message.streamParts) ? (message.streamParts as TaskExecutionMessage['streamParts']) : null,
       usage: message.usage as TaskExecutionMessage['usage'],
+      generationMetrics: GenerationMetricsSchema.safeParse(message.providerMetadata?.lilkaGenerationMetrics).data,
       finishReason: message.finishReason ?? null,
       createdAt: message.createdAt,
     }));

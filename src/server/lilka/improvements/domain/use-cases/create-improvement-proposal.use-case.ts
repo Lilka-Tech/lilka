@@ -1,4 +1,4 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { CreateNotificationUseCase } from '@/server/lilka/notifications/domain/use-cases/create-notification.use-case';
 import { GetNotificationPreferencesUseCase } from '@/server/lilka/notifications/domain/use-cases/get-notification-preferences.use-case';
@@ -6,6 +6,7 @@ import { NotificationType } from '@/server/shared/enums/notifications/notificati
 import type { ImprovementProposalEntity } from '../entities/improvement-proposal.entity';
 import { type ImprovementProposalCreateData, ImprovementProposalRepository } from '../repositories/improvement-proposal.repository';
 import { ImprovementApprovalPolicyService } from '../services/improvement-approval-policy.service';
+import { ImprovementProjectScopeService } from '../services/improvement-project-scope.service';
 import { ApplyImprovementProposalUseCase } from './apply-improvement-proposal.use-case';
 
 @Injectable()
@@ -19,9 +20,12 @@ export class CreateImprovementProposalUseCase {
     @InjectPinoLogger(CreateImprovementProposalUseCase.name)
     @Optional()
     private readonly logger?: PinoLogger,
+    @Optional() private readonly projectScope?: ImprovementProjectScopeService,
   ) {}
 
   async execute(data: ImprovementProposalCreateData): Promise<ImprovementProposalEntity> {
+    if (data.projectId && !this.projectScope) throw new BadRequestException('Validação de escopo indisponível.');
+    await this.projectScope?.assertAllowed(data);
     const proposal = await this.repository.create(data);
 
     if (this.createNotificationUseCase) {

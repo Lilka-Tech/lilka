@@ -6,6 +6,7 @@ import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provi
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { runSerializedManagerTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgentEntity } from '../../domain/entities/agent.entity';
@@ -122,17 +123,15 @@ export class AgentRepositoryAdapter implements AgentRepository {
     this.logger.info(`Creating agent with data ${JSON.stringify(agent)}`);
 
     const { toolCallPermissions, ...agentData } = agent as DeepPartial<AgentEntity>;
-    const result = toolCallPermissions
-      ? await this.toolCallPermissionRepository.manager.transaction(async (manager) => {
-          const savedAgent = await manager.getRepository(AgentEntity).save(agentData);
-          if (toolCallPermissions.length > 0) {
-            const permissionRepository = manager.getRepository(ToolCallPermissionEntity);
-            const permissions = toolCallPermissions as ToolCallPermissionMutation[];
-            await permissionRepository.save(this.buildPermissionRows(permissionRepository, savedAgent.id, permissions));
-          }
-          return savedAgent;
-        })
-      : await this.repository.save(agentData);
+    const result = await runSerializedManagerTransaction(this.toolCallPermissionRepository.manager, async (manager) => {
+      const savedAgent = await manager.getRepository(AgentEntity).save(agentData);
+      if (toolCallPermissions?.length) {
+        const permissionRepository = manager.getRepository(ToolCallPermissionEntity);
+        const permissions = toolCallPermissions as ToolCallPermissionMutation[];
+        await permissionRepository.save(this.buildPermissionRows(permissionRepository, savedAgent.id, permissions));
+      }
+      return savedAgent;
+    });
 
     this.logger.info(`Agent ${result.id} created`);
 
@@ -163,7 +162,7 @@ export class AgentRepositoryAdapter implements AgentRepository {
     const hasAgentUpdates = Object.keys(agentData).length > 0;
 
     if (toolCallPermissions) {
-      await this.toolCallPermissionRepository.manager.transaction(async (manager) => {
+      await runSerializedManagerTransaction(this.toolCallPermissionRepository.manager, async (manager) => {
         if (hasAgentUpdates) {
           await manager.getRepository(AgentEntity).update(id, agentData as QueryDeepPartialEntity<AgentEntity>);
         }

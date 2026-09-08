@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'bun:test';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { SkillValidatorService } from '@/server/lilka/skills/domain/services/skill-validator.service';
+import { DeleteSkillUseCase } from '@/server/lilka/skills/domain/use-cases/delete-skill.use-case';
+import { DeleteSkillWithFileUseCase } from '@/server/lilka/skills/domain/use-cases/delete-skill-with-file.use-case';
 import { QuerySkillByNameUseCase } from '@/server/lilka/skills/domain/use-cases/query-skill-by-name.use-case';
 import { QuerySkillsUseCase } from '@/server/lilka/skills/domain/use-cases/query-skills.use-case';
+import { SkillFilesystemAdapter } from '@/server/lilka/skills/outbound/adapters/skill-filesystem.adapter';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 const makeLogger = () => createPinoLoggerMock() as any;
@@ -59,5 +65,37 @@ describe('QuerySkillByNameUseCase', () => {
 
     const result = await useCase.execute('Test');
     expect(result).toEqual(skill);
+  });
+});
+
+describe('DeleteSkillWithFileUseCase', () => {
+  it('preserves managed files when direct deletion of a plugin projection is denied', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'lilka-projected-skill-delete-'));
+    try {
+      const skill = { id: 'owned-skill', name: 'owned-plugin-skill', originCapabilityId: 'owned-component' };
+      const folder = join(root, skill.name);
+      mkdirSync(folder);
+      writeFileSync(join(folder, 'SKILL.md'), 'PRESERVE_PLUGIN_SKILL');
+      const filesystem = new SkillFilesystemAdapter(makeLogger());
+      (filesystem as any).skillsDir = root;
+      let deleted = false;
+      const repository = {
+        findById: async () => skill,
+        delete: async () => {
+          deleted = true;
+        },
+      } as any;
+      const useCase = new DeleteSkillWithFileUseCase(
+        makeLogger(),
+        repository,
+        { removeSkillDirectory: (name: string) => filesystem.removeSkillDirectory(name) } as any,
+        new DeleteSkillUseCase(makeLogger(), repository, {} as never),
+      );
+      await expect(useCase.execute(skill.id)).rejects.toThrow('Plugin-projected skills are read-only');
+      expect(deleted).toBe(false);
+      expect(readFileSync(join(folder, 'SKILL.md'), 'utf8')).toBe('PRESERVE_PLUGIN_SKILL');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

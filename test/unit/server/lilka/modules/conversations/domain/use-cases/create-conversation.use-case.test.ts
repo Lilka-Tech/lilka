@@ -14,7 +14,7 @@ describe('CreateConversationUseCase', () => {
     let captured: Record<string, unknown> | null = null;
     const repository = { createConversation: async (data: Record<string, unknown>) => (captured = { id: crypto.randomUUID(), ...data }) } as never;
     const worktrees = { currentSelection: async () => selection, resolveRequest: async () => selection, removeManagedSelection: async () => {} } as never;
-    const useCase = new CreateConversationUseCase(logger, repository, worktrees);
+    const useCase = new CreateConversationUseCase(logger, repository, worktrees, { assertTarget: async () => {} } as never);
     const conversation = await useCase.execute({
       title: 'Projeto',
       kind: 'agent' as never,
@@ -41,7 +41,7 @@ describe('CreateConversationUseCase', () => {
       },
       removeManagedSelection: async () => {},
     } as never;
-    const useCase = new CreateConversationUseCase(logger, repository, worktrees);
+    const useCase = new CreateConversationUseCase(logger, repository, worktrees, { assertTarget: async () => {} } as never);
     await useCase.execute({
       title: 'Projeto',
       kind: 'agent' as never,
@@ -73,7 +73,7 @@ describe('CreateConversationUseCase', () => {
         throw new Error('db failed');
       },
     } as never;
-    const useCase = new CreateConversationUseCase(logger, repository, worktrees);
+    const useCase = new CreateConversationUseCase(logger, repository, worktrees, { assertTarget: async () => {} } as never);
     await expect(
       useCase.execute({ title: 'Projeto', kind: 'agent' as never, projectId: crypto.randomUUID() as UUID, newWorktreeBaseBranches: { '/repo': 'main' } }),
     ).rejects.toThrow('db failed');

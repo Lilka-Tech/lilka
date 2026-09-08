@@ -4,6 +4,32 @@ import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('TaskExecutionRecoveryService', () => {
+  it('terminates interrupted curation without blindly resuming the model', async () => {
+    const task = { id: 'curation-task', triggerExecution: { curation: { batchId: 'batch' } }, executionHeartbeatAt: new Date(0) };
+    let executed = false;
+    let updated: any;
+    const service = new TaskExecutionRecoveryService(
+      createPinoLoggerMock() as any,
+      {
+        requeueStaleExecution: async () => true,
+        update: async (value: any) => {
+          updated = value;
+        },
+        findById: async () => updated,
+      } as any,
+      { publishTask() {} } as any,
+      {
+        execute: async () => {
+          executed = true;
+        },
+      } as any,
+      { execute: async () => ({ resumeInterruptedTasks: true }) } as any,
+    );
+    expect(await service.recoverTask(task as any)).toBe(true);
+    expect(executed).toBe(false);
+    expect(updated.status).toBe(TaskStatus.FAILED);
+    expect(updated.terminalOutcome.reason).toBe('interrupted');
+  });
   it('atomically requeues an expired lease, preserves completed progress, then resumes it', async () => {
     const task = {
       id: 'task-stale',

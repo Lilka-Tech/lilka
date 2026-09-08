@@ -43,7 +43,9 @@ export type AxNode = {
   children?: AxNode[];
 };
 
-export type AccessibilityTreeResult = { ok: true; source: 'ax'; app: string; tree: AxNode } | { ok: false; source: 'ax'; app: string; error: string };
+export type AccessibilityTreeResult =
+  | { ok: true; source: 'ax'; app: string; tree: AxNode }
+  | { ok: false; source: 'ax'; app: string; error: string; coverageIncomplete?: boolean };
 
 export type MouseButton = 'left' | 'right' | 'middle';
 

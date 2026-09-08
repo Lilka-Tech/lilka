@@ -14,9 +14,16 @@
     "test/e2e/**/playwright.config.ts",
     "test/e2e/lilka/{agency,chat,code}/server.ts",
     "test/e2e/lilka/chat/setup.ts",
-    "test/e2e/lilka/playwright-orphan-guard.ts"
+    "test/e2e/lilka/playwright-orphan-guard.ts",
+    "src/client/lilka/electron/overlay-preload.ts",
+    "test/performance/run-all.mjs",
+    "test/performance/**/*.{ts,tsx,mjs}",
+    "test/scripts/*.{ts,mjs}",
+    "test/integration/server/lilka/fixtures/history-quota-writer.ts",
+    "src/client/lilka/features/projects/views/sections/ProjectTriggersSection.tsx",
+    "test/e2e/**/*.browser.mjs"
   ],
-  "project": ["src/**/*.{ts,tsx}", "test/**/*.{ts,tsx}"],
+  "project": ["src/**/*.{ts,tsx}", "test/**/*.{ts,tsx}", "test/**/*.mjs"],
   "ignoreFiles": [
     "src/server/lilka/agents/domain/contracts/*.ts",
     "src/server/lilka/mcps/outbound/mappers/mcp-tool.mapper.ts",
@@ -29,8 +36,16 @@
     "src/server/api/skill-catalog/outbound/helpers/skill-markdown.helper.ts",
     "test/e2e/**/fixtures/**"
   ],
-  "ignoreMembers": ["VIDEO"],
-  "ignoreDependencies": ["autoprefixer", "pino", "postcss", "pino-pretty", "typescript-language-server"],
+  "ignoreMembers": ["VIDEO", "INSTALLING", "STARTING", "FAILED", "UPGRADING"],
+  "ignoreDependencies": [
+    "autoprefixer",
+    "pino",
+    "postcss",
+    "pino-pretty",
+    "typescript-language-server",
+    "@stryker-mutator/core",
+    "@stryker-mutator/command-runner"
+  ],
   "ignoreBinaries": ["gh"],
   "ignoreExportsUsedInFile": true,
   "rules": {

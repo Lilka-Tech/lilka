@@ -27,7 +27,7 @@ export class UpdateAgencyUseCase {
       this.graphTopology.assertEntryReference(current, data.entryStepId as string);
     }
 
-    if (data.name) {
+    if (data.name !== undefined) {
       const current = await this.agencyRepository.findById(id);
       const agencies = current.projectId ? await this.agencyRepository.findByProjectId(current.projectId as UUID) : await this.agencyRepository.findAll();
       assertUniqueResourceName(

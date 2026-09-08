@@ -15,12 +15,13 @@ const rootStyle: CSSProperties = {
 
 interface AgencyVariablesSectionProps {
   agency: AgencyResponse;
+  onNavigate?: (section: string) => void;
 }
 
 /**
  * Agency Variables section. Shows configurable variables for the agency workflow.
  */
-export function AgencyVariablesSection({ agency }: AgencyVariablesSectionProps) {
+export function AgencyVariablesSection({ agency, onNavigate }: AgencyVariablesSectionProps) {
   // Variables are part of agency configuration
   const variables = (agency as AgencyResponse & { variables?: Record<string, unknown> }).variables;
   const entries = variables ? Object.entries(variables) : [];
@@ -28,7 +29,13 @@ export function AgencyVariablesSection({ agency }: AgencyVariablesSectionProps) 
   if (entries.length === 0) {
     return (
       <div style={rootStyle}>
-        <EmptyState icon="Settings" title="Nenhuma variável" description="Variáveis de agência permitem configurar parâmetros do workflow." density="panel" />
+        <EmptyState
+          icon="Settings"
+          title="Variáveis globais indisponíveis"
+          description="Não há um editor de variáveis globais da agência nesta versão. Abra o Fluxo para editar os passos existentes."
+          actions={onNavigate ? [{ label: 'Abrir Fluxo', onClick: () => onNavigate('flow') }] : undefined}
+          density="panel"
+        />
       </div>
     );
   }

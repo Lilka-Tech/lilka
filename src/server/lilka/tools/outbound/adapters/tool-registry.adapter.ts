@@ -21,6 +21,7 @@ import { MathTools } from '../tools/system/general/math.tools';
 import { GitToolsProvider } from '../tools/system/git/git.tools';
 import { LspToolsProvider } from '../tools/system/lsp/lsp.tools';
 import { OfficeToolsProvider } from '../tools/system/office/office.tools';
+import { VideoEditingToolsProvider } from '../tools/system/video/video-editing.tools';
 
 function withExecuteIn(tools: Record<string, ToolDefinition>, executeIn: ToolExecuteIn): Record<string, ToolDefinition> {
   return Object.fromEntries(Object.entries(tools).map(([name, tool]) => [name, { ...tool, executeIn }]));
@@ -44,12 +45,14 @@ export class ToolRegistryAdapter implements ToolRegistryContract {
     private readonly lspToolsProvider: LspToolsProvider,
     private readonly dapToolsProvider: DapToolsProvider,
     private readonly transcriptionToolsProvider: TranscriptionToolsProvider,
+    private readonly videoEditingToolsProvider: VideoEditingToolsProvider,
     private readonly officeToolsProvider: OfficeToolsProvider,
     private readonly codeModeToolsProvider: CodeModeToolsProvider,
   ) {
     this.tools = {
       ...this.httpToolsProvider.build(),
       ...this.transcriptionToolsProvider.build(),
+      ...this.videoEditingToolsProvider.build(),
       ...this.shellToolsProvider.build(),
       ...JsonTools,
       ...MathTools,

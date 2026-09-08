@@ -32,7 +32,7 @@ export interface ResourceSectionDef {
 }
 
 export const AGENT_SECTIONS: ResourceSectionDef[] = [
-  { id: 'overview', label: 'Overview', icon: 'Home', group: 'Geral' },
+  { id: 'overview', label: 'Visão geral', icon: 'Home', group: 'Geral' },
   { id: 'prompt', label: 'Prompt', icon: 'Prompt', group: 'Comportamento' },
   { id: 'identity', label: 'Identidade', icon: 'User', group: 'Comportamento' },
   { id: 'capabilities', label: 'Capacidades', icon: 'Tool', group: 'Recursos' },
@@ -40,7 +40,7 @@ export const AGENT_SECTIONS: ResourceSectionDef[] = [
 ];
 
 export const AGENCY_SECTIONS: ResourceSectionDef[] = [
-  { id: 'overview', label: 'Overview', icon: 'Home', group: 'Geral' },
+  { id: 'overview', label: 'Visão geral', icon: 'Home', group: 'Geral' },
   { id: 'details', label: 'Detalhes', icon: 'Settings', group: 'Geral' },
   { id: 'flow', label: 'Fluxo', icon: 'Split', group: 'Design' },
   {
@@ -61,7 +61,7 @@ export const AGENCY_SECTIONS: ResourceSectionDef[] = [
 ];
 
 export const COMMAND_SECTIONS: ResourceSectionDef[] = [
-  { id: 'overview', label: 'Overview', icon: 'Home', group: 'Geral' },
+  { id: 'overview', label: 'Visão geral', icon: 'Home', group: 'Geral' },
   { id: 'trigger', label: 'Trigger', icon: 'Zap', group: 'Configuração' },
   {
     id: 'implementation',

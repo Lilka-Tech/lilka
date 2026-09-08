@@ -53,11 +53,13 @@ export class AcpSessionUpdateMapper {
       const name = typeof command.name === 'string' ? command.name.trim().replace(/^\/+/, '') : '';
       if (!name) return [];
       const input = command.input && typeof command.input === 'object' ? (command.input as Record<string, unknown>) : null;
-      return [{
-        name,
-        description: typeof command.description === 'string' ? command.description.trim() : '',
-        inputHint: typeof input?.hint === 'string' ? input.hint.trim() : null,
-      }];
+      return [
+        {
+          name,
+          description: typeof command.description === 'string' ? command.description.trim() : '',
+          inputHint: typeof input?.hint === 'string' ? input.hint.trim() : null,
+        },
+      ];
     });
   }
 
@@ -135,11 +137,12 @@ export class AcpSessionUpdateMapper {
 
     const status = typeof candidate.status === 'string' ? candidate.status : 'pending';
     const title = typeof candidate.title === 'string' && candidate.title.trim() ? candidate.title.trim() : null;
+    const explicitName = typeof candidate.name === 'string' && candidate.name.trim() ? candidate.name.trim() : null;
     const kind = typeof candidate.kind === 'string' && candidate.kind.trim() ? candidate.kind.trim() : null;
     const knownToolName = this.toolNameByCallId.get(toolCallId);
-    const toolName = title ?? knownToolName ?? kind ?? 'tool';
-    const candidateInput = candidate.rawInput ?? candidate.input;
-    const hasInput = candidateInput !== undefined && !this.isEmptyRecord(candidateInput);
+    const toolName = explicitName ?? title ?? knownToolName ?? kind ?? 'tool';
+    const candidateInput = this.extractToolInput(candidate);
+    const hasInput = candidateInput !== undefined;
     const knownInput = this.toolInputByCallId.get(toolCallId);
     const input = hasInput ? candidateInput : (knownInput ?? {});
     const chunks: MessageStreamChunk[] = [];
@@ -148,11 +151,11 @@ export class AcpSessionUpdateMapper {
       this.toolCallsSeen.add(toolCallId);
       this.toolNameByCallId.set(toolCallId, toolName);
       this.toolInputByCallId.set(toolCallId, input);
-      chunks.push({ type: 'tool-call', toolCallId, toolName, input });
+      chunks.push({ type: 'tool-call', toolCallId, toolName, input, ...(kind ? { acpKind: kind } : {}) });
     } else if (title || hasInput) {
       this.toolNameByCallId.set(toolCallId, toolName);
       this.toolInputByCallId.set(toolCallId, input);
-      chunks.push({ type: 'tool-call', toolCallId, toolName, input });
+      chunks.push({ type: 'tool-call', toolCallId, toolName, input, ...(kind ? { acpKind: kind } : {}) });
     }
 
     if (status === 'completed' || status === 'failed' || status === 'cancelled') {
@@ -164,7 +167,28 @@ export class AcpSessionUpdateMapper {
     return chunks;
   }
 
-  private isEmptyRecord(value: unknown): boolean {
-    return Boolean(value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value as Record<string, unknown>).length === 0);
+  private extractToolInput(candidate: Record<string, unknown>): unknown | undefined {
+    const direct = candidate.rawInput ?? candidate.raw_input ?? candidate.input ?? candidate.arguments ?? candidate.parameters;
+    if (direct !== undefined && direct !== null) {
+      if (typeof direct === 'string') return direct.trim() ? direct : undefined;
+      if (typeof direct === 'object' && !Array.isArray(direct)) {
+        return Object.keys(direct as Record<string, unknown>).length > 0 ? direct : undefined;
+      }
+      return direct;
+    }
+
+    const locations = candidate.locations;
+    if (!Array.isArray(locations) || locations.length === 0) return undefined;
+
+    const normalized = locations.flatMap((item) => {
+      if (!item || typeof item !== 'object') return [];
+      const record = item as Record<string, unknown>;
+      const path = typeof record.path === 'string' ? record.path : null;
+      if (!path) return [];
+      return [{ path, ...(typeof record.line === 'number' ? { line: record.line } : {}) }];
+    });
+    if (normalized.length === 0) return undefined;
+    if (normalized.length === 1) return normalized[0];
+    return { locations: normalized };
   }
 }

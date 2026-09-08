@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import type { INestApplication } from '@nestjs/common';
+import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
@@ -203,7 +204,7 @@ async function createTestAppWithMockAi(MockClass: typeof AiContract = MockAiAdap
   } catch {}
 
   const moduleRef = await builder.compile();
-  const app = moduleRef.createNestApplication();
+  const app = moduleRef.createNestApplication(new FastifyAdapter());
   await app.init();
   return { app, moduleRef };
 }

@@ -33,5 +33,9 @@ Closes #
 - [ ] The PR title follows Conventional Commits.
 - [ ] This is my original work or all third-party material is identified and licensed.
 - [ ] I have permission from any employer or client that may hold rights in this work.
-- [ ] I have read `CONTRIBUTING.md` and will accept the Lilka CLA.
+- [ ] Each human contributor has read `CONTRIBUTING.md` and will personally post the declaration from [the agreement](https://lilka.tech/contribute) on this PR. This checkbox is not a signature.
 - [ ] I updated tests and documentation where behavior changed.
+
+## Participants
+
+<!-- Name the human participants and identify third-party source/licenses. Automated tools do not sign for contributors. -->

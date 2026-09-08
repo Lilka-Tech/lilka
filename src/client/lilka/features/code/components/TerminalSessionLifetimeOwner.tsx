@@ -8,7 +8,7 @@ export interface TerminalSessionLifetimeOwnerProps {
   destroySession?: (sessionId: string) => Promise<unknown>;
 }
 
-/** Owns PTYs for the project lifetime, independently from a visible terminal view. */
+/** Destroys PTYs only when the owning project surface unmounts or the app closes. */
 export function TerminalSessionLifetimeOwner({ openTerminals, closeAllTerminals, destroySession }: TerminalSessionLifetimeOwnerProps) {
   const openTerminalsRef = useRef(openTerminals);
   openTerminalsRef.current = openTerminals;

@@ -19,8 +19,9 @@ export function ExecutionRecoveryTab({ includeUserContextLimit = false }: { incl
   return (
     <section style={{ maxWidth: 760, display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ padding: 16, border: '1px solid var(--lk-border)', borderRadius: 10, background: 'var(--lk-panel)' }}>
-        <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+        <label className="lk-checkbox-label" style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
           <input
+            className="lk-checkbox"
             type="checkbox"
             checked={settings.data.resumeInterruptedTasks}
             disabled={update.isPending}
@@ -37,8 +38,9 @@ export function ExecutionRecoveryTab({ includeUserContextLimit = false }: { incl
       </div>
       {includeUserContextLimit ? (
         <div style={{ padding: 16, border: '1px solid var(--lk-border)', borderRadius: 10, background: 'var(--lk-panel)', display: 'grid', gap: 12 }}>
-          <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+          <label className="lk-checkbox-label" style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
             <input
+              className="lk-checkbox"
               type="checkbox"
               checked={settings.data.contextWindowCapTokens !== null}
               disabled={update.isPending}

@@ -1,6 +1,24 @@
 import { env } from './lib/env';
 
-export function resolveLocalTrpcUrl(configuredUrl?: string, protocol = typeof window === 'undefined' ? undefined : window.location.protocol): string {
+/**
+ * Read the dynamic local server origin the Electron main process injected via
+ * preload. In packaged desktop builds this points at the exact (dynamic) port
+ * the backend bound to, so the renderer never depends on a fixed port.
+ */
+function readElectronLocalServerUrl(): string | null {
+  if (typeof window === 'undefined') return null;
+  const url = window.electronAPI?.localServerUrl;
+  return typeof url === 'string' && url.length > 0 ? url : null;
+}
+
+export function resolveLocalTrpcUrl(
+  configuredUrl?: string,
+  protocol = typeof window === 'undefined' ? undefined : window.location.protocol,
+  electronLocalServerUrl = readElectronLocalServerUrl(),
+): string {
+  // The dynamic Electron-provided origin wins over any build-baked default so
+  // the renderer follows the backend to whatever port it actually bound to.
+  if (electronLocalServerUrl) return `${electronLocalServerUrl.replace(/\/$/, '')}/trpc`;
   if (configuredUrl) return configuredUrl;
   return protocol === 'file:' ? 'http://127.0.0.1:3000/trpc' : '/trpc';
 }

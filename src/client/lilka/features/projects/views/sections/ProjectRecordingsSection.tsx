@@ -1,5 +1,6 @@
 import { type CSSProperties, useEffect, useState, useSyncExternalStore } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { Button } from '@/client/lilka/components/ui/button';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { getElectronAPI, isElectron } from '@/client/lilka/lib/electron';
@@ -61,7 +62,13 @@ function directoryOf(filePath: string): string {
 export function ProjectRecordingsSection({ embedded = false }: { embedded?: boolean } = {}) {
   const { projectId, project } = useActiveProject();
   const recordingsQuery = trpc.recordingRouter.listByProject.useQuery({ projectId });
-  const deleteMutation = trpc.recordingRouter.deleteRecording.useMutation({ onSuccess: () => recordingsQuery.refetch() });
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string } | null>(null);
+  const deleteMutation = trpc.recordingRouter.deleteRecording.useMutation({
+    onSuccess: async () => {
+      setPendingDelete(null);
+      await recordingsQuery.refetch();
+    },
+  });
   const sendToChat = useSendRecordingToChat();
   const [sessions, setSessions] = useState<string[]>([]);
   const [playingId, setPlayingId] = useState<string | null>(null);
@@ -140,7 +147,7 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
                   </div>
                   <button
                     type="button"
-                    onClick={() => deleteMutation.mutate({ id: rec.id })}
+                    onClick={() => setPendingDelete({ id: rec.id, name: rec.name })}
                     title="Excluir"
                     aria-label={`Excluir gravação ${rec.name}`}
                     style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--lk-err)', flexShrink: 0 }}
@@ -223,6 +230,20 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
           density="inline"
         />
       ) : null}
+      <ConfirmDialog
+        isOpen={Boolean(pendingDelete)}
+        title="Excluir gravação"
+        message={pendingDelete ? `Excluir "${pendingDelete.name}"? O arquivo de mídia e seus metadados serão removidos permanentemente.` : ''}
+        confirmLabel="Excluir gravação"
+        cancelLabel="Cancelar"
+        variant="danger"
+        isPending={deleteMutation.isPending}
+        errorMessage={deleteMutation.error?.message ?? null}
+        onConfirm={() => pendingDelete && deleteMutation.mutate({ id: pendingDelete.id, projectId })}
+        onCancel={() => {
+          if (!deleteMutation.isPending) setPendingDelete(null);
+        }}
+      />
     </>
   );
 

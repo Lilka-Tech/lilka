@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
+import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { connect as netConnect } from 'node:net';
-import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 
@@ -184,7 +184,10 @@ if (process.env.LILKA_SCREENSHOT_ACTIVATE_TRIGGERS === '1') {
   ]);
 }
 
-const selectedShots = process.env.LILKA_SCREENSHOT_ONLY?.split(',').map((value) => value.trim()).filter(Boolean) ?? null;
+const selectedShots =
+  process.env.LILKA_SCREENSHOT_ONLY?.split(',')
+    .map((value) => value.trim())
+    .filter(Boolean) ?? null;
 const shotsToRun = selectedShots ? shots.filter((shot) => selectedShots.some((token) => shot.file.includes(token))) : shots;
 
 const electronProcess = startElectron();

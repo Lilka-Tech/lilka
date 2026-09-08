@@ -1,0 +1,69 @@
+import { describe, expect, it, mock } from 'bun:test';
+import { CreateConversationUseCase } from '@/server/lilka/conversations/domain/use-cases/create-conversation.use-case';
+import { DeleteConversationUseCase } from '@/server/lilka/conversations/domain/use-cases/delete-conversation.use-case';
+import { UpdateConversationUseCase } from '@/server/lilka/conversations/domain/use-cases/update-conversation.use-case';
+import { CreateConversationSchema, UpdateConversationSchema } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
+
+const id = '11111111-1111-4111-8111-111111111111' as const;
+const logger = { info() {}, warn() {}, error() {}, debug() {} } as never;
+describe('conversation lifecycle', () => {
+  it('rejects whitespace before repository and workspace side effects', async () => {
+    expect(CreateConversationSchema.safeParse({ title: ' \t ', kind: 'agent' }).success).toBe(false);
+    expect(UpdateConversationSchema.safeParse({ id, title: ' \n ' }).success).toBe(false);
+    const write = mock(async () => ({}));
+    const repo = { createConversation: write, updateConversation: write } as never;
+    const scope = { assertTarget: write } as never;
+    await expect(new CreateConversationUseCase(logger, repo, {} as never, scope).execute({ title: '   ' })).rejects.toThrow('título');
+    await expect(new UpdateConversationUseCase(logger, repo, scope).execute({ id, title: '\t ' })).rejects.toThrow('título');
+    expect(write).not.toHaveBeenCalled();
+  });
+  it('trims rename while retaining identity and other fields', async () => {
+    const updateConversation = mock(async (key: string, data: object) => ({ id: key, ...data }));
+    const update = new UpdateConversationUseCase(logger, { updateConversation } as never, {} as never);
+    expect(await update.execute({ id, title: ' Renamed ', archived: true })).toEqual({ id, title: 'Renamed', archived: true });
+  });
+  for (const failAt of [null, 'cancel', 'release'] as const) {
+    it(`awaits runtime settlement before deleting history/worktree (${failAt ?? 'success'})`, async () => {
+      const events: string[] = [];
+      const run = {
+        queryActiveByConversationId: async () => ({ runId: id }),
+        cancel: async () => {
+          events.push('cancel');
+          if (failAt === 'cancel') throw new Error('cancel failed');
+          await Promise.resolve();
+          events.push('settled');
+        },
+      };
+      const warm = {
+        releaseForConversation: async (key: string) => {
+          expect(key).toBe(id);
+          events.push('release');
+          if (failAt === 'release') throw new Error('release failed');
+        },
+      };
+      const moduleRef = { get: (token: { name: string }) => (token.name === 'ConversationGenerationRunService' ? run : warm) };
+      const repo = {
+        findConversationById: async () => ({ id }),
+        deleteConversation: async () => {
+          events.push('delete');
+          return { id };
+        },
+      };
+      const worktrees = {
+        cleanupOwnedSelection: async () => {
+          events.push('worktree');
+          return [];
+        },
+      };
+      const deletion = new DeleteConversationUseCase(logger, repo as never, worktrees as never, moduleRef as never);
+      if (failAt) {
+        await expect(deletion.execute(id)).rejects.toThrow(`${failAt} failed`);
+        expect(events).not.toContain('delete');
+        expect(events).not.toContain('worktree');
+      } else {
+        await deletion.execute(id);
+        expect(events).toEqual(['cancel', 'settled', 'release', 'delete', 'worktree']);
+      }
+    });
+  }
+});

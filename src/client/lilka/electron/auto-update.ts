@@ -1,17 +1,18 @@
-import electronUpdater, { type AppUpdater } from 'electron-updater';
+import type { AppUpdater } from 'electron-updater';
+import * as electronUpdater from 'electron-updater';
 import type { AutoUpdatePreferences, AutoUpdateState } from '../types/electron';
 
 const UPDATE_INTERVAL_MS = 60 * 60 * 1000;
 
 function getAutoUpdater(): AppUpdater {
-  // electron-updater is CommonJS. Destructuring the default import keeps the
-  // production bundle compatible with Vite's ESM output.
+  // Its CommonJS entry declares __esModule but no default export. Vite's
+  // default-import interop therefore returns undefined in the packaged bundle.
   return electronUpdater.autoUpdater;
 }
 
 /**
- * Downloads signed desktop releases in the background. The downloaded build
- * is installed when Lilka exits, so an update never interrupts active work.
+ * Checks/downloads according to explicit preferences. Installation requires
+ * the user's restart action and never occurs merely because Lilka exits.
  */
 export interface AutoUpdateController {
   getState: () => AutoUpdateState;
@@ -54,6 +55,7 @@ export function startAutoUpdates(
     };
   }
 
+  state = { status: 'idle' };
   const autoUpdater = getAutoUpdater();
   autoUpdater.autoDownload = preferences.downloadAutomatically;
   autoUpdater.autoInstallOnAppQuit = false;
@@ -89,7 +91,8 @@ export function startAutoUpdates(
     try {
       await autoUpdater.checkForUpdates();
       return true;
-    } catch {
+    } catch (error) {
+      publish({ status: 'error', message: `Não foi possível buscar a atualização: ${error instanceof Error ? error.message : String(error)}` });
       return false;
     }
   };

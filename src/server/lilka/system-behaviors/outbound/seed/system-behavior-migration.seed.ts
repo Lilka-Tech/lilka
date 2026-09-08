@@ -2,6 +2,7 @@ import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
+import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
 @Injectable()
 export class SystemBehaviorMigrationSeed implements OnModuleInit {
@@ -10,7 +11,7 @@ export class SystemBehaviorMigrationSeed implements OnModuleInit {
     @InjectPinoLogger(SystemBehaviorMigrationSeed.name) private readonly logger: PinoLogger,
   ) {}
   async onModuleInit() {
-    await this.dataSource.transaction(async (manager) => {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
       await manager.query(
         `CREATE TABLE IF NOT EXISTS "system_behavior_setting_entity" ("id" varchar PRIMARY KEY NOT NULL, "behaviorKey" varchar NOT NULL, "projectId" varchar, "enabled" boolean NOT NULL, "prompts" text NOT NULL DEFAULT '{}', "defaultVersion" varchar NOT NULL, "customized" boolean NOT NULL DEFAULT 0, "createdAt" datetime NOT NULL DEFAULT (datetime('now')), "updatedAt" datetime NOT NULL DEFAULT (datetime('now')))`,
       );

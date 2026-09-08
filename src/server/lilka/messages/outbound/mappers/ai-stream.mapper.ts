@@ -20,10 +20,13 @@ import type {
   StoredStreamPart,
   SubagentGenerationResult,
 } from '@/server/shared/types/message-generation.type';
+import type { GenerationMetrics } from '../../domain/services/generation-metrics';
 import type { InstructionBlock } from '../../domain/services/instruction-context';
 import type { MidGenerationCompactionService } from '../../domain/services/mid-generation-compaction.service';
+import { hasSuccessfulCorrelatedToolResult, hasSuccessfulTaskHandoff } from '../../domain/services/task-control-tool-result';
 
 export type AiStreamState = {
+  generationMetrics?: GenerationMetrics;
   accumulatedText: string;
   streamParts: StoredStreamPart[];
   usage?: DomainLanguageModelUsage;
@@ -131,6 +134,7 @@ export class AiStreamMapper {
       tools: preparedInput.tools,
       stopWhen: [
         stepCountIs(MAX_AGENT_STREAM_STEPS),
+        ...(preparedInput.tools.send_task ? [hasSuccessfulTaskHandoff] : []),
         ...(contextStop ? [contextStop] : []),
       ],
       ...(preparedInput.toolChoice ? { toolChoice: preparedInput.toolChoice } : {}),
@@ -272,7 +276,10 @@ export class AiStreamMapper {
         }
       }
 
-      if (!shouldCompact) {
+      const handedOff = accumulatedSteps.some(
+        (part) => part.type === 'tool-call' && part.toolName === 'send_task' && hasSuccessfulCorrelatedToolResult(accumulatedSteps, part, 'send_task'),
+      );
+      if (!shouldCompact || handedOff) {
         if (terminalChunk) yield terminalChunk;
         return;
       }
@@ -464,6 +471,7 @@ export class AiStreamMapper {
   }
 
   captureChunk(chunk: TextStreamPart<ToolSet>, state: AiStreamState): void {
+    state.generationMetrics?.capture(chunk);
     state.streamParts.push(this.toStoredStreamPart(chunk));
     if (chunk.type === 'text-delta') {
       state.accumulatedText += chunk.text;
@@ -500,7 +508,9 @@ export class AiStreamMapper {
       streamParts: state.streamParts,
       usage: state.usage,
       finishReason: state.finishReason,
-      providerMetadata: state.providerMetadata,
+      providerMetadata: state.generationMetrics
+        ? { ...state.providerMetadata, lilkaGenerationMetrics: state.generationMetrics.result() }
+        : state.providerMetadata,
     };
   }
 

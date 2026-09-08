@@ -1,6 +1,7 @@
 import type { AppRouter as ApiRouter } from '@/client/lilka/trpc/api';
 import type { AppRouter } from '@/client/lilka/trpc/server';
-import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { createQueryClient } from './query-client';
 import { createTRPCClient, httpLink, httpSubscriptionLink, splitLink } from '@trpc/client';
 import { createTRPCReact } from '@trpc/react-query';
 import type React from 'react';
@@ -63,23 +64,6 @@ export const apiTrpcClient = createTRPCClient<ApiRouter>({
 });
 
 // --- Providers ---
-const createQueryClient = () =>
-  new QueryClient({
-    mutationCache: new MutationCache({
-      onError: (error) => {
-        console.error('[tRPC Mutation Error]', error.message);
-      },
-    }),
-    defaultOptions: {
-      queries: {
-        refetchOnWindowFocus: false,
-        refetchOnReconnect: true,
-        retry: 1,
-        staleTime: 30_000,
-      },
-    },
-  });
-
 export const TRPCProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [queryClient] = useState(createQueryClient);
 

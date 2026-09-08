@@ -1,3 +1,4 @@
+import type { CustomToolResolution } from '@/server/shared/types/custom-tool-resolution';
 import type { AgentCapabilityMode } from '../enums/agents/agent-capability-mode.enum';
 import type { ToolExecutionMode } from '../enums/agents/tool-execution-mode.enum';
 
@@ -48,6 +49,7 @@ export type SubagentDiscoveryContext = {
 export type SubagentRole = 'team-leader' | 'worker';
 
 export type ToolSetBuildOptions = {
+  onCustomToolResolution?: (resolution: CustomToolResolution) => void;
   toolUseMode?: AgentCapabilityMode;
   skillUseMode?: AgentCapabilityMode;
   mcpUseMode?: AgentCapabilityMode;
@@ -67,7 +69,7 @@ export type ToolSetBuildOptions = {
     agencyId: string | null;
     terminalStep?: boolean;
     canExitSubagency?: boolean;
-    completionMode?: import('@/server/lilka/tasks/domain/types/task.types').AgencyCompletionMode;
+    completionMode?: import('@/server/shared/types/agency-completion-mode').AgencyCompletionMode;
     stepVisitId?: string | null;
     finalStepId?: string | null;
     failStepId?: string | null;
@@ -92,6 +94,13 @@ export type ToolSetBuildOptions = {
   agentId?: string;
   projectId?: string;
   useRtk?: boolean;
+  generationRunId?: string;
+};
+
+export type FallbackContinuationHandoff = {
+  partialText: string;
+  partialStreamParts: StoredStreamPart[];
+  failedBackends: Array<{ name: string; type: 'acp' | 'model'; reason: string }>;
 };
 
 export type SubagentStreamEvent =
@@ -119,6 +128,7 @@ export type ConversationContextCheckpoint = {
 };
 
 export type ConversationStreamEvent =
+  | { type: 'generation-progress'; phase: 'preparing' | 'waiting-provider' | 'finalizing' }
   | { type: 'conversation-created'; conversationId: string }
   | { type: 'context-compacted'; checkpoint: ConversationContextCheckpoint }
   | {
@@ -177,7 +187,7 @@ export type StoredStreamPart = {
 export type AssistantDomainStreamChunk =
   | { type: 'text-delta'; text: string }
   | { type: 'reasoning-delta'; text: string }
-  | { type: 'tool-call'; toolCallId?: string; toolName: string; input: unknown }
+  | { type: 'tool-call'; toolCallId?: string; toolName: string; input: unknown; acpKind?: string | null }
   | { type: 'tool-result'; toolCallId?: string; toolName?: string; output: unknown }
   | { type: 'tool-error'; toolCallId?: string; toolName?: string; error: unknown }
   | { type: 'finish'; finishReason?: string; totalUsage?: DomainLanguageModelUsage; providerMetadata?: DomainProviderMetadata }
@@ -186,14 +196,37 @@ export type AssistantDomainStreamChunk =
   | { type: 'stream-event'; eventType: string }
   | { type: 'context-usage'; usedTokens: number; contextWindow: number; effectiveContextWindow?: number; source: 'acp' }
   | { type: 'acp-commands'; commands: Array<{ name: string; description: string; inputHint?: string | null }> }
-  | { type: 'provider-fallback'; from: string; to: string; providerType: 'model' | 'acp'; reason?: string };
+  | {
+      type: 'acp-user-prompt';
+      requestId: string;
+      toolCallId?: string;
+      title?: string;
+      method: 'cursor/ask_question' | 'elicitation/create';
+      questions: Array<{
+        id: string;
+        prompt: string;
+        allowMultiple: boolean;
+        options: Array<{ id: string; label: string }>;
+      }>;
+      status: 'pending';
+    }
+  | {
+      type: 'acp-user-prompt-resolved';
+      requestId: string;
+      outcome: 'answered' | 'skipped' | 'cancelled' | 'declined';
+      answers?: Array<{ questionId: string; selectedOptionIds: string[] }>;
+    }
+  | {
+      type: 'provider-fallback';
+      from: string;
+      to: string;
+      providerType: 'model' | 'acp';
+      reason?: string;
+      hadToolActivity?: boolean;
+      continuationPartsCount?: number;
+    };
 
-export type GenerationInterruptionCode =
-  | 'stream_idle_timeout'
-  | 'provider_connection_lost'
-  | 'runtime_restart'
-  | 'tool_side_effect_boundary'
-  | 'fallback_exhausted';
+export type GenerationInterruptionCode = 'stream_idle_timeout' | 'provider_connection_lost' | 'runtime_restart' | 'fallback_exhausted';
 
 export type GenerationInterruptedChunk = {
   type: 'generation-interrupted';
@@ -201,9 +234,12 @@ export type GenerationInterruptedChunk = {
   message: string;
   canResend: boolean;
   interruptedBackend?: string;
+  timeoutMs?: number;
 };
 
-export type MessageStreamChunk = AssistantDomainStreamChunk | SubagentStreamEvent | ConversationStreamEvent | GenerationInterruptedChunk;
+export type MessageStreamChunk = (AssistantDomainStreamChunk | SubagentStreamEvent | ConversationStreamEvent | GenerationInterruptedChunk) & {
+  occurredAt?: string;
+};
 
 export type AssistantGenerationResult = {
   text: string;

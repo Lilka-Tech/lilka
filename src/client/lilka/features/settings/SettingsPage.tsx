@@ -8,14 +8,16 @@ import { ContextNav } from '@/client/lilka/components/shells/ContextNav';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
+import { FileExplorerLayoutManager } from '@/client/lilka/features/appearance/FileExplorerLayoutManager';
 import { OwnershipChip } from '@/client/lilka/features/console/components/OwnershipChip';
 import { OAuthTab } from '@/client/lilka/features/console/views/AiView/OAuthTab';
-import { ThemeManager, IconThemeManager } from '@/client/lilka/features/console/views/AppearanceView/AppearanceView';
+import { IconThemeManager, ThemeManager } from '@/client/lilka/features/console/views/AppearanceView/AppearanceView';
 import { BackgroundManager } from '@/client/lilka/features/console/views/AppearanceView/BackgroundManager';
-import { FileExplorerLayoutManager } from '@/client/lilka/features/appearance/FileExplorerLayoutManager';
+import { ConversationReadabilityManager } from '@/client/lilka/features/console/views/AppearanceView/ConversationReadabilityManager';
 import { MemoryScopeDetail } from '@/client/lilka/features/memories/components/MemoryScopePanel';
 import { trpc } from '@/client/lilka/service';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
+import { ConversationPresentationSettings } from './ConversationPresentationSettings';
 import {
   accountTabForSection,
   DEFAULT_PERSONAL_SETTINGS_SECTION,
@@ -211,7 +213,12 @@ function AppearanceSettings() {
       description="A seleção pertence ao seu perfil; recursos customizados continuam instalados somente neste dispositivo."
       icon="Settings"
     >
-      <div style={{ display: 'grid', gap: 18 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0, gap: 18 }}>
+        <ConversationPresentationSettings />
+        <section aria-label="Leitura e movimento" style={{ display: 'grid', gap: 12, minWidth: 0 }}>
+          <h2>Leitura e movimento</h2>
+          <ConversationReadabilityManager />
+        </section>
         <ThemeManager />
         <IconThemeManager />
         <FileExplorerLayoutManager />

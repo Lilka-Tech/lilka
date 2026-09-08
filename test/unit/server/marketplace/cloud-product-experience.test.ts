@@ -8,6 +8,13 @@ describe('cloud product experience contracts', () => {
     const source = readFileSync('src/client/lilka/features/cloud/CloudPage.tsx', 'utf8');
     for (const contract of ['/v1/billing/summary', '/rollback', '/test', '/deliveries', '/details', 'estimatedCostCents', 'Cancelar', 'Repetir'])
       expect(source).toContain(contract);
+    expect(source).toContain('Webhook · Pro');
+    expect(source).toContain("capabilities?.includes('webhooks')");
+    expect(source).toContain("revision.targetKind === 'agency'");
+    expect(source).toContain('O segredo não será exibido novamente');
+    const triggers = readFileSync('src/client/lilka/features/console/views/TriggersView.tsx', 'utf8');
+    expect(triggers).toContain('Configurar trigger webhook Pro');
+    expect(triggers).toContain("navigate('/cloud?section=endpoints')");
   });
   it('keeps every cloud request on the selected tenant and clears it on logout', () => {
     const cloud = readFileSync('src/client/lilka/features/cloud/CloudPage.tsx', 'utf8');
@@ -34,6 +41,23 @@ describe('cloud product experience contracts', () => {
     const history = await service.history('tenant-a', 'ep-1');
     expect(history).toEqual([{ id: 'delivery-1', tenantId: 'tenant-a', endpointId: 'ep-1', canonicalInput: { title: 'Alert' }, status: 'dispatched' }]);
     await expect(service.history('tenant-b', 'ep-1')).rejects.toThrow();
+  });
+  it('checks the paid webhook entitlement before accepting an ingress delivery', async () => {
+    let deliveryLookup = false;
+    const endpoints = {
+      findOneBy: async () => ({ id: 'ep-1', tenantId: 'tenant-free', status: 'active', deletedAt: null }),
+    };
+    const deliveries = {
+      findOneBy: async () => {
+        deliveryLookup = true;
+        return null;
+      },
+    };
+    const limits = { assertCanUseWebhook: async () => Promise.reject(new Error('paid plan required')) };
+    const service = new WebhookEndpointService(endpoints as any, deliveries as any, {} as any, {} as any, {} as any, limits as any, {} as any);
+
+    await expect(service.ingest('public-id', 'secret', { event: 'created' })).rejects.toThrow('paid plan required');
+    expect(deliveryLookup).toBe(false);
   });
   it('aggregates attempts into run usage and estimated cost details', async () => {
     const run = { id: 'run-1', tenantId: 'tenant-a' };

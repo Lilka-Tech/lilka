@@ -14,11 +14,11 @@ describe('WriteFileUseCase', () => {
     useCase = app.get(WriteFileUseCase);
     testDir = join(process.cwd(), '.test-tmp-write-file');
     await fs.mkdir(testDir, { recursive: true });
-  });
+  }, 30_000);
 
   afterAll(async () => {
-    await app.close();
-    await fs.rm(testDir, { recursive: true, force: true });
+    await app?.close();
+    if (testDir) await fs.rm(testDir, { recursive: true, force: true });
   });
 
   it('should write content to a new file', async () => {

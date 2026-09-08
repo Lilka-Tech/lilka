@@ -333,6 +333,7 @@ export function PopoverActionItem({ icon, label, onClick, disabled = false }: { 
 
 const barStyle: CSSProperties = {
   display: 'flex',
+  flexWrap: 'wrap',
   alignItems: 'center',
   gap: 3,
   minHeight: 30,
@@ -346,11 +347,13 @@ const barStyle: CSSProperties = {
 };
 
 const barTrailingStyle: CSSProperties = {
-  display: 'inline-flex',
+  display: 'flex',
   alignItems: 'center',
+  flex: '1 1 220px',
+  minWidth: 0,
+  justifyContent: 'flex-end',
+  marginLeft: 8,
   gap: 6,
-  flexShrink: 0,
-  marginLeft: 'auto',
 };
 
 const segmentBaseStyle: CSSProperties = {
@@ -360,8 +363,8 @@ const segmentBaseStyle: CSSProperties = {
   maxWidth: 200,
   height: 22,
   padding: '0 6px',
-  border: 'none',
-  borderRadius: 5,
+  border: '1px solid var(--lk-border)',
+  borderRadius: 3,
   background: 'transparent',
   color: 'var(--lk-fg-2)',
   fontFamily: 'var(--lk-ff)',
@@ -371,6 +374,8 @@ const segmentBaseStyle: CSSProperties = {
   overflow: 'hidden',
   transition: 'background 100ms ease',
   appearance: 'none',
+  boxSizing: 'border-box',
+  flexShrink: 0,
 };
 
 const segmentLabelStyle: CSSProperties = {

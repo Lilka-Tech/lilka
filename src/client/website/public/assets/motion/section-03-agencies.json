@@ -1,0 +1,15 @@
+{
+  "slug": "section-03-agencies",
+  "source": "scripted motion illustration",
+  "generator": "scripts/website/render-motion.mjs",
+  "width": 2880,
+  "height": 1800,
+  "fps": 60,
+  "duration": 14,
+  "sha256": {
+    "mp4": "0b725309b21ab90fac37bf72faa45abd2a0f717b3c1dc31db36ec7435069e13e",
+    "webm": "72c2ca4eaaeb1a6ad294dd02c266d985864ed6fd423005a9f124f7a16b329f46",
+    "png": "bd61c0f7b40e44587ace2ea0df4c229e369059771036d63ba9d8dd3626289df0",
+    "webp": "720aadf34bd4d5a99996c4cb5d0a62cbe6e659cf33f1077cd8474bca6ee14dcc"
+  }
+}

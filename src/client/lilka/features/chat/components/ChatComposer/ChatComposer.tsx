@@ -37,7 +37,16 @@ export interface ReviewCommentAttachment {
   comment: string;
 }
 
+export type ReviewLineCommentPayload = {
+  id: string;
+  filePath: string;
+  line: number;
+  content: string;
+  comment: string;
+};
+
 export type ChatComposerAttachment = FileComposerAttachment | ReviewCommentAttachment;
+export type CommandInvocation = { commandId?: string; commandOrigin: 'harness' | 'acp-native'; commandName: string };
 
 export function isReviewCommentAttachment(attachment: ChatComposerAttachment): attachment is ReviewCommentAttachment {
   return attachment.kind === 'review-comment';
@@ -156,8 +165,8 @@ function QueuedMessageRow({
 }
 
 export interface ChatComposerProps {
-  onSend: (text: string, attachments: ChatComposerAttachment[]) => void | Promise<void>;
-  onQueue?: (text: string, attachments: ChatComposerAttachment[]) => void | Promise<void>;
+  onSend: (text: string, attachments: ChatComposerAttachment[], command?: CommandInvocation) => void | Promise<void>;
+  onQueue?: (text: string, attachments: ChatComposerAttachment[], command?: CommandInvocation) => void | Promise<void>;
   onStop?: () => void | Promise<unknown>;
   queuedMessages?: QueuedConversationMessage[];
   onUpdateQueuedMessage?: (id: string, text: string) => void;
@@ -172,6 +181,10 @@ export interface ChatComposerProps {
   onAgentChange?: (agentId: string) => void;
   /** When true, the agent picker stays hidden (e.g. conversation already has messages). */
   hideAgentPicker?: boolean;
+  /** Opens the create-agent flow when no agents are available. */
+  onCreateAgent?: () => void;
+  /** Opens the import-agent flow when no agents are available (project scope). */
+  onImportAgent?: () => void;
   value?: string;
   onValueChange?: (value: string) => void;
   attachments?: ChatComposerAttachment[];
@@ -215,6 +228,8 @@ export function ChatComposer({
   selectedAgentId = null,
   onAgentChange,
   hideAgentPicker = false,
+  onCreateAgent,
+  onImportAgent,
   value,
   onValueChange,
   attachments: controlledAttachments,
@@ -231,16 +246,27 @@ export function ChatComposer({
 }: ChatComposerProps) {
   const [internalText, setInternalText] = useState('');
   const [internalAttachments, setInternalAttachments] = useState<ChatComposerAttachment[]>([]);
+  const [selectedCommand, setSelectedCommand] = useState<CommandInvocation | undefined>();
+  const draftRevision = useRef(0);
+  const [submissionError, setSubmissionError] = useState<{ message: string; text: string; attachmentNames: string[] } | null>(null);
 
   const text = value !== undefined ? value : internalText;
   const attachments = controlledAttachments !== undefined ? controlledAttachments : internalAttachments;
 
   const handleTextChange = (v: string) => {
+    draftRevision.current++;
+    setSelectedCommand((current) => {
+      if (!current) return undefined;
+      const leading = v.trimStart().toLocaleLowerCase();
+      const command = `/${current.commandName.toLocaleLowerCase()}`;
+      return leading === command || leading.startsWith(`${command} `) ? current : undefined;
+    });
     setInternalText(v);
     onValueChange?.(v);
   };
 
   const handleAttachmentsChange = (v: ChatComposerAttachment[]) => {
+    draftRevision.current++;
     setInternalAttachments(v);
     onAttachmentsChange?.(v);
   };
@@ -375,20 +401,32 @@ export function ChatComposer({
   const handleSubmit = async (mode: 'send' | 'queue' = 'send') => {
     const trimmed = text.trim();
     if ((!trimmed && attachments.length === 0) || disabled || isSubmitting) return;
+    if (requiresAgentSelection && (!selectedAgentId || agents.length === 0)) return;
     const submittedText = text;
     const submittedAttachments = attachments;
+    const submittedCommand = selectedCommand;
     setIsSubmitting(true);
     handleTextChange('');
     handleAttachmentsChange([]);
+    const clearedRevision = draftRevision.current;
+    setSubmissionError(null);
     try {
       const submission = buildComposerSubmission(trimmed, submittedAttachments);
       const action = mode === 'queue' ? onQueue : onSend;
-      await action?.(submission.text, submission.attachments);
+      await action?.(submission.text, submission.attachments, submittedCommand);
       setAgentPickerLocked(true);
     } catch (error) {
       console.error('Failed to send message:', error);
-      handleTextChange(submittedText);
-      handleAttachmentsChange(submittedAttachments);
+      setSubmissionError({
+        message: error instanceof Error ? error.message : 'Não foi possível enviar a mensagem.',
+        text: submittedText,
+        attachmentNames: submittedAttachments.map((item) => item.name ?? item.id),
+      });
+      if (draftRevision.current === clearedRevision) {
+        handleTextChange(submittedText);
+        handleAttachmentsChange(submittedAttachments);
+        setSelectedCommand(submittedCommand);
+      }
       window.requestAnimationFrame(() => textareaRef.current?.focus());
     } finally {
       setIsSubmitting(false);
@@ -427,6 +465,9 @@ export function ChatComposer({
 
   const selectAssistOption = (option: (typeof assist.options)[number]) => {
     handleTextChange(assist.apply(option));
+    if (option.commandOrigin) {
+      setSelectedCommand({ commandId: option.commandId, commandOrigin: option.commandOrigin, commandName: option.label });
+    }
     window.requestAnimationFrame(() => textareaRef.current?.focus());
   };
 
@@ -438,8 +479,14 @@ export function ChatComposer({
     handleAttachmentsChange(attachments.filter((a) => a.id !== id));
   };
 
-  const canSend = !disabled && !isSubmitting && (text.trim().length > 0 || attachments.length > 0);
-  const showAgentPicker = !agentPickerLocked && agents.length > 0 && Boolean(onAgentChange);
+  const requiresAgentSelection = Boolean(onAgentChange);
+  const canSend =
+    !disabled &&
+    !isSubmitting &&
+    (text.trim().length > 0 || attachments.length > 0) &&
+    (!requiresAgentSelection || (agents.length > 0 && Boolean(selectedAgentId)));
+  const showAgentPicker = Boolean(onAgentChange) && agents.length > 0 && (!agentPickerLocked || !selectedAgentId);
+  const showAgentSetupActions = Boolean(onAgentChange) && agents.length === 0 && (onCreateAgent || onImportAgent);
 
   const borderedIconButtonStyle = {
     height: 28,
@@ -454,6 +501,16 @@ export function ChatComposer({
   return (
     <div style={{ width: '100%', padding: '12px 20px 20px', display: 'flex', justifyContent: 'center' }}>
       <div style={{ width: '100%', maxWidth: CHAT_CONTENT_MAX_WIDTH, position: 'relative' }}>
+        {submissionError && (
+          <div role="alert" style={{ marginBottom: 8, color: 'var(--lk-danger)', overflowWrap: 'anywhere' }}>
+            Falha ao enviar: {submissionError.message}
+            <details>
+              <summary>Mensagem não enviada</summary>
+              <pre style={{ whiteSpace: 'pre-wrap' }}>{submissionError.text}</pre>
+              {submissionError.attachmentNames.length > 0 && <p>Anexos: {submissionError.attachmentNames.join(', ')}</p>}
+            </details>
+          </div>
+        )}
         {assistOpen && <PromptAssistPanel options={assist.options} activeIndex={assistIndex} onSelect={selectAssistOption} />}
         <div
           style={{
@@ -524,8 +581,8 @@ export function ChatComposer({
               resizeTextarea(e.target);
             }}
             onKeyDown={handleKeyDown}
-            placeholder={placeholder}
-            disabled={disabled}
+            placeholder={requiresAgentSelection && (!selectedAgentId || agents.length === 0) ? 'Escolha um agente para começar' : placeholder}
+            disabled={disabled || (requiresAgentSelection && (!selectedAgentId || agents.length === 0))}
             style={{
               width: '100%',
               padding: '4px 6px',
@@ -545,6 +602,24 @@ export function ChatComposer({
           {workspaceControl && <div style={{ marginTop: 4, marginBottom: 6 }}>{workspaceControl}</div>}
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, position: 'relative', flexWrap: 'wrap' }}>
             <AttachmentPicker disabled={disabled} onAttachmentsSelected={handleAttachmentsSelected} projectId={projectId} />
+            {showAgentSetupActions && onImportAgent ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                iconOnly
+                onClick={onImportAgent}
+                aria-label="Importar agente"
+                title="Importar agente"
+                style={borderedIconButtonStyle}
+              >
+                <Icon name="FolderImport" size="sm" />
+              </Button>
+            ) : null}
+            {showAgentSetupActions && onCreateAgent ? (
+              <Button variant="ghost" size="sm" iconOnly onClick={onCreateAgent} aria-label="Criar agente" title="Criar agente" style={borderedIconButtonStyle}>
+                <Icon name="Plus" size="sm" />
+              </Button>
+            ) : null}
             {voiceState === 'requesting' && (
               <span role="status" style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
                 Solicitando microfone…
@@ -571,6 +646,7 @@ export function ChatComposer({
             )}
             {acpProvider && acpAgentId && (
               <AcpOptionsBar
+                projectId={projectId}
                 agentId={acpAgentId}
                 acpProvider={acpProvider}
                 discovery={acpDiscovery}

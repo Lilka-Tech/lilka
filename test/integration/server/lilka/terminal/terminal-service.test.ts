@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { TerminalSessionService } from '@/server/lilka/terminal/domain/services/terminal-session.service';
 import { BunPtyAdapter } from '@/server/lilka/terminal/outbound/adapters/bun-pty.adapter';
 import { createPinoLoggerMock } from '../../../../utils/logger.mock';
@@ -65,5 +68,34 @@ describe('TerminalSessionService', () => {
     const updated = service.get(session.id);
     expect(updated?.cols).toBe(120);
     expect(updated?.rows).toBe(40);
+  });
+
+  it.skipIf(process.platform !== 'darwin')('emits interactive shell output on macOS', async () => {
+    const workspace = await mkdtemp(join(tmpdir(), 'lilka-terminal-pty-'));
+    const interactiveService = new TerminalSessionService(new BunPtyAdapter(), createPinoLoggerMock() as any);
+
+    try {
+      const session = await interactiveService.create({ cols: 80, rows: 24, cwd: workspace, sandboxRoot: workspace });
+      const output: string[] = [];
+      const iter = interactiveService.subscribeOutput(session.id, undefined, { replay: true });
+
+      const deadline = Date.now() + 2_000;
+      let result = await iter.next();
+      while (!result.done && Date.now() < deadline) {
+        if (result.value?.data) {
+          output.push(result.value.data);
+          if (output.join('').trim().length > 0) break;
+        }
+        result = await Promise.race([
+          iter.next(),
+          new Promise<IteratorResult<{ sessionId: string; data: string }>>((resolve) => setTimeout(() => resolve({ done: true, value: undefined }), 100)),
+        ]);
+      }
+
+      await iter.return(undefined);
+      expect(output.join('').trim().length).toBeGreaterThan(0);
+    } finally {
+      interactiveService.destroyAll();
+    }
   });
 });

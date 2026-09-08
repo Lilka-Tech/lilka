@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
 import { ModelSyncContract } from '../contracts/model-sync.contract';
@@ -17,10 +17,23 @@ export class UpdateProviderUseCase {
     private readonly queryProviderByIdUseCase: QueryProviderByIdUseCase,
   ) {}
 
-  async execute(data: ProviderUpdateData): Promise<ProviderEntity | null> {
+  async execute(initialData: ProviderUpdateData): Promise<ProviderEntity | null> {
+    let data: ProviderUpdateData = initialData;
+
     this.logger.info(`Updating provider: ${data.id}`);
     const existingProvider = await this.queryProviderByIdUseCase.execute(data.id);
     if (!existingProvider) return null;
+
+    if (data.name !== undefined) {
+      const name = data.name.trim();
+      if (!name) throw new BadRequestException('O nome do provider não pode ficar vazio.');
+      if (name !== existingProvider.name && (ProviderClassifier.isKnown(existingProvider.name) || ProviderClassifier.isKnown(name.toLowerCase()))) {
+        throw new ForbiddenException(
+          'O nome de um provider de sistema identifica sua integração e não pode ser alterado nem atribuído a um provider customizado.',
+        );
+      }
+      data = { ...data, name };
+    }
 
     const apiKeyChanged = data.apiKey && data.apiKey !== existingProvider.apiKey;
     const authFieldsChanged = data.authFields && JSON.stringify(data.authFields) !== JSON.stringify(existingProvider.authFields ?? []);

@@ -44,6 +44,7 @@ describe('MCP DTOs', () => {
 
   it('normalizes legacy sse transport in responses', () => {
     const result = McpResponseSchema.safeParse({
+      connectionStatus: 'disconnected',
       id: '11111111-1111-4111-8111-111111111111',
       name: 'Legacy Remote MCP',
       transport: 'sse',
@@ -60,6 +61,7 @@ describe('MCP DTOs', () => {
 
   it('accepts nullable optional fields returned by TypeORM for stdio responses', () => {
     const result = McpResponseSchema.safeParse({
+      connectionStatus: 'disconnected',
       id: '11111111-1111-4111-8111-111111111111',
       name: 'Local MCP',
       transport: 'stdio',

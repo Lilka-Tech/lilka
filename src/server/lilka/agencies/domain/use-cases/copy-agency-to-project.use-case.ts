@@ -3,7 +3,9 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ProjectLinkContract } from '@/server/lilka/agents/domain/contracts/project-link.contract';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
 import { CopyAgentToProjectUseCase } from '@/server/lilka/agents/domain/use-cases/copy-agent-to-project.use-case';
+import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { HarnessRefResolverService } from '@/server/lilka/projects/domain/services/harness-ref-resolver.service';
+import { resolveUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
@@ -34,6 +36,7 @@ export class CopyAgencyToProjectUseCase {
     @Inject(ProjectLinkContract)
     private readonly projectAgentLinkContract?: ProjectLinkContract,
     @Optional() private readonly copyRefs?: HarnessRefResolverService,
+    @Optional() private readonly projectRepository?: ProjectRepository,
   ) {}
 
   async execute(agencyId: UUID, targetProjectId: UUID): Promise<AgencyEntity> {
@@ -75,7 +78,10 @@ export class CopyAgencyToProjectUseCase {
     const source = await this.agencyRepository.findById(agencyId);
 
     if (source.projectId === targetProjectId) {
-      throw new ConflictException(`Agency ${agencyId} already belongs to project ${targetProjectId}`);
+      if (this.projectAgencyLinkContract) {
+        await this.projectAgencyLinkContract.linkAgencyToProject(targetProjectId, source.id as UUID);
+      }
+      return source;
     }
 
     const existingCopyId = agencyIdMap.get(source.id);
@@ -122,8 +128,11 @@ export class CopyAgencyToProjectUseCase {
 
     let copy: AgencyEntity;
     try {
+      const targetAgencies = await this.agencyRepository.findByProjectId(targetProjectId);
+      const targetProject = await this.projectRepository?.findById(targetProjectId);
+      const uniqueName = resolveUniqueResourceName(source.name, targetAgencies, { projectName: targetProject?.name });
       copy = await this.agencyRepository.create({
-        name: source.name,
+        name: uniqueName,
         description: source.description,
         emoji: source.emoji,
         outputPath: source.outputPath,
@@ -178,6 +187,7 @@ export class CopyAgencyToProjectUseCase {
         const newStep = await this.createStepUseCase.execute({
           agencyId: copy.id,
           name: step.name,
+          curationStage: step.curationStage ?? null,
           description: step.description ?? undefined,
           agentId: step.agentId ? agentIdMap.get(step.agentId) : undefined,
           subAgencyId: step.subAgencyId ? agencyIdMap.get(step.subAgencyId) : undefined,
@@ -201,6 +211,7 @@ export class CopyAgencyToProjectUseCase {
         const newStep = await this.createStepUseCase.execute({
           agencyId: copy.id,
           name: step.name,
+          curationStage: step.curationStage ?? null,
           description: step.description ?? undefined,
           agentId: step.agentId ? agentIdMap.get(step.agentId) : undefined,
           subAgencyId: step.subAgencyId ? agencyIdMap.get(step.subAgencyId) : undefined,

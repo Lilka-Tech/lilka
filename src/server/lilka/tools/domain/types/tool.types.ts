@@ -1,3 +1,5 @@
+export type { CustomToolResolution } from '@/server/shared/types/custom-tool-resolution';
+
 import { z } from 'zod';
 import { HttpMethod } from '@/server/shared/enums/system/http-method.enum';
 
@@ -10,6 +12,8 @@ export type ToolExecuteIn = 'registry' | 'discovery' | 'subagent';
 export type ToolDefinition = {
   name: string;
   description: string;
+  /** Explicit effect declaration. Read-only consumers must reject absent values. */
+  readOnly?: boolean;
   /** The code-defined description before any user edits. Set by ToolMetadataSyncSeed. */
   originalDescription?: string;
   group: string;

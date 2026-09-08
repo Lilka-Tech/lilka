@@ -2,7 +2,9 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { type DeepPartial, In, MoreThanOrEqual, type QueryDeepPartialEntity, Repository } from 'typeorm';
+import { assertHistoryDiagnosticWriteAllowed } from '@/server/lilka/memories/domain/services/history-diagnostic-write-guard';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
+import { runSerializedManagerTransaction, runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { AssistantGenerationResult, ParsedUserPrompt } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { MessageEntity } from '../../domain/entities/message.entity';
@@ -77,19 +79,21 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     this.logger.info(`Creating user conversation message: ${JSON.stringify({ conversationId, parts: prompt.length })}`);
 
     const acceptedAt = new Date();
-    const result = await this.messageRepo.save({
-      role: MessageRole.USER,
-      actorUserId: actorUserId ?? null,
-      generationRunId: generationRunId ?? null,
-      content: prompt,
-      input: this.stringifyPrompt(prompt),
-      conversationId: conversationId,
-      conversation: { id: conversationId },
-      acceptedAt,
-      lifecycleStatus: 'completed',
-    });
+    const result = await runSerializedRepositoryWrite(this.messageRepo, () =>
+      this.messageRepo.save({
+        role: MessageRole.USER,
+        actorUserId: actorUserId ?? null,
+        generationRunId: generationRunId ?? null,
+        content: prompt,
+        input: this.stringifyPrompt(prompt),
+        conversationId: conversationId,
+        conversation: { id: conversationId },
+        acceptedAt,
+        lifecycleStatus: 'completed',
+      }),
+    );
     result.persistedAt = new Date();
-    await this.messageRepo.update(result.id, { persistedAt: result.persistedAt });
+    await runSerializedRepositoryWrite(this.messageRepo, () => this.messageRepo.update(result.id, { persistedAt: result.persistedAt }));
 
     this.logger.info(`Created user conversation message: ${result.id}`);
 
@@ -104,24 +108,26 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
 
     const firstPartAt = this.streamBoundary(result.streamParts, 'first');
     const completedAt = this.streamBoundary(result.streamParts, 'last') ?? new Date();
-    const message = await this.messageRepo.save({
-      role: MessageRole.ASSISTANT,
-      actorUserId: actorUserId ?? null,
-      content: normalizedText,
-      output: normalizedText,
-      streamParts: result.streamParts,
-      usage: result.usage,
-      finishReason: result.finishReason,
-      providerMetadata: result.providerMetadata,
-      conversationId: conversationId,
-      conversation: { id: conversationId },
-      generationStartedAt: firstPartAt,
-      firstPartAt,
-      completedAt,
-      lifecycleStatus: 'completed',
-    });
+    const message = await runSerializedRepositoryWrite(this.messageRepo, () =>
+      this.messageRepo.save({
+        role: MessageRole.ASSISTANT,
+        actorUserId: actorUserId ?? null,
+        content: normalizedText,
+        output: normalizedText,
+        streamParts: result.streamParts,
+        usage: result.usage,
+        finishReason: result.finishReason,
+        providerMetadata: result.providerMetadata,
+        conversationId: conversationId,
+        conversation: { id: conversationId },
+        generationStartedAt: firstPartAt,
+        firstPartAt,
+        completedAt,
+        lifecycleStatus: 'completed',
+      }),
+    );
     message.persistedAt = new Date();
-    await this.messageRepo.update(message.id, { persistedAt: message.persistedAt });
+    await runSerializedRepositoryWrite(this.messageRepo, () => this.messageRepo.update(message.id, { persistedAt: message.persistedAt }));
 
     this.logger.info(`Message created: ${message.id}`);
 
@@ -132,7 +138,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     this.logger.info(`Creating user task message: ${JSON.stringify({ taskId, stepId, parts: prompt.length })}`);
 
     const acceptedAt = new Date();
-    const result = await this.messageRepo.save({
+    const result = await this.saveTaskMessage(taskId, {
       role: MessageRole.USER,
       actorUserId: actorUserId ?? null,
       content: prompt,
@@ -145,7 +151,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
       lifecycleStatus: 'completed',
     });
     result.persistedAt = new Date();
-    await this.messageRepo.update(result.id, { persistedAt: result.persistedAt });
+    await runSerializedRepositoryWrite(this.messageRepo, () => this.messageRepo.update(result.id, { persistedAt: result.persistedAt }));
 
     this.logger.info(`Created user task message: ${result.id}`);
 
@@ -160,7 +166,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
 
     const firstPartAt = this.streamBoundary(result.streamParts, 'first');
     const completedAt = this.streamBoundary(result.streamParts, 'last') ?? new Date();
-    const message = await this.messageRepo.save({
+    const message = await this.saveTaskMessage(taskId, {
       role: MessageRole.ASSISTANT,
       actorUserId: actorUserId ?? null,
       content: normalizedText,
@@ -179,7 +185,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
       lifecycleStatus: 'completed',
     });
     message.persistedAt = new Date();
-    await this.messageRepo.update(message.id, { persistedAt: message.persistedAt });
+    await runSerializedRepositoryWrite(this.messageRepo, () => this.messageRepo.update(message.id, { persistedAt: message.persistedAt }));
 
     this.logger.info(`Message created: ${message.id}`);
 
@@ -189,12 +195,31 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
   async updateMessage(id: UUID, data: DeepPartial<MessageEntity>): Promise<MessageEntity> {
     this.logger.info(`Updating message: ${id}`);
 
-    await this.findById(id);
-    await this.messageRepo.update(id, data as QueryDeepPartialEntity<MessageEntity>);
+    if (this.messageRepo.manager) {
+      await runSerializedManagerTransaction(this.messageRepo.manager, async (manager) => {
+        const repository = manager.getRepository(MessageEntity);
+        const existing = await repository.findOne({ where: { id } });
+        if (!existing) throw new NotFoundException(`Message not found: ${id}`);
+        const taskIds = new Set([existing.taskId, data.taskId, data.task?.id].filter((value): value is UUID => !!value));
+        for (const taskId of taskIds) await assertHistoryDiagnosticWriteAllowed(manager, taskId);
+        await repository.update(id, data as QueryDeepPartialEntity<MessageEntity>);
+      });
+    } else {
+      await this.findById(id);
+      await runSerializedRepositoryWrite(this.messageRepo, () => this.messageRepo.update(id, data as QueryDeepPartialEntity<MessageEntity>));
+    }
 
     this.logger.info(`Message updated: ${id}`);
 
     return await this.findById(id);
+  }
+
+  private async saveTaskMessage(taskId: UUID, data: DeepPartial<MessageEntity>): Promise<MessageEntity> {
+    if (!this.messageRepo.manager) return this.messageRepo.save(data);
+    return runSerializedManagerTransaction(this.messageRepo.manager, async (manager) => {
+      await assertHistoryDiagnosticWriteAllowed(manager, taskId);
+      return manager.getRepository(MessageEntity).save(data);
+    });
   }
 
   async deleteConversationMessagesFrom(message: MessageEntity): Promise<number> {
@@ -205,15 +230,18 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     this.logger.info(
       `Deleting conversation messages from revision point: ${JSON.stringify({ messageId: message.id, conversationId: message.conversationId })}`,
     );
-    const result = await this.messageRepo.update(
-      { conversationId: message.conversationId, createdAt: MoreThanOrEqual(message.createdAt) },
-      {
-        contextExcluded: true,
-        contextExclusionReason: 'superseded_by_revision',
-        contextExcludedAt: new Date(),
-        supersededAt: new Date(),
-        supersessionReason: `revision_from:${message.id}`,
-      },
+    const conversationId = message.conversationId;
+    const result = await runSerializedRepositoryWrite(this.messageRepo, () =>
+      this.messageRepo.update(
+        { conversationId, createdAt: MoreThanOrEqual(message.createdAt) },
+        {
+          contextExcluded: true,
+          contextExclusionReason: 'superseded_by_revision',
+          contextExcludedAt: new Date(),
+          supersededAt: new Date(),
+          supersessionReason: `revision_from:${message.id}`,
+        },
+      ),
     );
     const superseded = result.affected ?? 0;
     this.logger.info(`Superseded conversation messages after revision: ${JSON.stringify({ conversationId: message.conversationId, superseded })}`);
@@ -225,11 +253,13 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     if (uniqueIds.length === 0) return;
 
     this.logger.info(`Marking messages excluded from context: ${JSON.stringify({ count: uniqueIds.length, reason })}`);
-    await this.messageRepo.update({ id: In(uniqueIds) }, {
-      contextExcluded: true,
-      contextExclusionReason: reason,
-      contextExcludedAt: new Date(),
-    } as QueryDeepPartialEntity<MessageEntity>);
+    await runSerializedRepositoryWrite(this.messageRepo, () =>
+      this.messageRepo.update({ id: In(uniqueIds) }, {
+        contextExcluded: true,
+        contextExclusionReason: reason,
+        contextExcludedAt: new Date(),
+      } as QueryDeepPartialEntity<MessageEntity>),
+    );
     this.logger.info(`Marked messages excluded from context: ${uniqueIds.length}`);
   }
 

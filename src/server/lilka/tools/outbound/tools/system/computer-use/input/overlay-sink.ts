@@ -29,16 +29,16 @@ export function inputModeForPlatform(platform: ComputerUsePlatform): InputMode {
  * "thinking" state; afterwards it returns to idle. All calls are best-effort
  * (the port never throws), so overlay feedback never blocks real input.
  */
-export function createOverlaySink(overlay: CursorOverlayPort): OverlaySink {
+export function createOverlaySink(overlay: CursorOverlayPort, cursorId = 'default'): OverlaySink {
   return {
     animatePathTo: async (x: number, y: number) => {
-      await overlay.show();
-      await overlay.setState('thinking');
-      await overlay.animatePath([{ x, y }]);
-      await overlay.setState('idle');
+      await overlay.show(cursorId);
+      await overlay.setState('thinking', cursorId);
+      await overlay.animatePath([{ x, y }], cursorId);
+      await overlay.setState('idle', cursorId);
     },
     setThinking: async (thinking: boolean) => {
-      await overlay.setState(thinking ? 'thinking' : 'idle');
+      await overlay.setState(thinking ? 'thinking' : 'idle', cursorId);
     },
   };
 }

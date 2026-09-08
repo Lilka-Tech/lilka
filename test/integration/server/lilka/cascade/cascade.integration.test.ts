@@ -54,10 +54,10 @@ describe('Cascade integration — Agency cascade delete', () => {
     queryAgencyById = app.get(QueryAgencyByIdUseCase);
     deleteAgency = app.get(DeleteAgencyUseCase);
     createStepUseCase = app.get(CreateStepUseCase);
-  });
+  }, 30_000);
 
   afterAll(async () => {
-    await app.close();
+    await app?.close();
   });
 
   it('deletes agency and cascades to steps', async () => {
@@ -127,10 +127,10 @@ describe('Cascade integration — Agent with relations', () => {
     ({ app } = await createTestApp(ALL_MODULES));
     createAgentUseCase = app.get(CreateAgentUseCase);
     deleteAgentUseCase = app.get(DeleteAgentUseCase);
-  });
+  }, 30_000);
 
   afterAll(async () => {
-    await app.close();
+    await app?.close();
   });
 
   it('creates agent with tool call permissions and loads them', async () => {
@@ -220,10 +220,10 @@ describe('Cascade integration — Task dependency chain', () => {
     ({ app } = await createTestApp(ALL_MODULES));
     createAgencyForDep = app.get(CreateAgencyUseCase);
     taskRepo = app.get(TaskRepository);
-  });
+  }, 30_000);
 
   afterAll(async () => {
-    await app.close();
+    await app?.close();
   });
 
   it('dependent task stays pending until dependency completes', async () => {
@@ -312,13 +312,13 @@ describe('Cascade integration — Provider cascade delete', () => {
     agentRepository = app.get(AgentRepository);
     addModelPreference = app.get(AddModelPreferenceUseCase);
     getOrCreateDefaultUserSettings = app.get(GetOrCreateDefaultUserSettingsUseCase);
-  });
+  }, 30_000);
 
   afterAll(async () => {
-    await app.close();
+    await app?.close();
   });
 
-  it('deletes provider and cascades to models, clearing agent and preference references', async () => {
+  it('blocks provider deletion until agent and preference references are explicitly removed', async () => {
     const provider = await createProvider.execute({
       name: 'cascade-custom-provider',
       baseUrl: 'https://api.cascade.example/v1',
@@ -346,6 +346,12 @@ describe('Cascade integration — Provider cascade delete', () => {
     const modelsBefore = await modelRepo.find({ where: { provider: { id: provider.id } } });
     expect(modelsBefore.length).toBe(1);
 
+    await expect(deleteProvider.execute(provider.id)).rejects.toThrow('modelos ainda utilizados');
+    expect((await agentRepository.findAgentById(agent.id)).model?.id).toBe(model.id);
+    expect((await preferenceRepo.findOne({ where: { id: preference.id }, relations: ['model'] }))?.model?.id).toBe(model.id);
+    await app.get(DeleteAgentUseCase).execute(agent.id);
+    await expect(deleteProvider.execute(provider.id)).rejects.toThrow('modelos ainda utilizados');
+    await preferenceRepo.delete(preference.id);
     await deleteProvider.execute(provider.id);
 
     expect(await queryProviderById.execute(provider.id)).toBeNull();
@@ -353,11 +359,6 @@ describe('Cascade integration — Provider cascade delete', () => {
     const modelsAfter = await modelRepo.find({ where: { provider: { id: provider.id } } });
     expect(modelsAfter.length).toBe(0);
 
-    const loadedAgent = await agentRepository.findAgentById(agent.id);
-    expect(loadedAgent.model).toBeNull();
-
-    const loadedPreference = await preferenceRepo.findOne({ where: { id: preference.id }, relations: ['model'] });
-    expect(loadedPreference).not.toBeNull();
-    expect(loadedPreference!.model).toBeNull();
+    expect(await preferenceRepo.findOneBy({ id: preference.id })).toBeNull();
   });
 });

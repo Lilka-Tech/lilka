@@ -13,6 +13,6 @@ export function providerConnectStatus(
 
 export function AcpConnectionChip({ status }: { status: AcpConnectStatus }) {
   const tone = status === 'connected' ? 'ok' : status === 'error' ? 'err' : status === 'testing' ? 'run' : 'default';
-  const label = status === 'idle' ? 'não testado' : status === 'testing' ? 'testando' : status === 'connected' ? 'conectado' : 'erro';
+  const label = status === 'idle' ? 'não testado' : status === 'testing' ? 'testando' : status === 'connected' ? 'teste validado' : 'erro no teste';
   return <Chip tone={tone}>{label}</Chip>;
 }

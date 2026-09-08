@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MarketplaceVersionSchema } from '@/server/shared/marketplace/policies/publication-version.policy';
 
 export const SkillCatalogSourceSchema = z.enum(['skills-sh', 'huggingface', 'skillregistry', 'lilka-published']);
 
@@ -49,7 +50,7 @@ export const PublishSkillInputSchema = z.object({
   description: z.string().min(1),
   files: z.array(SkillCatalogFileSchema).min(1),
   scripts: z.array(SkillCatalogScriptSchema).default([]),
-  version: z.string().optional(),
+  version: MarketplaceVersionSchema.optional(),
   price: z.number().min(0).default(0),
   currency: z.string().default('USD'),
   tags: z.array(z.string()).default([]),

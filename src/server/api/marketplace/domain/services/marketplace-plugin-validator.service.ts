@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { loadJsZip } from '@/server/shared/helpers/jszip-runtime.helper';
 import type { MarketplacePluginMetadata } from '../entities/marketplace.entities';
+import { assertMarketplaceZipSafe } from './marketplace-zip-safety';
 
 const MAX_FILES = 5_000;
 const MAX_EXTRACTED_BYTES = 64 * 1024 * 1024;
@@ -9,6 +10,7 @@ const MAX_EXTRACTED_BYTES = 64 * 1024 * 1024;
 export class MarketplacePluginValidatorService {
   async validate(bytes: Uint8Array, declared: MarketplacePluginMetadata): Promise<MarketplacePluginMetadata> {
     if (!declared.redistributionAttested) throw new BadRequestException('Plugin redistribution rights must be attested');
+    await assertMarketplaceZipSafe(bytes, { files: MAX_FILES, extractedBytes: MAX_EXTRACTED_BYTES });
     const JSZip = await loadJsZip();
     const zip = await JSZip.loadAsync(bytes, { checkCRC32: true });
     const entries = Object.values(zip.files);

@@ -1,14 +1,11 @@
-import {
-  type FileNode,
-  sortCodeExplorerNodes,
-} from '@client/lilka/features/code/hooks/useFileTree';
+import { type FileNode, sortCodeExplorerNodes } from '@client/lilka/features/code/hooks/useFileTree';
 import type { GitTreeStatus } from '@client/lilka/features/code/hooks/useGitStatusDecorations';
 import { type CSSProperties, type DragEvent, type MouseEvent } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { LILKA_FILE_CONTEXT_MIME } from '@/client/lilka/hooks/useAttachments';
 import { WorkspaceGitStatusBadge } from '@/client/lilka/features/workspace-files';
+import { LILKA_FILE_CONTEXT_MIME } from '@/client/lilka/hooks/useAttachments';
 import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
 
 const gridBodyStyle: CSSProperties = {
@@ -105,6 +102,9 @@ export interface CodeExplorerGridViewProps {
   resolvedIconForPath: (path: string) => ResolvedIcon | undefined;
   statusForPath: (path: string, isDirectory: boolean) => GitTreeStatus | null;
   onOpenFile: (path: string) => void;
+  onOpenFileInBackground: (path: string) => void;
+  gridFontSize?: number;
+  gridLabelFontSize?: number;
   onEnterDirectory: (path: string) => void;
   onGoUp: () => void;
   onNavigateBreadcrumb: (path: string) => void;
@@ -122,6 +122,9 @@ export function CodeExplorerGridView({
   resolvedIconForPath,
   statusForPath,
   onOpenFile,
+  onOpenFileInBackground,
+  gridFontSize = 12,
+  gridLabelFontSize = 11,
   onEnterDirectory,
   onGoUp,
   onNavigateBreadcrumb,
@@ -132,7 +135,7 @@ export function CodeExplorerGridView({
 
   return (
     <>
-      <div style={breadcrumbBarStyle} aria-label="Localização atual">
+      <div role="group" style={{ ...breadcrumbBarStyle, fontSize: gridFontSize }} aria-label="Localização atual">
         {canGoUp ? (
           <button type="button" aria-label="Voltar para pasta anterior" onClick={onGoUp} style={{ ...breadcrumbButtonStyle, flexShrink: 0 }}>
             <Icon name="ChevL" size="sm" style={{ width: 12, height: 12 }} />
@@ -173,19 +176,19 @@ export function CodeExplorerGridView({
                 type="button"
                 role="gridcell"
                 title={deleted ? `${node.name} (${gitStatus?.title})` : node.name}
-                aria-label={
-                  node.isDirectory
-                    ? `Pasta ${node.name}`
-                    : deleted
-                      ? `${node.name}, arquivo removido`
-                      : `Abrir arquivo ${node.name}`
-                }
+                aria-label={node.isDirectory ? `Pasta ${node.name}` : deleted ? `${node.name}, arquivo removido` : `Abrir arquivo ${node.name}`}
                 disabled={deleted}
                 draggable={!node.isDirectory && !deleted}
                 onDragStart={(event) => startFileDrag(event, node)}
                 onClick={() => {
                   if (node.isDirectory) return;
                   onOpenFile(node.path);
+                }}
+                onAuxClick={(event) => {
+                  if (node.isDirectory || event.button !== 1) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  onOpenFileInBackground(node.path);
                 }}
                 onDoubleClick={() => {
                   if (node.isDirectory) onEnterDirectory(node.path);
@@ -215,6 +218,7 @@ export function CodeExplorerGridView({
                 <span
                   style={{
                     ...gridItemLabelStyle,
+                    fontSize: gridLabelFontSize,
                     textDecoration: deleted ? 'line-through' : 'none',
                   }}
                 >

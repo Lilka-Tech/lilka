@@ -1,20 +1,12 @@
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
-import { ActionMenu } from '@/client/lilka/features/chat/components/ActionMenu';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
-import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import { harnessEntityGridStyle, harnessLinkedEntityActionsStyle, harnessLinkedEntityHeaderStyle, harnessLinkedEntityStyle } from '../../harnessUiShared';
 import { projectHarnessWorkshopPath } from '../../projectWorkspaceStorage';
-
-type AgentItem = { id: string; name: string; description?: string | null; emoji?: string | null; scopeProjectId?: string | null };
-
-function entityGlyph(emoji: unknown): string {
-  return typeof emoji === 'string' && emoji ? emoji : '•';
-}
 
 interface HarnessAgentsContentProps {
   toast: { showSuccess: (msg: string) => void; showInfo: (msg: string) => void; showError: (msg: string) => void };
@@ -23,35 +15,9 @@ interface HarnessAgentsContentProps {
 export function HarnessAgentsContent({ toast }: HarnessAgentsContentProps) {
   const navigate = useNavigate();
   const { scope, refetch: refetchProject } = useActiveProject();
-  const { linkAgent, unlinkAgent } = useProjects();
-  const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
-  const agentTriggerRef = useRef<HTMLButtonElement>(null);
+  const { unlinkAgent } = useProjects();
   const projectId = scope?.projectId ?? '';
-  const project = scope?.project;
   const linkedAgents = scope?.linkedAgents ?? [];
-  const agents = useMemo(() => (agentsQuery.data ?? []) as AgentItem[], [agentsQuery.data]);
-
-  const availableAgents = useMemo(() => {
-    const ids = new Set(project?.linkedAgentIds ?? []);
-    // Project-owned intelligence is imported from Console. Harness only links global resources.
-    return agents.filter((agent) => !ids.has(agent.id) && !agent.scopeProjectId);
-  }, [agents, project?.linkedAgentIds]);
-
-  const handleLinkOrCopyAgent = useCallback(
-    (agentId: string) => {
-      const agent = agents.find((a) => a.id === agentId);
-      if (agent && !agent.scopeProjectId) {
-        linkAgent.mutate({ projectId, agentId } as never, {
-          onSuccess: () => {
-            toast.showSuccess('Agente vinculado ao projeto');
-            refetchProject();
-          },
-          onError: (err) => toast.showError(err.message ?? 'Erro ao vincular agente'),
-        });
-      }
-    },
-    [agents, projectId, linkAgent, refetchProject, toast],
-  );
 
   const mutateProjectRelation = useCallback(
     // biome-ignore lint/suspicious/noExplicitAny: dynamic mutation type
@@ -69,23 +35,6 @@ export function HarnessAgentsContent({ toast }: HarnessAgentsContentProps) {
 
   return (
     <>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 4 }}>
-        <ActionMenu
-          ariaLabel="Agentes disponíveis para vincular"
-          items={availableAgents.map((agent) => ({
-            action: agent.id,
-            label: agent.name,
-            icon: <span style={{ width: 18, flexShrink: 0, textAlign: 'center' }}>{entityGlyph(agent.emoji)}</span>,
-          }))}
-          onAction={(agentId) => handleLinkOrCopyAgent(agentId)}
-          trigger={(open, toggle) => (
-            <Button ref={agentTriggerRef} size="sm" onClick={toggle} disabled={availableAgents.length === 0} aria-haspopup="menu" aria-expanded={open}>
-              <Icon name="Plus" size="sm" /> Vincular agente
-            </Button>
-          )}
-        />
-      </div>
-
       <div style={harnessEntityGridStyle}>
         {linkedAgents.map((agent) => (
           <div key={agent.id} style={harnessLinkedEntityStyle}>
@@ -120,18 +69,10 @@ export function HarnessAgentsContent({ toast }: HarnessAgentsContentProps) {
         <EmptyState
           icon="Agents"
           title="Nenhum agente vinculado"
-          description={
-            availableAgents.length > 0
-              ? 'Vincule um agente para iniciar conversas no Broker ou no Cowork com o harness deste projeto.'
-              : 'Crie agentes no Workshop antes de vinculá-los a este projeto.'
-          }
+          description="Crie ou importe agentes no Workshop para disponibilizá-los no Broker e no Cowork deste projeto."
           density="inline"
           role="note"
-          actions={
-            availableAgents.length > 0
-              ? [{ label: 'Vincular agente', variant: 'primary', onClick: () => agentTriggerRef.current?.click() }]
-              : [{ label: 'Ir para Workshop', variant: 'primary', onClick: () => navigate(projectHarnessWorkshopPath(projectId, 'agents')) }]
-          }
+          actions={[{ label: 'Ir para Workshop', variant: 'primary', onClick: () => navigate(projectHarnessWorkshopPath(projectId, 'agents')) }]}
         />
       )}
     </>

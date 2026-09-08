@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
-import { LEGACY_WORKSPACE_CLEANUP_ID, WorktreeMigrationSeed } from '@/server/lilka/worktrees/outbound/seed/worktree-migration.seed';
+import { LEGACY_WORKSPACE_CLEANUP_ID, legacyTigRoot, WorktreeMigrationSeed } from '@/server/lilka/worktrees/outbound/seed/worktree-migration.seed';
 
 const roots: string[] = [];
 const logger = { info() {}, warn() {}, error() {}, debug() {} } as never;
@@ -30,6 +30,26 @@ afterEach(async () => {
 });
 
 describe('WorktreeMigrationSeed', () => {
+  it('resolves legacy discovery inside the selected data profile unless explicitly overridden', () => {
+    const previousData = process.env.LILKA_DATA_DIR;
+    const previousLegacy = process.env.LILKA_LEGACY_TIG_ROOT;
+    try {
+      process.env.LILKA_DATA_DIR = join(tmpdir(), 'lilka-isolated-profile');
+      delete process.env.LILKA_LEGACY_TIG_ROOT;
+      expect(legacyTigRoot()).toBe(join(tmpdir(), 'lilka-isolated-profile', 'tig'));
+      process.env.LILKA_LEGACY_TIG_ROOT = join(tmpdir(), 'explicit-legacy');
+      expect(legacyTigRoot()).toBe(join(tmpdir(), 'explicit-legacy'));
+      delete process.env.LILKA_LEGACY_TIG_ROOT;
+      process.env.LILKA_DATA_DIR = 'relative-profile';
+      expect(() => legacyTigRoot()).toThrow('absolute');
+    } finally {
+      if (previousData === undefined) delete process.env.LILKA_DATA_DIR;
+      else process.env.LILKA_DATA_DIR = previousData;
+      if (previousLegacy === undefined) delete process.env.LILKA_LEGACY_TIG_ROOT;
+      else process.env.LILKA_LEGACY_TIG_ROOT = previousLegacy;
+    }
+  });
+
   it('contracts a clean legacy schema transactionally and is idempotent', async () => {
     const dataSource = await database();
     await dataSource.query('CREATE TABLE tig_root_entity (id varchar PRIMARY KEY)');

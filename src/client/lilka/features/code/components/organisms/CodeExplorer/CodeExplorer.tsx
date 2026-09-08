@@ -2,11 +2,11 @@ import { useEditor } from '@client/lilka/features/code/contexts/EditorContext';
 import { useProject } from '@client/lilka/features/code/contexts/ProjectContext';
 import {
   DEFAULT_CODE_EXPLORER_HIDDEN_PATTERNS,
+  directoryPathForChangedPath,
   type FileNode,
   filterCodeExplorerProtectedNodes,
   findFileNodeByPath,
   isCodeExplorerVisiblePath,
-  directoryPathForChangedPath,
   sortCodeExplorerNodes,
   useFileTree,
 } from '@client/lilka/features/code/hooks/useFileTree';
@@ -20,6 +20,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useWorkspacePreferences } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
 import { RenameDialog } from '@/client/lilka/features/chat/components/RenameDialog';
+import { type CodeExplorerTreeMetrics, resolveCodeExplorerTreeMetrics } from '@/client/lilka/features/code/utils/codeExplorerTreeMetrics';
 import {
   joinWorkspacePath,
   useWorkspaceFileActions,
@@ -31,7 +32,7 @@ import {
 import { LILKA_FILE_CONTEXT_MIME } from '@/client/lilka/hooks/useAttachments';
 import { trpcClient } from '@/client/lilka/service';
 import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
-import { CodeExplorerGridView, type CodeExplorerGridBreadcrumb } from './CodeExplorerGridView';
+import { type CodeExplorerGridBreadcrumb, CodeExplorerGridView } from './CodeExplorerGridView';
 
 const asideStyle: CSSProperties = {
   flex: 1,
@@ -46,7 +47,7 @@ const treeBodyStyle: CSSProperties = {
   overflow: 'auto',
   flex: 1,
   fontFamily: 'var(--lk-ff-mono)',
-  fontSize: 12,
+  fontSize: 13,
   minWidth: 0,
   minHeight: 0,
 };
@@ -55,13 +56,13 @@ const TREE_ROW_BASE_PADDING = 4;
 const TREE_ROW_INDENT = 12;
 const TREE_ROW_MAX_INDENT_DEPTH = 14;
 const TREE_FILE_ICON_OFFSET = 14;
-const TREE_ROW_MIN_HEIGHT = 22;
 
 interface CodeExplorerProps {
   refreshToken?: number;
   workspaceVersion?: number;
   changedPaths?: string[];
   onFileOpened?: (path: string) => void;
+  explorerResetKey?: number;
 }
 
 interface CodeGitStatusSnapshot {
@@ -139,11 +140,25 @@ interface FileRowProps {
   resolvedIconForPath: (path: string) => ResolvedIcon | undefined;
   statusForPath: (path: string, isDirectory: boolean) => GitTreeStatus | null;
   onOpen: (path: string) => void;
+  onOpenInBackground: (path: string) => void;
   onToggle: (path: string) => void;
   onContextMenu: (node: FileNode, event: MouseEvent<HTMLElement>) => void;
+  treeMetrics: CodeExplorerTreeMetrics;
 }
 
-function FileRow({ node, depth, activePath, fileIconFor, resolvedIconForPath, statusForPath, onOpen, onToggle, onContextMenu }: FileRowProps) {
+function FileRow({
+  node,
+  depth,
+  activePath,
+  fileIconFor,
+  resolvedIconForPath,
+  statusForPath,
+  onOpen,
+  onOpenInBackground,
+  onToggle,
+  onContextMenu,
+  treeMetrics,
+}: FileRowProps) {
   const pad = treeRowPaddingLeft(depth);
   const gitStatus = statusForPath(node.path, node.isDirectory);
 
@@ -174,9 +189,9 @@ function FileRow({ node, depth, activePath, fileIconFor, resolvedIconForPath, st
             cursor: 'pointer',
             color: rowColor,
             fontFamily: 'inherit',
-            fontSize: 12,
-            lineHeight: 1.2,
-            minHeight: TREE_ROW_MIN_HEIGHT,
+            fontSize: treeMetrics.fontSize,
+            lineHeight: 1.25,
+            minHeight: treeMetrics.rowMinHeight,
             minWidth: 0,
           }}
           title={node.name}
@@ -187,8 +202,8 @@ function FileRow({ node, depth, activePath, fileIconFor, resolvedIconForPath, st
             name="ChevR"
             size="sm"
             style={{
-              width: 10,
-              height: 10,
+              width: treeMetrics.chevronSize,
+              height: treeMetrics.chevronSize,
               transform: node.isExpanded ? 'rotate(90deg)' : 'none',
               color: 'var(--lk-fg-4)',
               transition: 'transform 0.12s',
@@ -198,6 +213,7 @@ function FileRow({ node, depth, activePath, fileIconFor, resolvedIconForPath, st
             icon={fileIconFor(node.name, true, node.isExpanded ?? false)}
             resolvedIcon={resolvedIconForPath(node.path)}
             isDirectory
+            size={treeMetrics.iconSize}
             color={iconColorForStatus(gitStatus, accent ? 'var(--lk-accent)' : 'var(--lk-fg-3)')}
           />
           <span
@@ -224,8 +240,10 @@ function FileRow({ node, depth, activePath, fileIconFor, resolvedIconForPath, st
             resolvedIconForPath={resolvedIconForPath}
             statusForPath={statusForPath}
             onOpen={onOpen}
+            onOpenInBackground={onOpenInBackground}
             onToggle={onToggle}
             onContextMenu={onContextMenu}
+            treeMetrics={treeMetrics}
           />
         ))}
       </>
@@ -239,6 +257,12 @@ function FileRow({ node, depth, activePath, fileIconFor, resolvedIconForPath, st
     <button
       type="button"
       onClick={() => onOpen(node.path)}
+      onAuxClick={(event) => {
+        if (event.button !== 1) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onOpenInBackground(node.path);
+      }}
       onContextMenu={(event) => onContextMenu(node, event)}
       draggable={gitStatus?.kind !== 'deleted'}
       onDragStart={(event) => startFileDrag(event, node)}
@@ -254,9 +278,9 @@ function FileRow({ node, depth, activePath, fileIconFor, resolvedIconForPath, st
         borderRadius: 4,
         cursor: 'pointer',
         color: rowColor,
-        fontSize: 12,
-        lineHeight: 1.2,
-        minHeight: TREE_ROW_MIN_HEIGHT,
+        fontSize: treeMetrics.fontSize,
+        lineHeight: 1.25,
+        minHeight: treeMetrics.rowMinHeight,
         minWidth: 0,
       }}
       disabled={gitStatus?.kind === 'deleted'}
@@ -267,6 +291,7 @@ function FileRow({ node, depth, activePath, fileIconFor, resolvedIconForPath, st
         icon={fileIconFor(node.name, false, false)}
         resolvedIcon={resolvedIconForPath(node.path)}
         isDirectory={false}
+        size={treeMetrics.iconSize}
         color={iconColorForStatus(gitStatus, ai ? 'var(--lk-accent)' : 'var(--lk-fg-4)')}
       />
       <span
@@ -338,11 +363,12 @@ function collectVisibleIconTargets(nodes: FileNode[], gitRoot: string): FileSyst
 
 const CODE_GIT_REFRESH_EVENT = 'lilka:code:refresh-git';
 
-export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPaths, onFileOpened }: CodeExplorerProps) {
+export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPaths, onFileOpened, explorerResetKey = 0 }: CodeExplorerProps) {
   const { projectRoot, configuredProjectRoot, workspaceBoundaryRoot, projectRootStatus } = useProject();
-  const { openFile, closeFile, openFiles, activeFilePath, beginWrite } = useEditor();
+  const { openFile, openFileInBackground, closeFile, openFiles, activeFilePath, beginWrite } = useEditor();
   const { preferences, updatePreferences } = useWorkspacePreferences();
   const explorerViewMode = preferences.codeExplorerViewMode ?? 'tree';
+  const treeMetrics = useMemo(() => resolveCodeExplorerTreeMetrics(preferences.codeExplorerTreeDensity), [preferences.codeExplorerTreeDensity]);
   const [gridDirectory, setGridDirectory] = useState(projectRoot);
   const [pendingHiddenPatterns, setPendingHiddenPatterns] = useState<string[]>([]);
   const [contextMenu, setContextMenu] = useState<{ node: FileNode | null; x: number; y: number } | null>(null);
@@ -464,6 +490,13 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
     [onFileOpened, openFile],
   );
 
+  const handleOpenFileInBackground = useCallback(
+    (path: string) => {
+      openFileInBackground(path);
+    },
+    [openFileInBackground],
+  );
+
   const handleEnterGridDirectory = useCallback((path: string) => {
     setGridDirectory(path);
   }, []);
@@ -481,6 +514,14 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
   useEffect(() => {
     setGridDirectory(projectRoot);
   }, [projectRoot]);
+
+  const lastExplorerResetKeyRef = useRef(explorerResetKey);
+  useEffect(() => {
+    if (explorerResetKey === lastExplorerResetKeyRef.current) return;
+    lastExplorerResetKeyRef.current = explorerResetKey;
+    setGridDirectory(projectRoot);
+    void refreshTree();
+  }, [explorerResetKey, projectRoot, refreshTree]);
 
   useEffect(() => {
     if (explorerViewMode !== 'grid' || !gridDirectory || gridDirectory === projectRoot) return;
@@ -516,6 +557,15 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
     if (refreshToken < 0) return;
     refreshTree();
   }, [refreshTree, refreshToken]);
+
+  const hideConfiguredFiles = preferences.codeHideConfiguredFiles;
+  const lastHideConfiguredFilesRef = useRef(hideConfiguredFiles);
+  useEffect(() => {
+    if (projectRootStatus !== 'ready') return;
+    if (lastHideConfiguredFilesRef.current === hideConfiguredFiles) return;
+    lastHideConfiguredFilesRef.current = hideConfiguredFiles;
+    void refreshTree();
+  }, [hideConfiguredFiles, projectRootStatus, refreshTree]);
 
   useEffect(() => {
     void refreshGitStatus();
@@ -674,6 +724,9 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
               resolvedIconForPath={resolvedIconForPath}
               statusForPath={statusForPath}
               onOpenFile={handleOpenFile}
+              onOpenFileInBackground={handleOpenFileInBackground}
+              gridFontSize={treeMetrics.gridFontSize}
+              gridLabelFontSize={treeMetrics.gridLabelFontSize}
               onEnterDirectory={handleEnterGridDirectory}
               onGoUp={handleGridGoUp}
               onNavigateBreadcrumb={handleGridBreadcrumb}
@@ -683,7 +736,7 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
           )}
         </>
       ) : (
-        <div style={treeBodyStyle} role="tree" aria-label="Árvore de arquivos" onContextMenu={openRootContextMenu}>
+        <div style={{ ...treeBodyStyle, fontSize: treeMetrics.fontSize }} role="tree" aria-label="Árvore de arquivos" onContextMenu={openRootContextMenu}>
           {isTreeLoading && visibleRootNodes.length === 0 && projectRootStatus === 'ready' && (
             <InlineStatus compact>Carregando arquivos do projeto.</InlineStatus>
           )}
@@ -712,8 +765,10 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
                 resolvedIconForPath={resolvedIconForPath}
                 statusForPath={statusForPath}
                 onOpen={handleOpenFile}
+                onOpenInBackground={handleOpenFileInBackground}
                 onToggle={handleToggle}
                 onContextMenu={openNodeContextMenu}
+                treeMetrics={treeMetrics}
               />
             ))}
         </div>

@@ -3,7 +3,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ExecHelper } from '@/server/shared/helpers/exec.helper';
 import { isValidGitRemoteUrl, readGitRemoteUrl } from '@/server/shared/helpers/git-origin-url.helper';
-import { GitWorkspaceKind } from '@/server/shared/helpers/git-workspace.helper';
+import { GitWorkspaceKind, isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import type { ProjectGitOrigin } from '@/server/shared/schemas/project-snapshot.schema';
 import { ProjectRepository } from '../repositories/project.repository';
 import { buildAutoGitOrigin, mergeProjectGitOrigins } from '../services/project-git-origins.service';
@@ -25,7 +25,7 @@ export class SyncProjectGitOriginsUseCase {
       return project.gitOrigins ?? [];
     }
 
-    const inspection = await this.workspacePolicy.validate(project.localFolderPath);
+    const inspection = await this.workspacePolicy.validate(project.localFolderPath, { allowHome: isHomeProjectPath(project.localFolderPath), fresh: true });
     if (inspection.kind === GitWorkspaceKind.Home || inspection.repositories.length === 0) {
       return project.gitOrigins ?? [];
     }

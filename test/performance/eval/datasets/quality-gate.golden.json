@@ -1,0 +1,22 @@
+{
+  "description": "Golden dataset for QualityGateEvaluator.evaluate — maps review output text to the expected pass/fail verdict. Deterministic: expected accuracy is 1.0.",
+  "target": "@/server/lilka/tasks/domain/services/quality-gate-evaluator.service#QualityGateEvaluator.evaluate",
+  "labels": ["passed", "failed"],
+  "cases": [
+    { "id": "json-approved", "input": "{ \"status\": \"approved\", \"feedback\": \"Looks good, ship it.\" }", "expected": "passed" },
+    { "id": "json-passed-bool", "input": "{ \"passed\": true, \"feedback\": \"All checks pass.\" }", "expected": "passed" },
+    { "id": "json-failed-bool", "input": "{ \"passed\": false, \"feedback\": \"Tests are failing.\" }", "expected": "failed" },
+    { "id": "json-status-fail", "input": "{ \"status\": \"changes_required\", \"feedback\": \"Add validation.\" }", "expected": "failed" },
+    { "id": "text-approved-en", "input": "review_status: pass\nEverything looks correct and well tested.", "expected": "passed" },
+    { "id": "text-approved-pt", "input": "Resultado: aprovado. Nenhum problema encontrado no diff.", "expected": "passed" },
+    { "id": "text-fail-en", "input": "review_status: fail\nThe change breaks the build and lacks tests.", "expected": "failed" },
+    { "id": "text-fail-pt", "input": "veredito: reprovado — faltam testes de regressão.", "expected": "failed" },
+    { "id": "text-changes-required", "input": "changes_required: please add error handling before merging.", "expected": "failed" },
+    { "id": "text-request-changes", "input": "I request changes: the null case is unhandled.", "expected": "failed" },
+    { "id": "text-plain-approved", "input": "This is approved and ready to merge.", "expected": "passed" },
+    { "id": "text-plain-reprovado", "input": "Reprovado: a lógica de cálculo está incorreta.", "expected": "failed" },
+    { "id": "mixed-fail-wins", "input": "status: fail\nAlguns pontos aprovados, mas no geral reprovado.", "expected": "failed" },
+    { "id": "empty-defaults-failed", "input": "", "expected": "failed" },
+    { "id": "noise-no-verdict", "input": "The reviewer went to lunch and left no verdict.", "expected": "failed" }
+  ]
+}

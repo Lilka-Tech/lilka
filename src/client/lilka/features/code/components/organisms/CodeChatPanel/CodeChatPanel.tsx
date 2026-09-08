@@ -12,19 +12,24 @@ import {
 } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { resolveChatAgentSelection } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
 import type { PromptFileCandidate } from '@/client/lilka/components/molecules/PromptAssist';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
-import { ChatComposer, type ChatComposerAttachment } from '@/client/lilka/features/chat/components/ChatComposer';
+import { ChatComposer, type ChatComposerAttachment, type CommandInvocation } from '@/client/lilka/features/chat/components/ChatComposer';
 import { MessagesList } from '@/client/lilka/features/chat/components/MessagesList';
 import { uploadAttachments } from '@/client/lilka/features/chat/uploadAttachments';
 import { useCoworkWorkspace } from '@/client/lilka/features/code/contexts/CoworkWorkspaceContext';
 import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
 import { useCodeChatTarget } from '@/client/lilka/features/code/hooks/useCodeChatTarget';
+import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView/NewAgentDialog';
 import type { ProjectScope } from '@/client/lilka/features/projects/types';
+import { WorkshopImportDialog } from '@/client/lilka/features/workshop/WorkshopImportDialog';
 import { useRootPromptFileCandidates } from '@/client/lilka/features/workspace-files';
+import { useAcpWarmSession } from '@/client/lilka/hooks/useAcpWarmSession';
 import { getFileContextDropResult } from '@/client/lilka/hooks/useAttachments';
 import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
 import { trpc } from '@/client/lilka/service';
+import { getPrimaryAcpProvider, isAcpAgent } from '@/client/lilka/utils/agentPresentation';
 import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { WorkspaceContextInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
@@ -166,6 +171,9 @@ export function CodeChatPanel({
   const resizeStartRef = useRef<{ x: number; y: number; size: number } | null>(null);
 
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
+  const [newAgentOpen, setNewAgentOpen] = useState(false);
+  const [importAgentOpen, setImportAgentOpen] = useState(false);
+  const utils = trpc.useUtils();
 
   const handleStreamingChange = useCallback(
     (isStreaming: boolean) => {
@@ -193,10 +201,30 @@ export function CodeChatPanel({
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
 
   const agents = useMemo(() => {
-    const all = (agentsQuery.data ?? []) as Array<{ id: string; name: string; description?: string | null; emoji?: string | null }>;
+    const all = agentsQuery.data ?? [];
     if (!allowedAgentIds) return all;
     return all.filter((agent) => allowedAgentIds.includes(agent.id));
   }, [agentsQuery.data, allowedAgentIds]);
+
+  useEffect(() => {
+    if (agentsQuery.isLoading || agents.length === 0) return;
+    const resolvedId = resolveChatAgentSelection(agents, selectedAgentId);
+    if (!resolvedId) return;
+
+    if (resolvedId !== selectedAgentId) {
+      setSelectedAgentId(resolvedId);
+      if (!harnessConversationId) {
+        const agent = agents.find((item) => item.id === resolvedId);
+        if (agent) startChat(agent as never);
+      }
+      return;
+    }
+
+    if (!selection && !activeConversationId && !isResolving && !harnessConversationId) {
+      const agent = agents.find((item) => item.id === resolvedId);
+      if (agent) startChat(agent as never);
+    }
+  }, [activeConversationId, agents, agentsQuery.isLoading, harnessConversationId, isResolving, selectedAgentId, selection, startChat]);
 
   // Resolve the selected agent for ACP
   const selectedAgent = useMemo(() => {
@@ -205,9 +233,18 @@ export function CodeChatPanel({
   }, [selectedAgentId, agents]);
 
   const acpProvider = useMemo(() => {
-    const provider = (selectedAgent as { acpProvider?: { id: string; name: string; command: string } | null } | null)?.acpProvider;
-    return provider ?? null;
+    if (!selectedAgent || !isAcpAgent(selectedAgent)) return null;
+    return getPrimaryAcpProvider(selectedAgent);
   }, [selectedAgent]);
+
+  const draftConversationId = useMemo(() => crypto.randomUUID(), []);
+  const draftAcpWarm = useAcpWarmSession({
+    projectId: projectScope?.projectId ?? null,
+    conversationId: draftConversationId,
+    agentId: selectedAgentId,
+    workspaceCwd: projectRoot ?? undefined,
+    enabled: Boolean(acpProvider && selectedAgentId && projectScope?.projectId),
+  });
 
   // When agent selection changes, start the chat
   const handleAgentChange = useCallback(
@@ -464,6 +501,7 @@ export function CodeChatPanel({
           onAgentChange={handleAgentChange}
           acpProvider={acpProvider}
           acpAgentId={selectedAgent?.id ?? null}
+          projectScope={projectScope}
         />
       ) : (
         <>
@@ -484,15 +522,42 @@ export function CodeChatPanel({
             attachments={composerAttachments}
             onAttachmentsChange={setComposerAttachments}
             onSend={() => {}}
-            disabled={!selectedAgentId}
-            placeholder={isResolving ? 'Preparando conversa...' : 'Selecione um agente para começar'}
+            placeholder={isResolving ? 'Preparando conversa...' : undefined}
             agents={agents}
             selectedAgentId={selectedAgentId}
             onAgentChange={handleAgentChange}
+            onCreateAgent={() => setNewAgentOpen(true)}
+            onImportAgent={projectScope ? () => setImportAgentOpen(true) : undefined}
             acpProvider={acpProvider}
             acpAgentId={selectedAgent?.id ?? null}
+            acpDiscovery={draftAcpWarm.discovery}
+            acpWarmStatus={draftAcpWarm.status}
+            onAcpRefresh={draftAcpWarm.refresh}
           />
         </>
+      )}
+      {newAgentOpen && (
+        <NewAgentDialog
+          scopeProjectId={projectScope?.projectId}
+          onClose={() => setNewAgentOpen(false)}
+          onCreated={(agentId) => {
+            setSelectedAgentId(agentId);
+            setNewAgentOpen(false);
+            void utils.agentRouter.queryAgents.invalidate();
+          }}
+        />
+      )}
+      {importAgentOpen && projectScope && (
+        <WorkshopImportDialog
+          resourceType="agents"
+          projectId={projectScope.projectId}
+          onImported={(agentId) => {
+            setSelectedAgentId(agentId);
+            setImportAgentOpen(false);
+            void utils.agentRouter.queryAgents.invalidate();
+          }}
+          onClose={() => setImportAgentOpen(false)}
+        />
       )}
     </aside>
   );
@@ -514,6 +579,7 @@ interface ActiveAgentChatProps {
   onAgentChange: (agentId: string) => void;
   acpProvider: { id: string; name: string; command: string } | null;
   acpAgentId: string | null;
+  projectScope: ProjectScope | null;
 }
 
 /**
@@ -538,8 +604,32 @@ function ActiveAgentChat({
   onAgentChange,
   acpProvider,
   acpAgentId,
+  projectScope,
 }: ActiveAgentChatProps) {
-  const { messages, streaming, send, resend, error, isLoading, cancel } = useConversationStream({ conversationId, agentId, context });
+  const acpWarm = useAcpWarmSession({
+    projectId: projectScope?.projectId ?? null,
+    conversationId,
+    agentId: acpAgentId,
+    workspaceCwd: context?.currentPath,
+    enabled: Boolean(acpProvider && acpAgentId && projectScope?.projectId),
+  });
+  const {
+    messages,
+    streaming,
+    isGenerating,
+    send,
+    resend,
+    queue,
+    steer,
+    queuedMessages,
+    updateQueuedMessage,
+    removeQueuedMessage,
+    error,
+    isLoading,
+    cancel,
+    respondToAcpUserPrompt,
+    availableAcpCommands,
+  } = useConversationStream({ conversationId, agentId, context, warmSessionId: acpWarm.warmSessionId });
 
   useEffect(() => {
     onStreamingChange(streaming !== null);
@@ -564,16 +654,24 @@ function ActiveAgentChat({
   );
 
   const handleSend = useCallback(
-    async (text: string, nextAttachments: ChatComposerAttachment[]) => {
+    async (text: string, nextAttachments: ChatComposerAttachment[], command?: CommandInvocation) => {
       const uploaded = await uploadAttachments(nextAttachments);
-      await send(text, uploaded.length > 0 ? uploaded : undefined);
+      await send(text, uploaded.length > 0 ? uploaded : undefined, command);
     },
     [send],
   );
 
+  const handleQueue = useCallback(
+    async (text: string, nextAttachments: ChatComposerAttachment[], command?: CommandInvocation) => {
+      const uploaded = await uploadAttachments(nextAttachments);
+      await queue(text, uploaded.length > 0 ? uploaded : undefined, command);
+    },
+    [queue],
+  );
+
   return (
     <>
-      <MessagesList conversation={conversationForList} streaming={streaming} />
+      <MessagesList conversation={conversationForList} streaming={streaming} onRespondToAcpUserPrompt={respondToAcpUserPrompt} />
 
       {error && (
         <div className="px-3 py-1.5 text-[11px] text-err text-center" role="alert">
@@ -586,7 +684,7 @@ function ActiveAgentChat({
         </div>
       )}
 
-      {streaming && (
+      {isGenerating && (
         <div role="status" style={streamingRowStyle}>
           <span
             style={{
@@ -604,18 +702,6 @@ function ActiveAgentChat({
             <span style={{ width: 6, height: 6, borderRadius: 999, background: 'var(--lk-run)', animation: 'lk-pulse 1s ease-in-out infinite' }} />
             <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{agentName} em execução</span>
           </span>
-          <div style={{ flex: 1, minWidth: 0 }} />
-          <button
-            type="button"
-            onClick={cancel}
-            className="lk-btn lk-ghost lk-sm"
-            aria-label="Parar geração"
-            title="Parar geração"
-            style={{ minHeight: 44, color: 'var(--lk-err)' }}
-          >
-            <Icon name="Stop" size="sm" />
-            Parar
-          </button>
         </div>
       )}
 
@@ -625,7 +711,14 @@ function ActiveAgentChat({
         attachments={attachments}
         onAttachmentsChange={onAttachmentsChange}
         onSend={handleSend}
-        disabled={isLoading || streaming !== null}
+        onQueue={handleQueue}
+        queuedMessages={queuedMessages}
+        onUpdateQueuedMessage={updateQueuedMessage}
+        onRemoveQueuedMessage={removeQueuedMessage}
+        onSteerQueuedMessage={steer}
+        onStop={cancel}
+        generating={isGenerating}
+        disabled={isLoading}
         placeholder="Descreva a tarefa. Enter envia."
         fileCandidates={fileCandidates}
         agents={agents}
@@ -634,6 +727,13 @@ function ActiveAgentChat({
         hideAgentPicker={messages.length > 0}
         acpProvider={acpProvider}
         acpAgentId={acpAgentId}
+        acpDiscovery={
+          acpWarm.discovery
+            ? { ...acpWarm.discovery, availableCommands: availableAcpCommands.length ? availableAcpCommands : acpWarm.discovery.availableCommands }
+            : null
+        }
+        acpWarmStatus={isGenerating ? 'busy' : acpWarm.status}
+        onAcpRefresh={acpWarm.refresh}
       />
     </>
   );

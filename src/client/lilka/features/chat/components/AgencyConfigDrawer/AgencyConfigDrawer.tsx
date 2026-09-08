@@ -129,7 +129,7 @@ export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequ
           </>
         ) : (
           <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: 'var(--lk-fg-3)' }}>
-            Metadados globais da agência. Projetos vinculam este workflow no Harness para expor execução em Chat e Cowork.
+            Configuração da agência do projeto. Execute o fluxo pelo Work e edite seus recursos no Harness.
           </p>
         )}
 

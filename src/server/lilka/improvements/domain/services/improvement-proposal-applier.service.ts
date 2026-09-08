@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { UpdateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/update-agency.use-case';
 import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/query-agent-by-id.use-case';
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
@@ -7,12 +7,13 @@ import { CreateSkillUseCase } from '@/server/lilka/skills/domain/use-cases/creat
 import { UpdateSkillUseCase } from '@/server/lilka/skills/domain/use-cases/update-skill.use-case';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
+import { GiveToolCallPermissionUseCase } from '@/server/lilka/tool-call-permissions/application/use-cases/give-tool-call-permission.use-case';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
-import { GiveToolCallPermissionUseCase } from '@/server/lilka/tool-call-permissions/domain/use-cases/give-tool-call-permission.use-case';
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { ImprovementProposalEntity } from '../entities/improvement-proposal.entity';
+import { ImprovementProjectScopeService } from './improvement-project-scope.service';
 
 export type ImprovementApplyResult = {
   targetType: ImprovementTargetType;
@@ -33,9 +34,12 @@ export class ImprovementProposalApplierService {
     private readonly createStepUseCase: CreateStepUseCase,
     private readonly updateStepUseCase: UpdateStepUseCase,
     private readonly giveToolCallPermissionUseCase: GiveToolCallPermissionUseCase,
+    @Optional() private readonly projectScope?: ImprovementProjectScopeService,
   ) {}
 
   async apply(proposal: ImprovementProposalEntity): Promise<ImprovementApplyResult> {
+    if (proposal.projectId && !this.projectScope) throw new BadRequestException('Validação de escopo indisponível.');
+    await this.projectScope?.assertAllowed(proposal);
     const change = proposal.proposedChange ?? {};
     switch (proposal.targetType) {
       case ImprovementTargetType.AGENT_PROMPT:

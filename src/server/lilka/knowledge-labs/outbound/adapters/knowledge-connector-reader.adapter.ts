@@ -9,6 +9,10 @@ export class KnowledgeConnectorReaderAdapter extends KnowledgeConnectorReader {
   }
 
   async tools(connectorId: string): Promise<KnowledgeConnectorTool[]> {
-    return this.connectors.getToolDefinitionsForConnector(connectorId);
+    const tools = await this.connectors.getToolDefinitionsForConnector(connectorId);
+    return tools.map((tool) => ({
+      ...tool,
+      readOnly: tool.readOnly === true,
+    }));
   }
 }

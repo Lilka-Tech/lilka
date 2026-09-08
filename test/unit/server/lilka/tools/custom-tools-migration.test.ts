@@ -31,5 +31,9 @@ describe('CustomToolsMigrationSeed', () => {
         `INSERT INTO tools (id,name,description,source,parametersSchema,kind,projectId,ref,runtimeName,status) VALUES ('c','other','C','custom','{}','custom','p1','tool:c','same','ready')`,
       ),
     ).rejects.toThrow();
+    const traceColumns = (await dataSource.query(`PRAGMA table_info('custom_tool_execution_trace')`)) as Array<{ name: string }>;
+    expect(traceColumns.map((column) => column.name)).toContain('source');
+    expect(traceColumns.map((column) => column.name)).toContain('actor');
+    await new CustomToolsMigrationSeed(dataSource).onModuleInit();
   });
 });

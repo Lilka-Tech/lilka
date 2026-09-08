@@ -1,8 +1,8 @@
 import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
+import { NativePluginService } from '@/server/lilka/plugins/application/services/native-plugin.service';
 import type { NativePluginFormat, NativePluginInspection, PluginScope } from '../plugin.types';
 import { ExternalPluginSourceService } from './external-plugin-source.service';
-import { NativePluginService } from './native-plugin.service';
 import { type MarketplacePluginEntry, PluginFormatDetectorService } from './plugin-format-detector.service';
 
 export type GitPluginInspectionResult = NativePluginInspection & {

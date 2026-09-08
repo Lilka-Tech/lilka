@@ -46,14 +46,31 @@ function BottomBarSideGroup({ side, children }: { side: 'left' | 'right'; childr
   );
 }
 
-export function BottomBarLeftToggles({ activeTab, workView }: { activeTab: ProjectWorkspaceTab; workView?: string | null }) {
+export function harnessHasLeftSidebar(harnessSubview: string | null | undefined): boolean {
+  return harnessSubview === 'workshop' || harnessSubview === 'resources' || harnessSubview === 'settings';
+}
+
+export function BottomBarLeftToggles({
+  activeTab,
+  workView,
+  harnessSubview,
+}: {
+  activeTab: ProjectWorkspaceTab;
+  workView?: string | null;
+  harnessSubview?: string | null;
+}) {
   const {
+    workConversationFocus,
+    setWorkConversationFocus,
+    setChatSidebarHidden,
     chatSidebarHidden,
     toggleChatSidebarHidden,
     agenciesSidebarHidden,
     toggleAgenciesSidebarHidden,
     harnessNavigationHidden,
     toggleHarnessNavigationHidden,
+    workshopExplorerHidden,
+    toggleWorkshopExplorerHidden,
   } = useWorkspaceChrome();
 
   if (activeTab === 'work') {
@@ -72,20 +89,38 @@ export function BottomBarLeftToggles({ activeTab, workView }: { activeTab: Proje
     return (
       <BottomBarSideGroup side="left">
         <BottomBarToggle
-          label={chatSidebarHidden ? 'Mostrar lista de conversas' : 'Ocultar lista de conversas'}
-          pressed={!chatSidebarHidden}
-          icon={chatSidebarHidden ? 'PanelLeftOpen' : 'PanelLeftClose'}
-          onToggle={toggleChatSidebarHidden}
+          label={chatSidebarHidden || workConversationFocus ? 'Mostrar lista de conversas' : 'Ocultar lista de conversas'}
+          pressed={!chatSidebarHidden && !workConversationFocus}
+          icon={chatSidebarHidden || workConversationFocus ? 'PanelLeftOpen' : 'PanelLeftClose'}
+          onToggle={() => {
+            if (workConversationFocus) {
+              setWorkConversationFocus(false);
+              setChatSidebarHidden(false);
+            } else toggleChatSidebarHidden();
+          }}
         />
       </BottomBarSideGroup>
     );
   }
 
-  if (activeTab === 'harness') {
+  if (activeTab === 'harness' && harnessHasLeftSidebar(harnessSubview)) {
+    if (harnessSubview === 'workshop') {
+      return (
+        <BottomBarSideGroup side="left">
+          <BottomBarToggle
+            label={workshopExplorerHidden ? 'Mostrar lista do Workshop' : 'Ocultar lista do Workshop'}
+            pressed={!workshopExplorerHidden}
+            icon={workshopExplorerHidden ? 'PanelLeftOpen' : 'PanelLeftClose'}
+            onToggle={toggleWorkshopExplorerHidden}
+          />
+        </BottomBarSideGroup>
+      );
+    }
+
     return (
       <BottomBarSideGroup side="left">
         <BottomBarToggle
-          label={harnessNavigationHidden ? 'Mostrar seleção do Workshop' : 'Ocultar seleção do Workshop'}
+          label={harnessNavigationHidden ? 'Mostrar seções do Harness' : 'Ocultar seções do Harness'}
           pressed={!harnessNavigationHidden}
           icon={harnessNavigationHidden ? 'PanelLeftOpen' : 'PanelLeftClose'}
           onToggle={toggleHarnessNavigationHidden}
@@ -99,6 +134,7 @@ export function BottomBarLeftToggles({ activeTab, workView }: { activeTab: Proje
 
 export function BottomBarRightToggles({
   activeTab,
+  workView,
   hasGitRepositories = false,
   isHomeProject = false,
 }: {
@@ -107,11 +143,15 @@ export function BottomBarRightToggles({
   hasGitRepositories?: boolean;
   isHomeProject?: boolean;
 }) {
-  const { codeSidebarHidden, codeSidebarTab, setCodeSidebarHidden, setCodeSidebarTab } = useWorkspaceChrome();
+  const { codeSidebarHidden, codeSidebarTab, setCodeSidebarHidden, setCodeSidebarTab, workConversationFocus, setWorkConversationFocus } = useWorkspaceChrome();
 
   if (activeTab === 'work') {
+    if (workView === 'agencies') {
+      return null;
+    }
     if (isHomeProject) {
-      const filesOpen = !codeSidebarHidden && codeSidebarTab === 'files';
+      const filesOpen = !workConversationFocus && !codeSidebarHidden && codeSidebarTab === 'files';
+      const changesOpen = hasGitRepositories && !workConversationFocus && !codeSidebarHidden && codeSidebarTab === 'changes';
       return (
         <BottomBarSideGroup side="right">
           <BottomBarToggle
@@ -123,15 +163,32 @@ export function BottomBarRightToggles({
                 setCodeSidebarHidden(true);
                 return;
               }
+              setWorkConversationFocus(false);
               setCodeSidebarTab('files');
               setCodeSidebarHidden(false);
             }}
           />
+          {hasGitRepositories ? (
+            <BottomBarToggle
+              label={changesOpen ? 'Ocultar alterações' : 'Mostrar alterações'}
+              pressed={changesOpen}
+              icon={changesOpen ? 'PanelRightClose' : 'PanelRightOpen'}
+              onToggle={() => {
+                if (changesOpen) {
+                  setCodeSidebarHidden(true);
+                  return;
+                }
+                setWorkConversationFocus(false);
+                setCodeSidebarTab('changes');
+                setCodeSidebarHidden(false);
+              }}
+            />
+          ) : null}
         </BottomBarSideGroup>
       );
     }
     if (!hasGitRepositories) return null;
-    const changesOpen = !codeSidebarHidden && codeSidebarTab === 'changes';
+    const changesOpen = !workConversationFocus && !codeSidebarHidden && codeSidebarTab === 'changes';
     return (
       <BottomBarSideGroup side="right">
         <BottomBarToggle
@@ -143,6 +200,7 @@ export function BottomBarRightToggles({
               setCodeSidebarHidden(true);
               return;
             }
+            setWorkConversationFocus(false);
             setCodeSidebarTab('changes');
             setCodeSidebarHidden(false);
           }}
@@ -159,5 +217,6 @@ export function projectWorkspaceContextFromPath(pathname: string, search: string
   const segment = parts[2];
   const activeTab = normalizeProjectWorkspaceTab(segment);
   const workView = segment === 'agencies' ? 'agencies' : new URLSearchParams(search).get('view');
-  return { activeTab, workView };
+  const harnessSubview = segment === 'harness' ? (parts[3] ?? null) : null;
+  return { activeTab, workView, harnessSubview };
 }

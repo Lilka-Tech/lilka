@@ -1,16 +1,10 @@
-import { type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
 import { CHANGES_PANEL_MAX_VIEWPORT_RATIO, CHANGES_PANEL_MIN_WIDTH, clampChangesPanelWidth } from './workPanelSizing';
 
-export function ResizableWorkSidePanel({
-  children,
-  resizeAriaLabel,
-  storageKey,
-}: {
-  children: ReactNode;
-  resizeAriaLabel: string;
-  storageKey: string;
-}) {
-  const [width, setWidth] = useState(() => readPanelWidth(storageKey));
+export function ResizableWorkSidePanel({ children, resizeAriaLabel, storageKey }: { children: ReactNode; resizeAriaLabel: string; storageKey: string }) {
+  const [preferredWidth, setWidth] = useState(() => readPanelWidth(storageKey));
+  const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
+  const width = clampChangesPanelWidth(preferredWidth, viewportWidth);
   const [resizing, setResizing] = useState(false);
   const dragStart = useRef<{ x: number; width: number } | null>(null);
 
@@ -37,7 +31,7 @@ export function ResizableWorkSidePanel({
   }, [resizing]);
 
   useEffect(() => {
-    const handleWindowResize = () => setWidth((current) => clampChangesPanelWidth(current, window.innerWidth));
+    const handleWindowResize = () => setViewportWidth(window.innerWidth);
     window.addEventListener('resize', handleWindowResize);
     return () => window.removeEventListener('resize', handleWindowResize);
   }, []);
@@ -45,11 +39,11 @@ export function ResizableWorkSidePanel({
   useEffect(() => {
     if (resizing) return;
     try {
-      localStorage.setItem(storageKey, String(width));
+      localStorage.setItem(storageKey, String(preferredWidth));
     } catch {
       /* localStorage may be unavailable */
     }
-  }, [resizing, storageKey, width]);
+  }, [resizing, storageKey, preferredWidth]);
 
   const startResize = (event: ReactPointerEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -71,10 +65,11 @@ export function ResizableWorkSidePanel({
 
   return (
     <div
+      className="lk-work-side-panel"
       style={{
         width,
         minWidth: CHANGES_PANEL_MIN_WIDTH,
-        maxWidth: '70%',
+        maxWidth: '100%',
         flexShrink: 0,
         display: 'flex',
         minHeight: 0,
@@ -112,7 +107,8 @@ export function ResizableWorkSidePanel({
 
 function readPanelWidth(storageKey: string): number {
   try {
-    return clampChangesPanelWidth(Number(localStorage.getItem(storageKey)) || 360, window.innerWidth);
+    const stored = Number(localStorage.getItem(storageKey));
+    return Number.isFinite(stored) && stored >= CHANGES_PANEL_MIN_WIDTH ? stored : 360;
   } catch {
     return 360;
   }

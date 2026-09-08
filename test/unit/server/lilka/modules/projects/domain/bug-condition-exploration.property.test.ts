@@ -83,7 +83,7 @@ function getEntityColumnNames(entityClass: object): string[] {
   return storage.columns.filter((col) => col.target === entityClass).map((col) => col.propertyName);
 }
 
-const projectNameArb = fc.string({ minLength: 1, maxLength: 100 }).filter((s) => s.length >= 1 && s.length <= 100);
+const projectNameArb = fc.string({ minLength: 1, maxLength: 100 }).filter((s) => s.trim().length > 0);
 
 // ─── Tests ──────────────────────────────────────────────────────────────────
 
@@ -101,7 +101,7 @@ describe('Bug Condition Exploration: Project Creation Fix', () => {
 
   describe('Bug 2: LinkAgencyToProjectUseCase SHOULD allow linking agencies', () => {
     it('linking an agency should succeed (not throw)', () => {
-      fc.assert(
+      return fc.assert(
         fc.asyncProperty(projectNameArb, async (name) => {
           const repo = createInMemoryProjectRepository();
 

@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { useEffect, useRef } from 'react';
+import { useConversationReadability, useReducedDecorativeMotion } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import type { AppearanceBackgroundActivity, AppearanceBackgroundDefinition } from '@/server/shared/schemas/appearance-schemas';
 import { useBackground } from './BackgroundContext';
 
@@ -26,14 +27,16 @@ const layerStyle: CSSProperties = {
 
 export function BackgroundCanvas({ definition, activity }: { definition?: AppearanceBackgroundDefinition; activity?: AppearanceBackgroundActivity } = {}) {
   const context = useBackground();
+  const { preference } = useConversationReadability();
+  const reducedMotion = useReducedDecorativeMotion();
   const resolved = definition ?? context.background.definition;
   const resolvedActivity = activity ?? context.activity;
-  if (resolved.effect === 'none') return null;
-  if (BACKGROUND_RENDERERS[resolved.effect] === 'css') return <CssBackground definition={resolved} />;
-  return <CanvasBackground definition={resolved} activity={resolvedActivity} />;
+  if (resolved.effect === 'none' || preference.motion === 'off') return null;
+  if (BACKGROUND_RENDERERS[resolved.effect] === 'css') return <CssBackground definition={resolved} reducedMotion={reducedMotion} />;
+  return <CanvasBackground definition={resolved} activity={resolvedActivity} reducedMotion={reducedMotion} />;
 }
 
-function CssBackground({ definition }: { definition: AppearanceBackgroundDefinition }) {
+function CssBackground({ definition, reducedMotion }: { definition: AppearanceBackgroundDefinition; reducedMotion: boolean }) {
   const color = definition.colors[0] ?? 'var(--lk-accent)';
   const alphaColor = `color-mix(in oklab, ${color} ${Math.round(definition.opacity * 100)}%, transparent)`;
   const size = `${definition.scale}px ${definition.scale}px`;
@@ -60,13 +63,25 @@ function CssBackground({ definition }: { definition: AppearanceBackgroundDefinit
   }
 
   return (
-    <div aria-hidden="true" data-background-effect={definition.effect} style={{ ...layerStyle, backgroundImage, backgroundSize, animation }}>
-      <style>{`@keyframes lk-background-drift { from { background-position: 0% 20%; transform: scale(1); } to { background-position: 100% 80%; transform: scale(1.04); } } @media (prefers-reduced-motion: reduce) { [data-background-effect] { animation: none !important; } }`}</style>
+    <div
+      aria-hidden="true"
+      data-background-effect={definition.effect}
+      style={{ ...layerStyle, backgroundImage, backgroundSize, animation: reducedMotion ? 'none' : animation }}
+    >
+      <style>{`@keyframes lk-background-drift { from { background-position: 0% 20%; transform: scale(1); } to { background-position: 100% 80%; transform: scale(1.04); } }`}</style>
     </div>
   );
 }
 
-function CanvasBackground({ definition, activity }: { definition: AppearanceBackgroundDefinition; activity: AppearanceBackgroundActivity }) {
+function CanvasBackground({
+  definition,
+  activity,
+  reducedMotion,
+}: {
+  definition: AppearanceBackgroundDefinition;
+  activity: AppearanceBackgroundActivity;
+  reducedMotion: boolean;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -78,7 +93,6 @@ function CanvasBackground({ definition, activity }: { definition: AppearanceBack
     let height = 1;
     let last = 0;
     let hidden = document.hidden;
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const particles = Array.from({ length: Math.round(18 + definition.intensity * 34) }, (_, index) => ({
       x: ((index * 47) % 101) / 100,
       y: ((index * 71) % 97) / 96,
@@ -120,35 +134,28 @@ function CanvasBackground({ definition, activity }: { definition: AppearanceBack
       frame = 0;
     };
     const start = () => {
-      if (!frame && !hidden && !reducedMotion.matches) frame = requestAnimationFrame(loop);
+      if (!frame && !hidden && !reducedMotion) frame = requestAnimationFrame(loop);
     };
     const onVisibility = () => {
       hidden = document.hidden;
       if (hidden) stop();
       else start();
     };
-    const onMotionChange = () => {
-      stop();
-      if (reducedMotion.matches) draw(0);
-      else start();
-    };
     const observer = new ResizeObserver(() => {
       resize();
-      if (reducedMotion.matches) draw(0);
+      if (reducedMotion) draw(0);
     });
     resize();
     observer.observe(parent);
     document.addEventListener('visibilitychange', onVisibility);
-    reducedMotion.addEventListener('change', onMotionChange);
-    if (reducedMotion.matches) draw(0);
+    if (reducedMotion) draw(0);
     else start();
     return () => {
       stop();
       observer.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
-      reducedMotion.removeEventListener('change', onMotionChange);
     };
-  }, [activity, definition]);
+  }, [activity, definition, reducedMotion]);
 
   return <canvas ref={canvasRef} data-background-effect={definition.effect} style={{ ...layerStyle, width: '100%', height: '100%' }} />;
 }
@@ -185,6 +192,7 @@ const ACTIVITY_ENERGY: Record<AppearanceBackgroundActivity, number> = {
   'tool-error': 1,
   compacting: 0.88,
   'compaction-error': 1,
+  'awaiting-user': 0.62,
   completed: 0.82,
   error: 0.9,
   cancelled: 0.25,

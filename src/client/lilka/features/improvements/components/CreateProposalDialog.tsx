@@ -77,16 +77,20 @@ export function CreateProposalDialog({ isOpen, projectId, onClose, onSuccess }: 
   const [riskAssessment, setRiskAssessment] = useState('');
   const [parseError, setParseError] = useState<string | null>(null);
 
-  const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { enabled: isOpen });
-  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { enabled: isOpen });
+  const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { enabled: isOpen && !projectId });
+  const projectAgentsQuery = trpc.agentRouter.queryAgentsByProject.useQuery({ projectId: projectId ?? '' }, { enabled: isOpen && Boolean(projectId) });
+  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { enabled: isOpen && !projectId });
+  const projectAgenciesQuery = trpc.agencyRouter.queryAgenciesByProject.useQuery({ projectId: projectId ?? '' }, { enabled: isOpen && Boolean(projectId) });
   const skillsQuery = trpc.skillRouter.querySkills.useQuery({}, { enabled: isOpen });
 
   const targetOptions = useMemo(() => {
-    if (targetType === ImprovementTargetType.AGENT_PROMPT) return (agentsQuery.data ?? []).map((a) => ({ id: a.id, name: a.name }));
+    if (targetType === ImprovementTargetType.AGENT_PROMPT)
+      return ((projectId ? projectAgentsQuery.data : agentsQuery.data) ?? []).map((a) => ({ id: a.id, name: a.name }));
     if (targetType === ImprovementTargetType.SKILL) return (skillsQuery.data ?? []).map((s) => ({ id: s.id, name: s.name }));
-    if (targetType === ImprovementTargetType.AGENCY) return (agenciesQuery.data ?? []).map((a) => ({ id: a.id, name: a.name }));
+    if (targetType === ImprovementTargetType.AGENCY)
+      return ((projectId ? projectAgenciesQuery.data : agenciesQuery.data) ?? []).map((a) => ({ id: a.id, name: a.name }));
     return [];
-  }, [agenciesQuery.data, agentsQuery.data, skillsQuery.data, targetType]);
+  }, [agenciesQuery.data, agentsQuery.data, projectAgenciesQuery.data, projectAgentsQuery.data, projectId, skillsQuery.data, targetType]);
 
   const selectedTargetName = targetOptions.find((o) => o.id === targetId)?.name ?? null;
 

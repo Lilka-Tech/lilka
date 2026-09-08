@@ -1,20 +1,20 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { HarnessCheckpointService } from '@/server/lilka/harness/application/services/harness-checkpoint.service';
+import { HarnessLocationResolver } from '@/server/lilka/harness/application/services/harness-location-resolver.service';
+import { HarnessProjectionRefreshService } from '@/server/lilka/harness/application/services/harness-projection-refresh.service';
+import { HarnessReconciliationService } from '@/server/lilka/harness/application/services/harness-reconciliation.service';
+import { ProjectHarnessService } from '@/server/lilka/harness/application/services/project-harness.service';
 import { ProjectsModule } from '../projects/projects.module';
 import { HarnessProjectionStateEntity } from './domain/entities/harness-projection-state.entity';
 import { HarnessTrustDecisionEntity } from './domain/entities/harness-trust-decision.entity';
-import { HarnessCheckpointService } from './domain/services/harness-checkpoint.service';
 import { HarnessEventJournal } from './domain/services/harness-event-journal.service';
 import { HarnessFilesystemStore } from './domain/services/harness-filesystem.store';
 import { HarnessGitStatusService } from './domain/services/harness-git-status.service';
-import { HarnessLocationResolver } from './domain/services/harness-location-resolver.service';
 import { HarnessManifestParser } from './domain/services/harness-manifest-parser.service';
 import { HarnessMigrationService } from './domain/services/harness-migration.service';
-import { HarnessProjectionRefreshService } from './domain/services/harness-projection-refresh.service';
-import { HarnessReconciliationService } from './domain/services/harness-reconciliation.service';
 import { HarnessSecurityService } from './domain/services/harness-security.service';
 import { HarnessTrustPolicy } from './domain/services/harness-trust-policy.service';
-import { ProjectHarnessService } from './domain/services/project-harness.service';
 import { HarnessRouter } from './inbound/routers/harness.router';
 import { HarnessSchemaMigrationSeed } from './outbound/seed/harness-schema-migration.seed';
 

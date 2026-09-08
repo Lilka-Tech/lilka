@@ -1,19 +1,28 @@
 import { z } from 'zod';
+import { MarketplaceVersionSchema } from '@/server/shared/marketplace/policies/publication-version.policy';
 import {
-  type MarketplaceAppearanceIconPayload,
   MarketplaceAppearanceIconPayloadSchema,
   MarketplaceAppearanceIconResponseSchema,
-  type MarketplaceAppearanceThemePayload,
   MarketplaceAppearanceThemePayloadSchema,
   MarketplaceAppearanceThemeResponseSchema,
 } from '../../domain/dtos/marketplace-appearance.dto';
 
-export const AppearanceThemePayloadSchema = MarketplaceAppearanceThemePayloadSchema;
+export const AppearanceThemePayloadSchema = MarketplaceAppearanceThemePayloadSchema.omit({
+  publisherId: true,
+  artifactId: true,
+  status: true,
+  publishedAt: true,
+}).extend({ version: MarketplaceVersionSchema });
 export const AppearanceThemeResponseSchema = MarketplaceAppearanceThemeResponseSchema;
-export const AppearanceIconPayloadSchema = MarketplaceAppearanceIconPayloadSchema;
+export const AppearanceIconPayloadSchema = MarketplaceAppearanceIconPayloadSchema.omit({
+  publisherId: true,
+  artifactId: true,
+  status: true,
+  publishedAt: true,
+}).extend({ version: MarketplaceVersionSchema });
 export const AppearanceIconResponseSchema = MarketplaceAppearanceIconResponseSchema;
-export type AppearanceThemePayload = MarketplaceAppearanceThemePayload;
-export type AppearanceIconPayload = MarketplaceAppearanceIconPayload;
+export type AppearanceThemePayload = z.infer<typeof AppearanceThemePayloadSchema>;
+export type AppearanceIconPayload = z.infer<typeof AppearanceIconPayloadSchema>;
 
 export const BrowseAppearanceInputSchema = z.object({
   query: z.string().optional().default(''),
@@ -24,6 +33,7 @@ export type BrowseAppearanceInput = z.infer<typeof BrowseAppearanceInputSchema>;
 export const AppearanceCatalogListingOutputSchema = z.object({
   id: z.string(),
   marketplaceId: z.string(),
+  version: z.string().nullable().optional(),
   name: z.string(),
   description: z.string(),
   publisherId: z.string().nullable(),

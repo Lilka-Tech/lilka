@@ -3,6 +3,7 @@ import { TopBar, type TopBarTabDef } from '@/client/lilka/components/molecules/T
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useAgentSaveController } from '@/client/lilka/hooks/useDebouncedAgentUpdate';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
+import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
 import { ConfigTab } from './tabs/ConfigTab';
 import { PromptTab } from './tabs/PromptTab';
 import { RunsTab } from './tabs/RunsTab';
@@ -25,17 +26,11 @@ const TABS: TopBarTabDef[] = [
   { id: 'runs', label: 'Execuções', icon: 'List' },
 ];
 
-const LILKA_ASSISTANT_NAMES = new Set(['Assistente Geral', 'Orch']);
-
-function isProtectedAgent(agent: AgentResponse): boolean {
-  return agent.type === 'system' || LILKA_ASSISTANT_NAMES.has(agent.name);
-}
-
 export function AgentConfigView({ agent, onOpenSkills, onRequestDelete, isDeleting = false }: AgentConfigViewProps) {
   const [tab, setTab] = useState<TabId>('prompt');
   const saveController = useAgentSaveController(agent.id);
 
-  const protectedAgent = isProtectedAgent(agent);
+  const protectedAgent = isNativeAgentIdentity(agent);
   const saveLabel =
     saveController.status === 'saving'
       ? 'Salvando...'

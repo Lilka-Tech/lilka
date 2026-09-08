@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, mock } from 'bun:test';
 import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
+import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
@@ -9,12 +10,24 @@ function createAgentRepositoryMock() {
     findAllAgents: async () => [],
     findByProjectId: async () => [],
     createAgent: async (data: any) => ({ id: 'agent-1', ...data }),
+    findAgentById: async () => ({ id: 'agent-1' }),
+    deleteAgent: async () => undefined,
   } as any;
 }
 
 const capabilityPermissionsMock = { assertSelectable: async () => undefined } as any;
 
 describe('CreateAgentUseCase', () => {
+  it('reserves native creation for explicit bootstrap calls', async () => {
+    const repository = createAgentRepositoryMock();
+    repository.createAgent = mock(async (data: any) => ({ id: 'native', ...data }));
+    const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, repository, capabilityPermissionsMock);
+    for (const input of [{ name: 'Assistente Geral' }, { name: 'Fake system', type: AgentType.SYSTEM }])
+      await expect(useCase.execute(input as any)).rejects.toThrow('reservados');
+    expect(repository.createAgent).not.toHaveBeenCalled();
+    expect((await useCase.execute({ name: 'Native', type: AgentType.SYSTEM }, { nativeIdentityMigration: true })).type).toBe(AgentType.SYSTEM);
+  });
+
   it('rejects a duplicate name in the same project ignoring case and surrounding spaces', async () => {
     const repository = createAgentRepositoryMock();
     repository.findByProjectId = async () => [{ id: 'agent-2', name: 'Reviewer', scopeProjectId: 'project-1' }];
@@ -97,5 +110,35 @@ describe('CreateAgentUseCase', () => {
     } as any);
 
     expect(agent.acpOptions).toEqual({ model: 'gpt-5', mode: 'plan' });
+  });
+
+  it('validates and persists Knowledge bindings for a project agent', async () => {
+    const repository = createAgentRepositoryMock();
+    const bindings = { validate: mock(async () => ['lab-1']), replace: mock(async () => undefined) };
+    const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, repository, capabilityPermissionsMock, undefined, bindings as never);
+
+    await useCase.execute({
+      name: 'Knowledge agent',
+      scopeType: AgentScopeType.PROJECT,
+      scopeProjectId: 'project-1',
+      knowledgeLabIds: ['lab-1'],
+    } as any);
+
+    expect(bindings.validate).toHaveBeenCalledWith('project-1', ['lab-1'], AgentScopeType.PROJECT);
+    expect(bindings.replace).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not create a global agent with Knowledge bindings', async () => {
+    const repository = createAgentRepositoryMock();
+    repository.createAgent = mock(repository.createAgent);
+    const bindings = {
+      validate: mock(async () => {
+        throw new Error('Knowledge Labs can only be bound to project-scoped agents');
+      }),
+    };
+    const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, repository, capabilityPermissionsMock, undefined, bindings as never);
+
+    await expect(useCase.execute({ name: 'Global', scopeType: AgentScopeType.GLOBAL, knowledgeLabIds: ['lab-1'] } as any)).rejects.toThrow(/project-scoped/);
+    expect(repository.createAgent).not.toHaveBeenCalled();
   });
 });

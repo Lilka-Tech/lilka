@@ -1,4 +1,5 @@
 import * as path from 'node:path';
+import { FastifyAdapter } from '@nestjs/platform-fastify';
 
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -25,7 +26,7 @@ export async function createTestApp(modules: any[] = [], providers: any[] = []) 
   });
 
   const moduleRef = await builder.compile();
-  const app = moduleRef.createNestApplication();
+  const app = moduleRef.createNestApplication(new FastifyAdapter());
   await app.init();
   return { app, moduleRef };
 }

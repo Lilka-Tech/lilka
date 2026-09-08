@@ -36,66 +36,26 @@ describe('website App links', () => {
     expect(html).toContain('href="https://downloads.lilka.test/lilka.exe"');
   });
 
-  it('links to the source repository and public contact addresses', () => {
+  it('provides process navigation, cloud contact and a direct download CTA', () => {
     const html = renderHome();
-
-    expect(html).toContain('href="https://github.com/Lilka-Tech/lilka"');
+    expect(html).toContain('href="#agencies"');
     expect(html).toContain('href="https://github.com/Lilka-Tech/lilka#readme"');
-    expect(html).toContain('href="mailto:contact@lilka.tech"');
-    expect(html).toContain('href="mailto:support@lilka.tech"');
-    expect(html).toContain('href="mailto:contact@lilka.tech?subject=Lilka%20Cloud%20Pro"');
-    expect(html).toContain('href="mailto:contact@lilka.tech?subject=Lilka%20for%20Teams"');
+    expect(html).toContain('href="mailto:contact@lilka.tech?subject=Lilka%20Cloud"');
+    expect(html).toContain('Download Lilka');
   });
 
-  it('makes the header download CTA download the macOS release directly', () => {
-    process.env.VITE_LILKA_DOWNLOAD_URL = 'https://downloads.lilka.test/lilka.dmg';
+  it('renders nine sections with explanatory motion and explicit provenance', () => {
     const html = renderHome();
-
-    expect(html).not.toContain('href="#download"');
-    expect(html).toContain('<a class="button button-small" href="https://downloads.lilka.test/lilka.dmg"');
-    expect(html).toContain('Download for macOS · Apple Silicon');
-    expect(html).toContain('macOS requires Apple Silicon');
-    expect(html).toContain('Windows 10/11');
-  });
-
-  it('publishes the Cloud Pro price', () => {
-    const html = renderHome();
-
-    expect(html).toContain('$39 / month');
-    expect(html).toContain('Get Cloud Pro');
-    expect(html).toContain('Contact us');
-  });
-
-  it('communicates the product literally before the detailed tour', () => {
-    const html = renderHome();
-
-    expect(html).toContain('Lilka is a source-available desktop app for building, orchestrating and sharing AI agents.');
-    expect(html).toContain('href="#demo"');
-    expect(html).toContain('See a real agent system, end to end.');
-    expect(html).toContain('Real desktop interface');
-    expect(html).toContain('Source available');
-    expect(html.toLowerCase()).not.toContain('open source');
-    expect(html.toLowerCase()).not.toContain('github stars');
-    expect(html.toLowerCase()).not.toContain('contributors');
-  });
-
-  it('orders the homepage from hero and demo through comparison, pricing and FAQ', () => {
-    const html = renderHome();
-    const orderedIds = ['id="inicio"', 'id="demo"', 'id="product"', 'id="why-lilka"', 'id="pricing"', 'id="faq"'];
-    const positions = orderedIds.map((id) => html.indexOf(id));
-
+    const ids = ['top', 'problem', 'agencies', 'visibility', 'permissions', 'sharing', 'cloud', 'remotion', 'download'];
+    const positions = ids.map((id) => html.indexOf(`id="${id}"`));
     expect(positions.every((position) => position >= 0)).toBe(true);
-    expect(positions).toEqual([...positions].sort((left, right) => left - right));
-  });
-
-  it('includes category comparison and factual FAQ answers', () => {
-    const html = renderHome();
-
-    expect(html).toContain('Code-first frameworks');
-    expect(html).toContain('General AI chats');
-    expect(html).toContain('Do my project data leave my machine?');
-    expect(html).toContain('Prompts and inputs may be sent to the AI provider you choose');
-    expect(html).toContain('Do I need my own AI API key?');
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    expect(html).toContain('Motion illustration');
+    expect((html.match(/<video/g) || []).length).toBe(5);
+    expect(html).toContain('type="video/webm"');
+    expect(html).toContain('playsInline=""');
+    expect(html).not.toContain('coming soon');
+    expect(html).not.toContain('window-chrome');
   });
 
   it('renders expanded legal pages with table of contents and cross-links', () => {
@@ -121,6 +81,21 @@ describe('website App links', () => {
     expect(terms).toContain('Documentos relacionados');
   });
 
+  it('renders the contribution agreement and real contributor attribution', () => {
+    process.env.VITE_LILKA_APP_URL = 'https://app.lilka.test';
+    const render = (path: string) => renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [path] }, createElement(App)));
+    for (const path of ['/contribute', '/cla']) {
+      const html = render(path);
+      expect(html).toContain('Registre seu aceite no PR');
+      expect(html).toContain('Nenhum aceite registrado nesta página.');
+      expect(html).toContain('SHA-256:');
+      expect(html).toContain('disabled');
+    }
+    const credits = render('/contributors');
+    expect(credits).toContain('Caleul Raposo Caixeta');
+    expect(credits).toContain('https://github.com/Caleul');
+  });
+
   it('links footer legal pages from the homepage', () => {
     const html = renderHome();
 
@@ -134,9 +109,9 @@ describe('website App links', () => {
     const document = await Bun.file(new URL('../../../../src/client/website/index.html', import.meta.url)).text();
 
     expect(document).toContain('<html lang="en">');
-    expect(document).toContain('<title>Lilka — The desktop workspace for visible AI agents</title>');
-    expect(document).toContain('name="description" content="Build, orchestrate and share AI agents in a source-available desktop workspace');
-    expect(document).toContain('property="og:title" content="Lilka — The desktop workspace for visible AI agents"');
-    expect(document).toContain('property="og:image" content="https://lilka.tech/images/lilka-memory-flow-current.png"');
+    expect(document).toContain('<title>Lilka — Your agent needs a process</title>');
+    expect(document).toContain('name="description" content="Lilka lets you design the exact steps your AI takes');
+    expect(document).toContain('property="og:title" content="Lilka — Your agent needs a process"');
+    expect(document).toContain('property="og:image" content="https://lilka.tech/assets/motion/section-01-hero.png"');
   });
 });

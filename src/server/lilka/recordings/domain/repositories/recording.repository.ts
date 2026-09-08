@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type DeepPartial, Repository } from 'typeorm';
+import { runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { RecordingEntity } from '../entities/recording.entity';
 
 @Injectable()
@@ -22,10 +23,10 @@ export class RecordingRepository {
   }
 
   async create(data: DeepPartial<RecordingEntity>): Promise<RecordingEntity> {
-    return this.repository.save(this.repository.create(data));
+    return runSerializedRepositoryWrite(this.repository, () => this.repository.save(this.repository.create(data)));
   }
 
   async deleteById(id: string): Promise<void> {
-    await this.repository.delete(id);
+    await runSerializedRepositoryWrite(this.repository, () => this.repository.delete(id));
   }
 }

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ModelEntity } from '../entities/model.entity';
 import { ModelsRepository, type ModelUpdatePayload } from '../repositories/models.repository';
@@ -11,7 +11,14 @@ export class UpdateModelUseCase {
     private readonly modelsRepository: ModelsRepository,
   ) {}
 
-  async execute(id: string, data: ModelUpdatePayload): Promise<ModelEntity | null> {
+  async execute(id: string, initialData: ModelUpdatePayload): Promise<ModelEntity | null> {
+    let data: ModelUpdatePayload = initialData;
+
+    if (data.name !== undefined) {
+      if (!data.name.trim()) throw new BadRequestException('O nome do modelo não pode ficar vazio.');
+      data = { ...data, name: data.name.trim() };
+    }
+
     this.logger.info(`Updating model with id ${id}`);
 
     await this.modelsRepository.update(id, data);

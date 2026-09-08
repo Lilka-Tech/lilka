@@ -1,6 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { z } from 'zod';
 import { trpc } from '@/client/lilka/service';
 import { getActiveIconThemeId, mapIconThemeManifests, mapLocalAppearanceIconThemes } from './appearanceView.mappers';
+
+const IconRenameContentSchema = z.object({
+  marketplaceId: z.string().nullable().optional(),
+  description: z.string().nullable().optional(),
+  definition: z.record(z.string(), z.unknown()),
+  assets: z.record(z.string(), z.string()),
+  fallback: z.record(z.string(), z.unknown()).nullable().optional(),
+});
 
 export function buildAppearanceIconsModel(data: unknown, activeIconThemeIdOverride?: string | null) {
   const localIconThemes = mapLocalAppearanceIconThemes(data);
@@ -21,6 +30,9 @@ export function useAppearanceIcons() {
   const [message, setMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [pendingIconThemeId, setPendingIconThemeId] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const renameInFlight = useRef(false);
+  const saveIconTheme = trpc.appearanceIconRouter.saveAppearanceIcon.useMutation();
 
   const syncActiveIconThemeCache = (theme: { id: string; isActive?: boolean }) => {
     utils.appearanceIconRouter.queryActiveAppearanceIcon.setData(undefined, theme as never);
@@ -59,7 +71,7 @@ export function useAppearanceIcons() {
     localIconThemes,
   } = useMemo(() => buildAppearanceIconsModel(iconThemesQuery.data, activeIconThemeIdFromQuery), [iconThemesQuery.data, activeIconThemeIdFromQuery]);
   const activeIconThemeId = pendingIconThemeId ?? activeIconThemeIdFromQuery ?? activeIconThemeIdFromList;
-  const busy = activateIconTheme.isPending || deleteIconTheme.isPending;
+  const busy = activateIconTheme.isPending || deleteIconTheme.isPending || renaming;
 
   const selectIconTheme = async (id: string) => {
     if (!id || activateIconTheme.isPending) return;
@@ -78,12 +90,46 @@ export function useAppearanceIcons() {
     setMessage(null);
     try {
       await deleteIconTheme.mutateAsync({ id });
+      return true;
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Falha ao deletar tema de ícones.');
+      return false;
+    }
+  };
+
+  const renameIconTheme = async (id: string, name: string) => {
+    if (renameInFlight.current) return false;
+    renameInFlight.current = true;
+    setRenaming(true);
+    setErrorMessage(null);
+    setMessage(null);
+    try {
+      const current = (await utils.appearanceIconRouter.queryAppearanceIcons.fetch()).find((theme) => theme.id === id);
+      if (!current) throw new Error('Pacote de ícones não encontrado.');
+      await saveIconTheme.mutateAsync({
+        ...IconRenameContentSchema.parse(current),
+        id: current.id,
+        name: name.trim(),
+        activate: false,
+      });
+      await Promise.all([
+        utils.appearanceIconRouter.queryAppearanceIcons.invalidate(),
+        utils.appearanceIconRouter.queryActiveAppearanceIcon.invalidate(),
+        utils.appearanceIconRouter.resolveAppearanceIcons.invalidate(),
+      ]);
+      setMessage('Pacote de ícones renomeado.');
+      return true;
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Falha ao renomear pacote de ícones.');
+      return false;
+    } finally {
+      renameInFlight.current = false;
+      setRenaming(false);
     }
   };
 
   return {
+    clearError: () => setErrorMessage(null),
     activeIconThemeId,
     availableIconThemes,
     busy,
@@ -92,6 +138,7 @@ export function useAppearanceIcons() {
     localIconThemes,
     message,
     removeIconTheme,
+    renameIconTheme,
     selectIconTheme,
   };
 }

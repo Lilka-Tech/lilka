@@ -9,6 +9,7 @@ import { type IdleTimerTickEvent, IdleTimerTickHandlerContract } from '../contra
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
 import { TriggerRepository } from '../repositories/trigger.repository';
 import { TriggerScopePolicyService } from '../services/trigger-scope-policy.service';
+import { createTriggerExecutionEnvelope } from '../types/trigger-execution.types';
 import { ChangeTriggerStatusUseCase } from './change-trigger-status.use-case';
 
 @Injectable()
@@ -48,7 +49,24 @@ export class FireIdleTriggerUseCase extends IdleTimerTickHandlerContract {
 
     const input = `Idle trigger fired: no messages for ${trigger.idleDuration ?? 'unknown duration'}.`;
 
-    const [task, taskErr] = await this.taskExecution.createAgencyTask(trigger.agencyId, input);
+    if (!trigger.projectId) {
+      const message = 'Idle trigger is missing a project context';
+      this.logger.warn({ triggerId: trigger.id }, message);
+      if (this.createNotificationUseCase) {
+        void this.createNotificationUseCase.execute({
+          type: NotificationType.TRIGGER_FAILED,
+          title: `Trigger falhou: ${trigger.name ?? 'Idle trigger'}`,
+          description: message,
+          metadata: { triggerId: trigger.id, idleDuration: trigger.idleDuration },
+        });
+      }
+      if (trigger.idleDuration) this.idleTimerRegistry.register(trigger.id, trigger.idleDuration);
+      return;
+    }
+    const [task, taskErr] = await this.taskExecution.createAgencyTask(trigger.agencyId, input, {
+      projectId: trigger.projectId,
+      triggerExecution: createTriggerExecutionEnvelope({ triggerId: trigger.id, type: trigger.type, projectId: trigger.projectId }),
+    });
     if (taskErr) {
       this.logger.error({ triggerId: trigger.id, error: taskErr.message }, 'Failed to create agency task for idle trigger');
       if (this.createNotificationUseCase) {

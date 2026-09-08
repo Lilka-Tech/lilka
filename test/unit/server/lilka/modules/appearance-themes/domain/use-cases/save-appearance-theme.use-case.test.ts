@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'bun:test';
+import { DataSource } from 'typeorm';
+import { AppearanceThemeEntity } from '@/server/lilka/appearance-themes/domain/entities/appearance-theme.entity';
+import { AppearanceThemeRepository } from '@/server/lilka/appearance-themes/domain/repositories/appearance-theme.repository';
 import { SaveAppearanceThemeUseCase } from '@/server/lilka/appearance-themes/domain/use-cases/save-appearance-theme.use-case';
 import type { UUID } from '@/server/shared/types/uuid';
 
@@ -35,50 +38,26 @@ const input = {
 };
 
 describe('SaveAppearanceThemeUseCase', () => {
-  it('creates a local appearance theme with background, ui, and editor metadata', async () => {
-    let createdPayload: Record<string, unknown> | null = null;
-    const useCase = new SaveAppearanceThemeUseCase(
-      {
-        createAppearanceTheme: async (payload: Record<string, unknown>) => {
-          createdPayload = payload;
-          return { ...payload, id: themeId };
-        },
-      } as any,
-      { info: () => {} } as any,
-    );
-
-    const result = await useCase.execute(input);
-
-    expect(result.id).toBe(themeId);
-    expect(Boolean(createdPayload)).toBe(true);
-    expect(createdPayload as unknown as Record<string, unknown>).toEqual({
-      ...input,
-      marketplaceId: null,
-      isActive: false,
-    });
+  it('creates a local appearance theme with persisted background, ui, and editor metadata', async () => {
+    const db = await new DataSource({ type: 'sqlite', database: ':memory:', entities: [AppearanceThemeEntity], synchronize: true }).initialize();
+    try {
+      const repository = new AppearanceThemeRepository(db.getRepository(AppearanceThemeEntity), db, { info() {} } as never);
+      const result = await new SaveAppearanceThemeUseCase(repository, { info() {} } as never).execute(input);
+      expect(await repository.findAppearanceThemeById(result.id)).toMatchObject({ ...input, marketplaceId: null, isActive: false });
+    } finally {
+      await db.destroy();
+    }
   });
-
-  it('updates an existing local appearance theme without changing activation', async () => {
-    let updateId: UUID | null = null;
-    let updatePayload: Record<string, unknown> | null = null;
-    const useCase = new SaveAppearanceThemeUseCase(
-      {
-        updateAppearanceTheme: async (id: UUID, payload: Record<string, unknown>) => {
-          updateId = id;
-          updatePayload = payload;
-          return { ...payload, id, isActive: true };
-        },
-      } as any,
-      { info: () => {} } as any,
-    );
-
-    const result = await useCase.execute({ ...input, id: themeId });
-
-    expect(updateId === themeId).toBe(true);
-    expect(Boolean(updatePayload)).toBe(true);
-    expect(updatePayload as unknown as Record<string, unknown>).toEqual({
-      ...input,
-    });
-    expect(result.isActive).toBe(true);
+  it('updates an existing local appearance theme without changing activation or identity', async () => {
+    const db = await new DataSource({ type: 'sqlite', database: ':memory:', entities: [AppearanceThemeEntity], synchronize: true }).initialize();
+    try {
+      const repository = new AppearanceThemeRepository(db.getRepository(AppearanceThemeEntity), db, { info() {} } as never);
+      await repository.createAppearanceTheme({ ...input, id: themeId, isActive: true });
+      const result = await new SaveAppearanceThemeUseCase(repository, { info() {} } as never).execute({ ...input, id: themeId, name: 'Renamed' });
+      expect(result.id).toBe(themeId);
+      expect(await repository.findAppearanceThemeById(themeId)).toMatchObject({ ...input, name: 'Renamed', isActive: true });
+    } finally {
+      await db.destroy();
+    }
   });
 });

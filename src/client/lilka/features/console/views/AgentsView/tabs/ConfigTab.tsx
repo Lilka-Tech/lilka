@@ -16,8 +16,11 @@ import { consoleSectionPath } from '@/client/lilka/layouts/ConsoleSidebar';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
+import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
+import { AcpNativeOptions } from './AcpNativeOptions';
 import { AgentUsageCard } from './AgentUsageCard';
 import { AgentUsedByCard } from './AgentUsedByCard';
+import { KnowledgeLabBindings } from './KnowledgeLabBindings';
 import { SaveStatusLabel } from './SaveStatusLabel';
 
 export interface ConfigTabProps {
@@ -113,6 +116,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const systemBehaviorsQuery = trpc.systemBehaviorRouter.querySystemBehaviors.useQuery(agent.scopeProjectId ? { projectId: agent.scopeProjectId } : undefined);
   const compressionEnabled = systemBehaviorsQuery.data?.find((behavior) => behavior.key === 'context-compression')?.enabled !== false;
 
+  const nativeIdentity = isNativeAgentIdentity(agent);
   const [name, setName] = useState(agent.name ?? '');
   const [emoji, setEmoji] = useState(agent.emoji ?? '');
   const [description, setDescription] = useState(agent.description ?? '');
@@ -125,6 +129,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const [frequencyPenalty, setFrequencyPenalty] = useState(agent.frequencyPenalty ?? 0);
   const [contextStrategy, setContextStrategy] = useState(agent.contextStrategy ?? AgentContextStrategy.SLIDING_WINDOW);
   const [knowledgeLabIds, setKnowledgeLabIds] = useState<string[]>(agent.knowledgeLabIds ?? []);
+  const persistedKnowledgeLabIds = [...(agent.knowledgeLabIds ?? [])].sort().join('\0');
 
   // Resync local state when switching agents (not on every tRPC refetch).
   // Using agent.id as the sole dependency avoids unnecessary resets caused by
@@ -141,8 +146,14 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     setTopP(agent.topP ?? 0.95);
     setFrequencyPenalty(agent.frequencyPenalty ?? 0);
     setContextStrategy(agent.contextStrategy ?? AgentContextStrategy.SLIDING_WINDOW);
-    setKnowledgeLabIds(agent.knowledgeLabIds ?? []);
   }, [agent.id]);
+
+  // The selection is optimistic while saving, then converges to the binding
+  // relation returned by the server after invalidation/reload.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: stable serialized IDs avoid resets caused by query object identity.
+  useEffect(() => {
+    setKnowledgeLabIds(agent.knowledgeLabIds ?? []);
+  }, [agent.id, agent.scopeProjectId, persistedKnowledgeLabIds]);
 
   // --- Model filtering logic (reused for "Adicionar Modelo") ---
 
@@ -283,9 +294,13 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
         subtitle="Nome, descrição e avatar visíveis no Workshop e no Harness"
         right={<SaveStatusLabel status={status} error={error} lastSavedAt={lastSavedAt} />}
       >
+        {nativeIdentity ? (
+          <InlineStatus>Identidade nativa: nome, tipo e escopo são protegidos. A configuração de execução continua disponível.</InlineStatus>
+        ) : null}
         <Row label="Nome">
           <input
             aria-label="Nome do agente"
+            readOnly={nativeIdentity}
             value={name}
             onChange={(e) => {
               setName(e.target.value);
@@ -692,6 +707,20 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
         </div>
       </CollapsibleCard>
 
+      {executionSequence
+        .filter((entry) => entry.type === 'acp')
+        .map((entry) => {
+          const provider = acpProviders.find((candidate) => candidate.id === entry.id);
+          return provider ? (
+            <AcpNativeOptions
+              key={`${agent.id}-${provider.id}`}
+              provider={provider}
+              saved={agent.acpOptions}
+              onChange={(options) => updateField('acpOptions', options)}
+            />
+          ) : null;
+        })}
+
       <CollapsibleCard defaultExpanded title="Parâmetros" subtitle="Controles finos de geração">
         <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4, marginBottom: 8 }}>
           Aplicável apenas quando o backend ativo for um modelo LLM.
@@ -772,41 +801,18 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
       </CollapsibleCard>
 
       <CollapsibleCard defaultExpanded title="Knowledge Labs" subtitle="Fontes priorizadas automaticamente no contexto deste agente">
-        {!agent.scopeProjectId ? (
-          <InlineStatus tone="warning">Defina este agente como pertencente a um projeto para vincular Knowledge Labs.</InlineStatus>
-        ) : knowledgeLabsQuery.isLoading ? (
-          <InlineStatus>Carregando Knowledge Labs...</InlineStatus>
-        ) : (knowledgeLabsQuery.data ?? []).length === 0 ? (
-          <EmptyState icon="Sparkles" title="Nenhum Knowledge Lab" description="Crie um Knowledge Lab neste projeto antes de vinculá-lo." density="panel" />
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {(knowledgeLabsQuery.data ?? []).map((lab) => {
-              const selected = knowledgeLabIds.includes(lab.id);
-              return (
-                <label
-                  key={lab.id}
-                  style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: 10, border: '1px solid var(--lk-border)', borderRadius: 8 }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={selected}
-                    onChange={() => {
-                      const next = selected ? knowledgeLabIds.filter((id) => id !== lab.id) : [...knowledgeLabIds, lab.id];
-                      setKnowledgeLabIds(next);
-                      updateField('knowledgeLabIds', next as never);
-                    }}
-                  />
-                  <span style={{ minWidth: 0 }}>
-                    <span style={{ display: 'block', fontSize: 12, fontWeight: 700 }}>{lab.name}</span>
-                    <span style={{ display: 'block', fontSize: 10.5, color: 'var(--lk-fg-3)', marginTop: 2 }}>
-                      {lab.description || 'Sem descrição'} · {lab.sourceCount} fontes · retrieval automático
-                    </span>
-                  </span>
-                </label>
-              );
-            })}
-          </div>
-        )}
+        <KnowledgeLabBindings
+          projectId={agent.scopeProjectId}
+          labs={knowledgeLabsQuery.data ?? []}
+          selectedIds={knowledgeLabIds}
+          loading={knowledgeLabsQuery.isLoading}
+          failed={knowledgeLabsQuery.isError}
+          retry={() => void knowledgeLabsQuery.refetch()}
+          onChange={(next) => {
+            setKnowledgeLabIds(next);
+            updateField('knowledgeLabIds', next as never);
+          }}
+        />
       </CollapsibleCard>
 
       {actions && (

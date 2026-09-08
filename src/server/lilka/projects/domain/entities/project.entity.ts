@@ -6,6 +6,20 @@ import type { ProjectGitOrigin } from '@/server/shared/schemas/project-snapshot.
 
 @Entity()
 export class ProjectEntity {
+  /** Transient warning returned after changing the effective Harness root. */
+  orphanedHarnessPath?: string | null;
+
+  /** Persisted gate: projection is enabled only after explicit adoption. */
+  @Column({ default: 'not_checked' })
+  harnessAdoptionStatus!: 'not_checked' | 'initializing' | 'absent' | 'invalid' | 'pending_review' | 'adopted' | 'declined';
+
+  /** User-visible opt-in; independent from embedded/dedicated location. */
+  @Column({ default: false })
+  harnessSharingEnabled!: boolean;
+
+  /** Transient summary produced only during project creation. */
+  harnessDiscovery?: import('../services/project-harness-creation-detector.service').ProjectHarnessDiscovery | null;
+
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 

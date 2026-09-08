@@ -1,6 +1,12 @@
 import { stripInlineReasoningTags } from '@/client/lilka/utils/reasoningText';
+import { hasMeaningfulToolPayload, mergeToolCallInput, serializeToolPayload } from '@/client/lilka/utils/tool-payload';
+import { appendNarrativeText } from '@/shared/helpers/narrative-text.helper';
+import { inferToolOutputStatus } from './infer-tool-output-status';
 
 export interface StreamUiToolCall {
+  startedAt?: string;
+  completedAt?: string;
+  status?: 'running' | 'done' | 'error' | 'denied';
   id?: string;
   name: string;
   input: string;
@@ -9,6 +15,7 @@ export interface StreamUiToolCall {
   rawOutput?: unknown;
   agentName?: string | null;
   stepName?: string | null;
+  acpKind?: string | null;
 }
 
 export interface StreamUiActivity {
@@ -181,21 +188,26 @@ export function reduceParsedStreamUiEvent(state: StreamUiState, parsed: Exclude<
     const stepName = getPartStepName(event) ?? state.currentStepName;
     const id = getToolCallId(event);
     const name = getToolName(event, id);
-    const rawInput = event.input ?? event.args ?? '';
+    const existing = findToolCall(state, id, name, false);
+    const rawInput = event.input ?? event.args ?? event.rawInput ?? '';
     const toolCall: StreamUiToolCall = {
       id,
       name,
-      input: serializePayload(rawInput),
-      rawInput,
+      input: mergeToolCallInput(existing?.input ?? '', rawInput),
+      startedAt: existing?.startedAt ?? (typeof event.occurredAt === 'string' ? event.occurredAt : undefined),
+      status: existing?.status ?? 'running',
+      rawInput: hasMeaningfulToolPayload(serializeToolPayload(rawInput)) ? rawInput : (existing?.rawInput ?? rawInput),
       agentName,
       stepName,
+      acpKind: typeof event.acpKind === 'string' ? event.acpKind : existing?.acpKind,
     };
-    const existing = findToolCall(state, id, name, false);
     const rendered = existing ?? toolCall;
     if (existing) {
+      existing.startedAt ??= toolCall.startedAt;
       existing.name = name;
       existing.input = toolCall.input || existing.input;
       existing.rawInput = toolCall.rawInput ?? existing.rawInput;
+      existing.acpKind = toolCall.acpKind ?? existing.acpKind;
       existing.agentName = agentName;
       existing.stepName = stepName;
     } else {
@@ -217,6 +229,8 @@ export function reduceParsedStreamUiEvent(state: StreamUiState, parsed: Exclude<
     if (match) {
       match.out = output;
       match.rawOutput = rawOutput;
+      match.completedAt = typeof event.occurredAt === 'string' ? event.occurredAt : undefined;
+      match.status = event.type === 'tool-output-denied' ? 'denied' : (inferToolOutputStatus(output) ?? 'done');
     } else {
       const orphan: StreamUiToolCall = { id, name, input: '', out: output, rawOutput, agentName: state.currentAgentName, stepName: state.currentStepName };
       state.toolCalls.push(orphan);
@@ -325,8 +339,10 @@ function appendReasoningPart(state: StreamUiState, text: string, agentName: stri
   const delta = extractReasoningDelta(state, text);
   if (!delta) return;
   state.isReasoning = true;
-  state.reasoning += delta;
-  state.currentReasoningPart.text += delta;
+  const merged = appendNarrativeText(state.currentReasoningPart.text, delta);
+  if (!merged || merged === state.currentReasoningPart.text) return;
+  state.currentReasoningPart.text = merged;
+  state.reasoning = state.completedReasoning + merged;
 }
 
 function closeReasoningPart(state: StreamUiState): void {

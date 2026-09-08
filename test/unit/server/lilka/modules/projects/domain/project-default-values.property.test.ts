@@ -71,16 +71,27 @@ function createInMemoryProjectRepositoryWithDefaults() {
  * Generators for valid project creation input.
  */
 const projectInputArb = fc.record({
-  name: fc.string({ minLength: 1, maxLength: 100 }),
+  name: fc.string({ minLength: 1, maxLength: 100 }).filter((name) => name.trim().length > 0),
   emoji: fc.option(fc.string({ minLength: 1, maxLength: 10 }), { nil: undefined }),
   description: fc.option(fc.string({ minLength: 1, maxLength: 500 }), { nil: undefined }),
 });
 
 describe('Feature: project-private-registry, Property 1: Valores padrão na criação de projeto', () => {
+  it('rejects blank names without creating a project', async () => {
+    const repo = createInMemoryProjectRepositoryWithDefaults();
+    const createUseCase = new CreateProjectUseCase(makeLogger(), repo);
+    for (const name of ['', ' ', '\t\n']) {
+      const [project, error] = await createUseCase.execute({ name });
+      expect(project).toBeNull();
+      expect(error?.message).toMatch(/Project name must/);
+      expect(await repo.findAll()).toEqual([]);
+    }
+  });
+
   it('for any valid project creation input, the resulting project SHALL have visibility=private and a non-empty unique inviteCode', () => {
     const seenInviteCodes = new Set<string>();
 
-    fc.assert(
+    return fc.assert(
       fc.asyncProperty(projectInputArb, async ({ name, emoji, description }) => {
         const repo = createInMemoryProjectRepositoryWithDefaults();
         const createUseCase = new CreateProjectUseCase(makeLogger(), repo);

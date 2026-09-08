@@ -4,6 +4,29 @@ import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('TaskBootstrapService', () => {
+  it('leaves pending curation recovery to the authorized batch reconciler', async () => {
+    let executed = false;
+    let update: any;
+    const service = new TaskBootstrapService(
+      createPinoLoggerMock() as any,
+      {
+        findByStatus: async () => [{ id: 'curation', triggerExecution: { curation: { batchId: 'batch' } } }],
+        update: async (value: any) => {
+          update = value;
+        },
+      } as any,
+      {
+        execute: async () => {
+          executed = true;
+        },
+      } as any,
+      { execute: async () => ({ resumeInterruptedTasks: true }) } as any,
+    );
+    await service.onApplicationBootstrap();
+    expect(executed).toBe(false);
+    expect(update.status).toBe(TaskStatus.FAILED);
+    expect(update.terminalOutcome.reason).toBe('interrupted');
+  });
   it('re-dispatches ready pending tasks at startup', async () => {
     let executeCalled = false;
     const service = new TaskBootstrapService(

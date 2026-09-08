@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { join } from 'node:path';
-import { TranscriptionService } from '@/server/lilka/tools/domain/services/transcription.service';
+import { TranscriptionService } from '@/server/lilka/tools/application/services/transcription.service';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 
 const mockLogger = { debug: mock(() => {}), error: mock(() => {}), info: mock(() => {}), warn: mock(() => {}) } as any;

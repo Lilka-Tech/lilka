@@ -20,6 +20,7 @@ export interface UseAcpWarmSessionReturn {
 }
 
 const HEARTBEAT_MS = 30_000;
+const RELEASE_DELAY_MS = 250;
 
 export function useAcpWarmSession({ projectId, conversationId, agentId, workspaceCwd, enabled = true }: UseAcpWarmSessionOptions): UseAcpWarmSessionReturn {
   const [warmSessionId, setWarmSessionId] = useState<string | null>(null);
@@ -27,9 +28,19 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
   const [discovery, setDiscovery] = useState<AcpDiscoveryResultResponse | null>(null);
   const warmSessionIdRef = useRef<string | null>(null);
   const scopeKeyRef = useRef<string | null>(null);
+  const releaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const workspaceCwdRef = useRef(workspaceCwd);
   const [refreshToken, setRefreshToken] = useState(0);
 
+  workspaceCwdRef.current = workspaceCwd;
+
   const refresh = useCallback(() => {
+    const currentId = warmSessionIdRef.current;
+    if (currentId) {
+      warmSessionIdRef.current = null;
+      setWarmSessionId(null);
+      void trpcClient.acpRouter.releaseWarmSession.mutate({ warmSessionId: currentId }).catch(() => {});
+    }
     setRefreshToken((value) => value + 1);
   }, []);
 
@@ -39,26 +50,23 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
 
   useEffect(() => {
     if (!enabled || !projectId || !conversationId || !agentId) {
+      warmSessionIdRef.current = null;
       setStatus('idle');
       setDiscovery(null);
       setWarmSessionId(null);
       return;
     }
 
-    const scopeKey = `${projectId}:${conversationId}:${agentId}:${workspaceCwd ?? ''}:${refreshToken}`;
+    const scopeKey = `${projectId}:${conversationId}:${agentId}:${refreshToken}`;
     scopeKeyRef.current = scopeKey;
     let disposed = false;
 
-    const releaseCurrent = async () => {
-      const currentId = warmSessionIdRef.current;
-      if (!currentId) return;
-      warmSessionIdRef.current = null;
-      setWarmSessionId(null);
-      await trpcClient.acpRouter.releaseWarmSession.mutate({ warmSessionId: currentId }).catch(() => {});
-    };
+    if (releaseTimerRef.current) {
+      clearTimeout(releaseTimerRef.current);
+      releaseTimerRef.current = null;
+    }
 
     void (async () => {
-      await releaseCurrent();
       if (disposed || scopeKeyRef.current !== scopeKey) return;
 
       setStatus('warming');
@@ -69,7 +77,7 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
           projectId,
           conversationId,
           agentId,
-          workspaceCwd,
+          workspaceCwd: workspaceCwdRef.current,
         });
         if (disposed || scopeKeyRef.current !== scopeKey) {
           await trpcClient.acpRouter.releaseWarmSession.mutate({ warmSessionId: result.warmSessionId }).catch(() => {});
@@ -78,7 +86,7 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
 
         warmSessionIdRef.current = result.warmSessionId;
         setWarmSessionId(result.warmSessionId);
-        setStatus(result.status === 'ready' ? 'ready' : result.status === 'error' ? 'error' : 'warming');
+        setStatus(result.status === 'error' || !result.ok ? 'error' : result.status === 'ready' ? 'ready' : 'warming');
         setDiscovery({
           ok: result.ok,
           error: result.error ?? null,
@@ -97,21 +105,35 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
 
     return () => {
       disposed = true;
-      void releaseCurrent();
+      const currentId = warmSessionIdRef.current;
+      if (currentId) {
+        warmSessionIdRef.current = null;
+        setWarmSessionId(null);
+        if (releaseTimerRef.current) clearTimeout(releaseTimerRef.current);
+        releaseTimerRef.current = setTimeout(() => {
+          releaseTimerRef.current = null;
+          void trpcClient.acpRouter.releaseWarmSession.mutate({ warmSessionId: currentId }).catch(() => {});
+        }, RELEASE_DELAY_MS);
+      }
       setStatus('idle');
       setDiscovery(null);
     };
-  }, [enabled, projectId, conversationId, agentId, workspaceCwd, refreshToken]);
+  }, [enabled, projectId, conversationId, agentId, refreshToken]);
 
   useEffect(() => {
     if (!warmSessionId || status !== 'ready') return;
 
     const intervalId = window.setInterval(() => {
-      void trpcClient.acpRouter.heartbeatWarmSession.mutate({ warmSessionId }).catch(() => {});
+      void trpcClient.acpRouter.heartbeatWarmSession
+        .mutate({ warmSessionId })
+        .then((result) => {
+          if (!result.ok && warmSessionIdRef.current === warmSessionId) refresh();
+        })
+        .catch(() => {});
     }, HEARTBEAT_MS);
 
     return () => window.clearInterval(intervalId);
-  }, [warmSessionId, status]);
+  }, [warmSessionId, status, refresh]);
 
   return { warmSessionId, status, discovery, refresh };
 }

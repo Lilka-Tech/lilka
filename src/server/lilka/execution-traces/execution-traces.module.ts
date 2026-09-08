@@ -1,5 +1,8 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
+import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
+import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { ContextCheckpointEntity } from './domain/entities/context-checkpoint.entity';
@@ -11,9 +14,6 @@ import { ExecutionModelCallEntity } from './domain/entities/execution-model-call
 import { ExecutionTraceEntity } from './domain/entities/execution-trace.entity';
 import { ResponsePartBatchEntity } from './domain/entities/response-part-batch.entity';
 import { TraceEventEntity } from './domain/entities/trace-event.entity';
-import { ContextCheckpointService } from './domain/services/context-checkpoint.service';
-import { ExecutionJournalService } from './domain/services/execution-journal.service';
-import { ExecutionTraceService } from './domain/services/execution-trace.service';
 import { TraceRedactionService } from './domain/services/trace-redaction.service';
 import { ExecutionTraceRouter } from './inbound/routers/execution-trace.router';
 import { ExecutionJournalMigrationSeed } from './outbound/seed/execution-journal-migration.seed';

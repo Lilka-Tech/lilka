@@ -98,7 +98,17 @@ export function HarnessCommandsContent() {
         </InlineStatus>
       ) : null}
       {commandsQuery.isLoading ? <InlineStatus compact>Carregando comandos…</InlineStatus> : null}
-      {!commandsQuery.isLoading && commands.length === 0 ? (
+      {commandsQuery.isError ? (
+        <EmptyState
+          icon="Terminal"
+          title="Não foi possível carregar os comandos"
+          description={commandsQuery.error?.message ?? 'Tente novamente para consultar os comandos deste projeto.'}
+          density="inline"
+          tone="error"
+          actions={[{ label: 'Tentar novamente', onClick: () => void commandsQuery.refetch() }]}
+        />
+      ) : null}
+      {!commandsQuery.isLoading && !commandsQuery.isError && commands.length === 0 ? (
         <EmptyState
           icon="Terminal"
           title="Nenhum comando neste projeto"
@@ -170,7 +180,16 @@ export function HarnessCommandsContent() {
                     <Button size="sm" variant="ghost" onClick={() => setEditing(command)}>
                       Editar
                     </Button>
-                    <Button size="sm" variant="ghost" onClick={() => remove.mutate({ id: command.id, projectId })} disabled={remove.isPending}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        if (window.confirm(`Excluir o comando “${command.name}”? Esta ação remove o atalho deste projeto.`)) {
+                          remove.mutate({ id: command.id, projectId });
+                        }
+                      }}
+                      disabled={remove.isPending}
+                    >
                       Excluir
                     </Button>
                   </>

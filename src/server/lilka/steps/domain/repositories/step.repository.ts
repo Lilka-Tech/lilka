@@ -1,7 +1,9 @@
 import type { StepKind } from '@/server/shared/constants/step-kind.constants';
+import type { CurationStage } from '../curation-stage';
 import { StepEntity } from '../entities/step.entity';
 
 export type StepCreateData = {
+  curationStage?: CurationStage | null;
   agencyId: string;
   agentId?: string;
   subAgencyId?: string;
@@ -15,6 +17,7 @@ export type StepCreateData = {
 };
 
 export type StepUpdateData = {
+  curationStage?: CurationStage | null;
   id: string;
   name?: string;
   description?: string;

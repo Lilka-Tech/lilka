@@ -1,4 +1,4 @@
-import type { StreamingPhase } from './StreamingIndicator';
+import type { StreamingPhase } from './streaming-phase';
 
 export const DEFAULT_STREAMING_STATUS_PROMPTS: Record<string, string> = {
   connecting: ['Preparando o contexto', 'Conectando ao modelo', 'Organizando a conversa'].join('\n'),
@@ -6,6 +6,7 @@ export const DEFAULT_STREAMING_STATUS_PROMPTS: Record<string, string> = {
   reasoning: ['Analisando a solicitação', 'Conectando os pontos', 'Pensando nos detalhes'].join('\n'),
   toolCalling: ['Executando {tool}', 'Consultando {tool}', 'Trabalhando com {tool}'].join('\n'),
   generating: ['Construindo a resposta', 'Organizando as ideias', 'Finalizando a resposta'].join('\n'),
+  awaitingUser: ['Aguardando sua resposta', 'O agente precisa de uma escolha sua', 'Confirme uma opção para continuar'].join('\n'),
 };
 
 const promptKeyByPhase: Record<StreamingPhase, string> = {
@@ -14,6 +15,7 @@ const promptKeyByPhase: Record<StreamingPhase, string> = {
   reasoning: 'reasoning',
   'tool-calling': 'toolCalling',
   generating: 'generating',
+  'awaiting-user': 'awaitingUser',
 };
 
 export function resolveStreamingStatusPhrases(phase: StreamingPhase, prompts?: Record<string, string>, toolName?: string): string[] {

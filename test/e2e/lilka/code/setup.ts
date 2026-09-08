@@ -1,5 +1,6 @@
 import * as path from 'node:path';
 import { type INestApplication, Injectable } from '@nestjs/common';
+import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
@@ -22,7 +23,6 @@ import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-c
 import { CreateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/create-project.use-case';
 import { LinkAgencyToProjectUseCase } from '@/server/lilka/projects/domain/use-cases/link-agency-to-project.use-case';
 import { LinkAgentToProjectUseCase } from '@/server/lilka/projects/domain/use-cases/link-agent-to-project.use-case';
-import { ProjectSyncNotifierModule } from '@/server/lilka/projects/project-sync-notifier.module';
 import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
 import { ProvidersSeed } from '@/server/lilka/providers/outbound/seed/provider.seed';
@@ -89,7 +89,6 @@ export async function createCodeE2EServer(): Promise<CodeE2EContext> {
       OAuthConnectionsModule,
       AgencyModule,
       ProjectsModule,
-      ProjectSyncNotifierModule,
     ],
   });
 
@@ -100,7 +99,7 @@ export async function createCodeE2EServer(): Promise<CodeE2EContext> {
   builder.overrideProvider(WorkspaceToolsPermissionsSeed).useClass(NoOpSeed);
 
   const moduleRef = await builder.compile();
-  const app = moduleRef.createNestApplication();
+  const app = moduleRef.createNestApplication(new FastifyAdapter());
   const httpAdapter = app.getHttpAdapter();
 
   httpAdapter.post('/__e2e/fixtures', (req: any, res: any) => {

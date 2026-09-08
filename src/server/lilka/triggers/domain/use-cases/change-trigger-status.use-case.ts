@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { TriggerRuntimeNotifierContract } from '../contracts/trigger-runtime-notifier.contract';
 import { TriggerRepository } from '../repositories/trigger.repository';
@@ -19,6 +19,8 @@ export class ChangeTriggerStatusUseCase {
   async execute(projectId: string, id: string, isActive: boolean): Promise<void> {
     this.logger.debug(`input=${JSON.stringify({ projectId, id, isActive })}`);
     try {
+      const managed = await this.queryTriggerByIdUseCase.execute(projectId, id);
+      if (managed?.historySettingId) throw new BadRequestException('Manage this automation in Chronicles and Computer History settings');
       if (isActive) {
         const current = await this.queryTriggerByIdUseCase.execute(projectId, id);
         if (!current) return;

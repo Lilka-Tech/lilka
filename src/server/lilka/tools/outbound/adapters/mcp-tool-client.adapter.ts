@@ -16,7 +16,7 @@ export class McpToolClientAdapter extends McpToolClientContract {
     return this.queryMcpToolsUseCase.execute(mcpNames);
   }
 
-  async executeTool(name: string, args: Record<string, unknown>, abortSignal?: AbortSignal): Promise<unknown> {
-    return this.executeMcpToolUseCase.execute(name, args, abortSignal);
+  async executeTool(name: string, args: Record<string, unknown>, abortSignal?: AbortSignal, mcpId?: string): Promise<unknown> {
+    return mcpId ? this.executeMcpToolUseCase.execute(name, args, abortSignal, mcpId) : this.executeMcpToolUseCase.execute(name, args, abortSignal);
   }
 }

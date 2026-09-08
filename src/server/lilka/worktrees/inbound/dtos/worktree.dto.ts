@@ -25,6 +25,16 @@ export const WorkspaceRequestSchema = z.discriminatedUnion('mode', [
 export const WorktreeAssignmentSchema = z.object({ kind: z.enum(['conversation', 'task']), id: z.string(), label: z.string() });
 export const WorktreeDescriptorSchema = WorkspaceSelectionMemberSchema.extend({ isMain: z.boolean(), assignedTo: z.array(WorktreeAssignmentSchema) });
 export const ListProjectWorktreesInputSchema = z.object({ projectId: UuidSchema });
+export const OpenImportedLineageInputSchema = ListProjectWorktreesInputSchema.extend({ lineageRef: z.string().min(1).max(512) });
+export const ImportedLineagesResponseSchema = z.array(
+  z.object({
+    ref: z.string(),
+    repositoryRelativePath: z.string(),
+    destinationBranch: z.string(),
+    headSha: z.string(),
+    reviewed: z.boolean(),
+  }),
+);
 export const ProjectWorktreesResponseSchema = z.object({
   repositories: z.array(
     z.object({ repositoryPath: z.string(), repositoryRelativePath: z.string(), branches: z.array(z.string()), worktrees: z.array(WorktreeDescriptorSchema) }),

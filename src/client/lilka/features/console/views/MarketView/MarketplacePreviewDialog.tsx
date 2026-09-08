@@ -1,23 +1,29 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { MiniFlowPreview } from '@/client/lilka/components/molecules/MiniFlowPreview';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { AgencyPublicPreviewPanel } from './AgencyPublicPreviewPanel';
+import { marketplaceTypeLabel as kindLabel, marketplaceTypeIcon } from './marketplaceTypes';
+import { ThemePalettePreview } from './ThemePalettePreview';
 import type { ListingSummary } from './types';
 
 type MarketplacePreviewItem = ListingSummary & {
   sourceLabel?: string;
+  marketplaceCatalogId?: string;
+  marketplaceCatalogVersion?: string;
   installed?: boolean;
   installable?: boolean;
   active?: boolean;
   appearanceThemeId?: string;
+  themePreviewTokens?: Record<string, string>;
   appearanceIconThemeId?: string;
   installUnavailableReason?: string;
 };
 
-const MARKETPLACE_OVERLAY_Z_INDEX = 70;
+const MARKETPLACE_OVERLAY_Z_INDEX = 1200;
 
 export interface MarketplacePreviewDialogProps {
   item: MarketplacePreviewItem;
@@ -143,7 +149,7 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
   const descriptionId = unavailableMessage || isInstalling ? 'marketplace-preview-status' : undefined;
   const sellerLabel = item.sellerName?.trim() || 'autor não informado';
 
-  return (
+  const overlay = (
     <div style={backdropStyle}>
       <button type="button" aria-label="Fechar preview do marketplace" onClick={onClose} disabled={isInstalling} tabIndex={-1} style={backdropButtonStyle} />
       <div
@@ -156,21 +162,7 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
         tabIndex={-1}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--lk-border)', flexWrap: 'wrap' }}>
-          <Icon
-            name={
-              item.type === 'agency'
-                ? 'Agency'
-                : item.type === 'agent'
-                  ? 'Agents'
-                  : item.type === 'theme'
-                    ? 'Settings'
-                    : item.type === 'iconTheme'
-                      ? 'File'
-                      : 'Sparkles'
-            }
-            size="sm"
-            aria-hidden="true"
-          />
+          <Icon name={marketplaceTypeIcon(item.type)} size="sm" aria-hidden="true" />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div
               id="marketplace-preview-title"
@@ -196,10 +188,11 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
         </div>
 
         <div style={modalBodyStyle}>
+          {item.type === 'theme' && <ThemePalettePreview tokens={item.themePreviewTokens} />}
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: item.type === 'agency' ? 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))' : '1fr',
+              gridTemplateColumns: '1fr',
               gap: 14,
               alignItems: 'stretch',
             }}
@@ -222,8 +215,7 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
 
             {item.type === 'agency' && (
               <section style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: 10, background: 'var(--lk-bg-2)' }}>
-                <div style={{ ...labelStyle, marginBottom: 8 }}>Fluxo público</div>
-                <MiniFlowPreview agentsCount={4} />
+                <AgencyPublicPreviewPanel catalogId={item.marketplaceCatalogId} version={item.marketplaceCatalogVersion} />
               </section>
             )}
           </div>
@@ -236,7 +228,7 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
 
           <div style={protectedStyle}>
             <Icon name="Lock" size="sm" />
-            <span>O preview público não expõe prompts, steps, comandos, skills internas nem o pacote exportado.</span>
+            <span>O preview mostra apenas informações públicas. Prompts internos, credenciais e o conteúdo completo do pacote não são exibidos.</span>
           </div>
 
           <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -289,6 +281,7 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
       </div>
     </div>
   );
+  return typeof document === 'undefined' ? overlay : createPortal(overlay, document.body);
 }
 
 function Metric({ label, value, detail }: { label: string; value: ReactNode; detail: string }) {
@@ -345,12 +338,4 @@ function handleDialogKeydown(event: KeyboardEvent, dialog: HTMLElement | null, b
     event.preventDefault();
     first.focus();
   }
-}
-
-function kindLabel(kind: ListingSummary['type']): string {
-  if (kind === 'agency') return 'agência';
-  if (kind === 'agent') return 'agente';
-  if (kind === 'skill') return 'skill';
-  if (kind === 'theme') return 'tema';
-  return 'ícones';
 }

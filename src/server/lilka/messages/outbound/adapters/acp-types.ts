@@ -1,6 +1,7 @@
 export type AcpClientCapabilities = {
   fs?: { readTextFile?: boolean; writeTextFile?: boolean };
   terminal?: boolean;
+  elicitation?: { form?: Record<string, never> };
 };
 
 export type AcpConfigOptionValue = { value: string; name: string; description?: string | null };

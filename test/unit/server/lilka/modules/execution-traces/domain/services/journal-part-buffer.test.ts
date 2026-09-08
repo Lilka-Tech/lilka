@@ -1,7 +1,25 @@
 import { describe, expect, it } from 'bun:test';
-import { JournalPartBuffer } from '@/server/lilka/execution-traces/domain/services/journal-part-buffer';
+import { JournalPartBuffer } from '@/server/lilka/execution-traces/application/services/journal-part-buffer';
 
 describe('JournalPartBuffer', () => {
+  it('queues tool progress without waiting for volume or final stream flush', async () => {
+    const batches: Array<{ parts: Array<{ type: string }> }> = [];
+    const buffer = new JournalPartBuffer(
+      {
+        appendPartBatch: async (batch: any) => {
+          batches.push(batch);
+        },
+      } as any,
+      'execution',
+      'call',
+    );
+    await buffer.append({ type: 'tool-call', toolCallId: 'tool', toolName: 'read_curation_sources', input: {} } as any);
+    await Promise.resolve();
+    expect(batches).toHaveLength(1);
+    expect(batches[0]?.parts[0]?.type).toBe('tool-call');
+    await buffer.flush();
+    expect(batches).toHaveLength(1);
+  });
   it('coalesces token-sized chunks into bounded contiguous batches', async () => {
     const writes: Array<{ parts: Array<{ partIndex: number; partId?: string }> }> = [];
     const journal = {
@@ -17,6 +35,24 @@ describe('JournalPartBuffer', () => {
     expect(writes).toHaveLength(7);
     expect(writes.flatMap((write) => write.parts).map((part) => part.partIndex)).toEqual(Array.from({ length: 100 }, (_, index) => index));
     expect(writes.every((write) => write.parts.length <= 16)).toBe(true);
+  });
+
+  it('coalesces consecutive reasoning deltas into a single buffered part', async () => {
+    const writes: Array<{ parts: Array<{ payload: Record<string, unknown> }> }> = [];
+    const journal = {
+      appendPartBatch: async (input: (typeof writes)[number]) => {
+        writes.push(input);
+        return null;
+      },
+    };
+    const buffer = new JournalPartBuffer(journal as never, 'execution-1', 'call-1', 16);
+    await buffer.append({ type: 'reasoning-delta', text: 'Need to inspect ' });
+    await buffer.append({ type: 'reasoning-delta', text: 'the MCP servers.' });
+    await buffer.flush();
+
+    expect(writes).toHaveLength(1);
+    expect(writes[0].parts).toHaveLength(1);
+    expect(writes[0].parts[0].payload).toEqual({ type: 'reasoning-delta', text: 'Need to inspect the MCP servers.' });
   });
 
   it('flushes by serialized byte quota before the part-count quota', async () => {

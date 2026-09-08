@@ -1,5 +1,6 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
 @Injectable()
 export class OAuthConnectionSchemaMigrationSeed implements OnModuleInit {
@@ -15,7 +16,7 @@ export class OAuthConnectionSchemaMigrationSeed implements OnModuleInit {
       await this.dataSource.query(`ALTER TABLE "${table}" ADD COLUMN "credentialSource" varchar NOT NULL DEFAULT 'encrypted_tokens'`);
     }
     if (columns.get('accessToken')?.notnull || columns.get('refreshToken')?.notnull) {
-      await this.dataSource.transaction(async (manager) => {
+      await runSerializedTransaction(this.dataSource, async (manager) => {
         await manager.query(`CREATE TABLE "${table}_copilot_migration" (
           "id" varchar PRIMARY KEY NOT NULL,
           "providerName" varchar NOT NULL,

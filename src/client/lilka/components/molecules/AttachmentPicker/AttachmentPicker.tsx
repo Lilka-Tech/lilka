@@ -35,8 +35,14 @@ export function AttachmentPicker({ onAttachmentsSelected, disabled, filesOnly = 
   const [menuOpen, setMenuOpen] = useState(false);
 
   const recordingsQuery = trpc.recordingRouter.listByProject.useQuery({ projectId: projectId ?? '' }, { enabled: Boolean(projectId) && menuOpen });
-  const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { enabled: menuOpen, staleTime: 60000 });
-  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { enabled: menuOpen, staleTime: 60000 });
+  const agentsQuery = trpc.agentRouter.queryAgentsByProject.useQuery(
+    { projectId: projectId ?? '' },
+    { enabled: Boolean(projectId) && menuOpen, staleTime: 60000 },
+  );
+  const agenciesQuery = trpc.agencyRouter.queryAgenciesByProject.useQuery(
+    { projectId: projectId ?? '' },
+    { enabled: Boolean(projectId) && menuOpen, staleTime: 60000 },
+  );
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -179,6 +185,12 @@ export function AttachmentPicker({ onAttachmentsSelected, disabled, filesOnly = 
 
           <div style={dividerStyle} />
           <div style={sectionHeaderStyle}>Agentes</div>
+          {!projectId && <div style={hintStyle}>Selecione um projeto para anexar recursos do Harness.</div>}
+          {agentsQuery.isError && (
+            <Button variant="ghost" size="sm" onClick={() => void agentsQuery.refetch()}>
+              Tentar carregar agentes novamente
+            </Button>
+          )}
           {agentsQuery.isLoading && <div style={hintStyle}>Carregando...</div>}
           {agentsQuery.data?.map((agent) => (
             <Button key={agent.id} variant="ghost" size="sm" onClick={() => handleSelectHarnessItem('agent', agent)} style={itemStyle}>
@@ -190,6 +202,11 @@ export function AttachmentPicker({ onAttachmentsSelected, disabled, filesOnly = 
 
           <div style={dividerStyle} />
           <div style={sectionHeaderStyle}>Agências</div>
+          {agenciesQuery.isError && (
+            <Button variant="ghost" size="sm" onClick={() => void agenciesQuery.refetch()}>
+              Tentar carregar agências novamente
+            </Button>
+          )}
           {agenciesQuery.isLoading && <div style={hintStyle}>Carregando...</div>}
           {agenciesQuery.data?.map((agency) => (
             <Button key={agency.id} variant="ghost" size="sm" onClick={() => handleSelectHarnessItem('agency', agency)} style={itemStyle}>

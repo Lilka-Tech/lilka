@@ -57,6 +57,7 @@ export class NotionConnector extends ConnectorProviderContract {
     return [
       {
         name: 'notion_search',
+        readOnly: true,
         description:
           'Search across all Notion pages and databases the user has access to. Returns matching pages and databases with titles, IDs, and last edited timestamps. Use this to find content by keyword.',
         group: 'connectors',
@@ -97,6 +98,7 @@ export class NotionConnector extends ConnectorProviderContract {
       },
       {
         name: 'notion_read_page',
+        readOnly: true,
         description:
           'Retrieve a Notion page by its ID, including all properties and metadata. Returns the full page object with title, created/edited dates, and property values. Also fetches the first batch of child blocks (content).',
         group: 'connectors',
@@ -134,6 +136,7 @@ export class NotionConnector extends ConnectorProviderContract {
       },
       {
         name: 'notion_create_page',
+        readOnly: false,
         description:
           'Create a new page in Notion. You must specify a parent (either a page_id or database_id). Provide properties matching the parent database schema and optional content blocks for the page body.',
         group: 'connectors',
@@ -178,6 +181,7 @@ export class NotionConnector extends ConnectorProviderContract {
       },
       {
         name: 'notion_update_page',
+        readOnly: false,
         description:
           'Update properties of an existing Notion page. Provide the page ID and the properties to update. This does not modify page content blocks — use notion_append_blocks for that.',
         group: 'connectors',
@@ -214,6 +218,7 @@ export class NotionConnector extends ConnectorProviderContract {
       },
       {
         name: 'notion_query_database',
+        readOnly: true,
         description:
           'Query a Notion database with optional filters and sorts. Returns matching pages/items from the database. Use this to list items, apply filters by property, and paginate through results.',
         group: 'connectors',
@@ -274,6 +279,7 @@ export class NotionConnector extends ConnectorProviderContract {
       },
       {
         name: 'notion_append_blocks',
+        readOnly: false,
         description:
           'Append content blocks to an existing Notion page or block. Use this to add paragraphs, headings, to-do items, bulleted lists, code blocks, and other block types to a page.',
         group: 'connectors',

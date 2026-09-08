@@ -152,6 +152,9 @@ function toToolCallState(toolCall: StreamUiToolCall): ToolCallState {
   return {
     id: toolCall.id,
     toolName: toolCall.name,
+    startedAt: toolCall.startedAt,
+    completedAt: toolCall.completedAt,
+    resultStatus: toolCall.status,
     args: toolCall.rawInput ?? toolCall.input,
     result: toolCall.rawOutput ?? toolCall.out,
     status: toolCall.out === undefined ? 'calling' : 'done',

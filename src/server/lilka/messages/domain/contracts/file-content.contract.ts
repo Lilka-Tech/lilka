@@ -6,7 +6,7 @@ export type BinaryFileContent = {
 };
 
 export abstract class FileContentContract {
-  abstract readText(path: string): Promise<string>;
-  abstract readBinary(path: string): Promise<BinaryFileContent>;
-  abstract stat(path: string): Promise<{ size: number; isFile: boolean }>;
+  abstract readText(path: string, projectId?: string | null): Promise<string>;
+  abstract readBinary(path: string, projectId?: string | null): Promise<BinaryFileContent>;
+  abstract stat(path: string, projectId?: string | null): Promise<{ size: number; isFile: boolean }>;
 }

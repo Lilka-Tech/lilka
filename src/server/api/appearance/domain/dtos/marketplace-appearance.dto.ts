@@ -1,7 +1,9 @@
 import { z } from 'zod';
+import { MarketplaceVersionSchema } from '@/server/shared/marketplace/policies/publication-version.policy';
 
 export const MarketplaceAppearanceThemePayloadSchema = z.object({
   marketplaceId: z.string().nullable().optional(),
+  version: MarketplaceVersionSchema.nullable().optional(),
   artifactId: z.uuid().nullable().optional(),
   name: z.string().min(1),
   description: z.string().nullable().optional(),
@@ -22,6 +24,7 @@ export const MarketplaceAppearanceThemeResponseSchema = MarketplaceAppearanceThe
 
 export const MarketplaceAppearanceIconPayloadSchema = z.object({
   marketplaceId: z.string().nullable().optional(),
+  version: MarketplaceVersionSchema.nullable().optional(),
   artifactId: z.uuid().nullable().optional(),
   name: z.string().min(1),
   description: z.string().nullable().optional(),

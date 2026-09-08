@@ -134,20 +134,30 @@ export function ProjectsListLayout() {
     (values: ProjectFormValues) => {
       create.mutate(values, {
         onSuccess: (created) => {
-          showSuccess('Projeto criado');
+          const discovery = created.harnessDiscovery;
+          showSuccess(
+            discovery?.status === 'pending_review'
+              ? `Projeto criado. Harness detectado em ${discovery.harnessPath}; revise a importação na área Harness.`
+              : discovery?.status === 'invalid'
+                ? 'Projeto criado. O .lilka encontrado é inválido e não foi importado.'
+                : 'Projeto criado',
+          );
           setCreateOpen(false);
-          openProject(created.id);
+          if (discovery?.status === 'pending_review' || discovery?.status === 'invalid') {
+            writeLastActiveProjectId(created.id);
+            navigate(`${projectWorkspacePath(created.id, 'harness')}/settings/general`);
+          } else openProject(created.id);
         },
         onError: (err) => showError(err.message ?? 'Erro ao criar projeto'),
       });
     },
-    [create, openProject, showError, showSuccess],
+    [create, openProject, showError, showSuccess, navigate],
   );
 
   const filterItems = useMemo<ContextNavItem[]>(() => FILTERS.map((filter) => ({ ...filter, count: counts[filter.id as FilterId] })), [counts]);
 
   return (
-    <WorkspaceShell responsiveCss="@media (max-width: 900px) { [data-context-nav] { width: 52px !important; min-width: 52px !important; } [data-context-nav] [data-label], [data-context-nav] [data-count] { display: none; } }">
+    <WorkspaceShell responsiveCss="@media (max-width: 900px) { [data-context-nav] { width: 80px !important; min-width: 80px !important; } [data-context-nav] [data-count] { display: none; } }">
       <ContextNav items={filterItems} activeId={activeFilter} onSelect={(id) => setActiveFilter(id as FilterId)} ariaLabel="Categorias de projetos" />
       <ContentShell
         breadcrumbs={['Projetos']}

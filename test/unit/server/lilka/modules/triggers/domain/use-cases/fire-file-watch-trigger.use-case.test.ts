@@ -14,6 +14,7 @@ describe('FireFileWatchTriggerUseCase', () => {
       {
         findRunnableById: async () => ({
           id: 'trigger-1',
+          projectId: 'project-1',
           type: TriggerType.FILE_WATCH,
           agencyId: 'agency-1',
           isActive: true,

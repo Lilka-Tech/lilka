@@ -1,13 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { join } from 'node:path';
-
 import type { AgencyCompletionMode } from '@/server/lilka/tasks/domain/types/task.types';
-import {
-  buildSendTaskRouteCatalog,
-  validateSendTaskRoute,
-  type SendTaskRouteCatalogEntry,
-} from '../../domain/services/send-task-route-validation';
+import { buildSendTaskRouteCatalog, type SendTaskRouteCatalogEntry, validateSendTaskRoute } from '../../domain/services/send-task-route-validation';
+import { resolveAcpMcpScript } from './acp-mcp-script-path';
 
 export type AcpOrchestrationIntent =
   | { toolName: 'send_task'; input: { instruction: string; targetStepId?: string | null; label?: string | null } }
@@ -60,7 +55,10 @@ export class AcpOrchestrationBridge {
   private readonly intents: RecordedAcpOrchestrationIntent[] = [];
   private server: Server | null = null;
 
-  constructor(private readonly session: AcpOrchestrationSession) {}
+  constructor(
+    private readonly session: AcpOrchestrationSession,
+    private readonly hooks?: { onExecuteStart?: () => void; onExecuteEnd?: () => void },
+  ) {}
 
   async open(): Promise<AcpOrchestrationMcpConfig> {
     if (this.server) throw new Error('ACP orchestration bridge is already open');
@@ -76,7 +74,7 @@ export class AcpOrchestrationBridge {
       type: 'stdio',
       name: 'lilka-orchestration',
       command: process.execPath,
-      args: [join(__dirname, 'acp-orchestration-mcp.ts')],
+      args: [resolveAcpMcpScript('acp-orchestration-mcp')],
       env: [
         { name: 'LILKA_ORCHESTRATION_URL', value: `http://127.0.0.1:${address.port}` },
         { name: 'LILKA_ORCHESTRATION_TOKEN', value: this.token },
@@ -104,11 +102,14 @@ export class AcpOrchestrationBridge {
     }
     try {
       const raw = await this.readBody(request);
+      this.hooks?.onExecuteStart?.();
       const recorded = await this.parseIntent(JSON.parse(raw));
       this.intents.push(recorded);
       this.respond(response, 200, { accepted: true, result: recorded.result });
     } catch (error) {
       this.respond(response, 400, { error: error instanceof Error ? error.message : String(error) });
+    } finally {
+      this.hooks?.onExecuteEnd?.();
     }
   }
 

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { basename } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { TRPCError } from '@trpc/server';
@@ -25,11 +26,13 @@ type FileMention = DirectiveRange & {
 };
 
 type PromptDirectiveResolution = {
+  originalPrompt: string;
   prompt: string;
   parts: ParsedUserPrompt[];
   appliedCommand?: CommandEntity;
   explicitSkills: SkillEntity[];
   fileMentions: string[];
+  appliedCommandProvenance?: { commandId: UUID; projectId: UUID; name: string; templateHash: string };
 };
 
 const SKILL_DIRECTIVE_MARKER = '//';
@@ -89,19 +92,38 @@ export class PromptDirectiveResolverService {
     private readonly fileContentContract: FileContentContract,
   ) {}
 
-  async resolve(prompt: string, projectId?: UUID | null, commandId?: UUID | null): Promise<PromptDirectiveResolution> {
+  async resolve(
+    prompt: string,
+    projectId?: UUID | null,
+    commandId?: UUID | null,
+    commandOrigin?: 'harness' | 'acp-native' | null,
+    commandName?: string,
+  ): Promise<PromptDirectiveResolution> {
     this.logger.info(`Resolving prompt directives: ${JSON.stringify({ promptLength: prompt.length, projectId, commandId })}`);
 
-    const commandResolved = await this.resolveCommandDirective(prompt, projectId, commandId);
-    const skillsResolved = await this.resolveSkillDirectives(commandResolved.prompt);
-    const filesResolved = await this.resolveFileDirectives(skillsResolved.prompt);
+    const commandResolved = await this.resolveCommandDirective(prompt, projectId, commandId, commandOrigin, commandName);
+    const skillsResolved = await this.resolveSkillDirectives(commandResolved.prompt, projectId);
+    const filesResolved = await this.resolveFileDirectives(skillsResolved.prompt, projectId);
 
     const result = {
+      originalPrompt: prompt,
       prompt: filesResolved.prompt,
       parts: [...skillsResolved.parts, ...filesResolved.parts],
       appliedCommand: commandResolved.command,
       explicitSkills: skillsResolved.skills,
       fileMentions: filesResolved.fileMentions,
+      ...(commandResolved.command && projectId
+        ? {
+            appliedCommandProvenance: {
+              commandId: commandResolved.command.id,
+              projectId,
+              name: commandResolved.command.name,
+              templateHash: createHash('sha256')
+                .update(commandResolved.command.inputTemplate ?? '')
+                .digest('hex'),
+            },
+          }
+        : {}),
     };
 
     this.logger.info(
@@ -120,17 +142,31 @@ export class PromptDirectiveResolverService {
     prompt: string,
     projectId?: UUID | null,
     commandId?: UUID | null,
+    commandOrigin?: 'harness' | 'acp-native' | null,
+    commandName?: string,
   ): Promise<{ prompt: string; command?: CommandEntity }> {
-    // Commands are project-owned. Outside a project, slash text remains ordinary user input.
-    if (!projectId) return { prompt };
+    // A native ACP command selected in the UI must remain protocol input even if
+    // a Harness command with the same name exists in the active project.
+    if (commandOrigin === 'acp-native') return { prompt };
+    // Commands are project-owned. Only unselected slash text is ordinary input outside a project.
+    if (!projectId) {
+      if (commandId || commandOrigin === 'harness')
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'A project is required for a selected Harness command' });
+      return { prompt };
+    }
     if (commandId) {
       this.logger.info(`Resolving command by id: ${commandId}`);
 
       const command = await this.commandContract.queryCommandById(projectId, commandId);
 
       this.logger.info(`Resolved command by id: ${command.name}`);
-
-      return { prompt: this.applyCommandTemplate(command, prompt), command };
+      const slash = this.extractLeadingSlashCommand(prompt);
+      const matched = slash ? this.matchDirectiveName(slash.nameAndBody, [command]) : null;
+      if (commandOrigin === 'harness' && ((commandName !== undefined && commandName !== command.name) || (slash && !matched))) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Command selection is stale; select the current command again' });
+      }
+      const commandInput = slash && matched ? slash.nameAndBody.slice(matched.end).trim() : prompt;
+      return { prompt: this.applyCommandTemplate(command, commandInput), command };
     }
 
     const slash = this.extractLeadingSlashCommand(prompt);
@@ -162,18 +198,33 @@ export class PromptDirectiveResolverService {
       return [`Comando: ${command.name}`, `Descrição: ${command.description}`, input ? `Entrada do usuário:\n${input}` : ''].filter(Boolean).join('\n\n');
     }
     return template.includes(COMMAND_TEMPLATE_INPUT_TOKEN)
-      ? template.replace(COMMAND_TEMPLATE_INPUT_TOKEN, input)
+      ? template.replaceAll(COMMAND_TEMPLATE_INPUT_TOKEN, input)
       : [template, input].filter(Boolean).join('\n');
   }
 
-  private async resolveSkillDirectives(prompt: string): Promise<{ prompt: string; parts: ParsedUserPrompt[]; skills: SkillEntity[] }> {
+  private async resolveSkillDirectives(prompt: string, projectId?: UUID | null): Promise<{ prompt: string; parts: ParsedUserPrompt[]; skills: SkillEntity[] }> {
     if (!prompt.includes(SKILL_DIRECTIVE_MARKER)) return { prompt, parts: [], skills: [] };
 
     this.logger.info('Resolving explicit skill directives');
     const skills = await this.skillContract.querySkills();
     if (!skills?.length) return { prompt, parts: [], skills: [] };
 
-    const matches = this.findNamedDirectiveMatches(prompt, SKILL_DIRECTIVE_MARKER, skills);
+    const available = skills
+      .filter((skill) => !skill.originProjectId || skill.originProjectId === projectId)
+      .sort(
+        (left, right) => Number(Boolean(projectId) && right.originProjectId === projectId) - Number(Boolean(projectId) && left.originProjectId === projectId),
+      );
+    const matches = this.findNamedDirectiveMatches(prompt, SKILL_DIRECTIVE_MARKER, available);
+    const foreignMatches = this.findNamedDirectiveMatches(
+      prompt,
+      SKILL_DIRECTIVE_MARKER,
+      skills.filter((skill) => skill.originProjectId && skill.originProjectId !== projectId),
+    );
+    // A same-named (or more specific) local/global skill may satisfy the directive.
+    // Otherwise fail before any foreign skill content becomes a user prompt part.
+    if (foreignMatches.some((foreign) => !matches.some((allowed) => allowed.start === foreign.start && allowed.end >= foreign.end))) {
+      throw new TRPCError({ code: 'FORBIDDEN', message: 'Skill directive is not available in the active project' });
+    }
     if (matches.length === 0) return { prompt, parts: [], skills: [] };
 
     const invokedSkills = matches.map((match) => match.candidate);
@@ -186,7 +237,7 @@ export class PromptDirectiveResolverService {
     };
   }
 
-  private async resolveFileDirectives(prompt: string): Promise<{ prompt: string; parts: ParsedUserPrompt[]; fileMentions: string[] }> {
+  private async resolveFileDirectives(prompt: string, projectId?: UUID | null): Promise<{ prompt: string; parts: ParsedUserPrompt[]; fileMentions: string[] }> {
     if (!prompt.includes(FILE_DIRECTIVE_MARKER)) return { prompt, parts: [], fileMentions: [] };
 
     const mentions = this.findFileMentionRanges(prompt);
@@ -198,8 +249,8 @@ export class PromptDirectiveResolverService {
     const fileMentions: string[] = [];
 
     for (const mention of mentions) {
-      await this.assertFileMentionReadable(mention.path);
-      const part = await this.toFileMentionPart(mention.path);
+      await this.assertFileMentionReadable(mention.path, projectId);
+      const part = await this.toFileMentionPart(mention.path, projectId);
       if (!part) continue;
       fileMentions.push(mention.path);
       parts.push(part);
@@ -227,8 +278,8 @@ export class PromptDirectiveResolverService {
     ];
   }
 
-  private async toFileMentionPart(path: string): Promise<Extract<ParsedUserPrompt, { type: 'file' }> | null> {
-    const content = await this.fileContentContract.readText(path);
+  private async toFileMentionPart(path: string, projectId?: UUID | null): Promise<Extract<ParsedUserPrompt, { type: 'file' }> | null> {
+    const content = await this.fileContentContract.readText(path, projectId);
     this.assertFileMentionContentLength(content);
     if (!content) return null;
     return {
@@ -247,9 +298,9 @@ export class PromptDirectiveResolverService {
     }
   }
 
-  private async assertFileMentionReadable(path: string): Promise<void> {
+  private async assertFileMentionReadable(path: string, projectId?: UUID | null): Promise<void> {
     this.assertFileMentionPath(path);
-    const stat = await this.fileContentContract.stat(path);
+    const stat = await this.fileContentContract.stat(path, projectId);
     if (!stat.isFile) {
       throw new PromptDirectiveFileMentionError('PROMPT_DIRECTIVE_NOT_A_FILE', `File mention must point to a regular file: ${path}`);
     }

@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { type DeepPartial, Repository } from 'typeorm';
+import { type DeepPartial, Not, Repository } from 'typeorm';
 import { KnowledgeSourceStatus } from '@/server/shared/enums/knowledge-labs/knowledge-source-status.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { KnowledgeSourceEntity } from '../../domain/entities/knowledge-source.entity';
@@ -32,7 +32,9 @@ export class KnowledgeSourceRepositoryAdapter implements KnowledgeSourceReposito
 
   async update(id: UUID, data: DeepPartial<KnowledgeSourceEntity>): Promise<KnowledgeSourceEntity> {
     await this.findById(id);
-    await this.repository.update(id, data as unknown as Record<string, unknown>);
+    // A late ingestion stage must never reactivate a source removed by the user.
+    const criteria = data.status && data.status !== KnowledgeSourceStatus.DISABLED ? { id, status: Not(KnowledgeSourceStatus.DISABLED) } : { id };
+    await this.repository.update(criteria, data as unknown as Record<string, unknown>);
     return this.findById(id);
   }
 

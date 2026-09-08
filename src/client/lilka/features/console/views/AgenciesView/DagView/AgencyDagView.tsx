@@ -31,6 +31,7 @@ export interface AgencyDagViewProps {
       subAgencyId: string | null;
       parallelTasks?: Array<{ id?: string; name: string; description: string; agentId: string; maxRetries: number }>;
       maxRetries: number;
+      curationStage?: StepResponse['curationStage'];
     },
   ) => void;
   onDeleteStep?: (id: string) => void;
@@ -66,7 +67,7 @@ const MONITOR_NODE_HEIGHT = MONITOR_HEADER_HEIGHT + MONITOR_TASK_LIST_HEIGHT;
 const EXPANDED_WIDTH = 520;
 // Reserve the full form height in the graph layout so the expanded card never
 // overlaps another step or gets clipped by the canvas bounds.
-const EXPANDED_HEIGHT = 650;
+const EXPANDED_HEIGHT = 760;
 const COLUMN_GAP = 76;
 const ROW_GAP = 32;
 const TOP = 48;
@@ -85,6 +86,148 @@ function clampZoom(value: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Number(value.toFixed(2))));
 }
 
+/** Bézier constant that approximates a circular arc corner. */
+const ARC_K = 0.5522847498;
+const APPROACH_GAP = 28;
+const BRANCH_DY_THRESHOLD = 14;
+
+function layerSpanNodes(edge: FlowEdge, nodes: FlowNode[]): FlowNode[] {
+  const minLayer = Math.min(edge.source.layer, edge.target.layer);
+  const maxLayer = Math.max(edge.source.layer, edge.target.layer);
+  return nodes.filter((node) => node.layer >= minLayer && node.layer <= maxLayer);
+}
+
+function overheadLaneY(edge: FlowEdge, nodes: FlowNode[]): number {
+  const spanNodes = layerSpanNodes(edge, nodes);
+  const top = Math.min(...spanNodes.map((node) => node.y));
+  return Math.max(18, top - 24 - edge.lane * 22);
+}
+
+function underneathLaneY(edge: FlowEdge, nodes: FlowNode[]): number {
+  const bottom = Math.max(...nodes.map((node) => node.y + node.height));
+  return bottom + 24 + edge.lane * 22;
+}
+
+function isBackLayoutEdge(edge: Pick<FlowEdge, 'source' | 'target'>): boolean {
+  if (edge.target.layer < edge.source.layer) return true;
+  if (edge.target.layer > edge.source.layer) return false;
+  return edge.target.x <= edge.source.x + edge.source.width;
+}
+
+function isSkipLayerEdge(edge: Pick<FlowEdge, 'source' | 'target'>): boolean {
+  return !isBackLayoutEdge(edge) && edge.target.layer > edge.source.layer + 1;
+}
+
+function clampCorner(...values: number[]): number {
+  return Math.min(28, Math.max(14, Math.min(...values)));
+}
+
+function roundedElbowPath(waypoints: Array<{ x: number; y: number }>, maxRadius = 24): string {
+  if (waypoints.length < 2) return '';
+  if (waypoints.length === 2) {
+    return `M ${waypoints[0].x} ${waypoints[0].y} L ${waypoints[1].x} ${waypoints[1].y}`;
+  }
+  const parts = [`M ${waypoints[0].x} ${waypoints[0].y}`];
+  for (let index = 1; index < waypoints.length - 1; index += 1) {
+    const prev = waypoints[index - 1];
+    const corner = waypoints[index];
+    const next = waypoints[index + 1];
+    const inDx = corner.x - prev.x;
+    const inDy = corner.y - prev.y;
+    const outDx = next.x - corner.x;
+    const outDy = next.y - corner.y;
+    const inLen = Math.hypot(inDx, inDy);
+    const outLen = Math.hypot(outDx, outDy);
+    const radius = clampCorner(maxRadius, inLen * 0.48, outLen * 0.48);
+    if (radius < 2 || inLen < 1 || outLen < 1) {
+      parts.push(`L ${corner.x} ${corner.y}`);
+      continue;
+    }
+    const inUx = inDx / inLen;
+    const inUy = inDy / inLen;
+    const outUx = outDx / outLen;
+    const outUy = outDy / outLen;
+    const startX = corner.x - inUx * radius;
+    const startY = corner.y - inUy * radius;
+    const endX = corner.x + outUx * radius;
+    const endY = corner.y + outUy * radius;
+    parts.push(`L ${startX} ${startY}`);
+    parts.push(
+      `C ${startX + inUx * radius * ARC_K} ${startY + inUy * radius * ARC_K}, ${endX - outUx * radius * ARC_K} ${endY - outUy * radius * ARC_K}, ${endX} ${endY}`,
+    );
+  }
+  const last = waypoints[waypoints.length - 1];
+  parts.push(`L ${last.x} ${last.y}`);
+  return parts.join(' ');
+}
+
+function smoothBezierPath(x1: number, y1: number, x2: number, y2: number): string {
+  const bend = Math.max(40, Math.abs(x2 - x1) * 0.38);
+  return `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`;
+}
+
+/**
+ * Skip-layer route: rise into an overhead lane, travel horizontally, then
+ * descend through a shared vertical trunk before entering the target.
+ */
+function overheadSkipPath(x1: number, y1: number, x2: number, y2: number, laneY: number): string {
+  const exitPad = Math.min(32, Math.max(18, (x2 - x1) * 0.08));
+  const approachX = x2 - APPROACH_GAP;
+  const hx1 = x1 + exitPad;
+  return roundedElbowPath(
+    [
+      { x: x1, y: y1 },
+      { x: hx1, y: y1 },
+      { x: hx1, y: laneY },
+      { x: approachX, y: laneY },
+      { x: approachX, y: y2 },
+      { x: x2, y: y2 },
+    ],
+    clampCorner(Math.abs(laneY - y1) * 0.55, Math.abs(laneY - y2) * 0.55, Math.abs(approachX - hx1) * 0.42, APPROACH_GAP),
+  );
+}
+
+/**
+ * Back-edge route: dip below the flow, travel horizontally toward the target,
+ * then rise into the target. Visually distinct from forward skip routes above.
+ */
+function underneathBackPath(x1: number, y1: number, x2: number, y2: number, laneY: number): string {
+  const exitPad = Math.min(32, Math.max(18, Math.abs(x1 - x2) * 0.08));
+  const approachX = x2 + APPROACH_GAP;
+  const hx1 = x1 + exitPad;
+  return roundedElbowPath(
+    [
+      { x: x1, y: y1 },
+      { x: hx1, y: y1 },
+      { x: hx1, y: laneY },
+      { x: approachX, y: laneY },
+      { x: approachX, y: y2 },
+      { x: x2, y: y2 },
+    ],
+    clampCorner(Math.abs(laneY - y1) * 0.55, Math.abs(laneY - y2) * 0.55, Math.abs(hx1 - approachX) * 0.42, APPROACH_GAP),
+  );
+}
+
+/**
+ * Fan-out route: exit horizontally, travel on a vertical trunk, then enter the
+ * target with a smooth corner. Avoids S-curves when branching to stacked nodes.
+ */
+function branchOutPath(x1: number, y1: number, x2: number, y2: number, edge: FlowEdge): string {
+  const gap = x2 - x1;
+  const dy = y2 - y1;
+  const spread = edge.sourceCount > 1 ? (edge.sourceIndex - (edge.sourceCount - 1) / 2) * 12 : 0;
+  const trunkX = x1 + Math.min(48, Math.max(24, gap * 0.34)) + spread;
+  return roundedElbowPath(
+    [
+      { x: x1, y: y1 },
+      { x: trunkX, y: y1 },
+      { x: trunkX, y: y2 },
+      { x: x2, y: y2 },
+    ],
+    clampCorner(trunkX - x1, x2 - trunkX, Math.abs(dy) * 0.5),
+  );
+}
+
 function edgePath(edge: FlowEdge, nodes: FlowNode[]): string {
   const x1 = edge.source.x + edge.source.width;
   // Connectors are semantic endpoints, so every edge must begin and finish
@@ -97,36 +240,11 @@ function edgePath(edge: FlowEdge, nodes: FlowNode[]): string {
   // not make a direct connection skip a layer. Treating that extra visual
   // distance as a skipped edge was what made unrelated arrows appear when a
   // disconnected card was opened.
-  const isBackEdge = x2 <= x1;
-  if (isBackEdge) {
-    // A return route must leave the cards' bounding boxes entirely. Routing
-    // from the connector center (rather than the card top) put the loop over
-    // the card itself, making its stacking order look broken.
-    const laneY = Math.max(18, Math.min(edge.source.y, edge.target.y) - 24 - edge.lane * 22);
-    // A return edge has the inverse direction of a regular connection: it
-    // exits to the right, travels through an external lane, then enters the
-    // target from its left. Keep those directional tangents explicit instead
-    // of applying the forward-edge Bézier to a backwards route.
-    const offset = 26;
-    const radius = 18;
-    return `M ${x1} ${y1} C ${x1 + offset} ${y1}, ${x1 + offset} ${laneY}, ${x1 + offset + radius} ${laneY} L ${x2 - offset - radius} ${laneY} C ${x2 - offset} ${laneY}, ${x2 - radius} ${y2}, ${x2} ${y2}`;
-  }
-  const skipsLayer = edge.target.layer > edge.source.layer + 1;
-  if (skipsLayer) {
-    const routeY =
-      Math.max(
-        ...nodes
-          .filter((node) => node.layer >= Math.min(edge.source.layer, edge.target.layer) && node.layer <= Math.max(edge.source.layer, edge.target.layer))
-          .map((node) => node.y + node.height),
-      ) +
-      16 +
-      edge.lane * 24;
-    const offset = 20;
-    const radius = 18;
-    return `M ${x1} ${y1} L ${x1 + offset} ${y1} C ${x1 + offset + radius} ${y1}, ${x1 + offset + radius} ${routeY}, ${x1 + offset + radius * 2} ${routeY} L ${x2 - offset - radius * 2} ${routeY} C ${x2 - offset - radius} ${routeY}, ${x2 - offset - radius} ${y2}, ${x2 - offset} ${y2} L ${x2} ${y2}`;
-  }
-  const bend = Math.max(36, Math.abs(x2 - x1) * 0.45);
-  return `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`;
+  if (isBackLayoutEdge(edge)) return underneathBackPath(x1, y1, x2, y2, underneathLaneY(edge, nodes));
+  if (isSkipLayerEdge(edge)) return overheadSkipPath(x1, y1, x2, y2, overheadLaneY(edge, nodes));
+  const dy = Math.abs(y2 - y1);
+  if (dy > BRANCH_DY_THRESHOLD || edge.sourceCount > 1) return branchOutPath(x1, y1, x2, y2, edge);
+  return smoothBezierPath(x1, y1, x2, y2);
 }
 
 function edgeControlPosition(edge: FlowEdge, nodes: FlowNode[]): { x: number; y: number } {
@@ -134,27 +252,95 @@ function edgeControlPosition(edge: FlowEdge, nodes: FlowNode[]): { x: number; y:
   const y1 = connectorY(edge.source);
   const x2 = edge.target.x;
   const y2 = connectorY(edge.target);
-  if (x2 <= x1) return { x: (x1 + x2) / 2, y: Math.max(18, Math.min(edge.source.y, edge.target.y) - 24 - edge.lane * 22) };
-  const skipsLayer = edge.target.layer > edge.source.layer + 1;
-  if (!skipsLayer) return { x: (x1 + x2) / 2, y: (y1 + y2) / 2 };
-  const routeY =
-    Math.max(
-      ...nodes
-        .filter((node) => node.layer >= Math.min(edge.source.layer, edge.target.layer) && node.layer <= Math.max(edge.source.layer, edge.target.layer))
-        .map((node) => node.y + node.height),
-    ) +
-    16 +
-    edge.lane * 24;
-  return { x: (x1 + x2) / 2, y: routeY };
+  if (isBackLayoutEdge(edge)) {
+    const laneY = underneathLaneY(edge, nodes);
+    const approachX = x2 + APPROACH_GAP;
+    return { x: (Math.min(x1 + 26, approachX) + approachX) / 2, y: laneY };
+  }
+  if (isSkipLayerEdge(edge)) {
+    const laneY = overheadLaneY(edge, nodes);
+    const approachX = x2 - APPROACH_GAP;
+    return { x: (Math.max(x1 + 26, approachX) + approachX) / 2, y: laneY };
+  }
+  const dy = Math.abs(y2 - y1);
+  if (dy > BRANCH_DY_THRESHOLD || edge.sourceCount > 1) {
+    const spread = edge.sourceCount > 1 ? (edge.sourceIndex - (edge.sourceCount - 1) / 2) * 12 : 0;
+    const trunkX = x1 + Math.min(44, Math.max(22, (x2 - x1) * 0.32)) + spread;
+    return { x: trunkX, y: (y1 + y2) / 2 };
+  }
+  return { x: (x1 + x2) / 2, y: (y1 + y2) / 2 };
+}
+
+/** @internal Exported for path regression tests. */
+export function buildAgencyFlowEdgePath(edge: FlowEdge, nodes: FlowNode[]): string {
+  return edgePath(edge, nodes);
+}
+
+export function classifyAgencyFlowEdge(edge: FlowEdge): 'back' | 'skip' | 'branch' | 'forward' {
+  if (isBackLayoutEdge(edge)) return 'back';
+  if (isSkipLayerEdge(edge)) return 'skip';
+  const y1 = connectorY(edge.source);
+  const y2 = connectorY(edge.target);
+  if (Math.abs(y2 - y1) > BRANCH_DY_THRESHOLD || edge.sourceCount > 1) return 'branch';
+  return 'forward';
+}
+
+/** @internal Parses the move-to and line-to endpoints of a generated edge path. */
+export function parseAgencyFlowEdgePathEndpoints(path: string): { x1: number; y1: number; x2: number; y2: number } {
+  const start = path.match(/^M ([\d.]+) ([\d.]+)/);
+  const end = path.match(/([\d.]+) ([\d.]+)$/);
+  if (!start || !end) throw new Error(`Unable to parse edge path: ${path}`);
+  return { x1: Number(start[1]), y1: Number(start[2]), x2: Number(end[1]), y2: Number(end[2]) };
 }
 
 function monitorNodeHeight(): number {
   return MONITOR_NODE_HEIGHT;
 }
 
+function assignForwardFlowLayers(visibleSteps: StepResponse[], byId: Map<string, StepResponse>, entryStepId?: string | null): Map<string, number> {
+  const executable = visibleSteps.filter((step) => !isTerminal(step)).sort(compareAgencySteps);
+  const incoming = new Set(executable.flatMap((step) => step.allowedNextStepIds ?? []));
+  const explicitEntry = entryStepId ? byId.get(entryStepId) : undefined;
+  const entry = explicitEntry && !isTerminal(explicitEntry) ? explicitEntry : (executable.find((step) => !incoming.has(step.id)) ?? executable[0]);
+  const state = new Map<string, 'visiting' | 'visited'>();
+  const forward = new Map<string, string[]>();
+  const postorder: string[] = [];
+  // Only edges to the active DFS path are feedback. IDs are presentation data,
+  // and must never decide whether a declared graph transition points forward.
+  const visit = (step: StepResponse) => {
+    state.set(step.id, 'visiting');
+    const targets: string[] = [];
+    for (const targetId of step.allowedNextStepIds ?? []) {
+      const target = byId.get(targetId);
+      if (!target || isTerminal(target) || state.get(targetId) === 'visiting' || layers.has(targetId)) continue;
+      targets.push(targetId);
+      if (!state.has(targetId)) visit(target);
+    }
+    forward.set(step.id, targets);
+    state.set(step.id, 'visited');
+    postorder.push(step.id);
+  };
+  const layers = new Map<string, number>();
+  for (const root of entry ? [entry, ...executable.filter((step) => step.id !== entry.id)] : []) {
+    if (state.has(root.id)) continue;
+    const start = postorder.length;
+    visit(root);
+    layers.set(root.id, Math.max(-1, ...layers.values()) + 1);
+    for (const id of postorder.slice(start).reverse()) {
+      for (const targetId of forward.get(id) ?? []) {
+        layers.set(targetId, Math.max(layers.get(targetId) ?? 0, (layers.get(id) ?? 0) + 1));
+      }
+    }
+  }
+  const terminalLayer = Math.max(0, ...layers.values()) + 1;
+  for (const step of visibleSteps) if (isTerminal(step)) layers.set(step.id, terminalLayer);
+  return layers;
+}
+
 function alignNodesToChildren(nodes: FlowNode[], edges: Array<{ source: FlowNode; target: FlowNode }>): void {
   const childrenByParent = new Map<string, FlowNode[]>();
   for (const edge of edges) {
+    if (isBackLayoutEdge(edge)) continue;
     const children = childrenByParent.get(edge.source.step.id) ?? [];
     children.push(edge.target);
     childrenByParent.set(edge.source.step.id, children);
@@ -174,96 +360,13 @@ export function buildAgencyFlowLayout(
   activeStepId?: string | null,
   mode: 'edit' | 'monitor' = 'edit',
   columns: RunColumnData[] = [],
+  entryStepId?: string | null,
 ): { nodes: FlowNode[]; edges: FlowEdge[]; width: number; height: number } {
   const visibleSteps = getFlowVisibleSteps(steps);
   const byId = new Map(visibleSteps.map((step) => [step.id, step]));
-  // Condense cycles before assigning columns. A normal topological sort leaves
-  // every member of a loop unplaced, which used to collapse loops and long
-  // routes into the first column. Members of a cycle get adjacent columns and
-  // their return arrows are drawn as compact back-edges.
-  const adjacency = new Map(visibleSteps.map((step) => [step.id, (step.allowedNextStepIds ?? []).filter((id) => byId.has(id))]));
-  const discovery = new Map<string, number>();
-  const lowLink = new Map<string, number>();
-  const stack: string[] = [];
-  const stacked = new Set<string>();
-  const componentOf = new Map<string, number>();
-  const components: string[][] = [];
-  let discoveryIndex = 0;
-  const visit = (id: string) => {
-    discovery.set(id, discoveryIndex);
-    lowLink.set(id, discoveryIndex);
-    discoveryIndex += 1;
-    stack.push(id);
-    stacked.add(id);
-    for (const targetId of adjacency.get(id) ?? []) {
-      if (!discovery.has(targetId)) {
-        visit(targetId);
-        lowLink.set(id, Math.min(lowLink.get(id) ?? 0, lowLink.get(targetId) ?? 0));
-      } else if (stacked.has(targetId)) {
-        lowLink.set(id, Math.min(lowLink.get(id) ?? 0, discovery.get(targetId) ?? 0));
-      }
-    }
-    if (lowLink.get(id) !== discovery.get(id)) return;
-    const component: string[] = [];
-    let memberId: string | undefined;
-    do {
-      memberId = stack.pop();
-      if (!memberId) break;
-      stacked.delete(memberId);
-      componentOf.set(memberId, components.length);
-      component.push(memberId);
-    } while (memberId !== id);
-    components.push(
-      component.sort((left, right) => {
-        const leftStep = byId.get(left);
-        const rightStep = byId.get(right);
-        return leftStep && rightStep ? compareAgencySteps(leftStep, rightStep) : left.localeCompare(right);
-      }),
-    );
-  };
-  for (const step of visibleSteps) if (!discovery.has(step.id)) visit(step.id);
-
-  const componentEdges = new Map<number, Set<number>>(components.map((_, index) => [index, new Set<number>()]));
-  const componentIncoming = new Map<number, number>(components.map((_, index) => [index, 0]));
-  for (const [sourceId, targetIds] of adjacency) {
-    const sourceComponent = componentOf.get(sourceId);
-    if (sourceComponent === undefined) continue;
-    for (const targetId of targetIds) {
-      const targetComponent = componentOf.get(targetId);
-      if (targetComponent === undefined || targetComponent === sourceComponent || componentEdges.get(sourceComponent)?.has(targetComponent)) continue;
-      componentEdges.get(sourceComponent)?.add(targetComponent);
-      componentIncoming.set(targetComponent, (componentIncoming.get(targetComponent) ?? 0) + 1);
-    }
-  }
-  const componentLayer = new Map<number, number>();
-  const componentQueue = components
-    .map((_, index) => index)
-    .filter((index) => (componentIncoming.get(index) ?? 0) === 0)
-    .sort((left, right) => {
-      const leftStep = byId.get(components[left][0]);
-      const rightStep = byId.get(components[right][0]);
-      return leftStep && rightStep ? compareAgencySteps(leftStep, rightStep) : left - right;
-    });
-  for (const index of componentQueue) componentLayer.set(index, 0);
-  for (let index = 0; index < componentQueue.length; index += 1) {
-    const componentIndex = componentQueue[index];
-    const nextLayer = (componentLayer.get(componentIndex) ?? 0) + components[componentIndex].length;
-    for (const targetComponent of componentEdges.get(componentIndex) ?? []) {
-      componentLayer.set(targetComponent, Math.max(componentLayer.get(targetComponent) ?? 0, nextLayer));
-      componentIncoming.set(targetComponent, (componentIncoming.get(targetComponent) ?? 1) - 1);
-      if (componentIncoming.get(targetComponent) === 0) componentQueue.push(targetComponent);
-    }
-  }
-  const layers = new Map<string, number>();
-  for (const [componentIndex, members] of components.entries()) {
-    const baseLayer = componentLayer.get(componentIndex) ?? 0;
-    members.forEach((memberId, index) => {
-      layers.set(memberId, baseLayer + index);
-    });
-  }
-  const executableLayers = visibleSteps.filter((step) => !isTerminal(step)).map((step) => layers.get(step.id) ?? 0);
-  const terminalLayer = (executableLayers.length > 0 ? Math.max(...executableLayers) : -1) + 1;
-  for (const step of visibleSteps) if (isTerminal(step)) layers.set(step.id, terminalLayer);
+  // Feedback edges must not reorder columns. Layers come from the forward-only
+  // flow graph anchored at the agency entry step.
+  const layers = assignForwardFlowLayers(visibleSteps, byId, entryStepId);
   const byLayer = new Map<number, StepResponse[]>();
   for (const step of visibleSteps) {
     const layer = layers.get(step.id) ?? 0;
@@ -358,14 +461,24 @@ export function buildAgencyFlowLayout(
     const targetEdges = incoming.get(edge.target.step.id) ?? [];
     const sourceIndex = sourceEdges.indexOf(edge);
     const targetIndex = targetEdges.indexOf(edge);
-    const longRoute = edge.target.layer > edge.source.layer + 1 || edge.target.x <= edge.source.x + edge.source.width;
     const lanePeers = rawEdges
-      .filter(
-        (candidate) =>
-          (candidate.target.layer > candidate.source.layer + 1 || candidate.target.x <= candidate.source.x + candidate.source.width) === longRoute &&
-          Math.abs(candidate.source.y - edge.source.y) < COMPACT_HEIGHT &&
-          Math.abs(candidate.target.y - edge.target.y) < COMPACT_HEIGHT,
-      )
+      .filter((candidate) => {
+        if (isSkipLayerEdge(edge)) {
+          return (
+            isSkipLayerEdge(candidate) &&
+            Math.abs(candidate.source.y - edge.source.y) < COMPACT_HEIGHT &&
+            Math.abs(candidate.target.y - edge.target.y) < COMPACT_HEIGHT
+          );
+        }
+        if (isBackLayoutEdge(edge)) {
+          return (
+            isBackLayoutEdge(candidate) &&
+            Math.abs(candidate.source.y - edge.source.y) < COMPACT_HEIGHT &&
+            Math.abs(candidate.target.y - edge.target.y) < COMPACT_HEIGHT
+          );
+        }
+        return false;
+      })
       .sort((left, right) => left.source.x - right.source.x || left.target.x - right.target.x);
     return {
       source: edge.source,
@@ -378,7 +491,8 @@ export function buildAgencyFlowLayout(
     };
   });
   const width = Math.max(700, ...nodes.map((node) => node.x + node.width + LEFT));
-  const height = Math.max(420, ...nodes.map((node) => node.y + node.height + TOP));
+  const bottomLaneReserve = rawEdges.some((edge) => isBackLayoutEdge(edge)) ? Math.max(...nodes.map((node) => node.y + node.height)) + 24 + TOP + 48 : 0;
+  const height = Math.max(420, ...nodes.map((node) => node.y + node.height + TOP), bottomLaneReserve);
   return { nodes, edges, width, height };
 }
 
@@ -453,6 +567,7 @@ function StepCard({
   const [executorId, setExecutorId] = useState(node.step.subAgencyId ?? node.step.agentId ?? '');
   const [parallelTasks, setParallelTasks] = useState<ParallelTaskDraft[]>(storedParallelTasks);
   const [maxRetries, setMaxRetries] = useState(node.step.maxRetries ?? 3);
+  const [curationStage, setCurationStage] = useState<StepResponse['curationStage']>(node.step.curationStage ?? null);
   useEffect(() => {
     setName(node.step.name);
     setDescription(node.step.description ?? '');
@@ -460,7 +575,17 @@ function StepCard({
     setExecutorId(node.step.subAgencyId ?? node.step.agentId ?? '');
     setParallelTasks(storedParallelTasks);
     setMaxRetries(node.step.maxRetries ?? 3);
-  }, [node.step.name, node.step.description, node.step.agentId, node.step.subAgencyId, node.step.maxRetries, storedKind, storedParallelTasks]);
+    setCurationStage(node.step.curationStage ?? null);
+  }, [
+    node.step.name,
+    node.step.description,
+    node.step.agentId,
+    node.step.subAgencyId,
+    node.step.maxRetries,
+    node.step.curationStage,
+    storedKind,
+    storedParallelTasks,
+  ]);
   const width = node.width;
   const resources = kind === 'agent' ? agents : agencies;
   const invalidParallelTasks = kind === 'parallel' && (parallelTasks.length < 2 || parallelTasks.some((task) => !task.name.trim() || !task.agentId));
@@ -472,6 +597,7 @@ function StepCard({
       subAgencyId: kind === 'subagency' ? executorId || null : null,
       parallelTasks: kind === 'parallel' ? parallelTasks : undefined,
       maxRetries: Math.max(1, Math.min(10, maxRetries || 1)),
+      curationStage,
     });
   return (
     <article
@@ -754,6 +880,24 @@ function StepCard({
               style={{ ...inputStyle, height: 154, padding: 10, resize: 'vertical', lineHeight: 1.45 }}
             />
           </label>
+          <label style={labelStyle}>
+            Função na curadoria de memória
+            <select
+              value={curationStage ?? ''}
+              onChange={(event) => setCurationStage((event.target.value || null) as StepResponse['curationStage'])}
+              style={inputStyle}
+            >
+              <option value="">Não configurada</option>
+              <option value="classify">Classificar — somente leitura</option>
+              <option value="operational">Memória operacional — ai-memory</option>
+              <option value="investigative">Memória investigativa — MemPalace</option>
+              <option value="summary">Resumo — sem acesso aos provedores</option>
+              <option value="chronicle">Publicar Chronicle</option>
+            </select>
+            <span style={{ fontSize: 11, color: 'var(--lk-fg-2)' }}>
+              Restringe ferramentas em execuções de curadoria; não concede permissões ao agente nem altera o usuário/projeto de destino.
+            </span>
+          </label>
           <div style={{ display: 'grid', gridTemplateColumns: '106px minmax(0, 1fr)', gap: 10 }}>
             <label style={labelStyle}>
               Retries
@@ -902,7 +1046,7 @@ export function AgencyDagView({
   const canvasRef = useRef<HTMLDivElement>(null);
   const hasFramedFlow = useRef(false);
   const panStart = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
-  const flow = useMemo(() => buildAgencyFlowLayout(steps, activeStepId, mode, columns), [steps, activeStepId, mode, columns]);
+  const flow = useMemo(() => buildAgencyFlowLayout(steps, activeStepId, mode, columns, entryStepId), [steps, activeStepId, mode, columns, entryStepId]);
   const columnByStepId = useMemo(() => new Map(columns.map((column) => [column.stepId, column])), [columns]);
   const frameFlow = useCallback(() => {
     if (!viewport.width || !viewport.height) return;
@@ -1047,16 +1191,35 @@ export function AgencyDagView({
         >
           <svg style={{ position: 'absolute', inset: 0, zIndex: 0, width: flow.width, height: flow.height, overflow: 'visible', pointerEvents: 'auto' }}>
             <defs>
-              <marker id="agency-flow-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
-                <path d="M0,0 L8,4 L0,8 z" fill="var(--lk-accent)" />
+              <marker
+                id="agency-flow-arrow"
+                viewBox="0 0 10 10"
+                markerWidth="8"
+                markerHeight="8"
+                refX="8.5"
+                refY="5"
+                orient="auto"
+                markerUnits="userSpaceOnUse"
+              >
+                <path d="M1.5 2.25 L8.25 5 L1.5 7.75" fill="none" stroke="context-stroke" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
               </marker>
             </defs>
             {flow.edges.map((edge) => {
               const path = edgePath(edge, flow.nodes);
+              const isBack = isBackLayoutEdge(edge);
               const isSelected = selectedEdge?.sourceId === edge.source.step.id && selectedEdge.targetId === edge.target.step.id;
               return (
                 <g key={`${edge.source.step.id}-${edge.target.step.id}`}>
-                  <path d={path} fill="none" stroke="var(--lk-accent)" strokeWidth={isSelected ? '3' : '2'} markerEnd="url(#agency-flow-arrow)" />
+                  <path
+                    d={path}
+                    fill="none"
+                    stroke="var(--lk-accent)"
+                    strokeWidth={isSelected ? '3' : '2'}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeDasharray={isBack ? '7 5' : undefined}
+                    markerEnd="url(#agency-flow-arrow)"
+                  />
                   {mode === 'edit' ? (
                     // biome-ignore lint/a11y/useSemanticElements: an SVG path provides the precise clickable area for an edge.
                     <path
@@ -1097,6 +1260,8 @@ export function AgencyDagView({
                       stroke="var(--lk-accent)"
                       strokeDasharray="5 4"
                       strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
                       markerEnd="url(#agency-flow-arrow)"
                     />
                   );
@@ -1129,12 +1294,7 @@ export function AgencyDagView({
                 />
               ))
             : flow.nodes.map((node) => (
-                <MonitorStepNode
-                  key={node.step.id}
-                  node={node}
-                  column={columnByStepId.get(node.step.id)}
-                  onOpenExecution={onOpenExecution}
-                />
+                <MonitorStepNode key={node.step.id} node={node} column={columnByStepId.get(node.step.id)} onOpenExecution={onOpenExecution} />
               ))}
         </div>
         {mode === 'edit' && selectedFlowEdge && selectedEdgePosition ? (

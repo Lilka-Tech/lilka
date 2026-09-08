@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'bun:test';
-import { hasSuccessfulCorrelatedToolResult } from '@/server/lilka/messages/domain/services/task-control-tool-result';
+import { hasSuccessfulCorrelatedToolResult, hasSuccessfulTaskHandoff } from '@/server/lilka/messages/domain/services/task-control-tool-result';
+
+it('stops SDK loops only on correlated successful handoff in the latest step', () => {
+  const call = { toolName: 'send_task', toolCallId: 'send-1' };
+  const result = { ...call, output: { success: true } };
+  expect(hasSuccessfulTaskHandoff({ steps: [{ toolCalls: [call], toolResults: [result] }] })).toBe(true);
+  for (const output of [undefined, { success: false }, 'invalid', { success: 'true' }]) {
+    expect(hasSuccessfulTaskHandoff({ steps: [{ toolCalls: [call], toolResults: [{ ...result, output }] }] })).toBe(false);
+  }
+  expect(hasSuccessfulTaskHandoff({ steps: [{ toolCalls: [call], toolResults: [{ ...result, toolCallId: 'other' }] }] })).toBe(false);
+  expect(hasSuccessfulTaskHandoff({ steps: [{ toolCalls: [call], toolResults: [result] }, {}] })).toBe(false);
+  expect(hasSuccessfulTaskHandoff({ steps: [{ toolCalls: [call] }] })).toBe(false);
+});
 
 describe('hasSuccessfulCorrelatedToolResult', () => {
   it('does not accept a rejected call when a later send_task succeeds', () => {

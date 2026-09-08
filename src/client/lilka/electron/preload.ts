@@ -1,17 +1,26 @@
 import { contextBridge, type IpcRendererEvent, ipcRenderer } from 'electron';
 import type { AutoUpdatePreferences, AutoUpdateState, BrowserCookieImportRequest, ElectronAPI } from '../types/electron';
 
-async function initPreload() {
-  const appVersion: string = await ipcRenderer.invoke('get-app-version');
+function initPreload() {
+  // Fetch bootstrap values synchronously so `window.electronAPI` is fully
+  // populated before any renderer module evaluates. config.ts resolves the
+  // tRPC URL at import time from `localServerUrl`, so it must be present up
+  // front — an async invoke would race the renderer module graph.
+  const bootstrap: { appVersion: string; localServerUrl: string | null } = ipcRenderer.sendSync('get-desktop-bootstrap');
+  const appVersion = bootstrap.appVersion;
+  const localServerUrl = bootstrap.localServerUrl;
 
   const electronAPI: ElectronAPI = {
     platform: process.platform,
     appVersion,
+    localServerUrl,
     isElectron: true,
     openPath: (path: string) => ipcRenderer.invoke('open-path', path),
     selectFiles: () => ipcRenderer.invoke('select-files'),
     selectPluginSource: () => ipcRenderer.invoke('select-plugin-source'),
     getDesktopSources: () => ipcRenderer.invoke('get-desktop-sources'),
+    selectHistorySurface: (id: string | null) => ipcRenderer.invoke('history-select-surface', id),
+    getHistoryCaptureStatus: () => ipcRenderer.invoke('history-capture-status'),
     getScreenAccess: () => ipcRenderer.invoke('get-screen-access'),
     setPendingDesktopCaptureSource: (sourceId: string | null) => ipcRenderer.invoke('set-pending-desktop-capture-source', sourceId),
     injectCookies: (input: BrowserCookieImportRequest) => ipcRenderer.invoke('inject-cookies', input),

@@ -4,6 +4,8 @@ import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.en
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import type { SubagentGenerationResult, SubagentStreamEvent } from '@/server/shared/types/message-generation.type';
 
+export type SubagentExecutionContext = { projectId?: string | null; conversationId?: string | null };
+
 export abstract class SubagentExecutorContract {
   abstract executeSubagentStream(params: {
     parentAgent: AgentEntity;
@@ -14,6 +16,7 @@ export abstract class SubagentExecutorContract {
     userSettings: UserSettingsEntity;
     memoryContext?: MemoryContextBundle;
     abortSignal?: AbortSignal;
+    executionContext?: SubagentExecutionContext;
   }): AsyncGenerator<SubagentStreamEvent, SubagentGenerationResult, unknown>;
 
   abstract executeTeamStream(params: {
@@ -26,5 +29,6 @@ export abstract class SubagentExecutorContract {
     userSettings: UserSettingsEntity;
     memoryContext?: MemoryContextBundle;
     abortSignal?: AbortSignal;
+    executionContext?: SubagentExecutionContext;
   }): AsyncGenerator<SubagentStreamEvent, SubagentGenerationResult, unknown>;
 }

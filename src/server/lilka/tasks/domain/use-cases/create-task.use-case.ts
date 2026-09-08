@@ -9,6 +9,7 @@ import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import { AgencyContract } from '../contracts/agency.contract';
 import type { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
+import { CommandTaskValidationService } from '../services/command-task-validation.service';
 import { StepPreparationService } from '../services/step-preparation.service';
 import type { CreateTaskInput } from '../types/task.types';
 import { ExecuteTaskUseCase } from './execute-task.use-case';
@@ -34,6 +35,7 @@ export class CreateTaskUseCase {
     private readonly logger: PinoLogger,
     @InjectRepository(ProjectEntity) private readonly projects: Repository<ProjectEntity>,
     private readonly worktrees: WorktreeService,
+    private readonly commandTasks?: CommandTaskValidationService,
   ) {}
 
   async execute(data: CreateTaskInput): Promise<TaskEntity | null> {
@@ -44,6 +46,10 @@ export class CreateTaskUseCase {
       }
 
       const enriched = await this.enrichCreatePayload(data);
+      if (enriched.type === TaskType.COMMAND) {
+        if (!this.commandTasks) throw new Error('Command task validation is unavailable');
+        await this.commandTasks.validate(enriched);
+      }
 
       const workspaceRequest =
         enriched.workspace ??

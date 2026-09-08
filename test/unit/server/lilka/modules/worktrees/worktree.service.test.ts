@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { mkdir, mkdtemp, realpath, rm, symlink, unlink, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DiffParserService } from '@/server/lilka/worktrees/domain/services/diff-parser.service';
 import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
@@ -22,6 +22,88 @@ afterEach(async () => {
 });
 
 describe('WorktreeService', () => {
+  it('opens a reviewed imported lineage using only local Git objects and preserves the other repository', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'lilka-imported-workspace-'));
+    roots.push(root);
+    const repo = join(root, 'app');
+    const other = join(root, 'api');
+    for (const folder of [repo, other]) {
+      await mkdir(folder);
+      await git(folder, 'init', '-b', 'main');
+      await git(folder, 'config', 'user.name', 'Lilka Test');
+      await git(folder, 'config', 'user.email', 'test@lilka.local');
+      await writeFile(join(folder, 'README.md'), 'owned fixture');
+      await git(folder, 'add', '.');
+      await git(folder, 'commit', '-m', 'fixture');
+    }
+    process.env.LILKA_WORKTREE_ROOT = join(root, 'managed');
+    const head = await git(repo, 'rev-parse', 'HEAD');
+    const project: any = { id: projectId, localFolderPath: root, workspaceSelection: null };
+    const projects: any = {
+      findOneBy: async () => project,
+      update: async (_: string, data: any) => {
+        Object.assign(project, data);
+        return { affected: 1 };
+      },
+    };
+    const owners: any = { find: async () => [], findOneBy: async () => null };
+    const data: any = {
+      bundles: [{ ref: 'workspace-bundle:owned', schemaVersion: 1, trust: 'trusted', reviewStatus: 'approved' }],
+      lineages: [
+        {
+          ref: 'workspace-lineage:owned',
+          bundleRef: 'workspace-bundle:owned',
+          repositoryRelativePath: 'app',
+          destinationBranch: 'continuation',
+          baseSha: head,
+          continuationHeadSha: head,
+          trust: 'trusted',
+          reviewStatus: 'approved',
+        },
+      ],
+      revisionSets: [],
+      promotions: [],
+    };
+    const snapshots: any = {
+      snapshot: async (id: string) => (id === projectId ? structuredClone(data) : { bundles: [], lineages: [] }),
+      resolveRepositoryPath: async (_: string, path: string) => realpath(join(root, path)),
+    };
+    const service: any = new WorktreeService(projects, owners, owners, new DiffParserService());
+    service.workspaceSnapshots = snapshots;
+    data.lineages[0].reviewStatus = 'pending';
+    await expect(service.openImportedLineage(projectId, 'workspace-lineage:owned')).rejects.toThrow(/revis/i);
+    expect(project.workspaceSelection).toBeNull();
+    data.lineages[0].reviewStatus = 'approved';
+    data.bundles[0].trust = 'untrusted';
+    await expect(service.openImportedLineage(projectId, 'workspace-lineage:owned')).rejects.toThrow(/revis/i);
+    expect(project.workspaceSelection).toBeNull();
+    data.bundles[0].trust = 'trusted';
+    data.lineages[0].repositoryRelativePath = '..';
+    await expect(service.openImportedLineage(projectId, 'workspace-lineage:owned')).rejects.toThrow(/pertence/);
+    expect(project.workspaceSelection).toBeNull();
+    data.lineages[0].repositoryRelativePath = 'app';
+    const selected = await service.openImportedLineage(projectId, 'workspace-lineage:owned');
+    const member = selected.members.find((item: any) => item.repositoryRelativePath === 'app');
+    expect(member.worktreePath).not.toBe(await realpath(repo));
+    expect(await git(member.worktreePath, 'rev-parse', 'HEAD')).toBe(head);
+    expect(selected.members.find((item: any) => item.repositoryRelativePath === 'api').worktreePath).toBe(await realpath(other));
+    const second = await service.openImportedLineage(projectId, 'workspace-lineage:owned');
+    expect(second).toEqual(selected);
+    expect(await git(repo, 'branch', '--show-current')).toBe('main');
+    data.lineages[0].continuationHeadSha = '0'.repeat(40);
+    await expect(service.openImportedLineage(projectId, 'workspace-lineage:owned')).rejects.toThrow();
+    expect(project.workspaceSelection).toEqual(selected);
+    data.lineages[0].continuationHeadSha = head;
+    await writeFile(join(member.worktreePath, 'README.md'), 'Local work must be preserved');
+    expect(await service.openImportedLineage(projectId, 'workspace-lineage:owned')).toEqual(selected);
+    await git(member.worktreePath, 'commit', '-am', 'owned local continuation');
+    const advanced = await git(member.worktreePath, 'rev-parse', 'HEAD');
+    await expect(service.openImportedLineage(projectId, 'workspace-lineage:owned')).rejects.toThrow(/avançou/);
+    expect(await git(member.worktreePath, 'rev-parse', 'HEAD')).toBe(advanced);
+    expect(project.workspaceSelection).toEqual(selected);
+    await expect(service.openImportedLineage('foreign-project', 'workspace-lineage:owned')).rejects.toThrow();
+  });
+
   it('uses the persisted workspace repository set without rediscovering a large container', async () => {
     const root = await mkdtemp(join(tmpdir(), 'lilka-persisted-workspace-'));
     const repository = join(root, 'api');
@@ -256,6 +338,72 @@ describe('WorktreeService', () => {
         members: selection.members.map((member, index) => (index === 0 ? { ...member, repositoryPath: tmpdir() } : member)),
       }),
     ).rejects.toThrow();
+  });
+
+  it('opens interactive terminals at the project folder for composite workspaces', async () => {
+    const container = await mkdtemp(join(tmpdir(), 'lilka-terminal-container-'));
+    const repository = join(container, 'postiz');
+    roots.push(container, repository);
+    await mkdir(repository, { recursive: true });
+    await git(repository, 'init', '-b', 'main');
+    await git(repository, 'config', 'user.email', 'test@lilka.local');
+    await git(repository, 'config', 'user.name', 'Lilka Test');
+    await writeFile(join(repository, 'README.md'), 'postiz\n');
+    await git(repository, 'add', '.');
+    await git(repository, 'commit', '-m', 'initial');
+    const canonicalContainer = await realpath(container);
+    const canonicalRepository = await realpath(repository);
+    const projects = {
+      findOneBy: async () => ({ id: projectId, localFolderPath: canonicalContainer, workspaceSelection: null }),
+      update: async () => ({ affected: 1 }),
+    } as never;
+    const owners = { find: async () => [], findOneBy: async () => null, update: async () => ({ affected: 1 }) } as never;
+    const service = new WorktreeService(projects, owners, owners, new DiffParserService());
+
+    const cwd = await service.resolveInteractiveTerminalPath(projectId, {
+      worktreePath: canonicalRepository,
+      repositoryPath: canonicalRepository,
+    });
+
+    expect(cwd).toBe(canonicalContainer);
+  });
+
+  it('opens interactive terminals in a registered checkout without task bundles', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'lilka-terminal-checkout-'));
+    roots.push(root);
+    await git(root, 'init', '-b', 'main');
+    await git(root, 'config', 'user.email', 'test@lilka.local');
+    await git(root, 'config', 'user.name', 'Lilka Test');
+    await writeFile(join(root, 'README.md'), 'base\n');
+    await git(root, 'add', '.');
+    await git(root, 'commit', '-m', 'initial');
+    const canonicalRoot = await realpath(root);
+    const projects = {
+      findOneBy: async () => ({
+        id: projectId,
+        localFolderPath: canonicalRoot,
+        workspaceSelection: {
+          version: 1,
+          members: [
+            {
+              repositoryPath: canonicalRoot,
+              repositoryRelativePath: '.',
+              worktreePath: join(homedir(), '.lilka', 'worktrees', 'stale-managed'),
+              branch: 'feature/old',
+              detached: false,
+              managed: true,
+            },
+          ],
+        },
+      }),
+      update: async () => ({ affected: 1 }),
+    } as never;
+    const owners = { find: async () => [], findOneBy: async () => null, update: async () => ({ affected: 1 }) } as never;
+    const service = new WorktreeService(projects, owners, owners, new DiffParserService());
+
+    const cwd = await service.resolveInteractiveTerminalPath(projectId, { worktreePath: canonicalRoot });
+
+    expect(cwd).toBe(canonicalRoot);
   });
 
   it('removes clean managed worktrees and preserves dirty worktrees as recoverable orphans', async () => {

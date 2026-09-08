@@ -47,6 +47,7 @@ export type AcpPermittedMcp = {
 export type AcpClientCapabilities = {
   fs?: { readTextFile?: boolean; writeTextFile?: boolean };
   terminal?: boolean;
+  elicitation?: { form?: Record<string, never> };
 };
 
 /** Opaque handle to a live ACP connection. Implementations define the internal structure. */
@@ -94,6 +95,7 @@ export type AcpGenerateStreamParams = {
   connection?: AcpLiveConnectionHandle;
   keepAlive?: boolean;
   contextWindowCapTokens?: number | null;
+  generationRunId?: string;
   taskId?: string;
   stepId?: string | null;
   onContextReady?: (context: Record<string, unknown>) => Promise<void> | void;

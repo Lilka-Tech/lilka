@@ -7,6 +7,7 @@ import type { UUID } from '@/server/shared/types/uuid';
 import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableNumberSchema, NullableStringSchema, NullableUuidSchema } from '@/server/shared/zod/zod.schema';
+import { type CurationStage, CurationStageSchema } from '../curation-stage';
 
 @Entity()
 export class StepEntity {
@@ -53,6 +54,9 @@ export class StepEntity {
 
   @ZodColumn({}, z.string().min(1))
   name!: string;
+
+  @ZodColumn({ type: 'text', nullable: true }, CurationStageSchema.nullable().optional())
+  curationStage?: CurationStage | null;
 
   @ZodColumn({ type: 'text', nullable: true }, NullableStringSchema)
   description?: string | null;

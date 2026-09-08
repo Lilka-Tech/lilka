@@ -1,3 +1,3 @@
-export type { ChatComposerAttachment, ChatComposerProps, FileComposerAttachment } from './ChatComposer';
+export type { ChatComposerAttachment, ChatComposerProps, CommandInvocation, FileComposerAttachment } from './ChatComposer';
 export { ChatComposer } from './ChatComposer';
 export type { ChatMode } from './ChatModeSelector';

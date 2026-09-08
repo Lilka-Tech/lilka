@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { AgencyCatalogModule } from '@/server/api/agency-catalog/agency-catalog.module';
+import { AgencyCatalogRepository } from '@/server/api/agency-catalog/domain/repositories/agency-catalog.repository';
 import { AgencyCatalogRouter } from '@/server/api/agency-catalog/inbound/routers/agency-catalog.router';
 import { AppearanceModule } from '@/server/api/appearance/appearance.module';
 import { MarketplaceAppearanceRepository } from '@/server/api/appearance/domain/repositories/marketplace-appearance.repository';
@@ -10,13 +11,31 @@ import { SkillCatalogModule } from '@/server/api/skill-catalog/skill-catalog.mod
 import { createTestApp } from './setup';
 
 describe('Marketplace catalog browse', () => {
-  it('returns agency catalog entries after seed', async () => {
+  it('returns published catalog entries and excludes drafts', async () => {
     const { app } = await createTestApp([AgencyCatalogModule]);
+    const repository = app.get(AgencyCatalogRepository);
+    for (const [ref, type, status] of [
+      ['test-agent', 'agent', 'published'],
+      ['test-agency', 'agency', 'published'],
+      ['hidden-draft', 'agency', 'draft'],
+    ]) {
+      await repository.save({
+        ref,
+        type,
+        status,
+        name: ref,
+        description: 'Catalog fixture',
+        publisherId: 'fixture-publisher',
+        packageJson: {},
+        publishedAt: status === 'published' ? new Date() : null,
+      });
+    }
     const router = app.get(AgencyCatalogRouter);
 
     const result = await router.browseAgencies({ page: 1, limit: 24 });
 
-    expect(result.entries.length).toBeGreaterThanOrEqual(1);
+    expect(result.entries.length).toBe(2);
+    expect(result.entries.some((entry) => entry.name === 'hidden-draft')).toBe(false);
     expect(result.entries.some((entry) => entry.type === 'agent')).toBe(true);
     expect(result.entries.some((entry) => entry.type === 'agency')).toBe(true);
 

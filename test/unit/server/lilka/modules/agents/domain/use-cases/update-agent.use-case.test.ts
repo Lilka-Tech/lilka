@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, mock } from 'bun:test';
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
+import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
@@ -14,6 +15,69 @@ function createAgentRepositoryMock(currentAgent: any) {
 }
 
 describe('UpdateAgentUseCase', () => {
+  it('protects native identity before writes while backend changes preserve system ownership', async () => {
+    const current = { id: 'native', name: 'Operational Memory Curator', type: AgentType.SYSTEM, scopeType: AgentScopeType.GLOBAL, scopeProjectId: null };
+    const repository = createAgentRepositoryMock(current);
+    repository.updateAgent = mock(async (_id: string, data: any) => ({ ...current, ...data }));
+    const useCase = new UpdateAgentUseCase(createPinoLoggerMock() as any, repository);
+    for (const patch of [{ name: 'Renamed' }, { type: AgentType.INTERNAL }, { scopeType: AgentScopeType.PROJECT }, { scopeProjectId: 'other' }]) {
+      await expect(useCase.execute('native' as any, patch as any)).rejects.toThrow('identidade');
+    }
+    expect(repository.updateAgent).not.toHaveBeenCalled();
+    const updated = await useCase.execute('native' as any, { executionSequence: [{ type: 'model', id: 'model-1' }] } as any);
+    expect(updated.type).toBe(AgentType.SYSTEM);
+    expect(updated.name).toBe(current.name);
+    expect(updated.executionSequence).toEqual([{ type: 'model', id: 'model-1' }]);
+    const migrated = await useCase.execute('native' as any, { name: 'Migrated native' }, { nativeIdentityMigration: true });
+    expect(migrated.name).toBe('Migrated native');
+  });
+
+  it('rejects a custom agent claiming a native identity', async () => {
+    const repository = createAgentRepositoryMock({ id: 'custom', name: 'Custom', type: AgentType.INTERNAL });
+    repository.updateAgent = mock(async () => ({}));
+    const useCase = new UpdateAgentUseCase(createPinoLoggerMock() as any, repository);
+    for (const patch of [{ name: ' assistente geral ' }, { type: AgentType.SYSTEM }])
+      await expect(useCase.execute('custom' as any, patch as any)).rejects.toThrow('reservados');
+    expect(repository.updateAgent).not.toHaveBeenCalled();
+  });
+
+  it('allows removing unavailable tools without revalidating unchanged associations', async () => {
+    const permissions = ['disabled-a', 'disabled-b'].map((toolId) => ({ kind: ToolCallPermissionKind.TOOL, toolId }));
+    const current = { id: 'agent-1', scopeType: AgentScopeType.PROJECT, scopeProjectId: 'project-a', toolCallPermissions: permissions };
+    const policy = {
+      assertSelectable: mock(async (candidates: any[]) => {
+        if (candidates?.length) throw new Error('Tool is unavailable');
+      }),
+    };
+    const useCase = new UpdateAgentUseCase(createPinoLoggerMock() as any, createAgentRepositoryMock(current), policy as any);
+    const updated = await useCase.execute('agent-1' as any, { toolCallPermissions: [permissions[1]] } as any);
+    expect(updated.toolCallPermissions).toEqual([permissions[1]]);
+    await expect(
+      useCase.execute('agent-1' as any, { toolCallPermissions: [...permissions, { kind: ToolCallPermissionKind.TOOL, toolId: 'disabled-new' }] } as any),
+    ).rejects.toThrow('Tool is unavailable');
+    expect(policy.assertSelectable.mock.calls[1][0]).toEqual([{ kind: ToolCallPermissionKind.TOOL, toolId: 'disabled-new' }]);
+  });
+
+  it.each([
+    [{ scopeProjectId: 'project-b' }, 'project-b'],
+    [{ scopeType: AgentScopeType.GLOBAL }, null],
+    [{ scopeProjectId: null }, null],
+  ])('revalidates retained tools against the actual target scope %j', async (change, targetProject) => {
+    const permissions = [{ kind: ToolCallPermissionKind.TOOL, toolId: 'project-a-tool' }];
+    const current = { id: 'agent-1', scopeType: AgentScopeType.PROJECT, scopeProjectId: 'project-a', toolCallPermissions: permissions };
+    const repository = createAgentRepositoryMock(current);
+    repository.updateAgent = mock(async () => current);
+    const policy = {
+      assertSelectable: mock(async (candidates: any[], projectId: any) => {
+        if (candidates?.length && projectId !== 'project-a') throw new Error('Tool belongs to another project');
+      }),
+    };
+    const useCase = new UpdateAgentUseCase(createPinoLoggerMock() as any, repository, policy as any);
+    await expect(useCase.execute('agent-1' as any, change as any)).rejects.toThrow('Tool belongs to another project');
+    expect(policy.assertSelectable).toHaveBeenCalledWith(permissions, targetProject);
+    expect(repository.updateAgent).not.toHaveBeenCalled();
+  });
+
   it('rejects renaming to an existing name in the same project', async () => {
     const current = { id: 'agent-1', name: 'Writer', scopeProjectId: 'project-1' };
     const repository = createAgentRepositoryMock(current);
@@ -100,5 +164,45 @@ describe('UpdateAgentUseCase', () => {
     const agent = await useCase.execute('agent-1' as any, { acpOptions: { model: 'gpt-5', mode: 'plan' } } as any);
 
     expect(agent.acpOptions).toEqual({ model: 'gpt-5', mode: 'plan' });
+  });
+
+  it('atomically clears stale Knowledge bindings when the project scope changes', async () => {
+    const current = { id: 'agent-1', name: 'Agent', scopeType: AgentScopeType.PROJECT, scopeProjectId: 'project-a', knowledgeLabIds: ['lab-a'] };
+    const repository = createAgentRepositoryMock(current);
+    const replaceWithScope = mock(async () => undefined);
+    const bindings = { validate: mock(async () => []), replaceWithScope, replace: mock() };
+    const useCase = new UpdateAgentUseCase(createPinoLoggerMock() as any, repository, undefined as never, bindings as never);
+
+    await useCase.execute('agent-1' as any, { scopeProjectId: 'project-b' } as any);
+
+    expect(bindings.validate).toHaveBeenCalledWith('project-b', [], AgentScopeType.PROJECT);
+    expect(replaceWithScope).toHaveBeenCalledWith('agent-1', 'project-b', AgentScopeType.PROJECT, []);
+  });
+
+  it('rejects an invalid cross-project binding before mutating the agent', async () => {
+    const current = { id: 'agent-1', name: 'Agent', scopeType: AgentScopeType.PROJECT, scopeProjectId: 'project-a', knowledgeLabIds: [] };
+    const repository = createAgentRepositoryMock(current);
+    repository.updateAgent = mock(async () => current);
+    const bindings = {
+      validate: mock(async () => {
+        throw new Error('Every Knowledge Lab must be active and exist in the agent project');
+      }),
+    };
+    const useCase = new UpdateAgentUseCase(createPinoLoggerMock() as any, repository, undefined as never, bindings as never);
+
+    await expect(useCase.execute('agent-1' as any, { knowledgeLabIds: ['lab-other'] } as any)).rejects.toThrow(/agent project/);
+    expect(repository.updateAgent).not.toHaveBeenCalled();
+  });
+
+  it('preserves Knowledge bindings when only the unchanged scope type is submitted', async () => {
+    const current = { id: 'agent-1', name: 'Agent', scopeType: AgentScopeType.PROJECT, scopeProjectId: 'project-a', knowledgeLabIds: ['lab-a'] };
+    const repository = createAgentRepositoryMock(current);
+    const bindings = { validate: mock(async () => []), replaceWithScope: mock(), replace: mock() };
+    const useCase = new UpdateAgentUseCase(createPinoLoggerMock() as any, repository, undefined as never, bindings as never);
+
+    await useCase.execute('agent-1' as any, { scopeType: AgentScopeType.PROJECT });
+
+    expect(bindings.replaceWithScope).not.toHaveBeenCalled();
+    expect(bindings.replace).not.toHaveBeenCalled();
   });
 });

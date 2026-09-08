@@ -23,16 +23,18 @@ export class CreateTerminalSessionUseCase {
     cols: number;
     rows: number;
     projectId: string;
-    initialRelativePath?: string;
+    worktreePath?: string;
+    repositoryPath?: string;
     selection?: WorkspaceSelection;
   }): Promise<TerminalSession> {
-    this.logger.info(`Creating terminal session (cols=${options.cols}, rows=${options.rows})`);
-    const listed = await this.worktrees.listProjectWorktrees(options.projectId);
-    const selection = options.selection ?? listed.selection ?? (await this.worktrees.defaultSelection(options.projectId));
+    this.logger.info(`Creating terminal session (cols=${options.cols}, rows=${options.rows}, cwd pending)`);
     const terminalSessionId = randomUUID();
-    const workspacePath = options.selection
-      ? await this.worktrees.resolveProjectExecutionPath(options.projectId, 'task', `terminal-${terminalSessionId}`, selection)
-      : await this.worktrees.resolveExecutionPath('task', `terminal-${terminalSessionId}`, selection);
+    const workspacePath = await this.worktrees.resolveInteractiveTerminalPath(options.projectId, {
+      worktreePath: options.worktreePath,
+      repositoryPath: options.repositoryPath,
+      selection: options.selection,
+    });
+    this.logger.info(`Creating terminal session ${terminalSessionId} at ${workspacePath}`);
     return this.terminalSessionService.create({
       id: terminalSessionId,
       cols: options.cols,

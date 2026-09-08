@@ -119,11 +119,11 @@ function createInMemoryConversationProjectContract(conversations: InMemoryConver
 /**
  * Arbitrary: valid project name (1-100 printable characters).
  */
-const projectNameArb = fc.string({ minLength: 1, maxLength: 100 }).filter((s) => s.length >= 1 && s.length <= 100);
+const projectNameArb = fc.string({ minLength: 1, maxLength: 100 }).filter((s) => s.trim().length > 0);
 
 describe('Feature: chat-projects-agency-view, Property 6: Round-trip de associação conversa-projeto', () => {
   it('adding a conversation to a project sets projectId, then removing it sets projectId to null', () => {
-    fc.assert(
+    return fc.assert(
       fc.asyncProperty(projectNameArb, async (name) => {
         const repo = createInMemoryProjectRepository();
 

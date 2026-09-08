@@ -28,14 +28,4 @@ export class TypeOrmUserRepository extends UserRepository {
   async save(user: UserEntity): Promise<UserEntity> {
     return this.repo.save(user);
   }
-
-  async updateMemoryIfRevision(id: string, expectedRevision: number, snapshot: Record<string, unknown>): Promise<boolean> {
-    const result = await this.repo
-      .createQueryBuilder()
-      .update(UserEntity)
-      .set({ memorySnapshot: snapshot as never, memoryRevision: () => '"memoryRevision" + 1' })
-      .where('id = :id AND "memoryRevision" = :expectedRevision', { id, expectedRevision })
-      .execute();
-    return (result.affected ?? 0) === 1;
-  }
 }

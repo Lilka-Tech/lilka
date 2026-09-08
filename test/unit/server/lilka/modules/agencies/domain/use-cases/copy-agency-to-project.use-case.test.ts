@@ -12,11 +12,11 @@ const source = {
 };
 
 describe('CopyAgencyToProjectUseCase', () => {
-  it('rejects same-project copy without mutating membership', async () => {
+  it('links and returns an agency that already belongs to the target project', async () => {
     let links = 0;
     const useCase = new CopyAgencyToProjectUseCase(
       { info: () => {} } as never,
-      { findById: async () => source } as never,
+      { findByProjectId: async () => [], findById: async () => source } as never,
       {} as never,
       {} as never,
       {} as never,
@@ -25,8 +25,11 @@ describe('CopyAgencyToProjectUseCase', () => {
       {} as never,
       { linkAgencyToProject: async () => links++ } as never,
     );
-    await expect(useCase.execute('source' as never, 'project-a' as never)).rejects.toThrow('already belongs');
-    expect(links).toBe(0);
+
+    const result = await useCase.execute('source' as never, 'project-a' as never);
+
+    expect(result).toBe(source);
+    expect(links).toBe(1);
   });
 
   it('copies and remaps foreign agent references before persisting steps', async () => {
@@ -38,6 +41,7 @@ describe('CopyAgencyToProjectUseCase', () => {
     const useCase = new CopyAgencyToProjectUseCase(
       { info: () => {} } as never,
       {
+        findByProjectId: async () => [],
         findById: async (id: string) => (id === 'source' ? sourceWithAgent : { id: 'copy', steps: createdSteps }),
         create: async () => ({ id: 'copy' }),
         update: async () => undefined,
@@ -66,6 +70,7 @@ describe('CopyAgencyToProjectUseCase', () => {
     const createdSteps: any[] = [];
     const updates: any[] = [];
     const repository = {
+      findByProjectId: async () => [],
       findById: async (id: string) => (id === 'source' ? source : { id: 'copy', steps: createdSteps }),
       create: async () => ({ id: 'copy' }),
       update: async () => undefined,
@@ -103,6 +108,7 @@ describe('CopyAgencyToProjectUseCase', () => {
     const useCase = new CopyAgencyToProjectUseCase(
       { info: () => {} } as never,
       {
+        findByProjectId: async () => [],
         findById: async () => source,
         create: async () => ({ id: 'partial-copy' }),
         delete: async (id: string) => deleted.push(id),
@@ -118,7 +124,7 @@ describe('CopyAgencyToProjectUseCase', () => {
       {} as never,
     );
 
-    expect(useCase.execute('source' as never, 'project-b' as never)).rejects.toThrow('create failed');
+    await expect(useCase.execute('source' as never, 'project-b' as never)).rejects.toThrow('create failed');
     await Bun.sleep(0);
     expect(deleted).toEqual(['partial-copy']);
   });
@@ -128,6 +134,7 @@ describe('CopyAgencyToProjectUseCase', () => {
     let creates = 0;
     const sourceWithoutSteps = { ...source, steps: [] };
     const repository = {
+      findByProjectId: async () => [],
       findById: async (id: string) => (id === 'agency-copy' ? { ...sourceWithoutSteps, id, projectId: 'project-b' } : sourceWithoutSteps),
       create: async () => {
         creates++;

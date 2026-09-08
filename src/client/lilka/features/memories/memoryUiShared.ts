@@ -1,73 +1,15 @@
 import type { CSSProperties } from 'react';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 
-export const MEMORY_MANAGER_AGENT_NAME = 'Memory Manager';
+export const MEMORY_MANAGER_AGENT_NAME = 'Operational Memory Curator';
+export const INVESTIGATIVE_MEMORY_AGENT_NAME = 'Investigative Memory Archivist';
 export const MEMORY_EXTRACTION_AGENCY_NAME = 'Memory Extraction';
 
-export const memoryGranularProductHint = 'Recuperação seletiva. Somente entradas relevantes entram no prompt; os agentes podem buscar mais durante a conversa.';
+export const memoryGranularProductHint =
+  'O ai-memory injeta contexto operacional relevante; o MemPalace permanece disponível para investigação profunda sob demanda.';
 
 export const memoryGranularExplainerHint =
-  'Fatos, decisões e correções pesquisáveis. Somente os itens relevantes entram no prompt; o restante fica disponível para busca pelos agentes.';
-
-export type MemoryContentSummary = {
-  label: string;
-  detail: string;
-  color: string;
-  bgColor: string;
-  isEmpty: boolean;
-};
-
-export function describeMemoryContentSummary(params: { loading: boolean; hasMainMemory: boolean; granularCount: number }): MemoryContentSummary {
-  const { loading, hasMainMemory, granularCount } = params;
-
-  if (loading) {
-    return {
-      label: 'Verificando memórias…',
-      detail: 'Consultando memória principal e entradas granulares deste escopo.',
-      color: 'var(--lk-fg-3)',
-      bgColor: 'var(--lk-bg-2)',
-      isEmpty: false,
-    };
-  }
-
-  if (hasMainMemory && granularCount > 0) {
-    return {
-      label: 'Memórias disponíveis',
-      detail: `Memória principal ativa e ${granularCount} ${granularCount === 1 ? 'entrada granular' : 'entradas granulares'}.`,
-      color: 'var(--lk-ok)',
-      bgColor: 'color-mix(in oklab, var(--lk-ok) 12%, transparent)',
-      isEmpty: false,
-    };
-  }
-
-  if (hasMainMemory) {
-    return {
-      label: 'Memória principal ativa',
-      detail: 'Diretrizes consolidadas prontas para injeção. Ainda sem entradas granulares neste escopo.',
-      color: 'var(--lk-ok)',
-      bgColor: 'color-mix(in oklab, var(--lk-ok) 12%, transparent)',
-      isEmpty: false,
-    };
-  }
-
-  if (granularCount > 0) {
-    return {
-      label: 'Consolidação pendente',
-      detail: `${granularCount} ${granularCount === 1 ? 'entrada granular registrada' : 'entradas granulares registradas'}, mas o Memory Manager ainda não consolidou a memória principal.`,
-      color: 'var(--lk-warn)',
-      bgColor: 'color-mix(in oklab, var(--lk-warn) 12%, transparent)',
-      isEmpty: false,
-    };
-  }
-
-  return {
-    label: 'Nenhuma memória neste escopo',
-    detail: 'A sincronização pode estar em dia mesmo sem conteúdo. Converse no projeto para extrair fatos e aguarde o Memory Manager consolidar.',
-    color: 'var(--lk-fg-3)',
-    bgColor: 'var(--lk-bg-2)',
-    isEmpty: true,
-  };
-}
+  'Evidências, cronologia, decisões e correções detalhadas ficam no MemPalace e não são duplicadas no briefing operacional.';
 
 export const memoryPanelStyle: CSSProperties = {
   flex: 1,
@@ -131,7 +73,7 @@ export const scopeTypeLabels: Record<MemoryScopeType, string> = {
 
 export const scopeInjectionHints: Record<MemoryScopeType, string> = {
   [MemoryScopeType.USER]: 'Privada · acompanha a conta e nunca entra no Harness.',
-  [MemoryScopeType.PROJECT]: 'Compartilhada · disponível a todos com acesso ao projeto.',
+  [MemoryScopeType.PROJECT]: 'Pertence ao projeto · armazenada em .lilka/memory e compartilhada entre worktrees.',
 };
 
 export function scopeKey(scopeType: MemoryScopeType, scopeId?: string | null): string {

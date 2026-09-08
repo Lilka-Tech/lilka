@@ -74,7 +74,8 @@ export class ExecHelper {
       ExecHelper.finish(context, options, () => reject(error));
     });
 
-    context.child.once('exit', (exitCode, signal) => {
+    // Exit may precede the final stdout/stderr chunks. Close follows pipe drain.
+    context.child.once('close', (exitCode, signal) => {
       ExecHelper.finish(context, options, () => {
         resolve({
           stdout: ExecHelper.readOutput(context.output.stdout),

@@ -4,11 +4,13 @@ import { DeepPartial } from 'typeorm';
 import { AgentKnowledgeLabBindingService } from '@/server/lilka/knowledge-labs/domain/services/agent-knowledge-lab-binding.service';
 import { assertUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { CapabilityPermissionPolicyService } from '@/server/lilka/tools/domain/services/capability-permission-policy.service';
+import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectLinkContract } from '../contracts/project-link.contract';
 import { AgentEntity } from '../entities/agent.entity';
+import { assertCustomAgentIdentity, type NativeAgentMigrationOptions } from '../native-agent-identity.policy';
 import { AgentRepository } from '../repositories/agent.repository';
 
 type AgentMutationData = DeepPartial<AgentEntity> & {
@@ -31,10 +33,20 @@ export class CreateAgentUseCase {
     @Optional() private readonly knowledgeBindings?: AgentKnowledgeLabBindingService,
   ) {}
 
-  async execute(data: AgentMutationData): Promise<AgentEntity> {
+  async execute(data: AgentMutationData, options: NativeAgentMigrationOptions = {}): Promise<AgentEntity> {
+    if (!options.nativeIdentityMigration) assertCustomAgentIdentity(data);
     this.logger.info(`Creating agent with name ${data.name}`);
 
     await this.capabilityPermissions.assertSelectable(data.toolCallPermissions as never, data.scopeProjectId as string | null | undefined);
+    if (data.knowledgeLabIds !== undefined) {
+      const bindings = this.knowledgeBindings;
+      if (!bindings) throw new Error('Knowledge Lab binding service is unavailable');
+      await bindings.validate(
+        data.scopeProjectId as UUID | null | undefined,
+        data.knowledgeLabIds as UUID[],
+        (data.scopeType ?? AgentScopeType.GLOBAL) as AgentScopeType,
+      );
+    }
     let mutationData = data;
     if (data.name) {
       const agents = data.scopeProjectId ? await this.agentRepository.findByProjectId(data.scopeProjectId as UUID) : await this.agentRepository.findAllAgents();
@@ -54,7 +66,16 @@ export class CreateAgentUseCase {
       ...(fallbackAcpProviderIds !== undefined ? { fallbackAcpProviderIds } : {}),
     });
 
-    if (data.knowledgeLabIds !== undefined) await this.knowledgeBindings?.replace(agent, data.knowledgeLabIds as UUID[]);
+    if (data.knowledgeLabIds !== undefined) {
+      const bindings = this.knowledgeBindings;
+      if (!bindings) throw new Error('Knowledge Lab binding service is unavailable');
+      try {
+        await bindings.replace(agent, data.knowledgeLabIds as UUID[]);
+      } catch (error) {
+        await this.agentRepository.deleteAgent(agent.id as UUID);
+        throw error;
+      }
+    }
 
     try {
       if (this.projectLink && agent.scopeProjectId) {

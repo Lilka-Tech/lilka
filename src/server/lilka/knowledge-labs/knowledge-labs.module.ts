@@ -42,6 +42,7 @@ import { KnowledgeConnectorReaderAdapter } from './outbound/adapters/knowledge-c
 import { KnowledgeLabRepositoryAdapter } from './outbound/adapters/knowledge-lab.repository.adapter';
 import { KnowledgeNoteRepositoryAdapter } from './outbound/adapters/knowledge-note.repository.adapter';
 import { KnowledgeSourceRepositoryAdapter } from './outbound/adapters/knowledge-source.repository.adapter';
+import { KnowledgeLabProjectOwnershipMigrationSeed } from './outbound/seed/knowledge-lab-project-ownership-migration.seed';
 import { KnowledgeV2MigrationSeed } from './outbound/seed/knowledge-v2-migration.seed';
 
 @Module({
@@ -82,6 +83,7 @@ import { KnowledgeV2MigrationSeed } from './outbound/seed/knowledge-v2-migration
     AgentKnowledgeLabBindingService,
     KnowledgeAccessPolicyService,
     KnowledgeV2MigrationSeed,
+    KnowledgeLabProjectOwnershipMigrationSeed,
     KnowledgeRetrievalService,
     KnowledgeSourceExtractorService,
     LocalEmbeddingProviderService,

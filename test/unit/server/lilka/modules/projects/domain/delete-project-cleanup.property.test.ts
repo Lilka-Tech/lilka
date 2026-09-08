@@ -120,7 +120,7 @@ function createInMemoryConversationProjectContract(conversations: InMemoryConver
 /**
  * Arbitrary: valid project name (1-100 printable characters).
  */
-const projectNameArb = fc.string({ minLength: 1, maxLength: 100 }).filter((s) => s.length >= 1 && s.length <= 100);
+const projectNameArb = fc.string({ minLength: 1, maxLength: 100 }).filter((s) => s.trim().length >= 1 && s.length <= 100);
 
 /**
  * Arbitrary: number of conversations to associate (0 to 20).
@@ -128,8 +128,8 @@ const projectNameArb = fc.string({ minLength: 1, maxLength: 100 }).filter((s) =>
 const conversationCountArb = fc.integer({ min: 0, max: 20 });
 
 describe('Feature: chat-projects-agency-view, Property 5: Exclusão de projeto limpa associações de conversas', () => {
-  it('after deleting a project, all associated conversations have projectId null and are not deleted', () => {
-    fc.assert(
+  it('after deleting a project, all associated conversations have projectId null and are not deleted', async () => {
+    await fc.assert(
       fc.asyncProperty(projectNameArb, conversationCountArb, async (name, convCount) => {
         const repo = createInMemoryProjectRepository();
 
@@ -147,7 +147,14 @@ describe('Feature: chat-projects-agency-view, Property 5: Exclusão de projeto l
         const { contract, getConversations } = createInMemoryConversationProjectContract(conversations);
 
         // Delete the project
-        const deleteUseCase = new DeleteProjectUseCase(makeLogger(), repo, contract);
+        const manager = {
+          query: async (sql: string, args: string[]) => {
+            if (sql.startsWith('UPDATE conversation_entity')) await contract.clearProjectIdByProject(args[0]);
+          },
+          getRepository: () => ({ delete: (id: string) => repo.delete(id) }),
+        };
+        const dataSource = { transaction: (work: (value: typeof manager) => Promise<void>) => work(manager) };
+        const deleteUseCase = new DeleteProjectUseCase(makeLogger(), repo, dataSource as never);
         await deleteUseCase.execute(project!.id);
 
         // Verify: project no longer exists

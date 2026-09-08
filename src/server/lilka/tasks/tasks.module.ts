@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyCoreModule } from '@/server/lilka/agencies/agencies-core.module';
 import { AgencyVersionsModule } from '@/server/lilka/agency-versions/agency-versions.module';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import { ExecutionTracesModule } from '@/server/lilka/execution-traces/execution-traces.module';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { NotificationsModule } from '@/server/lilka/notifications/notifications.module';
@@ -27,6 +28,7 @@ import { UserProfileQueryContract } from './domain/contracts/user-profile-query.
 
 import { TaskEntity } from './domain/entities/task.entity';
 import { TaskRepository } from './domain/repositories/task.repository';
+import { CommandTaskValidationService } from './domain/services/command-task-validation.service';
 import { QualityGateEvaluator } from './domain/services/quality-gate-evaluator.service';
 import { StepPreparationService } from './domain/services/step-preparation.service';
 import { StepStateManager } from './domain/services/step-state-manager.service';
@@ -64,10 +66,11 @@ import { TaskRepositoryAdapter } from './outbound/adapters/task.repository.adapt
 import { TaskLifecycleNotifierAdapter } from './outbound/adapters/task-lifecycle-notifier.adapter';
 import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.adapter';
 import { TaskArchivedAtMigrationSeed } from './outbound/seed/task-archived-at-migration.seed';
+import { TaskTriggerExecutionMigrationSeed } from './outbound/seed/task-trigger-execution-migration.seed';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([TaskEntity, UserSettingsEntity, AgentEntity, ProjectEntity]),
+    TypeOrmModule.forFeature([TaskEntity, UserSettingsEntity, AgentEntity, ProjectEntity, CommandEntity]),
     AgencyCoreModule,
     AgencyVersionsModule,
     MessagesModule,
@@ -86,6 +89,7 @@ import { TaskArchivedAtMigrationSeed } from './outbound/seed/task-archived-at-mi
     CustomOpenAiCompatibleProviderFactory,
     { provide: OAUTH_PROVIDER_ADAPTER, useClass: OAuthProviderAdapter },
     TaskRouter,
+    CommandTaskValidationService,
     TaskAbortRegistryService,
     TaskDependencyService,
     ExecuteTaskUseCase,
@@ -110,6 +114,7 @@ import { TaskArchivedAtMigrationSeed } from './outbound/seed/task-archived-at-mi
     TaskExecutionRecoveryService,
     TaskExecutionSubscribeGuardService,
     TaskArchivedAtMigrationSeed,
+    TaskTriggerExecutionMigrationSeed,
 
     AgencyVersionQueryAdapter,
     QualityGateEvaluator,

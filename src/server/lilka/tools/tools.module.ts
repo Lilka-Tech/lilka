@@ -1,5 +1,10 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { CapabilityCatalogService } from '@/server/lilka/tools/application/services/capability-catalog.service';
+import { CustomToolCatalogService } from '@/server/lilka/tools/application/services/custom-tool-catalog.service';
+import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
+import { TranscriptionService } from '@/server/lilka/tools/application/services/transcription.service';
+import { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
 import { GlobalModule } from '@/server/shared/modules/global.module';
 import { AgentEntity } from '../agents/domain/entities/agent.entity';
 import { DapModule } from '../dap/dap.module';
@@ -8,9 +13,10 @@ import { LspModule } from '../lsp/lsp.module';
 import { McpEntity } from '../mcps/domain/entities/mcp.entity';
 import { McpsModule } from '../mcps/mcps.module';
 import { ProjectEntity } from '../projects/domain/entities/project.entity';
-import { UserSettingsModule } from '../user-settings/user-settings.module';
 import { TerminalModule } from '../terminal/terminal.module';
 import { ToolCallPermissionEntity } from '../tool-call-permissions/domain/entities/tool-call-permission.entity';
+import { UserSettingsModule } from '../user-settings/user-settings.module';
+import { VideoEditingModule } from '../video-editing/video-editing.module';
 import { BashExecutionPort } from './domain/contracts/bash-execution.port';
 import { CursorOverlayPort } from './domain/contracts/cursor-overlay.port';
 import { HttpFetchContract } from './domain/contracts/http-fetch.contract';
@@ -28,16 +34,11 @@ import { ToolEntity } from './domain/entities/tool.entity';
 import { ToolGroupEntity } from './domain/entities/tool-group.entity';
 import { ToolRepository } from './domain/repositories/tool.repository';
 import { BackgroundProcessRegistry } from './domain/services/background-process-registry.service';
-import { CapabilityCatalogService } from './domain/services/capability-catalog.service';
 import { CapabilityPermissionPolicyService } from './domain/services/capability-permission-policy.service';
-import { CustomToolCatalogService } from './domain/services/custom-tool-catalog.service';
-import { CustomToolRuntimeService } from './domain/services/custom-tool-runtime.service';
 import { GitValidationService } from './domain/services/git-validation.service';
 import { HttpValidationService } from './domain/services/http-validation.service';
 import { OfficeConversionService } from './domain/services/office-conversion.service';
 import { ToolDiscoveryService } from './domain/services/tool-discovery.service';
-import { TranscriptionService } from './domain/services/transcription.service';
-import { WorkspaceToolDispatcher } from './domain/services/workspace-tool-dispatcher.service';
 import { CreateToolUseCase } from './domain/use-cases/create-tool.use-case';
 import { CreateToolGroupUseCase } from './domain/use-cases/create-tool-group.use-case';
 import { DeleteToolUseCase } from './domain/use-cases/delete-tool.use-case';
@@ -46,8 +47,8 @@ import { QueryToolByIdUseCase } from './domain/use-cases/query-tool-by-id.use-ca
 import { QueryToolGroupsUseCase } from './domain/use-cases/query-tool-groups.use-case';
 import { QueryToolsUseCase } from './domain/use-cases/query-tools.use-case';
 import { UpdateToolUseCase } from './domain/use-cases/update-tool.use-case';
-import { AppPermissionRouter } from './inbound/routers/app-permission.router';
 import { AudioPromptController } from './inbound/controllers/audio-prompt.controller';
+import { AppPermissionRouter } from './inbound/routers/app-permission.router';
 import { CustomToolRouter } from './inbound/routers/custom-tool.router';
 import { OfficeRouter } from './inbound/routers/office.router';
 import { ToolRouter } from './inbound/routers/tool.router';
@@ -80,6 +81,7 @@ import { GitStashToolsProvider } from './outbound/tools/system/git/git-stash.too
 import { GitTagToolsProvider } from './outbound/tools/system/git/git-tag.tools';
 import { LspToolsProvider } from './outbound/tools/system/lsp/lsp.tools';
 import { OfficeToolsProvider } from './outbound/tools/system/office/office.tools';
+import { VideoEditingToolsProvider } from './outbound/tools/system/video/video-editing.tools';
 
 @Module({
   imports: [
@@ -104,6 +106,7 @@ import { OfficeToolsProvider } from './outbound/tools/system/office/office.tools
     FilesystemModule,
     DapModule,
     UserSettingsModule,
+    VideoEditingModule,
   ],
   providers: [
     ToolRepository,
@@ -172,6 +175,7 @@ import { OfficeToolsProvider } from './outbound/tools/system/office/office.tools
     DapToolsProvider,
     TranscriptionService,
     TranscriptionToolsProvider,
+    VideoEditingToolsProvider,
     OfficeConversionService,
     OfficeToolsProvider,
     CodeModeToolsProvider,
@@ -208,6 +212,7 @@ import { OfficeToolsProvider } from './outbound/tools/system/office/office.tools
     CustomToolRuntimeService,
     TranscriptionService,
     TranscriptionToolsProvider,
+    VideoEditingToolsProvider,
   ],
 })
 export class ToolsModule {}

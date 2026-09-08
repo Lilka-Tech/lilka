@@ -1,3 +1,5 @@
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { TRPCError } from '@trpc/server';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { CreateConversationUseCase } from '../../domain/use-cases/create-conversation.use-case';
@@ -62,7 +64,11 @@ export class ConversationRouter {
   async createConversation(@Input() input: CreateConversationInput) {
     this.logger.info(`Creating conversation with title ${input.title}`);
 
-    return this.createConversationUseCase.execute(input);
+    try {
+      return await this.createConversationUseCase.execute(input);
+    } catch (error) {
+      throwConversationMutationError(error);
+    }
   }
 
   @Mutation({
@@ -72,7 +78,11 @@ export class ConversationRouter {
   async updateConversation(@Input() input: UpdateConversationInput) {
     this.logger.info(`Updating conversation with id ${input.id}`);
 
-    return this.updateConversationUseCase.execute(input);
+    try {
+      return await this.updateConversationUseCase.execute(input);
+    } catch (error) {
+      throwConversationMutationError(error);
+    }
   }
 
   @Mutation({
@@ -82,8 +92,19 @@ export class ConversationRouter {
   async deleteConversation(@Input() input: DeleteConversationInput) {
     this.logger.info(`Deleting conversation with id ${input.id}`);
 
-    await this.deleteConversationUseCase.execute(input.id);
+    try {
+      await this.deleteConversationUseCase.execute(input.id);
+    } catch (error) {
+      throwConversationMutationError(error);
+    }
 
     return { success: true };
   }
+}
+
+function throwConversationMutationError(error: unknown): never {
+  if (error instanceof BadRequestException) throw new TRPCError({ code: 'BAD_REQUEST', message: error.message, cause: error });
+  if (error instanceof ConflictException) throw new TRPCError({ code: 'CONFLICT', message: error.message, cause: error });
+  if (error instanceof NotFoundException) throw new TRPCError({ code: 'NOT_FOUND', message: error.message, cause: error });
+  throw error;
 }

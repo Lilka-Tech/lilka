@@ -74,6 +74,7 @@ export class AssignOrphansToDefaultProjectSeed {
     let disabled = 0;
 
     for (const trigger of triggers) {
+      if (trigger.historySettingId) continue;
       const candidateIds: string[] = [];
       const targetAgencyIds = [trigger.agencyId, trigger.sourceAgencyId].filter(Boolean) as string[];
       const targetAgencies = targetAgencyIds.length ? await agencies.findByIds(targetAgencyIds as never[]) : [];

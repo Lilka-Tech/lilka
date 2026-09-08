@@ -43,12 +43,15 @@ const mockApp = {
 };
 
 const mockIpcMain = {
+  on: mock((_channel: string, _handler: IpcHandler) => {}),
   handle: mock((_channel: string, _handler: IpcHandler) => {}),
 };
 
 function MockBrowserWindow(options: Record<string, unknown>) {
   const instance = {
     options,
+    once: mock((_event: string, _handler: () => void) => {}),
+    isDestroyed: () => false,
     loadURL: mock(async (_url: string) => {}),
     loadFile: mock(async (_filePath: string) => {}),
     webContents: {
@@ -69,6 +72,7 @@ const mockContextBridge = {
 };
 
 const mockIpcRenderer = {
+  sendSync: mock((_channel: string) => ({ appVersion: '1.0.0', localServerUrl: null })),
   invoke: mock(async (_channel: string) => '1.0.0'),
 };
 
@@ -119,6 +123,8 @@ const mockWebContents = {
   })),
 };
 
+const mockPowerMonitor = { on: mock(() => {}), removeListener: mock(() => {}), getSystemIdleTime: () => 0, getSystemIdleState: () => 'active' };
+
 // Register the electron mock BEFORE importing main.ts
 // Include ALL electron exports to avoid cross-file mock conflicts in Bun
 mock.module('electron', () => ({
@@ -135,6 +141,7 @@ mock.module('electron', () => ({
     dialog: mockDialog,
     webContents: mockWebContents,
     screen: mockScreen,
+    powerMonitor: mockPowerMonitor,
   },
   app: mockApp,
   BrowserWindow: MockBrowserWindow,
@@ -148,6 +155,7 @@ mock.module('electron', () => ({
   dialog: mockDialog,
   webContents: mockWebContents,
   screen: mockScreen,
+  powerMonitor: mockPowerMonitor,
 }));
 
 // --- Helpers ---

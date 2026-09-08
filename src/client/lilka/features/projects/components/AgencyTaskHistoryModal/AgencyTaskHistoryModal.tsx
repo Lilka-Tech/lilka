@@ -150,13 +150,7 @@ export function AgencyTaskHistoryModal({
   if (!isOpen) return null;
 
   const panel = (
-    <section
-      ref={dialogRef}
-      style={inline ? inlineDialogStyle : dialogStyle}
-      role="dialog"
-      aria-modal={true}
-      aria-labelledby={titleId}
-    >
+    <section ref={dialogRef} style={inline ? inlineDialogStyle : dialogStyle} role="dialog" aria-modal={true} aria-labelledby={titleId}>
       <div style={headerStyle}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div
@@ -212,7 +206,7 @@ export function AgencyTaskHistoryModal({
       <ConfirmDialog
         isOpen={archiveConfirmOpen}
         title="Arquivar esta task?"
-        message="A task sairá do board ativo da agência. Você pode encontrá-la depois em Arquivadas."
+        message={`Arquivar "${taskLabel?.trim() || taskId}"${agencyName ? ` de "${agencyName}"` : ''}? A task sairá do board ativo e poderá ser recuperada em Arquivadas.`}
         confirmLabel="Arquivar task"
         isPending={archiveTask.isPending}
         errorMessage={archiveError}
@@ -225,7 +219,7 @@ export function AgencyTaskHistoryModal({
       <ConfirmDialog
         isOpen={deleteConfirmOpen}
         title="Excluir esta task?"
-        message="A task será removida permanentemente do board e não poderá ser aberta novamente. Se ela estiver em execução, o processamento será interrompido."
+        message={`Excluir "${taskLabel?.trim() || taskId}"${agencyName ? ` de "${agencyName}"` : ''}? O histórico será removido permanentemente e o processamento em andamento será interrompido. Worktrees gerenciados limpos podem ser removidos; alterações locais serão preservadas.`}
         confirmLabel="Excluir task"
         isPending={deleteTask.isPending}
         errorMessage={deleteError}

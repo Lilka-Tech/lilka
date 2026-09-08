@@ -42,11 +42,20 @@ export interface AutoUpdateState {
 export interface ElectronAPI {
   platform: NodeJS.Platform;
   appVersion: string;
+  /** Dynamic local server origin (e.g. http://127.0.0.1:52431). Null in dev. */
+  localServerUrl: string | null;
   isElectron: true;
   openPath?: (path: string) => Promise<{ success: boolean }>;
   selectFiles?: () => Promise<string[]>;
   selectPluginSource?: () => Promise<string | null>;
   getDesktopSources?: () => Promise<DesktopSource[]>;
+  selectHistorySurface?: (id: string | null) => Promise<{ state: string; surfaceId: string | null }>;
+  getHistoryCaptureStatus?: () => Promise<{
+    state: string;
+    surfaceId: string | null;
+    statusDeliveryError?: boolean;
+    capabilities?: import('@/server/shared/schemas/history-capture-capabilities').HistoryCaptureCapabilities;
+  }>;
   getScreenAccess?: () => Promise<boolean>;
   /** Must be set before getDisplayMedia() so the main process picks the right source. */
   setPendingDesktopCaptureSource?: (sourceId: string | null) => Promise<void>;

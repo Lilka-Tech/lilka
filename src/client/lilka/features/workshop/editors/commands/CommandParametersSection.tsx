@@ -16,15 +16,22 @@ type CommandData = { id: string; name: string; description?: string | null; inpu
 
 interface CommandParametersSectionProps {
   command: CommandData;
+  onNavigate?: (section: string) => void;
 }
 
 /**
  * Command Parameters section. Shows configurable parameters.
  */
-export function CommandParametersSection({ command: _command }: CommandParametersSectionProps) {
+export function CommandParametersSection({ command: _command, onNavigate }: CommandParametersSectionProps) {
   return (
     <div style={rootStyle}>
-      <EmptyState icon="Settings" title="Parâmetros do comando" description="Configure os parâmetros aceitos por este comando." density="panel" />
+      <EmptyState
+        icon="Settings"
+        title="Entrada textual"
+        description="O comando recebe o texto informado no Work. Parâmetros estruturados não estão disponíveis nesta versão; edite o template em Implementação."
+        density="panel"
+        actions={onNavigate ? [{ label: 'Abrir Implementação', onClick: () => onNavigate('implementation') }] : undefined}
+      />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { assertAgentProjectScope } from '@/server/lilka/agents/domain/agent-project-scope';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
@@ -16,8 +17,9 @@ const GITHUB_PR_SIGNAL_PATTERNS = [/pull_request/i, /pull request/i, /create_pr/
 export class AgentCapabilityResolverService {
   constructor(private readonly agentRepository: AgentRepository) {}
 
-  async resolve(agentId: UUID, _projectId?: UUID): Promise<ResolvedAgentCapabilities> {
+  async resolve(agentId: UUID, projectId?: UUID): Promise<ResolvedAgentCapabilities> {
     const agent = await this.agentRepository.findAgentById(agentId);
+    if (projectId !== undefined) assertAgentProjectScope(agent, projectId);
     const toolPermissions = agent.toolCallPermissions ?? [];
 
     const skills = toolPermissions.filter((p) => p.kind === ToolCallPermissionKind.SKILL && p.skill).map((p) => p.skill as SkillWithFiles);

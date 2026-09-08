@@ -1,3 +1,5 @@
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { TRPCError } from '@trpc/server';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { ActivateAppearanceIconUseCase } from '../../domain/use-cases/activate-appearance-icon.use-case';
 import { DeleteAppearanceIconUseCase } from '../../domain/use-cases/delete-appearance-icon.use-case';
@@ -39,17 +41,17 @@ export class AppearanceIconRouter {
 
   @Mutation({ input: SaveAppearanceIconInputSchema, output: AppearanceIconResponseSchema })
   async saveAppearanceIcon(@Input() input: SaveAppearanceIconInput) {
-    return this.saveAppearanceIconUseCase.execute(input);
+    return this.saveAppearanceIconUseCase.execute(input).catch(throwAppearanceError);
   }
 
   @Mutation({ input: AppearanceIconIdInputSchema, output: AppearanceIconResponseSchema })
   async activateAppearanceIcon(@Input() input: AppearanceIconIdInput) {
-    return this.activateAppearanceIconUseCase.execute(input.id);
+    return this.activateAppearanceIconUseCase.execute(input.id).catch(throwAppearanceError);
   }
 
   @Mutation({ input: AppearanceIconIdInputSchema, output: DeleteAppearanceIconResponseSchema })
   async deleteAppearanceIcon(@Input() input: AppearanceIconIdInput) {
-    await this.deleteAppearanceIconUseCase.execute(input.id);
+    await this.deleteAppearanceIconUseCase.execute(input.id).catch(throwAppearanceError);
     return { success: true };
   }
 
@@ -57,4 +59,12 @@ export class AppearanceIconRouter {
   async resolveAppearanceIcons(@Input() input: ResolveAppearanceIconsInput) {
     return this.resolveAppearanceIconsUseCase.execute(input);
   }
+}
+
+function throwAppearanceError(error: unknown): never {
+  if (error instanceof BadRequestException) throw new TRPCError({ code: 'BAD_REQUEST', message: error.message, cause: error });
+  if (error instanceof ConflictException) throw new TRPCError({ code: 'CONFLICT', message: error.message, cause: error });
+  if (error instanceof ForbiddenException) throw new TRPCError({ code: 'FORBIDDEN', message: error.message, cause: error });
+  if (error instanceof NotFoundException) throw new TRPCError({ code: 'NOT_FOUND', message: error.message, cause: error });
+  throw error;
 }

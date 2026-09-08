@@ -2,7 +2,7 @@ import { basename } from 'node:path';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
-import { TranscriptionService } from '@/server/lilka/tools/domain/services/transcription.service';
+import { TranscriptionService } from '@/server/lilka/tools/application/services/transcription.service';
 import { FileContentHelper } from '@/server/shared/helpers/file-content.helper';
 import type { MimeType } from '@/server/shared/helpers/mime.helper';
 import type { LocalAttachmentRef, ParsedUserPrompt } from '@/server/shared/types/message-generation.type';

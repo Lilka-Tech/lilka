@@ -1,7 +1,7 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
+import { AgencyVersionRepository } from '@/server/lilka/agency-versions/application/repositories/agency-version.repository';
 import { AgencyVersionEntity } from '@/server/lilka/agency-versions/domain/entities/agency-version.entity';
-import { AgencyVersionRepository } from '@/server/lilka/agency-versions/domain/repositories/agency-version.repository';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('AgencyVersionRepository', () => {
@@ -42,6 +42,7 @@ describe('AgencyVersionRepository', () => {
     const classRepository = {
       findOne: classRepositoryFindOne,
       manager: {
+        connection: {},
         transaction: mock(async (callback: (transactionManager: typeof manager) => unknown) => callback(manager)),
       },
     };
@@ -55,8 +56,8 @@ describe('AgencyVersionRepository', () => {
     expect(manager.getRepository).toHaveBeenCalledWith(AgencyVersionEntity);
     expect(manager.getRepository).toHaveBeenCalledWith(AgencyEntity);
     expect(agencyVersionRepository.update).toHaveBeenNthCalledWith(1, { agencyId }, { isCurrent: false });
-    expect(agencyVersionRepository.update).toHaveBeenNthCalledWith(2, { id: versionId }, { isCurrent: true });
-    expect(agencyVersionRepository.findOne).toHaveBeenCalledWith({ where: { id: versionId } });
+    expect(agencyVersionRepository.update).toHaveBeenNthCalledWith(2, { id: versionId, agencyId }, { isCurrent: true });
+    expect(agencyVersionRepository.findOne).toHaveBeenCalledWith({ where: { id: versionId, agencyId } });
     expect(agencyRepository.update).toHaveBeenCalledWith(agencyId, version.snapshotJson);
   });
 });

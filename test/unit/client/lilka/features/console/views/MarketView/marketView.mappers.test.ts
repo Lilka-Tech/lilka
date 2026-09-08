@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'bun:test';
-import { buildMarketItems, filterMarketItemsByTab } from '@/client/lilka/features/console/views/MarketView/marketView.mappers';
+import {
+  buildMarketItems,
+  filterMarketItemsBySearch,
+  filterMarketItemsByTab,
+  marketplaceArtifactKey,
+  toGitMarketplaceItems,
+} from '@/client/lilka/features/console/views/MarketView/marketView.mappers';
 
 describe('marketView mappers', () => {
   it('builds marketplace items from API catalog sources only', () => {
@@ -148,6 +154,81 @@ describe('marketView mappers', () => {
     expect(items[0]?.type).toBe('theme');
   });
 
+  it('reconciles public tools and plugins with their persisted marketplace provenance', () => {
+    const toolKey = marketplaceArtifactKey('public', 'tool:lilka/echo', '1.0.0', 'abc');
+    const items = toGitMarketplaceItems(
+      [
+        {
+          id: 'tool:lilka/echo',
+          name: 'Echo',
+          description: 'Echo tool',
+          type: 'tool',
+          version: '1.0.0',
+          downloads: 1,
+          tags: [],
+          publishedAt: '2026-01-01T00:00:00.000Z',
+          digest: 'sha256:abc',
+        },
+        {
+          id: 'plugin:lilka/review',
+          name: 'Review',
+          description: 'Review plugin',
+          type: 'plugin',
+          version: '2.0.0',
+          downloads: 1,
+          tags: [],
+          publishedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+      {
+        installedSkillRefs: new Set(),
+        installedThemeMarketplaceIds: new Set(),
+        installedIconMarketplaceIds: new Set(),
+        activeThemeMarketplaceId: null,
+        activeIconMarketplaceId: null,
+        installedToolArtifacts: new Set([toolKey]),
+        installedPluginCatalogRefs: new Set(['plugin:lilka/review@2.0.0']),
+        removalTargets: new Map([
+          [toolKey, { kind: 'tool', projectId: 'project-1', ref: 'tool:lilka/echo' }],
+          ['plugin:plugin:lilka/review@2.0.0', { kind: 'plugin', pluginId: 'plugin-1' }],
+        ]),
+      },
+    );
+
+    expect(items.every((item) => item.installed)).toBe(true);
+    expect(items.every((item) => item.removalTarget)).toBe(true);
+  });
+
+  it('offers a safe version change when a different exact artifact version is installed', () => {
+    const current = marketplaceArtifactKey('public', 'skill:lilka/plan', '1.0.0', 'old');
+    const [item] = toGitMarketplaceItems(
+      [
+        {
+          id: 'skill:lilka/plan',
+          name: 'Plan',
+          description: 'Planning skill',
+          type: 'skill',
+          version: '2.0.0',
+          digest: 'sha256:new',
+          downloads: 1,
+          tags: [],
+          publishedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+      {
+        installedSkillRefs: new Set(),
+        installedThemeMarketplaceIds: new Set(),
+        installedIconMarketplaceIds: new Set(),
+        activeThemeMarketplaceId: null,
+        activeIconMarketplaceId: null,
+        installedArtifacts: new Set([current]),
+      },
+    );
+
+    expect(item?.installed).toBe(false);
+    expect(item?.versionChangeAvailable).toBe(true);
+  });
+
   it('prefers icon catalog items when OpenVSX returns the same marketplace id as a theme and icon', () => {
     const items = buildMarketItems({
       agencyEntries: [],
@@ -237,5 +318,22 @@ describe('marketView mappers', () => {
 
     expect(items).toHaveLength(1);
     expect(items[0]?.title).toBe('Plan');
+  });
+});
+
+describe('search across merged marketplace sources', () => {
+  it('filters paid and cached results by title, description and tags on every query', () => {
+    const items = [
+      { id: 'paid-tool', title: 'tool:owned/report', description: 'Generate documents', tags: ['Finance'] },
+      { id: 'paid-pack', title: 'pack:owned/report', description: 'Run a workflow', tags: ['bundle'] },
+      { id: 'cached-skill', title: 'Planning skill', description: 'Plan milestones', tags: ['planning'] },
+    ] as Parameters<typeof filterMarketItemsBySearch>[0];
+    expect(filterMarketItemsBySearch(items, ' TOOL:owned/report ').map((item) => item.id)).toEqual(['paid-tool']);
+    expect(filterMarketItemsBySearch(items, 'documents').map((item) => item.id)).toEqual(['paid-tool']);
+    expect(filterMarketItemsBySearch(items, 'finance').map((item) => item.id)).toEqual(['paid-tool']);
+    expect(filterMarketItemsBySearch(items, 'owned-no-match')).toEqual([]);
+    expect(filterMarketItemsBySearch(items, '   ')).toBe(items);
+    expect(filterMarketItemsBySearch(items, 'planning').map((item) => item.id)).toEqual(['cached-skill']);
+    expect(items).toHaveLength(3);
   });
 });

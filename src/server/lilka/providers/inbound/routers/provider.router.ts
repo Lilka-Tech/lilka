@@ -1,3 +1,5 @@
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
+import { TRPCError } from '@trpc/server';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
@@ -106,6 +108,8 @@ export class ProviderRouter {
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      if (err instanceof BadRequestException) throw new TRPCError({ code: 'BAD_REQUEST', message: err.message, cause: err });
+      if (err instanceof ForbiddenException) throw new TRPCError({ code: 'FORBIDDEN', message: err.message, cause: err });
       throw err;
     }
   }
@@ -122,6 +126,8 @@ export class ProviderRouter {
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      if (err instanceof ConflictException) throw new TRPCError({ code: 'CONFLICT', message: err.message, cause: err });
+      if (err instanceof ForbiddenException) throw new TRPCError({ code: 'FORBIDDEN', message: err.message, cause: err });
       throw err;
     }
   }

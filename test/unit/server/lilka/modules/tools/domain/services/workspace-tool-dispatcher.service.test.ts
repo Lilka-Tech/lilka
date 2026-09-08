@@ -1,8 +1,30 @@
 import { describe, expect, it } from 'bun:test';
-import { WorkspaceToolDispatcher } from '@/server/lilka/tools/domain/services/workspace-tool-dispatcher.service';
+import { MemoryReconciliationRequiredError } from '@/server/lilka/memories/domain/services/memory-reconciliation-required.error';
+import { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('WorkspaceToolDispatcher', () => {
+  it('does not advise changed-argument retries after an unresolved memory write', async () => {
+    const dispatcher = new WorkspaceToolDispatcher(
+      createPinoLoggerMock() as any,
+      {
+        values: () => [
+          {
+            name: 'write_investigative_memory',
+            group: 'workspace',
+            execute: async () => {
+              throw new MemoryReconciliationRequiredError('PRIVATE_PROVIDER_DETAIL');
+            },
+          },
+        ],
+      } as any,
+    );
+    const failure = (await dispatcher.execute('write_investigative_memory', {})) as any;
+    expect(failure.success).toBe(false);
+    expect(failure.code).toBe('MEMORY_RECONCILIATION_REQUIRED');
+    expect(failure.nextStep).toContain('Do not retry or change arguments');
+    expect(JSON.stringify(failure)).not.toContain('PRIVATE_PROVIDER_DETAIL');
+  });
   const mockRegistry = {
     get: (name: string) => {
       if (name === 'list_agencies') {

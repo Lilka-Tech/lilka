@@ -7,7 +7,6 @@ import { CONSOLE_CATEGORIES, type ConsoleCategoryId, consolePath } from '@/clien
 import { ProjectSwitcherDropdown } from '@/client/lilka/features/projects/components/ProjectSwitcherDropdown';
 import { projectWorkspacePath, resolveProjectsNavTarget, writeProjectLastTab } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from '@/client/lilka/features/projects/types';
-import { normalizeProjectWorkspaceTab } from '@/client/lilka/lib/routes';
 import {
   type AccountTabId,
   accountTabForSection,
@@ -18,6 +17,7 @@ import {
 } from '@/client/lilka/features/settings/settings-navigation';
 import { appModeFromPathSegment, appModePath, PROFILE_MENU_SURFACE_ITEMS } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
 import { ElectronProfileMenu } from '@/client/lilka/layouts/ElectronTitlebar/ElectronProfileMenu';
+import { normalizeProjectWorkspaceTab } from '@/client/lilka/lib/routes';
 
 export { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
 
@@ -113,7 +113,7 @@ export function ElectronTitlebar({
             <NavLink
               key={tab.id}
               to={projectWorkspacePath(projectId, tab.id)}
-              title={tab.label}
+              title={tab.id === 'work' ? 'Work — conversar, executar e acompanhar' : 'Harness — gerenciar recursos e configurar o projeto'}
               style={() => ({ ...tabStyle, ...(activeTab === tab.id ? activeTabStyle : {}) })}
               onClick={() => writeProjectLastTab(projectId, tab.id)}
               aria-current={activeTab === tab.id ? 'page' : undefined}

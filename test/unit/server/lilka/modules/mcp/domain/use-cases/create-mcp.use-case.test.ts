@@ -18,6 +18,7 @@ describe('CreateMcpUseCase', () => {
     const useCase = new CreateMcpUseCase(
       { info: () => {}, debug: () => {} } as any,
       {
+        findAll: async () => [],
         create: async (data: any) => ({ ...data, id: mcpId, tools: [] }),
       } as any,
       new McpSecurityPolicyService(),
@@ -39,6 +40,7 @@ describe('CreateMcpUseCase', () => {
     const useCase = new CreateMcpUseCase(
       { info: () => {}, debug: () => {} } as any,
       {
+        findAll: async () => [],
         create: async (data: any) => {
           persisted = true;
           return { ...data, id: mcpId, tools: [] };
@@ -57,4 +59,21 @@ describe('CreateMcpUseCase', () => {
     ).rejects.toThrow(BadRequestException);
     expect(persisted).toBe(false);
   });
+});
+
+it('rejects duplicate and blank MCP names before creating metadata', async () => {
+  const writes: unknown[] = [];
+  const useCase = new CreateMcpUseCase(
+    { info() {} } as any,
+    {
+      findAll: async () => [{ id: 'existing', name: 'Taken', originProjectId: null }],
+      create: async (data: unknown) => {
+        writes.push(data);
+        return data;
+      },
+    } as any,
+    new McpSecurityPolicyService(),
+  );
+  for (const name of [' taken ', '   ']) await expect(useCase.execute({ name, transport: McpTransport.STDIO, command: 'node' })).rejects.toThrow();
+  expect(writes).toEqual([]);
 });

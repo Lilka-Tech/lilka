@@ -72,6 +72,7 @@ export class OutlookConnector extends ConnectorProviderContract {
     return [
       {
         name: 'outlook_list_messages',
+        readOnly: true,
         description: 'Lista as mensagens de e-mail recebidas no Outlook.',
         group: 'connectors',
         parametersSchema: {
@@ -90,6 +91,7 @@ export class OutlookConnector extends ConnectorProviderContract {
       },
       {
         name: 'outlook_send_message',
+        readOnly: false,
         description: 'Envia um e-mail a partir da conta do Outlook.',
         group: 'connectors',
         parametersSchema: {
@@ -124,6 +126,7 @@ export class OutlookConnector extends ConnectorProviderContract {
       },
       {
         name: 'outlook_get_calendar',
+        readOnly: true,
         description: 'Obtém a lista de eventos e reuniões do calendário do usuário.',
         group: 'connectors',
         parametersSchema: {
@@ -142,6 +145,7 @@ export class OutlookConnector extends ConnectorProviderContract {
       },
       {
         name: 'outlook_create_event',
+        readOnly: false,
         description: 'Cria um novo evento ou reunião no calendário do Outlook.',
         group: 'connectors',
         parametersSchema: {

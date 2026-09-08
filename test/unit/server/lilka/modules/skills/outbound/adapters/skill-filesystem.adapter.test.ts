@@ -30,6 +30,136 @@ describe('SkillFilesystemAdapter', () => {
     expect(files.map((file) => file.path).sort()).toEqual(['SKILL.md', 'rules/api.md']);
   });
 
+  it('rejects escaping skill names before removing any directory', async () => {
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lilka-skill-boundary-'));
+    const root = path.join(tmpDir, 'skills');
+    const victim = path.join(tmpDir, 'victim');
+    await fs.mkdir(root);
+    await fs.mkdir(victim);
+    await fs.writeFile(path.join(victim, 'keep.txt'), 'preserved');
+    const adapter = new SkillFilesystemAdapter(createPinoLoggerMock() as any);
+    Object.defineProperty(adapter, 'skillsDir', { value: root });
+    let rejected = false;
+    try {
+      await adapter.syncSkillToFilesystem('../victim', [{ path: 'SKILL.md', content: 'replacement' }]);
+    } catch {
+      rejected = true;
+    }
+    expect(rejected).toBe(true);
+    expect(await fs.readFile(path.join(victim, 'keep.txt'), 'utf8')).toBe('preserved');
+  });
+
+  it('validates every file before replacing a skill directory', async () => {
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lilka-skill-preflight-'));
+    const root = path.join(tmpDir, 'skills');
+    await fs.mkdir(path.join(root, 'Existing'), { recursive: true });
+    await fs.writeFile(path.join(root, 'Existing', 'SKILL.md'), 'original');
+    const adapter = new SkillFilesystemAdapter(createPinoLoggerMock() as any);
+    Object.defineProperty(adapter, 'skillsDir', { value: root });
+    await expect(
+      adapter.syncSkillToFilesystem('Existing', [
+        { path: 'SKILL.md', content: 'partial' },
+        { path: '../escape', content: 'invalid' },
+      ]),
+    ).rejects.toThrow();
+    expect(await fs.readFile(path.join(root, 'Existing', 'SKILL.md'), 'utf8')).toBe('original');
+  });
+
+  it.each(['rename', 'delete', 'replace'])('restores the directory when %s database commit fails', async (mode) => {
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lilka-skill-rollback-'));
+    const root = path.join(tmpDir, 'skills');
+    await fs.mkdir(path.join(root, 'Original'), { recursive: true });
+    await fs.writeFile(path.join(root, 'Original', 'SKILL.md'), 'original');
+    const adapter = new SkillFilesystemAdapter(createPinoLoggerMock() as any);
+    Object.defineProperty(adapter, 'skillsDir', { value: root });
+    await expect(
+      adapter.changeSkillDirectory(
+        {
+          previousName: 'Original',
+          nextName: mode === 'delete' ? null : mode === 'rename' ? 'Renamed' : 'Original',
+          files: [{ path: 'SKILL.md', content: 'new' }],
+        },
+        async () => {
+          throw new Error('database commit failed');
+        },
+      ),
+    ).rejects.toThrow('database commit failed');
+    expect(await fs.readFile(path.join(root, 'Original', 'SKILL.md'), 'utf8')).toBe('original');
+    expect(await fs.readdir(root)).toEqual(['Original']);
+  });
+
+  it('publishes a rename only after staging and preserves a conflicting target', async () => {
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lilka-skill-rename-'));
+    const root = path.join(tmpDir, 'skills');
+    await fs.mkdir(path.join(root, 'Original'), { recursive: true });
+    await fs.writeFile(path.join(root, 'Original', 'SKILL.md'), 'original');
+    const adapter = new SkillFilesystemAdapter(createPinoLoggerMock() as any);
+    Object.defineProperty(adapter, 'skillsDir', { value: root });
+    const result = await adapter.changeSkillDirectory(
+      { previousName: 'Original', nextName: 'Renamed', files: [{ path: 'SKILL.md', content: 'preserved prompt' }] },
+      async () => {
+        expect(await fs.readFile(path.join(root, 'Renamed', 'SKILL.md'), 'utf8')).toBe('preserved prompt');
+        return 'committed';
+      },
+    );
+    expect(result).toBe('committed');
+    expect(await fs.readdir(root)).toEqual(['Renamed']);
+    await expect(
+      adapter.changeSkillDirectory({ nextName: 'Renamed', files: [] }, async () => {
+        throw new Error('must not commit');
+      }),
+    ).rejects.toThrow('destino');
+    expect(await fs.readFile(path.join(root, 'Renamed', 'SKILL.md'), 'utf8')).toBe('preserved prompt');
+  });
+
+  it('serializes concurrent writes so rollback cannot erase a later change', async () => {
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lilka-skill-concurrent-'));
+    const root = path.join(tmpDir, 'skills');
+    const adapter = new SkillFilesystemAdapter(createPinoLoggerMock() as any);
+    Object.defineProperty(adapter, 'skillsDir', { value: root });
+    await adapter.syncSkillToFilesystem('Original', [{ path: 'SKILL.md', content: 'original' }]);
+    let release!: () => void, started!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const entered = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    const failed = adapter
+      .changeSkillDirectory({ previousName: 'Original', nextName: 'Original', files: [{ path: 'SKILL.md', content: 'first' }] }, async () => {
+        started();
+        await gate;
+        throw new Error('first failed');
+      })
+      .catch((error) => error);
+    await entered;
+    const second = adapter.syncSkillToFilesystem('Original', [{ path: 'SKILL.md', content: 'second' }]);
+    release();
+    expect((await failed).message).toBe('first failed');
+    await second;
+    expect(await fs.readFile(path.join(root, 'Original', 'SKILL.md'), 'utf8')).toBe('second');
+    expect(await fs.readdir(root)).toEqual(['Original']);
+  });
+
+  it('retains the backup and diagnosis when restoring the old directory also fails', async () => {
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lilka-skill-recovery-'));
+    await fs.mkdir(path.join(tmpDir, 'Original'));
+    await fs.writeFile(path.join(tmpDir, 'Original', 'SKILL.md'), 'preserved original');
+    const adapter = new SkillFilesystemAdapter(createPinoLoggerMock() as any);
+    Object.defineProperty(adapter, 'skillsDir', { value: tmpDir });
+    await expect(
+      adapter.changeSkillDirectory({ previousName: 'Original', nextName: 'Renamed', files: [{ path: 'SKILL.md', content: 'new' }] }, async () => {
+        await fs.mkdir(path.join(tmpDir!, 'Original'));
+        await fs.writeFile(path.join(tmpDir!, 'Original', 'foreign.txt'), 'concurrent file');
+        throw new Error('commit failed');
+      }),
+    ).rejects.toThrow('preserved backup');
+    const backup = (await fs.readdir(tmpDir)).find((name) => name.startsWith('.lilka-skill-'))!;
+    expect(backup).toBeDefined();
+    expect(await fs.readFile(path.join(tmpDir, backup, 'previous', 'SKILL.md'), 'utf8')).toBe('preserved original');
+    expect(await fs.readFile(path.join(tmpDir, 'Original', 'foreign.txt'), 'utf8')).toBe('concurrent file');
+  });
+
   it('resolves broken symlinks in skillsDir when syncing a skill', async () => {
     tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lilka-skill-symlink-'));
     const fakeSkillsDir = path.join(tmpDir, 'skills-symlink');

@@ -55,7 +55,7 @@ export function AgencyParticipantsSection({ agency }: AgencyParticipantsSectionP
   if (participants.length === 0) {
     return (
       <div style={rootStyle}>
-        <EmptyState icon="Agents" title="Nenhum participante" description="Adicione agentes aos steps do fluxo para vê-los aqui." density="panel" />
+        <EmptyState icon="Agents" title="Nenhum participante" description="Adicione agentes aos passos do fluxo para vê-los aqui." density="panel" />
       </div>
     );
   }

@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
@@ -6,6 +7,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useAgentSaveController } from '@/client/lilka/hooks/useDebouncedAgentUpdate';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
+import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
 import { ResourceEditorShell } from '../../ResourceEditorShell';
 import { AGENT_SECTIONS, type SaveStatus } from '../../workshop.types';
 import { AgentCapabilitiesSection } from './AgentCapabilitiesSection';
@@ -23,6 +25,7 @@ interface AgentEditorShellProps {
 }
 
 export function AgentEditorShell({ agentId, section, onSectionChange, projectId, toast: _toast }: AgentEditorShellProps) {
+  const navigate = useNavigate();
   const agentsQuery = trpc.agentRouter.queryAgentsByProject.useQuery({ projectId }, { staleTime: 30_000 });
   const agent = useMemo(() => (agentsQuery.data ?? []).find((a) => a.id === agentId) as AgentResponse | undefined, [agentsQuery.data, agentId]);
 
@@ -65,16 +68,26 @@ export function AgentEditorShell({ agentId, section, onSectionChange, projectId,
   // Validate section
   const validSection = AGENT_SECTIONS.some((s) => s.id === section) ? section : 'overview';
 
-  const ProtectedAgentNames = ['Assistente Geral', 'Orch'];
-  const isProtected = agent.type === 'system' || ProtectedAgentNames.includes(agent.name);
+  const isProtected = isNativeAgentIdentity(agent);
 
   const headerActions = (
     <>
+      {!isProtected && (
+        <Button
+          variant="default"
+          size="sm"
+          disabled={saveController.status === 'dirty' || saveController.status === 'saving' || saveController.status === 'error'}
+          title={saveStatus === 'saved' ? 'Abrir uma nova conversa com este agente no projeto' : 'Salve as alterações antes de conversar'}
+          onClick={() => navigate(`/projects/${projectId}/work?agent=${encodeURIComponent(agentId)}`)}
+        >
+          Conversar
+        </Button>
+      )}
       <Button
         variant="ghost"
         size="sm"
         onClick={saveController.flush}
-        disabled={isProtected || (saveController.status !== 'dirty' && saveController.status !== 'error')}
+        disabled={saveController.status !== 'dirty' && saveController.status !== 'error'}
         style={{ height: 28, fontSize: 11 }}
       >
         <Icon name="Check" size="sm" />
@@ -95,6 +108,7 @@ export function AgentEditorShell({ agentId, section, onSectionChange, projectId,
       saveStatus={saveStatus}
       headerActions={headerActions}
       readOnly={isProtected}
+      readOnlyLabel="Identidade nativa protegida"
     >
       <AgentSectionContent agent={agent} section={validSection} onSectionChange={onSectionChange} projectId={projectId} />
     </ResourceEditorShell>

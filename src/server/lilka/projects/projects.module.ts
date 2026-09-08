@@ -1,5 +1,6 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AcpProviderEntity } from '../acps/domain/entities/acp-provider.entity';
 import { AgencyCoreModule } from '../agencies/agencies-core.module';
 import { ProjectAgencyLinkContract } from '../agencies/domain/contracts/project-agency-link.contract';
 import { AgencyVersionsModule } from '../agency-versions/agency-versions.module';
@@ -10,7 +11,6 @@ import { ConversationsModule } from '../conversations/conversations.module';
 import { ExecutionTraceEntity } from '../execution-traces/domain/entities/execution-trace.entity';
 import { ImprovementProposalEntity } from '../improvements/domain/entities/improvement-proposal.entity';
 import { McpsModule } from '../mcps/mcps.module';
-import { MemoriesModule } from '../memories/memories.module';
 import { MessageEntity } from '../messages/domain/entities/message.entity';
 import { ModelsModule } from '../models/models.module';
 import { PluginsModule } from '../plugins/plugins.module';
@@ -24,6 +24,7 @@ import { TaskCommentEntity } from '../task-comments/domain/entities/task-comment
 import { TaskEntity } from '../tasks/domain/entities/task.entity';
 import { CustomToolApprovalEntity, CustomToolPackEntity, CustomToolRevisionEntity } from '../tools/domain/entities/custom-tool-support.entities';
 import { ToolEntity } from '../tools/domain/entities/tool.entity';
+import { ToolGroupEntity } from '../tools/domain/entities/tool-group.entity';
 import { TriggerEntity } from '../triggers/domain/entities/trigger.entity';
 import { AgencyLookupContract } from './domain/contracts/agency-lookup.contract';
 import { AgentLookupContract } from './domain/contracts/agent-lookup.contract';
@@ -31,10 +32,19 @@ import { ConversationProjectContract } from './domain/contracts/conversation-pro
 import { ProjectSnapshotUnitOfWorkContract } from './domain/contracts/project-snapshot-unit-of-work.contract';
 import { ProjectEntity } from './domain/entities/project.entity';
 import { ProjectSyncMappingEntity } from './domain/entities/project-sync-mapping.entity';
+import {
+  ProjectWorkspaceBundleEntity,
+  ProjectWorkspaceLineageEntity,
+  ProjectWorkspacePromotionEntity,
+  ProjectWorkspaceRevisionEntity,
+  ProjectWorkspaceRevisionSetEntity,
+} from './domain/entities/project-workspace.entity';
 import { ProjectRepository } from './domain/repositories/project.repository';
 import { ProjectSyncMappingRepository } from './domain/repositories/project-sync-mapping.repository';
+import { ProjectWorkspaceSnapshotRepository } from './domain/repositories/project-workspace-snapshot.repository';
 import { HarnessRefResolverService } from './domain/services/harness-ref-resolver.service';
 import { HarnessRepositoryPolicyService } from './domain/services/harness-repository-policy.service';
+import { ProjectHarnessCreationDetectorService } from './domain/services/project-harness-creation-detector.service';
 import { ProjectWorkspacePolicyService } from './domain/services/project-workspace-policy.service';
 import { AddConversationToProjectUseCase } from './domain/use-cases/add-conversation-to-project.use-case';
 import { ApplyProjectSnapshotUseCase } from './domain/use-cases/apply-project-snapshot.use-case';
@@ -69,12 +79,21 @@ import { TypeOrmProjectSyncMappingRepository } from './outbound/adapters/typeorm
 import { AssignOrphansToDefaultProjectSeed } from './outbound/seed/assign-orphans-to-default-project.seed';
 import { ProjectGitOriginsMigrationSeed } from './outbound/seed/project-git-origins-migration.seed';
 import { ProjectRtkPreferenceSeed } from './outbound/seed/project-rtk-preference.seed';
+import { ProjectWorkspaceSnapshotMigrationSeed } from './outbound/seed/project-workspace-snapshot-migration.seed';
+import { ResourceNameUniquenessMigrationSeed } from './outbound/seed/resource-name-uniqueness-migration.seed';
+import { SyncProjectAgencyLinksSeed } from './outbound/seed/sync-project-agency-links.seed';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([
+      AcpProviderEntity,
       ProjectEntity,
       ProjectSyncMappingEntity,
+      ProjectWorkspaceBundleEntity,
+      ProjectWorkspaceLineageEntity,
+      ProjectWorkspaceRevisionSetEntity,
+      ProjectWorkspaceRevisionEntity,
+      ProjectWorkspacePromotionEntity,
       MessageEntity,
       TaskEntity,
       TaskCommentEntity,
@@ -85,6 +104,7 @@ import { ProjectRtkPreferenceSeed } from './outbound/seed/project-rtk-preference
       SkillEntity,
       SkillFileEntity,
       ToolEntity,
+      ToolGroupEntity,
       CustomToolPackEntity,
       CustomToolRevisionEntity,
       CustomToolApprovalEntity,
@@ -100,16 +120,17 @@ import { ProjectRtkPreferenceSeed } from './outbound/seed/project-rtk-preference
     forwardRef(() => PluginsModule),
     SkillsModule,
     StepsModule,
-    forwardRef(() => MemoriesModule),
   ],
   providers: [
     ProjectRouter,
     { provide: ProjectRepository, useClass: ProjectRepositoryAdapter },
     { provide: ProjectSyncMappingRepository, useClass: TypeOrmProjectSyncMappingRepository },
     { provide: ProjectSnapshotUnitOfWorkContract, useClass: TypeOrmProjectSnapshotUnitOfWorkAdapter },
+    ProjectWorkspaceSnapshotRepository,
     HarnessRefResolverService,
     ProjectWorkspacePolicyService,
     HarnessRepositoryPolicyService,
+    ProjectHarnessCreationDetectorService,
     CreateProjectUseCase,
     EnsureDefaultProjectUseCase,
     QueryProjectsUseCase,
@@ -140,6 +161,9 @@ import { ProjectRtkPreferenceSeed } from './outbound/seed/project-rtk-preference
     AssignOrphansToDefaultProjectSeed,
     ProjectRtkPreferenceSeed,
     ProjectGitOriginsMigrationSeed,
+    ProjectWorkspaceSnapshotMigrationSeed,
+    ResourceNameUniquenessMigrationSeed,
+    SyncProjectAgencyLinksSeed,
   ],
   exports: [
     ProjectRepository,

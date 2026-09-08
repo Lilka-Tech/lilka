@@ -102,13 +102,30 @@ describe('Architecture: no forbidden patterns', () => {
     }
   });
 
-  it('should not use REST decorators (@Get, @Post, @Controller)', async () => {
+  it('limits REST decorators to explicit external protocol and health controllers', async () => {
     const srcFiles = findFilesRecursive('src/server', /\.ts$/);
-    const webhookControllers = new Set(['stripe-webhook.controller.ts']);
+    // tRPC remains the application interface; these adapters serve public HTTP, webhooks and health probes.
+    const protocolControllers = new Set([
+      'src/server/api/billing/inbound/controllers/stripe-webhook.controller.ts',
+      'src/server/api/cloud/inbound/cloud-control-plane.controller.ts',
+      'src/server/api/cloud/inbound/cloud-operations.controller.ts',
+      'src/server/api/cloud/inbound/public-runs.controller.ts',
+      'src/server/api/cloud/inbound/webhook-ingress.controller.ts',
+      'src/server/api/cloud/inbound/webhook-management.controller.ts',
+      'src/server/api/marketplace/inbound/marketplace-payment-webhook.controller.ts',
+      'src/server/api/marketplace/inbound/marketplace.controller.ts',
+      'src/server/api/marketplace/inbound/public-billing.controller.ts',
+      'src/server/api/marketplace/inbound/public-usage.controller.ts',
+      'src/server/api/shared/api-health.controller.ts',
+      'src/server/lilka/desktop-health.controller.ts',
+      // Desktop history capture uses an authenticated native HTTP bridge.
+      'src/server/lilka/memories/inbound/history-capture.controller.ts',
+      'src/server/runner/inbound/runner-health.controller.ts',
+    ]);
     for (const file of srcFiles) {
-      if (webhookControllers.has(file.split('/').pop() ?? '')) continue;
+      if (protocolControllers.has(file)) continue;
       const content = await Bun.file(file).text();
-      expect(/@(Get|Post|Put|Patch|Delete|Controller)\(/.test(content)).toBe(false);
+      expect(/@(Get|Post|Put|Patch|Delete|Controller)\(/.test(content), file).toBe(false);
     }
   });
 });

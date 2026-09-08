@@ -18,6 +18,7 @@ type McpServer = {
   url?: string | null;
   envData?: Record<string, string> | null;
   tools?: Array<{ id: string; name: string; description: string }>;
+  connectionStatus?: 'connected' | 'disconnected';
   isProjectShadow?: boolean;
   originCapabilityId?: string | null;
   originProjectId?: string | null;
@@ -30,7 +31,7 @@ type McpDraft = { name: string; command: string; args: string; env: string };
 const emptyDraft = (): McpDraft => ({ name: '', command: '', args: '', env: '' });
 
 function isMcpConnected(mcp: McpServer): boolean {
-  return (mcp.tools?.length ?? 0) > 0;
+  return mcp.connectionStatus === 'connected';
 }
 
 function parseArgs(raw: string): string[] {
@@ -168,7 +169,13 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
     }
   };
 
-  const serverStatus = server ? (statuses[server.id]?.status ?? (isMcpConnected(server) ? 'connected' : 'idle')) : 'idle';
+  const serverStatus: ConnectStatus = server
+    ? isMcpConnected(server)
+      ? 'connected'
+      : statuses[server.id]?.status === 'error'
+        ? 'error'
+        : 'disconnected'
+    : 'idle';
 
   return (
     <>

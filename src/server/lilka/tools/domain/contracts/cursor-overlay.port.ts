@@ -12,10 +12,17 @@ export type OverlayState = 'idle' | 'thinking';
 
 export type OverlayPoint = { x: number; y: number };
 
+/**
+ * Identifies which virtual cursor a command targets, so multiple agents/tasks
+ * can each drive their own cursor in parallel. Defaults to `'default'` when a
+ * caller does not supply one, preserving single-cursor behavior.
+ */
+export type CursorId = string;
+
 export abstract class CursorOverlayPort {
-  abstract show(): Promise<void>;
-  abstract hide(): Promise<void>;
-  abstract moveTo(point: OverlayPoint): Promise<void>;
-  abstract animatePath(points: OverlayPoint[]): Promise<void>;
-  abstract setState(state: OverlayState): Promise<void>;
+  abstract show(cursorId?: CursorId): Promise<void>;
+  abstract hide(cursorId?: CursorId): Promise<void>;
+  abstract moveTo(point: OverlayPoint, cursorId?: CursorId): Promise<void>;
+  abstract animatePath(points: OverlayPoint[], cursorId?: CursorId): Promise<void>;
+  abstract setState(state: OverlayState, cursorId?: CursorId): Promise<void>;
 }

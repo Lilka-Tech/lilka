@@ -24,32 +24,15 @@ export class SaveAppearanceIconUseCase {
   ) {}
 
   async execute(input: SaveAppearanceIconInput): Promise<AppearanceIconEntity> {
-    if (input.activate) await this.iconRepository.deactivateAllAppearanceIcons();
-
     const payload: Partial<AppearanceIconEntity> = {
       name: input.name,
       description: input.description?.trim() || null,
       definition: input.definition,
       assets: input.assets,
       fallback: input.fallback ?? null,
-      marketplaceId: input.marketplaceId ?? null,
-      isActive: input.activate ?? false,
     };
 
-    if (input.marketplaceId) {
-      const existing = await this.iconRepository.findAppearanceIconByMarketplaceIdOrNull(input.marketplaceId);
-      if (existing) {
-        this.logger.info(`Updating marketplace icon marketplaceId=${input.marketplaceId}`);
-        return this.iconRepository.updateAppearanceIcon(existing.id, payload);
-      }
-    }
-
-    if (input.id) {
-      this.logger.info(`Saving local appearance icon id=${input.id}`);
-      return this.iconRepository.updateAppearanceIcon(input.id, payload);
-    }
-
-    this.logger.info(`Creating appearance icon ${input.name}`);
-    return this.iconRepository.createAppearanceIcon(payload);
+    if (input.marketplaceId !== undefined) payload.marketplaceId = input.marketplaceId;
+    return this.iconRepository.saveManagedAppearanceIcon(input, payload);
   }
 }

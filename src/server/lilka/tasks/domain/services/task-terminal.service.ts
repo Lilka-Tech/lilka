@@ -4,9 +4,11 @@ import { ModuleRef } from '@nestjs/core';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { In, Repository } from 'typeorm';
-import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
-import { HarnessCheckpointService } from '@/server/lilka/harness/domain/services/harness-checkpoint.service';
+import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
+import { HarnessCheckpointService } from '@/server/lilka/harness/application/services/harness-checkpoint.service';
+import { assertHistoryDiagnosticWriteAllowed, HistoryDiagnosticRevokedError } from '@/server/lilka/memories/domain/services/history-diagnostic-write-guard';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
+import { runSerializedManagerTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { TaskEntity } from '../entities/task.entity';
 import type { TaskTerminalOutcome } from '../types/task.types';
 import { TaskLiveEventService } from './task-live-event.service';
@@ -62,19 +64,47 @@ export class TaskTerminalService {
       executionRunnerId: null,
       executionHeartbeatAt: null,
     };
-    const result = input.executionAttemptId
-      ? await this.tasks.update(
-          {
-            id: input.taskId,
-            status: TaskStatus.RUNNING,
-            executionRunnerId: input.executionAttemptId,
-          },
-          patch,
-        )
-      : await this.tasks.update({ id: input.taskId, status: In([TaskStatus.PENDING, TaskStatus.RUNNING]) }, patch);
+    let revoked = false;
+    const persist = async (repository: Repository<TaskEntity>) =>
+      input.executionAttemptId
+        ? await repository.update(
+            {
+              id: input.taskId,
+              status: TaskStatus.RUNNING,
+              executionRunnerId: input.executionAttemptId,
+            },
+            patch,
+          )
+        : await repository.update({ id: input.taskId, status: In([TaskStatus.PENDING, TaskStatus.RUNNING]) }, patch);
+    const result = this.tasks.manager
+      ? await runSerializedManagerTransaction(this.tasks.manager, async (manager) => {
+          const repository = manager.getRepository(TaskEntity);
+          if (!(await repository.findOne({ where: { id: input.taskId }, select: { id: true } }))) return { affected: 0 };
+          try {
+            await assertHistoryDiagnosticWriteAllowed(manager, input.taskId);
+          } catch (error) {
+            if (!(error instanceof HistoryDiagnosticRevokedError)) throw error;
+            revoked = true;
+            patch.status = TaskStatus.CANCELLED;
+            patch.output = null;
+            patch.terminalOutcome = {
+              status: TaskStatus.CANCELLED,
+              summary: null,
+              validation: null,
+              revisionId: null,
+              failureCode: 'CURATION_REVOKED',
+              failureMessage: null,
+              evidence: [],
+              reason: 'curation-revoked',
+              executionAttemptId: input.executionAttemptId ?? null,
+            };
+          }
+          return persist(repository);
+        })
+      : await persist(this.tasks);
     const task = await this.tasks.findOne({ where: { id: input.taskId } });
     const applied = Boolean(result.affected);
-    if (applied && task) {
+    if (applied && task && !revoked) {
       this.liveEvents.publishTask(task);
       this.liveEvents.publish(task.id, {
         source: 'task',
@@ -101,9 +131,13 @@ export class TaskTerminalService {
       } catch (error) {
         this.logger.warn(`taskId="${task.id}" failed to trace terminal outcome: ${error instanceof Error ? error.message : String(error)}`);
       }
-      void this.moduleRef?.get(HarnessCheckpointService, { strict: false })?.taskCompleted(task);
+      try {
+        await this.moduleRef?.get(HarnessCheckpointService, { strict: false })?.taskCompleted(task);
+      } catch (error) {
+        this.logger.warn(`taskId="${task.id}" harness checkpoint unavailable: ${error instanceof Error ? error.message : String(error)}`);
+      }
     }
-    const acceptedOutcome = task?.terminalOutcome ?? terminalOutcome;
+    const acceptedOutcome = revoked ? patch.terminalOutcome : (task?.terminalOutcome ?? terminalOutcome);
     const acceptedAttemptId = acceptedOutcome.executionAttemptId ?? input.executionAttemptId ?? 'unscoped';
     const terminalOutcomeId = createHash('sha256').update(`${input.taskId}:${acceptedAttemptId}`).digest('hex');
     return { task, applied, terminalOutcomeId, duplicate: !applied, outcome: acceptedOutcome };

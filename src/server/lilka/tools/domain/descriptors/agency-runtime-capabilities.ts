@@ -1,4 +1,4 @@
-import type { AgencyCompletionMode } from '@/server/lilka/tasks/domain/types/task.types';
+import type { AgencyCompletionMode } from '@/server/shared/types/agency-completion-mode';
 import type { ToolDefinition } from '../types/tool.types';
 
 export type AgencyRuntimeCatalogScope = 'agency-task';
@@ -95,9 +95,7 @@ export const AGENCY_RUNTIME_CAPABILITY_REGISTRY: AgencyRuntimeCapability[] = [
 
 export const AGENCY_RUNTIME_CAPABILITIES = AGENCY_RUNTIME_CAPABILITY_REGISTRY;
 
-export const AGENCY_RUNTIME_CAPABILITY_BY_NAME = new Map(
-  AGENCY_RUNTIME_CAPABILITY_REGISTRY.map((definition) => [definition.name, definition] as const),
-);
+export const AGENCY_RUNTIME_CAPABILITY_BY_NAME = new Map(AGENCY_RUNTIME_CAPABILITY_REGISTRY.map((definition) => [definition.name, definition] as const));
 
 export function getAgencyRuntimeCapability(name: string): AgencyRuntimeCapability {
   const definition = AGENCY_RUNTIME_CAPABILITY_BY_NAME.get(name);

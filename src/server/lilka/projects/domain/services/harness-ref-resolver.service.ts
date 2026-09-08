@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { z } from 'zod';
 import { buildHarnessRef, type HarnessRefType, parseHarnessRef } from '@/server/shared/helpers/harness-ref.helper';
 import { ProjectSyncMappingRepository } from '../repositories/project-sync-mapping.repository';
 
@@ -6,20 +7,56 @@ import { ProjectSyncMappingRepository } from '../repositories/project-sync-mappi
 export class HarnessRefResolverService {
   constructor(private readonly mappingRepository: ProjectSyncMappingRepository) {}
 
+  async legacyEventAliases(projectId: string): Promise<Record<string, string>> {
+    const eventTypes = new Set(['agent', 'agency', 'command', 'conversation', 'message', 'step', 'task', 'task-comment', 'trace', 'improvement']);
+    const mappings = await this.mappingRepository.findByProjectId(projectId);
+    const aliases: Record<string, string> = {};
+    for (const mapping of mappings) {
+      if (!mapping.localId || !eventTypes.has(mapping.entityType)) continue;
+      const typed = this.typedCheckpointRef(mapping.entityType, mapping.harnessRef);
+      const canonical = typed
+        ? (mappings.find(
+            (candidate) =>
+              candidate.entityType === mapping.entityType &&
+              candidate.localId === mapping.localId &&
+              !this.typedCheckpointRef(candidate.entityType, candidate.harnessRef),
+          )?.harnessRef ?? typed)
+        : mapping.harnessRef;
+      for (const legacy of [buildHarnessRef(mapping.entityType, mapping.localId), ...(typed ? [typed] : [])]) {
+        if (legacy === canonical) continue;
+        if (aliases[legacy] && aliases[legacy] !== canonical) throw new Error('Harness checkpoint reference conflicts with another entity');
+        aliases[legacy] = canonical;
+      }
+    }
+    return aliases;
+  }
+
   async getOrCreateHarnessRef(projectId: string, entityType: HarnessRefType, localId: string): Promise<string> {
     const existing = await this.mappingRepository.findByLocalId(projectId, entityType, localId);
-    if (existing) {
-      return existing.harnessRef;
-    }
+    const typed = existing && this.typedCheckpointRef(entityType, existing.harnessRef);
+    if (existing && !typed) return existing.harnessRef;
 
-    const harnessRef = buildHarnessRef(entityType, localId);
-    await this.mappingRepository.upsert({
-      projectId,
-      entityType,
-      harnessRef,
-      localId,
-    });
+    let harnessRef = typed || buildHarnessRef(entityType, localId);
+    if (existing) {
+      const mappings = await this.mappingRepository.findByProjectId(projectId);
+      const canonical = mappings.find(
+        (mapping) => mapping.entityType === entityType && mapping.localId === localId && !this.typedCheckpointRef(entityType, mapping.harnessRef),
+      );
+      if (canonical) harnessRef = canonical.harnessRef;
+      const owner = await this.mappingRepository.findByHarnessRef(projectId, harnessRef);
+      if (owner) {
+        if (owner.localId !== localId || owner.entityType !== entityType) throw new Error('Harness checkpoint reference conflicts with another entity');
+        return owner.harnessRef;
+      }
+    }
+    await this.mappingRepository.upsert({ projectId, entityType, harnessRef, localId });
     return harnessRef;
+  }
+
+  private typedCheckpointRef(type: HarnessRefType, ref: string): string | null {
+    if ((type !== 'task' && type !== 'trace') || !ref.startsWith('tool:')) return null;
+    const id = ref.slice('tool:'.length);
+    return z.uuid().safeParse(id).success ? buildHarnessRef(type, id) : null;
   }
 
   async resolveLocalId(projectId: string, harnessRef: string): Promise<string | null> {
@@ -46,6 +83,10 @@ export class HarnessRefResolverService {
    */
   async resolveMappedLocalId(projectId: string, harnessRef: string): Promise<string | null> {
     return (await this.mappingRepository.findByHarnessRef(projectId, harnessRef))?.localId ?? null;
+  }
+
+  async findMappedHarnessRef(projectId: string, entityType: HarnessRefType, localId: string): Promise<string | null> {
+    return (await this.mappingRepository.findByLocalId(projectId, entityType, localId))?.harnessRef ?? null;
   }
 
   async registerMapping(input: {

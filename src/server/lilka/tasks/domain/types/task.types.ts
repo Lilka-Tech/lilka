@@ -14,7 +14,9 @@ export type StepExecutionValidation = {
   updatedAt?: string;
 };
 
-export type AgencyCompletionMode = 'handoff' | 'task_terminal' | 'subagency_terminal' | 'parallel_branch';
+import type { AgencyCompletionMode } from '@/server/shared/types/agency-completion-mode';
+
+export type { AgencyCompletionMode } from '@/server/shared/types/agency-completion-mode';
 
 export type AgencyInvocationScope = {
   agencyId: string;
@@ -61,12 +63,15 @@ export type AgencyVersionRecord = {
 };
 
 export type CreateTaskInput = {
+  /** Server-resolved initiating principal; public task DTOs never accept this field. */
+  userProfileId?: string;
   /** Server-generated identity used to provision a workspace before persistence. */
   id?: string;
   type: TaskType;
   input?: string;
   agencyId?: string;
   projectId?: string;
+  triggerExecution?: import('@/server/lilka/triggers/domain/types/trigger-execution.types').TriggerExecutionEnvelope;
   agentId?: string;
   stepId?: string;
   commandId?: string;
@@ -172,6 +177,7 @@ export type TaskStepMessageInput = {
   /** Stable identity of one traversal visit; repeated executions in the visit share it. */
   stepVisitId?: string | null;
   projectId?: string | null;
+  commandId?: string | null;
   stepId?: string | null;
   agentId?: string | null;
   agencyId?: string | null;

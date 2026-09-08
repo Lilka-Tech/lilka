@@ -1,0 +1,71 @@
+import { expect, it, mock } from 'bun:test';
+import { Window } from 'happy-dom';
+import { act } from 'react';
+
+it('summarizes real actions while preserving response, errors, expansion across streaming and reopen', async () => {
+  const window = new Window();
+  Object.assign(globalThis, {
+    window,
+    document: window.document,
+    navigator: window.navigator,
+    localStorage: window.localStorage,
+    HTMLElement: window.HTMLElement,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  mock.module('@/client/lilka/components/molecules/StreamingIndicator', () => ({ StreamingIndicator: () => null }));
+  const { createRoot } = await import('react-dom/client');
+  const { AgentMsg } = await import('@/client/lilka/components/molecules/AgentMsg');
+  const { ConversationPresentationProvider } = await import('@/client/lilka/contexts/ConversationPresentationContext');
+  const parts: any[] = [
+    { type: 'reasoning', text: 'BACKEND_REASONING' },
+    { type: 'tool-call', toolCall: { id: 'tool-a', name: 'read_file', input: '{}', out: 'OK', status: 'done' } },
+    { type: 'tool-call', toolCall: { id: 'tool-b', name: 'failed_read', input: '{}', out: '{"error":"File missing"}', status: 'error' } },
+    { type: 'text', text: 'FINAL_RESPONSE' },
+  ];
+  const container = document.createElement('div');
+  document.body.append(container);
+  let root = createRoot(container);
+  const render = (streaming = false) =>
+    act(async () =>
+      root.render(
+        <ConversationPresentationProvider principal="summary-test">
+          <AgentMsg
+            agentName="QA"
+            agentColor="red"
+            agentAvatar="Q"
+            body="FINAL_RESPONSE"
+            parts={parts}
+            duration="8.0s"
+            executionKey="A:chat:run"
+            executionStatus={streaming ? 'running' : 'completed'}
+            isStreaming={streaming}
+          />
+        </ConversationPresentationProvider>,
+      ),
+    );
+  const button = (text: string) => [...container.querySelectorAll('button')].find((e) => e.textContent === text)!;
+  try {
+    await render();
+    expect(container.textContent).toContain('Concluído · 8.0s registrados · 2 ações');
+    expect(container.textContent).toContain('FINAL_RESPONSE');
+    expect(container.textContent).toContain('failed_read');
+    expect(container.textContent).not.toContain('BACKEND_REASONING');
+    await act(async () => button('Expandir tudo').click());
+    expect(container.textContent).toContain('BACKEND_REASONING');
+    expect(container.querySelector('[aria-label="Ocultar detalhes da ferramenta read_file"]')).not.toBeNull();
+    await render(true);
+    expect(container.textContent).toContain('BACKEND_REASONING');
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await render();
+    expect(container.textContent).toContain('BACKEND_REASONING');
+    await act(async () => button('Recolher tudo').click());
+    expect(container.textContent).not.toContain('BACKEND_REASONING');
+    expect(container.textContent).toContain('failed_read');
+    expect(container.textContent).toContain('FINAL_RESPONSE');
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    window.happyDOM.abort();
+  }
+});

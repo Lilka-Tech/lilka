@@ -11,6 +11,8 @@ export interface FileSystemIconGlyphProps {
   variant?: 'inline' | 'tile';
   selected?: boolean;
   color?: string;
+  /** Inline box size in px (glyph scales with it). */
+  size?: number;
   style?: CSSProperties;
   children?: ReactNode;
 }
@@ -81,12 +83,14 @@ export function FileSystemIconGlyph({
   variant = 'inline',
   selected = false,
   color,
+  size,
   style,
   children,
 }: FileSystemIconGlyphProps) {
   const resolvedColor = color ?? (isDirectory ? 'var(--lk-accent)' : 'var(--lk-fg-4)');
   const fallbackIcon = icon ?? iconFromLabel(resolvedIcon?.label, isDirectory);
-  const resolvedIconSize = variant === 'tile' ? 30 : 12;
+  const inlineBoxSize = size ?? 14;
+  const resolvedIconSize = variant === 'tile' ? 30 : Math.max(12, inlineBoxSize - 2);
   const iconLabel = resolvedIcon?.label?.trim() || (isDirectory ? 'Pasta' : 'Arquivo');
 
   useEffect(() => {
@@ -138,7 +142,11 @@ export function FileSystemIconGlyph({
   }
 
   return (
-    <span style={{ ...inlineBoxStyle, color: resolvedColor, ...style }} aria-hidden="true" title={iconLabel}>
+    <span
+      style={{ ...inlineBoxStyle, width: inlineBoxSize, height: inlineBoxSize, flex: `0 0 ${inlineBoxSize}px`, color: resolvedColor, ...style }}
+      aria-hidden="true"
+      title={iconLabel}
+    >
       {glyph}
     </span>
   );

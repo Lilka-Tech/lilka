@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { AgencyVersionRepository } from '@/server/lilka/agency-versions/application/repositories/agency-version.repository';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgencyVersionEntity } from '../entities/agency-version.entity';
-import { AgencyVersionRepository } from '../repositories/agency-version.repository';
 
 @Injectable()
 export class SaveAsNewVersionUseCase {

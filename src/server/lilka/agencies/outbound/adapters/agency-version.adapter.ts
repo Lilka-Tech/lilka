@@ -5,6 +5,7 @@ import { CreateVersionUseCase } from '@/server/lilka/agency-versions/domain/use-
 import { GetCurrentVersionUseCase } from '@/server/lilka/agency-versions/domain/use-cases/get-current-version.use-case';
 import { UpdateVersionUseCase } from '@/server/lilka/agency-versions/domain/use-cases/update-version.use-case';
 import { AgencyVersionContract } from '../../domain/contracts/agency-version.contract';
+import { AgencySnapshotSchema } from '../../domain/dtos/agency.dto';
 import { AgencyEntity } from '../../domain/entities/agency.entity';
 
 @Injectable()
@@ -18,7 +19,7 @@ export class AgencyVersionAdapter implements AgencyVersionContract {
   async createVersion(data: AgencyEntity): Promise<void> {
     const input: DeepPartial<AgencyVersionEntity> = {
       agencyId: data.id,
-      snapshotJson: Object.fromEntries(Object.entries(data)),
+      snapshotJson: AgencySnapshotSchema.parse(data),
       isCurrent: true,
       version: 0,
     };
@@ -31,7 +32,7 @@ export class AgencyVersionAdapter implements AgencyVersionContract {
 
     const input: DeepPartial<AgencyVersionEntity> = {
       id: data.id,
-      snapshotJson: Object.fromEntries(Object.entries(data)),
+      snapshotJson: AgencySnapshotSchema.parse(data),
     };
 
     await this.updateVersionUseCase.execute(currentVersion.id, input);

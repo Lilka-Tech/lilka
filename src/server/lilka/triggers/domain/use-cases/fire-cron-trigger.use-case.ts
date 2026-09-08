@@ -5,8 +5,9 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { QueryConversationByIdUseCase } from '@/server/lilka/conversations/domain/use-cases/query-conversation-by-id.use-case';
+import { HistoryTriggerContract } from '@/server/lilka/memories/domain/contracts/history-trigger.contract';
 import { CreateNotificationUseCase } from '@/server/lilka/notifications/domain/use-cases/create-notification.use-case';
-import { SystemBehaviorService } from '@/server/lilka/system-behaviors/domain/services/system-behavior.service';
+import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { NotificationType } from '@/server/shared/enums/notifications/notification-type.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
@@ -15,6 +16,7 @@ import { ConversationResumeContract } from '../contracts/conversation-resume.con
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
 import { TriggerRepository } from '../repositories/trigger.repository';
 import { TriggerScopePolicyService } from '../services/trigger-scope-policy.service';
+import { createTriggerExecutionEnvelope } from '../types/trigger-execution.types';
 import { ChangeTriggerStatusUseCase } from './change-trigger-status.use-case';
 
 const DEFAULT_RESUME_PROMPT = 'Continue where you left off.';
@@ -56,15 +58,42 @@ export class FireCronTriggerUseCase {
       return;
     }
 
+    if (trigger.historySettingId) {
+      await this.moduleRef.get(HistoryTriggerContract, { strict: false }).fire(trigger);
+      return;
+    }
+
     if (trigger.conversationId) {
       await this.handleConversationResume(trigger, event);
       return;
     }
 
     const input = `Cron trigger fired: ${event.cronExpression}`;
+    if (!trigger.projectId) {
+      const message = 'Cron trigger is missing a project context';
+      this.logger.warn({ triggerId: trigger.id }, message);
+      if (this.createNotificationUseCase) {
+        void this.createNotificationUseCase.execute({
+          type: NotificationType.TRIGGER_FAILED,
+          title: `Trigger falhou: ${trigger.name ?? 'Cron trigger'}`,
+          description: message,
+          metadata: { triggerId: trigger.id, cronExpression: event.cronExpression },
+        });
+      }
+      return;
+    }
+    const taskContext = {
+      projectId: trigger.projectId,
+      triggerExecution: createTriggerExecutionEnvelope({
+        triggerId: trigger.id,
+        type: trigger.type,
+        projectId: trigger.projectId,
+        firedAt: event.firedAt,
+      }),
+    };
 
     if (trigger.agentId) {
-      const [task, taskErr] = await this.taskExecution.createAgentTask(trigger.agentId, input);
+      const [task, taskErr] = await this.taskExecution.createAgentTask(trigger.agentId, input, taskContext);
       if (taskErr) {
         this.logger.error({ triggerId: trigger.id, error: taskErr.message }, 'Failed to create agent task for cron trigger');
         if (this.createNotificationUseCase) {
@@ -93,7 +122,7 @@ export class FireCronTriggerUseCase {
       }
     }
 
-    const [task, taskErr] = await this.taskExecution.createAgencyTask(trigger.agencyId, input);
+    const [task, taskErr] = await this.taskExecution.createAgencyTask(trigger.agencyId, input, taskContext);
     if (taskErr) {
       this.logger.error({ triggerId: trigger.id, error: taskErr.message }, 'Failed to create task for cron trigger');
       if (this.createNotificationUseCase) {

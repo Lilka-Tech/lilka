@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AgencyVersionRepository } from '@/server/lilka/agency-versions/application/repositories/agency-version.repository';
 import { AgencyVersionEntity } from './domain/entities/agency-version.entity';
-import { AgencyVersionRepository } from './domain/repositories/agency-version.repository';
 import { CreateVersionUseCase } from './domain/use-cases/create-version.use-case';
 import { GetCurrentVersionUseCase } from './domain/use-cases/get-current-version.use-case';
 import { QueryVersionByIdUseCase } from './domain/use-cases/query-version-by-id.use-case';
@@ -24,6 +24,6 @@ import { AgencyVersionRouter } from './inbound/routers/agency-version.router';
     UpdateVersionUseCase,
     SaveAsNewVersionUseCase,
   ],
-  exports: [UpdateVersionUseCase, GetCurrentVersionUseCase, CreateVersionUseCase, QueryVersionsByAgencyUseCase],
+  exports: [AgencyVersionRepository, UpdateVersionUseCase, GetCurrentVersionUseCase, CreateVersionUseCase, QueryVersionsByAgencyUseCase],
 })
 export class AgencyVersionsModule {}

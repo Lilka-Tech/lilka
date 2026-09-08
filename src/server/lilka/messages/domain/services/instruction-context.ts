@@ -2,7 +2,70 @@ import type { MemoryContextBundle } from '@/server/lilka/memories/domain/service
 import { renderMemoryScopeInstructions } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { ProviderClassifier } from '@/server/lilka/providers/domain/services/provider-classifier.service';
 
-export type InstructionBlockSource = 'agent' | 'operational' | 'knowledge' | 'task' | `skill:${string}` | 'memory:user' | 'memory:project' | 'conversation';
+export type InstructionBlockSource =
+  | 'agent'
+  | 'lilka:execution'
+  | 'operational'
+  | 'knowledge'
+  | 'task'
+  | `skill:${string}`
+  | 'memory:user'
+  | 'memory:project'
+  | 'conversation';
+
+export const LILKA_EXECUTION_CONTEXT_VERSION = 'lilka-execution-v2' as const;
+
+export type LilkaExecutionContextInput = {
+  agentName: string;
+  project?: { name: string; description?: string | null } | null;
+  hasWorkspace: boolean;
+  workspacePath?: string;
+  nativeCapabilities?: string[];
+  toolNames?: string[];
+  toolMode?: 'direct' | 'progressive' | 'none';
+  skillNames?: string[];
+  skillMode?: 'direct' | 'progressive' | 'none';
+  mcpNames?: string[];
+  mcpMode?: 'direct' | 'progressive' | 'none';
+  hasKnowledge?: boolean;
+  hasUserMemory?: boolean;
+  hasProjectMemory?: boolean;
+};
+
+function uniqueNames(names: string[] = []): string[] {
+  return [...new Set(names.map((name) => name.trim()).filter(Boolean))].sort((left, right) => left.localeCompare(right));
+}
+
+/** Builds the same compact, evidence-based product context for internal and ACP execution. */
+export function lilkaExecutionInstructionBlock(input: LilkaExecutionContextInput): InstructionBlock {
+  const project = input.project?.name?.trim();
+  const projectDescription = input.project?.description?.trim().slice(0, 240);
+  const tools = uniqueNames(input.toolNames);
+  const skills = uniqueNames(input.skillNames);
+  const mcps = uniqueNames(input.mcpNames);
+  const resource = (label: string, names: string[], mode = 'none') =>
+    `${label} (${mode === 'progressive' ? 'discovery' : mode}): ${names.length ? names.join(', ') : 'none'}`;
+  const scope = project
+    ? `Active project name (exact): ${JSON.stringify(project)}.${projectDescription ? ` Project description: ${JSON.stringify(projectDescription)}.` : ''} Stay within this project's selected workspace and resources.`
+    : 'No active project is attached. Do not assume access to project-owned resources.';
+
+  return {
+    source: 'lilka:execution',
+    content: [
+      `Lilka execution context (${LILKA_EXECUTION_CONTEXT_VERSION})`,
+      `You are ${input.agentName.trim() || 'an agent'} running inside Lilka, a local multi-agent workspace that supplies the context and capabilities listed below.`,
+      scope,
+      `Workspace: ${input.hasWorkspace ? (input.workspacePath ? `selected project checkout ${input.workspacePath}` : 'available within the selected project boundary') : 'not available'}`,
+      resource('Tools', tools, input.toolMode),
+      ...(input.nativeCapabilities?.length ? [`ACP client capabilities: ${uniqueNames(input.nativeCapabilities).join(', ')}`] : []),
+      resource('Skills', skills, input.skillMode),
+      resource('MCP servers', mcps, input.mcpMode),
+      `Knowledge: ${input.hasKnowledge ? 'retrieved project-scoped context is attached separately' : 'none attached for this request'}`,
+      `Memory scopes: USER=${input.hasUserMemory ? 'attached privately' : 'none'}; PROJECT=${input.hasProjectMemory ? 'attached for the active project' : 'none'}. Keep these scopes separate; project context takes precedence for project work.`,
+      'Only claim or use capabilities listed here; discovery mode means discover before use, while direct mode means the named resources are already attached.',
+    ].join('\n'),
+  };
+}
 
 export function taskMissionInstructionBlock(content: string): InstructionBlock | null {
   const trimmed = content.trim();
@@ -24,11 +87,15 @@ export function memoryInstructionBlocks(bundle?: MemoryContextBundle | null): In
   const blocks: InstructionBlock[] = [];
   if (bundle?.userMemory) {
     const content = renderMemoryScopeInstructions(bundle.userMemory);
-    if (content) blocks.push({ source: 'memory:user', private: true, content });
+    if (content) blocks.push({ source: 'memory:user', private: true, content: `USER memory (private; preferences that are not project facts):\n${content}` });
   }
   if (bundle?.projectMemory) {
     const content = renderMemoryScopeInstructions(bundle.projectMemory);
-    if (content) blocks.push({ source: 'memory:project', content });
+    if (content)
+      blocks.push({
+        source: 'memory:project',
+        content: `PROJECT memory (only for the active project; use it over USER memory for project-specific facts):\n${content}`,
+      });
   }
   return blocks;
 }

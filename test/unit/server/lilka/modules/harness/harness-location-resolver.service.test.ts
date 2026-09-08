@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { join, resolve } from 'node:path';
-import { HarnessLocationResolver } from '@/server/lilka/harness/domain/services/harness-location-resolver.service';
+import { HarnessLocationResolver } from '@/server/lilka/harness/application/services/harness-location-resolver.service';
 
 const makeProjects = (project: unknown) =>
   ({

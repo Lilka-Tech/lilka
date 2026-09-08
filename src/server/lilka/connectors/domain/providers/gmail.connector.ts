@@ -121,6 +121,7 @@ export class GmailConnector extends ConnectorProviderContract {
     return [
       {
         name: 'gmail_list_messages',
+        readOnly: true,
         description:
           'List recent email messages from the Gmail inbox. Returns message IDs, snippet previews, and thread IDs. Use with maxResults to control pagination. Optionally filter by label.',
         group: 'connectors',
@@ -159,6 +160,7 @@ export class GmailConnector extends ConnectorProviderContract {
       },
       {
         name: 'gmail_read_message',
+        readOnly: true,
         description:
           'Read a specific email message by its ID. Returns the full message including subject, from, to, date headers, and the plain-text body content. Useful after listing messages to get the full content.',
         group: 'connectors',
@@ -200,6 +202,7 @@ export class GmailConnector extends ConnectorProviderContract {
       },
       {
         name: 'gmail_send_message',
+        readOnly: false,
         description:
           'Compose and send a new email via Gmail. Provide the recipient address, subject line, and message body in plain text. Optionally include CC and BCC recipients.',
         group: 'connectors',
@@ -249,6 +252,7 @@ export class GmailConnector extends ConnectorProviderContract {
       },
       {
         name: 'gmail_reply_message',
+        readOnly: false,
         description:
           'Reply to an existing email thread. Reads the original message to extract headers (Message-ID, Subject, From) and sends a properly threaded reply with In-Reply-To and References headers.',
         group: 'connectors',
@@ -304,6 +308,7 @@ export class GmailConnector extends ConnectorProviderContract {
       },
       {
         name: 'gmail_search',
+        readOnly: true,
         description:
           'Search Gmail messages using Gmail search syntax (same operators as the Gmail web UI). Supports queries like "from:user@example.com", "is:unread", "subject:meeting", "has:attachment", date ranges, etc.',
         group: 'connectors',
@@ -335,6 +340,7 @@ export class GmailConnector extends ConnectorProviderContract {
       },
       {
         name: 'gmail_list_labels',
+        readOnly: true,
         description:
           'List all Gmail labels for the authenticated user. Returns system labels (INBOX, SENT, DRAFT, etc.) and user-created labels with their IDs, names, and message/thread counts.',
         group: 'connectors',

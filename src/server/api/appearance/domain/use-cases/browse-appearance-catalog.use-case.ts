@@ -7,6 +7,7 @@ import { MarketplaceAppearanceRepository } from '../repositories/marketplace-app
 export type AppearanceCatalogListing = {
   id: string;
   marketplaceId: string;
+  version?: string | null;
   name: string;
   description: string;
   publisherId: string | null;
@@ -79,6 +80,7 @@ function normalizeListing(entry: MarketplaceAppearanceThemeEntity | MarketplaceA
   return {
     id: entry.id,
     marketplaceId: entry.marketplaceId,
+    version: entry.version ?? null,
     name: entry.name,
     description: entry.description ?? '',
     publisherId: entry.publisherId,

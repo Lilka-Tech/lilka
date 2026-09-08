@@ -59,6 +59,9 @@
     "includes": [
       "**",
       "!dist",
+      "!dist-runner",
+      "!output",
+      "!test/performance/reports",
       "!dist-electron",
       "!dist-electron-out",
       "!dist-lilka-runtime",
@@ -70,6 +73,7 @@
       "!src/client/lilka/dist-electron",
       "!src/client/website/globals.css",
       "!src/client/lilka/trpc",
+      "!src/client/website/contribution-agreement.ts",
       "!.agents",
       "!test-results",
       "!graphify-out"
@@ -205,6 +209,12 @@
             "noStaticOnlyClass": "off"
           }
         }
+      }
+    },
+    {
+      "includes": ["src/client/website/public/legal/contributor-agreement.json"],
+      "formatter": {
+        "enabled": false
       }
     }
   ]

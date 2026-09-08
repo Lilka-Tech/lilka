@@ -1,4 +1,4 @@
-import { Injectable, InternalServerErrorException, type OnApplicationShutdown } from '@nestjs/common';
+import { BadRequestException, Injectable, InternalServerErrorException, type OnApplicationShutdown } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { isRemoteMcpTransport, McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { lazyModule } from '@/server/shared/helpers/lazy-module.helper';
@@ -20,11 +20,13 @@ const loadMcpRuntime = lazyModule(async () => {
 type McpRuntime = Awaited<ReturnType<typeof loadMcpRuntime>>;
 type McpClient = InstanceType<McpRuntime['Client']>;
 type McpClientTransport = InstanceType<McpRuntime['StdioClientTransport']> | InstanceType<McpRuntime['StreamableHTTPClientTransport']>;
+type ConnectionAttempt = { cancelled: boolean; client?: McpClient; promise?: Promise<McpDiscoveredTool[]> };
 
 @Injectable()
 export class McpConnectionAdapter implements McpConnectionContract, OnApplicationShutdown {
   private readonly clients = new Map<string, McpClient>();
-  private readonly connecting = new Map<string, Promise<McpDiscoveredTool[]>>();
+  private shuttingDown = false;
+  private readonly connecting = new Map<string, ConnectionAttempt>();
 
   constructor(
     @InjectPinoLogger(McpConnectionAdapter.name)
@@ -34,30 +36,29 @@ export class McpConnectionAdapter implements McpConnectionContract, OnApplicatio
   ) {}
 
   async connect(mcp: McpEntity): Promise<McpDiscoveredTool[]> {
+    if (this.shuttingDown) throw new BadRequestException('MCP runtime is shutting down.');
     const inFlight = this.connecting.get(mcp.id);
-    if (inFlight) {
-      return inFlight;
-    }
+    if (inFlight?.promise) return inFlight.promise;
 
-    const connectPromise = this.performConnect(mcp).finally(() => {
-      this.connecting.delete(mcp.id);
+    const attempt: ConnectionAttempt = { cancelled: false };
+    this.connecting.set(mcp.id, attempt);
+    attempt.promise = this.performConnect(mcp, attempt).finally(() => {
+      if (this.connecting.get(mcp.id) === attempt) this.connecting.delete(mcp.id);
     });
-
-    this.connecting.set(mcp.id, connectPromise);
-    return connectPromise;
+    return attempt.promise;
   }
 
   async disconnect(mcpId: UUID): Promise<void> {
     this.logger.info({ mcpId }, 'Disconnecting MCP');
 
-    const client = this.clients.get(mcpId);
-    if (!client) {
-      this.logger.info({ mcpId }, 'MCP already disconnected');
-      return;
+    const attempt = this.connecting.get(mcpId);
+    if (attempt) {
+      attempt.cancelled = true;
+      this.connecting.delete(mcpId);
     }
-
+    const clients = new Set([this.clients.get(mcpId), attempt?.client].filter((client): client is McpClient => Boolean(client)));
     this.clients.delete(mcpId);
-    await client.close().catch(() => {});
+    await Promise.all([...clients].map((client) => client.close().catch(() => {})));
 
     this.logger.info({ mcpId }, 'MCP disconnected');
   }
@@ -85,32 +86,44 @@ export class McpConnectionAdapter implements McpConnectionContract, OnApplicatio
 
     this.logger.info({ mcpId, sourceName }, 'MCP tool call completed');
 
+    if (result.isError) throw new BadRequestException('MCP tool reported an execution error');
     return result.content;
   }
 
-  onApplicationShutdown(): void {
-    for (const id of Array.from(this.clients.keys())) {
-      void this.disconnect(id as UUID);
-    }
+  async onApplicationShutdown(): Promise<void> {
+    this.shuttingDown = true;
+    await Promise.all([...new Set([...this.clients.keys(), ...this.connecting.keys()])].map((id) => this.disconnect(id as UUID)));
   }
 
-  private async performConnect(mcp: McpEntity): Promise<McpDiscoveredTool[]> {
-    if (this.clients.has(mcp.id)) {
-      await this.disconnect(mcp.id);
+  private async performConnect(mcp: McpEntity, attempt: ConnectionAttempt): Promise<McpDiscoveredTool[]> {
+    const previous = this.clients.get(mcp.id);
+    if (previous) {
+      this.clients.delete(mcp.id);
+      await previous.close().catch(() => {});
     }
 
     const transport = await this.createTransport(mcp);
+    if (attempt.cancelled) throw new BadRequestException('MCP connection was cancelled.');
     if (!transport) {
       throw new InternalServerErrorException(`Invalid configuration for MCP ${mcp.name}`);
     }
 
     const { Client } = await loadMcpRuntime();
+    if (attempt.cancelled) throw new BadRequestException('MCP connection was cancelled.');
     const client = new Client({ version: '1.0.0', name: mcp.name });
+    attempt.client = client;
+    let closed = false;
+    client.onclose = () => {
+      closed = true;
+      if (this.clients.get(mcp.id) === client) this.clients.delete(mcp.id);
+    };
 
     try {
       await this.connectClientWithTimeout(client, transport);
       const tools = await this.listTools(client);
 
+      if (attempt.cancelled) throw new BadRequestException('MCP connection was cancelled.');
+      if (closed) throw new InternalServerErrorException('MCP disconnected during tool discovery');
       this.clients.set(mcp.id, client);
       this.logger.info({ mcpId: mcp.id, count: tools.length }, 'MCP connected');
 

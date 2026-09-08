@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type Ajv from 'ajv';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
 import { lazyModule } from '@/server/shared/helpers/lazy-module.helper';
 import { summarizeToolArgs } from '@/server/shared/helpers/log-redaction.helper';
 import type { AttachedSkillMetadata, SubagentDiscoveryContext } from '@/server/shared/types/message-generation.type';
@@ -9,7 +10,6 @@ import { McpToolClientContract, type McpToolDescriptor } from '../contracts/mcp-
 import { ToolRegistryContract } from '../contracts/tool-registry.contract';
 import type { ToolSearchResult as SearchResult, ToolDefinition, ToolParametersSchema } from '../types/tool.types';
 import { RuntimeCatalogPolicy } from './runtime-catalog-policy.service';
-import { WorkspaceToolDispatcher } from './workspace-tool-dispatcher.service';
 
 export type { ToolSearchResult as SearchResult } from '../types/tool.types';
 
@@ -148,10 +148,14 @@ export class ToolDiscoveryService {
       return { error: `Permission denied for skill "${String(args.ref ?? '')}"` };
     }
 
-    const validation = await this.validate(tool.parametersSchema, args);
-    if (!validation.valid) {
-      this.logger.debug(`completed`);
-      return { error: `Validation error: ${validation.message}` };
+    // Custom runtimes validate the approved revision and record rejected attempts.
+    // Rejecting here would omit that revision's execution trace.
+    if (!context?.customTools?.has(name)) {
+      const validation = await this.validate(tool.parametersSchema, args);
+      if (!validation.valid) {
+        this.logger.debug(`completed`);
+        return { error: `Validation error: ${validation.message}` };
+      }
     }
 
     try {

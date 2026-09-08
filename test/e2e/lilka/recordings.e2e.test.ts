@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -16,6 +17,8 @@ import { QueryRecordingsUseCase } from '@/server/lilka/recordings/domain/use-cas
 import { RecordingsModule } from '@/server/lilka/recordings/recordings.module';
 import { GlobalModule } from '@/server/shared/modules/global.module';
 
+let workspace: string;
+let ownedProjectId: string | undefined;
 let app: NestFastifyApplication;
 let baseUrl: string;
 let createProject: CreateProjectUseCase;
@@ -24,6 +27,8 @@ let queryRecordings: QueryRecordingsUseCase;
 let recordingRepository: Repository<RecordingEntity>;
 
 beforeAll(async () => {
+  workspace = await fs.mkdtemp(path.join(os.tmpdir(), 'lilka-recording-e2e-'));
+  execFileSync('git', ['init', '-b', 'main', workspace], { stdio: 'ignore' });
   const entitiesPath = path.join(__dirname, '../../../src/**/*.entity{.ts,.js}');
 
   const moduleRef = await Test.createTestingModule({
@@ -59,7 +64,9 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await app.close();
+  await app?.close();
+  if (ownedProjectId) await fs.rm(path.join(os.homedir(), '.lilka', 'recordings', ownedProjectId), { recursive: true, force: true });
+  if (workspace) await fs.rm(workspace, { recursive: true, force: true });
 });
 
 describe('Recordings E2E', () => {
@@ -67,11 +74,13 @@ describe('Recordings E2E', () => {
     // 1. Create a project with TTL = 1 day
     const [project, error] = await createProject.execute({
       name: 'E2E Record Project',
+      localFolderPath: workspace,
       recordingsTtlDays: 1,
     });
     if (error || !project) {
       throw error ?? new Error('Failed to create project');
     }
+    ownedProjectId = project.id;
     expect(project.id).toBeDefined();
     expect(project.recordingsTtlDays).toBe(1);
 

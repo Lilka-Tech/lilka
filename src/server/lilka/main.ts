@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs';
 import { CreateNestAppHelper } from '@/server/shared/helpers/create-nest-app.helper';
 import { NestShutdownHelper } from '@/server/shared/helpers/nest-shutdown.helper';
 import { AppModule } from './app.module';
@@ -24,7 +25,27 @@ async function bootstrap() {
 
   // The desktop runtime owns local project data (including traces and prompts).
   // Keep that trust boundary on the current OS profile, never the LAN.
-  await app.listen(process.env.PORT ?? 3000, '127.0.0.1');
+  // The desktop supervisor reserves a free port and passes it in PORT, which
+  // decouples the client from any fixed port. 3000 remains the standalone
+  // default for `bun run` outside the packaged app.
+  const requestedPort = Number(process.env.PORT ?? 3000);
+  await app.listen(requestedPort, '127.0.0.1');
+
+  // Resolve the port the server actually bound to and publish it. The desktop
+  // main process reads this endpoint file to point the renderer at the exact
+  // port, so the client never depends on a hardcoded port.
+  const address = app.getHttpServer().address();
+  const boundPort = typeof address === 'object' && address ? address.port : requestedPort;
+
+  const endpointFile = process.env.LILKA_DESKTOP_ENDPOINT_FILE;
+  if (endpointFile) {
+    try {
+      writeFileSync(endpointFile, JSON.stringify({ host: '127.0.0.1', port: boundPort, pid: process.pid }), { mode: 0o600 });
+    } catch (error) {
+      console.error(JSON.stringify({ event: 'lilka-server-endpoint-write-failed', details: error instanceof Error ? error.message : String(error) }));
+    }
+  }
+
   const desktopParentPid = Number(process.env.LILKA_DESKTOP_PARENT_PID);
   if (Number.isInteger(desktopParentPid) && desktopParentPid > 0) {
     let parentShutdownStarted = false;
@@ -46,7 +67,7 @@ async function bootstrap() {
     JSON.stringify({
       event: 'lilka-server-ready',
       version: process.env.LILKA_APP_VERSION ?? 'development',
-      port: Number(process.env.PORT ?? 3000),
+      port: boundPort,
       bootstrapMs: Math.round(performance.now() - startedAt),
       pid: process.pid,
     }),

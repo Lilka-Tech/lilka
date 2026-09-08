@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { join } from 'node:path';
-import type { WorkspaceToolDispatcher } from '@/server/lilka/tools/domain/services/workspace-tool-dispatcher.service';
+import type { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
+import type { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts/tool-registry.contract';
+import { type ToolDefinition, WORKSPACE_TOOL_GROUP } from '@/server/lilka/tools/domain/types/tool.types';
+import { yieldToEventLoop } from '@/server/shared/helpers/yield-event-loop.helper';
+import { resolveAcpMcpScript } from './acp-mcp-script-path';
 import type { AcpClientCapabilities } from './acp-types';
 
 export type AcpWorkspaceMcpConfig = {
@@ -22,8 +25,6 @@ type WorkspaceToolSchema = {
  * Groups whose tools are already covered by native ACP protocol capabilities
  * and should be excluded from the workspace MCP to avoid duplication.
  */
-const FS_COVERED_GROUPS = new Set(['filesystem']);
-const TERMINAL_COVERED_GROUPS = new Set(['git']);
 const TERMINAL_COVERED_TOOL_NAMES = new Set(['run_shell']);
 
 /**
@@ -38,12 +39,20 @@ export class AcpWorkspaceBridge {
   private readonly token = randomUUID();
   private server: Server | null = null;
   private readonly filteredTools: WorkspaceToolSchema[];
+  private executionContext: { taskId?: string; conversationId?: string } = {};
 
   constructor(
     private readonly permittedToolNames: string[],
     private readonly dispatcher: WorkspaceToolDispatcher,
+    private readonly toolRegistry: ToolRegistryContract,
     private readonly capabilities: AcpClientCapabilities,
     private readonly useRtk = false,
+    private readonly onToolExecute?: (toolName: string, args: Record<string, unknown>) => void,
+    private readonly onToolExecuteStart?: () => void,
+    private readonly onToolExecuteEnd?: () => void,
+    private readonly customTools: ReadonlyMap<string, ToolDefinition> = new Map(),
+    private readonly activeProjectId?: string,
+    private readonly authorizeExecution?: (toolName: string, taskId?: string) => Promise<void>,
   ) {
     this.filteredTools = this.resolveFilteredTools();
   }
@@ -51,6 +60,14 @@ export class AcpWorkspaceBridge {
   /** Returns the number of tools that will be exposed (after filtering). */
   get toolCount(): number {
     return this.filteredTools.length;
+  }
+
+  get toolNames(): string[] {
+    return this.filteredTools.map((tool) => tool.name);
+  }
+
+  setExecutionContext(context: { taskId?: string; conversationId?: string }): void {
+    this.executionContext = { ...context };
   }
 
   async open(): Promise<AcpWorkspaceMcpConfig> {
@@ -67,7 +84,7 @@ export class AcpWorkspaceBridge {
       type: 'stdio',
       name: 'lilka-workspace',
       command: process.execPath,
-      args: [join(__dirname, 'acp-workspace-mcp.ts')],
+      args: [resolveAcpMcpScript('acp-workspace-mcp')],
       env: [
         { name: 'LILKA_WORKSPACE_URL', value: `http://127.0.0.1:${address.port}` },
         { name: 'LILKA_WORKSPACE_TOKEN', value: this.token },
@@ -118,9 +135,26 @@ export class AcpWorkspaceBridge {
         return;
       }
 
+      // Project ownership is authoritative server context. Never trust a projectId
+      // supplied by an ACP process or by a model-generated tool call.
+      delete args.__activeProjectId;
+      delete args.__activeTaskId;
+      delete args.__activeConversationId;
+      if (this.activeProjectId) args.__activeProjectId = this.activeProjectId;
+      if (this.executionContext.taskId) args.__activeTaskId = this.executionContext.taskId;
+      if (this.executionContext.conversationId) args.__activeConversationId = this.executionContext.conversationId;
+
       if (toolName === 'run_shell' && this.useRtk) args.useRtk = true;
-      const result = await this.dispatcher.execute(toolName, args);
-      this.respond(response, 200, { result });
+      await yieldToEventLoop();
+      await this.authorizeExecution?.(toolName, this.executionContext.taskId);
+      this.onToolExecuteStart?.();
+      try {
+        this.onToolExecute?.(toolName, args);
+        const result = await this.executeTool(toolName, args);
+        this.respond(response, 200, { result });
+      } finally {
+        this.onToolExecuteEnd?.();
+      }
     } catch (error) {
       this.respond(response, 500, { error: error instanceof Error ? error.message : String(error) });
     }
@@ -130,7 +164,7 @@ export class AcpWorkspaceBridge {
     const schemas: WorkspaceToolSchema[] = [];
 
     for (const name of this.permittedToolNames) {
-      const definition = this.dispatcher.getSchema(name);
+      const definition = this.resolveToolDefinition(name);
       if (!definition) continue;
       if (this.isDuplicateOfNativeCapability(definition)) continue;
 
@@ -144,11 +178,21 @@ export class AcpWorkspaceBridge {
     return schemas;
   }
 
-  private isDuplicateOfNativeCapability(definition: { group: string; name: string }): boolean {
-    const group = definition.group;
+  private resolveToolDefinition(name: string) {
+    return this.customTools.get(name) ?? this.dispatcher.getSchema(name) ?? this.toolRegistry.get(name) ?? null;
+  }
 
-    if (this.capabilities.fs && FS_COVERED_GROUPS.has(group)) return true;
-    if (this.capabilities.terminal && TERMINAL_COVERED_GROUPS.has(group)) return true;
+  private async executeTool(name: string, args: Record<string, unknown>): Promise<unknown> {
+    const definition = this.resolveToolDefinition(name);
+    if (!definition) throw new Error(`Workspace tool "${name}" not found`);
+    if (definition.group === WORKSPACE_TOOL_GROUP) return this.dispatcher.execute(name, args);
+    if (definition.execute) return definition.execute(args);
+    return this.dispatcher.execute(name, args);
+  }
+
+  private isDuplicateOfNativeCapability(definition: { group: string; name: string }): boolean {
+    if (this.capabilities.fs?.readTextFile && definition.name === 'file_read') return true;
+    if (this.capabilities.fs?.writeTextFile && definition.name === 'file_write') return true;
     if (this.capabilities.terminal && TERMINAL_COVERED_TOOL_NAMES.has(definition.name)) return true;
 
     return false;

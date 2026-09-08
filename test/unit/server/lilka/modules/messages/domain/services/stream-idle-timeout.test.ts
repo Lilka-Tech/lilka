@@ -53,6 +53,21 @@ describe('withStreamIdleTimeout', () => {
     expect(output.chunks).toHaveLength(3);
   });
 
+  test('does not time out while the stream is paused waiting for user input', async () => {
+    let paused = true;
+    async function* source(): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
+      yield { type: 'text-delta', text: 'waiting' };
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      paused = false;
+      yield { type: 'text-delta', text: 'done' };
+      return { text: 'waitingdone', streamParts: [] };
+    }
+
+    const output = await drain(withStreamIdleTimeout(source(), { backend: 'acp', timeoutMs: 15, isPaused: () => paused }));
+    expect(output.result.text).toBe('waitingdone');
+    expect(output.chunks).toHaveLength(2);
+  });
+
   test('reports waiting_next_chunk after a partial response stalls', async () => {
     async function* source(): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
       yield { type: 'reasoning-delta', text: 'thinking' };

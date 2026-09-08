@@ -1,6 +1,8 @@
+import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { getRepositoryToken, TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
+import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { QueryConversationByIdUseCase } from '@/server/lilka/conversations/domain/use-cases/query-conversation-by-id.use-case';
 import { FileChangeHandlerContract } from '@/server/lilka/filesystem-watcher/domain/contracts/file-change-handler.contract';
 import { FilesystemWatcherModule } from '@/server/lilka/filesystem-watcher/filesystem-watcher.module';
@@ -58,6 +60,7 @@ export async function createTriggersTestApp() {
       SchedulerModule,
     ],
     providers: [
+      { provide: getRepositoryToken(AgencyEntity), useValue: { findOne: async () => null } },
       TriggerRouter,
       TriggerRepository,
       QueryTriggersUseCase,
@@ -98,7 +101,7 @@ export async function createTriggersTestApp() {
     ],
   }).compile();
 
-  const app = moduleRef.createNestApplication();
+  const app = moduleRef.createNestApplication(new FastifyAdapter());
   await app.init();
   return { app, moduleRef };
 }

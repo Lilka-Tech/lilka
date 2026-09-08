@@ -1,5 +1,6 @@
 import type { DeepPartial } from 'typeorm';
 import { z } from 'zod';
+import { ACP_REGISTRY_ID_PATTERN } from '@/server/shared/types/acp-registry-id';
 import type { UUID } from '@/server/shared/types/uuid';
 import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
@@ -11,16 +12,16 @@ export const AcpProviderSchemas = createEntitySchemas(AcpProviderEntity, {
 });
 
 export const CreateAcpProviderSchema = z.object({
-  name: z.string().min(1),
-  command: z.string().min(1),
+  name: z.string().trim().min(1),
+  command: z.string().trim().min(1),
   args: z.array(z.string()).optional(),
   envData: z.record(z.string(), z.string()).optional(),
-  registryId: z.string().optional(),
+  registryId: z.string().regex(ACP_REGISTRY_ID_PATTERN, 'Identificador de registry ACP inválido.').optional(),
   installedVersion: z.string().optional(),
 });
 
 export const InstallFromRegistrySchema = z.object({
-  registryId: z.string().min(1),
+  registryId: z.string().regex(ACP_REGISTRY_ID_PATTERN, 'Identificador de registry ACP inválido.'),
 });
 
 export const TestAcpProviderSchema = z.object({

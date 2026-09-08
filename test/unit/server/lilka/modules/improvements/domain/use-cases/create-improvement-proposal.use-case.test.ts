@@ -4,6 +4,8 @@ import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/im
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
 import { NotificationType } from '@/server/shared/enums/notifications/notification-type.enum';
 
+const projectScope = { assertAllowed: async () => undefined } as any;
+
 const PROPOSAL_ID = '550e8400-e29b-41d4-a716-446655440050';
 
 const baseProposal = {
@@ -32,7 +34,7 @@ describe('CreateImprovementProposalUseCase', () => {
     const applyUseCase = { execute: mock(async () => ({})) } as any;
     const approvalPolicy = { canAutoApply: mock(async () => true) } as any;
 
-    const useCase = new CreateImprovementProposalUseCase(repository, createNotification, getPrefs, applyUseCase, approvalPolicy, undefined);
+    const useCase = new CreateImprovementProposalUseCase(repository, createNotification, getPrefs, applyUseCase, approvalPolicy, undefined, projectScope);
     const result = await useCase.execute({
       targetType: ImprovementTargetType.AGENT_PROMPT,
       title: 'Improve agent prompt',
@@ -53,7 +55,7 @@ describe('CreateImprovementProposalUseCase', () => {
     const applyUseCase = { execute: mock(async () => ({ proposal: appliedProposal, applyResult: { summary: 'done' } })) } as any;
     const approvalPolicy = { canAutoApply: mock(async () => true) } as any;
 
-    const useCase = new CreateImprovementProposalUseCase(repository, createNotification, getPrefs, applyUseCase, approvalPolicy, undefined);
+    const useCase = new CreateImprovementProposalUseCase(repository, createNotification, getPrefs, applyUseCase, approvalPolicy, undefined, projectScope);
     const result = await useCase.execute({
       targetType: ImprovementTargetType.AGENT_PROMPT,
       title: 'Improve agent prompt',
@@ -78,7 +80,7 @@ describe('CreateImprovementProposalUseCase', () => {
     const applyUseCase = { execute: mock(async () => ({})) } as any;
     const approvalPolicy = { canAutoApply: mock(async () => false) } as any;
 
-    const useCase = new CreateImprovementProposalUseCase(repository, createNotification, getPrefs, applyUseCase, approvalPolicy, undefined);
+    const useCase = new CreateImprovementProposalUseCase(repository, createNotification, getPrefs, applyUseCase, approvalPolicy, undefined, projectScope);
     const result = await useCase.execute({
       targetType: ImprovementTargetType.AGENT_PROMPT,
       title: 'Improve agent prompt',
@@ -118,7 +120,7 @@ describe('CreateImprovementProposalUseCase', () => {
     const approvalPolicy = { canAutoApply: mock(async () => true) } as any;
     const logger = { warn: mock(() => {}) } as any;
 
-    const useCase = new CreateImprovementProposalUseCase(repository, createNotification, getPrefs, applyUseCase, approvalPolicy, logger);
+    const useCase = new CreateImprovementProposalUseCase(repository, createNotification, getPrefs, applyUseCase, approvalPolicy, logger, projectScope);
     const result = await useCase.execute({
       targetType: ImprovementTargetType.AGENT_PROMPT,
       title: 'Improve agent prompt',

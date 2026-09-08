@@ -1,4 +1,14 @@
-import { type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 
 export type ActionMenuItem<Action extends string> = {
@@ -70,9 +80,11 @@ const separatorStyle: CSSProperties = {
 };
 
 export function ActionMenu<Action extends string>({ trigger, items, onAction, minWidth = 180, ariaLabel = 'Menu de ações' }: ActionMenuProps<Action>) {
+  const menuId = useId();
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const initialFocusSet = useRef(false);
   const [floatingStyle, setFloatingStyle] = useState<CSSProperties | null>(null);
 
   const focusTrigger = useCallback(() => {
@@ -103,7 +115,7 @@ export function ActionMenu<Action extends string>({ trigger, items, onAction, mi
     const viewportHeight = window.innerHeight;
     const edgePadding = 8;
     const gap = 6;
-    const estimatedHeight = items.reduce((height, item) => height + (item.separatorBefore ? 9 : 0) + 40, 8);
+    const estimatedHeight = items.reduce((height, item) => height + (item.separatorBefore ? 9 : 0) + (item.description ? 64 : 40), 8);
     const maxHeight = viewportHeight - edgePadding * 2;
     const panelHeight = Math.min(estimatedHeight, maxHeight);
     const width = Math.min(Math.max(minWidth, rect.width), viewportWidth - edgePadding * 2);
@@ -143,10 +155,14 @@ export function ActionMenu<Action extends string>({ trigger, items, onAction, mi
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [closeMenu, open]);
 
-  useEffect(() => {
-    if (!open || !floatingStyle) return;
-    const frame = requestAnimationFrame(() => focusMenuItem(0));
-    return () => cancelAnimationFrame(frame);
+  useLayoutEffect(() => {
+    if (!open) {
+      initialFocusSet.current = false;
+      return;
+    }
+    if (!floatingStyle || initialFocusSet.current) return;
+    initialFocusSet.current = true;
+    focusMenuItem(0);
   }, [floatingStyle, focusMenuItem, open]);
 
   const handleAction = (action: Action) => {
@@ -228,6 +244,8 @@ export function ActionMenu<Action extends string>({ trigger, items, onAction, mi
                     }}
                     type="button"
                     role="menuitem"
+                    aria-label={item.label}
+                    aria-describedby={item.description ? `${menuId}-description-${index}` : undefined}
                     style={item.disabled ? disabledItemStyle : item.danger ? dangerItemStyle : itemStyle}
                     disabled={item.disabled}
                     onClick={() => handleAction(item.action)}
@@ -235,7 +253,11 @@ export function ActionMenu<Action extends string>({ trigger, items, onAction, mi
                     {item.icon}
                     <span style={{ minWidth: 0, overflowWrap: 'anywhere', display: 'grid', gap: 2 }}>
                       <span>{item.label}</span>
-                      {item.description ? <span style={{ fontSize: 10.5, fontWeight: 400, color: 'var(--lk-fg-3)' }}>{item.description}</span> : null}
+                      {item.description ? (
+                        <span id={`${menuId}-description-${index}`} style={{ fontSize: 10.5, fontWeight: 400, color: 'var(--lk-fg-3)' }}>
+                          {item.description}
+                        </span>
+                      ) : null}
                     </span>
                   </button>
                 </span>

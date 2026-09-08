@@ -1,9 +1,11 @@
 import type { CSSProperties } from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 interface KnowledgeLabCreateDialogProps {
   onClose: () => void;
-  onCreate: (name: string, description: string) => void;
+  onCreate: (name: string, description: string) => void | Promise<void>;
+  isPending: boolean;
+  error: string | null;
 }
 
 const overlayStyle: CSSProperties = {
@@ -77,15 +79,16 @@ const btnStyle = (primary: boolean): CSSProperties => ({
   fontFamily: 'var(--lk-ff)',
 });
 
-export function KnowledgeLabCreateDialog({ onClose, onCreate }: KnowledgeLabCreateDialogProps) {
+export function KnowledgeLabCreateDialog({ onClose, onCreate, isPending, error }: KnowledgeLabCreateDialogProps) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const submitting = useRef(false);
 
   return (
     <div
       style={overlayStyle}
-      onClick={onClose}
-      onKeyDown={(e) => e.key === 'Escape' && onClose()}
+      onClick={() => !isPending && onClose()}
+      onKeyDown={(e) => e.key === 'Escape' && !isPending && onClose()}
       role="dialog"
       aria-modal="true"
       aria-label="Create Knowledge Lab"
@@ -94,13 +97,30 @@ export function KnowledgeLabCreateDialog({ onClose, onCreate }: KnowledgeLabCrea
         <h2 style={titleStyle}>Create Knowledge Lab</h2>
 
         <div>
-          <div style={labelStyle}>Name</div>
-          <input type="text" style={inputStyle} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g., Project Architecture Research" />
+          <label htmlFor="knowledge-lab-create-name" style={labelStyle}>
+            Name
+          </label>
+          <input
+            id="knowledge-lab-create-name"
+            aria-required="true"
+            aria-describedby="knowledge-lab-create-name-help"
+            type="text"
+            style={inputStyle}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="e.g., Project Architecture Research"
+          />
+          <div id="knowledge-lab-create-name-help" style={{ marginTop: 6, fontSize: 12, color: 'var(--lk-fg-3)' }}>
+            Informe um nome único neste projeto. Não use apenas espaços.
+          </div>
         </div>
 
         <div>
-          <div style={labelStyle}>Description</div>
+          <label htmlFor="knowledge-lab-create-description" style={labelStyle}>
+            Description
+          </label>
           <textarea
+            id="knowledge-lab-create-description"
             style={{ ...inputStyle, minHeight: 80, resize: 'vertical' }}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
@@ -109,11 +129,38 @@ export function KnowledgeLabCreateDialog({ onClose, onCreate }: KnowledgeLabCrea
         </div>
 
         <div style={btnRowStyle}>
-          <button type="button" style={btnStyle(false)} onClick={onClose}>
+          {error ? (
+            <div
+              role="alert"
+              style={{
+                marginRight: 'auto',
+                color: 'var(--lk-fg-danger)',
+                fontSize: 12,
+              }}
+            >
+              {error}
+            </div>
+          ) : null}
+          <button type="button" style={btnStyle(false)} onClick={onClose} disabled={isPending}>
             Cancel
           </button>
-          <button type="button" style={btnStyle(true)} onClick={() => name.trim() && onCreate(name.trim(), description.trim())} disabled={!name.trim()}>
-            Create
+          <button
+            type="button"
+            style={btnStyle(true)}
+            onClick={async () => {
+              if (!name.trim() || isPending || submitting.current) return;
+              submitting.current = true;
+              try {
+                await onCreate(name.trim(), description.trim());
+              } catch {
+                // The parent mutation keeps the actionable error and the draft visible.
+              } finally {
+                submitting.current = false;
+              }
+            }}
+            disabled={!name.trim() || isPending}
+          >
+            {isPending ? 'Creating…' : 'Create'}
           </button>
         </div>
       </div>

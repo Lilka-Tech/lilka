@@ -1,19 +1,35 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { ConversationTools } from '@/server/lilka/tools/outbound/tools/lilka/conversation.tools';
 
-function createConversationTools(conversation: { id: string; projectId: string; title: string } | null) {
+function createConversationTools(
+  conversation: { id: string; projectId: string; title: string } | null,
+  options: { candidates?: any[]; messages?: any[]; readMessages?: any[] } = {},
+) {
   const registeredTools = new Map<string, any>();
+  const builder: any = {
+    where: mock(() => builder),
+    andWhere: mock(() => builder),
+    orderBy: mock(() => builder),
+    addOrderBy: mock(() => builder),
+    take: mock(() => builder),
+    getMany: mock(async () => options.candidates ?? []),
+  };
   const conversationRepo = {
     findOne: mock(async () => conversation),
     update: mock(async () => ({ affected: 1 })),
+    createQueryBuilder: mock(() => builder),
+  };
+  const messageRepo = {
+    find: mock(async () => options.messages ?? []),
+    findAndCount: mock(async () => [options.readMessages ?? [], options.readMessages?.length ?? 0]),
   };
   const tools = new ConversationTools(
     { register: mock((name: string, definition: any) => registeredTools.set(name, definition)) } as any,
     conversationRepo as any,
-    {} as any,
+    messageRepo as any,
   );
   tools.registerAll();
-  return { registeredTools, conversationRepo };
+  return { registeredTools, conversationRepo, messageRepo };
 }
 
 describe('ConversationTools', () => {
@@ -57,5 +73,80 @@ describe('ConversationTools', () => {
       }),
     ).rejects.toThrow('Conversation is not accessible from the active project');
     expect(conversationRepo.update).not.toHaveBeenCalled();
+  });
+
+  it('searches structured terms with accents, typo tolerance and deterministic ranking', async () => {
+    const first = {
+      id: 'conversation-1',
+      projectId: 'project-1',
+      title: 'Planejamento João',
+      archived: false,
+      kind: 'agent',
+      surface: 'chat',
+      updatedAt: new Date('2026-01-02'),
+      createdAt: new Date('2026-01-01'),
+    };
+    const second = { ...first, id: 'conversation-2', title: 'Outro assunto', updatedAt: new Date('2026-01-03') };
+    const { registeredTools } = createConversationTools(first, {
+      candidates: [second, first],
+      messages: [
+        { id: 'message-1', conversationId: first.id, content: 'Decisão exclusiva sobre integração', createdAt: new Date() },
+        { id: 'message-2', conversationId: second.id, content: 'Texto sem relação', createdAt: new Date() },
+      ],
+    });
+
+    const result = await registeredTools.get('search_conversations').execute({
+      projectId: 'forged-project',
+      terms: ['joao', 'integrcao'],
+      mode: 'and',
+      __activeProjectId: 'project-1',
+    });
+
+    expect(result.total).toBe(1);
+    expect(result.conversations[0]).toMatchObject({
+      id: first.id,
+      matchedTerms: ['joao', 'integrcao'],
+      matchMessageId: 'message-1',
+    });
+  });
+
+  it('treats pipe queries as OR and excludes archived conversations by default', async () => {
+    const candidate = {
+      id: 'conversation-1',
+      projectId: 'project-1',
+      title: 'Nome dois',
+      archived: false,
+      kind: 'agent',
+      surface: 'chat',
+      updatedAt: new Date(),
+      createdAt: new Date(),
+    };
+    const { registeredTools, conversationRepo } = createConversationTools(candidate, { candidates: [candidate] });
+
+    const result = await registeredTools.get('search_conversations').execute({ query: 'nome1|nome2', projectId: 'ignored', __activeProjectId: 'project-1' });
+
+    expect(result.total).toBe(1);
+    expect(result.query).toMatchObject({ terms: ['nome1', 'nome2'], mode: 'or', includeArchived: false });
+    const builder = conversationRepo.createQueryBuilder.mock.results[0].value;
+    expect(builder.andWhere).toHaveBeenCalledWith('conversation.archived = :archived', { archived: false });
+  });
+
+  it('reads recent messages with a cursor and reports truncation', async () => {
+    const conversation = { id: 'conversation-1', projectId: 'project-1', title: 'Long thread' };
+    const newest = { id: 'message-2', conversationId: conversation.id, role: 'assistant', content: 'x'.repeat(4100), createdAt: new Date('2026-01-02') };
+    const older = { id: 'message-1', conversationId: conversation.id, role: 'user', content: 'older', createdAt: new Date('2026-01-01') };
+    const { registeredTools, messageRepo } = createConversationTools(conversation, { readMessages: [newest, older] });
+
+    const result = await registeredTools.get('read_conversation_messages').execute({
+      conversationId: conversation.id,
+      projectId: 'forged',
+      limit: 2,
+      cursor: 0,
+      __activeProjectId: conversation.projectId,
+    });
+
+    expect(messageRepo.findAndCount).toHaveBeenCalled();
+    expect(result.messages.map((message: any) => message.id)).toEqual(['message-1', 'message-2']);
+    expect(result.messages[1]).toMatchObject({ truncated: true, contentLength: 4100 });
   });
 });

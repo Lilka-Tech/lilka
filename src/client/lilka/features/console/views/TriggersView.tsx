@@ -3,6 +3,7 @@ import type React from 'react';
 import type { CSSProperties } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -198,6 +199,7 @@ export interface TriggersViewProps {
 }
 
 export function TriggersView({ initialTriggerId = null, embedded = false, headerActionsTarget = null }: TriggersViewProps) {
+  const navigate = useNavigate();
   const activeProject = useOptionalActiveProject();
   const projectId = activeProject?.projectId ?? '';
   const utils = trpc.useUtils();
@@ -360,11 +362,25 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
     startCreate();
   }, [hasUnsavedChanges, startCreate, agencies]);
 
+  const openWebhookTriggers = useCallback(() => {
+    const open = () => navigate('/cloud?section=endpoints');
+    if (hasUnsavedChanges) {
+      pendingNavigationRef.current = open;
+      setShowUnsavedDialog(true);
+      return;
+    }
+    open();
+  }, [hasUnsavedChanges, navigate]);
+
   const refreshTriggers = useCallback(() => {
     void utils.triggerRouter.queryTriggers.invalidate({ projectId });
   }, [utils.triggerRouter.queryTriggers, projectId]);
 
   const handleSubmit = useCallback(() => {
+    if (!isCreating && !form.name.trim()) {
+      setFormError('Nome do trigger não pode ser vazio.');
+      return;
+    }
     const payload = buildPayload(form);
     if (!payload) {
       setFormError(requiredFieldMessage(form));
@@ -438,6 +454,24 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
         {/* ─── Left rail: trigger list ─── */}
         <aside className="lk-triggers-rail" style={railStyle} aria-label="Lista de triggers">
           <div style={railListStyle}>
+            <button
+              type="button"
+              onClick={openWebhookTriggers}
+              style={{
+                ...triggerButtonStyle,
+                borderColor: 'var(--lk-border)',
+                background: 'var(--lk-bg-2)',
+              }}
+              aria-label="Configurar trigger webhook Pro"
+            >
+              <Icon name="Web" size="sm" style={{ marginTop: 2, color: 'var(--lk-accent)' }} />
+              <span style={{ display: 'grid', gap: 4, minWidth: 0, flex: 1 }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600 }}>
+                  Webhook <Chip tone="info">Pro</Chip>
+                </span>
+                <span style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', lineHeight: 1.35 }}>Dispare uma agência por uma URL autenticada.</span>
+              </span>
+            </button>
             {statusMessage && (
               <InlineStatus tone="success" compact>
                 {statusMessage}
@@ -563,7 +597,10 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                         style={triggerInputStyle}
                         placeholder="Nome do trigger"
                         aria-label="Nome do trigger"
+                        aria-required={!isCreating}
+                        aria-invalid={!isCreating && !form.name.trim()}
                       />
+                      {isCreating ? <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>Se ficar vazio, será usado o nome padrão do tipo.</span> : null}
                     </Field>
                     <Field label="Tipo">
                       {isCreating || (selected && isEditableTriggerType(form.type)) ? (

@@ -1,11 +1,15 @@
-import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ChangesPanel } from '@/client/lilka/features/chat/components/ChangesPanel/ChangesPanel';
-import { CodeExplorerToolbar } from '@/client/lilka/features/code/components/molecules/CodeExplorerToolbar';
-import { CodeEditorArea, type CodeWorkspaceChange } from '@/client/lilka/features/code/components/organisms/CodeEditorArea';
+import { CodeExplorerToolbarControls } from '@/client/lilka/features/code/components/molecules/CodeExplorerToolbar';
+import { CodeEditorArea, type CodeWorkspaceChange, EXPLORER_TAB_KEY } from '@/client/lilka/features/code/components/organisms/CodeEditorArea';
 import { CodeExplorer } from '@/client/lilka/features/code/components/organisms/CodeExplorer';
 import { EditorTerminalSessionLifetimeOwner } from '@/client/lilka/features/code/components/TerminalSessionLifetimeOwner';
 import { EditorProvider, useEditor } from '@/client/lilka/features/code/contexts/EditorContext';
 import { ProjectProvider, useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
+import { type ListedRepository, resolveCodeExplorerRoot } from '@/client/lilka/features/code/utils/resolveTerminalWorktreePath';
+import { resolveWorkSurfaceFromFocus } from '@/client/lilka/features/projects/hooks/useWorkCtrlTShortcut';
+import { WORK_NEW_BLANK_EDITOR_EVENT, WORK_NEW_TERMINAL_EVENT } from '@/client/lilka/lib/events';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import type { FileChangeEntry } from '@/server/lilka/worktrees/domain/file-change.types';
 import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
@@ -17,21 +21,38 @@ export interface BrokerReviewWorkspaceProps {
   active: boolean;
   projectId: string;
   sessionKey: string;
+  /** Configured project container folder (localFolderPath). */
+  projectFolderPath: string;
+  /** Active checkout being reviewed; used for diffs/terminals, not explorer root. */
   rootPath: string;
+  repositoryPath: string;
+  repositories?: ListedRepository[];
   selection: WorkspaceSelection;
   changes: FileChangeEntry[];
   isLoading: boolean;
   error: Error | null;
   auxiliaryView: ReviewAuxiliaryView;
   onAuxiliaryViewChange: (view: ReviewAuxiliaryView) => void;
-  onSendLineComment: (comment: { filePath: string; line: number; content: string; comment: string }) => void;
+  onSendLineComment: (comment: { id: string; filePath: string; line: number; content: string; comment: string }) => void;
   onRefreshChanges: () => void;
-  onRegisterOpenTerminal?: (handler: (() => void) | null) => void;
+  onRegisterNavigateToFilesRoot?: (handler: (() => void) | null) => void;
+  filesToolbarPortalTarget?: HTMLElement | null;
 }
 
 export function BrokerReviewWorkspace(props: BrokerReviewWorkspaceProps) {
+  const explorerRoot = useMemo(
+    () =>
+      resolveCodeExplorerRoot({
+        projectFolderPath: props.projectFolderPath,
+        projectRoot: props.projectFolderPath,
+        preferredWorktreePath: props.projectFolderPath,
+        repositories: props.repositories,
+      }) ?? props.projectFolderPath,
+    [props.projectFolderPath, props.repositories],
+  );
+
   return (
-    <ProjectProvider overrideProjectRoot={props.rootPath} workspaceBoundaryRoot={props.rootPath} projectScopeId={props.projectId}>
+    <ProjectProvider overrideProjectRoot={explorerRoot} workspaceBoundaryRoot={props.projectFolderPath} projectScopeId={props.projectId}>
       <EditorProvider projectId={`${props.projectId}:review:${props.sessionKey}`}>
         <EditorTerminalSessionLifetimeOwner />
         <BrokerReviewWorkspaceContent {...props} />
@@ -43,6 +64,7 @@ export function BrokerReviewWorkspace(props: BrokerReviewWorkspaceProps) {
 function BrokerReviewWorkspaceContent({
   active,
   rootPath,
+  repositoryPath,
   selection,
   changes,
   isLoading,
@@ -51,11 +73,13 @@ function BrokerReviewWorkspaceContent({
   onAuxiliaryViewChange,
   onSendLineComment,
   onRefreshChanges,
-  onRegisterOpenTerminal,
+  onRegisterNavigateToFilesRoot,
+  filesToolbarPortalTarget,
 }: BrokerReviewWorkspaceProps) {
-  const { openFile, openTerminal } = useEditor();
+  const { openFile, openTerminal, setActiveTab, closeAllTerminals, openScratchDocument } = useEditor();
   const { projectId, projectRoot, projectRootStatus, workspaceBoundaryRoot } = useProject();
   const [workspaceChange, setWorkspaceChange] = useState<CodeWorkspaceChange | null>(null);
+  const [explorerResetKey, setExplorerResetKey] = useState(0);
   const terminalCounter = useRef(0);
 
   trpc.filesystemWatcherRouter.subscribeFolderChanges.useSubscription(
@@ -71,6 +95,12 @@ function BrokerReviewWorkspaceContent({
   );
 
   const activateFiles = useCallback(() => onAuxiliaryViewChange('files'), [onAuxiliaryViewChange]);
+
+  const navigateToFilesRoot = useCallback(() => {
+    onAuxiliaryViewChange('files');
+    setActiveTab(EXPLORER_TAB_KEY);
+    setExplorerResetKey((current) => current + 1);
+  }, [onAuxiliaryViewChange, setActiveTab]);
 
   const handleExplorerOpenFile = useCallback(
     (path: string) => {
@@ -97,31 +127,76 @@ function BrokerReviewWorkspaceContent({
   const handleNewTerminal = useCallback(async () => {
     if (!projectId) return;
     try {
-      const session = await trpcClient.terminalRouter.createSession.mutate({ cols: 80, rows: 24, projectId, selection });
+      const session = await trpcClient.terminalRouter.createSession.mutate({
+        cols: 80,
+        rows: 24,
+        projectId,
+        worktreePath: rootPath,
+        repositoryPath,
+      });
       terminalCounter.current += 1;
-      openTerminal(session.id, `Terminal ${terminalCounter.current}`);
+      openTerminal(session.id, `Terminal ${terminalCounter.current}`, { activate: false });
       onAuxiliaryViewChange('terminal');
     } catch (terminalError) {
-      console.warn('[work-review] failed to create terminal:', terminalError instanceof Error ? terminalError.message : String(terminalError));
-      window.alert('Não foi possível abrir o terminal desta worktree.');
+      const message = terminalError instanceof Error ? terminalError.message : String(terminalError);
+      console.warn('[work-review] failed to create terminal:', message);
+      const quotaExceeded = message.includes('quota exceeded') || message.includes('TOO_MANY_REQUESTS');
+      window.alert(
+        quotaExceeded
+          ? 'Limite de terminais ativos atingido. Feche terminais antigos ou troque de worktree e tente novamente.'
+          : 'Não foi possível abrir o terminal desta worktree.',
+      );
     }
-  }, [onAuxiliaryViewChange, openTerminal, projectId, selection]);
+  }, [onAuxiliaryViewChange, openTerminal, projectId, repositoryPath, rootPath]);
+
+  useEffect(() => {
+    const onNewTerminal = () => {
+      if (!active || resolveWorkSurfaceFromFocus() !== 'terminal') return;
+      void handleNewTerminal();
+    };
+    const onNewBlankEditor = () => {
+      if (!active || resolveWorkSurfaceFromFocus() !== 'files') return;
+      if (auxiliaryView === 'terminal') return;
+      openScratchDocument('Sem título', '', 'plaintext');
+      onAuxiliaryViewChange('files');
+    };
+    window.addEventListener(WORK_NEW_TERMINAL_EVENT, onNewTerminal);
+    window.addEventListener(WORK_NEW_BLANK_EDITOR_EVENT, onNewBlankEditor);
+    return () => {
+      window.removeEventListener(WORK_NEW_TERMINAL_EVENT, onNewTerminal);
+      window.removeEventListener(WORK_NEW_BLANK_EDITOR_EVENT, onNewBlankEditor);
+    };
+  }, [active, auxiliaryView, handleNewTerminal, onAuxiliaryViewChange, openScratchDocument]);
+
+  useEffect(() => {
+    if (active) return;
+    const sessionIds = closeAllTerminals();
+    for (const sessionId of sessionIds) {
+      void trpcClient.terminalRouter.destroySession.mutate({ sessionId }).catch(() => undefined);
+    }
+  }, [active, closeAllTerminals]);
 
   useEffect(() => {
     if (!active) {
-      onRegisterOpenTerminal?.(null);
+      onRegisterNavigateToFilesRoot?.(null);
       return;
     }
-    onRegisterOpenTerminal?.(() => {
-      void handleNewTerminal();
+    onRegisterNavigateToFilesRoot?.(() => {
+      navigateToFilesRoot();
     });
-    return () => onRegisterOpenTerminal?.(null);
-  }, [active, handleNewTerminal, onRegisterOpenTerminal]);
+    return () => {
+      onRegisterNavigateToFilesRoot?.(null);
+    };
+  }, [active, navigateToFilesRoot, onRegisterNavigateToFilesRoot]);
 
   const explorerContent = (
     <div style={explorerShellStyle}>
-      <CodeExplorerToolbar placement="top" onOpenFile={handleExplorerOpenFile} />
-      <CodeExplorer workspaceVersion={workspaceChange?.version ?? 0} changedPaths={workspaceChange?.changedPaths} onFileOpened={activateFiles} />
+      <CodeExplorer
+        workspaceVersion={workspaceChange?.version ?? 0}
+        changedPaths={workspaceChange?.changedPaths}
+        onFileOpened={activateFiles}
+        explorerResetKey={explorerResetKey}
+      />
     </div>
   );
 
@@ -138,24 +213,31 @@ function BrokerReviewWorkspaceContent({
         onSendLineComment={onSendLineComment}
         onOpenFile={handleOpenChange}
       />
-    ) : auxiliaryView === 'terminal' ? (
-      <ReviewTerminalPanel active={active} onRequestCreateTerminal={handleNewTerminal} />
     ) : null;
 
   return (
-    <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: active ? 'flex' : 'none' }}>
-      <CodeEditorArea
-        workspaceChange={workspaceChange}
-        auxiliaryActive={auxiliaryView === 'changes' || auxiliaryView === 'terminal'}
-        auxiliaryContent={auxiliaryContent}
-        onEditorTabActivate={activateFiles}
-        terminalSelection={selection}
-        onFileSaved={onRefreshChanges}
-        permanentExplorerTab
-        explorerContent={explorerContent}
-        separateTerminalTabs
-        onTerminalShortcut={() => void handleNewTerminal()}
-      />
+    <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: active ? 'flex' : 'none', flexDirection: 'column' }}>
+      <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: auxiliaryView === 'terminal' ? 'none' : 'flex' }}>
+        <CodeEditorArea
+          workspaceChange={workspaceChange}
+          auxiliaryActive={auxiliaryView === 'changes'}
+          auxiliaryContent={auxiliaryContent}
+          onEditorTabActivate={activateFiles}
+          terminalSelection={selection}
+          onFileSaved={onRefreshChanges}
+          permanentExplorerTab
+          hideExplorerTab
+          explorerContent={explorerContent}
+          separateTerminalTabs
+          onTerminalShortcut={() => void handleNewTerminal()}
+        />
+      </div>
+      <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: auxiliaryView === 'terminal' ? 'flex' : 'none' }}>
+        <ReviewTerminalPanel visible={auxiliaryView === 'terminal'} workspaceActive={active} onRequestCreateTerminal={handleNewTerminal} />
+      </div>
+      {active && filesToolbarPortalTarget
+        ? createPortal(<CodeExplorerToolbarControls onOpenFile={handleExplorerOpenFile} compact />, filesToolbarPortalTarget)
+        : null}
     </div>
   );
 }

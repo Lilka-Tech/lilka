@@ -86,7 +86,7 @@ function createConversationProjectContractMock(): ConversationProjectContract {
  * are only whitespace (since Zod min(1) rejects empty strings after trimming is not applied,
  * but the schema validates length >= 1 on the raw string).
  */
-const projectNameArb = fc.string({ minLength: 1, maxLength: 100 }).filter((s) => s.length >= 1 && s.length <= 100);
+const projectNameArb = fc.string({ minLength: 1, maxLength: 100 }).filter((s) => s.trim().length > 0);
 
 /**
  * Arbitrary: optional emoji (undefined or a short string up to 10 chars).
@@ -100,7 +100,7 @@ const descriptionArb = fc.option(fc.string({ minLength: 1, maxLength: 500 }), { 
 
 describe('Feature: chat-projects-agency-view, Property 1: Round-trip de criação de projeto', () => {
   it('creating a project and querying by ID returns the same name, emoji, description, valid UUID, and non-null timestamps', () => {
-    fc.assert(
+    return fc.assert(
       fc.asyncProperty(projectNameArb, emojiArb, descriptionArb, async (name, emoji, description) => {
         const repo = createInMemoryProjectRepository();
         const contract = createConversationProjectContractMock();
@@ -121,7 +121,7 @@ describe('Feature: chat-projects-agency-view, Property 1: Round-trip de criaçã
         const queried = result!.project;
 
         // Round-trip: same values
-        expect(queried.name).toBe(name);
+        expect(queried.name).toBe(name.trim());
         // Emoji is deprecated for projects: creation always persists null regardless of input.
         expect(queried.emoji).toBeNull();
         expect(queried.description).toBe(description ?? null);

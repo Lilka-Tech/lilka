@@ -115,13 +115,7 @@ export class TaskRouter {
   })
   async queryTaskComments(
     @Input()
-    data: {
-      taskId: string;
-      stepId?: string;
-      attempt?: number;
-      cursor?: string;
-      limit?: number;
-    },
+    data: { taskId: string; stepId?: string; attempt?: number; cursor?: string; limit?: number },
   ) {
     return this.taskComments.list(data);
   }

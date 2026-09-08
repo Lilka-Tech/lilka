@@ -65,6 +65,12 @@ const GROUPS = [
   },
   { name: 'AI', slug: 'ai', description: 'Ferramentas de inteligência artificial', icon: 'brain' },
   {
+    name: 'Video',
+    slug: 'video',
+    description: 'Ferramentas de edição automatizada de vídeo: probe, transcrição, compilação VideoIR e render FFmpeg',
+    icon: 'video',
+  },
+  {
     name: 'Conectores de Serviço',
     slug: 'connectors',
     description: 'Ferramentas de serviços externos conectados por APIs e MCPs',

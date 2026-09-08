@@ -13,3 +13,15 @@ export interface OpenCoworkScratchDetail {
   content: string;
   language?: string;
 }
+
+/** Ctrl/Cmd+T while a work terminal surface is focused. */
+export const WORK_NEW_TERMINAL_EVENT = 'lilka:work:new-terminal';
+
+/** Ctrl/Cmd+T while the files editor surface is focused. */
+export const WORK_NEW_BLANK_EDITOR_EVENT = 'lilka:work:new-blank-editor';
+
+/** Ctrl/Cmd+T while the chat surface is focused. */
+export const WORK_NEW_CHAT_EVENT = 'lilka:work:new-chat';
+
+/** Ctrl/Cmd+T while an agency workflow surface is focused. */
+export const WORK_NEW_AGENCY_TASK_EVENT = 'lilka:work:new-agency-task';

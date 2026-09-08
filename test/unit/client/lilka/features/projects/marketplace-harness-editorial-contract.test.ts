@@ -18,6 +18,7 @@ describe('Marketplace and Harness editorial UI contract', () => {
   it('uses the editorial marketplace while keeping one install action in the header', () => {
     const layout = read('src/client/lilka/features/console/views/MarketView/MarketplaceLayout.tsx');
     const detail = read('src/client/lilka/features/console/views/MarketView/MarketplaceDetailPanel.tsx');
+    const preview = read('src/client/lilka/features/console/views/MarketView/MarketplacePreviewDialog.tsx');
     const shellStyles = read('src/client/lilka/components/shells/editorialShells.module.css');
     const marketplaceStyles = read('src/client/lilka/features/console/views/MarketView/MarketplaceEditorial.module.css');
 
@@ -27,6 +28,8 @@ describe('Marketplace and Harness editorial UI contract', () => {
     expect(detail).toContain('onPreview: (item: MarketItem) => void');
     expect(detail).not.toContain('onInstall: (item: MarketItem) => void');
     expect(detail).not.toContain('onClick={() => onInstall(item)}');
+    expect(layout).toContain("paidSourceState === 'degraded'");
+    expect(layout).toContain('setPaidReloadKey((value) => value + 1)');
     expect(shellStyles).not.toContain('color-mix');
     expect(shellStyles).toContain('background: var(--lk-bg);');
     expect(shellStyles).toContain('.searchInput:focus-visible');
@@ -47,9 +50,9 @@ describe('Marketplace and Harness editorial UI contract', () => {
     expect(layout).toContain('activeSections.length > 1');
     expect(layout).toContain('path="resources/:sectionId"');
     expect(layout).toContain('path="settings/:sectionId"');
-    expect(layout).toContain('<Route path="settings/team" element={<Navigate to="../settings/general" replace />} />');
+    expect(layout).toContain('<Route path="settings/team" element={<HarnessRedirect to="settings/general" />} />');
     expect(layout).toContain('path="workshop/:resourceType/:resourceId/:section"');
-    expect(layout).toContain('<Route path="overview" element={<Navigate to="../resources/sharing" replace />} />');
+    expect(layout).toContain('<Route path="overview" element={<HarnessRedirect to="resources/sharing" />} />');
     expect(types).not.toContain("label: 'Visão geral'");
     expect(types).not.toContain("category: 'overview'");
     expect(types).not.toContain("label: 'TIG Roots'");
@@ -59,7 +62,8 @@ describe('Marketplace and Harness editorial UI contract', () => {
     expect(styles).not.toContain('var(--lk-bg) 96%, var(--lk-accent)');
     expect(styles).toContain('.sectionItem:focus-visible');
     expect(agents).not.toContain('integrado automaticamente após o período de inatividade');
-    expect(memories).toContain('title="Nenhuma memória neste projeto"');
+    expect(memories).toContain('<MemoryScopeDetail scopeType={MemoryScopeType.PROJECT}');
+    expect(memories).toContain('<MemoryTriggerInfoCard />');
     expect(layout).toContain('onResourceTypeChange={handleResourceTypeChange}');
     expect(shell).toContain('mobileSectionSelect');
     expect(shell).toContain('sectionOptions.find');

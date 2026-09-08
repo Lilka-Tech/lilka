@@ -6,9 +6,11 @@ import { AgencyDagView } from '@/client/lilka/features/console/views/AgenciesVie
 import type { TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import type { StepExecutionCardData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
 import { TaskLaunchFlyAnimation } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
+import { resolveWorkSurfaceFromFocus } from '@/client/lilka/features/projects/hooks/useWorkCtrlTShortcut';
 import { AgencyTaskCreateForm } from '@/client/lilka/features/task-workflow/components/AgencyTaskCreateForm';
 import { AgencyKanbanProvider } from '@/client/lilka/hooks/AgencyKanbanContext';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
+import { WORK_NEW_AGENCY_TASK_EVENT } from '@/client/lilka/lib/events';
 
 const rootStyle: CSSProperties = {
   flex: 1,
@@ -83,7 +85,7 @@ export function AgencyKanbanMonitorPane({
   showTaskForm = true,
 }: AgencyKanbanMonitorPaneProps) {
   const kanban = useAgencyKanban(agencyId, { subscribeToVisibleTasks: !archived, archived, projectId });
-  const { columns, steps, isLoading, agencyName } = kanban;
+  const { columns, steps, isLoading, agencyName, entryStepId } = kanban;
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const graphTargetRef = useRef<HTMLElement>(null);
@@ -98,6 +100,15 @@ export function AgencyKanbanMonitorPane({
     document.addEventListener('keydown', closeOnEscape);
     return () => document.removeEventListener('keydown', closeOnEscape);
   }, [taskFormOpen]);
+
+  useEffect(() => {
+    const onNewTask = () => {
+      if (resolveWorkSurfaceFromFocus() !== 'agency') return;
+      if (!archived && showTaskForm) setTaskFormOpen(true);
+    };
+    window.addEventListener(WORK_NEW_AGENCY_TASK_EVENT, onNewTask);
+    return () => window.removeEventListener(WORK_NEW_AGENCY_TASK_EVENT, onNewTask);
+  }, [archived, showTaskForm]);
 
   const handleSelectTask = useCallback(
     (card: StepExecutionCardData) => {
@@ -122,7 +133,13 @@ export function AgencyKanbanMonitorPane({
   }, []);
 
   return (
-    <section ref={graphTargetRef} style={rootStyle} aria-live="polite" aria-label={`Fluxo operacional da agência ${agencyName || 'Agência'}`}>
+    <section
+      ref={graphTargetRef}
+      data-work-surface="agency"
+      style={rootStyle}
+      aria-live="polite"
+      aria-label={`Fluxo operacional da agência ${agencyName || 'Agência'}`}
+    >
       <BackgroundCanvas />
       <div style={graphStyle}>
         {isLoading && steps.length === 0 && <div style={{ margin: 'auto', color: 'var(--lk-fg-3)', fontSize: 12.5 }}>Carregando…</div>}
@@ -132,7 +149,15 @@ export function AgencyKanbanMonitorPane({
           </div>
         )}
         {steps.length > 0 ? (
-          <AgencyDagView mode="monitor" steps={steps} columns={columns} agents={[]} agencies={[]} onOpenExecution={handleSelectTask} />
+          <AgencyDagView
+            mode="monitor"
+            steps={steps}
+            columns={columns}
+            agents={[]}
+            agencies={[]}
+            entryStepId={entryStepId}
+            onOpenExecution={handleSelectTask}
+          />
         ) : null}
       </div>
 
@@ -154,41 +179,41 @@ export function AgencyKanbanMonitorPane({
             <div id="agency-task-create-surface" style={taskFormOverlayStyle} role="presentation">
               <style>{`@keyframes lk-agency-task-form-expand { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } } @media (prefers-reduced-motion: reduce) { #agency-task-create-surface [role="dialog"] { animation: none !important; } }`}</style>
               <div style={taskFormDialogStyle} role="dialog" aria-modal="true" aria-label="Criar task">
-              <div
-                style={{
-                  minHeight: 48,
-                  padding: '0 14px 0 20px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 12,
-                  borderBottom: '1px solid var(--lk-border)',
-                  flexShrink: 0,
-                }}
-              >
-                <div>
-                  <strong style={{ display: 'block', fontSize: 13, color: 'var(--lk-fg)' }}>Criar task</strong>
-                  <span style={{ display: 'block', marginTop: 2, fontSize: 11, color: 'var(--lk-fg-3)' }}>{agencyName || 'Agência'}</span>
+                <div
+                  style={{
+                    minHeight: 48,
+                    padding: '0 14px 0 20px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 12,
+                    borderBottom: '1px solid var(--lk-border)',
+                    flexShrink: 0,
+                  }}
+                >
+                  <div>
+                    <strong style={{ display: 'block', fontSize: 13, color: 'var(--lk-fg)' }}>Criar task</strong>
+                    <span style={{ display: 'block', marginTop: 2, fontSize: 11, color: 'var(--lk-fg-3)' }}>{agencyName || 'Agência'}</span>
+                  </div>
+                  <Button variant="ghost" size="sm" iconOnly onClick={() => setTaskFormOpen(false)} aria-label="Fechar criação de task" title="Fechar">
+                    <Icon name="X" size="sm" />
+                  </Button>
                 </div>
-                <Button variant="ghost" size="sm" iconOnly onClick={() => setTaskFormOpen(false)} aria-label="Fechar criação de task" title="Fechar">
-                  <Icon name="X" size="sm" />
-                </Button>
-              </div>
-              <div style={taskFormBodyStyle}>
-                <AgencyKanbanProvider value={kanban}>
-                  <AgencyTaskCreateForm
-                    agencyId={agencyId}
-                    projectId={projectId}
-                    sidebarDock
-                    textareaRef={textareaRef}
-                    onLaunchAnimation={triggerLaunchAnimation}
-                    onCreated={(task) => {
-                      onTaskCreated?.(task);
-                      setTaskFormOpen(false);
-                    }}
-                  />
-                </AgencyKanbanProvider>
-              </div>
+                <div style={taskFormBodyStyle}>
+                  <AgencyKanbanProvider value={kanban}>
+                    <AgencyTaskCreateForm
+                      agencyId={agencyId}
+                      projectId={projectId}
+                      sidebarDock
+                      textareaRef={textareaRef}
+                      onLaunchAnimation={triggerLaunchAnimation}
+                      onCreated={(task) => {
+                        onTaskCreated?.(task);
+                        setTaskFormOpen(false);
+                      }}
+                    />
+                  </AgencyKanbanProvider>
+                </div>
               </div>
             </div>
           )}

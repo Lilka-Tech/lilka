@@ -26,8 +26,6 @@ export class SaveAppearanceThemeUseCase {
   ) {}
 
   async execute(input: SaveAppearanceThemeInput): Promise<AppearanceThemeEntity> {
-    if (input.activate) await this.themeRepository.deactivateAllAppearanceThemes();
-
     const payload: Partial<AppearanceThemeEntity> = {
       name: input.name,
       description: input.description?.trim() || null,
@@ -41,20 +39,6 @@ export class SaveAppearanceThemeUseCase {
     if (input.activate !== undefined) payload.isActive = input.activate;
 
     // Upsert by marketplaceId if provided
-    if (input.marketplaceId) {
-      const existing = await this.themeRepository.findAppearanceThemeByMarketplaceIdOrNull(input.marketplaceId);
-      if (existing) {
-        this.logger.info(`Updating marketplace theme marketplaceId=${input.marketplaceId}`);
-        return this.themeRepository.updateAppearanceTheme(existing.id, payload);
-      }
-    }
-
-    if (input.id) {
-      this.logger.info(`Saving local appearance theme id=${input.id}`);
-      return this.themeRepository.updateAppearanceTheme(input.id, payload);
-    }
-
-    this.logger.info(`Creating appearance theme ${input.name}`);
-    return this.themeRepository.createAppearanceTheme({ ...payload, marketplaceId: input.marketplaceId ?? null, isActive: input.activate ?? false });
+    return this.themeRepository.saveManagedAppearanceTheme(input, payload);
   }
 }

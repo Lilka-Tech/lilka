@@ -1,0 +1,37 @@
+{
+  "suite": "Macrobenchmarks — server bootstrap + wired stack",
+  "kind": "macrobenchmark",
+  "capturedAt": "2026-09-05T22:31:18.588Z",
+  "environment": {
+    "runtime": "bun 1.4.0",
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpus": 14,
+    "cpuModel": "Apple M3 Max",
+    "totalMemMiB": 36864,
+    "nodeEnv": "DEV"
+  },
+  "cases": {
+    "http/GET /health (fastify+nest round-trip)": {
+      "opsPerSecond": 8978.6198,
+      "medianMs": 0.0986,
+      "p95Ms": 0.1519,
+      "covPercent": 108.33,
+      "heapUsedDeltaMiB": 1.685
+    },
+    "usecase/CreateProvider (domain+typeorm insert)": {
+      "opsPerSecond": 3651.86,
+      "medianMs": 0.2206,
+      "p95Ms": 0.4836,
+      "covPercent": 82.2894,
+      "heapUsedDeltaMiB": 0
+    },
+    "usecase/QueryProviders (domain+typeorm select)": {
+      "opsPerSecond": 1818.874,
+      "medianMs": 0.5332,
+      "p95Ms": 0.6288,
+      "covPercent": 25.9457,
+      "heapUsedDeltaMiB": 3.0321
+    }
+  }
+}

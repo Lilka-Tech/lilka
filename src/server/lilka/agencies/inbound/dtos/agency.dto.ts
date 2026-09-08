@@ -11,6 +11,7 @@ export const UpdateAgencySchema = AgencyBaseSchema.omit({ id: true })
   .partial()
   .extend({
     id: UuidSchema,
+    name: z.string().trim().min(1).optional(),
   })
   .strict();
 
@@ -67,10 +68,11 @@ export const AgencyListResponseSchema = z.array(AgencyResponseSchema);
 
 export const ImportMarketplacePackageInputSchema = z.object({
   packageJson: z.record(z.string(), z.unknown()),
-  projectId: UuidSchema.optional(),
+  projectId: UuidSchema,
 });
 
 export const ImportMarketplacePackageOutputSchema = z.object({
+  migration: z.string().optional(),
   success: z.boolean(),
   type: z.enum(['agent', 'agency']),
   agentId: UuidSchema.optional(),

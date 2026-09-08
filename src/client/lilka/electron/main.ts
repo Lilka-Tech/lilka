@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
@@ -8,7 +9,21 @@ import { type AutoUpdateController, startAutoUpdates } from './auto-update';
 import { AutoUpdatePreferencesStore } from './auto-update-preferences';
 import { CursorOverlay } from './cursor-overlay';
 import { startCursorOverlayBridge } from './cursor-overlay-bridge';
+import { resolveDesktopDataDirectory } from './desktop-data-directory';
 import { type DesktopRuntimeController, startDesktopRuntime } from './desktop-runtime';
+import { HistoryObserver } from './history-observer';
+
+const desktopDataDirectory = resolveDesktopDataDirectory();
+if (app.isPackaged) process.env.LILKA_HISTORY_BRIDGE_TOKEN ??= randomBytes(32).toString('hex');
+if (process.env.LILKA_DATA_DIR?.trim()) {
+  mkdirSync(desktopDataDirectory, { recursive: true });
+  app.setPath('userData', path.join(desktopDataDirectory, 'electron'));
+  app.setPath('logs', path.join(desktopDataDirectory, 'logs'));
+}
+
+process.on('uncaughtExceptionMonitor', (error) => {
+  appendMainLog('desktop-uncaught-exception', { message: error.message, stack: error.stack });
+});
 
 // Electron 39+/macOS 14.2+ defaults to CoreAudio Tap loopback, which currently yields
 // an immediately-ended "System audio" track and silent WebM output. Force the legacy
@@ -162,6 +177,7 @@ async function setupComputerUseOverlay(): Promise<CursorOverlay | null> {
       BrowserWindow,
       ipcMain,
       screen,
+      preloadPath: path.join(__dirname, 'overlay-preload.js'),
       getAccentColor: () => {
         try {
           // macOS/Windows expose a system accent; fall back to Lilka's brand color.
@@ -175,7 +191,7 @@ async function setupComputerUseOverlay(): Promise<CursorOverlay | null> {
 
     const bridge = await startCursorOverlayBridge(overlay);
 
-    const baseDir = path.join(homedir(), '.lilka');
+    const baseDir = desktopDataDirectory;
     mkdirSync(baseDir, { recursive: true });
     writeFileSync(path.join(baseDir, 'cursor-overlay-bridge.json'), JSON.stringify({ host: bridge.host, port: bridge.port, token: bridge.token }), {
       mode: 0o600,
@@ -220,7 +236,8 @@ app.whenReady().then(async () => {
     try {
       desktopRuntime = await startDesktopRuntime({
         resourcesPath: process.resourcesPath,
-        userDataPath: path.join(homedir(), '.lilka'),
+        userDataPath: desktopDataDirectory,
+        reuseLegacyServer: !process.env.LILKA_DATA_DIR?.trim(),
         logsPath: app.getPath('logs'),
         version,
         onUnexpectedExit: ({ code, signal, logPath }) => {
@@ -255,6 +272,35 @@ app.whenReady().then(async () => {
   let autoUpdates: AutoUpdateController | null = null;
   const autoUpdatePreferences = new AutoUpdatePreferencesStore(app.getPath('userData'));
   ipcMain.handle('get-app-version', () => app.getVersion());
+  // Expose the dynamic local server origin so the renderer targets the exact
+  // port the desktop backend bound to (decoupled from any fixed port). Returns
+  // null in dev/unpackaged, where the Vite proxy handles routing.
+  ipcMain.handle('get-local-server-url', () => desktopRuntime?.baseUrl ?? null);
+  const historyObserver = new HistoryObserver(
+    desktopRuntime?.baseUrl ?? 'http://127.0.0.1:3000',
+    desktopRuntime?.owned ? process.env.LILKA_HISTORY_BRIDGE_TOKEN : undefined,
+    desktopDataDirectory,
+  );
+  historyObserver.start();
+  ipcMain.handle('history-select-surface', async (event, id: string | null) => {
+    if (event.sender.getType() !== 'window' || event.senderFrame !== event.sender.mainFrame || !BrowserWindow.fromWebContents(event.sender))
+      throw new Error('History selection requires the application window');
+    if (id !== null) {
+      if (typeof id !== 'string' || !(await listDesktopSources()).some((source) => source.id === id)) throw new Error('Capture surface is no longer available');
+    }
+    historyObserver.selectSurface(id);
+    return historyObserver.status();
+  });
+  ipcMain.handle('history-capture-status', (event) => {
+    if (event.sender.getType() !== 'window' || event.senderFrame !== event.sender.mainFrame) throw new Error('History status requires the application window');
+    return historyObserver.status();
+  });
+  // Synchronous bootstrap channel: the preload must expose appVersion and the
+  // dynamic local server URL synchronously, because the renderer resolves the
+  // tRPC URL at module-import time. An async invoke would race that.
+  ipcMain.on('get-desktop-bootstrap', (event) => {
+    event.returnValue = { appVersion: app.getVersion(), localServerUrl: desktopRuntime?.baseUrl ?? null };
+  });
   ipcMain.handle('get-auto-update-state', () => autoUpdates?.getState() ?? { status: 'unavailable' });
   ipcMain.handle('restart-to-update', () => autoUpdates?.restartToUpdate() ?? false);
   ipcMain.handle('get-auto-update-preferences', () => autoUpdates?.getPreferences() ?? autoUpdatePreferences.read());
@@ -354,6 +400,7 @@ app.whenReady().then(async () => {
   void setupComputerUseOverlay();
 
   app.on('before-quit', (event: ElectronEvent) => {
+    historyObserver.stop();
     autoUpdates?.stop();
     if (!readyToQuit) {
       // Electron may emit before-quit more than once while windows are closing.
@@ -367,6 +414,8 @@ app.whenReady().then(async () => {
       });
     }
     ipcMain.removeHandler('get-app-version');
+    ipcMain.removeHandler('get-local-server-url');
+    ipcMain.removeAllListeners('get-desktop-bootstrap');
     ipcMain.removeHandler('get-auto-update-state');
     ipcMain.removeHandler('restart-to-update');
     ipcMain.removeHandler('get-auto-update-preferences');

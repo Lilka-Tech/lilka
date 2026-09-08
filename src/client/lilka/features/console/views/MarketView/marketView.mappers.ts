@@ -37,10 +37,15 @@ type AppearanceCatalogEntry = {
 
 type LocalInstallState = {
   installedSkillRefs: Set<string>;
+  themePreviewTokens?: Map<string, Record<string, string>>;
   installedThemeMarketplaceIds: Set<string>;
   installedIconMarketplaceIds: Set<string>;
   activeThemeMarketplaceId: string | null;
   activeIconMarketplaceId: string | null;
+  installedToolArtifacts?: Set<string>;
+  installedPluginCatalogRefs?: Set<string>;
+  removalTargets?: Map<string, MarketItem['removalTarget']>;
+  installedArtifacts?: Set<string>;
 };
 
 export type GitMarketplaceCatalogEntry = {
@@ -52,7 +57,12 @@ export type GitMarketplaceCatalogEntry = {
   downloads: number;
   tags: string[];
   publishedAt: string;
+  digest?: string;
 };
+
+export function marketplaceArtifactKey(catalog: 'public' | 'paid', listingId: string, version: string, digest?: string): string {
+  return `${catalog}:${listingId}@${version}#${digest?.replace(/^sha256:/, '') ?? ''}`;
+}
 
 export function toGitMarketplaceItems(entries: GitMarketplaceCatalogEntry[], local: LocalInstallState): MarketItem[] {
   return entries.map((entry) => ({
@@ -72,20 +82,39 @@ export function toGitMarketplaceItems(entries: GitMarketplaceCatalogEntry[], loc
     publishedAt: entry.publishedAt,
     marketplaceCatalogId: entry.id,
     marketplaceCatalogVersion: entry.version,
+    paidDigest: entry.digest?.replace(/^sha256:/, ''),
     appearanceMarketplaceId: entry.type === 'theme' || entry.type === 'iconTheme' ? entry.id : undefined,
     skillCatalogRef: entry.type === 'skill' ? `marketplace:${entry.id}@${entry.version}` : undefined,
     sourceLabel: 'Lilka Marketplace',
+    themePreviewTokens: entry.type === 'theme' ? local.themePreviewTokens?.get(entry.id) : undefined,
     installed:
-      entry.type === 'theme'
+      local.installedArtifacts?.has(marketplaceArtifactKey('public', entry.id, entry.version, entry.digest)) === true ||
+      (entry.type === 'theme'
         ? local.installedThemeMarketplaceIds.has(entry.id)
         : entry.type === 'iconTheme'
           ? local.installedIconMarketplaceIds.has(entry.id)
           : entry.type === 'skill'
             ? local.installedSkillRefs.has(`marketplace:${entry.id}@${entry.version}`)
-            : false,
+            : entry.type === 'tool' || entry.type === 'toolPack'
+              ? local.installedToolArtifacts?.has(marketplaceArtifactKey('public', entry.id, entry.version, entry.digest)) === true
+              : entry.type === 'plugin'
+                ? local.installedPluginCatalogRefs?.has(`${entry.id}@${entry.version}`) === true
+                : false),
+    removalTarget:
+      entry.type === 'plugin'
+        ? local.removalTargets?.get(`plugin:${entry.id}@${entry.version}`)
+        : entry.type === 'tool' || entry.type === 'toolPack'
+          ? local.removalTargets?.get(marketplaceArtifactKey('public', entry.id, entry.version, entry.digest))
+          : undefined,
     active:
       entry.type === 'theme' ? local.activeThemeMarketplaceId === entry.id : entry.type === 'iconTheme' ? local.activeIconMarketplaceId === entry.id : false,
     installable: true,
+    versionChangeAvailable:
+      entry.type !== 'agency' &&
+      local.installedArtifacts !== undefined &&
+      [...local.installedArtifacts].some(
+        (key) => key.startsWith(`public:${entry.id}@`) && key !== marketplaceArtifactKey('public', entry.id, entry.version, entry.digest),
+      ),
   }));
 }
 
@@ -118,17 +147,21 @@ export function buildMarketItems(input: BuildMarketItemsInput): MarketItem[] {
     ]),
   );
   const byTab = filterMarketItemsByTab(data, input.filter);
-  const query = input.search.trim().toLowerCase();
-  const filtered = query
-    ? byTab.filter(
+  const filtered = filterMarketItemsBySearch(byTab, input.search);
+
+  return sortMarketItems(filtered, input.sort, input.now ?? Date.now());
+}
+
+export function filterMarketItemsBySearch(items: MarketItem[], search: string): MarketItem[] {
+  const query = search.trim().toLowerCase();
+  return query
+    ? items.filter(
         (item) =>
           item.title.toLowerCase().includes(query) ||
           item.description.toLowerCase().includes(query) ||
           item.tags.some((tag) => tag.toLowerCase().includes(query)),
       )
-    : byTab;
-
-  return sortMarketItems(filtered, input.sort, input.now ?? Date.now());
+    : items;
 }
 
 export function filterMarketItemsByTab(items: MarketItem[], filter: MarketFilterId): MarketItem[] {

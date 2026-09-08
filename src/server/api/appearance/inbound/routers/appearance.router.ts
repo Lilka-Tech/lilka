@@ -35,9 +35,9 @@ export class AppearanceRouter {
 
   @Mutation({ input: AppearanceThemePayloadSchema, output: AppearanceThemeResponseSchema })
   async publishTheme(@Ctx() ctx: MarketplaceContextData, @Input() payload: AppearanceThemePayload) {
-    await this.currentApiUser.requireUserId(ctx);
+    const publisherId = await this.currentApiUser.requireUserId(ctx);
     this.logger.info(`Publishing theme name=${payload.name}`);
-    return this.publishThemeUseCase.execute(payload);
+    return this.publishThemeUseCase.execute(payload, publisherId);
   }
 
   @Query({ input: z.string(), output: AppearanceThemeResponseSchema })
@@ -48,9 +48,9 @@ export class AppearanceRouter {
 
   @Mutation({ input: AppearanceIconPayloadSchema, output: AppearanceIconResponseSchema })
   async publishIcon(@Ctx() ctx: MarketplaceContextData, @Input() payload: AppearanceIconPayload) {
-    await this.currentApiUser.requireUserId(ctx);
+    const publisherId = await this.currentApiUser.requireUserId(ctx);
     this.logger.info(`Publishing icon name=${payload.name}`);
-    return this.publishIconUseCase.execute(payload);
+    return this.publishIconUseCase.execute(payload, publisherId);
   }
 
   @Query({ input: z.string(), output: AppearanceIconResponseSchema })

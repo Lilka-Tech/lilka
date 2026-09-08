@@ -206,6 +206,51 @@ describe('ExecuteTaskUseCase', () => {
     expect(persistedStates).toContainEqual({ status: 'completed', output: 'Hello World!' });
   });
 
+  it('executes command tasks through their selected agent and forwards commandId', async () => {
+    const task = {
+      id: 't-command',
+      status: 'pending' as any,
+      type: 'command',
+      agentId: 'agent-1',
+      projectId: 'project-1',
+      commandId: 'command-1',
+      input: 'production',
+      context: { currentPath: '/tmp/lilka-command-test' },
+      output: null,
+    } as any;
+    const calls: any[] = [];
+    msgService = { generateStepMessage: async (input: any) => (calls.push(input), { messageId: 'm-1', output: 'deployed' }) };
+    agencyService = { queryAgencyById: async () => null };
+    const useCase = new ExecuteTaskUseCase(
+      createPinoLoggerMock() as any,
+      {
+        findById: async () => ({ ...task }),
+        updateExecutionState: async (_id: string, status: string, output?: string | null) => {
+          task.status = status;
+          task.output = output ?? null;
+        },
+        update: async () => {},
+        updateExecutionMetrics: async () => {},
+        resetForRetry: async () => {},
+      } as any,
+      msgService as any,
+      agencyService as any,
+      { notifyUpdated: async () => {}, notifyCompleted: async () => {} } as any,
+      abortRegistry as any,
+      createLiveEvents(),
+      mockAgencyVersionQuery as any,
+      mockQualityGateEvaluator as any,
+      mockStepPrep as any,
+      createTaskStepTraversal(msgService, agencyService, { terminalPublisher: createLiveEvents() }),
+      mockAgencyFinalStepService,
+    );
+
+    const result = await (useCase as any).runExecution(task, { tokensIn: 0, tokensOut: 0, costUsd: null }, new AbortController().signal);
+    expect(result.text).toBe('deployed');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ taskId: 't-command', projectId: 'project-1', commandId: 'command-1', agentId: 'agent-1', input: 'production' });
+  });
+
   it('iterates agency steps calling messageService.generateStepMessage per step', async () => {
     const task = {
       id: 't-1',
@@ -368,7 +413,9 @@ describe('ExecuteTaskUseCase', () => {
       'root-agency': {
         id: 'root-agency',
         entryStepId: 'delegate',
-        steps: withTerminalSteps([{ id: 'delegate', name: 'Delegar', order: 0, subAgency: { id: 'sub-agency', name: 'Sub agência' } }]),
+        steps: withTerminalSteps([
+          { id: 'delegate', name: 'Delegar', order: 0, allowedNextStepIds: ['final'], subAgency: { id: 'sub-agency', name: 'Sub agência' } },
+        ]),
       },
       'sub-agency': {
         id: 'sub-agency',
@@ -422,7 +469,8 @@ describe('ExecuteTaskUseCase', () => {
     expect(streamCalls.map((call) => call.stepId)).toEqual(['sub-step']);
     expect(task.output).toBe('[concluído] sub output: briefing');
     expect(task.stepExecutions.map((record: any) => record.stepId)).toEqual(expect.arrayContaining(['delegate', 'sub-step']));
-    expect(task.stepExecutions.find((record: any) => record.stepId === 'delegate')?.output).toBe('[concluído] sub output: briefing');
+    // The wrapper records the returned content; the root terminal applies its outcome label.
+    expect(task.stepExecutions.find((record: any) => record.stepId === 'delegate')?.output).toBe('sub output: briefing');
   });
 
   it('runs parallel child agents concurrently and combines their outputs', async () => {
@@ -463,6 +511,7 @@ describe('ExecuteTaskUseCase', () => {
             id: 'parallel',
             name: 'Paralelo',
             order: 0,
+            allowedNextStepIds: ['final'],
             parallelChildren: [
               { id: 'branch-a', name: 'Branch A', order: 0, parentId: 'parallel', agent: { id: 'agent-a', name: 'A' } },
               { id: 'branch-b', name: 'Branch B', order: 1, parentId: 'parallel', agent: { id: 'agent-b', name: 'B' } },

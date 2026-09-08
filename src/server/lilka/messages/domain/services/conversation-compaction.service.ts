@@ -2,12 +2,11 @@ import { createHash } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import type { LanguageModel } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
+import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
+import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
 import type { ContextCheckpointEntity } from '@/server/lilka/execution-traces/domain/entities/context-checkpoint.entity';
-import { ContextCheckpointService } from '@/server/lilka/execution-traces/domain/services/context-checkpoint.service';
-import { ExecutionJournalService } from '@/server/lilka/execution-traces/domain/services/execution-journal.service';
-import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
-import { MemoryManagementAiContract, MemoryManagementConfigContract } from '@/server/lilka/memories/domain/contracts/memory-management-ai.contract';
-import { SystemBehaviorService } from '@/server/lilka/system-behaviors/domain/services/system-behavior.service';
+import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -35,8 +34,6 @@ type SummaryResult = {
 @Injectable()
 export class ConversationCompactionService {
   constructor(
-    private readonly managementConfig: MemoryManagementConfigContract,
-    private readonly managementAi: MemoryManagementAiContract,
     private readonly historyWindow: ConversationHistoryWindowService,
     private readonly checkpoints: ContextCheckpointService,
     @InjectPinoLogger(ConversationCompactionService.name)
@@ -182,41 +179,7 @@ export class ConversationCompactionService {
       }
     }
 
-    const config = await this.managementConfig.query();
-
-    if (!config) {
-      this.logger.warn('Conversation compaction skipped AI summary because Memory Manager has no configured model');
-      failures.push({ provider: 'memory-manager', error: new Error('Memory Manager has no configured model') });
-      return { summary: this.fallbackSummary(existingSummary, messages), fallbackUsed: true, failures };
-    }
-
-    const call = await this.startCompactionCall(audit, 'memory-manager', userPrompt, 2, config.agentId);
-    try {
-      const summary = await this.managementAi.generateText({
-        config: {
-          ...config,
-          systemPrompt: '',
-          temperature: 0.2,
-        },
-        userPrompt,
-        maxOutputTokens: SUMMARY_MAX_OUTPUT_TOKENS,
-      });
-
-      const trimmed = summary.trim();
-      if (trimmed.length > 0) {
-        await this.completeCompactionCall(call.modelCallId, { summary: trimmed });
-        return { summary: trimmed, fallbackUsed: false, failures, ...call };
-      }
-      const error = new Error('Memory Manager compaction model returned an empty summary');
-      await this.failCompactionCall(call?.modelCallId, error);
-      failures.push({ provider: 'memory-manager', error, ...call });
-      return { summary: this.fallbackSummary(existingSummary, messages), fallbackUsed: true, failures };
-    } catch (error) {
-      await this.failCompactionCall(call.modelCallId, error);
-      failures.push({ provider: 'memory-manager', error, ...call });
-      this.logger.error(`Conversation compaction with Memory Manager also failed: ${error}`);
-      return { summary: this.fallbackSummary(existingSummary, messages), fallbackUsed: true, failures };
-    }
+    return { summary: this.fallbackSummary(existingSummary, messages), fallbackUsed: true, failures };
   }
 
   private async startCompactionCall(

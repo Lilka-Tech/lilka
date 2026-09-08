@@ -5,6 +5,8 @@ export type WorkspacePanelSizeKey = 'codeChatSide' | 'codeChatBottom' | 'coworkC
 export type CodeSidebarTab = 'files' | 'changes';
 
 interface WorkspaceChromeContextValue {
+  workConversationFocus: boolean;
+  setWorkConversationFocus: (focused: boolean) => void;
   sidebarCollapsed: boolean;
   sidebarWidths: Partial<Record<AppMode, number>>;
   panelSizes: Partial<Record<WorkspacePanelSizeKey, number>>;
@@ -39,6 +41,7 @@ interface WorkspaceChromeContextValue {
   showCoworkChangesTab: () => void;
 }
 
+const WORK_CONVERSATION_FOCUS_STORAGE_KEY = 'lilka:work:conversationFocus';
 const SIDEBAR_COLLAPSED_STORAGE_KEY = 'lilka:workspaceSidebarCollapsed';
 const CODE_SIDEBAR_HIDDEN_STORAGE_KEY = 'lilka:codeSidebarHidden';
 const CHAT_SIDEBAR_HIDDEN_STORAGE_KEY = 'lilka:chatSidebarHidden';
@@ -154,6 +157,14 @@ function readStoredPanelSizes(): Partial<Record<WorkspacePanelSizeKey, number>> 
 }
 
 export function WorkspaceChromeProvider({ children }: { children: ReactNode }) {
+  const [workConversationFocus, setWorkConversationFocus] = useState(() => readStoredBoolean(WORK_CONVERSATION_FOCUS_STORAGE_KEY));
+  useEffect(() => {
+    try {
+      localStorage.setItem(WORK_CONVERSATION_FOCUS_STORAGE_KEY, String(workConversationFocus));
+    } catch {
+      /* Storage may be unavailable. */
+    }
+  }, [workConversationFocus]);
   const [sidebarCollapsed, setSidebarCollapsedState] = useState(readStoredSidebarCollapsed);
   const [codeSidebarHidden, setCodeSidebarHiddenState] = useState(readStoredCodeSidebarHidden);
   const [chatSidebarHidden, setChatSidebarHiddenState] = useState(readStoredChatSidebarHidden);
@@ -342,6 +353,8 @@ export function WorkspaceChromeProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<WorkspaceChromeContextValue>(
     () => ({
+      workConversationFocus,
+      setWorkConversationFocus,
       sidebarCollapsed,
       sidebarWidths,
       panelSizes,
@@ -376,6 +389,7 @@ export function WorkspaceChromeProvider({ children }: { children: ReactNode }) {
       showCoworkChangesTab,
     }),
     [
+      workConversationFocus,
       codeSidebarHidden,
       codeSidebarTab,
       chatSidebarHidden,

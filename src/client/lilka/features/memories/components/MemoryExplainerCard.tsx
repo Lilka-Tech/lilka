@@ -24,15 +24,15 @@ type MemoryExplainerCardProps = {
 export function MemoryExplainerCard({ compact = false, focus = 'global' }: MemoryExplainerCardProps) {
   const focusLine =
     focus === 'project'
-      ? 'Neste projeto, a memória principal compartilhada entra em toda execução e somente as entradas granulares relevantes são acrescentadas.'
-      : 'O MemPalace combina a memória principal privada do usuário com a do projeto ativo. Entradas granulares são recuperadas apenas quando relevantes.';
+      ? 'O ai-memory mantém o contexto operacional deste projeto; o MemPalace preserva evidência investigativa detalhada em um store físico separado.'
+      : 'Cada usuário tem stores privados e separados: ai-memory para operação diária e MemPalace para recuperação profunda.';
 
   return (
     <div style={memoryCardStyle}>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
         <Icon name="DB" size="sm" style={{ color: 'var(--lk-accent)', marginTop: 2, flexShrink: 0 }} />
         <div style={{ minWidth: 0 }}>
-          <div style={memorySectionTitleStyle}>Como funciona o MemPalace</div>
+          <div style={memorySectionTitleStyle}>Como funcionam as duas memórias</div>
           <p style={{ fontSize: 12.5, color: 'var(--lk-fg-3)', margin: '6px 0 0', lineHeight: 1.5 }}>{focusLine}</p>
         </div>
       </div>
@@ -40,13 +40,13 @@ export function MemoryExplainerCard({ compact = false, focus = 'global' }: Memor
       {!compact && (
         <div style={gridStyle}>
           <div style={layerStyle}>
-            <div style={memoryLabelStyle}>Memória principal</div>
+            <div style={memoryLabelStyle}>ai-memory · operacional</div>
             <div style={{ fontSize: 12.5, color: 'var(--lk-fg-2)', marginTop: 6, lineHeight: 1.45 }}>
-              Diretrizes consolidadas injetadas automaticamente no system prompt. O Memory Manager atualiza a partir das granulares.
+              Briefing e busca relevante entram como contexto tipado nas execuções internas e ACP. Não há MemoryProfile paralelo.
             </div>
           </div>
           <div style={layerStyle}>
-            <div style={memoryLabelStyle}>Memórias granulares</div>
+            <div style={memoryLabelStyle}>MemPalace · investigativa</div>
             <div style={{ fontSize: 12.5, color: 'var(--lk-fg-2)', marginTop: 6, lineHeight: 1.45 }}>{memoryGranularExplainerHint}</div>
           </div>
         </div>
@@ -54,7 +54,7 @@ export function MemoryExplainerCard({ compact = false, focus = 'global' }: Memor
 
       {!compact && (
         <div style={{ fontSize: 11.5, color: 'var(--lk-fg-4)', marginTop: 10, lineHeight: 1.45 }}>
-          Os blocos “Privada · Usuário” e “Compartilhada · Projeto” permanecem separados no contexto e na extração.
+          USER e PROJECT permanecem fisicamente separados; apenas triggers explícitos podem iniciar a curadoria.
         </div>
       )}
     </div>

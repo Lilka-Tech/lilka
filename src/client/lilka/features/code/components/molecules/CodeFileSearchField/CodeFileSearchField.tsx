@@ -13,6 +13,7 @@ type SearchHit = {
 
 export interface CodeFileSearchFieldProps {
   onOpenFile: (path: string) => void;
+  compact?: boolean;
 }
 
 const fieldWrapStyle: CSSProperties = {
@@ -68,7 +69,7 @@ function basename(path: string): string {
   return lastSlash === -1 ? path : path.slice(lastSlash + 1);
 }
 
-export function CodeFileSearchField({ onOpenFile }: CodeFileSearchFieldProps) {
+export function CodeFileSearchField({ onOpenFile, compact = false }: CodeFileSearchFieldProps) {
   const { projectRoot, workspaceBoundaryRoot } = useProject();
   const [query, setQuery] = useState('');
   const [activeQuery, setActiveQuery] = useState('');
@@ -140,7 +141,14 @@ export function CodeFileSearchField({ onOpenFile }: CodeFileSearchFieldProps) {
       <Icon
         name="Search"
         size="sm"
-        style={{ position: 'absolute', left: 7, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-4)', pointerEvents: 'none' }}
+        style={{
+          position: 'absolute',
+          left: compact ? 6 : 7,
+          top: '50%',
+          transform: 'translateY(-50%)',
+          color: 'var(--lk-fg-4)',
+          pointerEvents: 'none',
+        }}
       />
       <input
         value={query}
@@ -150,7 +158,17 @@ export function CodeFileSearchField({ onOpenFile }: CodeFileSearchFieldProps) {
         placeholder="Buscar arquivos"
         aria-label="Buscar arquivos no projeto"
         aria-haspopup="listbox"
-        style={inputStyle}
+        style={{
+          ...inputStyle,
+          height: compact ? 22 : 28,
+          minHeight: compact ? 22 : 28,
+          padding: compact ? '0 6px 0 20px' : '0 8px 0 24px',
+          fontSize: compact ? 11 : 11.5,
+          borderRadius: compact ? 0 : 6,
+          lineHeight: compact ? '22px' : undefined,
+          border: compact ? 'none' : inputStyle.border,
+          background: compact ? 'transparent' : inputStyle.background,
+        }}
         spellCheck={false}
       />
       {showDropdown && (

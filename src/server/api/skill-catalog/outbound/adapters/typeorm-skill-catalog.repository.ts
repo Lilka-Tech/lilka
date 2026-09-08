@@ -55,7 +55,7 @@ export class TypeOrmSkillCatalogRepository extends SkillCatalogRepository {
       const repo = manager.getRepository(SkillCatalogEntryEntity);
       const existing = await this.findExistingForUpdate(repo, entry);
       if (existing) {
-        if (existing.status === 'published') {
+        if (existing.status === 'published' && (entry.version === undefined || (existing.version ?? null) === entry.version)) {
           if (entry.files !== undefined && !arePublishedArtifactsEqual(existing.files, entry.files)) {
             throw new ConflictException('Published skill artifact is immutable');
           }

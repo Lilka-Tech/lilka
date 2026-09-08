@@ -1,6 +1,6 @@
 import { type CSSProperties, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { isAcpAgent } from '@/client/lilka/features/agents/agentPresentation';
+import { isAcpAgent } from '@/client/lilka/utils/agentPresentation';
 import { Icon } from '../../atoms/Icon';
 import { buildEntry, type PickerEntry } from '../AgentAgencyPicker/AgentAgencyPicker.helpers';
 import { EntityIdentityBadge } from '../EntityIdentityBadge';
@@ -36,7 +36,13 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
 
   const entries = useMemo<PickerEntry[]>(() => {
     return agents.map((agent) =>
-      buildEntry({ id: agent.id, name: agent.name, role: isAcpAgent(agent) ? `ACP · ${agent.description || 'Agente externo'}` : agent.description || 'Agente', kind: 'agent', emoji: agent.emoji }),
+      buildEntry({
+        id: agent.id,
+        name: agent.name,
+        role: isAcpAgent(agent) ? `ACP · ${agent.description || 'Agente externo'}` : agent.description || 'Agente',
+        kind: 'agent',
+        emoji: agent.emoji,
+      }),
     );
   }, [agents]);
 
@@ -92,7 +98,10 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
       <div style={{ position: 'relative', minWidth: 0, display: 'flex', alignItems: 'center' }}>
         <select
           value={value ?? ''}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(event) => {
+            if (!event.target.value) return;
+            onChange(event.target.value);
+          }}
           disabled={disabled || agents.length === 0}
           aria-label={selected ? `Agente: ${selected.name}` : 'Selecionar agente'}
           style={{
@@ -113,9 +122,18 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
             textOverflow: 'ellipsis',
           }}
         >
+          <option value="" disabled hidden>
+            Selecionar agente
+          </option>
+          {value && !selected && (
+            <option value={value} disabled>
+              Agente indisponível
+            </option>
+          )}
           {agents.map((agent) => (
             <option key={agent.id} value={agent.id}>
-              {agent.name}{isAcpAgent(agent) ? ' · ACP' : ''}
+              {agent.name}
+              {isAcpAgent(agent) ? ' · ACP' : ''}
             </option>
           ))}
         </select>

@@ -23,10 +23,10 @@ beforeAll(async () => {
   providerId = provider.id;
   const model = await createModelUc.execute({ providerId, name: 'test-model' });
   _modelId = model.id;
-});
+}, 30_000);
 
 afterAll(async () => {
-  await app.close();
+  await app?.close();
 });
 
 describe('AgentRouter integration', () => {

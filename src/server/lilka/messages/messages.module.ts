@@ -10,6 +10,7 @@ import { KnowledgeLabsModule } from '@/server/lilka/knowledge-labs/knowledge-lab
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
 import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';
 import { OAuthProviderAdapter } from '@/server/lilka/oauth-connections/outbound/adapters/oauth-provider.adapter';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { SchedulerModule } from '@/server/lilka/scheduler/scheduler.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
 import { StepsModule } from '@/server/lilka/steps/steps.module';
@@ -41,6 +42,7 @@ import { MessageEntity } from './domain/entities/message.entity';
 import { ConversationCompactionRepository } from './domain/repositories/conversation-compaction.repository';
 import { ConversationGenerationRunRepository } from './domain/repositories/conversation-generation-run.repository';
 import { MessagesRepository } from './domain/repositories/messages.repository';
+import { AcpUserPromptCoordinator } from './domain/services/acp-user-prompt-coordinator.service';
 import { AcpWarmSessionService } from './domain/services/acp-warm-session.service';
 import { AgentCapabilityResolverService } from './domain/services/agent-capability-resolver.service';
 import { AssistantStreamCollectorService } from './domain/services/assistant-stream-collector.service';
@@ -49,11 +51,13 @@ import { ConversationGenerationBootstrapService } from './domain/services/conver
 import { ConversationGenerationRunService } from './domain/services/conversation-generation-run.service';
 import { ConversationGenerationSubscribeGuardService } from './domain/services/conversation-generation-subscribe-guard.service';
 import { ConversationHistoryWindowService } from './domain/services/conversation-history-window.service';
+import { FallbackContinuationService } from './domain/services/fallback-continuation.service';
 import { LocalAttachmentResolverService } from './domain/services/local-attachment-resolver.service';
 import { MessageQueryService } from './domain/services/message-query.service';
 import { MessageStreamService } from './domain/services/message-stream.service';
 import { MidGenerationCompactionService } from './domain/services/mid-generation-compaction.service';
 import { PromptDirectiveResolverService } from './domain/services/prompt-directive-resolver.service';
+import { StreamIdlePauseTracker } from './domain/services/stream-idle-pause-tracker.service';
 import { ToolSetBuilderService } from './domain/services/tool-set-builder.service';
 import { UserPromptParserService } from './domain/services/user-prompt-parser.service';
 import { GenerateConversationStreamUseCase } from './domain/use-cases/generate-conversation-stream.use-case';
@@ -85,7 +89,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([MessageEntity, ConversationCompactionEntity, ConversationGenerationRunEntity]),
+    TypeOrmModule.forFeature([MessageEntity, ConversationCompactionEntity, ConversationGenerationRunEntity, ProjectEntity]),
     UserSettingsModule,
     ToolsModule,
     AgentsModule,
@@ -121,6 +125,9 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     PrepareConversationContextUseCase,
     UpdateMessageUseCase,
     AssistantStreamCollectorService,
+    AcpUserPromptCoordinator,
+    StreamIdlePauseTracker,
+    FallbackContinuationService,
     ConversationGenerationRunService,
     ConversationGenerationBootstrapService,
     ConversationGenerationSubscribeGuardService,
@@ -153,6 +160,14 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     { provide: ToolSetBuilderContract, useClass: ToolSetBuilderAdapter },
     { provide: SubagentExecutorContract, useClass: SubagentExecutorAdapter },
   ],
-  exports: [GenerateTaskStepMessageUseCase, MessageQueryService, ConversationGenerationRunService, AgentCapabilityResolverService, AcpWarmSessionService],
+  exports: [
+    GenerateTaskStepMessageUseCase,
+    MessageQueryService,
+    ConversationGenerationRunService,
+    AgentCapabilityResolverService,
+    AcpWarmSessionService,
+    AcpStreamAdapter,
+    AcpStreamPort,
+  ],
 })
 export class MessagesModule {}

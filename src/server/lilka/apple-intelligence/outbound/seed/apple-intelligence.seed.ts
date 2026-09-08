@@ -1,5 +1,7 @@
-import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable, OnApplicationBootstrap, OnModuleDestroy, Optional } from '@nestjs/common';
+import { HttpAdapterHost } from '@nestjs/core';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { type Subscription, take } from 'rxjs';
 import { QueryModelsByProviderUseCase } from '@/server/lilka/models/domain/use-cases/query-models-by-provider.use-case';
 import { SyncProviderModelsUseCase } from '@/server/lilka/models/domain/use-cases/sync-provider-models.use-case';
 import { UpdateModelUseCase } from '@/server/lilka/models/domain/use-cases/update-model.use-case';
@@ -11,7 +13,10 @@ import { ApfelAvailabilityGuard } from '../../domain/services/apfel-availability
 import { ApfelProcessManager, type AppleIntelligenceModel } from '../../domain/services/apfel-process-manager.service';
 
 @Injectable()
-export class AppleIntelligenceSeed implements OnApplicationBootstrap {
+export class AppleIntelligenceSeed implements OnApplicationBootstrap, OnModuleDestroy {
+  private readySubscription?: Subscription;
+  private started = false;
+  private stopping = false;
   constructor(
     @InjectPinoLogger(AppleIntelligenceSeed.name)
     private readonly logger: PinoLogger,
@@ -23,11 +28,27 @@ export class AppleIntelligenceSeed implements OnApplicationBootstrap {
     private readonly syncProviderModelsUseCase: SyncProviderModelsUseCase,
     private readonly queryModelsByProviderUseCase: QueryModelsByProviderUseCase,
     private readonly updateModelUseCase: UpdateModelUseCase,
+    @Optional() private readonly adapterHost?: HttpAdapterHost,
   ) {}
 
   onApplicationBootstrap(): void {
-    // Não aguardamos aqui de propósito: o apfel pode levar segundos para iniciar
-    // (spawn + health check com backoff), e isso não deve atrasar o boot do Nest.
+    // Keep slow availability/install work off startup, but do not start SQLite
+    // writes concurrently with bootstrap migrations/seeds. Nest emits listen$
+    // after its awaited bootstrap hooks. init$ is too early (adapter creation).
+    if (this.stopping || this.started || this.readySubscription) return;
+    if (!this.adapterHost) return;
+    if (this.adapterHost.listening) this.startSeed();
+    else this.readySubscription = this.adapterHost.listen$.pipe(take(1)).subscribe(() => this.startSeed());
+  }
+
+  onModuleDestroy(): void {
+    this.stopping = true;
+    this.readySubscription?.unsubscribe();
+  }
+
+  private startSeed(): void {
+    if (this.stopping || this.started) return;
+    this.started = true;
     this.seedAsync().catch((err) => {
       this.logger.warn(`Apple Intelligence seed failed: ${err instanceof Error ? err.message : String(err)}`);
     });
@@ -35,6 +56,7 @@ export class AppleIntelligenceSeed implements OnApplicationBootstrap {
 
   private async seedAsync(): Promise<void> {
     const available = await this.availabilityGuard.isAvailable();
+    if (this.stopping) return;
     if (!available) {
       this.logger.info('Skipping Apple Intelligence seed: not available on this system');
       return;
@@ -51,6 +73,7 @@ export class AppleIntelligenceSeed implements OnApplicationBootstrap {
     }
 
     const discoveredModels = await this.processManager.listModels();
+    if (this.stopping) return;
     if (!discoveredModels.length) {
       this.logger.warn('Cannot seed Apple Intelligence: no models discovered from apfel');
       return;

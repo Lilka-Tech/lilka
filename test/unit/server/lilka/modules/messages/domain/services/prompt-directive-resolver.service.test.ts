@@ -16,6 +16,143 @@ function createService(fileContentOverrides: Record<string, any> = {}) {
 }
 
 describe('PromptDirectiveResolverService', () => {
+  it('resolves the selected project command by stable id and records safe provenance', async () => {
+    const command = {
+      id: '00000000-0000-0000-0000-000000000201',
+      projectId: '00000000-0000-0000-0000-000000000101',
+      name: 'deploy-prod',
+      description: 'Deploy',
+      inputTemplate: 'TARGET={{input}}; COPY={{input}}',
+    };
+    const service = new PromptDirectiveResolverService(
+      createPinoLoggerMock() as any,
+      { queryCommandById: async () => command, queryCommands: async () => [command] } as any,
+      { querySkills: async () => [] } as any,
+      { stat: async () => ({ size: 0, isFile: true }), readText: async () => '' } as any,
+    );
+
+    const result = await service.resolve('/deploy-prod api', command.projectId as any, command.id as any, 'harness');
+    expect(result.prompt).toBe('TARGET=api; COPY=api');
+    expect(result.originalPrompt).toBe('/deploy-prod api');
+    expect(result.appliedCommandProvenance).toMatchObject({ commandId: command.id, projectId: command.projectId, name: 'deploy-prod' });
+    expect(result.appliedCommandProvenance?.templateHash).toHaveLength(64);
+  });
+
+  it('keeps a selected ACP native command intact despite a homonymous Harness command', async () => {
+    let queried = false;
+    const service = new PromptDirectiveResolverService(
+      createPinoLoggerMock() as any,
+      {
+        queryCommandById: async () => null,
+        queryCommands: async () => {
+          queried = true;
+          return [];
+        },
+      } as any,
+      { querySkills: async () => [] } as any,
+      { stat: async () => ({ size: 0, isFile: true }), readText: async () => '' } as any,
+    );
+    const result = await service.resolve('/deploy api', '00000000-0000-0000-0000-000000000101' as any, null, 'acp-native');
+    expect(queried).toBe(false);
+    expect(result.prompt).toBe('/deploy api');
+    expect(result.appliedCommand).toBeUndefined();
+  });
+
+  it('fails a stale Harness selection instead of silently forwarding slash text', async () => {
+    const service = new PromptDirectiveResolverService(
+      createPinoLoggerMock() as any,
+      {
+        queryCommandById: async () => {
+          throw new Error('Command not found in active project');
+        },
+        queryCommands: async () => [],
+      } as any,
+      { querySkills: async () => [] } as any,
+      { stat: async () => ({ size: 0, isFile: true }), readText: async () => '' } as any,
+    );
+
+    await expect(
+      service.resolve('/deploy api', '00000000-0000-0000-0000-000000000101' as any, '00000000-0000-0000-0000-000000000201' as any, 'harness'),
+    ).rejects.toThrow('Command not found in active project');
+  });
+
+  it('rejects a selected Harness command without a project instead of dropping its identity', async () => {
+    await expect(createService().resolve('/deploy input', undefined, '00000000-0000-0000-0000-000000000201' as any, 'harness')).rejects.toThrow('project');
+  });
+
+  it('defines template expansion, manual variants and longest-name boundaries', async () => {
+    const projectId = '00000000-0000-0000-0000-000000000101';
+    const commands = [
+      { id: 'short', projectId, name: 'Deploy', description: 'Short', inputTemplate: 'SHORT={{input}}' },
+      { id: 'long', projectId, name: 'Deploy Prod', description: 'Long', inputTemplate: 'LONG={{input}};COPY={{input}}' },
+      { id: 'append', projectId, name: 'Append', description: 'Append', inputTemplate: 'HEADER' },
+      { id: 'plain', projectId, name: 'Plain', description: 'Plain description', inputTemplate: null },
+    ];
+    const service = new PromptDirectiveResolverService(
+      createPinoLoggerMock() as any,
+      { queryCommands: async () => commands } as any,
+      { querySkills: async () => [] } as any,
+      {} as any,
+    );
+    for (const name of ['DEPLOY PROD', 'deploy-prod', 'deploy_prod'])
+      expect((await service.resolve('/' + name + ' api', projectId as any)).prompt).toBe('LONG=api;COPY=api');
+    expect((await service.resolve('/DeployProduction api', projectId as any)).prompt).toBe('/DeployProduction api');
+    expect((await service.resolve('Explain /Deploy api', projectId as any)).appliedCommand).toBeUndefined();
+    expect((await service.resolve('/Append api', projectId as any)).prompt).toBe('HEADER\napi');
+    expect((await service.resolve('/Plain api', projectId as any)).prompt).toBe('Comando: Plain\n\nDescrição: Plain description\n\nEntrada do usuário:\napi');
+  });
+
+  it('rejects a renamed picker selection but keeps raw command-task input valid', async () => {
+    const command = { id: 'selected', projectId: 'project', name: 'Renamed', description: 'Current name', inputTemplate: 'VALUE={{input}}' };
+    const service = new PromptDirectiveResolverService(
+      createPinoLoggerMock() as any,
+      { queryCommandById: async () => command } as any,
+      { querySkills: async () => [] } as any,
+      {} as any,
+    );
+    await expect(service.resolve('/OldName payload', 'project' as any, 'selected' as any, 'harness')).rejects.toThrow('selection');
+    expect((await service.resolve('/raw-path', 'project' as any, 'selected' as any)).prompt).toBe('VALUE=/raw-path');
+    command.name = 'Deploy';
+    await expect(service.resolve('/Deploy Prod payload', 'project' as any, 'selected' as any, 'harness', 'Deploy Prod')).rejects.toThrow('selection');
+  });
+
+  it('expands Command before Skill and File directives in both template and input', async () => {
+    const command = {
+      id: 'selected',
+      projectId: 'project',
+      name: 'Compose',
+      description: 'Composed',
+      inputTemplate: '//Template Skill @template.txt RUN {{input}}',
+    };
+    const skills = [
+      { id: 'template-skill', name: 'Template Skill', files: [{ path: 'SKILL.md', content: 'TEMPLATE_SKILL_CONTENT' }] },
+      { id: 'input-skill', name: 'Input Skill', files: [{ path: 'SKILL.md', content: 'INPUT_SKILL_CONTENT' }] },
+    ];
+    const readPaths: string[] = [];
+    const service = new PromptDirectiveResolverService(
+      createPinoLoggerMock() as any,
+      { queryCommandById: async () => command } as any,
+      { querySkills: async () => skills } as any,
+      {
+        stat: async () => ({ isFile: true, size: 12 }),
+        readText: async (path: string) => {
+          readPaths.push(path);
+          return 'FILE:' + path;
+        },
+      } as any,
+    );
+    const result = await service.resolve('/Compose payload //Input Skill @input.txt', 'project' as any, 'selected' as any, 'harness');
+    expect(result.prompt).toBe('RUN payload');
+    expect(result.explicitSkills.map((skill) => skill.id)).toEqual(['template-skill', 'input-skill']);
+    expect(result.parts.map((part) => (part.type === 'file' ? part.url : null))).toEqual([
+      'skill://template-skill/SKILL.md',
+      'skill://input-skill/SKILL.md',
+      'file://template.txt',
+      'file://input.txt',
+    ]);
+    expect(readPaths).toEqual(['template.txt', 'input.txt']);
+  });
+
   it('does not query slash commands outside a project', async () => {
     let queried = false;
     const service = new PromptDirectiveResolverService(

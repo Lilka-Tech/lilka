@@ -10,7 +10,6 @@ import { SubscribeTerminalSessionsUseCase } from '../../domain/use-cases/subscri
 import { WriteTerminalInputUseCase } from '../../domain/use-cases/write-terminal-input.use-case';
 import {
   CreateTerminalInput,
-  TerminalDataResponseSchema,
   TerminalDestroyInput,
   TerminalResizeInput,
   TerminalSessionListResponseSchema,
@@ -43,7 +42,10 @@ export class TerminalRouter {
   }
 
   @Mutation({ input: CreateTerminalInput, output: TerminalSessionResponseSchema })
-  async createSession(@Input() data: { cols: number; rows: number; projectId: string; initialRelativePath?: string; selection?: WorkspaceSelection }) {
+  async createSession(
+    @Input()
+    data: { cols: number; rows: number; projectId: string; worktreePath?: string; repositoryPath?: string; selection?: WorkspaceSelection },
+  ) {
     this.logger.debug(`input=${JSON.stringify({ cols: data.cols, rows: data.rows, projectId: data.projectId })}`);
 
     const session = await this.createTerminalSessionUseCase.execute(data);
@@ -78,19 +80,21 @@ export class TerminalRouter {
     return { success: true };
   }
 
-  @Subscription({ input: TerminalSubscribeInput, output: TerminalDataResponseSchema })
+  // Do not declare `output` here — nestjs-trpc validates the async generator stream
+  // against a single-item schema and emits serialized-error on the SSE wire.
+  @Subscription({ input: TerminalSubscribeInput })
   async *subscribe(@Input() data: { sessionId: string }, @Options() options: ProcedureOptions) {
-    this.logger.debug(`input=${JSON.stringify(data)}`);
+    this.logger.info(`Subscribing to terminal session ${data.sessionId}`);
     try {
       yield* this.subscribeTerminalOutputUseCase.execute(data.sessionId, options.signal);
-      this.logger.debug(`completed`);
+      this.logger.debug(`completed sessionId=${data.sessionId}`);
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
       throw err;
     }
   }
 
-  @Subscription({ output: TerminalSessionListResponseSchema })
+  @Subscription()
   async *subscribeSessions(@Options() options: ProcedureOptions) {
     this.logger.info('input={}');
     try {

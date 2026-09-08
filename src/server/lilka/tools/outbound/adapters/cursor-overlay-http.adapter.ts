@@ -40,7 +40,7 @@ export class CursorOverlayHttpAdapter extends CursorOverlayPort {
     return null;
   }
 
-  private async send(command: string, payload: Record<string, unknown> = {}): Promise<void> {
+  private async send(command: string, cursorId: string, payload: Record<string, unknown> = {}): Promise<void> {
     const cfg = this.resolveConfig();
     if (!cfg) return;
     try {
@@ -50,7 +50,7 @@ export class CursorOverlayHttpAdapter extends CursorOverlayPort {
           'content-type': 'application/json',
           'x-lilka-overlay-token': cfg.token,
         },
-        body: JSON.stringify({ command, ...payload }),
+        body: JSON.stringify({ command, cursorId, ...payload }),
         // Overlay feedback must never hang an input action.
         signal: AbortSignal.timeout(1_000),
       });
@@ -59,23 +59,23 @@ export class CursorOverlayHttpAdapter extends CursorOverlayPort {
     }
   }
 
-  show(): Promise<void> {
-    return this.send('show');
+  show(cursorId = 'default'): Promise<void> {
+    return this.send('show', cursorId);
   }
 
-  hide(): Promise<void> {
-    return this.send('hide');
+  hide(cursorId = 'default'): Promise<void> {
+    return this.send('hide', cursorId);
   }
 
-  moveTo(point: OverlayPoint): Promise<void> {
-    return this.send('moveTo', { point });
+  moveTo(point: OverlayPoint, cursorId = 'default'): Promise<void> {
+    return this.send('moveTo', cursorId, { point });
   }
 
-  animatePath(points: OverlayPoint[]): Promise<void> {
-    return this.send('animatePath', { points });
+  animatePath(points: OverlayPoint[], cursorId = 'default'): Promise<void> {
+    return this.send('animatePath', cursorId, { points });
   }
 
-  setState(state: OverlayState): Promise<void> {
-    return this.send('state', { state });
+  setState(state: OverlayState, cursorId = 'default'): Promise<void> {
+    return this.send('state', cursorId, { state });
   }
 }

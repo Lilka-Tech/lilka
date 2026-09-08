@@ -53,3 +53,20 @@ describe('SyncAllModelsUseCase', () => {
     expect(result.failed[0].error).toBe('boom');
   });
 });
+
+it('reports a Result error from the real model sync adapter without falsely counting it as synced', async () => {
+  const { ModelSyncAdapter } = await import('@/server/lilka/providers/outbound/adapters/model-sync.adapter');
+  const logger = { info() {}, debug() {} } as any;
+  const adapter = new ModelSyncAdapter(
+    logger,
+    { seedModels: async (id: string) => (id === 'failed' ? [null, new Error('model inventory write failed')] : [undefined, null]) } as any,
+    {} as any,
+  );
+  const useCase = new SyncAllModelsUseCase(logger, adapter, {
+    execute: async () => [
+      { id: 'failed', name: ProviderName.OLLAMA, baseUrl: 'http://example.invalid' },
+      { id: 'ok', name: ProviderName.LMSTUDIO, baseUrl: 'http://example.invalid' },
+    ],
+  } as any);
+  expect(await useCase.execute()).toEqual({ synced: 1, failed: [{ provider: ProviderName.OLLAMA, error: 'model inventory write failed' }] });
+});

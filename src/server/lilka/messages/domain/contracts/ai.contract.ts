@@ -50,6 +50,7 @@ export abstract class AiContract {
     conversationId?: string;
     agentId?: string;
     abortSignal?: AbortSignal;
+    generationRunId?: string;
     /** Stable journal identity allocated by the caller for this backend attempt. */
     modelCallId?: string;
     /** Called only after Lilka has prepared and budget-validated the request, immediately before provider I/O. */

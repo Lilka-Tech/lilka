@@ -15,6 +15,7 @@ describe('CreateRecordingUseCase', () => {
   const mockFire = mock(async () => {});
 
   let useCase: CreateRecordingUseCase;
+  let lstatSpy: ReturnType<typeof spyOn>;
   let mkdirSpy: ReturnType<typeof spyOn>;
   let writeFileSpy: ReturnType<typeof spyOn>;
   let statSpy: ReturnType<typeof spyOn>;
@@ -44,6 +45,7 @@ describe('CreateRecordingUseCase', () => {
 
     useCase = new CreateRecordingUseCase(mockRepo, mockProjectRepo, mockFireUseCase);
 
+    lstatSpy = spyOn(fs, 'lstat').mockRejectedValue(Object.assign(new Error('missing'), { code: 'ENOENT' }));
     mkdirSpy = spyOn(fs, 'mkdir').mockResolvedValue(undefined);
     writeFileSpy = spyOn(fs, 'writeFile').mockResolvedValue(undefined);
     statSpy = spyOn(fs, 'stat').mockResolvedValue({ size: 12345 } as any);
@@ -54,6 +56,7 @@ describe('CreateRecordingUseCase', () => {
   });
 
   afterEach(() => {
+    lstatSpy.mockRestore();
     mkdirSpy.mockRestore();
     writeFileSpy.mockRestore();
     statSpy.mockRestore();
@@ -73,7 +76,7 @@ describe('CreateRecordingUseCase', () => {
 
     const expected = { id: 'rec-1', ...input, filename: 'fixed-uuid.webm', fileSize: 5 };
     mockCreate.mockResolvedValue(expected);
-    mockFindById.mockResolvedValue(null); // No TTL/no project found
+    mockFindById.mockResolvedValue({ id: input.projectId, recordingsTtlDays: 0 });
 
     const result = await useCase.execute(input);
 
@@ -96,7 +99,7 @@ describe('CreateRecordingUseCase', () => {
 
     const expected = { id: 'rec-stream', projectId, name, filename: 'fixed-uuid.webm', fileSize: 12345, durationMs, sources };
     mockCreate.mockResolvedValue(expected);
-    mockFindById.mockResolvedValue(null);
+    mockFindById.mockResolvedValue({ id: projectId, recordingsTtlDays: 0 });
 
     const result = await useCase.executeWithStream(projectId, name, durationMs, sources, fakeStream);
 
@@ -137,6 +140,33 @@ describe('CreateRecordingUseCase', () => {
     // Should delete only the expired recording
     expect(mockDeleteById).toHaveBeenCalledTimes(1);
     expect(mockDeleteById).toHaveBeenCalledWith('rec-expired');
+    expect(unlinkSpy).not.toHaveBeenCalled(); // Already-missing expired file needs only metadata cleanup.
+  });
+  test('rejects missing project and blank name before writing any file', async () => {
+    mockFindById.mockResolvedValue(null);
+    const input = { projectId: '00000000-0000-0000-0000-000000000001', name: 'Valid', durationMs: 1000, data: 'eA==' };
+    await expect(useCase.execute(input)).rejects.toThrow('não encontrado');
+    await expect(useCase.execute({ ...input, name: '  ' })).rejects.toThrow('nome');
+    expect(writeFileSpy).not.toHaveBeenCalled();
+    expect(mkdirSpy).not.toHaveBeenCalled();
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  test('removes a newly written file when metadata persistence fails', async () => {
+    mockFindById.mockResolvedValue({ id: 'project', recordingsTtlDays: 0 });
+    mockCreate.mockRejectedValueOnce(new Error('sqlite failure'));
+    await expect(useCase.execute({ projectId: '00000000-0000-0000-0000-000000000001', name: 'Valid', durationMs: 1000, data: 'eA==' })).rejects.toThrow(
+      'sqlite failure',
+    );
+    expect(writeFileSpy).toHaveBeenCalledTimes(1);
     expect(unlinkSpy).toHaveBeenCalledTimes(1);
+  });
+
+  test('removes partial streamed file and never persists metadata on stream failure', async () => {
+    mockFindById.mockResolvedValue({ id: 'project', recordingsTtlDays: 0 });
+    pipelineSpy.mockRejectedValueOnce(new Error('stream failed'));
+    await expect(useCase.executeWithStream('00000000-0000-0000-0000-000000000001', 'Valid', 1000, null, new Readable())).rejects.toThrow('stream failed');
+    expect(unlinkSpy).toHaveBeenCalledTimes(1);
+    expect(mockCreate).not.toHaveBeenCalled();
   });
 });

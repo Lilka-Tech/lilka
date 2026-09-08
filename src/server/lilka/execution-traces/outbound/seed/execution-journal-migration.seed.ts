@@ -3,14 +3,16 @@ import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
+import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
 import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
-import { ExecutionJournalService } from '../../domain/services/execution-journal.service';
+import { migratePersonalExecutionTraces } from './personal-execution-trace-migration';
 
 const MIGRATION_ID = '202608190001-execution-journal-v2';
 const CORRELATION_MIGRATION_ID = '202608200001-execution-event-correlation-columns';
 const TIMELINE_MIGRATION_ID = '202608200002-task-timeline-message-columns';
 const CONTEXT_CAPTURE_MIGRATION_ID = '202608211001-execution-context-capture-columns';
 const STREAM_RECOVERY_MIGRATION_ID = '202609010001-stream-recovery-columns';
+const INTERRUPTION_TIMEOUT_MIGRATION_ID = '202609040001-conversation-generation-interruption-timeout';
 
 /** Versioned, transactional data migration. Schema changes are owned by the database bootstrap. */
 @Injectable()
@@ -67,6 +69,8 @@ export class ExecutionJournalMigrationSeed implements OnApplicationBootstrap {
     await this.applyTimelineMigration();
     await this.applyContextCaptureMigration();
     await this.applyStreamRecoveryMigration();
+    await this.applyInterruptionTimeoutMigration();
+    await migratePersonalExecutionTraces(this.dataSource);
     this.logger.info(`Execution journal migration checked: ${MIGRATION_ID}`);
   }
 
@@ -92,6 +96,24 @@ export class ExecutionJournalMigrationSeed implements OnApplicationBootstrap {
       await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
         STREAM_RECOVERY_MIGRATION_ID,
         JSON.stringify({ kind: 'structural', tables: ['execution_model_call_entity', 'conversation_generation_run_entity'] }),
+      ]);
+    });
+  }
+
+  private async applyInterruptionTimeoutMigration(): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const applied = (await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [INTERRUPTION_TIMEOUT_MIGRATION_ID])) as Array<{ id: string }>;
+      if (applied.length) return;
+
+      const existing = new Set(
+        ((await manager.query('PRAGMA table_info("conversation_generation_run_entity")')) as Array<{ name: string }>).map((column) => column.name),
+      );
+      if (existing.size > 0 && !existing.has('interruptionTimeoutMs')) {
+        await manager.query('ALTER TABLE "conversation_generation_run_entity" ADD COLUMN "interruptionTimeoutMs" integer');
+      }
+      await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
+        INTERRUPTION_TIMEOUT_MIGRATION_ID,
+        JSON.stringify({ kind: 'structural', table: 'conversation_generation_run_entity', column: 'interruptionTimeoutMs' }),
       ]);
     });
   }

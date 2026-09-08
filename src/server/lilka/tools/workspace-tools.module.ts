@@ -11,15 +11,19 @@ import { MemoriesModule } from '../memories/memories.module';
 import { MessageEntity } from '../messages/domain/entities/message.entity';
 import { ModelsModule } from '../models/models.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { ProjectEntity } from '../projects/domain/entities/project.entity';
 import { ProjectsModule } from '../projects/projects.module';
 import { SkillsModule } from '../skills/skills.module';
 import { StepsModule } from '../steps/steps.module';
+import { TaskEntity } from '../tasks/domain/entities/task.entity';
 import { TasksModule } from '../tasks/tasks.module';
 import { ToolCallPermissionsModule } from '../tool-call-permissions/tool-call-permissions.module';
 import { UserSettingsModule } from '../user-settings/user-settings.module';
 import { ToolBootstrapService } from './outbound/bootstrap/tool-bootstrap.service';
 import { ToolGroupsSeed } from './outbound/bootstrap/tool-groups.seed';
 import { ToolMetadataSyncSeed } from './outbound/bootstrap/tool-metadata-sync.seed';
+import { ToolPermissionAuditSeed } from './outbound/bootstrap/tool-permission-audit.seed';
+import { VideoEditorToolsPermissionsSeed } from './outbound/bootstrap/video-editor-tools-permissions.seed';
 import { WorkspaceToolsPermissionsSeed } from './outbound/bootstrap/workspace-tools-permissions.seed';
 import { AgencyTools } from './outbound/tools/lilka/agency.tools';
 import { AgentTools } from './outbound/tools/lilka/agent.tools';
@@ -46,7 +50,7 @@ import { ToolsModule } from './tools.module';
 @Module({
   imports: [
     ToolsModule,
-    TypeOrmModule.forFeature([ConversationEntity, MessageEntity]),
+    TypeOrmModule.forFeature([ConversationEntity, MessageEntity, ProjectEntity, TaskEntity]),
     AgencyModule,
     AgentsModule,
     ModelsModule,
@@ -87,7 +91,9 @@ import { ToolsModule } from './tools.module';
     ToolGroupsSeed,
     ToolMetadataSyncSeed,
     ToolBootstrapService,
+    ToolPermissionAuditSeed,
     WorkspaceToolsPermissionsSeed,
+    VideoEditorToolsPermissionsSeed,
   ],
 })
 export class WorkspaceToolsModule {}

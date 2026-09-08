@@ -6,9 +6,11 @@ import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView/NewAgentDialog';
-import { useActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import harnessStyles from '@/client/lilka/features/projects/harness/HarnessEditorial.module.css';
 import { trpc } from '@/client/lilka/service';
+import { describeAgentCopy } from '@/client/lilka/utils/agentPresentation';
+import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
+import { WorkshopImportDialog } from './WorkshopImportDialog';
 import { WORKSHOP_RESOURCE_TYPES, type WorkshopResourceType } from './workshop.types';
 
 const explorerStyle: CSSProperties = {
@@ -21,33 +23,6 @@ const explorerStyle: CSSProperties = {
   background: 'var(--lk-bg)',
   overflow: 'hidden',
   flexShrink: 0,
-};
-
-const headerStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  padding: '12px 14px 8px',
-  gap: 8,
-  flexShrink: 0,
-};
-
-const headerTitleStyle: CSSProperties = {
-  fontSize: 12,
-  fontWeight: 700,
-  color: 'var(--lk-fg-2)',
-  display: 'flex',
-  alignItems: 'center',
-  gap: 6,
-};
-
-const countBadgeStyle: CSSProperties = {
-  fontSize: 10,
-  fontWeight: 600,
-  color: 'var(--lk-fg-3)',
-  background: 'var(--lk-bg-2)',
-  borderRadius: 4,
-  padding: '1px 5px',
 };
 
 const searchWrapStyle: CSSProperties = {
@@ -252,8 +227,6 @@ type DeleteConfirmState = {
   type: WorkshopResourceType;
 } | null;
 
-const PROTECTED_AGENT_NAMES = ['Assistente Geral', 'Orch', 'Memory Manager'];
-
 interface WorkshopExplorerProps {
   resourceType: WorkshopResourceType;
   projectId: string;
@@ -264,21 +237,12 @@ interface WorkshopExplorerProps {
     showSuccess: (msg: string) => void;
     showInfo: (msg: string) => void;
   };
-  onCollapse?: () => void;
 }
 
-export function WorkshopExplorer({
-  resourceType,
-  projectId,
-  activeResourceId,
-  onSelectResource,
-  onResourceTypeChange,
-  toast,
-  onCollapse,
-}: WorkshopExplorerProps) {
+export function WorkshopExplorer({ resourceType, projectId, activeResourceId, onSelectResource, onResourceTypeChange, toast }: WorkshopExplorerProps) {
   const [search, setSearch] = useState('');
-  const [filteredCount, setFilteredCount] = useState<number | null>(null);
   const [showNewAgentDialog, setShowNewAgentDialog] = useState(false);
+  const [showImportDialog, setShowImportDialog] = useState(false);
   const [contextMenu, setContextMenu] = useState<ContextMenuState>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirmState>(null);
   const utils = trpc.useUtils();
@@ -286,6 +250,8 @@ export function WorkshopExplorer({
   const createAgency = trpc.agencyRouter.createAgency.useMutation({
     onSuccess: (agency) => {
       void utils.agencyRouter.queryAgencies.invalidate();
+      void utils.agencyRouter.queryAgenciesByProject.invalidate({ projectId });
+      void utils.projectRouter.queryProjectById.invalidate({ id: projectId });
       onSelectResource(agency.id);
       toast.showSuccess('Agência criada. Complete o fluxo.');
     },
@@ -314,13 +280,16 @@ export function WorkshopExplorer({
 
   const deleteAgent = trpc.agentRouter.deleteAgent.useMutation({
     onSuccess: (_data, variables) => {
+      setDeleteConfirm(null);
       void utils.agentRouter.queryAgents.invalidate();
+      void utils.agentRouter.queryAgentsByProject.invalidate({ projectId });
       if (activeResourceId === variables.id) onSelectResource('');
       toast.showInfo('Agente deletado.');
     },
   });
   const deleteAgency = trpc.agencyRouter.deleteAgency.useMutation({
     onSuccess: (_data, variables) => {
+      setDeleteConfirm(null);
       void utils.agencyRouter.queryAgencies.invalidate();
       void utils.agencyRouter.queryAgenciesByIds.invalidate();
       void utils.agencyRouter.queryAgenciesByProject.invalidate({ projectId });
@@ -331,6 +300,7 @@ export function WorkshopExplorer({
   });
   const deleteCommand = trpc.commandRouter.deleteCommand.useMutation({
     onSuccess: (_data, variables) => {
+      setDeleteConfirm(null);
       void utils.commandRouter.queryCommands.invalidate({ projectId });
       if (activeResourceId === variables.id) onSelectResource('');
       toast.showInfo('Comando deletado.');
@@ -338,6 +308,7 @@ export function WorkshopExplorer({
   });
   const deleteTool = trpc.customToolRouter.remove.useMutation({
     onSuccess: () => {
+      setDeleteConfirm(null);
       void utils.customToolRouter.list.invalidate({ projectId });
       onSelectResource('');
       toast.showInfo('Tool removida.');
@@ -345,6 +316,7 @@ export function WorkshopExplorer({
   });
   const deleteToolPack = trpc.customToolRouter.removePack.useMutation({
     onSuccess: () => {
+      setDeleteConfirm(null);
       void utils.customToolRouter.list.invalidate({ projectId });
       onSelectResource('');
       toast.showInfo('Tool pack removido.');
@@ -389,7 +361,6 @@ export function WorkshopExplorer({
     else if (type === 'commands') deleteCommand.mutate({ projectId, id });
     else if (type === 'tools' && id.startsWith('pack:')) deleteToolPack.mutate({ projectId, packRef: id.slice(5), force: false });
     else if (type === 'tools') deleteTool.mutate({ projectId, toolRef: id, force: false });
-    setDeleteConfirm(null);
   }, [deleteConfirm, deleteAgent, deleteAgency, deleteCommand, deleteTool, deleteToolPack, projectId]);
 
   const handleCancelDelete = useCallback(() => {
@@ -531,43 +502,6 @@ export function WorkshopExplorer({
       aria-label={`Explorer de ${typeConfig.label}`}
       data-workshop-explorer
     >
-      <div style={{ ...headerStyle, padding: undefined }} className={harnessStyles.workshopHeader}>
-        <span style={headerTitleStyle}>
-          <Icon name={typeConfig.icon as IconName} size="sm" />
-          {typeConfig.label}
-          {filteredCount !== null && <span style={countBadgeStyle}>{filteredCount}</span>}
-        </span>
-        <Button
-          variant="ghost"
-          size="sm"
-          iconOnly
-          onClick={handleCreate}
-          aria-label={`Criar ${typeConfig.labelSingular}`}
-          disabled={createAgency.isPending || createCommand.isPending}
-          style={{ height: 26, width: 26 }}
-        >
-          <Icon name="Plus" size="sm" />
-        </Button>
-        {resourceType === 'tools' ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            iconOnly
-            onClick={handleCreatePack}
-            aria-label="Criar tool pack"
-            disabled={saveToolPack.isPending}
-            style={{ height: 26, width: 26 }}
-          >
-            <Icon name="Tool" size="sm" />
-          </Button>
-        ) : null}
-        {onCollapse ? (
-          <Button variant="ghost" size="sm" iconOnly onClick={onCollapse} aria-label="Recolher lista de recursos" style={{ height: 26, width: 26 }}>
-            <Icon name="PanelLeftClose" size="sm" />
-          </Button>
-        ) : null}
-      </div>
-
       {onResourceTypeChange ? (
         <nav className={harnessStyles.workshopTypes} aria-label="Tipos de recurso do Workshop">
           {WORKSHOP_RESOURCE_TYPES.map((type) => {
@@ -578,6 +512,7 @@ export function WorkshopExplorer({
                 type="button"
                 className={`${harnessStyles.workshopType} ${active ? harnessStyles.workshopTypeActive : ''}`}
                 aria-current={active ? 'page' : undefined}
+                aria-label={type.label}
                 onClick={() => onResourceTypeChange(type.id)}
                 title={type.label}
               >
@@ -616,9 +551,47 @@ export function WorkshopExplorer({
         activeResourceId={activeResourceId}
         onSelectResource={onSelectResource}
         search={search}
-        onCountChange={setFilteredCount}
         onContextMenu={handleContextMenu}
       />
+
+      <div className={harnessStyles.workshopFooter}>
+        {resourceType === 'agents' || resourceType === 'agencies' ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            onClick={() => setShowImportDialog(true)}
+            aria-label={`Importar ${typeConfig.labelSingular.toLowerCase()}`}
+            style={{ height: 28, width: 28 }}
+          >
+            <Icon name="FolderImport" size="sm" />
+          </Button>
+        ) : null}
+        {resourceType === 'tools' ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            onClick={handleCreatePack}
+            aria-label="Criar tool pack"
+            disabled={saveToolPack.isPending}
+            style={{ height: 28, width: 28 }}
+          >
+            <Icon name="Tool" size="sm" />
+          </Button>
+        ) : null}
+        <Button
+          variant="primary"
+          size="sm"
+          iconOnly
+          onClick={handleCreate}
+          aria-label={`Criar ${typeConfig.labelSingular}`}
+          disabled={createAgency.isPending || createCommand.isPending}
+          style={{ height: 28, width: 28 }}
+        >
+          <Icon name="Plus" size="sm" />
+        </Button>
+      </div>
 
       {showNewAgentDialog && (
         <NewAgentDialog
@@ -628,6 +601,18 @@ export function WorkshopExplorer({
             setShowNewAgentDialog(false);
           }}
           onClose={() => setShowNewAgentDialog(false)}
+        />
+      )}
+
+      {showImportDialog && (resourceType === 'agents' || resourceType === 'agencies') && (
+        <WorkshopImportDialog
+          resourceType={resourceType}
+          projectId={projectId}
+          onImported={(resourceId, copyReport) => {
+            onSelectResource(resourceId);
+            toast.showSuccess(resourceType === 'agents' ? describeAgentCopy(copyReport) : 'Agência importada com sucesso.');
+          }}
+          onClose={() => setShowImportDialog(false)}
         />
       )}
 
@@ -641,7 +626,24 @@ export function WorkshopExplorer({
         />
       )}
 
-      {deleteConfirm && <DeleteConfirmDialog name={deleteConfirm.name} onConfirm={handleConfirmDelete} onCancel={handleCancelDelete} />}
+      {deleteConfirm && (
+        <DeleteConfirmDialog
+          projectId={projectId}
+          resourceId={deleteConfirm.id}
+          name={deleteConfirm.name}
+          type={deleteConfirm.type}
+          onConfirm={handleConfirmDelete}
+          onCancel={handleCancelDelete}
+          isPending={deleteAgent.isPending || deleteAgency.isPending || deleteCommand.isPending || deleteTool.isPending || deleteToolPack.isPending}
+          errorMessage={
+            deleteAgent.error?.message ??
+            deleteAgency.error?.message ??
+            deleteCommand.error?.message ??
+            deleteTool.error?.message ??
+            deleteToolPack.error?.message
+          }
+        />
+      )}
     </aside>
   );
 }
@@ -652,11 +654,10 @@ interface ExplorerListProps {
   activeResourceId: string | null;
   onSelectResource: (id: string) => void;
   search: string;
-  onCountChange: (count: number | null) => void;
   onContextMenu: (e: React.MouseEvent, id: string, name: string, isProtected: boolean) => void;
 }
 
-function ExplorerList({ resourceType, projectId, activeResourceId, onSelectResource, search, onCountChange, onContextMenu }: ExplorerListProps) {
+function ExplorerList({ resourceType, projectId, activeResourceId, onSelectResource, search, onContextMenu }: ExplorerListProps) {
   switch (resourceType) {
     case 'agents':
       return (
@@ -665,7 +666,6 @@ function ExplorerList({ resourceType, projectId, activeResourceId, onSelectResou
           activeResourceId={activeResourceId}
           onSelectResource={onSelectResource}
           search={search}
-          onCountChange={onCountChange}
           onContextMenu={onContextMenu}
         />
       );
@@ -676,7 +676,6 @@ function ExplorerList({ resourceType, projectId, activeResourceId, onSelectResou
           activeResourceId={activeResourceId}
           onSelectResource={onSelectResource}
           search={search}
-          onCountChange={onCountChange}
           onContextMenu={onContextMenu}
         />
       );
@@ -687,7 +686,6 @@ function ExplorerList({ resourceType, projectId, activeResourceId, onSelectResou
           activeResourceId={activeResourceId}
           onSelectResource={onSelectResource}
           search={search}
-          onCountChange={onCountChange}
           onContextMenu={onContextMenu}
         />
       );
@@ -698,7 +696,6 @@ function ExplorerList({ resourceType, projectId, activeResourceId, onSelectResou
           activeResourceId={activeResourceId}
           onSelectResource={onSelectResource}
           search={search}
-          onCountChange={onCountChange}
           onContextMenu={onContextMenu}
         />
       );
@@ -710,14 +707,12 @@ function ToolExplorerList({
   activeResourceId,
   onSelectResource,
   search,
-  onCountChange,
   onContextMenu,
 }: {
   projectId: string;
   activeResourceId: string | null;
   onSelectResource: (id: string) => void;
   search: string;
-  onCountChange: (count: number | null) => void;
   onContextMenu: (e: React.MouseEvent, id: string, name: string, isProtected: boolean) => void;
 }) {
   const query = trpc.customToolRouter.list.useQuery({ projectId });
@@ -730,9 +725,6 @@ function ToolExplorerList({
     () => (query.data?.packs ?? []).filter((pack) => `${pack.name} ${pack.description ?? ''}`.toLowerCase().includes(search.toLowerCase())),
     [query.data, search],
   );
-  useEffect(() => {
-    if (!query.isLoading) onCountChange(tools.length + packs.length);
-  }, [packs.length, query.isLoading, onCountChange, tools.length]);
   if (query.isLoading)
     return (
       <InlineStatus icon="Refresh" compact>
@@ -778,14 +770,12 @@ function AgentExplorerList({
   activeResourceId,
   onSelectResource,
   search,
-  onCountChange,
   onContextMenu,
 }: {
   projectId: string;
   activeResourceId: string | null;
   onSelectResource: (id: string) => void;
   search: string;
-  onCountChange: (count: number | null) => void;
   onContextMenu: (e: React.MouseEvent, id: string, name: string, isProtected: boolean) => void;
 }) {
   const agentsQuery = trpc.agentRouter.queryAgentsByProject.useQuery({ projectId }, { staleTime: 30_000 });
@@ -795,12 +785,6 @@ function AgentExplorerList({
     const term = search.toLowerCase();
     return all.filter((a) => a.name.toLowerCase().includes(term) || (a.description ?? '').toLowerCase().includes(term));
   }, [agentsQuery.data, search]);
-
-  useEffect(() => {
-    if (!agentsQuery.isLoading) {
-      onCountChange(agents.length);
-    }
-  }, [agents.length, agentsQuery.isLoading, onCountChange]);
 
   if (agentsQuery.isLoading) {
     return (
@@ -836,7 +820,7 @@ function AgentExplorerList({
   return (
     <div style={{ ...listStyle, padding: undefined }} className={harnessStyles.workshopList} role="listbox" aria-label="Lista de agentes">
       {agents.map((agent) => {
-        const isProtected = agent.type === 'system' || PROTECTED_AGENT_NAMES.includes(agent.name);
+        const isProtected = isNativeAgentIdentity(agent);
         return (
           <ResourceListItem
             key={agent.id}
@@ -860,36 +844,21 @@ function AgencyExplorerList({
   activeResourceId,
   onSelectResource,
   search,
-  onCountChange,
   onContextMenu,
 }: {
   projectId: string;
   activeResourceId: string | null;
   onSelectResource: (id: string) => void;
   search: string;
-  onCountChange: (count: number | null) => void;
   onContextMenu: (e: React.MouseEvent, id: string, name: string, isProtected: boolean) => void;
 }) {
-  const { scope } = useActiveProject();
-  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, {
-    staleTime: 30_000,
-  });
-  const linkedAgencyIds = useMemo(() => new Set(scope?.linkedAgencies.map((agency) => agency.id) ?? []), [scope?.linkedAgencies]);
+  const agenciesQuery = trpc.agencyRouter.queryAgenciesByProject.useQuery({ projectId }, { staleTime: 30_000 });
   const agencies = useMemo(() => {
-    // Marketplace agencies can be shared across projects. The Workshop is a
-    // project surface, so it must honor both project-owned agencies and the
-    // agency IDs explicitly linked to this project.
-    const all = (agenciesQuery.data ?? []).filter((agency) => agency.projectId === projectId || linkedAgencyIds.has(agency.id));
+    const all = agenciesQuery.data ?? [];
     if (!search.trim()) return all;
     const term = search.toLowerCase();
     return all.filter((a) => a.name.toLowerCase().includes(term) || (a.description ?? '').toLowerCase().includes(term));
-  }, [agenciesQuery.data, linkedAgencyIds, projectId, search]);
-
-  useEffect(() => {
-    if (!agenciesQuery.isLoading) {
-      onCountChange(agencies.length);
-    }
-  }, [agencies.length, agenciesQuery.isLoading, onCountChange]);
+  }, [agenciesQuery.data, search]);
 
   if (agenciesQuery.isLoading) {
     return (
@@ -945,14 +914,12 @@ function CommandExplorerList({
   activeResourceId,
   onSelectResource,
   search,
-  onCountChange,
   onContextMenu,
 }: {
   projectId: string;
   activeResourceId: string | null;
   onSelectResource: (id: string) => void;
   search: string;
-  onCountChange: (count: number | null) => void;
   onContextMenu: (e: React.MouseEvent, id: string, name: string, isProtected: boolean) => void;
 }) {
   const commandsQuery = trpc.commandRouter.queryCommands.useQuery({ projectId }, { staleTime: 10_000 });
@@ -967,12 +934,6 @@ function CommandExplorerList({
     const term = search.toLowerCase();
     return all.filter((c) => c.name.toLowerCase().includes(term) || (c.description ?? '').toLowerCase().includes(term));
   }, [commandsQuery.data, search]);
-
-  useEffect(() => {
-    if (!commandsQuery.isLoading) {
-      onCountChange(commands.length);
-    }
-  }, [commands.length, commandsQuery.isLoading, onCountChange]);
 
   if (commandsQuery.isLoading) {
     return (
@@ -1128,7 +1089,39 @@ function ExplorerContextMenu({
   );
 }
 
-function DeleteConfirmDialog({ name, onConfirm, onCancel }: { name: string; onConfirm: () => void; onCancel: () => void }) {
+function DeleteConfirmDialog({
+  projectId,
+  resourceId,
+  name,
+  type,
+  onConfirm,
+  onCancel,
+  isPending,
+  errorMessage,
+}: {
+  projectId: string;
+  resourceId: string;
+  name: string;
+  type: WorkshopResourceType;
+  onConfirm: () => void;
+  onCancel: () => void;
+  isPending: boolean;
+  errorMessage?: string;
+}) {
+  const isTool = type === 'tools';
+  const isPack = isTool && resourceId.startsWith('pack:');
+  const toolDependencies = trpc.customToolRouter.dependencies.useQuery(
+    { projectId, toolRef: resourceId },
+    { enabled: isTool && !isPack, retry: false, staleTime: 0 },
+  );
+  const packDependencies = trpc.customToolRouter.packDependencies.useQuery(
+    { projectId, packRef: resourceId.slice(5) },
+    { enabled: isPack, retry: false, staleTime: 0 },
+  );
+  const dependencyQuery = isPack ? packDependencies : toolDependencies;
+  const checkingDependencies = isTool && dependencyQuery.isLoading;
+  const dependencyError = isTool ? dependencyQuery.error : null;
+  const dependencyRows = isPack ? (packDependencies.data?.tools ?? []) : toolDependencies.data ? [{ ref: resourceId, name, ...toolDependencies.data }] : [];
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onCancel();
@@ -1149,13 +1142,55 @@ function DeleteConfirmDialog({ name, onConfirm, onCancel }: { name: string; onCo
     >
       <div role="dialog" style={dialogStyle} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
         <span style={dialogTitleStyle}>Tem certeza que deseja deletar &apos;{name}&apos;?</span>
-        <span style={dialogDescStyle}>Esta ação não pode ser desfeita.</span>
+        <span style={dialogDescStyle}>
+          {type === 'tools'
+            ? 'A identidade, versão e digest são imutáveis. A remoção sem força será bloqueada se houver agentes, packs ou permissões dependentes.'
+            : 'A remoção será bloqueada se houver workflows, tasks ou triggers dependentes. Nenhuma cascata forçada será executada.'}
+        </span>
+        {checkingDependencies ? <span role="status">Consultando dependências…</span> : null}
+        {dependencyError ? (
+          <div role="alert">
+            {dependencyError.message}
+            <button type="button" onClick={() => void dependencyQuery.refetch()}>
+              Tentar novamente
+            </button>
+          </div>
+        ) : null}
+        {isTool && !checkingDependencies && !dependencyError ? (
+          <div role="group" aria-label="Dependências da remoção" style={{ maxHeight: 240, overflowY: 'auto', overflowWrap: 'anywhere' }}>
+            {dependencyRows.map((row) => (
+              <div key={row.ref}>
+                <strong>{row.name}</strong>
+                {row.grantedAgents.length || row.dependentTools.length || row.dependentPacks.length ? (
+                  <ul>
+                    {row.grantedAgents.map((id) => (
+                      <li key={`agent:${id}`}>Agente: {id}</li>
+                    ))}
+                    {row.dependentTools.map((tool) => (
+                      <li key={`tool:${tool.ref}`}>
+                        Tool: {tool.name} ({tool.ref})
+                      </li>
+                    ))}
+                    {row.dependentPacks.map((pack) => (
+                      <li key={`pack:${pack.ref}`}>
+                        Pack: {pack.name} ({pack.ref})
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>Sem dependentes externos.</p>
+                )}
+              </div>
+            ))}
+          </div>
+        ) : null}
+        {errorMessage ? <span style={{ ...dialogDescStyle, color: 'var(--lk-err)' }}>{errorMessage}</span> : null}
         <div style={dialogActionsStyle}>
-          <button type="button" style={dialogCancelBtnStyle} onClick={onCancel}>
+          <button type="button" style={dialogCancelBtnStyle} onClick={onCancel} disabled={isPending}>
             Cancelar
           </button>
-          <button type="button" style={dialogDeleteBtnStyle} onClick={onConfirm}>
-            Deletar
+          <button type="button" style={dialogDeleteBtnStyle} onClick={onConfirm} disabled={isPending || checkingDependencies || Boolean(dependencyError)}>
+            {isPending ? 'Validando dependências…' : 'Deletar'}
           </button>
         </div>
       </div>

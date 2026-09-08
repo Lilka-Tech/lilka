@@ -154,7 +154,7 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
       const installed = result as unknown as AcpProvider;
       onCreated(installed.id);
       if (installed.lastTestStatus === 'ok') {
-        setStatusNotice(`Provedor "${installed.name}" instalado e conectado.`);
+        setStatusNotice(`Provedor "${installed.name}" instalado com teste de conexão validado.`);
       } else {
         setInstallError(installed.lastTestError ?? null);
         setStatusNotice(`Provedor "${installed.name}" instalado, mas o teste de conexão falhou.`);
@@ -203,7 +203,10 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
   const save = async () => {
     const name = draft.name.trim();
     const command = draft.command.trim();
-    if (!name || !command) return;
+    if (!name || !command) {
+      setFormError('Nome e comando do ACP não podem ficar vazios.');
+      return;
+    }
 
     setFormError(null);
     setStatusNotice(null);
@@ -427,7 +430,11 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
       <ConfirmDialog
         isOpen={pendingDelete !== null}
         title="Excluir provedor ACP?"
-        message={pendingDelete ? `Isso remove "${pendingDelete.name}" das configurações do workspace.` : ''}
+        message={
+          pendingDelete
+            ? `Excluir "${pendingDelete.name}" desta instalação? Agentes ou referências no Harness bloqueiam a exclusão. A instalação local do registry também será removida quando nenhuma outra configuração ACP a utiliza.`
+            : ''
+        }
         confirmLabel="Excluir"
         variant="danger"
         isPending={deleteMutation.isPending}

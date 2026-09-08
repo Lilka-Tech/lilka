@@ -16,15 +16,22 @@ type CommandData = { id: string; name: string; description?: string | null; inpu
 
 interface CommandPermissionsSectionProps {
   command: CommandData;
+  onNavigate?: (section: string) => void;
 }
 
 /**
  * Command Permissions section. Configures who can execute the command.
  */
-export function CommandPermissionsSection({ command: _command }: CommandPermissionsSectionProps) {
+export function CommandPermissionsSection({ command: _command, onNavigate }: CommandPermissionsSectionProps) {
   return (
     <div style={rootStyle}>
-      <EmptyState icon="Lock" title="Permissões do comando" description="Defina quem pode executar e modificar este comando." density="panel" />
+      <EmptyState
+        icon="Settings"
+        title="Permissões específicas indisponíveis"
+        description="Não há configuração de permissões por comando nesta versão. Esta tela não adiciona regras de acesso à execução ou edição."
+        density="panel"
+        actions={onNavigate ? [{ label: 'Abrir Implementação', onClick: () => onNavigate('implementation') }] : undefined}
+      />
     </div>
   );
 }

@@ -3,15 +3,16 @@ import { realpathSync } from 'node:fs';
 import { lstat, mkdir, readFile, realpath, rm, symlink, unlink } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, join, relative, resolve } from 'node:path';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { ProjectWorkspaceSnapshotRepository } from '@/server/lilka/projects/domain/repositories/project-workspace-snapshot.repository';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { ExecHelper } from '@/server/shared/helpers/exec.helper';
 import { sanitizeGitBranchName } from '@/server/shared/helpers/git-branch.helper';
-import { inspectGitWorkspace } from '@/server/shared/helpers/git-workspace.helper';
+import { inspectGitWorkspace, isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import { writeWorkspaceBundleManifest } from '@/server/shared/helpers/workspace-bundle.helper';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { FileChangeEntry } from '../file-change.types';
@@ -36,7 +37,64 @@ export class WorktreeService {
     @InjectRepository(ConversationEntity) private readonly conversations: Repository<ConversationEntity>,
     @InjectRepository(TaskEntity) private readonly tasks: Repository<TaskEntity>,
     private readonly diffParser: DiffParserService,
+    @Optional() private readonly workspaceSnapshots?: ProjectWorkspaceSnapshotRepository,
   ) {}
+
+  async listImportedLineages(projectId: string) {
+    if (!(await this.projects.findOneBy({ id: projectId }))) throw new NotFoundException('Projeto não encontrado.');
+    const snapshot = await this.workspaceSnapshots?.snapshot(projectId);
+    return (snapshot?.lineages ?? []).map((lineage) => {
+      const bundle = snapshot?.bundles.find((item) => item.ref === lineage.bundleRef);
+      return {
+        ref: lineage.ref,
+        repositoryRelativePath: lineage.repositoryRelativePath,
+        destinationBranch: lineage.destinationBranch,
+        headSha: lineage.continuationHeadSha || lineage.baseSha,
+        reviewed:
+          lineage.trust === 'trusted' &&
+          lineage.reviewStatus === 'approved' &&
+          bundle?.trust === 'trusted' &&
+          bundle.reviewStatus === 'approved' &&
+          bundle.schemaVersion === 1,
+      };
+    });
+  }
+
+  async openImportedLineage(projectId: string, lineageRef: string): Promise<WorkspaceSelection> {
+    const { root, repositories } = await this.projectRepositories(projectId);
+    const lineage = (await this.listImportedLineages(projectId)).find((item) => item.ref === lineageRef);
+    if (!lineage || !this.workspaceSnapshots) throw new NotFoundException('Workspace importado não encontrado neste projeto.');
+    if (!lineage.reviewed) throw new BadRequestException('Revise e aprove o workspace e seu bundle antes de abrir.');
+    if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(lineage.headSha)) throw new BadRequestException('A revisão importada não possui um commit válido.');
+    const repositoryPath = await this.workspaceSnapshots.resolveRepositoryPath(root, lineage.repositoryRelativePath);
+    if (!repositories.includes(repositoryPath)) throw new BadRequestException('O repositório importado não pertence ao projeto.');
+    // Imported metadata never fetches remote objects or resets a local checkout.
+    await this.assertBranch(repositoryPath, lineage.headSha);
+    const current = await this.currentSelection(projectId);
+    const worktrees = await this.listRepositoryWorktrees(repositoryPath);
+    const matchingBranch = worktrees.find((item) => item.branch === lineage.destinationBranch);
+    let selected: WorkspaceSelectionMember;
+    if (matchingBranch && (await this.runGit(matchingBranch.worktreePath, ['rev-parse', 'HEAD'])).trim() === lineage.headSha) {
+      selected = { ...matchingBranch, repositoryRelativePath: normalizeRelative(relative(root, repositoryPath)) };
+    } else {
+      const identity = createHash('sha256').update(lineageRef).digest('hex').slice(0, 16);
+      selected = await this.createManagedWorktree({
+        projectId,
+        ownerKind: 'task',
+        ownerId: `import-${projectId}-${identity}`,
+        repositoryPath,
+        baseBranch: lineage.headSha,
+      });
+    }
+    if ((await this.runGit(selected.worktreePath, ['rev-parse', 'HEAD'])).trim() !== lineage.headSha) {
+      throw new BadRequestException('O worktree local avançou para outra revisão. Seus arquivos foram preservados.');
+    }
+    if (current.members.find((item) => item.repositoryPath === repositoryPath)?.worktreePath === selected.worktreePath) return current;
+    return this.setProjectSelection(projectId, {
+      version: 1,
+      members: current.members.map((item) => (item.repositoryPath === repositoryPath ? selected : item)),
+    });
+  }
 
   async listProjectWorktrees(projectId: string) {
     const { project, root, repositories } = await this.projectRepositories(projectId);
@@ -363,6 +421,70 @@ export class WorktreeService {
     return this.resolveExecutionPath(ownerKind, ownerId, selection);
   }
 
+  /** Interactive terminals always open in a real checkout — never in task/conversation bundles. */
+  async resolveInteractiveTerminalPath(
+    projectId: string,
+    options: { worktreePath?: string; repositoryPath?: string; selection?: WorkspaceSelection },
+  ): Promise<string> {
+    const { root, repositories } = await this.projectRepositories(projectId);
+    const projectRoot = await realpath(root);
+    const canonicalProjectRoot = canonicalPath(projectRoot);
+    const repositoryRoots = await Promise.all(repositories.map((repositoryPath) => realpath(repositoryPath)));
+    const usesNestedRepositories = repositories.length > 1 || repositoryRoots.some((repositoryRoot) => canonicalPath(repositoryRoot) !== canonicalProjectRoot);
+
+    // Composite workspaces keep the shell at the configured project folder, not inside a child repo.
+    if (usesNestedRepositories) {
+      return projectRoot;
+    }
+
+    if (options.worktreePath?.trim()) {
+      const resolved = await this.resolveRegisteredProjectCheckout(projectId, options.worktreePath.trim());
+      if (options.repositoryPath?.trim()) {
+        const repositoryPath = canonicalPath(options.repositoryPath.trim());
+        const available = await this.listRepositoryWorktrees(repositoryPath);
+        if (!available.some((entry) => canonicalPath(entry.worktreePath) === canonicalPath(resolved))) {
+          throw new BadRequestException('O checkout do terminal não pertence ao repositório selecionado.');
+        }
+      }
+      return resolved;
+    }
+
+    const listed = await this.listProjectWorktrees(projectId);
+    const selection = options.selection ?? listed.selection ?? (await this.defaultSelection(projectId));
+    await this.validateSelection(projectId, selection);
+
+    if (options.repositoryPath?.trim()) {
+      const repositoryPath = canonicalPath(options.repositoryPath.trim());
+      const member = selection.members.find((candidate) => canonicalPath(candidate.repositoryPath) === repositoryPath);
+      if (!member) throw new BadRequestException('O repositório selecionado não pertence ao workspace.');
+      return realpath(member.worktreePath);
+    }
+
+    if (selection.members.length === 1) {
+      return realpath(selection.members[0].worktreePath);
+    }
+
+    throw new BadRequestException('Informe o checkout do terminal para projetos com múltiplos repositórios.');
+  }
+
+  /** Validate a checkout path against live git worktree state, not persisted workspace selection. */
+  async resolveRegisteredProjectCheckout(projectId: string, worktreePath: string): Promise<string> {
+    const requested = await realpath(worktreePath);
+    const { root, repositories } = await this.projectRepositories(projectId);
+    if (!isInside(root, requested)) {
+      throw new BadRequestException('O checkout do terminal está fora da pasta do projeto.');
+    }
+
+    for (const repositoryPath of repositories) {
+      const available = await this.listRepositoryWorktrees(repositoryPath);
+      if (available.some((entry) => canonicalPath(entry.worktreePath) === canonicalPath(requested))) {
+        return requested;
+      }
+    }
+
+    throw new BadRequestException('O checkout do terminal não é um worktree Git registrado neste projeto.');
+  }
+
   private async memberChanges(member: WorkspaceSelectionMember): Promise<FileChangeEntry[]> {
     const cwd = await realpath(member.worktreePath);
     const [stagedDiff, unstagedDiff] = await Promise.all([
@@ -459,6 +581,7 @@ export class WorktreeService {
   private async projectRepositories(projectId: string) {
     const project = await this.projects.findOneBy({ id: projectId });
     if (!project?.localFolderPath) throw new NotFoundException('Projeto sem pasta local configurada.');
+    if (isHomeProjectPath(project.localFolderPath)) throw new BadRequestException('O projeto Default não possui repositórios Git próprios.');
     const root = await realpath(project.localFolderPath);
     const persistedRepositories = [
       ...new Set(

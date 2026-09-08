@@ -21,6 +21,6 @@ describe('AgencyTaskHistoryModal deletion', () => {
     expect(source).toContain('trpc.taskRouter.updateTask.useMutation');
     expect(source).toContain('title="Arquivar esta task?"');
     expect(source).toContain('confirmLabel="Arquivar task"');
-    expect(source).toContain('backdropFilter: \'blur(6px)\'');
+    expect(source).toContain("backdropFilter: 'blur(6px)'");
   });
 });

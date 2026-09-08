@@ -9,12 +9,13 @@ import {
 } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
+import { compareAgencySteps } from '@/server/shared/constants/step-kind.constants';
 
 /**
  * Unit tests for AgencyKanbanPane component logic.
  *
  * Tests the pure data-transformation logic used by the AgencyKanbanPane:
- * - Column rendering (columns are built from steps sorted by order)
+ * - Column rendering (columns are built from steps in stable presentation order)
  * - Metrics calculation (running, done, errored counts)
  * - Header information (agency name, emoji, version label)
  * - New task button behavior (opens drawer)
@@ -85,23 +86,23 @@ function toggleNewTaskDrawer(currentState: boolean): boolean {
 // ---------------------------------------------------------------------------
 
 describe('AgencyKanbanPane — Column rendering (Requirement 3.2)', () => {
-  it('builds columns from steps sorted by order', () => {
+  it('builds columns from steps in stable presentation order', () => {
     const steps = [
       makeStep({ id: 's3', name: 'Review', order: 3 }),
       makeStep({ id: 's1', name: 'Intake', order: 1 }),
       makeStep({ id: 's2', name: 'Process', order: 2 }),
     ];
     // Steps must be pre-sorted (as done in useAgencyKanban)
-    const sorted = [...steps].sort((a, b) => a.order - b.order);
+    const sorted = [...steps].sort(compareAgencySteps);
     const columns = buildColumns([], sorted, new Map(), 'Test Agency');
 
     expect(columns).toHaveLength(3);
     expect(columns[0].stepName).toBe('Intake');
-    expect(columns[0].order).toBe(1);
+    expect(columns[0].stepId).toBe('s1');
     expect(columns[1].stepName).toBe('Process');
-    expect(columns[1].order).toBe(2);
+    expect(columns[1].stepId).toBe('s2');
     expect(columns[2].stepName).toBe('Review');
-    expect(columns[2].order).toBe(3);
+    expect(columns[2].stepId).toBe('s3');
   });
 
   it('returns empty columns array when no steps exist', () => {
@@ -109,7 +110,7 @@ describe('AgencyKanbanPane — Column rendering (Requirement 3.2)', () => {
     expect(columns).toEqual([]);
   });
 
-  it('each column contains stepId, stepName, order, agentName, and executions', () => {
+  it('each column contains stepId, stepName, agentName, and executions', () => {
     const agent = makeAgent({ id: 'agent-1', name: 'GPT Agent' });
     const steps = [makeStep({ id: 's1', name: 'Step One', order: 1, agentId: 'agent-1' })];
     const agentMap = buildAgentMap([agent]);
@@ -117,7 +118,7 @@ describe('AgencyKanbanPane — Column rendering (Requirement 3.2)', () => {
 
     expect(columns[0].stepId).toBe('s1');
     expect(columns[0].stepName).toBe('Step One');
-    expect(columns[0].order).toBe(1);
+    expect(columns[0].stepId).toBe('s1');
     expect(columns[0].agentName).toBe('GPT Agent');
     expect(columns[0].executions).toEqual([]);
   });

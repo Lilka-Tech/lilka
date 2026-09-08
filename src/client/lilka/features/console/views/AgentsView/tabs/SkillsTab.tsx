@@ -9,8 +9,8 @@ import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { isAcpAgent } from '@/client/lilka/features/agents/agentPresentation';
 import { trpc } from '@/client/lilka/service';
+import { isAcpAgent } from '@/client/lilka/utils/agentPresentation';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { SkillResponse } from '@/server/lilka/skills/inbound/dtos/skill.dto';
 import type { CapabilityCatalogResponse } from '@/server/lilka/tools/inbound/dtos/capability-catalog.dto';
@@ -27,6 +27,9 @@ export type ToolItem = {
   id: string;
   key: string;
   name: string;
+  ref?: string;
+  runtimeName?: string;
+  packRef?: string;
   description: string;
   selectable: boolean;
   selected: boolean;
@@ -38,6 +41,7 @@ export type ToolItem = {
   owner: CapabilityCatalogResponse[number]['owner'];
   scopes: CapabilityCatalogResponse[number]['scopes'];
   protocolEffect?: CapabilityCatalogResponse[number]['protocolEffect'];
+  revision?: CapabilityCatalogResponse[number]['revision'];
   groupId?: string | null;
   group?: { id: string; name: string; slug: string; icon: string | null } | null;
 };
@@ -217,7 +221,8 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
 
   const skillsQuery = trpc.skillRouter.querySkills.useQuery({ includeInvalid: showInvalid });
   const skillGroupsQuery = trpc.skillGroupRouter.querySkillGroups.useQuery();
-  const capabilityCatalogQuery = trpc.toolRouter.queryCapabilityCatalog.useQuery({ agentId: agent.id });
+  const capabilityCatalogInput = { agentId: agent.id, ...(agent.scopeProjectId ? { projectId: agent.scopeProjectId } : {}) };
+  const capabilityCatalogQuery = trpc.toolRouter.queryCapabilityCatalog.useQuery(capabilityCatalogInput);
   const mcpsQuery = trpc.mcpRouter.queryMcps.useQuery();
   const pluginsQuery = trpc.pluginRouter.listPlugins.useQuery();
   const pluginBindingsQuery = trpc.pluginRouter.listAgentPluginBindings.useQuery({ agentId: agent.id });
@@ -245,10 +250,15 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     },
   });
   const updateAgent = trpc.agentRouter.updateAgent.useMutation({
-    onSuccess: () => {
+    onSuccess: (updated) => {
+      if (updated.scopeProjectId) {
+        utils.agentRouter.queryAgentsByProject.setData({ projectId: updated.scopeProjectId }, (agents) =>
+          agents?.map((item) => (item.id === updated.id ? updated : item)),
+        );
+      }
       void utils.agentRouter.queryAgents.invalidate();
       void utils.agentRouter.queryAgentById.invalidate({ id: agent.id });
-      void utils.toolRouter.queryCapabilityCatalog.invalidate({ agentId: agent.id });
+      void utils.toolRouter.queryCapabilityCatalog.invalidate(capabilityCatalogInput);
     },
   });
 
@@ -442,13 +452,45 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
               onChange={(value) => updateCapabilityMode('toolUseMode', value)}
             />
           )}
-          <AgentCapabilityModePicker
-            label="Modo de MCP"
-            description="Afeta como ferramentas de servidores MCP anexados chegam ao LLM."
-            value={mcpUseMode}
-            disabled={updateAgent.isPending}
-            onChange={(value) => updateCapabilityMode('mcpUseMode', value)}
-          />
+          {acpAgent ? (
+            <>
+              <InlineStatus compact>
+                Agentes ACP recebem MCPs via <code>session/new</code> do protocolo (incluindo <code>lilka-workspace</code> quando permitido). O seletor de modo
+                MCP abaixo vale apenas para agentes de modelo interno.
+              </InlineStatus>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <span style={{ fontSize: 12, fontWeight: 600 }}>Estratégia de ferramentas ACP</span>
+                <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
+                  Controla se o agente usa capacidades nativas do protocolo ACP, o bridge <code>lilka-workspace</code> via MCP, ou ambos.
+                </span>
+                <select
+                  value={typeof agent.acpOptions?.acpToolStrategy === 'string' ? agent.acpOptions.acpToolStrategy : 'hybrid'}
+                  disabled={updateAgent.isPending}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    if (value !== 'native' && value !== 'mcp' && value !== 'hybrid') return;
+                    updateAgent.mutate({
+                      id: agent.id,
+                      acpOptions: { ...(agent.acpOptions ?? {}), acpToolStrategy: value },
+                    });
+                  }}
+                  style={{ ...inputStyle, maxWidth: 280 }}
+                >
+                  <option value="hybrid">Híbrido (nativo + lilka-workspace)</option>
+                  <option value="native">Nativo (somente protocolo ACP)</option>
+                  <option value="mcp">MCP (somente lilka-workspace)</option>
+                </select>
+              </label>
+            </>
+          ) : (
+            <AgentCapabilityModePicker
+              label="Modo de MCP"
+              description="Afeta como ferramentas de servidores MCP anexados chegam ao LLM."
+              value={mcpUseMode}
+              disabled={updateAgent.isPending}
+              onChange={(value) => updateCapabilityMode('mcpUseMode', value)}
+            />
+          )}
           <AgentCapabilityModePicker
             label="Modo de Skills"
             description="Afeta como o agente descobre e executa skills do catálogo."
@@ -604,7 +646,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
               label="Buscar ferramenta"
               value={toolSearch}
               onChange={setToolSearch}
-              placeholder="Nome, descrição, grupo ou slug"
+              placeholder="Nome, referência, nome de execução ou grupo"
               onClear={() => setToolSearch('')}
             />
             {capabilityCatalogQuery.isLoading ? <InlineStatus compact>Carregando ferramentas e grupos disponíveis para agentes.</InlineStatus> : null}
@@ -648,22 +690,18 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
       )}
 
       {acpAgent ? (
-        <CollapsibleCard
-          defaultExpanded={false}
-          title="Ferramentas ACP"
-          subtitle="Filesystem e Git/Shell sinalizam capacidades fs/terminal ao processo externo"
-        >
+        <CollapsibleCard defaultExpanded={false} title="Ferramentas ACP" subtitle="Permissões disponibilizadas pela estratégia ACP selecionada">
           <div style={cardContentStyle}>
             <InlineStatus compact>
-              Agentes ACP não fazem function-calling direto. Selecionar ferramentas de <strong>Filesystem</strong> concede a capacidade <code>fs</code>{' '}
-              (leitura/escrita de arquivos) ao processo externo; selecionar <strong>Git</strong> ou <code>run_shell</code> concede a capacidade{' '}
-              <code>terminal</code>. As demais ferramentas continuam listadas aqui, mas são ignoradas pelo protocolo ACP.
+              No modo nativo, <code>file_read</code> autoriza leitura, <code>file_write</code> autoriza escrita e <code>run_shell</code> autoriza terminal. No
+              modo MCP, as ferramentas selecionadas são expostas pela bridge Lilka. O modo híbrido combina os dois caminhos, sem duplicar essas operações
+              nativas. Tools personalizadas precisam estar prontas e exigem modo MCP ou híbrido.
             </InlineStatus>
             <CatalogSearch
               label="Buscar ferramenta"
               value={toolSearch}
               onChange={setToolSearch}
-              placeholder="Nome, descrição, grupo ou slug"
+              placeholder="Nome, referência, nome de execução ou grupo"
               onClear={() => setToolSearch('')}
             />
             {capabilityCatalogQuery.isLoading ? <InlineStatus compact>Carregando ferramentas e grupos disponíveis para agentes.</InlineStatus> : null}
@@ -913,7 +951,7 @@ function ToolSection({
       {!collapsed
         ? section.items.map((tool) => (
             <div key={tool.key} style={{ ...itemStyle, borderColor: tool.effective ? 'var(--lk-accent)' : 'var(--lk-border)' }}>
-              {tool.selectable ? (
+              {tool.selectable || selected.has(tool.id) ? (
                 <Toggle
                   on={selected.has(tool.id)}
                   disabled={disabled}
@@ -929,7 +967,28 @@ function ToolSection({
                     {tool.name}
                   </div>
                   <Chip className="lk-mono">{tool.origin}</Chip>
+                  {tool.ref ? (
+                    <Chip className="lk-mono" title="Referência da tool">
+                      {tool.ref}
+                    </Chip>
+                  ) : null}
+                  {tool.runtimeName ? (
+                    <Chip className="lk-mono" title="Nome de execução">
+                      {tool.runtimeName}
+                    </Chip>
+                  ) : null}
+                  {tool.packRef ? (
+                    <Chip className="lk-mono" title="Tool pack">
+                      {tool.packRef}
+                    </Chip>
+                  ) : null}
                   <Chip className="lk-mono">{tool.effective ? 'efetiva' : tool.availability}</Chip>
+                  {tool.revision?.version ? <Chip className="lk-mono">v{tool.revision.version}</Chip> : null}
+                  {tool.revision?.digest ? (
+                    <Chip className="lk-mono" title={tool.revision.digest}>
+                      {tool.revision.digest.slice(0, 12)}
+                    </Chip>
+                  ) : null}
                   {tool.protocolEffect ? <Chip className="lk-mono">{tool.protocolEffect}</Chip> : null}
                 </div>
                 <div
@@ -1053,7 +1112,7 @@ export function groupTools(tools: ToolItem[], queryRaw: string): Array<Section<T
   const filtered = tools.filter(
     (tool) =>
       !query ||
-      `${tool.name} ${tool.description} ${tool.group?.name ?? ''} ${tool.origin} ${tool.owner.name ?? tool.owner.type} ${tool.scopes.join(' ')} ${tool.reason}`
+      `${tool.name} ${tool.ref ?? ''} ${tool.runtimeName ?? ''} ${tool.packRef ?? ''} ${tool.description} ${tool.group?.name ?? ''} ${tool.origin} ${tool.owner.name ?? tool.owner.type} ${tool.scopes.join(' ')} ${tool.reason}`
         .toLowerCase()
         .includes(query),
   );

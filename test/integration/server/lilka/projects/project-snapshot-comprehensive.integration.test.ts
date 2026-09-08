@@ -1,24 +1,44 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
+import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
+import { AgencyVersionRepository } from '@/server/lilka/agency-versions/application/repositories/agency-version.repository';
 import { AgencyVersionEntity } from '@/server/lilka/agency-versions/domain/entities/agency-version.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
+import { HarnessProjectionRefreshService } from '@/server/lilka/harness/application/services/harness-projection-refresh.service';
+import { HarnessEventJournal } from '@/server/lilka/harness/domain/services/harness-event-journal.service';
+import { HarnessFilesystemStore } from '@/server/lilka/harness/domain/services/harness-filesystem.store';
+import { HarnessManifestParser } from '@/server/lilka/harness/domain/services/harness-manifest-parser.service';
+import { HarnessMigrationService } from '@/server/lilka/harness/domain/services/harness-migration.service';
+import { HarnessSecurityService } from '@/server/lilka/harness/domain/services/harness-security.service';
 import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
-import { MemoryEntryEntity } from '@/server/lilka/memories/domain/entities/memory-entry.entity';
-import { MemoryProfileEntity } from '@/server/lilka/memories/domain/entities/memory-profile.entity';
-import { MemoryScopeSettingEntity } from '@/server/lilka/memories/domain/entities/memory-scope-setting.entity';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { PluginEntity } from '@/server/lilka/plugins/domain/entities/plugin.entity';
+import { PluginAgentBindingEntity } from '@/server/lilka/plugins/domain/entities/plugin-agent-binding.entity';
+import { PluginComponentEntity } from '@/server/lilka/plugins/domain/entities/plugin-component.entity';
+import { PluginRequirementEntity } from '@/server/lilka/plugins/domain/entities/plugin-requirement.entity';
+import { PluginVersionEntity } from '@/server/lilka/plugins/domain/entities/plugin-version.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { ProjectSyncMappingEntity } from '@/server/lilka/projects/domain/entities/project-sync-mapping.entity';
+import {
+  ProjectWorkspaceBundleEntity,
+  ProjectWorkspaceLineageEntity,
+  ProjectWorkspacePromotionEntity,
+  ProjectWorkspaceRevisionEntity,
+  ProjectWorkspaceRevisionSetEntity,
+} from '@/server/lilka/projects/domain/entities/project-workspace.entity';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { ApplyProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/apply-project-snapshot.use-case';
 import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/build-project-snapshot.use-case';
@@ -31,17 +51,20 @@ import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-fil
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
+import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
+import { CustomToolPackEntity, CustomToolRevisionEntity } from '@/server/lilka/tools/domain/entities/custom-tool-support.entities';
+import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
-import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { GlobalModule } from '@/server/shared/modules/global.module';
-import type { ProjectSnapshot } from '@/server/shared/schemas/project-snapshot.schema';
+import { ToolArtifactV1Schema, ToolPackArtifactV1Schema } from '@/server/shared/schemas/custom-tool.schema';
+import { EMPTY_PROJECT_SNAPSHOT, type ProjectSnapshot } from '@/server/shared/schemas/project-snapshot.schema';
 
 const entitiesPath = path.join(__dirname, '../../../../../src/**/*.entity{.ts,.js}');
 const now = '2026-08-19T12:00:00.000Z';
@@ -232,6 +255,39 @@ function comprehensiveSnapshot(name = 'Imported project'): ProjectSnapshot {
         updatedAt: now,
       },
     ],
+    workspaces: {
+      bundles: [{ ref: 'workspace-bundle:main', status: 'ready', schemaVersion: 1 }],
+      lineages: [
+        {
+          ref: 'workspace-lineage:main',
+          bundleRef: 'workspace-bundle:main',
+          repositoryRelativePath: '.',
+          destinationBranch: 'main',
+          baseSha: 'base',
+          continuationHeadSha: 'head',
+          status: 'active',
+          pendingFeedback: false,
+        },
+      ],
+      revisionSets: [
+        {
+          ref: 'revision-set:main',
+          bundleRef: 'workspace-bundle:main',
+          status: 'ready',
+          revisions: [{ repositoryRelativePath: '.', baseSha: 'base', headSha: 'head' }],
+        },
+      ],
+      promotions: [
+        {
+          ref: 'promotion:main',
+          lineageRef: 'workspace-lineage:main',
+          revisionSetRef: 'revision-set:main',
+          destinationBranch: 'main',
+          promotedSha: null,
+          status: 'pending',
+        },
+      ],
+    },
   };
 }
 
@@ -266,6 +322,7 @@ describe('project snapshot comprehensive integration', () => {
   });
 
   const aggregateEntities = [
+    AcpProviderEntity,
     AgentEntity,
     AgencyEntity,
     StepEntity,
@@ -274,9 +331,6 @@ describe('project snapshot comprehensive integration', () => {
     McpEntity,
     SkillEntity,
     SkillFileEntity,
-    MemoryEntryEntity,
-    MemoryProfileEntity,
-    MemoryScopeSettingEntity,
     ProviderEntity,
     ModelEntity,
     ConversationEntity,
@@ -288,13 +342,49 @@ describe('project snapshot comprehensive integration', () => {
     TriggerEntity,
     ImprovementProposalEntity,
     ProjectSyncMappingEntity,
+    ProjectWorkspaceBundleEntity,
+    ProjectWorkspaceLineageEntity,
+    ProjectWorkspaceRevisionSetEntity,
+    ProjectWorkspaceRevisionEntity,
+    ProjectWorkspacePromotionEntity,
   ] as const;
 
   async function counts() {
     return Object.fromEntries(await Promise.all(aggregateEntities.map(async (entity) => [entity.name, await dataSource.getRepository(entity).count()])));
   }
 
-  it('reapplies every V6 collection idempotently and preserves all trigger references', async () => {
+  it('observes real table metadata for every portable collection and its dependencies', () => {
+    const refresh = new HarnessProjectionRefreshService({} as never, {} as never, {} as never, {} as never, {} as never, dataSource, {
+      warn: () => undefined,
+    } as never);
+    const observed: string[] = [];
+    let currentTable = '';
+    refresh.invalidate = () => {
+      observed.push(currentTable);
+    };
+    const portableEntities = [
+      ...aggregateEntities.filter((entity) => entity !== ProjectSyncMappingEntity),
+      ProjectEntity,
+      ToolEntity,
+      CustomToolPackEntity,
+      CustomToolRevisionEntity,
+      ToolCallPermissionEntity,
+      PluginEntity,
+      PluginVersionEntity,
+      PluginComponentEntity,
+      PluginAgentBindingEntity,
+      PluginRequirementEntity,
+    ];
+    const expected = portableEntities.map((entity) => dataSource.getMetadata(entity).tableName);
+    for (const tableName of expected) {
+      currentTable = tableName;
+      (refresh as any).captureMutation({ metadata: { tableName }, entity: { projectId: project.id, scopeType: 'project', scopeId: project.id } });
+    }
+    expect(observed).toEqual(expected);
+    refresh.onApplicationShutdown();
+  });
+
+  it('reapplies every portable collection idempotently with type-safe mappings and preserves all trigger references', async () => {
     const snapshot = comprehensiveSnapshot();
     await applySnapshot.execute(project.id, snapshot);
     const firstCounts = await counts();
@@ -314,8 +404,6 @@ describe('project snapshot comprehensive integration', () => {
       McpEntity: 1,
       SkillEntity: 1,
       SkillFileEntity: 1,
-      MemoryEntryEntity: 1,
-      MemoryScopeSettingEntity: 1,
       ConversationEntity: 1,
       MessageEntity: 1,
       TaskEntity: 1,
@@ -326,30 +414,40 @@ describe('project snapshot comprehensive integration', () => {
       ImprovementProposalEntity: 1,
       ProviderEntity: 1,
       ModelEntity: 1,
-      MemoryProfileEntity: 1,
+      ProjectWorkspaceBundleEntity: 1,
+      ProjectWorkspaceLineageEntity: 1,
+      ProjectWorkspaceRevisionSetEntity: 1,
+      ProjectWorkspaceRevisionEntity: 1,
+      ProjectWorkspacePromotionEntity: 1,
     });
 
     const importedProvider = await dataSource.getRepository(ProviderEntity).findOneByOrFail({ name: 'Imported provider' });
     expect(importedProvider).toMatchObject({ baseUrl: 'https://models.example.test/v1', configurationRequired: true });
     expect(importedProvider.apiKey).toBeFalsy();
     expect(importedProvider.authFields?.[0]).toMatchObject({ name: 'Authorization', value: '' });
-    await dataSource.getRepository(MemoryEntryEntity).save({
-      scopeType: MemoryScopeType.USER,
-      scopeId: project.id,
-      title: 'Private user memory',
-      content: 'PRIVATE_USER_MEMORY_MUST_NOT_BE_SHARED',
-      active: true,
-    });
     const roundTrip = await buildSnapshot.execute(project.id);
     expect(roundTrip.harness.providers[0]).not.toHaveProperty('apiKey');
     expect(JSON.stringify(roundTrip)).not.toContain('value');
-    expect(JSON.stringify(roundTrip)).not.toContain('PRIVATE_USER_MEMORY_MUST_NOT_BE_SHARED');
     expect(JSON.stringify(roundTrip.tasks.traces)).not.toContain('instructionContexts');
     expect(roundTrip.harness.agents[0]?.modelRef).toBe(roundTrip.harness.models[0]?.ref);
-    expect(roundTrip.memories.profile?.content).toContain('Fixture project profile');
+    expect(roundTrip.memories).toEqual({ entries: [], profile: null, scopeSetting: null });
+    expect(roundTrip.workspaces.revisionSets[0]?.revisions[0]).toEqual({ repositoryRelativePath: '.', baseSha: 'base', headSha: 'head' });
 
     const trigger = await dataSource.getRepository(TriggerEntity).findOneByOrFail({ projectId: project.id });
     const mappings = new Map(firstMappings.map((mapping) => [mapping.harnessRef, mapping.localId]));
+    expect(Object.fromEntries(firstMappings.map((mapping) => [mapping.harnessRef, mapping.entityType]))).toMatchObject({
+      'step:main': 'step',
+      'task:main': 'task',
+      'comment:main': 'task-comment',
+      'trace:main': 'trace',
+      'recording:main': 'recording',
+      'trigger:main': 'trigger',
+      'improvement:main': 'improvement',
+      'workspace-bundle:main': 'workspace-bundle',
+      'workspace-lineage:main': 'workspace-lineage',
+      'revision-set:main': 'revision-set',
+      'promotion:main': 'promotion',
+    });
     expect(trigger).toMatchObject({
       agencyId: mappings.get('agency:main'),
       agentId: mappings.get('agent:main'),
@@ -364,6 +462,212 @@ describe('project snapshot comprehensive integration', () => {
     expect(roundTrip.tasks.items).toHaveLength(1);
   });
 
+  it('imports a colliding project name without renaming the source and keeps the resolved name on reapply', async () => {
+    const source = await dataSource.getRepository(ProjectEntity).save({ name: 'Collision source', visibility: ProjectVisibility.PRIVATE });
+    const snapshot = comprehensiveSnapshot(source.name);
+    const first = await applySnapshot.execute(project.id, snapshot);
+    expect(first.name).toBe('Collision source (2)');
+    const second = await applySnapshot.execute(project.id, snapshot);
+    expect(second.name).toBe(first.name);
+    expect((await dataSource.getRepository(ProjectEntity).findOneByOrFail({ id: source.id })).name).toBe('Collision source');
+  });
+
+  it('projects actual SQLite mutations into every populated portable collection without a restart', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'lilka-continuous-projection-'));
+    execFileSync('git', ['init', '-b', 'main'], { cwd: root, stdio: 'ignore' });
+    const harnessRoot = path.join(root, '.lilka');
+    const security = new HarnessSecurityService();
+    const filesystem = new HarnessFilesystemStore(new HarnessManifestParser(security), security);
+    const migration = new HarnessMigrationService(filesystem, new HarnessEventJournal(filesystem, security));
+    const refresh = new HarnessProjectionRefreshService(
+      projects,
+      buildSnapshot,
+      filesystem,
+      { resolveForProject: () => ({ harnessRoot }) } as never,
+      migration,
+      dataSource,
+      {
+        warn: (message: string) => {
+          throw new Error(message);
+        },
+      } as never,
+    );
+    const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+    const readAll = async () =>
+      (
+        await Promise.all(
+          [...(await filesystem.listResourceFiles(harnessRoot)), ...(await filesystem.listEventFiles(harnessRoot))].map((file) =>
+            filesystem.readText(harnessRoot, file),
+          ),
+        )
+      ).join('\n');
+    try {
+      await dataSource
+        .getRepository(ProjectEntity)
+        .update(project.id, { localFolderPath: root, harnessSharingEnabled: true, harnessAdoptionStatus: 'adopted' });
+      const artifact = ToolArtifactV1Schema.parse({
+        schemaVersion: 1,
+        type: 'tool',
+        ref: 'tool:continuous-qa',
+        name: 'Continuous tool',
+        runtimeName: 'continuous_qa',
+        description: 'Initial tool',
+        version: '1.0.0',
+        executor: { type: 'http', url: 'https://example.invalid/qa' },
+      });
+      const tool = await dataSource.getRepository(ToolEntity).save({
+        projectId: project.id,
+        kind: 'custom',
+        ref: artifact.ref,
+        name: artifact.name,
+        runtimeName: artifact.runtimeName,
+        displayName: artifact.name,
+        description: artifact.description,
+        source: 'local',
+        parametersSchema: artifact.inputSchema,
+        executor: artifact.executor,
+        permissionManifest: artifact.permissions,
+        compatibility: artifact.compatibility,
+        version: artifact.version,
+        digest: 'a'.repeat(64),
+      });
+      const packArtifact = ToolPackArtifactV1Schema.parse({
+        schemaVersion: 1,
+        type: 'toolPack',
+        ref: 'pack:continuous-qa',
+        name: 'Continuous pack',
+        description: 'Initial pack',
+        version: '1.0.0',
+        tools: [artifact],
+      });
+      const pack = await dataSource.getRepository(CustomToolPackEntity).save({
+        projectId: project.id,
+        ref: packArtifact.ref,
+        name: packArtifact.name,
+        description: packArtifact.description,
+        version: '1.0.0',
+        digest: 'b'.repeat(64),
+        artifact: packArtifact,
+      });
+      const plugin = await dataSource.getRepository(PluginEntity).save({
+        projectId: project.id,
+        namespace: 'continuous-qa',
+        name: 'Continuous plugin',
+        format: 'codex',
+        scope: 'project',
+        status: 'installed',
+        trusted: true,
+      });
+      const version = await dataSource.getRepository(PluginVersionEntity).save({
+        pluginId: plugin.id,
+        version: '1.0.0',
+        format: 'codex',
+        digest: 'c'.repeat(64),
+        storagePath: '/private/local-only',
+        manifestPath: '.codex-plugin/plugin.json',
+      });
+      await dataSource.getRepository(PluginEntity).update(plugin.id, { activeVersionId: version.id });
+      const component = await dataSource.getRepository(PluginComponentEntity).save({
+        pluginId: plugin.id,
+        versionId: version.id,
+        componentRef: 'skill:initial',
+        namespace: plugin.namespace,
+        kind: 'skill',
+        name: 'Initial component',
+        compatibility: 'supported',
+      });
+      await migration.migrateV4(harnessRoot, await buildSnapshot.execute(project.id), project.id);
+      refresh.onApplicationBootstrap();
+      await delay(100);
+      const cases = [
+        [AgentEntity, 'systemPrompt'],
+        [AgencyEntity, 'description'],
+        [StepEntity, 'name'],
+        [CommandEntity, 'description'],
+        [McpEntity, 'name'],
+        [SkillEntity, 'name'],
+        [SkillFileEntity, 'content'],
+        [ProviderEntity, 'name'],
+        [ModelEntity, 'name'],
+        [ConversationEntity, 'title'],
+        [MessageEntity, 'content'],
+        [TaskEntity, 'output'],
+        [TaskCommentEntity, 'body'],
+        [ExecutionTraceEntity, 'status'],
+        [ToolEntity, 'description'],
+        [RecordingEntity, 'name'],
+        [TriggerEntity, 'name'],
+        [ImprovementProposalEntity, 'title'],
+        [ProjectWorkspaceBundleEntity, 'status'],
+        [ProjectWorkspaceLineageEntity, 'destinationBranch'],
+        [ProjectWorkspaceRevisionSetEntity, 'status'],
+        [ProjectWorkspaceRevisionEntity, 'headSha'],
+        [ProjectWorkspacePromotionEntity, 'destinationBranch'],
+      ] as const;
+      for (const [entity, field] of cases) {
+        const repository = dataSource.getRepository(entity as any);
+        const rows = await repository.find();
+        const row = rows.find((candidate: any) => !candidate.scopeType || candidate.scopeType === 'project');
+        expect(row).toBeDefined();
+        const marker = `QA_CONTINUOUS_${entity.name}`;
+        await repository.update(row.id, { [field]: marker });
+        let observed = false;
+        for (let i = 0; i < 100; i++) {
+          if ((await readAll()).includes(marker)) {
+            observed = true;
+            break;
+          }
+          await delay(20);
+        }
+        expect(observed, `Missing projection of ${dataSource.getMetadata(entity).tableName}.${field}`).toBe(true);
+      }
+      async function expectProjection(marker: string) {
+        for (let i = 0; i < 100; i++) {
+          if ((await readAll()).includes(marker)) return;
+          await delay(20);
+        }
+        throw new Error(`Missing projection ${marker}`);
+      }
+      await dataSource.getRepository(CustomToolPackEntity).update(pack.id, { artifact: { ...packArtifact, description: 'QA_CONTINUOUS_PACK' } });
+      await expectProjection('QA_CONTINUOUS_PACK');
+      await dataSource.getRepository(PluginVersionEntity).update(version.id, { version: '1.0.1-qa-version' });
+      await expectProjection('1.0.1-qa-version');
+      await dataSource.getRepository(PluginComponentEntity).update(component.id, { componentRef: 'skill:qa-continuous-component' });
+      await expectProjection('skill:qa-continuous-component');
+      const secondVersion = await dataSource.getRepository(PluginVersionEntity).save({
+        pluginId: plugin.id,
+        version: '2.0.0-qa-active',
+        format: 'codex',
+        digest: 'd'.repeat(64),
+        storagePath: '/private/local-only',
+        manifestPath: '.codex-plugin/plugin.json',
+      });
+      await dataSource.getRepository(PluginEntity).update(plugin.id, { activeVersionId: secondVersion.id });
+      await expectProjection('2.0.0-qa-active');
+      await dataSource.getRepository(PluginRequirementEntity).save({
+        projectId: project.id,
+        requirementRef: 'plugin:qa-unresolved',
+        format: 'codex',
+        version: '3.0.0-qa-required',
+        digest: 'e'.repeat(64),
+        source: { type: 'local-import' },
+        componentRefs: [],
+        bindings: [],
+      });
+      await expectProjection('3.0.0-qa-required');
+      expect(await readAll()).not.toContain('/private/local-only');
+      expect(await readAll()).not.toContain('PRIVATE_USER_MEMORY_MUST_NOT_BE_SHARED');
+      expect(() => execFileSync('git', ['rev-parse', '--verify', 'HEAD'], { cwd: root, stdio: 'ignore' })).toThrow();
+    } finally {
+      refresh.onApplicationShutdown();
+      await delay(50);
+      await dataSource
+        .getRepository(ProjectEntity)
+        .update(project.id, { localFolderPath: null, harnessSharingEnabled: false, harnessAdoptionStatus: 'absent' });
+      await rm(root, { recursive: true, force: true });
+    }
+  }, 45_000);
+
   it('rolls back every aggregate when the final project update fails', async () => {
     const beforeCounts = await counts();
     const beforeProject = await dataSource.getRepository(ProjectEntity).findOneByOrFail({ id: project.id });
@@ -374,5 +678,187 @@ describe('project snapshot comprehensive integration', () => {
 
     expect(await counts()).toEqual(beforeCounts);
     expect(await dataSource.getRepository(ProjectEntity).findOneByOrFail({ id: project.id })).toEqual(beforeProject);
+  });
+  it('binds portable ACP refs atomically, preserves them on reexport and rolls back a failed first import', async () => {
+    const target = await dataSource.getRepository(ProjectEntity).save({ name: 'ACP destination', visibility: ProjectVisibility.PRIVATE });
+    const local = await dataSource
+      .getRepository(AcpProviderEntity)
+      .save({ name: 'Configured destination ACP', command: 'local-command', envData: { SECRET: 'local-private-value' } });
+    const sourceId = '00000000-0000-4000-8000-000000000083';
+    const ref = `acp-provider:${sourceId}`;
+    const input: any = structuredClone(EMPTY_PROJECT_SNAPSHOT);
+    input.meta.name = 'ACP portable';
+    input.meta.linkedAgentRefs = ['agent:acp-portable'];
+    input.harness.acpProviders = [{ ref, name: 'Portable ACP requirement' }];
+    input.harness.agents = [
+      {
+        ref: 'agent:acp-portable',
+        name: 'Portable ACP',
+        description: 'ACP import',
+        type: 'acp',
+        executionSequence: [{ type: 'acp', id: local.id, ref }],
+        toolPermissionRefs: [],
+        skillRefs: [],
+        mcpRefs: [],
+      },
+    ];
+    const before = await counts();
+    await expect(applySnapshot.execute(target.id, input)).rejects.toThrow(/ACP local/);
+    expect(await counts()).toEqual(before);
+    projects.failAtFinalUpdate = true;
+    try {
+      await expect(applySnapshot.execute(target.id, input, { acpBindings: { [ref]: local.id } })).rejects.toThrow(
+        'injected failure after complete snapshot apply',
+      );
+    } finally {
+      projects.failAtFinalUpdate = false;
+    }
+    expect(await counts()).toEqual(before);
+    await applySnapshot.execute(target.id, input, { acpBindings: { [ref]: local.id } });
+    const imported = await dataSource.getRepository(AgentEntity).findOneByOrFail({ scopeProjectId: target.id });
+    expect(imported.executionSequence).toEqual([{ type: 'acp', id: local.id }]);
+    const first = await counts();
+    await applySnapshot.execute(target.id, input);
+    expect(await counts()).toEqual(first);
+    const exported = await buildSnapshot.execute(target.id);
+    expect(exported.harness.acpProviders).toEqual([{ ref, name: local.name }]);
+    expect(exported.harness.agents[0]!.executionSequence?.[0]?.ref).toBe(ref);
+    expect(JSON.stringify(exported)).not.toContain('local-private-value');
+    expect(JSON.stringify(exported)).not.toContain('local-command');
+    const bindings = await applySnapshot.describeAcpBindings(target.id, [{ ref, name: 'Portable' }]);
+    expect(bindings[0]?.localId).toBe(local.id);
+  });
+
+  it('exports persisted agency version history through ProjectsModule and imports every revision', async () => {
+    const source = await dataSource.getRepository(ProjectEntity).save({ name: 'Version source', visibility: ProjectVisibility.PRIVATE });
+    await applySnapshot.execute(source.id, comprehensiveSnapshot('Version source'));
+    const sourceMapping = await dataSource
+      .getRepository(ProjectSyncMappingEntity)
+      .findOneByOrFail({ projectId: source.id, entityType: 'agency', harnessRef: 'agency:main' });
+    const versions = dataSource.getRepository(AgencyVersionEntity);
+    await versions.update({ agencyId: sourceMapping.localId }, { isCurrent: false });
+    await versions.save({ agencyId: sourceMapping.localId, version: 1, snapshotJson: { name: 'Version one', steps: [] } as never, isCurrent: true });
+    const exported = await buildSnapshot.execute(source.id);
+    const history = exported.harness.agencies.find((agency) => agency.ref === 'agency:main')!.versions;
+    expect(history.map((version) => version.version).sort()).toEqual([0, 1]);
+    expect(history.find((version) => version.isCurrent)?.version).toBe(1);
+
+    const target = await dataSource.getRepository(ProjectEntity).save({ name: 'Version target', visibility: ProjectVisibility.PRIVATE });
+    await applySnapshot.execute(target.id, exported);
+    const targetMapping = await dataSource
+      .getRepository(ProjectSyncMappingEntity)
+      .findOneByOrFail({ projectId: target.id, entityType: 'agency', harnessRef: 'agency:main' });
+    expect(targetMapping.localId).not.toBe(sourceMapping.localId);
+    const imported = await versions.find({ where: { agencyId: targetMapping.localId }, order: { version: 'ASC' } });
+    expect(imported.map((version) => version.version)).toEqual([0, 1]);
+    expect(imported.find((version) => version.isCurrent)?.version).toBe(1);
+    await applySnapshot.execute(target.id, exported);
+    expect((await versions.find({ where: { agencyId: targetMapping.localId }, order: { version: 'ASC' } })).map((version) => version.id)).toEqual(
+      imported.map((version) => version.id),
+    );
+  });
+
+  it('rebinds agency version configuration before selecting it in another project', async () => {
+    const source = await dataSource.getRepository(ProjectEntity).save({ name: 'Selectable version source', visibility: ProjectVisibility.PRIVATE });
+    const input = comprehensiveSnapshot('Selectable version source');
+    input.harness.agencies.forEach((agency) => {
+      agency.versions = [];
+    });
+    await applySnapshot.execute(source.id, input);
+    const mappings = dataSource.getRepository(ProjectSyncMappingEntity);
+    const origin = await mappings.findOneByOrFail({ projectId: source.id, entityType: 'agency', harnessRef: 'agency:main' });
+    const exported = await buildSnapshot.execute(source.id);
+    const portableVersion = exported.harness.agencies.find((agency) => agency.ref === 'agency:main')!.versions[0]!;
+    expect(portableVersion.snapshotJson.entryStepRef).toBe(input.harness.agencies[0]!.entryStepRef);
+    expect(portableVersion.snapshotJson).not.toHaveProperty('entryStepId');
+    expect(portableVersion.snapshotJson).not.toHaveProperty('projectId');
+    const target = await dataSource.getRepository(ProjectEntity).save({ name: 'Selectable version target', visibility: ProjectVisibility.PRIVATE });
+    await applySnapshot.execute(target.id, exported);
+    const imported = await mappings.findOneByOrFail({ projectId: target.id, entityType: 'agency', harnessRef: 'agency:main' });
+    const expectedStep = await mappings.findOneByOrFail({ projectId: target.id, entityType: 'step', harnessRef: input.harness.agencies[0]!.entryStepRef! });
+    const version = await dataSource.getRepository(AgencyVersionEntity).findOneByOrFail({ agencyId: imported.localId, version: 0 });
+    await moduleRef.get(AgencyVersionRepository).markVersionAsCurrent(imported.localId as never, version.id);
+    const selected = await dataSource.getRepository(AgencyEntity).findOneByOrFail({ id: imported.localId });
+    expect(selected.entryStepId).toBe(expectedStep.localId);
+    expect(selected.projectId).toBe(target.id);
+    expect(selected.id).not.toBe(origin.localId);
+  });
+
+  it('rejects historical foreign step references before writing any imported data', async () => {
+    const target = await dataSource.getRepository(ProjectEntity).save({ name: 'History untouched', visibility: ProjectVisibility.PRIVATE });
+    const input = comprehensiveSnapshot('History should not apply');
+    input.harness.agencies[0]!.versions = [{ version: 1, isCurrent: true, snapshotJson: { name: 'Foreign version', entryStepRef: 'step:not-in-this-agency' } }];
+    await expect(applySnapshot.execute(target.id, input)).rejects.toThrow('Snapshot agency version entry ref');
+    expect((await dataSource.getRepository(ProjectEntity).findOneByOrFail({ id: target.id })).name).toBe('History untouched');
+    expect(await dataSource.getRepository(ProjectSyncMappingEntity).countBy({ projectId: target.id })).toBe(0);
+    input.harness.agencies[0]!.versions[0]!.snapshotJson = { name: 'Legacy foreign version', entryStepId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' };
+    await expect(applySnapshot.execute(target.id, input)).rejects.toThrow('Snapshot agency version entry ref');
+    expect(await dataSource.getRepository(ProjectSyncMappingEntity).countBy({ projectId: target.id })).toBe(0);
+  });
+
+  it('keeps imported portable references consistent when exporting every collection again', async () => {
+    const owner = await dataSource.getRepository(ProjectEntity).save({ name: 'Stable reference source', visibility: ProjectVisibility.PRIVATE });
+    await applySnapshot.execute(owner.id, comprehensiveSnapshot('Stable reference source'));
+    const exported = await buildSnapshot.execute(owner.id);
+    expect(exported.tasks.traces[0].conversationRef).toBe(exported.conversations.items[0].ref);
+    expect(exported.triggers[0].conversationRef).toBe(exported.conversations.items[0].ref);
+    expect(exported.tasks.items[0].ref).toBe('task:main');
+    expect(exported.tasks.traces[0].ref).toBe('trace:main');
+    expect(exported.tasks.comments[0].ref).toBe('comment:main');
+    expect(exported.recordings[0].ref).toBe('recording:main');
+    expect(exported.triggers[0].ref).toBe('trigger:main');
+    expect(exported.improvements[0].ref).toBe('improvement:main');
+    expect(exported.harness.mcps[0].ref).toBe('mcp:main');
+    expect(exported.harness.skills[0].ref).toBe('skill:main');
+    const agency = exported.harness.agencies.find((item) => item.ref === 'agency:main')!;
+    expect(agency.steps.find((step) => step.name === 'Execute')?.ref).toBe('step:main');
+    expect(agency.steps.find((step) => step.stepKind === 'final')?.ref).toBe('step:final');
+    expect(exported.conversations.items[0].messages[0].ref).toBe('message:main');
+  });
+
+  it('preserves imported message IDs and local conversation additions on reapply', async () => {
+    const owner = await dataSource.getRepository(ProjectEntity).save({ name: 'Message reapply source', visibility: ProjectVisibility.PRIVATE });
+    const snapshot = comprehensiveSnapshot('Message reapply source');
+    await applySnapshot.execute(owner.id, snapshot);
+    const mapping = await dataSource
+      .getRepository(ProjectSyncMappingEntity)
+      .findOneByOrFail({ projectId: owner.id, entityType: 'conversation', harnessRef: 'conversation:main' });
+    const repository = dataSource.getRepository(MessageEntity);
+    const imported = await repository.findOneByOrFail({ conversationId: mapping.localId });
+    const local = await repository.save({ conversationId: mapping.localId, role: MessageRole.ASSISTANT, content: 'Private local conversation addition' });
+    await applySnapshot.execute(owner.id, snapshot);
+    const after = await repository.find({ where: { conversationId: mapping.localId } });
+    expect(after.map((message) => message.id).sort()).toEqual([imported.id, local.id].sort());
+    expect(after.find((message) => message.id === local.id)?.content).toBe('Private local conversation addition');
+    snapshot.conversations.items[0].messages[0].content = 'Updated shared content';
+    await applySnapshot.execute(owner.id, snapshot);
+    expect((await repository.findOneByOrFail({ id: imported.id })).content).toBe('Updated shared content');
+    expect((await repository.findOneByOrFail({ id: local.id })).content).toBe('Private local conversation addition');
+  });
+
+  it('adopts an unambiguous legacy message without deleting unrelated local messages', async () => {
+    const owner = await dataSource.getRepository(ProjectEntity).save({ name: 'Legacy message source', visibility: ProjectVisibility.PRIVATE });
+    const snapshot = comprehensiveSnapshot('Legacy message source');
+    await applySnapshot.execute(owner.id, snapshot);
+    const mappings = dataSource.getRepository(ProjectSyncMappingEntity);
+    const conversation = await mappings.findOneByOrFail({ projectId: owner.id, entityType: 'conversation', harnessRef: 'conversation:main' });
+    const messages = dataSource.getRepository(MessageEntity);
+    const imported = await messages.findOneByOrFail({ conversationId: conversation.localId });
+    await mappings.delete({ projectId: owner.id, entityType: 'message' });
+    const local = await messages.save({ conversationId: conversation.localId, role: MessageRole.ASSISTANT, content: 'Preserved legacy local addition' });
+    snapshot.conversations.items[0].messages[0].content = 'Legacy source edit';
+    await applySnapshot.execute(owner.id, snapshot);
+    expect((await messages.findOneByOrFail({ id: imported.id })).content).toBe('Legacy source edit');
+    expect((await messages.findOneByOrFail({ id: local.id })).content).toBe('Preserved legacy local addition');
+    expect((await mappings.findOneByOrFail({ projectId: owner.id, entityType: 'message', harnessRef: 'message:main' })).localId).toBe(imported.id);
+  });
+
+  it('rejects message refs that alias another resource before changing the project', async () => {
+    const owner = await dataSource.getRepository(ProjectEntity).save({ name: 'Reserved message ref', visibility: ProjectVisibility.PRIVATE });
+    const snapshot = comprehensiveSnapshot('Aliased message ref');
+    snapshot.conversations.items[0].messages[0].ref = 'agent:main';
+    await expect(applySnapshot.execute(owner.id, snapshot)).rejects.toThrow('message ref');
+    expect((await dataSource.getRepository(ProjectEntity).findOneByOrFail({ id: owner.id })).name).toBe('Reserved message ref');
+    expect(await dataSource.getRepository(ProjectSyncMappingEntity).countBy({ projectId: owner.id })).toBe(0);
   });
 });

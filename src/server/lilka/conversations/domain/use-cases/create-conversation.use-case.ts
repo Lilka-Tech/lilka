@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { DeepPartial } from 'typeorm';
 import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
@@ -7,6 +7,7 @@ import type { WorkspaceRequest, WorkspaceSelection } from '@/server/lilka/worktr
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { ConversationEntity } from '../entities/conversation.entity';
 import { ConversationRepository } from '../repositories/conversation.repository';
+import { ConversationTargetScopeService } from '../services/conversation-target-scope.service';
 
 @Injectable()
 export class CreateConversationUseCase {
@@ -15,13 +16,26 @@ export class CreateConversationUseCase {
     private readonly logger: PinoLogger,
     private readonly conversationRepository: ConversationRepository,
     private readonly worktrees: WorktreeService,
+    private readonly targetScope: ConversationTargetScopeService,
   ) {}
 
   async execute(
-    data: DeepPartial<ConversationEntity> & { workspace?: WorkspaceRequest; newWorktreeBaseBranches?: Record<string, string> },
+    initialData: DeepPartial<ConversationEntity> & { workspace?: WorkspaceRequest; newWorktreeBaseBranches?: Record<string, string> },
   ): Promise<ConversationEntity> {
-    this.logger.info(`Creating conversation with title ${data.title}`);
+    let data: DeepPartial<ConversationEntity> & { workspace?: WorkspaceRequest; newWorktreeBaseBranches?: Record<string, string> } = initialData;
 
+    this.logger.info(`Creating conversation with title ${data.title}`);
+    if (data.title !== undefined) {
+      const title = data.title.trim();
+      if (!title || title.length > 200) throw new BadRequestException('O título da conversa deve conter entre 1 e 200 caracteres.');
+      data = { ...data, title };
+    }
+
+    await this.targetScope.assertTarget({
+      kind: data.kind,
+      targetId: data.targetId as string | null | undefined,
+      projectId: data.projectId as string | null | undefined,
+    });
     const baselineSha = data.baselineSha ?? null;
     const workspaceRequest = data.workspace ?? (data.newWorktreeBaseBranches ? { mode: 'isolated', baseBranches: data.newWorktreeBaseBranches } : undefined);
     const conversationId = data.projectId && workspaceRequest ? randomUUID() : undefined;

@@ -5,7 +5,7 @@ import { buildHarnessRef } from '@/server/shared/helpers/harness-ref.helper';
 function createMappingRepository(
   initial: Array<{
     projectId: string;
-    entityType: 'agent' | 'agency' | 'conversation' | 'memory' | 'message';
+    entityType: 'agent' | 'agency' | 'conversation' | 'memory' | 'message' | 'task' | 'trace';
     harnessRef: string;
     localId: string | null;
     remoteRef?: string | null;
@@ -26,7 +26,7 @@ function createMappingRepository(
     },
     async upsert(input: {
       projectId: string;
-      entityType: 'agent' | 'agency' | 'conversation' | 'memory' | 'message';
+      entityType: 'agent' | 'agency' | 'conversation' | 'memory' | 'message' | 'task' | 'trace';
       harnessRef: string;
       localId?: string | null;
       remoteRef?: string | null;
@@ -52,6 +52,51 @@ function createMappingRepository(
 }
 
 describe('HarnessRefResolverService', () => {
+  it('repairs imported legacy checkpoints without replacing their source identity with the destination UUID', async () => {
+    const sourceId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const localId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const repository = createMappingRepository([{ projectId: 'project-1', entityType: 'task', harnessRef: `tool:${sourceId}`, localId }]);
+    const service = new HarnessRefResolverService(repository as any);
+    expect(await service.legacyEventAliases('project-1')).toEqual({ [`task:${localId}`]: `task:${sourceId}` });
+    expect(await service.getOrCreateHarnessRef('project-1', 'task', localId)).toBe(`task:${sourceId}`);
+    expect(await service.resolveMappedLocalId('project-1', `task:${sourceId}`)).toBe(localId);
+  });
+
+  it('maps both source and local legacy checkpoint UUIDs directly to an existing portable identity', async () => {
+    const sourceId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const localId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const repository = createMappingRepository([
+      { projectId: 'project-1', entityType: 'trace', harnessRef: `tool:${sourceId}`, localId },
+      { projectId: 'project-1', entityType: 'trace', harnessRef: 'trace:main', localId },
+    ]);
+    const service = new HarnessRefResolverService(repository as any);
+    expect(await service.getOrCreateHarnessRef('project-1', 'trace', localId)).toBe('trace:main');
+    expect(repository.upsertCalls).toEqual([]);
+    expect(await service.legacyEventAliases('project-1')).toEqual({ [`trace:${localId}`]: 'trace:main', [`trace:${sourceId}`]: 'trace:main' });
+  });
+
+  it('repairs the legacy checkpoint tool namespace without exporting a cross-type alias', async () => {
+    const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const repository = createMappingRepository([{ projectId: 'project-1', entityType: 'task', harnessRef: `tool:${id}`, localId: id }]);
+    const service = new HarnessRefResolverService(repository as any);
+    expect(await service.legacyEventAliases('project-1')).toEqual({});
+    expect(await service.getOrCreateHarnessRef('project-1', 'task', id)).toBe(`task:${id}`);
+    expect(await service.getOrCreateHarnessRef('project-1', 'task', id)).toBe(`task:${id}`);
+    expect(await service.legacyEventAliases('project-1')).toEqual({});
+  });
+
+  it('prefers an existing typed mapping over a retained legacy checkpoint mapping', async () => {
+    const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const repository = createMappingRepository([
+      { projectId: 'project-1', entityType: 'task', harnessRef: `tool:${id}`, localId: id },
+      { projectId: 'project-1', entityType: 'task', harnessRef: `task:${id}`, localId: id },
+    ]);
+    const service = new HarnessRefResolverService(repository as any);
+    expect(await service.getOrCreateHarnessRef('project-1', 'task', id)).toBe(`task:${id}`);
+    expect(repository.upsertCalls).toEqual([]);
+    expect(await service.legacyEventAliases('project-1')).toEqual({});
+  });
+
   it('returns an existing harness ref for a mapped local entity', async () => {
     const repository = createMappingRepository([
       {

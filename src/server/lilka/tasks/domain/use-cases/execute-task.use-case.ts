@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
+import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
 import { AgentCapabilityResolverService } from '@/server/lilka/messages/domain/services/agent-capability-resolver.service';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
 import { AgencyGraphTopologyService } from '@/server/lilka/steps/domain/services/agency-graph-topology.service';
@@ -20,6 +20,7 @@ import { TaskLifecycleNotifierContract } from '../contracts/task-lifecycle-notif
 import { TaskEntity } from '../entities/task.entity';
 import { isTaskCancelledError } from '../errors/task-cancelled.error';
 import { TaskRepository } from '../repositories/task.repository';
+import { CommandTaskValidationService } from '../services/command-task-validation.service';
 import { QualityGateEvaluator } from '../services/quality-gate-evaluator.service';
 import { StepPreparationService } from '../services/step-preparation.service';
 import { TaskAbortRegistryService } from '../services/task-abort-registry.service';
@@ -75,6 +76,7 @@ export class ExecuteTaskUseCase {
     @Optional() private readonly executionTraces?: ExecutionTraceService,
     @Optional() private readonly taskTerminal?: TaskTerminalService,
     @Optional() private readonly graphTopology?: AgencyGraphTopologyService,
+    private readonly commandTasks?: CommandTaskValidationService,
   ) {}
 
   async execute(taskId: string): Promise<void> {
@@ -114,6 +116,10 @@ export class ExecuteTaskUseCase {
     let caughtError: unknown = null;
 
     try {
+      if (task.type === TaskType.COMMAND) {
+        if (!this.commandTasks) throw new Error('Command task validation is unavailable');
+        await this.commandTasks.validate(task);
+      }
       worktreeInfo = await this.prepareWorktree(task);
       executionResult = await this.runExecution(task, usage, abortController.signal, worktreeInfo, runnerId);
       terminalStatus = executionResult.terminalStatus ?? TaskStatus.COMPLETED;
@@ -274,7 +280,7 @@ export class ExecuteTaskUseCase {
       try {
         const retained = await leaseRepository.heartbeatExecutionLease?.(taskId, runnerId, new Date());
         if (retained === false && !abortController.signal.aborted) {
-          this.abortRegistry.abortWithFailure(taskId, 'Task execution lease was lost');
+          await this.handleLostExecutionLease(taskId, abortController);
         }
       } catch (error) {
         this.logger.warn(`taskId="${taskId}" failed to persist execution heartbeat: ${error instanceof Error ? error.message : String(error)}`);
@@ -282,6 +288,16 @@ export class ExecuteTaskUseCase {
     };
     const timer = setInterval(() => void heartbeat(), TASK_EXECUTION_HEARTBEAT_INTERVAL_MS);
     return () => clearInterval(timer);
+  }
+
+  private async handleLostExecutionLease(taskId: string, controller: AbortController): Promise<void> {
+    // Cancellation persists terminal state before publishing events and aborting
+    // the model. A heartbeat in that interval must not replace cancellation with
+    // a spurious lease failure. A genuinely reassigned/missing task still fails.
+    const current = await this.repo.findById(taskId);
+    if (controller.signal.aborted) return;
+    if (current?.status === TaskStatus.CANCELLED) this.abortRegistry.abort(taskId);
+    else this.abortRegistry.abortWithFailure(taskId, 'Task execution lease was lost');
   }
 
   private async releaseExecutionLease(taskId: string, runnerId: string): Promise<void> {
@@ -378,7 +394,7 @@ export class ExecuteTaskUseCase {
     // reference/value, so downstream code is unaffected.
     const executionTask: TaskEntity = worktreeInfo ? ({ ...task, context: this.buildExecutionContext(task, worktreeInfo) } as TaskEntity) : task;
 
-    if (executionTask.type === TaskType.AGENT) {
+    if (executionTask.type === TaskType.AGENT || executionTask.type === TaskType.COMMAND) {
       return { text: await this.runAgentExecution(executionTask, usage, abortSignal) };
     }
     if (!executionTask.agencyId) throw new Error(`Task ${executionTask.id} has no agencyId`);
@@ -538,6 +554,7 @@ export class ExecuteTaskUseCase {
       const result = await this.messageService.generateStepMessage({
         taskId: task.id,
         projectId: task.projectId,
+        commandId: task.type === TaskType.COMMAND ? task.commandId : null,
         stepId: null,
         agentId: task.agentId,
         stepName: 'Agent task',

@@ -73,6 +73,7 @@ export class TrelloConnector extends ConnectorProviderContract {
     return [
       {
         name: 'trello_list_boards',
+        readOnly: true,
         description: 'Lista todos os quadros (boards) do Trello do usuário.',
         group: 'connectors',
         parametersSchema: {
@@ -86,6 +87,7 @@ export class TrelloConnector extends ConnectorProviderContract {
       },
       {
         name: 'trello_list_cards',
+        readOnly: true,
         description: 'Lista todos os cartões (cards) de uma lista do Trello.',
         group: 'connectors',
         parametersSchema: {
@@ -102,6 +104,7 @@ export class TrelloConnector extends ConnectorProviderContract {
       },
       {
         name: 'trello_create_card',
+        readOnly: false,
         description: 'Cria um novo cartão em uma lista específica do Trello.',
         group: 'connectors',
         parametersSchema: {
@@ -124,6 +127,7 @@ export class TrelloConnector extends ConnectorProviderContract {
       },
       {
         name: 'trello_move_card',
+        readOnly: false,
         description: 'Move um cartão do Trello para outra lista.',
         group: 'connectors',
         parametersSchema: {
@@ -143,6 +147,7 @@ export class TrelloConnector extends ConnectorProviderContract {
       },
       {
         name: 'trello_add_comment',
+        readOnly: false,
         description: 'Adiciona um comentário a um cartão do Trello.',
         group: 'connectors',
         parametersSchema: {

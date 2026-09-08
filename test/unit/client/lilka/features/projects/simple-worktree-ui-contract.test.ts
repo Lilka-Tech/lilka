@@ -15,13 +15,13 @@ describe('simple worktree UI contract', () => {
     const bottomBar = read('src/client/lilka/layouts/AppBottomBar/bottomBarToggles.tsx');
     expect(work).not.toContain('id: "changes"');
     expect(work).toContain('<WorkspaceChangesView');
-    expect(work).toContain("!codeSidebarHidden && codeSidebarTab === 'changes'");
+    expect(work).toContain('showGitReviewPanel');
+    expect(work).toContain('showHomeFilesPanel');
     expect(reviewWorkspace).toContain('aria-label="Revisão do workspace"');
     expect(reviewWorkspace).toContain('<ReviewPanelViewToggle');
     expect(reviewToggle).toContain('aria-label="Visualização do painel lateral"');
     expect(changesBar).toContain('trailingToolbar');
-    expect(reviewToggle).toContain('onTerminalClick');
-    expect(reviewWorkspace).toContain('onTerminalClick');
+    expect(read('src/client/lilka/features/projects/views/ReviewTerminalPanel.tsx')).toContain('workspaceActive');
     expect(read('src/client/lilka/features/projects/views/BrokerReviewWorkspace.tsx')).toContain('permanentExplorerTab');
     expect(read('src/client/lilka/features/projects/views/BrokerReviewWorkspace.tsx')).toContain('ReviewTerminalPanel');
     expect(reviewWorkspace).not.toContain('>Alterações não comitadas<');
@@ -35,19 +35,27 @@ describe('simple worktree UI contract', () => {
     expect(reviewWorkspace).not.toContain('Integrar agora');
     expect(reviewWorkspace).toContain('refetchInterval: 10_000');
     expect(bottomBar).toContain("activeTab === 'work'");
-    expect(work).toContain('hasGitRepositories && !codeSidebarHidden');
-    expect(work).toContain('if (scope && !hasGitRepositories && !isHomeProject) setCodeSidebarHidden(true)');
+    expect(work).toContain("showGitReviewPanel && !codeSidebarHidden && (!isHomeProject || codeSidebarTab === 'changes')");
+    expect(work).toContain('if (!hasGitRepositories && !isHomeProject) setCodeSidebarHidden(true)');
     expect(work).toContain("codeSidebarTab === 'files'");
     expect(work).toContain('<WorkspaceFilesPanel');
     expect(read('src/client/lilka/features/projects/views/WorkspaceFilesPanel.tsx')).toContain('<ReviewPanelViewToggle');
     expect(read('src/client/lilka/features/projects/views/WorkspaceFilesPanel.tsx')).toContain('showChangesOption={false}');
-    expect(read('src/client/lilka/features/projects/views/BrokerReviewWorkspace.tsx')).toContain('<CodeExplorerToolbar');
-    expect(read('src/client/lilka/features/projects/views/WorkspaceFilesPanel.tsx')).toContain('<CodeExplorerToolbar');
+    expect(read('src/client/lilka/features/projects/views/BrokerReviewWorkspace.tsx')).toContain('resolveCodeExplorerRoot');
+    expect(read('src/client/lilka/features/projects/views/WorkspaceFilesPanel.tsx')).toContain('resolveCodeExplorerRoot');
+    expect(read('src/client/lilka/features/projects/views/BrokerReviewWorkspace.tsx')).toContain('hideExplorerTab');
+    expect(read('src/client/lilka/features/projects/views/ReviewTerminalPanel.tsx')).toContain('EDITOR_TAB_WIDTH');
+    expect(read('src/client/lilka/features/code/components/organisms/CodeEditorArea/CodeEditorArea.tsx')).toContain('EDITOR_TAB_WIDTH');
+    expect(reviewToggle).toContain('onNavigateToFilesRoot');
+    expect(reviewToggle).toContain('filesGroupStyle');
+    expect(reviewToggle).toContain('expandToFill');
+    expect(reviewWorkspace).toContain('filesToolbarPortalTarget');
+    expect(reviewWorkspace).toContain('filesToolbarSlotRef');
     expect(bottomBar).toContain("setCodeSidebarTab('changes')");
     expect(bottomBar).toContain("setCodeSidebarTab('files')");
     expect(bottomBar).toContain("label={changesOpen ? 'Ocultar alterações' : 'Mostrar alterações'}");
     expect(bottomBar).toContain("label={filesOpen ? 'Ocultar arquivos' : 'Mostrar arquivos'}");
-    expect(bottomBar).toContain('isHomeProject');
+    expect(bottomBar).toContain('hasGitRepositories ? (');
   });
 
   it('offers worktree selection directly in the new-conversation button and a simple isolation toggle for tasks', () => {
@@ -111,7 +119,7 @@ describe('simple worktree UI contract', () => {
     const modal = read('src/client/lilka/features/projects/components/AgencyTaskHistoryModal/AgencyTaskHistoryModal.tsx');
     expect(page).toContain('inline');
     expect(page.indexOf('aria-label="Workflow da agência selecionada"')).toBeLessThan(page.indexOf('<AgencyTaskHistoryModal'));
-    expect(modal).toContain('inlineShellStyle');
+    expect(modal).toContain('inlineOverlayStyle');
     expect(modal).toContain("position: 'absolute'");
   });
 });

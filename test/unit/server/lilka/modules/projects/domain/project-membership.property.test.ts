@@ -59,7 +59,7 @@ const projectNameArb = fc.string({ minLength: 1, maxLength: 100 }).filter((value
 
 describe('Project memberships', () => {
   it('links multiple agents without duplicating the same agent', () => {
-    fc.assert(
+    return fc.assert(
       fc.asyncProperty(projectNameArb, fc.uuid(), fc.uuid(), async (name, firstAgentId, secondAgentId) => {
         fc.pre(firstAgentId !== secondAgentId);
         const repo = createInMemoryProjectRepository();
@@ -79,7 +79,7 @@ describe('Project memberships', () => {
   });
 
   it('unlinks one agent without removing the others', () => {
-    fc.assert(
+    return fc.assert(
       fc.asyncProperty(projectNameArb, fc.uuid(), fc.uuid(), async (name, firstAgentId, secondAgentId) => {
         fc.pre(firstAgentId !== secondAgentId);
         const repo = createInMemoryProjectRepository();
@@ -98,7 +98,7 @@ describe('Project memberships', () => {
   });
 
   it('links multiple agencies without duplicating the same agency', () => {
-    fc.assert(
+    return fc.assert(
       fc.asyncProperty(projectNameArb, fc.uuid(), fc.uuid(), async (name, firstAgencyId, secondAgencyId) => {
         fc.pre(firstAgencyId !== secondAgencyId);
         const repo = createInMemoryProjectRepository();

@@ -6,20 +6,18 @@ describe('LilkaBootstrapOrchestrator', () => {
     const calls: string[] = [];
     const orchestrator = new LilkaBootstrapOrchestrator(
       { runBootstrap: mock(async () => calls.push('orphans')) } as never,
-      { runBootstrap: mock(async () => calls.push('default-commands')) } as never,
       { runBootstrap: mock(async () => calls.push('system-agencies')) } as never,
       { syncRuntime: mock(async () => calls.push('runtime')) } as never,
     );
 
     await orchestrator.onApplicationBootstrap();
 
-    expect(calls).toEqual(['orphans', 'default-commands', 'system-agencies', 'runtime']);
+    expect(calls).toEqual(['orphans', 'system-agencies', 'runtime']);
   });
 
   it('does not register runtime when an earlier bootstrap stage fails', async () => {
     const runtime = mock(async () => undefined);
     const orchestrator = new LilkaBootstrapOrchestrator(
-      { runBootstrap: async () => undefined } as never,
       { runBootstrap: async () => undefined } as never,
       {
         runBootstrap: async () => {

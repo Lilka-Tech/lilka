@@ -30,10 +30,11 @@ export class HarnessSecurityService {
   }
 
   async assertNoSymlinkEscape(root: string, target: string): Promise<void> {
+    if ((await lstat(root)).isSymbolicLink()) throw new Error('The harness root cannot be a symbolic link');
     const canonicalRoot = await realpath(root);
     const relativePath = relative(root, target);
     let cursor = root;
-    for (const segment of relativePath.split(sep).filter(Boolean).slice(0, -1)) {
+    for (const segment of relativePath.split(sep).filter(Boolean)) {
       cursor = resolve(cursor, segment);
       try {
         const stats = await lstat(cursor);

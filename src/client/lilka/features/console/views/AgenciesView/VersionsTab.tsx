@@ -6,16 +6,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { trpc } from '@/client/lilka/service';
-
-type VersionItem = {
-  id: string;
-  isCurrent?: boolean;
-  versionLabel?: string | null;
-  message?: string | null;
-  authorName?: string | null;
-  runCount?: number | null;
-  createdAt: string;
-};
+import type { AgencyVersionResponse } from '@/server/lilka/agency-versions/inbound/dtos/agency-version.dto';
 
 export interface VersionsTabProps {
   agencyId: string;
@@ -80,12 +71,6 @@ const labelStyle: CSSProperties = {
   fontSize: 13,
 };
 
-const metaStyle: CSSProperties = {
-  fontSize: 11,
-  color: 'var(--lk-fg-3)',
-  overflowWrap: 'anywhere',
-};
-
 const messageStyle: CSSProperties = {
   fontSize: 12.5,
   lineHeight: 1.45,
@@ -120,8 +105,8 @@ const statusStackStyle: CSSProperties = {
 /**
  * VersionsTab — vertical timeline of `agencyVersionRouter.queryVersionsByAgency`.
  * Each item exposes:
- *   - Diff  → opens a drawer showing `diffVersions` against the current head.
- *   - Reverter → mutates via `revertToVersion` (with a browser confirm).
+ *   - Diff → compares the stored configuration with the current version.
+ *   - Reverter → restores the selected version using setCurrentVersion.
  *
  * Diff payload shape is from `AgencyVersionDto.DiffResponse`: additions +
  * removals + modifications + metadataChanges.
@@ -131,16 +116,22 @@ export function VersionsTab({ agencyId }: VersionsTabProps) {
   const versionsQuery = trpc.agencyVersionRouter.queryVersionsByAgency.useQuery({ agencyId });
   const [diffTarget, setDiffTarget] = useState<string | null>(null);
 
-  // biome-ignore lint/suspicious/noExplicitAny: revertToVersion is not present in the generated tRPC router types
-  const revertMutation = (trpc.agencyVersionRouter as any).revertToVersion.useMutation({
+  const revertMutation = trpc.agencyVersionRouter.setCurrentVersion.useMutation({
     onSuccess: () => {
       utils.agencyVersionRouter.queryVersionsByAgency.invalidate({ agencyId });
       utils.agencyRouter.queryAgencyById.invalidate({ id: agencyId });
+      void utils.agencyRouter.queryAgencies.invalidate();
+      void utils.agencyRouter.queryAgenciesByProject.invalidate();
       utils.stepRouter.queryStepsByAgency.invalidate(agencyId);
     },
   });
 
-  const versions = (versionsQuery.data ?? []) as unknown as VersionItem[];
+  const saveMutation = trpc.agencyVersionRouter.saveAsNewVersion.useMutation({
+    onSuccess: () => {
+      void utils.agencyVersionRouter.queryVersionsByAgency.invalidate({ agencyId });
+    },
+  });
+  const versions = (versionsQuery.data ?? []) as AgencyVersionResponse[];
   const current = versions.find((v) => v.isCurrent) ?? versions[0];
   const isInitialLoading = versionsQuery.isLoading && versions.length === 0;
   const isInitialError = versionsQuery.isError && versions.length === 0;
@@ -148,18 +139,22 @@ export function VersionsTab({ agencyId }: VersionsTabProps) {
   const handleRevert = (versionId: string, versionLabel: string) => {
     if (typeof window === 'undefined') return;
     const safeLabel = formatVersionLabel(versionLabel);
-    if (window.confirm(`Reverter para ${safeLabel}? Uma nova versão será criada com o snapshot selecionado.`)) {
-      revertMutation.mutate({ versionId });
+    if (window.confirm(`Reverter para ${safeLabel}? A configuração salva será restaurada. O projeto proprietário será preservado.`)) {
+      revertMutation.mutate({ id: versionId, agencyId });
     }
   };
 
   return (
     <div style={rootStyle}>
       <div style={timelineContainerStyle}>
+        <Button variant="default" size="sm" disabled={saveMutation.isPending || revertMutation.isPending} onClick={() => saveMutation.mutate({ agencyId })}>
+          Salvar nova versão
+        </Button>
+        {saveMutation.isError && <InlineStatus tone="error">{saveMutation.error.message}</InlineStatus>}
         <div style={statusStackStyle}>
           {revertMutation.isPending ? (
             <InlineStatus compact icon="Refresh">
-              Revertendo a agência para a versão selecionada. Uma nova versão será criada quando o snapshot for aplicado.
+              Restaurando a configuração da versão selecionada.
             </InlineStatus>
           ) : null}
           {revertMutation.isError ? (
@@ -179,7 +174,7 @@ export function VersionsTab({ agencyId }: VersionsTabProps) {
             <EmptyState
               icon="Refresh"
               title="Carregando versões"
-              description="A timeline vai mostrar snapshots publicados, runs vinculados e ações de comparação ou reversão."
+              description="A lista mostra versões da configuração da agência para comparação e restauração."
               density="fill"
               role="status"
             />
@@ -200,17 +195,16 @@ export function VersionsTab({ agencyId }: VersionsTabProps) {
           <div style={stateShellStyle}>
             <EmptyState
               icon="Git"
-              title="Nenhuma versão publicada"
-              description="Publique a primeira versão no topo da agência para guardar um snapshot e liberar comparação de diffs."
+              title="Nenhuma versão salva"
+              description="Use Salvar nova versão para guardar a configuração atual da agência."
               density="fill"
             />
           </div>
         ) : (
           versions.map((v, i) => {
             const isCurrent = v.isCurrent;
-            const versionLabel = formatVersionLabel(v.versionLabel);
-            const message = formatVersionMessage(v.message);
-            const author = formatAuthorName(v.authorName);
+            const versionLabel = formatVersionLabel(`v${v.version}`);
+            const message = formatVersionMessage(v.snapshotJson.description);
             return (
               <div key={v.id} style={itemRowStyle}>
                 <div style={timelineMarkerStyle} aria-hidden="true">
@@ -232,9 +226,6 @@ export function VersionsTab({ agencyId }: VersionsTabProps) {
                     </span>
                     {isCurrent && <Chip tone="accent">atual</Chip>}
                     <div style={actionRowStyle}>
-                      <span className="lk-mono" style={metaStyle}>
-                        {formatRunCount(v.runCount)}
-                      </span>
                       <Button
                         variant="ghost"
                         size="sm"
@@ -258,16 +249,15 @@ export function VersionsTab({ agencyId }: VersionsTabProps) {
                     </div>
                   </div>
                   <div style={messageStyle}>{message}</div>
-                  <div style={metaStyle}>
-                    {author} · {toRelative(v.createdAt)}
-                  </div>
                 </div>
               </div>
             );
           })
         )}
       </div>
-      {diffTarget && current && <DiffDrawer fromVersionId={diffTarget} toVersionId={current.id} onClose={() => setDiffTarget(null)} />}
+      {diffTarget && current && (
+        <DiffDrawer fromVersion={versions.find((version) => version.id === diffTarget)!} toVersion={current} onClose={() => setDiffTarget(null)} />
+      )}
     </div>
   );
 }
@@ -282,37 +272,9 @@ function formatVersionMessage(message?: string | null): string {
   return value || 'Snapshot publicado sem mensagem.';
 }
 
-function formatAuthorName(authorName?: string | null): string {
-  const value = typeof authorName === 'string' ? authorName.trim() : '';
-  return value || 'Autor desconhecido';
-}
-
-function formatRunCount(runCount?: number | null): string {
-  const parsed = Number(runCount);
-  const count = Number.isFinite(parsed) ? parsed : 0;
-  return `${count} ${count === 1 ? 'run' : 'runs'}`;
-}
-
-function toRelative(createdAt: string): string {
-  try {
-    const d = new Date(createdAt);
-    if (Number.isNaN(d.getTime())) return 'data indisponível';
-    const minutes = Math.floor((Date.now() - d.getTime()) / 60_000);
-    if (minutes < 1) return 'agora';
-    if (minutes < 60) return `há ${minutes} min`;
-    const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `há ${hours}h`;
-    const days = Math.floor(hours / 24);
-    if (days < 30) return `há ${days} dia${days === 1 ? '' : 's'}`;
-    return d.toLocaleDateString();
-  } catch {
-    return createdAt;
-  }
-}
-
 interface DiffDrawerProps {
-  fromVersionId: string;
-  toVersionId: string;
+  fromVersion: AgencyVersionResponse;
+  toVersion: AgencyVersionResponse;
   onClose: () => void;
 }
 
@@ -331,7 +293,7 @@ const diffBackdropStyle: CSSProperties = {
   background: 'oklch(0.2 0.01 300 / 0.35)',
   display: 'flex',
   justifyContent: 'flex-end',
-  zIndex: 50,
+  zIndex: 1200,
   overflow: 'hidden',
 };
 
@@ -413,10 +375,8 @@ const nestedDiffLineStyle: CSSProperties = {
  * The diff payload has 4 parts: metadataChanges, additions, removals,
  * modifications. We render each section only when non-empty.
  */
-function DiffDrawer({ fromVersionId, toVersionId, onClose }: DiffDrawerProps) {
-  // biome-ignore lint/suspicious/noExplicitAny: diffVersions is not present in the generated tRPC router types
-  const diffQuery = (trpc.agencyVersionRouter as any).diffVersions.useQuery({ fromVersionId, toVersionId });
-  const diff = diffQuery.data as DiffData | undefined;
+function DiffDrawer({ fromVersion, toVersion, onClose }: DiffDrawerProps) {
+  const diff = compareAgencyVersionSnapshots(fromVersion.snapshotJson, toVersion.snapshotJson);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
@@ -471,22 +431,6 @@ function DiffDrawer({ fromVersionId, toVersionId, onClose }: DiffDrawerProps) {
           <Button ref={closeButtonRef} variant="ghost" size="sm" iconOnly leftIcon={<Icon name="X" size="sm" />} onClick={onClose} aria-label="Fechar diff" />
         </div>
         <div style={diffBodyStyle}>
-          {!diff && diffQuery.isLoading && (
-            <InlineStatus compact icon="Refresh">
-              Carregando diferenças entre a versão selecionada e a versão atual.
-            </InlineStatus>
-          )}
-          {diffQuery.isError && (
-            <EmptyState
-              icon="X"
-              title="Não foi possível carregar o diff"
-              description={diffQuery.error?.message ?? 'Atualize a comparação antes de decidir se esta versão deve ser revertida.'}
-              tone="error"
-              density="inline"
-              role="alert"
-              actions={[{ label: 'Tentar novamente', onClick: () => void diffQuery.refetch() }]}
-            />
-          )}
           {diff && (
             <div style={diffContentStyle}>
               {diff.metadataChanges.length > 0 && (
@@ -584,4 +528,16 @@ function getFocusableElements(container: HTMLElement | null): HTMLElement[] {
     '[tabindex]:not([tabindex="-1"])',
   ].join(',');
   return Array.from(container.querySelectorAll<HTMLElement>(selector)).filter((element) => !element.hasAttribute('disabled'));
+}
+
+export function compareAgencyVersionSnapshots(from: Record<string, unknown>, to: Record<string, unknown>): DiffData {
+  const fields = [...new Set([...Object.keys(from), ...Object.keys(to)])].filter((field) => field !== 'projectId').sort();
+  return {
+    metadataChanges: fields
+      .filter((field) => JSON.stringify(from[field]) !== JSON.stringify(to[field]))
+      .map((field) => ({ field, from: from[field], to: to[field] })),
+    additions: [],
+    removals: [],
+    modifications: [],
+  };
 }

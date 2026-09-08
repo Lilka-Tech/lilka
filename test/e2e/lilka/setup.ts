@@ -1,5 +1,6 @@
 import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
+import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -14,7 +15,6 @@ import { ConversationsModule } from '@/server/lilka/conversations/conversations.
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { ModelsModule } from '@/server/lilka/models/models.module';
-import { ProjectSyncNotifierModule } from '@/server/lilka/projects/project-sync-notifier.module';
 import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { ProvidersSeed } from '@/server/lilka/providers/outbound/seed/provider.seed';
 import { ProvidersModule } from '@/server/lilka/providers/providers.module';
@@ -56,7 +56,7 @@ export async function createE2EApp(modules: any[] = [], options: E2EAppOptions =
       TRPCModule.forRoot({}),
 
       GlobalModule,
-      ProjectSyncNotifierModule,
+      ProjectsModule,
       LoggerModule.forRoot({
         pinoHttp: { transport: { target: 'pino-pretty', options: { singleLine: true } } },
       }),
@@ -81,7 +81,7 @@ export async function createE2EApp(modules: any[] = [], options: E2EAppOptions =
   }
 
   const moduleRef = await builder.compile();
-  const app = moduleRef.createNestApplication();
+  const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
   await app.init();
   await app.listen(0, '127.0.0.1');
   const address = app.getHttpServer().address() as { port: number };

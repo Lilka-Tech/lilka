@@ -11,7 +11,7 @@ export const ProviderAuthFieldSchema = z.object({
 });
 
 export const CreateProviderSchema = z.object({
-  name: z.string().min(1),
+  name: z.string().trim().min(1),
   baseUrl: z.url(),
   apiKey: z.string().optional(),
   authFields: z.array(ProviderAuthFieldSchema).optional(),
@@ -20,7 +20,7 @@ export const CreateProviderSchema = z.object({
 
 export const UpdateProviderSchema = z.object({
   id: z.uuid(),
-  name: z.string().min(1).optional(),
+  name: z.string().trim().min(1).optional(),
   baseUrl: z.url().optional(),
   apiKey: z.string().optional(),
   authFields: z.array(ProviderAuthFieldSchema).optional(),

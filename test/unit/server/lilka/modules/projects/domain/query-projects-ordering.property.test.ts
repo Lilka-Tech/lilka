@@ -69,7 +69,7 @@ function createInMemoryProjectRepository() {
 /**
  * Arbitrary: valid project name (1-100 printable characters).
  */
-const projectNameArb = fc.string({ minLength: 1, maxLength: 100 }).filter((s) => s.length >= 1 && s.length <= 100);
+const projectNameArb = fc.string({ minLength: 1, maxLength: 100 }).filter((s) => s.trim().length > 0);
 
 /**
  * Arbitrary: a list of 2-10 distinct project names.
@@ -79,7 +79,7 @@ const projectNameArb = fc.string({ minLength: 1, maxLength: 100 }).filter((s) =>
 const projectNamesArb = fc.uniqueArray(projectNameArb, {
   minLength: 2,
   maxLength: 10,
-  comparator: (a, b) => a === b,
+  selector: (name) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase(),
 });
 
 /**
@@ -92,7 +92,7 @@ function sleep(ms: number): Promise<void> {
 
 describe('Feature: chat-projects-agency-view, Property 3: Invariante de ordenação da lista de projetos', () => {
   it('querying projects returns them ordered by updatedAt descending', () => {
-    fc.assert(
+    return fc.assert(
       fc.asyncProperty(projectNamesArb, async (names) => {
         const repo = createInMemoryProjectRepository();
         const createUseCase = new CreateProjectUseCase(makeLogger(), repo);

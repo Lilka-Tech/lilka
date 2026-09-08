@@ -1,10 +1,12 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { assertUniqueProjectName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import type { Result } from '@/server/shared/types/result-helper.type';
 
 import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
+import { ProjectHarnessCreationDetectorService } from '../services/project-harness-creation-detector.service';
 import { ProjectWorkspacePolicyService } from '../services/project-workspace-policy.service';
 
 export type CreateProjectInput = {
@@ -23,6 +25,7 @@ export class CreateProjectUseCase {
     private readonly logger: PinoLogger,
     private readonly projectRepository: ProjectRepository,
     private readonly workspacePolicy?: ProjectWorkspacePolicyService,
+    @Optional() private readonly harnessDetector?: ProjectHarnessCreationDetectorService,
   ) {}
 
   async execute(data: CreateProjectInput): Promise<Result<ProjectEntity>> {
@@ -34,17 +37,23 @@ export class CreateProjectUseCase {
       if (data.description && data.description.length > 500) {
         throw new BadRequestException('Project description must be at most 500 characters');
       }
-      // The optional fallback keeps direct legacy use-case construction working
-      // while Nest always injects and enforces the production policy.
-      const localFolderPath = this.workspacePolicy ? await this.workspacePolicy.validateAndNormalize(data.localFolderPath) : (data.localFolderPath ?? null);
-      return this.projectRepository.create({
-        name: data.name,
+      const trimmedName = data.name.trim();
+      assertUniqueProjectName(trimmedName, await this.projectRepository.findAll());
+      const localFolderPath = this.workspacePolicy
+        ? await this.workspacePolicy.validateAndNormalize(data.localFolderPath, { fresh: true })
+        : (data.localFolderPath ?? null);
+      const harnessDiscovery = localFolderPath && this.harnessDetector ? await this.harnessDetector.inspect(localFolderPath) : null;
+      const project = await this.projectRepository.create({
+        name: trimmedName,
         emoji: null,
         description: data.description ?? null,
         localFolderPath,
         recordingsTtlDays: data.recordingsTtlDays ?? null,
         useRtk: data.useRtk ?? false,
+        harnessAdoptionStatus: harnessDiscovery?.status ?? 'not_checked',
       });
+      project.harnessDiscovery = harnessDiscovery;
+      return project;
     });
     this.logger.debug('completed');
     return result;

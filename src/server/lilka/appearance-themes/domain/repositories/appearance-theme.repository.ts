@@ -2,6 +2,9 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource, DeepPartial, QueryDeepPartialEntity, Repository } from 'typeorm';
+import { deleteManagedAppearance, saveManagedAppearance } from '@/server/shared/helpers/appearance-managed-mutations.helper';
+import { runSerializedRepositoryWrite, runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { NATIVE_THEME_NAMES } from '@/server/shared/types/appearance-native-names';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AppearanceThemeEntity } from '../entities/appearance-theme.entity';
 
@@ -14,6 +17,17 @@ export class AppearanceThemeRepository {
     @InjectPinoLogger(AppearanceThemeRepository.name)
     private readonly logger: PinoLogger,
   ) {}
+
+  saveManagedAppearanceTheme(
+    input: { id?: UUID | null; marketplaceId?: string | null; activate?: boolean; name: string },
+    payload: DeepPartial<AppearanceThemeEntity>,
+  ): Promise<AppearanceThemeEntity> {
+    return saveManagedAppearance(this.dataSource, AppearanceThemeEntity, NATIVE_THEME_NAMES, input, payload);
+  }
+
+  deleteManagedAppearanceTheme(id: UUID): Promise<AppearanceThemeEntity> {
+    return deleteManagedAppearance(this.dataSource, AppearanceThemeEntity, NATIVE_THEME_NAMES, id);
+  }
 
   async listAppearanceThemes(): Promise<AppearanceThemeEntity[]> {
     this.logger.info('Listing appearance themes');
@@ -81,7 +95,7 @@ export class AppearanceThemeRepository {
   async createAppearanceTheme(theme: DeepPartial<AppearanceThemeEntity>): Promise<AppearanceThemeEntity> {
     this.logger.info(`Creating appearance theme ${theme.name}`);
 
-    const result = await this.themeRepository.save(this.themeRepository.create(theme));
+    const result = await runSerializedRepositoryWrite(this.themeRepository, () => this.themeRepository.save(this.themeRepository.create(theme)));
 
     this.logger.info(`Appearance theme with id ${result.id} created`);
 
@@ -91,7 +105,7 @@ export class AppearanceThemeRepository {
   async updateAppearanceTheme(id: UUID, theme: DeepPartial<AppearanceThemeEntity>): Promise<AppearanceThemeEntity> {
     this.logger.info(`Updating appearance theme with id ${id}`);
 
-    await this.themeRepository.update(id, theme as QueryDeepPartialEntity<AppearanceThemeEntity>);
+    await runSerializedRepositoryWrite(this.themeRepository, () => this.themeRepository.update(id, theme as QueryDeepPartialEntity<AppearanceThemeEntity>));
 
     const updated = await this.findAppearanceThemeById(id);
 
@@ -111,7 +125,7 @@ export class AppearanceThemeRepository {
   async activateAppearanceTheme(id: UUID): Promise<AppearanceThemeEntity> {
     this.logger.info(`Activating appearance theme with id ${id}`);
 
-    const activatedTheme = await this.dataSource.transaction(async (manager) => {
+    const activatedTheme = await runSerializedTransaction(this.dataSource, async (manager) => {
       await manager.createQueryBuilder().update(AppearanceThemeEntity).set({ isActive: false }).execute();
       await manager.update(AppearanceThemeEntity, { id }, { isActive: true });
       const theme = await manager.findOne(AppearanceThemeEntity, { where: { id } });
@@ -129,7 +143,7 @@ export class AppearanceThemeRepository {
 
     const deleted = await this.findAppearanceThemeById(id);
 
-    await this.themeRepository.delete(id);
+    await runSerializedRepositoryWrite(this.themeRepository, () => this.themeRepository.delete(id));
 
     this.logger.info(`Appearance theme with id ${id} deleted`);
 

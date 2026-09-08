@@ -5,6 +5,7 @@ import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
 import { TriggerRepository } from '../repositories/trigger.repository';
 import { TriggerScopePolicyService } from '../services/trigger-scope-policy.service';
+import { createTriggerExecutionEnvelope } from '../types/trigger-execution.types';
 
 @Injectable()
 export class FireFileWatchTriggerUseCase {
@@ -31,7 +32,7 @@ export class FireFileWatchTriggerUseCase {
       return;
     }
 
-    if (!trigger.agencyId) {
+    if (!trigger.agencyId || !trigger.projectId) {
       this.logger.debug({ subscriberId: event.subscriberId }, 'Skipping file-watch trigger with no agencyId');
       return;
     }
@@ -42,7 +43,15 @@ export class FireFileWatchTriggerUseCase {
     }
 
     const input = `File ${event.event === 'add' ? 'added' : 'modified'}: ${event.filePath}`;
-    const [task, taskErr] = await this.taskExecution.createAgencyTask(trigger.agencyId, input);
+    const [task, taskErr] = await this.taskExecution.createAgencyTask(trigger.agencyId, input, {
+      projectId: trigger.projectId,
+      triggerExecution: createTriggerExecutionEnvelope({
+        triggerId: trigger.id,
+        type: trigger.type,
+        projectId: trigger.projectId,
+        source: { filePath: event.filePath },
+      }),
+    });
     if (taskErr) {
       this.logger.error({ triggerId: trigger.id, error: taskErr.message }, 'Failed to create task for file-watch trigger');
       return;

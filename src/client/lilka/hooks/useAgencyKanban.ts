@@ -47,6 +47,7 @@ export interface UseAgencyKanbanReturn {
   currentVersionLabel: string;
   agencyName: string;
   agencyEmoji: string | null;
+  entryStepId: string | null;
   agentOptions: Array<{ id: string; name: string }>;
 }
 
@@ -107,9 +108,10 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
 
   const steps = useMemo(() => [...((stepsQuery.data ?? []) as StepResponse[])].sort(compareAgencySteps), [stepsQuery.data]);
 
-  const agency = (agencyQuery.data ?? null) as { name?: string; emoji?: string | null } | null;
+  const agency = (agencyQuery.data ?? null) as { name?: string; emoji?: string | null; entryStepId?: string | null } | null;
   const agencyName = agency?.name ?? '';
   const agencyEmoji = agency?.emoji ?? null;
+  const entryStepId = agency?.entryStepId ?? null;
 
   const versions = (versionsQuery.data ?? []) as Array<{ isCurrent?: boolean; versionLabel?: string }>;
   const currentVersion = versions.find((v) => v.isCurrent) ?? versions[0] ?? null;
@@ -137,6 +139,7 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
     currentVersionLabel,
     agencyName,
     agencyEmoji,
+    entryStepId,
     agentOptions,
   };
 }

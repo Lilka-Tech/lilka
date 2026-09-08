@@ -38,6 +38,23 @@ describe('appearance backgrounds client contract', () => {
       ),
     ).toBe('compaction-error');
     expect(resolveBackgroundActivity(state([{ type: 'text', text: 'Resposta' }], [], 'Resposta'))).toBe('responding');
+    expect(
+      resolveBackgroundActivity({
+        parts: [],
+        toolCalls: [],
+        text: '',
+        agencySteps: [],
+        fallbackEvents: [],
+        contextCheckpoints: [],
+        acpUserPrompt: {
+          requestId: 'run:1',
+          runId: 'run',
+          method: 'cursor/ask_question',
+          status: 'pending',
+          questions: [],
+        },
+      } as any),
+    ).toBe('awaiting-user');
     expect(resolveBackgroundActivity(state([]))).toBe('pending');
   });
 

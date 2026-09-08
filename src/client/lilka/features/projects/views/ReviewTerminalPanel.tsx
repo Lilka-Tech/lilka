@@ -1,9 +1,11 @@
-import { type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, useCallback, useEffect, useMemo, useRef } from 'react';
+import { type CSSProperties, type MouseEvent, type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { EDITOR_TAB_WIDTH } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabMetrics';
+import { TerminalView } from '@/client/lilka/features/code/components/organisms/TerminalView/TerminalView';
 import { useEditor } from '@/client/lilka/features/code/contexts/EditorContext';
 import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
-import { TerminalView } from '@/client/lilka/features/code/components/organisms/TerminalView/TerminalView';
 import { trpcClient } from '@/client/lilka/service';
+
 const panelStyle: CSSProperties = {
   flex: 1,
   minWidth: 0,
@@ -19,54 +21,74 @@ const tabsBarStyle: CSSProperties = {
   background: 'var(--lk-bg-2)',
   borderBottom: '1px solid var(--lk-border)',
   minHeight: 34,
+  minWidth: 0,
 };
 
-const newTabButtonStyle: CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  width: 28,
-  height: 34,
-  padding: 0,
-  border: 'none',
-  borderRight: '1px solid var(--lk-border)',
-  background: 'transparent',
-  color: 'var(--lk-fg-3)',
-  cursor: 'pointer',
-  flexShrink: 0,
+const tabsBarScrollStyle: CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  display: 'flex',
+  alignItems: 'stretch',
+  overflowX: 'auto',
+  overflowY: 'hidden',
+  scrollbarWidth: 'none',
 };
 
 export function ReviewTerminalPanel({
-  active,
+  visible,
+  workspaceActive = true,
   onRequestCreateTerminal,
+  overlay = false,
 }: {
-  active: boolean;
+  visible: boolean;
+  /** Only the visible review session should auto-create or own live PTYs. */
+  workspaceActive?: boolean;
   onRequestCreateTerminal: () => Promise<void>;
+  overlay?: boolean;
 }) {
   const { projectId } = useProject();
-  const { openTerminals, activeTabKey, setActiveTab, closeTerminal } = useEditor();
+  const { openTerminals, closeTerminal } = useEditor();
   const creatingRef = useRef(false);
+  const previousTerminalCountRef = useRef(0);
+  const [activeTerminalId, setActiveTerminalId] = useState<string | null>(null);
 
-  const activeTerminalId = useMemo(() => {
-    if (!activeTabKey?.startsWith('__terminal__/')) return openTerminals[0]?.id ?? null;
-    return activeTabKey.slice('__terminal__/'.length);
-  }, [activeTabKey, openTerminals]);
+  useEffect(() => {
+    const count = openTerminals.length;
+    const previousCount = previousTerminalCountRef.current;
+    previousTerminalCountRef.current = count;
 
-  const ensureTerminal = useCallback(async () => {
-    if (!active || !projectId || creatingRef.current) return;
-    if (openTerminals.length > 0) return;
+    if (count === 0) {
+      setActiveTerminalId(null);
+      return;
+    }
+
+    setActiveTerminalId((current) => {
+      if (count > previousCount) return openTerminals[count - 1]?.id ?? current;
+      if (current && openTerminals.some((terminal) => terminal.id === current)) return current;
+      return openTerminals.at(-1)?.id ?? null;
+    });
+  }, [openTerminals]);
+
+  const requestTerminal = useCallback(async () => {
+    if (!projectId || creatingRef.current) return;
     creatingRef.current = true;
     try {
       await onRequestCreateTerminal();
     } finally {
       creatingRef.current = false;
     }
-  }, [active, onRequestCreateTerminal, openTerminals.length, projectId]);
+  }, [onRequestCreateTerminal, projectId]);
+
+  const ensureTerminal = useCallback(async () => {
+    if (!visible || !workspaceActive || !projectId || creatingRef.current) return;
+    if (openTerminals.length > 0) return;
+    await requestTerminal();
+  }, [openTerminals.length, projectId, requestTerminal, visible, workspaceActive]);
 
   useEffect(() => {
-    if (!active) return;
+    if (!visible) return;
     void ensureTerminal();
-  }, [active, ensureTerminal]);
+  }, [ensureTerminal, visible]);
 
   const handleCloseTerminal = useCallback(
     async (event: MouseEvent, id: string, sessionId: string) => {
@@ -77,90 +99,96 @@ export function ReviewTerminalPanel({
       } catch {
         /* best-effort */
       }
-      if (active) void ensureTerminal();
     },
-    [active, closeTerminal, ensureTerminal],
+    [closeTerminal],
   );
 
-  const handleTabKeyDown = useCallback(
-    (event: ReactKeyboardEvent<HTMLDivElement>, key: string) => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        setActiveTab(key);
+  const handleTabKeyDown = useCallback((event: ReactKeyboardEvent<HTMLDivElement>, terminalId: string) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      setActiveTerminalId(terminalId);
+    }
+  }, []);
+
+  const rootStyle: CSSProperties = overlay
+    ? {
+        ...panelStyle,
+        position: 'absolute',
+        inset: 0,
+        zIndex: 2,
+        visibility: visible ? 'visible' : 'hidden',
+        pointerEvents: visible ? 'auto' : 'none',
       }
-    },
-    [setActiveTab],
-  );
-
-  if (!active) return null;
+    : {
+        ...panelStyle,
+        display: visible ? 'flex' : 'none',
+      };
 
   return (
-    <div style={panelStyle}>
-      <div style={{ ...tabsBarStyle, overflowX: 'auto', overflowY: 'hidden', scrollbarWidth: 'none' }} role="tablist" aria-label="Terminais abertos">
-        {openTerminals.map((terminal) => {
-          const key = `__terminal__/${terminal.id}`;
-          const selected = activeTerminalId === terminal.id;
-          return (
-            <div
-              key={key}
-              role="tab"
-              aria-selected={selected}
-              tabIndex={0}
-              title={terminal.label}
-              onClick={() => setActiveTab(key)}
-              onKeyDown={(event) => handleTabKeyDown(event, key)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '0 10px',
-                width: 150,
-                minWidth: 150,
-                maxWidth: 150,
-                height: 34,
-                boxSizing: 'border-box',
-                flexShrink: 0,
-                background: selected ? 'var(--lk-bg)' : 'transparent',
-                borderRight: '1px solid var(--lk-border)',
-                borderTop: `2px solid ${selected ? 'var(--lk-accent)' : 'transparent'}`,
-                color: selected ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-                fontSize: 11.5,
-                fontFamily: 'var(--lk-ff-mono)',
-                cursor: 'pointer',
-                userSelect: 'none',
-                outline: 'none',
-                overflow: 'hidden',
-              }}
-            >
-              <Icon name="Terminal" size="sm" style={{ width: 12, height: 12, flexShrink: 0, color: selected ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
-              <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{terminal.label}</span>
-              <button
-                type="button"
-                aria-label={`Fechar ${terminal.label}`}
-                onClick={(event) => void handleCloseTerminal(event, terminal.id, terminal.sessionId)}
+    <div style={rootStyle} data-work-surface="terminal" aria-hidden={!visible}>
+      <div style={tabsBarStyle} role="tablist" aria-label="Terminais abertos">
+        <div style={tabsBarScrollStyle}>
+          {openTerminals.map((terminal) => {
+            const key = `__terminal__/${terminal.id}`;
+            const selected = activeTerminalId === terminal.id;
+            return (
+              <div
+                key={key}
+                role="tab"
+                aria-selected={selected}
+                tabIndex={visible ? 0 : -1}
+                title={terminal.label}
+                onClick={() => setActiveTerminalId(terminal.id)}
+                onKeyDown={(event) => handleTabKeyDown(event, terminal.id)}
                 style={{
-                  marginLeft: 2,
-                  display: 'grid',
-                  placeItems: 'center',
-                  width: 14,
-                  height: 14,
-                  border: 0,
-                  background: 'transparent',
-                  color: 'var(--lk-fg-4)',
-                  cursor: 'pointer',
-                  borderRadius: 3,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '0 10px',
+                  width: EDITOR_TAB_WIDTH,
+                  minWidth: EDITOR_TAB_WIDTH,
+                  maxWidth: EDITOR_TAB_WIDTH,
+                  height: 34,
+                  boxSizing: 'border-box',
                   flexShrink: 0,
+                  background: selected ? 'var(--lk-bg)' : 'transparent',
+                  borderRight: '1px solid var(--lk-border)',
+                  borderTop: `2px solid ${selected ? 'var(--lk-accent)' : 'transparent'}`,
+                  color: selected ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
+                  fontSize: 11.5,
+                  fontFamily: 'var(--lk-ff-mono)',
+                  cursor: 'pointer',
+                  userSelect: 'none',
+                  outline: 'none',
+                  overflow: 'hidden',
                 }}
               >
-                <Icon name="X" size="sm" style={{ width: 10, height: 10 }} />
-              </button>
-            </div>
-          );
-        })}
-        <button type="button" aria-label="Novo terminal" title="Novo terminal" style={newTabButtonStyle} onClick={() => void onRequestCreateTerminal()}>
-          <Icon name="Plus" size="sm" />
-        </button>
-        <div style={{ flex: 1 }} />
+                <Icon name="Terminal" size="sm" style={{ width: 12, height: 12, flexShrink: 0, color: selected ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
+                <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{terminal.label}</span>
+                <button
+                  type="button"
+                  aria-label={`Fechar ${terminal.label}`}
+                  onClick={(event) => void handleCloseTerminal(event, terminal.id, terminal.sessionId)}
+                  style={{
+                    marginLeft: 2,
+                    display: 'grid',
+                    placeItems: 'center',
+                    width: 14,
+                    height: 14,
+                    border: 0,
+                    background: 'transparent',
+                    color: 'var(--lk-fg-4)',
+                    cursor: 'pointer',
+                    borderRadius: 3,
+                    flexShrink: 0,
+                  }}
+                >
+                  <Icon name="X" size="sm" style={{ width: 10, height: 10 }} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
       </div>
       <div style={{ flex: 1, minHeight: 0, position: 'relative', display: 'flex' }}>
         {openTerminals.map((terminal) => (

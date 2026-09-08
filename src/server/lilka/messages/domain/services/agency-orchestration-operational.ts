@@ -72,11 +72,7 @@ export function buildAgencyOrchestrationOperationalBlock(input: AgencyOrchestrat
   return sections.join('\n\n');
 }
 
-export function buildProtocolNudgeUserMessage(input: {
-  completionMode: AgencyCompletionMode;
-  workOutput: string;
-  allowedDestinations?: string[];
-}): string {
+export function buildProtocolNudgeUserMessage(input: { completionMode: AgencyCompletionMode; workOutput: string; allowedDestinations?: string[] }): string {
   const preview = input.workOutput.slice(0, 2000);
   if (input.completionMode === 'task_terminal' || input.completionMode === 'subagency_terminal') {
     return [
@@ -90,10 +86,9 @@ export function buildProtocolNudgeUserMessage(input: {
       `- label: one of ${AGENCY_OUTCOME_LABELS.join(', ')}`,
     ].join('\n');
   }
-  const destinations =
-    input.allowedDestinations?.length
-      ? input.allowedDestinations.map((id) => `- ${id}`).join('\n')
-      : '- one of your allowed destinations from Team Overview';
+  const destinations = input.allowedDestinations?.length
+    ? input.allowedDestinations.map((id) => `- ${id}`).join('\n')
+    : '- one of your allowed destinations from Team Overview';
   return [
     'Your work is complete. You must perform the handoff via send_task NOW.',
     '',

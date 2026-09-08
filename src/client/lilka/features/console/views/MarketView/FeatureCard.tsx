@@ -3,7 +3,6 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
-import { MiniFlowPreview } from '@/client/lilka/components/molecules/MiniFlowPreview';
 import type { ListingSummary } from './types';
 
 type FeatureCardItem = ListingSummary & {
@@ -117,7 +116,7 @@ export function FeatureCard({ item, onOpen, onInstall }: FeatureCardProps) {
       {item.type === 'agency' && (
         <div style={{ padding: '10px 12px', background: 'var(--lk-bg-2)', borderRadius: 8, border: '1px solid var(--lk-border)', position: 'relative' }}>
           <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', marginBottom: 4, fontWeight: 500 }}>Preview do fluxo</div>
-          <MiniFlowPreview agentsCount={4} />
+          <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>Abra o preview para consultar as etapas declaradas pelo autor.</span>
         </div>
       )}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 11.5, color: 'var(--lk-fg-2)', position: 'relative' }}>

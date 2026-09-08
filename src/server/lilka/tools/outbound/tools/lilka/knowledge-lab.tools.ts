@@ -341,6 +341,10 @@ export class KnowledgeLabTools {
             uri: { type: 'string', description: 'File path or URL (for file/url source types).' },
             content: { type: 'string', description: 'Direct text content (for text/code source types).' },
             mimeType: { type: 'string', description: 'MIME type of the source content.' },
+            metadata: {
+              type: 'object',
+              description: 'Connector configuration: connectorId, read toolName, arguments, and optional bounded pagination.',
+            },
           },
           required: ['labId', 'projectId', 'sourceType', 'name'],
         },
@@ -352,6 +356,7 @@ export class KnowledgeLabTools {
           uri?: string;
           content?: string;
           mimeType?: string;
+          metadata?: Record<string, unknown>;
         }) => {
           await this.accessPolicy.assertLabInProject(input.labId as UUID, input.projectId as UUID);
           const source = await this.addSourceUseCase.execute({
@@ -361,6 +366,7 @@ export class KnowledgeLabTools {
             uri: input.uri ?? null,
             content: input.content ?? null,
             mimeType: input.mimeType ?? null,
+            metadata: input.metadata ?? null,
           });
           return WorkspaceToolResultHelper.build('knowledge_source', 'added', {
             id: source.id,

@@ -13,6 +13,7 @@ export type ConversationGenerationRunUpsert = {
   errorCode?: string | null;
   canResend?: boolean;
   interruptedBackend?: string | null;
+  interruptionTimeoutMs?: number | null;
 };
 
 export abstract class ConversationGenerationRunRepository {
@@ -25,7 +26,10 @@ export abstract class ConversationGenerationRunRepository {
   abstract update(
     id: UUID,
     data: Partial<
-      Pick<ConversationGenerationRunUpsert, 'conversationId' | 'status' | 'completedAt' | 'error' | 'errorCode' | 'canResend' | 'interruptedBackend'>
+      Pick<
+        ConversationGenerationRunUpsert,
+        'conversationId' | 'status' | 'completedAt' | 'error' | 'errorCode' | 'canResend' | 'interruptedBackend' | 'interruptionTimeoutMs'
+      >
     >,
   ): Promise<ConversationGenerationRunEntity | null>;
 }

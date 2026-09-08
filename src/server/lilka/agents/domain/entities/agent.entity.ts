@@ -17,6 +17,14 @@ import { NullableJsonObjectSchema, NullableStringSchema, NullableUuidSchema } fr
 
 @Entity()
 export class AgentEntity {
+  /** Non-persisted summary returned by explicit cross-project copy operations. */
+  copyReport?: {
+    copiedPermissionCount: number;
+    omittedProjectPermissionCount: number;
+    resetFields: string[];
+    omittedRelations: string[];
+    remappedPermissions?: Array<{ kind: string; sourceId: UUID; targetId: UUID }>;
+  };
   @PrimaryGeneratedColumn('uuid')
   @ZodProperty(UuidSchema)
   id!: UUID;

@@ -1,0 +1,15 @@
+{
+  "slug": "section-04-visibility",
+  "source": "scripted motion illustration",
+  "generator": "scripts/website/render-motion.mjs",
+  "width": 2880,
+  "height": 1800,
+  "fps": 60,
+  "duration": 10,
+  "sha256": {
+    "mp4": "d401a177ddc3051aedd68b0eb32320ede6e0da2dd0ce909a18493e1e0970d83d",
+    "webm": "b1e1fcb0e729823aba53e4fe9c8e91d21f014fa15db100efb35734793db80730",
+    "png": "6b8a8deebfa2721aac4d2862e37cb56c5a9155fcce67523ea4c601185d1a6431",
+    "webp": "58e9f15f6666061fdaf683a8be2c3eb92ae92ff295d3f0f1141ee1eaa9a3e903"
+  }
+}

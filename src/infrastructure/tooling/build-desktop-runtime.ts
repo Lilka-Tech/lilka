@@ -1,5 +1,7 @@
+import { spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { transform } from 'esbuild';
 
 const projectRoot = path.resolve(process.cwd());
 const outputRoot = path.join(projectRoot, 'dist-lilka-runtime');
@@ -68,6 +70,15 @@ function writeManifest(): void {
 }
 
 async function main(): Promise<void> {
+  const nativeBuild = spawnSync(process.execPath, ['run', 'build:harness-fs'], { cwd: projectRoot, stdio: 'inherit' });
+  if (nativeBuild.error) throw nativeBuild.error;
+  if (nativeBuild.status !== 0) throw new Error('Harness native filesystem build failed');
+  // Computer Use actuation addon (macOS PID/AX input). Compiles everywhere (a
+  // non-macOS build is a stub reporting is_available()=false), so the loader
+  // degrades cleanly; we still ship it in the runtime/native dir on every OS.
+  const computerUseBuild = spawnSync(process.execPath, ['run', 'build:computer-use'], { cwd: projectRoot, stdio: 'inherit' });
+  if (computerUseBuild.error) throw computerUseBuild.error;
+  if (computerUseBuild.status !== 0) throw new Error('Computer Use native addon build failed');
   rmSync(outputRoot, { recursive: true, force: true });
   mkdirSync(path.join(outputRoot, 'bin'), { recursive: true });
   mkdirSync(path.join(outputRoot, 'server'), { recursive: true });
@@ -75,12 +86,17 @@ async function main(): Promise<void> {
   mkdirSync(path.join(outputRoot, 'modules'), { recursive: true });
 
   const build = await Bun.build({
-    entrypoints: [path.join(projectRoot, 'src/server/lilka/main.ts')],
+    entrypoints: [
+      path.join(projectRoot, 'src/server/lilka/main.ts'),
+      path.join(projectRoot, 'src/server/lilka/messages/outbound/adapters/acp-workspace-mcp.ts'),
+      path.join(projectRoot, 'src/server/lilka/messages/outbound/adapters/acp-mcp-proxy.ts'),
+      path.join(projectRoot, 'src/server/lilka/messages/outbound/adapters/acp-orchestration-mcp.ts'),
+    ],
     outdir: path.join(outputRoot, 'server'),
     target: 'bun',
     format: 'esm',
     // TypeORM and Nest decorators observe class/function names at runtime. Keep
-    // identifiers stable while still compacting syntax and whitespace.
+    // identifiers stable in Bun; its name preservation changes decorated entity names.
     minify: { syntax: true, whitespace: true, identifiers: false },
     sourcemap: process.env.LILKA_DESKTOP_DIAGNOSTIC_BUILD === 'true' ? 'external' : 'none',
     external: ['sqlite3', '@nestjs/websockets', '@nestjs/microservices', '@fastify/view', '@nestjs/platform-express', 'class-transformer', 'class-validator'],
@@ -91,11 +107,38 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
+  // A second pass preserves observable class/function names, including decorated
+  // TypeORM entities, while removing long internal identifiers from the bundle.
+  // Diagnostic bundles retain Bun's original external source maps unchanged.
+  if (process.env.LILKA_DESKTOP_DIAGNOSTIC_BUILD !== 'true') {
+    for (const artifact of build.outputs) {
+      if (!artifact.path.endsWith('.js')) continue;
+      const compact = await transform(await artifact.text(), {
+        loader: 'js',
+        target: 'esnext',
+        minifyIdentifiers: true,
+        minifyWhitespace: true,
+        keepNames: true,
+      });
+      writeFileSync(artifact.path, compact.code);
+    }
+  }
+
   const bunName = process.platform === 'win32' ? 'bun.exe' : 'bun';
   copyFileSync(process.execPath, path.join(outputRoot, 'bin', bunName));
   if (process.platform !== 'win32') chmodSync(path.join(outputRoot, 'bin', bunName), 0o755);
   copyPrunedNativeDependencies();
+  copy('output/native/harness-fs/harness-fs.node', 'native/harness-fs.node');
+  // Computer Use actuation addon. Present on every platform (macOS delivers real
+  // PID/AX actuation; other OSes ship a stub the loader treats as unavailable).
+  copy('output/native/computer-use/computer-use.node', 'native/computer-use.node');
+  if (process.platform === 'linux') {
+    copy('output/native/harness-fs/memory-sandbox', 'native/memory-sandbox');
+    chmodSync(path.join(outputRoot, 'native/memory-sandbox'), 0o755);
+  }
   copyCopilotRuntime();
+  // PDF.js resolves its fake worker relative to the bundled server entrypoint.
+  copy('node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs', 'server/pdf.worker.mjs');
 
   const packageJson = JSON.parse(readFileSync(path.join(projectRoot, 'package.json'), 'utf8')) as { version: string };
   writeFileSync(

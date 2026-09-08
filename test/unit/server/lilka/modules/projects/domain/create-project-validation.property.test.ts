@@ -72,7 +72,7 @@ const longNameArb = fc.string({ minLength: 101, maxLength: 300 });
 
 describe('Feature: chat-projects-agency-view, Property 2: Rejeição de nomes longos', () => {
   it('creating a project with a name longer than 100 characters throws BadRequestException and persists nothing', () => {
-    fc.assert(
+    return fc.assert(
       fc.asyncProperty(longNameArb, async (longName) => {
         const repo = createInMemoryProjectRepository();
         const createUseCase = new CreateProjectUseCase(makeLogger(), repo);

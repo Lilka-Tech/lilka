@@ -22,7 +22,7 @@ describe('AgentRepositoryAdapter', () => {
       save: mock(async () => agent),
     };
     const permissionRepository = {
-      manager: { transaction },
+      manager: { transaction, connection: {} },
     };
     const modelRepository = {
       find: mock(async () => []),
@@ -77,7 +77,7 @@ describe('AgentRepositoryAdapter', () => {
       update: mock(async () => ({ affected: 1 })),
     };
     const permissionRepository = {
-      manager: { transaction },
+      manager: { transaction, connection: {} },
     };
     const modelRepository = {
       find: mock(async () => []),

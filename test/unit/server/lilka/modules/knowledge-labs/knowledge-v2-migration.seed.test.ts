@@ -14,7 +14,7 @@ async function database() {
   await source.initialize();
   await source.query('CREATE TABLE project_entity (id varchar PRIMARY KEY, localFolderPath varchar)');
   await source.query("CREATE TABLE agent_entity (id varchar PRIMARY KEY, knowledgeLabIds text NOT NULL DEFAULT '[]')");
-  await source.query('CREATE TABLE knowledge_lab_entity (id varchar PRIMARY KEY, projectId varchar, status varchar)');
+  await source.query("CREATE TABLE knowledge_lab_entity (id varchar PRIMARY KEY, projectId varchar, name varchar NOT NULL DEFAULT 'Lab', status varchar)");
   await source.query('CREATE TABLE knowledge_source_entity (id varchar PRIMARY KEY, labId varchar, status varchar, contentHash text)');
   await source.query('CREATE TABLE knowledge_note_entity (id varchar PRIMARY KEY, labId varchar)');
   await source.query('CREATE TABLE knowledge_artifact_entity (id varchar PRIMARY KEY, labId varchar)');
@@ -35,6 +35,7 @@ describe('KnowledgeV2MigrationSeed', () => {
     expect(await source.query('SELECT id FROM knowledge_lab_entity')).toEqual([]);
     expect((await source.query("SELECT name FROM sqlite_master WHERE name = 'knowledge_chunk_fts'")).length).toBe(1);
     expect((await source.query("SELECT name FROM sqlite_master WHERE name = 'agent_knowledge_lab_binding_entity'")).length).toBe(1);
+    expect((await source.query("SELECT name FROM sqlite_master WHERE name = 'uq_knowledge_lab_project_name'")).length).toBe(1);
     await source.destroy();
   });
 
@@ -45,6 +46,21 @@ describe('KnowledgeV2MigrationSeed', () => {
     const seed = new KnowledgeV2MigrationSeed(source, { info: () => undefined } as never);
     await expect(seed.onModuleInit()).rejects.toThrow('projectless non-empty');
     expect((await source.query('SELECT id FROM knowledge_lab_entity')).length).toBe(1);
+    await source.destroy();
+  });
+
+  test('installs an idempotent project-scoped name uniqueness guard', async () => {
+    const source = await database();
+    const seed = new KnowledgeV2MigrationSeed(source, { info: () => undefined } as never);
+    await seed.onModuleInit();
+    await seed.onModuleInit();
+    await source.query("INSERT INTO knowledge_lab_entity(id, projectId, name, status) VALUES ('one', 'project-a', 'Lab', 'active')");
+    await expect(
+      source.query("INSERT INTO knowledge_lab_entity(id, projectId, name, status) VALUES ('two', 'project-a', ' lab ', 'active')"),
+    ).rejects.toThrow();
+    await expect(
+      source.query("INSERT INTO knowledge_lab_entity(id, projectId, name, status) VALUES ('three', 'project-b', 'LAB', 'active')"),
+    ).resolves.toBeDefined();
     await source.destroy();
   });
 });

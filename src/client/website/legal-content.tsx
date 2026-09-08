@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-export const legalVersion = '2 de setembro de 2026';
+export const legalVersion = '7 de setembro de 2026';
 export const privacyContactEmail = 'contact@lilka.tech';
 export const supportEmail = 'support@lilka.tech';
 
@@ -108,6 +108,23 @@ export const legalDocuments: Record<LegalKind, LegalDocument> = {
     ],
     sections: [
       {
+        id: 'contribuicoes',
+        title: 'Contribuições e dados públicos',
+        body: (
+          <>
+            <p>
+              O fluxo de contribuição usa sua conta GitHub para registrar publicamente nome informado, usuário, PR, data, versão do acordo e hash do documento.
+              A página local de preparação não envia nem armazena seu nome em nossos servidores; o comentário é publicado por você no GitHub. Os perfis públicos
+              de colaboradores podem ser exibidos no site. Não publique dados sigilosos na declaração. Fontes do site são servidas pelo próprio Lilka, sem
+              solicitação ao Google Fonts.
+            </p>
+            <p>
+              <a href="/contribute">Leia o acordo de contribuição</a> · <a href="/contributors">Créditos do projeto</a>
+            </p>
+          </>
+        ),
+      },
+      {
         id: 'escopo',
         title: '1. Escopo e controlador',
         body: (
@@ -133,8 +150,8 @@ export const legalDocuments: Record<LegalKind, LegalDocument> = {
               (incluindo banco SQLite em <code>~/.lilka/</code> e pastas de projeto que você indicar).
             </p>
             <p>
-              <strong>Work e Harness</strong> organizam conversas, arquivos, alterações e recursos compartilhados do projeto. O compartilhamento de harness via Git
-              replica apenas o que você publicar — credenciais, providers e paths locais permanecem privados.
+              <strong>Work e Harness</strong> organizam conversas, arquivos, alterações e recursos compartilhados do projeto. O compartilhamento de harness via
+              Git replica apenas o que você publicar — credenciais, providers e paths locais permanecem privados.
             </p>
             <p>
               <strong>Lilka Cloud</strong> processa workloads autorizados (runs, webhooks, schedules, artefatos e logs) em infraestrutura gerenciada, com
@@ -180,9 +197,7 @@ export const legalDocuments: Record<LegalKind, LegalDocument> = {
                 <strong>Telemetria técnica:</strong> erros, latência, versão do app e eventos agregados de uso para diagnóstico e segurança.
               </li>
             </ul>
-            <p>
-              Credenciais de providers (API keys, OAuth) e segredos de integração são armazenados com segregação e não devem aparecer em logs operacionais.
-            </p>
+            <p>Credenciais de providers (API keys, OAuth) e segredos de integração são armazenados com segregação e não devem aparecer em logs operacionais.</p>
           </>
         ),
       },
@@ -196,8 +211,8 @@ export const legalDocuments: Record<LegalKind, LegalDocument> = {
               ao provedor configurado, que trata os dados conforme seus próprios termos.
             </p>
             <p>
-              Integrações MCP, plugins e serviços de terceiros seguem as políticas dos respectivos fornecedores. Revise permissões de tools antes de concedê-las a
-              um agente.
+              Integrações MCP, plugins e serviços de terceiros seguem as políticas dos respectivos fornecedores. Revise permissões de tools antes de concedê-las
+              a um agente.
             </p>
           </>
         ),
@@ -287,6 +302,23 @@ export const legalDocuments: Record<LegalKind, LegalDocument> = {
       'Legal hold suspende exclusão de registros específicos até liberação formal.',
     ],
     sections: [
+      {
+        id: 'contribuicoes',
+        title: 'Retenção dos registros de contribuição',
+        body: (
+          <>
+            <p>
+              Comentários de aceite e histórico de autoria permanecem no GitHub enquanto disponíveis, sujeitos às regras da plataforma e às necessidades de
+              prova dos direitos sobre contribuições incorporadas. Pedidos de correção ou redução da exposição na página de colaboradores são recebidos por
+              contact@lilka.tech. A exclusão de dados do aplicativo não elimina automaticamente commits ou registros públicos de contribuição. A licença de uma
+              contribuição já incorporada não depende da manutenção de seu nome na página de colaboradores.
+            </p>
+            <p>
+              <a href="/contribute">Leia o acordo de contribuição</a> · <a href="/contributors">Créditos do projeto</a>
+            </p>
+          </>
+        ),
+      },
       {
         id: 'principios',
         title: '1. Princípios',
@@ -403,6 +435,23 @@ export const legalDocuments: Record<LegalKind, LegalDocument> = {
     ],
     sections: [
       {
+        id: 'contribuicoes',
+        title: 'Contribuições, autoria e demonstrações',
+        body: (
+          <>
+            <p>
+              O envio de contribuições ao produto segue o acordo de contribuição, com permissão para incorporar, adaptar, distribuir e sublicenciar o trabalho,
+              preservando a autoria. Abrir um PR ou visitar o site não substitui o aceite autenticado. Nenhum PR é integrado automaticamente. Os vídeos de
+              motion do website são ilustrações explicativas, não gravações de execuções reais nem promessa de resultado. Capacidades dependem da versão
+              instalada, das permissões, do backend e do modelo escolhido.
+            </p>
+            <p>
+              <a href="/contribute">Leia o acordo de contribuição</a> · <a href="/contributors">Créditos do projeto</a>
+            </p>
+          </>
+        ),
+      },
+      {
         id: 'aceitacao',
         title: '1. Aceitação e elegibilidade',
         body: (
@@ -507,7 +556,8 @@ export const legalDocuments: Record<LegalKind, LegalDocument> = {
         body: (
           <p>
             Você mantém direitos sobre seus projetos, prompts e conteúdos. Concede ao Lilka licença limitada para hospedar, processar e exibir esse conteúdo
-            apenas para operar o serviço. Feedback pode ser usado para melhorar o produto sem obrigação de compensação.
+            apenas para operar o serviço. Sugestões podem orientar melhorias, mas o uso do aplicativo não transfere seus projetos ao Lilka. Código, design e
+            documentação enviados para integrar o produto seguem o acordo específico em /contribute, com aceite verificável e crédito de autoria.
           </p>
         ),
       },

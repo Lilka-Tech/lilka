@@ -47,8 +47,24 @@ describe('extractSendTaskHandoffs', () => {
     const handoffs = extractSendTaskHandoffs(
       [],
       [
-        { stepId: 'plan', stepName: 'Plan', agentName: 'Planner', input: 'Build feature', status: 'completed', attempt: 1, startedAt: '2026-09-02T11:00:00.000Z' },
-        { stepId: 'build', stepName: 'Build', agentName: 'Builder', input: 'Implement the plan', status: 'running', attempt: 1, startedAt: '2026-09-02T11:05:00.000Z' },
+        {
+          stepId: 'plan',
+          stepName: 'Plan',
+          agentName: 'Planner',
+          input: 'Build feature',
+          status: 'completed',
+          attempt: 1,
+          startedAt: '2026-09-02T11:00:00.000Z',
+        },
+        {
+          stepId: 'build',
+          stepName: 'Build',
+          agentName: 'Builder',
+          input: 'Implement the plan',
+          status: 'running',
+          attempt: 1,
+          startedAt: '2026-09-02T11:05:00.000Z',
+        },
       ],
       null,
     );
@@ -146,9 +162,36 @@ describe('extractSendTaskHandoffs', () => {
         },
       ],
       [
-        { stepId: 'inner-work', stepName: 'Work', agencyId: 'inner-agency', agentName: 'Inner', input: 'task', status: 'completed', attempt: 1, startedAt: '2026-09-02T11:00:00.000Z' },
-        { stepId: 'inner-final', stepName: 'Finalizado', agencyId: 'inner-agency', agentName: null, input: 'Finalize subagency', status: 'completed', attempt: 1, startedAt: '2026-09-02T11:01:00.000Z' },
-        { stepId: 'parent-work', stepName: 'Parent', agencyId: 'outer-agency', agentName: 'Parent', input: 'continue', status: 'running', attempt: 1, startedAt: '2026-09-02T11:02:00.000Z' },
+        {
+          stepId: 'inner-work',
+          stepName: 'Work',
+          agencyId: 'inner-agency',
+          agentName: 'Inner',
+          input: 'task',
+          status: 'completed',
+          attempt: 1,
+          startedAt: '2026-09-02T11:00:00.000Z',
+        },
+        {
+          stepId: 'inner-final',
+          stepName: 'Finalizado',
+          agencyId: 'inner-agency',
+          agentName: null,
+          input: 'Finalize subagency',
+          status: 'completed',
+          attempt: 1,
+          startedAt: '2026-09-02T11:01:00.000Z',
+        },
+        {
+          stepId: 'parent-work',
+          stepName: 'Parent',
+          agencyId: 'outer-agency',
+          agentName: 'Parent',
+          input: 'continue',
+          status: 'running',
+          attempt: 1,
+          startedAt: '2026-09-02T11:02:00.000Z',
+        },
       ],
       null,
     );
@@ -351,7 +394,15 @@ describe('extractSendTaskHandoffs', () => {
       ],
       [
         { stepId: 'review', stepName: 'Review', agentName: 'Reviewer', input: 'task', status: 'completed', attempt: 1, startedAt: '2026-09-02T11:00:00.000Z' },
-        { stepId: 'implement', stepName: 'Implement', agentName: 'Coder', input: 'Different instruction from records', status: 'running', attempt: 1, startedAt: '2026-09-02T11:05:00.000Z' },
+        {
+          stepId: 'implement',
+          stepName: 'Implement',
+          agentName: 'Coder',
+          input: 'Different instruction from records',
+          status: 'running',
+          attempt: 1,
+          startedAt: '2026-09-02T11:05:00.000Z',
+        },
       ],
       null,
     );

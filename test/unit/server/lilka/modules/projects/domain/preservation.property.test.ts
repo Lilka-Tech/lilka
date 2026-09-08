@@ -77,7 +77,7 @@ const AGENT_TOOLS = ['list_agents', 'list_tools', 'create_agent', 'update_agent'
 const SKILL_TOOLS = ['list_skills', 'create_skill', 'update_skill', 'delete_skill'] as const;
 const MCP_TOOLS = ['list_mcps', 'create_mcp', 'update_mcp', 'connect_mcp', 'disconnect_mcp', 'delete_mcp'] as const;
 const TRIGGER_TOOLS = ['list_triggers', 'create_trigger', 'update_trigger', 'delete_trigger'] as const;
-const STEP_TOOLS = ['list_steps', 'create_step', 'add_parallel_step', 'set_step_sub_agency', 'update_step', 'delete_step'] as const;
+const STEP_TOOLS = ['list_steps', 'create_step', 'create_parallel_step', 'add_parallel_step', 'set_step_sub_agency', 'update_step', 'delete_step'] as const;
 const COMMAND_TOOLS = ['create_command'] as const;
 
 const ALL_EXISTING_WORKSPACE_TOOLS = [
@@ -95,7 +95,7 @@ const ALL_EXISTING_WORKSPACE_TOOLS = [
 describe('Preservation: Existing Operations Unchanged', () => {
   describe('Preservation 1: CRUD de projetos via use cases funciona normalmente', () => {
     it('createProject: for any valid name/emoji/description, creates a project with correct fields', () => {
-      fc.assert(
+      return fc.assert(
         fc.asyncProperty(projectNameArb, emojiArb, descriptionArb, async (name, emoji, description) => {
           const repo = createInMemoryProjectRepository();
           const useCase = new CreateProjectUseCase(makeLogger(), repo);
@@ -104,7 +104,7 @@ describe('Preservation: Existing Operations Unchanged', () => {
 
           expect(err).toBeNull();
           expect(project).not.toBeNull();
-          expect(project!.name).toBe(name);
+          expect(project!.name).toBe(name.trim());
           // Emoji is deprecated for projects: creation always persists null regardless of input.
           expect(project!.emoji).toBeNull();
           expect(project!.description).toBe(description ?? null);
@@ -116,7 +116,7 @@ describe('Preservation: Existing Operations Unchanged', () => {
     });
 
     it('updateProject: for any existing project, update preserves unmodified fields', () => {
-      fc.assert(
+      return fc.assert(
         fc.asyncProperty(projectNameArb, projectNameArb, async (originalName, newName) => {
           const repo = createInMemoryProjectRepository();
           const createUseCase = new CreateProjectUseCase(makeLogger(), repo);
@@ -134,7 +134,7 @@ describe('Preservation: Existing Operations Unchanged', () => {
             name: newName,
           });
 
-          expect(updated.name).toBe(newName);
+          expect(updated.name).toBe(newName.trim());
           // Emoji is deprecated for projects: it is always null (never persisted from input).
           expect(updated.emoji).toBeNull();
           // Unmodified description is preserved
@@ -146,19 +146,22 @@ describe('Preservation: Existing Operations Unchanged', () => {
     });
 
     it('queryProjects: returns all created projects', () => {
-      fc.assert(
-        fc.asyncProperty(fc.array(projectNameArb, { minLength: 1, maxLength: 5 }), async (names) => {
-          const repo = createInMemoryProjectRepository();
-          const createUseCase = new CreateProjectUseCase(makeLogger(), repo);
-          const queryUseCase = new QueryProjectsUseCase(makeLogger(), repo, { execute: async () => null } as any);
+      return fc.assert(
+        fc.asyncProperty(
+          fc.uniqueArray(projectNameArb, { minLength: 1, maxLength: 5, selector: (name) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase() }),
+          async (names) => {
+            const repo = createInMemoryProjectRepository();
+            const createUseCase = new CreateProjectUseCase(makeLogger(), repo);
+            const queryUseCase = new QueryProjectsUseCase(makeLogger(), repo, { execute: async () => null } as any);
 
-          for (const name of names) {
-            await createUseCase.execute({ name });
-          }
+            for (const name of names) {
+              await createUseCase.execute({ name });
+            }
 
-          const projects = await queryUseCase.execute();
-          expect(projects.length).toBe(names.length);
-        }),
+            const projects = await queryUseCase.execute();
+            expect(projects.length).toBe(names.length);
+          },
+        ),
         { numRuns: 30 },
       );
     });
@@ -195,7 +198,7 @@ describe('Preservation: Existing Operations Unchanged', () => {
 
   describe('Preservation 3: UnlinkAgencyFromProject removes agency from linkedAgencyIds', () => {
     it('for any project with a linked agency, unlinkAgency removes that agency from the list', () => {
-      fc.assert(
+      return fc.assert(
         fc.asyncProperty(projectNameArb, async (name) => {
           const repo = createInMemoryProjectRepository();
           const createUseCase = new CreateProjectUseCase(makeLogger(), repo);
@@ -224,7 +227,7 @@ describe('Preservation: Existing Operations Unchanged', () => {
     });
 
     it('unlinkAgency on a project with multiple agencies only removes the specified one', () => {
-      fc.assert(
+      return fc.assert(
         fc.asyncProperty(projectNameArb, async (name) => {
           const repo = createInMemoryProjectRepository();
           const createUseCase = new CreateProjectUseCase(makeLogger(), repo);

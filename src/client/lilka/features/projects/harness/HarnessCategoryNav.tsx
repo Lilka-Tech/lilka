@@ -5,8 +5,8 @@ import styles from './HarnessEditorial.module.css';
 import { HARNESS_CATEGORIES, type HarnessCategory } from './harness.types';
 
 const navStyle: CSSProperties = {
-  width: 72,
-  minWidth: 72,
+  width: 96,
+  minWidth: 96,
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'center',
@@ -44,7 +44,9 @@ const itemLabelStyle: CSSProperties = {
   fontWeight: 600,
   lineHeight: 1.2,
   color: 'var(--lk-fg-3)',
-  whiteSpace: 'nowrap',
+  whiteSpace: 'normal',
+  maxWidth: '100%',
+  overflowWrap: 'anywhere',
 };
 
 const itemLabelActiveStyle: CSSProperties = {

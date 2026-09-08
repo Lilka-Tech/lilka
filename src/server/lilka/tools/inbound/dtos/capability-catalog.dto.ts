@@ -13,10 +13,13 @@ export const CapabilityCatalogItemSchema = z.object({
   key: z.string().min(1),
   kind: z.enum(['tool', 'instruction', 'discovery-proxy', 'mcp-tool']),
   name: z.string().min(1),
+  ref: z.string().optional(),
+  runtimeName: z.string().optional(),
+  packRef: z.string().optional(),
   description: z.string(),
   parametersSchema: z.record(z.string(), z.unknown()).optional(),
   group: z.object({ key: z.string(), name: z.string(), icon: z.string().optional() }),
-  origin: z.enum(['registry', 'agency-runtime', 'skill-runtime', 'discovery-runtime', 'subagent-runtime', 'mcp', 'execution-runtime', 'acp']),
+  origin: z.enum(['registry', 'agency-runtime', 'skill-runtime', 'discovery-runtime', 'subagent-runtime', 'mcp', 'execution-runtime', 'project-tool', 'acp']),
   owner: z.object({ type: z.string(), id: z.string().optional(), name: z.string().optional() }),
   scopes: z.array(z.enum(['agent', 'project-workspace', 'agency-task', 'subagency', 'skill', 'mcp', 'subagent', 'system'])),
   selectable: z.boolean(),
@@ -28,8 +31,9 @@ export const CapabilityCatalogItemSchema = z.object({
   reason: z.string(),
   effectiveWhen: z.string().optional(),
   permission: z.object({ kind: z.enum(['tool', 'skill', 'mcp']), id: z.string() }).optional(),
-  protocolEffect: z.enum(['native-tool', 'fs', 'terminal', 'ignored']).optional(),
+  protocolEffect: z.enum(['native-tool', 'fs', 'terminal', 'mcp', 'ignored']).optional(),
   dynamicState: z.enum(['not-requested', 'cached', 'connected', 'disconnected', 'failed']).optional(),
+  revision: z.object({ version: z.string().nullable(), digest: z.string().nullable(), status: z.string() }).optional(),
 });
 
 export const CapabilityCatalogResponseSchema = CapabilityCatalogItemSchema.array();

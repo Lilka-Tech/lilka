@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { discoverGitRepositories, invalidateGitRepositoryDiscoveryCache } from '@/server/lilka/git-status/outbound/helpers/git-repo-discovery.helper';
+import { inspectGitWorkspace } from '@/server/shared/helpers/git-workspace.helper';
 
 const execFileAsync = promisify(execFile);
 
@@ -73,6 +74,46 @@ describe('discoverGitRepositories caching', () => {
 
     expect(repositories).toHaveLength(1);
     expect(repositories[0]).toEndWith('/parent');
+  });
+
+  test('ignores repositories below direct children, including in a mixed workspace', async () => {
+    const direct = join(workspaceRoot, 'api');
+    const deep = join(workspaceRoot, 'apps', 'web');
+    await initializeRepository(direct);
+    await initializeRepository(deep);
+
+    expect(await discoverGitRepositories(workspaceRoot)).toEqual([await realpath(direct)]);
+  });
+
+  test('returns direct repositories in deterministic path order', async () => {
+    const zebra = join(workspaceRoot, 'zebra');
+    const alpha = join(workspaceRoot, 'alpha');
+    await initializeRepository(zebra);
+    await initializeRepository(alpha);
+
+    expect(await discoverGitRepositories(workspaceRoot)).toEqual([await realpath(alpha), await realpath(zebra)]);
+  });
+
+  test('does not follow a direct-child symlink to a repository', async () => {
+    const externalRoot = await mkdtemp(join(tmpdir(), 'lilka-git-discovery-external-'));
+    try {
+      await initializeRepository(externalRoot);
+      await symlink(externalRoot, join(workspaceRoot, 'linked-repository'));
+
+      expect(await discoverGitRepositories(workspaceRoot)).toEqual([]);
+    } finally {
+      await rm(externalRoot, { recursive: true, force: true });
+    }
+  });
+
+  test('treats .lilka as an explicit direct-child control repository', async () => {
+    const controlRepository = join(workspaceRoot, '.lilka');
+    await initializeRepository(controlRepository);
+
+    expect(await discoverGitRepositories(workspaceRoot)).toEqual([await realpath(controlRepository)]);
+    const inspection = await inspectGitWorkspace(workspaceRoot, { fresh: true });
+    expect(inspection.repositories).toEqual([]);
+    expect(inspection.workspaceControlRepository).toBe(await realpath(controlRepository));
   });
 
   test('keeps separate cache entries per workspace root', async () => {

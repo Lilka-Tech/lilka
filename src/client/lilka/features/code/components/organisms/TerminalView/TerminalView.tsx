@@ -2,7 +2,7 @@ import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
 import { type CSSProperties, useEffect, useRef } from 'react';
 import '@xterm/xterm/css/xterm.css';
-import { trpc } from '@/client/lilka/service';
+import { trpcClient } from '@/client/lilka/service';
 
 export interface TerminalViewProps {
   sessionId: string;
@@ -33,20 +33,21 @@ function getTerminalTheme(): Record<string, string> {
 }
 
 /**
- * TerminalView — renders an xterm.js terminal connected to a backend PTY session
- * via tRPC subscription (output) and mutations (input/resize).
+ * TerminalView — xterm.js wired to the Lilka PTY over tRPC:
+ *   input  → terminalRouter.write
+ *   output ← terminalRouter.subscribe (SSE via trpcClient.subscribe)
  */
 export function TerminalView({ sessionId, active, onExited }: TerminalViewProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const terminalRef = useRef<Terminal | null>(null);
   const fitAddonRef = useRef<FitAddon | null>(null);
-  const writeMutate = trpc.terminalRouter.write.useMutation();
-  const resizeMutate = trpc.terminalRouter.resize.useMutation();
-  const lastSizeRef = useRef<{ cols: number; rows: number }>({ cols: 80, rows: 24 });
-  const exitedRef = useRef(false);
+  const activeRef = useRef(active);
+  activeRef.current = active;
 
-  // Initialize terminal instance once
   useEffect(() => {
+    const container = containerRef.current;
+    if (!container || !sessionId) return;
+
     const theme = getTerminalTheme();
     const terminal = new Terminal({
       cursorBlink: true,
@@ -60,131 +61,96 @@ export function TerminalView({ sessionId, active, onExited }: TerminalViewProps)
 
     const fitAddon = new FitAddon();
     terminal.loadAddon(fitAddon);
+    terminal.open(container);
 
-    terminalRef.current = terminal;
-    fitAddonRef.current = fitAddon;
-
-    return () => {
-      terminal.dispose();
-      terminalRef.current = null;
-      fitAddonRef.current = null;
-    };
-  }, []);
-
-  // Attach terminal to DOM when active
-  useEffect(() => {
-    const terminal = terminalRef.current;
-    const fitAddon = fitAddonRef.current;
-    const container = containerRef.current;
-    if (!terminal || !fitAddon || !container || !active) return;
-
-    // Only open if not already attached
-    if (!terminal.element) {
-      terminal.open(container);
-    }
-
-    // Fit after attach (next frame to ensure DOM dimensions are available)
-    const frameId = requestAnimationFrame(() => {
+    const fitTerminal = () => {
+      if (!activeRef.current) return;
       try {
         fitAddon.fit();
       } catch {
         /* container may not have dimensions yet */
       }
+    };
+
+    terminalRef.current = terminal;
+    fitAddonRef.current = fitAddon;
+
+    requestAnimationFrame(() => {
+      fitTerminal();
+      if (activeRef.current) terminal.focus();
     });
 
+    const subscription = trpcClient.terminalRouter.subscribe.subscribe(
+      { sessionId },
+      {
+        onData: (payload) => {
+          if (!payload || typeof payload !== 'object') return;
+          const data = (payload as { data?: unknown }).data;
+          if (typeof data === 'string') terminal.write(data);
+        },
+        onError: () => {
+          terminal.write('\r\n\x1b[90m[processo encerrado]\x1b[0m\r\n');
+          onExited?.();
+        },
+      },
+    );
+
+    const dataDisposable = terminal.onData((data) => {
+      void trpcClient.terminalRouter.write.mutate({ sessionId, data }).catch((error) => {
+        console.warn('[terminal] write failed:', error instanceof Error ? error.message : String(error));
+      });
+    });
+
+    const resizeDisposable = terminal.onResize(({ cols, rows }) => {
+      void trpcClient.terminalRouter.resize.mutate({ sessionId, cols, rows }).catch(() => undefined);
+    });
+
+    const focusTerminal = () => terminal.focus();
+    container.addEventListener('mousedown', focusTerminal);
+
+    const resizeObserver = new ResizeObserver(() => fitTerminal());
+    resizeObserver.observe(container);
+
+    const handleWindowResize = () => fitTerminal();
+    window.addEventListener('resize', handleWindowResize);
+
+    return () => {
+      window.removeEventListener('resize', handleWindowResize);
+      resizeObserver.disconnect();
+      container.removeEventListener('mousedown', focusTerminal);
+      dataDisposable.dispose();
+      resizeDisposable.dispose();
+      subscription.unsubscribe();
+      terminal.dispose();
+      terminalRef.current = null;
+      fitAddonRef.current = null;
+    };
+  }, [onExited, sessionId]);
+
+  useEffect(() => {
+    if (!active) return;
+    const frameId = requestAnimationFrame(() => {
+      try {
+        fitAddonRef.current?.fit();
+      } catch {
+        /* ignore */
+      }
+      terminalRef.current?.focus();
+    });
     return () => cancelAnimationFrame(frameId);
   }, [active]);
 
-  // Handle keyboard input → write to PTY
-  useEffect(() => {
-    const terminal = terminalRef.current;
-    if (!terminal) return;
-
-    const disposable = terminal.onData((data) => {
-      if (exitedRef.current) return;
-      writeMutate.mutate({ sessionId, data });
-    });
-
-    return () => disposable.dispose();
-  }, [sessionId, writeMutate]);
-
-  // Handle resize → report to server
-  useEffect(() => {
-    const terminal = terminalRef.current;
-    if (!terminal) return;
-
-    const disposable = terminal.onResize(({ cols, rows }) => {
-      if (exitedRef.current) return;
-      if (cols === lastSizeRef.current.cols && rows === lastSizeRef.current.rows) return;
-      lastSizeRef.current = { cols, rows };
-      resizeMutate.mutate({ sessionId, cols, rows });
-    });
-
-    return () => disposable.dispose();
-  }, [sessionId, resizeMutate]);
-
-  // Subscribe to terminal output
-  trpc.terminalRouter.subscribe.useSubscription(
-    { sessionId },
-    {
-      enabled: !!sessionId,
-      onData: (event: unknown) => {
-        const terminal = terminalRef.current;
-        if (!terminal) return;
-        const payload = event as { data?: string } | null;
-        if (payload?.data) terminal.write(payload.data);
-      },
-      onError: () => {
-        exitedRef.current = true;
-        const terminal = terminalRef.current;
-        if (terminal) {
-          terminal.write('\r\n\x1b[90m[processo encerrado]\x1b[0m\r\n');
-        }
-        onExited?.();
-      },
-    },
+  return (
+    <div
+      ref={containerRef}
+      style={{
+        ...containerStyle,
+        display: 'flex',
+        visibility: active ? 'visible' : 'hidden',
+        position: active ? 'relative' : 'absolute',
+        inset: active ? undefined : 0,
+        pointerEvents: active ? 'auto' : 'none',
+      }}
+    />
   );
-
-  // Window resize → refit terminal
-  useEffect(() => {
-    if (!active) return;
-    const handleResize = () => {
-      const fitAddon = fitAddonRef.current;
-      if (!fitAddon) return;
-      try {
-        fitAddon.fit();
-      } catch {
-        /* ignore */
-      }
-    };
-
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, [active]);
-
-  // Re-fit when becoming active (e.g. switching from another tab)
-  useEffect(() => {
-    if (!active) return;
-    const timeoutId = window.setTimeout(() => {
-      const fitAddon = fitAddonRef.current;
-      if (!fitAddon) return;
-      try {
-        fitAddon.fit();
-      } catch {
-        /* ignore */
-      }
-    }, 50);
-    return () => window.clearTimeout(timeoutId);
-  }, [active]);
-
-  // Focus terminal when active
-  useEffect(() => {
-    if (!active) return;
-    const timeoutId = window.setTimeout(() => {
-      terminalRef.current?.focus();
-    }, 80);
-    return () => window.clearTimeout(timeoutId);
-  }, [active]);
-
-  return <div ref={containerRef} style={{ ...containerStyle, display: active ? 'flex' : 'none' }} />;
 }

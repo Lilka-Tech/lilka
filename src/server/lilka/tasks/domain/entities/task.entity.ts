@@ -2,6 +2,7 @@ import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGenerat
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
+import type { TriggerExecutionEnvelope } from '@/server/lilka/triggers/domain/types/trigger-execution.types';
 import type { WorkspaceExecutionSnapshot, WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
 import { TaskStatus as TaskStatusEnum } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType as TaskTypeEnum } from '@/server/shared/enums/workflows/task-type.enum';
@@ -51,6 +52,10 @@ export class TaskEntity {
   /** Owning project for authorization and project-scoped diagnostics. */
   @Column({ nullable: true })
   projectId?: string | null;
+
+  /** Immutable server-authored source for tasks created by a user-configured trigger. */
+  @Column('simple-json', { nullable: true })
+  triggerExecution?: TriggerExecutionEnvelope | null;
 
   /** Latest durable execution trace. Nullable for legacy tasks. */
   @Column({ nullable: true })

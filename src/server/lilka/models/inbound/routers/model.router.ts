@@ -1,3 +1,5 @@
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { TRPCError } from '@trpc/server';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
@@ -91,9 +93,11 @@ export class ModelRouter {
   async createModel(@Input() data: CreateModelInput): Promise<ModelEntity> {
     this.logger.info(`Creating model with name ${data.name}`);
 
-    const model = await this.createModelUseCase.execute(data);
-
-    return model;
+    try {
+      return await this.createModelUseCase.execute(data);
+    } catch (error) {
+      throwModelMutationError(error);
+    }
   }
 
   @Mutation({
@@ -104,9 +108,11 @@ export class ModelRouter {
     this.logger.info(`Updating model with id ${data.id}`);
 
     const { id, ...updateData } = data;
-    const model = await this.updateModelUseCase.execute(id, updateData);
-
-    return model;
+    try {
+      return await this.updateModelUseCase.execute(id, updateData);
+    } catch (error) {
+      throwModelMutationError(error);
+    }
   }
 
   @Query({
@@ -128,8 +134,19 @@ export class ModelRouter {
   async deleteModel(@Input() data: DeleteModelInput): Promise<{ success: boolean }> {
     this.logger.info(`Deleting model with id ${data.id}`);
 
-    await this.deleteModelUseCase.execute(data.id);
+    try {
+      await this.deleteModelUseCase.execute(data.id);
+    } catch (error) {
+      throwModelMutationError(error);
+    }
 
     return { success: true };
   }
+}
+
+function throwModelMutationError(error: unknown): never {
+  if (error instanceof BadRequestException) throw new TRPCError({ code: 'BAD_REQUEST', message: error.message, cause: error });
+  if (error instanceof ConflictException) throw new TRPCError({ code: 'CONFLICT', message: error.message, cause: error });
+  if (error instanceof NotFoundException) throw new TRPCError({ code: 'NOT_FOUND', message: error.message, cause: error });
+  throw error;
 }

@@ -88,12 +88,54 @@ describe('AcpSessionUpdateMapper', () => {
     ).toEqual([{ type: 'reasoning-delta', text: 'Need to list available MCP servers.' }]);
   });
 
+  it('emits only the suffix for agent_thought upsert after chunks', () => {
+    const mapper = new AcpSessionUpdateMapper(extractText);
+    mapper.map({
+      sessionUpdate: 'agent_thought_chunk',
+      messageId: 'thought-1',
+      content: { type: 'text', text: 'Need to check' },
+    });
+    expect(
+      mapper.map({
+        sessionUpdate: 'agent_thought',
+        messageId: 'thought-1',
+        content: [{ type: 'text', text: 'Need to check MCP servers.' }],
+      }),
+    ).toEqual([{ type: 'reasoning-delta', text: ' MCP servers.' }]);
+  });
+
   it('maps ACP usage updates with the reported context window', () => {
     const mapper = new AcpSessionUpdateMapper(extractText);
     expect(mapper.map({ sessionUpdate: 'usage_update', used: 105_000, size: 200_000 })).toEqual([
       { type: 'context-usage', usedTokens: 105_000, contextWindow: 200_000, source: 'acp' },
     ]);
     expect(mapper.map({ sessionUpdate: 'usage_update', used: 10 })).toEqual([]);
+  });
+
+  it('prefers the structured tool name over a generic MCP title', () => {
+    const mapper = new AcpSessionUpdateMapper(extractText);
+    expect(
+      mapper.map({
+        sessionUpdate: 'tool_call',
+        toolCallId: 'call-1',
+        name: 'mcp-of-mcps/list_mcps',
+        title: 'MCP: tool',
+        rawInput: { query: 'available servers' },
+      }),
+    ).toEqual([{ type: 'tool-call', toolCallId: 'call-1', toolName: 'mcp-of-mcps/list_mcps', input: { query: 'available servers' } }]);
+  });
+
+  it('derives read input from ACP locations when rawInput is absent', () => {
+    const mapper = new AcpSessionUpdateMapper(extractText);
+    expect(
+      mapper.map({
+        sessionUpdate: 'tool_call',
+        toolCallId: 'call-1',
+        title: 'Read File',
+        kind: 'read',
+        locations: [{ path: '/tmp/a.ts', line: 4 }],
+      }),
+    ).toEqual([{ type: 'tool-call', toolCallId: 'call-1', toolName: 'Read File', input: { path: '/tmp/a.ts', line: 4 }, acpKind: 'read' }]);
   });
 
   it('maps the canonical ACP tool_call and merges its partial completion update', () => {
@@ -107,7 +149,7 @@ describe('AcpSessionUpdateMapper', () => {
         status: 'in_progress',
         rawInput: { query: 'available servers' },
       }),
-    ).toEqual([{ type: 'tool-call', toolCallId: 'call-1', toolName: 'list_mcps', input: { query: 'available servers' } }]);
+    ).toEqual([{ type: 'tool-call', toolCallId: 'call-1', toolName: 'list_mcps', input: { query: 'available servers' }, acpKind: 'fetch' }]);
 
     expect(
       mapper.map({
@@ -129,7 +171,7 @@ describe('AcpSessionUpdateMapper', () => {
         kind: 'fetch',
         status: 'in_progress',
       }),
-    ).toEqual([{ type: 'tool-call', toolCallId: 'call-1', toolName: 'list_mcps', input: {} }]);
+    ).toEqual([{ type: 'tool-call', toolCallId: 'call-1', toolName: 'list_mcps', input: {}, acpKind: 'fetch' }]);
   });
 
   it('preserves the original input when a later update changes only the title', () => {

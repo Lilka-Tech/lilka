@@ -1,6 +1,10 @@
 import type { Interface as ReadlineInterface } from 'node:readline';
+import type { CustomToolResolution } from '@/server/lilka/tools/domain/types/tool.types';
+import type { MessageStreamChunk } from '@/server/shared/types/message-generation.type';
+import type { AcpMcpObservabilityBridge } from './acp-mcp-observability-bridge';
 import type { AcpOrchestrationBridge } from './acp-orchestration-bridge';
 import type { AcpProcess } from './acp-process-manager.adapter';
+import type { AcpToolInputTracker } from './acp-tool-input-tracker';
 import type { AcpClientCapabilities, AcpDiscoveryResult } from './acp-types';
 import type { AcpWorkspaceBridge } from './acp-workspace-bridge';
 
@@ -34,8 +38,11 @@ export type AcpIncomingRequestContext = {
   clientCapabilities: AcpClientCapabilities;
   workspaceCwd?: string;
   sessionId?: string;
+  generationRunId?: string;
   terminals: Map<string, AcpTerminalHandle>;
   useRtk?: boolean;
+  toolInputTracker?: AcpToolInputTracker;
+  enqueueToolInput?: (chunk: MessageStreamChunk | null) => void;
 };
 
 /** Live JSON-RPC transport to an external ACP process, kept open for warm sessions. */
@@ -49,14 +56,23 @@ export type AcpLiveConnection = {
   requestContext: AcpIncomingRequestContext;
   orchestrationBridge: AcpOrchestrationBridge | null;
   workspaceBridge: AcpWorkspaceBridge | null;
+  customToolResolutions?: CustomToolResolution[];
+  mcpObservabilityBridges: AcpMcpObservabilityBridge[];
+  pendingToolInputChunks: MessageStreamChunk[];
   stderrOutput: string;
+  /** MCP server names registered for this session via session/new. */
+  mcpServerNames: string[];
   discovery: AcpDiscoveryResult;
   /** True after this session has received its Lilka-owned instructions/history seed. */
   contextSeeded: boolean;
+  /** Digest of the instructions seeded into this session; never contains private context text. */
+  contextInstructionFingerprint?: string;
   /** Most recent context usage published by this exact ACP session. */
   lastContextUsage: { usedTokens: number; contextWindow: number } | null;
   writeRequest: (method: string, params: Record<string, unknown>) => JsonRpcRequest;
   writeNotification: (method: string, params: Record<string, unknown>) => void;
+  writeResult: (id: number, result: unknown) => void;
+  writeMethodNotFound: (id: number, method?: string) => void;
   handleClientRequest: (message: JsonRpcMessage) => Promise<void>;
 };
 

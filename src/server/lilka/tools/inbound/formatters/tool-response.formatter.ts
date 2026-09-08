@@ -16,10 +16,13 @@ export function toToolResponse(entity: ToolEntity): ToolResponse {
     ref: entity.ref ?? null,
     runtimeName: entity.runtimeName ?? null,
     executorType: entity.executor?.type ?? null,
+    executor: entity.executor ?? null,
+    outputSchema: entity.outputSchema ?? null,
     status: entity.status,
     digest: entity.digest ?? null,
     permissionManifest: entity.permissionManifest ?? null,
     compatibility: entity.compatibility ?? null,
+    origin: entity.origin ?? null,
     groupId: entity.groupId ?? null,
     group: entity.group
       ? {

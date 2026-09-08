@@ -281,11 +281,11 @@ export class MarketplaceService {
     });
   }
 
-  async requirePackageAccess(tenantId: string, listingVersionId: string) {
-    const listing = await this.dataSource.getRepository(MarketplaceListingVersionEntity).findOneBy({ id: listingVersionId });
-    if (!listing || listing.status === 'suspended') throw new ForbiddenException('Package is unavailable');
+  async requirePackageAccess(tenantId: string, listingVersionId: string, manager?: EntityManager) {
+    const listing = await (manager ?? this.dataSource).getRepository(MarketplaceListingVersionEntity).findOneBy({ id: listingVersionId });
+    if (!listing || listing.status !== 'published') throw new ForbiddenException('Package is unavailable');
     if (listing.priceMinor === 0 || listing.sellerTenantId === tenantId) return listing;
-    const entitlement = await this.dataSource.getRepository(MarketplacePurchaseEntitlementEntity).findOneBy({
+    const entitlement = await (manager ?? this.dataSource).getRepository(MarketplacePurchaseEntitlementEntity).findOneBy({
       buyerTenantId: tenantId,
       listingVersionId,
       status: 'active',

@@ -1,10 +1,11 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { type DeepPartial, Repository } from 'typeorm';
+import { runSerializedManagerTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { UUID } from '@/server/shared/types/uuid';
 import { KnowledgeChunkEntity } from '../../domain/entities/knowledge-chunk.entity';
-import { type ChunkSearchOptions, KnowledgeChunkRepository } from '../../domain/repositories/knowledge-chunk.repository';
+import { type ChunkSearchOptions, KnowledgeChunkRepository, type PublishKnowledgeSourceInput } from '../../domain/repositories/knowledge-chunk.repository';
 
 @Injectable()
 export class KnowledgeChunkRepositoryAdapter implements KnowledgeChunkRepository {
@@ -56,9 +57,62 @@ export class KnowledgeChunkRepositoryAdapter implements KnowledgeChunkRepository
             chunk.heading ?? '',
           ]);
         }
-      } catch {
-        // Fresh test databases may initialize entities before the FTS migration seed.
+      } catch (error) {
+        // Unit-level databases may initialize entities before the FTS seed. Any
+        // other failure must abort the transaction so chunks and their index
+        // can never be published out of sync.
+        const message = error instanceof Error ? error.message : String(error);
+        if (!message.includes('no such table: knowledge_chunk_fts')) throw error;
       }
+      return saved;
+    });
+  }
+
+  async publishSource(input: PublishKnowledgeSourceInput): Promise<KnowledgeChunkEntity[]> {
+    return runSerializedManagerTransaction(this.repository.manager, async (manager) => {
+      const active = await manager.query(
+        "SELECT s.id FROM knowledge_source_entity s JOIN knowledge_ingestion_job_entity j ON j.sourceId = s.id WHERE s.id = ? AND j.id = ? AND s.status != 'disabled' AND j.status = 'running'",
+        [input.sourceId, input.jobId],
+      );
+      if (!active.length) throw new BadRequestException('Knowledge ingestion was cancelled or is no longer active');
+      const repository = manager.getRepository(KnowledgeChunkEntity);
+      const existing = await repository.find({ where: { sourceId: input.sourceId, sourceVersionId: input.sourceVersionId }, order: { position: 'ASC' } });
+      if (
+        existing.length &&
+        (existing.length !== input.chunks.length ||
+          existing.some((chunk, index) => chunk.content !== input.chunks[index]?.content || chunk.position !== input.chunks[index]?.position))
+      ) {
+        throw new BadRequestException('Published Knowledge chunk content cannot change inside the same source version');
+      }
+      const rows = input.chunks.map((chunk, index) => ({ ...chunk, ...(existing[index] ? { id: existing[index].id } : {}) }));
+      // Keep historical versions addressable by their citation IDs. Only the FTS
+      // projection below is replaced when a new version becomes current.
+      const saved = rows.length > 0 ? await repository.save(repository.create(rows)) : [];
+      try {
+        await manager.query('DELETE FROM knowledge_chunk_fts WHERE sourceId = ?', [input.sourceId]);
+        for (const chunk of saved) {
+          await manager.query('INSERT INTO knowledge_chunk_fts(chunkId, labId, sourceId, sourceVersionId, content, heading) VALUES (?, ?, ?, ?, ?, ?)', [
+            chunk.id,
+            chunk.labId,
+            chunk.sourceId,
+            chunk.sourceVersionId ?? null,
+            chunk.content,
+            chunk.heading ?? '',
+          ]);
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (!message.includes('no such table: knowledge_chunk_fts')) throw error;
+      }
+      await manager.query("UPDATE knowledge_source_version_entity SET status = 'ready' WHERE id = ?", [input.sourceVersionId]);
+      await manager.query(
+        "UPDATE knowledge_source_entity SET status = 'ready', chunkCount = ?, contentHash = ?, publishedVersionId = ?, errorMessage = NULL WHERE id = ?",
+        [saved.length, input.contentHash, input.sourceVersionId, input.sourceId],
+      );
+      await manager.query(
+        "UPDATE knowledge_ingestion_job_entity SET status = 'completed', stage = 'published', progress = 1, leaseOwner = NULL, leaseExpiresAt = NULL WHERE id = ?",
+        [input.jobId],
+      );
       return saved;
     });
   }
@@ -69,7 +123,12 @@ export class KnowledgeChunkRepositoryAdapter implements KnowledgeChunkRepository
 
   async search(options: ChunkSearchOptions): Promise<KnowledgeChunkEntity[]> {
     const { labId, query, limit = 10, chunkTypes } = options;
-    const qb = this.repository.createQueryBuilder('chunk').where('chunk.labId = :labId', { labId });
+    const qb = this.repository
+      .createQueryBuilder('chunk')
+      .innerJoin('chunk.source', 'source')
+      .where('chunk.labId = :labId', { labId })
+      .andWhere("source.status = 'ready'")
+      .andWhere('source.publishedVersionId = chunk.sourceVersionId');
 
     // Text-based search using LIKE for SQLite (no native vector search)
     const terms = query

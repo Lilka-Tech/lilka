@@ -6,7 +6,9 @@ export const CreateTerminalInput = z.object({
   cols: z.number().int().min(1).default(80),
   rows: z.number().int().min(1).default(24),
   projectId: z.string().uuid(),
-  initialRelativePath: z.string().trim().optional(),
+  /** Optional checkout hint from the UI; composite projects open at the configured project folder. */
+  worktreePath: z.string().min(1).optional(),
+  repositoryPath: z.string().min(1).optional(),
   selection: WorkspaceSelectionSchema.optional(),
 });
 
