@@ -187,6 +187,7 @@ export class CopyAgencyToProjectUseCase {
         const newStep = await this.createStepUseCase.execute({
           agencyId: copy.id,
           name: step.name,
+          curationStage: step.curationStage ?? null,
           description: step.description ?? undefined,
           agentId: step.agentId ? agentIdMap.get(step.agentId) : undefined,
           subAgencyId: step.subAgencyId ? agencyIdMap.get(step.subAgencyId) : undefined,
@@ -210,6 +211,7 @@ export class CopyAgencyToProjectUseCase {
         const newStep = await this.createStepUseCase.execute({
           agencyId: copy.id,
           name: step.name,
+          curationStage: step.curationStage ?? null,
           description: step.description ?? undefined,
           agentId: step.agentId ? agentIdMap.get(step.agentId) : undefined,
           subAgencyId: step.subAgencyId ? agencyIdMap.get(step.subAgencyId) : undefined,

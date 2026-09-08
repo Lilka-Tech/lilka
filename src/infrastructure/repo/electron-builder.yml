@@ -39,11 +39,13 @@ extraResources:
       - "**/*"
 npmRebuild: false
 mac:
+  entitlements: src/assets/packaging/entitlements.mac.plist
   icon: src/assets/packaging/icon.icns
   category: public.app-category.developer-tools
   hardenedRuntime: true
   notarize: true
   extendInfo:
+    NSAppleEventsUsageDescription: Lilka lê a origem da aba ativa do navegador para respeitar exclusões de sites no Computer History, sem controlar a página.
     NSAudioCaptureUsageDescription: Lilka precisa capturar o áudio do sistema para incluir som nas gravações de tela.
     NSMicrophoneUsageDescription: Lilka precisa acessar o microfone para incluir sua voz nas gravações.
   target:
@@ -59,6 +61,24 @@ linux:
     - AppImage
     - deb
   category: Development
+deb:
+  # Explicit dependencies replace electron-builder defaults. Keep the baseline
+  # (guarded by history-linux-packaging.test.ts) plus read-only X11/AT-SPI tools.
+  depends:
+    - libgtk-3-0
+    - libnotify4
+    - libnss3
+    - libxss1
+    - libxtst6
+    - xdg-utils
+    - libatspi2.0-0
+    - libuuid1
+    - libsecret-1-0
+    - python3
+    - python3-gi
+    - gir1.2-atspi-2.0
+    - at-spi2-core
+    - x11-utils
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true

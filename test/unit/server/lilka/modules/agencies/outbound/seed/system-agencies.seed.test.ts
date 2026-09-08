@@ -19,7 +19,7 @@ import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 
 const DEFAULT_PROJECT_ID = '550e8400-e29b-41d4-a716-446655440010';
 
-function createSystemSeed(options: { agencies?: any[]; triggers?: any[] } = {}) {
+function createSystemSeed(options: { agencies?: any[]; triggers?: any[]; memorySteps?: any[] } = {}) {
   const agencies = [...(options.agencies ?? [])];
   const createAgency = mock(async (input: any) => {
     const created = { ...input, steps: [] };
@@ -29,14 +29,15 @@ function createSystemSeed(options: { agencies?: any[]; triggers?: any[] } = {}) 
   const createTrigger = mock(async (input: any) => input);
   const changeStatus = mock(async () => undefined);
   const deleteTrigger = mock(async () => undefined);
+  const updateStep = mock(async () => undefined);
   const seed = new SystemAgenciesSeed(
     { info() {}, warn() {} } as never,
     { execute: async () => agencies } as never,
     { execute: createAgency } as never,
     {
-      findSequenceByAgency: async () => [],
+      findSequenceByAgency: async (id: string) => id === MEMORY_EXTRACTION_AGENCY_ID ? options.memorySteps ?? [] : [],
       create: async (input: any) => ({ id: crypto.randomUUID(), ...input }),
-      update: async () => undefined,
+      update: updateStep,
     } as never,
     { update: async () => undefined } as never,
     {
@@ -52,8 +53,16 @@ function createSystemSeed(options: { agencies?: any[]; triggers?: any[] } = {}) 
     { execute: deleteTrigger } as never,
     { execute: async () => ({ id: DEFAULT_PROJECT_ID }) } as never,
   );
-  return { seed, createAgency, createTrigger, changeStatus, deleteTrigger };
+  return { seed, createAgency, createTrigger, changeStatus, deleteTrigger, updateStep };
 }
+
+it('does not overwrite customized Memory Extraction steps at bootstrap', async () => {
+  const custom = { id: 'custom-step', name: 'My curation', description: 'My evidence rules', agentId: 'custom-agent', maxRetries: 4, allowedNextStepIds: ['custom-next'] };
+  const { seed, updateStep } = createSystemSeed({ agencies: [{ id: MEMORY_EXTRACTION_AGENCY_ID, name: MEMORY_EXTRACTION_AGENCY_NAME, projectId: DEFAULT_PROJECT_ID }], memorySteps: [custom] });
+  await seed.runBootstrap(); await seed.runBootstrap();
+  expect(updateStep).not.toHaveBeenCalledWith(expect.objectContaining({ id: custom.id }));
+  expect(custom).toEqual({ id: 'custom-step', name: 'My curation', description: 'My evidence rules', agentId: 'custom-agent', maxRetries: 4, allowedNextStepIds: ['custom-next'] });
+});
 
 describe('system agency notification steps', () => {
   it('defines a shared notification step name', () => {
@@ -123,20 +132,21 @@ describe('SystemAgenciesSeed project isolation', () => {
 });
 
 describe('shouldMigrateMemoryManagerPrompt', () => {
-  it('migrates legacy prompts without the current version', () => {
+  it('preserves populated legacy prompts for explicit review', () => {
     expect(
       shouldMigrateMemoryManagerPrompt(
         'You are the Memory Manager, a system agent responsible for organizing, maintaining, and extracting memories in the Lilka workspace.\n## Core Mandate: Multi-Level Replication\n## Memory Judgment Model',
       ),
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it('skips prompts already on the current system-owned version', () => {
     expect(shouldMigrateMemoryManagerPrompt(`Some prompt content\n${MEMORY_MANAGER_PROMPT_VERSION}`)).toBe(false);
   });
 
-  it('migrates customized prompts because Memory Manager policy is system-owned', () => {
-    expect(shouldMigrateMemoryManagerPrompt('Custom memory prompt without the system-owned version')).toBe(true);
+  it('preserves customized prompts; security boundaries are enforced outside their text', () => {
+    expect(shouldMigrateMemoryManagerPrompt('Custom memory prompt without the system-owned version')).toBe(false);
+    expect(shouldMigrateMemoryManagerPrompt('  ')).toBe(true);
   });
 });
 

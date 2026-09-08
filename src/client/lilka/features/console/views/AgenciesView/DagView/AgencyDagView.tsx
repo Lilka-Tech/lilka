@@ -31,6 +31,7 @@ export interface AgencyDagViewProps {
       subAgencyId: string | null;
       parallelTasks?: Array<{ id?: string; name: string; description: string; agentId: string; maxRetries: number }>;
       maxRetries: number;
+      curationStage?: StepResponse['curationStage'];
     },
   ) => void;
   onDeleteStep?: (id: string) => void;
@@ -66,7 +67,7 @@ const MONITOR_NODE_HEIGHT = MONITOR_HEADER_HEIGHT + MONITOR_TASK_LIST_HEIGHT;
 const EXPANDED_WIDTH = 520;
 // Reserve the full form height in the graph layout so the expanded card never
 // overlaps another step or gets clipped by the canvas bounds.
-const EXPANDED_HEIGHT = 650;
+const EXPANDED_HEIGHT = 760;
 const COLUMN_GAP = 76;
 const ROW_GAP = 32;
 const TOP = 48;
@@ -566,6 +567,7 @@ function StepCard({
   const [executorId, setExecutorId] = useState(node.step.subAgencyId ?? node.step.agentId ?? '');
   const [parallelTasks, setParallelTasks] = useState<ParallelTaskDraft[]>(storedParallelTasks);
   const [maxRetries, setMaxRetries] = useState(node.step.maxRetries ?? 3);
+  const [curationStage, setCurationStage] = useState<StepResponse['curationStage']>(node.step.curationStage ?? null);
   useEffect(() => {
     setName(node.step.name);
     setDescription(node.step.description ?? '');
@@ -573,7 +575,8 @@ function StepCard({
     setExecutorId(node.step.subAgencyId ?? node.step.agentId ?? '');
     setParallelTasks(storedParallelTasks);
     setMaxRetries(node.step.maxRetries ?? 3);
-  }, [node.step.name, node.step.description, node.step.agentId, node.step.subAgencyId, node.step.maxRetries, storedKind, storedParallelTasks]);
+    setCurationStage(node.step.curationStage ?? null);
+  }, [node.step.name, node.step.description, node.step.agentId, node.step.subAgencyId, node.step.maxRetries, node.step.curationStage, storedKind, storedParallelTasks]);
   const width = node.width;
   const resources = kind === 'agent' ? agents : agencies;
   const invalidParallelTasks = kind === 'parallel' && (parallelTasks.length < 2 || parallelTasks.some((task) => !task.name.trim() || !task.agentId));
@@ -585,6 +588,7 @@ function StepCard({
       subAgencyId: kind === 'subagency' ? executorId || null : null,
       parallelTasks: kind === 'parallel' ? parallelTasks : undefined,
       maxRetries: Math.max(1, Math.min(10, maxRetries || 1)),
+      curationStage,
     });
   return (
     <article
@@ -866,6 +870,18 @@ function StepCard({
               onChange={(event) => setDescription(event.target.value)}
               style={{ ...inputStyle, height: 154, padding: 10, resize: 'vertical', lineHeight: 1.45 }}
             />
+          </label>
+          <label style={labelStyle}>
+            Função na curadoria de memória
+            <select value={curationStage ?? ''} onChange={(event) => setCurationStage((event.target.value || null) as StepResponse['curationStage'])} style={inputStyle}>
+              <option value="">Não configurada</option>
+              <option value="classify">Classificar — somente leitura</option>
+              <option value="operational">Memória operacional — ai-memory</option>
+              <option value="investigative">Memória investigativa — MemPalace</option>
+              <option value="summary">Resumo — sem acesso aos provedores</option>
+              <option value="chronicle">Publicar Chronicle</option>
+            </select>
+            <span style={{ fontSize: 11, color: 'var(--lk-fg-2)' }}>Restringe ferramentas em execuções de curadoria; não concede permissões ao agente nem altera o usuário/projeto de destino.</span>
           </label>
           <div style={{ display: 'grid', gridTemplateColumns: '106px minmax(0, 1fr)', gap: 10 }}>
             <label style={labelStyle}>

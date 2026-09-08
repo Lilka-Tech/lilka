@@ -1,5 +1,5 @@
 import {mkdtempSync,mkdirSync,symlinkSync,rmSync} from 'node:fs';
-import {tmpdir} from 'node:os';
+import {tmpdir,homedir} from 'node:os';
 import {join} from 'node:path';
 import { describe, expect, it } from 'bun:test';
 import { MemoryBackendKind, MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runtime.types';
@@ -9,6 +9,26 @@ const USER_ID = '00000000-0000-4000-8000-000000000001';
 const PROJECT_ID = '00000000-0000-4000-8000-000000000002';
 
 describe('MemoryStorePathService', () => {
+  it('keeps personal stores inside an overridden desktop profile unless the store root is explicit', () => {
+    const previousData = process.env.LILKA_DATA_DIR;
+    const previousMemory = process.env.LILKA_MEMORY_USER_ROOT;
+    try {
+      process.env.LILKA_DATA_DIR = '/tmp/lilka-history-profile-fixture';
+      delete process.env.LILKA_MEMORY_USER_ROOT;
+      const input = { backend: MemoryBackendKind.OPERATIONAL, scope: { type: MemoryStoreScopeType.USER, id: USER_ID } };
+      expect(new MemoryStorePathService().resolveDataDir(input)).toBe(`/tmp/lilka-history-profile-fixture/memory/users/${USER_ID}/ai-memory`);
+      process.env.LILKA_MEMORY_USER_ROOT = '/tmp/lilka-explicit-memory';
+      expect(new MemoryStorePathService().resolveDataDir(input)).toBe(`/tmp/lilka-explicit-memory/${USER_ID}/ai-memory`);
+      expect(new MemoryStorePathService('/tmp/lilka-injected-memory').resolveDataDir(input)).toBe(`/tmp/lilka-injected-memory/${USER_ID}/ai-memory`);
+      delete process.env.LILKA_MEMORY_USER_ROOT; delete process.env.LILKA_DATA_DIR;
+      expect(new MemoryStorePathService().resolveDataDir(input)).toBe(join(homedir(), '.lilka', 'memory', 'users', USER_ID, 'ai-memory'));
+      process.env.LILKA_DATA_DIR = 'relative-profile';
+      expect(() => new MemoryStorePathService()).toThrow('absolute path');
+    } finally {
+      if (previousData === undefined) delete process.env.LILKA_DATA_DIR; else process.env.LILKA_DATA_DIR = previousData;
+      if (previousMemory === undefined) delete process.env.LILKA_MEMORY_USER_ROOT; else process.env.LILKA_MEMORY_USER_ROOT = previousMemory;
+    }
+  });
   it('isolates user stores by principal and backend', () => {
     const service = new MemoryStorePathService('/tmp/lilka-memory-users');
 

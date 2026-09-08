@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
+import type { CurationAuthority } from '@/server/lilka/memories/domain/history.types';
 
 export type TriggerSourceRefs = {
   conversationId?: string;
@@ -8,6 +9,8 @@ export type TriggerSourceRefs = {
   agencyId?: string;
   recordingId?: string;
   filePath?: string;
+  chronicleId?: string;
+  computerHistorySegmentId?: string;
 };
 
 /** Server-authored provenance carried by every task created from a Lilka trigger. */
@@ -15,9 +18,10 @@ export type TriggerExecutionEnvelope = {
   id: string;
   triggerId: string;
   type: TriggerType;
-  projectId: string;
+  projectId?: string;
   firedAt: string;
   source: TriggerSourceRefs;
+  curation?: CurationAuthority;
 };
 
 export type TriggeredTaskContext = {

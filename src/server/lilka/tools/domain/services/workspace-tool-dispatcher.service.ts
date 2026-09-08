@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { QueryFailedError } from 'typeorm';
+import { MemoryReconciliationRequiredError } from '@/server/lilka/memories/domain/services/memory-reconciliation-required.error';
 import { ToolRegistryContract } from '../contracts/tool-registry.contract';
 import type { ToolDefinition } from '../types/tool.types';
 import { WORKSPACE_TOOL_GROUP } from '../types/tool.types';
@@ -57,6 +58,15 @@ export class WorkspaceToolDispatcher {
   }
 
   private toFailure(name: string, error: unknown) {
+    if (error instanceof MemoryReconciliationRequiredError) {
+      return this.buildFailure({
+        error: 'Memory provider result requires reconciliation.',
+        code: 'MEMORY_RECONCILIATION_REQUIRED',
+        cause: 'A previous provider mutation has an unresolved result.',
+        nextStep: 'Do not retry or change arguments to bypass this state. Report the partial result and use Lilka batch recovery before further writes to this provider store.',
+        details: { tool: name },
+      });
+    }
     const message = this.getErrorMessage(error);
     const sqliteCode = this.getSqliteCode(error);
     if (sqliteCode === 'SQLITE_CONSTRAINT') {

@@ -5,6 +5,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { ExecutionJournalService } from '../../domain/services/execution-journal.service';
+import { migratePersonalExecutionTraces } from './personal-execution-trace-migration';
 
 const MIGRATION_ID = '202608190001-execution-journal-v2';
 const CORRELATION_MIGRATION_ID = '202608200001-execution-event-correlation-columns';
@@ -69,6 +70,7 @@ export class ExecutionJournalMigrationSeed implements OnApplicationBootstrap {
     await this.applyContextCaptureMigration();
     await this.applyStreamRecoveryMigration();
     await this.applyInterruptionTimeoutMigration();
+    await migratePersonalExecutionTraces(this.dataSource);
     this.logger.info(`Execution journal migration checked: ${MIGRATION_ID}`);
   }
 

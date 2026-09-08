@@ -27,7 +27,7 @@ export class CancelTaskUseCase {
     @Optional() private readonly terminal?: TaskTerminalService,
   ) {}
 
-  async execute(id: string): Promise<TaskEntity | null> {
+  async execute(id: string, context?: { actorType: 'system'; summary: string; reason: string }): Promise<TaskEntity | null> {
     this.logger.debug(`input=${JSON.stringify({ id })}`);
     try {
       const task = await this.repo.findById(id);
@@ -46,11 +46,12 @@ export class CancelTaskUseCase {
         terminal = await this.terminal.finalize({
           taskId: task.id,
           status: TaskStatus.CANCELLED,
-          summary: task.output ?? 'Cancelada pelo usuário',
-          actorType: 'user',
+          summary: context?.summary ?? task.output ?? 'Cancelada pelo usuário',
+          actorType: context?.actorType ?? 'user',
+          reason: context?.reason,
         });
       } else {
-        await this.repo.updateExecutionState(task.id, TaskStatus.CANCELLED, task.output ?? 'Cancelada pelo usuário');
+        await this.repo.updateExecutionState(task.id, TaskStatus.CANCELLED, context?.summary ?? task.output ?? 'Cancelada pelo usuário');
         terminal = { task: await this.repo.findById(task.id) };
       }
       this.abortRegistry.abort(task.id);
@@ -72,7 +73,7 @@ export class CancelTaskUseCase {
       // Cascade cancel child tasks that depend on this task
       const children = await this.repo.findByDependsOnTaskId(id, [TaskStatus.PENDING, TaskStatus.RUNNING]);
       for (const child of children) {
-        await this.execute(child.id);
+        await this.execute(child.id, context);
       }
 
       this.logger.debug(`completed`);

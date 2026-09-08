@@ -46,6 +46,25 @@ describe('AcpWorkspaceBridge', () => {
     expect(config.env.some((e) => e.name === 'LILKA_WORKSPACE_TOKEN')).toBe(true);
   });
 
+  it('authorizes the server-bound task before dispatch and rejects revocation', async () => {
+    const dispatcher = createMockDispatcher([{ name: 'read_curation_sources', group: 'workspace', description: 'Read', parametersSchema: {} }]);
+    let calls = 0;
+    dispatcher.execute = async () => { calls++; return {}; };
+    const bridge = new AcpWorkspaceBridge(['read_curation_sources'], dispatcher, createMockRegistry([]), {}, false,
+      undefined, undefined, undefined, new Map(), undefined, async (name, taskId) => {
+        expect(name).toBe('read_curation_sources'); expect(taskId).toBe('server-task'); throw new Error('revoked');
+      });
+    bridges.push(bridge);
+    bridge.setExecutionContext({ taskId: 'server-task' });
+    const config = await bridge.open();
+    const env = Object.fromEntries(config.env.map(({ name, value }) => [name, value]));
+    const response = await fetch(`${env.LILKA_WORKSPACE_URL}/execute`, { method: 'POST',
+      headers: { Authorization: `Bearer ${env.LILKA_WORKSPACE_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'read_curation_sources', arguments: { __activeTaskId: 'spoofed' } }) });
+    expect(response.status).toBe(500);
+    expect(calls).toBe(0);
+  });
+
   it('GET /tools returns only permitted tools with schema', async () => {
     const dispatcher = createMockDispatcher([
       { name: 'list_agencies', group: 'workspace', description: 'List agencies', parametersSchema: { type: 'object', properties: {} } },

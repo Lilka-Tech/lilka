@@ -1,4 +1,6 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
+import { HistoryTriggerContract } from '@/server/lilka/memories/domain/contracts/history-trigger.contract';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
@@ -17,6 +19,7 @@ export class TriggerScopePolicyService {
     @InjectRepository(AgencyEntity) private readonly agencies: Repository<AgencyEntity>,
     @InjectRepository(AgentEntity) private readonly agents: Repository<AgentEntity>,
     @InjectRepository(ConversationEntity) private readonly conversations: Repository<ConversationEntity>,
+    @Optional() private readonly modules?: ModuleRef,
   ) {}
 
   async assertTargets(projectId: string, targets: Partial<TriggerTargets>): Promise<void> {
@@ -42,6 +45,11 @@ export class TriggerScopePolicyService {
   }
 
   async assertRunnable(trigger: TriggerEntity): Promise<void> {
+    if (trigger.historySettingId) {
+      if (!this.modules) throw new BadRequestException('History trigger runtime unavailable');
+      await this.modules.get(HistoryTriggerContract, { strict: false }).assertRunnable(trigger);
+      return;
+    }
     if (!trigger.projectId) throw new BadRequestException('TRIGGER_PROJECT_REQUIRED');
     await this.assertTargets(trigger.projectId, {
       agencyId: trigger.agencyId ?? undefined,

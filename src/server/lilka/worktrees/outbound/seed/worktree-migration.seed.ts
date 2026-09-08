@@ -1,7 +1,7 @@
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { Dir } from 'node:fs';
 import { access, opendir, rm } from 'node:fs/promises';
-import { homedir } from 'node:os';
+import { resolveLilkaDataDirectory } from '@/server/shared/helpers/lilka-data-directory';
 import { dirname, join, resolve } from 'node:path';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -210,6 +210,6 @@ async function findGitWorktrees(root: string): Promise<string[]> {
   return found;
 }
 
-function legacyTigRoot(): string {
-  return resolve(process.env.LILKA_LEGACY_TIG_ROOT || join(homedir(), '.lilka', 'tig'));
+export function legacyTigRoot(): string {
+  return resolve(process.env.LILKA_LEGACY_TIG_ROOT || join(resolveLilkaDataDirectory(), 'tig'));
 }

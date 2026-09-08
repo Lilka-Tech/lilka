@@ -69,6 +69,37 @@ function createUseCase() {
 }
 
 describe('BuildProjectSnapshotUseCase capability closure', () => {
+  it('omits private and unresolved task traces rather than exporting them without their owner', async () => {
+    const useCase = createUseCase();
+    useCase.tasks = { find: async () => [{ id: 'private', status: 'completed', triggerExecution: { curation: { principalId: 'owner' } } }] };
+    useCase.traces = { find: async () => [
+      { id: 'private-trace', taskId: 'private' }, { id: 'foreign-trace', taskId: 'unresolved-task' },
+    ] };
+    const snapshot = await useCase.execute(projectId);
+    expect(snapshot.tasks.items).toEqual([]);
+    expect(snapshot.tasks.traces).toEqual([]);
+    expect(JSON.stringify(snapshot)).not.toContain('private-trace');
+    expect(JSON.stringify(snapshot)).not.toContain('unresolved-task');
+  });
+  it('excludes private or unresolved task messages while retaining ordinary conversation messages', async () => {
+    const useCase = createUseCase();
+    useCase.tasks = { find: async () => [{ id: 'private', status: 'completed', triggerExecution: { curation: { principalId: 'owner' } } }, { id: 'ordinary-task', status: 'running' }] };
+    const now = new Date();
+    const conversation = { id: 'conversation', title: 'Safe title', kind: 'agent', surface: 'chat', updatedAt: now,
+      messages: [
+        { id: 'ordinary', role: 'user', content: 'ordinary text', createdAt: now },
+        { id: 'ordinary-task-message', taskId: 'ordinary-task', role: 'assistant', content: 'ordinary task text', createdAt: now },
+        { id: 'private-message', taskId: 'private', role: 'assistant', content: 'PRIVATE_EVIDENCE', createdAt: now },
+        { id: 'unknown-message', taskId: 'unknown', role: 'assistant', content: 'UNKNOWN_EVIDENCE', createdAt: now },
+      ] };
+    useCase.conversationRepository = { findAllByProjectId: async () => [conversation], findConversationById: async () => conversation };
+    const snapshot = await useCase.execute(projectId);
+    expect(snapshot.conversations.items[0].messages).toHaveLength(2);
+    expect(snapshot.conversations.items[0].messages[0].content).toBe('ordinary text');
+    expect(snapshot.conversations.items[0].messages[1].content).toBe('ordinary task text');
+    expect(JSON.stringify(snapshot)).not.toContain('PRIVATE_EVIDENCE');
+    expect(JSON.stringify(snapshot)).not.toContain('UNKNOWN_EVIDENCE');
+  });
   it('exports ACP requirements without launch secrets and preserves their portable identity on reexport', async () => {
     const useCase = createUseCase();
     const local = '00000000-0000-4000-8000-000000000081';

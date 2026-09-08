@@ -61,6 +61,8 @@ export type AgencyVersionRecord = {
 };
 
 export type CreateTaskInput = {
+  /** Server-resolved initiating principal; public task DTOs never accept this field. */
+  userProfileId?: string;
   /** Server-generated identity used to provision a workspace before persistence. */
   id?: string;
   type: TaskType;

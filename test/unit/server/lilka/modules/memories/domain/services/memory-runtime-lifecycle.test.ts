@@ -3,14 +3,46 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { spawnSync } from 'node:child_process';
 import { ScopedMemoryMcpGateway } from '@/server/lilka/memories/domain/services/scoped-memory-mcp-gateway.service';
 import { MemoryStorePathService } from '@/server/lilka/memories/domain/services/memory-store-path.service';
 import { MemoryMcpToolPolicyService } from '@/server/lilka/memories/domain/services/memory-mcp-tool-policy.service';
 
+// Mock transports still need a verifiably exited process identity. Do not weaken
+// the production shutdown guard merely because these tests skip actual startup.
+const exitedFixturePid = spawnSync(process.execPath, ['-e', 'process.exit(0)'], { stdio: 'ignore' }).pid;
+
+it('retains an unverified PID when transport close happens before handshake publication', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'lilka-memory-early-close-'));
+  const connect = spyOn(Client.prototype, 'connect').mockImplementation(async function (_transport) {
+    // No subprocess is launched. A live identity simulates close returning
+    // before exit; the production verifier only probes it with signal zero.
+    Object.defineProperty(_transport, 'pid', { value: process.pid });
+    await _transport.close();
+  });
+  const gateway = new ScopedMemoryMcpGateway({ info() {} } as any, new MemoryStorePathService(join(root, 'users')),
+    { resolveInstalled: () => ({ command: process.execPath, installRoot: root, version: 'early-close-fixture' }) } as any, new MemoryMcpToolPolicyService());
+  const input = { backend: 'investigative', scope: { type: 'project', id: 'owned' }, project: { id: 'owned', localFolderPath: root }, access: ['read'] } as any;
+  try {
+    await expect(gateway.listTools(input)).rejects.toThrow('still running');
+    expect((gateway as any).clients.size).toBe(0);
+    expect((gateway as any).unverifiedExits.get('investigative:project:owned')).toBe(process.pid);
+    await expect(gateway.listTools(input)).rejects.toThrow('still running');
+    expect(connect).toHaveBeenCalledTimes(1);
+  } finally {
+    connect.mockRestore();
+    // Test-only simulated PID belongs to this runner; there is no child to stop.
+    (gateway as any).unverifiedExits.clear();
+    await gateway.onModuleDestroy(); await rm(root, { recursive: true, force: true });
+  }
+});
+
 it('evicts a closed runtime and reconnects on demand without letting an old close evict its replacement', async () => {
   const root = await mkdtemp(join(tmpdir(), 'lilka-memory-lifecycle-'));
   const clients: Client[] = [];
-  const connect = spyOn(Client.prototype, 'connect').mockImplementation(async function (this: Client) { clients.push(this); });
+  const connect = spyOn(Client.prototype, 'connect').mockImplementation(async function (this: Client, transport) {
+    Object.defineProperty(transport, 'pid', { value: exitedFixturePid }); clients.push(this);
+  });
   const list = spyOn(Client.prototype, 'listTools').mockImplementation(async () => ({ tools: [] }));
   const gateway = new ScopedMemoryMcpGateway({ info() {} } as any, new MemoryStorePathService(join(root, 'users')),
     { resolveInstalled: () => ({ command: process.execPath, installRoot: root, version: 'isolated-transport' }) } as any, new MemoryMcpToolPolicyService());
@@ -79,7 +111,8 @@ for (const pending of [false, true]) it(`rebinds a changed project folder when t
   let release!: () => void, entered!: () => void;
   const barrier = new Promise<void>(resolve => { release = resolve; });
   const connecting = new Promise<void>(resolve => { entered = resolve; });
-  const connect = spyOn(Client.prototype, 'connect').mockImplementation(async function (this: Client) {
+  const connect = spyOn(Client.prototype, 'connect').mockImplementation(async function (this: Client, transport) {
+    Object.defineProperty(transport, 'pid', { value: exitedFixturePid });
     clients.push(this); entered(); if (pending && clients.length === 1) await barrier;
   });
   const close = spyOn(Client.prototype, 'close').mockImplementation(async function (this: Client) { closed.push(this); });
@@ -114,8 +147,15 @@ for (const phase of ['initialize', 'handshake'] as const) for (const action of [
     await mkdir(join(installRoot, 'bin'), { recursive: true }); await mkdir(projectRoot);
     await symlink('/usr/bin/python3', join(installRoot, 'bin', 'python'));
     const command = join(installRoot, 'runtime.py'), fast = join(installRoot, 'fast');
-    const backend = phase === 'initialize' ? 'operational' : 'investigative';
-    const pidFile = join(projectRoot, '.lilka', 'memory', backend === 'operational' ? 'ai-memory' : 'mempalace', 'pid');
+    // This fixture exercises generic transport cancellation, not MemPalace model
+    // provisioning. Preinitialize the operational store for the handshake case.
+    const backend = 'operational';
+    const storeRoot = join(projectRoot, '.lilka', 'memory', 'ai-memory');
+    if (phase === 'handshake') {
+      await mkdir(storeRoot, { recursive: true });
+      await writeFile(join(storeRoot, 'config.toml'), '# owned configuration\n');
+    }
+    const pidFile = join(storeRoot, 'pid');
     await writeFile(command, `#!/usr/bin/python3
 import json,os,signal,sys,time
 with open(${JSON.stringify(pidFile)},'w') as f:f.write(str(os.getpid()))
@@ -153,6 +193,7 @@ for line in sys.stdin:
       expect(Date.now() - started).toBeLessThan(4000);
       expect((await operation).rejected).toBe(true);
       expect(() => process.kill(pid, 0)).toThrow();
+      expect((gateway as any).unverifiedExits.size).toBe(0);
       expect((await gateway.status(input)).status).toBe('stopped');
       if (action === 'shutdown') await expect(gateway.listTools(input)).rejects.toThrow('shutting down');
       else {

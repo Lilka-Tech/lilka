@@ -21,6 +21,7 @@ import { SUBAGENT_TOOL_NAMES } from '@/server/shared/types/message-generation.ty
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import { StreamIdlePauseTracker } from '../../domain/services/stream-idle-pause-tracker.service';
 import { ToolSetBuilderService } from '../../domain/services/tool-set-builder.service';
+import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
 
 const CONVERSATION_MEMORY_TOOL_NAMES = [
   'list_recent_conversations',
@@ -42,7 +43,7 @@ const CONVERSATION_MEMORY_TOOL_NAMES = [
   'read_investigative_memory',
   'write_investigative_memory',
 ] as const;
-const MEMORY_CURATION_WRITE_TOOL_NAMES = ['write_operational_memory', 'write_investigative_memory'] as const;
+const MEMORY_CURATION_WRITE_TOOL_NAMES = ['write_operational_memory', 'write_investigative_memory', 'publish_reassessment_decision', 'read_reassessment_record'] as const;
 
 @Injectable()
 export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
@@ -61,9 +62,17 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     @Optional() private readonly taskComments?: TaskCommentService,
     @Optional() private readonly customToolRuntime?: CustomToolRuntimeService,
     @Optional() private readonly streamIdlePauseTracker?: StreamIdlePauseTracker,
+    @Optional() private readonly curationPolicy?: CurationTaskToolPolicyService,
   ) {}
 
   async buildToolSet(permissions: ToolCallPermissionEntity[], options?: ToolSetBuildOptions): Promise<DomainToolSet> {
+    const curationAllowed = await this.curationPolicy?.allowedTools(options?.taskContext?.taskId);
+    if (curationAllowed) {
+      permissions = permissions.filter(permission => (!permission.kind || permission.kind === ToolCallPermissionKind.TOOL)
+        && permission.tool?.kind !== 'custom' && !!permission.tool?.name && curationAllowed.has(permission.tool.name));
+      options = { ...options, skillRefs: [], attachedSkills: [], subagentToolNames: [], subagentDiscovery: undefined,
+        toolExecutionMode: ToolExecutionMode.SYNC };
+    }
     ({ tool: this.tool, jsonSchema: this.jsonSchema } = await loadAiRuntime());
     this.logger.debug(`input=permissions.length=${permissions.length}`);
     const toolUseMode = options?.toolUseMode ?? AgentCapabilityMode.DIRECT;
@@ -84,7 +93,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       }
     }
     const permittedNames = this.domainService.extractPermittedNames(permissions, options);
-    const permittedMcpNames = this.domainService.extractPermittedMcpNames(permissions);
+    const permittedMcpNames = curationAllowed ? [] : this.domainService.extractPermittedMcpNames(permissions);
     const skillNames = this.domainService.extractSkillAccessNames(options);
     const directSkillNames = skillUseMode === AgentCapabilityMode.DIRECT ? skillNames.filter((name) => name !== 'search_skills') : [];
     const directNames = [...(toolUseMode === AgentCapabilityMode.DIRECT ? permittedNames : []), ...directSkillNames];
@@ -288,6 +297,25 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     }
 
     this.logger.debug(`completed tools.length=${Object.keys(tools).length}`);
+    if (curationAllowed) {
+      // Discovery wrappers receive only the already-intersected builtin names;
+      // MCP, skills, custom tools and background process wrappers stay absent.
+      for (const name of Object.keys(tools)) if (!curationAllowed.has(name)
+        && !(toolUseMode === AgentCapabilityMode.DISCOVERY && ['search_tools', 'execute_tool'].includes(name))) delete tools[name];
+      for (const [name, definition] of Object.entries(tools)) {
+        const execute = definition.execute;
+        if (!execute) continue;
+        definition.execute = async (...args: any[]) => {
+          const operation = name === 'execute_tool' ? args[0]?.name : name;
+          // Discovery search is read-only, but still requires a live authorized
+          // task. Its catalog remains intersected with the original capabilities.
+          await this.curationPolicy!.assertDispatch(options?.taskContext?.taskId,
+            name === 'search_tools' ? 'read_trigger_source' : operation,
+            options?.taskContext?.stepId ?? undefined);
+          return execute(...args);
+        };
+      }
+    }
     return toolExecutionMode === ToolExecutionMode.ASYNC ? this.injectBackgroundProcessTools(tools, options?.abortSignal) : tools;
   }
 
@@ -430,7 +458,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     if (name === 'run_shell' && options?.useRtk) args.useRtk = true;
     if ((CONVERSATION_MEMORY_TOOL_NAMES as readonly string[]).includes(name)) args.__activeProjectId = options?.projectId ?? null;
     if ((MEMORY_CURATION_WRITE_TOOL_NAMES as readonly string[]).includes(name)) args.__activeTaskId = options?.taskContext?.taskId ?? null;
-    if (name === 'read_trigger_source') args.__activeTaskId = options?.taskContext?.taskId ?? null;
+    if (['read_trigger_source', 'read_curation_sources', 'read_previous_chronicle', 'publish_chronicle', 'list_operational_memory_tools', 'read_operational_memory', 'list_investigative_memory_tools', 'read_investigative_memory'].includes(name)) args.__activeTaskId = options?.taskContext?.taskId ?? null;
     if (name === 'rename_current_conversation') args.__activeConversationId = options?.conversationId ?? null;
     return args;
   }

@@ -1,6 +1,7 @@
 import { expect, it, spyOn } from 'bun:test';
 import { mkdtemp, mkdir, writeFile, readFile, symlink, rm } from 'node:fs/promises';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+const exitedFixturePid = spawnSync(process.execPath, ['-e', 'process.exit(0)'], { stdio: 'ignore' }).pid;
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -17,7 +18,7 @@ for (const hostile of [false, true]) it(hostile ? 'rejects a symlink ignore file
   const external = join(root, 'external-ignore');
   if (hostile) { await writeFile(external, original); await symlink(external, join(memory, '.gitignore')); }
   else await writeFile(join(memory, '.gitignore'), original);
-  const connect = spyOn(Client.prototype, 'connect').mockImplementation(async () => undefined);
+  const connect = spyOn(Client.prototype, 'connect').mockImplementation(async transport => { Object.defineProperty(transport, 'pid', { value: exitedFixturePid }); });
   const list = spyOn(Client.prototype, 'listTools').mockImplementation(async () => ({ tools: [] }));
   const gateway = new ScopedMemoryMcpGateway({ info() {} } as any, new MemoryStorePathService(join(root, 'user')),
     { resolveInstalled: () => ({ command: process.execPath, installRoot: root, version: 'isolated-transport' }) } as any, new MemoryMcpToolPolicyService());

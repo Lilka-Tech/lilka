@@ -63,6 +63,18 @@ export class TaskExecutionRecoveryService implements OnApplicationBootstrap, OnM
 
   async recoverTask(task: TaskEntity, staleBefore = new Date(Date.now() - TaskExecutionRecoveryService.LEASE_TIMEOUT_MS)): Promise<boolean> {
     if (task.executionHeartbeatAt && task.executionHeartbeatAt > staleBefore) return false;
+    if (task.triggerExecution?.curation) {
+      // Curation can have durable external writes. Its batch reconciler owns
+      // retries; generic task recovery must never replay an uncertain operation.
+      const claimed = await this.repo.requeueStaleExecution(task.id, staleBefore);
+      if (!claimed) return false;
+      await this.repo.update({ id: task.id, status: TaskStatus.FAILED,
+        terminalOutcome: { status: 'failed', summary: 'Curadoria interrompida; consulte a reconciliação do lote.', reason: 'interrupted' },
+      });
+      const interrupted = await this.repo.findById(task.id);
+      if (interrupted) this.liveEvents.publishTask(interrupted);
+      return true;
+    }
     const resumeInterruptedTasks = this.settings ? ((await this.settings.execute()).resumeInterruptedTasks ?? true) : true;
     if (!resumeInterruptedTasks) {
       const claimed = await this.repo.requeueStaleExecution(task.id, staleBefore);

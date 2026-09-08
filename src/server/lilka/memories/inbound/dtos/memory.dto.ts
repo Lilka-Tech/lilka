@@ -42,6 +42,7 @@ export const MemoryRuntimeOverviewSchema = z.object({
   backend: z.enum(MemoryBackendKind),
   operation: z.string(),
   content: z.string(),
+  initialization: z.object({ source: z.literal('lilka'), state: z.literal('new') }).optional(),
 });
 
 export const BuildMemoryContextSchema = z.object({

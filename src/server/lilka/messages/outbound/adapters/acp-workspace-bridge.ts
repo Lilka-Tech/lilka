@@ -52,6 +52,7 @@ export class AcpWorkspaceBridge {
     private readonly onToolExecuteEnd?: () => void,
     private readonly customTools: ReadonlyMap<string, ToolDefinition> = new Map(),
     private readonly activeProjectId?: string,
+    private readonly authorizeExecution?: (toolName: string, taskId?: string) => Promise<void>,
   ) {
     this.filteredTools = this.resolveFilteredTools();
   }
@@ -145,6 +146,7 @@ export class AcpWorkspaceBridge {
 
       if (toolName === 'run_shell' && this.useRtk) args.useRtk = true;
       await yieldToEventLoop();
+      await this.authorizeExecution?.(toolName, this.executionContext.taskId);
       this.onToolExecuteStart?.();
       try {
         this.onToolExecute?.(toolName, args);

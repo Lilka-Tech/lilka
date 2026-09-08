@@ -1,21 +1,24 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { createWriteStream, existsSync } from 'node:fs';
+import { createWriteStream, existsSync, lstatSync } from 'node:fs';
 import { access, chmod, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import { Transform } from 'node:stream';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { fetch as undiciFetch } from 'undici';
 import { MemoryBackendKind } from '../memory-runtime.types';
 import { MemoryRuntimeCatalogService, type MemoryRuntimeArtifact } from './memory-runtime-catalog.service';
+import { MEM_PALACE_EMBEDDING_ASSET, MEM_PALACE_EMBEDDING_EXTRACT, MEM_PALACE_EMBEDDING_VERIFY } from './mempalace-embedding-bootstrap';
 
 export type InstalledMemoryRuntime = {
   backend: MemoryBackendKind;
   version: string;
   command: string;
   installRoot: string;
+  embeddingAssetsPresent?: boolean;
 };
 
 @Injectable()
@@ -34,7 +37,20 @@ export class MemoryRuntimeInstallService {
     const artifact = this.catalog.resolve(backend);
     const installRoot = join(this.installBase, backend, artifact.version);
     const command = join(installRoot, artifact.executable);
-    return this.pathExistsSync(command) ? { backend, version: artifact.version, command, installRoot } : null;
+    if (!this.pathExistsSync(command)) return null;
+    let embeddingAssetsPresent: boolean | undefined;
+    if (backend === MemoryBackendKind.INVESTIGATIVE) {
+      const assets = join(installRoot, MEM_PALACE_EMBEDDING_ASSET.directory);
+      try {
+        embeddingAssetsPresent = [assets, join(assets, 'onnx')].every(path => lstatSync(path).isDirectory())
+          && MEM_PALACE_EMBEDDING_ASSET.files.every(name => {
+            const stat = lstatSync(join(assets, 'onnx', name));
+            return stat.isFile() && stat.size > 0;
+          });
+      } catch { embeddingAssetsPresent = false; }
+    }
+    // Presence is a cheap status check, not integrity verification. Startup hashes every asset.
+    return { backend, version: artifact.version, command, installRoot, embeddingAssetsPresent };
   }
 
   async install(backend: MemoryBackendKind): Promise<InstalledMemoryRuntime> {
@@ -50,7 +66,10 @@ export class MemoryRuntimeInstallService {
     const backendRoot = join(this.installBase, backend);
     const installRoot = join(backendRoot, artifact.version);
     const command = join(installRoot, artifact.executable);
-    if (await this.pathExists(command)) return { backend, version: artifact.version, command, installRoot };
+    if (await this.pathExists(command)) {
+      if (backend === MemoryBackendKind.INVESTIGATIVE) await this.prepareEmbeddingAssets(installRoot);
+      return { backend, version: artifact.version, command, installRoot };
+    }
 
     await mkdir(backendRoot, { recursive: true });
     const stagingRoot = join(backendRoot, `.install-${artifact.version}-${randomUUID()}`);
@@ -58,6 +77,7 @@ export class MemoryRuntimeInstallService {
     try {
       if (artifact.kind === 'archive') await this.installArchive(artifact, stagingRoot);
       else await this.installPythonPackage(artifact, stagingRoot);
+      if (backend === MemoryBackendKind.INVESTIGATIVE) await this.prepareEmbeddingAssets(stagingRoot);
 
       const stagedCommand = join(stagingRoot, artifact.executable);
       if (!(await this.pathExists(stagedCommand))) throw new Error(`Memory runtime executable was not installed: ${artifact.executable}`);
@@ -73,6 +93,32 @@ export class MemoryRuntimeInstallService {
       await rm(stagingRoot, { recursive: true, force: true });
       throw error;
     }
+  }
+
+  private async prepareEmbeddingAssets(installRoot: string): Promise<void> {
+    const python = join(installRoot, process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
+    const destination = join(installRoot, MEM_PALACE_EMBEDDING_ASSET.directory);
+    if (await this.pathExists(destination)) {
+      await this.run(python, ['-c', MEM_PALACE_EMBEDDING_VERIFY, destination]);
+      return;
+    }
+    const parent = dirname(destination);
+    await mkdir(parent, { recursive: true });
+    const staging = join(parent, `.prepare-${randomUUID()}`);
+    await mkdir(staging, { mode: 0o700 });
+    try {
+      const archive = join(staging, 'onnx.tar.gz');
+      const extracted = join(staging, 'assets');
+      await this.download(MEM_PALACE_EMBEDDING_ASSET.url, archive, MEM_PALACE_EMBEDDING_ASSET.archiveBytes);
+      await this.run(python, ['-c', MEM_PALACE_EMBEDDING_EXTRACT, archive, extracted]);
+      await this.run(python, ['-c', MEM_PALACE_EMBEDDING_VERIFY, extracted]);
+      // Never replace an existing asset directory that another runtime may use.
+      try { await rename(extracted, destination); }
+      catch (error) {
+        if (!await this.pathExists(destination)) throw error;
+        await this.run(python, ['-c', MEM_PALACE_EMBEDDING_VERIFY, destination]);
+      }
+    } finally { await rm(staging, { recursive: true, force: true }); }
   }
 
   private async installArchive(artifact: MemoryRuntimeArtifact, stagingRoot: string): Promise<void> {
@@ -158,13 +204,21 @@ export class MemoryRuntimeInstallService {
     }
   }
 
-  private async download(url: string, destination: string): Promise<void> {
+  private async download(url: string, destination: string, expectedBytes?: number): Promise<void> {
     const response = await undiciFetch(url, { signal: AbortSignal.timeout(120_000) });
     if (!response.ok || !response.body) {
       await response.body?.cancel();
       throw new Error(`Memory runtime download failed (${response.status})`);
     }
-    await pipeline(response.body, createWriteStream(destination));
+    let received = 0;
+    const limit = new Transform({ transform(chunk: Buffer, _encoding, callback) {
+      received += chunk.length;
+      if (expectedBytes !== undefined && received > expectedBytes) {
+        callback(new Error('Memory runtime download exceeds expected size'));
+      } else callback(null, chunk);
+    } });
+    await pipeline(response.body, limit, createWriteStream(destination));
+    if (expectedBytes !== undefined && received !== expectedBytes) throw new Error('Memory runtime download is incomplete');
   }
 
   private run(command: string, args: string[]): Promise<string> {

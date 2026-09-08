@@ -16,6 +16,7 @@ export class HarnessCheckpointService {
   ) {}
 
   async taskCompleted(task: TaskEntity): Promise<void> {
+    if (task.triggerExecution?.curation) return;
     if (!task.projectId) return;
     try {
       const status = await this.harness.status(task.projectId);

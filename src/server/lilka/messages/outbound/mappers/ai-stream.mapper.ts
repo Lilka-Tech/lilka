@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { hasSuccessfulTaskHandoff, hasSuccessfulCorrelatedToolResult } from '../../domain/services/task-control-tool-result';
 import {
   type CallSettings,
   type LanguageModel,
@@ -133,6 +134,7 @@ export class AiStreamMapper {
       tools: preparedInput.tools,
       stopWhen: [
         stepCountIs(MAX_AGENT_STREAM_STEPS),
+        ...(preparedInput.tools.send_task ? [hasSuccessfulTaskHandoff] : []),
         ...(contextStop ? [contextStop] : []),
       ],
       ...(preparedInput.toolChoice ? { toolChoice: preparedInput.toolChoice } : {}),
@@ -274,7 +276,9 @@ export class AiStreamMapper {
         }
       }
 
-      if (!shouldCompact) {
+      const handedOff = accumulatedSteps.some(part => part.type === 'tool-call' && part.toolName === 'send_task'
+        && hasSuccessfulCorrelatedToolResult(accumulatedSteps, part, 'send_task'));
+      if (!shouldCompact || handedOff) {
         if (terminalChunk) yield terminalChunk;
         return;
       }

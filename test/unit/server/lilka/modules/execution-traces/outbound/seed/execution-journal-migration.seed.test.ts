@@ -9,7 +9,7 @@ describe('ExecutionJournalMigrationSeed', () => {
     const dataSource = await new DataSource({ type: 'sqlite', database: ':memory:' }).initialize();
     try {
       await dataSource.query(
-        'CREATE TABLE execution_trace_entity (id varchar PRIMARY KEY, conversationId varchar, taskId varchar, kind varchar, startedAt datetime, createdAt datetime, lastEventSequence integer, schemaVersion integer, metadata text)',
+        'CREATE TABLE execution_trace_entity (id varchar PRIMARY KEY, conversationId varchar, taskId varchar, kind varchar, startedAt datetime, createdAt datetime, lastEventSequence integer, schemaVersion integer, metadata text, projectId varchar NOT NULL)',
       );
       await dataSource.query(
         'CREATE TABLE trace_event_entity (id varchar PRIMARY KEY, traceId varchar, sequence integer, ingestedAt datetime, createdAt datetime, idempotencyKey varchar, payloadVersion integer)',
@@ -17,7 +17,7 @@ describe('ExecutionJournalMigrationSeed', () => {
       await dataSource.query(
         'CREATE TABLE message_entity (id varchar PRIMARY KEY, persistedAt datetime, createdAt datetime, lifecycleStatus varchar, legacyTimestampPrecision varchar)',
       );
-      await dataSource.query("INSERT INTO execution_trace_entity VALUES ('e1','c1',NULL,NULL,NULL,'2026-01-01',NULL,1,NULL)");
+      await dataSource.query("INSERT INTO execution_trace_entity VALUES ('e1','c1',NULL,NULL,NULL,'2026-01-01',NULL,1,NULL,'project')");
       await dataSource.query("INSERT INTO trace_event_entity VALUES ('v1','e1',1,NULL,'2026-01-01',NULL,1)");
       await dataSource.query("INSERT INTO message_entity VALUES ('m1',NULL,'2026-01-01',NULL,NULL)");
       // Production recovery takes the same serialized SQLite write slot. This
@@ -28,7 +28,7 @@ describe('ExecutionJournalMigrationSeed', () => {
       await migration.onApplicationBootstrap();
       const markers = (await dataSource.query('SELECT id FROM lilka_schema_migration')) as Array<{ id: string }>;
       const trace = (await dataSource.query("SELECT * FROM execution_trace_entity WHERE id='e1'")) as Array<Record<string, unknown>>;
-      expect(markers).toHaveLength(6);
+      expect(markers).toHaveLength(7);
       expect(markers.some(marker => marker.id === '202609040001-conversation-generation-interruption-timeout')).toBe(true);
       expect(trace[0]?.kind).toBe('conversation');
       expect(trace[0]?.lastEventSequence).toBe(1);
@@ -55,6 +55,7 @@ describe('ExecutionJournalMigrationSeed', () => {
       ])
         await dataSource.query('INSERT INTO lilka_schema_migration VALUES (?, CURRENT_TIMESTAMP, NULL)', [id]);
       await dataSource.query('CREATE TABLE execution_model_call_entity (id varchar PRIMARY KEY, status varchar)');
+      await dataSource.query('CREATE TABLE execution_trace_entity (id varchar PRIMARY KEY, projectId varchar NOT NULL, taskId varchar)');
       await dataSource.query('CREATE TABLE conversation_generation_run_entity (id varchar PRIMARY KEY, status varchar)');
       const migration = new ExecutionJournalMigrationSeed(dataSource, createPinoLoggerMock() as never, { recoverOpenLifecycles: async () => 0 } as never);
 
@@ -77,7 +78,7 @@ describe('ExecutionJournalMigrationSeed', () => {
       await dataSource.query('CREATE TABLE lilka_schema_migration (id varchar PRIMARY KEY NOT NULL, appliedAt datetime NOT NULL, metadata text)');
       await dataSource.query("INSERT INTO lilka_schema_migration VALUES ('202608190001-execution-journal-v2', CURRENT_TIMESTAMP, NULL)");
       await dataSource.query(
-        'CREATE TABLE execution_trace_entity (id varchar PRIMARY KEY, conversationId varchar, taskId varchar, createdAt datetime, kind varchar, startedAt datetime, lastEventSequence integer, schemaVersion integer, metadata text)',
+        'CREATE TABLE execution_trace_entity (id varchar PRIMARY KEY, conversationId varchar, taskId varchar, createdAt datetime, kind varchar, startedAt datetime, lastEventSequence integer, schemaVersion integer, metadata text, projectId varchar NOT NULL)',
       );
       await dataSource.query(
         'CREATE TABLE trace_event_entity (id varchar PRIMARY KEY, traceId varchar, sequence integer, createdAt datetime, ingestedAt datetime, idempotencyKey varchar, payloadVersion integer)',
@@ -123,6 +124,7 @@ describe('ExecutionJournalMigrationSeed', () => {
       await dataSource.query("INSERT INTO lilka_schema_migration VALUES ('202608190001-execution-journal-v2', CURRENT_TIMESTAMP, NULL)");
       await dataSource.query("INSERT INTO lilka_schema_migration VALUES ('202608200001-execution-event-correlation-columns', CURRENT_TIMESTAMP, NULL)");
       await dataSource.query("INSERT INTO lilka_schema_migration VALUES ('202608200002-task-timeline-message-columns', CURRENT_TIMESTAMP, NULL)");
+      await dataSource.query('CREATE TABLE execution_trace_entity (id varchar PRIMARY KEY, projectId varchar NOT NULL, taskId varchar)');
       await dataSource.query(
         'CREATE TABLE context_snapshot_entity (id varchar PRIMARY KEY, traceId varchar NOT NULL, taskId varchar, stepId varchar, spanId varchar, schemaVersion integer NOT NULL DEFAULT 1, context text, bodyDigest varchar, byteLength integer NOT NULL DEFAULT 0, createdAt datetime NOT NULL DEFAULT CURRENT_TIMESTAMP)',
       );

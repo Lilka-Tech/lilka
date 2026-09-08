@@ -8,8 +8,11 @@ export class ExecutionTraceEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  @Column()
-  projectId!: string;
+  @Column({ type: 'varchar', nullable: true })
+  projectId!: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  principalId?: string | null;
 
   @Column({ nullable: true })
   conversationId?: string | null;

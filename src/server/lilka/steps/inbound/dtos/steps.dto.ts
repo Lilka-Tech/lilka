@@ -3,6 +3,7 @@ import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { STEP_KINDS, type StepKind } from '@/server/shared/constants/step-kind.constants';
 import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
+import { CurationStageSchema, type CurationStage } from '../../domain/curation-stage';
 
 export const StepSchemas = createEntitySchemas(StepEntity, {
   omitFromCreate: ['id'],
@@ -12,6 +13,7 @@ export const StepSchemas = createEntitySchemas(StepEntity, {
 export const CreateStepSchema = z
   .object({
     agencyId: UuidSchema,
+    curationStage: CurationStageSchema.nullable().optional(),
     agentId: UuidSchema.optional(),
     subAgencyId: UuidSchema.optional(),
     name: z.string().min(1),
@@ -27,6 +29,7 @@ export const CreateStepSchema = z
 export const UpdateStepSchema = z
   .object({
     id: UuidSchema,
+    curationStage: CurationStageSchema.nullable().optional(),
     name: z.string().min(1).optional(),
     description: z.string().optional(),
     agentId: UuidSchema.nullable().optional(),
@@ -72,6 +75,7 @@ export const ApplyModelConfigToAgencyAgentsResponseSchema = z
 
 export const StepResponseSchema: z.ZodType<{
   id: string;
+  curationStage?: CurationStage | null;
   name: string;
   description?: string | null;
   numberOfReexecutions?: number | null;
@@ -96,6 +100,7 @@ export const StepResponseSchema: z.ZodType<{
   .object({
     id: UuidSchema,
     name: z.string(),
+    curationStage: CurationStageSchema.nullable().optional(),
     description: z.string().nullable().optional(),
     numberOfReexecutions: z.number().nullable().optional(),
     agencyId: UuidSchema.optional(),
@@ -148,6 +153,7 @@ export type StepPagedListResponse = z.infer<typeof StepPagedListResponseSchema>;
 export function toStepResponse(entity: StepEntity): StepResponse {
   return {
     id: entity.id,
+    curationStage: entity.curationStage ?? null,
     name: entity.name,
     description: entity.description ?? null,
     numberOfReexecutions: entity.numberOfReexecutions ?? null,

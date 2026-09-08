@@ -1,0 +1,37 @@
+import { expect, it } from 'bun:test';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { historyCaptureCapabilities, HISTORY_MAC_BROWSER_APP_IDS } from '@/server/shared/schemas/history-capture-capabilities';
+import { HistoryCaptureCapabilitiesPanel } from '@/client/lilka/features/memories/components/HistoryCaptureCapabilitiesPanel';
+
+it('distinguishes adapters from actual permissions and requires an explicit X11 session', () => {
+  const linux = historyCaptureCapabilities('linux');
+  expect(linux.accessibilityAdapter).toBe('not-implemented');
+  expect(linux.linuxSession).toBe('unknown');
+  expect(historyCaptureCapabilities('linux', 'wayland').linuxSession).toBe('wayland');
+  expect(historyCaptureCapabilities('linux', 'x11').linuxSession).toBe('x11');
+  expect(linux.waylandPortalSession).toBe('not-implemented');
+  expect(linux.screenshotAdapter).toBe('electron');
+  expect(linux.browserOriginApps).toEqual([]);
+  expect(linux.documentPathAdapter).toBe('not-implemented');
+  expect(historyCaptureCapabilities('linux', 'x11').accessibilityAdapter).toBe('linux-atspi');
+  expect(historyCaptureCapabilities('linux', 'x11').activeWindowIdentity).toBe('linux-x11');
+  expect(historyCaptureCapabilities('linux', 'wayland').accessibilityAdapter).toBe('not-implemented');
+  expect(historyCaptureCapabilities('linux', 'wayland').activeWindowIdentity).toBe('not-implemented');
+  const windows = historyCaptureCapabilities('win32');
+  expect(windows.accessibilityAdapter).toBe('windows-uia');
+  expect(windows.activeWindowIdentity).toBe('windows-native');
+  expect(windows.documentPathAdapter).toBe('not-implemented');
+  const mac = historyCaptureCapabilities('darwin');
+  expect(mac.browserOriginApps).toEqual([...HISTORY_MAC_BROWSER_APP_IDS]);
+  expect(mac.documentPathAdapter).toBe('mac-ax-document');
+  expect(historyCaptureCapabilities('unknown').screenshotAdapter).toBe('not-implemented');
+  const rendered = renderToStaticMarkup(<HistoryCaptureCapabilitiesPanel capabilities={linux} />);
+  expect(rendered).toContain('não confirma permissões nem captura bem-sucedida');
+  expect(rendered).toContain('imagens não equivalem a captura textual');
+  expect(rendered).toContain('leitura do caminho do documento não implementada');
+  expect(rendered).toContain('AppImage depende da instalação no sistema');
+  expect(rendered).toContain('a presença do adaptador Electron não comprova suporte Wayland');
+  expect(rendered).toContain('Esta lista não verifica se os componentes estão disponíveis');
+  expect(renderToStaticMarkup(<HistoryCaptureCapabilitiesPanel capabilities={mac} />)).toContain('exige caminho de documento fornecido pelo aplicativo');
+  expect(renderToStaticMarkup(<HistoryCaptureCapabilitiesPanel />)).toBe('');
+});

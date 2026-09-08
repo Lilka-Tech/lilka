@@ -376,6 +376,43 @@ describe('AcpStreamAdapter', () => {
     expect(await bridge.executeTool('parent_runtime', {})).toEqual(['parent']);
   });
 
+  it('intersects the private curation catalog before resolving custom tools', async () => {
+    let customResolutions = 0;
+    const adapter: any = createAcpStreamAdapter({ customToolRuntime: { definition: async () => { customResolutions++; throw new Error('must not resolve'); } } });
+    adapter.curationPolicy = { allowedTools: async (taskId: string) => { expect(taskId).toBe('curation-task'); return new Set(['read_curation_sources']); } };
+    adapter.workspaceDispatcher = { getSchema: (name: string) => ({ name, group: 'workspace', description: 'Read', parametersSchema: {} }) };
+    const agent = createAgent({ toolCallPermissions: [
+      { kind: ToolCallPermissionKind.TOOL, tool: { name: 'read_curation_sources' } },
+      { kind: ToolCallPermissionKind.TOOL, tool: { name: 'write_operational_memory' } },
+      { kind: ToolCallPermissionKind.TOOL, tool: { name: 'read_curation_sources', kind: 'custom' } },
+    ] });
+    const bridge = await adapter.createWorkspaceBridge(agent, undefined, {}, false, undefined, undefined, undefined, undefined, 'curation-task');
+    expect(bridge.toolNames).toEqual(['read_curation_sources']);
+    expect(customResolutions).toBe(0);
+  });
+
+  it('does not advertise native filesystem or terminal access for private curation', async () => {
+    const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
+    const adapter: any = createAcpStreamAdapter({ processManager: createProcessManager(process) });
+    adapter.curationPolicy = { allowedTools: async () => new Set(['read_curation_sources']) };
+    const agent = createAgent({ toolCallPermissions: [
+      { kind: ToolCallPermissionKind.TOOL, tool: { name: 'file_read', group: { slug: 'filesystem' } } },
+      { kind: ToolCallPermissionKind.TOOL, tool: { name: 'run_shell', group: { slug: 'terminal' } } },
+    ] });
+    const borrowed = { marker: 'untouched' };
+    await drain(adapter.generateStream({ agent, history: [], userPrompt: 'curate', taskId: 'curation-task', connection: borrowed, keepAlive: true,
+      skills: [{ id: 'excluded-skill', name: 'EXCLUDED_SKILL_MARKER', description: 'Do not send', files: [] }],
+      permittedMcps: [{ name: 'EXCLUDED_MCP_MARKER', transport: McpTransport.STDIO, command: 'must-not-run', args: [] }],
+    }));
+    expect(borrowed).toEqual({ marker: 'untouched' });
+    const capabilities = received.find(message => message.method === 'initialize').params.clientCapabilities;
+    expect(capabilities.fs?.readTextFile ?? false).toBe(false);
+    expect(capabilities.fs?.writeTextFile ?? false).toBe(false);
+    expect(capabilities.terminal ?? false).toBe(false);
+    expect(JSON.stringify(received)).not.toContain('EXCLUDED_SKILL_MARKER');
+    expect(JSON.stringify(received)).not.toContain('EXCLUDED_MCP_MARKER');
+  });
+
   it('sends the resolved clientCapabilities during initialize', async () => {
     const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
     const adapter = new AcpStreamAdapter(

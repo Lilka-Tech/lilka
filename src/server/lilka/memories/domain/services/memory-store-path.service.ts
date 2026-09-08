@@ -1,4 +1,4 @@
-import { homedir } from 'node:os';
+import { resolveLilkaDataDirectory } from '@/server/shared/helpers/lilka-data-directory';
 import { lstatSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { BadRequestException, Inject, Injectable, Optional } from '@nestjs/common';
@@ -13,7 +13,7 @@ const MEMORY_BACKEND_DIRECTORY: Record<MemoryBackendKind, string> = {
 export class MemoryStorePathService {
   private readonly userMemoryRoot: string;
 
-  constructor(@Optional() @Inject('LILKA_MEMORY_USER_ROOT') userMemoryRoot = process.env.LILKA_MEMORY_USER_ROOT?.trim() || join(homedir(), '.lilka', 'memory', 'users')) {
+  constructor(@Optional() @Inject('LILKA_MEMORY_USER_ROOT') userMemoryRoot = process.env.LILKA_MEMORY_USER_ROOT?.trim() || join(resolveLilkaDataDirectory(), 'memory', 'users')) {
     this.userMemoryRoot = resolve(userMemoryRoot);
   }
 

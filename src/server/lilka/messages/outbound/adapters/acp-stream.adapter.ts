@@ -1,4 +1,5 @@
 import type { CustomToolResolution, ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
+import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
@@ -138,6 +139,7 @@ function resolveGitMetadataPaths(workspaceRoot: string): string[] {
 }
 
 export type OpenAcpConnectionParams = {
+  taskId?: string;
   agent: AgentEntity;
   workspaceCwd?: string;
   projectId?: string;
@@ -168,6 +170,7 @@ export class AcpStreamAdapter {
     @Optional() private readonly contextCheckpoints?: ContextCheckpointService,
     @Optional() @InjectDataSource() private readonly dataSource?: DataSource,
     @Optional() private readonly customToolRuntime?: CustomToolRuntimeService,
+    private readonly curationPolicy?: CurationTaskToolPolicyService,
   ) {}
 
   async *generateStream(params: {
@@ -202,28 +205,37 @@ export class AcpStreamAdapter {
       history,
       userPrompt,
       abortSignal,
-      skills = [],
+      skills: suppliedSkills = [],
       agencyContext = '',
       memoryContext = {},
       knowledgeContext = '',
       taskMissionContext = '',
       conversationContext = '',
       orchestration,
-      connection: existingConnection,
-      keepAlive = false,
+      connection: suppliedConnection,
+      keepAlive: requestedKeepAlive = false,
     } = params;
+    if (params.taskId && !this.curationPolicy) throw new Error('ACP task tool authorization unavailable');
+    const privateCuration = Boolean(await this.curationPolicy?.allowedTools(params.taskId));
+    const skills = privateCuration ? [] : suppliedSkills;
+    const permittedMcps = privateCuration ? [] : params.permittedMcps ?? [];
+    // Private evidence gets an ephemeral session, never a borrowed conversation's
+    // accumulated context/capabilities. Leave the borrowed connection untouched.
+    const existingConnection = privateCuration ? undefined : suppliedConnection;
+    const keepAlive = privateCuration ? false : requestedKeepAlive;
     const [useRtk, activeProject] = await Promise.all([this.resolveProjectRtkPreference(params.projectId), this.resolveActiveProject(params.projectId)]);
 
     let connection =
       existingConnection ??
       (await this.openConnection({
         agent,
+        taskId: params.taskId,
         workspaceCwd: params.workspaceCwd,
         projectId: params.projectId,
         useRtk,
         abortSignal,
         skills,
-        permittedMcps: params.permittedMcps ?? [],
+        permittedMcps,
         orchestration,
         acpCommand: params.acpCommand,
         acpArgs: params.acpArgs,
@@ -286,12 +298,13 @@ export class AcpStreamAdapter {
       await this.closeConnection(connection, { closeSession: true, killProcess: true });
       const replacement = await this.openConnection({
         agent,
+        taskId: params.taskId,
         workspaceCwd: params.workspaceCwd,
         projectId: params.projectId,
         useRtk,
         abortSignal,
         skills,
-        permittedMcps: params.permittedMcps ?? [],
+        permittedMcps,
         orchestration,
         acpCommand: params.acpCommand,
         acpArgs: params.acpArgs,
@@ -400,7 +413,7 @@ export class AcpStreamAdapter {
         description: skill.description,
         files: (skill.files ?? []).map((file) => ({ path: file.path })),
       }));
-      const tools = params.permittedMcps ?? [];
+      const tools = permittedMcps;
       while (true) {
         const instructionBlocks = currentInstructionBlocks();
         const sentInstructionBlocks = connection.contextSeeded ? [] : instructionBlocks;
@@ -749,12 +762,15 @@ export class AcpStreamAdapter {
   }
 
   private async openConnectionOnce(params: OpenAcpConnectionParams): Promise<AcpLiveConnection> {
-    const { agent, workspaceCwd, abortSignal, permittedMcps = [], orchestration } = params;
+    const { agent, workspaceCwd, abortSignal, orchestration } = params;
+    if (params.taskId && !this.curationPolicy) throw new Error('ACP task tool authorization unavailable');
+    const curationAllowed = await this.curationPolicy?.allowedTools(params.taskId);
+    const permittedMcps = curationAllowed ? [] : params.permittedMcps ?? [];
     const useRtk = params.useRtk ?? (await this.resolveProjectRtkPreference(params.projectId));
     const requestId = { current: 0 };
     const stderrOutput = { value: '' };
     const terminals = new Map<string, AcpTerminalHandle>();
-    const toolStrategy = resolveAcpToolStrategy(agent);
+    const toolStrategy = curationAllowed ? 'mcp' : resolveAcpToolStrategy(agent);
     const clientCapabilities = this.resolveClientCapabilities(agent.toolCallPermissions ?? [], {
       disableNativeTerminal: useRtk || toolStrategy === 'mcp',
       disableNativeFs: toolStrategy === 'mcp',
@@ -785,7 +801,7 @@ export class AcpStreamAdapter {
     const workspaceBridge =
       toolStrategy === 'native'
         ? null
-        : await this.createWorkspaceBridge(agent, params.projectId, clientCapabilities, useRtk, enqueueToolInput, toolInputTracker, runId, (resolution) => customToolResolutions.push({ ...resolution, delivery: 'mcp' }));
+        : await this.createWorkspaceBridge(agent, params.projectId, clientCapabilities, useRtk, enqueueToolInput, toolInputTracker, runId, (resolution) => customToolResolutions.push({ ...resolution, delivery: 'mcp' }), params.taskId);
     const acpProcess = this.processManager.spawn(agent, abortSignal, {
       command: params.acpCommand ?? undefined,
       args: params.acpArgs ?? undefined,
@@ -1409,8 +1425,13 @@ export class AcpStreamAdapter {
     toolInputTracker?: AcpToolInputTracker,
     generationRunId?: UUID,
     onResolution?: (resolution: CustomToolResolution) => void,
+    taskId?: string,
   ): Promise<AcpWorkspaceBridge | null> {
-    const toolPermissions = agent.toolCallPermissions ?? [];
+    if (taskId && !this.curationPolicy) throw new Error('ACP task tool authorization unavailable');
+    const curationAllowed = await this.curationPolicy?.allowedTools(taskId);
+    const toolPermissions = (agent.toolCallPermissions ?? []).filter(permission => !curationAllowed
+      || (permission.kind === ToolCallPermissionKind.TOOL && permission.tool?.kind !== 'custom'
+        && !!permission.tool?.name && curationAllowed.has(permission.tool.name)));
     const permittedCustomRefs = new Set<string>();
     const customTools = new Map<string, ToolDefinition>();
     for (const permission of toolPermissions) {
@@ -1444,6 +1465,12 @@ export class AcpStreamAdapter {
       onExecuteEnd,
       customTools,
       activeProjectId,
+      async (toolName, taskId) => {
+        if (!taskId) return;
+        if (!this.curationPolicy) throw new Error('ACP task tool authorization unavailable');
+        const allowed = await this.curationPolicy.allowedTools(taskId);
+        if (allowed && !allowed.has(toolName)) throw new Error('Tool is not authorized for this curation stage');
+      },
     );
   }
 

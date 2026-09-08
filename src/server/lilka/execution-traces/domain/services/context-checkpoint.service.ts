@@ -7,6 +7,9 @@ import { ContextCheckpointPointerEntity } from '../entities/context-checkpoint-p
 import { ContextCheckpointSourceEntity } from '../entities/context-checkpoint-source.entity';
 import { TraceEventEntity } from '../entities/trace-event.entity';
 import { TraceRedactionService } from './trace-redaction.service';
+import { ExecutionTraceEntity } from '../entities/execution-trace.entity';
+import { assertHistoryDiagnosticWriteAllowed } from '@/server/lilka/memories/domain/services/history-diagnostic-write-guard';
+import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
 export type AppendContextCheckpointInput = {
   ownerType: ContextCheckpointOwnerType;
@@ -59,14 +62,15 @@ export class ContextCheckpointService {
 
   async append(input: AppendContextCheckpointInput): Promise<ContextCheckpointEntity> {
     const ownerKey = this.ownerKey(input.ownerType, input.ownerId);
+    const guarded = this.dataSource.hasMetadata?.(ExecutionTraceEntity) && (input.ownerType === 'execution' || !!input.traceId);
     return this.serialize(ownerKey, async () => {
       for (let attempt = 0; attempt < ContextCheckpointService.SQLITE_WRITE_RETRIES; attempt += 1) {
-        const existing = await this.findIdempotent(input);
+        const existing = guarded ? null : await this.findIdempotent(input);
         if (existing) return existing;
         try {
           return await this.appendAtomically(ownerKey, input);
         } catch (error) {
-          const raced = await this.findIdempotent(input);
+          const raced = guarded ? null : await this.findIdempotent(input);
           if (raced) return raced;
           if (!this.isRetryableSqliteWrite(error) || attempt === ContextCheckpointService.SQLITE_WRITE_RETRIES - 1) throw error;
           await new Promise((resolve) => setTimeout(resolve, Math.min(5 * 2 ** attempt, 100)));
@@ -109,10 +113,18 @@ export class ContextCheckpointService {
   }
 
   private async appendAtomically(ownerKey: string, input: AppendContextCheckpointInput): Promise<ContextCheckpointEntity> {
-    return this.dataSource.transaction((manager) => this.appendWithManager(manager, ownerKey, input));
+    return runSerializedTransaction(this.dataSource, (manager) => this.appendWithManager(manager, ownerKey, input));
   }
 
   private async appendWithManager(manager: EntityManager, ownerKey: string, input: AppendContextCheckpointInput): Promise<ContextCheckpointEntity> {
+    if (this.dataSource.hasMetadata?.(ExecutionTraceEntity)) {
+      const traceIds = [...new Set([input.traceId, input.ownerType === 'execution' ? input.ownerId : null].filter((id): id is string => !!id))];
+      for (const id of traceIds) {
+        const trace = await manager.getRepository(ExecutionTraceEntity).findOneBy({ id });
+        if (!trace) throw new Error('Checkpoint execution trace no longer exists');
+        if (trace.taskId) await assertHistoryDiagnosticWriteAllowed(manager, trace.taskId);
+      }
+    }
     const checkpointRepository = manager.getRepository(ContextCheckpointEntity);
     const pointerRepository = manager.getRepository(ContextCheckpointPointerEntity);
     const sourceRepository = manager.getRepository(ContextCheckpointSourceEntity);

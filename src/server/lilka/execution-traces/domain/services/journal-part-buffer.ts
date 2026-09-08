@@ -54,7 +54,9 @@ export class JournalPartBuffer {
     if (this.pending.length > 0 && this.pendingBytes + partBytes + separatorBytes > this.maxBytes) this.enqueueFlush();
     this.pending.push(boundedPart);
     this.pendingBytes += partBytes + (this.pending.length === 1 ? 2 : 1);
-    if (this.pending.length >= this.maxParts || this.pendingBytes >= this.maxBytes) this.enqueueFlush();
+    // Tool boundaries are useful progress evidence even when the model spends
+    // minutes thinking before the next delta or the final stream flush.
+    if (['tool-call', 'tool-result', 'tool-error'].includes(chunk.type) || this.pending.length >= this.maxParts || this.pendingBytes >= this.maxBytes) this.enqueueFlush();
     if (this.queuedBatches >= 4) await new Promise<void>((resolve) => this.capacityWaiters.push(resolve));
   }
 

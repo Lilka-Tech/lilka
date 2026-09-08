@@ -10,6 +10,15 @@ const createLogger = () =>
   }) as any;
 
 describe('TaskLifecycleNotifierAdapter', () => {
+  it('does not copy private curator output to the general notification surface', async () => {
+    const createNotification = { execute: mock(async () => ({ id: 'private-notice' })) };
+    const notifier = new TaskLifecycleNotifierAdapter(createLogger(), createNotification as any, {
+      findById: async () => ({ id: 'curator', agencyId: 'agency', agency: { name: 'Chronicle Curation' }, output: 'private-screen-evidence', triggerExecution: { curation: { batchId: 'batch' } } }),
+    } as any);
+    await notifier.notifyCompleted('curator', 'agency');
+    expect(createNotification.execute.mock.calls[0]?.[0].description).toBeNull();
+    expect(JSON.stringify(createNotification.execute.mock.calls)).not.toContain('private-screen-evidence');
+  });
   it('creates a task notification when a non-agency task completes', async () => {
     const logger = createLogger();
     const createNotification = { execute: mock(async () => ({ id: 'n-1' })) };

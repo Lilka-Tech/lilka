@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, LessThanOrEqual, MoreThanOrEqual, type QueryDeepPartialEntity, Repository } from 'typeorm';
 import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { HistoryDiagnosticRevokedError } from '@/server/lilka/memories/domain/services/history-diagnostic-write-guard';
 import { ExecutionModelCallEntity } from '../entities/execution-model-call.entity';
 import { ExecutionTraceEntity } from '../entities/execution-trace.entity';
 import { ResponsePartBatchEntity } from '../entities/response-part-batch.entity';
@@ -58,6 +59,7 @@ export class ExecutionJournalService {
   }): Promise<ExecutionModelCallEntity> {
     return this.withSqliteWriteRetry(() =>
       this.dataSource.transaction(async (manager) => {
+        await this.traces.assertDiagnosticWriteWithManager(manager, input.executionId);
         const repository = manager.getRepository(ExecutionModelCallEntity);
         const existing = await repository.findOne({ where: { executionId: input.executionId, idempotencyKey: input.idempotencyKey } });
         if (existing) return existing;
@@ -88,6 +90,7 @@ export class ExecutionJournalService {
         const repository = manager.getRepository(ExecutionModelCallEntity);
         const call = await repository.findOne({ where: { id: modelCallId } });
         if (!call) throw new Error(`Model call not found: ${modelCallId}`);
+        await this.traces.assertDiagnosticWriteWithManager(manager, call.executionId);
         if (call.sentAt) return;
         const sentAt = new Date();
         await repository.update(modelCallId, { sentAt, status: 'sent' });
@@ -113,6 +116,8 @@ export class ExecutionJournalService {
   async correlateMessage(modelCallId: string, messageId: string): Promise<void> {
     await this.withSqliteWriteRetry(() =>
       this.dataSource.transaction(async (manager) => {
+        const call = await manager.getRepository(ExecutionModelCallEntity).findOneByOrFail({ id: modelCallId });
+        await this.traces.assertDiagnosticWriteWithManager(manager, call.executionId);
         await manager.getRepository(ResponsePartBatchEntity).update({ modelCallId }, { messageId });
         await manager
           .getRepository(TraceEventEntity)
@@ -245,6 +250,7 @@ export class ExecutionJournalService {
       this.dataSource.transaction(async (manager) => {
         const callRepository = manager.getRepository(ExecutionModelCallEntity);
         const batchRepository = manager.getRepository(ResponsePartBatchEntity);
+        await this.traces.assertDiagnosticWriteWithManager(manager, input.executionId);
         const existing = await batchRepository.findOne({ where: { modelCallId: input.modelCallId, partIndexStart: start, partIndexEnd: end } });
         if (existing) {
           if (existing.digest !== digest) throw new Error(`Conflicting response batch digest for ${input.modelCallId}:${start}:${end}`);
@@ -349,6 +355,16 @@ export class ExecutionJournalService {
         const repository = manager.getRepository(ExecutionModelCallEntity);
         const call = await repository.findOne({ where: { id: modelCallId } });
         if (!call) throw new Error(`Model call not found: ${modelCallId}`);
+        try {
+          await this.traces.assertDiagnosticWriteWithManager(manager, call.executionId);
+        } catch (error) {
+          if (!(error instanceof HistoryDiagnosticRevokedError)) throw error;
+          const terminal = ['completed', 'failed', 'cancelled', 'abandoned', 'compacted'].includes(call.status);
+          // Revocation forbids publishing the incoming payload, not retiring a
+          // model lifecycle. Otherwise bootstrap recovery retries it forever.
+          await repository.update(modelCallId, { usage: null, ...(!terminal ? { status: 'cancelled' as const, cancelledAt: new Date() } : {}) });
+          return;
+        }
         if (['completed', 'failed', 'cancelled', 'abandoned', 'compacted'].includes(call.status)) {
           if (call.status !== status) throw new Error(`Model call ${modelCallId} is already terminal (${call.status})`);
           return;

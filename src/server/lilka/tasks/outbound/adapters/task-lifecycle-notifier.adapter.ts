@@ -66,7 +66,9 @@ export class TaskLifecycleNotifierAdapter implements TaskLifecycleNotifierContra
       const task = this.taskRepository ? await this.taskRepository.findById(taskId) : null;
       const agencyName = task?.agency?.name ?? 'Agência';
 
-      const outputSummary = task?.output ? truncateText(task.output, OUTPUT_SUMMARY_MAX_LEN) : null;
+      // Curator output can contain private captured evidence. Notifications are
+      // a general-purpose surface, not an authorized evidence reader.
+      const outputSummary = task?.triggerExecution?.curation ? null : task?.output ? truncateText(task.output, OUTPUT_SUMMARY_MAX_LEN) : null;
 
       await this.createNotificationUseCase.execute({
         type: NotificationType.AGENCY_COMPLETED,

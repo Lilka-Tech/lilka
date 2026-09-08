@@ -1,4 +1,9 @@
 import { spawn } from 'node:child_process';
+import Ajv from 'ajv';
+import Ajv2020 from 'ajv/dist/2020';
+import { normalizeMemPalaceName } from './mempalace-drawer-id';
+import { memoryRecordAbsent } from './memory-record-absence';
+import { createHash } from 'node:crypto';
 import { basename, dirname, join } from 'node:path';
 import { harnessFilesystemIo, harnessGit } from '@/server/lilka/harness/domain/services/harness-native-filesystem';
 import { Injectable, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
@@ -14,6 +19,15 @@ import { MemoryMcpToolPolicyService, type MemoryToolAccess } from './memory-mcp-
 import { isolateMemoryProcess } from './memory-process-isolation';
 import { MemoryRuntimeInstallService, type InstalledMemoryRuntime } from './memory-runtime-install.service';
 import { MemoryStorePathService } from './memory-store-path.service';
+import { MemoryStoreOperationQueue } from './memory-store-operation-queue';
+import { MemoryStoreLifecycleService, type StoreLifecycleBinding } from './memory-store-lifecycle.service';
+import { verifyMemoryProcessExit } from './memory-process-exit';
+import { forgetMemPalaceWalEntries } from './mempalace-wal-forgetting';
+import { checkpointHead, checkpointObjectReader } from './git-checkpoint-reader';
+import { checkpointNamespace } from './checkpoint-namespace';
+import { readOperationalSqliteSnapshot } from './operational-sqlite-snapshot';
+import { prepareOperationalForgetting } from './prepare-operational-forgetting';
+import { inspectCheckpointAncestry, type CheckpointInspection } from './git-checkpoint-inspection';
 
 export type MemoryMcpToolDescriptor = {
   name: string;
@@ -25,15 +39,21 @@ export type MemoryMcpToolDescriptor = {
 type ActiveMemoryClient = {
   client: Client;
   transport: StdioClientTransport;
+  processId: number;
   binding: MemoryStoreBinding;
 };
+
+export class MemoryProviderArgumentsError extends Error {}
 
 @Injectable()
 export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
   private readonly clients = new Map<string, ActiveMemoryClient>();
   private readonly connecting = new Map<string, Promise<ActiveMemoryClient>>();
   private readonly connectionControllers = new Map<string, AbortController>();
+  private readonly unverifiedExits = new Map<string, number>();
   private shuttingDown = false;
+  private readonly operations = new MemoryStoreOperationQueue();
+  private readonly stoppedStores = new Set<string>();
 
   constructor(
     @InjectPinoLogger(ScopedMemoryMcpGateway.name) private readonly logger: PinoLogger,
@@ -41,6 +61,7 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
     private readonly runtimes: MemoryRuntimeInstallService,
     private readonly policy: MemoryMcpToolPolicyService,
     @Optional() @InjectRepository(ProjectEntity) private readonly projects?: Repository<ProjectEntity>,
+    private readonly lifecycle?: MemoryStoreLifecycleService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -80,12 +101,27 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
     return harnessFilesystemIo(root, relative, 'stat');
   }
 
+  private async observeInvestigativeStore(binding: StoreLifecycleBinding): Promise<void> {
+    if (!this.lifecycle || binding.backend !== MemoryBackendKind.INVESTIGATIVE) return;
+    const probe = async (root: string, relative: string) => this.safeStat(root, relative).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    });
+    const root = await probe(dirname(binding.dataDir), basename(binding.dataDir));
+    if (root && (!root.directory || root.symbolic)) throw new Error('Unsafe memory store root');
+    const database = root ? await probe(binding.dataDir, 'chroma.sqlite3') : null;
+    if (database && (!database.file || database.symbolic)) throw new Error('Unsafe memory store database');
+    const state = await this.lifecycle.observe(binding, { rootExists: !!root, databaseExists: !!database });
+    if (state === 'missing') throw new Error('Memory store database missing; reconciliation required');
+  }
+
   async listTools(input: {
     backend: MemoryBackendKind;
     scope: MemoryStoreScope;
     project?: { id: UUID | string; localFolderPath?: string | null } | null;
     access: readonly MemoryToolAccess[];
   }): Promise<MemoryMcpToolDescriptor[]> {
+    return this.withStoreExclusive(input, async () => {
     const active = await this.connect(input);
     const response = await active.client.listTools(undefined, { timeout: 30_000 });
     return this.policy.filter(input.backend, response.tools ?? [], input.access).map((tool) => ({
@@ -94,6 +130,215 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
       inputSchema: (tool.inputSchema ?? { type: 'object', properties: {} }) as Record<string, unknown>,
       access: this.policy.require(input.backend, tool.name, input.access),
     }));
+    });
+  }
+
+  /** Lilka-owned lifecycle metadata, explicitly distinct from provider search results. */
+  async initializationState(input: Parameters<MemoryStorePathService['resolveDataDir']>[0]) {
+    if (!this.lifecycle || input.backend !== MemoryBackendKind.INVESTIGATIVE) return null;
+    return this.withStoreExclusive(input, async () => {
+      const binding = { ...input, dataDir: this.paths.resolveDataDir(input) };
+      await this.observeInvestigativeStore(binding);
+      return this.lifecycle!.read(binding);
+    });
+  }
+
+  withStoreExclusive<T>(input: { backend: MemoryBackendKind; scope: MemoryStoreScope }, work: () => Promise<T>): Promise<T> {
+    return this.operations.run(JSON.stringify([input.backend, input.scope.type, input.scope.id]), work);
+  }
+
+  /** Internal maintenance boundary, never exposed as an agent tool. Unlike the
+   * reentrant operation lock, this also prohibits reconnecting from the callback.
+   * Authorization is refreshed after waiting and after the process has exited. */
+  withStoppedStore<T>(input: Parameters<MemoryStorePathService['resolveDataDir']>[0],
+    authorize: () => Promise<void>, work: (dataDir: string) => Promise<T>): Promise<T> {
+    const target = { ...input, scope: { ...input.scope }, project: input.project ? { ...input.project } : input.project };
+    return this.withStoreExclusive(target, async () => {
+      if (this.shuttingDown) throw new Error('Memory runtime gateway is shutting down');
+      const key = this.paths.processKey(target);
+      if (this.stoppedStores.has(key)) throw new Error('Memory store maintenance is already active');
+      this.stoppedStores.add(key);
+      try {
+        await authorize();
+        const dataDir = this.paths.resolveDataDir(target);
+        await this.disconnect(key);
+        await authorize();
+        if (this.shuttingDown) throw new Error('Memory runtime gateway is shutting down');
+        if (this.paths.resolveDataDir(target) !== dataDir) throw new Error('Memory store location changed during maintenance');
+        // Do not create a store, install a runtime, or acquire a connection for
+        // maintenance. The callback must use directory-relative native I/O.
+        if (!await this.hasStore(target)) throw new Error('Memory store is unavailable for maintenance');
+        await authorize();
+        if (this.shuttingDown) throw new Error('Memory runtime gateway is shutting down');
+        if (this.paths.resolveDataDir(target) !== dataDir) throw new Error('Memory store location changed during maintenance');
+        return await work(dataDir);
+      } finally {
+        this.stoppedStores.delete(key);
+      }
+    });
+  }
+
+  /** Internal positive-residue diagnostic. Bounded manifest discovery binds the
+   * namespace to the authorized owner. Unsupported layouts remain inconclusive. */
+  async inspectOperationalCheckpoint(input: Parameters<MemoryStorePathService['resolveDataDir']>[0],
+    record: { path: string; body: string },
+    authorize: () => Promise<void>): Promise<CheckpointInspection> {
+    input = { ...input, scope: { ...input.scope }, project: input.project ? { ...input.project } : input.project };
+    if (input.backend !== MemoryBackendKind.OPERATIONAL) throw new Error('Unsupported checkpoint backend');
+    const target = { ...record };
+    const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+    if (!uuid.test(input.scope.id) || !target.path.endsWith('.md') || target.path.split('/').length > 30
+      || !target.body || target.body.length > 100_000
+      || target.path.split('/').some(part => !part || part.length > 1024 || part === '.' || part === '..' || /[\\\x00-\x1f]/.test(part))) {
+      throw new Error('Invalid checkpoint record locator');
+    }
+    return this.withStoppedStore(input, authorize, async dataDir => {
+      const unknown: CheckpointInspection = { state: 'unknown', commits: 0, objects: 0 };
+      if (this.runtimes.resolveInstalled(input.backend)?.version !== '2.0.3') return unknown;
+      const wiki = join(dataDir, 'wiki');
+      const captured = target;
+      try {
+        const target = { ...captured, ...await checkpointNamespace(wiki, input.scope.id, authorize) };
+        const namespace = `${target.workspaceDirectory}/${target.ownerDirectory}`;
+        const verify = async () => {
+          await authorize();
+          const workspace = await harnessFilesystemIo<string>(wiki, `${target.workspaceDirectory}/_meta.md`, 'readBounded', '1024');
+          await authorize();
+          const owner = await harnessFilesystemIo<string>(wiki, `${namespace}/_meta.md`, 'readBounded', '1024');
+          await authorize();
+          if (workspace !== '---\nworkspace: lilka\ntype: Scope Manifest\n---\n'
+            || owner !== `---\nproject: ${input.scope.id}\ntype: Scope Manifest\n---\n`) throw new Error('Checkpoint namespace cannot be verified');
+        };
+        await verify();
+        const head = await checkpointHead(wiki, authorize);
+        const result = await inspectCheckpointAncestry({ head,
+          path: [target.workspaceDirectory, target.ownerDirectory, ...target.path.split('/')],
+          expectedBody: target.body, readObject: checkpointObjectReader(wiki), authorize });
+        await verify();
+        const finalNamespace = await checkpointNamespace(wiki, input.scope.id, authorize);
+        if (finalNamespace.workspaceDirectory !== target.workspaceDirectory || finalNamespace.ownerDirectory !== target.ownerDirectory) {
+          throw new Error('Checkpoint namespace changed');
+        }
+        return result;
+      } catch {
+        await authorize();
+        return unknown;
+      }
+    });
+  }
+
+  /** Internal selective SQL maintenance. The caller must durably reserve the
+   * hashes before publication and reconcile that intent after an unknown result.
+   * Git, backups and other residual locations are not erased by this operation. */
+  async forgetOperationalHistoricalSql(input: Parameters<MemoryStorePathService['resolveDataDir']>[0],
+    record: { path: string; expectedBody: string }, authorize: () => Promise<void>,
+    persistIntent: (intent: { beforeHash: string; afterHash: string; removedPageIds: string[] }) => Promise<void>) {
+    input = { ...input, scope: { ...input.scope }, project: input.project ? { ...input.project } : input.project };
+    const target = { ...record };
+    if (input.backend !== MemoryBackendKind.OPERATIONAL || typeof persistIntent !== 'function') throw new Error('Invalid SQL maintenance request');
+    return this.withStoppedStore(input, authorize, async root => {
+      if (this.runtimes.resolveInstalled(input.backend)?.version !== '2.0.3') throw new Error('Unsupported SQL maintenance runtime');
+      const before = await readOperationalSqliteSnapshot(root, authorize);
+      const prepared = await prepareOperationalForgetting(before, { ...target, ownerId: input.scope.id }, authorize);
+      if (!prepared.removedPageIds.length) return { removedPageIds: [] as string[], published: false };
+      const hash = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
+      const intent = { beforeHash: hash(before), afterHash: hash(prepared.replacement), removedPageIds: [...prepared.removedPageIds] };
+      await persistIntent({ ...intent, removedPageIds: [...intent.removedPageIds] });
+      await authorize();
+      try {
+        await harnessFilesystemIo(root, 'db/memory.sqlite', 'replaceOperationalSqliteSnapshot',
+          JSON.stringify({ expected: before.toString('hex'), replacement: prepared.replacement.toString('hex') }));
+      } catch {
+        // Publication may have succeeded before a sync/transport failure. Only
+        // exact fresh bytes can reconcile it; never blindly repeat the write.
+        const observed = await readOperationalSqliteSnapshot(root, authorize);
+        if (hash(observed) !== intent.afterHash) throw new Error('SQL maintenance publication requires reconciliation');
+      }
+      const after = await readOperationalSqliteSnapshot(root, authorize);
+      if (hash(after) !== intent.afterHash) throw new Error('SQL maintenance result changed');
+      await authorize();
+      return { removedPageIds: intent.removedPageIds, published: true };
+    });
+  }
+
+  /** Reconcile durable publication while the provider remains stopped. Never
+   * expose raw SQL contents to the saga; only its exact authenticated hash. */
+  async reconcileOperationalHistoricalSql<T>(input: Parameters<MemoryStorePathService['resolveDataDir']>[0],
+    authorize: () => Promise<void>, reconcile: (observedHash: string) => Promise<T>): Promise<T> {
+    input = { ...input, scope: { ...input.scope }, project: input.project ? { ...input.project } : input.project };
+    if (input.backend !== MemoryBackendKind.OPERATIONAL || typeof reconcile !== 'function') throw new Error('Invalid SQL reconciliation request');
+    return this.withStoppedStore(input, authorize, async root => {
+      if (this.runtimes.resolveInstalled(input.backend)?.version !== '2.0.3') throw new Error('Unsupported SQL maintenance runtime');
+      const snapshot = await readOperationalSqliteSnapshot(root, authorize);
+      await authorize();
+      const result = await reconcile(createHash('sha256').update(snapshot).digest('hex'));
+      await authorize();
+      return result;
+    });
+  }
+
+  /** Narrow physical cleanup of the pinned audit file, not store erasure. */
+  async forgetInvestigativeWal(input: Parameters<MemoryStorePathService['resolveDataDir']>[0],
+    drawerId: string, authorize: () => Promise<void>): Promise<void> {
+    if (input.backend !== MemoryBackendKind.INVESTIGATIVE) throw new Error('Unsupported WAL backend');
+    await this.withStoppedStore(input, authorize, async dataDir => {
+      if (this.runtimes.resolveInstalled(input.backend)?.version !== '3.9.0') throw new Error('Unsupported WAL runtime version');
+      const relative = '.mempalace/wal/write_log.jsonl';
+      let body: string;
+      try { body = await harnessFilesystemIo<string>(dataDir, relative, 'readBounded', String(8 * 1024 * 1024)); }
+      catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return; throw error; }
+      const filtered = forgetMemPalaceWalEntries(body, [drawerId]);
+      await authorize();
+      if (filtered.removed) await harnessFilesystemIo(dataDir, relative, 'replaceChecked', JSON.stringify({ expected: body, replacement: filtered.body }));
+      const verified = await harnessFilesystemIo<string>(dataDir, relative, 'readBounded', String(8 * 1024 * 1024));
+      if (forgetMemPalaceWalEntries(verified, [drawerId]).removed) throw new Error('WAL cleanup requires reconciliation');
+      await authorize();
+    });
+  }
+
+  /** Read-only schema preflight before a curation write intent is persisted. */
+  async validateWrite(input: {
+    backend: MemoryBackendKind; scope: MemoryStoreScope;
+    project?: { id: UUID | string; localFolderPath?: string | null } | null;
+    name: string; args?: Record<string, unknown>;
+  }): Promise<void> {
+    return this.validateOperation(input, 'write');
+  }
+
+  async validateRead(input: Parameters<ScopedMemoryMcpGateway['validateWrite']>[0]): Promise<void> {
+    return this.validateOperation(input, 'read');
+  }
+
+  private async validateOperation(input: Parameters<ScopedMemoryMcpGateway['validateWrite']>[0], access: 'read' | 'write'): Promise<void> {
+    this.policy.require(input.backend, input.name, [access]);
+    // MemPalace 3.9.0 config.sanitize_name has a stricter semantic contract
+    // than its MCP schema. Reject before recording an uncertain write intent.
+    if (input.backend === MemoryBackendKind.INVESTIGATIVE && input.name === 'mempalace_add_drawer') {
+      for (const field of ['wing', 'room'] as const) {
+        const value = input.args?.[field];
+        try { normalizeMemPalaceName(typeof value === 'string' ? value : ''); }
+        catch {
+          throw new MemoryProviderArgumentsError(`Invalid memory provider arguments: ${field} must be a name of at most 128 characters, starting and ending with a letter or number; internal spaces, underscores, periods, apostrophes and hyphens are allowed, but not consecutive periods`);
+        }
+      }
+    }
+    if (input.backend === MemoryBackendKind.OPERATIONAL && input.name === 'memory_read_page'
+      && !['path', 'query'].some(key => typeof input.args?.[key] === 'string' && (input.args[key] as string).trim().length > 0)) {
+      throw new MemoryProviderArgumentsError('Invalid memory provider arguments: memory_read_page requires a nonempty path or query inside arguments; consult its operation schema before retrying');
+    }
+    const tools = await this.listTools({ ...input, access: [access] });
+    const tool = tools.find(candidate => candidate.name === input.name);
+    if (!tool) throw new Error(`Memory provider ${access} operation is unavailable`);
+    let validate;
+    try {
+      const Validator = tool.inputSchema.$schema === 'https://json-schema.org/draft/2020-12/schema' ? Ajv2020 : Ajv;
+      validate = new Validator({ strict: false, validateFormats: false }).compile(tool.inputSchema);
+    }
+    catch { throw new Error('Memory provider argument schema is unavailable'); }
+    if (!validate(this.scopedArgs(input.backend, input.args))) {
+      // Never include submitted values or provider-supplied diagnostic text.
+      throw new MemoryProviderArgumentsError('Invalid memory provider arguments; consult the operation inputSchema before retrying');
+    }
   }
 
   async callTool(input: {
@@ -104,10 +349,19 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
     name: string;
     args?: Record<string, unknown>;
     abortSignal?: AbortSignal;
+    beforeCall?: () => Promise<void>;
   }): Promise<unknown> {
-    this.policy.require(input.backend, input.name, input.access);
+    const operationAccess = this.policy.require(input.backend, input.name, input.access);
+    return this.withStoreExclusive(input, async () => {
+    input.abortSignal?.throwIfAborted();
+    await input.beforeCall?.();
     const active = await this.connect(input);
+    input.abortSignal?.throwIfAborted();
+    await input.beforeCall?.();
     const args = this.scopedArgs(input.backend, input.args);
+    const lifecycleBinding = this.lifecycle && input.backend === MemoryBackendKind.INVESTIGATIVE
+      ? { backend: input.backend, scope: input.scope, dataDir: active.binding.dataDir } : null;
+    if (lifecycleBinding && operationAccess !== 'read') await this.lifecycle!.startWrite(lifecycleBinding);
     const result = await active.client.callTool({ name: input.name, arguments: args }, undefined, {
       ...(input.abortSignal ? { signal: input.abortSignal } : {}),
       timeout: 60_000,
@@ -117,6 +371,7 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
       ? content.flatMap((part) => (part && typeof part === 'object' && 'text' in part && typeof part.text === 'string' ? [part.text] : []))
       : [];
     if (result.isError) throw new Error((texts.join('\n') || 'Scoped memory MCP tool failed').slice(0, 1000));
+    let verifiedStatus = false;
     for (const text of texts) {
       let response: unknown;
       try {
@@ -128,8 +383,19 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
         const reason = 'error' in response && typeof response.error === 'string' ? response.error : 'Scoped memory operation was unsuccessful';
         throw new Error(reason.slice(0, 1000));
       }
+      if (response && typeof response === 'object' && 'error' in response && response.error) {
+        const expectedAbsence = input.backend === MemoryBackendKind.INVESTIGATIVE && input.name === 'mempalace_get_drawer'
+          && memoryRecordAbsent(input.backend, input.scope.id, args, response);
+        if (!expectedAbsence) throw new Error('Scoped memory provider returned an error response');
+      }
+      if (input.name === 'mempalace_status' && response && typeof response === 'object'
+        && 'total_drawers' in response && Number.isSafeInteger(response.total_drawers)
+        && (response.total_drawers as number) >= 0 && !('partial' in response && response.partial)
+        && !('sqlite_integrity_failed' in response && response.sqlite_integrity_failed)) verifiedStatus = true;
     }
+    if (lifecycleBinding && verifiedStatus) await this.lifecycle!.confirmReady(lifecycleBinding);
     return content;
+    });
   }
 
   private scopedArgs(backend: MemoryBackendKind, args?: Record<string, unknown>): Record<string, unknown> {
@@ -157,7 +423,8 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
       scope: input.scope,
       dataDir,
       runtimeVersion: installed.version,
-      status: this.clients.get(processKey)?.binding.dataDir === dataDir ? MemoryRuntimeStatus.READY : MemoryRuntimeStatus.STOPPED,
+      status: installed.embeddingAssetsPresent === false ? MemoryRuntimeStatus.DEGRADED
+        : this.clients.get(processKey)?.binding.dataDir === dataDir ? MemoryRuntimeStatus.READY : MemoryRuntimeStatus.STOPPED,
       processKey,
     };
   }
@@ -166,14 +433,23 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
     this.connectionControllers.get(processKey)?.abort(new Error('Memory runtime disconnected'));
     await this.connecting.get(processKey)?.catch(() => {});
     const active = this.clients.get(processKey);
-    if (!active) return;
+    if (active) {
+      // Keep the identity outside the client map: onclose may clear that map
+      // before the operating system has actually reaped the child.
+      if (!this.unverifiedExits.has(processKey)) this.unverifiedExits.set(processKey, active.processId ?? active.transport.pid ?? 0);
+      await active.client.close().catch(() => {});
+    }
+    const pid = this.unverifiedExits.get(processKey);
+    if (pid !== undefined) {
+      await verifyMemoryProcessExit(pid);
+      this.unverifiedExits.delete(processKey);
+    }
     this.clients.delete(processKey);
-    await active.client.close().catch(() => {});
   }
 
   async onModuleDestroy(): Promise<void> {
     this.shuttingDown = true;
-    await Promise.all([...new Set([...this.clients.keys(), ...this.connecting.keys()])].map((key) => this.disconnect(key)));
+    await Promise.all([...new Set([...this.clients.keys(), ...this.connecting.keys(), ...this.unverifiedExits.keys()])].map((key) => this.disconnect(key)));
   }
 
   private async connect(input: {
@@ -183,7 +459,15 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
   }): Promise<ActiveMemoryClient> {
     if (this.shuttingDown) throw new Error('Memory runtime gateway is shutting down');
     const processKey = this.paths.processKey(input);
+    if (this.stoppedStores.has(processKey)) throw new Error('Memory store is stopped for maintenance');
+    const previousPid = this.unverifiedExits.get(processKey);
+    if (previousPid !== undefined) {
+      await verifyMemoryProcessExit(previousPid, 0);
+      this.unverifiedExits.delete(processKey);
+      this.clients.delete(processKey);
+    }
     const dataDir = this.paths.resolveDataDir(input);
+    await this.observeInvestigativeStore({ ...input, dataDir });
     const existing = this.clients.get(processKey);
     if (existing?.binding.dataDir === dataDir) return existing;
     if (existing) await this.disconnect(processKey);
@@ -217,6 +501,7 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
     signal.throwIfAborted();
     const installed = this.runtimes.resolveInstalled(input.backend);
     if (!installed) throw new Error(`${input.backend} memory runtime is not installed`);
+    if (installed.embeddingAssetsPresent === false) throw new Error('MemPalace embedding assets are missing. Prepare the local runtime before using memory.');
     await harnessFilesystemIo(dataDir, 'root', 'ensurePrivateRoot');
     signal.throwIfAborted();
     if (input.scope.type === MemoryStoreScopeType.PROJECT) await this.excludeProjectMemoryFromParentGit(dataDir);
@@ -234,7 +519,17 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
     const transport = new StdioClientTransport({ ...isolateMemoryProcess(installed, dataDir, args), stderr: 'pipe' });
     const closeTransport = transport.close.bind(transport);
     let transportClosing: Promise<void> | undefined;
-    transport.close = () => transportClosing ??= closeTransport();
+    transport.close = () => transportClosing ??= (async () => {
+      // Capture before the SDK clears its process handle, including failures
+      // before an ActiveMemoryClient has been published in the client map.
+      const pid = transport.pid;
+      if (pid) this.unverifiedExits.set(processKey, pid);
+      await closeTransport();
+      if (pid) {
+        await verifyMemoryProcessExit(pid);
+        if (this.unverifiedExits.get(processKey) === pid) this.unverifiedExits.delete(processKey);
+      }
+    })();
     // Drain diagnostics without logging private memory contents or blocking the child.
     transport.stderr?.on('data', () => {});
     const client = new Client({ name: 'lilka-memory', version: '1.0.0' });
@@ -245,7 +540,11 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
     let closed = false;
     client.onclose = () => {
       closed = true;
-      if (this.clients.get(processKey)?.client === client) this.clients.delete(processKey);
+      const active = this.clients.get(processKey);
+      if (active?.client === client) {
+        this.unverifiedExits.set(processKey, active.processId);
+        this.clients.delete(processKey);
+      }
     };
     try {
       signal.throwIfAborted();
@@ -255,6 +554,7 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
       const active: ActiveMemoryClient = {
         client,
         transport,
+        processId: transport.pid ?? 0,
         binding: {
           backend: input.backend,
           scope: input.scope,

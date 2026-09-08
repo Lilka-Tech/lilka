@@ -17,26 +17,45 @@ type ExecAsync = (command: string, options?: { timeout?: number }) => Promise<{ 
  */
 const FS = '\u001f';
 const RS = '\n';
+const BUDGET_EXCEEDED = 'LILKA_AX_BUDGET_EXCEEDED';
+const ENCODED_HEADER = 'LILKA_AX_V2';
 
 export class MacAccessibilityProvider implements AccessibilityProvider {
   constructor(private readonly execAsync: ExecAsync) {}
 
   async getTree(appName: string | undefined, maxDepth: number): Promise<AccessibilityTreeResult> {
     const app = appName ?? 'frontmost';
+    if (!Number.isInteger(maxDepth) || maxDepth < 0 || maxDepth > 32)
+      return { ok: false, source: 'ax', app, error: 'Invalid accessibility depth', coverageIncomplete: true };
     const appTarget = appName ? `application process "${appName.replace(/"/g, '\\"')}"` : 'first application process whose frontmost is true';
 
     const script = this.buildScript(appTarget, maxDepth);
 
     try {
       const { stdout } = await this.execAsync(`osascript -e '${script.replace(/'/g, "'\"'\"'")}'`, { timeout: 15000 });
+      if (stdout.trim() === BUDGET_EXCEEDED)
+        return { ok: false, source: 'ax', app, error: 'Accessibility collection budget exceeded', coverageIncomplete: true };
       const tree = parseAxLines(stdout);
       if (!tree) {
-        return { ok: false, source: 'ax', app, error: 'No accessible window found or accessibility permission not granted' };
+        return {
+          ok: false,
+          source: 'ax',
+          app,
+          error: 'No accessible window found or accessibility permission not granted',
+          ...(stdout.startsWith(ENCODED_HEADER) ? { coverageIncomplete: true } : {}),
+        };
       }
       return { ok: true, source: 'ax', app, tree };
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Failed to read accessibility tree';
-      return { ok: false, source: 'ax', app, error: message };
+      const failure = error as { code?: string; killed?: boolean } | null;
+      return {
+        ok: false,
+        source: 'ax',
+        app,
+        error: message,
+        ...(failure?.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' || failure?.killed ? { coverageIncomplete: true } : {}),
+      };
     }
   }
 
@@ -44,7 +63,28 @@ export class MacAccessibilityProvider implements AccessibilityProvider {
     // Emits depth-prefixed, FS-delimited lines (see FS/RS docs above). Wrapped in
     // System Events so accessibility vocabulary resolves.
     return `use scripting additions
+property axVisited : 0
+property axCharacters : 0
+property axLimit : false
+on encodeField(rawText)
+  set savedDelimiters to AppleScript's text item delimiters
+  set encodedText to rawText as text
+  repeat with pair in {{"%", "%25"}, {ASCII character 31, "%1F"}, {return, "%0D"}, {linefeed, "%0A"}}
+    set AppleScript's text item delimiters to item 1 of pair
+    set pieces to text items of encodedText
+    set AppleScript's text item delimiters to item 2 of pair
+    set encodedText to pieces as text
+  end repeat
+  set AppleScript's text item delimiters to savedDelimiters
+  return encodedText
+end encodeField
 on emit(elem, depth, maxD)
+  if my axLimit then return ""
+  if my axVisited >= 2000 then
+    set my axLimit to true
+    return ""
+  end if
+  set my axVisited to (my axVisited) + 1
   tell application "System Events"
     set outLines to ""
     set r to ""
@@ -56,6 +96,7 @@ on emit(elem, depth, maxD)
     set sh to ""
     try
       set r to role of elem as text
+      if subrole of elem is "AXSecureTextField" then set r to "AXSecureTextField"
     end try
     try
       set t to title of elem
@@ -69,7 +110,7 @@ on emit(elem, depth, maxD)
     end if
     try
       set vv to value of elem
-      if vv is not missing value then set v to vv as text
+      if vv is not missing value and r is not "AXSecureTextField" then set v to vv as text
     end try
     try
       set {a, b} to position of elem
@@ -79,11 +120,17 @@ on emit(elem, depth, maxD)
       set sw to c as text
       set sh to d2 as text
     end try
-    set outLines to (depth as text) & "${FS}" & r & "${FS}" & n & "${FS}" & v & "${FS}" & px & "${FS}" & py & "${FS}" & sw & "${FS}" & sh & "${RS}"
+    set my axCharacters to (my axCharacters) + (count n) + (count v) + (count r) + 100
+    if my axCharacters > 250000 then
+      set my axLimit to true
+      return ""
+    end if
+    set outLines to (depth as text) & "${FS}" & my encodeField(r) & "${FS}" & my encodeField(n) & "${FS}" & my encodeField(v) & "${FS}" & px & "${FS}" & py & "${FS}" & sw & "${FS}" & sh & "${RS}"
     if depth < maxD then
       try
         set kids to UI elements of elem
         repeat with k in kids
+          if my axLimit then exit repeat
           set outLines to outLines & my emit(k, depth + 1, maxD)
         end repeat
       end try
@@ -99,7 +146,9 @@ tell application "System Events"
     set frontWin to window 1 of targetProc
   end try
   if frontWin is missing value then return ""
-  return my emit(frontWin, 0, ${maxDepth})
+  set treeText to my emit(frontWin, 0, ${maxDepth})
+  if my axLimit then return "${BUDGET_EXCEEDED}"
+  return "${ENCODED_HEADER}" & linefeed & treeText
 end tell`;
   }
 }
@@ -109,7 +158,11 @@ end tell`;
  * emitter into a nested `AxNode` tree. Exported for unit testing without a Mac.
  */
 export function parseAxLines(stdout: string): AxNode | null {
-  const lines = stdout
+  const encoded = stdout.startsWith(`${ENCODED_HEADER}\n`) || stdout.startsWith(`${ENCODED_HEADER}\r\n`);
+  const body = encoded ? stdout.slice(stdout.indexOf('\n') + 1) : stdout;
+  const decode = (value: string) =>
+    encoded ? value.replace(/%(25|1F|0D|0A)/g, (_, code: string) => ({ '25': '%', '1F': FS, '0D': '\r', '0A': '\n' })[code]!) : value;
+  const lines = body
     .split(/\r?\n/)
     .map((l) => l.trimEnd())
     .filter((l) => l.length > 0);
@@ -120,15 +173,25 @@ export function parseAxLines(stdout: string): AxNode | null {
 
   for (const line of lines) {
     const cols = line.split(FS);
+    if (encoded && cols.length !== 8) return null;
     if (cols.length < 8) continue;
     const [depthStr, roleRaw, name, value, xStr, yStr, wStr, hStr] = cols;
     const depth = Number.parseInt(depthStr, 10);
+    if (
+      encoded &&
+      (!/^(0|[1-9][0-9]*)$/.test(depthStr) ||
+        depth > 32 ||
+        !roleRaw ||
+        (!parsed.length ? depth !== 0 : depth === 0 || depth > parsed[parsed.length - 1]!.depth + 1) ||
+        [roleRaw, name, value].some((field) => /%(?!25|1F|0D|0A)/.test(field)))
+    )
+      return null;
     if (Number.isNaN(depth)) continue;
 
-    const role = normalizeRole(roleRaw);
+    const role = normalizeRole(decode(roleRaw));
     const node: AxNode = { role, actionable: isActionableRole(role) };
-    if (name) node.name = name;
-    if (value) node.value = value;
+    if (name) node.name = decode(name);
+    if (value) node.value = decode(value);
 
     const x = Number.parseFloat(xStr);
     const y = Number.parseFloat(yStr);

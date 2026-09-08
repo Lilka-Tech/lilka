@@ -204,6 +204,7 @@ export class BuildProjectSnapshotUseCase {
             name: s.name,
             description: s.description ?? null,
             stepKind: s.stepKind,
+            curationStage: s.curationStage ?? null,
             agentRef: s.agentId ? (agentRefs.get(s.agentId) ?? null) : null,
             subAgencyRef: s.subAgencyId ? (agencyRefs.get(s.subAgencyId) ?? null) : null,
             allowedNextStepRefs: (s.allowedNextStepIds ?? []).map((id) => stepRefs.get(id as UUID)).filter((x): x is string => Boolean(x)),
@@ -228,6 +229,8 @@ export class BuildProjectSnapshotUseCase {
       description: s.description,
       files: (s.files ?? []).filter((f) => isSafeText(f.content)).map((f) => ({ path: f.path, content: f.content })),
     }));
+    const projectTasks = await this.tasks.find({ where: { projectId } });
+    const nonPrivateTaskIds = new Set(projectTasks.filter(task => !task.triggerExecution?.curation).map(task => task.id));
     const conversations = await this.conversationRepository.findAllByProjectId(projectId as UUID);
     const conversationRefs = await this.portableRefs(projectId, 'conversation', conversations);
     const conversationItems = await Promise.all(
@@ -242,7 +245,7 @@ export class BuildProjectSnapshotUseCase {
           targetName: full.targetName ?? null,
           pinned: full.pinned ?? false,
           updatedAt: full.updatedAt.toISOString(),
-          messages: await Promise.all((full.messages ?? []).map(async (m) => ({
+          messages: await Promise.all((full.messages ?? []).filter(m => !m.taskId || nonPrivateTaskIds.has(m.taskId)).map(async (m) => ({
             ref: await this.harnessRefs.getOrCreateHarnessRef(projectId, 'message', m.id),
             role: m.role,
             content: m.content,
@@ -254,11 +257,11 @@ export class BuildProjectSnapshotUseCase {
       }),
     );
     // Shared packages contain history only. Live/pending work must never be resumed on a recipient machine.
-    const tasks = (await this.tasks.find({ where: { projectId } })).filter(
-      (task): task is PortableTaskEntity => task.status === TaskStatus.COMPLETED || task.status === TaskStatus.FAILED || task.status === TaskStatus.CANCELLED,
+    const tasks = projectTasks.filter(
+      (task): task is PortableTaskEntity => !task.triggerExecution?.curation && (task.status === TaskStatus.COMPLETED || task.status === TaskStatus.FAILED || task.status === TaskStatus.CANCELLED),
     );
     const taskRefs = await this.portableRefs(projectId, 'task', tasks);
-    const traces = await this.traces.find({ where: { projectId } });
+    const traces = (await this.traces.find({ where: { projectId } })).filter(trace => !trace.taskId || taskRefs.has(trace.taskId));
     const traceRefs = await this.portableRefs(projectId, 'trace', traces);
     const taskIds = tasks.map((t) => t.id);
     const comments = taskIds.length ? await this.comments.createQueryBuilder('comment').where('comment.taskId IN (:...taskIds)', { taskIds }).getMany() : [];

@@ -83,12 +83,12 @@ export class TriggerRepository {
 
   /** Bootstrap/runtime only. Normal request paths must always use project-scoped methods. */
   findAllOwned(): Promise<TriggerEntity[]> {
-    return this.repo.find({ where: { projectId: Not(IsNull()) } });
+    return this.repo.find({ where: [{ projectId: Not(IsNull()) }, { historySettingId: Not(IsNull()) }] });
   }
 
   /** Runtime callback lookup; deliberately excludes legacy orphan rows. */
   findRunnableById(id: string): Promise<TriggerEntity | null> {
-    return this.repo.findOne({ where: { id, projectId: Not(IsNull()) } });
+    return this.repo.findOne({ where: [{ id, projectId: Not(IsNull()) }, { id, historySettingId: Not(IsNull()) }] });
   }
 
   /** Conservative bootstrap inventory. Never expose through request/runtime paths. */

@@ -7,6 +7,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
 import { compactLogMethod } from '@/server/shared/helpers/compact-log-method.helper';
+import { localHttpLogRedaction } from '@/server/shared/helpers/local-http-log-redaction';
+import { publicRpcErrorData } from '@/server/shared/helpers/public-rpc-error-data';
 import { EnvModule } from '@/server/shared/modules/env/env.port';
 import { GlobalModule } from '../shared/modules/global.module';
 import { AcpsModule } from './acps/acps.module';
@@ -80,6 +82,7 @@ const OrmModule = TypeOrmModule.forRootAsync({
 
 const LogModule = LoggerModule.forRoot({
   pinoHttp: {
+    redact: localHttpLogRedaction,
     level: process.env.LILKA_LOG_LEVEL ?? 'info',
     autoLogging: process.env.LILKA_COMPACT_LOGS === 'true' ? false : { ignore: (request) => request.url?.startsWith('/health') === true },
     quietReqLogger: process.env.LILKA_COMPACT_LOGS === 'true',
@@ -165,7 +168,7 @@ function toPromptDirectiveError(cause: unknown): PromptDirectiveFileMentionError
         return {
           ...shape,
           data: {
-            ...shape.data,
+            ...publicRpcErrorData(shape.data),
             ...(promptDirective ? { promptDirective } : {}),
           },
         };

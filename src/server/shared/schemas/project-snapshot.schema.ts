@@ -227,6 +227,7 @@ export const StepSnapshotSchema = z
     name: z.string().min(1).max(200),
     description: z.string().max(20_000).nullable().optional(),
     stepKind: z.string().min(1).max(64),
+    curationStage: z.enum(['classify', 'operational', 'investigative', 'summary', 'chronicle']).nullable().optional(),
     agentRef: RefSchema.nullable().optional(),
     subAgencyRef: RefSchema.nullable().optional(),
     allowedNextStepRefs: BoundedRefsSchema.default([]),

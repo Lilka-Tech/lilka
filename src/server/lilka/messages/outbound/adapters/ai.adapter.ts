@@ -1,4 +1,5 @@
 import type { CustomToolResolution } from '@/server/lilka/tools/domain/types/tool.types';
+import { hasSuccessfulCorrelatedToolResult } from '../../domain/services/task-control-tool-result';
 import { randomUUID } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
@@ -1095,6 +1096,12 @@ export class AiAdapter implements AiContract {
       if (streamError) {
         throw new Error(`Agent "${agent.name}" failed: ${streamError}`);
       }
+
+      // An acknowledged route is the step's output; it no longer needs an
+      // additional prose generation. Keep earlier tool failures in the trace,
+      // while durable curation/provider coverage still determines batch status.
+      if (params.taskId && state.streamParts.some(part => part.type === 'tool-call' && part.toolName === 'send_task'
+        && hasSuccessfulCorrelatedToolResult(state.streamParts, part, 'send_task'))) return;
 
       const toolError = this.extractFailedToolMessage(state);
       if (toolError) {

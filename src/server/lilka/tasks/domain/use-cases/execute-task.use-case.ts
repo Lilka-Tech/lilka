@@ -280,7 +280,7 @@ export class ExecuteTaskUseCase {
       try {
         const retained = await leaseRepository.heartbeatExecutionLease?.(taskId, runnerId, new Date());
         if (retained === false && !abortController.signal.aborted) {
-          this.abortRegistry.abortWithFailure(taskId, 'Task execution lease was lost');
+          await this.handleLostExecutionLease(taskId, abortController);
         }
       } catch (error) {
         this.logger.warn(`taskId="${taskId}" failed to persist execution heartbeat: ${error instanceof Error ? error.message : String(error)}`);
@@ -288,6 +288,16 @@ export class ExecuteTaskUseCase {
     };
     const timer = setInterval(() => void heartbeat(), TASK_EXECUTION_HEARTBEAT_INTERVAL_MS);
     return () => clearInterval(timer);
+  }
+
+  private async handleLostExecutionLease(taskId: string, controller: AbortController): Promise<void> {
+    // Cancellation persists terminal state before publishing events and aborting
+    // the model. A heartbeat in that interval must not replace cancellation with
+    // a spurious lease failure. A genuinely reassigned/missing task still fails.
+    const current = await this.repo.findById(taskId);
+    if (controller.signal.aborted) return;
+    if (current?.status === TaskStatus.CANCELLED) this.abortRegistry.abort(taskId);
+    else this.abortRegistry.abortWithFailure(taskId, 'Task execution lease was lost');
   }
 
   private async releaseExecutionLease(taskId: string, runnerId: string): Promise<void> {

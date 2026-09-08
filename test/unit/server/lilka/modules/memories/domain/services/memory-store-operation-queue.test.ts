@@ -1,0 +1,46 @@
+import 'reflect-metadata';
+import { expect, it, mock } from 'bun:test';
+import { randomUUID } from 'node:crypto';
+import { MemoryStoreOperationQueue } from '@/server/lilka/memories/domain/services/memory-store-operation-queue';
+import { ScopedMemoryMcpGateway } from '@/server/lilka/memories/domain/services/scoped-memory-mcp-gateway.service';
+import { MemoryMcpToolPolicyService } from '@/server/lilka/memories/domain/services/memory-mcp-tool-policy.service';
+import { MemoryBackendKind, MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runtime.types';
+
+const deferred = () => { let resolve!: () => void; const promise = new Promise<void>(done => { resolve = done; }); return { promise, resolve }; };
+
+it('serializes one store, permits independent stores, and releases after failure', async () => {
+  const queue = new MemoryStoreOperationQueue(); const hold = deferred(); const started = deferred();
+  const events: string[] = [];
+  const first = queue.run('A', async () => {
+    events.push('first'); started.resolve();
+    await queue.run('A', async () => { events.push('nested'); });
+    await expect(queue.run('B', async () => {})).rejects.toThrow('cannot change stores');
+    await hold.promise; throw new Error('Expected failure');
+  });
+  const failure = first.catch(error => error as Error);
+  await started.promise;
+  const second = queue.run('A', async () => { events.push('second'); });
+  await queue.run('B', async () => { events.push('independent'); });
+  expect(events).not.toContain('second');
+  hold.resolve(); expect((await failure)?.message).toBe('Expected failure'); await second;
+  expect(events).toEqual(['first', 'nested', 'independent', 'second']);
+});
+
+it('rechecks queued gateway authorization before connecting or writing', async () => {
+  const gateway = new ScopedMemoryMcpGateway({} as any, {} as any, {} as any, new MemoryMcpToolPolicyService());
+  const callTool = mock(async () => ({ content: [] }));
+  const connect = mock(async () => ({ client: { callTool } }));
+  (gateway as any).connect = connect;
+  const target = { backend: MemoryBackendKind.OPERATIONAL, scope: { type: MemoryStoreScopeType.USER, id: randomUUID() } };
+  const hold = deferred(); const started = deferred(); let allowed = true;
+  const maintenance = gateway.withStoreExclusive(target, async () => { started.resolve(); await hold.promise; allowed = false; });
+  await started.promise;
+  const waiting = gateway.callTool({ ...target, access: ['write'], name: 'memory_write_page', args: { path: 'fact.md', body: 'Fact' },
+    beforeCall: async () => { if (!allowed) throw new Error('Evidence was deleted'); } });
+  const rejected = waiting.catch(error => error as Error);
+  expect(connect).not.toHaveBeenCalled();
+  hold.resolve(); await maintenance; expect((await rejected as Error).message).toBe('Evidence was deleted');
+  expect(connect).not.toHaveBeenCalled(); expect(callTool).not.toHaveBeenCalled();
+  await gateway.callTool({ ...target, access: ['read'], name: 'memory_status' });
+  expect(callTool).toHaveBeenCalledTimes(1);
+});

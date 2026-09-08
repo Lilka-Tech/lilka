@@ -15,10 +15,9 @@ describe('MemoryMcpToolPolicyService', () => {
     expect(policy.classify(MemoryBackendKind.INVESTIGATIVE, 'mempalace_checkpoint')).toBe('write');
   });
 
-  it('blocks hooks, deletion, sync, auto-improvement and unknown tools', () => {
+  it('blocks hooks, bulk deletion, sync, auto-improvement and unknown tools', () => {
     for (const [backend, name] of [
       [MemoryBackendKind.OPERATIONAL, 'memory_auto_improve'],
-      [MemoryBackendKind.OPERATIONAL, 'memory_delete_page'],
       [MemoryBackendKind.OPERATIONAL, 'memory_handoff_begin'],
       [MemoryBackendKind.INVESTIGATIVE, 'mempalace_hook_settings'],
       [MemoryBackendKind.INVESTIGATIVE, 'mempalace_sync'],
@@ -26,6 +25,18 @@ describe('MemoryMcpToolPolicyService', () => {
       [MemoryBackendKind.INVESTIGATIVE, 'future_tool'],
     ] as const) {
       expect(policy.classify(backend, name)).toBeNull();
+    }
+  });
+
+  it('requires separate maintenance authority for targeted deletion and hides it from agents', () => {
+    for (const [backend, name] of [
+      [MemoryBackendKind.OPERATIONAL, 'memory_delete_page'],
+      [MemoryBackendKind.INVESTIGATIVE, 'mempalace_delete_drawer'],
+    ] as const) {
+      expect(policy.classify(backend, name)).toBe('forget');
+      expect(policy.filter(backend, [{ name }], ['read', 'write'])).toEqual([]);
+      expect(() => policy.require(backend, name, ['read', 'write'])).toThrow('requires forget access');
+      expect(policy.require(backend, name, ['forget'])).toBe('forget');
     }
   });
 

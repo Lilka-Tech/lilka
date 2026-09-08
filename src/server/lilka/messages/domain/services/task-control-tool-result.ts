@@ -1,5 +1,15 @@
 import type { StoredStreamPart } from '@/server/shared/types/message-generation.type';
 
+/** Stop only after the runtime acknowledges routing, never on a model request alone. */
+export function hasSuccessfulTaskHandoff({ steps }: { steps: Array<{
+  toolCalls?: Array<{ toolName: string; toolCallId: string }>;
+  toolResults?: Array<{ toolName: string; toolCallId: string; output: unknown }>;
+}> }): boolean {
+  const last = steps.at(-1);
+  return !!last?.toolCalls?.some(call => call.toolName === 'send_task' && last.toolResults?.some(result =>
+    result.toolName === 'send_task' && result.toolCallId === call.toolCallId && isSuccessfulToolOutput(result.output)));
+}
+
 export function hasSuccessfulCorrelatedToolResult(parts: StoredStreamPart[], call: StoredStreamPart, toolName: string): boolean {
   const callIndex = parts.indexOf(call);
   if (callIndex < 0) return false;

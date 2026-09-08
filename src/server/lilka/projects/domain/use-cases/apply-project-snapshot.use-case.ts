@@ -431,6 +431,7 @@ export class ApplyProjectSnapshotUseCase {
           name: step.name,
           description: step.description ?? undefined,
           stepKind: step.stepKind as never,
+          curationStage: step.curationStage,
           maxRetries: step.maxRetries,
           agentId: step.agentRef ? this.requiredMapping(ids, step.agentRef, 'step agent') : undefined,
         };
@@ -497,6 +498,7 @@ export class ApplyProjectSnapshotUseCase {
     for (const item of snapshot.tasks.items) {
       const existingId = await this.refs.resolveMappedLocalId(projectId, item.ref);
       const existing = existingId ? await this.tasks.findOne({ where: { id: existingId, projectId } }) : null;
+      if (existing?.triggerExecution?.curation) throw new BadRequestException('Private curation tasks cannot be overwritten by project snapshots');
       const created = await this.tasks.save(
         this.tasks.create({
           ...(existing ?? {}),
@@ -514,6 +516,10 @@ export class ApplyProjectSnapshotUseCase {
     for (const item of snapshot.tasks.traces) {
       const existingId = await this.refs.resolveMappedLocalId(projectId, item.ref);
       const existing = existingId ? await this.traces.findOne({ where: { id: existingId, projectId } }) : null;
+      if (existing?.taskId) {
+        const owner = await this.tasks.findOne({ where: { id: existing.taskId } });
+        if (owner?.triggerExecution?.curation) throw new BadRequestException('Private curation traces cannot be overwritten by project snapshots');
+      }
       const created = await this.traces.save(
         this.traces.create({
           ...(existing ?? {}),

@@ -23,6 +23,7 @@ describe('WorkspaceToolsPermissionsSeed', () => {
     const toolRegistry = {
       values: mock(() => [
         { name: 'workspace_tool', group: 'workspace' },
+        { name: 'publish_reassessment_decision', group: 'workspace' },
         { name: 'skill_tool', group: 'skills' },
         { name: 'spawn_subagent', group: 'ai' },
         { name: 'git_status', group: 'git' },
@@ -45,6 +46,7 @@ describe('WorkspaceToolsPermissionsSeed', () => {
     expect(queryToolsUseCase.execute.mock.calls.map(([input]) => input.name)).not.toContain('progressive_tool_instructions');
     expect(queryToolsUseCase.execute.mock.calls.map(([input]) => input.name)).not.toContain('execute_tool');
     expect(queryToolsUseCase.execute.mock.calls.map(([input]) => input.name)).not.toContain('read_skill');
+    expect(queryToolsUseCase.execute.mock.calls.map(([input]) => input.name)).not.toContain('publish_reassessment_decision');
     expect(giveToolCallPermissionUseCase.execute).toHaveBeenCalledWith({
       agentId: 'agent-default',
       kind: ToolCallPermissionKind.TOOL,

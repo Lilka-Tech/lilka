@@ -37,6 +37,8 @@ import { SubscribeLspSchema, LspMessageResponseSchema } from "../../../server/li
 import { BrowseMarketplaceCatalogInputSchema, MarketplaceCatalogEntriesSchema, DownloadMarketplacePackageInputSchema, DownloadMarketplacePackageOutputSchema, InstallGitPluginInputSchema } from "../../../server/lilka/marketplace-catalog/inbound/../domain/marketplace-catalog.schema";
 import { AgencyPublicPreviewSchema } from "../../../server/lilka/marketplace-catalog/inbound/../domain/agency-public-preview";
 import { McpListResponseSchema, QueryMcpByIdSchema, McpResponseSchema, CreateMcpSchema, UpdateMcpSchema, DeleteMcpSchema, ConnectMcpSchema, DisconnectMcpSchema } from "../../../server/lilka/mcps/inbound/routers/../dtos/mcp.dto";
+import { RequestHistoryDeletionSchema, HistoryDeletionResponseSchema, HistoryDeletionIdSchema, HistoryDeletionPageSchema, HistoryDeletionListSchema, ReassessHistoryDeletionSchema, ReassessHistoryDeletionResponseSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/history-deletion.dto";
+import { HistoryStorageInputSchema, HistoryStorageUsageSchema, HistoryJournalInputSchema, HistoryJournalOutputSchema, HistoryOverviewTargetSchema, HistoryOverviewSchema, ConfigureHistorySchema, HistoryTargetSchema, RunHistoryResponseSchema, HistorySourceIdSchema, ReauthorizeHistoryBatchSchema, ReadHistoryResponseSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/history.dto";
 import { MemoryRuntimeTargetSchema, MemoryRuntimeBindingSchema, MemoryRuntimeInstallSchema, MemoryRuntimeInstallResponseSchema, MemoryRuntimeToolsSchema, MemoryRuntimeOverviewSchema, BuildMemoryContextSchema, BuildMemoryContextResponseSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/memory.dto";
 import { SubscriptionConversationStreamInput, StartConversationGenerationResponseSchema, SubscriptionConversationGenerationInput, CancelConversationGenerationInputSchema, ConversationGenerationRunSchema, RespondAcpUserPromptInputSchema, RespondAcpUserPromptResponseSchema, ConversationGenerationConversationIdSchema, ActiveConversationGenerationsInputSchema, ActiveConversationGenerationsResponseSchema, ConversationGenerationRunIdSchema, QueryConversationGenerationRunsByAgentInputSchema, ConversationGenerationRunHistorySchema, UpdateMessageInputSchema, SubscriptionTaskMessageStreamInput, QueryHasGithubPrCapabilityInputSchema, QueryHasGithubPrCapabilityOutputSchema } from "../../../server/lilka/messages/inbound/routers/../dtos/message.dto";
 import { ConversationContextCheckpointSchema } from "@/server/lilka/conversations/inbound/dtos/conversation.dto";
@@ -872,6 +874,62 @@ const appRouter = t.router({
       .input(DisconnectMcpSchema)
       .output(McpResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  historyDeletionRouter: t.router({
+    reassess: publicProcedure
+      .input(ReassessHistoryDeletionSchema)
+      .output(ReassessHistoryDeletionResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    request: publicProcedure
+      .input(RequestHistoryDeletionSchema)
+      .output(HistoryDeletionResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    status: publicProcedure
+      .input(HistoryDeletionIdSchema)
+      .output(HistoryDeletionResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    list: publicProcedure
+      .input(HistoryDeletionPageSchema)
+      .output(HistoryDeletionListSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    resume: publicProcedure
+      .input(HistoryDeletionIdSchema)
+      .output(HistoryDeletionResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  historyRouter: t.router({
+    storageUsage: publicProcedure
+      .input(HistoryStorageInputSchema)
+      .output(HistoryStorageUsageSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    executionJournal: publicProcedure
+      .input(HistoryJournalInputSchema)
+      .output(HistoryJournalOutputSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    overview: publicProcedure
+      .input(HistoryOverviewTargetSchema)
+      .output(HistoryOverviewSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    configure: publicProcedure
+      .input(ConfigureHistorySchema)
+      .output(HistoryOverviewSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    run: publicProcedure
+      .input(HistoryTargetSchema)
+      .output(RunHistoryResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    retryBatch: publicProcedure
+      .input(HistorySourceIdSchema)
+      .output(RunHistoryResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    reauthorizeBatch: publicProcedure
+      .input(ReauthorizeHistoryBatchSchema)
+      .output(RunHistoryResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    readSource: publicProcedure
+      .input(HistorySourceIdSchema)
+      .output(ReadHistoryResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   memoryRouter: t.router({
     queryRuntimeStatus: publicProcedure

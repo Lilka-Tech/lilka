@@ -17,6 +17,7 @@ import { TriggerRepository } from '../repositories/trigger.repository';
 import { TriggerScopePolicyService } from '../services/trigger-scope-policy.service';
 import { ChangeTriggerStatusUseCase } from './change-trigger-status.use-case';
 import { createTriggerExecutionEnvelope } from '../types/trigger-execution.types';
+import { HistoryTriggerContract } from '@/server/lilka/memories/domain/contracts/history-trigger.contract';
 
 const DEFAULT_RESUME_PROMPT = 'Continue where you left off.';
 
@@ -54,6 +55,11 @@ export class FireCronTriggerUseCase {
       await this.triggerScopePolicy.assertRunnable(trigger);
     } catch (error) {
       this.logger.warn({ triggerId: trigger.id, reason: error instanceof Error ? error.message : String(error) }, 'Skipping stale cron trigger');
+      return;
+    }
+
+    if (trigger.historySettingId) {
+      await this.moduleRef.get(HistoryTriggerContract, { strict: false }).fire(trigger);
       return;
     }
 

@@ -14,11 +14,13 @@ import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
 
 const OPERATIONAL_CURATOR = 'Operational Memory Curator';
 const INVESTIGATIVE_CURATOR = 'Investigative Memory Archivist';
-const MEMORY_CURATORS = new Set([OPERATIONAL_CURATOR, INVESTIGATIVE_CURATOR]);
+const MEMORY_CURATORS = new Set([OPERATIONAL_CURATOR, INVESTIGATIVE_CURATOR, 'Chronicle Curator']);
 const DEFAULT_AGENT_NAMES = new Set(['Assistente Geral', 'Orch', 'Turbo', 'Improvement Manager', 'Lilka', 'General Assistant', ...MEMORY_CURATORS]);
-const MEMORY_WRITE_TOOLS = new Set(['write_operational_memory', 'write_investigative_memory']);
+const MEMORY_WRITE_TOOLS = new Set(['write_operational_memory', 'write_investigative_memory', 'publish_chronicle', 'publish_reassessment_decision', 'read_reassessment_record', 'read_curation_sources', 'read_previous_chronicle']);
 const CURATOR_COMMON_TOOLS = new Set([
-  'read_trigger_source', 'list_recent_conversations', 'search_conversations', 'read_conversation_messages', 'send_notification',
+  'read_trigger_source', 'read_curation_sources', 'list_recent_conversations', 'search_conversations', 'read_conversation_messages', 'send_notification',
+  'publish_reassessment_decision',
+  'read_reassessment_record',
   'file_read', 'file_read_range', 'file_stat', 'transcribe_audio', 'transcribe_video',
 ]);
 const PERMISSION_TOOL_GROUPS = new Set([WORKSPACE_TOOL_GROUP, SKILL_TOOL_GROUP, 'ai', 'code', 'filesystem', 'git', 'connectors', 'office', 'code_mode']);
@@ -47,7 +49,7 @@ export class WorkspaceToolsPermissionsSeed {
     for (const defaultAgent of defaultAgents) {
       const selectedToolNames = MEMORY_CURATORS.has(defaultAgent.name)
         ? toolNames.filter((name) =>
-            CURATOR_COMMON_TOOLS.has(name) ||
+            (defaultAgent.name === 'Chronicle Curator' ? ['read_trigger_source', 'read_curation_sources', 'read_previous_chronicle', 'publish_chronicle'].includes(name) : CURATOR_COMMON_TOOLS.has(name)) ||
             (defaultAgent.name === OPERATIONAL_CURATOR && ['list_operational_memory_tools', 'read_operational_memory', 'write_operational_memory'].includes(name)) ||
             (defaultAgent.name === INVESTIGATIVE_CURATOR && ['list_investigative_memory_tools', 'read_investigative_memory', 'write_investigative_memory'].includes(name)),
           )

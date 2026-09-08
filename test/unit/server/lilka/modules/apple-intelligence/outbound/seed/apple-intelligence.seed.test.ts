@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import { AppleIntelligenceSeed } from '@/server/lilka/apple-intelligence/outbound/seed/apple-intelligence.seed';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
+import { Subject } from 'rxjs';
 
 const mockLogger = { info: mock(() => {}), warn: mock(() => {}), debug: mock(() => {}) } as any;
 
@@ -83,7 +84,7 @@ describe('AppleIntelligenceSeed', () => {
     mockUpdateModel.execute.mockResolvedValue({});
   });
 
-  function createSeed() {
+  function createSeed(host: any = { listening: true }) {
     return new AppleIntelligenceSeed(
       mockLogger,
       mockAvailabilityGuard,
@@ -94,8 +95,30 @@ describe('AppleIntelligenceSeed', () => {
       mockSyncModels,
       mockQueryModelsByProvider,
       mockUpdateModel,
+      host,
     );
   }
+
+  it('waits for HTTP readiness and starts only once after bootstrap', async () => {
+    const ready = new Subject<void>();
+    const seed = createSeed({ listening: false, listen$: ready });
+    seed.onApplicationBootstrap(); seed.onApplicationBootstrap();
+    expect(mockAvailabilityGuard.isAvailable).not.toHaveBeenCalled();
+    ready.next(); ready.next();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(mockAvailabilityGuard.isAvailable).toHaveBeenCalledTimes(1);
+    expect(mockCreateProvider.execute).toHaveBeenCalledTimes(1);
+    seed.onModuleDestroy();
+  });
+
+  it('does not start a deferred seed after shutdown', async () => {
+    const ready = new Subject<void>();
+    const seed = createSeed({ listening: false, listen$: ready });
+    seed.onApplicationBootstrap(); seed.onModuleDestroy(); ready.next();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(mockAvailabilityGuard.isAvailable).not.toHaveBeenCalled();
+    expect(mockCreateProvider.execute).not.toHaveBeenCalled();
+  });
 
   it('skips seeding when availability guard returns false', async () => {
     mockAvailabilityGuard.isAvailable.mockResolvedValue(false);

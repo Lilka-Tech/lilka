@@ -3,10 +3,11 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { DataSource, type EntityManager, In, Repository } from 'typeorm';
+import { DataSource, type EntityManager, In, IsNull, Repository } from 'typeorm';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
-import { runSerializedRepositoryWrite, serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { runSerializedRepositoryWrite, runSerializedManagerTransaction, serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { assertHistoryDiagnosticWriteAllowed } from '@/server/lilka/memories/domain/services/history-diagnostic-write-guard';
 import { ContextCheckpointEntity } from '../entities/context-checkpoint.entity';
 import { ContextCheckpointSourceEntity } from '../entities/context-checkpoint-source.entity';
 import { ContextSnapshotEntity } from '../entities/context-snapshot.entity';
@@ -72,8 +73,10 @@ export class ExecutionTraceService {
 
   async startTask(taskId: string, executionAttemptId?: string): Promise<ExecutionTraceEntity | null> {
     const task = await this.tasks.findOne({ where: { id: taskId } });
-    if (!task?.projectId) return null;
-    const current = task.debugTraceId ? await this.traces.findOne({ where: { id: task.debugTraceId, projectId: task.projectId } }) : null;
+    if (!task) return null;
+    const owner = this.taskTraceOwner(task);
+    if (!owner) return null;
+    const current = task.debugTraceId ? await this.traces.findOne({ where: { id: task.debugTraceId, taskId, ...owner } }) : null;
     if (current?.status === 'running' && executionAttemptId && current.metadata?.executionAttemptId !== executionAttemptId) {
       if (this.dataSource) {
         await this.closeExecution(current.id, 'abandoned', { reason: 'superseded_by_new_attempt', executionAttemptId });
@@ -170,25 +173,31 @@ export class ExecutionTraceService {
     const byteLength = Buffer.byteLength(serialized, 'utf8');
     const bodyDigest = byteLength > 128 * 1024 && this.snapshotBodies ? createHash('sha256').update(serialized).digest('hex') : null;
     const snapshotBodies = this.snapshotBodies;
-    if (bodyDigest && snapshotBodies) {
-      await runSerializedRepositoryWrite(snapshotBodies, () => snapshotBodies.upsert({ digest: bodyDigest, byteLength, content: serialized }, ['digest']));
-    }
-    const snapshot = await runSerializedRepositoryWrite(this.snapshots, () =>
-      this.snapshots.save(
-        this.snapshots.create({
+    const snapshotInput = {
           traceId: trace.id,
           taskId: input.taskId ?? null,
           stepId: input.stepId ?? null,
           spanId: input.spanId ?? null,
           modelCallId: input.modelCallId ?? null,
-          transportCaptureLevel: 'logical_only',
+          transportCaptureLevel: 'logical_only' as const,
           schemaVersion: 1,
           context: bodyDigest ? null : context,
           bodyDigest,
           byteLength,
-        }),
-      ),
-    );
+        };
+    const snapshot = this.snapshots.manager
+      ? await runSerializedManagerTransaction(this.snapshots.manager, async manager => {
+        if (input.taskId && this.tasks.manager) await assertHistoryDiagnosticWriteAllowed(manager, input.taskId);
+        if (bodyDigest && snapshotBodies) await manager.getRepository(ContextSnapshotBodyEntity)
+          .upsert({ digest: bodyDigest, byteLength, content: serialized }, ['digest']);
+        const snapshots = manager.getRepository(ContextSnapshotEntity);
+        return snapshots.save(snapshots.create(snapshotInput));
+      })
+      : await (async () => {
+        // Repository-only adapters used outside a DataSource cannot offer a DB transaction.
+        if (bodyDigest && snapshotBodies) await snapshotBodies.upsert({ digest: bodyDigest, byteLength, content: serialized }, ['digest']);
+        return this.snapshots.save(this.snapshots.create(snapshotInput));
+      })();
     if (input.modelCallId && this.dataSource?.hasMetadata(ExecutionModelCallEntity)) {
       const modelCallId = input.modelCallId;
       const modelCalls = this.dataSource.manager.getRepository(ExecutionModelCallEntity);
@@ -684,22 +693,50 @@ export class ExecutionTraceService {
 
   async ensureTaskTrace(taskId: string): Promise<ExecutionTraceEntity | null> {
     const task = await this.tasks.findOne({ where: { id: taskId } });
-    if (!task?.projectId) return null;
+    if (!task) return null;
+    const owner = this.taskTraceOwner(task);
+    if (!owner) return null;
     if (task.debugTraceId) {
-      const existing = await this.traces.findOne({ where: { id: task.debugTraceId, projectId: task.projectId } });
+      const existing = await this.traces.findOne({ where: { id: task.debugTraceId, taskId, ...owner } });
       if (existing) return existing;
     }
 
-    const existing = await this.traces.findOne({ where: { projectId: task.projectId, taskId }, order: { createdAt: 'DESC' } });
+    const existing = await this.traces.findOne({ where: { ...owner, taskId }, order: { createdAt: 'DESC' } });
     if (existing) {
       if (task.debugTraceId !== existing.id) await runSerializedRepositoryWrite(this.tasks, () => this.tasks.update(taskId, { debugTraceId: existing.id }));
       return existing;
     }
 
-    return this.createTaskTrace(task);
+    return this.createTaskTrace(task, undefined, true);
   }
 
-  private async createTaskTrace(task: TaskEntity, executionAttemptId?: string): Promise<ExecutionTraceEntity> {
+  private async createTaskTrace(task: TaskEntity, executionAttemptId?: string, reuseExisting = false): Promise<ExecutionTraceEntity> {
+    if (!task.projectId) {
+      if (!this.taskTraceOwner(task) || !this.dataSource) throw new Error('Personal trace requires authorized curation ownership');
+      return runSerializedManagerTransaction(this.traces.manager, async (manager) => {
+        await assertHistoryDiagnosticWriteAllowed(manager, task.id);
+        const current = await manager.getRepository(TaskEntity).findOneByOrFail({ id: task.id });
+        if (!this.taskTraceOwner(current) || current.projectId) throw new Error('Personal trace ownership changed');
+        // A concurrent callback may have published the trace after our initial
+        // lookup. Resolve it again while holding the same write transaction.
+        const traceRepository = manager.getRepository(ExecutionTraceEntity);
+        const owner = { projectId: IsNull(), principalId: current.triggerExecution!.curation!.principalId, taskId: current.id };
+        const linked = current.debugTraceId ? await traceRepository.findOne({ where: { ...owner, id: current.debugTraceId } }) : null;
+        const existing = linked ?? await traceRepository.findOne({ where: owner, order: { createdAt: 'DESC', id: 'DESC' } });
+        if (existing && (reuseExisting || (existing.status === 'running' && (!executionAttemptId || existing.metadata?.executionAttemptId === executionAttemptId)))) {
+          if (current.debugTraceId !== existing.id) await manager.getRepository(TaskEntity).update(task.id, { debugTraceId: existing.id });
+          return existing;
+        }
+        const trace = await manager.getRepository(ExecutionTraceEntity).save({
+          projectId: null, principalId: current.triggerExecution!.curation!.principalId,
+          agencyId: current.agencyId ?? null, taskId: current.id, taskStepId: current.stepId ?? null,
+          status: 'running', schemaVersion: 2, startedAt: new Date(),
+          metadata: executionAttemptId ? { executionAttemptId } : null,
+        });
+        await manager.getRepository(TaskEntity).update(task.id, { debugTraceId: trace.id });
+        return trace;
+      });
+    }
     const trace = await runSerializedRepositoryWrite(this.traces, () =>
       this.traces.save(
         this.traces.create({
@@ -718,21 +755,35 @@ export class ExecutionTraceService {
     return trace;
   }
 
+  private taskTraceOwner(task: TaskEntity) {
+    if (task.projectId) return { projectId: task.projectId };
+    const authority = task.triggerExecution?.curation;
+    if (!authority || authority.target.type !== 'user' || authority.target.id !== authority.principalId || task.userProfileId !== authority.principalId) return null;
+    return { projectId: IsNull(), principalId: authority.principalId };
+  }
+
   async appendExecutionEvent(traceId: string, input: AppendTraceEventInput): Promise<TraceEventEntity> {
     return this.appendEvent(traceId, input);
   }
 
   /** Used by compound journal writes so projection and event share one commit. */
+  async assertDiagnosticWriteWithManager(manager: EntityManager, traceId: string): Promise<void> {
+    const trace = await manager.getRepository(ExecutionTraceEntity).findOneBy({ id: traceId });
+    if (!trace) throw new Error('Execution trace no longer exists');
+    if (trace.taskId && this.tasks.manager) await assertHistoryDiagnosticWriteAllowed(manager, trace.taskId);
+  }
+
   async appendExecutionEventWithManager(manager: EntityManager, traceId: string, input: AppendTraceEventInput): Promise<TraceEventEntity> {
     const traceRepository = manager.getRepository(ExecutionTraceEntity);
     const eventRepository = manager.getRepository(TraceEventEntity);
+    const trace = await traceRepository.findOne({ where: { id: traceId } });
+    if (!trace) throw new Error(`Execution trace not found: ${traceId}`);
+    if (trace.taskId && this.tasks.manager) await assertHistoryDiagnosticWriteAllowed(manager, trace.taskId);
     const idempotencyKey = input.idempotencyKey ?? input.sourceReference ?? null;
     if (idempotencyKey) {
       const existing = await eventRepository.findOne({ where: { traceId, idempotencyKey } });
       if (existing) return existing;
     }
-    const trace = await traceRepository.findOne({ where: { id: traceId } });
-    if (!trace) throw new Error(`Execution trace not found: ${traceId}`);
     const sequence = (trace.lastEventSequence ?? 0) + 1;
     const modelCallSequence = input.modelCallId
       ? ((await eventRepository.findOne({ where: { modelCallId: input.modelCallId }, order: { modelCallSequence: 'DESC' } }))?.modelCallSequence ?? 0) + 1
@@ -802,7 +853,7 @@ export class ExecutionTraceService {
   private async appendEvent(traceId: string, input: AppendTraceEventInput): Promise<TraceEventEntity> {
     return this.serialize(traceId, async () => {
       const idempotencyKey = input.idempotencyKey ?? input.sourceReference ?? null;
-      if (idempotencyKey) {
+      if (idempotencyKey && !this.dataSource) {
         const existing = await this.events.findOne({ where: { traceId, idempotencyKey } });
         if (existing) return existing;
       }

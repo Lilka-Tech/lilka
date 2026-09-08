@@ -1,4 +1,5 @@
-import { runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { runSerializedManagerTransaction, runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { assertHistoryDiagnosticWriteAllowed } from '@/server/lilka/memories/domain/services/history-diagnostic-write-guard';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
@@ -137,8 +138,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     this.logger.info(`Creating user task message: ${JSON.stringify({ taskId, stepId, parts: prompt.length })}`);
 
     const acceptedAt = new Date();
-    const result = await runSerializedRepositoryWrite(this.messageRepo, () =>
-      this.messageRepo.save({
+    const result = await this.saveTaskMessage(taskId, {
         role: MessageRole.USER,
         actorUserId: actorUserId ?? null,
         content: prompt,
@@ -149,8 +149,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
         ...(stepId ? { step: { id: stepId } } : {}),
         acceptedAt,
         lifecycleStatus: 'completed',
-      }),
-    );
+      });
     result.persistedAt = new Date();
     await runSerializedRepositoryWrite(this.messageRepo, () => this.messageRepo.update(result.id, { persistedAt: result.persistedAt }));
 
@@ -167,8 +166,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
 
     const firstPartAt = this.streamBoundary(result.streamParts, 'first');
     const completedAt = this.streamBoundary(result.streamParts, 'last') ?? new Date();
-    const message = await runSerializedRepositoryWrite(this.messageRepo, () =>
-      this.messageRepo.save({
+    const message = await this.saveTaskMessage(taskId, {
         role: MessageRole.ASSISTANT,
         actorUserId: actorUserId ?? null,
         content: normalizedText,
@@ -185,8 +183,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
         firstPartAt,
         completedAt,
         lifecycleStatus: 'completed',
-      }),
-    );
+      });
     message.persistedAt = new Date();
     await runSerializedRepositoryWrite(this.messageRepo, () => this.messageRepo.update(message.id, { persistedAt: message.persistedAt }));
 
@@ -198,12 +195,31 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
   async updateMessage(id: UUID, data: DeepPartial<MessageEntity>): Promise<MessageEntity> {
     this.logger.info(`Updating message: ${id}`);
 
-    await this.findById(id);
-    await runSerializedRepositoryWrite(this.messageRepo, () => this.messageRepo.update(id, data as QueryDeepPartialEntity<MessageEntity>));
+    if (this.messageRepo.manager) {
+      await runSerializedManagerTransaction(this.messageRepo.manager, async manager => {
+        const repository = manager.getRepository(MessageEntity);
+        const existing = await repository.findOne({ where: { id } });
+        if (!existing) throw new NotFoundException(`Message not found: ${id}`);
+        const taskIds = new Set([existing.taskId, data.taskId, data.task?.id].filter((value): value is UUID => !!value));
+        for (const taskId of taskIds) await assertHistoryDiagnosticWriteAllowed(manager, taskId);
+        await repository.update(id, data as QueryDeepPartialEntity<MessageEntity>);
+      });
+    } else {
+      await this.findById(id);
+      await runSerializedRepositoryWrite(this.messageRepo, () => this.messageRepo.update(id, data as QueryDeepPartialEntity<MessageEntity>));
+    }
 
     this.logger.info(`Message updated: ${id}`);
 
     return await this.findById(id);
+  }
+
+  private async saveTaskMessage(taskId: UUID, data: DeepPartial<MessageEntity>): Promise<MessageEntity> {
+    if (!this.messageRepo.manager) return this.messageRepo.save(data);
+    return runSerializedManagerTransaction(this.messageRepo.manager, async manager => {
+      await assertHistoryDiagnosticWriteAllowed(manager, taskId);
+      return manager.getRepository(MessageEntity).save(data);
+    });
   }
 
   async deleteConversationMessagesFrom(message: MessageEntity): Promise<number> {

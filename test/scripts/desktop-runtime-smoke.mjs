@@ -206,6 +206,21 @@ try {
   const coreBudgetBytes = (manifest.platform === 'win32' ? 110 : 100) * 1024 * 1024;
   if (manifest.coreBytes >= coreBudgetBytes) throw new Error(`Desktop core runtime exceeds the ${manifest.platform === 'win32' ? 110 : 100} MiB budget`);
   if (manifest.copilotBytes >= 300 * 1024 * 1024) throw new Error('Copilot runtime exceeds the 300 MiB budget');
+  // Computer Use native actuation addon ships in runtime/native on every OS and
+  // must be loadable by the bundled Bun (macOS delivers real PID/AX actuation;
+  // other platforms load a stub reporting isAvailable() === false).
+  const computerUseAddon = path.join(runtime, 'native', 'computer-use.node');
+  if (!existsSync(computerUseAddon)) throw new Error('Computer Use native addon is missing from the packaged runtime');
+  const addonProbe = Bun.spawnSync([
+    bun,
+    '-e',
+    `const m = require(${JSON.stringify(computerUseAddon)}); if (typeof m.ping !== 'function' || typeof m.isAvailable !== 'function') { throw new Error('addon shape'); } console.log(m.ping(), m.isAvailable());`,
+  ]);
+  if (addonProbe.exitCode !== 0) throw new Error(`Computer Use native addon failed to load: ${addonProbe.stderr.toString()}`);
+  const expectAvailable = process.platform === 'darwin' ? 'true' : 'false';
+  if (!addonProbe.stdout.toString().includes(expectAvailable)) {
+    throw new Error(`Computer Use addon isAvailable() should be ${expectAvailable} on ${process.platform}`);
+  }
   const copilotVersion = Bun.spawnSync([copilot, '--version']);
   if (copilotVersion.exitCode !== 0) throw new Error(`Bundled Copilot runtime failed: ${copilotVersion.stderr.toString()}`);
   const fresh = await boot('fresh database');

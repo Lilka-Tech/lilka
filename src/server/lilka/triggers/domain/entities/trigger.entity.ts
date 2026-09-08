@@ -6,6 +6,10 @@ export class TriggerEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
+  /** Server-managed history automation. Never accepted from ordinary trigger APIs. */
+  @Column({ type: 'varchar', nullable: true, unique: true })
+  historySettingId?: string | null;
+
   @Column({ type: 'varchar', default: TriggerType.FILE_WATCH })
   type!: TriggerType;
 

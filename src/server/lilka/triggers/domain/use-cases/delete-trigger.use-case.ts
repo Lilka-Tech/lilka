@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { TriggerRuntimeNotifierContract } from '../contracts/trigger-runtime-notifier.contract';
 import { TriggerEntity } from '../entities/trigger.entity';
@@ -16,6 +16,8 @@ export class DeleteTriggerUseCase {
   async execute(projectId: string, id: string): Promise<TriggerEntity | null> {
     this.logger.debug(`input=${JSON.stringify({ projectId, id })}`);
     try {
+      const current = await this.triggerRepository.findByProjectAndId(projectId, id);
+      if (current?.historySettingId) throw new BadRequestException('Disable this automation in Chronicles and Computer History settings');
       const trigger = await this.triggerRepository.remove(projectId, id);
       if (!trigger) return null;
       this.triggerRuntimeNotifier.notifyDeleted(trigger);

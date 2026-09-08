@@ -49,6 +49,8 @@ export interface ElectronAPI {
   selectFiles?: () => Promise<string[]>;
   selectPluginSource?: () => Promise<string | null>;
   getDesktopSources?: () => Promise<DesktopSource[]>;
+  selectHistorySurface?: (id: string | null) => Promise<{ state: string; surfaceId: string | null }>;
+  getHistoryCaptureStatus?: () => Promise<{ state: string; surfaceId: string | null; statusDeliveryError?: boolean; capabilities?: import('@/server/shared/schemas/history-capture-capabilities').HistoryCaptureCapabilities }>;
   getScreenAccess?: () => Promise<boolean>;
   /** Must be set before getDisplayMedia() so the main process picks the right source. */
   setPendingDesktopCaptureSource?: (sourceId: string | null) => Promise<void>;
