@@ -1,8 +1,8 @@
-import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
+import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
 @Injectable()
 export class SystemBehaviorMigrationSeed implements OnModuleInit {

@@ -1,12 +1,12 @@
-import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
-import { ContextSnapshotEntity } from '@/server/lilka/execution-traces/domain/entities/context-snapshot.entity';
 import { afterAll, beforeAll, expect, it } from 'bun:test';
 import { DataSource } from 'typeorm';
-import { MessagesRepository } from '@/server/lilka/messages/domain/repositories/messages.repository';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
-import { CustomToolRuntimeService } from '@/server/lilka/tools/domain/services/custom-tool-runtime.service';
-import { CustomToolExecutionTraceEntity } from '@/server/lilka/tools/domain/entities/custom-tool-support.entities';
+import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
+import { ContextSnapshotEntity } from '@/server/lilka/execution-traces/domain/entities/context-snapshot.entity';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
+import { MessagesRepository } from '@/server/lilka/messages/domain/repositories/messages.repository';
+import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
+import { CustomToolExecutionTraceEntity } from '@/server/lilka/tools/domain/entities/custom-tool-support.entities';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { createTestApp, modules } from './setup';
 
@@ -82,7 +82,6 @@ it('preserves a conversation message independently of another writer rollback', 
   expect(completedEarly).toBe(false);
   expect(await database.getRepository(MessageEntity).countBy({ conversationId: conversation.id })).toBe(1);
 });
-
 
 it('keeps a context snapshot and its event outside an unrelated rollback', async () => {
   const traces = app.get(ExecutionTraceService) as ExecutionTraceService;

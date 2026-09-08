@@ -1,4 +1,3 @@
-import {knowledgeSourceUriError} from '../../domain/knowledge-source-input';
 import { z } from 'zod';
 import { KnowledgeArtifactType } from '@/server/shared/enums/knowledge-labs/knowledge-artifact-type.enum';
 import { KnowledgeChunkType } from '@/server/shared/enums/knowledge-labs/knowledge-chunk-type.enum';
@@ -10,6 +9,7 @@ import type { KnowledgeChunkEntity } from '../../domain/entities/knowledge-chunk
 import type { KnowledgeLabEntity } from '../../domain/entities/knowledge-lab.entity';
 import type { KnowledgeNoteEntity } from '../../domain/entities/knowledge-note.entity';
 import type { KnowledgeSourceEntity } from '../../domain/entities/knowledge-source.entity';
+import { knowledgeSourceUriError } from '../../domain/knowledge-source-input';
 
 // --- Input Schemas ---
 
@@ -46,7 +46,7 @@ export const AddSourceSchema = z
   })
   .superRefine((input, context) => {
     const uriError = knowledgeSourceUriError(input.sourceType, input.uri);
-    if (uriError) context.addIssue({code: 'custom', path: ['uri'], message: uriError});
+    if (uriError) context.addIssue({ code: 'custom', path: ['uri'], message: uriError });
     if ([KnowledgeSourceType.TEXT, KnowledgeSourceType.CODE].includes(input.sourceType) && !input.content?.trim()) {
       context.addIssue({ code: 'custom', path: ['content'], message: `${input.sourceType} sources require non-empty content` });
     }
@@ -108,7 +108,10 @@ export const CreateNoteSchema = z.object({
   labId: UuidSchema,
   projectId: UuidSchema,
   title: z.string().trim().min(1),
-  content: z.string().min(1).refine(value => value.trim().length > 0, 'Conteúdo não pode ser vazio'),
+  content: z
+    .string()
+    .min(1)
+    .refine((value) => value.trim().length > 0, 'Conteúdo não pode ser vazio'),
   proposedBy: z.string().nullable().optional(),
   sourceIds: z.array(UuidSchema).optional(),
   tags: z.array(z.string()).optional(),
@@ -119,7 +122,11 @@ export const UpdateNoteSchema = z.object({
   id: UuidSchema,
   projectId: UuidSchema,
   title: z.string().trim().min(1).optional(),
-  content: z.string().min(1).refine(value => value.trim().length > 0, 'Conteúdo não pode ser vazio').optional(),
+  content: z
+    .string()
+    .min(1)
+    .refine((value) => value.trim().length > 0, 'Conteúdo não pode ser vazio')
+    .optional(),
   status: z.enum(['proposed', 'accepted', 'rejected']).optional(),
   tags: z.array(z.string()).optional(),
 });
@@ -135,7 +142,10 @@ export const CreateArtifactSchema = z.object({
   projectId: UuidSchema,
   artifactType: z.enum(KnowledgeArtifactType),
   title: z.string().trim().min(1),
-  content: z.string().min(1).refine(value => value.trim().length > 0, 'Conteúdo não pode ser vazio'),
+  content: z
+    .string()
+    .min(1)
+    .refine((value) => value.trim().length > 0, 'Conteúdo não pode ser vazio'),
   sourceIds: z.array(UuidSchema).optional(),
   citations: z.array(z.string()).optional(),
   metadata: z.record(z.string(), z.unknown()).nullable().optional(),
@@ -187,7 +197,11 @@ export const UpdateArtifactSchema = z.object({
   id: UuidSchema,
   projectId: UuidSchema,
   title: z.string().trim().min(1).optional(),
-  content: z.string().min(1).refine(value => value.trim().length > 0, 'Conteúdo não pode ser vazio').optional(),
+  content: z
+    .string()
+    .min(1)
+    .refine((value) => value.trim().length > 0, 'Conteúdo não pode ser vazio')
+    .optional(),
   status: z.enum(['draft', 'published']).optional(),
 });
 

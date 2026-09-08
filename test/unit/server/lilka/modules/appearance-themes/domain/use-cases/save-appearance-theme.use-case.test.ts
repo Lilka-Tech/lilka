@@ -1,7 +1,7 @@
+import { describe, expect, it } from 'bun:test';
 import { DataSource } from 'typeorm';
 import { AppearanceThemeEntity } from '@/server/lilka/appearance-themes/domain/entities/appearance-theme.entity';
 import { AppearanceThemeRepository } from '@/server/lilka/appearance-themes/domain/repositories/appearance-theme.repository';
-import { describe, expect, it } from 'bun:test';
 import { SaveAppearanceThemeUseCase } from '@/server/lilka/appearance-themes/domain/use-cases/save-appearance-theme.use-case';
 import type { UUID } from '@/server/shared/types/uuid';
 
@@ -44,7 +44,9 @@ describe('SaveAppearanceThemeUseCase', () => {
       const repository = new AppearanceThemeRepository(db.getRepository(AppearanceThemeEntity), db, { info() {} } as never);
       const result = await new SaveAppearanceThemeUseCase(repository, { info() {} } as never).execute(input);
       expect(await repository.findAppearanceThemeById(result.id)).toMatchObject({ ...input, marketplaceId: null, isActive: false });
-    } finally { await db.destroy(); }
+    } finally {
+      await db.destroy();
+    }
   });
   it('updates an existing local appearance theme without changing activation or identity', async () => {
     const db = await new DataSource({ type: 'sqlite', database: ':memory:', entities: [AppearanceThemeEntity], synchronize: true }).initialize();
@@ -54,6 +56,8 @@ describe('SaveAppearanceThemeUseCase', () => {
       const result = await new SaveAppearanceThemeUseCase(repository, { info() {} } as never).execute({ ...input, id: themeId, name: 'Renamed' });
       expect(result.id).toBe(themeId);
       expect(await repository.findAppearanceThemeById(themeId)).toMatchObject({ ...input, name: 'Renamed', isActive: true });
-    } finally { await db.destroy(); }
+    } finally {
+      await db.destroy();
+    }
   });
 });

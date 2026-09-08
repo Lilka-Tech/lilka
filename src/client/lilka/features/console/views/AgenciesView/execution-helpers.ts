@@ -1,9 +1,9 @@
 import type { StatusKind } from '@/client/lilka/components/molecules/StatusChip';
 import { buildSpawnedTaskGroups } from '@/client/lilka/features/task-workflow/utils/spawnedTaskGroups';
 import { trpc } from '@/client/lilka/service';
-import { buildStepsById, getFlowVisibleSteps, isFlowCollapsedParallelChild } from './agency-flow-visibility';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
+import { buildStepsById, getFlowVisibleSteps, isFlowCollapsedParallelChild } from './agency-flow-visibility';
 import type { RunColumnData, StepExecutionCardData } from './RunColumn';
 
 /** Default task limit used by agency kanban queries and cache updates. Keep in sync across all setData/useQuery calls. */
@@ -411,10 +411,7 @@ function resolveOrVisibleStepId(
 }
 
 function hasActiveParallelChildExecution(task: TaskLike, parentStepId: string): boolean {
-  return (task.stepExecutions ?? []).some(
-    (record) =>
-      record.parentStepId === parentStepId && (record.status === 'running' || record.status === 'failed'),
-  );
+  return (task.stepExecutions ?? []).some((record) => record.parentStepId === parentStepId && (record.status === 'running' || record.status === 'failed'));
 }
 
 export function pickTaskColumnStepId(task: TaskLike, steps: StepResponse[], viewAgencyId?: string): string | null {
@@ -424,16 +421,13 @@ export function pickTaskColumnStepId(task: TaskLike, steps: StepResponse[], view
   const parallelChildToParent = buildParallelChildToParentMap(steps);
   const resolveColumnStepId = (stepId: string, parentStepId?: string | null) =>
     resolveKanbanColumnStepId(stepId, stepIds, parallelChildToParent, stepsById, parentStepId);
-  const placementForStep = (stepId: string, parentStepId?: string | null) =>
-    resolveOrVisibleStepId(stepId, stepsById, resolveColumnStepId, parentStepId);
+  const placementForStep = (stepId: string, parentStepId?: string | null) => resolveOrVisibleStepId(stepId, stepsById, resolveColumnStepId, parentStepId);
   const visibleSteps = getFlowVisibleSteps(steps);
   const scopedAgencyId = viewAgencyId ?? task.agencyId ?? undefined;
   const records = executionRecordsForView(task, scopedAgencyId);
 
   if (scopedAgencyId && scopedAgencyId === task.agencyId) {
-    const activeDelegated = [...records]
-      .reverse()
-      .find((record) => record.status === 'running' && (record.invocationPath?.length ?? 0) > 0);
+    const activeDelegated = [...records].reverse().find((record) => record.status === 'running' && (record.invocationPath?.length ?? 0) > 0);
     if (activeDelegated?.invocationPath?.length) {
       const wrapperStepId = activeDelegated.invocationPath.at(-1)?.wrapperStepId;
       if (wrapperStepId && stepIds.has(wrapperStepId)) return wrapperStepId;
@@ -531,9 +525,7 @@ function executionRecordsForView(task: TaskLike, viewAgencyId?: string): StepExe
   const records = task.stepExecutions ?? [];
   const agencyView = viewAgencyId ?? task.agencyId ?? null;
   if (!agencyView || !task.agencyId || agencyView === task.agencyId) return records;
-  return records.filter(
-    (record) => record.agencyId === agencyView || record.invocationPath?.some((scope) => scope.agencyId === agencyView),
-  );
+  return records.filter((record) => record.agencyId === agencyView || record.invocationPath?.some((scope) => scope.agencyId === agencyView));
 }
 
 export function upsertTaskCache(utils: ReturnType<typeof trpc.useUtils>, agencyId: string, task: TaskLike): void {

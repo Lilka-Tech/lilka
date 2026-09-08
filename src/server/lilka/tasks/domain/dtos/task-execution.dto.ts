@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { GenerationMetricsSchema } from '@/shared/schemas/generation-metrics.schema';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
+import { GenerationMetricsSchema } from '@/shared/schemas/generation-metrics.schema';
 
 const JsonValue: z.ZodType<unknown> = z.lazy(() =>
   z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(JsonValue), z.record(z.string(), JsonValue)]),

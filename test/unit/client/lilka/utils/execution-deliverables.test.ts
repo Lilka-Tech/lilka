@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { executionDeliverables, recordedFileInsideProject } from '@/client/lilka/utils/execution-deliverables';
 import type { AgentMsgToolCall } from '@/client/lilka/components/molecules/AgentMsg/AgentMsg.helpers';
+import { executionDeliverables, recordedFileInsideProject } from '@/client/lilka/utils/execution-deliverables';
 
 const file = (path: string, extra: Partial<AgentMsgToolCall> = {}): AgentMsgToolCall => ({
   id: path,

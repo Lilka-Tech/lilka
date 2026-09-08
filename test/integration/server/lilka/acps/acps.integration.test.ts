@@ -1,23 +1,24 @@
-import { DataSource } from 'typeorm';
-import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { ProjectSyncMappingEntity } from '@/server/lilka/projects/domain/entities/project-sync-mapping.entity';
-import { AcpProviderRepository } from '@/server/lilka/acps/domain/repositories/acp-provider.repository';
-import { DeleteAcpProviderUseCase } from '@/server/lilka/acps/domain/use-cases/delete-acp-provider.use-case';
-import { UpdateAcpProviderUseCase } from '@/server/lilka/acps/domain/use-cases/update-acp-provider.use-case';
-import { CreateAcpProviderSchema } from '@/server/lilka/acps/inbound/dtos/acp-provider.dto';
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import * as path from 'node:path';
 import type { INestApplication } from '@nestjs/common';
 import { Injectable } from '@nestjs/common';
+import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
+import { DataSource } from 'typeorm';
 import { AcpsModule } from '@/server/lilka/acps/acps.module';
+import { AcpProviderRepository } from '@/server/lilka/acps/domain/repositories/acp-provider.repository';
 import { CreateAcpProviderUseCase } from '@/server/lilka/acps/domain/use-cases/create-acp-provider.use-case';
+import { DeleteAcpProviderUseCase } from '@/server/lilka/acps/domain/use-cases/delete-acp-provider.use-case';
 import { InstallFromRegistryUseCase } from '@/server/lilka/acps/domain/use-cases/install-from-registry.use-case';
 import { QueryAcpRegistryUseCase } from '@/server/lilka/acps/domain/use-cases/query-acp-registry.use-case';
 import { TestAcpProviderUseCase } from '@/server/lilka/acps/domain/use-cases/test-acp-provider.use-case';
+import { UpdateAcpProviderUseCase } from '@/server/lilka/acps/domain/use-cases/update-acp-provider.use-case';
+import { CreateAcpProviderSchema } from '@/server/lilka/acps/inbound/dtos/acp-provider.dto';
+import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { AcpStreamAdapter } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
+import { ProjectSyncMappingEntity } from '@/server/lilka/projects/domain/entities/project-sync-mapping.entity';
 import { ProvidersSeed } from '@/server/lilka/providers/outbound/seed/provider.seed';
 import { ToolBootstrapService } from '@/server/lilka/tools/outbound/bootstrap/tool-bootstrap.service';
 import { WorkspaceToolsPermissionsSeed } from '@/server/lilka/tools/outbound/bootstrap/workspace-tools-permissions.seed';
@@ -106,7 +107,7 @@ async function createAcpsTestApp() {
   } catch {}
 
   const moduleRef = await builder.compile();
-  const app = moduleRef.createNestApplication();
+  const app = moduleRef.createNestApplication(new FastifyAdapter());
   await app.init();
   return { app, moduleRef };
 }
@@ -152,16 +153,26 @@ describe('AcpsModule integration', () => {
     const repo = app.get(AcpProviderRepository);
     const remove = app.get(DeleteAcpProviderUseCase);
     const provider = await createAcpProvider.execute({ name: 'Guard ACP191', command: 'node', envData: { OWNED: 'preserved' } });
-    for (const references of [{ acpProvider: { id: provider.id } }, { fallbackAcpProviderIds: [provider.id] }, { executionSequence: [{ type: 'acp' as const, id: provider.id }] }]) {
+    for (const references of [
+      { acpProvider: { id: provider.id } },
+      { fallbackAcpProviderIds: [provider.id] },
+      { executionSequence: [{ type: 'acp' as const, id: provider.id }] },
+    ]) {
       const agent = await source.getRepository(AgentEntity).save({ name: 'ACP guard reference', description: 'Owned fixture', ...references });
       await expect(remove.execute(provider.id)).rejects.toThrow('ACP ainda utilizado');
       expect((await repo.findById(provider.id)).envData).toEqual({ OWNED: 'preserved' });
       await source.getRepository(AgentEntity).delete(agent.id);
     }
-    const mapping = await source.getRepository(ProjectSyncMappingEntity).save({ projectId: crypto.randomUUID(), entityType: 'acp-provider', harnessRef: 'acp:guard', localId: provider.id });
+    const mapping = await source
+      .getRepository(ProjectSyncMappingEntity)
+      .save({ projectId: crypto.randomUUID(), entityType: 'acp-provider', harnessRef: 'acp:guard', localId: provider.id });
     await expect(remove.execute(provider.id)).rejects.toThrow('Harness');
     await source.getRepository(ProjectSyncMappingEntity).delete(mapping.id);
-    await expect(repo.delete(provider.id, async () => { throw new Error('injected filesystem stage failure'); })).rejects.toThrow('injected filesystem stage failure');
+    await expect(
+      repo.delete(provider.id, async () => {
+        throw new Error('injected filesystem stage failure');
+      }),
+    ).rejects.toThrow('injected filesystem stage failure');
     expect((await repo.findById(provider.id)).envData).toEqual({ OWNED: 'preserved' });
     await remove.execute(provider.id);
     await expect(repo.findById(provider.id)).rejects.toThrow('not found');
@@ -171,15 +182,25 @@ describe('AcpsModule integration', () => {
     const repo = app.get(AcpProviderRepository);
     const first = await createAcpProvider.execute({ name: 'Shared ACP A', command: 'node', registryId: 'owned-shared-install191' });
     const second = await createAcpProvider.execute({ name: 'Shared ACP B', command: 'node', registryId: 'owned-shared-install191' });
-    await repo.delete(first.id, async (_provider, commit, removeInstall) => { expect(removeInstall).toBe(false); return commit(); });
+    await repo.delete(first.id, async (_provider, commit, removeInstall) => {
+      expect(removeInstall).toBe(false);
+      return commit();
+    });
     expect((await repo.findById(second.id)).id).toBe(second.id);
-    await repo.delete(second.id, async (_provider, commit, removeInstall) => { expect(removeInstall).toBe(true); return commit(); });
+    await repo.delete(second.id, async (_provider, commit, removeInstall) => {
+      expect(removeInstall).toBe(true);
+      return commit();
+    });
   });
 
   it('rejects invalid names, commands and registry paths before persistence', async () => {
     const update = app.get(UpdateAcpProviderUseCase);
     const repo = app.get(AcpProviderRepository);
-    for (const input of [{ name: '  ', command: 'node' }, { name: 'ACP', command: '  ' }, { name: 'ACP', command: 'node', registryId: '../outside' }]) {
+    for (const input of [
+      { name: '  ', command: 'node' },
+      { name: 'ACP', command: '  ' },
+      { name: 'ACP', command: 'node', registryId: '../outside' },
+    ]) {
       expect(CreateAcpProviderSchema.safeParse(input).success).toBe(false);
       await expect(createAcpProvider.execute(input)).rejects.toThrow();
     }

@@ -2,6 +2,7 @@ import { expect, it, mock } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
 import { MemoryRouter } from 'react-router-dom';
+
 let agency: Record<string, unknown> = { id: 'agency-a', projectId: 'project-a', name: 'Private agency A', description: 'Private flow' };
 mock.module('@/client/lilka/service', () => ({
   trpc: { agencyRouter: { queryAgencyById: { useQuery: () => ({ data: agency, isLoading: false, isError: false }) } } },

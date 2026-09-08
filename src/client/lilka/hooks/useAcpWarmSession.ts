@@ -124,9 +124,12 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
     if (!warmSessionId || status !== 'ready') return;
 
     const intervalId = window.setInterval(() => {
-      void trpcClient.acpRouter.heartbeatWarmSession.mutate({ warmSessionId }).then((result) => {
-        if (!result.ok && warmSessionIdRef.current === warmSessionId) refresh();
-      }).catch(() => {});
+      void trpcClient.acpRouter.heartbeatWarmSession
+        .mutate({ warmSessionId })
+        .then((result) => {
+          if (!result.ok && warmSessionIdRef.current === warmSessionId) refresh();
+        })
+        .catch(() => {});
     }, HEARTBEAT_MS);
 
     return () => window.clearInterval(intervalId);

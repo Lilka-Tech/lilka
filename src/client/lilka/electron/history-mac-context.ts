@@ -33,6 +33,7 @@ export async function historyMacContext(surfaceId: string): Promise<{ appId: str
   const { stdout } = await execute('osascript', ['-l', 'JavaScript', '-e', script, match[1]!], { timeout: 5000 });
   const value = JSON.parse(stdout);
   if (!value) return null;
-  if (typeof value.appId !== 'string' || !value.appId || !Number.isInteger(value.pid) || value.pid <= 0 || value.windowId !== Number(match[1])) throw new Error('Invalid native capture identity');
+  if (typeof value.appId !== 'string' || !value.appId || !Number.isInteger(value.pid) || value.pid <= 0 || value.windowId !== Number(match[1]))
+    throw new Error('Invalid native capture identity');
   return value;
 }

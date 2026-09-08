@@ -12,7 +12,10 @@ it('does not mistake a live process or missing identity for verified termination
 it('verifies that a real child is gone after its close event', async () => {
   const child = spawn(process.execPath, ['-e', 'process.exit(0)'], { stdio: 'ignore' });
   const pid = child.pid!;
-  await new Promise<void>((resolve, reject) => { child.once('error', reject); child.once('close', () => resolve()); });
+  await new Promise<void>((resolve, reject) => {
+    child.once('error', reject);
+    child.once('close', () => resolve());
+  });
   await verifyMemoryProcessExit(pid);
   expect(pid).toBeGreaterThan(0);
 });

@@ -92,7 +92,13 @@ export class PromptDirectiveResolverService {
     private readonly fileContentContract: FileContentContract,
   ) {}
 
-  async resolve(prompt: string, projectId?: UUID | null, commandId?: UUID | null, commandOrigin?: 'harness' | 'acp-native' | null, commandName?: string): Promise<PromptDirectiveResolution> {
+  async resolve(
+    prompt: string,
+    projectId?: UUID | null,
+    commandId?: UUID | null,
+    commandOrigin?: 'harness' | 'acp-native' | null,
+    commandName?: string,
+  ): Promise<PromptDirectiveResolution> {
     this.logger.info(`Resolving prompt directives: ${JSON.stringify({ promptLength: prompt.length, projectId, commandId })}`);
 
     const commandResolved = await this.resolveCommandDirective(prompt, projectId, commandId, commandOrigin, commandName);
@@ -112,7 +118,9 @@ export class PromptDirectiveResolverService {
               commandId: commandResolved.command.id,
               projectId,
               name: commandResolved.command.name,
-              templateHash: createHash('sha256').update(commandResolved.command.inputTemplate ?? '').digest('hex'),
+              templateHash: createHash('sha256')
+                .update(commandResolved.command.inputTemplate ?? '')
+                .digest('hex'),
             },
           }
         : {}),
@@ -142,7 +150,8 @@ export class PromptDirectiveResolverService {
     if (commandOrigin === 'acp-native') return { prompt };
     // Commands are project-owned. Only unselected slash text is ordinary input outside a project.
     if (!projectId) {
-      if (commandId || commandOrigin === 'harness') throw new TRPCError({ code: 'BAD_REQUEST', message: 'A project is required for a selected Harness command' });
+      if (commandId || commandOrigin === 'harness')
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'A project is required for a selected Harness command' });
       return { prompt };
     }
     if (commandId) {
@@ -202,9 +211,15 @@ export class PromptDirectiveResolverService {
 
     const available = skills
       .filter((skill) => !skill.originProjectId || skill.originProjectId === projectId)
-      .sort((left, right) => Number(Boolean(projectId) && right.originProjectId === projectId) - Number(Boolean(projectId) && left.originProjectId === projectId));
+      .sort(
+        (left, right) => Number(Boolean(projectId) && right.originProjectId === projectId) - Number(Boolean(projectId) && left.originProjectId === projectId),
+      );
     const matches = this.findNamedDirectiveMatches(prompt, SKILL_DIRECTIVE_MARKER, available);
-    const foreignMatches = this.findNamedDirectiveMatches(prompt, SKILL_DIRECTIVE_MARKER, skills.filter((skill) => skill.originProjectId && skill.originProjectId !== projectId));
+    const foreignMatches = this.findNamedDirectiveMatches(
+      prompt,
+      SKILL_DIRECTIVE_MARKER,
+      skills.filter((skill) => skill.originProjectId && skill.originProjectId !== projectId),
+    );
     // A same-named (or more specific) local/global skill may satisfy the directive.
     // Otherwise fail before any foreign skill content becomes a user prompt part.
     if (foreignMatches.some((foreign) => !matches.some((allowed) => allowed.start === foreign.start && allowed.end >= foreign.end))) {

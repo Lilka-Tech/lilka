@@ -25,7 +25,13 @@ interface CommandTriggerSectionProps {
 export function CommandTriggerSection({ command: _command, onNavigate }: CommandTriggerSectionProps) {
   return (
     <div style={rootStyle}>
-      <EmptyState icon="Settings" title="Execução manual" description="Execute este comando pelo seletor / no Work do projeto. Agendamento próprio do comando não está disponível nesta versão." density="panel" actions={onNavigate ? [{label: 'Abrir Implementação', onClick: () => onNavigate('implementation')}] : undefined} />
+      <EmptyState
+        icon="Settings"
+        title="Execução manual"
+        description="Execute este comando pelo seletor / no Work do projeto. Agendamento próprio do comando não está disponível nesta versão."
+        density="panel"
+        actions={onNavigate ? [{ label: 'Abrir Implementação', onClick: () => onNavigate('implementation') }] : undefined}
+      />
     </div>
   );
 }

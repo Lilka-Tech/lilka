@@ -46,15 +46,15 @@ function buildSortedColumns(steps: StepResponse[]): { stepId: string }[] {
 // Property tests
 // ---------------------------------------------------------------------------
 
-describe("Kanban presentation order", () => {
+describe('Kanban presentation order', () => {
   it('normal steps precede final then fail, with stable ID order within each kind', () => {
     fc.assert(
       fc.property(distinctStepsArb, (steps) => {
         const columns = buildSortedColumns(steps);
 
         for (let i = 0; i < columns.length - 1; i++) {
-          const left = steps.find(s => s.id === columns[i].stepId)!;
-          const right = steps.find(s => s.id === columns[i + 1].stepId)!;
+          const left = steps.find((s) => s.id === columns[i].stepId)!;
+          const right = steps.find((s) => s.id === columns[i + 1].stepId)!;
           const rank = { normal: 0, quality_gate: 0, final: 1, fail: 2 };
           expect(rank[left.stepKind!]).toBeLessThanOrEqual(rank[right.stepKind!]);
           if (rank[left.stepKind!] === rank[right.stepKind!]) expect(left.id.localeCompare(right.id)).toBeLessThan(0);

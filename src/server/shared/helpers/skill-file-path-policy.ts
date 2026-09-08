@@ -19,7 +19,8 @@ export const SkillFilePathPolicy = {
   isSystemFilePath,
   assertSkillFilePath(relativePath: string): void {
     const normalized = relativePath.replace(/\\/g, '/').trim();
-    if (!normalized || toSegments(normalized).every(segment => segment === '.') || normalized.endsWith('/') || /[\x00-\x1f]/.test(relativePath)) {
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: Explicit control-byte rejection is part of the path/text safety boundary.
+    if (!normalized || toSegments(normalized).every((segment) => segment === '.') || normalized.endsWith('/') || /[\x00-\x1f]/.test(relativePath)) {
       throw new Error('File path cannot be empty');
     }
     if (path.isAbsolute(normalized) || /^[a-zA-Z]:/.test(normalized)) {

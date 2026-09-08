@@ -12,8 +12,8 @@ import {
 } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import type { PromptFileCandidate } from '@/client/lilka/components/molecules/PromptAssist';
 import { resolveChatAgentSelection } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
+import type { PromptFileCandidate } from '@/client/lilka/components/molecules/PromptAssist';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { ChatComposer, type ChatComposerAttachment, type CommandInvocation } from '@/client/lilka/features/chat/components/ChatComposer';
 import { MessagesList } from '@/client/lilka/features/chat/components/MessagesList';
@@ -21,15 +21,15 @@ import { uploadAttachments } from '@/client/lilka/features/chat/uploadAttachment
 import { useCoworkWorkspace } from '@/client/lilka/features/code/contexts/CoworkWorkspaceContext';
 import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
 import { useCodeChatTarget } from '@/client/lilka/features/code/hooks/useCodeChatTarget';
-import type { ProjectScope } from '@/client/lilka/features/projects/types';
-import { useRootPromptFileCandidates } from '@/client/lilka/features/workspace-files';
-import { getFileContextDropResult } from '@/client/lilka/hooks/useAttachments';
-import { useAcpWarmSession } from '@/client/lilka/hooks/useAcpWarmSession';
-import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
-import { getPrimaryAcpProvider, isAcpAgent } from '@/client/lilka/features/agents/agentPresentation';
-import { trpc } from '@/client/lilka/service';
 import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView/NewAgentDialog';
+import type { ProjectScope } from '@/client/lilka/features/projects/types';
 import { WorkshopImportDialog } from '@/client/lilka/features/workshop/WorkshopImportDialog';
+import { useRootPromptFileCandidates } from '@/client/lilka/features/workspace-files';
+import { useAcpWarmSession } from '@/client/lilka/hooks/useAcpWarmSession';
+import { getFileContextDropResult } from '@/client/lilka/hooks/useAttachments';
+import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
+import { trpc } from '@/client/lilka/service';
+import { getPrimaryAcpProvider, isAcpAgent } from '@/client/lilka/utils/agentPresentation';
 import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { WorkspaceContextInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
@@ -224,16 +224,7 @@ export function CodeChatPanel({
       const agent = agents.find((item) => item.id === resolvedId);
       if (agent) startChat(agent as never);
     }
-  }, [
-    activeConversationId,
-    agents,
-    agentsQuery.isLoading,
-    harnessConversationId,
-    isResolving,
-    selectedAgentId,
-    selection,
-    startChat,
-  ]);
+  }, [activeConversationId, agents, agentsQuery.isLoading, harnessConversationId, isResolving, selectedAgentId, selection, startChat]);
 
   // Resolve the selected agent for ACP
   const selectedAgent = useMemo(() => {
@@ -622,8 +613,23 @@ function ActiveAgentChat({
     workspaceCwd: context?.currentPath,
     enabled: Boolean(acpProvider && acpAgentId && projectScope?.projectId),
   });
-  const { messages, streaming, isGenerating, send, resend, queue, steer, queuedMessages, updateQueuedMessage, removeQueuedMessage, error, isLoading, cancel, respondToAcpUserPrompt, availableAcpCommands } =
-    useConversationStream({ conversationId, agentId, context, warmSessionId: acpWarm.warmSessionId });
+  const {
+    messages,
+    streaming,
+    isGenerating,
+    send,
+    resend,
+    queue,
+    steer,
+    queuedMessages,
+    updateQueuedMessage,
+    removeQueuedMessage,
+    error,
+    isLoading,
+    cancel,
+    respondToAcpUserPrompt,
+    availableAcpCommands,
+  } = useConversationStream({ conversationId, agentId, context, warmSessionId: acpWarm.warmSessionId });
 
   useEffect(() => {
     onStreamingChange(streaming !== null);
@@ -721,7 +727,11 @@ function ActiveAgentChat({
         hideAgentPicker={messages.length > 0}
         acpProvider={acpProvider}
         acpAgentId={acpAgentId}
-        acpDiscovery={acpWarm.discovery ? { ...acpWarm.discovery, availableCommands: availableAcpCommands.length ? availableAcpCommands : acpWarm.discovery.availableCommands } : null}
+        acpDiscovery={
+          acpWarm.discovery
+            ? { ...acpWarm.discovery, availableCommands: availableAcpCommands.length ? availableAcpCommands : acpWarm.discovery.availableCommands }
+            : null
+        }
         acpWarmStatus={isGenerating ? 'busy' : acpWarm.status}
         onAcpRefresh={acpWarm.refresh}
       />

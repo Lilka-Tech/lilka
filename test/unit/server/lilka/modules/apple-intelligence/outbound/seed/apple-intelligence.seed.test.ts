@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
+import { Subject } from 'rxjs';
 import { AppleIntelligenceSeed } from '@/server/lilka/apple-intelligence/outbound/seed/apple-intelligence.seed';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
-import { Subject } from 'rxjs';
 
 const mockLogger = { info: mock(() => {}), warn: mock(() => {}), debug: mock(() => {}) } as any;
 
@@ -102,10 +102,12 @@ describe('AppleIntelligenceSeed', () => {
   it('waits for HTTP readiness and starts only once after bootstrap', async () => {
     const ready = new Subject<void>();
     const seed = createSeed({ listening: false, listen$: ready });
-    seed.onApplicationBootstrap(); seed.onApplicationBootstrap();
+    seed.onApplicationBootstrap();
+    seed.onApplicationBootstrap();
     expect(mockAvailabilityGuard.isAvailable).not.toHaveBeenCalled();
-    ready.next(); ready.next();
-    await new Promise(resolve => setTimeout(resolve, 0));
+    ready.next();
+    ready.next();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(mockAvailabilityGuard.isAvailable).toHaveBeenCalledTimes(1);
     expect(mockCreateProvider.execute).toHaveBeenCalledTimes(1);
     seed.onModuleDestroy();
@@ -114,8 +116,10 @@ describe('AppleIntelligenceSeed', () => {
   it('does not start a deferred seed after shutdown', async () => {
     const ready = new Subject<void>();
     const seed = createSeed({ listening: false, listen$: ready });
-    seed.onApplicationBootstrap(); seed.onModuleDestroy(); ready.next();
-    await new Promise(resolve => setTimeout(resolve, 0));
+    seed.onApplicationBootstrap();
+    seed.onModuleDestroy();
+    ready.next();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(mockAvailabilityGuard.isAvailable).not.toHaveBeenCalled();
     expect(mockCreateProvider.execute).not.toHaveBeenCalled();
   });

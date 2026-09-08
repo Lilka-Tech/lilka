@@ -1,10 +1,10 @@
-import { PushRepositoryInputSchema } from '@/server/lilka/git-status/inbound/dtos/git-status.dto';
 import { describe, expect, it } from 'bun:test';
 import { execFile } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
+import { PushRepositoryInputSchema } from '@/server/lilka/git-status/inbound/dtos/git-status.dto';
 import { GitServiceAdapter } from '@/server/lilka/git-status/outbound/adapters/git-service.adapter';
 import { isUserFacingGitBranch } from '@/server/shared/helpers/git-branch.helper';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
@@ -87,6 +87,8 @@ describe('GitServiceAdapter repository operations', () => {
   });
 
   it('rejects conflicting force push options at the input contract', () => {
-    expect(() => PushRepositoryInputSchema.parse({ projectId: '00000000-0000-4000-8000-000000000001', repositoryPath: '/fixture', force: true, forceWithLease: true })).toThrow('Escolha apenas um tipo de push forçado.');
+    expect(() =>
+      PushRepositoryInputSchema.parse({ projectId: '00000000-0000-4000-8000-000000000001', repositoryPath: '/fixture', force: true, forceWithLease: true }),
+    ).toThrow('Escolha apenas um tipo de push forçado.');
   });
 });

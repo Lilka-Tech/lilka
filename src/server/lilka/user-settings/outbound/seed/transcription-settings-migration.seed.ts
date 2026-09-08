@@ -1,7 +1,7 @@
-import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { DataSource, EntityManager } from 'typeorm';
+import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
 export const TRANSCRIPTION_SETTINGS_MIGRATION_ID = '202609010002-transcription-settings';
 

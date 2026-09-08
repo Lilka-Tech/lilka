@@ -1,10 +1,10 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
+import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
+import { JournalPartBuffer } from '@/server/lilka/execution-traces/application/services/journal-part-buffer';
 import type { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
-import { ExecutionJournalService } from '@/server/lilka/execution-traces/domain/services/execution-journal.service';
-import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
-import { JournalPartBuffer } from '@/server/lilka/execution-traces/domain/services/journal-part-buffer';
 import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
@@ -30,21 +30,21 @@ import { MemoryContextContract } from '../contracts/memory-context.contract';
 import { StepContextContract } from '../contracts/step-context.contract';
 import { UserSettingsContract } from '../contracts/user-settings.contract';
 import { MessagesRepository } from '../repositories/messages.repository';
+import { AcpUserPromptCoordinator } from '../services/acp-user-prompt-coordinator.service';
+import { buildAgencyOrchestrationOperationalBlock } from '../services/agency-orchestration-operational';
 import { AgentCapabilityResolverService } from '../services/agent-capability-resolver.service';
+import { resolveAgentExecutionEntries } from '../services/agent-execution-sequence';
 import { AssistantStreamCollectorService } from '../services/assistant-stream-collector.service';
 import { resolveEffectiveContextWindow } from '../services/context-window-policy';
+import { FallbackContinuationService, type FallbackContinuationState } from '../services/fallback-continuation.service';
 import { LocalAttachmentResolverService } from '../services/local-attachment-resolver.service';
 import { MessageStreamService } from '../services/message-stream.service';
 import { PromptDirectiveResolverService } from '../services/prompt-directive-resolver.service';
-import { AcpUserPromptCoordinator } from '../services/acp-user-prompt-coordinator.service';
-import { FallbackContinuationService, type FallbackContinuationState } from '../services/fallback-continuation.service';
-import { mergeReasoningStreamParts, mergePersistableStreamParts } from '../services/stream-part-coalescence';
+import { buildSendTaskRouteCatalog } from '../services/send-task-route-validation';
 import { StreamIdlePauseTracker } from '../services/stream-idle-pause-tracker.service';
 import { StreamIdleTimeoutError, withStreamIdleTimeout } from '../services/stream-idle-timeout';
+import { mergePersistableStreamParts, mergeReasoningStreamParts } from '../services/stream-part-coalescence';
 import { hasSuccessfulCorrelatedToolResult } from '../services/task-control-tool-result';
-import { resolveAgentExecutionEntries } from '../services/agent-execution-sequence';
-import { buildAgencyOrchestrationOperationalBlock } from '../services/agency-orchestration-operational';
-import { buildSendTaskRouteCatalog } from '../services/send-task-route-validation';
 import { UserPromptParserService } from '../services/user-prompt-parser.service';
 
 type AgencyWorkflowPromptContext = {
@@ -187,8 +187,7 @@ export class GenerateTaskStepMessageUseCase {
       input.commandId as UUID | null | undefined,
     );
 
-    const taskMissionContext =
-      input.originalTaskInput && input.inputSource !== 'user-input' ? input.originalTaskInput : undefined;
+    const taskMissionContext = input.originalTaskInput && input.inputSource !== 'user-input' ? input.originalTaskInput : undefined;
     const taskPrompt = this.formatTaskPrompt({
       userPrompt: resolvedPrompt.prompt,
       inputSource: input.inputSource,
@@ -270,8 +269,7 @@ export class GenerateTaskStepMessageUseCase {
         stepId: persistedStepId ?? step.id ?? null,
         attemptId: input.attemptId ?? null,
         stepVisitId: input.stepVisitId ?? null,
-        phase:
-          input.forceSendTaskHandoff || input.forceCompletionMode ? 'protocol_nudge' : backendAttempt === 1 ? 'initial' : 'retry',
+        phase: input.forceSendTaskHandoff || input.forceCompletionMode ? 'protocol_nudge' : backendAttempt === 1 ? 'initial' : 'retry',
         backendAttempt,
         providerKind,
         modelId: modelId ?? null,
@@ -332,220 +330,212 @@ export class GenerateTaskStepMessageUseCase {
           if (entry.type === 'acp') {
             await markJournalCallSent();
             resultStream = this.acpStream.generateStream({
-                agent: { ...agent, systemPrompt },
-                history: [],
-                userPrompt: taskPrompt,
-                workspaceCwd: input.context?.currentPath,
-                projectId: input.projectId ?? undefined,
-                abortSignal: attemptSignal,
-                skills,
-                permittedMcps: this.resolvePermittedMcps(agent),
-                agencyContext: runtimeAgencyContext,
-                memoryContext,
-                knowledgeContext: linkedKnowledgeContext,
-                taskMissionContext,
-                contextWindowCapTokens: userSettings.contextWindowCapTokens,
-                taskId: input.taskId,
-                stepId: persistedStepId,
-                generationRunId,
-                orchestration: {
-                  collaborationProtocolVersion: input.collaborationProtocolVersion ?? 1,
-                  canExitSubagency: completionMode === 'subagency_terminal',
-                  completionMode,
-                  stepVisitId: input.stepVisitId,
-                  terminalStep: completionMode === 'task_terminal',
-                  finalStepId: step.finalStepId ?? null,
-                  failStepId: step.failStepId ?? null,
-                  allowedNextStepIds: step.allowedNextStepIds,
-                  stepCatalog,
-                  postTaskComment: async (commentInput) => {
-                    if (!this.taskComments) throw new Error('TASK_COMMENTS_UNAVAILABLE');
-                    const comment = await this.taskComments.append({
-                      taskId: input.taskId,
-                      stepId: persistedStepId,
-                      stepVisitId: input.stepVisitId,
-                      body: commentInput.body,
-                      evidence: commentInput.evidence,
-                      authorType: 'agent',
-                      authorId: step.agentId,
-                      authorName: agent.name,
-                    });
-                    return { success: true, commentId: comment.id, createdAt: comment.createdAt.toISOString() };
-                  },
-                  listTaskComments: async (commentInput) => {
-                    if (!this.taskComments) throw new Error('TASK_COMMENTS_UNAVAILABLE');
-                    const page = await this.taskComments.list({
-                      taskId: input.taskId,
-                      ...commentInput,
-                    });
-                    return {
-                      comments: page.comments.map((comment) => ({
-                        id: comment.id,
-                        taskId: comment.taskId,
-                        stepId: comment.stepId ?? null,
-                        attempt: comment.attempt ?? null,
-                        authorType: comment.authorType,
-                        authorName: comment.authorName ?? null,
-                        body: comment.body,
-                        evidence: comment.evidence ?? [],
-                        executionScope: comment.executionScope ?? null,
-                        createdAt: comment.createdAt.toISOString(),
-                      })),
-                      nextCursor: page.nextCursor,
-                    };
-                  },
+              agent: { ...agent, systemPrompt },
+              history: [],
+              userPrompt: taskPrompt,
+              workspaceCwd: input.context?.currentPath,
+              projectId: input.projectId ?? undefined,
+              abortSignal: attemptSignal,
+              skills,
+              permittedMcps: this.resolvePermittedMcps(agent),
+              agencyContext: runtimeAgencyContext,
+              memoryContext,
+              knowledgeContext: linkedKnowledgeContext,
+              taskMissionContext,
+              contextWindowCapTokens: userSettings.contextWindowCapTokens,
+              taskId: input.taskId,
+              stepId: persistedStepId,
+              generationRunId,
+              orchestration: {
+                collaborationProtocolVersion: input.collaborationProtocolVersion ?? 1,
+                canExitSubagency: completionMode === 'subagency_terminal',
+                completionMode,
+                stepVisitId: input.stepVisitId,
+                terminalStep: completionMode === 'task_terminal',
+                finalStepId: step.finalStepId ?? null,
+                failStepId: step.failStepId ?? null,
+                allowedNextStepIds: step.allowedNextStepIds,
+                stepCatalog,
+                postTaskComment: async (commentInput) => {
+                  if (!this.taskComments) throw new Error('TASK_COMMENTS_UNAVAILABLE');
+                  const comment = await this.taskComments.append({
+                    taskId: input.taskId,
+                    stepId: persistedStepId,
+                    stepVisitId: input.stepVisitId,
+                    body: commentInput.body,
+                    evidence: commentInput.evidence,
+                    authorType: 'agent',
+                    authorId: step.agentId,
+                    authorName: agent.name,
+                  });
+                  return { success: true, commentId: comment.id, createdAt: comment.createdAt.toISOString() };
                 },
-                acpCommand: entry.entity.command,
-                acpArgs: entry.entity.args?.length ? JSON.stringify(entry.entity.args) : null,
-                acpEnv: entry.entity.envData ? JSON.stringify(entry.entity.envData) : null,
-                onContextReady: persistPreparedContext,
-              });
-            } else {
-              // Model entry
-              usedModelEntity = entry.entity;
-              const handoffHistory = this.fallbackContinuation.prependHandoffHistory([], continuationHandoff);
-              resultStream = this.aiContract.generateStream({
-                agent: { ...agent, systemPrompt, fallbackModels: [] },
-                userSettings,
-                parsedPrompt,
-                history: handoffHistory,
-                model: entry.entity,
-                context: input.context,
-                agencyContext: runtimeAgencyContext,
-                memoryContext,
-                knowledgeContext: linkedKnowledgeContext,
-                taskMissionContext,
-                taskId: input.taskId,
-                generationRunId,
-                taskContext: {
-                  taskId: input.taskId,
-                  stepId: step.id ?? null,
-                  agencyId: step.agencyId ?? null,
-                  canExitSubagency: completionMode === 'subagency_terminal',
-                  completionMode,
-                  stepVisitId: input.stepVisitId,
-                  finalStepId: step.finalStepId ?? null,
-                  failStepId: step.failStepId ?? null,
-                  allowedNextStepIds: step.allowedNextStepIds,
-                  stepCatalog,
-                  terminalStep: completionMode === 'task_terminal',
-                  resolveStepExecutions: input.resolveStepExecutions,
+                listTaskComments: async (commentInput) => {
+                  if (!this.taskComments) throw new Error('TASK_COMMENTS_UNAVAILABLE');
+                  const page = await this.taskComments.list({
+                    taskId: input.taskId,
+                    ...commentInput,
+                  });
+                  return {
+                    comments: page.comments.map((comment) => ({
+                      id: comment.id,
+                      taskId: comment.taskId,
+                      stepId: comment.stepId ?? null,
+                      attempt: comment.attempt ?? null,
+                      authorType: comment.authorType,
+                      authorName: comment.authorName ?? null,
+                      body: comment.body,
+                      evidence: comment.evidence ?? [],
+                      executionScope: comment.executionScope ?? null,
+                      createdAt: comment.createdAt.toISOString(),
+                    })),
+                    nextCursor: page.nextCursor,
+                  };
                 },
-                abortSignal: attemptSignal,
-                modelCallId: journalState.call?.id,
-                onProviderRequest: markJournalCallSent,
-                streamControls:
-                  (input.forceSendTaskHandoff || input.forceCompletionMode)
-                    ? {
-                        toolChoice: 'required',
-                        activeTools: ['send_task'],
-                      }
-                    : undefined,
-                onContextReady: persistPreparedContext,
-              });
-            }
+              },
+              acpCommand: entry.entity.command,
+              acpArgs: entry.entity.args?.length ? JSON.stringify(entry.entity.args) : null,
+              acpEnv: entry.entity.envData ? JSON.stringify(entry.entity.envData) : null,
+              onContextReady: persistPreparedContext,
+            });
+          } else {
+            // Model entry
+            usedModelEntity = entry.entity;
+            const handoffHistory = this.fallbackContinuation.prependHandoffHistory([], continuationHandoff);
+            resultStream = this.aiContract.generateStream({
+              agent: { ...agent, systemPrompt, fallbackModels: [] },
+              userSettings,
+              parsedPrompt,
+              history: handoffHistory,
+              model: entry.entity,
+              context: input.context,
+              agencyContext: runtimeAgencyContext,
+              memoryContext,
+              knowledgeContext: linkedKnowledgeContext,
+              taskMissionContext,
+              taskId: input.taskId,
+              generationRunId,
+              taskContext: {
+                taskId: input.taskId,
+                stepId: step.id ?? null,
+                agencyId: step.agencyId ?? null,
+                canExitSubagency: completionMode === 'subagency_terminal',
+                completionMode,
+                stepVisitId: input.stepVisitId,
+                finalStepId: step.finalStepId ?? null,
+                failStepId: step.failStepId ?? null,
+                allowedNextStepIds: step.allowedNextStepIds,
+                stepCatalog,
+                terminalStep: completionMode === 'task_terminal',
+                resolveStepExecutions: input.resolveStepExecutions,
+              },
+              abortSignal: attemptSignal,
+              modelCallId: journalState.call?.id,
+              onProviderRequest: markJournalCallSent,
+              streamControls:
+                input.forceSendTaskHandoff || input.forceCompletionMode
+                  ? {
+                      toolChoice: 'required',
+                      activeTools: ['send_task'],
+                    }
+                  : undefined,
+              onContextReady: persistPreparedContext,
+            });
+          }
 
-            completedGeneration = await this.streamCollector.collect(
-              withStreamIdleTimeout(resultStream as AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown>, {
-                backend: entryName,
-                timeoutMs: userSettings.defaultTimeout,
-                onTimeout: () => attemptController.abort(),
-                isPaused: () =>
-                  this.acpUserPromptCoordinator.hasPending(generationRunId) || this.streamIdlePauseTracker.isPaused(generationRunId),
-              }),
-              async (chunk) => {
-                await journalState.buffer?.append(chunk);
-                if (chunk.type !== 'text-delta') partialStreamParts.push(chunk as StoredStreamPart);
-                this.messageStream.publishTaskChunk(input.taskId, streamStepId, chunk);
-                input.onChunk?.(chunk);
+          completedGeneration = await this.streamCollector.collect(
+            withStreamIdleTimeout(resultStream as AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown>, {
+              backend: entryName,
+              timeoutMs: userSettings.defaultTimeout,
+              onTimeout: () => attemptController.abort(),
+              isPaused: () => this.acpUserPromptCoordinator.hasPending(generationRunId) || this.streamIdlePauseTracker.isPaused(generationRunId),
+            }),
+            async (chunk) => {
+              await journalState.buffer?.append(chunk);
+              if (chunk.type !== 'text-delta') partialStreamParts.push(chunk as StoredStreamPart);
+              this.messageStream.publishTaskChunk(input.taskId, streamStepId, chunk);
+              input.onChunk?.(chunk);
+            },
+            (text) => {
+              partialText += text;
+            },
+          );
+          break;
+        } catch (error) {
+          lastError = error;
+          await journalState.buffer?.flush();
+          if (journalState.call) await this.executionJournal?.closeModelCall(journalState.call.id, 'failed', { error, backendAttempt: index + 1 });
+          if (error instanceof StreamIdleTimeoutError && taskTrace) {
+            await this.executionTraces?.appendExecutionEvent(taskTrace.id, {
+              type: 'model.stream.idle_timeout',
+              source: 'model',
+              modelCallId: journalState.call?.id ?? null,
+              idempotencyKey: `task-model-idle-timeout:${userTaskMessage.id}:${index + 1}`,
+              payload: {
+                backend: error.backend,
+                timeoutMs: error.timeoutMs,
+                phase: error.phase,
+                lastEventAt: error.lastEventAt?.toISOString() ?? null,
               },
-              (text) => {
-                partialText += text;
-              },
-            );
-            break;
-          } catch (error) {
-            lastError = error;
-            await journalState.buffer?.flush();
-            if (journalState.call) await this.executionJournal?.closeModelCall(journalState.call.id, 'failed', { error, backendAttempt: index + 1 });
-            if (error instanceof StreamIdleTimeoutError && taskTrace) {
+            });
+          }
+          const canRetry = !input.abortSignal?.aborted && !this.isAbortError(error) && nextEntry !== undefined && this.isRetryableError(error, entry.type);
+          if (canRetry) {
+            continuationState = this.fallbackContinuation.mergeAttempt(continuationState, partialText, partialStreamParts, {
+              name: entryName,
+              type: entry.type,
+              reason: this.errorMessage(error),
+            });
+            this.acpUserPromptCoordinator.cancelPending(generationRunId);
+            const mergedParts = continuationState.partialStreamParts;
+            const hadToolActivity = mergedParts.some((part) => part.type === 'tool-call' || part.type === 'tool-result' || part.type === 'tool-error');
+            const fallbackEvent = {
+              type: 'provider-fallback' as const,
+              from: entryName,
+              to:
+                nextEntry?.type === 'acp'
+                  ? nextEntry.entity.name
+                  : nextEntry?.entity.provider?.name
+                    ? `${nextEntry.entity.provider.name} / ${nextEntry.entity.name}`
+                    : (nextEntry?.entity.name ?? 'fallback'),
+              providerType: nextEntry?.type ?? 'model',
+              reason: this.errorMessage(error),
+              hadToolActivity,
+              continuationPartsCount: mergedParts.length,
+            };
+            this.messageStream.publishTaskChunk(input.taskId, streamStepId, fallbackEvent);
+            input.onChunk?.(fallbackEvent);
+            if (taskTrace) {
               await this.executionTraces?.appendExecutionEvent(taskTrace.id, {
-                type: 'model.stream.idle_timeout',
+                type: 'model.continuation_handoff',
                 source: 'model',
                 modelCallId: journalState.call?.id ?? null,
-                idempotencyKey: `task-model-idle-timeout:${userTaskMessage.id}:${index + 1}`,
+                idempotencyKey: `task-continuation-handoff:${userTaskMessage.id}:${index + 1}`,
                 payload: {
-                  backend: error.backend,
-                  timeoutMs: error.timeoutMs,
-                  phase: error.phase,
-                  lastEventAt: error.lastEventAt?.toISOString() ?? null,
+                  from: entryName,
+                  to: fallbackEvent.to,
+                  providerType: nextEntry?.type ?? 'model',
+                  partialTextLength: continuationState.partialText.length,
+                  streamPartsCount: mergedParts.length,
+                  hadToolActivity,
                 },
               });
+              await this.executionTraces?.appendExecutionEvent(taskTrace.id, {
+                type: 'model.fallback',
+                source: 'model',
+                modelCallId: journalState.call?.id ?? null,
+                idempotencyKey: `task-model-fallback:${userTaskMessage.id}:${index + 1}`,
+                payload: fallbackEvent,
+              });
             }
-            const canRetry =
-              !input.abortSignal?.aborted &&
-              !this.isAbortError(error) &&
-              nextEntry !== undefined &&
-              this.isRetryableError(error, entry.type);
-            if (canRetry) {
-              continuationState = this.fallbackContinuation.mergeAttempt(
-                continuationState,
-                partialText,
-                partialStreamParts,
-                { name: entryName, type: entry.type, reason: this.errorMessage(error) },
-              );
-              this.acpUserPromptCoordinator.cancelPending(generationRunId);
-              const mergedParts = continuationState.partialStreamParts;
-              const hadToolActivity = mergedParts.some(
-                (part) => part.type === 'tool-call' || part.type === 'tool-result' || part.type === 'tool-error',
-              );
-              const fallbackEvent = {
-                type: 'provider-fallback' as const,
-                from: entryName,
-                to:
-                  nextEntry?.type === 'acp'
-                    ? nextEntry.entity.name
-                    : nextEntry?.entity.provider?.name
-                      ? `${nextEntry.entity.provider.name} / ${nextEntry.entity.name}`
-                      : (nextEntry?.entity.name ?? 'fallback'),
-                providerType: nextEntry?.type ?? 'model',
-                reason: this.errorMessage(error),
-                hadToolActivity,
-                continuationPartsCount: mergedParts.length,
-              };
-              this.messageStream.publishTaskChunk(input.taskId, streamStepId, fallbackEvent);
-              input.onChunk?.(fallbackEvent);
-              if (taskTrace) {
-                await this.executionTraces?.appendExecutionEvent(taskTrace.id, {
-                  type: 'model.continuation_handoff',
-                  source: 'model',
-                  modelCallId: journalState.call?.id ?? null,
-                  idempotencyKey: `task-continuation-handoff:${userTaskMessage.id}:${index + 1}`,
-                  payload: {
-                    from: entryName,
-                    to: fallbackEvent.to,
-                    providerType: nextEntry?.type ?? 'model',
-                    partialTextLength: continuationState.partialText.length,
-                    streamPartsCount: mergedParts.length,
-                    hadToolActivity,
-                  },
-                });
-                await this.executionTraces?.appendExecutionEvent(taskTrace.id, {
-                  type: 'model.fallback',
-                  source: 'model',
-                  modelCallId: journalState.call?.id ?? null,
-                  idempotencyKey: `task-model-fallback:${userTaskMessage.id}:${index + 1}`,
-                  payload: fallbackEvent,
-                });
-              }
-              this.logger.warn(
-                `[task-step:unified-fallback] agent="${agent.name}" failedBackend="${entry.type === 'acp' ? entry.entity.name : entry.entity.name}" (${entry.type}) reason="${this.errorMessage(error)}"`,
-              );
-              continue;
-            }
-            throw error;
+            this.logger.warn(
+              `[task-step:unified-fallback] agent="${agent.name}" failedBackend="${entry.type === 'acp' ? entry.entity.name : entry.entity.name}" (${entry.type}) reason="${this.errorMessage(error)}"`,
+            );
+            continue;
           }
+          throw error;
         }
+      }
 
       if (!completedGeneration) {
         throw lastError instanceof Error ? lastError : new Error(`All execution backends failed for agent ${agent.id}`);
@@ -558,9 +548,12 @@ export class GenerateTaskStepMessageUseCase {
       };
       const citationValidation = this.knowledgeContext?.validateResponse?.(preparedKnowledge, generation.text);
       if (citationValidation && (citationValidation.valid.length || citationValidation.invalid.length)) {
-        generation.providerMetadata = {...(generation.providerMetadata ?? {}), knowledgeCitations: {valid: citationValidation.valid, invalid: citationValidation.invalid}};
+        generation.providerMetadata = {
+          ...(generation.providerMetadata ?? {}),
+          knowledgeCitations: { valid: citationValidation.valid, invalid: citationValidation.invalid },
+        };
         if (citationValidation.warning) {
-          const warning = {type: 'text-delta' as const, text: citationValidation.warning};
+          const warning = { type: 'text-delta' as const, text: citationValidation.warning };
           generation.text += warning.text;
           generation.streamParts.push(warning);
           await journalState.buffer?.append(warning);
@@ -700,10 +693,7 @@ export class GenerateTaskStepMessageUseCase {
     }
   }
 
-  private formatTaskPrompt(input: {
-    userPrompt: string;
-    inputSource?: 'user-input' | 'previous-step-output';
-  }): string {
+  private formatTaskPrompt(input: { userPrompt: string; inputSource?: 'user-input' | 'previous-step-output' }): string {
     if (input.inputSource === 'user-input') {
       return input.userPrompt;
     }
@@ -728,15 +718,12 @@ export class GenerateTaskStepMessageUseCase {
     const includeRoleInstructions = Boolean(roleInstructions) && !normalizedBasePrompt.includes(normalizedRoleInstructions);
 
     const workflowFanOut = input.completionMode === 'handoff' && (input.allowedNextStepIds?.length ?? 0) > 1;
-    const exposeNextSteps =
-      (input.completionMode === 'handoff' || input.completionMode === 'task_terminal') && !input.parallelBranch && !workflowFanOut;
+    const exposeNextSteps = (input.completionMode === 'handoff' || input.completionMode === 'task_terminal') && !input.parallelBranch && !workflowFanOut;
     const nextStepLabels = (exposeNextSteps ? (input.allowedNextStepIds ?? []) : []).map((id) => {
       const member = input.agencyWorkflow?.members.find((candidate) => candidate.stepId === id);
       const stepName =
-        member?.stepName ??
-        (id === input.finalStepId ? AGENCY_FINAL_STEP_NAME : id === input.failStepId ? AGENCY_FAIL_STEP_NAME : 'Unknown step');
-      const suffix =
-        input.completionMode === 'task_terminal' && (id === input.finalStepId || id === input.failStepId) ? ' (terminal — requires label)' : '';
+        member?.stepName ?? (id === input.finalStepId ? AGENCY_FINAL_STEP_NAME : id === input.failStepId ? AGENCY_FAIL_STEP_NAME : 'Unknown step');
+      const suffix = input.completionMode === 'task_terminal' && (id === input.finalStepId || id === input.failStepId) ? ' (terminal — requires label)' : '';
       return `- ${id}: ${stepName}${suffix}`;
     });
 
@@ -749,9 +736,7 @@ export class GenerateTaskStepMessageUseCase {
     });
 
     if (!input.agencyWorkflow) {
-      const roleLine = roleInstructions
-        ? `Role: ${input.stepName ?? 'Agent'}${includeRoleInstructions ? `\nInstructions: ${roleInstructions}` : ''}`
-        : '';
+      const roleLine = roleInstructions ? `Role: ${input.stepName ?? 'Agent'}${includeRoleInstructions ? `\nInstructions: ${roleInstructions}` : ''}` : '';
       return [roleLine, operational].filter(Boolean).join('\n\n');
     }
 

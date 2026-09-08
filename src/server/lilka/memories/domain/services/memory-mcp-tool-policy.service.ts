@@ -3,13 +3,7 @@ import { MemoryBackendKind } from '../memory-runtime.types';
 
 export type MemoryToolAccess = 'read' | 'write' | 'forget';
 
-const OPERATIONAL_READ = new Set([
-  'memory_status',
-  'memory_query',
-  'memory_recent',
-  'memory_read_page',
-  'memory_briefing',
-]);
+const OPERATIONAL_READ = new Set(['memory_status', 'memory_query', 'memory_recent', 'memory_read_page', 'memory_briefing']);
 const OPERATIONAL_WRITE = new Set(['memory_write_page', 'memory_feedback']);
 
 const INVESTIGATIVE_READ = new Set([
@@ -67,5 +61,6 @@ export class MemoryMcpToolPolicyService {
 
 /** Safe fixed guidance; never echo model arguments or provider diagnostics. */
 export class MemoryOperationPolicyError extends Error {
-  readonly safeGuidance = 'Operation is not permitted by this memory tool. Discover the exact operation schema for the current stage; a read tool cannot execute writes. Do not retry the same operation through this tool.';
+  readonly safeGuidance =
+    'Operation is not permitted by this memory tool. Discover the exact operation schema for the current stage; a read tool cannot execute writes. Do not retry the same operation through this tool.';
 }

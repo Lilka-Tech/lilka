@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'bun:test';
-import { JournalPartBuffer } from '@/server/lilka/execution-traces/domain/services/journal-part-buffer';
+import { JournalPartBuffer } from '@/server/lilka/execution-traces/application/services/journal-part-buffer';
 
 describe('JournalPartBuffer', () => {
   it('queues tool progress without waiting for volume or final stream flush', async () => {
     const batches: Array<{ parts: Array<{ type: string }> }> = [];
-    const buffer = new JournalPartBuffer({ appendPartBatch: async (batch: any) => { batches.push(batch); } } as any, 'execution', 'call');
+    const buffer = new JournalPartBuffer(
+      {
+        appendPartBatch: async (batch: any) => {
+          batches.push(batch);
+        },
+      } as any,
+      'execution',
+      'call',
+    );
     await buffer.append({ type: 'tool-call', toolCallId: 'tool', toolName: 'read_curation_sources', input: {} } as any);
     await Promise.resolve();
     expect(batches).toHaveLength(1);

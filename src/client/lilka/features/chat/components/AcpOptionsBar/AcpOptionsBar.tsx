@@ -15,7 +15,12 @@ export interface AcpOptionsBarProps {
 }
 
 const barStyle: CSSProperties = {
-  display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', fontSize: 11, minWidth: 0,
+  display: 'flex',
+  alignItems: 'center',
+  gap: 5,
+  flexWrap: 'wrap',
+  fontSize: 11,
+  minWidth: 0,
 };
 
 function warmStatusLabel(status: AcpWarmSessionStatus): string {
@@ -40,9 +45,16 @@ export function AcpOptionsBar({ agentId, projectId, acpProvider, discovery, warm
         </Link>
       )}
       {status === 'error' && (
-        <Button variant="ghost" size="sm" iconOnly leftIcon={<Icon name="Refresh" size="sm" />}
-          aria-label="Reconectar sessão" title="Reconectar sessão" onClick={onRefresh}
-          style={{ height: 28, width: 28, minHeight: 28, minWidth: 28 }} />
+        <Button
+          variant="ghost"
+          size="sm"
+          iconOnly
+          leftIcon={<Icon name="Refresh" size="sm" />}
+          aria-label="Reconectar sessão"
+          title="Reconectar sessão"
+          onClick={onRefresh}
+          style={{ height: 28, width: 28, minHeight: 28, minWidth: 28 }}
+        />
       )}
     </div>
   );

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createServer } from 'node:http';
 import { KnowledgeSourceExtractorService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-source-extractor.service';
-import { CustomToolRuntimeService } from '@/server/lilka/tools/domain/services/custom-tool-runtime.service';
+import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
 
 test('Knowledge and custom tools use the pinned address in Bun and consume the body before closing the transport', async () => {
   const hosts: string[] = [];

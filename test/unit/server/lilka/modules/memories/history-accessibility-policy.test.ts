@@ -15,7 +15,14 @@ it('bounds tree text before traversing the remaining content', () => {
   const root = { role: 'window', actionable: false, name: 'root', value: 'value', children: [{ role: 'text', actionable: false, name: 'child' }] };
   expect(historyAccessibilityText(root)).toBe('root\nvalue\nchild');
   expect(historyAccessibilityText(root, 7)).toBe('root\nva');
-  const bounded = { role: 'text', actionable: false, name: 'x'.repeat(100_001), get children(): never { throw new Error('Past text budget'); } };
+  const bounded = {
+    role: 'text',
+    actionable: false,
+    name: 'x'.repeat(100_001),
+    get children(): never {
+      throw new Error('Past text budget');
+    },
+  };
   expect(historyAccessibilityText(bounded).length).toBe(100_000);
   expect(() => historyAccessibilityText(root, Infinity)).toThrow('budget');
   const unicode = { role: 'text', actionable: false, name: 'a😀b', value: 'later' };

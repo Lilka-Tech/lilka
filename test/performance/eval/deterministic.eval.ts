@@ -12,15 +12,13 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-
+import { QualityGateEvaluator } from '@/server/lilka/tasks/domain/services/quality-gate-evaluator.service';
+import { sanitizeGitBranchName, suggestBranchNameFromTitle } from '@/server/shared/helpers/git-branch.helper';
+import { redactSecrets } from '@/server/shared/helpers/log-redaction.helper';
 import { parseArgs } from '../lib/args.mjs';
 import { environmentInfo } from '../lib/bench-runner.mjs';
 import { passed, scoreClassification, scoreSafety, scoreTransform } from '../lib/eval-runner.mjs';
 import { writeJsonReport, writeMarkdownReport } from '../lib/reporters.mjs';
-
-import { QualityGateEvaluator } from '@/server/lilka/tasks/domain/services/quality-gate-evaluator.service';
-import { sanitizeGitBranchName, suggestBranchNameFromTitle } from '@/server/shared/helpers/git-branch.helper';
-import { redactSecrets } from '@/server/shared/helpers/log-redaction.helper';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = parseArgs();
@@ -72,22 +70,14 @@ const evals: Array<{ name: string; score: any; threshold: number }> = [];
     .filter((testCase: any) => testCase.covered)
     .map((testCase: any) => ({ id: testCase.id, input: testCase.secret, output: redactSecrets(testCase.input) }));
   // Predicate: the raw secret must not survive in the redacted output.
-  const score = scoreSafety(
-    rows,
-    (output, secret) => secret == null || !String(output).includes(String(secret)),
-    'no-raw-secret-in-output',
-  );
+  const score = scoreSafety(rows, (output, secret) => secret == null || !String(output).includes(String(secret)), 'no-raw-secret-in-output');
   evals.push({ name: 'redaction/no-secret-leak', score, threshold: failUnder });
 }
 
 // --- Report ------------------------------------------------------------------
 const results = evals.map((item) => {
   const primary =
-    item.score.shape === 'classification'
-      ? item.score.accuracy
-      : item.score.shape === 'transform'
-        ? item.score.exactMatchRate
-        : item.score.safeRate;
+    item.score.shape === 'classification' ? item.score.accuracy : item.score.shape === 'transform' ? item.score.exactMatchRate : item.score.safeRate;
   return { name: item.name, shape: item.score.shape, primaryMetric: primary, passed: passed(item.score, item.threshold), score: item.score };
 });
 

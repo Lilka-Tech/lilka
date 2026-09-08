@@ -1,5 +1,3 @@
-import { SkillFilePathPolicy } from '@/server/shared/helpers/skill-file-path-policy';
-import { HarnessReferenceAliasesSchema } from './harness-reference-aliases.schema';
 import { z } from 'zod';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
@@ -10,9 +8,10 @@ import { ConversationSurface } from '@/server/shared/enums/conversations/convers
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
-import { projectSnapshotByteLength, redactProjectSnapshotValue } from '@/server/shared/helpers/project-snapshot-security.helper';
-import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
 import { buildHarnessRef } from '@/server/shared/helpers/harness-ref.helper';
+import { projectSnapshotByteLength, redactProjectSnapshotValue } from '@/server/shared/helpers/project-snapshot-security.helper';
+import { SkillFilePathPolicy } from '@/server/shared/helpers/skill-file-path-policy';
+import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
 import {
   ToolArtifactV1Schema,
   ToolCompatibilitySchema,
@@ -21,6 +20,7 @@ import {
   ToolRefSchema,
   ToolRuntimeNameSchema,
 } from './custom-tool.schema';
+import { HarnessReferenceAliasesSchema } from './harness-reference-aliases.schema';
 
 /** The only supported project package format. Local v0 state is deliberately reset on upgrade. */
 export const PROJECT_SNAPSHOT_VERSION = 8 as const;
@@ -93,10 +93,15 @@ export const ModelSnapshotSchema = z.object({
 });
 
 /** A local ACP must be selected explicitly; launch configuration is never portable. */
-export const AcpProviderRequirementSchema = z.object({
-  ref: RefSchema.refine(ref => ref.startsWith('acp-provider:') && z.uuid().safeParse(ref.slice('acp-provider:'.length)).success, 'Invalid ACP requirement ref'),
-  name: z.string().min(1).max(200),
-}).strict();
+export const AcpProviderRequirementSchema = z
+  .object({
+    ref: RefSchema.refine(
+      (ref) => ref.startsWith('acp-provider:') && z.uuid().safeParse(ref.slice('acp-provider:'.length)).success,
+      'Invalid ACP requirement ref',
+    ),
+    name: z.string().min(1).max(200),
+  })
+  .strict();
 
 export const SafeMcpSnapshotSchema = z.object({
   ref: RefSchema,
@@ -119,16 +124,33 @@ export const SkillSnapshotSchema = z.object({
   description: z.string().max(20_000),
   /** Only files that pass local secret detection are exported. */
   files: z
-    .array(z.object({ path: z.string().min(1).max(1024).superRefine((path, ctx) => {
-      try { SkillFilePathPolicy.assertSkillFilePath(path); }
-      catch (error) { ctx.addIssue({ code: 'custom', message: error instanceof Error ? error.message : 'Invalid skill file path' }); }
-    }), content: SafeTextSchema }))
+    .array(
+      z.object({
+        path: z
+          .string()
+          .min(1)
+          .max(1024)
+          .superRefine((path, ctx) => {
+            try {
+              SkillFilePathPolicy.assertSkillFilePath(path);
+            } catch (error) {
+              ctx.addIssue({ code: 'custom', message: error instanceof Error ? error.message : 'Invalid skill file path' });
+            }
+          }),
+        content: SafeTextSchema,
+      }),
+    )
     .max(MAX_PROJECT_SNAPSHOT_NESTED_ITEMS)
     .default([])
     .superRefine((files, ctx) => {
       const seen = new Set<string>();
       for (const [index, file] of files.entries()) {
-        const identity = file.path.replace(/\\/g, '/').split('/').filter(segment => segment && segment !== '.').join('/').toLowerCase();
+        const identity = file.path
+          .replace(/\\/g, '/')
+          .split('/')
+          .filter((segment) => segment && segment !== '.')
+          .join('/')
+          .toLowerCase();
         if (seen.has(identity)) ctx.addIssue({ code: 'custom', path: [index, 'path'], message: 'Conflicting skill file path' });
         seen.add(identity);
       }
@@ -495,8 +517,11 @@ const HarnessV4Schema = z.object({
   skills: z.array(SkillSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS),
 });
 const HarnessV5Schema = HarnessV4Schema.extend({
-  acpProviders: z.array(AcpProviderRequirementSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS)
-    .refine(items => new Set(items.map(item => item.ref)).size === items.length, 'Duplicate ACP requirement ref').optional(),
+  acpProviders: z
+    .array(AcpProviderRequirementSchema)
+    .max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS)
+    .refine((items) => new Set(items.map((item) => item.ref)).size === items.length, 'Duplicate ACP requirement ref')
+    .optional(),
   plugins: z.array(PluginRequirementSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),
   tools: z.array(CustomToolSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),
   toolPacks: z.array(CustomToolPackSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),

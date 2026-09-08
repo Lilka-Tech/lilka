@@ -9,9 +9,9 @@
 // A few fields intentionally embed secret-looking strings so the redaction
 // microbench has something to scrub.
 
-import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
+import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { EMPTY_PROJECT_SNAPSHOT } from '@/server/shared/schemas/project-snapshot.schema';
 
 const ISO = '2026-09-05T12:00:00.000Z';

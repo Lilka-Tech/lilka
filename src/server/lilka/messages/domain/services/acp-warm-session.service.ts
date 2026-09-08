@@ -1,9 +1,9 @@
-import { ConversationTargetScopeService } from '@/server/lilka/conversations/domain/services/conversation-target-scope.service';
 import { createHash, randomUUID } from 'node:crypto';
 import { ConflictException, Inject, Injectable, NotFoundException, type OnModuleDestroy, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { ConversationTargetScopeService } from '@/server/lilka/conversations/domain/services/conversation-target-scope.service';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
@@ -122,13 +122,15 @@ export class AcpWarmSessionService implements OnModuleDestroy {
   }
 
   assertProviderAvailableForDeletion(providerId: string): void {
-    if ([...this.sessions.values()].some(entry => entry.providerId === providerId)) {
-      throw new ConflictException('ACP possui uma sessão ativa. Encerre a execução e feche a conversa que utiliza esse backend antes de excluir. Nenhum recurso foi alterado.');
+    if ([...this.sessions.values()].some((entry) => entry.providerId === providerId)) {
+      throw new ConflictException(
+        'ACP possui uma sessão ativa. Encerre a execução e feche a conversa que utiliza esse backend antes de excluir. Nenhum recurso foi alterado.',
+      );
     }
   }
 
   async releaseForConversation(conversationId: UUID): Promise<void> {
-    for (const entry of [...this.sessions.values()].filter(session => session.conversationId === conversationId)) {
+    for (const entry of [...this.sessions.values()].filter((session) => session.conversationId === conversationId)) {
       if (entry.warmPromise) await entry.warmPromise;
       if (this.sessions.get(entry.warmSessionId) !== entry) continue;
       if (entry.status === 'busy') throw new ConflictException('A conversa ainda possui uma execução ACP ativa. Encerre a execução antes de excluir.');
@@ -149,7 +151,10 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     }
     const agent = await this.agentService.queryAgentById(scope.agentId);
     const useRtk = await this.resolveProjectRtkPreference(scope.projectId);
-    if (entry.fingerprint !== await this.buildFingerprint(agent, useRtk, scope.projectId) || (scope.workspaceCwd && entry.workspaceCwd !== scope.workspaceCwd)) {
+    if (
+      entry.fingerprint !== (await this.buildFingerprint(agent, useRtk, scope.projectId)) ||
+      (scope.workspaceCwd && entry.workspaceCwd !== scope.workspaceCwd)
+    ) {
       await this.release(warmSessionId);
       throw new Error('ACP warm session configuration changed; create a fresh execution session');
     }
@@ -289,7 +294,14 @@ export class AcpWarmSessionService implements OnModuleDestroy {
       .update(
         JSON.stringify({
           agent: { name: agent.name, systemPrompt: agent.systemPrompt, knowledgeLabIds: agent.knowledgeLabIds },
-          skills: skills.map(skill => ({ id: skill.id, name: skill.name, description: skill.description, files: (skill.files ?? []).map(file => ({ path: file.path, content: file.content })).sort((a, b) => a.path.localeCompare(b.path)) })).sort((a, b) => a.id.localeCompare(b.id)),
+          skills: skills
+            .map((skill) => ({
+              id: skill.id,
+              name: skill.name,
+              description: skill.description,
+              files: (skill.files ?? []).map((file) => ({ path: file.path, content: file.content })).sort((a, b) => a.path.localeCompare(b.path)),
+            }))
+            .sort((a, b) => a.id.localeCompare(b.id)),
           provider: provider ? { command: provider.command, args: provider.args, envData: provider.envData } : null,
           acpOptions: agent.acpOptions ?? {},
           pluginDigests,
@@ -340,18 +352,15 @@ export class AcpWarmSessionService implements OnModuleDestroy {
       const rows = await Promise.all(
         tools.map(async (tool) => {
           const [secrets, bindings, approvals] = await Promise.all([
-            dataSource.query(
-              'SELECT name, updatedAt FROM custom_tool_secret WHERE projectId = ? AND toolRef = ? ORDER BY name',
-              [tool.projectId, tool.ref],
-            ),
+            dataSource.query('SELECT name, updatedAt FROM custom_tool_secret WHERE projectId = ? AND toolRef = ? ORDER BY name', [tool.projectId, tool.ref]),
             dataSource.query(
               'SELECT requirementRef, mcpId, updatedAt FROM custom_tool_mcp_binding WHERE projectId = ? AND toolRef = ? ORDER BY requirementRef',
               [tool.projectId, tool.ref],
             ),
-            dataSource.query(
-              'SELECT version, digest, approvedAt FROM custom_tool_approval WHERE projectId = ? AND toolRef = ? ORDER BY version, digest',
-              [tool.projectId, tool.ref],
-            ),
+            dataSource.query('SELECT version, digest, approvedAt FROM custom_tool_approval WHERE projectId = ? AND toolRef = ? ORDER BY version, digest', [
+              tool.projectId,
+              tool.ref,
+            ]),
           ]);
           return { ...tool, secrets, bindings, approvals };
         }),

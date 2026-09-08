@@ -17,16 +17,23 @@ describe('Computer History policy', () => {
 
   it('keeps conflicting and unauthorized project evidence personal', () => {
     const event = { appId: 'browser', url: 'https://docs.example.com/page' };
-    expect(attributeHistoryProject(event, [
-      { projectId: 'a', authorized: true, kind: 'app', value: 'browser' },
-      { projectId: 'b', authorized: true, kind: 'domain', value: 'example.com' },
-    ])).toEqual({ projectId: null, ambiguous: true });
+    expect(
+      attributeHistoryProject(event, [
+        { projectId: 'a', authorized: true, kind: 'app', value: 'browser' },
+        { projectId: 'b', authorized: true, kind: 'domain', value: 'example.com' },
+      ]),
+    ).toEqual({ projectId: null, ambiguous: true });
     expect(attributeHistoryProject(event, [{ projectId: 'a', authorized: false, kind: 'app', value: 'browser' }]).projectId).toBeNull();
   });
 
   it('does not match sibling folders or deceptive domains', () => {
-    expect(attributeHistoryProject({ canonicalPath: '/work/project-other/file' }, [{ projectId: 'a', authorized: true, kind: 'folder', value: '/work/project' }]).projectId).toBeNull();
-    expect(attributeHistoryProject({ url: 'https://notexample.com' }, [{ projectId: 'a', authorized: true, kind: 'domain', value: 'example.com' }]).projectId).toBeNull();
+    expect(
+      attributeHistoryProject({ canonicalPath: '/work/project-other/file' }, [{ projectId: 'a', authorized: true, kind: 'folder', value: '/work/project' }])
+        .projectId,
+    ).toBeNull();
+    expect(
+      attributeHistoryProject({ url: 'https://notexample.com' }, [{ projectId: 'a', authorized: true, kind: 'domain', value: 'example.com' }]).projectId,
+    ).toBeNull();
   });
 
   it('stops capture on lock, sensitive content, exclusion or idle', () => {
@@ -34,7 +41,13 @@ describe('Computer History policy', () => {
     const event = { url: 'https://allowed.example.org', locked: false, suspended: false, idleSeconds: 0, containsUnredactedSensitiveContent: false };
     expect(captureAllowed(policy, event)).toBe(true);
     for (const url of [undefined, '', 'file:///private/file', 'not a URL']) expect(captureAllowed(policy, { ...event, url })).toBe(false);
-    for (const change of [{ locked: true }, { suspended: true }, { idleSeconds: 300 }, { containsUnredactedSensitiveContent: true }, { url: 'https://sub.example.com' }]) {
+    for (const change of [
+      { locked: true },
+      { suspended: true },
+      { idleSeconds: 300 },
+      { containsUnredactedSensitiveContent: true },
+      { url: 'https://sub.example.com' },
+    ]) {
       expect(captureAllowed(policy, { ...event, ...change })).toBe(false);
     }
   });
@@ -48,13 +61,30 @@ describe('Computer History policy', () => {
   });
 
   it('extracts history independently of Chronicles and prevents recursion', () => {
-    expect(historyProcessingRoutes({ source: 'computer-history', historyEnabled: true, chroniclesEnabled: false, isCurationExecution: false })).toEqual({ memory: true, chronicle: false });
-    expect(historyProcessingRoutes({ source: 'conversation', historyEnabled: false, chroniclesEnabled: true, isCurationExecution: false })).toEqual({ memory: false, chronicle: true });
-    expect(historyProcessingRoutes({ source: 'execution', historyEnabled: true, chroniclesEnabled: true, isCurationExecution: true })).toEqual({ memory: false, chronicle: false });
+    expect(historyProcessingRoutes({ source: 'computer-history', historyEnabled: true, chroniclesEnabled: false, isCurationExecution: false })).toEqual({
+      memory: true,
+      chronicle: false,
+    });
+    expect(historyProcessingRoutes({ source: 'conversation', historyEnabled: false, chroniclesEnabled: true, isCurationExecution: false })).toEqual({
+      memory: false,
+      chronicle: true,
+    });
+    expect(historyProcessingRoutes({ source: 'execution', historyEnabled: true, chroniclesEnabled: true, isCurationExecution: true })).toEqual({
+      memory: false,
+      chronicle: false,
+    });
   });
 
   it('deduplicates batch identities across retries but isolates scopes', () => {
-    const input = { scopeType: 'user', scopeId: 'a', purpose: 'memory' as const, sources: [{ id: '1', hash: 'a' }, { id: '2', hash: 'b' }] };
+    const input = {
+      scopeType: 'user',
+      scopeId: 'a',
+      purpose: 'memory' as const,
+      sources: [
+        { id: '1', hash: 'a' },
+        { id: '2', hash: 'b' },
+      ],
+    };
     expect(curationBatchKey(input)).toBe(curationBatchKey({ ...input, sources: [...input.sources].reverse().concat(input.sources[0]!) }));
     expect(curationBatchKey(input)).not.toBe(curationBatchKey({ ...input, scopeId: 'b' }));
   });

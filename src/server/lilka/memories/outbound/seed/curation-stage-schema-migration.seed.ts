@@ -8,9 +8,9 @@ export class CurationStageSchemaMigrationSeed implements OnApplicationBootstrap 
   constructor(@InjectDataSource() private readonly db: DataSource) {}
 
   async onApplicationBootstrap(): Promise<void> {
-    await runSerializedTransaction(this.db, async manager => {
+    await runSerializedTransaction(this.db, async (manager) => {
       const columns: Array<{ name: string }> = await manager.query('PRAGMA table_info(step_entity)');
-      if (columns.length && !columns.some(column => column.name === 'curationStage')) {
+      if (columns.length && !columns.some((column) => column.name === 'curationStage')) {
         await manager.query('ALTER TABLE step_entity ADD COLUMN curationStage text');
       }
     });

@@ -125,7 +125,7 @@ export class NativePluginStorageService {
       const normalized = path.posix.normalize(name);
       if (normalized.startsWith('../') || normalized.startsWith('/') || normalized.includes('/../'))
         throw new Error(`Archive path escapes plugin root: ${name}`);
-      if (normalized.split('/').some(segment => segment.toLowerCase() === '.git')) continue;
+      if (normalized.split('/').some((segment) => segment.toLowerCase() === '.git')) continue;
       if (entry.dir) continue;
       const content = await entry.async('nodebuffer');
       count += 1;

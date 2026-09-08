@@ -41,9 +41,9 @@ describe('MemoryMcpToolPolicyService', () => {
   });
 
   it('does not expose write tools to read-only agents', () => {
-    expect(
-      policy.filter(MemoryBackendKind.OPERATIONAL, [{ name: 'memory_query' }, { name: 'memory_write_page' }], ['read']),
-    ).toEqual([{ name: 'memory_query' }]);
+    expect(policy.filter(MemoryBackendKind.OPERATIONAL, [{ name: 'memory_query' }, { name: 'memory_write_page' }], ['read'])).toEqual([
+      { name: 'memory_query' },
+    ]);
     expect(() => policy.require(MemoryBackendKind.OPERATIONAL, 'memory_write_page', ['read'])).toThrow('requires write access');
   });
 });

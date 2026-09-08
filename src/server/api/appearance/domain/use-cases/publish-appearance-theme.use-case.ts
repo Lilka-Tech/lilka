@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
-import { resolvePublicationVersion } from '@/server/shared/marketplace/policies/publication-version.policy';
 import { CatalogArtifactStore } from '@/server/shared/marketplace/contracts/catalog-artifact-store.contract';
+import { resolvePublicationVersion } from '@/server/shared/marketplace/policies/publication-version.policy';
 import type { MarketplaceAppearanceThemePayload, MarketplaceAppearanceThemeResponse } from '../dtos/marketplace-appearance.dto';
 import { MarketplaceAppearanceRepository } from '../repositories/marketplace-appearance.repository';
 
@@ -16,7 +16,12 @@ export class PublishAppearanceThemeUseCase {
     if (!publisherId) throw new ForbiddenException('Authenticated publisher required');
     const version = resolvePublicationVersion(payload.version);
     if (!version) throw new BadRequestException('Publication version is required');
-    const slug = payload.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || createHash('sha256').update(payload.name).digest('hex').slice(0, 16);
+    const slug =
+      payload.name
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || createHash('sha256').update(payload.name).digest('hex').slice(0, 16);
     const marketplaceId = this.appearanceRepository.resolveMarketplaceId(payload.marketplaceId ?? `lilka-theme:${publisherId}/${slug}`);
     const ref = marketplaceId;
     const existing = await this.appearanceRepository.findThemeByMarketplaceId(marketplaceId);

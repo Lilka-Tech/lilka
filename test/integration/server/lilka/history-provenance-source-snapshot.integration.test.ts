@@ -1,17 +1,40 @@
 import { expect, it } from 'bun:test';
-import { assertProvenanceSourceSnapshot } from '@/server/lilka/memories/domain/services/provenance-source-snapshot';
 import { CurationBatchEntity } from '@/server/lilka/memories/domain/entities/curation-batch.entity';
 import { HistorySettingEntity } from '@/server/lilka/memories/domain/entities/history-setting.entity';
+import { assertProvenanceSourceSnapshot } from '@/server/lilka/memories/domain/services/provenance-source-snapshot';
 
 it('rejects deleted, changed, foreign or unlisted evidence and expired publication leases', async () => {
-  const authority = { principalId: crypto.randomUUID(), batchId: crypto.randomUUID(), target: { type: 'project', id: crypto.randomUUID() }, policyVersion: 1, leaseToken: crypto.randomUUID() } as any;
-  const batch = { authority, state: 'running', leaseToken: authority.leaseToken, leaseUntil: new Date(Date.now() + 60000), sources: [{ id: 'source', hash: 'hash' }] };
+  const authority = {
+    principalId: crypto.randomUUID(),
+    batchId: crypto.randomUUID(),
+    target: { type: 'project', id: crypto.randomUUID() },
+    policyVersion: 1,
+    leaseToken: crypto.randomUUID(),
+  } as any;
+  const batch = {
+    authority,
+    state: 'running',
+    leaseToken: authority.leaseToken,
+    leaseUntil: new Date(Date.now() + 60000),
+    sources: [{ id: 'source', hash: 'hash' }],
+  };
   let source: any = { id: 'source', principalId: authority.principalId, state: 'available', hash: 'hash', projectId: authority.target.id };
   const original = { ...source };
   const policy = { version: 1, chroniclesEnabled: true, policy: { enabled: true } };
   const user = { id: authority.principalId, activeAccountId: null as string | null };
-  const manager = { getRepository: (entity: unknown) => ({ findOne: async () => user, findOneBy: async (where: any) => entity === CurationBatchEntity ? batch
-    : entity === HistorySettingEntity ? policy : source && source.id === where.id && source.principalId === where.principalId ? source : null }) } as any;
+  const manager = {
+    getRepository: (entity: unknown) => ({
+      findOne: async () => user,
+      findOneBy: async (where: any) =>
+        entity === CurationBatchEntity
+          ? batch
+          : entity === HistorySettingEntity
+            ? policy
+            : source && source.id === where.id && source.principalId === where.principalId
+              ? source
+              : null,
+    }),
+  } as any;
   await assertProvenanceSourceSnapshot(manager, authority, ['source']);
   user.activeAccountId = crypto.randomUUID();
   await expect(assertProvenanceSourceSnapshot(manager, authority, ['source'])).rejects.toThrow('Account changed');

@@ -1,8 +1,8 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { TRPCError } from '@trpc/server';
-import { throwResourceDeletionError } from '@/server/shared/trpc/resource-deletion-error';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { throwResourceDeletionError } from '@/server/shared/trpc/resource-deletion-error';
 import { CopyAgentToProjectUseCase } from '../../domain/use-cases/copy-agent-to-project.use-case';
 import { CreateAgentUseCase } from '../../domain/use-cases/create-agent.use-case';
 import { DeleteAgentUseCase } from '../../domain/use-cases/delete-agent.use-case';
@@ -149,10 +149,16 @@ export class AgentRouter {
 }
 
 function throwAgentMutationError(error: unknown): never {
-  const code = error instanceof ForbiddenException ? 'FORBIDDEN'
-    : error instanceof ConflictException ? 'CONFLICT'
-    : error instanceof BadRequestException ? 'BAD_REQUEST'
-    : error instanceof NotFoundException ? 'NOT_FOUND' : null;
+  const code =
+    error instanceof ForbiddenException
+      ? 'FORBIDDEN'
+      : error instanceof ConflictException
+        ? 'CONFLICT'
+        : error instanceof BadRequestException
+          ? 'BAD_REQUEST'
+          : error instanceof NotFoundException
+            ? 'NOT_FOUND'
+            : null;
   if (code) throw new TRPCError({ code, message: (error as Error).message, cause: error });
   throw error;
 }

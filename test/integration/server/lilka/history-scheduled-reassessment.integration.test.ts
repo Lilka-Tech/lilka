@@ -9,19 +9,53 @@ import { MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runt
 import { scheduledReassessment } from '@/server/lilka/memories/domain/services/scheduled-reassessment';
 
 it('reaches an authorized batch beyond obsolete grants without replaying them or mutating queue state', async () => {
-  const db = await new DataSource({ type: 'sqlite', database: ':memory:', entities: [CurationBatchEntity, HistorySettingEntity], synchronize: true }).initialize();
+  const db = await new DataSource({
+    type: 'sqlite',
+    database: ':memory:',
+    entities: [CurationBatchEntity, HistorySettingEntity],
+    synchronize: true,
+  }).initialize();
   try {
     const principalId = randomUUID();
-    const setting = await db.getRepository(HistorySettingEntity).save({ principalId, scopeType: 'user', scopeId: principalId,
-      deviceId: randomUUID(), policy: HistoryPolicySchema.parse({}), rules: [], version: 2, enabledAfter: new Date() });
+    const setting = await db.getRepository(HistorySettingEntity).save({
+      principalId,
+      scopeType: 'user',
+      scopeId: principalId,
+      deviceId: randomUUID(),
+      policy: HistoryPolicySchema.parse({}),
+      rules: [],
+      version: 2,
+      enabledAfter: new Date(),
+    });
     const repo = db.getRepository(CurationBatchEntity);
     const make = (index: number, current: boolean) => {
-      const id = randomUUID(), batchKey = `scheduled-fixture-${index}`;
-      return repo.create({ id, batchKey, purpose: 'memory', state: 'pending', createdAt: new Date(index * 1000), sources: [],
-        authority: { principalId, batchId: id, policyVersion: 2, capturePolicyVersion: 2,
-          target: { type: MemoryStoreScopeType.USER, id: principalId }, reassessment: { deletionId: randomUUID(), writeId: randomUUID() } },
-        reassessmentResumeConsent: { version: 1, principalId, batchId: id, batchKey, policyVersion: current ? 2 : 1,
-          capturePolicyVersion: 2, authorizedAt: new Date().toISOString() } });
+      const id = randomUUID(),
+        batchKey = `scheduled-fixture-${index}`;
+      return repo.create({
+        id,
+        batchKey,
+        purpose: 'memory',
+        state: 'pending',
+        createdAt: new Date(index * 1000),
+        sources: [],
+        authority: {
+          principalId,
+          batchId: id,
+          policyVersion: 2,
+          capturePolicyVersion: 2,
+          target: { type: MemoryStoreScopeType.USER, id: principalId },
+          reassessment: { deletionId: randomUUID(), writeId: randomUUID() },
+        },
+        reassessmentResumeConsent: {
+          version: 1,
+          principalId,
+          batchId: id,
+          batchKey,
+          policyVersion: current ? 2 : 1,
+          capturePolicyVersion: 2,
+          authorizedAt: new Date().toISOString(),
+        },
+      });
     };
     const old = Array.from({ length: 150 }, (_, i) => make(i, false));
     const eligible = make(151, true);
@@ -32,8 +66,7 @@ it('reaches an authorized batch beyond obsolete grants without replaying them or
     // A second stale prefix has valid grants but depends on disabled capture.
     for (const batch of old) {
       batch.reassessmentResumeConsent!.policyVersion = 2;
-      batch.sources = [{ id: randomUUID(), kind: 'computer-history', hash: 'a'.repeat(64),
-        observedAt: new Date().toISOString(), localDate: '2026-09-08' }];
+      batch.sources = [{ id: randomUUID(), kind: 'computer-history', hash: 'a'.repeat(64), observedAt: new Date().toISOString(), localDate: '2026-09-08' }];
       batch.authority.deviceId = randomUUID();
     }
     await repo.save(old);
@@ -42,5 +75,7 @@ it('reaches an authorized batch beyond obsolete grants without replaying them or
     expect((await scheduledReassessment(db, setting, setting))?.id).toBe(eligible.id);
     await repo.update(eligible.id, { state: 'unknown' });
     expect(await scheduledReassessment(db, setting, setting)).toBeNull();
-  } finally { await db.destroy(); }
+  } finally {
+    await db.destroy();
+  }
 });

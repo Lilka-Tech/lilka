@@ -4,8 +4,8 @@ import { AgencyVersionEntity } from '@/server/lilka/agency-versions/domain/entit
 import { CreateVersionUseCase } from '@/server/lilka/agency-versions/domain/use-cases/create-version.use-case';
 import { GetCurrentVersionUseCase } from '@/server/lilka/agency-versions/domain/use-cases/get-current-version.use-case';
 import { UpdateVersionUseCase } from '@/server/lilka/agency-versions/domain/use-cases/update-version.use-case';
-import { AgencySnapshotSchema } from '../../domain/dtos/agency.dto';
 import { AgencyVersionContract } from '../../domain/contracts/agency-version.contract';
+import { AgencySnapshotSchema } from '../../domain/dtos/agency.dto';
 import { AgencyEntity } from '../../domain/entities/agency.entity';
 
 @Injectable()

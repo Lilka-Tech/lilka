@@ -6,7 +6,6 @@ import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provide
 import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
 import { runSerializedManagerTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { UUID } from '@/server/shared/types/uuid';
-import { referencedModelIds } from './model-reference-guard';
 import { ModelEntity } from '../../domain/entities/model.entity';
 import {
   AccountModelSyncData,
@@ -16,6 +15,7 @@ import {
   ModelTransactionalRepository,
   ModelUpdatePayload,
 } from '../../domain/repositories/models.repository';
+import { referencedModelIds } from './model-reference-guard';
 
 @Injectable()
 export class ModelsRepositoryAdapter implements ModelsRepository {
@@ -87,7 +87,7 @@ export class ModelsRepositoryAdapter implements ModelsRepository {
       openRouterId: data.openRouterId,
     });
 
-    const result = await runSerializedManagerTransaction(this.repo.manager, async manager => {
+    const result = await runSerializedManagerTransaction(this.repo.manager, async (manager) => {
       const repo = manager.getRepository(ModelEntity);
       if (await repo.findOneBy({ provider: { id: data.providerId }, name: data.name })) {
         throw new ConflictException('Já existe um modelo com esse nome neste provider. Selecione o modelo existente ou escolha outro nome.');
@@ -104,13 +104,14 @@ export class ModelsRepositoryAdapter implements ModelsRepository {
   async update(id: string, data: ModelUpdatePayload): Promise<void> {
     this.logger.info(`Updating model with id ${id}`);
 
-    await runSerializedManagerTransaction(this.repo.manager, async manager => {
+    await runSerializedManagerTransaction(this.repo.manager, async (manager) => {
       const repo = manager.getRepository(ModelEntity);
       const current = await repo.findOne({ where: { id: id as UUID }, relations: ['provider'] });
       if (!current) throw new NotFoundException('Modelo não encontrado. Atualize a lista.');
       if (data.name !== undefined && data.name !== current.name && current.provider) {
         const collision = await repo.findOneBy({ provider: { id: current.provider.id }, name: data.name });
-        if (collision && collision.id !== id) throw new ConflictException('Já existe um modelo com esse nome neste provider. Escolha outro nome. Nenhum recurso foi alterado.');
+        if (collision && collision.id !== id)
+          throw new ConflictException('Já existe um modelo com esse nome neste provider. Escolha outro nome. Nenhum recurso foi alterado.');
       }
       await repo.update(id as UUID, data);
     });
@@ -121,9 +122,11 @@ export class ModelsRepositoryAdapter implements ModelsRepository {
   async delete(id: string): Promise<void> {
     this.logger.info(`Deleting model with id ${id}`);
 
-    await runSerializedManagerTransaction(this.repo.manager, async manager => {
+    await runSerializedManagerTransaction(this.repo.manager, async (manager) => {
       if ((await referencedModelIds(manager, [id], false)).has(id)) {
-        throw new ConflictException('Este modelo ainda está referenciado por agentes, preferências, Harness ou uma execução ativa. Atualize essas referências antes de excluir.');
+        throw new ConflictException(
+          'Este modelo ainda está referenciado por agentes, preferências, Harness ou uma execução ativa. Atualize essas referências antes de excluir.',
+        );
       }
       await manager.getRepository(ModelEntity).delete(id);
     });
@@ -172,7 +175,7 @@ export class ModelsRepositoryAdapter implements ModelsRepository {
         async deleteByIds(ids: string[]) {
           if (ids.length === 0) return 0;
           const referenced = await referencedModelIds(manager, ids, true);
-          const removable = ids.filter(id => !referenced.has(id));
+          const removable = ids.filter((id) => !referenced.has(id));
           if (!removable.length) return 0;
           return (await innerRepo.delete(removable)).affected ?? 0;
         },

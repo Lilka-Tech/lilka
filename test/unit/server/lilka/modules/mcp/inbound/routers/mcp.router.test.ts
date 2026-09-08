@@ -29,7 +29,7 @@ describe('McpRouter', () => {
     );
 
     const result = await router.queryMcps();
-    expect(result).toEqual(mcps.map(mcp => ({ ...mcp, connectionStatus: 'disconnected' })));
+    expect(result).toEqual(mcps.map((mcp) => ({ ...mcp, connectionStatus: 'disconnected' })));
     connected = true;
     expect((await router.queryMcps())[0]).toMatchObject({ tools: [], connectionStatus: 'connected' });
     connected = false;

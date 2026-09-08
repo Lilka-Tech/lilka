@@ -63,10 +63,17 @@ describe('CreateMcpUseCase', () => {
 
 it('rejects duplicate and blank MCP names before creating metadata', async () => {
   const writes: unknown[] = [];
-  const useCase = new CreateMcpUseCase({ info() {} } as any, {
-    findAll: async () => [{ id: 'existing', name: 'Taken', originProjectId: null }],
-    create: async (data: unknown) => { writes.push(data); return data; },
-  } as any, new McpSecurityPolicyService());
+  const useCase = new CreateMcpUseCase(
+    { info() {} } as any,
+    {
+      findAll: async () => [{ id: 'existing', name: 'Taken', originProjectId: null }],
+      create: async (data: unknown) => {
+        writes.push(data);
+        return data;
+      },
+    } as any,
+    new McpSecurityPolicyService(),
+  );
   for (const name of [' taken ', '   ']) await expect(useCase.execute({ name, transport: McpTransport.STDIO, command: 'node' })).rejects.toThrow();
   expect(writes).toEqual([]);
 });

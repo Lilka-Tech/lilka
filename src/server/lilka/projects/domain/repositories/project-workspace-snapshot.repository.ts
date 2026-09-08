@@ -1,7 +1,7 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { lstat, realpath } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
 import type { ProjectSnapshot } from '@/server/shared/schemas/project-snapshot.schema';
 import {
@@ -58,18 +58,16 @@ export class ProjectWorkspaceSnapshotRepository {
           .filter((revision) => revision.revisionSetId === id)
           .map(({ repositoryRelativePath, baseSha, headSha }) => ({ repositoryRelativePath, baseSha, headSha })),
       })),
-      promotions: promotions.map(
-        ({ ref, lineageRef, revisionSetRef, destinationBranch, promotedSha, status, trust, reviewStatus }) => ({
-          ref,
-          lineageRef,
-          revisionSetRef,
-          destinationBranch,
-          promotedSha,
-          status,
-          trust,
-          reviewStatus,
-        }),
-      ),
+      promotions: promotions.map(({ ref, lineageRef, revisionSetRef, destinationBranch, promotedSha, status, trust, reviewStatus }) => ({
+        ref,
+        lineageRef,
+        revisionSetRef,
+        destinationBranch,
+        promotedSha,
+        status,
+        trust,
+        reviewStatus,
+      })),
     };
   }
 
@@ -78,21 +76,39 @@ export class ProjectWorkspaceSnapshotRepository {
     for (const item of input.bundles) {
       const existing = await this.bundles.findOneBy({ projectId, ref: item.ref });
       const saved = await this.bundles.save(
-        this.bundles.create({ ...existing, ...item, projectId, trust: reviewed ? item.trust : 'untrusted', reviewStatus: reviewed ? item.reviewStatus : 'pending' }),
+        this.bundles.create({
+          ...existing,
+          ...item,
+          projectId,
+          trust: reviewed ? item.trust : 'untrusted',
+          reviewStatus: reviewed ? item.reviewStatus : 'pending',
+        }),
       );
       mappings.set(item.ref, saved.id);
     }
     for (const item of input.lineages) {
       const existing = await this.lineages.findOneBy({ projectId, ref: item.ref });
       const saved = await this.lineages.save(
-        this.lineages.create({ ...existing, ...item, projectId, trust: reviewed ? item.trust : 'untrusted', reviewStatus: reviewed ? item.reviewStatus : 'pending' }),
+        this.lineages.create({
+          ...existing,
+          ...item,
+          projectId,
+          trust: reviewed ? item.trust : 'untrusted',
+          reviewStatus: reviewed ? item.reviewStatus : 'pending',
+        }),
       );
       mappings.set(item.ref, saved.id);
     }
     for (const item of input.revisionSets) {
       const existing = await this.revisionSets.findOneBy({ projectId, ref: item.ref });
       const saved = await this.revisionSets.save(
-        this.revisionSets.create({ ...existing, ...item, projectId, trust: reviewed ? item.trust : 'untrusted', reviewStatus: reviewed ? item.reviewStatus : 'pending' }),
+        this.revisionSets.create({
+          ...existing,
+          ...item,
+          projectId,
+          trust: reviewed ? item.trust : 'untrusted',
+          reviewStatus: reviewed ? item.reviewStatus : 'pending',
+        }),
       );
       await this.revisions.delete({ revisionSetId: saved.id });
       await this.revisions.save(item.revisions.map((revision) => this.revisions.create({ revisionSetId: saved.id, ...revision })));
@@ -101,7 +117,13 @@ export class ProjectWorkspaceSnapshotRepository {
     for (const item of input.promotions) {
       const existing = await this.promotions.findOneBy({ projectId, ref: item.ref });
       const saved = await this.promotions.save(
-        this.promotions.create({ ...existing, ...item, projectId, trust: reviewed ? item.trust : 'untrusted', reviewStatus: reviewed ? item.reviewStatus : 'pending' }),
+        this.promotions.create({
+          ...existing,
+          ...item,
+          projectId,
+          trust: reviewed ? item.trust : 'untrusted',
+          reviewStatus: reviewed ? item.reviewStatus : 'pending',
+        }),
       );
       mappings.set(item.ref, saved.id);
     }

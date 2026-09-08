@@ -17,7 +17,9 @@ export class UpdateProviderUseCase {
     private readonly queryProviderByIdUseCase: QueryProviderByIdUseCase,
   ) {}
 
-  async execute(data: ProviderUpdateData): Promise<ProviderEntity | null> {
+  async execute(initialData: ProviderUpdateData): Promise<ProviderEntity | null> {
+    let data: ProviderUpdateData = initialData;
+
     this.logger.info(`Updating provider: ${data.id}`);
     const existingProvider = await this.queryProviderByIdUseCase.execute(data.id);
     if (!existingProvider) return null;
@@ -26,7 +28,9 @@ export class UpdateProviderUseCase {
       const name = data.name.trim();
       if (!name) throw new BadRequestException('O nome do provider não pode ficar vazio.');
       if (name !== existingProvider.name && (ProviderClassifier.isKnown(existingProvider.name) || ProviderClassifier.isKnown(name.toLowerCase()))) {
-        throw new ForbiddenException('O nome de um provider de sistema identifica sua integração e não pode ser alterado nem atribuído a um provider customizado.');
+        throw new ForbiddenException(
+          'O nome de um provider de sistema identifica sua integração e não pode ser alterado nem atribuído a um provider customizado.',
+        );
       }
       data = { ...data, name };
     }

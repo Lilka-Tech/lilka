@@ -90,12 +90,15 @@ export async function createMacroApp(modules: any[] = [], options: MacroAppOptio
   const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
   try {
-  await app.init();
-  // Fastify needs an explicit host to bind the ephemeral port; getHttpServer()
-  // exposes the underlying node server once listening.
-  await app.listen(0, '127.0.0.1');
-  const address = app.getHttpServer().address() as { port: number };
-  const baseUrl = `http://127.0.0.1:${address.port}`;
-  return { app, baseUrl, moduleRef };
-  } catch (error) { await app.close(); throw error; }
+    await app.init();
+    // Fastify needs an explicit host to bind the ephemeral port; getHttpServer()
+    // exposes the underlying node server once listening.
+    await app.listen(0, '127.0.0.1');
+    const address = app.getHttpServer().address() as { port: number };
+    const baseUrl = `http://127.0.0.1:${address.port}`;
+    return { app, baseUrl, moduleRef };
+  } catch (error) {
+    await app.close();
+    throw error;
+  }
 }

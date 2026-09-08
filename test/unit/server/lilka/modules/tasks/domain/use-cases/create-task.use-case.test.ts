@@ -17,15 +17,35 @@ describe('CreateTaskUseCase', () => {
     const calls: string[] = [];
     const repository = {
       findById: async () => ({ projectId: 'project-1' }),
-      create: async () => { calls.push('persist'); return null; },
+      create: async () => {
+        calls.push('persist');
+        return null;
+      },
     } as never;
-    const validation = { validate: async (input: { projectId: string }) => {
-      calls.push(`validate:${input.projectId}`);
-      throw new Error('Comando não encontrado neste projeto.');
-    } } as never;
-    const worktrees = { currentSelection: async () => selection, resolveRequest: async () => { calls.push('provision'); return selection; } } as never;
+    const validation = {
+      validate: async (input: { projectId: string }) => {
+        calls.push(`validate:${input.projectId}`);
+        throw new Error('Comando não encontrado neste projeto.');
+      },
+    } as never;
+    const worktrees = {
+      currentSelection: async () => selection,
+      resolveRequest: async () => {
+        calls.push('provision');
+        return selection;
+      },
+    } as never;
     const useCase = new CreateTaskUseCase(repository, executor, agencies, steps, logger, projects, worktrees, validation);
-    await expect(useCase.execute({ type: TaskType.COMMAND, spawnedByTaskId: 'parent', commandId: 'foreign', agentId: 'agent', workspace: { mode: 'isolated' }, autoStart: false })).rejects.toThrow('Comando não encontrado');
+    await expect(
+      useCase.execute({
+        type: TaskType.COMMAND,
+        spawnedByTaskId: 'parent',
+        commandId: 'foreign',
+        agentId: 'agent',
+        workspace: { mode: 'isolated' },
+        autoStart: false,
+      }),
+    ).rejects.toThrow('Comando não encontrado');
     expect(calls).toEqual(['validate:project-1']);
   });
   it('inherits the parent project and workspace selection', async () => {

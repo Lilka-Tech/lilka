@@ -1,14 +1,11 @@
-import { MarketplaceCompactNavigation } from '@/client/lilka/features/console/views/MarketView/MarketplaceCompactNavigation';
-import { MarketCard } from '@/client/lilka/features/console/views/MarketView/MarketCard';
-import { FeatureCard } from '@/client/lilka/features/console/views/MarketView/FeatureCard';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import {
-  MarketplaceContentArea,
-  MarketplaceExplorer,
-} from '@/client/lilka/features/console/views/MarketView/MarketplaceLayout';
+import { FeatureCard } from '@/client/lilka/features/console/views/MarketView/FeatureCard';
+import { MarketCard } from '@/client/lilka/features/console/views/MarketView/MarketCard';
+import { MarketplaceCompactNavigation } from '@/client/lilka/features/console/views/MarketView/MarketplaceCompactNavigation';
+import { MarketplaceContentArea, MarketplaceExplorer } from '@/client/lilka/features/console/views/MarketView/MarketplaceLayout';
 import type { MarketItem } from '@/client/lilka/features/console/views/MarketView/types';
 
 let root: Root;
@@ -57,14 +54,34 @@ describe('Marketplace browse and lifecycle DOM', () => {
   });
 
   it('keeps category navigation and installation feedback available in the compact catalog', async () => {
-    let category = '', back = 0;
-    const categories = [{ id: 'discover', label: 'Descobrir', count: 8 }, { id: 'plugin', label: 'Plugins', count: 1 }];
-    const props = { categories, category: 'discover', selected: false, onCategoryChange: (value: string) => { category = value; }, onBack: () => { back++; }, notice: 'Checkout cancelado', error: 'Falha no download', busy: true };
+    let category = '',
+      back = 0;
+    const categories = [
+      { id: 'discover', label: 'Descobrir', count: 8 },
+      { id: 'plugin', label: 'Plugins', count: 1 },
+    ];
+    const props = {
+      categories,
+      category: 'discover',
+      selected: false,
+      onCategoryChange: (value: string) => {
+        category = value;
+      },
+      onBack: () => {
+        back++;
+      },
+      notice: 'Checkout cancelado',
+      error: 'Falha no download',
+      busy: true,
+    };
     await act(async () => root.render(<MarketplaceCompactNavigation {...props} />));
     const picker = container.querySelector('select')!;
     expect(picker.getAttribute('aria-label')).toBe('Categoria do Marketplace');
-    expect([...picker.options].map(option => option.text)).toEqual(['Descobrir (8)', 'Plugins (1)']);
-    await act(async () => { picker.value = 'plugin'; picker.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect([...picker.options].map((option) => option.text)).toEqual(['Descobrir (8)', 'Plugins (1)']);
+    await act(async () => {
+      picker.value = 'plugin';
+      picker.dispatchEvent(new Event('change', { bubbles: true }));
+    });
     expect(category).toBe('plugin');
     expect(container.textContent).toContain('Checkout cancelado');
     expect(container.textContent).toContain('Instalando pacote');
@@ -74,17 +91,27 @@ describe('Marketplace browse and lifecycle DOM', () => {
     expect(container.querySelector('select')?.value).toBe('plugin');
     expect(container.querySelector('[role="alert"]')).toBeNull();
     expect(container.querySelector('[role="status"]')).toBeNull();
-    const button = [...container.querySelectorAll('button')].find(element => element.textContent?.includes('Voltar ao catálogo'))!;
+    const button = [...container.querySelectorAll('button')].find((element) => element.textContent?.includes('Voltar ao catálogo'))!;
     await act(async () => button.click());
     expect(back).toBe(1);
   });
 
   it('announces checkout cancellation when no catalog item is selected', async () => {
-    await act(async () => root.render(<MarketplaceContentArea
-      selectedItem={null} category="discover" isInstalling={false} installError={null}
-      installationNotice="Checkout cancelado. Se quiser continuar, selecione o recurso novamente."
-      onInstall={() => undefined} onRemove={() => undefined} onPreview={() => undefined} onPublish={() => undefined}
-    />));
+    await act(async () =>
+      root.render(
+        <MarketplaceContentArea
+          selectedItem={null}
+          category="discover"
+          isInstalling={false}
+          installError={null}
+          installationNotice="Checkout cancelado. Se quiser continuar, selecione o recurso novamente."
+          onInstall={() => undefined}
+          onRemove={() => undefined}
+          onPreview={() => undefined}
+          onPublish={() => undefined}
+        />,
+      ),
+    );
     expect(container.querySelector('[role="status"]')?.textContent).toContain('Checkout cancelado');
     expect(container.textContent).toContain('Nenhum pacote selecionado');
   });
@@ -138,15 +165,31 @@ describe('Marketplace browse and lifecycle DOM', () => {
 
   it('keeps public results selectable while the paid catalog is loading', async () => {
     let selected = '';
-    const render = (isPaidLoading: boolean) => act(async () => root.render(
-      <MarketplaceExplorer items={[item()]} selectedId={null} isLoading={false} isPaidLoading={isPaidLoading} hasError={false}
-        sort="recent" onSortChange={() => undefined} search="" onSearchChange={() => undefined}
-        onSelect={(id) => { selected = id; }} onPublish={() => undefined} onReload={() => undefined}
-        sourceWarnings={[]} />,
-    ));
+    const render = (isPaidLoading: boolean) =>
+      act(async () =>
+        root.render(
+          <MarketplaceExplorer
+            items={[item()]}
+            selectedId={null}
+            isLoading={false}
+            isPaidLoading={isPaidLoading}
+            hasError={false}
+            sort="recent"
+            onSortChange={() => undefined}
+            search=""
+            onSearchChange={() => undefined}
+            onSelect={(id) => {
+              selected = id;
+            }}
+            onPublish={() => undefined}
+            onReload={() => undefined}
+            sourceWarnings={[]}
+          />,
+        ),
+      );
     await render(true);
     expect(container.querySelector('[role="status"]')?.textContent).toContain('Atualizando catálogo pago…');
-    const result = [...container.querySelectorAll('button')].find(button => button.textContent?.includes('Delivery Agency'));
+    const result = [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('Delivery Agency'));
     await act(async () => result!.click());
     expect(selected).toBe('agency-1');
     await render(false);
@@ -156,36 +199,72 @@ describe('Marketplace browse and lifecycle DOM', () => {
 
   it('keeps paid results selectable while the Git catalog is loading', async () => {
     let selected = '';
-    await act(async () => root.render(
-      <MarketplaceExplorer items={[item({ id: 'paid-tool', type: 'tool', title: 'Available paid tool', price: 150 })]}
-        selectedId={null} isLoading={true} isPaidLoading={false} hasError={false}
-        sort="recent" onSortChange={() => undefined} search="" onSearchChange={() => undefined}
-        onSelect={id => { selected = id; }} onPublish={() => undefined} onReload={() => undefined} sourceWarnings={[]} />,
-    ));
+    await act(async () =>
+      root.render(
+        <MarketplaceExplorer
+          items={[item({ id: 'paid-tool', type: 'tool', title: 'Available paid tool', price: 150 })]}
+          selectedId={null}
+          isLoading={true}
+          isPaidLoading={false}
+          hasError={false}
+          sort="recent"
+          onSortChange={() => undefined}
+          search=""
+          onSearchChange={() => undefined}
+          onSelect={(id) => {
+            selected = id;
+          }}
+          onPublish={() => undefined}
+          onReload={() => undefined}
+          sourceWarnings={[]}
+        />,
+      ),
+    );
     expect(container.textContent).toContain('Available paid tool');
     expect(container.textContent).toContain('Carregando catálogo');
-    const result = [...container.querySelectorAll('button')].find(button => button.textContent?.includes('Available paid tool'));
+    const result = [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('Available paid tool'));
     await act(async () => result!.click());
     expect(selected).toBe('paid-tool');
   });
 
   it('retries a partial catalog failure while keeping public results available', async () => {
     let reloads = 0;
-    await act(async () => root.render(
-      <MarketplaceExplorer items={[item()]} selectedId={null} isLoading={false} hasError={false}
-        sort="recent" onSortChange={() => undefined} search="" onSearchChange={() => undefined}
-        onSelect={() => undefined} onPublish={() => undefined} onReload={() => { reloads++; }}
-        sourceWarnings={['O catálogo pago está indisponível; itens públicos continuam disponíveis.']} />,
-    ));
+    await act(async () =>
+      root.render(
+        <MarketplaceExplorer
+          items={[item()]}
+          selectedId={null}
+          isLoading={false}
+          hasError={false}
+          sort="recent"
+          onSortChange={() => undefined}
+          search=""
+          onSearchChange={() => undefined}
+          onSelect={() => undefined}
+          onPublish={() => undefined}
+          onReload={() => {
+            reloads++;
+          }}
+          sourceWarnings={['O catálogo pago está indisponível; itens públicos continuam disponíveis.']}
+        />,
+      ),
+    );
     expect(container.textContent).toContain('Delivery Agency');
-    const retry = [...container.querySelectorAll('button')].find(button => button.textContent?.includes('Tentar atualizar catálogos novamente'));
+    const retry = [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('Tentar atualizar catálogos novamente'));
     expect(retry).toBeDefined();
     await act(async () => retry!.click());
     expect(reloads).toBe(1);
   });
 
   it('does not invent a public graph on agency cards', async () => {
-    await act(async () => root.render(<><MarketCard item={item()} /><FeatureCard item={item()} /></>));
+    await act(async () =>
+      root.render(
+        <>
+          <MarketCard item={item()} />
+          <FeatureCard item={item()} />
+        </>,
+      ),
+    );
     expect(container.textContent).toContain('etapas declaradas pelo autor');
     expect(container.textContent).not.toContain('Research');
     expect(container.textContent).not.toContain('Draft');

@@ -4,7 +4,13 @@ import { CommandTaskValidationService } from '@/server/lilka/tasks/domain/servic
 const valid = { projectId: 'project-a', commandId: 'command-a', agentId: 'agent-a' };
 function fixture(available = { project: true, command: true, agent: true }) {
   const queries: unknown[] = [];
-  const repository = (exists: boolean) => ({ findOne: async (query: unknown) => { queries.push(query); return exists ? { id: 'found' } : null; } }) as never;
+  const repository = (exists: boolean) =>
+    ({
+      findOne: async (query: unknown) => {
+        queries.push(query);
+        return exists ? { id: 'found' } : null;
+      },
+    }) as never;
   return { queries, service: new CommandTaskValidationService(repository(available.project), repository(available.command), repository(available.agent)) };
 }
 
@@ -28,7 +34,11 @@ describe('Command task ownership', () => {
   });
 
   it('rejects missing project, cross-project command and cross-project executor', async () => {
-    for (const [missing, message] of [['project', 'Projeto'], ['command', 'Comando'], ['agent', 'Agente executor']] as const) {
+    for (const [missing, message] of [
+      ['project', 'Projeto'],
+      ['command', 'Comando'],
+      ['agent', 'Agente executor'],
+    ] as const) {
       const { service } = fixture({ project: true, command: true, agent: true, [missing]: false });
       await expect(service.validate(valid)).rejects.toThrow(message);
     }

@@ -1,9 +1,9 @@
 import { expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { parse } from 'yaml';
 import FpmTarget from 'app-builder-lib/out/targets/FpmTarget';
 import { validateConfiguration } from 'app-builder-lib/out/util/config/config';
 import { DebugLogger } from 'builder-util/out/DebugLogger';
+import { parse } from 'yaml';
 
 it('preserves the installed packager baseline and declares X11 accessibility dependencies', async () => {
   const config = parse(readFileSync('src/infrastructure/repo/electron-builder.yml', 'utf8'));

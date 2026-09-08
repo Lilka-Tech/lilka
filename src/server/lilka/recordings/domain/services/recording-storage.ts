@@ -12,7 +12,9 @@ export async function assertRecordingPath(projectId: string, filename?: string):
     try {
       const stat = await fs.lstat(entry);
       if (stat.isSymbolicLink() || !stat.isDirectory()) throw new BadRequestException('A pasta de gravações não pode atravessar links simbólicos ou arquivos.');
-    } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
   }
   return filename === undefined ? directory : path.join(directory, filename);
 }
@@ -22,7 +24,10 @@ export async function removeRecordingFileAtomically<T>(projectId: string, filena
   try {
     const stat = await fs.lstat(file);
     if (!stat.isFile() || stat.isSymbolicLink()) throw new BadRequestException('O arquivo da gravação não é um arquivo regular. O registro foi preservado.');
-  } catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return commit(); throw error; }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return commit();
+    throw error;
+  }
   const temporary = await fs.mkdtemp(path.join(path.dirname(file), '.lilka-removal-'));
   const backup = path.join(temporary, filename);
   let backedUp = false;
@@ -35,11 +40,16 @@ export async function removeRecordingFileAtomically<T>(projectId: string, filena
     return result;
   } catch (error) {
     if (backedUp) {
-      try { await fs.rename(backup, file); backedUp = false; }
-      catch (rollbackError) { throw new AggregateError([error, rollbackError], `Falha na recuperação da gravação. Backup preservado: ${backup}`); }
+      try {
+        await fs.rename(backup, file);
+        backedUp = false;
+      } catch (rollbackError) {
+        throw new AggregateError([error, rollbackError], `Falha na recuperação da gravação. Backup preservado: ${backup}`);
+      }
     }
     throw error;
   } finally {
-    if (committed || !backedUp) await fs.rm(temporary, { recursive: true, force: true }).catch(error => console.warn(`Limpeza pendente da gravação: ${temporary}: ${String(error)}`));
+    if (committed || !backedUp)
+      await fs.rm(temporary, { recursive: true, force: true }).catch((error) => console.warn(`Limpeza pendente da gravação: ${temporary}: ${String(error)}`));
   }
 }

@@ -1,4 +1,3 @@
-import { compareAgencySteps } from '@/server/shared/constants/step-kind.constants';
 import { describe, expect, it } from 'bun:test';
 import {
   buildColumns,
@@ -10,6 +9,7 @@ import {
 } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
+import { compareAgencySteps } from '@/server/shared/constants/step-kind.constants';
 
 /**
  * Unit tests for AgencyKanbanPane component logic.

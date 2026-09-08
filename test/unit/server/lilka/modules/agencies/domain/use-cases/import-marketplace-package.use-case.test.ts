@@ -314,16 +314,36 @@ describe('ImportMarketplacePackageUseCase', () => {
       const writes: string[] = [];
       const useCase = new ImportMarketplacePackageUseCase(
         { info: () => {} } as never,
-        { execute: async () => existing ? [{ id: 'existing-agent', name: 'Must not persist', scopeProjectId: projectId }] : [] } as never,
+        { execute: async () => (existing ? [{ id: 'existing-agent', name: 'Must not persist', scopeProjectId: projectId }] : []) } as never,
         { execute: async () => [] } as never,
-        { execute: async () => { writes.push('create'); return { id: 'partial-agent' }; } } as never,
-        {} as never, {} as never, {} as never, terminalService as never,
-        undefined, agencyRepository, projectRepository,
-        { execute: async () => { writes.push('update'); } } as never,
+        {
+          execute: async () => {
+            writes.push('create');
+            return { id: 'partial-agent' };
+          },
+        } as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        terminalService as never,
+        undefined,
+        agencyRepository,
+        projectRepository,
+        {
+          execute: async () => {
+            writes.push('update');
+          },
+        } as never,
       );
-      await expect(useCase.execute(importInput({
-        type: 'agency', agents: [testAgent('Must not persist')], agency,
-      }))).rejects.toThrow();
+      await expect(
+        useCase.execute(
+          importInput({
+            type: 'agency',
+            agents: [testAgent('Must not persist')],
+            agency,
+          }),
+        ),
+      ).rejects.toThrow();
       expect(writes).toEqual([]);
     }
   });

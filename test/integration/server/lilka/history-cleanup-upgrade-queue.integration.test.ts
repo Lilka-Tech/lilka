@@ -10,10 +10,17 @@ it('queues old processed cleanup versions without revisiting current or foreign 
   try {
     const principalId = randomUUID();
     const repository = db.getRepository(HistoryDeletionEntity);
-    const make = (version: 5 | 6, owner = principalId, batchIds = [randomUUID()]) => repository.save({
-      principalId: owner, requestKey: randomUUID(), sourceIds: [], chronicleIds: [], batchIds, providerOperations: [], state: 'local-removed',
-      executionCleanup: { version, state: 'tasks-processed', afterTaskId: '', checkpointsPurged: 2, snapshotsPurged: 1, tasksPurged: 3 },
-    });
+    const make = (version: 5 | 6, owner = principalId, batchIds = [randomUUID()]) =>
+      repository.save({
+        principalId: owner,
+        requestKey: randomUUID(),
+        sourceIds: [],
+        chronicleIds: [],
+        batchIds,
+        providerOperations: [],
+        state: 'local-removed',
+        executionCleanup: { version, state: 'tasks-processed', afterTaskId: '', checkpointsPurged: 2, snapshotsPurged: 1, tasksPurged: 3 },
+      });
     const old = await make(5);
     const current = await make(6);
     await make(5, randomUUID());
@@ -25,5 +32,7 @@ it('queues old processed cleanup versions without revisiting current or foreign 
     expect(await service.runnable()).toEqual([]);
     await repository.update(current.id, { executionCleanup: { ...current.executionCleanup!, state: 'waiting' } });
     expect(await service.runnable()).toEqual([current.id]);
-  } finally { await db.destroy(); }
+  } finally {
+    await db.destroy();
+  }
 });

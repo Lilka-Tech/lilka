@@ -29,7 +29,13 @@ export function AgencyVariablesSection({ agency, onNavigate }: AgencyVariablesSe
   if (entries.length === 0) {
     return (
       <div style={rootStyle}>
-        <EmptyState icon="Settings" title="Variáveis globais indisponíveis" description="Não há um editor de variáveis globais da agência nesta versão. Abra o Fluxo para editar os passos existentes." actions={onNavigate ? [{label: 'Abrir Fluxo', onClick: () => onNavigate('flow')}] : undefined} density="panel" />
+        <EmptyState
+          icon="Settings"
+          title="Variáveis globais indisponíveis"
+          description="Não há um editor de variáveis globais da agência nesta versão. Abra o Fluxo para editar os passos existentes."
+          actions={onNavigate ? [{ label: 'Abrir Fluxo', onClick: () => onNavigate('flow') }] : undefined}
+          density="panel"
+        />
       </div>
     );
   }

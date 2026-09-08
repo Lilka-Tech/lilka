@@ -93,7 +93,11 @@ export class ModelRouter {
   async createModel(@Input() data: CreateModelInput): Promise<ModelEntity> {
     this.logger.info(`Creating model with name ${data.name}`);
 
-    try { return await this.createModelUseCase.execute(data); } catch (error) { throwModelMutationError(error); }
+    try {
+      return await this.createModelUseCase.execute(data);
+    } catch (error) {
+      throwModelMutationError(error);
+    }
   }
 
   @Mutation({
@@ -104,7 +108,11 @@ export class ModelRouter {
     this.logger.info(`Updating model with id ${data.id}`);
 
     const { id, ...updateData } = data;
-    try { return await this.updateModelUseCase.execute(id, updateData); } catch (error) { throwModelMutationError(error); }
+    try {
+      return await this.updateModelUseCase.execute(id, updateData);
+    } catch (error) {
+      throwModelMutationError(error);
+    }
   }
 
   @Query({
@@ -126,7 +134,11 @@ export class ModelRouter {
   async deleteModel(@Input() data: DeleteModelInput): Promise<{ success: boolean }> {
     this.logger.info(`Deleting model with id ${data.id}`);
 
-    try { await this.deleteModelUseCase.execute(data.id); } catch (error) { throwModelMutationError(error); }
+    try {
+      await this.deleteModelUseCase.execute(data.id);
+    } catch (error) {
+      throwModelMutationError(error);
+    }
 
     return { success: true };
   }

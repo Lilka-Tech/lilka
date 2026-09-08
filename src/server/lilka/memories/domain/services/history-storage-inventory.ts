@@ -1,8 +1,9 @@
-import { harnessFilesystemIo } from '@/server/lilka/harness/domain/services/harness-native-filesystem';
 import { z } from 'zod';
+import { harnessFilesystemIo } from '@/server/lilka/harness/domain/services/harness-native-filesystem';
 
-const inventorySchema = z.object({ bytes: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
-  files: z.number().int().nonnegative().max(1_000_000) }).strict();
+const inventorySchema = z
+  .object({ bytes: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER), files: z.number().int().nonnegative().max(1_000_000) })
+  .strict();
 
 /** Physical observed sizes, not an atomic quota reservation. Includes unindexed
  * files and desktop queues, never reads evidence bodies or follows symlinks.

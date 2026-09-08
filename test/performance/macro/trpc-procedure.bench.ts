@@ -17,14 +17,12 @@
 //   bun run test:bounded -- bun test/performance/macro/trpc-procedure.bench.ts
 
 import { createTRPCClient, httpLink } from '@trpc/client';
-
+import { e2eModules } from '../../e2e/lilka/setup';
 import { parseArgs } from '../lib/args.mjs';
 import { compareToBaseline, comparisonToMarkdown, loadBaseline, saveBaseline } from '../lib/baseline.mjs';
 import { environmentInfo, runBenchmark } from '../lib/bench-runner.mjs';
 import { microbenchToMarkdown, printSuiteSummary, writeJsonReport, writeMarkdownReport } from '../lib/reporters.mjs';
-import { bootMacroApp, shutdownMacroApp, type MacroApp } from './macro-harness';
-
-import { e2eModules } from '../../e2e/lilka/setup';
+import { bootMacroApp, type MacroApp, shutdownMacroApp } from './macro-harness';
 
 const args = parseArgs();
 const suiteLabel = 'macro-trpc-procedure';
@@ -43,47 +41,48 @@ const trpc: any = createTRPCClient({
 let seeded = 0;
 const results = [];
 try {
-for (let index = 0; index < 5; index += 1) {
-  await trpc.providerRouter.createProvider.mutate({ name: `trpc-seed-${index}`, baseUrl: 'https://api.seed.local/v1' });
-  seeded += 1;
+  for (let index = 0; index < 5; index += 1) {
+    await trpc.providerRouter.createProvider.mutate({ name: `trpc-seed-${index}`, baseUrl: 'https://api.seed.local/v1' });
+    seeded += 1;
+  }
+
+  // Query: list providers (serialize output array + validate).
+  results.push(
+    await runBenchmark(
+      'trpc/providerRouter.queryProviders (query)',
+      async () => {
+        await trpc.providerRouter.queryProviders.query();
+      },
+      { iterations: queryIterations, warmupIterations: Math.min(30, queryIterations), collectPerOp: true, gcBetweenPhases: false },
+    ),
+  );
+
+  // Query: user settings (single-object payload).
+  results.push(
+    await runBenchmark(
+      'trpc/userSettingsRouter.queryUserSettings (query)',
+      async () => {
+        await trpc.userSettingsRouter.queryUserSettings.query();
+      },
+      { iterations: queryIterations, warmupIterations: Math.min(30, queryIterations), collectPerOp: true, gcBetweenPhases: false },
+    ),
+  );
+
+  // Mutation: create provider (input validation + insert + output encode).
+  let mutationCounter = 0;
+  results.push(
+    await runBenchmark(
+      'trpc/providerRouter.createProvider (mutation)',
+      async () => {
+        mutationCounter += 1;
+        await trpc.providerRouter.createProvider.mutate({ name: `trpc-bench-${mutationCounter}`, baseUrl: 'https://api.bench.local/v1' });
+      },
+      { iterations: mutationIterations, warmupIterations: 20, collectPerOp: true, gcBetweenPhases: false },
+    ),
+  );
+} finally {
+  await shutdownMacroApp(macro);
 }
-
-// Query: list providers (serialize output array + validate).
-results.push(
-  await runBenchmark(
-    'trpc/providerRouter.queryProviders (query)',
-    async () => {
-      await trpc.providerRouter.queryProviders.query();
-    },
-    { iterations: queryIterations, warmupIterations: Math.min(30, queryIterations), collectPerOp: true, gcBetweenPhases: false },
-  ),
-);
-
-// Query: user settings (single-object payload).
-results.push(
-  await runBenchmark(
-    'trpc/userSettingsRouter.queryUserSettings (query)',
-    async () => {
-      await trpc.userSettingsRouter.queryUserSettings.query();
-    },
-    { iterations: queryIterations, warmupIterations: Math.min(30, queryIterations), collectPerOp: true, gcBetweenPhases: false },
-  ),
-);
-
-// Mutation: create provider (input validation + insert + output encode).
-let mutationCounter = 0;
-results.push(
-  await runBenchmark(
-    'trpc/providerRouter.createProvider (mutation)',
-    async () => {
-      mutationCounter += 1;
-      await trpc.providerRouter.createProvider.mutate({ name: `trpc-bench-${mutationCounter}`, baseUrl: 'https://api.bench.local/v1' });
-    },
-    { iterations: mutationIterations, warmupIterations: 20, collectPerOp: true, gcBetweenPhases: false },
-  ),
-);
-
-} finally { await shutdownMacroApp(macro); }
 
 const report = {
   suite: 'Macrobenchmarks — tRPC procedures',

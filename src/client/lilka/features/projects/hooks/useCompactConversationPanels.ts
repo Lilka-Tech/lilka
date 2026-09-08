@@ -6,10 +6,13 @@ export function useCompactConversationPanels() {
   const [panelsVisible, setPanelsVisible] = useState(false);
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
-    const update = () => { setCompact(media.matches); setPanelsVisible(false); };
+    const update = () => {
+      setCompact(media.matches);
+      setPanelsVisible(false);
+    };
     update();
     media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
   }, []);
-  return { compact, panelsVisible, togglePanels: () => setPanelsVisible(value => !value) };
+  return { compact, panelsVisible, togglePanels: () => setPanelsVisible((value) => !value) };
 }

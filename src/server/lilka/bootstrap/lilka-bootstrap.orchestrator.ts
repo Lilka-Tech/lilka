@@ -1,7 +1,7 @@
-import { Injectable, Optional, type OnApplicationBootstrap } from '@nestjs/common';
-import { HistoryTriggerSchemaMigrationSeed } from '../memories/outbound/seed/history-trigger-schema-migration.seed';
-import { HistoryTriggerService } from '../memories/domain/services/history-trigger.service';
+import { Injectable, type OnApplicationBootstrap, Optional } from '@nestjs/common';
 import { SystemAgenciesSeed } from '../agencies/outbound/seed/system-agencies.seed';
+import { HistoryTriggerService } from '../memories/domain/services/history-trigger.service';
+import { HistoryTriggerSchemaMigrationSeed } from '../memories/outbound/seed/history-trigger-schema-migration.seed';
 import { AssignOrphansToDefaultProjectSeed } from '../projects/outbound/seed/assign-orphans-to-default-project.seed';
 import { TriggerRuntimeRegistrationAdapter } from '../triggers/outbound/adapters/trigger-runtime-registration.adapter';
 

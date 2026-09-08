@@ -16,8 +16,8 @@
 
 import { parseArgs } from '../lib/args.mjs';
 import { environmentInfo } from '../lib/bench-runner.mjs';
-import { CpuMeter, memorySnapshot, nowMs } from '../lib/resource-sampler.mjs';
 import { writeJsonReport, writeMarkdownReport } from '../lib/reporters.mjs';
+import { CpuMeter, memorySnapshot, nowMs } from '../lib/resource-sampler.mjs';
 import { round, summarize } from '../lib/stats.mjs';
 import { bootMacroApp, defaultModules, shutdownMacroApp } from '../macro/macro-harness';
 
@@ -29,7 +29,7 @@ const levels = (args.get('levels', '1,4,16,64') ?? '1,4,16,64')
 const durationMs = args.number('duration-ms', 3000)!;
 const path = args.get('path', '/health');
 
-if (!levels.length || levels.some(n => n > 1024) || !Number.isFinite(durationMs) || durationMs <= 0) throw new Error('Invalid load configuration');
+if (!levels.length || levels.some((n) => n > 1024) || !Number.isFinite(durationMs) || durationMs <= 0) throw new Error('Invalid load configuration');
 
 const macro = await bootMacroApp(defaultModules());
 const targetUrl = `${macro.baseUrl}${path}`;
@@ -51,7 +51,7 @@ async function runLevel(concurrency) {
     while (nowMs() < deadline) {
       const opStart = nowMs();
       try {
-        const response = await fetch(targetUrl, {signal: AbortSignal.timeout(10000)});
+        const response = await fetch(targetUrl, { signal: AbortSignal.timeout(10000) });
         await response.text();
         if (!response.ok) errors += 1;
       } catch {
@@ -82,14 +82,17 @@ async function runLevel(concurrency) {
 
 const levelResults = [];
 try {
-for (const concurrency of levels) {
-  // Warm the route once at this level before measuring.
-  await fetch(targetUrl, {signal: AbortSignal.timeout(10000)}).then((r) => r.text()).catch(() => undefined);
-  levelResults.push(await runLevel(concurrency));
+  for (const concurrency of levels) {
+    // Warm the route once at this level before measuring.
+    await fetch(targetUrl, { signal: AbortSignal.timeout(10000) })
+      .then((r) => r.text())
+      .catch(() => undefined);
+    levelResults.push(await runLevel(concurrency));
+  }
+} finally {
+  await shutdownMacroApp(macro);
 }
-
-} finally { await shutdownMacroApp(macro); }
-if (levelResults.some(level => level.errors > 0 || level.requests === 0)) process.exitCode = 1;
+if (levelResults.some((level) => level.errors > 0 || level.requests === 0)) process.exitCode = 1;
 
 // Saturation heuristic: the level after which throughput gains fall below 10%
 // while p95 latency keeps climbing.

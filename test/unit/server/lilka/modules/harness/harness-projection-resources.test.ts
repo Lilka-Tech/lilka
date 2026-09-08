@@ -24,16 +24,24 @@ it('renames a resource at its stable path and removes only previously projected 
   const f = await fixture();
   try {
     const original = (await f.filesystem.readManifest(f.root)).resources.command![0].path;
-    await f.filesystem.writeResource(f.root, 'resources/commands/user-added.yaml', { ref: 'command:user', name: 'User authored', description: 'Keep this file' });
+    await f.filesystem.writeResource(f.root, 'resources/commands/user-added.yaml', {
+      ref: 'command:user',
+      name: 'User authored',
+      description: 'Keep this file',
+    });
     f.snapshot.harness.commands[0].name = 'Renamed command';
     await f.migration.migrateV4(f.root, f.snapshot);
     expect((await f.filesystem.readManifest(f.root)).resources.command![0].path).toBe(original);
     expect(await f.filesystem.readResource(f.root, original)).toMatchObject({ name: 'Renamed command' });
     f.snapshot.harness.commands = [];
     await f.migration.migrateV4(f.root, f.snapshot);
-    expect((await f.filesystem.listResourceFiles(f.root)).filter(path => path.startsWith('resources/commands/'))).toEqual(['resources/commands/user-added.yaml']);
+    expect((await f.filesystem.listResourceFiles(f.root)).filter((path) => path.startsWith('resources/commands/'))).toEqual([
+      'resources/commands/user-added.yaml',
+    ]);
     expect(await f.filesystem.readResource(f.root, 'resources/commands/user-added.yaml')).toMatchObject({ description: 'Keep this file' });
-  } finally { await rm(f.root, { recursive: true, force: true }); }
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
 });
 
 it('preserves externally edited resources instead of overwriting or deleting them during projection', async () => {
@@ -47,7 +55,9 @@ it('preserves externally edited resources instead of overwriting or deleting the
     f.snapshot.harness.commands = [];
     await expect(f.migration.migrateV4(f.root, f.snapshot)).rejects.toThrow('changed outside');
     expect(await f.filesystem.readResource(f.root, original)).toMatchObject({ description: 'External unsaved-to-app edit' });
-  } finally { await rm(f.root, { recursive: true, force: true }); }
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
 });
 
 it('keeps distinct stable paths when a new resource has the same filename slug as an existing one', async () => {
@@ -56,8 +66,10 @@ it('keeps distinct stable paths when a new resource has the same filename slug a
     f.snapshot.harness.commands.unshift({ ref: 'command:new', name: 'Original-command', description: 'Distinct newly created command' });
     await f.migration.migrateV4(f.root, f.snapshot);
     const references = (await f.filesystem.readManifest(f.root)).resources.command!;
-    expect(new Set(references.map(item => item.path)).size).toBe(2);
-    const documents = await Promise.all(references.map(item => f.filesystem.readResource(f.root, item.path)));
+    expect(new Set(references.map((item) => item.path)).size).toBe(2);
+    const documents = await Promise.all(references.map((item) => f.filesystem.readResource(f.root, item.path)));
     expect(documents).toEqual(expect.arrayContaining([expect.objectContaining({ ref: 'command:stable' }), expect.objectContaining({ ref: 'command:new' })]));
-  } finally { await rm(f.root, { recursive: true, force: true }); }
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
 });

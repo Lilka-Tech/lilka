@@ -1,5 +1,6 @@
 import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
+import { FastifyAdapter } from '@nestjs/platform-fastify';
 
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -63,7 +64,7 @@ export async function createTestApp(modules: any[] = []) {
   } catch {}
 
   const moduleRef = await builder.compile();
-  const app = moduleRef.createNestApplication();
+  const app = moduleRef.createNestApplication(new FastifyAdapter());
   await app.init();
   return { app, moduleRef };
 }
@@ -73,9 +74,9 @@ import { LspModule } from '@/server/lilka/lsp/lsp.module';
 import { McpsModule } from '@/server/lilka/mcps/mcps.module';
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
-import { TerminalModule } from '@/server/lilka/terminal/terminal.module';
 import { PluginsModule } from '@/server/lilka/plugins/plugins.module';
 import { ProjectsModule } from '@/server/lilka/projects/projects.module';
+import { TerminalModule } from '@/server/lilka/terminal/terminal.module';
 
 export const modules = {
   providers: ProvidersModule,

@@ -6,8 +6,9 @@ export async function verifyMemoryProcessExit(pid: number, timeoutMs = 1000): Pr
   if (!Number.isSafeInteger(pid) || pid <= 0) throw new Error('Memory process identity unavailable');
   const deadline = performance.now() + timeoutMs;
   for (;;) {
-    try { process.kill(pid, 0); }
-    catch (error) {
+    try {
+      process.kill(pid, 0);
+    } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ESRCH') return;
       throw new Error('Memory process exit could not be verified');
     }

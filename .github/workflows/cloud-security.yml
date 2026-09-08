@@ -46,5 +46,7 @@ jobs:
         run: bun audit --production --audit-level=high
       - name: Generate SBOM
         run: bun run test:bounded -- bunx --bun @cyclonedx/cdxgen -t bun -o cloud-sbom.json
-      - uses: actions/upload-artifact@v4
-        with: { name: cloud-sbom, path: cloud-sbom.json, if-no-files-found: error, retention-days: 2 }
+      # Preserve the complete SBOM even when the organization artifact quota is exhausted.
+      # Generation and publication remain required steps; no continue-on-error.
+      - name: Publish SBOM in job logs
+        run: bun scripts/publish-ci-sbom.mjs cloud-sbom.json

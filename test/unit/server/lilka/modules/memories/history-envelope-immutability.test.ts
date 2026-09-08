@@ -1,7 +1,7 @@
 import { expect, it } from 'bun:test';
-import { assertHistoryCurationEnvelopeUnchanged as check } from '@/server/lilka/memories/domain/services/history-diagnostic-write-guard';
-import { CurationAuthoritySchema } from '@/server/lilka/memories/domain/history.types';
 import { randomUUID } from 'node:crypto';
+import { CurationAuthoritySchema } from '@/server/lilka/memories/domain/history.types';
+import { assertHistoryCurationEnvelopeUnchanged as check } from '@/server/lilka/memories/domain/services/history-diagnostic-write-guard';
 
 it('requires personal curation ownership to match the responsible principal', () => {
   const principalId = randomUUID();
@@ -26,8 +26,7 @@ it('preserves curator envelopes while accepting omitted fields and equivalent JS
 it('rejects mutation or removal of an approved stage snapshot', () => {
   const principalId = randomUUID();
   const binding = { stepId: randomUUID(), agencyId: randomUUID(), stage: 'classify' };
-  const curation = { principalId, batchId: randomUUID(), policyVersion: 1,
-    target: { type: 'user', id: principalId }, stageBindings: [binding] };
+  const curation = { principalId, batchId: randomUUID(), policyVersion: 1, target: { type: 'user', id: principalId }, stageBindings: [binding] };
   expect(() => check({ curation }, { curation: structuredClone(curation) })).not.toThrow();
   expect(() => check({ curation }, { curation: { ...curation, stageBindings: [{ ...binding, stage: 'operational' }] } })).toThrow('immutable');
   expect(() => check({ curation }, { curation: { ...curation, stageBindings: undefined } })).toThrow('immutable');

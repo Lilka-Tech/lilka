@@ -2,14 +2,14 @@ import { type ReactNode, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
+import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
 import { trpc } from '@/client/lilka/service';
-import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
+import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 
 type AuthFieldTarget = 'header' | 'query' | 'body';
 
@@ -298,7 +298,12 @@ export function ProvidersTab() {
               borderRadius: 'var(--lk-r-sm)',
             }}
           >
-            <ProviderForm draft={editingDraft} onChange={setEditingDraft} nameReadOnly={isSystemProvider(editingProvider.name)} title={`Editar provider · ${editingProvider.name}`} />
+            <ProviderForm
+              draft={editingDraft}
+              onChange={setEditingDraft}
+              nameReadOnly={isSystemProvider(editingProvider.name)}
+              title={`Editar provider · ${editingProvider.name}`}
+            />
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <Button
                 variant="ghost"
@@ -332,7 +337,17 @@ export function ProvidersTab() {
   );
 }
 
-function ProviderForm({ draft, onChange, title, nameReadOnly = false }: { draft: ProviderDraft; onChange: (draft: ProviderDraft) => void; title: string; nameReadOnly?: boolean }) {
+function ProviderForm({
+  draft,
+  onChange,
+  title,
+  nameReadOnly = false,
+}: {
+  draft: ProviderDraft;
+  onChange: (draft: ProviderDraft) => void;
+  title: string;
+  nameReadOnly?: boolean;
+}) {
   const setField = (field: keyof ProviderDraft, value: ProviderDraft[keyof ProviderDraft]) => onChange({ ...draft, [field]: value });
   const updateAuthField = (index: number, patch: Partial<AuthFieldDraft>) => {
     const next = draft.authFields.map((field, current) => (current === index ? { ...field, ...patch } : field));
@@ -343,7 +358,7 @@ function ProviderForm({ draft, onChange, title, nameReadOnly = false }: { draft:
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 10, border: '1px solid var(--lk-border)', borderRadius: 'var(--lk-r-sm)' }}>
       <div style={{ fontSize: 12, fontWeight: 600 }}>{title}</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 8 }}>
-        <Field label="Nome do provider" hint={nameReadOnly ? "O nome identifica esta integração de sistema e permanece fixo." : undefined}>
+        <Field label="Nome do provider" hint={nameReadOnly ? 'O nome identifica esta integração de sistema e permanece fixo.' : undefined}>
           <input
             aria-label="Nome do provider"
             placeholder="minha-api"

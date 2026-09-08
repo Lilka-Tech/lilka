@@ -102,13 +102,24 @@ describe('Marketplace tool publication', () => {
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => 'tenant-1' } });
     globalThis.fetch = (async (input: string | URL | Request) => {
       const url = String(input);
-      const body = url.endsWith('/submissions') ? { submission: { id: 'rejected-1' }, uploadUrl: 'https://storage.test/upload' }
-        : url.endsWith('/confirm') ? { status: 'rejected', error: 'Declared artifact version does not match package manifest' } : {};
+      const body = url.endsWith('/submissions')
+        ? { submission: { id: 'rejected-1' }, uploadUrl: 'https://storage.test/upload' }
+        : url.endsWith('/confirm')
+          ? { status: 'rejected', error: 'Declared artifact version does not match package manifest' }
+          : {};
       return Response.json(body);
     }) as typeof fetch;
-    await expect(publishToolArtifact({ artifact: { ref: 'tool:test/echo', version: '1.0.0' }, type: 'tool', priceMinor: 0,
-      licenseCode: 'MIT', redistributionAttested: true, support: { title: 'Echo', description: 'Echo', tags: [] },
-      getAccessToken: async () => 'token' })).rejects.toThrow('version does not match');
+    await expect(
+      publishToolArtifact({
+        artifact: { ref: 'tool:test/echo', version: '1.0.0' },
+        type: 'tool',
+        priceMinor: 0,
+        licenseCode: 'MIT',
+        redistributionAttested: true,
+        support: { title: 'Echo', description: 'Echo', tags: [] },
+        getAccessToken: async () => 'token',
+      }),
+    ).rejects.toThrow('version does not match');
   });
 
   it('rejects publication without redistribution attestation before any network call', async () => {

@@ -4,10 +4,12 @@ import { forgetMemPalaceWalEntries } from '@/server/lilka/memories/domain/servic
 it('selectively removes drawer audit history while preserving unrelated WAL bytes and idempotency', () => {
   const selected = 'drawer_wing_room_123';
   const other = '{ "operation": "add_drawer", "params": { "drawer_id": "drawer_other", "content_preview": "Other private evidence" } }';
-  const records = ['add_drawer', 'update_drawer', 'delete_drawer'].map(operation => JSON.stringify({ operation,
-    params: { drawer_id: selected, deleted_meta: { source_file: 'private-origin' }, content_preview: '[REDACTED 20 chars]' } }));
+  const records = ['add_drawer', 'update_drawer', 'delete_drawer'].map((operation) =>
+    JSON.stringify({ operation, params: { drawer_id: selected, deleted_meta: { source_file: 'private-origin' }, content_preview: '[REDACTED 20 chars]' } }),
+  );
   const result = forgetMemPalaceWalEntries([...records, other, ''].join('\n'), [selected]);
-  expect(result.removed).toBe(3); expect(result.body).toBe(`${other}\n`);
+  expect(result.removed).toBe(3);
+  expect(result.body).toBe(`${other}\n`);
   expect(result.body).not.toContain('private-origin');
   expect(forgetMemPalaceWalEntries(result.body, [selected])).toEqual({ body: result.body, removed: 0 });
 });

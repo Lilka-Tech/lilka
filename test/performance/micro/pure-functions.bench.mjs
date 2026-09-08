@@ -12,19 +12,19 @@
 // If a target's signature drifts, the import fails loudly — that is intentional,
 // it keeps the harness honest against the real codebase.
 
+import { prefixGitStatusEntries } from '@/server/lilka/git-status/domain/helpers/git-workspace-status.helper';
+import { QualityGateEvaluator } from '@/server/lilka/tasks/domain/services/quality-gate-evaluator.service';
+import { customToolDigest } from '@/server/shared/helpers/custom-tool-digest.helper';
+import { sanitizeGitBranchName, suggestBranchNameFromTitle } from '@/server/shared/helpers/git-branch.helper';
+
+// --- Targets under test (real Lilka code) ------------------------------------
+import { redactSecrets, summarizeCommandWithArgs, summarizeToolArgs } from '@/server/shared/helpers/log-redaction.helper';
+import { MimeHelper } from '@/server/shared/helpers/mime.helper';
+import { PathHelper } from '@/server/shared/helpers/path.helper';
 import { parseArgs } from '../lib/args.mjs';
 import { compareToBaseline, comparisonToMarkdown, loadBaseline, saveBaseline } from '../lib/baseline.mjs';
 import { runSuite } from '../lib/bench-runner.mjs';
 import { microbenchToMarkdown, printSuiteSummary, writeJsonReport, writeMarkdownReport } from '../lib/reporters.mjs';
-
-// --- Targets under test (real Lilka code) ------------------------------------
-import { summarizeToolArgs, redactSecrets, summarizeCommandWithArgs } from '@/server/shared/helpers/log-redaction.helper';
-import { sanitizeGitBranchName, suggestBranchNameFromTitle } from '@/server/shared/helpers/git-branch.helper';
-import { MimeHelper } from '@/server/shared/helpers/mime.helper';
-import { PathHelper } from '@/server/shared/helpers/path.helper';
-import { prefixGitStatusEntries } from '@/server/lilka/git-status/domain/helpers/git-workspace-status.helper';
-import { customToolDigest } from '@/server/shared/helpers/custom-tool-digest.helper';
-import { QualityGateEvaluator } from '@/server/lilka/tasks/domain/services/quality-gate-evaluator.service';
 
 // --- Deterministic fixtures --------------------------------------------------
 const toolArgsFixture = {
@@ -39,7 +39,9 @@ const secretHeavyText = [
   'export OPENAI_KEY=sk-proj-abcdef......(truncated for the bench)',
   'GITHUB_TOKEN=ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',
   'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.payload.signature',
-].join('\n').repeat(4);
+]
+  .join('\n')
+  .repeat(4);
 
 const branchTitles = [
   'Corrigir bug crítico no checkout (Pix) — timeout',

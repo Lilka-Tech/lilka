@@ -3,8 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
 import type { NotificationType } from '@/server/shared/enums/notifications/notification-type.enum';
-import { NotificationEntity } from '../entities/notification.entity';
 import { runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { NotificationEntity } from '../entities/notification.entity';
 
 @Injectable()
 export class NotificationRepository {

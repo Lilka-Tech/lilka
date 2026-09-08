@@ -16,7 +16,7 @@ export const marketplaceTypeLabel = (type: ListingType): string => MARKETPLACE_T
 export const marketplaceTypeIcon = (type: ListingType): IconName => MARKETPLACE_TYPES[type].icon;
 
 export function countMarketplaceTypes(items: readonly { type: ListingType; installed?: boolean; active?: boolean }[]) {
-  const counts = Object.fromEntries(Object.keys(MARKETPLACE_TYPES).map(type => [type, 0])) as Record<ListingType, number>;
+  const counts = Object.fromEntries(Object.keys(MARKETPLACE_TYPES).map((type) => [type, 0])) as Record<ListingType, number>;
   let installed = 0;
   for (const item of items) {
     counts[item.type] += 1;

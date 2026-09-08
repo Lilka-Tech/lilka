@@ -2,8 +2,6 @@ import type { CSSProperties } from 'react';
 import { useState } from 'react';
 import { config } from '@/client/lilka/config';
 import { trpc } from '@/client/lilka/service';
-import { KnowledgeDerivedActions } from './KnowledgeDerivedActions';
-import styles from './KnowledgeLayout.module.css';
 import {
   consoleMetricPillStyle,
   consoleMetricRowStyle,
@@ -15,6 +13,8 @@ import {
   consoleSectionHeaderStyle,
   consoleSectionTitleStyle,
 } from '../../consoleViewLayout';
+import { KnowledgeDerivedActions } from './KnowledgeDerivedActions';
+import styles from './KnowledgeLayout.module.css';
 
 interface KnowledgeLabDetailProps {
   labId: string;
@@ -401,10 +401,15 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                     }}
                   />
                   {uploading ? <span role="status">Enviando…</span> : null}
-                  {uploadError ? <span role="alert" style={{ color: 'var(--lk-fg-danger)' }}>{uploadError}</span> : null}
+                  {uploadError ? (
+                    <span role="alert" style={{ color: 'var(--lk-fg-danger)' }}>
+                      {uploadError}
+                    </span>
+                  ) : null}
                 </label>
                 <p id="knowledge-upload-formats" style={consoleSectionDescStyle}>
-                  Texto, código, HTML, PDF, DOCX, PPTX, CSV/TSV, XLS/XLSX/XLSM e imagens PNG/JPEG/GIF/WebP/TIFF com OCR local. Limite padrão: 25 MiB por arquivo. Após adicionar, processe a fonte para disponibilizá-la na busca.
+                  Texto, código, HTML, PDF, DOCX, PPTX, CSV/TSV, XLS/XLSX/XLSM e imagens PNG/JPEG/GIF/WebP/TIFF com OCR local. Limite padrão: 25 MiB por
+                  arquivo. Após adicionar, processe a fonte para disponibilizá-la na busca.
                 </p>
                 {(jobsQuery.data?.items ?? []).some((job) => job.status === 'running' || job.status === 'pending' || job.status === 'failed') ? (
                   <div style={{ marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -437,7 +442,13 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                     style={{ padding: 8, border: '1px solid var(--lk-border)', borderRadius: 6, background: 'var(--lk-bg)', color: 'var(--lk-fg)' }}
                   />
                   <textarea
-                    aria-label={sourceType === 'text' || sourceType === 'code' ? 'Conteúdo da fonte' : sourceType === 'url' ? 'URL pública da fonte' : 'Caminho da fonte no projeto'}
+                    aria-label={
+                      sourceType === 'text' || sourceType === 'code'
+                        ? 'Conteúdo da fonte'
+                        : sourceType === 'url'
+                          ? 'URL pública da fonte'
+                          : 'Caminho da fonte no projeto'
+                    }
                     value={sourceValue}
                     onChange={(event) => setSourceValue(event.target.value)}
                     placeholder={
@@ -503,7 +514,13 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                             }}
                             onClick={() => processMutation.mutate({ id: source.id as unknown as string, projectId: projectId as never })}
                           >
-                            {processMutation.isPending && processMutation.variables?.id === source.id ? 'Processando…' : source.status === 'failed' ? 'Tentar novamente' : source.status === 'ready' ? 'Processar novamente' : 'Sincronizar'}
+                            {processMutation.isPending && processMutation.variables?.id === source.id
+                              ? 'Processando…'
+                              : source.status === 'failed'
+                                ? 'Tentar novamente'
+                                : source.status === 'ready'
+                                  ? 'Processar novamente'
+                                  : 'Sincronizar'}
                           </button>
                         )}
                         {source.status !== 'disabled' ? (
@@ -568,9 +585,14 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                         </div>
                       </div>
                       <span style={badgeStyle(note.status === 'accepted' ? 'indexed' : note.status === 'rejected' ? 'failed' : 'pending')}>{note.status}</span>
-                      <KnowledgeDerivedActions key={note.id} kind="nota" title={note.title} content={note.content}
-                        onUpdate={changes => updateNoteMutation.mutateAsync({ id: note.id, projectId: projectId as never, ...changes })}
-                        onDelete={() => deleteNoteMutation.mutateAsync({ id: note.id, projectId: projectId as never })} />
+                      <KnowledgeDerivedActions
+                        key={note.id}
+                        kind="nota"
+                        title={note.title}
+                        content={note.content}
+                        onUpdate={(changes) => updateNoteMutation.mutateAsync({ id: note.id, projectId: projectId as never, ...changes })}
+                        onDelete={() => deleteNoteMutation.mutateAsync({ id: note.id, projectId: projectId as never })}
+                      />
                       {note.status === 'proposed' ? (
                         <>
                           <button
@@ -624,9 +646,14 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                         </div>
                       </div>
                       <span style={badgeStyle(artifact.status === 'published' ? 'indexed' : 'pending')}>{artifact.status}</span>
-                      <KnowledgeDerivedActions key={artifact.id} kind="artefato" title={artifact.title} content={artifact.content}
-                        onUpdate={changes => updateArtifactMutation.mutateAsync({ id: artifact.id, projectId: projectId as never, ...changes })}
-                        onDelete={() => deleteArtifactMutation.mutateAsync({ id: artifact.id, projectId: projectId as never })} />
+                      <KnowledgeDerivedActions
+                        key={artifact.id}
+                        kind="artefato"
+                        title={artifact.title}
+                        content={artifact.content}
+                        onUpdate={(changes) => updateArtifactMutation.mutateAsync({ id: artifact.id, projectId: projectId as never, ...changes })}
+                        onDelete={() => deleteArtifactMutation.mutateAsync({ id: artifact.id, projectId: projectId as never })}
+                      />
                       {artifact.status === 'draft' ? (
                         <button
                           type="button"

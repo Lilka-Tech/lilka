@@ -7,8 +7,12 @@ it('binds X11 metadata and rejects changed or malformed identities', async () =>
   const lookup = async (outputs: string[], appId = '/usr/bin/fixture') => {
     const calls: unknown[][] = [];
     const result = await historyLinuxContext('window:42:0', {
-      sessionType: 'x11', executable: async () => appId,
-      run: (async (...args: unknown[]) => { calls.push(args); return { stdout: outputs.shift() ?? '', stderr: '' }; }) as any,
+      sessionType: 'x11',
+      executable: async () => appId,
+      run: (async (...args: unknown[]) => {
+        calls.push(args);
+        return { stdout: outputs.shift() ?? '', stderr: '' };
+      }) as any,
     });
     return { result, calls };
   };
@@ -21,6 +25,13 @@ it('binds X11 metadata and rejects changed or malformed identities', async () =>
   expect((await lookup([active, metadata, active], 'relative/path')).result).toBeNull();
   expect((await lookup(['unavailable'])).calls).toHaveLength(1);
   for (const surface of ['screen:42:0', 'window:0:0', 'window:4294967296:0', 'window:42:0;injected']) {
-    expect(await historyLinuxContext(surface, { sessionType: 'x11', run: (() => { throw new Error('must not run'); }) as any })).toBeNull();
+    expect(
+      await historyLinuxContext(surface, {
+        sessionType: 'x11',
+        run: (() => {
+          throw new Error('must not run');
+        }) as any,
+      }),
+    ).toBeNull();
   }
 });

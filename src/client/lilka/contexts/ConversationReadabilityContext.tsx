@@ -1,4 +1,4 @@
-import { createContext, type CSSProperties, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 
 export type ConversationReadability = {
   fontSize: 13.5 | 16 | 18;

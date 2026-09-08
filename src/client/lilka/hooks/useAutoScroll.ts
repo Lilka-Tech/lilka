@@ -19,6 +19,7 @@ export function useAutoScroll(deps: unknown[], conversationKey?: string) {
     el.scrollTop = el.scrollHeight;
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: These keys intentionally reset or refresh state when the owning context changes.
   useLayoutEffect(() => {
     scrollToBottom();
   }, [conversationKey, scrollToBottom]);
@@ -36,6 +37,7 @@ export function useAutoScroll(deps: unknown[], conversationKey?: string) {
     return () => el.removeEventListener('scroll', handleScroll);
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: These keys intentionally reset or refresh state when the owning context changes.
   useLayoutEffect(() => {
     if (userScrolledUp.current) {
       setHasNewContent(true);

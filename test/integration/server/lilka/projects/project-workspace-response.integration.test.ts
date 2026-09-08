@@ -4,13 +4,14 @@ import { execFile } from 'node:child_process';
 import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { promisify } from 'node:util';
-import { ProjectRouter } from '@/server/lilka/projects/inbound/routers/project.router';
 import { ProjectWorkspacePolicyService } from '@/server/lilka/projects/domain/services/project-workspace-policy.service';
+import { ProjectRouter } from '@/server/lilka/projects/inbound/routers/project.router';
 import { invalidateGitRepositoryDiscoveryCache } from '@/server/shared/helpers/git-workspace.helper';
+
 const exec = promisify(execFile);
 
 it('returns no Git repository after the configured repository disappears, without losing project data', async () => {
-  const root = await realpath(await mkdtemp(tmpdir()+'/lilka-response-git-'));
+  const root = await realpath(await mkdtemp(tmpdir() + '/lilka-response-git-'));
   const project = { id: 'qa', name: 'Kept project', localFolderPath: root, createdAt: new Date(), updatedAt: new Date() };
   const router = Object.assign(Object.create(ProjectRouter.prototype), {
     logger: { debug() {}, warn() {} },
@@ -20,7 +21,7 @@ it('returns no Git repository after the configured repository disappears, withou
   try {
     await exec('git', ['init', '-q', root]);
     expect((await router.queryProjectById({ id: project.id })).workspaceKind).toBe('single_repository');
-    await rm(root+'/.git', { recursive: true });
+    await rm(root + '/.git', { recursive: true });
     await invalidateGitRepositoryDiscoveryCache(root);
     const result = await router.queryProjectById({ id: project.id });
     expect(result.gitRepositories).toEqual([]);
@@ -30,14 +31,22 @@ it('returns no Git repository after the configured repository disappears, withou
     await exec('git', ['init', '-q', root]);
     await invalidateGitRepositoryDiscoveryCache(root);
     expect((await router.queryProjectById({ id: project.id })).gitRepositories).toEqual([root]);
-  } finally { await invalidateGitRepositoryDiscoveryCache(root); await rm(root, { recursive: true, force: true }); }
+  } finally {
+    await invalidateGitRepositoryDiscoveryCache(root);
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 it('passes the persisted home exception explicitly without a failed Git inspection', async () => {
   let warnings = 0;
   const project = { id: 'home', name: 'Renamed home', localFolderPath: homedir(), createdAt: new Date(), updatedAt: new Date() };
   const router = Object.assign(Object.create(ProjectRouter.prototype), {
-    logger: { debug() {}, warn() { warnings++; } },
+    logger: {
+      debug() {},
+      warn() {
+        warnings++;
+      },
+    },
     queryProjectByIdUseCase: { execute: async () => [{ project, conversationIds: [] }, null] },
     projectWorkspacePolicy: new ProjectWorkspacePolicyService(),
   });

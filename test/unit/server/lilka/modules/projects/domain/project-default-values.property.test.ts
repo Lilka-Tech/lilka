@@ -71,7 +71,7 @@ function createInMemoryProjectRepositoryWithDefaults() {
  * Generators for valid project creation input.
  */
 const projectInputArb = fc.record({
-  name: fc.string({ minLength: 1, maxLength: 100 }).filter(name => name.trim().length > 0),
+  name: fc.string({ minLength: 1, maxLength: 100 }).filter((name) => name.trim().length > 0),
   emoji: fc.option(fc.string({ minLength: 1, maxLength: 10 }), { nil: undefined }),
   description: fc.option(fc.string({ minLength: 1, maxLength: 500 }), { nil: undefined }),
 });

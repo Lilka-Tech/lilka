@@ -92,7 +92,12 @@ export function BottomBarLeftToggles({
           label={chatSidebarHidden || workConversationFocus ? 'Mostrar lista de conversas' : 'Ocultar lista de conversas'}
           pressed={!chatSidebarHidden && !workConversationFocus}
           icon={chatSidebarHidden || workConversationFocus ? 'PanelLeftOpen' : 'PanelLeftClose'}
-          onToggle={() => { if (workConversationFocus) { setWorkConversationFocus(false); setChatSidebarHidden(false); } else toggleChatSidebarHidden(); }}
+          onToggle={() => {
+            if (workConversationFocus) {
+              setWorkConversationFocus(false);
+              setChatSidebarHidden(false);
+            } else toggleChatSidebarHidden();
+          }}
         />
       </BottomBarSideGroup>
     );
@@ -196,7 +201,7 @@ export function BottomBarRightToggles({
               return;
             }
             setWorkConversationFocus(false);
-                setCodeSidebarTab('changes');
+            setCodeSidebarTab('changes');
             setCodeSidebarHidden(false);
           }}
         />

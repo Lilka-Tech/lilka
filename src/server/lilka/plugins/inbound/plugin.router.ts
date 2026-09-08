@@ -1,7 +1,7 @@
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
+import { NativePluginService } from '@/server/lilka/plugins/application/services/native-plugin.service';
 import { GitPluginImportService } from '../domain/services/git-plugin-import.service';
-import { NativePluginService } from '../domain/services/native-plugin.service';
 import {
   ActivatePluginVersionInputSchema,
   AgentPluginBindingResponseSchema,

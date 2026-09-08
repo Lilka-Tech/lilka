@@ -1,7 +1,7 @@
-import { throwDomainError } from '@/server/shared/trpc/domain-error';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import * as cron from 'node-cron';
+import { throwDomainError } from '@/server/shared/trpc/domain-error';
 import { CreateTriggerUseCase } from '../../domain/use-cases/create-trigger.use-case';
 import { DeleteTriggerUseCase } from '../../domain/use-cases/delete-trigger.use-case';
 import { QueryTriggerByIdUseCase } from '../../domain/use-cases/query-trigger-by-id.use-case';

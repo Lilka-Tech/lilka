@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { ExecutionJournalService } from '@/server/lilka/execution-traces/domain/services/execution-journal.service';
+import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
 import type { MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 
 export type TaskMessageStreamEvent = MessageStreamChunk & {

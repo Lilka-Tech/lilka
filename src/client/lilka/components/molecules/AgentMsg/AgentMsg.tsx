@@ -1,23 +1,30 @@
-import { ConversationProgressContext } from '@/client/lilka/contexts/ConversationProgressContext';
-import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
-import type { ConversationProgress } from '@/client/lilka/utils/conversation-progress';
 import { memo, useContext, useId, useMemo, useState } from 'react';
 import type { Components } from 'react-markdown';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { AcpUserPromptCard } from '@/client/lilka/features/chat/components/AcpUserPromptCard';
+import { AcpUserPromptCard } from '@/client/lilka/components/molecules/AcpUserPromptCard/index';
+import { ConversationProgressContext } from '@/client/lilka/contexts/ConversationProgressContext';
+import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
+import type { ConversationProgress } from '@/client/lilka/utils/conversation-progress';
+import { collectPresentationSecrets, formatProtectedToolPayload, redactPresentationText } from '@/shared/helpers/presentation-redaction.helper';
 import { extractStructuredToolErrorMessage } from '../../../utils/infer-tool-output-status';
 import { stripInlineReasoningTags } from '../../../utils/reasoningText';
 import { Chip } from '../../atoms/Chip';
 import { Icon } from '../../atoms/Icon';
 import { messageContentToText, type RenderableMessageContent } from '../MessageContent';
 import { StreamingIndicator, type StreamingPhase } from '../StreamingIndicator';
-import { ToolPresentationSecretsContext, ExecutionDisclosureContext, ExecutionDisclosureKeysContext, ExecutionPresentation, partDisclosureId, useExecutionDisclosure } from './ExecutionPresentation';
 import { type AgentMsgPart, type AgentMsgToolCall, buildMarkdownComponents } from './AgentMsg.helpers';
-import { collectPresentationSecrets, formatProtectedToolPayload, redactPresentationText } from '@/shared/helpers/presentation-redaction.helper';
-import { ToolPayloadInspector } from './ToolPayloadInspector';
-import { GenerationMetricsView } from './GenerationMetricsView';
 import { CodeModeHtmlPreview, parseHtmlRenderMarker } from './CodeModeHtmlPreview';
+import {
+  ExecutionDisclosureContext,
+  ExecutionDisclosureKeysContext,
+  ExecutionPresentation,
+  partDisclosureId,
+  ToolPresentationSecretsContext,
+  useExecutionDisclosure,
+} from './ExecutionPresentation';
+import { GenerationMetricsView } from './GenerationMetricsView';
+import { ToolPayloadInspector } from './ToolPayloadInspector';
 
 export type { AgentMsgPart, AgentMsgToolCall } from './AgentMsg.helpers';
 
@@ -103,23 +110,67 @@ export const AgentMsg = memo(function AgentMsg({
   const displayBody = stripInlineReasoningTags(messageContentToText(body));
   const renderParts = useMemo(() => {
     const result = buildRenderParts(parts, displayBody, tools);
-    const awaiting = new Set(result.flatMap(part => part.type === 'acp-user-prompt' && !part.resolved && (part.prompt.status === 'pending' || part.prompt.status === 'submitting') && part.prompt.toolCallId ? [part.prompt.toolCallId] : []));
+    const awaiting = new Set(
+      result.flatMap((part) =>
+        part.type === 'acp-user-prompt' && !part.resolved && (part.prompt.status === 'pending' || part.prompt.status === 'submitting') && part.prompt.toolCallId
+          ? [part.prompt.toolCallId]
+          : [],
+      ),
+    );
     if (awaitingUserPrompt && awaitingToolCallId) awaiting.add(awaitingToolCallId);
-    return result.map(part => part.type === 'tool-call' && part.toolCall.id && awaiting.has(part.toolCall.id) ? { ...part, toolCall: { ...part.toolCall, awaitingConfirmation: true } } : part);
+    return result.map((part) =>
+      part.type === 'tool-call' && part.toolCall.id && awaiting.has(part.toolCall.id)
+        ? { ...part, toolCall: { ...part.toolCall, awaitingConfirmation: true } }
+        : part,
+    );
   }, [parts, displayBody, tools, awaitingUserPrompt, awaitingToolCallId]);
   const displayAgentName = agentName.trim() || 'Agente';
 
-  const toolInputKey = JSON.stringify(renderParts.flatMap(part => part.type === 'tool-call' ? [part.toolCall.input] : []));
+  const toolInputKey = JSON.stringify(renderParts.flatMap((part) => (part.type === 'tool-call' ? [part.toolCall.input] : [])));
   const presentationSecrets = useMemo(() => collectPresentationSecrets(toolInputKey), [toolInputKey]);
-  const disclosureKeys = useMemo(() => executionKey ? new Map(renderParts.map((part,index) => [part, `${executionKey}:${partDisclosureId(part,index)}`])) : undefined, [executionKey,renderParts]);
-  const renderPresentedParts = (selected: AgentMsgPart[], streaming: boolean) => groupByAgent && selected.some(part => getPartAgentName(part)) ? (
-    <AgentPartGroups parts={selected} compact={compact} markdownComponents={markdownComponents} isStreaming={streaming} awaitingUserPrompt={awaitingUserPrompt} tools={tools} />
-  ) : <OrderedParts parts={selected} compact={compact} markdownComponents={markdownComponents} isStreaming={streaming} awaitingUserPrompt={awaitingUserPrompt} tools={tools} />;
+  const disclosureKeys = useMemo(
+    () => (executionKey ? new Map(renderParts.map((part, index) => [part, `${executionKey}:${partDisclosureId(part, index)}`])) : undefined),
+    [executionKey, renderParts],
+  );
+  const renderPresentedParts = (selected: AgentMsgPart[], streaming: boolean) =>
+    groupByAgent && selected.some((part) => getPartAgentName(part)) ? (
+      <AgentPartGroups
+        parts={selected}
+        compact={compact}
+        markdownComponents={markdownComponents}
+        isStreaming={streaming}
+        awaitingUserPrompt={awaitingUserPrompt}
+        tools={tools}
+      />
+    ) : (
+      <OrderedParts
+        parts={selected}
+        compact={compact}
+        markdownComponents={markdownComponents}
+        isStreaming={streaming}
+        awaitingUserPrompt={awaitingUserPrompt}
+        tools={tools}
+      />
+    );
   const content = (
     <>
-      <ConversationProgressContext.Provider value={progress}><ToolPresentationSecretsContext.Provider value={presentationSecrets}><ExecutionDisclosureKeysContext.Provider value={disclosureKeys}>
-        <ExecutionPresentation projectId={projectId} executionKey={executionKey} status={executionStatus} duration={duration} error={executionError} parts={renderParts} streaming={isStreaming} awaitingUserPrompt={awaitingUserPrompt} renderParts={renderPresentedParts} />
-      </ExecutionDisclosureKeysContext.Provider></ToolPresentationSecretsContext.Provider></ConversationProgressContext.Provider>
+      <ConversationProgressContext.Provider value={progress}>
+        <ToolPresentationSecretsContext.Provider value={presentationSecrets}>
+          <ExecutionDisclosureKeysContext.Provider value={disclosureKeys}>
+            <ExecutionPresentation
+              projectId={projectId}
+              executionKey={executionKey}
+              status={executionStatus}
+              duration={duration}
+              error={executionError}
+              parts={renderParts}
+              streaming={isStreaming}
+              awaitingUserPrompt={awaitingUserPrompt}
+              renderParts={renderPresentedParts}
+            />
+          </ExecutionDisclosureKeysContext.Provider>
+        </ToolPresentationSecretsContext.Provider>
+      </ConversationProgressContext.Provider>
 
       {handoff && (
         <div
@@ -247,7 +298,12 @@ function OrderedParts({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--lk-chat-activity-gap, 8px)', minWidth: 0 }}>
       {parts.map((part, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: ordered stream parts are append-only
-        <ExecutionDisclosureContext.Provider key={index} value={disclosureKeys?.get(part) ?? (inheritedDisclosureKey ? `${inheritedDisclosureKey}:${partDisclosureId(part,index)}` : undefined)}><PartView part={part} compact={compact} markdownComponents={markdownComponents} isStreaming={isStreaming && index === parts.length - 1} /></ExecutionDisclosureContext.Provider>
+        <ExecutionDisclosureContext.Provider
+          key={index}
+          value={disclosureKeys?.get(part) ?? (inheritedDisclosureKey ? `${inheritedDisclosureKey}:${partDisclosureId(part, index)}` : undefined)}
+        >
+          <PartView part={part} compact={compact} markdownComponents={markdownComponents} isStreaming={isStreaming && index === parts.length - 1} />
+        </ExecutionDisclosureContext.Provider>
       ))}
       {isStreaming && <StreamingIndicator phase={phase} toolName={toolName} />}
     </div>
@@ -334,10 +390,22 @@ function PartView({
   if (part.type === 'acp-user-prompt') {
     if (part.resolved) {
       const labels = { answered: 'Respondido', skipped: 'Ignorado', cancelled: 'Cancelado', declined: 'Recusado' };
-      return <section aria-label="Resposta ao pedido" style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: 10, fontSize: 12 }}>
-        <strong>{part.prompt.title ?? 'Pedido ao usuário'} · {labels[part.resolved.outcome]}</strong>
-        {part.prompt.questions.map(question => { const selected = part.resolved?.answers?.find(answer => answer.questionId === question.id)?.selectedOptionIds ?? []; return <p key={question.id}>{question.prompt}{selected.length ? ` — ${selected.map(id => question.options.find(option => option.id === id)?.label ?? id).join(', ')}` : ''}</p>; })}
-      </section>;
+      return (
+        <section aria-label="Resposta ao pedido" style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: 10, fontSize: 12 }}>
+          <strong>
+            {part.prompt.title ?? 'Pedido ao usuário'} · {labels[part.resolved.outcome]}
+          </strong>
+          {part.prompt.questions.map((question) => {
+            const selected = part.resolved?.answers?.find((answer) => answer.questionId === question.id)?.selectedOptionIds ?? [];
+            return (
+              <p key={question.id}>
+                {question.prompt}
+                {selected.length ? ` — ${selected.map((id) => question.options.find((option) => option.id === id)?.label ?? id).join(', ')}` : ''}
+              </p>
+            );
+          })}
+        </section>
+      );
     }
     return <AcpUserPromptCard prompt={part.prompt} disabled onSubmit={() => undefined} />;
   }
@@ -463,12 +531,22 @@ function ResponsePart({
 
 function ToolCallPart({ toolCall: rawToolCall }: { toolCall: AgentMsgToolCall }) {
   const inheritedSecrets = useContext(ToolPresentationSecretsContext);
-  const toolCall = useMemo(() => { const secrets = [...inheritedSecrets, ...collectPresentationSecrets(rawToolCall.input)]; return { ...rawToolCall, name: redactPresentationText(rawToolCall.name, secrets), input: formatProtectedToolPayload(rawToolCall.input, secrets), out: rawToolCall.out === undefined ? undefined : formatProtectedToolPayload(rawToolCall.out, secrets), errorMessage: rawToolCall.errorMessage ? redactPresentationText(rawToolCall.errorMessage, secrets) : undefined }; }, [rawToolCall.id, rawToolCall.name, rawToolCall.input, rawToolCall.out, rawToolCall.errorMessage, rawToolCall.startedAt, rawToolCall.completedAt, rawToolCall.status, rawToolCall.awaitingConfirmation, rawToolCall.acpKind, rawToolCall.agentName, rawToolCall.stepName, inheritedSecrets]);
+  const toolCall = useMemo(() => {
+    const secrets = [...inheritedSecrets, ...collectPresentationSecrets(rawToolCall.input)];
+    return {
+      ...rawToolCall,
+      name: redactPresentationText(rawToolCall.name, secrets),
+      input: formatProtectedToolPayload(rawToolCall.input, secrets),
+      out: rawToolCall.out === undefined ? undefined : formatProtectedToolPayload(rawToolCall.out, secrets),
+      errorMessage: rawToolCall.errorMessage ? redactPresentationText(rawToolCall.errorMessage, secrets) : undefined,
+    };
+  }, [rawToolCall, inheritedSecrets]);
   const detailsId = useId();
   const [open, setOpen] = useExecutionDisclosure();
   const [htmlOpen, setHtmlOpen] = useState(false);
   const durationMs = toolCall.startedAt && toolCall.completedAt ? Date.parse(toolCall.completedAt) - Date.parse(toolCall.startedAt) : undefined;
-  const durationLabel = durationMs !== undefined && Number.isFinite(durationMs) && durationMs >= 0 ? `${(durationMs / 1000).toFixed(2)} s` : 'Tempo não disponível';
+  const durationLabel =
+    durationMs !== undefined && Number.isFinite(durationMs) && durationMs >= 0 ? `${(durationMs / 1000).toFixed(2)} s` : 'Tempo não disponível';
   const failure = describeToolFailure(toolCall);
   const status = describeToolStatus(toolCall, failure);
   const toolName = toolCall.name.trim() || 'ferramenta';
@@ -476,11 +554,24 @@ function ToolCallPart({ toolCall: rawToolCall }: { toolCall: AgentMsgToolCall })
   const htmlRender = useMemo(() => parseHtmlRenderMarker(toolCall.out), [toolCall.out]);
   const hasInput = hasMeaningfulToolPayload(toolCall.input);
   const metadata = useMemo(() => {
-    let input: Record<string, unknown> = {}; let output: Record<string, unknown> = {};
-    try { input = JSON.parse(toolCall.input) ?? {}; } catch {}
-    try { output = JSON.parse(toolCall.out ?? '{}') ?? {}; } catch {}
-    const target = [input.path, input.filePath, input.file, input.url, input.command].find(value => typeof value === 'string');
-    const files = Array.isArray(output.files) ? output.files.flatMap(file => typeof file === 'string' ? [file] : file && typeof file === 'object' && typeof file.path === 'string' ? [`${file.path}${typeof file.change === 'string' ? ` (${file.change})` : ''}`] : []) : [];
+    let input: Record<string, unknown> = {};
+    let output: Record<string, unknown> = {};
+    try {
+      input = JSON.parse(toolCall.input) ?? {};
+    } catch {}
+    try {
+      output = JSON.parse(toolCall.out ?? '{}') ?? {};
+    } catch {}
+    const target = [input.path, input.filePath, input.file, input.url, input.command].find((value) => typeof value === 'string');
+    const files = Array.isArray(output.files)
+      ? output.files.flatMap((file) =>
+          typeof file === 'string'
+            ? [file]
+            : file && typeof file === 'object' && typeof file.path === 'string'
+              ? [`${file.path}${typeof file.change === 'string' ? ` (${file.change})` : ''}`]
+              : [],
+        )
+      : [];
     return { target: typeof target === 'string' ? target : undefined, files };
   }, [toolCall.input, toolCall.out]);
   return (
@@ -536,11 +627,24 @@ function ToolCallPart({ toolCall: rawToolCall }: { toolCall: AgentMsgToolCall })
         <span style={{ color: failure ? 'var(--lk-err)' : 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff)', whiteSpace: 'nowrap', flexShrink: 0 }}>{status}</span>
         <Icon name="Chev" size="sm" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.12s', flexShrink: 0 }} />
       </button>
-      <div style={{ padding: '0 8px 6px', display: 'flex', flexWrap: 'wrap', gap: 8, color: 'var(--lk-fg-3)' }}><span title="Intervalo entre eventos registrados de início e conclusão da chamada.">{durationLabel}</span>{toolCall.id && <span title={toolCall.id}>Chamada {toolCall.id.slice(0, 8)}</span>}</div>
-      {metadata.target && <div style={{ padding: '0 8px 6px', overflowWrap: 'anywhere', color: 'var(--lk-fg-2)' }}>Alvo: {metadata.target.slice(0, 180)}{metadata.target.length > 180 ? '…' : ''}</div>}
-      {metadata.files.length > 0 && <div style={{ padding: '0 8px 6px', overflowWrap: 'anywhere', color: 'var(--lk-fg-2)' }}>Arquivos informados: {metadata.files.slice(0, 2).join(', ')}{metadata.files.length > 2 ? ` e mais ${metadata.files.length - 2}` : ''}</div>}
+      <div style={{ padding: '0 8px 6px', display: 'flex', flexWrap: 'wrap', gap: 8, color: 'var(--lk-fg-3)' }}>
+        <span title="Intervalo entre eventos registrados de início e conclusão da chamada.">{durationLabel}</span>
+        {toolCall.id && <span title={toolCall.id}>Chamada {toolCall.id.slice(0, 8)}</span>}
+      </div>
+      {metadata.target && (
+        <div style={{ padding: '0 8px 6px', overflowWrap: 'anywhere', color: 'var(--lk-fg-2)' }}>
+          Alvo: {metadata.target.slice(0, 180)}
+          {metadata.target.length > 180 ? '…' : ''}
+        </div>
+      )}
+      {metadata.files.length > 0 && (
+        <div style={{ padding: '0 8px 6px', overflowWrap: 'anywhere', color: 'var(--lk-fg-2)' }}>
+          Arquivos informados: {metadata.files.slice(0, 2).join(', ')}
+          {metadata.files.length > 2 ? ` e mais ${metadata.files.length - 2}` : ''}
+        </div>
+      )}
       {open && htmlRender && (
-        <details open={htmlOpen} onToggle={event => setHtmlOpen(event.currentTarget.open)} style={{ borderTop: '1px solid var(--lk-border)' }}>
+        <details open={htmlOpen} onToggle={(event) => setHtmlOpen(event.currentTarget.open)} style={{ borderTop: '1px solid var(--lk-border)' }}>
           <summary
             style={{
               padding: '6px 8px',
@@ -559,12 +663,20 @@ function ToolCallPart({ toolCall: rawToolCall }: { toolCall: AgentMsgToolCall })
       {open && (
         <div id={detailsId} style={{ borderTop: '1px solid var(--lk-border)', padding: 8, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
           {failure && <ToolRecoveryPanel failure={failure} />}
-          {metadata.files.length > 0 && <section aria-label="Arquivos envolvidos"><strong>Arquivos envolvidos, informados pela ferramenta</strong><ul>{metadata.files.slice(0, 20).map((file, index) => <li key={`${index}:${file}`} style={{ overflowWrap: 'anywhere' }}>{file}</li>)}</ul>{metadata.files.length > 20 && <span>Lista limitada a 20 arquivos; consulte a saída disponível.</span>}</section>}
-          {hasInput ? (
-            <ToolPayloadInspector label="Entrada" value={toolCall.input} />
-          ) : (
-            <AcpToolMetadata toolCall={toolCall} />
+          {metadata.files.length > 0 && (
+            <section aria-label="Arquivos envolvidos">
+              <strong>Arquivos envolvidos, informados pela ferramenta</strong>
+              <ul>
+                {metadata.files.slice(0, 20).map((file, index) => (
+                  <li key={`${index}:${file}`} style={{ overflowWrap: 'anywhere' }}>
+                    {file}
+                  </li>
+                ))}
+              </ul>
+              {metadata.files.length > 20 && <span>Lista limitada a 20 arquivos; consulte a saída disponível.</span>}
+            </section>
           )}
+          {hasInput ? <ToolPayloadInspector label="Entrada" value={toolCall.input} /> : <AcpToolMetadata toolCall={toolCall} />}
           {toolCall.out && <ToolPayloadInspector label="Saída" value={toolCall.out} />}
         </div>
       )}
@@ -624,7 +736,8 @@ function AcpToolMetadata({ toolCall }: { toolCall: AgentMsgToolCall }) {
       )}
       {toolCall.acpKind ? <div style={{ marginTop: 4 }}>Tipo ACP: {toolCall.acpKind}</div> : null}
       <div style={{ marginTop: 6 }}>
-        O provedor ACP não enviou os argumentos desta chamada. Quando a Lilka executa a ferramenta localmente (arquivos, terminal ou MCP observado), os args aparecem aqui.
+        O provedor ACP não enviou os argumentos desta chamada. Quando a Lilka executa a ferramenta localmente (arquivos, terminal ou MCP observado), os args
+        aparecem aqui.
       </div>
     </div>
   );

@@ -67,6 +67,7 @@ export function executionDeliverables(calls: AgentMsgToolCall[]): ExecutionDeliv
 
 /** Lexical precheck only. The filesystem endpoint must also enforce realpath/symlink boundaries. */
 export function recordedFileInsideProject(path: string, root: string): boolean {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: Explicit control-byte rejection is part of the path/text safety boundary.
   if (!path.startsWith('/') || !root.startsWith('/') || /[\u0000-\u001f\\]/.test(path + root)) return false;
   if (path.split('/').some((segment) => segment === '..' || segment === '.') || root.split('/').some((segment) => segment === '..')) return false;
   const boundary = root.replace(/\/+$/, '');

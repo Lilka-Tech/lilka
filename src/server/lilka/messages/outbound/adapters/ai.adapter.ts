@@ -1,5 +1,3 @@
-import type { CustomToolResolution } from '@/server/lilka/tools/domain/types/tool.types';
-import { hasSuccessfulCorrelatedToolResult } from '../../domain/services/task-control-tool-result';
 import { randomUUID } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
@@ -7,14 +5,15 @@ import { type CallSettings, type ModelMessage, type TextStreamPart, type ToolSet
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { BACKGROUND_PROCESS_SECTION } from '@/server/lilka/agents/outbound/seed/agent-system.prompts';
-import { ExecutionJournalService } from '@/server/lilka/execution-traces/domain/services/execution-journal.service';
-import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
+import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
+import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
 import { traceSourceReference } from '@/server/lilka/execution-traces/domain/services/trace-source-reference';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
-import { SystemBehaviorService } from '@/server/lilka/system-behaviors/domain/services/system-behavior.service';
+import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
+import type { CustomToolResolution } from '@/server/lilka/tools/domain/types/tool.types';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
@@ -24,7 +23,6 @@ import { applyAiCallSettingsPolicy } from '@/server/shared/modules/ai/ai-call-se
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
-import type { UUID } from '@/server/shared/types/uuid';
 import {
   type AssistantGenerationResult,
   type AttachedSkillMetadata,
@@ -35,21 +33,31 @@ import {
   type SubagentGenerationResult,
   type WorkspaceContext,
 } from '@/server/shared/types/message-generation.type';
+import type { UUID } from '@/server/shared/types/uuid';
 import { AiContract } from '../../domain/contracts/ai.contract';
 import { ProgressiveInstructionContract } from '../../domain/contracts/progressive-instruction.contract';
-import { SubagentExecutorContract, type SubagentExecutionContext } from '../../domain/contracts/subagent-executor.contract';
+import { type SubagentExecutionContext, SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import { MessageEntity } from '../../domain/entities/message.entity';
-import { GenerationMetrics } from '../../domain/services/generation-metrics';
 import type { ResolvedAgentCapabilities } from '../../domain/services/agent-capability-resolver.service';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
 import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context.formatter';
 import { resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
 import { ConversationHistoryWindowService } from '../../domain/services/conversation-history-window.service';
-import { type InstructionBlock, knowledgeInstructionBlock, lilkaExecutionInstructionBlock, memoryInstructionBlocks, resolveSystemMessageMode, snapshotInstructionBlocks, taskMissionInstructionBlock } from '../../domain/services/instruction-context';
+import { GenerationMetrics } from '../../domain/services/generation-metrics';
+import {
+  type InstructionBlock,
+  knowledgeInstructionBlock,
+  lilkaExecutionInstructionBlock,
+  memoryInstructionBlocks,
+  resolveSystemMessageMode,
+  snapshotInstructionBlocks,
+  taskMissionInstructionBlock,
+} from '../../domain/services/instruction-context';
 import { formatAssistantHistoryContent, formatAssistantHistoryReasoning } from '../../domain/services/message-history-context.service';
 import { MidGenerationCompactionService } from '../../domain/services/mid-generation-compaction.service';
 import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
+import { hasSuccessfulCorrelatedToolResult } from '../../domain/services/task-control-tool-result';
 import { type AiContextBudgetExceededError, AiStreamMapper, type AiStreamState, type ContextCompactionActivityEvent } from '../mappers/ai-stream.mapper';
 import { AiStreamLogRedactorService } from '../services/ai-stream-log-redactor.service';
 import { GitHubCopilotStreamAdapter } from './github-copilot-stream.adapter';
@@ -172,7 +180,10 @@ export class AiAdapter implements AiContract {
         workspaceCwd: params.context?.currentPath,
         skillRefs: this.getSkillRefs(resolvedCapabilities.skills),
         attachedSkills: this.getAttachedSkills(resolvedCapabilities.skills),
-        subagentDiscovery: this.buildSubagentDiscovery(agent, models[0], params.userSettings, params.memoryContext, params.abortSignal, { projectId: params.projectId, conversationId: params.conversationId }),
+        subagentDiscovery: this.buildSubagentDiscovery(agent, models[0], params.userSettings, params.memoryContext, params.abortSignal, {
+          projectId: params.projectId,
+          conversationId: params.conversationId,
+        }),
         subagentToolNames: [...SUBAGENT_TOOL_NAMES],
         abortSignal: params.abortSignal,
         taskContext: params.taskContext,
@@ -194,7 +205,7 @@ export class AiAdapter implements AiContract {
         hasWorkspace: Boolean(params.context?.currentPath),
         workspacePath: params.context?.currentPath,
         toolNames: Object.keys(preBuiltTools),
-        toolMode: Object.keys(preBuiltTools).length ? agent.toolUseMode === AgentCapabilityMode.DISCOVERY ? 'progressive' : 'direct' : 'none',
+        toolMode: Object.keys(preBuiltTools).length ? (agent.toolUseMode === AgentCapabilityMode.DISCOVERY ? 'progressive' : 'direct') : 'none',
         skillNames: this.getAttachedSkills(resolvedCapabilities.skills).map((skill) => skill.name),
         skillMode: resolvedCapabilities.skills.length ? agent.skillUseMode : 'none',
         mcpNames: resolvedCapabilities.toolPermissions.filter((permission) => permission.mcp).map((permission) => permission.mcp?.name ?? ''),
@@ -316,9 +327,18 @@ export class AiAdapter implements AiContract {
         }
 
         const modelAttempt = { attempt: index + 1, modelId: model.id, modelName: model.name, modelCallId };
-        yield* this.processStream(agent, model, params.userSettings, result, state, params.abortSignal, async (part) => {
-          await params.onStreamPart?.(part, `${modelCallId}:${traceSourceReference(part, streamPartIndex++)}`, modelAttempt);
-        }, { projectId: params.projectId, conversationId: params.conversationId });
+        yield* this.processStream(
+          agent,
+          model,
+          params.userSettings,
+          result,
+          state,
+          params.abortSignal,
+          async (part) => {
+            await params.onStreamPart?.(part, `${modelCallId}:${traceSourceReference(part, streamPartIndex++)}`, modelAttempt);
+          },
+          { projectId: params.projectId, conversationId: params.conversationId },
+        );
         yield* this.tryFallbackText(result, state);
         this.assertMeaningfulGeneration(params, agent, state);
 
@@ -1100,8 +1120,13 @@ export class AiAdapter implements AiContract {
       // An acknowledged route is the step's output; it no longer needs an
       // additional prose generation. Keep earlier tool failures in the trace,
       // while durable curation/provider coverage still determines batch status.
-      if (params.taskId && state.streamParts.some(part => part.type === 'tool-call' && part.toolName === 'send_task'
-        && hasSuccessfulCorrelatedToolResult(state.streamParts, part, 'send_task'))) return;
+      if (
+        params.taskId &&
+        state.streamParts.some(
+          (part) => part.type === 'tool-call' && part.toolName === 'send_task' && hasSuccessfulCorrelatedToolResult(state.streamParts, part, 'send_task'),
+        )
+      )
+        return;
 
       const toolError = this.extractFailedToolMessage(state);
       if (toolError) {

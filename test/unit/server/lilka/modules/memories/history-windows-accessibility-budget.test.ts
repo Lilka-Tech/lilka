@@ -1,5 +1,8 @@
 import { expect, it, mock } from 'bun:test';
-import { WindowsAccessibilityProvider, buildPowerShellScript } from '@/server/lilka/tools/outbound/tools/system/computer-use/perception/windows-accessibility.provider';
+import {
+  buildPowerShellScript,
+  WindowsAccessibilityProvider,
+} from '@/server/lilka/tools/outbound/tools/system/computer-use/perception/windows-accessibility.provider';
 
 it('bounds Windows UIA traversal, captures selector output and withholds incomplete tree output', async () => {
   const execute = mock(async (_file: string, _args: string[]) => ({ stdout: 'LILKA_AX_BUDGET_EXCEEDED\r\n', stderr: '' }));
@@ -21,7 +24,9 @@ it('bounds Windows UIA traversal, captures selector output and withholds incompl
 
 it('marks interrupted Windows UIA output as incomplete rather than image-only availability', async () => {
   for (const details of [{ killed: true }, { code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' }]) {
-    const provider = new WindowsAccessibilityProvider(async () => { throw Object.assign(new Error('Synthetic interruption'), details); });
+    const provider = new WindowsAccessibilityProvider(async () => {
+      throw Object.assign(new Error('Synthetic interruption'), details);
+    });
     expect(await provider.getTree(undefined, 8)).toMatchObject({ ok: false, coverageIncomplete: true });
   }
 });

@@ -3,7 +3,7 @@ import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { STEP_KINDS, type StepKind } from '@/server/shared/constants/step-kind.constants';
 import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
-import { CurationStageSchema, type CurationStage } from '../../domain/curation-stage';
+import { type CurationStage, CurationStageSchema } from '../../domain/curation-stage';
 
 export const StepSchemas = createEntitySchemas(StepEntity, {
   omitFromCreate: ['id'],

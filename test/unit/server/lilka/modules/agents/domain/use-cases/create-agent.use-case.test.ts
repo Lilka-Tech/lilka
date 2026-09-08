@@ -22,7 +22,8 @@ describe('CreateAgentUseCase', () => {
     const repository = createAgentRepositoryMock();
     repository.createAgent = mock(async (data: any) => ({ id: 'native', ...data }));
     const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, repository, capabilityPermissionsMock);
-    for (const input of [{ name: 'Assistente Geral' }, { name: 'Fake system', type: AgentType.SYSTEM }]) await expect(useCase.execute(input as any)).rejects.toThrow('reservados');
+    for (const input of [{ name: 'Assistente Geral' }, { name: 'Fake system', type: AgentType.SYSTEM }])
+      await expect(useCase.execute(input as any)).rejects.toThrow('reservados');
     expect(repository.createAgent).not.toHaveBeenCalled();
     expect((await useCase.execute({ name: 'Native', type: AgentType.SYSTEM }, { nativeIdentityMigration: true })).type).toBe(AgentType.SYSTEM);
   });

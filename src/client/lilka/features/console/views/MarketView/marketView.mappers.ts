@@ -154,8 +154,14 @@ export function buildMarketItems(input: BuildMarketItemsInput): MarketItem[] {
 
 export function filterMarketItemsBySearch(items: MarketItem[], search: string): MarketItem[] {
   const query = search.trim().toLowerCase();
-  return query ? items.filter(item => item.title.toLowerCase().includes(query) ||
-    item.description.toLowerCase().includes(query) || item.tags.some(tag => tag.toLowerCase().includes(query))) : items;
+  return query
+    ? items.filter(
+        (item) =>
+          item.title.toLowerCase().includes(query) ||
+          item.description.toLowerCase().includes(query) ||
+          item.tags.some((tag) => tag.toLowerCase().includes(query)),
+      )
+    : items;
 }
 
 export function filterMarketItemsByTab(items: MarketItem[], filter: MarketFilterId): MarketItem[] {

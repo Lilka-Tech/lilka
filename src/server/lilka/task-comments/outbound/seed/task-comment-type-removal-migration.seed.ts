@@ -13,9 +13,7 @@ export class TaskCommentTypeRemovalMigrationSeed implements OnApplicationBootstr
     await this.dataSource.query(
       'CREATE TABLE IF NOT EXISTS lilka_schema_migration (id varchar PRIMARY KEY NOT NULL, appliedAt datetime NOT NULL, metadata text)',
     );
-    const applied = (await this.dataSource.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [
-      TASK_COMMENT_TYPE_REMOVAL_MIGRATION_ID,
-    ])) as unknown[];
+    const applied = (await this.dataSource.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [TASK_COMMENT_TYPE_REMOVAL_MIGRATION_ID])) as unknown[];
     if (applied.length > 0) return;
     await runSerializedTransaction(this.dataSource, async (manager) => {
       const tables = (await manager.query("SELECT name FROM sqlite_master WHERE type='table' AND name='task_comment_entity'")) as Array<{

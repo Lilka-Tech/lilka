@@ -1,5 +1,3 @@
-import { collectPresentationSecrets, redactPresentationText, redactPresentationValue } from '@/shared/helpers/presentation-redaction.helper';
-import { useConversationRouteSelection } from './hooks/useConversationRouteSelection';
 import lilkaLogo from '@brand/logo-mark.jpeg';
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -10,27 +8,30 @@ import { messageContentToText } from '@/client/lilka/components/molecules/Messag
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
-import { getPrimaryAcpProvider, isAcpAgent } from '@/client/lilka/features/agents/agentPresentation';
 import { useBackground } from '@/client/lilka/features/appearance/backgrounds/BackgroundContext';
 import { resolveBackgroundActivity } from '@/client/lilka/features/appearance/backgrounds/resolveBackgroundActivity';
+import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView/NewAgentDialog';
 import { ConversationActivity } from '@/client/lilka/features/conversation-debugger';
 import { useActiveProjectWork } from '@/client/lilka/features/projects/contexts/ActiveProjectWorkContext';
 import { projectAgenciesPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import type { ProjectScope } from '@/client/lilka/features/projects/types';
+import { WorkshopImportDialog } from '@/client/lilka/features/workshop/WorkshopImportDialog';
 import { useRootPromptFileCandidates } from '@/client/lilka/features/workspace-files';
 import { useAcpWarmSession } from '@/client/lilka/hooks/useAcpWarmSession';
 import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
 import { useConversations } from '@/client/lilka/hooks/useConversations';
 import { useProjectConversations } from '@/client/lilka/hooks/useProjectConversations';
+import { WORK_NEW_CHAT_EVENT } from '@/client/lilka/lib/events';
 import { trpc, trpcClient } from '@/client/lilka/service';
+import { getPrimaryAcpProvider, isAcpAgent } from '@/client/lilka/utils/agentPresentation';
 import type { ConversationListItemResponse, ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { ConversationStreamAttachmentInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { sanitizeGitBranchName, suggestBranchNameFromTitle } from '@/server/shared/helpers/git-branch.helper';
+import { collectPresentationSecrets, redactPresentationText, redactPresentationValue } from '@/shared/helpers/presentation-redaction.helper';
 import { useWorkspaceSurfaceActive } from '../projects/contexts/WorkspaceSurfaceActivityContext';
-import { WORK_NEW_CHAT_EVENT } from '@/client/lilka/lib/events';
 import { AgencyConversationExecutionPanel } from './components/AgencyConversationExecutionPanel/AgencyConversationExecutionPanel';
 import type { ChatAction } from './components/ChatActionsMenu';
 import { ChatComposer, type ChatComposerAttachment, type CommandInvocation } from './components/ChatComposer';
@@ -39,10 +40,9 @@ import { type ActiveConversationMenuOptions, ChatSidebar } from './components/Ch
 import { MessagesList } from './components/MessagesList';
 import { RenameDialog } from './components/RenameDialog';
 import { ShareDialog } from './components/ShareDialog';
-import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView/NewAgentDialog';
-import { WorkshopImportDialog } from '@/client/lilka/features/workshop/WorkshopImportDialog';
 import { pickPreferredConversation } from './conversationPresentation';
 import { type PendingInitialSend, useChatShellState } from './hooks/useChatShellState';
+import { useConversationRouteSelection } from './hooks/useConversationRouteSelection';
 import { uploadAttachments } from './uploadAttachments';
 
 const mainClassName = 'flex-1 flex flex-col min-w-0 min-height-0';
@@ -145,7 +145,7 @@ function exportConversationAsMarkdown(conversation: ConversationResponse) {
     lines.push('');
     lines.push(redactPresentationText(messageContentToText(msg.content), secrets));
     lines.push('');
-    const toolParts = msg.streamParts?.filter(part => part.type === 'tool-call' || part.type === 'tool-result' || part.type === 'tool-error') ?? [];
+    const toolParts = msg.streamParts?.filter((part) => part.type === 'tool-call' || part.type === 'tool-result' || part.type === 'tool-error') ?? [];
     if (toolParts.length) {
       const content = JSON.stringify(redactPresentationValue(toolParts, secrets), null, 2);
       const fence = '`'.repeat([...content.matchAll(/`+/g)].reduce((length, match) => Math.max(length, match[0].length + 1), 3));
@@ -196,15 +196,21 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     clearDraft,
   } = useChatShellState();
   const setActiveConversationId = useConversationRouteSelection(setShellActiveConversationId);
-  const handleManageAgent = useCallback((agentId: string) => {
-    navigate(projectScope
-      ? `/projects/${projectScope.projectId}/harness/workshop/agents/${encodeURIComponent(agentId)}/identity`
-      : '/console/intelligence/catalog');
-  }, [navigate, projectScope]);
-  const handleSelectConversation = useCallback((id: string | null) => {
-    setIsDraftOpen(false);
-    setActiveConversationId(id, { replace: false });
-  }, [setActiveConversationId, setIsDraftOpen]);
+  const handleManageAgent = useCallback(
+    (agentId: string) => {
+      navigate(
+        projectScope ? `/projects/${projectScope.projectId}/harness/workshop/agents/${encodeURIComponent(agentId)}/identity` : '/console/intelligence/catalog',
+      );
+    },
+    [navigate, projectScope],
+  );
+  const handleSelectConversation = useCallback(
+    (id: string | null) => {
+      setIsDraftOpen(false);
+      setActiveConversationId(id, { replace: false });
+    },
+    [setActiveConversationId, setIsDraftOpen],
+  );
   const handleStartDraft = useCallback(() => {
     startShellDraft();
     setActiveConversationId(null, { replace: false });
@@ -703,9 +709,14 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
         );
         return;
       }
-      const target = typedAllConversations.find(conversation => conversation.id === conversationId);
+      const target = typedAllConversations.find((conversation) => conversation.id === conversationId);
       const title = target?.title?.trim() || conversationId;
-      if (!window.confirm(`Deletar a conversa "${title}"? O histórico será apagado permanentemente e qualquer execução desta conversa será interrompida. Worktrees gerenciados limpos podem ser removidos; alterações locais serão preservadas.`)) return;
+      if (
+        !window.confirm(
+          `Deletar a conversa "${title}"? O histórico será apagado permanentemente e qualquer execução desta conversa será interrompida. Worktrees gerenciados limpos podem ser removidos; alterações locais serão preservadas.`,
+        )
+      )
+        return;
       remove.mutate(
         { id: conversationId },
         {
@@ -876,13 +887,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
         }}
         onConfirm={handleRenameConfirm}
       />
-      {newAgentOpen && (
-        <NewAgentDialog
-          scopeProjectId={projectScope?.projectId}
-          onClose={() => setNewAgentOpen(false)}
-          onCreated={handleAgentCreated}
-        />
-      )}
+      {newAgentOpen && <NewAgentDialog scopeProjectId={projectScope?.projectId} onClose={() => setNewAgentOpen(false)} onCreated={handleAgentCreated} />}
       {importAgentOpen && projectScope && (
         <WorkshopImportDialog
           resourceType="agents"
@@ -1167,13 +1172,10 @@ function ActiveChatPane({
   const agent = agentQuery.data as ChatAgent | undefined;
   const resolvedAgentName = agent?.name ?? (typeof conversation.targetName === 'string' ? conversation.targetName : null);
   const activeAgentId = resolveChatAgentSelection(agents, selectedAgentId, conversationTargetId ?? null);
-  const selectedAssistant = conversation.kind === ConversationKind.AGENT
-    ? (agents.find((item) => item.id === activeAgentId) ?? (agent?.id === activeAgentId ? agent : null))
-    : null;
-  const agentStatus = conversation.kind !== ConversationKind.AGENT || selectedAssistant
-    ? 'ready' : agentQuery.isLoading ? 'loading' : 'unavailable';
-  const composerAgents = selectedAssistant && !agents.some((item) => item.id === selectedAssistant.id)
-    ? [selectedAssistant, ...agents] : agents;
+  const selectedAssistant =
+    conversation.kind === ConversationKind.AGENT ? (agents.find((item) => item.id === activeAgentId) ?? (agent?.id === activeAgentId ? agent : null)) : null;
+  const agentStatus = conversation.kind !== ConversationKind.AGENT || selectedAssistant ? 'ready' : agentQuery.isLoading ? 'loading' : 'unavailable';
+  const composerAgents = selectedAssistant && !agents.some((item) => item.id === selectedAssistant.id) ? [selectedAssistant, ...agents] : agents;
   const acpProvider = selectedAssistant && isAcpAgent(selectedAssistant as ChatAgent) ? getPrimaryAcpProvider(selectedAssistant as ChatAgent) : null;
   const warmAgentId = selectedAssistant?.id ?? null;
   const projectId = projectScope?.projectId ?? conversation.projectId ?? null;
@@ -1186,15 +1188,30 @@ function ActiveChatPane({
     workspaceCwd,
     enabled: Boolean(surfaceActive && acpProvider && warmAgentId && projectId),
   });
-  const { messages, streaming, isGenerating, send, resend, queue, steer, queuedMessages, updateQueuedMessage, removeQueuedMessage, cancel, error, isLoading, availableAcpCommands, respondToAcpUserPrompt } =
-    useConversationStream({
-      conversationId: conversation.id,
-      agentId: conversation.kind === ConversationKind.AGENT ? selectedAssistant?.id : conversationTargetId,
-      warmSessionId: acpWarm.warmSessionId,
-      taskId,
-      context: workspaceCwd ? { currentPath: workspaceCwd } : undefined,
-      surfaceActive,
-    });
+  const {
+    messages,
+    streaming,
+    isGenerating,
+    send,
+    resend,
+    queue,
+    steer,
+    queuedMessages,
+    updateQueuedMessage,
+    removeQueuedMessage,
+    cancel,
+    error,
+    isLoading,
+    availableAcpCommands,
+    respondToAcpUserPrompt,
+  } = useConversationStream({
+    conversationId: conversation.id,
+    agentId: conversation.kind === ConversationKind.AGENT ? selectedAssistant?.id : conversationTargetId,
+    warmSessionId: acpWarm.warmSessionId,
+    taskId,
+    context: workspaceCwd ? { currentPath: workspaceCwd } : undefined,
+    surfaceActive,
+  });
   const { reportConversationActivity, setActiveConversation } = useBackground();
   const wasStreamingRef = useRef(false);
 
@@ -1503,8 +1520,8 @@ function ActiveChatPaneWithChanges({
   acpWarm: any;
   availableAcpCommands: Array<{ name: string; description: string; inputHint?: string | null }>;
   respondToAcpUserPrompt: (input: {
-    outcome: import('@/client/lilka/features/chat/components/AcpUserPromptCard').AcpUserPromptOutcome;
-    answers?: import('@/client/lilka/features/chat/components/AcpUserPromptCard').AcpUserPromptAnswer[];
+    outcome: import('@/client/lilka/components/molecules/AcpUserPromptCard/index').AcpUserPromptOutcome;
+    answers?: import('@/client/lilka/components/molecules/AcpUserPromptCard/index').AcpUserPromptAnswer[];
   }) => Promise<void>;
   projectScope?: ProjectScope | null;
   debugOpen: boolean;
@@ -1603,7 +1620,11 @@ function ActiveChatPaneWithChanges({
           onImportAgent={agentSetupActions?.onImportAgent}
           acpProvider={acpProvider}
           acpAgentId={warmAgentId}
-          acpDiscovery={acpWarm.discovery ? { ...acpWarm.discovery, availableCommands: availableAcpCommands.length ? availableAcpCommands : acpWarm.discovery.availableCommands } : null}
+          acpDiscovery={
+            acpWarm.discovery
+              ? { ...acpWarm.discovery, availableCommands: availableAcpCommands.length ? availableAcpCommands : acpWarm.discovery.availableCommands }
+              : null
+          }
           acpWarmStatus={isGenerating ? 'busy' : acpWarm.status}
           onAcpRefresh={acpWarm.refresh}
           nativeAudioInput={!acpProvider && Boolean(selectedAssistant?.model?.inputModalities?.includes('audio'))}

@@ -31,7 +31,7 @@ export function collectPresentationSecrets(value: unknown): string[] {
       if (text && text !== REDACTED) values.add(text);
       return;
     }
-    if (typeof item === 'string' && /^\s*[\[{]/.test(item)) {
+    if (typeof item === 'string' && /^\s*[[{]/.test(item)) {
       try {
         visit(JSON.parse(item), sensitive, depth + 1);
       } catch {}
@@ -51,7 +51,7 @@ export function redactPresentationValue(value: unknown, knownSecrets: readonly s
   const visit = (item: unknown, depth: number): unknown => {
     if (depth > 64) return '[DEPTH LIMIT]';
     if (typeof item === 'string') {
-      if (/^\s*[\[{]/.test(item)) {
+      if (/^\s*[[{]/.test(item)) {
         try {
           return JSON.stringify(visit(JSON.parse(item), depth + 1));
         } catch {

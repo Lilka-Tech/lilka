@@ -5,7 +5,13 @@ import { TRPCError } from '@trpc/server';
 export function throwResourceDeletionError(error: unknown): never {
   if (error instanceof ConflictException) {
     const response = error.getResponse();
-    if (typeof response === 'object' && 'code' in response && response.code === 'RESOURCE_IN_USE' && 'references' in response && Array.isArray(response.references)) {
+    if (
+      typeof response === 'object' &&
+      'code' in response &&
+      response.code === 'RESOURCE_IN_USE' &&
+      'references' in response &&
+      Array.isArray(response.references)
+    ) {
       const labels: Record<string, string> = { step: 'passo', task: 'task', trigger: 'trigger', 'trigger-source': 'trigger de origem' };
       const references = response.references.slice(0, 20).map((reference: { type?: string; id?: string; name?: string }) => {
         const kind = labels[reference.type ?? ''] ?? 'recurso';

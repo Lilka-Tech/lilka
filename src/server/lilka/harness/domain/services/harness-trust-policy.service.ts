@@ -1,7 +1,20 @@
 import { Injectable } from '@nestjs/common';
 import type { HarnessResourceType, HarnessTrustDecision } from '@/server/shared/schemas/harness-git.schema';
 
-const EXECUTABLE_TYPES = new Set<HarnessResourceType>(['provider', 'model', 'acp-provider', 'agent', 'agency', 'skill', 'command', 'mcp', 'trigger', 'tool', 'tool-pack', 'workspace']);
+const EXECUTABLE_TYPES = new Set<HarnessResourceType>([
+  'provider',
+  'model',
+  'acp-provider',
+  'agent',
+  'agency',
+  'skill',
+  'command',
+  'mcp',
+  'trigger',
+  'tool',
+  'tool-pack',
+  'workspace',
+]);
 const EXTERNAL_LINK_PATTERN = /https?:\/\/|git@[^:]+:/i;
 
 @Injectable()

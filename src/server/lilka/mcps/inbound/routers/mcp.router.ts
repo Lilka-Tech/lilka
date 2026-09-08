@@ -1,7 +1,7 @@
-import { throwDomainError } from '@/server/shared/trpc/domain-error';
-import { McpConnectionContract } from '../../domain/contracts/mcp-connection.contract';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { throwDomainError } from '@/server/shared/trpc/domain-error';
+import { McpConnectionContract } from '../../domain/contracts/mcp-connection.contract';
 import type { McpEntity } from '../../domain/entities/mcp.entity';
 import { ConnectMcpUseCase } from '../../domain/use-cases/connect-mcp.use-case';
 import { CreateMcpUseCase } from '../../domain/use-cases/create-mcp.use-case';
@@ -38,7 +38,7 @@ export class McpRouter {
   ) {}
 
   private withConnectionStatus(mcp: McpEntity) {
-    return { ...mcp, connectionStatus: this.connection.isConnected(mcp.id) ? 'connected' as const : 'disconnected' as const };
+    return { ...mcp, connectionStatus: this.connection.isConnected(mcp.id) ? ('connected' as const) : ('disconnected' as const) };
   }
 
   @Query({
@@ -47,7 +47,7 @@ export class McpRouter {
   async queryMcps(): Promise<McpEntity[]> {
     this.logger.info('Querying MCPs');
 
-    return (await this.queryMcpsUseCase.execute()).map(mcp => this.withConnectionStatus(mcp));
+    return (await this.queryMcpsUseCase.execute()).map((mcp) => this.withConnectionStatus(mcp));
   }
 
   @Query({

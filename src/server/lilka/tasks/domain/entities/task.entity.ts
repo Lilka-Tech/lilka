@@ -2,12 +2,12 @@ import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGenerat
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
+import type { TriggerExecutionEnvelope } from '@/server/lilka/triggers/domain/types/trigger-execution.types';
 import type { WorkspaceExecutionSnapshot, WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
 import { TaskStatus as TaskStatusEnum } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType as TaskTypeEnum } from '@/server/shared/enums/workflows/task-type.enum';
 import { WorkspaceStrategy } from '../enums/workspace-strategy.enum';
 import type { AgentVersionSnapshot, StepExecutionRecord, TaskStatus, TaskType } from '../types/task.types';
-import type { TriggerExecutionEnvelope } from '@/server/lilka/triggers/domain/types/trigger-execution.types';
 
 @Entity()
 export class TaskEntity {

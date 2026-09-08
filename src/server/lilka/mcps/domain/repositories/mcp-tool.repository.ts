@@ -34,7 +34,11 @@ export class McpToolRepository {
     this.logger.info({ name }, 'Querying MCP tool by name');
 
     const mcps = await this.repository.find(mcpId ? { where: { id: mcpId as UUID } } : undefined);
-    const tool = mcps.filter((mcp) => !mcpId || mcp.id === mcpId).flatMap((mcp) => mcp.tools ?? []).find((item) => item.name === name && (!mcpId || item.mcpId === mcpId)) ?? null;
+    const tool =
+      mcps
+        .filter((mcp) => !mcpId || mcp.id === mcpId)
+        .flatMap((mcp) => mcp.tools ?? [])
+        .find((item) => item.name === name && (!mcpId || item.mcpId === mcpId)) ?? null;
 
     this.logger.info({ name, found: Boolean(tool) }, 'MCP tool query completed');
 

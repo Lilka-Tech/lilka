@@ -71,7 +71,7 @@ function getSyncVisual(phase: string, isDirty: boolean, isSyncing: boolean): Syn
   }
   return {
     label: 'Sincronização em dia',
-      detail: 'A cópia local do harness está alinhada. Os stores de memória não fazem parte deste snapshot.',
+    detail: 'A cópia local do harness está alinhada. Os stores de memória não fazem parte deste snapshot.',
     color: 'var(--lk-ok)',
     bgColor: 'color-mix(in oklab, var(--lk-ok) 12%, transparent)',
   };

@@ -8,12 +8,23 @@ describe('TaskExecutionRecoveryService', () => {
     const task = { id: 'curation-task', triggerExecution: { curation: { batchId: 'batch' } }, executionHeartbeatAt: new Date(0) };
     let executed = false;
     let updated: any;
-    const service = new TaskExecutionRecoveryService(createPinoLoggerMock() as any, {
-      requeueStaleExecution: async () => true,
-      update: async (value: any) => { updated = value; },
-      findById: async () => updated,
-    } as any, { publishTask() {} } as any, { execute: async () => { executed = true; } } as any,
-    { execute: async () => ({ resumeInterruptedTasks: true }) } as any);
+    const service = new TaskExecutionRecoveryService(
+      createPinoLoggerMock() as any,
+      {
+        requeueStaleExecution: async () => true,
+        update: async (value: any) => {
+          updated = value;
+        },
+        findById: async () => updated,
+      } as any,
+      { publishTask() {} } as any,
+      {
+        execute: async () => {
+          executed = true;
+        },
+      } as any,
+      { execute: async () => ({ resumeInterruptedTasks: true }) } as any,
+    );
     expect(await service.recoverTask(task as any)).toBe(true);
     expect(executed).toBe(false);
     expect(updated.status).toBe(TaskStatus.FAILED);

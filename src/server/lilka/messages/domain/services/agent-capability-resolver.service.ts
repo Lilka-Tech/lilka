@@ -1,5 +1,5 @@
-import { assertAgentProjectScope } from '@/server/lilka/agents/domain/agent-project-scope';
 import { Injectable } from '@nestjs/common';
+import { assertAgentProjectScope } from '@/server/lilka/agents/domain/agent-project-scope';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';

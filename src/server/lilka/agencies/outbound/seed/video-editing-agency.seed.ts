@@ -4,7 +4,7 @@ import type { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agenc
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
 import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/create-agency.use-case';
 import { QueryAgenciesUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agencies.use-case';
-import { VIDEO_EDITOR_AGENT_NAME } from '@/server/lilka/agents/outbound/seed/video-editor-agent.seed';
+import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import {
   AUDIO_STEP_MISSION,
   BUILD_VIDEO_STEP_MISSION,
@@ -13,7 +13,7 @@ import {
   UNDERSTAND_STEP_MISSION,
   VISUALS_STEP_MISSION,
 } from '@/server/lilka/agents/outbound/seed/video-editor-agent.prompt';
-import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
+import { VIDEO_EDITOR_AGENT_NAME } from '@/server/lilka/agents/outbound/seed/video-editor-agent.seed';
 import { EnsureDefaultProjectUseCase } from '@/server/lilka/projects/domain/use-cases/ensure-default-project.use-case';
 import { StepRepository } from '@/server/lilka/steps/domain/repositories/step.repository';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';

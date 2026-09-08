@@ -1,5 +1,3 @@
-import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
-import { describeAgentCopy } from '@/client/lilka/features/agents/agentPresentation';
 import type { CSSProperties } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
@@ -10,6 +8,8 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView/NewAgentDialog';
 import harnessStyles from '@/client/lilka/features/projects/harness/HarnessEditorial.module.css';
 import { trpc } from '@/client/lilka/service';
+import { describeAgentCopy } from '@/client/lilka/utils/agentPresentation';
+import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
 import { WorkshopImportDialog } from './WorkshopImportDialog';
 import { WORKSHOP_RESOURCE_TYPES, type WorkshopResourceType } from './workshop.types';
 
@@ -227,7 +227,6 @@ type DeleteConfirmState = {
   type: WorkshopResourceType;
 } | null;
 
-
 interface WorkshopExplorerProps {
   resourceType: WorkshopResourceType;
   projectId: string;
@@ -240,14 +239,7 @@ interface WorkshopExplorerProps {
   };
 }
 
-export function WorkshopExplorer({
-  resourceType,
-  projectId,
-  activeResourceId,
-  onSelectResource,
-  onResourceTypeChange,
-  toast,
-}: WorkshopExplorerProps) {
+export function WorkshopExplorer({ resourceType, projectId, activeResourceId, onSelectResource, onResourceTypeChange, toast }: WorkshopExplorerProps) {
   const [search, setSearch] = useState('');
   const [showNewAgentDialog, setShowNewAgentDialog] = useState(false);
   const [showImportDialog, setShowImportDialog] = useState(false);
@@ -618,9 +610,7 @@ export function WorkshopExplorer({
           projectId={projectId}
           onImported={(resourceId, copyReport) => {
             onSelectResource(resourceId);
-            toast.showSuccess(
-              resourceType === 'agents' ? describeAgentCopy(copyReport) : 'Agência importada com sucesso.',
-            );
+            toast.showSuccess(resourceType === 'agents' ? describeAgentCopy(copyReport) : 'Agência importada com sucesso.');
           }}
           onClose={() => setShowImportDialog(false)}
         />
@@ -645,7 +635,13 @@ export function WorkshopExplorer({
           onConfirm={handleConfirmDelete}
           onCancel={handleCancelDelete}
           isPending={deleteAgent.isPending || deleteAgency.isPending || deleteCommand.isPending || deleteTool.isPending || deleteToolPack.isPending}
-          errorMessage={deleteAgent.error?.message ?? deleteAgency.error?.message ?? deleteCommand.error?.message ?? deleteTool.error?.message ?? deleteToolPack.error?.message}
+          errorMessage={
+            deleteAgent.error?.message ??
+            deleteAgency.error?.message ??
+            deleteCommand.error?.message ??
+            deleteTool.error?.message ??
+            deleteToolPack.error?.message
+          }
         />
       )}
     </aside>
@@ -1115,14 +1111,17 @@ function DeleteConfirmDialog({
   const isTool = type === 'tools';
   const isPack = isTool && resourceId.startsWith('pack:');
   const toolDependencies = trpc.customToolRouter.dependencies.useQuery(
-    { projectId, toolRef: resourceId }, { enabled: isTool && !isPack, retry: false, staleTime: 0 });
+    { projectId, toolRef: resourceId },
+    { enabled: isTool && !isPack, retry: false, staleTime: 0 },
+  );
   const packDependencies = trpc.customToolRouter.packDependencies.useQuery(
-    { projectId, packRef: resourceId.slice(5) }, { enabled: isPack, retry: false, staleTime: 0 });
+    { projectId, packRef: resourceId.slice(5) },
+    { enabled: isPack, retry: false, staleTime: 0 },
+  );
   const dependencyQuery = isPack ? packDependencies : toolDependencies;
   const checkingDependencies = isTool && dependencyQuery.isLoading;
   const dependencyError = isTool ? dependencyQuery.error : null;
-  const dependencyRows = isPack ? packDependencies.data?.tools ?? []
-    : toolDependencies.data ? [{ ref: resourceId, name, ...toolDependencies.data }] : [];
+  const dependencyRows = isPack ? (packDependencies.data?.tools ?? []) : toolDependencies.data ? [{ ref: resourceId, name, ...toolDependencies.data }] : [];
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onCancel();
@@ -1149,17 +1148,40 @@ function DeleteConfirmDialog({
             : 'A remoção será bloqueada se houver workflows, tasks ou triggers dependentes. Nenhuma cascata forçada será executada.'}
         </span>
         {checkingDependencies ? <span role="status">Consultando dependências…</span> : null}
-        {dependencyError ? <div role="alert">{dependencyError.message}<button type="button" onClick={() => void dependencyQuery.refetch()}>Tentar novamente</button></div> : null}
+        {dependencyError ? (
+          <div role="alert">
+            {dependencyError.message}
+            <button type="button" onClick={() => void dependencyQuery.refetch()}>
+              Tentar novamente
+            </button>
+          </div>
+        ) : null}
         {isTool && !checkingDependencies && !dependencyError ? (
-          <div aria-label="Dependências da remoção" style={{ maxHeight: 240, overflowY: 'auto', overflowWrap: 'anywhere' }}>
-            {dependencyRows.map(row => <div key={row.ref}>
-              <strong>{row.name}</strong>
-              {row.grantedAgents.length || row.dependentTools.length || row.dependentPacks.length ? <ul>
-                {row.grantedAgents.map(id => <li key={`agent:${id}`}>Agente: {id}</li>)}
-                {row.dependentTools.map(tool => <li key={`tool:${tool.ref}`}>Tool: {tool.name} ({tool.ref})</li>)}
-                {row.dependentPacks.map(pack => <li key={`pack:${pack.ref}`}>Pack: {pack.name} ({pack.ref})</li>)}
-              </ul> : <p>Sem dependentes externos.</p>}
-            </div>)}
+          <div role="group" aria-label="Dependências da remoção" style={{ maxHeight: 240, overflowY: 'auto', overflowWrap: 'anywhere' }}>
+            {dependencyRows.map((row) => (
+              <div key={row.ref}>
+                <strong>{row.name}</strong>
+                {row.grantedAgents.length || row.dependentTools.length || row.dependentPacks.length ? (
+                  <ul>
+                    {row.grantedAgents.map((id) => (
+                      <li key={`agent:${id}`}>Agente: {id}</li>
+                    ))}
+                    {row.dependentTools.map((tool) => (
+                      <li key={`tool:${tool.ref}`}>
+                        Tool: {tool.name} ({tool.ref})
+                      </li>
+                    ))}
+                    {row.dependentPacks.map((pack) => (
+                      <li key={`pack:${pack.ref}`}>
+                        Pack: {pack.name} ({pack.ref})
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>Sem dependentes externos.</p>
+                )}
+              </div>
+            ))}
           </div>
         ) : null}
         {errorMessage ? <span style={{ ...dialogDescStyle, color: 'var(--lk-err)' }}>{errorMessage}</span> : null}

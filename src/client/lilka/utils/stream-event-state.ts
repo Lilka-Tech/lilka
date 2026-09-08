@@ -1,7 +1,7 @@
-import { inferToolOutputStatus } from './infer-tool-output-status';
 import { stripInlineReasoningTags } from '@/client/lilka/utils/reasoningText';
 import { hasMeaningfulToolPayload, mergeToolCallInput, serializeToolPayload } from '@/client/lilka/utils/tool-payload';
 import { appendNarrativeText } from '@/shared/helpers/narrative-text.helper';
+import { inferToolOutputStatus } from './infer-tool-output-status';
 
 export interface StreamUiToolCall {
   startedAt?: string;
@@ -230,7 +230,7 @@ export function reduceParsedStreamUiEvent(state: StreamUiState, parsed: Exclude<
       match.out = output;
       match.rawOutput = rawOutput;
       match.completedAt = typeof event.occurredAt === 'string' ? event.occurredAt : undefined;
-      match.status = event.type === 'tool-output-denied' ? 'denied' : inferToolOutputStatus(output) ?? 'done';
+      match.status = event.type === 'tool-output-denied' ? 'denied' : (inferToolOutputStatus(output) ?? 'done');
     } else {
       const orphan: StreamUiToolCall = { id, name, input: '', out: output, rawOutput, agentName: state.currentAgentName, stepName: state.currentStepName };
       state.toolCalls.push(orphan);

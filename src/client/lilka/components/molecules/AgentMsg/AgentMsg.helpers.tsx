@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { Components } from 'react-markdown';
 
-import type { AcpUserPromptAnswer, AcpUserPromptOutcome, AcpUserPromptState } from '@/client/lilka/features/chat/components/AcpUserPromptCard';
+import type { AcpUserPromptAnswer, AcpUserPromptOutcome, AcpUserPromptState } from '@/client/lilka/components/molecules/AcpUserPromptCard/index';
 import { serializeToolPayload } from '@/client/lilka/utils/tool-payload';
 
 export interface AgentMsgToolCall {

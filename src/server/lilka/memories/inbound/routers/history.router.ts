@@ -3,15 +3,33 @@ import { TRPCError } from '@trpc/server';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { HistoryService } from '../../domain/services/history.service';
 import { HistoryCurationService } from '../../domain/services/history-curation.service';
-import { HistoryTriggerService } from '../../domain/services/history-trigger.service';
 import { HistoryRecoveryService } from '../../domain/services/history-recovery.service';
-import { HistoryJournalInputSchema, HistoryJournalOutputSchema, HistoryStorageInputSchema, HistoryStorageUsageSchema } from '../dtos/history.dto';
-import { ReauthorizeHistoryBatchSchema, ConfigureHistorySchema, HistoryTargetSchema, HistoryOverviewTargetSchema, HistoryOverviewSchema, RunHistoryResponseSchema,
-  ReadHistoryResponseSchema, HistorySourceIdSchema, type ConfigureHistoryInput, type HistoryTarget } from '../dtos/history.dto';
+import { HistoryTriggerService } from '../../domain/services/history-trigger.service';
+import {
+  type ConfigureHistoryInput,
+  ConfigureHistorySchema,
+  HistoryJournalInputSchema,
+  HistoryJournalOutputSchema,
+  HistoryOverviewSchema,
+  HistoryOverviewTargetSchema,
+  HistorySourceIdSchema,
+  HistoryStorageInputSchema,
+  HistoryStorageUsageSchema,
+  type HistoryTarget,
+  HistoryTargetSchema,
+  ReadHistoryResponseSchema,
+  ReauthorizeHistoryBatchSchema,
+  RunHistoryResponseSchema,
+} from '../dtos/history.dto';
 
 @Router()
 export class HistoryRouter {
-  constructor(private readonly history: HistoryService, private readonly curation: HistoryCurationService, private readonly triggers: HistoryTriggerService, private readonly recovery: HistoryRecoveryService) {}
+  constructor(
+    private readonly history: HistoryService,
+    private readonly curation: HistoryCurationService,
+    private readonly triggers: HistoryTriggerService,
+    private readonly recovery: HistoryRecoveryService,
+  ) {}
 
   @Query({ input: HistoryStorageInputSchema, output: HistoryStorageUsageSchema })
   async storageUsage(@Input() input: Record<string, never>) {
@@ -45,8 +63,8 @@ export class HistoryRouter {
     if (!input.projectId && (input.policy?.enabled || input.rules)) {
       const personal = await this.history.setting();
       if (input.policy?.enabled ?? personal.policy.enabled) {
-        const previousProjects = new Set(personal.rules.filter(rule => rule.authorized).map(rule => rule.projectId));
-        const projects = new Set((input.rules ?? personal.rules).filter(rule => rule.authorized).map(rule => rule.projectId));
+        const previousProjects = new Set(personal.rules.filter((rule) => rule.authorized).map((rule) => rule.projectId));
+        const projects = new Set((input.rules ?? personal.rules).filter((rule) => rule.authorized).map((rule) => rule.projectId));
         for (const projectId of projects) {
           if (!activatingCapture && previousProjects.has(projectId)) continue;
           const project = await this.history.setting(projectId);
@@ -57,9 +75,9 @@ export class HistoryRouter {
     if (activatingCapture || activatingChronicles) {
       if (!input.processingDisclosureAccepted) throw new BadRequestException('Accept processing of evidence by configured agency models before enabling');
       const personal = input.projectId ? await this.history.setting() : current;
-      const historyEnabled = input.projectId ? personal.policy.enabled : input.policy?.enabled ?? personal.policy.enabled;
+      const historyEnabled = input.projectId ? personal.policy.enabled : (input.policy?.enabled ?? personal.policy.enabled);
       const chroniclesEnabled = input.chroniclesEnabled ?? current.chroniclesEnabled;
-      const includesImages = historyEnabled && (!input.projectId || personal.rules.some(rule => rule.authorized && rule.projectId === input.projectId));
+      const includesImages = historyEnabled && (!input.projectId || personal.rules.some((rule) => rule.authorized && rule.projectId === input.projectId));
       if (activatingCapture) await this.curation.validateAgency('memory', true);
       if (chroniclesEnabled) await this.curation.validateAgency('chronicle', includesImages);
     }
@@ -69,7 +87,9 @@ export class HistoryRouter {
   }
 
   @Mutation({ input: HistoryTargetSchema, output: RunHistoryResponseSchema })
-  run(@Input() input: HistoryTarget) { return this.curation.run(input.projectId); }
+  run(@Input() input: HistoryTarget) {
+    return this.curation.run(input.projectId);
+  }
 
   @Mutation({ input: HistorySourceIdSchema, output: RunHistoryResponseSchema })
   async retryBatch(@Input() input: { id: string }) {

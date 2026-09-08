@@ -19,10 +19,22 @@ it('does not hide rejected handoff, stream failure or explicit cancellation', ()
     { type: 'tool-call', toolName: 'send_task', toolCallId: 'route', input: {} },
     { type: 'tool-result', toolName: 'send_task', toolCallId: 'route', output: { success: false, error: 'Rejected route' } },
   ];
-  expect(() => adapter.assertMeaningfulGeneration({ taskId: 'task' }, { name: 'fixture' }, { accumulatedText: '', streamParts: parts })).toThrow('Rejected route');
+  expect(() => adapter.assertMeaningfulGeneration({ taskId: 'task' }, { name: 'fixture' }, { accumulatedText: '', streamParts: parts })).toThrow(
+    'Rejected route',
+  );
   parts[1].output = { success: true, error: '' };
-  expect(() => adapter.assertMeaningfulGeneration({ taskId: 'task' }, { name: 'fixture' }, { accumulatedText: '',
-    streamParts: [...parts, { type: 'error', error: new Error('transport failed') }] })).toThrow('transport failed');
-  expect(() => adapter.assertMeaningfulGeneration({ taskId: 'task', abortSignal: AbortSignal.abort(new Error('cancelled')) },
-    { name: 'fixture' }, { accumulatedText: '', streamParts: parts })).toThrow('cancelled');
+  expect(() =>
+    adapter.assertMeaningfulGeneration(
+      { taskId: 'task' },
+      { name: 'fixture' },
+      { accumulatedText: '', streamParts: [...parts, { type: 'error', error: new Error('transport failed') }] },
+    ),
+  ).toThrow('transport failed');
+  expect(() =>
+    adapter.assertMeaningfulGeneration(
+      { taskId: 'task', abortSignal: AbortSignal.abort(new Error('cancelled')) },
+      { name: 'fixture' },
+      { accumulatedText: '', streamParts: parts },
+    ),
+  ).toThrow('cancelled');
 });

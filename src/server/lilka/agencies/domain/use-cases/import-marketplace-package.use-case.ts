@@ -1,4 +1,3 @@
-import { normalizeMarketplaceAgencyPackage } from './normalize-marketplace-agency-package';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
@@ -11,8 +10,8 @@ import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.en
 import { QueryModelsUseCase } from '@/server/lilka/models/domain/use-cases/query-models.use-case';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { resolveUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
-import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
 import { StepRepository } from '@/server/lilka/steps/domain/repositories/step.repository';
+import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
@@ -23,6 +22,7 @@ import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
 import { CreateAgencyUseCase } from './create-agency.use-case';
+import { normalizeMarketplaceAgencyPackage } from './normalize-marketplace-agency-package';
 
 type MarketplacePackageAgent = {
   name: string;

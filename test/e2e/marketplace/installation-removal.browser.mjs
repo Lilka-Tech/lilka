@@ -7,14 +7,22 @@ export async function assertMarketplaceRemovalRefresh(page, { title, verifyRemov
     await page.getByRole('dialog').getByRole('button', { name: 'Cancelar', exact: true }).click();
     await verifyRetained();
     const pattern = '**/trpc/pluginRouter.removePlugin*';
-    await page.route(pattern, route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { message: 'QA removal unavailable', code: -32603, data: { code: 'INTERNAL_SERVER_ERROR', httpStatus: 503 } } }) }));
+    await page.route(pattern, (route) =>
+      route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: { message: 'QA removal unavailable', code: -32603, data: { code: 'INTERNAL_SERVER_ERROR', httpStatus: 503 } } }),
+      }),
+    );
     try {
       await page.getByRole('button', { name: 'Remover', exact: true }).last().click();
       await page.getByRole('dialog').getByRole('button', { name: 'Remover', exact: true }).click();
       await page.getByText('QA removal unavailable', { exact: true }).first().waitFor();
       await verifyRetained();
       await page.getByRole('dialog').getByRole('button', { name: 'Cancelar', exact: true }).click();
-    } finally { await page.unroute(pattern); }
+    } finally {
+      await page.unroute(pattern);
+    }
   }
   await page.getByRole('button', { name: 'Remover', exact: true }).last().click();
   const confirmation = page.getByRole('dialog');

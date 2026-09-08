@@ -7,9 +7,19 @@ import {
   MarketplaceAppearanceThemeResponseSchema,
 } from '../../domain/dtos/marketplace-appearance.dto';
 
-export const AppearanceThemePayloadSchema = MarketplaceAppearanceThemePayloadSchema.omit({ publisherId: true, artifactId: true, status: true, publishedAt: true }).extend({ version: MarketplaceVersionSchema });
+export const AppearanceThemePayloadSchema = MarketplaceAppearanceThemePayloadSchema.omit({
+  publisherId: true,
+  artifactId: true,
+  status: true,
+  publishedAt: true,
+}).extend({ version: MarketplaceVersionSchema });
 export const AppearanceThemeResponseSchema = MarketplaceAppearanceThemeResponseSchema;
-export const AppearanceIconPayloadSchema = MarketplaceAppearanceIconPayloadSchema.omit({ publisherId: true, artifactId: true, status: true, publishedAt: true }).extend({ version: MarketplaceVersionSchema });
+export const AppearanceIconPayloadSchema = MarketplaceAppearanceIconPayloadSchema.omit({
+  publisherId: true,
+  artifactId: true,
+  status: true,
+  publishedAt: true,
+}).extend({ version: MarketplaceVersionSchema });
 export const AppearanceIconResponseSchema = MarketplaceAppearanceIconResponseSchema;
 export type AppearanceThemePayload = z.infer<typeof AppearanceThemePayloadSchema>;
 export type AppearanceIconPayload = z.infer<typeof AppearanceIconPayloadSchema>;

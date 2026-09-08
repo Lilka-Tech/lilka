@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test';
-import { ProjectHarnessService } from '@/server/lilka/harness/domain/services/project-harness.service';
+import { ProjectHarnessService } from '@/server/lilka/harness/application/services/project-harness.service';
 
 function serviceFixture(options?: { configured?: boolean; sharingEnabled?: boolean; originId?: string }) {
   const project = { id: 'project-1', harnessSharingEnabled: options?.sharingEnabled ?? false };
@@ -42,7 +42,16 @@ const cleanStatus = {
 describe('ProjectHarnessService sharing consent', () => {
   it('reports the manifest version and declared resource counts for review', async () => {
     const { service, filesystem } = serviceFixture({ configured: true });
-    filesystem.readManifest.mockImplementation(async () => ({ schemaVersion: 2, project: { id: 'portable-project', originId: undefined }, resources: { command: [{ id: 'a', path: 'resources/commands/a.yaml' }, { id: 'b', path: 'resources/commands/b.yaml' }] } }));
+    filesystem.readManifest.mockImplementation(async () => ({
+      schemaVersion: 2,
+      project: { id: 'portable-project', originId: undefined },
+      resources: {
+        command: [
+          { id: 'a', path: 'resources/commands/a.yaml' },
+          { id: 'b', path: 'resources/commands/b.yaml' },
+        ],
+      },
+    }));
     expect(await service.status('project-1')).toMatchObject({ manifestVersion: 2, resourceCounts: { command: 2 } });
   });
 
@@ -95,20 +104,28 @@ describe('ProjectHarnessService sharing consent', () => {
     const project = { id: 'pending', harnessAdoptionStatus: 'absent', harnessSharingEnabled: false };
     const projects = { findById: async () => project, update: async (_id: string, fields: object) => Object.assign(project, fields) };
     let service: ProjectHarnessService;
-    const migration = { migrateV4: async () => {
-      expect(project.harnessAdoptionStatus).toBe('initializing');
-      expect(project.harnessSharingEnabled).toBe(false);
-      await expect(service.initialize(project.id)).rejects.toThrow('andamento');
-      await expect(service.setSharing({ projectId: project.id, enabled: false })).rejects.toThrow('andamento');
-      await expect(service.setHarnessRepository({ projectId: project.id, repositoryPath: '/other' })).rejects.toThrow('localização');
-      throw new Error('owned write failure');
-    } };
-    service = new ProjectHarnessService({} as never, { execute: async () => ({}) } as never,
+    const migration = {
+      migrateV4: async () => {
+        expect(project.harnessAdoptionStatus).toBe('initializing');
+        expect(project.harnessSharingEnabled).toBe(false);
+        await expect(service.initialize(project.id)).rejects.toThrow('andamento');
+        await expect(service.setSharing({ projectId: project.id, enabled: false })).rejects.toThrow('andamento');
+        await expect(service.setHarnessRepository({ projectId: project.id, repositoryPath: '/other' })).rejects.toThrow('localização');
+        throw new Error('owned write failure');
+      },
+    };
+    service = new ProjectHarnessService(
+      {} as never,
+      { execute: async () => ({}) } as never,
       { isConfigured: async () => false, recoverInterruptedWrites: async () => undefined } as never,
       { resolve: async () => ({ project, harnessRoot: '/owned/.lilka', mode: 'project' }) } as never,
-      migration as never, {} as never, {} as never, {} as never, projects as never);
+      migration as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      projects as never,
+    );
     await expect(service.initialize(project.id)).rejects.toThrow('owned write failure');
     expect(project).toEqual({ id: 'pending', harnessAdoptionStatus: 'absent', harnessSharingEnabled: false });
   });
-
 });

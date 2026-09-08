@@ -72,7 +72,8 @@ export class AcpMcpObservabilityBridge {
       const raw = await this.readBody(request);
       const parsed = JSON.parse(raw) as { toolName?: unknown; arguments?: unknown };
       const toolName = typeof parsed.toolName === 'string' ? parsed.toolName.trim() : '';
-      const args = parsed.arguments && typeof parsed.arguments === 'object' && !Array.isArray(parsed.arguments) ? (parsed.arguments as Record<string, unknown>) : {};
+      const args =
+        parsed.arguments && typeof parsed.arguments === 'object' && !Array.isArray(parsed.arguments) ? (parsed.arguments as Record<string, unknown>) : {};
       if (!toolName) throw new Error('Tool name is required');
       this.onObserve({ mcpName: this.mcp.name, toolName, arguments: args });
       this.respond(response, 200, { ok: true });

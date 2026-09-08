@@ -1,6 +1,3 @@
-import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
-import { AcpNativeOptions } from './AcpNativeOptions';
-import { KnowledgeLabBindings } from './KnowledgeLabBindings';
 import { type CSSProperties, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
@@ -19,8 +16,11 @@ import { consoleSectionPath } from '@/client/lilka/layouts/ConsoleSidebar';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
+import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
+import { AcpNativeOptions } from './AcpNativeOptions';
 import { AgentUsageCard } from './AgentUsageCard';
 import { AgentUsedByCard } from './AgentUsedByCard';
+import { KnowledgeLabBindings } from './KnowledgeLabBindings';
 import { SaveStatusLabel } from './SaveStatusLabel';
 
 export interface ConfigTabProps {
@@ -294,7 +294,9 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
         subtitle="Nome, descrição e avatar visíveis no Workshop e no Harness"
         right={<SaveStatusLabel status={status} error={error} lastSavedAt={lastSavedAt} />}
       >
-        {nativeIdentity ? <InlineStatus>Identidade nativa: nome, tipo e escopo são protegidos. A configuração de execução continua disponível.</InlineStatus> : null}
+        {nativeIdentity ? (
+          <InlineStatus>Identidade nativa: nome, tipo e escopo são protegidos. A configuração de execução continua disponível.</InlineStatus>
+        ) : null}
         <Row label="Nome">
           <input
             aria-label="Nome do agente"
@@ -705,10 +707,19 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
         </div>
       </CollapsibleCard>
 
-      {executionSequence.filter(entry => entry.type === 'acp').map(entry => {
-        const provider = acpProviders.find(candidate => candidate.id === entry.id);
-        return provider ? <AcpNativeOptions key={`${agent.id}-${provider.id}`} provider={provider} saved={agent.acpOptions} onChange={options => updateField('acpOptions', options)} /> : null;
-      })}
+      {executionSequence
+        .filter((entry) => entry.type === 'acp')
+        .map((entry) => {
+          const provider = acpProviders.find((candidate) => candidate.id === entry.id);
+          return provider ? (
+            <AcpNativeOptions
+              key={`${agent.id}-${provider.id}`}
+              provider={provider}
+              saved={agent.acpOptions}
+              onChange={(options) => updateField('acpOptions', options)}
+            />
+          ) : null;
+        })}
 
       <CollapsibleCard defaultExpanded title="Parâmetros" subtitle="Controles finos de geração">
         <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4, marginBottom: 8 }}>
@@ -790,9 +801,18 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
       </CollapsibleCard>
 
       <CollapsibleCard defaultExpanded title="Knowledge Labs" subtitle="Fontes priorizadas automaticamente no contexto deste agente">
-        <KnowledgeLabBindings projectId={agent.scopeProjectId} labs={knowledgeLabsQuery.data ?? []} selectedIds={knowledgeLabIds}
-          loading={knowledgeLabsQuery.isLoading} failed={knowledgeLabsQuery.isError} retry={() => void knowledgeLabsQuery.refetch()}
-          onChange={(next) => { setKnowledgeLabIds(next); updateField('knowledgeLabIds', next as never); }} />
+        <KnowledgeLabBindings
+          projectId={agent.scopeProjectId}
+          labs={knowledgeLabsQuery.data ?? []}
+          selectedIds={knowledgeLabIds}
+          loading={knowledgeLabsQuery.isLoading}
+          failed={knowledgeLabsQuery.isError}
+          retry={() => void knowledgeLabsQuery.refetch()}
+          onChange={(next) => {
+            setKnowledgeLabIds(next);
+            updateField('knowledgeLabIds', next as never);
+          }}
+        />
       </CollapsibleCard>
 
       {actions && (

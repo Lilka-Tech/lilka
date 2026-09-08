@@ -133,7 +133,7 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
     }
 
     for (const agent of agentsQuery.data ?? []) {
-      const projectId = agent.scopeType === 'project' ? agent.scopeProjectId ?? null : null;
+      const projectId = agent.scopeType === 'project' ? (agent.scopeProjectId ?? null) : null;
       const project = projectId ? projectsById.get(projectId) : null;
       items.push({
         id: agent.id,
@@ -319,7 +319,10 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
           searchValue={search}
           onSearchChange={setSearch}
           selectedId={lastSelectedId}
-          onItemClick={(id) => { setLastSelectedId(id); setSelectedId(id); }}
+          onItemClick={(id) => {
+            setLastSelectedId(id);
+            setSelectedId(id);
+          }}
           ariaLabel="Catálogo de inteligência"
         />
       </ContentShell>

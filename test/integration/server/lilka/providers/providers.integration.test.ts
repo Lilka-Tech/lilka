@@ -46,12 +46,20 @@ describe('ProviderService integration', () => {
     const db = app.get(DataSource) as DataSource;
     const provider = await createProvider.execute({ name: 'guard-json-provider', baseUrl: 'http://127.0.0.1:9/v1', apiKey: 'SYNTHETIC_PRESERVED' });
     const model = await db.getRepository(ModelEntity).save({ name: 'guard-json-model', provider: { id: provider.id } });
-    const agent = await db.getRepository(AgentEntity).save({ name: 'JSON-only guard agent', description: 'Fixture', modelId: null, executionSequence: [{ type: 'model', id: model.id }], fallbackModelIds: [model.id] });
+    const agent = await db.getRepository(AgentEntity).save({
+      name: 'JSON-only guard agent',
+      description: 'Fixture',
+      modelId: null,
+      executionSequence: [{ type: 'model', id: model.id }],
+      fallbackModelIds: [model.id],
+    });
     await expect(deleteProvider.execute(provider.id)).rejects.toThrow(model.id);
     expect((await queryProviderById.execute(provider.id))?.apiKey).toBe('SYNTHETIC_PRESERVED');
     expect((await db.getRepository(AgentEntity).findOneByOrFail({ id: agent.id })).executionSequence).toEqual([{ type: 'model', id: model.id }]);
     await db.getRepository(AgentEntity).delete(agent.id);
-    const mapping = await db.getRepository(ProjectSyncMappingEntity).save({ projectId: crypto.randomUUID(), entityType: 'provider', harnessRef: 'provider:guard-json', localId: provider.id });
+    const mapping = await db
+      .getRepository(ProjectSyncMappingEntity)
+      .save({ projectId: crypto.randomUUID(), entityType: 'provider', harnessRef: 'provider:guard-json', localId: provider.id });
     await expect(deleteProvider.execute(provider.id)).rejects.toThrow(mapping.projectId);
     expect(await db.getRepository(ModelEntity).findOneBy({ id: model.id })).not.toBeNull();
     await db.getRepository(ProjectSyncMappingEntity).delete(mapping.id);
@@ -68,7 +76,9 @@ describe('ProviderService integration', () => {
       await expect(deleteProvider.execute(provider.id)).rejects.toThrow('injected provider delete failure');
       expect((await queryProviderById.execute(provider.id))?.apiKey).toBe('SYNTHETIC_ROLLBACK');
       expect(await db.getRepository(ModelEntity).findOneBy({ id: model.id })).not.toBeNull();
-    } finally { await db.query('DROP TRIGGER reject_provider_delete'); }
+    } finally {
+      await db.query('DROP TRIGGER reject_provider_delete');
+    }
     await deleteProvider.execute(provider.id);
   });
 

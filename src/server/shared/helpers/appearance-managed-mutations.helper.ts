@@ -6,8 +6,14 @@ import { runSerializedTransaction } from './sqlite-write-coordinator.helper';
 type AppearanceIdentity = { id: UUID; name: string; marketplaceId: string | null; isActive: boolean };
 type SaveIdentity = { id?: UUID | null; marketplaceId?: string | null; activate?: boolean; name: string };
 
-export function saveManagedAppearance<T extends AppearanceIdentity>(dataSource: DataSource, entity: EntityTarget<T>, nativeNames: readonly string[], input: SaveIdentity, payload: DeepPartial<T>): Promise<T> {
-  return runSerializedTransaction(dataSource, async manager => {
+export function saveManagedAppearance<T extends AppearanceIdentity>(
+  dataSource: DataSource,
+  entity: EntityTarget<T>,
+  nativeNames: readonly string[],
+  input: SaveIdentity,
+  payload: DeepPartial<T>,
+): Promise<T> {
+  return runSerializedTransaction(dataSource, async (manager) => {
     const repository = manager.getRepository(entity);
     const name = input.name.trim();
     if (!name || name.length > 120) throw new BadRequestException('O nome deve conter entre 1 e 120 caracteres.');
@@ -18,18 +24,29 @@ export function saveManagedAppearance<T extends AppearanceIdentity>(dataSource: 
       if (existing && marketplace && existing.id !== marketplace.id) throw new ConflictException('A identidade do Marketplace pertence a outra aparência.');
       existing ??= marketplace;
     }
-    if (nativeNames.includes(name) || (existing && nativeNames.includes(existing.name))) throw new ForbiddenException('Esta aparência é nativa. Crie uma cópia personalizada para editar; a identidade original é protegida.');
+    if (nativeNames.includes(name) || (existing && nativeNames.includes(existing.name)))
+      throw new ForbiddenException('Esta aparência é nativa. Crie uma cópia personalizada para editar; a identidade original é protegida.');
     const sameName = await repository.findOneBy({ name } as FindOptionsWhere<T>);
     if (sameName && sameName.id !== existing?.id) throw new ConflictException('Já existe uma aparência com esse nome.');
-    if (input.activate) await repository.createQueryBuilder().update().set({ isActive: false } as never).execute();
+    if (input.activate)
+      await repository
+        .createQueryBuilder()
+        .update()
+        .set({ isActive: false } as never)
+        .execute();
     // activate=false means save without selecting a new appearance. Editing
     // the current selection must not leave the application without one.
     return repository.save(repository.create({ ...existing, ...payload, name, isActive: input.activate || existing?.isActive || false } as DeepPartial<T>));
   });
 }
 
-export function deleteManagedAppearance<T extends AppearanceIdentity>(dataSource: DataSource, entity: EntityTarget<T>, nativeNames: readonly string[], id: UUID): Promise<T> {
-  return runSerializedTransaction(dataSource, async manager => {
+export function deleteManagedAppearance<T extends AppearanceIdentity>(
+  dataSource: DataSource,
+  entity: EntityTarget<T>,
+  nativeNames: readonly string[],
+  id: UUID,
+): Promise<T> {
+  return runSerializedTransaction(dataSource, async (manager) => {
     const repository = manager.getRepository(entity);
     const current = await repository.findOneBy({ id } as FindOptionsWhere<T>);
     if (!current) throw new NotFoundException('Aparência não encontrada.');

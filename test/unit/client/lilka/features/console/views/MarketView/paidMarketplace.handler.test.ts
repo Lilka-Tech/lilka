@@ -11,7 +11,9 @@ beforeEach(() => {
   browser = new Window({ url: 'http://localhost/marketplace?category=tools&marketplaceCheckout=cancelled#detail' });
   Object.assign(globalThis, { window: browser, localStorage: browser.localStorage });
 });
-afterEach(() => { Object.assign(globalThis, { window: previousWindow, localStorage: previousStorage }); });
+afterEach(() => {
+  Object.assign(globalThis, { window: previousWindow, localStorage: previousStorage });
+});
 
 describe('Marketplace checkout return', () => {
   it('consumes cancellation once without discarding unrelated URL, history or storage', () => {
@@ -34,25 +36,34 @@ describe('Marketplace checkout return', () => {
     expect(browser.location.search).toBe('?marketplaceCheckout=success');
   });
 
-  for (const replaced of [false, true]) it(`cleans a failed checkout intent without removing a newer attempt (${replaced})`, async () => {
-    const failure = new Error('Owned checkout unavailable');
-    const requests: string[] = [];
-    let writes = 0;
-    const item = { paidListingVersionId: 'listing-a', paidDigest: 'digest-a' } as MarketItem;
-    await expect(installPaidMarketplaceTool({
-      item, projectId: 'project-a',
-      request: async path => {
-        requests.push(path);
-        if (path.endsWith('/purchases')) return [];
-        if (path.endsWith('/orders')) return { id: 'order-a' };
-        expect(JSON.parse(browser.localStorage.getItem(key)!)).toEqual({ listingId: 'listing-a', projectId: 'project-a' });
-        if (replaced) browser.localStorage.setItem(key, 'newer-attempt');
-        throw failure;
-      },
-      saveTool: async () => { writes++; }, savePack: async () => { writes++; },
-    })).rejects.toBe(failure);
-    expect(requests).toEqual(['/v1/marketplace/purchases', '/v1/marketplace/orders', '/v1/marketplace/orders/order-a/checkout']);
-    expect(writes).toBe(0);
-    expect(browser.localStorage.getItem(key)).toBe(replaced ? 'newer-attempt' : null);
-  });
+  for (const replaced of [false, true])
+    it(`cleans a failed checkout intent without removing a newer attempt (${replaced})`, async () => {
+      const failure = new Error('Owned checkout unavailable');
+      const requests: string[] = [];
+      let writes = 0;
+      const item = { paidListingVersionId: 'listing-a', paidDigest: 'digest-a' } as MarketItem;
+      await expect(
+        installPaidMarketplaceTool({
+          item,
+          projectId: 'project-a',
+          request: async (path) => {
+            requests.push(path);
+            if (path.endsWith('/purchases')) return [];
+            if (path.endsWith('/orders')) return { id: 'order-a' };
+            expect(JSON.parse(browser.localStorage.getItem(key)!)).toEqual({ listingId: 'listing-a', projectId: 'project-a' });
+            if (replaced) browser.localStorage.setItem(key, 'newer-attempt');
+            throw failure;
+          },
+          saveTool: async () => {
+            writes++;
+          },
+          savePack: async () => {
+            writes++;
+          },
+        }),
+      ).rejects.toBe(failure);
+      expect(requests).toEqual(['/v1/marketplace/purchases', '/v1/marketplace/orders', '/v1/marketplace/orders/order-a/checkout']);
+      expect(writes).toBe(0);
+      expect(browser.localStorage.getItem(key)).toBe(replaced ? 'newer-attempt' : null);
+    });
 });

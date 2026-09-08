@@ -35,7 +35,7 @@ function createSystemSeed(options: { agencies?: any[]; triggers?: any[]; memoryS
     { execute: async () => agencies } as never,
     { execute: createAgency } as never,
     {
-      findSequenceByAgency: async (id: string) => id === MEMORY_EXTRACTION_AGENCY_ID ? options.memorySteps ?? [] : [],
+      findSequenceByAgency: async (id: string) => (id === MEMORY_EXTRACTION_AGENCY_ID ? (options.memorySteps ?? []) : []),
       create: async (input: any) => ({ id: crypto.randomUUID(), ...input }),
       update: updateStep,
     } as never,
@@ -57,11 +57,29 @@ function createSystemSeed(options: { agencies?: any[]; triggers?: any[]; memoryS
 }
 
 it('does not overwrite customized Memory Extraction steps at bootstrap', async () => {
-  const custom = { id: 'custom-step', name: 'My curation', description: 'My evidence rules', agentId: 'custom-agent', maxRetries: 4, allowedNextStepIds: ['custom-next'] };
-  const { seed, updateStep } = createSystemSeed({ agencies: [{ id: MEMORY_EXTRACTION_AGENCY_ID, name: MEMORY_EXTRACTION_AGENCY_NAME, projectId: DEFAULT_PROJECT_ID }], memorySteps: [custom] });
-  await seed.runBootstrap(); await seed.runBootstrap();
+  const custom = {
+    id: 'custom-step',
+    name: 'My curation',
+    description: 'My evidence rules',
+    agentId: 'custom-agent',
+    maxRetries: 4,
+    allowedNextStepIds: ['custom-next'],
+  };
+  const { seed, updateStep } = createSystemSeed({
+    agencies: [{ id: MEMORY_EXTRACTION_AGENCY_ID, name: MEMORY_EXTRACTION_AGENCY_NAME, projectId: DEFAULT_PROJECT_ID }],
+    memorySteps: [custom],
+  });
+  await seed.runBootstrap();
+  await seed.runBootstrap();
   expect(updateStep).not.toHaveBeenCalledWith(expect.objectContaining({ id: custom.id }));
-  expect(custom).toEqual({ id: 'custom-step', name: 'My curation', description: 'My evidence rules', agentId: 'custom-agent', maxRetries: 4, allowedNextStepIds: ['custom-next'] });
+  expect(custom).toEqual({
+    id: 'custom-step',
+    name: 'My curation',
+    description: 'My evidence rules',
+    agentId: 'custom-agent',
+    maxRetries: 4,
+    allowedNextStepIds: ['custom-next'],
+  });
 });
 
 describe('system agency notification steps', () => {

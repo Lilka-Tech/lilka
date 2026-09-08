@@ -57,7 +57,11 @@ export function ConversationActivity({ projectId, conversationId, messages = [],
     ),
   );
 
-  const { events: mergedEvents, snapshots: mergedSnapshots, responsePartBatches } = useMemo(
+  const {
+    events: mergedEvents,
+    snapshots: mergedSnapshots,
+    responsePartBatches,
+  } = useMemo(
     () =>
       mergeTraceDetails(
         traceQueries.map((query) =>

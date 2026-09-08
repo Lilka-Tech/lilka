@@ -1,7 +1,7 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
 import { ProjectAgencyLinkContract } from '@/server/lilka/agencies/domain/contracts/project-agency-link.contract';
+import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectRepository } from '../../domain/repositories/project.repository';
 

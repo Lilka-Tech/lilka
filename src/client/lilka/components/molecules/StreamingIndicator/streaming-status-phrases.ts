@@ -1,4 +1,4 @@
-import type { StreamingPhase } from './StreamingIndicator';
+import type { StreamingPhase } from './streaming-phase';
 
 export const DEFAULT_STREAMING_STATUS_PROMPTS: Record<string, string> = {
   connecting: ['Preparando o contexto', 'Conectando ao modelo', 'Organizando a conversa'].join('\n'),

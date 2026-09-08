@@ -78,7 +78,8 @@ export class ExternalPluginSourceService {
 
   private async runGit(args: string[], options: { cwd?: string; timeout: number }) {
     const result = await ExecHelper.execFile('git', args, options);
-    if (result.exitCode !== 0) throw new BadRequestException(`Git ${args[0]} failed: ${(result.stderr || result.stdout || 'process exited without success').trim()}`);
+    if (result.exitCode !== 0)
+      throw new BadRequestException(`Git ${args[0]} failed: ${(result.stderr || result.stdout || 'process exited without success').trim()}`);
     return result;
   }
 

@@ -9,16 +9,25 @@ export class HistoryDeletionWorkerService implements OnApplicationBootstrap, OnM
   private timer?: ReturnType<typeof setInterval>;
   private running: Promise<void> | null = null;
   private stopping = false;
-  constructor(private readonly deletions: HistoryDeletionService, private readonly providers: HistoryProviderDeletionService) {}
+  constructor(
+    private readonly deletions: HistoryDeletionService,
+    private readonly providers: HistoryProviderDeletionService,
+  ) {}
 
   onApplicationBootstrap(): void {
-    this.timer = setInterval(() => { void this.sweep(); }, 60_000);
+    this.timer = setInterval(() => {
+      void this.sweep();
+    }, 60_000);
     this.timer.unref();
   }
   async sweep(): Promise<void> {
     if (this.stopping || this.running) return;
     this.running = this.run();
-    try { await this.running; } finally { this.running = null; }
+    try {
+      await this.running;
+    } finally {
+      this.running = null;
+    }
   }
   private async run(): Promise<void> {
     try {
@@ -39,7 +48,9 @@ export class HistoryDeletionWorkerService implements OnApplicationBootstrap, OnM
           this.logger.warn('History deletion remains pending; persisted state will be checked again');
         }
       }
-    } catch { this.logger.warn('History deletion maintenance unavailable; will retry'); }
+    } catch {
+      this.logger.warn('History deletion maintenance unavailable; will retry');
+    }
   }
   async onModuleDestroy(): Promise<void> {
     this.stopping = true;

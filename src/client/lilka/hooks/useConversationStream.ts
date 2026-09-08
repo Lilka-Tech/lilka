@@ -1,8 +1,8 @@
-import {extractStreamErrorMessage,formatStreamRecoveryMessage,formatStructuredInterruptionMessage} from './conversation-stream-errors';
-import { advanceConversationProgress, type ConversationProgress } from '@/client/lilka/utils/conversation-progress';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { AcpUserPromptAnswer, AcpUserPromptOutcome, AcpUserPromptState } from '@/client/lilka/components/molecules/AcpUserPromptCard/index';
 import { projectSyncOrchestrator } from '@/client/lilka/features/projects/sync/ProjectSyncOrchestrator';
 import { trpc, trpcClient } from '@/client/lilka/service';
+import { advanceConversationProgress, type ConversationProgress } from '@/client/lilka/utils/conversation-progress';
 import { extractStructuredToolErrorMessage, inferToolOutputStatus } from '@/client/lilka/utils/infer-tool-output-status';
 import {
   createStreamUiState,
@@ -18,7 +18,7 @@ import { ConversationKind } from '@/server/shared/enums/conversations/conversati
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import type { ConversationContextCheckpoint } from '@/server/shared/types/message-generation.type';
 import type { AgentMsgPart, AgentMsgProps, AgentMsgToolCall } from '../components/molecules/AgentMsg/AgentMsg';
-import type { AcpUserPromptAnswer, AcpUserPromptOutcome, AcpUserPromptState } from '../features/chat/components/AcpUserPromptCard';
+import { extractStreamErrorMessage, formatStreamRecoveryMessage, formatStructuredInterruptionMessage } from './conversation-stream-errors';
 
 export type ConversationMessage = ConversationMessageInput;
 
@@ -278,6 +278,7 @@ export function useConversationStream({
     setHasServerActiveRun(false);
   }, [conversationId, resetStreaming]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: These keys intentionally reset or refresh state when the owning context changes.
   useEffect(() => {
     let disposed = false;
     const poll = async () => {
@@ -292,11 +293,13 @@ export function useConversationStream({
     };
   }, [conversationId, isGenerating, refreshServerActiveRun]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: These keys intentionally reset or refresh state when the owning context changes.
   useEffect(() => {
     if (!surfaceActive || !hasServerActiveRun || subscriptionRef.current) return;
     void attachActiveRunRef.current?.();
   }, [surfaceActive, hasServerActiveRun, conversationId]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: These keys intentionally reset or refresh state when the owning context changes.
   useEffect(() => {
     // React Activity suspends effects while another persistent project surface
     // is visible. Reactivate this guard in the same effect that discovers the
@@ -315,13 +318,7 @@ export function useConversationStream({
         id: conversationId,
       });
       const activeRun = await queryActiveConversationGenerationWithRetry(conversationId, () => {
-        return (
-          surfaceActiveRef.current &&
-          !disposed &&
-          mountedRef.current &&
-          visibleConversationIdRef.current === conversationId &&
-          !subscriptionRef.current
-        );
+        return surfaceActiveRef.current && !disposed && mountedRef.current && visibleConversationIdRef.current === conversationId && !subscriptionRef.current;
       });
       if (
         disposed ||
@@ -663,7 +660,17 @@ export function useConversationStream({
           });
       });
     },
-    [context, conversationId, resolvedAgentId, utils, throttledSetStreaming, resetStreaming, markSubscriptionActive, refreshServerActiveRun],
+    [
+      context,
+      conversationId,
+      resolvedAgentId,
+      utils,
+      throttledSetStreaming,
+      resetStreaming,
+      markSubscriptionActive,
+      refreshServerActiveRun,
+      replaceAcpUserPrompt,
+    ],
   );
   sendRef.current = send;
   const queueRef = useRef<(userPrompt: string, attachments?: ConversationStreamAttachmentInput[], command?: ConversationCommandInvocation) => Promise<void>>(
@@ -692,9 +699,7 @@ export function useConversationStream({
         await sendRef.current(
           next.userPrompt,
           next.attachments,
-          next.commandOrigin && next.commandName
-            ? { commandId: next.commandId, commandOrigin: next.commandOrigin, commandName: next.commandName }
-            : undefined,
+          next.commandOrigin && next.commandName ? { commandId: next.commandId, commandOrigin: next.commandOrigin, commandName: next.commandName } : undefined,
         );
       }
     } finally {
@@ -753,8 +758,7 @@ export function useConversationStream({
     async (input: { outcome: AcpUserPromptOutcome; answers?: AcpUserPromptAnswer[] }) => {
       const prompt = acpUserPromptRef.current;
       const runId =
-        subscriptionRef.current?.runId ??
-        (await trpcClient.messageRouter.queryActiveConversationGeneration.query({ conversationId }).catch(() => null))?.runId;
+        subscriptionRef.current?.runId ?? (await trpcClient.messageRouter.queryActiveConversationGeneration.query({ conversationId }).catch(() => null))?.runId;
       if (!prompt || !runId || prompt.status !== 'pending') return;
       replaceAcpUserPrompt({ ...prompt, status: 'submitting' });
       try {
@@ -818,10 +822,16 @@ function subscribeConversationGeneration(input: {
   const publish = (event: Record<string, unknown>) => {
     input.progress = advanceConversationProgress(input.progress ?? { phase: 'preparing', startedAt: input.startedAt }, event, input.streamState.toolCalls);
     input.setStreaming({
-      runId: input.runId, progress: input.progress, text: input.streamState.text,
-      toolCalls: input.streamState.toolCalls.map(toAgentToolCall), parts: input.streamState.parts.map(toAgentPart),
-      agencySteps: [...input.agencySteps], fallbackEvents: [...input.fallbackEvents], contextCheckpoints: [...input.contextCheckpoints],
-      usage: input.streamState.usage, acpUserPrompt: input.getAcpUserPrompt(),
+      runId: input.runId,
+      progress: input.progress,
+      text: input.streamState.text,
+      toolCalls: input.streamState.toolCalls.map(toAgentToolCall),
+      parts: input.streamState.parts.map(toAgentPart),
+      agencySteps: [...input.agencySteps],
+      fallbackEvents: [...input.fallbackEvents],
+      contextCheckpoints: [...input.contextCheckpoints],
+      usage: input.streamState.usage,
+      acpUserPrompt: input.getAcpUserPrompt(),
     });
   };
   publish({});
@@ -843,9 +853,8 @@ function subscribeConversationGeneration(input: {
         }
         if (p.type === 'acp-commands') {
           const commands = Array.isArray(p.commands)
-            ? p.commands.filter(
-                (command): command is { name: string; description: string; inputHint?: string | null } =>
-                  Boolean(command && typeof command === 'object' && typeof (command as { name?: unknown }).name === 'string'),
+            ? p.commands.filter((command): command is { name: string; description: string; inputHint?: string | null } =>
+                Boolean(command && typeof command === 'object' && typeof (command as { name?: unknown }).name === 'string'),
               )
             : [];
           input.setAvailableAcpCommands(commands);

@@ -1,8 +1,8 @@
-import { runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { In, Repository } from 'typeorm';
+import { runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ConversationGenerationRunEntity } from '../../domain/entities/conversation-generation-run.entity';
 import { ConversationGenerationRunRepository, type ConversationGenerationRunUpsert } from '../../domain/repositories/conversation-generation-run.repository';

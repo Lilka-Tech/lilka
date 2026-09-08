@@ -1,7 +1,7 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+import type { ChronicleEntry } from '../chronicle-content';
 import type { HistorySourceReference } from '../history.types';
 import { MemoryStoreScopeType } from '../memory-runtime.types';
-import type { ChronicleEntry } from '../chronicle-content';
 
 /** Local-only derived artifact. Never projected into Harness snapshots. */
 @Entity()

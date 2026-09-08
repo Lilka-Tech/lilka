@@ -1,7 +1,7 @@
 import { expect, it } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
-import { decodeGitCheckpointObject, checkpointCommitReferences, checkpointTreeEntry } from '@/server/lilka/memories/domain/services/git-checkpoint-object';
+import { checkpointCommitReferences, checkpointTreeEntry, decodeGitCheckpointObject } from '@/server/lilka/memories/domain/services/git-checkpoint-object';
 
 const encode = (raw: Buffer) => ({ id: createHash('sha1').update(raw).digest('hex'), compressed: deflateSync(raw) });
 it('verifies binary loose objects and rejects corrupt, oversized or ambiguous representations', () => {
@@ -28,7 +28,8 @@ it('verifies binary loose objects and rejects corrupt, oversized or ambiguous re
 });
 
 it('selects exact tree entries and refuses links, duplicate names and malformed parent chains', () => {
-  const id = 'a'.repeat(40), parent = 'b'.repeat(40);
+  const id = 'a'.repeat(40),
+    parent = 'b'.repeat(40);
   const commit = (headers: string) => ({ type: 'commit' as const, body: Buffer.from(`${headers}\n\nSynthetic message`) });
   expect(checkpointCommitReferences(commit(`tree ${id}\nparent ${parent}\nauthor Synthetic`))).toEqual({ tree: id, parents: [parent] });
   for (const headers of [`parent ${parent}`, `tree ${id}\ntree ${id}`, `tree invalid`, `tree ${id}\nparent ${parent}\nparent ${parent}`]) {

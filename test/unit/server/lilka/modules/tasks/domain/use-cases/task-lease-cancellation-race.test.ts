@@ -25,7 +25,12 @@ it('still fails a lost lease for a running or missing task', async () => {
 it('does not overwrite an abort that arrives while reading current task state', async () => {
   const service = Object.create(ExecuteTaskUseCase.prototype) as any;
   const controller = new AbortController();
-  service.repo = { findById: async () => { controller.abort(); return { status: 'running' }; } };
+  service.repo = {
+    findById: async () => {
+      controller.abort();
+      return { status: 'running' };
+    },
+  };
   service.abortRegistry = { abort: mock(() => {}), abortWithFailure: mock(() => {}) };
   await service.handleLostExecutionLease('task', controller);
   expect(service.abortRegistry.abortWithFailure).not.toHaveBeenCalled();

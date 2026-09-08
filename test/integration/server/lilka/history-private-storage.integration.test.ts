@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm, stat, symlink, mkdir, copyFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, rm, stat, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { HistoryPrivateStorageService } from '@/server/lilka/memories/domain/services/history-private-storage.service';
@@ -8,7 +8,8 @@ import { HistoryPrivateStorageService } from '@/server/lilka/memories/domain/ser
 it('stores immutable private evidence through native containment and rejects symlink reads', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'lilka-history-storage-'));
   const previous = process.env.LILKA_DATA_DIR;
-  const host = process as NodeJS.Process & { resourcesPath?: string }, previousResources = host.resourcesPath;
+  const host = process as NodeJS.Process & { resourcesPath?: string },
+    previousResources = host.resourcesPath;
   process.env.LILKA_DATA_DIR = directory;
   try {
     if (process.env.LILKA_CHECKPOINT_NATIVE_BINARY) {
@@ -40,8 +41,10 @@ it('stores immutable private evidence through native containment and rejects sym
     process.env.LILKA_DATA_DIR = 'relative-private-history-profile';
     await expect(files.write(owner, filename, { text: 'must not be persisted in the working directory' })).rejects.toThrow('absolute');
   } finally {
-    if (previousResources === undefined) delete host.resourcesPath; else host.resourcesPath = previousResources;
-    if (previous === undefined) delete process.env.LILKA_DATA_DIR; else process.env.LILKA_DATA_DIR = previous;
+    if (previousResources === undefined) delete host.resourcesPath;
+    else host.resourcesPath = previousResources;
+    if (previous === undefined) delete process.env.LILKA_DATA_DIR;
+    else process.env.LILKA_DATA_DIR = previous;
     await rm(directory, { recursive: true, force: true });
   }
 });

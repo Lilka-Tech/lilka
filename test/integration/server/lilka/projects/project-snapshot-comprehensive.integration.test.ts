@@ -1,39 +1,35 @@
-import { ToolArtifactV1Schema, ToolPackArtifactV1Schema } from '@/server/shared/schemas/custom-tool.schema';
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { HarnessFilesystemStore } from '@/server/lilka/harness/domain/services/harness-filesystem.store';
-import { HarnessManifestParser } from '@/server/lilka/harness/domain/services/harness-manifest-parser.service';
-import { HarnessMigrationService } from '@/server/lilka/harness/domain/services/harness-migration.service';
-import { HarnessSecurityService } from '@/server/lilka/harness/domain/services/harness-security.service';
-import { HarnessEventJournal } from '@/server/lilka/harness/domain/services/harness-event-journal.service';
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import * as path from 'node:path';
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
-import { HarnessProjectionRefreshService } from '@/server/lilka/harness/domain/services/harness-projection-refresh.service';
-import { PluginEntity } from '@/server/lilka/plugins/domain/entities/plugin.entity';
-import { PluginVersionEntity } from '@/server/lilka/plugins/domain/entities/plugin-version.entity';
-import { PluginComponentEntity } from '@/server/lilka/plugins/domain/entities/plugin-component.entity';
-import { PluginAgentBindingEntity } from '@/server/lilka/plugins/domain/entities/plugin-agent-binding.entity';
-import { PluginRequirementEntity } from '@/server/lilka/plugins/domain/entities/plugin-requirement.entity';
-import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
-import { CustomToolPackEntity, CustomToolRevisionEntity } from '@/server/lilka/tools/domain/entities/custom-tool-support.entities';
-import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
+import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
-import { AgencyVersionRepository } from '@/server/lilka/agency-versions/domain/repositories/agency-version.repository';
+import { AgencyVersionRepository } from '@/server/lilka/agency-versions/application/repositories/agency-version.repository';
 import { AgencyVersionEntity } from '@/server/lilka/agency-versions/domain/entities/agency-version.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
+import { HarnessProjectionRefreshService } from '@/server/lilka/harness/application/services/harness-projection-refresh.service';
+import { HarnessEventJournal } from '@/server/lilka/harness/domain/services/harness-event-journal.service';
+import { HarnessFilesystemStore } from '@/server/lilka/harness/domain/services/harness-filesystem.store';
+import { HarnessManifestParser } from '@/server/lilka/harness/domain/services/harness-manifest-parser.service';
+import { HarnessMigrationService } from '@/server/lilka/harness/domain/services/harness-migration.service';
+import { HarnessSecurityService } from '@/server/lilka/harness/domain/services/harness-security.service';
 import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { PluginEntity } from '@/server/lilka/plugins/domain/entities/plugin.entity';
+import { PluginAgentBindingEntity } from '@/server/lilka/plugins/domain/entities/plugin-agent-binding.entity';
+import { PluginComponentEntity } from '@/server/lilka/plugins/domain/entities/plugin-component.entity';
+import { PluginRequirementEntity } from '@/server/lilka/plugins/domain/entities/plugin-requirement.entity';
+import { PluginVersionEntity } from '@/server/lilka/plugins/domain/entities/plugin-version.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { ProjectSyncMappingEntity } from '@/server/lilka/projects/domain/entities/project-sync-mapping.entity';
 import {
@@ -55,6 +51,9 @@ import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-fil
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
+import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
+import { CustomToolPackEntity, CustomToolRevisionEntity } from '@/server/lilka/tools/domain/entities/custom-tool-support.entities';
+import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
@@ -64,6 +63,7 @@ import { MessageRole } from '@/server/shared/enums/conversations/message-role.en
 import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { GlobalModule } from '@/server/shared/modules/global.module';
+import { ToolArtifactV1Schema, ToolPackArtifactV1Schema } from '@/server/shared/schemas/custom-tool.schema';
 import { EMPTY_PROJECT_SNAPSHOT, type ProjectSnapshot } from '@/server/shared/schemas/project-snapshot.schema';
 
 const entitiesPath = path.join(__dirname, '../../../../../src/**/*.entity{.ts,.js}');
@@ -515,24 +515,22 @@ describe('project snapshot comprehensive integration', () => {
         version: '1.0.0',
         executor: { type: 'http', url: 'https://example.invalid/qa' },
       });
-      const tool = await dataSource
-        .getRepository(ToolEntity)
-        .save({
-          projectId: project.id,
-          kind: 'custom',
-          ref: artifact.ref,
-          name: artifact.name,
-          runtimeName: artifact.runtimeName,
-          displayName: artifact.name,
-          description: artifact.description,
-          source: 'local',
-          parametersSchema: artifact.inputSchema,
-          executor: artifact.executor,
-          permissionManifest: artifact.permissions,
-          compatibility: artifact.compatibility,
-          version: artifact.version,
-          digest: 'a'.repeat(64),
-        });
+      const tool = await dataSource.getRepository(ToolEntity).save({
+        projectId: project.id,
+        kind: 'custom',
+        ref: artifact.ref,
+        name: artifact.name,
+        runtimeName: artifact.runtimeName,
+        displayName: artifact.name,
+        description: artifact.description,
+        source: 'local',
+        parametersSchema: artifact.inputSchema,
+        executor: artifact.executor,
+        permissionManifest: artifact.permissions,
+        compatibility: artifact.compatibility,
+        version: artifact.version,
+        digest: 'a'.repeat(64),
+      });
       const packArtifact = ToolPackArtifactV1Schema.parse({
         schemaVersion: 1,
         type: 'toolPack',
@@ -542,50 +540,42 @@ describe('project snapshot comprehensive integration', () => {
         version: '1.0.0',
         tools: [artifact],
       });
-      const pack = await dataSource
-        .getRepository(CustomToolPackEntity)
-        .save({
-          projectId: project.id,
-          ref: packArtifact.ref,
-          name: packArtifact.name,
-          description: packArtifact.description,
-          version: '1.0.0',
-          digest: 'b'.repeat(64),
-          artifact: packArtifact,
-        });
-      const plugin = await dataSource
-        .getRepository(PluginEntity)
-        .save({
-          projectId: project.id,
-          namespace: 'continuous-qa',
-          name: 'Continuous plugin',
-          format: 'codex',
-          scope: 'project',
-          status: 'installed',
-          trusted: true,
-        });
-      const version = await dataSource
-        .getRepository(PluginVersionEntity)
-        .save({
-          pluginId: plugin.id,
-          version: '1.0.0',
-          format: 'codex',
-          digest: 'c'.repeat(64),
-          storagePath: '/private/local-only',
-          manifestPath: '.codex-plugin/plugin.json',
-        });
+      const pack = await dataSource.getRepository(CustomToolPackEntity).save({
+        projectId: project.id,
+        ref: packArtifact.ref,
+        name: packArtifact.name,
+        description: packArtifact.description,
+        version: '1.0.0',
+        digest: 'b'.repeat(64),
+        artifact: packArtifact,
+      });
+      const plugin = await dataSource.getRepository(PluginEntity).save({
+        projectId: project.id,
+        namespace: 'continuous-qa',
+        name: 'Continuous plugin',
+        format: 'codex',
+        scope: 'project',
+        status: 'installed',
+        trusted: true,
+      });
+      const version = await dataSource.getRepository(PluginVersionEntity).save({
+        pluginId: plugin.id,
+        version: '1.0.0',
+        format: 'codex',
+        digest: 'c'.repeat(64),
+        storagePath: '/private/local-only',
+        manifestPath: '.codex-plugin/plugin.json',
+      });
       await dataSource.getRepository(PluginEntity).update(plugin.id, { activeVersionId: version.id });
-      const component = await dataSource
-        .getRepository(PluginComponentEntity)
-        .save({
-          pluginId: plugin.id,
-          versionId: version.id,
-          componentRef: 'skill:initial',
-          namespace: plugin.namespace,
-          kind: 'skill',
-          name: 'Initial component',
-          compatibility: 'supported',
-        });
+      const component = await dataSource.getRepository(PluginComponentEntity).save({
+        pluginId: plugin.id,
+        versionId: version.id,
+        componentRef: 'skill:initial',
+        namespace: plugin.namespace,
+        kind: 'skill',
+        name: 'Initial component',
+        compatibility: 'supported',
+      });
       await migration.migrateV4(harnessRoot, await buildSnapshot.execute(project.id), project.id);
       refresh.onApplicationBootstrap();
       await delay(100);
@@ -644,30 +634,26 @@ describe('project snapshot comprehensive integration', () => {
       await expectProjection('1.0.1-qa-version');
       await dataSource.getRepository(PluginComponentEntity).update(component.id, { componentRef: 'skill:qa-continuous-component' });
       await expectProjection('skill:qa-continuous-component');
-      const secondVersion = await dataSource
-        .getRepository(PluginVersionEntity)
-        .save({
-          pluginId: plugin.id,
-          version: '2.0.0-qa-active',
-          format: 'codex',
-          digest: 'd'.repeat(64),
-          storagePath: '/private/local-only',
-          manifestPath: '.codex-plugin/plugin.json',
-        });
+      const secondVersion = await dataSource.getRepository(PluginVersionEntity).save({
+        pluginId: plugin.id,
+        version: '2.0.0-qa-active',
+        format: 'codex',
+        digest: 'd'.repeat(64),
+        storagePath: '/private/local-only',
+        manifestPath: '.codex-plugin/plugin.json',
+      });
       await dataSource.getRepository(PluginEntity).update(plugin.id, { activeVersionId: secondVersion.id });
       await expectProjection('2.0.0-qa-active');
-      await dataSource
-        .getRepository(PluginRequirementEntity)
-        .save({
-          projectId: project.id,
-          requirementRef: 'plugin:qa-unresolved',
-          format: 'codex',
-          version: '3.0.0-qa-required',
-          digest: 'e'.repeat(64),
-          source: { type: 'local-import' },
-          componentRefs: [],
-          bindings: [],
-        });
+      await dataSource.getRepository(PluginRequirementEntity).save({
+        projectId: project.id,
+        requirementRef: 'plugin:qa-unresolved',
+        format: 'codex',
+        version: '3.0.0-qa-required',
+        digest: 'e'.repeat(64),
+        source: { type: 'local-import' },
+        componentRefs: [],
+        bindings: [],
+      });
       await expectProjection('3.0.0-qa-required');
       expect(await readAll()).not.toContain('/private/local-only');
       expect(await readAll()).not.toContain('PRIVATE_USER_MEMORY_MUST_NOT_BE_SHARED');
@@ -694,63 +680,95 @@ describe('project snapshot comprehensive integration', () => {
     expect(await dataSource.getRepository(ProjectEntity).findOneByOrFail({ id: project.id })).toEqual(beforeProject);
   });
   it('binds portable ACP refs atomically, preserves them on reexport and rolls back a failed first import', async () => {
-    const target = await dataSource.getRepository(ProjectEntity).save({name:'ACP destination',visibility:ProjectVisibility.PRIVATE});
-    const local = await dataSource.getRepository(AcpProviderEntity).save({name:'Configured destination ACP',command:'local-command',envData:{SECRET:'local-private-value'}});
-    const sourceId = '00000000-0000-4000-8000-000000000083'; const ref = `acp-provider:${sourceId}`;
-    const input: any = structuredClone(EMPTY_PROJECT_SNAPSHOT); input.meta.name='ACP portable'; input.meta.linkedAgentRefs=['agent:acp-portable'];
-    input.harness.acpProviders=[{ref,name:'Portable ACP requirement'}];
-    input.harness.agents=[{ref:'agent:acp-portable',name:'Portable ACP',description:'ACP import',type:'acp',executionSequence:[{type:'acp',id:local.id,ref}],toolPermissionRefs:[],skillRefs:[],mcpRefs:[]}];
-    const before=await counts();
-    await expect(applySnapshot.execute(target.id,input)).rejects.toThrow(/ACP local/);
+    const target = await dataSource.getRepository(ProjectEntity).save({ name: 'ACP destination', visibility: ProjectVisibility.PRIVATE });
+    const local = await dataSource
+      .getRepository(AcpProviderEntity)
+      .save({ name: 'Configured destination ACP', command: 'local-command', envData: { SECRET: 'local-private-value' } });
+    const sourceId = '00000000-0000-4000-8000-000000000083';
+    const ref = `acp-provider:${sourceId}`;
+    const input: any = structuredClone(EMPTY_PROJECT_SNAPSHOT);
+    input.meta.name = 'ACP portable';
+    input.meta.linkedAgentRefs = ['agent:acp-portable'];
+    input.harness.acpProviders = [{ ref, name: 'Portable ACP requirement' }];
+    input.harness.agents = [
+      {
+        ref: 'agent:acp-portable',
+        name: 'Portable ACP',
+        description: 'ACP import',
+        type: 'acp',
+        executionSequence: [{ type: 'acp', id: local.id, ref }],
+        toolPermissionRefs: [],
+        skillRefs: [],
+        mcpRefs: [],
+      },
+    ];
+    const before = await counts();
+    await expect(applySnapshot.execute(target.id, input)).rejects.toThrow(/ACP local/);
     expect(await counts()).toEqual(before);
-    projects.failAtFinalUpdate=true;
-    try { await expect(applySnapshot.execute(target.id,input,{acpBindings:{[ref]:local.id}})).rejects.toThrow('injected failure after complete snapshot apply'); }
-    finally {projects.failAtFinalUpdate=false;}
+    projects.failAtFinalUpdate = true;
+    try {
+      await expect(applySnapshot.execute(target.id, input, { acpBindings: { [ref]: local.id } })).rejects.toThrow(
+        'injected failure after complete snapshot apply',
+      );
+    } finally {
+      projects.failAtFinalUpdate = false;
+    }
     expect(await counts()).toEqual(before);
-    await applySnapshot.execute(target.id,input,{acpBindings:{[ref]:local.id}});
-    const imported=await dataSource.getRepository(AgentEntity).findOneByOrFail({scopeProjectId:target.id});
-    expect(imported.executionSequence).toEqual([{type:'acp',id:local.id}]);
-    const first=await counts(); await applySnapshot.execute(target.id,input); expect(await counts()).toEqual(first);
-    const exported=await buildSnapshot.execute(target.id);
-    expect(exported.harness.acpProviders).toEqual([{ref,name:local.name}]);
+    await applySnapshot.execute(target.id, input, { acpBindings: { [ref]: local.id } });
+    const imported = await dataSource.getRepository(AgentEntity).findOneByOrFail({ scopeProjectId: target.id });
+    expect(imported.executionSequence).toEqual([{ type: 'acp', id: local.id }]);
+    const first = await counts();
+    await applySnapshot.execute(target.id, input);
+    expect(await counts()).toEqual(first);
+    const exported = await buildSnapshot.execute(target.id);
+    expect(exported.harness.acpProviders).toEqual([{ ref, name: local.name }]);
     expect(exported.harness.agents[0]!.executionSequence?.[0]?.ref).toBe(ref);
     expect(JSON.stringify(exported)).not.toContain('local-private-value');
     expect(JSON.stringify(exported)).not.toContain('local-command');
-    const bindings=await applySnapshot.describeAcpBindings(target.id,[{ref,name:'Portable'}]);expect(bindings[0]?.localId).toBe(local.id);
+    const bindings = await applySnapshot.describeAcpBindings(target.id, [{ ref, name: 'Portable' }]);
+    expect(bindings[0]?.localId).toBe(local.id);
   });
 
   it('exports persisted agency version history through ProjectsModule and imports every revision', async () => {
     const source = await dataSource.getRepository(ProjectEntity).save({ name: 'Version source', visibility: ProjectVisibility.PRIVATE });
     await applySnapshot.execute(source.id, comprehensiveSnapshot('Version source'));
-    const sourceMapping = await dataSource.getRepository(ProjectSyncMappingEntity).findOneByOrFail({ projectId: source.id, entityType: 'agency', harnessRef: 'agency:main' });
+    const sourceMapping = await dataSource
+      .getRepository(ProjectSyncMappingEntity)
+      .findOneByOrFail({ projectId: source.id, entityType: 'agency', harnessRef: 'agency:main' });
     const versions = dataSource.getRepository(AgencyVersionEntity);
     await versions.update({ agencyId: sourceMapping.localId }, { isCurrent: false });
     await versions.save({ agencyId: sourceMapping.localId, version: 1, snapshotJson: { name: 'Version one', steps: [] } as never, isCurrent: true });
     const exported = await buildSnapshot.execute(source.id);
-    const history = exported.harness.agencies.find(agency => agency.ref === 'agency:main')!.versions;
-    expect(history.map(version => version.version).sort()).toEqual([0, 1]);
-    expect(history.find(version => version.isCurrent)?.version).toBe(1);
+    const history = exported.harness.agencies.find((agency) => agency.ref === 'agency:main')!.versions;
+    expect(history.map((version) => version.version).sort()).toEqual([0, 1]);
+    expect(history.find((version) => version.isCurrent)?.version).toBe(1);
 
     const target = await dataSource.getRepository(ProjectEntity).save({ name: 'Version target', visibility: ProjectVisibility.PRIVATE });
     await applySnapshot.execute(target.id, exported);
-    const targetMapping = await dataSource.getRepository(ProjectSyncMappingEntity).findOneByOrFail({ projectId: target.id, entityType: 'agency', harnessRef: 'agency:main' });
+    const targetMapping = await dataSource
+      .getRepository(ProjectSyncMappingEntity)
+      .findOneByOrFail({ projectId: target.id, entityType: 'agency', harnessRef: 'agency:main' });
     expect(targetMapping.localId).not.toBe(sourceMapping.localId);
     const imported = await versions.find({ where: { agencyId: targetMapping.localId }, order: { version: 'ASC' } });
-    expect(imported.map(version => version.version)).toEqual([0, 1]);
-    expect(imported.find(version => version.isCurrent)?.version).toBe(1);
+    expect(imported.map((version) => version.version)).toEqual([0, 1]);
+    expect(imported.find((version) => version.isCurrent)?.version).toBe(1);
     await applySnapshot.execute(target.id, exported);
-    expect((await versions.find({ where: { agencyId: targetMapping.localId }, order: { version: 'ASC' } })).map(version => version.id)).toEqual(imported.map(version => version.id));
+    expect((await versions.find({ where: { agencyId: targetMapping.localId }, order: { version: 'ASC' } })).map((version) => version.id)).toEqual(
+      imported.map((version) => version.id),
+    );
   });
 
   it('rebinds agency version configuration before selecting it in another project', async () => {
     const source = await dataSource.getRepository(ProjectEntity).save({ name: 'Selectable version source', visibility: ProjectVisibility.PRIVATE });
     const input = comprehensiveSnapshot('Selectable version source');
-    input.harness.agencies.forEach(agency => { agency.versions = []; });
+    input.harness.agencies.forEach((agency) => {
+      agency.versions = [];
+    });
     await applySnapshot.execute(source.id, input);
     const mappings = dataSource.getRepository(ProjectSyncMappingEntity);
     const origin = await mappings.findOneByOrFail({ projectId: source.id, entityType: 'agency', harnessRef: 'agency:main' });
     const exported = await buildSnapshot.execute(source.id);
-    const portableVersion = exported.harness.agencies.find(agency => agency.ref === 'agency:main')!.versions[0]!;
+    const portableVersion = exported.harness.agencies.find((agency) => agency.ref === 'agency:main')!.versions[0]!;
     expect(portableVersion.snapshotJson.entryStepRef).toBe(input.harness.agencies[0]!.entryStepRef);
     expect(portableVersion.snapshotJson).not.toHaveProperty('entryStepId');
     expect(portableVersion.snapshotJson).not.toHaveProperty('projectId');
@@ -792,9 +810,9 @@ describe('project snapshot comprehensive integration', () => {
     expect(exported.improvements[0].ref).toBe('improvement:main');
     expect(exported.harness.mcps[0].ref).toBe('mcp:main');
     expect(exported.harness.skills[0].ref).toBe('skill:main');
-    const agency = exported.harness.agencies.find(item => item.ref === 'agency:main')!;
-    expect(agency.steps.find(step => step.name === 'Execute')?.ref).toBe('step:main');
-    expect(agency.steps.find(step => step.stepKind === 'final')?.ref).toBe('step:final');
+    const agency = exported.harness.agencies.find((item) => item.ref === 'agency:main')!;
+    expect(agency.steps.find((step) => step.name === 'Execute')?.ref).toBe('step:main');
+    expect(agency.steps.find((step) => step.stepKind === 'final')?.ref).toBe('step:final');
     expect(exported.conversations.items[0].messages[0].ref).toBe('message:main');
   });
 
@@ -802,14 +820,16 @@ describe('project snapshot comprehensive integration', () => {
     const owner = await dataSource.getRepository(ProjectEntity).save({ name: 'Message reapply source', visibility: ProjectVisibility.PRIVATE });
     const snapshot = comprehensiveSnapshot('Message reapply source');
     await applySnapshot.execute(owner.id, snapshot);
-    const mapping = await dataSource.getRepository(ProjectSyncMappingEntity).findOneByOrFail({ projectId: owner.id, entityType: 'conversation', harnessRef: 'conversation:main' });
+    const mapping = await dataSource
+      .getRepository(ProjectSyncMappingEntity)
+      .findOneByOrFail({ projectId: owner.id, entityType: 'conversation', harnessRef: 'conversation:main' });
     const repository = dataSource.getRepository(MessageEntity);
     const imported = await repository.findOneByOrFail({ conversationId: mapping.localId });
     const local = await repository.save({ conversationId: mapping.localId, role: MessageRole.ASSISTANT, content: 'Private local conversation addition' });
     await applySnapshot.execute(owner.id, snapshot);
     const after = await repository.find({ where: { conversationId: mapping.localId } });
-    expect(after.map(message => message.id).sort()).toEqual([imported.id, local.id].sort());
-    expect(after.find(message => message.id === local.id)?.content).toBe('Private local conversation addition');
+    expect(after.map((message) => message.id).sort()).toEqual([imported.id, local.id].sort());
+    expect(after.find((message) => message.id === local.id)?.content).toBe('Private local conversation addition');
     snapshot.conversations.items[0].messages[0].content = 'Updated shared content';
     await applySnapshot.execute(owner.id, snapshot);
     expect((await repository.findOneByOrFail({ id: imported.id })).content).toBe('Updated shared content');
@@ -841,5 +861,4 @@ describe('project snapshot comprehensive integration', () => {
     expect((await dataSource.getRepository(ProjectEntity).findOneByOrFail({ id: owner.id })).name).toBe('Reserved message ref');
     expect(await dataSource.getRepository(ProjectSyncMappingEntity).countBy({ projectId: owner.id })).toBe(0);
   });
-
 });

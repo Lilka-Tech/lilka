@@ -1,7 +1,8 @@
 import { expect, it, mock } from 'bun:test';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { Window } from 'happy-dom';
 import { act } from 'react';
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+
 const cache = new QueryClient({
   defaultOptions: { queries: { staleTime: Infinity, retry: false } },
 });

@@ -1,4 +1,3 @@
-import { ACP_REGISTRY_ID_PATTERN } from '@/server/shared/types/acp-registry-id';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
@@ -9,6 +8,7 @@ import { pipeline } from 'node:stream/promises';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { fetch as undiciFetch } from 'undici';
+import { ACP_REGISTRY_ID_PATTERN } from '@/server/shared/types/acp-registry-id';
 import type { AcpRegistryBinaryPlatform } from '../types/acp-registry.types';
 
 export type InstalledBinarySpec = {
@@ -34,7 +34,9 @@ export class AcpInstallService {
     for (const path of [join(homedir(), '.lilka'), join(homedir(), '.lilka', 'acp'), installRoot]) {
       try {
         if ((await lstat(path)).isSymbolicLink()) throw new BadRequestException('A instalação ACP não pode atravessar links simbólicos.');
-      } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      }
     }
     return installRoot;
   }
@@ -45,8 +47,12 @@ export class AcpInstallService {
 
   async removeInstallAtomically<T>(registryId: string, commit: () => Promise<T>): Promise<T> {
     const installRoot = await this.assertInstallPath(registryId);
-    try { await lstat(installRoot); }
-    catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return commit(); throw error; }
+    try {
+      await lstat(installRoot);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return commit();
+      throw error;
+    }
     const temporary = await mkdtemp(join(homedir(), '.lilka', 'acp', '.lilka-removal-'));
     const backup = join(temporary, 'previous');
     let backedUp = false;
@@ -59,13 +65,20 @@ export class AcpInstallService {
       return result;
     } catch (error) {
       if (backedUp) {
-        try { await rename(backup, installRoot); backedUp = false; }
-        catch (rollbackError) { throw new AggregateError([error, rollbackError], `ACP recovery required; preserved backup: ${backup}`); }
+        try {
+          await rename(backup, installRoot);
+          backedUp = false;
+        } catch (rollbackError) {
+          throw new AggregateError([error, rollbackError], `ACP recovery required; preserved backup: ${backup}`);
+        }
       }
       throw error;
     } finally {
       // Do not report a committed deletion as failed because temporary cleanup failed.
-      if (committed || !backedUp) await rm(temporary, { recursive: true, force: true }).catch(error => this.logger.warn(`ACP temporary cleanup pending: ${temporary}: ${String(error)}`));
+      if (committed || !backedUp)
+        await rm(temporary, { recursive: true, force: true }).catch((error) =>
+          this.logger.warn(`ACP temporary cleanup pending: ${temporary}: ${String(error)}`),
+        );
     }
   }
 

@@ -1,6 +1,7 @@
 import { expect, it, mock } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
+
 const calls: Array<{ kind: string; input: unknown; enabled: unknown }> = [];
 const query =
   (kind: string, global = false) =>

@@ -22,15 +22,22 @@ export function historyAccessibilityTextCapture(root: AxNode, maxChars = 100_000
   let remaining = maxChars;
   while (frames.length && remaining > 0) {
     const next = frames[frames.length - 1]!.next();
-    if (next.done) { frames.pop(); continue; }
+    if (next.done) {
+      frames.pop();
+      continue;
+    }
     for (const value of [next.value.name, next.value.value]) {
       if (!value || remaining === 0) continue;
-      if (parts.length) { parts.push('\n'); remaining--; }
+      if (parts.length) {
+        parts.push('\n');
+        remaining--;
+      }
       if (!remaining) break;
       let end = Math.min(value.length, remaining);
       if (end < value.length && end > 0 && /[\uD800-\uDBFF]/.test(value[end - 1]!) && /[\uDC00-\uDFFF]/.test(value[end]!)) end--;
       const part = value.slice(0, end);
-      parts.push(part); remaining -= part.length;
+      parts.push(part);
+      remaining -= part.length;
       if (end < value.length) return { text: parts.join(''), limitReached: true };
     }
     if (remaining > 0 && next.value.children?.length) frames.push(next.value.children[Symbol.iterator]());

@@ -1,11 +1,11 @@
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { execFile } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { TimelineMapperService } from '@/server/lilka/video-editing/domain/services/timeline-mapper.service';
 import { VideoCompilerService } from '@/server/lilka/video-editing/domain/services/video-compiler.service';
 import { VideoRendererService } from '@/server/lilka/video-editing/domain/services/video-renderer.service';
-import { TimelineMapperService } from '@/server/lilka/video-editing/domain/services/timeline-mapper.service';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import { buildTalkingHeadFixture } from '../../../../fixtures/video-editing.fixture';
 
@@ -55,19 +55,7 @@ describe('video-editing pipeline (ffmpeg)', () => {
 
     await mkdir(WORK_DIR, { recursive: true });
     await createSyntheticTalkingHead(rawPath, 6);
-    await execFileAsync('ffmpeg', [
-      '-hide_banner',
-      '-loglevel',
-      'error',
-      '-y',
-      '-f',
-      'lavfi',
-      '-i',
-      'color=c=blue:s=320x180',
-      '-frames:v',
-      '1',
-      overlayPath,
-    ]);
+    await execFileAsync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=blue:s=320x180', '-frames:v', '1', overlayPath]);
   });
 
   afterAll(async () => {
@@ -100,15 +88,7 @@ describe('video-editing pipeline (ffmpeg)', () => {
     expect(result.outputPath).toBe(previewPath);
     expect(result.durationSeconds).toBeGreaterThan(0);
 
-    const probe = await execFileAsync('ffprobe', [
-      '-v',
-      'error',
-      '-show_entries',
-      'format=duration',
-      '-of',
-      'default=noprint_wrappers=1:nokey=1',
-      previewPath,
-    ]);
+    const probe = await execFileAsync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', previewPath]);
 
     const renderedDuration = Number.parseFloat(probe.stdout.trim());
     expect(renderedDuration).toBeGreaterThan(0.5);

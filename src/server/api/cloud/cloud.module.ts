@@ -1,4 +1,3 @@
-import { createConfiguredSecretVault } from './domain/services/secret-vault.factory';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
@@ -34,6 +33,7 @@ import { EgressPolicyService } from './domain/services/egress-policy.service';
 import { PayloadMapperService } from './domain/services/payload-mapper.service';
 import { CloudRedactionService } from './domain/services/redaction.service';
 import { SecretManagementService } from './domain/services/secret-management.service';
+import { createConfiguredSecretVault } from './domain/services/secret-vault.factory';
 import { SecretVaultPort, WorkloadSecretBroker } from './domain/services/secret-vault.service';
 import { WebhookEndpointService } from './domain/services/webhook-endpoint.service';
 import { WebhookSecurityService } from './domain/services/webhook-security.service';

@@ -2,6 +2,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import type { Repository } from 'typeorm';
 import { z } from 'zod';
+import { MarketplaceCatalogService } from '@/server/lilka/marketplace-catalog/application/marketplace-catalog.service';
+import { AgencyPublicPreviewSchema, agencyPublicPreview } from '../domain/agency-public-preview';
 import {
   type BrowseMarketplaceCatalogInput,
   BrowseMarketplaceCatalogInputSchema,
@@ -11,8 +13,6 @@ import {
   InstallGitPluginInputSchema,
   MarketplaceCatalogEntriesSchema,
 } from '../domain/marketplace-catalog.schema';
-import { MarketplaceCatalogService } from '../domain/marketplace-catalog.service';
-import { AgencyPublicPreviewSchema, agencyPublicPreview } from '../domain/agency-public-preview';
 import { MarketplaceInstallationEntity } from '../domain/marketplace-installation.entity';
 
 @Router()

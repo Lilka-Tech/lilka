@@ -7,7 +7,10 @@ import { projectWorkspaceContextFromPath } from '@/client/lilka/layouts/AppBotto
 export function AppBottomBarContainer() {
   const location = useLocation();
   const { projectId, project } = useActiveProject();
-  const { activeTab, workView, harnessSubview } = useMemo(() => projectWorkspaceContextFromPath(location.pathname, location.search), [location.pathname, location.search]);
+  const { activeTab, workView, harnessSubview } = useMemo(
+    () => projectWorkspaceContextFromPath(location.pathname, location.search),
+    [location.pathname, location.search],
+  );
 
   if (!projectId) return null;
 

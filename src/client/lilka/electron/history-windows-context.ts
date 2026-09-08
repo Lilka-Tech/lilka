@@ -2,18 +2,34 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
 const execute = promisify(execFile);
-export async function historyWindowsContext(surfaceId: string, run: typeof execute = execute): Promise<{ appId: string; pid: number; windowId: number } | null> {
+export async function historyWindowsContext(
+  surfaceId: string,
+  run: typeof execute = execute,
+): Promise<{ appId: string; pid: number; windowId: number } | null> {
   const match = /^window:(\d+):\d+$/.exec(surfaceId);
   const windowId = match ? Number(match[1]) : NaN;
   if (!Number.isSafeInteger(windowId) || windowId <= 0) return null;
   try {
-    const { stdout } = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script(windowId)],
-      { timeout: 5000, maxBuffer: 8192, windowsHide: true });
+    const { stdout } = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script(windowId)], {
+      timeout: 5000,
+      maxBuffer: 8192,
+      windowsHide: true,
+    });
     const value = JSON.parse(String(stdout));
-    if (!value || value.windowId !== windowId || !Number.isSafeInteger(value.pid) || value.pid <= 0
-      || typeof value.appId !== 'string' || !/^[a-z]:\\/i.test(value.appId) || value.appId.length > 512) return null;
+    if (
+      !value ||
+      value.windowId !== windowId ||
+      !Number.isSafeInteger(value.pid) ||
+      value.pid <= 0 ||
+      typeof value.appId !== 'string' ||
+      !/^[a-z]:\\/i.test(value.appId) ||
+      value.appId.length > 512
+    )
+      return null;
     return { appId: value.appId.toLowerCase(), pid: value.pid, windowId };
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 function script(windowId: number): string {

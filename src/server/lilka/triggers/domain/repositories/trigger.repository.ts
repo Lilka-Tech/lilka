@@ -88,7 +88,12 @@ export class TriggerRepository {
 
   /** Runtime callback lookup; deliberately excludes legacy orphan rows. */
   findRunnableById(id: string): Promise<TriggerEntity | null> {
-    return this.repo.findOne({ where: [{ id, projectId: Not(IsNull()) }, { id, historySettingId: Not(IsNull()) }] });
+    return this.repo.findOne({
+      where: [
+        { id, projectId: Not(IsNull()) },
+        { id, historySettingId: Not(IsNull()) },
+      ],
+    });
   }
 
   /** Conservative bootstrap inventory. Never expose through request/runtime paths. */

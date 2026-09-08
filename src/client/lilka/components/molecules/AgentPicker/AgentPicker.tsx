@@ -1,6 +1,6 @@
 import { type CSSProperties, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { isAcpAgent } from '@/client/lilka/features/agents/agentPresentation';
+import { isAcpAgent } from '@/client/lilka/utils/agentPresentation';
 import { Icon } from '../../atoms/Icon';
 import { buildEntry, type PickerEntry } from '../AgentAgencyPicker/AgentAgencyPicker.helpers';
 import { EntityIdentityBadge } from '../EntityIdentityBadge';
@@ -36,7 +36,13 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
 
   const entries = useMemo<PickerEntry[]>(() => {
     return agents.map((agent) =>
-      buildEntry({ id: agent.id, name: agent.name, role: isAcpAgent(agent) ? `ACP · ${agent.description || 'Agente externo'}` : agent.description || 'Agente', kind: 'agent', emoji: agent.emoji }),
+      buildEntry({
+        id: agent.id,
+        name: agent.name,
+        role: isAcpAgent(agent) ? `ACP · ${agent.description || 'Agente externo'}` : agent.description || 'Agente',
+        kind: 'agent',
+        emoji: agent.emoji,
+      }),
     );
   }, [agents]);
 
@@ -119,10 +125,15 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
           <option value="" disabled hidden>
             Selecionar agente
           </option>
-          {value && !selected && <option value={value} disabled>Agente indisponível</option>}
+          {value && !selected && (
+            <option value={value} disabled>
+              Agente indisponível
+            </option>
+          )}
           {agents.map((agent) => (
             <option key={agent.id} value={agent.id}>
-              {agent.name}{isAcpAgent(agent) ? ' · ACP' : ''}
+              {agent.name}
+              {isAcpAgent(agent) ? ' · ACP' : ''}
             </option>
           ))}
         </select>

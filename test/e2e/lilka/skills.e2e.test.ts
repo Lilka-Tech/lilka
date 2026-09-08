@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { randomUUID } from 'node:crypto';
 import { CreateSkillUseCase } from '@/server/lilka/skills/domain/use-cases/create-skill.use-case';
 import { DeleteSkillUseCase } from '@/server/lilka/skills/domain/use-cases/delete-skill.use-case';
 import { QuerySkillByIdUseCase } from '@/server/lilka/skills/domain/use-cases/query-skill-by-id.use-case';
@@ -32,14 +32,16 @@ describe('Skills E2E', () => {
       throw error ?? new Error('Expected skill to be created');
     }
     try {
-    expect(skill.id).toBeDefined();
+      expect(skill.id).toBeDefined();
 
-    const found = await querySkillByName.execute(name);
-    expect(found).not.toBeNull();
+      const found = await querySkillByName.execute(name);
+      expect(found).not.toBeNull();
 
-    await deleteSkill.execute(skill.id);
-    const [afterDelete] = await querySkillById.execute(skill.id);
-    expect(afterDelete).toBeNull();
-    } finally { await deleteSkill.execute(skill.id); }
+      await deleteSkill.execute(skill.id);
+      const [afterDelete] = await querySkillById.execute(skill.id);
+      expect(afterDelete).toBeNull();
+    } finally {
+      await deleteSkill.execute(skill.id);
+    }
   });
 });

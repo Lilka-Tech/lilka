@@ -1,4 +1,3 @@
-import { assertRecordingPath, removeRecordingFileAtomically } from '../services/recording-storage';
 import { randomUUID } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import * as fs from 'node:fs/promises';
@@ -12,6 +11,7 @@ import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import type { CreateRecordingInput } from '../dtos/create-recording.input';
 import type { RecordingEntity } from '../entities/recording.entity';
 import { RecordingRepository } from '../repositories/recording.repository';
+import { assertRecordingPath, removeRecordingFileAtomically } from '../services/recording-storage';
 
 @Injectable()
 export class CreateRecordingUseCase {
@@ -21,7 +21,9 @@ export class CreateRecordingUseCase {
     @Optional() private readonly fireEventTrigger?: FireEventTriggerUseCase,
   ) {}
 
-  async execute(input: CreateRecordingInput): Promise<RecordingEntity> {
+  async execute(initialInput: CreateRecordingInput): Promise<RecordingEntity> {
+    let input: CreateRecordingInput = initialInput;
+
     input = { ...input, name: input.name.trim() };
     const dir = await this.validateInput(input.projectId, input.name, input.durationMs);
     await fs.mkdir(dir, { recursive: true });
@@ -29,14 +31,19 @@ export class CreateRecordingUseCase {
     const filename = `${randomUUID()}.webm`;
     const buffer = Buffer.from(input.data, 'base64');
     const filePath = path.join(dir, filename);
-    const recording = await this.persistFile(filePath, () => fs.writeFile(filePath, buffer, { flag: 'wx' }), () => this.recordingRepository.create({
-      projectId: input.projectId,
-      name: input.name,
-      filename,
-      durationMs: input.durationMs,
-      fileSize: buffer.length,
-      sources: input.sources ?? null,
-    }));
+    const recording = await this.persistFile(
+      filePath,
+      () => fs.writeFile(filePath, buffer, { flag: 'wx' }),
+      () =>
+        this.recordingRepository.create({
+          projectId: input.projectId,
+          name: input.name,
+          filename,
+          durationMs: input.durationMs,
+          fileSize: buffer.length,
+          sources: input.sources ?? null,
+        }),
+    );
 
     this.fireRecordingTrigger(recording, filePath);
     await this.cleanupExpiredRecordings(input.projectId);
@@ -46,11 +53,13 @@ export class CreateRecordingUseCase {
 
   async executeWithStream(
     projectId: string,
-    name: string,
+    initialName: string,
     durationMs: number,
     sources: { type: string; label: string }[] | null,
     stream: Readable,
   ): Promise<RecordingEntity> {
+    let name: string = initialName;
+
     name = name.trim();
     const dir = await this.validateInput(projectId, name, durationMs);
     await fs.mkdir(dir, { recursive: true });
@@ -58,20 +67,24 @@ export class CreateRecordingUseCase {
     const filename = `${randomUUID()}.webm`;
     const filePath = path.join(dir, filename);
 
-    const recording = await this.persistFile(filePath, async () => {
-      const writeStream = createWriteStream(filePath, { flags: 'wx' });
-      await pipeline(stream, writeStream);
-    }, async () => {
-      const stat = await fs.stat(filePath);
-      return this.recordingRepository.create({
-      projectId,
-      name,
-      filename,
-      durationMs,
-      fileSize: stat.size,
-      sources: sources ?? null,
-      });
-    });
+    const recording = await this.persistFile(
+      filePath,
+      async () => {
+        const writeStream = createWriteStream(filePath, { flags: 'wx' });
+        await pipeline(stream, writeStream);
+      },
+      async () => {
+        const stat = await fs.stat(filePath);
+        return this.recordingRepository.create({
+          projectId,
+          name,
+          filename,
+          durationMs,
+          fileSize: stat.size,
+          sources: sources ?? null,
+        });
+      },
+    );
 
     this.fireRecordingTrigger(recording, filePath);
     await this.cleanupExpiredRecordings(projectId);
@@ -83,7 +96,7 @@ export class CreateRecordingUseCase {
     const directory = await assertRecordingPath(projectId);
     if (!name || name.length > 255) throw new BadRequestException('O nome da gravação deve conter entre 1 e 255 caracteres.');
     if (!Number.isSafeInteger(durationMs) || durationMs <= 0) throw new BadRequestException('A duração da gravação deve ser positiva.');
-    if (!await this.projectRepository.findById(projectId)) throw new NotFoundException('Projeto da gravação não encontrado.');
+    if (!(await this.projectRepository.findById(projectId))) throw new NotFoundException('Projeto da gravação não encontrado.');
     return directory;
   }
 
@@ -94,9 +107,11 @@ export class CreateRecordingUseCase {
     } catch (error) {
       // An exclusive-create collision belongs to an existing file, never us.
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
-        try { await fs.unlink(filePath); }
-        catch (cleanupError) {
-          if ((cleanupError as NodeJS.ErrnoException).code !== 'ENOENT') throw new AggregateError([error, cleanupError], `Falha na criação; arquivo pendente de recuperação: ${filePath}`);
+        try {
+          await fs.unlink(filePath);
+        } catch (cleanupError) {
+          if ((cleanupError as NodeJS.ErrnoException).code !== 'ENOENT')
+            throw new AggregateError([error, cleanupError], `Falha na criação; arquivo pendente de recuperação: ${filePath}`);
         }
       }
       throw error;

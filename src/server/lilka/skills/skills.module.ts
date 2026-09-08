@@ -1,7 +1,5 @@
-import { SkillMutationService } from './domain/services/skill-mutation.service';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-
 import { SkillExecutionContract } from './domain/contracts/skill-execution.contract';
 import { SkillFilesystemContract } from './domain/contracts/skill-filesystem.contract';
 import { SkillEntity } from './domain/entities/skill.entity';
@@ -15,6 +13,7 @@ import { SKILL_CATALOG_SOURCE, SkillCatalogService } from './domain/services/ski
 import { SkillCliService } from './domain/services/skill-cli.service';
 import { SkillFileSyncService } from './domain/services/skill-file-sync.service';
 import { SkillGroupService } from './domain/services/skill-group.service';
+import { SkillMutationService } from './domain/services/skill-mutation.service';
 import { SkillScriptService } from './domain/services/skill-script.service';
 import { SkillValidatorService } from './domain/services/skill-validator.service';
 import { CreateSkillUseCase } from './domain/use-cases/create-skill.use-case';

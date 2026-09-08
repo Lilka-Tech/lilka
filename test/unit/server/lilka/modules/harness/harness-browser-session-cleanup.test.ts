@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
-import { tmpdir, homedir } from 'node:os';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
 import { HarnessSchemaMigrationSeed } from '@/server/lilka/harness/outbound/seed/harness-schema-migration.seed';
@@ -84,7 +84,9 @@ describe('HarnessSchemaMigrationSeed browser session cleanup', () => {
     await writeFile(join(projectFolder, '.lilka', 'manifest.yaml'), manifest);
     dataSource = await new DataSource({ type: 'sqlite', database: ':memory:' }).initialize();
     await dataSource.query(`CREATE TABLE connector_entity (id varchar PRIMARY KEY, providerSlug varchar, authMethod varchar)`);
-    await dataSource.query(`CREATE TABLE project_entity (id varchar PRIMARY KEY, localFolderPath varchar, harnessAdoptionStatus varchar, harnessSharingEnabled boolean)`);
+    await dataSource.query(
+      `CREATE TABLE project_entity (id varchar PRIMARY KEY, localFolderPath varchar, harnessAdoptionStatus varchar, harnessSharingEnabled boolean)`,
+    );
     await dataSource.query(`INSERT INTO project_entity VALUES ('late', ?, 'absent', 0)`, [projectFolder]);
     await expect(new HarnessSchemaMigrationSeed(dataSource).onModuleInit()).resolves.toBeUndefined();
     expect(await readFile(join(projectFolder, '.lilka', 'manifest.yaml'), 'utf8')).toBe(manifest);
@@ -93,13 +95,20 @@ describe('HarnessSchemaMigrationSeed browser session cleanup', () => {
   it('never inspects the default Home Harness during bootstrap', async () => {
     dataSource = await new DataSource({ type: 'sqlite', database: ':memory:' }).initialize();
     await dataSource.query(`CREATE TABLE connector_entity (id varchar PRIMARY KEY, providerSlug varchar, authMethod varchar)`);
-    await dataSource.query(`CREATE TABLE project_entity (id varchar PRIMARY KEY, localFolderPath varchar, harnessAdoptionStatus varchar, harnessSharingEnabled boolean)`);
+    await dataSource.query(
+      `CREATE TABLE project_entity (id varchar PRIMARY KEY, localFolderPath varchar, harnessAdoptionStatus varchar, harnessSharingEnabled boolean)`,
+    );
     await dataSource.query(`INSERT INTO project_entity VALUES ('home', ?, 'not_checked', 0)`, [homedir()]);
     const migration = new HarnessSchemaMigrationSeed(dataSource);
     const inspected: string[] = [];
     // Intercept only the filesystem boundary; never touch the user's Home files.
-    (migration as any).removeLegacyBrowserResources = async (root: string) => { inspected.push(root); };
-    (migration as any).hasManifest = async (root: string) => { inspected.push(root); return false; };
+    (migration as any).removeLegacyBrowserResources = async (root: string) => {
+      inspected.push(root);
+    };
+    (migration as any).hasManifest = async (root: string) => {
+      inspected.push(root);
+      return false;
+    };
     await migration.onModuleInit();
     expect(inspected).toEqual([]);
   });
@@ -116,11 +125,17 @@ describe('HarnessSchemaMigrationSeed browser session cleanup', () => {
       if (kind === 'absent') continue;
       await mkdir(join(root, '.lilka'));
       await writeFile(join(root, '.lilka', 'workspace.yaml'), 'schemaVersion: 1\nrepositories: []\n');
-      await writeFile(join(root, '.lilka', 'manifest.yaml'), kind === 'malformed' ? 'schemaVersion: [broken' : JSON.stringify({
-        schemaVersion: kind === 'future' ? 99 : 2,
-        project: { id: kind, originId: kind === 'foreign' ? 'another-project' : kind, name: kind }, resources: {},
-        trust: { executableChanges: 'review-required', externalLinks: 'review-required' },
-      }));
+      await writeFile(
+        join(root, '.lilka', 'manifest.yaml'),
+        kind === 'malformed'
+          ? 'schemaVersion: [broken'
+          : JSON.stringify({
+              schemaVersion: kind === 'future' ? 99 : 2,
+              project: { id: kind, originId: kind === 'foreign' ? 'another-project' : kind, name: kind },
+              resources: {},
+              trust: { executableChanges: 'review-required', externalLinks: 'review-required' },
+            }),
+      );
     }
     const migration = new HarnessSchemaMigrationSeed(dataSource);
     await migration.onModuleInit();
@@ -148,13 +163,16 @@ describe('HarnessSchemaMigrationSeed browser session cleanup', () => {
     for (const path of [dead, active, userTemp]) await writeFile(path, 'owned fixture');
     dataSource = await new DataSource({ type: 'sqlite', database: ':memory:' }).initialize();
     await dataSource.query(`CREATE TABLE connector_entity (id varchar PRIMARY KEY, providerSlug varchar, authMethod varchar)`);
-    await dataSource.query(`CREATE TABLE project_entity (id varchar PRIMARY KEY, localFolderPath varchar, harnessAdoptionStatus varchar, harnessSharingEnabled boolean)`);
+    await dataSource.query(
+      `CREATE TABLE project_entity (id varchar PRIMARY KEY, localFolderPath varchar, harnessAdoptionStatus varchar, harnessSharingEnabled boolean)`,
+    );
     await dataSource.query(`INSERT INTO project_entity VALUES ('interrupted', ?, 'initializing', 0)`, [root]);
     await new HarnessSchemaMigrationSeed(dataSource).onModuleInit();
     await expect(readFile(dead)).rejects.toThrow('ENOENT');
     expect(await readFile(active, 'utf8')).toBe('owned fixture');
     expect(await readFile(userTemp, 'utf8')).toBe('owned fixture');
-    expect(await dataSource.query(`SELECT harnessAdoptionStatus AS status, harnessSharingEnabled AS enabled FROM project_entity`)).toEqual([{ status: 'absent', enabled: 0 }]);
+    expect(await dataSource.query(`SELECT harnessAdoptionStatus AS status, harnessSharingEnabled AS enabled FROM project_entity`)).toEqual([
+      { status: 'absent', enabled: 0 },
+    ]);
   });
-
 });

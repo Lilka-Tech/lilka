@@ -18,7 +18,9 @@ it('retains controlled search and selected card when the detail replaces the cat
     const [selected, setSelected] = useState<string | null>(null);
     const [detail, setDetail] = useState(false);
     return detail ? (
-      <button onClick={() => setDetail(false)}>Back</button>
+      <button type="button" onClick={() => setDetail(false)}>
+        Back
+      </button>
     ) : (
       <ConsoleCatalogGrid
         items={[

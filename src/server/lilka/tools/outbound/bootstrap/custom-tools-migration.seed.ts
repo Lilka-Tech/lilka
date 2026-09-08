@@ -1,6 +1,6 @@
-import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
 @Injectable()
 export class CustomToolsMigrationSeed implements OnModuleInit {

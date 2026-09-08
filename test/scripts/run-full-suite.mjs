@@ -5,10 +5,22 @@ import { extname, join } from 'node:path';
 const nativeBuild = spawnSync(process.execPath, ['test/scripts/run-bounded-command.mjs', 'bun', 'run', 'build:harness-fs'], { stdio: 'inherit' });
 if (nativeBuild.error) throw nativeBuild.error;
 if (nativeBuild.status !== 0) process.exit(nativeBuild.status ?? 1);
-const nativeTests = spawnSync(process.execPath, ['test/scripts/run-bounded-command.mjs', 'cargo', 'test', '--locked', '--manifest-path', 'src/infrastructure/native/harness-fs/Cargo.toml', '--target-dir', 'output/native/harness-fs'], { stdio: 'inherit' });
+const nativeTests = spawnSync(
+  process.execPath,
+  [
+    'test/scripts/run-bounded-command.mjs',
+    'cargo',
+    'test',
+    '--locked',
+    '--manifest-path',
+    'src/infrastructure/native/harness-fs/Cargo.toml',
+    '--target-dir',
+    'output/native/harness-fs',
+  ],
+  { stdio: 'inherit' },
+);
 if (nativeTests.error) throw nativeTests.error;
 if (nativeTests.status !== 0) process.exit(nativeTests.status ?? 1);
-
 
 const roots = ['test/unit', 'test/integration', 'test/e2e/marketplace'];
 const explicit = [

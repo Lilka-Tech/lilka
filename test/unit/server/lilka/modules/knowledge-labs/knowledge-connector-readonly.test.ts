@@ -1,13 +1,14 @@
 import { expect, test } from 'bun:test';
-import { KnowledgeConnectorReaderAdapter } from '@/server/lilka/knowledge-labs/outbound/adapters/knowledge-connector-reader.adapter';
-import { GmailConnector } from '@/server/lilka/connectors/domain/providers/gmail.connector';
-import { NotionConnector } from '@/server/lilka/connectors/domain/providers/notion.connector';
-import { SlackConnector } from '@/server/lilka/connectors/domain/providers/slack.connector';
-import { TrelloConnector } from '@/server/lilka/connectors/domain/providers/trello.connector';
-import { JiraConnector } from '@/server/lilka/connectors/domain/providers/jira.connector';
-import { TeamsConnector } from '@/server/lilka/connectors/domain/providers/teams.connector';
 import { AsanaConnector } from '@/server/lilka/connectors/domain/providers/asana.connector';
+import { GmailConnector } from '@/server/lilka/connectors/domain/providers/gmail.connector';
+import { JiraConnector } from '@/server/lilka/connectors/domain/providers/jira.connector';
+import { NotionConnector } from '@/server/lilka/connectors/domain/providers/notion.connector';
 import { OutlookConnector } from '@/server/lilka/connectors/domain/providers/outlook.connector';
+import { SlackConnector } from '@/server/lilka/connectors/domain/providers/slack.connector';
+import { TeamsConnector } from '@/server/lilka/connectors/domain/providers/teams.connector';
+import { TrelloConnector } from '@/server/lilka/connectors/domain/providers/trello.connector';
+import { KnowledgeConnectorReaderAdapter } from '@/server/lilka/knowledge-labs/outbound/adapters/knowledge-connector-reader.adapter';
+
 test('Knowledge only permits explicitly declared reads, including POST searches, never replies/moves/appends or unknown tools', async () => {
   const definitions = [
     GmailConnector,

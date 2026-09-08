@@ -1,8 +1,9 @@
 import { expect, it, mock } from 'bun:test';
 import { ImprovementProjectScopeService } from '@/server/lilka/improvements/domain/services/improvement-project-scope.service';
-import { CreateImprovementProposalUseCase } from '@/server/lilka/improvements/domain/use-cases/create-improvement-proposal.use-case';
 import { ImprovementProposalApplierService } from '@/server/lilka/improvements/domain/services/improvement-proposal-applier.service';
+import { CreateImprovementProposalUseCase } from '@/server/lilka/improvements/domain/use-cases/create-improvement-proposal.use-case';
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
+
 const agents = mock(async (projectId: string) => [{ id: `agent-${projectId}` }]);
 const agencies = mock(async (projectId: string) => [{ id: `agency-${projectId}`, steps: [{ id: `step-${projectId}` }] }]);
 const scope = new ImprovementProjectScopeService({ execute: agents } as any, { execute: agencies } as any);

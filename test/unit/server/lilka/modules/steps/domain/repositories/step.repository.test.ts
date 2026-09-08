@@ -4,9 +4,13 @@ import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('StepRepositoryAdapter.findSequenceByAgency', () => {
   it('preserves an explicit curation stage on creation', async () => {
-    const repository = new StepRepositoryAdapter(createPinoLoggerMock() as any, {
-      create: (value: unknown) => value, save: async (value: unknown) => value,
-    } as any);
+    const repository = new StepRepositoryAdapter(
+      createPinoLoggerMock() as any,
+      {
+        create: (value: unknown) => value,
+        save: async (value: unknown) => value,
+      } as any,
+    );
     expect((await repository.create({ agencyId: 'agency', name: 'Custom label', curationStage: 'classify' })).curationStage).toBe('classify');
     expect((await repository.create({ agencyId: 'agency', name: 'Ordinary' })).curationStage).toBeNull();
   });

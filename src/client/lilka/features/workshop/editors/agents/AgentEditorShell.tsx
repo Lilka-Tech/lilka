@@ -1,4 +1,3 @@
-import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
@@ -8,6 +7,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useAgentSaveController } from '@/client/lilka/hooks/useDebouncedAgentUpdate';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
+import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
 import { ResourceEditorShell } from '../../ResourceEditorShell';
 import { AGENT_SECTIONS, type SaveStatus } from '../../workshop.types';
 import { AgentCapabilitiesSection } from './AgentCapabilitiesSection';

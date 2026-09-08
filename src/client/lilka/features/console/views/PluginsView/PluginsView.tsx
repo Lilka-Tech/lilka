@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
+import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { trpc } from '@/client/lilka/service';
 
@@ -17,8 +17,8 @@ export function PluginsView() {
   const [pendingRemoval, setPendingRemoval] = useState<{ id: string; name: string; components: number } | null>(null);
   const [actionErrors, setActionErrors] = useState<Record<string, string>>({});
   const actionFeedback = {
-    onMutate: ({ pluginId }: { pluginId: string }) => setActionErrors(current => ({ ...current, [pluginId]: '' })),
-    onError: (error: { message: string }, { pluginId }: { pluginId: string }) => setActionErrors(current => ({ ...current, [pluginId]: error.message })),
+    onMutate: ({ pluginId }: { pluginId: string }) => setActionErrors((current) => ({ ...current, [pluginId]: '' })),
+    onError: (error: { message: string }, { pluginId }: { pluginId: string }) => setActionErrors((current) => ({ ...current, [pluginId]: error.message })),
   };
   const plugins = trpc.pluginRouter.listPlugins.useQuery();
   const projects = trpc.projectRouter.queryProjects.useQuery();
@@ -58,7 +58,8 @@ export function PluginsView() {
       await refresh();
     },
   });
-  const isPluginPending = (pluginId: string) => [trust, activate, setSecret, deleteSecret].some(mutation => mutation.isPending && mutation.variables?.pluginId === pluginId);
+  const isPluginPending = (pluginId: string) =>
+    [trust, activate, setSecret, deleteSecret].some((mutation) => mutation.isPending && mutation.variables?.pluginId === pluginId);
   const activeInspection = inspectGit.data ?? inspect.data;
   const gitInspection = inspectGit.data;
   const chooseSource = async () => {
@@ -123,44 +124,47 @@ export function PluginsView() {
             />
           </div>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'end' }}>
-            <label style={{...labelStyle,display:'grid',gap:6,flex:'1 1 320px'}}>
+            <label style={{ ...labelStyle, display: 'grid', gap: 6, flex: '1 1 320px' }}>
               <span>Pasta ou arquivo ZIP</span>
-            <input
-              aria-label="Plugin path"
-              value={sourcePath}
-              onChange={(event) => {
-                setSourcePath(event.target.value);
-                inspect.reset();
-                inspectGit.reset();
-              }}
-              placeholder="Pasta local ou arquivo .zip"
-              style={inputStyle}
-            />
+              <input
+                aria-label="Plugin path"
+                value={sourcePath}
+                onChange={(event) => {
+                  setSourcePath(event.target.value);
+                  inspect.reset();
+                  inspectGit.reset();
+                }}
+                placeholder="Pasta local ou arquivo .zip"
+                style={inputStyle}
+              />
             </label>
             <Button type="button" onClick={chooseSource} disabled={!window.electronAPI?.selectPluginSource}>
               Selecionar…
             </Button>
-            <label style={{...labelStyle,display:'grid',gap:6,minWidth:160}}>
+            <label style={{ ...labelStyle, display: 'grid', gap: 6, minWidth: 160 }}>
               <span>Formato do plugin</span>
-            <select style={inputStyle}
-              aria-label="Plugin format"
-              value={format}
-              onChange={(event) => {
-                setFormat(event.target.value as typeof format);
-                inspect.reset();
-                inspectGit.reset();
-              }}
-            >
-              <option value="">Detectar formato</option>
-              <option value="codex">Codex</option>
-              <option value="claude">Claude</option>
-            </select>
+              <select
+                style={inputStyle}
+                aria-label="Plugin format"
+                value={format}
+                onChange={(event) => {
+                  setFormat(event.target.value as typeof format);
+                  inspect.reset();
+                  inspectGit.reset();
+                }}
+              >
+                <option value="">Detectar formato</option>
+                <option value="codex">Codex</option>
+                <option value="claude">Claude</option>
+              </select>
             </label>
             <Button type="button" onClick={inspectSource} disabled={(!sourcePath.trim() && !gitRepo.trim()) || inspect.isPending || inspectGit.isPending}>
               Inspecionar
             </Button>
           </div>
-          {inspect.error || inspectGit.error || importPlugin.error || importGitPlugin.error ? <p role="alert">{(inspect.error ?? inspectGit.error ?? importPlugin.error ?? importGitPlugin.error)?.message}</p> : null}
+          {inspect.error || inspectGit.error || importPlugin.error || importGitPlugin.error ? (
+            <p role="alert">{(inspect.error ?? inspectGit.error ?? importPlugin.error ?? importGitPlugin.error)?.message}</p>
+          ) : null}
           {activeInspection ? (
             <div style={{ display: 'grid', gap: 8 }}>
               <div>
@@ -175,7 +179,8 @@ export function PluginsView() {
               {gitInspection?.marketplace ? (
                 <div style={{ display: 'grid', gap: 6 }}>
                   <span>Marketplace detectado — escolha o plugin:</span>
-                  <select style={inputStyle}
+                  <select
+                    style={inputStyle}
                     aria-label="Marketplace plugin"
                     value={selectedMarketplacePlugin}
                     onChange={(event) => {
@@ -264,7 +269,11 @@ export function PluginsView() {
                     Revisado — ativar
                   </Button>
                 )}
-                <Button type="button" disabled={isPluginPending(plugin.id)} onClick={() => setPendingRemoval({ id: plugin.id, name: plugin.name, components: plugin.components.length })}>
+                <Button
+                  type="button"
+                  disabled={isPluginPending(plugin.id)}
+                  onClick={() => setPendingRemoval({ id: plugin.id, name: plugin.name, components: plugin.components.length })}
+                >
                   Retirar plugin
                 </Button>
               </div>
@@ -287,7 +296,8 @@ export function PluginsView() {
                 <div key={secret.name} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                   <code>{secret.name}</code>
                   <span style={mutedStyle}>{secret.configured ? 'configurado' : 'pendente'}</span>
-                  <input style={inputStyle}
+                  <input
+                    style={inputStyle}
                     type="password"
                     aria-label={`Secret ${secret.name}`}
                     value={secretValues[key] ?? ''}
@@ -318,7 +328,11 @@ export function PluginsView() {
                       {version.version} · {version.digest.slice(0, 12)} · {version.provenance}
                     </span>
                     {version.id !== plugin.activeVersionId ? (
-                      <Button type="button" disabled={isPluginPending(plugin.id)} onClick={() => activate.mutate({ pluginId: plugin.id, versionId: version.id })}>
+                      <Button
+                        type="button"
+                        disabled={isPluginPending(plugin.id)}
+                        onClick={() => activate.mutate({ pluginId: plugin.id, versionId: version.id })}
+                      >
                         Revisar e ativar
                       </Button>
                     ) : (

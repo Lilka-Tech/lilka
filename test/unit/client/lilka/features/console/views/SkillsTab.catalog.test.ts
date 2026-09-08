@@ -29,7 +29,11 @@ describe('SkillsTab capability catalog projection', () => {
       capability({ id: 'b', name: 'Deploy', ref: 'deploy-remote-ref', runtimeName: 'deploy_remote' } as Partial<ToolItem>),
     ];
     for (const query of ['deploy-local-ref', 'deploy_local', 'deployment-pack']) {
-      expect(groupTools(tools, query).flatMap(group => group.items).map(tool => tool.id)).toEqual(['a']);
+      expect(
+        groupTools(tools, query)
+          .flatMap((group) => group.items)
+          .map((tool) => tool.id),
+      ).toEqual(['a']);
     }
   });
 

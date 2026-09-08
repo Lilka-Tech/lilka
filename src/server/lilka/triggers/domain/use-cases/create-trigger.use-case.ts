@@ -1,6 +1,6 @@
-import { assertUniqueResourceName, isResourceNameTaken } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { assertUniqueResourceName, isResourceNameTaken } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { TriggerRuntimeNotifierContract } from '../contracts/trigger-runtime-notifier.contract';
 import { TriggerEntity } from '../entities/trigger.entity';
 import { type TriggerCreateData, TriggerRepository } from '../repositories/trigger.repository';
@@ -21,7 +21,7 @@ export class CreateTriggerUseCase {
     try {
       if (data.name !== undefined && (data.name === null || !data.name.trim())) throw new BadRequestException('Nome do trigger não pode ser vazio');
       await this.triggerScopePolicy.assertTargets(data.projectId, data);
-      const existing = (await this.triggerRepository.findAllByProject(data.projectId)).map(trigger => ({ id: trigger.id, name: trigger.name ?? '' }));
+      const existing = (await this.triggerRepository.findAllByProject(data.projectId)).map((trigger) => ({ id: trigger.id, name: trigger.name ?? '' }));
       const normalized = this.normalize(data);
       if (data.name === undefined) {
         const base = normalized.name!;

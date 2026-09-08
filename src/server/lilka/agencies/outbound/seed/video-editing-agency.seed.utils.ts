@@ -42,9 +42,7 @@ export function hasCoreVideoEditingSteps(steps: StepLike[]): boolean {
 }
 
 export function remapAllowedNextStepIds(allowedNextStepIds: string[], duplicateToCanonical: Map<string, string>): string[] {
-  const remapped = allowedNextStepIds
-    .map((id) => duplicateToCanonical.get(id) ?? id)
-    .filter((id, index, array) => array.indexOf(id) === index);
+  const remapped = allowedNextStepIds.map((id) => duplicateToCanonical.get(id) ?? id).filter((id, index, array) => array.indexOf(id) === index);
   return remapped;
 }
 

@@ -1,27 +1,27 @@
-import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
-import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
 import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
+import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
+import { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
 import { BackgroundProcessRegistry } from '@/server/lilka/tools/domain/services/background-process-registry.service';
-import { CustomToolRuntimeService } from '@/server/lilka/tools/domain/services/custom-tool-runtime.service';
 import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-discovery.service';
-import { WorkspaceToolDispatcher } from '@/server/lilka/tools/domain/services/workspace-tool-dispatcher.service';
+import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
 import { DiscoveryToolSetBuilder } from '@/server/lilka/tools/outbound/adapters/discovery-tool-set.builder';
 import { ToolRegistryAdapter } from '@/server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import { getAgencyRuntimeCapability, isAgencyRuntimeCapabilityExposed } from '@/server/lilka/tools/outbound/descriptors/runtime-capability.descriptors';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
-import { validateSendTaskRoute } from '../../domain/services/send-task-route-validation';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import type { AttachedSkillMetadata, DomainToolSet, ToolSetBuildOptions } from '@/server/shared/types/message-generation.type';
-import type { UUID } from '@/server/shared/types/uuid';
 import { SUBAGENT_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
+import type { UUID } from '@/server/shared/types/uuid';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
+import { validateSendTaskRoute } from '../../domain/services/send-task-route-validation';
 import { StreamIdlePauseTracker } from '../../domain/services/stream-idle-pause-tracker.service';
 import { ToolSetBuilderService } from '../../domain/services/tool-set-builder.service';
-import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
 
 const CONVERSATION_MEMORY_TOOL_NAMES = [
   'list_recent_conversations',
@@ -43,7 +43,12 @@ const CONVERSATION_MEMORY_TOOL_NAMES = [
   'read_investigative_memory',
   'write_investigative_memory',
 ] as const;
-const MEMORY_CURATION_WRITE_TOOL_NAMES = ['write_operational_memory', 'write_investigative_memory', 'publish_reassessment_decision', 'read_reassessment_record'] as const;
+const MEMORY_CURATION_WRITE_TOOL_NAMES = [
+  'write_operational_memory',
+  'write_investigative_memory',
+  'publish_reassessment_decision',
+  'read_reassessment_record',
+] as const;
 
 @Injectable()
 export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
@@ -65,13 +70,28 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     @Optional() private readonly curationPolicy?: CurationTaskToolPolicyService,
   ) {}
 
-  async buildToolSet(permissions: ToolCallPermissionEntity[], options?: ToolSetBuildOptions): Promise<DomainToolSet> {
+  async buildToolSet(initialPermissions: ToolCallPermissionEntity[], initialOptions?: ToolSetBuildOptions): Promise<DomainToolSet> {
+    let options: ToolSetBuildOptions | undefined = initialOptions;
+
+    let permissions: ToolCallPermissionEntity[] = initialPermissions;
+
     const curationAllowed = await this.curationPolicy?.allowedTools(options?.taskContext?.taskId);
     if (curationAllowed) {
-      permissions = permissions.filter(permission => (!permission.kind || permission.kind === ToolCallPermissionKind.TOOL)
-        && permission.tool?.kind !== 'custom' && !!permission.tool?.name && curationAllowed.has(permission.tool.name));
-      options = { ...options, skillRefs: [], attachedSkills: [], subagentToolNames: [], subagentDiscovery: undefined,
-        toolExecutionMode: ToolExecutionMode.SYNC };
+      permissions = permissions.filter(
+        (permission) =>
+          (!permission.kind || permission.kind === ToolCallPermissionKind.TOOL) &&
+          permission.tool?.kind !== 'custom' &&
+          !!permission.tool?.name &&
+          curationAllowed.has(permission.tool.name),
+      );
+      options = {
+        ...options,
+        skillRefs: [],
+        attachedSkills: [],
+        subagentToolNames: [],
+        subagentDiscovery: undefined,
+        toolExecutionMode: ToolExecutionMode.SYNC,
+      };
     }
     ({ tool: this.tool, jsonSchema: this.jsonSchema } = await loadAiRuntime());
     this.logger.debug(`input=permissions.length=${permissions.length}`);
@@ -85,8 +105,9 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       if (permission.kind && permission.kind !== ToolCallPermissionKind.TOOL) continue;
       const entity = permission.tool?.kind === 'custom' ? permission.tool : null;
       if (!entity) continue;
-      const definition = await this.customToolRuntime?.definition(entity, options?.projectId, permittedCustomRefs,
-        (resolution) => options?.onCustomToolResolution?.({ ...resolution, delivery: toolUseMode === AgentCapabilityMode.DISCOVERY ? 'discovery' : 'direct' }));
+      const definition = await this.customToolRuntime?.definition(entity, options?.projectId, permittedCustomRefs, (resolution) =>
+        options?.onCustomToolResolution?.({ ...resolution, delivery: toolUseMode === AgentCapabilityMode.DISCOVERY ? 'discovery' : 'direct' }),
+      );
       if (definition) {
         customDefinitions.set(entity.id, definition);
         if (entity.ref) permittedCustomRefs.add(entity.ref);
@@ -174,41 +195,41 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       }
 
       if (isAgencyRuntimeCapabilityExposed('list_task_comments', completionMode)) {
-      const listTaskCommentsDefinition = getAgencyRuntimeCapability('list_task_comments');
-      tools.list_task_comments = this.tool({
-        description: listTaskCommentsDefinition.description,
-        inputSchema: this.jsonSchema<{
-          stepId?: string;
-          attempt?: number;
-          cursor?: string;
-          limit?: number;
-        }>(listTaskCommentsDefinition.parametersSchema),
-        execute: async ({ stepId, attempt, cursor, limit }) => {
-          if (!this.taskComments) return { comments: [], nextCursor: null, error: 'Task comments are unavailable.' };
-          const page = await this.taskComments.list({
-            taskId: options.taskContext?.taskId,
-            stepId,
-            attempt,
-            cursor,
-            limit,
-          });
-          return {
-            comments: page.comments.map((comment) => ({
-              id: comment.id,
-              taskId: comment.taskId,
-              stepId: comment.stepId ?? null,
-              attempt: comment.attempt ?? null,
-              authorType: comment.authorType,
-              authorName: comment.authorName ?? null,
-              body: comment.body,
-              evidence: comment.evidence ?? [],
-              executionScope: comment.executionScope ?? null,
-              createdAt: comment.createdAt.toISOString(),
-            })),
-            nextCursor: page.nextCursor,
-          };
-        },
-      }) as unknown as DomainToolSet[string];
+        const listTaskCommentsDefinition = getAgencyRuntimeCapability('list_task_comments');
+        tools.list_task_comments = this.tool({
+          description: listTaskCommentsDefinition.description,
+          inputSchema: this.jsonSchema<{
+            stepId?: string;
+            attempt?: number;
+            cursor?: string;
+            limit?: number;
+          }>(listTaskCommentsDefinition.parametersSchema),
+          execute: async ({ stepId, attempt, cursor, limit }) => {
+            if (!this.taskComments) return { comments: [], nextCursor: null, error: 'Task comments are unavailable.' };
+            const page = await this.taskComments.list({
+              taskId: options.taskContext?.taskId,
+              stepId,
+              attempt,
+              cursor,
+              limit,
+            });
+            return {
+              comments: page.comments.map((comment) => ({
+                id: comment.id,
+                taskId: comment.taskId,
+                stepId: comment.stepId ?? null,
+                attempt: comment.attempt ?? null,
+                authorType: comment.authorType,
+                authorName: comment.authorName ?? null,
+                body: comment.body,
+                evidence: comment.evidence ?? [],
+                executionScope: comment.executionScope ?? null,
+                createdAt: comment.createdAt.toISOString(),
+              })),
+              nextCursor: page.nextCursor,
+            };
+          },
+        }) as unknown as DomainToolSet[string];
       }
 
       if (isAgencyRuntimeCapabilityExposed('list_past_steps', completionMode)) {
@@ -217,25 +238,25 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
           description: listPastStepsDefinition.description,
           inputSchema: this.jsonSchema<Record<string, never>>(listPastStepsDefinition.parametersSchema),
           execute: async () => {
-          const resolveExecutions = options.taskContext?.resolveStepExecutions;
-          if (!resolveExecutions) return { executions: [], message: 'No execution history available.' };
-          const executions = await resolveExecutions();
-          if (!executions.length) return { executions: [], message: 'No step executions recorded yet.' };
-          return {
-            executions: executions.map((exec, index) => ({
-              index,
-              stepId: exec.stepId,
-              stepName: exec.stepName,
-              agentName: exec.agentName ?? null,
-              status: exec.status,
-              attempt: exec.attempt ?? 1,
-              outputPreview: exec.output ? exec.output.slice(0, 200) + (exec.output.length > 200 ? '...' : '') : null,
-              startedAt: exec.startedAt ?? null,
-              completedAt: exec.completedAt ?? null,
-            })),
-          };
-        },
-      }) as unknown as DomainToolSet[string];
+            const resolveExecutions = options.taskContext?.resolveStepExecutions;
+            if (!resolveExecutions) return { executions: [], message: 'No execution history available.' };
+            const executions = await resolveExecutions();
+            if (!executions.length) return { executions: [], message: 'No step executions recorded yet.' };
+            return {
+              executions: executions.map((exec, index) => ({
+                index,
+                stepId: exec.stepId,
+                stepName: exec.stepName,
+                agentName: exec.agentName ?? null,
+                status: exec.status,
+                attempt: exec.attempt ?? 1,
+                outputPreview: exec.output ? exec.output.slice(0, 200) + (exec.output.length > 200 ? '...' : '') : null,
+                startedAt: exec.startedAt ?? null,
+                completedAt: exec.completedAt ?? null,
+              })),
+            };
+          },
+        }) as unknown as DomainToolSet[string];
       }
 
       if (isAgencyRuntimeCapabilityExposed('read_past_steps', completionMode)) {
@@ -244,34 +265,34 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
           description: readPastStepDefinition.description,
           inputSchema: this.jsonSchema<{ stepId?: string; index?: number }>(readPastStepDefinition.parametersSchema),
           execute: async ({ stepId, index }) => {
-          const resolveExecutions = options.taskContext?.resolveStepExecutions;
-          if (!resolveExecutions) return { error: 'No execution history available.' };
-          const executions = await resolveExecutions();
-          if (!executions.length) return { error: 'No step executions recorded.' };
+            const resolveExecutions = options.taskContext?.resolveStepExecutions;
+            if (!resolveExecutions) return { error: 'No execution history available.' };
+            const executions = await resolveExecutions();
+            if (!executions.length) return { error: 'No step executions recorded.' };
 
-          let execution: (typeof executions)[number] | undefined;
-          if (stepId) {
-            execution = executions.find((e) => e.stepId === stepId);
-          } else if (index !== undefined && index >= 0 && index < executions.length) {
-            execution = executions[index];
-          }
+            let execution: (typeof executions)[number] | undefined;
+            if (stepId) {
+              execution = executions.find((e) => e.stepId === stepId);
+            } else if (index !== undefined && index >= 0 && index < executions.length) {
+              execution = executions[index];
+            }
 
-          if (!execution) return { error: `Execution not found for ${stepId ? `stepId=${stepId}` : `index=${index}`}` };
+            if (!execution) return { error: `Execution not found for ${stepId ? `stepId=${stepId}` : `index=${index}`}` };
 
-          return {
-            stepId: execution.stepId,
-            stepName: execution.stepName,
-            agentName: execution.agentName ?? null,
-            status: execution.status,
-            attempt: execution.attempt ?? 1,
-            input: execution.input,
-            output: execution.output ?? null,
-            startedAt: execution.startedAt ?? null,
-            completedAt: execution.completedAt ?? null,
-            validation: execution.validation ?? null,
-          };
-        },
-      }) as unknown as DomainToolSet[string];
+            return {
+              stepId: execution.stepId,
+              stepName: execution.stepName,
+              agentName: execution.agentName ?? null,
+              status: execution.status,
+              attempt: execution.attempt ?? 1,
+              input: execution.input,
+              output: execution.output ?? null,
+              startedAt: execution.startedAt ?? null,
+              completedAt: execution.completedAt ?? null,
+              validation: execution.validation ?? null,
+            };
+          },
+        }) as unknown as DomainToolSet[string];
       }
     }
 
@@ -300,8 +321,9 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     if (curationAllowed) {
       // Discovery wrappers receive only the already-intersected builtin names;
       // MCP, skills, custom tools and background process wrappers stay absent.
-      for (const name of Object.keys(tools)) if (!curationAllowed.has(name)
-        && !(toolUseMode === AgentCapabilityMode.DISCOVERY && ['search_tools', 'execute_tool'].includes(name))) delete tools[name];
+      for (const name of Object.keys(tools))
+        if (!curationAllowed.has(name) && !(toolUseMode === AgentCapabilityMode.DISCOVERY && ['search_tools', 'execute_tool'].includes(name)))
+          delete tools[name];
       for (const [name, definition] of Object.entries(tools)) {
         const execute = definition.execute;
         if (!execute) continue;
@@ -309,9 +331,11 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
           const operation = name === 'execute_tool' ? args[0]?.name : name;
           // Discovery search is read-only, but still requires a live authorized
           // task. Its catalog remains intersected with the original capabilities.
-          await this.curationPolicy!.assertDispatch(options?.taskContext?.taskId,
+          await this.curationPolicy!.assertDispatch(
+            options?.taskContext?.taskId,
             name === 'search_tools' ? 'read_trigger_source' : operation,
-            options?.taskContext?.stepId ?? undefined);
+            options?.taskContext?.stepId ?? undefined,
+          );
           return execute(...args);
         };
       }
@@ -458,7 +482,19 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     if (name === 'run_shell' && options?.useRtk) args.useRtk = true;
     if ((CONVERSATION_MEMORY_TOOL_NAMES as readonly string[]).includes(name)) args.__activeProjectId = options?.projectId ?? null;
     if ((MEMORY_CURATION_WRITE_TOOL_NAMES as readonly string[]).includes(name)) args.__activeTaskId = options?.taskContext?.taskId ?? null;
-    if (['read_trigger_source', 'read_curation_sources', 'read_previous_chronicle', 'publish_chronicle', 'list_operational_memory_tools', 'read_operational_memory', 'list_investigative_memory_tools', 'read_investigative_memory'].includes(name)) args.__activeTaskId = options?.taskContext?.taskId ?? null;
+    if (
+      [
+        'read_trigger_source',
+        'read_curation_sources',
+        'read_previous_chronicle',
+        'publish_chronicle',
+        'list_operational_memory_tools',
+        'read_operational_memory',
+        'list_investigative_memory_tools',
+        'read_investigative_memory',
+      ].includes(name)
+    )
+      args.__activeTaskId = options?.taskContext?.taskId ?? null;
     if (name === 'rename_current_conversation') args.__activeConversationId = options?.conversationId ?? null;
     return args;
   }

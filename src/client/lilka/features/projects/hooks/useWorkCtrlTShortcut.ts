@@ -1,10 +1,5 @@
 import { useEffect } from 'react';
-import {
-  WORK_NEW_AGENCY_TASK_EVENT,
-  WORK_NEW_BLANK_EDITOR_EVENT,
-  WORK_NEW_CHAT_EVENT,
-  WORK_NEW_TERMINAL_EVENT,
-} from '@/client/lilka/lib/events';
+import { WORK_NEW_AGENCY_TASK_EVENT, WORK_NEW_BLANK_EDITOR_EVENT, WORK_NEW_CHAT_EVENT, WORK_NEW_TERMINAL_EVENT } from '@/client/lilka/lib/events';
 
 export type WorkFocusSurface = 'terminal' | 'files' | 'chat' | 'agency';
 

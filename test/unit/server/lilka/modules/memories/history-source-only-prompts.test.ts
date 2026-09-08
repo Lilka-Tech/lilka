@@ -1,5 +1,9 @@
 import { expect, it } from 'bun:test';
-import { MEMORY_MANAGER_PROMPT_VERSION, OPERATIONAL_MEMORY_CURATOR_SYSTEM_PROMPT, INVESTIGATIVE_MEMORY_CURATOR_SYSTEM_PROMPT } from '@/server/lilka/agents/outbound/seed/memory-manager-agent.prompt';
+import {
+  INVESTIGATIVE_MEMORY_CURATOR_SYSTEM_PROMPT,
+  MEMORY_MANAGER_PROMPT_VERSION,
+  OPERATIONAL_MEMORY_CURATOR_SYSTEM_PROMPT,
+} from '@/server/lilka/agents/outbound/seed/memory-manager-agent.prompt';
 
 it('keeps no-op audit in Lilka task output rather than either provider', () => {
   expect(MEMORY_MANAGER_PROMPT_VERSION).toBe('dual-memory-v7-store-lifecycle');

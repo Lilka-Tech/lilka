@@ -77,9 +77,7 @@ export class FallbackContinuationService {
       .join('');
     if (reasoning.trim()) sections.push(`Reasoning so far:\n${reasoning.trim()}`);
     if (handoff.partialText.trim()) sections.push(`Assistant response so far:\n${handoff.partialText.trim()}`);
-    const executionParts = handoff.partialStreamParts.filter(
-      (part) => part.type === 'tool-call' || part.type === 'tool-result' || part.type === 'tool-error',
-    );
+    const executionParts = handoff.partialStreamParts.filter((part) => part.type === 'tool-call' || part.type === 'tool-result' || part.type === 'tool-error');
     if (executionParts.length > 0) {
       sections.push(`Execution parts:\n${this.formatExecutionParts(executionParts)}`);
     }

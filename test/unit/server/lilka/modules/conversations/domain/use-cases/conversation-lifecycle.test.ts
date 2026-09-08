@@ -1,8 +1,9 @@
 import { describe, expect, it, mock } from 'bun:test';
-import { DeleteConversationUseCase } from '@/server/lilka/conversations/domain/use-cases/delete-conversation.use-case';
 import { CreateConversationUseCase } from '@/server/lilka/conversations/domain/use-cases/create-conversation.use-case';
+import { DeleteConversationUseCase } from '@/server/lilka/conversations/domain/use-cases/delete-conversation.use-case';
 import { UpdateConversationUseCase } from '@/server/lilka/conversations/domain/use-cases/update-conversation.use-case';
 import { CreateConversationSchema, UpdateConversationSchema } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
+
 const id = '11111111-1111-4111-8111-111111111111' as const;
 const logger = { info() {}, warn() {}, error() {}, debug() {} } as never;
 describe('conversation lifecycle', () => {
@@ -24,14 +25,45 @@ describe('conversation lifecycle', () => {
   for (const failAt of [null, 'cancel', 'release'] as const) {
     it(`awaits runtime settlement before deleting history/worktree (${failAt ?? 'success'})`, async () => {
       const events: string[] = [];
-      const run = { queryActiveByConversationId: async () => ({ runId: id }), cancel: async () => { events.push('cancel'); if (failAt === 'cancel') throw new Error('cancel failed'); await Promise.resolve(); events.push('settled'); } };
-      const warm = { releaseForConversation: async (key: string) => { expect(key).toBe(id); events.push('release'); if (failAt === 'release') throw new Error('release failed'); } };
-      const moduleRef = { get: (token: { name: string }) => token.name === 'ConversationGenerationRunService' ? run : warm };
-      const repo = { findConversationById: async () => ({ id }), deleteConversation: async () => { events.push('delete'); return { id }; } };
-      const worktrees = { cleanupOwnedSelection: async () => { events.push('worktree'); return []; } };
+      const run = {
+        queryActiveByConversationId: async () => ({ runId: id }),
+        cancel: async () => {
+          events.push('cancel');
+          if (failAt === 'cancel') throw new Error('cancel failed');
+          await Promise.resolve();
+          events.push('settled');
+        },
+      };
+      const warm = {
+        releaseForConversation: async (key: string) => {
+          expect(key).toBe(id);
+          events.push('release');
+          if (failAt === 'release') throw new Error('release failed');
+        },
+      };
+      const moduleRef = { get: (token: { name: string }) => (token.name === 'ConversationGenerationRunService' ? run : warm) };
+      const repo = {
+        findConversationById: async () => ({ id }),
+        deleteConversation: async () => {
+          events.push('delete');
+          return { id };
+        },
+      };
+      const worktrees = {
+        cleanupOwnedSelection: async () => {
+          events.push('worktree');
+          return [];
+        },
+      };
       const deletion = new DeleteConversationUseCase(logger, repo as never, worktrees as never, moduleRef as never);
-      if (failAt) { await expect(deletion.execute(id)).rejects.toThrow(`${failAt} failed`); expect(events).not.toContain('delete'); expect(events).not.toContain('worktree'); }
-      else { await deletion.execute(id); expect(events).toEqual(['cancel', 'settled', 'release', 'delete', 'worktree']); }
+      if (failAt) {
+        await expect(deletion.execute(id)).rejects.toThrow(`${failAt} failed`);
+        expect(events).not.toContain('delete');
+        expect(events).not.toContain('worktree');
+      } else {
+        await deletion.execute(id);
+        expect(events).toEqual(['cancel', 'settled', 'release', 'delete', 'worktree']);
+      }
     });
   }
 });

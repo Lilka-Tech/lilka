@@ -1,19 +1,23 @@
-import { inferToolOutputStatus } from '@/client/lilka/utils/infer-tool-output-status';
-import { collectPresentationSecrets, redactPresentationText } from '@/shared/helpers/presentation-redaction.helper';
-import { createContext, type CSSProperties, type ReactNode, useContext, useMemo, useRef, useState } from 'react';
-import { useConversationPresentation, usePresentationDisclosure } from '@/client/lilka/contexts/ConversationPresentationContext';
-import { appendNarrativeText } from '@/shared/helpers/narrative-text.helper';
+import { type CSSProperties, createContext, type ReactNode, useContext, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { ToolPresentationSecretsContext, ExecutionDisclosureContext, ExecutionDisclosureDefaultContext } from '@/client/lilka/components/molecules/AgentMsg/ExecutionPresentation';
-import { ToolErrorControls } from '@/client/lilka/components/molecules/AgentMsg/ToolErrorControls';
-import { GenerationMetricsView } from '@/client/lilka/components/molecules/AgentMsg/GenerationMetricsView';
 import { AgentMsgPartsList } from '@/client/lilka/components/molecules/AgentMsg';
 import type { AgentMsgPart } from '@/client/lilka/components/molecules/AgentMsg/AgentMsg.helpers';
+import {
+  ExecutionDisclosureContext,
+  ExecutionDisclosureDefaultContext,
+  ToolPresentationSecretsContext,
+} from '@/client/lilka/components/molecules/AgentMsg/ExecutionPresentation';
+import { GenerationMetricsView } from '@/client/lilka/components/molecules/AgentMsg/GenerationMetricsView';
+import { ToolErrorControls } from '@/client/lilka/components/molecules/AgentMsg/ToolErrorControls';
+import { useConversationPresentation, usePresentationDisclosure } from '@/client/lilka/contexts/ConversationPresentationContext';
 import { resolveAgentMsgParts } from '@/client/lilka/features/chat/components/MessagesList/MessagesList';
 import type { StepExecutionRecord, TaskExecutionMessageLike, TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { sortStepExecutions } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { trpc } from '@/client/lilka/service';
+import { inferToolOutputStatus } from '@/client/lilka/utils/infer-tool-output-status';
 import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
+import { appendNarrativeText } from '@/shared/helpers/narrative-text.helper';
+import { collectPresentationSecrets, redactPresentationText } from '@/shared/helpers/presentation-redaction.helper';
 
 type TraceEvent = {
   id: string;
@@ -122,7 +126,6 @@ export function subagencyActivityGroupSortIndex(group: SubagencyActivityGroup): 
   return Math.min(...groupIndexes, ...childIndexes, Number.POSITIVE_INFINITY);
 }
 
-
 export function nestSubagencyActivityGroups(
   groups: ActivityGroup[],
   records: StepExecutionRecord[],
@@ -194,7 +197,9 @@ function sortActivityGroups(entries: ActivityGroup[]): ActivityGroup[] {
   });
 }
 
-function buildSubagencyActivityChildren(group: SubagencyActivityGroup): Array<
+function buildSubagencyActivityChildren(
+  group: SubagencyActivityGroup,
+): Array<
   | { kind: 'group'; sortAt: number; sortIndex: number; group: ActivityGroup }
   | { kind: 'subagency'; sortAt: number; sortIndex: number; group: SubagencyActivityGroup }
 > {
@@ -221,16 +226,13 @@ export function formatRecordExecutionSummary(record: StepExecutionRecord): strin
   return Number.isFinite(elapsed) && elapsed >= 0 ? `${state} em ${(elapsed / 1000).toFixed(1)}s` : `${state} · tempo não disponível`;
 }
 
-export function buildActivityGroups(
-  items: TimelineItem[],
-  records: StepExecutionRecord[],
-  scopeTitle: string,
-  scopeSubtitle: string,
-): ActivityGroup[] {
+export function buildActivityGroups(items: TimelineItem[], records: StepExecutionRecord[], scopeTitle: string, scopeSubtitle: string): ActivityGroup[] {
   const sortedRecords = sortStepExecutions(records);
   const agentRecords = sortedRecords.filter(isAgentStep);
   const sortedRecordIndex = new Map<StepExecutionRecord, number>();
-  sortedRecords.forEach((record, index) => sortedRecordIndex.set(record, index));
+  sortedRecords.forEach((record, index) => {
+    sortedRecordIndex.set(record, index);
+  });
   const sortIndexByKey = new Map<string, number>();
   sortedRecords.forEach((record, index) => {
     const key = recordGroupKey(record, index);
@@ -262,7 +264,7 @@ export function buildActivityGroups(
   for (const item of items) {
     const record = resolveGroupRecord(item);
     const recordIndex = record ? resolveRecordIndex(record) : -1;
-    const key = record ? recordGroupKey(record, recordIndex) : (item.stepId ? `${item.stepId}:attempt:${item.attemptHint ?? 1}` : 'task');
+    const key = record ? recordGroupKey(record, recordIndex) : item.stepId ? `${item.stepId}:attempt:${item.attemptHint ?? 1}` : 'task';
     ensureGroup(key, record).items.push(item);
   }
 
@@ -270,9 +272,7 @@ export function buildActivityGroups(
     if (!record.parentStepId) continue;
     const childIndex = resolveRecordIndex(record);
     const childKey = recordGroupKey(record, childIndex);
-    const parentRecord = sortedRecords.find(
-      (candidate) => candidate.stepId === record.parentStepId && (candidate.attempt ?? 1) === (record.attempt ?? 1),
-    );
+    const parentRecord = sortedRecords.find((candidate) => candidate.stepId === record.parentStepId && (candidate.attempt ?? 1) === (record.attempt ?? 1));
     const parentKey = parentRecord ? recordGroupKey(parentRecord, resolveRecordIndex(parentRecord)) : `${record.parentStepId}:attempt:${record.attempt ?? 1}`;
     ensureGroup(parentKey, parentRecord);
     ensureGroup(childKey, record);
@@ -283,9 +283,7 @@ export function buildActivityGroups(
     if (!record.parentStepId) continue;
     const childIndex = resolveRecordIndex(record);
     const childKey = recordGroupKey(record, childIndex);
-    const parentRecord = sortedRecords.find(
-      (candidate) => candidate.stepId === record.parentStepId && (candidate.attempt ?? 1) === (record.attempt ?? 1),
-    );
+    const parentRecord = sortedRecords.find((candidate) => candidate.stepId === record.parentStepId && (candidate.attempt ?? 1) === (record.attempt ?? 1));
     const parentKey = parentRecord ? recordGroupKey(parentRecord, resolveRecordIndex(parentRecord)) : `${record.parentStepId}:attempt:${record.attempt ?? 1}`;
     const parentGroup = groups.get(parentKey);
     const childGroup = groups.get(childKey);
@@ -452,7 +450,13 @@ export function expandMessageStreamToTimelineItems(
   const parts = messageParts(message);
   if (!parts.length) return { items: [], coveredToolCallIds: new Set() };
 
-  const pendingToolIds = new Set(parts.flatMap(part => part.type === 'acp-user-prompt' && !part.resolved && (part.prompt.status === 'pending' || part.prompt.status === 'submitting') && part.prompt.toolCallId ? [part.prompt.toolCallId] : []));
+  const pendingToolIds = new Set(
+    parts.flatMap((part) =>
+      part.type === 'acp-user-prompt' && !part.resolved && (part.prompt.status === 'pending' || part.prompt.status === 'submitting') && part.prompt.toolCallId
+        ? [part.prompt.toolCallId]
+        : [],
+    ),
+  );
   const messageEnd = new Date(message.createdAt ?? Date.now()).getTime();
   const stepId = message.stepId ?? null;
   const startTime = modelRequestTimeForStep(events, stepId, messageEnd) ?? messageEnd - parts.length * 1_000;
@@ -484,7 +488,17 @@ export function expandMessageStreamToTimelineItems(
 
   for (const [partIndex, part] of parts.entries()) {
     if (part.type === 'acp-user-prompt') {
-      items.push({ id: `message-${message.id ?? index}:prompt:${part.prompt.requestId}`, occurredAt: new Date(++cursor), order: 100_000 + index * 100 + partIndex, stepId, attemptHint, kind: 'system', title: 'Pedido ao usuário', attention: !part.resolved && (part.prompt.status === 'pending' || part.prompt.status === 'submitting'), content: <AgentMsgPartsList parts={[part]} compact={false} /> });
+      items.push({
+        id: `message-${message.id ?? index}:prompt:${part.prompt.requestId}`,
+        occurredAt: new Date(++cursor),
+        order: 100_000 + index * 100 + partIndex,
+        stepId,
+        attemptHint,
+        kind: 'system',
+        title: 'Pedido ao usuário',
+        attention: !part.resolved && (part.prompt.status === 'pending' || part.prompt.status === 'submitting'),
+        content: <AgentMsgPartsList parts={[part]} compact={false} />,
+      });
       continue;
     }
     if (part.type === 'activity') {
@@ -528,7 +542,15 @@ export function expandMessageStreamToTimelineItems(
         title: toolName,
         attention: awaitingConfirmation || status === 'error' || status === 'denied',
         awaitingConfirmation,
-        subtitle: awaitingConfirmation ? 'aguardando confirmação' : status === 'denied' ? 'negada' : status === 'error' ? 'falhou' : status === 'running' ? 'em execução' : 'concluída',
+        subtitle: awaitingConfirmation
+          ? 'aguardando confirmação'
+          : status === 'denied'
+            ? 'negada'
+            : status === 'error'
+              ? 'falhou'
+              : status === 'running'
+                ? 'em execução'
+                : 'concluída',
         preview: (status === 'error' || status === 'denied' ? output : input)?.slice(0, 180),
         content: (
           <AgentMsgPartsList
@@ -717,7 +739,8 @@ export function expandResponsePartBatches(
     const byCallAndType = new Map<string, Record<string, unknown>>();
     for (const raw of message.streamParts ?? []) {
       const source = raw as Record<string, unknown>;
-      if (typeof source.toolCallId === 'string' && (source.type === 'tool-call' || source.type === 'tool-result' || source.type === 'tool-error')) byCallAndType.set(`${source.toolCallId}:${source.type}`, source);
+      if (typeof source.toolCallId === 'string' && (source.type === 'tool-call' || source.type === 'tool-result' || source.type === 'tool-error'))
+        byCallAndType.set(`${source.toolCallId}:${source.type}`, source);
     }
     persistedParts.set(message.id, byCallAndType);
   }
@@ -738,8 +761,9 @@ export function expandResponsePartBatches(
     streamStarts.set(key, Math.min(streamStarts.get(key) ?? Infinity, new Date(part.occurredAt).getTime()));
   }
   parts.sort((left, right) => {
-    const a = streamKey(left.batch), b = streamKey(right.batch);
-    return a === b ? left.part.partIndex - right.part.partIndex : (streamStarts.get(a)! - streamStarts.get(b)!) || a.localeCompare(b);
+    const a = streamKey(left.batch),
+      b = streamKey(right.batch);
+    return a === b ? left.part.partIndex - right.part.partIndex : streamStarts.get(a)! - streamStarts.get(b)! || a.localeCompare(b);
   });
 
   const coveredToolCallIds = new Set<string>();
@@ -792,7 +816,12 @@ export function expandResponsePartBatches(
       const text = partTextFromPayload(payload);
       if (!text) continue;
       const isReasoning = part.type === 'reasoning-delta' || part.type === 'reasoning';
-      if (pendingNarrative && pendingNarrative.isReasoning === isReasoning && pendingNarrative.stepId === stepId && pendingNarrative.streamKey === streamKey(batch)) {
+      if (
+        pendingNarrative &&
+        pendingNarrative.isReasoning === isReasoning &&
+        pendingNarrative.stepId === stepId &&
+        pendingNarrative.streamKey === streamKey(batch)
+      ) {
         pendingNarrative.text = part.type.endsWith('-delta') ? pendingNarrative.text + text : appendNarrativeText(pendingNarrative.text, text);
         continue;
       }
@@ -816,8 +845,20 @@ export function expandResponsePartBatches(
       const toolName = toolNameFromPayload(payload);
       const input = asText(payload.input ?? payload.args) ?? '';
       const item: TimelineItem = {
-        id: `batch-${batch.id}:${part.partIndex}`, occurredAt, order, stepId, kind: 'tool', title: toolName, subtitle: 'em execução', preview: input.slice(0, 180),
-        content: <AgentMsgPartsList compact={false} parts={[{ type: 'tool-call', toolCall: { id: toolCallId, name: toolName, input, status: 'running', startedAt: occurredAt.toISOString() } }]} />,
+        id: `batch-${batch.id}:${part.partIndex}`,
+        occurredAt,
+        order,
+        stepId,
+        kind: 'tool',
+        title: toolName,
+        subtitle: 'em execução',
+        preview: input.slice(0, 180),
+        content: (
+          <AgentMsgPartsList
+            compact={false}
+            parts={[{ type: 'tool-call', toolCall: { id: toolCallId, name: toolName, input, status: 'running', startedAt: occurredAt.toISOString() } }]}
+          />
+        ),
       };
       items.push(item);
       if (toolCallId) {
@@ -831,14 +872,35 @@ export function expandResponsePartBatches(
       const toolCallId = part.toolCallId ?? (typeof payload.toolCallId === 'string' ? payload.toolCallId : undefined);
       if (toolCallId) coveredToolCallIds.add(toolCallId);
       const existing = toolCallId ? pendingTools.get(`${streamKey(batch)}:${toolCallId}`) : undefined;
-      const toolName = typeof payload.toolName === 'string' || typeof payload.name === 'string' ? toolNameFromPayload(payload) : existing?.item.title ?? 'Ferramenta';
-      const output = asText(payload.output ?? payload.result ?? payload.error) ?? (Object.keys(payload).length ? JSON.stringify(payload, null, 2) : 'Conteúdo da saída não disponível neste registro.');
-      const status = part.type === 'tool-error' ? 'error' : inferToolOutputStatus(output) ?? 'done';
+      const toolName =
+        typeof payload.toolName === 'string' || typeof payload.name === 'string' ? toolNameFromPayload(payload) : (existing?.item.title ?? 'Ferramenta');
+      const output =
+        asText(payload.output ?? payload.result ?? payload.error) ??
+        (Object.keys(payload).length ? JSON.stringify(payload, null, 2) : 'Conteúdo da saída não disponível neste registro.');
+      const status = part.type === 'tool-error' ? 'error' : (inferToolOutputStatus(output) ?? 'done');
       const item: TimelineItem = existing?.item ?? { id: `batch-${batch.id}:${part.partIndex}`, occurredAt, order, stepId, kind: 'tool', title: toolName };
       item.subtitle = status === 'denied' ? 'negada' : status === 'error' ? 'falhou' : 'concluída';
       item.attention = status === 'error' || status === 'denied';
-      item.preview = (item.attention ? output : existing?.input ?? output).slice(0, 180);
-      item.content = <AgentMsgPartsList compact={false} parts={[{ type: 'tool-call', toolCall: { id: toolCallId, name: toolName, input: existing?.input ?? '', out: output, status, startedAt: existing?.startedAt, completedAt: occurredAt.toISOString() } }]} />;
+      item.preview = (item.attention ? output : (existing?.input ?? output)).slice(0, 180);
+      item.content = (
+        <AgentMsgPartsList
+          compact={false}
+          parts={[
+            {
+              type: 'tool-call',
+              toolCall: {
+                id: toolCallId,
+                name: toolName,
+                input: existing?.input ?? '',
+                out: output,
+                status,
+                startedAt: existing?.startedAt,
+                completedAt: occurredAt.toISOString(),
+              },
+            },
+          ]}
+        />
+      );
       if (!existing) items.push(item);
       continue;
     }
@@ -870,11 +932,12 @@ function buildTimeline(
   originalTaskInput?: string | null,
   responsePartBatches: ResponsePartBatch[] = [],
 ): TimelineItem[] {
-  const { items: batchItems, coveredToolCallIds, coveredCompactionModelCallIds, coveredMessageIds } = expandResponsePartBatches(
-    responsePartBatches,
-    events,
-    messages,
-  );
+  const {
+    items: batchItems,
+    coveredToolCallIds,
+    coveredCompactionModelCallIds,
+    coveredMessageIds,
+  } = expandResponsePartBatches(responsePartBatches, events, messages);
   const messageExpansions: Array<{ index: number; expanded: ReturnType<typeof expandMessageStreamToTimelineItems> }> = [];
   const currentAttemptByStep = new Map<string, number>();
   for (const [index, message] of messages.entries()) {
@@ -967,7 +1030,9 @@ function buildTimeline(
       occurredAt: new Date(event.occurredAt),
       order: event.sequence,
       stepId: event.stepId ?? payloadStepId ?? snapshot?.stepId ?? null,
-      attention: ['generation.interrupted', 'execution.cancelled', 'task.cancelled', 'permission.requested', 'approval.requested', 'acp-user-prompt'].includes(event.type),
+      attention: ['generation.interrupted', 'execution.cancelled', 'task.cancelled', 'permission.requested', 'approval.requested', 'acp-user-prompt'].includes(
+        event.type,
+      ),
       kind: isError ? 'error' : isModel ? 'model' : event.type.startsWith('step.') || event.type.startsWith('task.') ? 'step' : 'system',
       title: eventLabel(event.type),
       subtitle: isModel && snapshot?.context.kind === 'context-compaction-request' ? 'Compactação de contexto' : undefined,
@@ -1172,33 +1237,87 @@ export function AgentActivityTimeline({
     () => buildTimeline(events, snapshots, messages, originalTaskInput, responsePartBatches),
     [events, snapshots, messages, originalTaskInput, responsePartBatches],
   );
-  const items = useMemo(() => allItems.filter(item => !onlyErrors || item.kind !== 'tool' || (item.attention && !item.awaitingConfirmation)), [allItems, onlyErrors]);
+  const items = useMemo(
+    () => allItems.filter((item) => !onlyErrors || item.kind !== 'tool' || (item.attention && !item.awaitingConfirmation)),
+    [allItems, onlyErrors],
+  );
   const groups = useMemo(() => buildActivityGroups(items, records, scopeTitle, scopeSubtitle), [items, records, scopeSubtitle, scopeTitle]);
   const timeline = useMemo(() => buildInterleavedActivityTimeline(groups, records), [groups, records]);
 
   const preference = useConversationPresentation();
   const prefix = presentationKey ?? `timeline:${items[0]?.id ?? 'empty'}`;
   const groupKeys: string[] = [];
-  const collect = (group: ActivityGroup) => { groupKeys.push(`group:${group.key}`); group.children.forEach(collect); };
-  const collectSub = (group: SubagencyActivityGroup) => { groupKeys.push(`subagency:${group.key}`); group.groups.forEach(collect); group.children.forEach(collectSub); };
-  timeline.forEach(entry => entry.kind === 'group' ? collect(entry.group) : collectSub(entry.group));
-  const setAll = (open: boolean) => preference?.setExpansions(Object.fromEntries([...items.map(item => `${prefix}:item:${item.id}`), ...groupKeys.map(key => `${prefix}:${key}`), ...Object.keys(preference.expansions).filter(key => key.startsWith(`${prefix}:`))].map(key => [key, open])));
+  const collect = (group: ActivityGroup) => {
+    groupKeys.push(`group:${group.key}`);
+    group.children.forEach(collect);
+  };
+  const collectSub = (group: SubagencyActivityGroup) => {
+    groupKeys.push(`subagency:${group.key}`);
+    group.groups.forEach(collect);
+    group.children.forEach(collectSub);
+  };
+  timeline.forEach((entry) => {
+    entry.kind === 'group' ? collect(entry.group) : collectSub(entry.group);
+  });
+  const setAll = (open: boolean) =>
+    preference?.setExpansions(
+      Object.fromEntries(
+        [
+          ...items.map((item) => `${prefix}:item:${item.id}`),
+          ...groupKeys.map((key) => `${prefix}:${key}`),
+          ...Object.keys(preference.expansions).filter((key) => key.startsWith(`${prefix}:`)),
+        ].map((key) => [key, open]),
+      ),
+    );
   if (items.length === 0) return <div style={emptyStyle}>Nenhuma atividade detalhada foi registrada.</div>;
-  return <ToolPresentationSecretsContext.Provider value={presentationSecrets}><TimelineMetrics.Provider value={{ records, messages }}><TimelinePresentationKey.Provider value={prefix}>
-    <div ref={root} style={{ display: 'grid', gap: 8 }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-        <button type="button" className="lk-btn lk-ghost lk-sm" onClick={() => setAll(true)}>Expandir tudo</button>
-        <button type="button" className="lk-btn lk-ghost lk-sm" onClick={() => setAll(false)}>Recolher tudo</button>
-      </div>
-      {allItems.some(item => item.kind === 'tool') && <ToolErrorControls root={root} count={allItems.filter(item => item.kind === 'tool' && item.attention && !item.awaitingConfirmation).length} onlyErrors={onlyErrors} onFilter={setOnlyErrors} selector='summary[data-tool-error="true"]' />}
-      {!grouped ? <div style={flatTimelineStyle}>{items.map(item => <TimelineRow key={item.id} item={item} />)}</div> :
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>{timeline.map(entry => entry.kind === 'group' ? <ActivityGroupPanel key={entry.group.key} group={entry.group} /> : <SubagencyActivityGroupPanel key={entry.group.key} group={entry.group} />)}</div>}
-    </div>
-  </TimelinePresentationKey.Provider></TimelineMetrics.Provider></ToolPresentationSecretsContext.Provider>;
+  return (
+    <ToolPresentationSecretsContext.Provider value={presentationSecrets}>
+      <TimelineMetrics.Provider value={{ records, messages }}>
+        <TimelinePresentationKey.Provider value={prefix}>
+          <div ref={root} style={{ display: 'grid', gap: 8 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <button type="button" className="lk-btn lk-ghost lk-sm" onClick={() => setAll(true)}>
+                Expandir tudo
+              </button>
+              <button type="button" className="lk-btn lk-ghost lk-sm" onClick={() => setAll(false)}>
+                Recolher tudo
+              </button>
+            </div>
+            {allItems.some((item) => item.kind === 'tool') && (
+              <ToolErrorControls
+                root={root}
+                count={allItems.filter((item) => item.kind === 'tool' && item.attention && !item.awaitingConfirmation).length}
+                onlyErrors={onlyErrors}
+                onFilter={setOnlyErrors}
+                selector='summary[data-tool-error="true"]'
+              />
+            )}
+            {!grouped ? (
+              <div style={flatTimelineStyle}>
+                {items.map((item) => (
+                  <TimelineRow key={item.id} item={item} />
+                ))}
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {timeline.map((entry) =>
+                  entry.kind === 'group' ? (
+                    <ActivityGroupPanel key={entry.group.key} group={entry.group} />
+                  ) : (
+                    <SubagencyActivityGroupPanel key={entry.group.key} group={entry.group} />
+                  ),
+                )}
+              </div>
+            )}
+          </div>
+        </TimelinePresentationKey.Provider>
+      </TimelineMetrics.Provider>
+    </ToolPresentationSecretsContext.Provider>
+  );
 }
 
 function countActivityGroupActions(group: ActivityGroup): number {
-  return group.items.filter(item => item.kind === 'tool').length + group.children.reduce((sum, child) => sum + countActivityGroupActions(child), 0);
+  return group.items.filter((item) => item.kind === 'tool').length + group.children.reduce((sum, child) => sum + countActivityGroupActions(child), 0);
 }
 
 function countSubagencyActivityActions(group: SubagencyActivityGroup): number {
@@ -1209,7 +1328,7 @@ function countSubagencyActivityActions(group: SubagencyActivityGroup): number {
 }
 
 function attentionItems(group: ActivityGroup): TimelineItem[] {
-  return [...group.items.filter(item => item.attention || item.kind === 'error' || item.isResponse), ...group.children.flatMap(attentionItems)];
+  return [...group.items.filter((item) => item.attention || item.kind === 'error' || item.isResponse), ...group.children.flatMap(attentionItems)];
 }
 function useTimelineDisclosure(id: string, defaultOpen: boolean) {
   const prefix = useContext(TimelinePresentationKey);
@@ -1219,44 +1338,146 @@ function ActivityGroupPanel({ group, nested = false }: { group: ActivityGroup; n
   const preference = useConversationPresentation();
   const metricSource = useContext(TimelineMetrics);
   const record = resolveActivityGroupRecord(group, metricSource.records);
-  const metricMessages = metricSource.messages.filter(message => message.role === 'assistant' && (record ? resolveTimelineRecord({ stepId: message.stepId ?? null, occurredAt: new Date(message.createdAt ?? 0) }, metricSource.records) === record : group.key === 'task' && !message.stepId));
-  const [open,setOpen] = useTimelineDisclosure(`group:${group.key}`, preference?.mode === 'detailed');
-  return <div style={{ display: 'grid', gap: 7 }}>
-    <details open={open} onToggle={event => { if (event.currentTarget.open !== open) setOpen(event.currentTarget.open); }} style={{ ...groupStyle, ...(nested ? nestedGroupStyle : {}) }}>
-      <summary style={groupSummaryStyle}>
-        <span style={{ display: 'grid', gap: 2, minWidth: 0 }}><strong style={{ fontSize: nested ? 13 : 13.5 }}>{group.title}</strong><span style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>{group.executionSummary ? `${group.executionSummary} · ` : ''}{group.subtitle} · {countActivityGroupActions(group)} ações</span></span><Icon name="Chev" size="sm" />
-      </summary>
-      <div style={groupBodyStyle}>{group.items.map(item => <TimelineRow key={item.id} item={item} />)}{group.children.map(child => <ActivityGroupPanel key={child.key} group={child} nested />)}</div>
-    </details>
-    {!open && attentionItems(group).map(item => <TimelineRow key={item.id} item={item} />)}
-    {preference?.showMetrics && metricMessages.map((message, index) => <GenerationMetricsView key={message.id ?? index} telemetry={message.generationMetrics} usage={message.usage as Parameters<typeof GenerationMetricsView>[0]['usage']} duration={record?.startedAt && record.completedAt ? `${Math.max(0, new Date(record.completedAt).getTime() - new Date(record.startedAt).getTime()) / 1000} s` : undefined} streaming={false} />)}
-  </div>;
+  const metricMessages = metricSource.messages.filter(
+    (message) =>
+      message.role === 'assistant' &&
+      (record
+        ? resolveTimelineRecord({ stepId: message.stepId ?? null, occurredAt: new Date(message.createdAt ?? 0) }, metricSource.records) === record
+        : group.key === 'task' && !message.stepId),
+  );
+  const [open, setOpen] = useTimelineDisclosure(`group:${group.key}`, preference?.mode === 'detailed');
+  return (
+    <div style={{ display: 'grid', gap: 7 }}>
+      <details
+        open={open}
+        onToggle={(event) => {
+          if (event.currentTarget.open !== open) setOpen(event.currentTarget.open);
+        }}
+        style={{ ...groupStyle, ...(nested ? nestedGroupStyle : {}) }}
+      >
+        <summary style={groupSummaryStyle}>
+          <span style={{ display: 'grid', gap: 2, minWidth: 0 }}>
+            <strong style={{ fontSize: nested ? 13 : 13.5 }}>{group.title}</strong>
+            <span style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
+              {group.executionSummary ? `${group.executionSummary} · ` : ''}
+              {group.subtitle} · {countActivityGroupActions(group)} ações
+            </span>
+          </span>
+          <Icon name="Chev" size="sm" />
+        </summary>
+        <div style={groupBodyStyle}>
+          {group.items.map((item) => (
+            <TimelineRow key={item.id} item={item} />
+          ))}
+          {group.children.map((child) => (
+            <ActivityGroupPanel key={child.key} group={child} nested />
+          ))}
+        </div>
+      </details>
+      {!open && attentionItems(group).map((item) => <TimelineRow key={item.id} item={item} />)}
+      {preference?.showMetrics &&
+        metricMessages.map((message, index) => (
+          <GenerationMetricsView
+            key={message.id ?? index}
+            telemetry={message.generationMetrics}
+            usage={message.usage as Parameters<typeof GenerationMetricsView>[0]['usage']}
+            duration={
+              record?.startedAt && record.completedAt
+                ? `${Math.max(0, new Date(record.completedAt).getTime() - new Date(record.startedAt).getTime()) / 1000} s`
+                : undefined
+            }
+            streaming={false}
+          />
+        ))}
+    </div>
+  );
 }
 function SubagencyActivityGroupPanel({ group, nested = false }: { group: SubagencyActivityGroup; nested?: boolean }) {
   const preference = useConversationPresentation();
-  const [open,setOpen] = useTimelineDisclosure(`subagency:${group.key}`, preference?.mode === 'detailed');
+  const [open, setOpen] = useTimelineDisclosure(`subagency:${group.key}`, preference?.mode === 'detailed');
   const children = buildSubagencyActivityChildren(group);
   const errors = (value: SubagencyActivityGroup): TimelineItem[] => [...value.groups.flatMap(attentionItems), ...value.children.flatMap(errors)];
-  return <div style={{ display: 'grid', gap: 7 }}><details open={open} onToggle={event => { if (event.currentTarget.open !== open) setOpen(event.currentTarget.open); }} style={{ ...subagencyActivityGroupStyle, ...(nested ? nestedGroupStyle : {}) }}>
-    <summary style={groupSummaryStyle}><span style={{ display: 'grid', gap: 2, minWidth: 0 }}><strong style={{ fontSize: nested ? 13 : 13.5 }}>Subagência · {group.agencyName}</strong><span style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>{group.wrapperStepName} · Tentativa {group.wrapperAttempt} · {countSubagencyActivityActions(group)} ações</span></span><Icon name="Chev" size="sm" /></summary>
-    <div style={groupBodyStyle}>{children.map(entry => entry.kind === 'group' ? <ActivityGroupPanel key={entry.group.key} group={entry.group} nested /> : <SubagencyActivityGroupPanel key={entry.group.key} group={entry.group} nested />)}</div>
-  </details>{!open && errors(group).map(item => <TimelineRow key={item.id} item={item} />)}</div>;
+  return (
+    <div style={{ display: 'grid', gap: 7 }}>
+      <details
+        open={open}
+        onToggle={(event) => {
+          if (event.currentTarget.open !== open) setOpen(event.currentTarget.open);
+        }}
+        style={{ ...subagencyActivityGroupStyle, ...(nested ? nestedGroupStyle : {}) }}
+      >
+        <summary style={groupSummaryStyle}>
+          <span style={{ display: 'grid', gap: 2, minWidth: 0 }}>
+            <strong style={{ fontSize: nested ? 13 : 13.5 }}>Subagência · {group.agencyName}</strong>
+            <span style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
+              {group.wrapperStepName} · Tentativa {group.wrapperAttempt} · {countSubagencyActivityActions(group)} ações
+            </span>
+          </span>
+          <Icon name="Chev" size="sm" />
+        </summary>
+        <div style={groupBodyStyle}>
+          {children.map((entry) =>
+            entry.kind === 'group' ? (
+              <ActivityGroupPanel key={entry.group.key} group={entry.group} nested />
+            ) : (
+              <SubagencyActivityGroupPanel key={entry.group.key} group={entry.group} nested />
+            ),
+          )}
+        </div>
+      </details>
+      {!open && errors(group).map((item) => <TimelineRow key={item.id} item={item} />)}
+    </div>
+  );
 }
 function TimelineRow({ item }: { item: TimelineItem }) {
   const secrets = useContext(ToolPresentationSecretsContext);
   const prefix = useContext(TimelinePresentationKey);
   const preference = useConversationPresentation();
-  const [open,setOpen] = useTimelineDisclosure(`item:${item.id}`, Boolean(item.attention || item.kind === 'error' || item.defaultOpen && item.kind === 'message' || preference?.mode === 'detailed'));
-  if (item.isResponse) return <section aria-label="Resposta registrada" style={rowStyle}><div style={rowSummaryStyle}><strong>{item.kind === 'tool' ? redactPresentationText(item.title, secrets) : item.title}</strong></div><div style={rowBodyStyle}>{item.content}</div></section>;
-  return <details open={open} onToggle={event => { if (event.currentTarget.open !== open) setOpen(event.currentTarget.open); }} style={rowStyle}>
-    <summary style={rowSummaryStyle} data-tool-error={item.kind === 'tool' && Boolean(item.attention) && !item.awaitingConfirmation}>
-      <span aria-hidden="true" style={{ width: 8, height: 8, marginTop: 5, borderRadius: 999, flexShrink: 0, background: kindTone[item.kind] }} />
-      <Icon name={item.kind === 'tool' ? 'Console' : item.kind === 'message' ? 'Chat' : item.kind === 'error' ? 'Activity' : 'Play'} size="sm" />
-      <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}><strong style={{ fontSize: 13 }}>{item.kind === 'tool' ? redactPresentationText(item.title, secrets) : item.title}</strong>{item.subtitle && <span>{item.subtitle}</span>}<span style={{ fontSize: 11, color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff-mono)' }}>{formatTimestamp(item.occurredAt)}</span></span>{item.preview && <span style={previewStyle}>{redactPresentationText(item.preview, secrets)}</span>}</span>
-      {item.content && <Icon name="Chev" size="sm" />}
-    </summary>
-    {item.content && <div style={rowBodyStyle}><ExecutionDisclosureDefaultContext.Provider value={open}><ExecutionDisclosureContext.Provider value={prefix ? `${prefix}:item:${item.id}:content` : undefined}>{item.content}</ExecutionDisclosureContext.Provider></ExecutionDisclosureDefaultContext.Provider></div>}
-  </details>;
+  const [open, setOpen] = useTimelineDisclosure(
+    `item:${item.id}`,
+    Boolean(item.attention || item.kind === 'error' || (item.defaultOpen && item.kind === 'message') || preference?.mode === 'detailed'),
+  );
+  if (item.isResponse)
+    return (
+      <section aria-label="Resposta registrada" style={rowStyle}>
+        <div style={rowSummaryStyle}>
+          <strong>{item.kind === 'tool' ? redactPresentationText(item.title, secrets) : item.title}</strong>
+        </div>
+        <div style={rowBodyStyle}>{item.content}</div>
+      </section>
+    );
+  return (
+    <details
+      open={open}
+      onToggle={(event) => {
+        if (event.currentTarget.open !== open) setOpen(event.currentTarget.open);
+      }}
+      style={rowStyle}
+    >
+      <summary style={rowSummaryStyle} data-tool-error={item.kind === 'tool' && Boolean(item.attention) && !item.awaitingConfirmation}>
+        <span aria-hidden="true" style={{ width: 8, height: 8, marginTop: 5, borderRadius: 999, flexShrink: 0, background: kindTone[item.kind] }} />
+        <Icon name={item.kind === 'tool' ? 'Console' : item.kind === 'message' ? 'Chat' : item.kind === 'error' ? 'Activity' : 'Play'} size="sm" />
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+            <strong style={{ fontSize: 13 }}>{item.kind === 'tool' ? redactPresentationText(item.title, secrets) : item.title}</strong>
+            {item.subtitle && <span>{item.subtitle}</span>}
+            <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff-mono)' }}>{formatTimestamp(item.occurredAt)}</span>
+          </span>
+          {item.preview && <span style={previewStyle}>{redactPresentationText(item.preview, secrets)}</span>}
+        </span>
+        {item.content && <Icon name="Chev" size="sm" />}
+      </summary>
+      {item.content && (
+        <div style={rowBodyStyle}>
+          <ExecutionDisclosureDefaultContext.Provider value={open}>
+            <ExecutionDisclosureContext.Provider value={prefix ? `${prefix}:item:${item.id}:content` : undefined}>
+              {item.content}
+            </ExecutionDisclosureContext.Provider>
+          </ExecutionDisclosureDefaultContext.Provider>
+        </div>
+      )}
+    </details>
+  );
 }
 
 const payloadStyle: CSSProperties = {

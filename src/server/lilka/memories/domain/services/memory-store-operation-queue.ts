@@ -14,12 +14,15 @@ export class MemoryStoreOperationQueue {
     }
     const previous = this.tails.get(key) ?? Promise.resolve();
     let release!: () => void;
-    const tail = new Promise<void>(resolve => { release = resolve; });
+    const tail = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     this.tails.set(key, tail);
     await previous;
     const lease = { key, active: true };
-    try { return await this.context.run(lease, work); }
-    finally {
+    try {
+      return await this.context.run(lease, work);
+    } finally {
       lease.active = false;
       release();
       if (this.tails.get(key) === tail) this.tails.delete(key);

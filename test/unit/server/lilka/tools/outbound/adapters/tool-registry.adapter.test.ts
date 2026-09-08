@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test';
+import type { TranscriptionService } from '@/server/lilka/tools/application/services/transcription.service';
 import type { HttpFetchContract } from '@/server/lilka/tools/domain/contracts/http-fetch.contract';
 import { GitValidationService } from '@/server/lilka/tools/domain/services/git-validation.service';
 import { HttpValidationService } from '@/server/lilka/tools/domain/services/http-validation.service';
-import type { TranscriptionService } from '@/server/lilka/tools/domain/services/transcription.service';
 import type { HttpFetchOptions, HttpFetchResponse } from '@/server/lilka/tools/domain/types/tool.types';
 import { BashAdapter } from '@/server/lilka/tools/outbound/adapters/bash.adapter';
 import { ToolRegistryAdapter as ToolRegistry } from '@/server/lilka/tools/outbound/adapters/tool-registry.adapter';
@@ -10,6 +10,7 @@ import { TranscriptionToolsProvider } from '@/server/lilka/tools/outbound/tools/
 import { ShellToolsProvider } from '@/server/lilka/tools/outbound/tools/system/bash/shell.tools';
 import { AstGrepToolsProvider } from '@/server/lilka/tools/outbound/tools/system/code/ast-grep.tools';
 import { CodeToolsProvider } from '@/server/lilka/tools/outbound/tools/system/code/code.tools';
+import { CodeModeToolsProvider } from '@/server/lilka/tools/outbound/tools/system/code-mode/code-mode.tools';
 import { ComputerUseToolsProvider } from '@/server/lilka/tools/outbound/tools/system/computer-use/computer-use.tools';
 import { DapToolsProvider } from '@/server/lilka/tools/outbound/tools/system/dap/dap.tools';
 import { DirToolsProvider } from '@/server/lilka/tools/outbound/tools/system/filesystem/dir.tools';
@@ -26,7 +27,6 @@ import { GitTagToolsProvider } from '@/server/lilka/tools/outbound/tools/system/
 import { LspToolsProvider } from '@/server/lilka/tools/outbound/tools/system/lsp/lsp.tools';
 import { OfficeToolsProvider } from '@/server/lilka/tools/outbound/tools/system/office/office.tools';
 import { VideoEditingToolsProvider } from '@/server/lilka/tools/outbound/tools/system/video/video-editing.tools';
-import { CodeModeToolsProvider } from '@/server/lilka/tools/outbound/tools/system/code-mode/code-mode.tools';
 import { ReviewRouterService } from '@/server/lilka/video-editing/domain/services/review-router.service';
 import { SilenceDetectionService } from '@/server/lilka/video-editing/domain/services/silence-detection.service';
 import { TimelineMapperService } from '@/server/lilka/video-editing/domain/services/timeline-mapper.service';

@@ -4,13 +4,13 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
-import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
-import { HarnessProjectionRefreshService } from '@/server/lilka/harness/domain/services/harness-projection-refresh.service';
+import { HarnessProjectionRefreshService } from '@/server/lilka/harness/application/services/harness-projection-refresh.service';
 import { HarnessEventJournal } from '@/server/lilka/harness/domain/services/harness-event-journal.service';
 import { HarnessFilesystemStore } from '@/server/lilka/harness/domain/services/harness-filesystem.store';
 import { HarnessManifestParser } from '@/server/lilka/harness/domain/services/harness-manifest-parser.service';
 import { HarnessMigrationService } from '@/server/lilka/harness/domain/services/harness-migration.service';
 import { HarnessSecurityService } from '@/server/lilka/harness/domain/services/harness-security.service';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { EMPTY_PROJECT_SNAPSHOT, ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 
 it('projects only committed SQLite state into a temporary Git Harness and restores it after subscriber restart', async () => {

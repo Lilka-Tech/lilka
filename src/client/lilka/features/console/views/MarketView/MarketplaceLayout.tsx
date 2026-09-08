@@ -1,6 +1,3 @@
-import { downloadPublishedMarketplacePackage, toPublishedMarketplaceItems } from './publishedMarketplace';
-import { MARKETPLACE_TYPES, countMarketplaceTypes } from './marketplaceTypes';
-import { marketplaceTypeLabel as kindLabel, marketplaceTypeIcon as kindIcon } from './marketplaceTypes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -21,8 +18,10 @@ import styles from './MarketplaceEditorial.module.css';
 import { MarketplacePreviewDialog } from './MarketplacePreviewDialog';
 import { MarketplacePublishDialog } from './MarketplacePublishDialog';
 import { dispatchMarketInstall } from './marketInstall.handler';
+import { countMarketplaceTypes, marketplaceTypeIcon as kindIcon, marketplaceTypeLabel as kindLabel, MARKETPLACE_TYPES } from './marketplaceTypes';
 import { filterMarketItemsBySearch, filterMarketItemsByTab, marketplaceArtifactKey, sortMarketItems, toGitMarketplaceItems } from './marketView.mappers';
 import { consumeCancelledMarketplaceCheckout, installPaidMarketplaceTool } from './paidMarketplace.handler';
+import { downloadPublishedMarketplacePackage, toPublishedMarketplaceItems } from './publishedMarketplace';
 import type { ListingSummary, MarketFilterId, MarketItem, MarketSortId } from './types';
 
 // --- Category definitions for Column 1 ---
@@ -75,8 +74,6 @@ function categoryLabel(category: MarketCategory): string {
   const found = MARKET_CATEGORIES.find((c) => c.id === category);
   return found?.label ?? 'Marketplace';
 }
-
-
 
 // --- Main layout component ---
 
@@ -173,12 +170,16 @@ export function MarketplaceLayout() {
   const publishedApi = apiTrpc.useUtils();
   const publishedThemes = apiTrpc.appearanceRouter.browseCatalogThemes.useQuery({ query: search.trim(), limit: 100 }, { retry: false, staleTime: 30_000 });
   const publishedIcons = apiTrpc.appearanceRouter.browseCatalogIcons.useQuery({ query: search.trim(), limit: 100 }, { retry: false, staleTime: 30_000 });
-  const publishedSkills = apiTrpc.skillCatalogRouter.searchSkills.useQuery({ query: search.trim(), source: 'lilka-published', limit: 50 }, { retry: false, staleTime: 30_000 });
-  const downloadPublished = (item: MarketItem) => downloadPublishedMarketplacePackage(item, {
-    theme: ref => publishedApi.client.appearanceRouter.getTheme.query(ref),
-    icon: ref => publishedApi.client.appearanceRouter.getIcon.query(ref),
-    skill: ref => publishedApi.client.skillCatalogRouter.downloadSkill.query({ ref }),
-  });
+  const publishedSkills = apiTrpc.skillCatalogRouter.searchSkills.useQuery(
+    { query: search.trim(), source: 'lilka-published', limit: 50 },
+    { retry: false, staleTime: 30_000 },
+  );
+  const downloadPublished = (item: MarketItem) =>
+    downloadPublishedMarketplacePackage(item, {
+      theme: (ref) => publishedApi.client.appearanceRouter.getTheme.query(ref),
+      icon: (ref) => publishedApi.client.appearanceRouter.getIcon.query(ref),
+      skill: (ref) => publishedApi.client.skillCatalogRouter.downloadSkill.query({ ref }),
+    });
 
   const catalogQuery = trpc.marketplaceCatalogRouter.browseMarketplaceCatalog.useQuery(
     {
@@ -362,7 +363,11 @@ export function MarketplaceLayout() {
     return {
       installedSkillRefs: new Set<string>(),
       installedThemeMarketplaceIds,
-      themePreviewTokens: new Map((localThemesQuery.data ?? []).filter(theme => typeof theme.marketplaceId === 'string').map(theme => [theme.marketplaceId as string, theme.tokens as Record<string, string>])),
+      themePreviewTokens: new Map(
+        (localThemesQuery.data ?? [])
+          .filter((theme) => typeof theme.marketplaceId === 'string')
+          .map((theme) => [theme.marketplaceId as string, theme.tokens as Record<string, string>]),
+      ),
       installedIconMarketplaceIds,
       activeThemeMarketplaceId:
         typeof activeThemeQuery.data?.marketplaceId === 'string' && activeThemeQuery.data.marketplaceId.length > 0 ? activeThemeQuery.data.marketplaceId : null,
@@ -383,11 +388,14 @@ export function MarketplaceLayout() {
     installationsQuery.data,
   ]);
 
-  const publishedItems = useMemo(() => [
-    ...toPublishedMarketplaceItems('theme', publishedThemes.data ?? [], localInstallState),
-    ...toPublishedMarketplaceItems('iconTheme', publishedIcons.data ?? [], localInstallState),
-    ...toPublishedMarketplaceItems('skill', publishedSkills.data ?? [], localInstallState),
-  ], [publishedThemes.data, publishedIcons.data, publishedSkills.data, localInstallState]);
+  const publishedItems = useMemo(
+    () => [
+      ...toPublishedMarketplaceItems('theme', publishedThemes.data ?? [], localInstallState),
+      ...toPublishedMarketplaceItems('iconTheme', publishedIcons.data ?? [], localInstallState),
+      ...toPublishedMarketplaceItems('skill', publishedSkills.data ?? [], localInstallState),
+    ],
+    [publishedThemes.data, publishedIcons.data, publishedSkills.data, localInstallState],
+  );
 
   const items: MarketItem[] = useMemo(() => {
     const allItems = sortMarketItems(
@@ -473,8 +481,16 @@ export function MarketplaceLayout() {
   const isLoading = catalogQuery.isLoading;
   const hasBlockingLoadError = catalogQuery.isError && !catalogQuery.data?.length && !publishedItems.length && !paidItems.length;
   const sourceWarnings = [
-    ...(publishedThemes.isError || publishedIcons.isError || publishedSkills.isError ? ['Parte do catálogo de publicações está indisponível; os demais itens continuam disponíveis.'] : []),
-    ...(catalogQuery.isError ? [catalogQuery.data?.length ? 'O catálogo Git está usando os últimos dados válidos em cache.' : 'O catálogo Git está indisponível; os demais itens continuam disponíveis.'] : []),
+    ...(publishedThemes.isError || publishedIcons.isError || publishedSkills.isError
+      ? ['Parte do catálogo de publicações está indisponível; os demais itens continuam disponíveis.']
+      : []),
+    ...(catalogQuery.isError
+      ? [
+          catalogQuery.data?.length
+            ? 'O catálogo Git está usando os últimos dados válidos em cache.'
+            : 'O catálogo Git está indisponível; os demais itens continuam disponíveis.',
+        ]
+      : []),
     ...(paidSourceState === 'degraded' ? ['O catálogo pago está indisponível; itens públicos continuam disponíveis.'] : []),
     ...(revocationSourceState === 'degraded' ? ['Não foi possível atualizar revogações; confirme o status antes de usar tools pagas.'] : []),
   ];
@@ -492,7 +508,7 @@ export function MarketplaceLayout() {
   const categoryCounts = useMemo(() => {
     const allItems = [
       ...toGitMarketplaceItems(catalogQuery.data ?? [], localInstallState),
-          ...publishedItems,
+      ...publishedItems,
       ...paidItems.map((item) => ({
         ...item,
         installed:
@@ -530,9 +546,12 @@ export function MarketplaceLayout() {
   const handlePreview = (item: MarketItem) => {
     setInstallError(null);
     setPreviewItem(item);
-    if (item.apiCatalogRef && item.type === 'theme' && !item.themePreviewTokens) void downloadPublished(item).then(({ packageJson }) => {
-      setPreviewItem(current => current?.id === item.id ? { ...current, themePreviewTokens: packageJson.tokens as Record<string, string> } : current);
-    }).catch(error => setInstallError(error instanceof Error ? error.message : 'Não foi possível carregar a prévia.'));
+    if (item.apiCatalogRef && item.type === 'theme' && !item.themePreviewTokens)
+      void downloadPublished(item)
+        .then(({ packageJson }) => {
+          setPreviewItem((current) => (current?.id === item.id ? { ...current, themePreviewTokens: packageJson.tokens as Record<string, string> } : current));
+        })
+        .catch((error) => setInstallError(error instanceof Error ? error.message : 'Não foi possível carregar a prévia.'));
   };
 
   const handleInstall = (item: ListingSummary) => {
@@ -597,7 +616,7 @@ export function MarketplaceLayout() {
       saveRemoteSkill: (input) => saveRemoteSkill.mutateAsync(input),
       importPackage: (input) => importPackage.mutateAsync({ packageJson: input, projectId }),
       installCatalogSkill: (input) => installCatalogSkill.mutateAsync(input),
-      downloadPackage: (input) => marketItem.apiCatalogRef ? downloadPublished(marketItem) : downloadPackage.mutateAsync(input),
+      downloadPackage: (input) => (marketItem.apiCatalogRef ? downloadPublished(marketItem) : downloadPackage.mutateAsync(input)),
       installGitPlugin: (input) => installGitPlugin.mutateAsync(input),
       saveTool: (input) => saveMarketplaceTool.mutateAsync(input as never),
       savePack: (input) => saveMarketplacePack.mutateAsync(input as never),
@@ -709,98 +728,107 @@ export function MarketplaceLayout() {
 
   return (
     <div ref={workspaceRef} className={styles.workspace} data-marketplace-selection={selectedItem ? 'true' : 'false'}>
-    <WorkspaceShell responsiveCss="">
-      <MarketplaceCompactNavigation
-        categories={categoriesWithCounts}
-        category={category}
-        selected={Boolean(selectedItem)}
-        onCategoryChange={id => { setCategory(id as MarketCategory); setSelectedId(null); }}
-        onBack={() => {
-          setSelectedId(null);
-          requestAnimationFrame(() => workspaceRef.current?.querySelector<HTMLInputElement>('[data-resource-explorer] input')?.focus());
-        }}
-        notice={installationNotice}
-        error={installError}
-        busy={isInstalling}
-      />
-      <ContextNav
-        items={categoriesWithCounts}
-        activeId={category}
-        onSelect={(id) => {
-          setCategory(id as MarketCategory);
-          setSelectedId(null);
-        }}
-        ariaLabel="Categorias do Marketplace"
-        variant="editorial"
-      />
-      <MarketplaceExplorer
-        items={items}
-        selectedId={selectedId}
-        isLoading={isLoading}
-        isPaidLoading={paidSourceState === 'loading'}
-        hasError={hasBlockingLoadError}
-        sort={sort}
-        onSortChange={setSort}
-        search={search}
-        onSearchChange={setSearch}
-        onSelect={(id) => {
-          setSelectedId(id);
-          setInstallError(null);
-        }}
-        onPublish={() => setPublishOpen(true)}
-        onReload={reloadCatalog}
-        sourceWarnings={sourceWarnings}
-      />
-      <div className={styles.contentPane}>
-      <MarketplaceContentArea
-        installationNotice={installationNotice}
-        selectedItem={selectedItem}
-        category={category}
-        isInstalling={isInstalling}
-        installError={installError}
-        onInstall={handleInstall}
-        onRemove={setPendingRemoval}
-        onPreview={handlePreview}
-        onPublish={() => setPublishOpen(true)}
-      />
-
-      </div>
-      {/* Dialogs — preserved from original */}
-      {publishOpen && <MarketplacePublishDialog onClose={() => setPublishOpen(false)} onPublished={() => { void publishedApi.invalidate(); }} />}
-      {previewItem && (
-        <MarketplacePreviewDialog
-          item={previewItem}
-          isInstalling={isInstalling}
-          installError={installError}
-          onClose={() => {
-            if (!isInstalling) {
-              setInstallError(null);
-              setPreviewItem(null);
-            }
+      <WorkspaceShell responsiveCss="">
+        <MarketplaceCompactNavigation
+          categories={categoriesWithCounts}
+          category={category}
+          selected={Boolean(selectedItem)}
+          onCategoryChange={(id) => {
+            setCategory(id as MarketCategory);
+            setSelectedId(null);
           }}
-          onInstall={handleInstall}
+          onBack={() => {
+            setSelectedId(null);
+            requestAnimationFrame(() => workspaceRef.current?.querySelector<HTMLInputElement>('[data-resource-explorer] input')?.focus());
+          }}
+          notice={installationNotice}
+          error={installError}
+          busy={isInstalling}
         />
-      )}
-      {pendingInstallItem && !installingItemId && (
-        <ProjectPickerDialog
-          title="Instalar no projeto"
-          description={`Selecione o projeto onde deseja instalar "${pendingInstallItem.title}".`}
-          onSelect={handleProjectPickerSelect}
-          onClose={() => setPendingInstallItem(null)}
-          isPending={Boolean(installingItemId)}
+        <ContextNav
+          items={categoriesWithCounts}
+          activeId={category}
+          onSelect={(id) => {
+            setCategory(id as MarketCategory);
+            setSelectedId(null);
+          }}
+          ariaLabel="Categorias do Marketplace"
+          variant="editorial"
         />
-      )}
-      <ConfirmDialog
-        isOpen={Boolean(pendingRemoval)}
-        title="Remover item do Marketplace?"
-        message={`Isso remove "${pendingRemoval?.title ?? ''}" e suas projeções locais. Vínculos em uso impedem a remoção.`}
-        confirmLabel="Remover"
-        isPending={removeMarketplaceTool.isPending || removeMarketplacePack.isPending || removeMarketplacePlugin.isPending}
-        errorMessage={installError}
-        onConfirm={() => void executeRemoval()}
-        onCancel={() => setPendingRemoval(null)}
-      />
-    </WorkspaceShell>
+        <MarketplaceExplorer
+          items={items}
+          selectedId={selectedId}
+          isLoading={isLoading}
+          isPaidLoading={paidSourceState === 'loading'}
+          hasError={hasBlockingLoadError}
+          sort={sort}
+          onSortChange={setSort}
+          search={search}
+          onSearchChange={setSearch}
+          onSelect={(id) => {
+            setSelectedId(id);
+            setInstallError(null);
+          }}
+          onPublish={() => setPublishOpen(true)}
+          onReload={reloadCatalog}
+          sourceWarnings={sourceWarnings}
+        />
+        <div className={styles.contentPane}>
+          <MarketplaceContentArea
+            installationNotice={installationNotice}
+            selectedItem={selectedItem}
+            category={category}
+            isInstalling={isInstalling}
+            installError={installError}
+            onInstall={handleInstall}
+            onRemove={setPendingRemoval}
+            onPreview={handlePreview}
+            onPublish={() => setPublishOpen(true)}
+          />
+        </div>
+        {/* Dialogs — preserved from original */}
+        {publishOpen && (
+          <MarketplacePublishDialog
+            onClose={() => setPublishOpen(false)}
+            onPublished={() => {
+              void publishedApi.invalidate();
+            }}
+          />
+        )}
+        {previewItem && (
+          <MarketplacePreviewDialog
+            item={previewItem}
+            isInstalling={isInstalling}
+            installError={installError}
+            onClose={() => {
+              if (!isInstalling) {
+                setInstallError(null);
+                setPreviewItem(null);
+              }
+            }}
+            onInstall={handleInstall}
+          />
+        )}
+        {pendingInstallItem && !installingItemId && (
+          <ProjectPickerDialog
+            title="Instalar no projeto"
+            description={`Selecione o projeto onde deseja instalar "${pendingInstallItem.title}".`}
+            onSelect={handleProjectPickerSelect}
+            onClose={() => setPendingInstallItem(null)}
+            isPending={Boolean(installingItemId)}
+          />
+        )}
+        <ConfirmDialog
+          isOpen={Boolean(pendingRemoval)}
+          title="Remover item do Marketplace?"
+          message={`Isso remove "${pendingRemoval?.title ?? ''}" e suas projeções locais. Vínculos em uso impedem a remoção.`}
+          confirmLabel="Remover"
+          isPending={removeMarketplaceTool.isPending || removeMarketplacePack.isPending || removeMarketplacePlugin.isPending}
+          errorMessage={installError}
+          onConfirm={() => void executeRemoval()}
+          onCancel={() => setPendingRemoval(null)}
+        />
+      </WorkspaceShell>
     </div>
   );
 }
@@ -1020,11 +1048,11 @@ export function MarketplaceContentArea({
               ? 'Ativo'
               : selectedItem.versionChangeAvailable
                 ? 'Trocar versão'
-              : selectedItem.installed
-                ? selectedItem.type === 'theme' || selectedItem.type === 'iconTheme'
-                  ? 'Aplicar'
-                  : 'Instalado'
-                : 'Instalar'}
+                : selectedItem.installed
+                  ? selectedItem.type === 'theme' || selectedItem.type === 'iconTheme'
+                    ? 'Aplicar'
+                    : 'Instalado'
+                  : 'Instalar'}
           </Button>
         )
       }

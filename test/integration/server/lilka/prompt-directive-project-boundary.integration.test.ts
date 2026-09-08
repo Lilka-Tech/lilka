@@ -1,14 +1,15 @@
-import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
-import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
 import { afterAll, beforeAll, expect, it } from 'bun:test';
-import { mkdtemp, mkdir, writeFile, symlink, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
-import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import { PromptDirectiveResolverService } from '@/server/lilka/messages/domain/services/prompt-directive-resolver.service';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
+import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
 import { createTestApp, modules } from './setup';
+
 let app: any;
 let root: string;
 let project: ProjectEntity;
@@ -26,11 +27,16 @@ beforeAll(async () => {
   resolver = app.get(PromptDirectiveResolverService);
   project = await database.getRepository(ProjectEntity).save({ name: 'Prompt boundary', localFolderPath: join(root, 'a') });
 }, 30_000);
-afterAll(async () => { await app?.close(); if (root) await rm(root, { recursive: true, force: true }); });
+afterAll(async () => {
+  await app?.close();
+  if (root) await rm(root, { recursive: true, force: true });
+});
 it('rejects external files and symlink escapes in user input and command templates', async () => {
   for (const file of [join(root, 'b', 'outside.txt'), join(root, 'a', 'escape.txt')]) {
     await expect(resolver.resolve('Read @' + file, project.id as never)).rejects.toThrow('boundary');
-    const command = await database.getRepository(CommandEntity).save({ projectId: project.id, name: 'boundary-' + crypto.randomUUID(), description: 'Boundary', inputTemplate: 'Read @' + file + ' {{input}}' });
+    const command = await database
+      .getRepository(CommandEntity)
+      .save({ projectId: project.id, name: 'boundary-' + crypto.randomUUID(), description: 'Boundary', inputTemplate: 'Read @' + file + ' {{input}}' });
     await expect(resolver.resolve('/' + command.name + ' input', project.id as never, command.id as never, 'harness')).rejects.toThrow('boundary');
   }
 });
@@ -54,7 +60,9 @@ it('rejects another project skill in template/input but preserves own and global
   const foreign = await database.getRepository(SkillEntity).save({ name, description: 'Owned foreign skill fixture', originProjectId: foreignProject.id });
   await database.getRepository(SkillFileEntity).save({ skill: foreign, path: 'SKILL.md', content: 'FOREIGN_SKILL_SENTINEL' });
   for (const projectId of [project.id, undefined]) await expect(resolver.resolve('Use //' + name, projectId as never)).rejects.toThrow('active project');
-  const command = await database.getRepository(CommandEntity).save({ projectId: project.id, name: 'skill-' + crypto.randomUUID(), description: 'Skill boundary', inputTemplate: '//' + name + ' {{input}}' });
+  const command = await database
+    .getRepository(CommandEntity)
+    .save({ projectId: project.id, name: 'skill-' + crypto.randomUUID(), description: 'Skill boundary', inputTemplate: '//' + name + ' {{input}}' });
   await expect(resolver.resolve('/' + command.name + ' input', project.id as never, command.id as never, 'harness')).rejects.toThrow('active project');
   const global = await database.getRepository(SkillEntity).save({ name: 'Global' + name, description: 'Owned global skill fixture' });
   await database.getRepository(SkillFileEntity).save({ skill: global, path: 'SKILL.md', content: 'GLOBAL_SKILL_CONTENT' });
@@ -63,12 +71,12 @@ it('rejects another project skill in template/input but preserves own and global
   const globalAlias = await database.getRepository(SkillEntity).save({ name, description: 'Owned global alias fixture' });
   await database.getRepository(SkillFileEntity).save({ skill: globalAlias, path: 'SKILL.md', content: 'GLOBAL_ALIAS_CONTENT' });
   const result = await resolver.resolve('Use //' + name + ' //' + global.name, project.id as never);
-  expect(result.explicitSkills.map(skill => skill.id)).toEqual([own.id, global.id]);
+  expect(result.explicitSkills.map((skill) => skill.id)).toEqual([own.id, global.id]);
   expect(JSON.stringify(result.parts)).not.toContain('FOREIGN_SKILL_SENTINEL');
   expect(JSON.stringify(result.parts)).toContain('OWN_SKILL_CONTENT');
   expect(JSON.stringify(result.parts)).toContain('GLOBAL_SKILL_CONTENT');
   const withoutProject = await resolver.resolve('Use //' + name);
-  expect(withoutProject.explicitSkills.map(skill => skill.id)).toEqual([globalAlias.id]);
+  expect(withoutProject.explicitSkills.map((skill) => skill.id)).toEqual([globalAlias.id]);
   expect(JSON.stringify(withoutProject.parts)).not.toContain('FOREIGN_SKILL_SENTINEL');
   expect((await resolver.resolve('//Unknown' + name, project.id as never)).prompt).toBe('//Unknown' + name);
 });

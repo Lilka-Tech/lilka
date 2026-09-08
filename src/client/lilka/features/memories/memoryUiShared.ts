@@ -5,7 +5,8 @@ export const MEMORY_MANAGER_AGENT_NAME = 'Operational Memory Curator';
 export const INVESTIGATIVE_MEMORY_AGENT_NAME = 'Investigative Memory Archivist';
 export const MEMORY_EXTRACTION_AGENCY_NAME = 'Memory Extraction';
 
-export const memoryGranularProductHint = 'O ai-memory injeta contexto operacional relevante; o MemPalace permanece disponível para investigação profunda sob demanda.';
+export const memoryGranularProductHint =
+  'O ai-memory injeta contexto operacional relevante; o MemPalace permanece disponível para investigação profunda sob demanda.';
 
 export const memoryGranularExplainerHint =
   'Evidências, cronologia, decisões e correções detalhadas ficam no MemPalace e não são duplicadas no briefing operacional.';

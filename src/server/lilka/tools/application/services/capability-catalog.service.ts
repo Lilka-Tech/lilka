@@ -1,0 +1,297 @@
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import type { AgencyCompletionMode } from '@/server/lilka/tasks/domain/types/task.types';
+import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
+import { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts/tool-registry.contract';
+import { agencyRuntimeCatalogCopy, listAgencyRuntimeCapabilities } from '@/server/lilka/tools/domain/descriptors/agency-runtime-capabilities';
+import { ToolRepository } from '@/server/lilka/tools/domain/repositories/tool.repository';
+import { isToolPermissionSelectable } from '@/server/lilka/tools/domain/services/capability-permission-policy.service';
+import type { CapabilityCatalogItem, CapabilityCatalogOrigin } from '@/server/lilka/tools/domain/types/capability-catalog.types';
+import type { ToolDefinition, ToolParametersSchema } from '@/server/lilka/tools/domain/types/tool.types';
+import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
+import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { isSubagentToolAvailable, type SubagentRole } from '@/server/shared/types/message-generation.type';
+import type { UUID } from '@/server/shared/types/uuid';
+
+const SKILL_ACCESS_NAMES = new Set(['search_skills', 'read_skill', 'execute_skill_script']);
+const DISCOVERY_PROXY_NAMES = new Set(['search_tools', 'execute_tool', 'find_mcp', 'execute_mcp']);
+const BACKGROUND_NAMES = new Set(['check_process', 'await_process']);
+const SUBAGENT_NAMES = new Set(['spawn_subagent', 'spawn_subagent_team', 'submit_result']);
+const SENSITIVE_KEY = /(token|secret|authorization|cookie|password|api[-_]?key|env|header)/i;
+
+@Injectable()
+export class CapabilityCatalogService {
+  constructor(
+    @InjectRepository(AgentEntity) private readonly agents: Repository<AgentEntity>,
+    private readonly tools: ToolRepository,
+    private readonly registry: ToolRegistryContract,
+    @Optional() private readonly customToolRuntime?: CustomToolRuntimeService,
+  ) {}
+
+  async query(input: {
+    agentId: string;
+    projectId?: string;
+    currentDepth?: number;
+    maxDepth?: number;
+    subagentRole?: SubagentRole;
+    agencyExecutionPreview?: AgencyCompletionMode;
+  }): Promise<CapabilityCatalogItem[]> {
+    const agent = await this.agents.findOne({
+      where: { id: input.agentId as UUID },
+      relations: ['toolCallPermissions', 'toolCallPermissions.tool', 'toolCallPermissions.tool.group', 'toolCallPermissions.mcp', 'toolCallPermissions.skill'],
+    });
+    if (!agent) throw new NotFoundException(`Agent with id ${input.agentId} not found`);
+    if (input.projectId && agent.scopeProjectId && agent.scopeProjectId !== input.projectId) {
+      throw new BadRequestException('Agent does not belong to the requested project');
+    }
+
+    const persisted = await this.tools.findAll();
+    const persistedByName = new Map(persisted.filter((tool) => tool.kind !== 'custom').map((tool) => [tool.name, tool]));
+    const selectedToolIds = new Set<string>(
+      (agent.toolCallPermissions ?? []).flatMap((permission) =>
+        permission.kind === ToolCallPermissionKind.TOOL && permission.toolId ? [permission.toolId] : [],
+      ),
+    );
+    const selectedSkills = (agent.toolCallPermissions ?? []).filter((permission) => permission.kind === ToolCallPermissionKind.SKILL && permission.skill);
+    const selectedMcps = (agent.toolCallPermissions ?? []).filter((permission) => permission.kind === ToolCallPermissionKind.MCP && permission.mcp);
+    const isAcp = agent.type === AgentType.ACP;
+    const toolMode = agent.toolUseMode ?? AgentCapabilityMode.DIRECT;
+    const activeProjectId = input.projectId ?? agent.scopeProjectId ?? undefined;
+
+    const result = this.registry.values().map((definition) => {
+      const entity = persistedByName.get(definition.name);
+      const instruction = definition.dbSource === 'instruction';
+      const discovery = DISCOVERY_PROXY_NAMES.has(definition.name);
+      const skill = SKILL_ACCESS_NAMES.has(definition.name);
+      const background = BACKGROUND_NAMES.has(definition.name);
+      const subagent = SUBAGENT_NAMES.has(definition.name);
+      const selectable = isToolPermissionSelectable(Boolean(entity), definition);
+      const selected = Boolean(entity && selectedToolIds.has(entity.id));
+      const discoveryEffective =
+        discovery && this.discoveryProxyEffective(definition.name, selectedToolIds.size, selectedSkills.length, selectedMcps.length, agent);
+      const effective = isAcp
+        ? selected && this.protocolEffect(definition, agent) !== 'ignored'
+        : background
+          ? agent.toolExecutionMode === ToolExecutionMode.ASYNC
+          : skill
+            ? selectedSkills.length > 0 && agent.skillUseMode === AgentCapabilityMode.DIRECT && definition.name !== 'search_skills'
+            : discovery
+              ? discoveryEffective
+              : subagent
+                ? selected &&
+                  toolMode === AgentCapabilityMode.DIRECT &&
+                  isSubagentToolAvailable(definition.name, input.currentDepth === undefined ? undefined : input)
+                : instruction
+                  ? false
+                  : selected && toolMode === AgentCapabilityMode.DIRECT;
+      const origin: CapabilityCatalogOrigin = skill
+        ? 'skill-runtime'
+        : discovery || instruction
+          ? 'discovery-runtime'
+          : background
+            ? 'execution-runtime'
+            : subagent
+              ? 'subagent-runtime'
+              : isAcp
+                ? 'acp'
+                : 'registry';
+
+      return this.item(definition, {
+        key: `${origin}:${definition.name}`,
+        origin,
+        selectable,
+        selected,
+        automatic: !selectable,
+        availability: effective ? 'available' : discovery || skill || background || subagent ? 'conditional' : selected ? 'conditional' : 'available',
+        effective,
+        reasonCode: this.reasonCode({ selected, selectable, effective, instruction, discovery, skill, background, isAcp }),
+        reason: this.reason({ selected, selectable, effective, instruction, discovery, skill, background, isAcp }),
+        permission: selectable && entity ? { kind: 'tool', id: entity.id } : undefined,
+        protocolEffect: isAcp ? this.protocolEffect(definition, agent) : 'native-tool',
+      });
+    });
+
+    for (const definition of listAgencyRuntimeCapabilities(input.agencyExecutionPreview ? { previewMode: input.agencyExecutionPreview } : undefined)) {
+      const copy = agencyRuntimeCatalogCopy(definition);
+      result.push(
+        this.item(definition, {
+          key: `agency-runtime:${definition.name}`,
+          origin: 'agency-runtime',
+          selectable: false,
+          selected: false,
+          automatic: true,
+          availability: 'conditional',
+          effective: false,
+          reasonCode: copy.reasonCode,
+          reason: copy.reason,
+          effectiveWhen: copy.effectiveWhen,
+          protocolEffect: 'native-tool',
+          scopes: [definition.catalogScope, 'system'],
+        }),
+      );
+    }
+
+    for (const tool of persisted.filter((candidate) => candidate.kind === 'custom' && candidate.projectId === activeProjectId)) {
+      const readiness = await this.customToolRuntime?.readiness(tool, activeProjectId);
+      const selectable = readiness?.available ?? (Boolean(tool.executor && tool.runtimeName && tool.projectId) && tool.status === 'ready');
+      const selected = selectedToolIds.has(tool.id);
+      const customTransport = isAcp ? (agent.acpOptions?.acpToolStrategy === 'native' ? 'ignored' : 'mcp') : 'native-tool';
+      const effective = selectable && selected && (isAcp ? customTransport !== 'ignored' : toolMode === AgentCapabilityMode.DIRECT);
+      const displayName = tool.displayName?.trim() || tool.name;
+      result.push({
+        key: `project-tool:${tool.id}`,
+        kind: 'tool',
+        name: displayName,
+        ref: tool.ref ?? undefined,
+        runtimeName: tool.runtimeName ?? undefined,
+        packRef: tool.packRef ?? undefined,
+        description: tool.description.slice(0, 2000),
+        parametersSchema: this.sanitizeSchema(tool.parametersSchema),
+        group: {
+          key: tool.group?.id ?? 'project-tools',
+          name: tool.group?.name ?? 'Ferramentas do projeto',
+        },
+        origin: 'project-tool',
+        owner: { type: 'project', id: tool.projectId ?? undefined, name: 'Projeto atual' },
+        scopes: ['agent', 'project-workspace'],
+        selectable,
+        selected,
+        automatic: false,
+        availability: selectable ? (effective ? 'available' : 'conditional') : 'unavailable',
+        effective,
+        reasonCode: selectable
+          ? selected
+            ? effective
+              ? 'EFFECTIVE_IN_AGENT_CONTEXT'
+              : 'SELECTED_MODE_INACTIVE'
+            : 'NOT_SELECTED'
+          : (readiness?.reasonCode ?? 'PROJECT_TOOL_NOT_READY'),
+        reason: selectable
+          ? `${selected ? 'Associada' : 'Disponível'} neste projeto · v${tool.version ?? 'sem versão'} · ${tool.status}.`
+          : (readiness?.reason ?? `Indisponível para associação: estado ${tool.status}; revise executor, runtime e aprovação da revisão.`),
+        permission: { kind: 'tool', id: tool.id },
+        protocolEffect: customTransport,
+        revision: { version: tool.version, digest: tool.digest, status: readiness?.status ?? tool.status },
+      });
+    }
+
+    for (const permission of selectedMcps) {
+      const mcp = permission.mcp;
+      if (!mcp) continue;
+      for (const dynamicTool of mcp.tools ?? []) {
+        result.push({
+          ...this.item(dynamicTool, {
+            key: `mcp:${mcp.id}:${dynamicTool.name}`,
+            origin: 'mcp',
+            selectable: false,
+            selected: true,
+            automatic: true,
+            availability: 'dynamic',
+            effective: false,
+            reasonCode: 'MCP_METADATA_CACHED_NOT_PROBED',
+            reason: `Metadata persistida do MCP anexado ${mcp.name}; conexão e eficácia não foram verificadas nesta consulta.`,
+            permission: { kind: 'mcp', id: mcp.id },
+            dynamicState: 'cached',
+            protocolEffect: isAcp ? 'ignored' : 'native-tool',
+          }),
+          owner: { type: 'mcp', id: mcp.id, name: mcp.name },
+          scopes: ['agent', 'mcp'],
+        });
+      }
+    }
+
+    return result.sort((a, b) => a.group.name.localeCompare(b.group.name) || a.name.localeCompare(b.name));
+  }
+
+  private item(
+    definition: Pick<ToolDefinition, 'name' | 'description' | 'group' | 'parametersSchema'>,
+    state: Omit<CapabilityCatalogItem, 'kind' | 'name' | 'description' | 'parametersSchema' | 'group' | 'owner' | 'scopes'> & {
+      scopes?: CapabilityCatalogItem['scopes'];
+    },
+  ): CapabilityCatalogItem {
+    return {
+      kind: DISCOVERY_PROXY_NAMES.has(definition.name) ? 'discovery-proxy' : definition.name.startsWith('progressive_') ? 'instruction' : 'tool',
+      name: definition.name,
+      description: definition.description.slice(0, 2000),
+      parametersSchema: this.sanitizeSchema(definition.parametersSchema),
+      group: { key: definition.group, name: definition.group },
+      owner: { type: state.origin === 'registry' ? definition.group : state.origin },
+      scopes: state.scopes ?? ['agent'],
+      ...state,
+    };
+  }
+
+  private discoveryProxyEffective(name: string, toolCount: number, skillCount: number, mcpCount: number, agent: AgentEntity): boolean {
+    if (name === 'find_mcp' || name === 'execute_mcp') return mcpCount > 0 && agent.mcpUseMode === AgentCapabilityMode.DISCOVERY;
+    return (toolCount > 0 && agent.toolUseMode === AgentCapabilityMode.DISCOVERY) || (skillCount > 0 && agent.skillUseMode === AgentCapabilityMode.DISCOVERY);
+  }
+
+  private protocolEffect(definition: Pick<ToolDefinition, 'name'>, agent: AgentEntity): 'fs' | 'terminal' | 'mcp' | 'ignored' {
+    const strategy = agent.acpOptions?.acpToolStrategy;
+    if (strategy === 'mcp') return 'mcp';
+    if (definition.name === 'file_read' || definition.name === 'file_write') return 'fs';
+    if (definition.name === 'run_shell') return 'terminal';
+    return strategy === 'native' ? 'ignored' : 'mcp';
+  }
+
+  private reasonCode(input: {
+    selected: boolean;
+    selectable: boolean;
+    effective: boolean;
+    instruction: boolean;
+    discovery: boolean;
+    skill: boolean;
+    background: boolean;
+    isAcp: boolean;
+  }): string {
+    if (input.effective) return input.isAcp ? 'ACP_CAPABILITY_EFFECTIVE' : 'EFFECTIVE_IN_AGENT_CONTEXT';
+    if (input.instruction) return 'RUNTIME_INSTRUCTION';
+    if (input.discovery) return 'DISCOVERY_MODE_REQUIRED';
+    if (input.skill) return 'SKILL_ATTACHMENT_REQUIRED';
+    if (input.background) return 'ASYNC_MODE_REQUIRED';
+    if (input.selectable && !input.selected) return 'NOT_SELECTED';
+    return 'NOT_EFFECTIVE_IN_CONTEXT';
+  }
+
+  private reason(input: {
+    selected: boolean;
+    selectable: boolean;
+    effective: boolean;
+    instruction: boolean;
+    discovery: boolean;
+    skill: boolean;
+    background: boolean;
+    isAcp: boolean;
+  }): string {
+    if (input.effective)
+      return input.isAcp
+        ? 'A permissão selecionada é disponibilizada pela estratégia ACP configurada (protocolo nativo ou bridge MCP).'
+        : 'Incluída no conjunto efetivo para a configuração atual do agente.';
+    if (input.instruction) return 'Instrução interna enviada pelo runtime quando o modo progressivo correspondente está ativo.';
+    if (input.discovery) return 'Proxy automático; só fica efetivo quando há capacidades autorizadas em modo progressivo.';
+    if (input.skill) return 'Tool derivada de uma skill anexada; não possui permissão individual.';
+    if (input.background) return 'Helper automático disponível somente no modo de execução assíncrono.';
+    if (input.selectable && !input.selected) return 'Disponível no catálogo, mas não selecionada para este agente.';
+    return 'Visível para transparência, mas não efetiva neste contexto.';
+  }
+
+  private sanitizeSchema(schema: ToolParametersSchema): ToolParametersSchema | undefined {
+    const clean = (value: unknown, depth: number): unknown => {
+      if (depth > 6) return '[truncated]';
+      if (Array.isArray(value)) return value.slice(0, 100).map((entry) => clean(entry, depth + 1));
+      if (!value || typeof value !== 'object') return typeof value === 'string' ? value.slice(0, 1000) : value;
+      return Object.fromEntries(
+        Object.entries(value as Record<string, unknown>)
+          .filter(([key]) => !SENSITIVE_KEY.test(key))
+          .slice(0, 100)
+          .map(([key, entry]) => [key, clean(entry, depth + 1)]),
+      );
+    };
+    const result = clean(schema, 0);
+    return result && typeof result === 'object' && !Array.isArray(result) ? (result as ToolParametersSchema) : undefined;
+  }
+}

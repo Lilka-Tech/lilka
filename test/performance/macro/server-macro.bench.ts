@@ -15,15 +15,14 @@
 // Guard long runs with the repo watchdog:
 //   bun run test:bounded -- bun test/performance/macro/server-macro.bench.ts
 
-import { parseArgs } from '../lib/args.mjs';
-import { compareToBaseline, comparisonToMarkdown, loadBaseline, saveBaseline } from '../lib/baseline.mjs';
-import { runBenchmark, environmentInfo } from '../lib/bench-runner.mjs';
-import { microbenchToMarkdown, printSuiteSummary, writeJsonReport, writeMarkdownReport } from '../lib/reporters.mjs';
-import { round, summarize } from '../lib/stats.mjs';
-import { bootMacroApp, defaultModules, shutdownMacroApp, type MacroApp } from './macro-harness';
-
 import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
 import { QueryProvidersUseCase } from '@/server/lilka/providers/domain/use-cases/query-providers.use-case';
+import { parseArgs } from '../lib/args.mjs';
+import { compareToBaseline, comparisonToMarkdown, loadBaseline, saveBaseline } from '../lib/baseline.mjs';
+import { environmentInfo, runBenchmark } from '../lib/bench-runner.mjs';
+import { microbenchToMarkdown, printSuiteSummary, writeJsonReport, writeMarkdownReport } from '../lib/reporters.mjs';
+import { round, summarize } from '../lib/stats.mjs';
+import { bootMacroApp, defaultModules, type MacroApp, shutdownMacroApp } from './macro-harness';
 
 const args = parseArgs();
 const suiteLabel = 'macro-server';
@@ -48,41 +47,44 @@ if (!macro) throw new Error('macro app failed to boot');
 
 // --- 2. HTTP round-trip against a real route --------------------------------
 const healthUrl = `${macro.baseUrl}/health`;
-let httpResult, createResult, queryResult;
+let httpResult: Awaited<ReturnType<typeof runBenchmark>>;
+let createResult: Awaited<ReturnType<typeof runBenchmark>>;
+let queryResult: Awaited<ReturnType<typeof runBenchmark>>;
 try {
-httpResult = await runBenchmark(
-  'http/GET /health (fastify+nest round-trip)',
-  async () => {
-    const response = await fetch(healthUrl);
-    await response.text();
-    if (!response.ok) throw new Error(`Health returned HTTP ${response.status}`);
-  },
-  { iterations: httpIterations, warmupIterations: Math.min(50, httpIterations), collectPerOp: true, gcBetweenPhases: false },
-);
+  httpResult = await runBenchmark(
+    'http/GET /health (fastify+nest round-trip)',
+    async () => {
+      const response = await fetch(healthUrl);
+      await response.text();
+      if (!response.ok) throw new Error(`Health returned HTTP ${response.status}`);
+    },
+    { iterations: httpIterations, warmupIterations: Math.min(50, httpIterations), collectPerOp: true, gcBetweenPhases: false },
+  );
 
-// --- 3. Use-case throughput against domain + sqlite -------------------------
-const createProvider = macro.app.get(CreateProviderUseCase);
-const queryProviders = macro.app.get(QueryProvidersUseCase);
-let providerCounter = 0;
+  // --- 3. Use-case throughput against domain + sqlite -------------------------
+  const createProvider = macro.app.get(CreateProviderUseCase);
+  const queryProviders = macro.app.get(QueryProvidersUseCase);
+  let providerCounter = 0;
 
-createResult = await runBenchmark(
-  'usecase/CreateProvider (domain+typeorm insert)',
-  async () => {
-    providerCounter += 1;
-    await createProvider.execute({ name: `bench-provider-${providerCounter}`, baseUrl: 'https://api.bench.local/v1' });
-  },
-  { iterations: useCaseIterations, warmupIterations: 20, collectPerOp: true, gcBetweenPhases: false },
-);
+  createResult = await runBenchmark(
+    'usecase/CreateProvider (domain+typeorm insert)',
+    async () => {
+      providerCounter += 1;
+      await createProvider.execute({ name: `bench-provider-${providerCounter}`, baseUrl: 'https://api.bench.local/v1' });
+    },
+    { iterations: useCaseIterations, warmupIterations: 20, collectPerOp: true, gcBetweenPhases: false },
+  );
 
-queryResult = await runBenchmark(
-  'usecase/QueryProviders (domain+typeorm select)',
-  async () => {
-    await queryProviders.execute();
-  },
-  { iterations: useCaseIterations, warmupIterations: 20, collectPerOp: true, gcBetweenPhases: false },
-);
-
-} finally { await shutdownMacroApp(macro); }
+  queryResult = await runBenchmark(
+    'usecase/QueryProviders (domain+typeorm select)',
+    async () => {
+      await queryProviders.execute();
+    },
+    { iterations: useCaseIterations, warmupIterations: 20, collectPerOp: true, gcBetweenPhases: false },
+  );
+} finally {
+  await shutdownMacroApp(macro);
+}
 
 // --- Assemble report ---------------------------------------------------------
 const report = {

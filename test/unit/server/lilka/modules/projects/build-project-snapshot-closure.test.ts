@@ -72,9 +72,12 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
   it('omits private and unresolved task traces rather than exporting them without their owner', async () => {
     const useCase = createUseCase();
     useCase.tasks = { find: async () => [{ id: 'private', status: 'completed', triggerExecution: { curation: { principalId: 'owner' } } }] };
-    useCase.traces = { find: async () => [
-      { id: 'private-trace', taskId: 'private' }, { id: 'foreign-trace', taskId: 'unresolved-task' },
-    ] };
+    useCase.traces = {
+      find: async () => [
+        { id: 'private-trace', taskId: 'private' },
+        { id: 'foreign-trace', taskId: 'unresolved-task' },
+      ],
+    };
     const snapshot = await useCase.execute(projectId);
     expect(snapshot.tasks.items).toEqual([]);
     expect(snapshot.tasks.traces).toEqual([]);
@@ -83,15 +86,26 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
   });
   it('excludes private or unresolved task messages while retaining ordinary conversation messages', async () => {
     const useCase = createUseCase();
-    useCase.tasks = { find: async () => [{ id: 'private', status: 'completed', triggerExecution: { curation: { principalId: 'owner' } } }, { id: 'ordinary-task', status: 'running' }] };
+    useCase.tasks = {
+      find: async () => [
+        { id: 'private', status: 'completed', triggerExecution: { curation: { principalId: 'owner' } } },
+        { id: 'ordinary-task', status: 'running' },
+      ],
+    };
     const now = new Date();
-    const conversation = { id: 'conversation', title: 'Safe title', kind: 'agent', surface: 'chat', updatedAt: now,
+    const conversation = {
+      id: 'conversation',
+      title: 'Safe title',
+      kind: 'agent',
+      surface: 'chat',
+      updatedAt: now,
       messages: [
         { id: 'ordinary', role: 'user', content: 'ordinary text', createdAt: now },
         { id: 'ordinary-task-message', taskId: 'ordinary-task', role: 'assistant', content: 'ordinary task text', createdAt: now },
         { id: 'private-message', taskId: 'private', role: 'assistant', content: 'PRIVATE_EVIDENCE', createdAt: now },
         { id: 'unknown-message', taskId: 'unknown', role: 'assistant', content: 'UNKNOWN_EVIDENCE', createdAt: now },
-      ] };
+      ],
+    };
     useCase.conversationRepository = { findAllByProjectId: async () => [conversation], findConversationById: async () => conversation };
     const snapshot = await useCase.execute(projectId);
     expect(snapshot.conversations.items[0].messages).toHaveLength(2);
@@ -107,7 +121,13 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
     const agent = (await useCase.agentRepository.findAgentsByIds([agentId]))[0];
     agent.type = AgentType.ACP;
     agent.executionSequence = [{ type: 'acp', id: local }];
-    agent.resolvedExecutionSequence = [{ type: 'acp', id: local, entity: { id: local, name: 'Local ACP', command: '/private/launch', args: ['secret-value'], envData: { SECRET: 'private-value' } } }];
+    agent.resolvedExecutionSequence = [
+      {
+        type: 'acp',
+        id: local,
+        entity: { id: local, name: 'Local ACP', command: '/private/launch', args: ['secret-value'], envData: { SECRET: 'private-value' } },
+      },
+    ];
     useCase.harnessRefs.getOrCreateHarnessRef = async (_project: string, type: string, id: string) => `${type}:${type === 'acp-provider' ? portable : id}`;
     const snapshot = await useCase.execute(projectId);
     expect(snapshot.harness.acpProviders).toEqual([{ ref: `acp-provider:${portable}`, name: 'Local ACP' }]);
@@ -123,13 +143,18 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
     const fallback = '00000000-0000-4000-8000-000000000072';
     const agent = (await useCase.agentRepository.findAgentsByIds([agentId]))[0];
     agent.model = { id: primary };
-    agent.executionSequence = [{ type: 'model', id: primary }, { type: 'model', id: fallback }];
+    agent.executionSequence = [
+      { type: 'model', id: primary },
+      { type: 'model', id: fallback },
+    ];
     const provider = { id: 'provider-local', name: 'Local fixture', baseUrl: 'https://example.com' };
     let requested: string[] = [];
-    useCase.modelsRepository = { findByIds: async (ids: string[]) => {
-      requested = ids;
-      return ids.map(id => ({ id, name: id, provider, supportsTools: true, supportsStreaming: true }));
-    } };
+    useCase.modelsRepository = {
+      findByIds: async (ids: string[]) => {
+        requested = ids;
+        return ids.map((id) => ({ id, name: id, provider, supportsTools: true, supportsStreaming: true }));
+      },
+    };
     useCase.providersRepository = { findById: async () => provider };
     const snapshot = await useCase.execute(projectId);
     expect(requested).toEqual([primary, fallback]);
@@ -142,8 +167,8 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
     const fallback = '00000000-0000-4000-8000-000000000084';
     const agent = (await useCase.agentRepository.findAgentsByIds([agentId]))[0];
     agent.type = AgentType.ACP;
-    agent.executionSequence = [primary, fallback].map(id => ({ type: 'acp', id }));
-    agent.resolvedExecutionSequence = [primary, fallback].map(id => ({ type: 'acp', id, entity: { id, name: id } }));
+    agent.executionSequence = [primary, fallback].map((id) => ({ type: 'acp', id }));
+    agent.resolvedExecutionSequence = [primary, fallback].map((id) => ({ type: 'acp', id, entity: { id, name: id } }));
     const snapshot = await useCase.execute(projectId);
     expect(snapshot.harness.acpProviders.map((item: any) => item.ref)).toEqual([`acp-provider:${primary}`, `acp-provider:${fallback}`]);
     expect(snapshot.harness.agents[0].executionSequence.map((item: any) => item.ref)).toEqual([`acp-provider:${primary}`, `acp-provider:${fallback}`]);
@@ -156,10 +181,12 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
     const local = '00000000-0000-4000-8000-000000000091';
     const provider = { id: '00000000-0000-4000-8000-000000000092', name: 'Configured locally', baseUrl: 'https://example.com' };
     const agent = (await useCase.agentRepository.findAgentsByIds([agentId]))[0];
-    agent.model = { id: local }; agent.executionSequence = [{type:'model',id:local}];
-    useCase.modelsRepository = {findByIds: async () => [{id:local,name:'Model',provider}]};
-    useCase.providersRepository = {findById: async () => provider};
-    useCase.harnessRefs.getOrCreateHarnessRef = async (_project: string,type: string,id: string) => type === 'model' ? 'model:portable-alias' : type === 'provider' ? 'provider:portable-alias' : `${type}:${id}`;
+    agent.model = { id: local };
+    agent.executionSequence = [{ type: 'model', id: local }];
+    useCase.modelsRepository = { findByIds: async () => [{ id: local, name: 'Model', provider }] };
+    useCase.providersRepository = { findById: async () => provider };
+    useCase.harnessRefs.getOrCreateHarnessRef = async (_project: string, type: string, id: string) =>
+      type === 'model' ? 'model:portable-alias' : type === 'provider' ? 'provider:portable-alias' : `${type}:${id}`;
     const snapshot = await useCase.execute(projectId);
     expect(snapshot.harness.providers[0].ref).toBe('provider:portable-alias');
     expect(snapshot.harness.models[0].ref).toBe('model:portable-alias');

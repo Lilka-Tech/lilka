@@ -64,7 +64,9 @@ it('keeps draft preview isolated, restores personal settings after remount, and 
     expect(localStorage.length).toBe(0);
     await act(async () => {
       media.matches = true;
-      listeners.forEach((listener) => listener());
+      listeners.forEach((listener) => {
+        listener();
+      });
     });
     expect(reduced).toBe(true);
     await act(async () => active!.apply({ fontSize: 18, density: 'compact', motion: 'full' }));
@@ -83,7 +85,9 @@ it('keeps draft preview isolated, restores personal settings after remount, and 
     expect(reduced).toBe(true);
     await act(async () => {
       media.matches = false;
-      listeners.forEach((listener) => listener());
+      listeners.forEach((listener) => {
+        listener();
+      });
     });
     expect(reduced).toBe(true);
     await act(async () => active!.apply(DEFAULT_CONVERSATION_READABILITY));

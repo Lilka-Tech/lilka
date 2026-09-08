@@ -29,12 +29,17 @@ mock.module('@modelcontextprotocol/sdk/client/streamableHttp.js', () => ({
 mock.module('@modelcontextprotocol/sdk/client/index.js', () => ({
   Client: class {
     onclose?: () => void;
-    constructor() { clientCount++; }
+    constructor() {
+      clientCount++;
+    }
     async connect() {}
     async listTools() {
       return { tools: [] };
     }
-    async close() { clientCloseCount++; this.onclose?.(); }
+    async close() {
+      clientCloseCount++;
+      this.onclose?.();
+    }
   },
 }));
 
@@ -45,7 +50,8 @@ beforeAll(async () => {
 });
 
 afterEach(() => {
-  clientCount = 0; clientCloseCount = 0;
+  clientCount = 0;
+  clientCloseCount = 0;
   stdioOptions.length = 0;
   remoteUrls.length = 0;
   if (ORIGINAL_ALLOWLIST === undefined) delete process.env.LILKA_MCP_STDIO_ALLOWLIST;
@@ -58,16 +64,18 @@ describe('McpConnectionAdapter security', () => {
   it('does not inherit process.env when launching stdio MCPs', async () => {
     process.env.LILKA_MCP_STDIO_ALLOWLIST = 'node';
     process.env.SECRET_FROM_PROCESS = 'do-not-copy';
-    const adapter = new McpConnectionAdapter({ info: () => {}, error: () => {}, debug: () => {} } as any, new McpSecurityPolicyService(), { resolve: async (mcp: any) => mcp.envData ?? {} });
+    const adapter = new McpConnectionAdapter({ info: () => {}, error: () => {}, debug: () => {} } as any, new McpSecurityPolicyService(), {
+      resolve: async (mcp: any) => mcp.envData ?? {},
+    });
 
     await adapter.connect({
-        id: '00000000-0000-0000-0000-000000000001' as UUID,
-        name: 'Safe stdio',
-        transport: McpTransport.STDIO,
-        command: 'node',
-        args: ['server.js'],
-        envData: { API_TOKEN: 'copy-me' },
-      } as any);
+      id: '00000000-0000-0000-0000-000000000001' as UUID,
+      name: 'Safe stdio',
+      transport: McpTransport.STDIO,
+      command: 'node',
+      args: ['server.js'],
+      envData: { API_TOKEN: 'copy-me' },
+    } as any);
 
     expect(stdioOptions).toHaveLength(1);
     expect(stdioOptions[0].env).toEqual({ API_TOKEN: 'copy-me' });
@@ -91,7 +99,9 @@ describe('McpConnectionAdapter security', () => {
   });
 
   it('rejects private remote URLs before creating HTTP transports', async () => {
-    const adapter = new McpConnectionAdapter({ info: () => {}, error: () => {}, debug: () => {} } as any, new McpSecurityPolicyService(), { resolve: async (mcp: any) => mcp.envData ?? {} });
+    const adapter = new McpConnectionAdapter({ info: () => {}, error: () => {}, debug: () => {} } as any, new McpSecurityPolicyService(), {
+      resolve: async (mcp: any) => mcp.envData ?? {},
+    });
 
     await expect(
       adapter.connect({
@@ -105,20 +115,21 @@ describe('McpConnectionAdapter security', () => {
   });
 });
 
- it('does not discard the MCP failure flag when unwrapping content', async () => {
-    const adapter = new McpConnectionAdapter({ info() {}, error() {}, debug() {} }, new McpSecurityPolicyService(), {});
-    const id = '00000000-0000-0000-0000-000000000009';
-    let result: any = { isError: true, content: [{ type: 'text', text: 'Private remote error' }] };
-    adapter.clients.set(id, { callTool: async () => result });
-    await expect(adapter.callTool(id, 'echo', {})).rejects.toThrow('MCP tool reported an execution error');
-    result = { content: [{ type: 'text', text: 'Owned success' }] };
-    expect(await adapter.callTool(id, 'echo', {})).toEqual(result.content);
-  });
-
+it('does not discard the MCP failure flag when unwrapping content', async () => {
+  const adapter = new McpConnectionAdapter({ info() {}, error() {}, debug() {} }, new McpSecurityPolicyService(), {});
+  const id = '00000000-0000-0000-0000-000000000009';
+  let result: any = { isError: true, content: [{ type: 'text', text: 'Private remote error' }] };
+  adapter.clients.set(id, { callTool: async () => result });
+  await expect(adapter.callTool(id, 'echo', {})).rejects.toThrow('MCP tool reported an execution error');
+  result = { content: [{ type: 'text', text: 'Owned success' }] };
+  expect(await adapter.callTool(id, 'echo', {})).toEqual(result.content);
+});
 
 function deferred<T = void>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>(done => { resolve = done; });
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
   return { promise, resolve };
 }
 
@@ -127,27 +138,46 @@ describe('MCP pending connection cancellation', () => {
   const mcp = { id, name: 'Pending fixture', transport: McpTransport.STDIO, command: 'node' };
   const createAdapter = () => new McpConnectionAdapter({ info() {}, error() {}, debug() {} }, new McpSecurityPolicyService(), { resolve: async () => ({}) });
 
-  for (const shutdown of [false, true]) it(`closes a client during discovery and rejects its late result (shutdown=${shutdown})`, async () => {
-    process.env.LILKA_MCP_STDIO_ALLOWLIST = 'node';
-    const adapter = createAdapter(), entered = deferred(), release = deferred();
-    adapter.listTools = async () => { entered.resolve(); await release.promise; return []; };
-    const result = adapter.connect(mcp).then(() => 'connected', (error: Error) => error.message);
-    await entered.promise;
-    if (shutdown) await adapter.onApplicationShutdown(); else await adapter.disconnect(id);
-    expect(clientCloseCount).toBeGreaterThan(0);
-    expect(adapter.isConnected(id)).toBe(false);
-    release.resolve();
-    expect(await result).toContain('cancelled');
-    expect(adapter.isConnected(id)).toBe(false);
-    expect(adapter.connecting.size).toBe(0);
-    if (shutdown) await expect(adapter.connect(mcp)).rejects.toThrow('shutting down');
-  });
+  for (const shutdown of [false, true])
+    it(`closes a client during discovery and rejects its late result (shutdown=${shutdown})`, async () => {
+      process.env.LILKA_MCP_STDIO_ALLOWLIST = 'node';
+      const adapter = createAdapter(),
+        entered = deferred(),
+        release = deferred();
+      adapter.listTools = async () => {
+        entered.resolve();
+        await release.promise;
+        return [];
+      };
+      const result = adapter.connect(mcp).then(
+        () => 'connected',
+        (error: Error) => error.message,
+      );
+      await entered.promise;
+      if (shutdown) await adapter.onApplicationShutdown();
+      else await adapter.disconnect(id);
+      expect(clientCloseCount).toBeGreaterThan(0);
+      expect(adapter.isConnected(id)).toBe(false);
+      release.resolve();
+      expect(await result).toContain('cancelled');
+      expect(adapter.isConnected(id)).toBe(false);
+      expect(adapter.connecting.size).toBe(0);
+      if (shutdown) await expect(adapter.connect(mcp)).rejects.toThrow('shutting down');
+    });
 
   it('does not start a client when cancelled during asynchronous transport validation', async () => {
-    const adapter = createAdapter(), release = deferred();
-    adapter.createTransport = async () => { await release.promise; return {}; };
-    const result = adapter.connect(mcp).then(() => 'connected', (error: Error) => error.message);
-    await adapter.disconnect(id);release.resolve();
+    const adapter = createAdapter(),
+      release = deferred();
+    adapter.createTransport = async () => {
+      await release.promise;
+      return {};
+    };
+    const result = adapter.connect(mcp).then(
+      () => 'connected',
+      (error: Error) => error.message,
+    );
+    await adapter.disconnect(id);
+    release.resolve();
     expect(await result).toContain('cancelled');
     expect(clientCount).toBe(0);
     expect(adapter.isConnected(id)).toBe(false);
@@ -155,20 +185,37 @@ describe('MCP pending connection cancellation', () => {
 
   it('keeps the replacement attempt when the cancelled attempt finishes later', async () => {
     process.env.LILKA_MCP_STDIO_ALLOWLIST = 'node';
-    const adapter = createAdapter(), firstEntered = deferred(), firstRelease = deferred(), secondEntered = deferred(), secondRelease = deferred();
+    const adapter = createAdapter(),
+      firstEntered = deferred(),
+      firstRelease = deferred(),
+      secondEntered = deferred(),
+      secondRelease = deferred();
     let calls = 0;
     adapter.listTools = async () => {
       calls++;
-      if (calls === 1) { firstEntered.resolve(); await firstRelease.promise; }
-      else { secondEntered.resolve(); await secondRelease.promise; }
+      if (calls === 1) {
+        firstEntered.resolve();
+        await firstRelease.promise;
+      } else {
+        secondEntered.resolve();
+        await secondRelease.promise;
+      }
       return [];
     };
-    const first = adapter.connect(mcp).then(() => 'connected', (error: Error) => error.message);
-    await firstEntered.promise;await adapter.disconnect(id);
-    const second = adapter.connect(mcp);await secondEntered.promise;
-    firstRelease.resolve();expect(await first).toContain('cancelled');
-    const reused = adapter.connect(mcp);expect(calls).toBe(2);
-    secondRelease.resolve();await Promise.all([second, reused]);
+    const first = adapter.connect(mcp).then(
+      () => 'connected',
+      (error: Error) => error.message,
+    );
+    await firstEntered.promise;
+    await adapter.disconnect(id);
+    const second = adapter.connect(mcp);
+    await secondEntered.promise;
+    firstRelease.resolve();
+    expect(await first).toContain('cancelled');
+    const reused = adapter.connect(mcp);
+    expect(calls).toBe(2);
+    secondRelease.resolve();
+    await Promise.all([second, reused]);
     expect(adapter.isConnected(id)).toBe(true);
     await adapter.disconnect(id);
   });

@@ -223,37 +223,39 @@ export function ContentShell({
       )}
 
       {/* Header */}
-      {!hideHeader && <header
-        style={editorial ? { ...headerStyle, padding: undefined, background: undefined } : headerStyle}
-        className={editorial ? styles.contentHeader : undefined}
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
-          {editorial && (
-            <nav className={styles.contentContext} aria-label="Breadcrumb">
-              {breadcrumbs.map((segment, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: breadcrumb segments may repeat, index keeps each occurrence addressable
-                <span key={`${segment}-${i}`}>
-                  {i > 0 ? <span style={breadcrumbSepStyle}> › </span> : null}
-                  <span>{segment}</span>
-                </span>
-              ))}
-            </nav>
-          )}
-          <div style={headerLeftStyle}>
-            {icon && <Icon name={icon as IconName} size="md" style={{ flexShrink: 0, color: 'var(--lk-fg-2)' }} />}
-            <h1 style={editorial ? { ...headerNameStyle, fontSize: undefined } : headerNameStyle} className={editorial ? styles.contentTitle : undefined}>
-              {emoji ? `${emoji} ` : ''}
-              {title}
-            </h1>
+      {!hideHeader && (
+        <header
+          style={editorial ? { ...headerStyle, padding: undefined, background: undefined } : headerStyle}
+          className={editorial ? styles.contentHeader : undefined}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
+            {editorial && (
+              <nav className={styles.contentContext} aria-label="Breadcrumb">
+                {breadcrumbs.map((segment, i) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: breadcrumb segments may repeat, index keeps each occurrence addressable
+                  <span key={`${segment}-${i}`}>
+                    {i > 0 ? <span style={breadcrumbSepStyle}> › </span> : null}
+                    <span>{segment}</span>
+                  </span>
+                ))}
+              </nav>
+            )}
+            <div style={headerLeftStyle}>
+              {icon && <Icon name={icon as IconName} size="md" style={{ flexShrink: 0, color: 'var(--lk-fg-2)' }} />}
+              <h1 style={editorial ? { ...headerNameStyle, fontSize: undefined } : headerNameStyle} className={editorial ? styles.contentTitle : undefined}>
+                {emoji ? `${emoji} ` : ''}
+                {title}
+              </h1>
+            </div>
+            {description && (
+              <p style={headerDescStyle} className={editorial ? styles.contentDescription : undefined}>
+                {description}
+              </p>
+            )}
           </div>
-          {description && (
-            <p style={headerDescStyle} className={editorial ? styles.contentDescription : undefined}>
-              {description}
-            </p>
-          )}
-        </div>
-        {headerActions && <div style={headerRightStyle}>{headerActions}</div>}
-      </header>}
+          {headerActions && <div style={headerRightStyle}>{headerActions}</div>}
+        </header>
+      )}
 
       {/* Body */}
       {hasSectionNav ? (

@@ -25,35 +25,70 @@ describe('WorktreeService', () => {
   it('opens a reviewed imported lineage using only local Git objects and preserves the other repository', async () => {
     const root = await mkdtemp(join(tmpdir(), 'lilka-imported-workspace-'));
     roots.push(root);
-    const repo = join(root, 'app'); const other = join(root, 'api');
+    const repo = join(root, 'app');
+    const other = join(root, 'api');
     for (const folder of [repo, other]) {
-      await mkdir(folder); await git(folder, 'init', '-b', 'main');
-      await git(folder, 'config', 'user.name', 'Lilka Test'); await git(folder, 'config', 'user.email', 'test@lilka.local');
-      await writeFile(join(folder, 'README.md'), 'owned fixture'); await git(folder, 'add', '.'); await git(folder, 'commit', '-m', 'fixture');
+      await mkdir(folder);
+      await git(folder, 'init', '-b', 'main');
+      await git(folder, 'config', 'user.name', 'Lilka Test');
+      await git(folder, 'config', 'user.email', 'test@lilka.local');
+      await writeFile(join(folder, 'README.md'), 'owned fixture');
+      await git(folder, 'add', '.');
+      await git(folder, 'commit', '-m', 'fixture');
     }
     process.env.LILKA_WORKTREE_ROOT = join(root, 'managed');
     const head = await git(repo, 'rev-parse', 'HEAD');
     const project: any = { id: projectId, localFolderPath: root, workspaceSelection: null };
-    const projects: any = { findOneBy: async () => project, update: async (_: string, data: any) => { Object.assign(project, data); return { affected: 1 }; } };
+    const projects: any = {
+      findOneBy: async () => project,
+      update: async (_: string, data: any) => {
+        Object.assign(project, data);
+        return { affected: 1 };
+      },
+    };
     const owners: any = { find: async () => [], findOneBy: async () => null };
-    const data: any = { bundles: [{ ref: 'workspace-bundle:owned', schemaVersion: 1, trust: 'trusted', reviewStatus: 'approved' }], lineages: [{ ref: 'workspace-lineage:owned', bundleRef: 'workspace-bundle:owned', repositoryRelativePath: 'app', destinationBranch: 'continuation', baseSha: head, continuationHeadSha: head, trust: 'trusted', reviewStatus: 'approved' }], revisionSets: [], promotions: [] };
-    const snapshots: any = { snapshot: async (id: string) => id === projectId ? structuredClone(data) : { bundles: [], lineages: [] }, resolveRepositoryPath: async (_: string, path: string) => realpath(join(root, path)) };
+    const data: any = {
+      bundles: [{ ref: 'workspace-bundle:owned', schemaVersion: 1, trust: 'trusted', reviewStatus: 'approved' }],
+      lineages: [
+        {
+          ref: 'workspace-lineage:owned',
+          bundleRef: 'workspace-bundle:owned',
+          repositoryRelativePath: 'app',
+          destinationBranch: 'continuation',
+          baseSha: head,
+          continuationHeadSha: head,
+          trust: 'trusted',
+          reviewStatus: 'approved',
+        },
+      ],
+      revisionSets: [],
+      promotions: [],
+    };
+    const snapshots: any = {
+      snapshot: async (id: string) => (id === projectId ? structuredClone(data) : { bundles: [], lineages: [] }),
+      resolveRepositoryPath: async (_: string, path: string) => realpath(join(root, path)),
+    };
     const service: any = new WorktreeService(projects, owners, owners, new DiffParserService());
     service.workspaceSnapshots = snapshots;
     data.lineages[0].reviewStatus = 'pending';
     await expect(service.openImportedLineage(projectId, 'workspace-lineage:owned')).rejects.toThrow(/revis/i);
-    expect(project.workspaceSelection).toBeNull(); data.lineages[0].reviewStatus = 'approved';
+    expect(project.workspaceSelection).toBeNull();
+    data.lineages[0].reviewStatus = 'approved';
     data.bundles[0].trust = 'untrusted';
     await expect(service.openImportedLineage(projectId, 'workspace-lineage:owned')).rejects.toThrow(/revis/i);
-    expect(project.workspaceSelection).toBeNull(); data.bundles[0].trust = 'trusted';
+    expect(project.workspaceSelection).toBeNull();
+    data.bundles[0].trust = 'trusted';
     data.lineages[0].repositoryRelativePath = '..';
     await expect(service.openImportedLineage(projectId, 'workspace-lineage:owned')).rejects.toThrow(/pertence/);
-    expect(project.workspaceSelection).toBeNull(); data.lineages[0].repositoryRelativePath = 'app';
+    expect(project.workspaceSelection).toBeNull();
+    data.lineages[0].repositoryRelativePath = 'app';
     const selected = await service.openImportedLineage(projectId, 'workspace-lineage:owned');
     const member = selected.members.find((item: any) => item.repositoryRelativePath === 'app');
-    expect(member.worktreePath).not.toBe(await realpath(repo)); expect(await git(member.worktreePath, 'rev-parse', 'HEAD')).toBe(head);
+    expect(member.worktreePath).not.toBe(await realpath(repo));
+    expect(await git(member.worktreePath, 'rev-parse', 'HEAD')).toBe(head);
     expect(selected.members.find((item: any) => item.repositoryRelativePath === 'api').worktreePath).toBe(await realpath(other));
-    const second = await service.openImportedLineage(projectId, 'workspace-lineage:owned'); expect(second).toEqual(selected);
+    const second = await service.openImportedLineage(projectId, 'workspace-lineage:owned');
+    expect(second).toEqual(selected);
     expect(await git(repo, 'branch', '--show-current')).toBe('main');
     data.lineages[0].continuationHeadSha = '0'.repeat(40);
     await expect(service.openImportedLineage(projectId, 'workspace-lineage:owned')).rejects.toThrow();

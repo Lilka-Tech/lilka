@@ -14,7 +14,14 @@ export class HarnessRefResolverService {
     for (const mapping of mappings) {
       if (!mapping.localId || !eventTypes.has(mapping.entityType)) continue;
       const typed = this.typedCheckpointRef(mapping.entityType, mapping.harnessRef);
-      const canonical = typed ? mappings.find(candidate => candidate.entityType === mapping.entityType && candidate.localId === mapping.localId && !this.typedCheckpointRef(candidate.entityType, candidate.harnessRef))?.harnessRef ?? typed : mapping.harnessRef;
+      const canonical = typed
+        ? (mappings.find(
+            (candidate) =>
+              candidate.entityType === mapping.entityType &&
+              candidate.localId === mapping.localId &&
+              !this.typedCheckpointRef(candidate.entityType, candidate.harnessRef),
+          )?.harnessRef ?? typed)
+        : mapping.harnessRef;
       for (const legacy of [buildHarnessRef(mapping.entityType, mapping.localId), ...(typed ? [typed] : [])]) {
         if (legacy === canonical) continue;
         if (aliases[legacy] && aliases[legacy] !== canonical) throw new Error('Harness checkpoint reference conflicts with another entity');
@@ -32,7 +39,9 @@ export class HarnessRefResolverService {
     let harnessRef = typed || buildHarnessRef(entityType, localId);
     if (existing) {
       const mappings = await this.mappingRepository.findByProjectId(projectId);
-      const canonical = mappings.find(mapping => mapping.entityType === entityType && mapping.localId === localId && !this.typedCheckpointRef(entityType, mapping.harnessRef));
+      const canonical = mappings.find(
+        (mapping) => mapping.entityType === entityType && mapping.localId === localId && !this.typedCheckpointRef(entityType, mapping.harnessRef),
+      );
       if (canonical) harnessRef = canonical.harnessRef;
       const owner = await this.mappingRepository.findByHarnessRef(projectId, harnessRef);
       if (owner) {

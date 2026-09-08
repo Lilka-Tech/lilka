@@ -9,7 +9,12 @@ const sharedBoundaryItems = [
   'Triggers e melhorias para revisão local',
 ] as const;
 
-const privateBoundaryItems = ['API keys e valores de autenticação dos providers', 'Conexões OAuth e tokens', 'Arquivos e caminhos locais', 'Memórias do usuário e dos projetos'] as const;
+const privateBoundaryItems = [
+  'API keys e valores de autenticação dos providers',
+  'Conexões OAuth e tokens',
+  'Arquivos e caminhos locais',
+  'Memórias do usuário e dos projetos',
+] as const;
 
 export function HarnessSharingContent() {
   return (
@@ -44,7 +49,8 @@ export function HarnessSharingContent() {
         único projeto. Configure o local na aba de Configuração.
       </p>
       <p style={{ margin: 0, color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5 }}>
-        Configure os providers e modelos no computador de destino antes de executar os agentes importados. Triggers importados permanecem desativados até serem revisados.
+        Configure os providers e modelos no computador de destino antes de executar os agentes importados. Triggers importados permanecem desativados até serem
+        revisados.
       </p>
     </>
   );

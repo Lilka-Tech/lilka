@@ -7,8 +7,8 @@ import { FolderPickerDialog } from '@/client/lilka/components/molecules/FolderPi
 import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { trpc } from '@/client/lilka/service';
 import { consoleSectionPath } from '@/client/lilka/layouts/ConsoleSidebar';
+import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 
 type FormSaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
@@ -187,11 +187,14 @@ export function HarnessGeneralContent() {
     { enabled: Boolean(projectId && (project?.localFolderPath || project?.harnessRepositoryPath)) },
   );
   const [acpBindings, setAcpBindings] = useState<Record<string, string>>({});
+  // biome-ignore lint/correctness/useExhaustiveDependencies: These keys intentionally reset or refresh state when the owning context changes.
   useEffect(() => setAcpBindings({}), [projectId]);
   const requiredAcps = harnessStatus.data?.reconciliation?.acpBindings ?? [];
   const localAcps = trpc.acpRouter.queryAcpProviders.useQuery(undefined, { enabled: requiredAcps.length > 0 });
-  const availableLocalAcps = (localAcps.data ?? []).flatMap(provider => typeof provider.id === 'string' && typeof provider.name === 'string' ? [{ id: provider.id, name: provider.name }] : []);
-  const hasUnboundAcp = requiredAcps.some(item => !availableLocalAcps.some(provider => provider.id === (acpBindings[item.ref] ?? item.localId)));
+  const availableLocalAcps = (localAcps.data ?? []).flatMap((provider) =>
+    typeof provider.id === 'string' && typeof provider.name === 'string' ? [{ id: provider.id, name: provider.name }] : [],
+  );
+  const hasUnboundAcp = requiredAcps.some((item) => !availableLocalAcps.some((provider) => provider.id === (acpBindings[item.ref] ?? item.localId)));
   const setSharing = trpc.harnessRouter.setSharing.useMutation({
     onSuccess: async (result) => {
       setConfirmSharingEnable(false);
@@ -425,8 +428,8 @@ export function HarnessGeneralContent() {
             <p style={{ ...helperStyle, marginTop: 4 }}>
               Agentes, agências, skills e o histórico colaborativo são versionados via Git. Escolha onde o harness deste projeto é salvo: embutido em{' '}
               <code>.lilka/</code> na pasta do projeto, ou em um repositório de harness dedicado. Cada projeto tem exatamente um harness, e um repositório
-              dedicado pertence a um único projeto. Metadados de providers e models podem ser compartilhados; API keys, valores de autenticação e arquivos privados
-              continuam apenas nesta máquina.
+              dedicado pertence a um único projeto. Metadados de providers e models podem ser compartilhados; API keys, valores de autenticação e arquivos
+              privados continuam apenas nesta máquina.
             </p>
           </div>
           {harnessStatus.data ? (
@@ -452,8 +455,8 @@ export function HarnessGeneralContent() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 10, border: '1px solid var(--lk-border)', borderRadius: 8 }}>
             <strong style={{ fontSize: 12.5 }}>Confirmar compartilhamento?</strong>
             <p style={helperStyle}>
-              O Lilka criará ou adotará o Harness em <code>{harnessStatus.data?.harnessPath}</code>. O snapshot inclui agentes, agências, skills, comandos, tools,
-              MCPs, plugins, conversas, tasks e traces. Memórias, credenciais, secrets, approvals, entitlements, caches e <code>.runtime</code>{' '}
+              O Lilka criará ou adotará o Harness em <code>{harnessStatus.data?.harnessPath}</code>. O snapshot inclui agentes, agências, skills, comandos,
+              tools, MCPs, plugins, conversas, tasks e traces. Memórias, credenciais, secrets, approvals, entitlements, caches e <code>.runtime</code>{' '}
               permanecem locais. Nenhum commit ou push será executado.
             </p>
             <div style={{ display: 'flex', gap: 6 }}>
@@ -544,7 +547,8 @@ export function HarnessGeneralContent() {
         ) : null}
         {harnessStatus.data?.manifestVersion ? (
           <InlineStatus tone="info" compact>
-            Manifesto v{harnessStatus.data.manifestVersion} · {Object.values(harnessStatus.data.resourceCounts ?? {}).reduce((total, count) => total + count, 0)} recursos declarados.
+            Manifesto v{harnessStatus.data.manifestVersion} ·{' '}
+            {Object.values(harnessStatus.data.resourceCounts ?? {}).reduce((total, count) => total + count, 0)} recursos declarados.
           </InlineStatus>
         ) : null}
 
@@ -557,20 +561,33 @@ export function HarnessGeneralContent() {
         {harnessStatus.data?.provenanceMismatch ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <InlineStatus tone="warning" compact>
-              Este harness foi originado por outro projeto: {harnessStatus.data.originReview?.name} ({harnessStatus.data.originReview?.originId}).
-              Confirme esta origem para importar neste projeto. Os recursos executáveis continuam exigindo aprovação individual.
+              Este harness foi originado por outro projeto: {harnessStatus.data.originReview?.name} ({harnessStatus.data.originReview?.originId}). Confirme esta
+              origem para importar neste projeto. Os recursos executáveis continuam exigindo aprovação individual.
             </InlineStatus>
-            <Button size="sm" variant="default" disabled={!project.harnessSharingEnabled || decideTrust.isPending || !harnessStatus.data.originReview?.digest}
+            <Button
+              size="sm"
+              variant="default"
+              disabled={!project.harnessSharingEnabled || decideTrust.isPending || !harnessStatus.data.originReview?.digest}
               onClick={() => {
                 const review = harnessStatus.data?.originReview;
-                if (review) decideTrust.mutate({ projectId, path: 'manifest.yaml', digest: review.digest, decision: 'trusted', reason: `Origem ${review.originId} confirmada explicitamente na revisão do Harness` });
-              }}>
+                if (review)
+                  decideTrust.mutate({
+                    projectId,
+                    path: 'manifest.yaml',
+                    digest: review.digest,
+                    decision: 'trusted',
+                    reason: `Origem ${review.originId} confirmada explicitamente na revisão do Harness`,
+                  });
+              }}
+            >
               Confirmar origem e revisar recursos
             </Button>
           </div>
         ) : null}
         {harnessStatus.data?.originReview?.trusted ? (
-          <InlineStatus tone="info" compact>Origem confirmada para este projeto. Revise os recursos e use “Validar e reconciliar” para importar.</InlineStatus>
+          <InlineStatus tone="info" compact>
+            Origem confirmada para este projeto. Revise os recursos e use “Validar e reconciliar” para importar.
+          </InlineStatus>
         ) : null}
 
         {(harnessStatus.data?.changedPaths.length ?? 0) > 0 ? (
@@ -620,18 +637,35 @@ export function HarnessGeneralContent() {
         {requiredAcps.length > 0 ? (
           <div style={{ display: 'grid', gap: 8 }}>
             <strong>Backends ACP locais</strong>
-            <InlineStatus compact>Escolha o ACP deste dispositivo para cada requisito importado. Comandos e credenciais da origem não são transferidos; a escolha será preservada nas próximas importações.</InlineStatus>
-            {requiredAcps.map(item => (
+            <InlineStatus compact>
+              Escolha o ACP deste dispositivo para cada requisito importado. Comandos e credenciais da origem não são transferidos; a escolha será preservada
+              nas próximas importações.
+            </InlineStatus>
+            {requiredAcps.map((item) => (
               <label key={item.ref} style={fieldGroupStyle}>
                 <span style={labelStyle}>ACP local para {item.name}</span>
-                <select style={inputStyle} value={acpBindings[item.ref] ?? item.localId ?? ''} onChange={event => setAcpBindings(current => ({ ...current, [item.ref]: event.target.value }))}>
+                <select
+                  style={inputStyle}
+                  value={acpBindings[item.ref] ?? item.localId ?? ''}
+                  onChange={(event) => setAcpBindings((current) => ({ ...current, [item.ref]: event.target.value }))}
+                >
                   <option value="">Selecione um ACP local</option>
-                  {availableLocalAcps.map(provider => <option key={provider.id} value={provider.id}>{provider.name}</option>)}
+                  {availableLocalAcps.map((provider) => (
+                    <option key={provider.id} value={provider.id}>
+                      {provider.name}
+                    </option>
+                  ))}
                 </select>
               </label>
             ))}
-            {localAcps.error ? <InlineStatus tone="error" role="alert">{localAcps.error.message}</InlineStatus> : null}
-            <Button variant="ghost" size="sm" onClick={() => navigate(consoleSectionPath('acp'))}>Configurar ACPs locais</Button>
+            {localAcps.error ? (
+              <InlineStatus tone="error" role="alert">
+                {localAcps.error.message}
+              </InlineStatus>
+            ) : null}
+            <Button variant="ghost" size="sm" onClick={() => navigate(consoleSectionPath('acp'))}>
+              Configurar ACPs locais
+            </Button>
           </div>
         ) : null}
 
@@ -643,7 +677,12 @@ export function HarnessGeneralContent() {
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {harnessStatus.data?.configured ? (
-            <Button variant="default" size="sm" disabled={!project.harnessSharingEnabled || reconcileHarness.isPending || hasUnboundAcp} onClick={() => reconcileHarness.mutate({ projectId, ...(Object.keys(acpBindings).length ? { acpBindings } : {}) })}>
+            <Button
+              variant="default"
+              size="sm"
+              disabled={!project.harnessSharingEnabled || reconcileHarness.isPending || hasUnboundAcp}
+              onClick={() => reconcileHarness.mutate({ projectId, ...(Object.keys(acpBindings).length ? { acpBindings } : {}) })}
+            >
               {reconcileHarness.isPending ? 'Validando…' : 'Validar e reconciliar'}
             </Button>
           ) : null}
@@ -653,26 +692,32 @@ export function HarnessGeneralContent() {
       {/* Danger zone */}
       {project.workspaceKind === 'home' ? (
         <div style={dangerSeparatorStyle}>
-          <InlineStatus tone="info" compact>O projeto Default/Home é protegido. Ele pode ser renomeado e configurado, mas não excluído.</InlineStatus>
+          <InlineStatus tone="info" compact>
+            O projeto Default/Home é protegido. Ele pode ser renomeado e configurado, mas não excluído.
+          </InlineStatus>
         </div>
-      ) : <div style={dangerSeparatorStyle}>
-        <div style={dangerCardStyle}>
-          <div style={dangerRowStyle}>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)' }}>Excluir projeto</div>
-              <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>Recursos vinculados bloqueiam a exclusão. Remova-os pelos seus próprios fluxos primeiro.</div>
+      ) : (
+        <div style={dangerSeparatorStyle}>
+          <div style={dangerCardStyle}>
+            <div style={dangerRowStyle}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)' }}>Excluir projeto</div>
+                <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
+                  Recursos vinculados bloqueiam a exclusão. Remova-os pelos seus próprios fluxos primeiro.
+                </div>
+              </div>
+              <Button
+                variant="default"
+                size="sm"
+                onClick={() => setConfirmDeleteOpen(true)}
+                style={{ ...compactButtonStyle, color: '#fff', background: 'var(--lk-err)', borderColor: 'var(--lk-err)' }}
+              >
+                Excluir projeto
+              </Button>
             </div>
-            <Button
-              variant="default"
-              size="sm"
-              onClick={() => setConfirmDeleteOpen(true)}
-              style={{ ...compactButtonStyle, color: '#fff', background: 'var(--lk-err)', borderColor: 'var(--lk-err)' }}
-            >
-              Excluir projeto
-            </Button>
           </div>
         </div>
-      </div>}
+      )}
 
       <ConfirmDialog
         isOpen={confirmDeleteOpen}

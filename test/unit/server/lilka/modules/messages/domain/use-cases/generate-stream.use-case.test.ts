@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test';
-import { FallbackContinuationService } from '@/server/lilka/messages/domain/services/fallback-continuation.service';
-import { StreamIdlePauseTracker } from '@/server/lilka/messages/domain/services/stream-idle-pause-tracker.service';
 import { AssistantStreamCollectorService } from '@/server/lilka/messages/domain/services/assistant-stream-collector.service';
+import { FallbackContinuationService } from '@/server/lilka/messages/domain/services/fallback-continuation.service';
 import { PromptDirectiveResolverService } from '@/server/lilka/messages/domain/services/prompt-directive-resolver.service';
+import { StreamIdlePauseTracker } from '@/server/lilka/messages/domain/services/stream-idle-pause-tracker.service';
 import { GenerateTaskStepMessageUseCase } from '@/server/lilka/messages/domain/use-cases/generate-task-step-message.use-case';
 
 function createLogger() {

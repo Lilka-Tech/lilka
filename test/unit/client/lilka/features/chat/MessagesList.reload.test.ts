@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import {
-  resolveAgentMsgParts,
-  shouldHideDuplicatePersistedAssistant,
-} from '@/client/lilka/features/chat/components/MessagesList/MessagesList';
+import { resolveAgentMsgParts, shouldHideDuplicatePersistedAssistant } from '@/client/lilka/features/chat/components/MessagesList/MessagesList';
 import type { ConversationStreamingState } from '@/client/lilka/hooks/useConversationStream';
 import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 
@@ -33,12 +30,22 @@ describe('resolveAgentMsgParts on reload', () => {
   it('replays a resolved ACP request without making the answered request pending again', () => {
     for (const outcome of ['answered', 'skipped', 'declined', 'cancelled'] as const) {
       const answers = [{ questionId: 'allow', selectedOptionIds: ['no'] }];
-      const parts = resolveAgentMsgParts(assistantMessage({ id: 'resolved-request', streamParts: [
-        { type: 'acp-user-prompt', requestId: 'run:42', toolCallId: 'call', questions: [{ id: 'allow', prompt: 'Allow?', allowMultiple: false, options: [{ id: 'no', label: 'Do not allow' }] }] },
-        { type: 'acp-user-prompt-resolved', requestId: 'run:42', outcome, answers },
-        { type: 'text-delta', text: 'Finished' },
-      ] }));
-      const prompt = parts?.find(part => part.type === 'acp-user-prompt');
+      const parts = resolveAgentMsgParts(
+        assistantMessage({
+          id: 'resolved-request',
+          streamParts: [
+            {
+              type: 'acp-user-prompt',
+              requestId: 'run:42',
+              toolCallId: 'call',
+              questions: [{ id: 'allow', prompt: 'Allow?', allowMultiple: false, options: [{ id: 'no', label: 'Do not allow' }] }],
+            },
+            { type: 'acp-user-prompt-resolved', requestId: 'run:42', outcome, answers },
+            { type: 'text-delta', text: 'Finished' },
+          ],
+        }),
+      );
+      const prompt = parts?.find((part) => part.type === 'acp-user-prompt');
       expect(prompt?.type === 'acp-user-prompt' ? prompt.resolved : undefined).toEqual({ outcome, answers });
     }
   });

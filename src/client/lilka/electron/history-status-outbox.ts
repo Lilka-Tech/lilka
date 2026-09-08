@@ -1,7 +1,7 @@
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
-import { HistoryCaptureStatusSchema, type HistoryCaptureStatus } from '@/server/shared/schemas/history-capture-status.schema';
-import { harnessFilesystemIo, type HarnessDirectoryEntry } from '@/server/lilka/harness/domain/services/harness-native-filesystem';
+import { type HarnessDirectoryEntry, harnessFilesystemIo } from '@/server/lilka/harness/domain/services/harness-native-filesystem';
+import { type HistoryCaptureStatus, HistoryCaptureStatusSchema } from '@/server/shared/schemas/history-capture-status.schema';
 
 const envelopeSchema = z.object({ event: HistoryCaptureStatusSchema, stagedAt: z.number().int().nonnegative() }).strict();
 const filename = /^[a-f0-9-]{36}\.status\.json$/;
@@ -17,7 +17,7 @@ export class HistoryStatusOutbox {
   private async entries(root: string) {
     await harnessFilesystemIo(root, '.', 'ensurePrivateRoot');
     const entries = await harnessFilesystemIo<HarnessDirectoryEntry[]>(root, '', 'list');
-    if (entries.some(item => !item.file || item.symbolic || !filename.test(item.name))) throw new Error('Invalid status outbox entry');
+    if (entries.some((item) => !item.file || item.symbolic || !filename.test(item.name))) throw new Error('Invalid status outbox entry');
     if (entries.length > 1000) throw new Error('Status outbox capacity exceeded');
     return entries;
   }
@@ -27,11 +27,17 @@ export class HistoryStatusOutbox {
     return envelope;
   }
   async stage(principalId: string, value: HistoryCaptureStatus, now = Date.now(), maxBytes = 5 * 1024 ** 3) {
-    z.number().int().min(0).max(100 * 1024 ** 3).parse(maxBytes);
+    z.number()
+      .int()
+      .min(0)
+      .max(100 * 1024 ** 3)
+      .parse(maxBytes);
     const event = HistoryCaptureStatusSchema.parse(value);
     let envelope = envelopeSchema.parse({ event, stagedAt: now });
-    const root = this.root(principalId), name = `${event.id}.status.json`, entries = await this.entries(root);
-    if (entries.some(item => item.name === name)) {
+    const root = this.root(principalId),
+      name = `${event.id}.status.json`,
+      entries = await this.entries(root);
+    if (entries.some((item) => item.name === name)) {
       const existing = await this.read(root, name);
       if (JSON.stringify(existing.event) !== JSON.stringify(event)) throw new Error('Status outbox identity conflict');
       // Preserve the original retention clock while reconciling durability through
@@ -39,11 +45,15 @@ export class HistoryStatusOutbox {
       envelope = existing;
     } else if (entries.length >= 1000) throw new Error('Status outbox capacity exceeded');
     await harnessFilesystemIo(dirname(root), '.', 'ensurePrivateRoot');
-    await harnessFilesystemIo(dirname(root), `desktop-status-pending/${name}`, 'privateHistoryWrite',
-      JSON.stringify({ body: JSON.stringify(envelope), maxBytes }), true);
+    await harnessFilesystemIo(
+      dirname(root),
+      `desktop-status-pending/${name}`,
+      'privateHistoryWrite',
+      JSON.stringify({ body: JSON.stringify(envelope), maxBytes }),
+      true,
+    );
   }
-  async drain(principalId: string, deviceId: string, policyVersion: number,
-    deliver: (event: HistoryCaptureStatus) => Promise<{ id: string } | null>) {
+  async drain(principalId: string, deviceId: string, policyVersion: number, deliver: (event: HistoryCaptureStatus) => Promise<{ id: string } | null>) {
     const root = this.root(principalId);
     let delivered = 0;
     for (const entry of await this.entries(root)) {

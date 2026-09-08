@@ -84,9 +84,11 @@ export function CreateProposalDialog({ isOpen, projectId, onClose, onSuccess }: 
   const skillsQuery = trpc.skillRouter.querySkills.useQuery({}, { enabled: isOpen });
 
   const targetOptions = useMemo(() => {
-    if (targetType === ImprovementTargetType.AGENT_PROMPT) return ((projectId ? projectAgentsQuery.data : agentsQuery.data) ?? []).map((a) => ({ id: a.id, name: a.name }));
+    if (targetType === ImprovementTargetType.AGENT_PROMPT)
+      return ((projectId ? projectAgentsQuery.data : agentsQuery.data) ?? []).map((a) => ({ id: a.id, name: a.name }));
     if (targetType === ImprovementTargetType.SKILL) return (skillsQuery.data ?? []).map((s) => ({ id: s.id, name: s.name }));
-    if (targetType === ImprovementTargetType.AGENCY) return ((projectId ? projectAgenciesQuery.data : agenciesQuery.data) ?? []).map((a) => ({ id: a.id, name: a.name }));
+    if (targetType === ImprovementTargetType.AGENCY)
+      return ((projectId ? projectAgenciesQuery.data : agenciesQuery.data) ?? []).map((a) => ({ id: a.id, name: a.name }));
     return [];
   }, [agenciesQuery.data, agentsQuery.data, projectAgenciesQuery.data, projectAgentsQuery.data, projectId, skillsQuery.data, targetType]);
 

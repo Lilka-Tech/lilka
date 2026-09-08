@@ -1,4 +1,5 @@
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { ProjectHarnessService } from '@/server/lilka/harness/application/services/project-harness.service';
 import {
   AppendHarnessEventInputSchema,
   AppendHarnessEventResponseSchema,
@@ -15,7 +16,6 @@ import {
   SetHarnessSharingResponseSchema,
 } from '@/server/lilka/projects/inbound/dtos/project.dto';
 import { type HarnessEventV1, HarnessReconciliationResultSchema } from '@/server/shared/schemas/harness-git.schema';
-import { ProjectHarnessService } from '../../domain/services/project-harness.service';
 
 @Router()
 export class HarnessRouter {

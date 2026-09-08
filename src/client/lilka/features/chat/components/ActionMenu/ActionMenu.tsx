@@ -1,4 +1,14 @@
-import { type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 
 export type ActionMenuItem<Action extends string> = {
@@ -243,7 +253,11 @@ export function ActionMenu<Action extends string>({ trigger, items, onAction, mi
                     {item.icon}
                     <span style={{ minWidth: 0, overflowWrap: 'anywhere', display: 'grid', gap: 2 }}>
                       <span>{item.label}</span>
-                      {item.description ? <span id={`${menuId}-description-${index}`} style={{ fontSize: 10.5, fontWeight: 400, color: 'var(--lk-fg-3)' }}>{item.description}</span> : null}
+                      {item.description ? (
+                        <span id={`${menuId}-description-${index}`} style={{ fontSize: 10.5, fontWeight: 400, color: 'var(--lk-fg-3)' }}>
+                          {item.description}
+                        </span>
+                      ) : null}
                     </span>
                   </button>
                 </span>

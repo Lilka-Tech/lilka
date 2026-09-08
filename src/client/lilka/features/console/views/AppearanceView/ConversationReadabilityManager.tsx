@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
 import { AgentMsgPartsList } from '@/client/lilka/components/molecules/AgentMsg';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
-import { BackgroundCanvas } from '@/client/lilka/features/appearance/backgrounds/BackgroundCanvas';
 import {
-  ConversationReadabilityPreview,
   type ConversationReadability,
-  DEFAULT_CONVERSATION_READABILITY,
+  ConversationReadabilityPreview,
   conversationReadabilityStyle,
+  DEFAULT_CONVERSATION_READABILITY,
   useConversationReadability,
   useReducedDecorativeMotion,
 } from '@/client/lilka/contexts/ConversationReadabilityContext';
+import { BackgroundCanvas } from '@/client/lilka/features/appearance/backgrounds/BackgroundCanvas';
 
 function ReadingPreview() {
   const { preference } = useConversationReadability();
@@ -17,7 +17,9 @@ function ReadingPreview() {
   return (
     <section
       aria-label="Prévia de leitura da conversa"
-      onClickCapture={event => { if ((event.target as HTMLElement).closest('a')) event.preventDefault(); }}
+      onClickCapture={(event) => {
+        if ((event.target as HTMLElement).closest('a')) event.preventDefault();
+      }}
       style={{
         ...conversationReadabilityStyle(preference),
         position: 'relative',
@@ -54,7 +56,10 @@ function ReadingPreview() {
         <AgentMsgPartsList
           compact={false}
           parts={[
-            { type: 'text', text: 'A resposta continua legível com **destaques**, listas, `código` e [um link de exemplo](https://example.invalid/preview). As ações permanecem disponíveis.' },
+            {
+              type: 'text',
+              text: 'A resposta continua legível com **destaques**, listas, `código` e [um link de exemplo](https://example.invalid/preview). As ações permanecem disponíveis.',
+            },
             {
               type: 'tool-call',
               toolCall: {

@@ -306,7 +306,6 @@ describe('agency operational flow layout', () => {
   });
 });
 
-
 it('preserves explicit entry and graph direction with shuffled IDs and a disconnected incoming step', () => {
   const steps = [
     step('a-orphan', 'Orphan', 0, { allowedNextStepIds: ['z-entry'] }),
@@ -317,10 +316,10 @@ it('preserves explicit entry and graph direction with shuffled IDs and a disconn
   ];
   for (const input of [steps, [...steps].reverse()]) {
     const layout = buildAgencyFlowLayout(input, null, 'monitor', [], 'z-entry');
-    const layers = new Map(layout.nodes.map(node => [node.step.id, node.layer]));
+    const layers = new Map(layout.nodes.map((node) => [node.step.id, node.layer]));
     expect(layers.get('z-entry')).toBe(0);
     expect(layers.get('m-middle')).toBe(1);
     expect(layers.get('b-end')).toBe(2);
-    expect(classifyAgencyFlowEdge(layout.edges.find(edge => edge.source.step.id === 'a-orphan')!)).toBe('back');
+    expect(classifyAgencyFlowEdge(layout.edges.find((edge) => edge.source.step.id === 'a-orphan')!)).toBe('back');
   }
 });

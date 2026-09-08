@@ -1,6 +1,6 @@
 import { Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
-import { HistoryService } from './history.service';
 import { CurationBatchService } from './curation-batch.service';
+import { HistoryService } from './history.service';
 
 /** Storage maintenance must not depend on enabled capture or successful models. */
 @Injectable()
@@ -10,10 +10,15 @@ export class HistoryRetentionService implements OnApplicationBootstrap, OnModule
   private running: Promise<void> | null = null;
   private stopping = false;
 
-  constructor(private readonly history: HistoryService, private readonly batches: CurationBatchService) {}
+  constructor(
+    private readonly history: HistoryService,
+    private readonly batches: CurationBatchService,
+  ) {}
 
   onApplicationBootstrap(): void {
-    this.timer = setInterval(() => { void this.sweep(); }, 60_000);
+    this.timer = setInterval(() => {
+      void this.sweep();
+    }, 60_000);
     this.timer.unref();
   }
 
@@ -29,7 +34,11 @@ export class HistoryRetentionService implements OnApplicationBootstrap, OnModule
       }),
     ]).then(() => {});
     this.running = work;
-    try { await work; } finally { this.running = null; }
+    try {
+      await work;
+    } finally {
+      this.running = null;
+    }
   }
 
   async onModuleDestroy(): Promise<void> {

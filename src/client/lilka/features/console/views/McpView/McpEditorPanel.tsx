@@ -169,7 +169,13 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
     }
   };
 
-  const serverStatus: ConnectStatus = server ? (isMcpConnected(server) ? 'connected' : statuses[server.id]?.status === 'error' ? 'error' : 'disconnected') : 'idle';
+  const serverStatus: ConnectStatus = server
+    ? isMcpConnected(server)
+      ? 'connected'
+      : statuses[server.id]?.status === 'error'
+        ? 'error'
+        : 'disconnected'
+    : 'idle';
 
   return (
     <>

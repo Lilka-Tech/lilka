@@ -3,6 +3,7 @@ import { Window } from 'happy-dom';
 import { act, useState } from 'react';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { useConversationRouteSelection } from '@/client/lilka/features/chat/hooks/useConversationRouteSelection';
+
 it('keeps conversation selections in the address and preserves unrelated navigation parameters', async () => {
   const window = new Window();
   Object.assign(globalThis, {
@@ -22,9 +23,15 @@ it('keeps conversation selections in the address and preserves unrelated navigat
       <>
         <output>{location.pathname + location.search}</output>
         <span>{selected ?? 'draft'}</span>
-        <button onClick={() => select('b', { replace: false })}>B</button>
-        <button onClick={() => select(null, { replace: false })}>Draft</button>
-        <button onClick={() => navigate(-1)}>Back</button>
+        <button type="button" onClick={() => select('b', { replace: false })}>
+          B
+        </button>
+        <button type="button" onClick={() => select(null, { replace: false })}>
+          Draft
+        </button>
+        <button type="button" onClick={() => navigate(-1)}>
+          Back
+        </button>
       </>
     );
   }

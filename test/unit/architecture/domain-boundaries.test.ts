@@ -118,12 +118,14 @@ describe('Architecture: no forbidden patterns', () => {
       'src/server/api/marketplace/inbound/public-usage.controller.ts',
       'src/server/api/shared/api-health.controller.ts',
       'src/server/lilka/desktop-health.controller.ts',
+      // Desktop history capture uses an authenticated native HTTP bridge.
+      'src/server/lilka/memories/inbound/history-capture.controller.ts',
       'src/server/runner/inbound/runner-health.controller.ts',
     ]);
     for (const file of srcFiles) {
       if (protocolControllers.has(file)) continue;
       const content = await Bun.file(file).text();
-      expect(/@(Get|Post|Put|Patch|Delete|Controller)\(/.test(content)).toBe(false);
+      expect(/@(Get|Post|Put|Patch|Delete|Controller)\(/.test(content), file).toBe(false);
     }
   });
 });

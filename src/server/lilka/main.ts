@@ -46,7 +46,6 @@ async function bootstrap() {
     }
   }
 
-
   const desktopParentPid = Number(process.env.LILKA_DESKTOP_PARENT_PID);
   if (Number.isInteger(desktopParentPid) && desktopParentPid > 0) {
     let parentShutdownStarted = false;

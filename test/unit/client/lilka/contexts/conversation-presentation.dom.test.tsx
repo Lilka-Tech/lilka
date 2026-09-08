@@ -53,8 +53,10 @@ it('isolates personal presentation and disclosure choices by account and persist
     expect(value!.mode).toBe('detailed');
     expect(value!.showMetrics).toBe(true);
     expect(value!.expansions['project-A:conversation-A:run-A:tool-1']).toBe(true);
-    await act(async () => value!.setExpansions(Object.fromEntries(Array.from({length: 1001}, (_, index) => [`long-run:tool:${index}`, true]))));
-    await act(async () => root.unmount()); root = createRoot(container); await render('A');
+    await act(async () => value!.setExpansions(Object.fromEntries(Array.from({ length: 1001 }, (_, index) => [`long-run:tool:${index}`, true]))));
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await render('A');
     expect(Object.keys(value!.expansions)).toHaveLength(1002);
     expect(value!.expansions['project-A:conversation-A:run-A:tool-1']).toBe(true);
     expect(value!.expansions['long-run:tool:0']).toBe(true);

@@ -2,8 +2,8 @@ import { access, readFile, realpath } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { ConflictException } from '@nestjs/common';
 import { parseDocument } from 'yaml';
-import type { ProjectEntity } from '../entities/project.entity';
 import { HARNESS_DIRECTORY_NAME, HarnessManifestSchema } from '@/server/shared/schemas/harness-git.schema';
+import type { ProjectEntity } from '../entities/project.entity';
 
 type HarnessLocationInput = Pick<ProjectEntity, 'localFolderPath' | 'harnessRepositoryPath'>;
 

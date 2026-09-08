@@ -101,16 +101,23 @@ export class MarketplaceGitPublicationService {
     const slug = submission.artifactRef.replace(/[^a-zA-Z0-9._-]/g, '-').toLowerCase();
     const directory = submission.artifactType === 'tool' ? `packages/free/tools/${slug}` : `packages/free/tool-packs/${slug}`;
     const catalog = await this.getJson<{ entries: Record<string, unknown>[] }>('catalog/tools.json', commitSha);
-    const matches = catalog.value.entries.filter(entry => entry.id === slug && entry.version === submission.version);
+    const matches = catalog.value.entries.filter((entry) => entry.id === slug && entry.version === submission.version);
     const entry = matches[0];
-    if (matches.length !== 1 || !entry || entry.type !== submission.artifactType || entry.repository !== this.repository ||
-      entry.path !== directory || typeof entry.commit !== 'string' || !/^[a-f0-9]{40}$/.test(entry.commit))
+    if (
+      matches.length !== 1 ||
+      !entry ||
+      entry.type !== submission.artifactType ||
+      entry.repository !== this.repository ||
+      entry.path !== directory ||
+      typeof entry.commit !== 'string' ||
+      !/^[a-f0-9]{40}$/.test(entry.commit)
+    )
       throw new BadRequestException('Publication catalog does not match the submission');
     await this.requireAncestor(entry.commit, commitSha);
     const JSZip = await loadJsZip();
     const zip = await JSZip.loadAsync(archive, { checkCRC32: true });
-    const files = Object.values(zip.files).filter(file => !file.dir);
-    const packageEntry = files.find(file => ['package.json', 'tool.json', 'tool-pack.json'].includes(file.name));
+    const files = Object.values(zip.files).filter((file) => !file.dir);
+    const packageEntry = files.find((file) => ['package.json', 'tool.json', 'tool-pack.json'].includes(file.name));
     if (!packageEntry) throw new BadRequestException('Public Marketplace archive has no root manifest');
     const manifest = JSON.parse(await packageEntry.async('text')) as Record<string, unknown>;
     const publicManifest = (manifest.artifact && typeof manifest.artifact === 'object' ? manifest.artifact : manifest) as Record<string, unknown>;
@@ -145,7 +152,9 @@ export class MarketplaceGitPublicationService {
     };
   }
 
-  private async putContent(path: string, content: string, branch: string, message: string, sha?: string) {
+  private async putContent(path: string, content: string, branch: string, message: string, initialSha?: string) {
+    let sha: string | undefined = initialSha;
+
     const encodedPath = path.split('/').map(encodeURIComponent).join('/');
     if (!sha) {
       const existing = await this.github<{ sha: string } | undefined>('GET', `/contents/${encodedPath}?ref=${encodeURIComponent(branch)}`, undefined, true);

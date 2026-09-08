@@ -1,11 +1,11 @@
-import { AgencyPublicPreviewPanel } from './AgencyPublicPreviewPanel';
-import { marketplaceTypeLabel as kindLabel, marketplaceTypeIcon as kindIcon } from './marketplaceTypes';
 import type { CSSProperties, ReactNode } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { AgencyPublicPreviewPanel } from './AgencyPublicPreviewPanel';
 import styles from './MarketplaceEditorial.module.css';
+import { marketplaceTypeIcon as kindIcon, marketplaceTypeLabel as kindLabel } from './marketplaceTypes';
 import type { ListingSummary, MarketItem } from './types';
 
 export interface MarketplaceDetailPanelProps {
@@ -23,8 +23,6 @@ const labelStyle: CSSProperties = {
   fontWeight: 600,
   overflowWrap: 'anywhere',
 };
-
-
 
 export function MarketplaceDetailPanel({ item, isInstalling, installError, onPreview }: MarketplaceDetailPanelProps) {
   const seller = item.sellerName?.trim() || 'Marketplace';
@@ -82,7 +80,9 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
 
       <section className={styles.section}>
         <div className={styles.sectionLabel}>Detalhes do pacote</div>
-        {item.marketplaceCatalogVersion && !item.detail && <div style={{ marginTop: 8, fontSize: 12, color: 'var(--lk-fg-2)' }}>Versão: {item.marketplaceCatalogVersion}</div>}
+        {item.marketplaceCatalogVersion && !item.detail && (
+          <div style={{ marginTop: 8, fontSize: 12, color: 'var(--lk-fg-2)' }}>Versão: {item.marketplaceCatalogVersion}</div>
+        )}
         {item.tags.length > 0 && (
           <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 4, minWidth: 0 }}>
             {item.tags.map((tag) => (
@@ -129,7 +129,11 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
         >
           <Icon name={kindIcon(item.type)} size="sm" style={{ color: 'var(--lk-accent)' }} />
           <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>
-            {item.type === 'theme' ? (item.themePreviewTokens ? 'Prévia de cores disponível sem aplicar o tema.' : 'Prévia visual indisponível: cores não disponíveis localmente.') : 'Ícones aplicados ao explorer do Code.'}
+            {item.type === 'theme'
+              ? item.themePreviewTokens
+                ? 'Prévia de cores disponível sem aplicar o tema.'
+                : 'Prévia visual indisponível: cores não disponíveis localmente.'
+              : 'Ícones aplicados ao explorer do Code.'}
           </span>
         </section>
       )}

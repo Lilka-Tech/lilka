@@ -1,6 +1,7 @@
 import { expect, it, mock } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
+
 it('accepts only one immediate submit and allows retry after a failed request without losing the name', async () => {
   const browser = new Window();
   Object.assign(globalThis, {

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { DataSource } from 'typeorm';
 import { KnowledgeReconciliationService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-reconciliation.service';
+
 test('recovers a dead local owner before lease expiry without interrupting a live owner or losing published search', async () => {
   const child = Bun.spawn([process.execPath, '-e', 'process.exit(0)']);
   await child.exited;

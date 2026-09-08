@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { SystemBehaviorService } from '@/server/lilka/system-behaviors/domain/services/system-behavior.service';
+import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
 
 function createService(rows: any[] = []) {
   const repository = {

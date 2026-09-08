@@ -6,14 +6,14 @@ const execute = promisify(execFile);
 const supported = new Set<string>(HISTORY_MAC_BROWSER_APP_IDS);
 
 /** Browser scripting metadata, never a URL inferred from page accessibility. */
-export async function historyMacBrowserOrigin(context: { appId: string; pid: number },
-  run: typeof execute = execute): Promise<string | null> {
+export async function historyMacBrowserOrigin(context: { appId: string; pid: number }, run: typeof execute = execute): Promise<string | null> {
   if (!supported.has(context.appId) || !Number.isSafeInteger(context.pid) || context.pid <= 0) return null;
   try {
-    const { stdout } = await run('osascript', ['-l', 'JavaScript', '-e', script, context.appId, String(context.pid)],
-      { timeout: 5000, maxBuffer: 8192 });
+    const { stdout } = await run('osascript', ['-l', 'JavaScript', '-e', script, context.appId, String(context.pid)], { timeout: 5000, maxBuffer: 8192 });
     return browserOrigin(JSON.parse(String(stdout)));
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 export function browserOrigin(value: unknown): string | null {
@@ -21,7 +21,9 @@ export function browserOrigin(value: unknown): string | null {
   try {
     const url = new URL(value);
     return ['http:', 'https:'].includes(url.protocol) ? url.origin : null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 // Chromium/Dia expose active tab.URL; Safari exposes current tab.URL. These

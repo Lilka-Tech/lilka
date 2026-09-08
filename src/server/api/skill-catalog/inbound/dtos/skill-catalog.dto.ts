@@ -1,5 +1,5 @@
-import { MarketplaceVersionSchema } from '@/server/shared/marketplace/policies/publication-version.policy';
 import { z } from 'zod';
+import { MarketplaceVersionSchema } from '@/server/shared/marketplace/policies/publication-version.policy';
 
 export const SkillCatalogSourceSchema = z.enum(['skills-sh', 'huggingface', 'skillregistry', 'lilka-published']);
 

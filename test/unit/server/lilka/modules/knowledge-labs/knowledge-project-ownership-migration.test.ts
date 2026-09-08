@@ -1,8 +1,8 @@
 import { afterEach, expect, it } from 'bun:test';
 import { DataSource } from 'typeorm';
 import {
-  KnowledgeLabProjectOwnershipMigrationSeed,
   KNOWLEDGE_LAB_PROJECT_FK_MIGRATION,
+  KnowledgeLabProjectOwnershipMigrationSeed,
 } from '@/server/lilka/knowledge-labs/outbound/seed/knowledge-lab-project-ownership-migration.seed';
 
 const databases: DataSource[] = [];

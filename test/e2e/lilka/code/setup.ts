@@ -1,5 +1,6 @@
 import * as path from 'node:path';
 import { type INestApplication, Injectable } from '@nestjs/common';
+import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
@@ -98,7 +99,7 @@ export async function createCodeE2EServer(): Promise<CodeE2EContext> {
   builder.overrideProvider(WorkspaceToolsPermissionsSeed).useClass(NoOpSeed);
 
   const moduleRef = await builder.compile();
-  const app = moduleRef.createNestApplication();
+  const app = moduleRef.createNestApplication(new FastifyAdapter());
   const httpAdapter = app.getHttpAdapter();
 
   httpAdapter.post('/__e2e/fixtures', (req: any, res: any) => {

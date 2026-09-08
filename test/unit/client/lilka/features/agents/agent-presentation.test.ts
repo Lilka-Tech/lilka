@@ -3,11 +3,11 @@ import {
   classifyAgentGroup,
   findDuplicateAgentNames,
   getAgentExecutionLabel,
-  getPrimaryAcpProvider,
   getAgentSidebarMeta,
+  getPrimaryAcpProvider,
   isAcpAgent,
   isMissingLlmModel,
-} from '@/client/lilka/features/agents/agentPresentation';
+} from '@/client/lilka/utils/agentPresentation';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 
 function agent(overrides: Partial<Parameters<typeof isAcpAgent>[0]> & { id?: string; name?: string; description?: string }) {

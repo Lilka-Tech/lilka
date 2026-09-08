@@ -155,7 +155,9 @@ describe('CreateRecordingUseCase', () => {
   test('removes a newly written file when metadata persistence fails', async () => {
     mockFindById.mockResolvedValue({ id: 'project', recordingsTtlDays: 0 });
     mockCreate.mockRejectedValueOnce(new Error('sqlite failure'));
-    await expect(useCase.execute({ projectId: '00000000-0000-0000-0000-000000000001', name: 'Valid', durationMs: 1000, data: 'eA==' })).rejects.toThrow('sqlite failure');
+    await expect(useCase.execute({ projectId: '00000000-0000-0000-0000-000000000001', name: 'Valid', durationMs: 1000, data: 'eA==' })).rejects.toThrow(
+      'sqlite failure',
+    );
     expect(writeFileSpy).toHaveBeenCalledTimes(1);
     expect(unlinkSpy).toHaveBeenCalledTimes(1);
   });
@@ -167,5 +169,4 @@ describe('CreateRecordingUseCase', () => {
     expect(unlinkSpy).toHaveBeenCalledTimes(1);
     expect(mockCreate).not.toHaveBeenCalled();
   });
-
 });

@@ -19,10 +19,7 @@ function read(principal: string): Snapshot {
       principal,
       mode: value.mode === 'detailed' ? 'detailed' : 'summary',
       showMetrics: value.showMetrics === true,
-      expansions: Object.fromEntries(
-        Object.entries(value.expansions ?? {})
-          .filter(([, open]) => typeof open === 'boolean'),
-      ) as Record<string, boolean>,
+      expansions: Object.fromEntries(Object.entries(value.expansions ?? {}).filter(([, open]) => typeof open === 'boolean')) as Record<string, boolean>,
     };
   } catch {
     return { principal, mode: 'summary', showMetrics: false, expansions: {} };
@@ -54,11 +51,13 @@ export function ConversationPresentationProvider({ principal, children }: { prin
   const setShowMetrics = useCallback((showMetrics: boolean) => update((current) => ({ ...current, showMetrics })), [update]);
   const setMode = useCallback((mode: ActivityPresentationMode) => update((current) => ({ ...current, mode })), [update]);
   const setExpansions = useCallback(
-    (values: Record<string, boolean>) =>
-      update((current) => ({ ...current, expansions: { ...current.expansions, ...values } })),
+    (values: Record<string, boolean>) => update((current) => ({ ...current, expansions: { ...current.expansions, ...values } })),
     [update],
   );
-  const value = useMemo(() => ({ showMetrics: snapshot.showMetrics, setShowMetrics, mode: snapshot.mode, expansions: snapshot.expansions, setMode, setExpansions }), [snapshot, setMode, setExpansions, setShowMetrics]);
+  const value = useMemo(
+    () => ({ showMetrics: snapshot.showMetrics, setShowMetrics, mode: snapshot.mode, expansions: snapshot.expansions, setMode, setExpansions }),
+    [snapshot, setMode, setExpansions, setShowMetrics],
+  );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

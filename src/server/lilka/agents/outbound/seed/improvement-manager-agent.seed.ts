@@ -46,17 +46,20 @@ export class ImprovementManagerAgentSeed implements OnApplicationBootstrap {
     }
 
     this.logger.info('Creating Improvement Manager agent');
-    await this.createAgentUseCase.execute({
-      name: IMPROVEMENT_MANAGER_AGENT_NAME,
-      description: this.description,
-      systemPrompt: IMPROVEMENT_MANAGER_SYSTEM_PROMPT,
-      temperature: 0.3,
-      type: AgentType.SYSTEM,
-      toolUseMode: AgentCapabilityMode.DIRECT,
-      skillUseMode: AgentCapabilityMode.DIRECT,
-      mcpUseMode: AgentCapabilityMode.DIRECT,
-      toolExecutionMode: ToolExecutionMode.SYNC,
-    }, { nativeIdentityMigration: true });
+    await this.createAgentUseCase.execute(
+      {
+        name: IMPROVEMENT_MANAGER_AGENT_NAME,
+        description: this.description,
+        systemPrompt: IMPROVEMENT_MANAGER_SYSTEM_PROMPT,
+        temperature: 0.3,
+        type: AgentType.SYSTEM,
+        toolUseMode: AgentCapabilityMode.DIRECT,
+        skillUseMode: AgentCapabilityMode.DIRECT,
+        mcpUseMode: AgentCapabilityMode.DIRECT,
+        toolExecutionMode: ToolExecutionMode.SYNC,
+      },
+      { nativeIdentityMigration: true },
+    );
     this.logger.info('Improvement Manager agent created');
   }
 

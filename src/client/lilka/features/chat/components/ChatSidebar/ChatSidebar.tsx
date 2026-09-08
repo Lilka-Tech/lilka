@@ -192,9 +192,18 @@ function rowActionItems(
   if (conversation.id !== activeId || !activeConversationMenu) return lifecycleItems;
 
   const activeItems: ActionMenuItem<ConversationRowAction>[] = [
-    ...(activeConversationMenu.canManageAgent ? [{ action: 'manage-agent' as const, label: 'Gerenciar agente', description: 'Editar o agente no projeto' }] : []),
-    ...(activeConversationMenu.canInspect ? [{ action: 'inspect' as const, label: 'Ver atividade', description: 'Inspecionar esta conversa sem executar novamente' }] : []),
-    { action: 'export-json', label: 'Exportar JSON', description: 'Baixar o histórico estruturado', separatorBefore: activeConversationMenu.canManageAgent || activeConversationMenu.canInspect },
+    ...(activeConversationMenu.canManageAgent
+      ? [{ action: 'manage-agent' as const, label: 'Gerenciar agente', description: 'Editar o agente no projeto' }]
+      : []),
+    ...(activeConversationMenu.canInspect
+      ? [{ action: 'inspect' as const, label: 'Ver atividade', description: 'Inspecionar esta conversa sem executar novamente' }]
+      : []),
+    {
+      action: 'export-json',
+      label: 'Exportar JSON',
+      description: 'Baixar o histórico estruturado',
+      separatorBefore: activeConversationMenu.canManageAgent || activeConversationMenu.canInspect,
+    },
     { action: 'export-md', label: 'Exportar markdown', description: 'Baixar uma cópia para leitura' },
   ];
 
@@ -380,7 +389,11 @@ export function ChatSidebar({
         ))}
         {sections.length === 0 && (
           <div style={emptyStateStyle} role="status">
-            {query ? 'Nenhuma conversa corresponde à busca.' : archived ? 'Nenhuma conversa arquivada. As conversas arquivadas aparecem aqui para consulta e recuperação.' : 'Nenhuma conversa ainda. Crie uma conversa com um agente para começar.'}
+            {query
+              ? 'Nenhuma conversa corresponde à busca.'
+              : archived
+                ? 'Nenhuma conversa arquivada. As conversas arquivadas aparecem aqui para consulta e recuperação.'
+                : 'Nenhuma conversa ainda. Crie uma conversa com um agente para começar.'}
           </div>
         )}
       </div>
@@ -448,7 +461,10 @@ function NewConversationButton({
       if (target && !anchorRef.current?.contains(target) && !worktreeMenuRef.current?.contains(target)) setWorktreeMenuOpen(false);
     };
     document.addEventListener('pointerdown', onPointerDown);
-    return () => { cancelAnimationFrame(frame); document.removeEventListener('pointerdown', onPointerDown); };
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener('pointerdown', onPointerDown);
+    };
   }, [worktreeMenuOpen]);
 
   useLayoutEffect(() => {
@@ -495,17 +511,32 @@ function NewConversationButton({
       }}
     >
       <div style={{ display: 'grid', gap: 6 }}>
-        <Button variant="primary" size="sm" leftIcon={<Icon name="Pencil" size="sm" />} onClick={() => { setWorktreeMenuOpen(false); onCurrent(); }}
-          aria-label="Nova conversa no workspace atual" title="Abrir um rascunho no workspace atual; nada é enviado ainda"
-          style={{ width: '100%', justifyContent: 'center' }}>
+        <Button
+          variant="primary"
+          size="sm"
+          leftIcon={<Icon name="Pencil" size="sm" />}
+          onClick={() => {
+            setWorktreeMenuOpen(false);
+            onCurrent();
+          }}
+          aria-label="Nova conversa no workspace atual"
+          title="Abrir um rascunho no workspace atual; nada é enviado ainda"
+          style={{ width: '100%', justifyContent: 'center' }}
+        >
           Nova conversa
         </Button>
         <span style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', textAlign: 'center' }}>No workspace atual</span>
-        <Button ref={worktreeTriggerRef} size="sm" leftIcon={<Icon name="Git" size="sm" />}
+        <Button
+          ref={worktreeTriggerRef}
+          size="sm"
+          leftIcon={<Icon name="Git" size="sm" />}
           onClick={() => setWorktreeMenuOpen((open) => !open)}
-          aria-label="Nova conversa em uma worktree" aria-haspopup="dialog" aria-expanded={worktreeMenuOpen}
+          aria-label="Nova conversa em uma worktree"
+          aria-haspopup="dialog"
+          aria-expanded={worktreeMenuOpen}
           title="Escolher a base de uma worktree isolada antes de criar a conversa"
-          style={{ width: '100%', justifyContent: 'center' }}>
+          style={{ width: '100%', justifyContent: 'center' }}
+        >
           Em worktree…
         </Button>
       </div>
@@ -533,7 +564,9 @@ function NewConversationButton({
                     event.stopPropagation();
                     return;
                   }
-                  event.preventDefault(); event.stopPropagation(); closeWorktreeMenu();
+                  event.preventDefault();
+                  event.stopPropagation();
+                  closeWorktreeMenu();
                 }
               }}
               style={{
@@ -562,7 +595,10 @@ function NewConversationButton({
               <Button
                 variant="primary"
                 size="sm"
-                onClick={() => { setWorktreeMenuOpen(false); onWorktree?.(); }}
+                onClick={() => {
+                  setWorktreeMenuOpen(false);
+                  onWorktree?.();
+                }}
                 disabled={worktreeCreationDisabled}
                 title={worktreeCreationDisabled ? worktreeCreationDisabledReason : undefined}
                 aria-describedby={worktreeCreationDisabled && worktreeCreationDisabledReason ? 'lk-worktree-create-reason' : undefined}
@@ -570,7 +606,9 @@ function NewConversationButton({
               >
                 Criar em worktree
               </Button>
-              <Button size="sm" variant="ghost" onClick={closeWorktreeMenu}>Cancelar</Button>
+              <Button size="sm" variant="ghost" onClick={closeWorktreeMenu}>
+                Cancelar
+              </Button>
               {worktreeCreationDisabled && worktreeCreationDisabledReason ? (
                 <span id="lk-worktree-create-reason" role="alert" style={{ color: 'var(--lk-err)', fontSize: 10.5, lineHeight: 1.35 }}>
                   {worktreeCreationDisabledReason}

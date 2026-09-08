@@ -1,7 +1,7 @@
 import { Controller, Get } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import { RuntimeLivenessService } from '@/server/lilka/runtime/runtime-liveness.service';
+import { RuntimeLivenessService } from '@/server/shared/modules/runtime/runtime-liveness.service';
 
 export interface DesktopHealthResponse {
   product: 'lilka';

@@ -2,15 +2,29 @@
 export const MEM_PALACE_EMBEDDING_ASSET = {
   directory: 'embedding-assets/all-MiniLM-L6-v2',
   url: 'https://chroma-onnx-models.s3.amazonaws.com/all-MiniLM-L6-v2/onnx.tar.gz',
+  // Public integrity checksum for a pinned artifact/schema, not an authentication secret.
+  // nestjs-doctor-ignore-next-line security/no-hardcoded-secrets
   sha256: '913d7300ceae3b2dbc2c50d1de4baacab4be7b9380491c27fab7418616a16ec3',
   archiveBytes: 83_178_821,
   files: ['config.json', 'model.onnx', 'special_tokens_map.json', 'tokenizer_config.json', 'tokenizer.json', 'vocab.txt'],
   hashes: {
+    // Public integrity checksum for a pinned artifact/schema, not an authentication secret.
+    // nestjs-doctor-ignore-next-line security/no-hardcoded-secrets
     'config.json': 'b567c7d5a55b636c95186aaf993f9a8920842b7e05a9e703e68b23cab2c3a670',
+    // Public integrity checksum for a pinned artifact/schema, not an authentication secret.
+    // nestjs-doctor-ignore-next-line security/no-hardcoded-secrets
     'model.onnx': '4f148ba8ae9c2c7fbee4af2b132db8d06c6a6545b47fc83bbb98c3d22b8393e6',
+    // Public integrity checksum for a pinned artifact/schema, not an authentication secret.
+    // nestjs-doctor-ignore-next-line security/no-hardcoded-secrets
     'special_tokens_map.json': 'b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3',
+    // Public integrity checksum for a pinned artifact/schema, not an authentication secret.
+    // nestjs-doctor-ignore-next-line security/no-hardcoded-secrets
     'tokenizer.json': 'da0e79933b9ed51798a3ae27893d3c5fa4a201126cef75586296df9b4d2c62a0',
+    // Public integrity checksum for a pinned artifact/schema, not an authentication secret.
+    // nestjs-doctor-ignore-next-line security/no-hardcoded-secrets
     'tokenizer_config.json': '7702051bbc4953b94d47fa1d61b42ed4cbb3c71b501a8dd7183a823f8bea1f20',
+    // Public integrity checksum for a pinned artifact/schema, not an authentication secret.
+    // nestjs-doctor-ignore-next-line security/no-hardcoded-secrets
     'vocab.txt': '07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3',
   },
 } as const;

@@ -60,17 +60,8 @@ function resolveAgentName(task: TaskLike | null | undefined, stepId?: string | n
   return snapshot?.agentName?.trim() || null;
 }
 
-export function resolveHandoffTargetName(
-  task: TaskLike | null | undefined,
-  targetStepId?: string | null,
-  targetRecord?: StepExecutionRecord,
-): string {
-  return (
-    targetRecord?.agentName?.trim() ||
-    resolveAgentName(task, targetStepId) ||
-    targetRecord?.stepName?.trim() ||
-    'Próximo agente'
-  );
+export function resolveHandoffTargetName(task: TaskLike | null | undefined, targetStepId?: string | null, targetRecord?: StepExecutionRecord): string {
+  return targetRecord?.agentName?.trim() || resolveAgentName(task, targetStepId) || targetRecord?.stepName?.trim() || 'Próximo agente';
 }
 
 function findRecord(records: StepExecutionRecord[], stepId?: string | null, attempt?: number | null): StepExecutionRecord | undefined {
@@ -157,16 +148,12 @@ function buildParallelFromLabel(parent: StepExecutionRecord, children: StepExecu
 
 function extractParallelContinuationHandoffs(records: StepExecutionRecord[], task?: TaskLike | null): SendTaskHandoffItem[] {
   const sorted = sortStepExecutions(records);
-  const parentStepIds = new Set(
-    sorted.map((record) => record.parentStepId).filter((parentStepId): parentStepId is string => Boolean(parentStepId)),
-  );
+  const parentStepIds = new Set(sorted.map((record) => record.parentStepId).filter((parentStepId): parentStepId is string => Boolean(parentStepId)));
   if (parentStepIds.size === 0) return [];
 
   const handoffs: SendTaskHandoffItem[] = [];
   for (const parentStepId of parentStepIds) {
-    const children = sorted
-      .filter((record) => record.parentStepId === parentStepId)
-      .sort((left, right) => recordTime(left) - recordTime(right));
+    const children = sorted.filter((record) => record.parentStepId === parentStepId).sort((left, right) => recordTime(left) - recordTime(right));
     if (children.length === 0) continue;
     if (!children.every((child) => child.status === 'completed')) continue;
 
@@ -277,15 +264,9 @@ function extractSendTaskHandoffsFromRecords(records: StepExecutionRecord[], task
   return handoffs;
 }
 
-export function extractSendTaskHandoffs(
-  messages: TaskExecutionMessageLike[],
-  records: StepExecutionRecord[],
-  task?: TaskLike | null,
-): SendTaskHandoffItem[] {
+export function extractSendTaskHandoffs(messages: TaskExecutionMessageLike[], records: StepExecutionRecord[], task?: TaskLike | null): SendTaskHandoffItem[] {
   const fromMessages = extractSendTaskHandoffsFromMessages(messages, records, task);
-  const messageRoutes = new Set(
-    fromMessages.map((item) => routeAttemptKey(item.fromStepId, item.targetStepId, item.attempt, item.instruction)),
-  );
+  const messageRoutes = new Set(fromMessages.map((item) => routeAttemptKey(item.fromStepId, item.targetStepId, item.attempt, item.instruction)));
   const fromRecords = extractSendTaskHandoffsFromRecords(records, task).filter(
     (item) => !messageRoutes.has(routeAttemptKey(item.fromStepId, item.targetStepId, item.attempt, item.instruction)),
   );

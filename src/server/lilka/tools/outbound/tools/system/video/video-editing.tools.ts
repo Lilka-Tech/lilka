@@ -1,7 +1,12 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { Injectable } from '@nestjs/common';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { TranscriptionService } from '@/server/lilka/tools/application/services/transcription.service';
+import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
+import { ReviewRouterService } from '@/server/lilka/video-editing/domain/services/review-router.service';
+import { SilenceDetectionService } from '@/server/lilka/video-editing/domain/services/silence-detection.service';
+import { VideoCompilerService } from '@/server/lilka/video-editing/domain/services/video-compiler.service';
+import { VideoRendererService } from '@/server/lilka/video-editing/domain/services/video-renderer.service';
 import {
   AudioPlanSchema,
   EditDecisionsSchema,
@@ -10,12 +15,6 @@ import {
   VideoIRSchema,
   VisualPlanSchema,
 } from '@/server/shared/schemas/video-editing.schema';
-import { VideoCompilerService } from '@/server/lilka/video-editing/domain/services/video-compiler.service';
-import { VideoRendererService } from '@/server/lilka/video-editing/domain/services/video-renderer.service';
-import { ReviewRouterService } from '@/server/lilka/video-editing/domain/services/review-router.service';
-import { SilenceDetectionService } from '@/server/lilka/video-editing/domain/services/silence-detection.service';
-import { TranscriptionService } from '@/server/lilka/tools/domain/services/transcription.service';
-import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
 
 @Injectable()
 export class VideoEditingToolsProvider {
@@ -41,8 +40,7 @@ export class VideoEditingToolsProvider {
   private detectSilence(): ToolDefinition {
     return {
       name: 'detect_silence',
-      description:
-        'Detect silent ranges in a media file using FFmpeg silencedetect. Returns timestamp ranges useful for editorial cut decisions.',
+      description: 'Detect silent ranges in a media file using FFmpeg silencedetect. Returns timestamp ranges useful for editorial cut decisions.',
       group: 'video',
       parametersSchema: {
         type: 'object',
@@ -141,12 +139,7 @@ export class VideoEditingToolsProvider {
         },
         required: ['materialAnalysis', 'editDecisions', 'visualPlan', 'audioPlan'],
       },
-      execute: async (args: {
-        materialAnalysis: unknown;
-        editDecisions: unknown;
-        visualPlan: unknown;
-        audioPlan: unknown;
-      }) => {
+      execute: async (args: { materialAnalysis: unknown; editDecisions: unknown; visualPlan: unknown; audioPlan: unknown }) => {
         return this.compiler.compile({
           materialAnalysis: MaterialAnalysisSchema.parse(args.materialAnalysis),
           editDecisions: EditDecisionsSchema.parse(args.editDecisions),
@@ -160,8 +153,7 @@ export class VideoEditingToolsProvider {
   private renderVideo(): ToolDefinition {
     return {
       name: 'render_video',
-      description:
-        'Render a VideoIR to MP4 using FFmpeg. Use profile preview for review iterations and final for delivery.',
+      description: 'Render a VideoIR to MP4 using FFmpeg. Use profile preview for review iterations and final for delivery.',
       group: 'video',
       parametersSchema: {
         type: 'object',
@@ -184,8 +176,7 @@ export class VideoEditingToolsProvider {
   private routeReviewResult(): ToolDefinition {
     return {
       name: 'route_review_result',
-      description:
-        'Evaluate a ReviewResult and return routing targets for the improvement loop (edit, visuals, audio, build) with iteration limits.',
+      description: 'Evaluate a ReviewResult and return routing targets for the improvement loop (edit, visuals, audio, build) with iteration limits.',
       group: 'video',
       parametersSchema: {
         type: 'object',

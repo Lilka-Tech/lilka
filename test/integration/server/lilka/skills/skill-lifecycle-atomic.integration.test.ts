@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import { mkdtemp, mkdir, readFile, readdir, rm, access } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
@@ -9,30 +9,45 @@ import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-fil
 import { SkillGroupEntity } from '@/server/lilka/skills/domain/entities/skill-group.entity';
 import { SkillMutationService } from '@/server/lilka/skills/domain/services/skill-mutation.service';
 import { SkillFilesystemAdapter } from '@/server/lilka/skills/outbound/adapters/skill-filesystem.adapter';
+
 let db: DataSource, root: string, service: SkillMutationService;
-const exists = (path: string) => access(path).then(() => true, () => false);
+const exists = (path: string) =>
+  access(path).then(
+    () => true,
+    () => false,
+  );
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), 'lilka-skill-lifecycle-'));
-  db = await new DataSource({ type: 'sqlite', database: ':memory:', entities: [SkillEntity, SkillFileEntity, SkillGroupEntity], synchronize: true }).initialize();
+  db = await new DataSource({
+    type: 'sqlite',
+    database: ':memory:',
+    entities: [SkillEntity, SkillFileEntity, SkillGroupEntity],
+    synchronize: true,
+  }).initialize();
   const filesystem = new SkillFilesystemAdapter({ debug() {}, warn() {} } as never);
   Object.defineProperty(filesystem, 'skillsDir', { value: root });
   service = new SkillMutationService(db, filesystem);
 });
-afterEach(async () => { if (db?.isInitialized) await db.destroy(); if (root) await rm(root, { recursive: true, force: true }); });
-const create = (name = 'Original') => service.create({ name, description: 'Original description', content: '# Original prompt', files: [{ path: 'rules/rule.md', content: 'Rule' }] });
+afterEach(async () => {
+  if (db?.isInitialized) await db.destroy();
+  if (root) await rm(root, { recursive: true, force: true });
+});
+const create = (name = 'Original') =>
+  service.create({ name, description: 'Original description', content: '# Original prompt', files: [{ path: 'rules/rule.md', content: 'Rule' }] });
 describe('skills database and filesystem lifecycle', () => {
   it('renames without changing IDs or authored instructions and removes the old directory', async () => {
     const before = await create();
     const renamed = await service.update({ id: before.id, name: 'Renamed', description: 'New description' });
     expect(renamed?.id).toBe(before.id);
-    expect(renamed?.files.map(file => file.id).sort()).toEqual(before.files.map(file => file.id).sort());
+    expect(renamed?.files.map((file) => file.id).sort()).toEqual(before.files.map((file) => file.id).sort());
     expect(await exists(join(root, 'Original'))).toBe(false);
     expect(await readFile(join(root, 'Renamed', 'SKILL.md'), 'utf8')).toBe('# Original prompt');
     expect(JSON.parse(await readFile(join(root, 'Renamed', 'manifest.json'), 'utf8'))).toMatchObject({ name: 'Renamed', description: 'New description' });
     expect(await readFile(join(root, 'Renamed', 'rules/rule.md'), 'utf8')).toBe('Rule');
   });
   it('rejects create or rename collisions without changing either resource', async () => {
-    const first = await create(); await create('Other');
+    const first = await create();
+    await create('Other');
     await expect(create()).rejects.toThrow('Já existe');
     await expect(service.update({ id: first.id, name: 'Other' })).rejects.toThrow('Já existe');
     expect(await db.manager.count(SkillEntity)).toBe(2);
@@ -53,7 +68,7 @@ describe('skills database and filesystem lifecycle', () => {
   it('rejects blank renames and file collisions while preserving the skill', async () => {
     const skill = await create();
     await expect(service.update({ id: skill.id, name: '   ' })).rejects.toThrow();
-    const file = skill.files.find(item => item.path === 'rules/rule.md')!;
+    const file = skill.files.find((item) => item.path === 'rules/rule.md')!;
     await expect(service.changeFile({ fileId: file.id, path: 'SKILL.md' })).rejects.toThrow('Já existe');
     expect((await db.manager.findOneByOrFail(SkillEntity, { id: skill.id })).name).toBe('Original');
     expect(await readFile(join(root, 'Original', 'SKILL.md'), 'utf8')).toBe('# Original prompt');
@@ -75,21 +90,31 @@ describe('skills database and filesystem lifecycle', () => {
     expect(await db.manager.count(SkillFileEntity)).toBe(0);
     expect(await readdir(root)).toEqual([]);
   });
-  it.each(['rename', 'delete', 'file'])('restores database and files if %s commit fails', async mode => {
+  it.each(['rename', 'delete', 'file'])('restores database and files if %s commit fails', async (mode) => {
     const skill = await create();
     const runner = db.createQueryRunner();
     const commit = runner.commitTransaction;
-    runner.commitTransaction = async () => { throw new Error('Injected commit failure'); };
+    runner.commitTransaction = async () => {
+      throw new Error('Injected commit failure');
+    };
     try {
-      await expect(mode === 'rename' ? service.update({ id: skill.id, name: 'Renamed' }) : mode === 'delete' ? service.remove(skill.id) : service.changeFile({ fileId: skill.files.find(file => file.path === 'SKILL.md')!.id, content: 'Changed' })).rejects.toThrow('Injected commit failure');
-    } finally { runner.commitTransaction = commit; }
+      await expect(
+        mode === 'rename'
+          ? service.update({ id: skill.id, name: 'Renamed' })
+          : mode === 'delete'
+            ? service.remove(skill.id)
+            : service.changeFile({ fileId: skill.files.find((file) => file.path === 'SKILL.md')!.id, content: 'Changed' }),
+      ).rejects.toThrow('Injected commit failure');
+    } finally {
+      runner.commitTransaction = commit;
+    }
     expect((await db.manager.findOneByOrFail(SkillEntity, { id: skill.id })).name).toBe('Original');
     expect(await readFile(join(root, 'Original', 'SKILL.md'), 'utf8')).toBe('# Original prompt');
     expect(await readdir(root)).toEqual(['Original']);
   });
   it('renames and deletes files and then deletes the skill without stale files', async () => {
     const skill = await create();
-    const rule = skill.files.find(file => file.path === 'rules/rule.md')!;
+    const rule = skill.files.find((file) => file.path === 'rules/rule.md')!;
     await service.changeFile({ fileId: rule.id, path: 'rules/new.md', content: 'New rule' });
     expect(await exists(join(root, 'Original', 'rules/rule.md'))).toBe(false);
     expect(await readFile(join(root, 'Original', 'rules/new.md'), 'utf8')).toBe('New rule');

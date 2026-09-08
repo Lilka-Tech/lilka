@@ -1,5 +1,5 @@
-import * as electronUpdater from 'electron-updater';
 import type { AppUpdater } from 'electron-updater';
+import * as electronUpdater from 'electron-updater';
 import type { AutoUpdatePreferences, AutoUpdateState } from '../types/electron';
 
 const UPDATE_INTERVAL_MS = 60 * 60 * 1000;

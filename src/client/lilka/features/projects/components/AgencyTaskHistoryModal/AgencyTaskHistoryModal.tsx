@@ -150,13 +150,7 @@ export function AgencyTaskHistoryModal({
   if (!isOpen) return null;
 
   const panel = (
-    <section
-      ref={dialogRef}
-      style={inline ? inlineDialogStyle : dialogStyle}
-      role="dialog"
-      aria-modal={true}
-      aria-labelledby={titleId}
-    >
+    <section ref={dialogRef} style={inline ? inlineDialogStyle : dialogStyle} role="dialog" aria-modal={true} aria-labelledby={titleId}>
       <div style={headerStyle}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div

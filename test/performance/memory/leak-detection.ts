@@ -19,14 +19,13 @@
 // Without an exposed GC it still runs and reports, but flags results as
 // "gc: unavailable" so a positive slope is treated as inconclusive.
 
-import { parseArgs } from '../lib/args.mjs';
-import { forceGc, memorySnapshot, nowMs } from '../lib/resource-sampler.mjs';
-import { writeJsonReport, writeMarkdownReport } from '../lib/reporters.mjs';
-import { linearRegression, round, summarize } from '../lib/stats.mjs';
-import { environmentInfo } from '../lib/bench-runner.mjs';
-
-import { summarizeToolArgs } from '@/server/shared/helpers/log-redaction.helper';
 import { customToolDigest } from '@/server/shared/helpers/custom-tool-digest.helper';
+import { summarizeToolArgs } from '@/server/shared/helpers/log-redaction.helper';
+import { parseArgs } from '../lib/args.mjs';
+import { environmentInfo } from '../lib/bench-runner.mjs';
+import { writeJsonReport, writeMarkdownReport } from '../lib/reporters.mjs';
+import { forceGc, memorySnapshot, nowMs } from '../lib/resource-sampler.mjs';
+import { linearRegression, round, summarize } from '../lib/stats.mjs';
 import { bootMacroApp, defaultModules, shutdownMacroApp } from '../macro/macro-harness';
 
 const args = parseArgs();
@@ -139,8 +138,14 @@ if (!args.has('skip-app')) {
     appCheckpoints.push({ iteration: index, heapUsedMiB: round(snapshot.heapUsedMiB), rssMiB: round(snapshot.rssMiB) });
   }
   const xs = appCheckpoints.map((point) => point.iteration);
-  const heapRegression = linearRegression(xs, appCheckpoints.map((point) => point.heapUsedMiB));
-  const rssRegression = linearRegression(xs, appCheckpoints.map((point) => point.rssMiB));
+  const heapRegression = linearRegression(
+    xs,
+    appCheckpoints.map((point) => point.heapUsedMiB),
+  );
+  const rssRegression = linearRegression(
+    xs,
+    appCheckpoints.map((point) => point.rssMiB),
+  );
   profiles.push({
     name: 'app/boot+shutdown cycle',
     gcAvailable,

@@ -1,7 +1,7 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
+import { AgencyVersionRepository } from '@/server/lilka/agency-versions/application/repositories/agency-version.repository';
 import { AgencyVersionEntity } from '@/server/lilka/agency-versions/domain/entities/agency-version.entity';
-import { AgencyVersionRepository } from '@/server/lilka/agency-versions/domain/repositories/agency-version.repository';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('AgencyVersionRepository', () => {

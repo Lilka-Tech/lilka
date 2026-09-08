@@ -1,5 +1,5 @@
-import type { CustomToolResolution } from '@/server/lilka/tools/domain/types/tool.types';
 import type { Interface as ReadlineInterface } from 'node:readline';
+import type { CustomToolResolution } from '@/server/lilka/tools/domain/types/tool.types';
 import type { MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 import type { AcpMcpObservabilityBridge } from './acp-mcp-observability-bridge';
 import type { AcpOrchestrationBridge } from './acp-orchestration-bridge';

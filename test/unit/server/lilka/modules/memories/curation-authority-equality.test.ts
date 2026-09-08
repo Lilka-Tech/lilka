@@ -3,7 +3,11 @@ import { randomUUID } from 'node:crypto';
 import { sameCurationAuthority } from '@/server/lilka/memories/domain/history.types';
 
 test('authority equality ignores key order but rejects extra fields and changed ownership/binding', () => {
-  const principalId = randomUUID(), batchId = randomUUID(), deletionId = randomUUID(), writeId = randomUUID(), leaseToken = randomUUID();
+  const principalId = randomUUID(),
+    batchId = randomUUID(),
+    deletionId = randomUUID(),
+    writeId = randomUUID(),
+    leaseToken = randomUUID();
   const left = { principalId, target: { type: 'user', id: principalId }, batchId, policyVersion: 1, leaseToken, reassessment: { deletionId, writeId } };
   const right = { reassessment: { writeId, deletionId }, leaseToken, policyVersion: 1, batchId, target: { id: principalId, type: 'user' }, principalId };
   expect(sameCurationAuthority(left, right)).toBe(true);

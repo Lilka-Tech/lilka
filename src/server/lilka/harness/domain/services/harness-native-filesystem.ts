@@ -5,7 +5,12 @@ import { basename, dirname, resolve } from 'node:path';
 interface NativeFilesystem {
   harnessIo(root: string, relative: string, operation: string, content: string, immutable: boolean, temporary: string): Promise<string>;
 }
-export interface HarnessDirectoryEntry { name: string; directory: boolean; file: boolean; symbolic: boolean }
+export interface HarnessDirectoryEntry {
+  name: string;
+  directory: boolean;
+  file: boolean;
+  symbolic: boolean;
+}
 let native: NativeFilesystem | undefined;
 
 export function harnessNativeCandidates(execPath: string, moduleDirectory: string, resourcesPath?: string): string[] {
@@ -17,7 +22,32 @@ export function harnessNativeCandidates(execPath: string, moduleDirectory: strin
 }
 
 /** Fail closed if the packaged directory-relative filesystem is unavailable. */
-export async function harnessFilesystemIo<T>(root: string, relative: string, operation: 'privateHistoryRemove' | 'privateHistoryWrite' | 'privateHistoryUsage' | 'read' | 'readBounded' | 'readBinaryBounded' | 'readOperationalSqliteSnapshot' | 'replaceOperationalSqliteSnapshot' | 'write' | 'replaceChecked' | 'remove' | 'list' | 'listBounded' | 'mkdir' | 'ensureRoot' | 'ensurePrivateRoot' | 'git' | 'stat' | 'appendIgnore', content = '', immutable = false): Promise<T> {
+export async function harnessFilesystemIo<T>(
+  root: string,
+  relative: string,
+  operation:
+    | 'privateHistoryRemove'
+    | 'privateHistoryWrite'
+    | 'privateHistoryUsage'
+    | 'read'
+    | 'readBounded'
+    | 'readBinaryBounded'
+    | 'readOperationalSqliteSnapshot'
+    | 'replaceOperationalSqliteSnapshot'
+    | 'write'
+    | 'replaceChecked'
+    | 'remove'
+    | 'list'
+    | 'listBounded'
+    | 'mkdir'
+    | 'ensureRoot'
+    | 'ensurePrivateRoot'
+    | 'git'
+    | 'stat'
+    | 'appendIgnore',
+  content = '',
+  immutable = false,
+): Promise<T> {
   if (!native) {
     const candidates = harnessNativeCandidates(process.execPath, __dirname, (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath);
     const binary = candidates.find(existsSync);

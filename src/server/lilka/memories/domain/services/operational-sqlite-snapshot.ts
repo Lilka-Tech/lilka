@@ -16,17 +16,26 @@ export async function readOperationalSqliteSnapshot(root: string, authorize: () 
  * the store is stopped and WAL/SHM/journal are absent before supplying bytes.
  * Header checks are not a substitute for that native filesystem lease. */
 export function openOperationalSqliteSnapshot(input: Buffer): Database {
-  if (!Buffer.isBuffer(input) || input.length < 512 || input.length > 4 * 1024 * 1024
-    || !input.subarray(0, 16).equals(Buffer.from('SQLite format 3\0'))) throw new Error('Invalid operational database snapshot');
-  const size = input.readUInt16BE(16), pageSize = size === 1 ? 65536 : size;
-  if (pageSize < 512 || pageSize > 65536 || (pageSize & (pageSize - 1)) !== 0
-    || input.length % pageSize || input.readUInt32BE(28) * pageSize !== input.length
-    || input.readUInt32BE(24) !== input.readUInt32BE(92)
-    || ![1, 2].includes(input[18]!) || input[18] !== input[19]) throw new Error('Operational snapshot is not a complete checkpoint');
+  if (!Buffer.isBuffer(input) || input.length < 512 || input.length > 4 * 1024 * 1024 || !input.subarray(0, 16).equals(Buffer.from('SQLite format 3\0')))
+    throw new Error('Invalid operational database snapshot');
+  const size = input.readUInt16BE(16),
+    pageSize = size === 1 ? 65536 : size;
+  if (
+    pageSize < 512 ||
+    pageSize > 65536 ||
+    (pageSize & (pageSize - 1)) !== 0 ||
+    input.length % pageSize ||
+    input.readUInt32BE(28) * pageSize !== input.length ||
+    input.readUInt32BE(24) !== input.readUInt32BE(92) ||
+    ![1, 2].includes(input[18]!) ||
+    input[18] !== input[19]
+  )
+    throw new Error('Operational snapshot is not a complete checkpoint');
   const bytes = Buffer.from(input);
   // sqlite3_deserialize cannot operate in WAL mode. Normalize only the owned
   // in-memory copy, as documented by SQLite; original store bytes stay intact.
-  bytes[18] = 1; bytes[19] = 1;
+  bytes[18] = 1;
+  bytes[19] = 1;
   const db = Database.deserialize(bytes);
   try {
     const integrity = db.query('PRAGMA quick_check').all();

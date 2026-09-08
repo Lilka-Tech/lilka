@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { trpc } from '@/client/lilka/service';
 
@@ -139,7 +139,8 @@ export function SystemBehaviorDetailPanel({ behaviorKey, fixedProjectId }: { beh
       {!isStreamingStatus ? (
         <label className="lk-checkbox-label" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
           <input
-            className="lk-checkbox" type="checkbox"
+            className="lk-checkbox"
+            type="checkbox"
             checked={enabled}
             disabled={compressionGloballyBlocked || (behaviorKey === 'conversation-title' && !projectId)}
             onChange={(event) => setEnabled(event.target.checked)}

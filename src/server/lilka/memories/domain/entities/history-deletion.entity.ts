@@ -14,8 +14,15 @@ export type HistoryDeletionProviderOperation = {
   state: 'pending' | 'unknown' | 'logical-removed' | 'verified' | 'reassessed';
   residuals: 'not-inspected' | 'present' | 'absent';
   checkpointEvidence?: { checkpoint: string; inspectedAt: string; commits: number; objects: number };
-  sqlCleanup?: { version: 1; state: 'unknown' | 'processed'; beforeHash: string; afterHash: string;
-    removedPageIds: string[]; reservedAt: string; processedAt?: string };
+  sqlCleanup?: {
+    version: 1;
+    state: 'unknown' | 'processed';
+    beforeHash: string;
+    afterHash: string;
+    removedPageIds: string[];
+    reservedAt: string;
+    processedAt?: string;
+  };
   errorCode?: string;
   reassessmentBatchId?: string;
   absenceVerifiedAt?: string;

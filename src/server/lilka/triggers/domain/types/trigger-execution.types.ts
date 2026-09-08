@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import type { CurationAuthority } from '@/server/lilka/memories/domain/history.types';
+import type { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 
 export type TriggerSourceRefs = {
   conversationId?: string;

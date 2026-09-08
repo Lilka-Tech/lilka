@@ -1,22 +1,32 @@
 import { BadRequestException } from '@nestjs/common';
-import { TRPCError } from '@trpc/server';
 import { InjectRepository } from '@nestjs/typeorm';
+import { TRPCError } from '@trpc/server';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { Repository } from 'typeorm';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
 import { MemoryBackendKind, MemoryStoreScopeType } from '../../domain/memory-runtime.types';
 import { renderMemoryContextBundle } from '../../domain/services/memory-context.types';
-import { resolvePrivateMemoryPrincipal } from '../../domain/services/private-memory-principal';
-import { MemoryRuntimeInstallService } from '../../domain/services/memory-runtime-install.service';
-import { ScopedMemoryMcpGateway } from '../../domain/services/scoped-memory-mcp-gateway.service';
 import { memoryResultObject } from '../../domain/services/memory-result';
+import { MemoryRuntimeInstallService } from '../../domain/services/memory-runtime-install.service';
+import { resolvePrivateMemoryPrincipal } from '../../domain/services/private-memory-principal';
+import { ScopedMemoryMcpGateway } from '../../domain/services/scoped-memory-mcp-gateway.service';
 import { BuildMemoryContextUseCase } from '../../domain/use-cases/build-memory-context.use-case';
 import {
-  type BuildMemoryContextInput, BuildMemoryContextResponseSchema, BuildMemoryContextSchema,
-  type ExportProjectMemoryInput, ExportProjectMemoryResponseSchema, ExportProjectMemorySchema,
-  type MemoryRuntimeInstallInput, MemoryRuntimeInstallResponseSchema, MemoryRuntimeInstallSchema,
-  MemoryRuntimeBindingSchema, MemoryRuntimeOverviewSchema, type MemoryRuntimeTargetInput, MemoryRuntimeTargetSchema, MemoryRuntimeToolsSchema,
+  type BuildMemoryContextInput,
+  BuildMemoryContextResponseSchema,
+  BuildMemoryContextSchema,
+  type ExportProjectMemoryInput,
+  ExportProjectMemoryResponseSchema,
+  ExportProjectMemorySchema,
+  MemoryRuntimeBindingSchema,
+  type MemoryRuntimeInstallInput,
+  MemoryRuntimeInstallResponseSchema,
+  MemoryRuntimeInstallSchema,
+  MemoryRuntimeOverviewSchema,
+  type MemoryRuntimeTargetInput,
+  MemoryRuntimeTargetSchema,
+  MemoryRuntimeToolsSchema,
 } from '../dtos/memory.dto';
 
 @Router()
@@ -37,7 +47,9 @@ export class MemoryRouter {
   }
 
   @Mutation({ input: MemoryRuntimeInstallSchema, output: MemoryRuntimeInstallResponseSchema })
-  installRuntime(@Input() input: MemoryRuntimeInstallInput) { return this.memoryRuntimes.install(input.backend); }
+  installRuntime(@Input() input: MemoryRuntimeInstallInput) {
+    return this.memoryRuntimes.install(input.backend);
+  }
 
   @Query({ input: MemoryRuntimeTargetSchema, output: MemoryRuntimeToolsSchema })
   async queryRuntimeTools(@Input() input: MemoryRuntimeTargetInput) {
@@ -55,16 +67,19 @@ export class MemoryRouter {
       const state = await this.memoryGateway.initializationState({ backend: input.backend, ...target });
       // This is Lilka's durable observation, not an empty provider search result.
       // Never initialize a collection or fabricate a memory for a status page.
-      if (state === 'new') return { backend: input.backend, operation, content: '',
-        initialization: { source: 'lilka' as const, state: 'new' as const } };
+      if (state === 'new') return { backend: input.backend, operation, content: '', initialization: { source: 'lilka' as const, state: 'new' as const } };
     }
     const content = await this.memoryGateway.callTool({ backend: input.backend, ...target, access: ['read'], name: operation, args: {} });
     if (input.backend === 'investigative') {
       const diagnostic = memoryResultObject(content);
       if (typeof diagnostic.error === 'string' && diagnostic.error.trim()) {
-        throw new TRPCError({ code: 'BAD_REQUEST', message: diagnostic.error === 'Chroma database missing'
-          ? 'O MemPalace está conectado, mas o banco de memória ainda não existe. Nenhum banco foi criado por esta consulta de estado.'
-          : 'O MemPalace retornou um diagnóstico de falha. A conexão do processo não confirma a integridade do banco de memória.' });
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message:
+            diagnostic.error === 'Chroma database missing'
+              ? 'O MemPalace está conectado, mas o banco de memória ainda não existe. Nenhum banco foi criado por esta consulta de estado.'
+              : 'O MemPalace retornou um diagnóstico de falha. A conexão do processo não confirma a integridade do banco de memória.',
+        });
       }
     }
     return { backend: input.backend, operation, content: renderToolContent(content) };
@@ -112,10 +127,12 @@ export class MemoryRouter {
 
 function renderToolContent(value: unknown): string {
   if (Array.isArray(value)) {
-    return value.map((item) => {
-      if (item && typeof item === 'object' && 'text' in item && typeof item.text === 'string') return item.text;
-      return JSON.stringify(item, null, 2);
-    }).join('\n');
+    return value
+      .map((item) => {
+        if (item && typeof item === 'object' && 'text' in item && typeof item.text === 'string') return item.text;
+        return JSON.stringify(item, null, 2);
+      })
+      .join('\n');
   }
   return typeof value === 'string' ? value : JSON.stringify(value, null, 2);
 }

@@ -193,24 +193,26 @@ export function ProjectActionsMenu({ project, onDeleted, align = 'right', size =
 
       {menuOpen && (
         <div role="menu" aria-label={`Ações do projeto ${project.name}`} style={{ ...menuStyle, [align]: 0 }}>
-          {project.workspaceKind !== 'home' ? <button
-            type="button"
-            role="menuitem"
-            style={menuItemStyle}
-            onClick={(e) => {
-              e.stopPropagation();
-              setMenuOpen(false);
-              setEditOpen(true);
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = 'var(--lk-bg-2)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = 'transparent';
-            }}
-          >
-            <Icon name="Settings" size="sm" /> Editar projeto
-          </button> : null}
+          {project.workspaceKind !== 'home' ? (
+            <button
+              type="button"
+              role="menuitem"
+              style={menuItemStyle}
+              onClick={(e) => {
+                e.stopPropagation();
+                setMenuOpen(false);
+                setEditOpen(true);
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.background = 'var(--lk-bg-2)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = 'transparent';
+              }}
+            >
+              <Icon name="Settings" size="sm" /> Editar projeto
+            </button>
+          ) : null}
           <button
             type="button"
             role="menuitem"

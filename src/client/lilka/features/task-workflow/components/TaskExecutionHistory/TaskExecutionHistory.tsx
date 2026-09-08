@@ -1,7 +1,7 @@
 import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { TaskRelationChain } from '@/client/lilka/features/task-workflow/components/TaskRelationChain';
 import type { StepExecutionRecord, TaskExecutionMessageLike, TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
+import { TaskRelationChain } from '@/client/lilka/features/task-workflow/components/TaskRelationChain';
 import { extractSendTaskHandoffs, type SendTaskHandoffItem } from '@/client/lilka/features/task-workflow/utils/taskSendTaskHandoffs';
 import { trpc } from '@/client/lilka/service';
 import { TaskActivityTimeline } from './TaskActivityTimeline';
@@ -46,19 +46,13 @@ type CommentGroup = {
   children: CommentGroup[];
 };
 
-export function commentStepGroupKey(
-  item: Pick<TaskActivityItem, 'stepId' | 'attempt' | 'executionScope'>,
-  records: StepExecutionRecord[],
-): string {
+export function commentStepGroupKey(item: Pick<TaskActivityItem, 'stepId' | 'attempt' | 'executionScope'>, records: StepExecutionRecord[]): string {
   const stepId = item.stepId ?? 'unknown';
   const attempt = item.attempt ?? 1;
   const visitId = item.executionScope?.stepVisitId ?? '';
   const record =
     records.find(
-      (candidate) =>
-        candidate.stepId === stepId &&
-        (candidate.attempt ?? 1) === attempt &&
-        (!visitId || !candidate.visitId || candidate.visitId === visitId),
+      (candidate) => candidate.stepId === stepId && (candidate.attempt ?? 1) === attempt && (!visitId || !candidate.visitId || candidate.visitId === visitId),
     ) ?? records.find((candidate) => candidate.stepId === stepId && (candidate.attempt ?? 1) === attempt);
 
   if (record?.parentStepId) {
@@ -115,7 +109,12 @@ export function groupSubagencyComments(
 ): { rootStepGroups: StepCommentGroup[]; groups: CommentGroup[] } {
   const rootItems: TaskActivityItem[] = [];
   const groups: CommentGroup[] = [];
-  const insert = (siblings: CommentGroup[], path: NonNullable<CommentItem['executionScope']>['invocationPath'], item: TaskActivityItem, depth: number): void => {
+  const insert = (
+    siblings: CommentGroup[],
+    path: NonNullable<CommentItem['executionScope']>['invocationPath'],
+    item: TaskActivityItem,
+    depth: number,
+  ): void => {
     const scope = path[depth];
     if (!scope) return;
     let group = siblings.find((candidate) => candidate.key === scope.wrapperVisitId);
@@ -163,10 +162,7 @@ function commentGroupTieKey(group: CommentGroup): string {
   return [...itemKeys, ...childKeys].sort((left, right) => left.localeCompare(right, 'pt-BR'))[0] ?? group.key;
 }
 
-export function buildInterleavedCommentTimeline(grouped: {
-  rootStepGroups: StepCommentGroup[];
-  groups: CommentGroup[];
-}): CommentTimelineEntry[] {
+export function buildInterleavedCommentTimeline(grouped: { rootStepGroups: StepCommentGroup[]; groups: CommentGroup[] }): CommentTimelineEntry[] {
   const entries: CommentTimelineEntry[] = [
     ...grouped.rootStepGroups.map((group) => ({
       kind: 'step-group' as const,
@@ -179,9 +175,7 @@ export function buildInterleavedCommentTimeline(grouped: {
   return entries.sort((left, right) => left.sortAt - right.sortAt || left.tieKey.localeCompare(right.tieKey, 'pt-BR'));
 }
 
-type SubagencyGroupChildEntry =
-  | { kind: 'step-group'; sortAt: number; stepGroup: StepCommentGroup }
-  | { kind: 'group'; sortAt: number; group: CommentGroup };
+type SubagencyGroupChildEntry = { kind: 'step-group'; sortAt: number; stepGroup: StepCommentGroup } | { kind: 'group'; sortAt: number; group: CommentGroup };
 
 function buildSubagencyGroupChildren(group: CommentGroup, records: StepExecutionRecord[]): SubagencyGroupChildEntry[] {
   const entries: SubagencyGroupChildEntry[] = [
@@ -254,10 +248,7 @@ export function TaskExecutionHistory({
     return [...loadedComments, ...handoffs].sort((left, right) => itemSortTime(left) - itemSortTime(right));
   }, [loadedComments, messages, records, task]);
 
-  const commentTimeline = useMemo(
-    () => buildInterleavedCommentTimeline(groupSubagencyComments(activityItems, records)),
-    [activityItems, records],
-  );
+  const commentTimeline = useMemo(() => buildInterleavedCommentTimeline(groupSubagencyComments(activityItems, records)), [activityItems, records]);
   const tabs: ActivityTab[] = ['comments', 'live', 'actions'];
 
   return (
@@ -398,15 +389,7 @@ function CommentCard({ comment, records }: { comment: CommentItem; records: Step
   );
 }
 
-function StepCommentGroupPanel({
-  group,
-  records,
-  nested = false,
-}: {
-  group: StepCommentGroup;
-  records: StepExecutionRecord[];
-  nested?: boolean;
-}) {
+function StepCommentGroupPanel({ group, records, nested = false }: { group: StepCommentGroup; records: StepExecutionRecord[]; nested?: boolean }) {
   const { title, subtitle } = resolveStepGroupLabel(group.key, records);
   const body = (
     <div style={{ display: 'grid', gap: 6 }}>

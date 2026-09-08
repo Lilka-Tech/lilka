@@ -12,9 +12,9 @@ import { UpdateUserSettingsUseCase } from './domain/use-cases/update-user-settin
 import { UserSettingsRouter } from './inbound/routers/user-settings.router';
 import { ContextWindowCapMigrationSeed } from './outbound/seed/context-window-cap-migration.seed';
 import { ModelPreferenceSeed } from './outbound/seed/model-preference.seed';
+import { TranscriptionSettingsMigrationSeed } from './outbound/seed/transcription-settings-migration.seed';
 import { UserSettingsRecoveryMigrationSeed } from './outbound/seed/user-settings-recovery-migration.seed';
 import { UserSettingsSchemaMigrationSeed } from './outbound/seed/user-settings-schema-migration.seed';
-import { TranscriptionSettingsMigrationSeed } from './outbound/seed/transcription-settings-migration.seed';
 
 @Module({
   imports: [TypeOrmModule.forFeature([UserSettingsEntity, ModelPreferenceEntity])],

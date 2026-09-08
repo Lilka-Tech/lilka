@@ -1,3 +1,5 @@
+export type { CustomToolResolution } from '@/server/shared/types/custom-tool-resolution';
+
 import { z } from 'zod';
 import { HttpMethod } from '@/server/shared/enums/system/http-method.enum';
 
@@ -6,18 +8,6 @@ export type ToolParametersSchema = Record<string, unknown>;
 export type ToolDbSource = 'internal' | 'instruction';
 
 export type ToolExecuteIn = 'registry' | 'discovery' | 'subagent';
-
-export type CustomToolResolution = {
-  ref?: string;
-  runtimeName?: string;
-  version?: string;
-  digest?: string;
-  available: boolean;
-  status: string;
-  reasonCode: string;
-  reason: string;
-  delivery?: 'direct' | 'discovery' | 'mcp';
-};
 
 export type ToolDefinition = {
   name: string;

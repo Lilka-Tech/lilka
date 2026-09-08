@@ -16,10 +16,12 @@ export function historyCaptureCapabilities(platform: string, sessionType?: strin
   const x11 = platform === 'linux' && sessionType === 'x11';
   return {
     platform,
-    ...(platform === 'linux' ? {
-      linuxSession: sessionType === 'x11' || sessionType === 'wayland' ? sessionType : 'unknown' as const,
-      waylandPortalSession: 'not-implemented' as const,
-    } : {}),
+    ...(platform === 'linux'
+      ? {
+          linuxSession: sessionType === 'x11' || sessionType === 'wayland' ? sessionType : ('unknown' as const),
+          waylandPortalSession: 'not-implemented' as const,
+        }
+      : {}),
     screenshotAdapter: ['darwin', 'win32', 'linux'].includes(platform) ? 'electron' : 'not-implemented',
     accessibilityAdapter: platform === 'darwin' ? 'mac-ax' : platform === 'win32' ? 'windows-uia' : x11 ? 'linux-atspi' : 'not-implemented',
     activeWindowIdentity: platform === 'darwin' ? 'mac-native' : platform === 'win32' ? 'windows-native' : x11 ? 'linux-x11' : 'not-implemented',

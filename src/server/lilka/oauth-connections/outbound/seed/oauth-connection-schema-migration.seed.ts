@@ -1,6 +1,6 @@
-import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
 @Injectable()
 export class OAuthConnectionSchemaMigrationSeed implements OnModuleInit {

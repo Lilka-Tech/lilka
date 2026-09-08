@@ -10,7 +10,7 @@ export const HarnessReferenceAliasesSchema = z.record(z.string().max(512), z.str
       // Canonical snapshot refs may be opaque, and older comments use
       // `comment:` while their durable mapping type is `task-comment`.
       const namespace = to.slice(0, to.indexOf(':'));
-      const targetType = namespace === 'comment' ? 'task-comment' : HARNESS_REF_TYPES.find(type => type === namespace);
+      const targetType = namespace === 'comment' ? 'task-comment' : HARNESS_REF_TYPES.find((type) => type === namespace);
       if (!to.trim() || !z.uuid().safeParse(source.id).success || (targetType && source.type !== targetType) || from === to || Object.hasOwn(aliases, to)) {
         throw new Error('Invalid alias');
       }

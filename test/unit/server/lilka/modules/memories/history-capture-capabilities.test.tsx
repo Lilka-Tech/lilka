@@ -1,7 +1,7 @@
 import { expect, it } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { historyCaptureCapabilities, HISTORY_MAC_BROWSER_APP_IDS } from '@/server/shared/schemas/history-capture-capabilities';
 import { HistoryCaptureCapabilitiesPanel } from '@/client/lilka/features/memories/components/HistoryCaptureCapabilitiesPanel';
+import { HISTORY_MAC_BROWSER_APP_IDS, historyCaptureCapabilities } from '@/server/shared/schemas/history-capture-capabilities';
 
 it('distinguishes adapters from actual permissions and requires an explicit X11 session', () => {
   const linux = historyCaptureCapabilities('linux');

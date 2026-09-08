@@ -1,11 +1,18 @@
 import 'reflect-metadata';
 import { expect, it, mock } from 'bun:test';
-import { DataSource } from 'typeorm';
 import { randomUUID } from 'node:crypto';
-import { MemoryManagerAgentSeed } from '@/server/lilka/agents/outbound/seed/memory-manager-agent.seed';
+import { DataSource } from 'typeorm';
+import {
+  MEMORY_CONSOLIDATE_STEP_DESCRIPTION,
+  MEMORY_EXTRACT_STEP_DESCRIPTION,
+  MEMORY_EXTRACTION_AGENCY_ID,
+  MEMORY_NOTIFICATION_STEP_DESCRIPTION,
+  MEMORY_REVIEW_STEP_DESCRIPTION,
+  SystemAgenciesSeed,
+} from '@/server/lilka/agencies/outbound/seed/system-agencies.seed';
 import { OPERATIONAL_MEMORY_CURATOR_SYSTEM_PROMPT } from '@/server/lilka/agents/outbound/seed/memory-manager-agent.prompt';
+import { MemoryManagerAgentSeed } from '@/server/lilka/agents/outbound/seed/memory-manager-agent.seed';
 import { listCurationSeedReviews, recordCurationSeedReview } from '@/server/lilka/memories/domain/services/curation-seed-review';
-import { SystemAgenciesSeed, MEMORY_EXTRACTION_AGENCY_ID, MEMORY_REVIEW_STEP_DESCRIPTION, MEMORY_EXTRACT_STEP_DESCRIPTION, MEMORY_CONSOLIDATE_STEP_DESCRIPTION, MEMORY_NOTIFICATION_STEP_DESCRIPTION } from '@/server/lilka/agencies/outbound/seed/system-agencies.seed';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 
 it('does not expose an obsolete version warning after the current prompt matches', async () => {
@@ -17,22 +24,36 @@ it('does not expose an obsolete version warning after the current prompt matches
     expect(await listCurationSeedReviews(db)).toEqual([]);
     expect(await db.query('SELECT seedVersion FROM curation_seed_review WHERE targetId = ?', [targetId])).toHaveLength(2);
     await recordCurationSeedReview(db, { targetType: 'agent', targetId, seedVersion: 'current', expected: 'current seed', observed: 'new customization' });
-    expect((await listCurationSeedReviews(db)).map(row => row.seedVersion)).toEqual(['current']);
-  } finally { await db.destroy(); }
+    expect((await listCurationSeedReviews(db)).map((row) => row.seedVersion)).toEqual(['current']);
+  } finally {
+    await db.destroy();
+  }
 });
 
 it('preserves customized curator prompts, metadata and model choices while recording idempotent review state', async () => {
   const db = await new DataSource({ type: 'sqlite', database: ':memory:' }).initialize();
   try {
     expect(await listCurationSeedReviews(db)).toEqual([]);
-    const agents = ['Operational Memory Curator', 'Investigative Memory Archivist', 'Chronicle Curator'].map(name => ({
-      id: randomUUID(), name, systemPrompt: `Private customized instructions for ${name}`, description: 'Custom description', model: null,
+    const agents = ['Operational Memory Curator', 'Investigative Memory Archivist', 'Chronicle Curator'].map((name) => ({
+      id: randomUUID(),
+      name,
+      systemPrompt: `Private customized instructions for ${name}`,
+      description: 'Custom description',
+      model: null,
     }));
-    const create = mock(async () => {}); const update = mock(async () => {});
-    const seed = new MemoryManagerAgentSeed({ info() {}, warn() {} } as any, { execute: async () => agents } as any,
-      { execute: create } as any, { execute: update } as any, db);
-    await seed.onApplicationBootstrap(); await seed.onApplicationBootstrap();
-    expect(create).not.toHaveBeenCalled(); expect(update).not.toHaveBeenCalled();
+    const create = mock(async () => {});
+    const update = mock(async () => {});
+    const seed = new MemoryManagerAgentSeed(
+      { info() {}, warn() {} } as any,
+      { execute: async () => agents } as any,
+      { execute: create } as any,
+      { execute: update } as any,
+      db,
+    );
+    await seed.onApplicationBootstrap();
+    await seed.onApplicationBootstrap();
+    expect(create).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
     const reviews = await db.query('SELECT * FROM curation_seed_review');
     expect(reviews).toHaveLength(3);
     expect(reviews.every((row: any) => row.reviewRequired === 1)).toBe(true);
@@ -46,7 +67,9 @@ it('preserves customized curator prompts, metadata and model choices while recor
     expect(await db.query('SELECT reviewRequired FROM curation_seed_review WHERE targetId = ?', [agents[0]!.id])).toEqual([{ reviewRequired: 0 }]);
     expect(update).not.toHaveBeenCalled();
     expect(await listCurationSeedReviews(db)).toHaveLength(2);
-  } finally { await db.destroy(); }
+  } finally {
+    await db.destroy();
+  }
 });
 
 it('does not flag unchanged agency steps because of terminal nodes or presentation order', async () => {
@@ -58,16 +81,26 @@ it('does not flag unchanged agency steps because of terminal nodes or presentati
       { name: 'Atualizar memória operacional', description: MEMORY_EXTRACT_STEP_DESCRIPTION, maxRetries: 2, curationStage: 'operational' },
       { name: 'Arquivar memória investigativa', description: MEMORY_CONSOLIDATE_STEP_DESCRIPTION, maxRetries: 2, curationStage: 'investigative' },
       { name: 'Inbox notification', description: MEMORY_NOTIFICATION_STEP_DESCRIPTION, maxRetries: 1, curationStage: 'summary' },
-    ].reverse().map(step => ({ ...step, stepKind: 'normal' }));
+    ]
+      .reverse()
+      .map((step) => ({ ...step, stepKind: 'normal' }));
     steps.push({ name: 'Falha', description: '', maxRetries: 1, stepKind: 'fail', curationStage: '' });
     steps.push({ name: 'Finalizado', description: '', maxRetries: 1, stepKind: 'final', curationStage: '' });
     const update = mock(async () => {});
-    const seed = new SystemAgenciesSeed({ info() {}, warn() {} } as any,
+    const seed = new SystemAgenciesSeed(
+      { info() {}, warn() {} } as any,
       { execute: async () => [{ id: MEMORY_EXTRACTION_AGENCY_ID, name: 'Memory Extraction', projectId }] } as any,
-      {} as any, { findSequenceByAgency: async () => steps, update } as any, {} as any,
+      {} as any,
+      { findSequenceByAgency: async () => steps, update } as any,
+      {} as any,
       { execute: async () => [{ id: randomUUID(), name: 'Operational Memory Curator', type: AgentType.SYSTEM }] } as any,
-      {} as any, { execute: async () => [] } as any, {} as any, {} as any,
-      { execute: async () => ({ id: projectId }) } as any, db);
+      {} as any,
+      { execute: async () => [] } as any,
+      {} as any,
+      {} as any,
+      { execute: async () => ({ id: projectId }) } as any,
+      db,
+    );
     await seed.runBootstrap();
     expect(await listCurationSeedReviews(db)).toEqual([]);
     expect(update).not.toHaveBeenCalled();
@@ -75,5 +108,7 @@ it('does not flag unchanged agency steps because of terminal nodes or presentati
     await seed.runBootstrap();
     expect(await listCurationSeedReviews(db)).toHaveLength(1);
     expect(update).not.toHaveBeenCalled();
-  } finally { await db.destroy(); }
+  } finally {
+    await db.destroy();
+  }
 });

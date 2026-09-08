@@ -1,19 +1,15 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { createServer } from 'node:http';
 import { unlinkSync, writeFileSync } from 'node:fs';
+import { createServer, get } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { get } from 'node:http';
 import {
   DEFAULT_ACTIVE_GENERATION_FAILURE_LIMIT,
   DEFAULT_HEALTH_FAILURE_LIMIT,
   parseHealthProbeBody,
   resolveActiveGenerationContext,
 } from '../../../src/infrastructure/tooling/lilka-supervisor-health.mjs';
-import {
-  createSupervisorMonitorState,
-  runSupervisorMonitorTick,
-} from '../../scripts/supervisor-monitor.mjs';
+import { createSupervisorMonitorState, runSupervisorMonitorTick } from '../../scripts/supervisor-monitor.mjs';
 
 const HEALTH_INTERVAL_MS = 2_000;
 const ACTIVE_GENERATION_FAILURE_LIMIT = DEFAULT_ACTIVE_GENERATION_FAILURE_LIMIT;

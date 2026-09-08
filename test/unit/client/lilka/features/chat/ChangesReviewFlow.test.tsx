@@ -236,7 +236,9 @@ describe('Changes review flow', () => {
       setValue?.call(textarea, 'Primeiro comentário');
       textarea.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    await act(async () => [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Adicionar ao chat'))?.click());
+    await act(async () =>
+      [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Adicionar ao chat'))?.click(),
+    );
 
     const marker = container.querySelector<HTMLButtonElement>('[aria-label="Abrir comentário"]');
     expect(marker).not.toBeNull();

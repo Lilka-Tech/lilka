@@ -1,15 +1,15 @@
-import { DataSource } from 'typeorm';
-import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
-import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
-import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
-import { buildHarnessRef } from '@/server/shared/helpers/harness-ref.helper';
 import { ConflictException, Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { HarnessRefResolverService } from '@/server/lilka/projects/domain/services/harness-ref-resolver.service';
+import { DataSource } from 'typeorm';
+import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
+import { HarnessRefResolverService } from '@/server/lilka/projects/domain/services/harness-ref-resolver.service';
 import { resolveUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
-import { redactProjectSnapshotText, redactProjectSnapshotValue } from '@/server/shared/helpers/project-snapshot-security.helper';
+import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
+import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
+import { buildHarnessRef } from '@/server/shared/helpers/harness-ref.helper';
+import { redactProjectSnapshotText, redactProjectSnapshotValue } from '@/server/shared/helpers/project-snapshot-security.helper';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectLinkContract } from '../contracts/project-link.contract';
 import { AgentEntity } from '../entities/agent.entity';
@@ -103,7 +103,11 @@ export class CopyAgentToProjectUseCase {
     };
     const portableLaunchField = (field: 'acpCommand' | 'acpArgs') => {
       const value = source[field];
-      if (value && (redactProjectSnapshotText(value) !== value || /--(?:api[-_]?key|access[-_]?token|refresh[-_]?token|authorization|password|secret|token|credential)(?:\s|=)/i.test(value))) {
+      if (
+        value &&
+        (redactProjectSnapshotText(value) !== value ||
+          /--(?:api[-_]?key|access[-_]?token|refresh[-_]?token|authorization|password|secret|token|credential)(?:\s|=)/i.test(value))
+      ) {
         resetFields.push(field);
         return null;
       }
@@ -117,22 +121,30 @@ export class CopyAgentToProjectUseCase {
       if (this.copyRefs && this.dataSource) {
         for (const permission of source.toolCallPermissions ?? []) {
           const sourceId = permission.kind === 'tool' ? permission.toolId : permission.kind === 'mcp' ? permission.mcpId : permission.skillId;
-          const owned = permission.kind === 'tool' ? Boolean(permission.tool?.projectId) : permission.kind === 'mcp' ? Boolean(permission.mcp?.originProjectId) : Boolean(permission.skill?.originProjectId);
+          const owned =
+            permission.kind === 'tool'
+              ? Boolean(permission.tool?.projectId)
+              : permission.kind === 'mcp'
+                ? Boolean(permission.mcp?.originProjectId)
+                : Boolean(permission.skill?.originProjectId);
           if (!owned || !sourceId) continue;
           const ref = permission.kind === 'tool' ? permission.tool?.ref : buildHarnessRef(permission.kind, sourceId);
           if (!ref) continue;
           const destinationId = await this.copyRefs.resolveMappedLocalId(targetProjectId, ref);
           if (!destinationId || destinationId === sourceId) continue;
-          const destination = permission.kind === 'tool'
-            ? await this.dataSource.getRepository(ToolEntity).findOneBy({ id: destinationId as UUID, projectId: targetProjectId })
-            : permission.kind === 'mcp'
-              ? await this.dataSource.getRepository(McpEntity).findOneBy({ id: destinationId as UUID, originProjectId: targetProjectId })
-              : await this.dataSource.getRepository(SkillEntity).findOneBy({ id: destinationId as UUID, originProjectId: targetProjectId });
+          const destination =
+            permission.kind === 'tool'
+              ? await this.dataSource.getRepository(ToolEntity).findOneBy({ id: destinationId as UUID, projectId: targetProjectId })
+              : permission.kind === 'mcp'
+                ? await this.dataSource.getRepository(McpEntity).findOneBy({ id: destinationId as UUID, originProjectId: targetProjectId })
+                : await this.dataSource.getRepository(SkillEntity).findOneBy({ id: destinationId as UUID, originProjectId: targetProjectId });
           if (!destination) continue;
-          portablePermissions.push({ kind: permission.kind,
-            toolId: permission.kind === 'tool' ? destinationId as UUID : undefined,
-            mcpId: permission.kind === 'mcp' ? destinationId as UUID : undefined,
-            skillId: permission.kind === 'skill' ? destinationId as UUID : undefined });
+          portablePermissions.push({
+            kind: permission.kind,
+            toolId: permission.kind === 'tool' ? (destinationId as UUID) : undefined,
+            mcpId: permission.kind === 'mcp' ? (destinationId as UUID) : undefined,
+            skillId: permission.kind === 'skill' ? (destinationId as UUID) : undefined,
+          });
           remappedPermissions.push({ kind: permission.kind, sourceId, targetId: destinationId as UUID });
         }
       }
@@ -216,7 +228,11 @@ function omitRedactedOptions(value: unknown): unknown {
   if (typeof value === 'string' && value.includes('<redacted>')) return undefined;
   if (Array.isArray(value)) return value.map(omitRedactedOptions).filter((item) => item !== undefined);
   if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, omitRedactedOptions(item)]).filter(([, item]) => item !== undefined));
+    return Object.fromEntries(
+      Object.entries(value)
+        .map(([key, item]) => [key, omitRedactedOptions(item)])
+        .filter(([, item]) => item !== undefined),
+    );
   }
   return value;
 }

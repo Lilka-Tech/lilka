@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { KnowledgeRetrievalService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-retrieval.service';
 import { KnowledgeContextAdapter } from '@/server/lilka/messages/outbound/adapters/knowledge-context.adapter';
+
 const ref = {
   chunkId: 'chunk-1',
   sourceId: 'source-1',

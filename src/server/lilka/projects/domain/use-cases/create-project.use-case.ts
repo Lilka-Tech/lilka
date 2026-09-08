@@ -6,8 +6,8 @@ import type { Result } from '@/server/shared/types/result-helper.type';
 
 import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
-import { ProjectWorkspacePolicyService } from '../services/project-workspace-policy.service';
 import { ProjectHarnessCreationDetectorService } from '../services/project-harness-creation-detector.service';
+import { ProjectWorkspacePolicyService } from '../services/project-workspace-policy.service';
 
 export type CreateProjectInput = {
   name: string;
@@ -39,7 +39,9 @@ export class CreateProjectUseCase {
       }
       const trimmedName = data.name.trim();
       assertUniqueProjectName(trimmedName, await this.projectRepository.findAll());
-      const localFolderPath = this.workspacePolicy ? await this.workspacePolicy.validateAndNormalize(data.localFolderPath, { fresh: true }) : (data.localFolderPath ?? null);
+      const localFolderPath = this.workspacePolicy
+        ? await this.workspacePolicy.validateAndNormalize(data.localFolderPath, { fresh: true })
+        : (data.localFolderPath ?? null);
       const harnessDiscovery = localFolderPath && this.harnessDetector ? await this.harnessDetector.inspect(localFolderPath) : null;
       const project = await this.projectRepository.create({
         name: trimmedName,

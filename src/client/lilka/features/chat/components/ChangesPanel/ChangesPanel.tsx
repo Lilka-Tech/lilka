@@ -1,16 +1,16 @@
 import { type CSSProperties, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
-import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import type { ReviewLineCommentPayload } from '@/client/lilka/features/chat/components/ChatComposer/ChatComposer';
+import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import type { DiffLine, FileChangeEntry, FileChangeStatus } from '@/server/lilka/worktrees/domain/file-change.types';
 import { DiffSelectionCommentPopover } from './DiffSelectionCommentPopover';
 import {
-  type DiffSelection,
-  type PinnedDiffComment,
   computeDiffCommentPopoverPosition,
+  type DiffSelection,
   isPrintableCommentKey,
   linePinnedRole,
+  type PinnedDiffComment,
   pointComesBefore,
   type SelectionPoint,
   selectionLineNumber,
@@ -305,11 +305,7 @@ function DiffLineRow({
         {line.content.slice(0, segmentStart)}
         <span style={pinnedExcerptStyle}>{line.content.slice(segmentStart, segmentEnd)}</span>
         {endingPinned ? (
-          <PinnedCommentMarker
-            id={endingPinned.pinned.id}
-            comment={endingPinned.pinned.comment}
-            onClick={() => onPinnedClick(endingPinned.pinned.id)}
-          />
+          <PinnedCommentMarker id={endingPinned.pinned.id} comment={endingPinned.pinned.comment} onClick={() => onPinnedClick(endingPinned.pinned.id)} />
         ) : null}
         {line.content.slice(segmentEnd)}
       </>
@@ -365,7 +361,7 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
   const [pinnedComments, setPinnedComments] = useState<PinnedDiffComment[]>([]);
   const [popoverPosition, setPopoverPosition] = useState<{ top: number; left: number } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
-  const editingPinned = openCommentId && openCommentId !== 'new' ? pinnedComments.find((entry) => entry.id === openCommentId) ?? null : null;
+  const editingPinned = openCommentId && openCommentId !== 'new' ? (pinnedComments.find((entry) => entry.id === openCommentId) ?? null) : null;
   const composerSelection = editingPinned?.selection ?? selection;
   const selectedText = composerSelection ? selectionText(lines, composerSelection) : '';
   const composerLine = composerSelection ? selectionLineNumber(lines, composerSelection) : 0;
@@ -460,14 +456,11 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
     };
   }, [draggingEdge, pointAtPointer, selection]);
 
-  const openComposer = useCallback(
-    (nextSelection: DiffSelection, initialComment = '', commentId: string | null = 'new') => {
-      setSelection(nextSelection);
-      setOpenCommentId(commentId);
-      setComment(initialComment);
-    },
-    [],
-  );
+  const openComposer = useCallback((nextSelection: DiffSelection, initialComment = '', commentId: string | null = 'new') => {
+    setSelection(nextSelection);
+    setOpenCommentId(commentId);
+    setComment(initialComment);
+  }, []);
 
   const captureSelection = () => {
     if (!onSendLineComment) return;
@@ -503,8 +496,7 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
       return;
     }
     const anchor =
-      rootRef.current.querySelector('[data-selection-anchor="end"]') ??
-      rootRef.current.querySelector(`[data-pinned-comment-id="${openCommentId}"]`);
+      rootRef.current.querySelector('[data-selection-anchor="end"]') ?? rootRef.current.querySelector(`[data-pinned-comment-id="${openCommentId}"]`);
     if (!anchor) {
       setPopoverPosition(null);
       return;
@@ -513,6 +505,7 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
     setPopoverPosition(computeDiffCommentPopoverPosition(anchorRect));
   }, [composerSelection, openCommentId]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: These keys intentionally reset or refresh state when the owning context changes.
   useLayoutEffect(() => {
     updatePopoverPosition();
   }, [comment, composerSelection, openCommentId, lines, updatePopoverPosition]);

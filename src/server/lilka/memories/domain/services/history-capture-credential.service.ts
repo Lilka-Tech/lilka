@@ -10,12 +10,19 @@ export class HistoryCaptureCredentialService implements OnApplicationBootstrap, 
   private readonly root = join(process.env.LILKA_DATA_DIR || join(homedir(), '.lilka'), 'computer-history', '.runtime');
   async onApplicationBootstrap(): Promise<void> {
     await harnessFilesystemIo(this.root, '.', 'ensurePrivateRoot');
-    await harnessFilesystemIo(this.root, 'bridge.json', 'write', JSON.stringify({ token: this.token, pid: process.pid, port: Number(process.env.PORT || 3000) }));
+    await harnessFilesystemIo(
+      this.root,
+      'bridge.json',
+      'write',
+      JSON.stringify({ token: this.token, pid: process.pid, port: Number(process.env.PORT || 3000) }),
+    );
   }
   async onModuleDestroy(): Promise<void> {
     try {
       const current = JSON.parse(await harnessFilesystemIo<string>(this.root, 'bridge.json', 'read')) as { token: string };
       if (current.token === this.token) await harnessFilesystemIo(this.root, 'bridge.json', 'remove');
-    } catch { /* A concurrent owner or already-removed file does not authorize cleanup. */ }
+    } catch {
+      /* A concurrent owner or already-removed file does not authorize cleanup. */
+    }
   }
 }

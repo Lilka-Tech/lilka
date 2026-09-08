@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
-import { LEGACY_WORKSPACE_CLEANUP_ID, WorktreeMigrationSeed, legacyTigRoot } from '@/server/lilka/worktrees/outbound/seed/worktree-migration.seed';
+import { LEGACY_WORKSPACE_CLEANUP_ID, legacyTigRoot, WorktreeMigrationSeed } from '@/server/lilka/worktrees/outbound/seed/worktree-migration.seed';
 
 const roots: string[] = [];
 const logger = { info() {}, warn() {}, error() {}, debug() {} } as never;
@@ -43,8 +43,10 @@ describe('WorktreeMigrationSeed', () => {
       process.env.LILKA_DATA_DIR = 'relative-profile';
       expect(() => legacyTigRoot()).toThrow('absolute');
     } finally {
-      if (previousData === undefined) delete process.env.LILKA_DATA_DIR; else process.env.LILKA_DATA_DIR = previousData;
-      if (previousLegacy === undefined) delete process.env.LILKA_LEGACY_TIG_ROOT; else process.env.LILKA_LEGACY_TIG_ROOT = previousLegacy;
+      if (previousData === undefined) delete process.env.LILKA_DATA_DIR;
+      else process.env.LILKA_DATA_DIR = previousData;
+      if (previousLegacy === undefined) delete process.env.LILKA_LEGACY_TIG_ROOT;
+      else process.env.LILKA_LEGACY_TIG_ROOT = previousLegacy;
     }
   });
 

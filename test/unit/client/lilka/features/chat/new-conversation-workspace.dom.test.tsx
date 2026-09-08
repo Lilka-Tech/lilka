@@ -1,6 +1,7 @@
 import { expect, it, mock } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act, useState } from 'react';
+
 mock.module('@/client/lilka/layouts/WorkspaceSidebar', () => ({ WorkspaceSidebar: ({ children }: any) => <aside>{children}</aside> }));
 it('shows workspace choices before interaction and restores focus and branch draft after Escape', async () => {
   const window = new Window();
@@ -29,7 +30,14 @@ it('shows workspace choices before interaction and restores focus and branch dra
         targetIdentity={new Map()}
         onNewConversation={() => current++}
         onNewConversationInWorktree={() => worktree++}
-        worktreeBasePicker={<><input aria-label="Branch" value={branch} onChange={(e) => setBranch(e.target.value)} /><select aria-label="Base"><option>main</option></select></>}
+        worktreeBasePicker={
+          <>
+            <input aria-label="Branch" value={branch} onChange={(e) => setBranch(e.target.value)} />
+            <select aria-label="Base">
+              <option>main</option>
+            </select>
+          </>
+        }
       />
     );
   }
@@ -67,17 +75,19 @@ it('shows workspace choices before interaction and restores focus and branch dra
     expect((document.querySelector('input[aria-label="Branch"]') as HTMLInputElement).value).toBe('feature/qa');
     const select = document.querySelector('select[aria-label="Base"]') as HTMLSelectElement;
     select.focus();
-    await act(async () => select.dispatchEvent(new window.KeyboardEvent('keydown', {key:' ',bubbles:true})));
-    await act(async () => select.dispatchEvent(new window.KeyboardEvent('keydown', {key:'Escape',bubbles:true})));
+    await act(async () => select.dispatchEvent(new window.KeyboardEvent('keydown', { key: ' ', bubbles: true })));
+    await act(async () => select.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
-    await act(async () => select.dispatchEvent(new window.KeyboardEvent('keydown', {key:'Escape',bubbles:true})));
-    await settle(); expect(document.querySelector('[role="dialog"]')).toBeNull(); expect(document.activeElement).toBe(trigger);
-    await act(async () => trigger.click()); await settle();
-    const create = [...document.querySelectorAll('button')].find(button => button.textContent === 'Criar em worktree')!;
+    await act(async () => select.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    await settle();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    await act(async () => trigger.click());
+    await settle();
+    const create = [...document.querySelectorAll('button')].find((button) => button.textContent === 'Criar em worktree')!;
     await act(async () => create.click());
     expect(worktree).toBe(1);
     expect(document.querySelector('[role="dialog"]')).toBeNull();
-
   } finally {
     await act(async () => root.unmount());
     container.remove();

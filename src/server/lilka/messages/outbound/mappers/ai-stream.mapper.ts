@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { hasSuccessfulTaskHandoff, hasSuccessfulCorrelatedToolResult } from '../../domain/services/task-control-tool-result';
 import {
   type CallSettings,
   type LanguageModel,
@@ -24,6 +23,7 @@ import type {
 import type { GenerationMetrics } from '../../domain/services/generation-metrics';
 import type { InstructionBlock } from '../../domain/services/instruction-context';
 import type { MidGenerationCompactionService } from '../../domain/services/mid-generation-compaction.service';
+import { hasSuccessfulCorrelatedToolResult, hasSuccessfulTaskHandoff } from '../../domain/services/task-control-tool-result';
 
 export type AiStreamState = {
   generationMetrics?: GenerationMetrics;
@@ -276,8 +276,9 @@ export class AiStreamMapper {
         }
       }
 
-      const handedOff = accumulatedSteps.some(part => part.type === 'tool-call' && part.toolName === 'send_task'
-        && hasSuccessfulCorrelatedToolResult(accumulatedSteps, part, 'send_task'));
+      const handedOff = accumulatedSteps.some(
+        (part) => part.type === 'tool-call' && part.toolName === 'send_task' && hasSuccessfulCorrelatedToolResult(accumulatedSteps, part, 'send_task'),
+      );
       if (!shouldCompact || handedOff) {
         if (terminalChunk) yield terminalChunk;
         return;
@@ -507,7 +508,9 @@ export class AiStreamMapper {
       streamParts: state.streamParts,
       usage: state.usage,
       finishReason: state.finishReason,
-      providerMetadata: state.generationMetrics ? { ...state.providerMetadata, lilkaGenerationMetrics: state.generationMetrics.result() } : state.providerMetadata,
+      providerMetadata: state.generationMetrics
+        ? { ...state.providerMetadata, lilkaGenerationMetrics: state.generationMetrics.result() }
+        : state.providerMetadata,
     };
   }
 

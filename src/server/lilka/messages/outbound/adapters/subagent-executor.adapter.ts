@@ -1,4 +1,3 @@
-import { CONVERSATION_WORKSPACE_TOOL_NAMES } from '@/server/lilka/tools/outbound/tools/lilka/conversation.tools';
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { FinishReason, LanguageModelUsage, ProviderMetadata, TextStreamPart, ToolSet } from 'ai';
@@ -7,6 +6,7 @@ import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.en
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
+import { CONVERSATION_WORKSPACE_TOOL_NAMES } from '@/server/lilka/tools/outbound/tools/lilka/conversation.tools';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
@@ -26,7 +26,7 @@ import type {
 } from '@/server/shared/types/message-generation.type';
 import { SUBAGENT_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
 import { ProgressiveInstructionContract } from '../../domain/contracts/progressive-instruction.contract';
-import { SubagentExecutorContract, type SubagentExecutionContext } from '../../domain/contracts/subagent-executor.contract';
+import { type SubagentExecutionContext, SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import type { ResolvedAgentCapabilities } from '../../domain/services/agent-capability-resolver.service';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
@@ -83,7 +83,18 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     this.logger.info(`Starting subagent ${subagentId} at depth ${depth}`);
     yield { type: 'subagent-start', subagentId, depth, role: systemPrompt };
 
-    const result = await this.startStream(model, systemPrompt, prompt, parentAgent, userSettings, depth, role, memoryContext, params.abortSignal, params.executionContext);
+    const result = await this.startStream(
+      model,
+      systemPrompt,
+      prompt,
+      parentAgent,
+      userSettings,
+      depth,
+      role,
+      memoryContext,
+      params.abortSignal,
+      params.executionContext,
+    );
     const generation = yield* this.processStream(result, subagentId, depth, parentAgent, model, userSettings, params.abortSignal, params.executionContext);
 
     if (generation.usage && model) {
@@ -150,7 +161,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     abortSignal?: AbortSignal,
     executionContext?: SubagentExecutionContext,
   ): Promise<ToolSet> {
-    const projectId = executionContext ? executionContext.projectId ?? undefined : parentAgent.scopeProjectId ?? undefined;
+    const projectId = executionContext ? (executionContext.projectId ?? undefined) : (parentAgent.scopeProjectId ?? undefined);
     const conversationId = executionContext?.conversationId ?? undefined;
     const permissions = resolvedCapabilities.toolPermissions.filter((permission) => {
       const name = permission.tool?.name;
@@ -230,7 +241,17 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     executionContext?: SubagentExecutionContext,
   ) {
     const resolvedCapabilities = await this.agentCapabilityResolver.resolve(parentAgent.id);
-    const tools = await this.buildToolsForDepth(parentAgent, model, userSettings, depth, role, resolvedCapabilities, memoryContext, abortSignal, executionContext);
+    const tools = await this.buildToolsForDepth(
+      parentAgent,
+      model,
+      userSettings,
+      depth,
+      role,
+      resolvedCapabilities,
+      memoryContext,
+      abortSignal,
+      executionContext,
+    );
 
     const { streamText, stepCountIs } = await loadAiRuntime();
     const systemInstructions = await this.buildSystemPrompt(systemPrompt, parentAgent);
@@ -326,7 +347,17 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
           break;
         }
 
-        const childResult = yield* this.handleSubagentToolCall(chunk.toolName, chunk.input, parentAgent, model, userSettings, subagentId, depth, abortSignal, executionContext);
+        const childResult = yield* this.handleSubagentToolCall(
+          chunk.toolName,
+          chunk.input,
+          parentAgent,
+          model,
+          userSettings,
+          subagentId,
+          depth,
+          abortSignal,
+          executionContext,
+        );
         accumulatedText += `\n[Subagent result]: ${childResult.text}\n`;
         usage = LanguageModelUsageHelper.add(usage, childResult.usage);
         providerMetadata = providerMetadata ?? childResult.providerMetadata;

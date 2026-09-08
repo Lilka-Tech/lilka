@@ -8,12 +8,11 @@
 //
 // Run: bun test/performance/micro/schema-validation.bench.mjs
 
+import { canonicalToolArtifactValue, ToolArtifactV1Schema, ToolPackArtifactV1Schema } from '@/server/shared/schemas/custom-tool.schema';
 import { parseArgs } from '../lib/args.mjs';
 import { compareToBaseline, comparisonToMarkdown, loadBaseline, saveBaseline } from '../lib/baseline.mjs';
 import { runSuite } from '../lib/bench-runner.mjs';
 import { microbenchToMarkdown, printSuiteSummary, writeJsonReport, writeMarkdownReport } from '../lib/reporters.mjs';
-
-import { ToolArtifactV1Schema, ToolPackArtifactV1Schema, canonicalToolArtifactValue } from '@/server/shared/schemas/custom-tool.schema';
 
 // A valid ToolArtifactV1 fixture (mirrors the schema's required shape).
 function makeToolArtifact(index = 0) {

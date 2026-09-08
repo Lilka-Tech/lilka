@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { mkdtemp, mkdir, realpath, rm, symlink } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
@@ -107,9 +107,7 @@ describe('Harness v8 workspace snapshot repository', () => {
     await mkdir(join(temporaryRoot, 'packages/app'), { recursive: true });
     const repositoryRelativePath = exported.lineages[0]?.repositoryRelativePath;
     if (!repositoryRelativePath) throw new Error('Expected imported workspace lineage');
-    expect(await snapshots.resolveRepositoryPath(temporaryRoot, repositoryRelativePath)).toBe(
-      await realpath(join(temporaryRoot, 'packages/app')),
-    );
+    expect(await snapshots.resolveRepositoryPath(temporaryRoot, repositoryRelativePath)).toBe(await realpath(join(temporaryRoot, 'packages/app')));
     await symlink(tmpdir(), join(temporaryRoot, 'outside'));
     await expect(snapshots.resolveRepositoryPath(temporaryRoot, 'outside')).rejects.toThrow('symlink');
   });

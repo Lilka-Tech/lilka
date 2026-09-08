@@ -3,7 +3,13 @@ import { HistoryCurationService } from '@/server/lilka/memories/domain/services/
 
 it('requires reviewed stage configuration without rewriting legacy agencies', async () => {
   const service = Object.create(HistoryCurationService.prototype);
-  const step: any = { id: '00000000-0000-4000-8000-000000000001', agencyId: '00000000-0000-4000-8000-000000000002', name: 'Custom step', stepKind: 'normal', agent: { model: { supportsTools: true, inputModalities: ['text'] } } };
+  const step: any = {
+    id: '00000000-0000-4000-8000-000000000001',
+    agencyId: '00000000-0000-4000-8000-000000000002',
+    name: 'Custom step',
+    stepKind: 'normal',
+    agent: { model: { supportsTools: true, inputModalities: ['text'] } },
+  };
   service.db = { getRepository: () => ({ find: async () => [step] }) };
   service.modules = { get: () => ({ resolveInstalled: () => ({ embeddingAssetsPresent: true }) }) };
   await expect(service.validateAgency('memory', false)).rejects.toThrow('explicit curation stage');

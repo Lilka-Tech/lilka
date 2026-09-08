@@ -4,7 +4,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
-import { AgencyVersionRepository } from '@/server/lilka/agency-versions/domain/repositories/agency-version.repository';
+import { AgencyVersionRepository } from '@/server/lilka/agency-versions/application/repositories/agency-version.repository';
 import { CreateVersionUseCase } from '@/server/lilka/agency-versions/domain/use-cases/create-version.use-case';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
 import { CommandRepository } from '@/server/lilka/commands/domain/repositories/command.repository';
@@ -14,9 +14,10 @@ import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/en
 import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repository';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
-import { NativePluginService } from '@/server/lilka/plugins/domain/services/native-plugin.service';
+import { NativePluginService } from '@/server/lilka/plugins/application/services/native-plugin.service';
 import { ProvidersRepository } from '@/server/lilka/providers/domain/repositories/providers.repository';
 import { RecordingEntity } from '@/server/lilka/recordings/domain/entities/recording.entity';
+import { resolveUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
 import { StepRepository } from '@/server/lilka/steps/domain/repositories/step.repository';
@@ -45,7 +46,6 @@ import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
 import { ProjectWorkspaceSnapshotRepository } from '../repositories/project-workspace-snapshot.repository';
 import { HarnessRefResolverService } from '../services/harness-ref-resolver.service';
-import { resolveUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 
 export type ProjectSnapshotApplyOptions = { reviewedHarness?: boolean; acpBindings?: Record<string, string> };
 
@@ -136,7 +136,8 @@ export class ApplyProjectSnapshotUseCase {
     const customToolRevisions = this.customToolRevisions;
     const customToolPacks = this.customToolPacks;
     const customToolGroup = await this.toolGroups?.findOneBy({ slug: 'custom_tools' });
-    for (const [ref, localId] of acpBindings) await this.refs.registerMapping({ projectId, entityType: 'acp-provider', harnessRef: ref, localId, remoteRef: ref });
+    for (const [ref, localId] of acpBindings)
+      await this.refs.registerMapping({ projectId, entityType: 'acp-provider', harnessRef: ref, localId, remoteRef: ref });
     for (const item of snapshot.harness.tools) {
       const artifact: ToolArtifactV1 | null = item.delivery === 'embedded' ? item.artifact : null;
       const reference = item.delivery === 'marketplace' ? item : null;
@@ -324,9 +325,11 @@ export class ApplyProjectSnapshotUseCase {
         presencePenalty: item.presencePenalty ?? null,
         frequencyPenalty: item.frequencyPenalty ?? null,
         reasoningEffort: item.reasoningEffort ?? null,
-        executionSequence: (item.executionSequence ?? []).map((entry) => entry.type === 'model'
-          ? { type: entry.type, id: this.requiredMapping(ids, snapshotExecutionBackendRef(entry), 'execution model') as UUID }
-          : { type: entry.type, id: this.requiredMapping(ids, snapshotExecutionBackendRef(entry), 'execution ACP') as UUID }),
+        executionSequence: (item.executionSequence ?? []).map((entry) =>
+          entry.type === 'model'
+            ? { type: entry.type, id: this.requiredMapping(ids, snapshotExecutionBackendRef(entry), 'execution model') as UUID }
+            : { type: entry.type, id: this.requiredMapping(ids, snapshotExecutionBackendRef(entry), 'execution ACP') as UUID },
+        ),
         model: item.modelRef ? ({ id: this.requiredMapping(ids, item.modelRef, 'agent model') } as never) : null,
       };
       const created = existingId ? await this.agents.updateAgent(existingId as UUID, payload) : await this.agents.createAgent(payload);
@@ -461,18 +464,32 @@ export class ApplyProjectSnapshotUseCase {
       if (agency.versions.length && this.agencyVersions) {
         const existingVersions = await this.agencyVersions.findVersionsByAgency(agencyId as UUID);
         for (const version of agency.versions) {
-          const { id: _id, projectId: _project, entryStepId, parentAgencyId, entryStepRef, parentAgencyRef, steps: _steps, parentAgency: _parent, ...configuration } = version.snapshotJson;
+          const {
+            id: _id,
+            projectId: _project,
+            entryStepId,
+            parentAgencyId,
+            entryStepRef,
+            parentAgencyRef,
+            steps: _steps,
+            parentAgency: _parent,
+            ...configuration
+          } = version.snapshotJson;
           const portableEntry = entryStepRef ?? (typeof entryStepId === 'string' ? `step:${entryStepId}` : null);
           const portableParent = parentAgencyRef ?? (typeof parentAgencyId === 'string' ? `agency:${parentAgencyId}` : null);
           const snapshotJson = {
             ...configuration,
             projectId,
-            ...(entryStepRef !== undefined || entryStepId !== undefined ? {
-              entryStepId: portableEntry ? this.requiredMapping(stepIds, String(portableEntry), 'agency version entry step') : null,
-            } : {}),
-            ...(parentAgencyRef !== undefined || parentAgencyId !== undefined ? {
-              parentAgencyId: portableParent ? this.requiredMapping(ids, String(portableParent), 'agency version parent') : null,
-            } : {}),
+            ...(entryStepRef !== undefined || entryStepId !== undefined
+              ? {
+                  entryStepId: portableEntry ? this.requiredMapping(stepIds, String(portableEntry), 'agency version entry step') : null,
+                }
+              : {}),
+            ...(parentAgencyRef !== undefined || parentAgencyId !== undefined
+              ? {
+                  parentAgencyId: portableParent ? this.requiredMapping(ids, String(portableParent), 'agency version parent') : null,
+                }
+              : {}),
           };
           const existingVersion = existingVersions.find((candidate) => candidate.version === version.version);
           if (existingVersion) {
@@ -685,12 +702,12 @@ export class ApplyProjectSnapshotUseCase {
     ids.set(source.ref, conversation.id);
     await this.refs.registerMapping({ projectId, entityType: 'conversation', harnessRef: source.ref, localId: conversation.id, remoteRef: source.ref });
     const persisted = await this.messages.find({ where: { conversationId: conversation.id as UUID } });
-    const byId = new Map(persisted.map(message => [message.id as string, message]));
+    const byId = new Map(persisted.map((message) => [message.id as string, message]));
     const claimed = new Set<string>();
     for (const message of source.messages) {
       const mappedId = await this.refs.resolveMappedLocalId(projectId, message.ref);
       let existing = mappedId ? byId.get(mappedId) : undefined;
-      if (mappedId && !existing && await this.messages.findOneBy({ id: mappedId as UUID })) {
+      if (mappedId && !existing && (await this.messages.findOneBy({ id: mappedId as UUID }))) {
         throw new BadRequestException(`Snapshot message belongs to another conversation: ${message.ref}`);
       }
       if (!mappedId) {
@@ -699,21 +716,23 @@ export class ApplyProjectSnapshotUseCase {
         const candidates: MessageEntity[] = [];
         for (const candidate of persisted) {
           if (claimed.has(candidate.id) || candidate.role !== message.role || candidate.createdAt.getTime() !== new Date(message.createdAt).getTime()) continue;
-          if (!await this.refs.findMappedHarnessRef(projectId, 'message', candidate.id)) candidates.push(candidate);
+          if (!(await this.refs.findMappedHarnessRef(projectId, 'message', candidate.id))) candidates.push(candidate);
         }
-        const exact = candidates.filter(candidate => JSON.stringify(candidate.content) === JSON.stringify(message.content));
+        const exact = candidates.filter((candidate) => JSON.stringify(candidate.content) === JSON.stringify(message.content));
         existing = candidates.length === 1 ? candidates[0] : exact.length === 1 ? exact[0] : undefined;
       }
-      const saved = await this.messages.save(this.messages.create({
-        ...(existing ?? {}),
-        ...(mappedId ? { id: mappedId as UUID } : {}),
-        conversationId: conversation.id as UUID,
-        role: message.role,
-        content: message.content as string | MessageContentPart[],
-        input: message.input ?? null,
-        output: message.output ?? null,
-        createdAt: new Date(message.createdAt),
-      }));
+      const saved = await this.messages.save(
+        this.messages.create({
+          ...(existing ?? {}),
+          ...(mappedId ? { id: mappedId as UUID } : {}),
+          conversationId: conversation.id as UUID,
+          role: message.role,
+          content: message.content as string | MessageContentPart[],
+          input: message.input ?? null,
+          output: message.output ?? null,
+          createdAt: new Date(message.createdAt),
+        }),
+      );
       claimed.add(saved.id);
       await this.refs.registerMapping({ projectId, entityType: 'message', harnessRef: message.ref, localId: saved.id, remoteRef: message.ref });
     }
@@ -762,25 +781,27 @@ export class ApplyProjectSnapshotUseCase {
   }
 
   async describeAcpBindings(projectId: string, requirements: Array<{ ref: string; name: string }>) {
-    return Promise.all(requirements.map(async requirement => {
-      const id = await this.refs.resolveMappedLocalId(projectId, requirement.ref);
-      const local = id ? await this.acpProviders?.findOneBy({ id: id as UUID }) : null;
-      return { ...requirement, localId: local?.id ?? null };
-    }));
+    return Promise.all(
+      requirements.map(async (requirement) => {
+        const id = await this.refs.resolveMappedLocalId(projectId, requirement.ref);
+        const local = id ? await this.acpProviders?.findOneBy({ id: id as UUID }) : null;
+        return { ...requirement, localId: local?.id ?? null };
+      }),
+    );
   }
 
   private async resolveAcpBindings(projectId: string, snapshot: ProjectSnapshot, selected: Record<string, string>) {
     const refs = new Set([
-      ...(snapshot.harness.acpProviders ?? []).map(item => item.ref),
-      ...snapshot.harness.agents.flatMap(agent => (agent.executionSequence ?? [])
-        .filter(entry => entry.type === 'acp').map(snapshotExecutionBackendRef)),
+      ...(snapshot.harness.acpProviders ?? []).map((item) => item.ref),
+      ...snapshot.harness.agents.flatMap((agent) => (agent.executionSequence ?? []).filter((entry) => entry.type === 'acp').map(snapshotExecutionBackendRef)),
     ]);
     for (const ref of Object.keys(selected)) if (!refs.has(ref)) throw new BadRequestException(`ACP local binding is not referenced by this import: ${ref}`);
     const bindings = new Map<string, string>();
     for (const ref of refs) {
-      const id = selected[ref] ?? await this.refs.resolveMappedLocalId(projectId, ref);
+      const id = selected[ref] ?? (await this.refs.resolveMappedLocalId(projectId, ref));
       const local = id ? await this.acpProviders?.findOneBy({ id: id as UUID }) : null;
-      if (!local) throw new BadRequestException(`Selecione um ACP local para importar: ${snapshot.harness.acpProviders?.find(item => item.ref === ref)?.name ?? ref}`);
+      if (!local)
+        throw new BadRequestException(`Selecione um ACP local para importar: ${snapshot.harness.acpProviders?.find((item) => item.ref === ref)?.name ?? ref}`);
       bindings.set(ref, local.id);
     }
     return bindings;
@@ -794,22 +815,39 @@ export class ApplyProjectSnapshotUseCase {
   }
 
   private assertAllReferences(snapshot: ProjectSnapshot): void {
-    const reservedRefs = new Set([
-      ...snapshot.harness.providers, ...snapshot.harness.models, ...(snapshot.harness.acpProviders ?? []),
-      ...snapshot.harness.agents, ...snapshot.harness.agencies, ...snapshot.harness.commands,
-      ...snapshot.harness.mcps, ...snapshot.harness.skills, ...snapshot.harness.plugins,
-      ...snapshot.harness.agencies.flatMap(agency => agency.steps),
-      ...snapshot.conversations.items, ...snapshot.tasks.items, ...snapshot.tasks.comments, ...snapshot.tasks.traces,
-      ...snapshot.recordings, ...snapshot.triggers, ...snapshot.improvements,
-      ...snapshot.workspaces.bundles, ...snapshot.workspaces.lineages, ...snapshot.workspaces.revisionSets, ...snapshot.workspaces.promotions,
-    ].map(item => item.ref));
+    const reservedRefs = new Set(
+      [
+        ...snapshot.harness.providers,
+        ...snapshot.harness.models,
+        ...(snapshot.harness.acpProviders ?? []),
+        ...snapshot.harness.agents,
+        ...snapshot.harness.agencies,
+        ...snapshot.harness.commands,
+        ...snapshot.harness.mcps,
+        ...snapshot.harness.skills,
+        ...snapshot.harness.plugins,
+        ...snapshot.harness.agencies.flatMap((agency) => agency.steps),
+        ...snapshot.conversations.items,
+        ...snapshot.tasks.items,
+        ...snapshot.tasks.comments,
+        ...snapshot.tasks.traces,
+        ...snapshot.recordings,
+        ...snapshot.triggers,
+        ...snapshot.improvements,
+        ...snapshot.workspaces.bundles,
+        ...snapshot.workspaces.lineages,
+        ...snapshot.workspaces.revisionSets,
+        ...snapshot.workspaces.promotions,
+      ].map((item) => item.ref),
+    );
     for (const item of [...snapshot.harness.tools, ...snapshot.harness.toolPacks]) {
       reservedRefs.add(item.delivery === 'embedded' ? item.artifact.ref : item.ref);
     }
-    for (const conversation of snapshot.conversations.items) for (const message of conversation.messages) {
-      if (reservedRefs.has(message.ref)) throw new BadRequestException(`Snapshot message ref is duplicated or aliases another resource: ${message.ref}`);
-      reservedRefs.add(message.ref);
-    }
+    for (const conversation of snapshot.conversations.items)
+      for (const message of conversation.messages) {
+        if (reservedRefs.has(message.ref)) throw new BadRequestException(`Snapshot message ref is duplicated or aliases another resource: ${message.ref}`);
+        reservedRefs.add(message.ref);
+      }
     const agencies = new Set(snapshot.harness.agencies.map((item) => item.ref));
     const agents = new Set(snapshot.harness.agents.map((item) => item.ref));
     const mcps = new Set(snapshot.harness.mcps.map((item) => item.ref));
@@ -817,7 +855,7 @@ export class ApplyProjectSnapshotUseCase {
     const conversations = new Set(snapshot.conversations.items.map((item) => item.ref));
     const providers = new Set(snapshot.harness.providers.map((item) => item.ref));
     const models = new Set(snapshot.harness.models.map((item) => item.ref));
-    const acpProviders = snapshot.harness.acpProviders ? new Set(snapshot.harness.acpProviders.map(item => item.ref)) : null;
+    const acpProviders = snapshot.harness.acpProviders ? new Set(snapshot.harness.acpProviders.map((item) => item.ref)) : null;
     const tasks = new Set(snapshot.tasks.items.map((item) => item.ref));
     const tools = new Set(snapshot.harness.tools.map((item) => (item.delivery === 'embedded' ? item.artifact.ref : item.ref)));
     const allSteps = new Set(snapshot.harness.agencies.flatMap((agency) => agency.steps.map((step) => step.ref)));
@@ -854,8 +892,10 @@ export class ApplyProjectSnapshotUseCase {
         const config = version.snapshotJson;
         const entry = config.entryStepRef ?? (typeof config.entryStepId === 'string' ? `step:${config.entryStepId}` : null);
         const parent = config.parentAgencyRef ?? (typeof config.parentAgencyId === 'string' ? `agency:${config.parentAgencyId}` : null);
-        if (entry != null && (typeof entry !== 'string' || !steps.has(entry))) throw new NotFoundException('Snapshot agency version entry ref is missing or outside its agency');
-        if (parent != null && (typeof parent !== 'string' || !agencies.has(parent))) throw new NotFoundException('Snapshot agency version parent ref is missing');
+        if (entry != null && (typeof entry !== 'string' || !steps.has(entry)))
+          throw new NotFoundException('Snapshot agency version entry ref is missing or outside its agency');
+        if (parent != null && (typeof parent !== 'string' || !agencies.has(parent)))
+          throw new NotFoundException('Snapshot agency version parent ref is missing');
       }
       if (agency.entryStepRef && !steps.has(agency.entryStepRef)) throw new NotFoundException(`Snapshot agency entry ref is missing: ${agency.entryStepRef}`);
       for (const step of agency.steps) {

@@ -7,7 +7,7 @@ import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-c
 export class HistoryDeletionSchemaMigrationSeed implements OnApplicationBootstrap {
   constructor(@InjectDataSource() private readonly db: DataSource) {}
   async onApplicationBootstrap(): Promise<void> {
-    await runSerializedTransaction(this.db, async manager => {
+    await runSerializedTransaction(this.db, async (manager) => {
       await manager.query(`CREATE TABLE IF NOT EXISTS history_deletion_entity (
         id varchar PRIMARY KEY NOT NULL, principalId varchar NOT NULL, requestKey varchar NOT NULL,
         sourceIds text NOT NULL, chronicleIds text NOT NULL, batchIds text NOT NULL,
@@ -16,7 +16,7 @@ export class HistoryDeletionSchemaMigrationSeed implements OnApplicationBootstra
         updatedAt datetime NOT NULL DEFAULT (datetime('now')))`);
       await manager.query('CREATE UNIQUE INDEX IF NOT EXISTS IDX_history_deletion_request ON history_deletion_entity(principalId, requestKey)');
       const columns: Array<{ name: string }> = await manager.query('PRAGMA table_info(history_deletion_entity)');
-      if (!columns.some(column => column.name === 'executionCleanup')) {
+      if (!columns.some((column) => column.name === 'executionCleanup')) {
         await manager.query('ALTER TABLE history_deletion_entity ADD COLUMN executionCleanup text');
       }
     });

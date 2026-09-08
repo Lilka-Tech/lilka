@@ -1,11 +1,11 @@
-import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { lstat, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { stringify } from 'yaml';
-import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import { ProjectHarnessCreationDetectorService } from '@/server/lilka/projects/domain/services/project-harness-creation-detector.service';
+import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
+import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { HarnessFilesystemStore } from '../../domain/services/harness-filesystem.store';
 import { HarnessManifestParser } from '../../domain/services/harness-manifest-parser.service';
 import { HarnessSecurityService } from '../../domain/services/harness-security.service';
@@ -70,7 +70,13 @@ export class HarnessSchemaMigrationSeed implements OnModuleInit {
       const projects = tables.has('project_entity')
         ? ((await manager.query(
             `SELECT "id", "localFolderPath", "harnessRepositoryPath", "harnessAdoptionStatus", "harnessSharingEnabled" FROM "project_entity" WHERE ("localFolderPath" IS NOT NULL AND trim("localFolderPath") <> '') OR ("harnessRepositoryPath" IS NOT NULL AND trim("harnessRepositoryPath") <> '')`,
-          )) as Array<{ id: string; localFolderPath: string | null; harnessRepositoryPath: string | null; harnessAdoptionStatus: string; harnessSharingEnabled: boolean }>)
+          )) as Array<{
+            id: string;
+            localFolderPath: string | null;
+            harnessRepositoryPath: string | null;
+            harnessAdoptionStatus: string;
+            harnessSharingEnabled: boolean;
+          }>)
         : [];
       return projects.map((project) => ({
         ...project,
@@ -89,20 +95,26 @@ export class HarnessSchemaMigrationSeed implements OnModuleInit {
         const discovery = await this.detector.inspectRoot(project.harnessRoot);
         const adopted = discovery.status === 'pending_review' && (!discovery.originId || discovery.originId === project.id);
         await this.dataSource.query(`UPDATE "project_entity" SET "harnessAdoptionStatus" = ?, "harnessSharingEnabled" = ? WHERE "id" = ?`, [
-          adopted ? 'adopted' : discovery.status, adopted ? 1 : 0, project.id,
+          adopted ? 'adopted' : discovery.status,
+          adopted ? 1 : 0,
+          project.id,
         ]);
       } catch {
         // One invalid legacy Harness must not prevent the application from opening
         // its project review screen. Never retry discovery on later bootstraps.
-        await this.dataSource.query(`UPDATE "project_entity" SET "harnessAdoptionStatus" = 'invalid', "harnessSharingEnabled" = 0 WHERE "id" = ?`, [project.id]);
+        await this.dataSource.query(`UPDATE "project_entity" SET "harnessAdoptionStatus" = 'invalid', "harnessSharingEnabled" = 0 WHERE "id" = ?`, [
+          project.id,
+        ]);
       }
     }
   }
 
   private async removeLegacyBrowserResources(harnessRoot: string, projectId: string): Promise<void> {
     try {
-      const manifest = await this.filesystem.readResource(harnessRoot, 'manifest.yaml') as {
-        schemaVersion?: number; project?: { originId?: string }; resources?: Record<string, unknown>;
+      const manifest = (await this.filesystem.readResource(harnessRoot, 'manifest.yaml')) as {
+        schemaVersion?: number;
+        project?: { originId?: string };
+        resources?: Record<string, unknown>;
       };
       if (![1, 2].includes(manifest.schemaVersion ?? 0) || (manifest.project?.originId && manifest.project.originId !== projectId)) return;
       if (manifest.resources && Object.hasOwn(manifest.resources, 'browser-session')) {

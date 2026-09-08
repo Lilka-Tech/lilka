@@ -46,5 +46,4 @@ describe('UserRouter integration', () => {
     expect(seller.displayName).toBe('Updated User');
     expect('email' in seller).toBe(false);
   });
-
 });

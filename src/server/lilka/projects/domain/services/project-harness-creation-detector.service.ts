@@ -1,5 +1,5 @@
 import { constants } from 'node:fs';
-import { lstat, readdir, open } from 'node:fs/promises';
+import { lstat, open, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { parseDocument } from 'yaml';
@@ -85,7 +85,15 @@ export class ProjectHarnessCreationDetectorService {
       if (manifest.project.originId) diagnostics.push(`Proveniência declarada: ${manifest.project.originId}`);
       if (workspace.repositories.length > 64) diagnostics.push('workspace.yaml excede o limite de repositórios.');
       if (diagnostics.some((message) => /ausente|não declarado|divergente/.test(message))) {
-        return { ...base, status: 'invalid', manifestVersion, originId: manifest.project.originId ?? null, resourceCounts, eventCount: eventFiles.length, diagnostics };
+        return {
+          ...base,
+          status: 'invalid',
+          manifestVersion,
+          originId: manifest.project.originId ?? null,
+          resourceCounts,
+          eventCount: eventFiles.length,
+          diagnostics,
+        };
       }
       return {
         ...base,
@@ -124,7 +132,9 @@ export class ProjectHarnessCreationDetectorService {
       if (!stats) return;
       if (stats.isSymbolicLink()) throw new Error('Links simbólicos não são aceitos nos diretórios do Harness.');
       if (!stats.isDirectory()) throw new Error('O diretório de recursos/eventos do Harness deve ser uma pasta.');
-      for (const entry of await readdir(current, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => (error.code === 'ENOENT' ? [] : Promise.reject(error)))) {
+      for (const entry of await readdir(current, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) =>
+        error.code === 'ENOENT' ? [] : Promise.reject(error),
+      )) {
         const absolute = join(current, entry.name);
         const relative = absolute.slice(root.length + 1).replaceAll('\\', '/');
         if (entry.isSymbolicLink()) throw new Error(`Links simbólicos não são aceitos no Harness: ${relative}`);

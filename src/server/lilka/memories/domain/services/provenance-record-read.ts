@@ -5,8 +5,11 @@ import { reassessmentProviderOperation, reassessmentProviderState } from './reas
  * This neither publishes provenance nor authorizes a caller or a new scope. */
 export function provenanceRecordRead(write: MemoryCurationWriteEntity) {
   if (write.status !== 'completed' || write.supersededByBatchId) throw new Error('Only current completed records can receive provenance');
-  const plan = reassessmentProviderOperation(write, { outcome: 'remove', reason: 'Read-only identity planning; no deletion is authorized or dispatched',
-    reviewedSourceIds: write.sourceIds ?? [] });
+  const plan = reassessmentProviderOperation(write, {
+    outcome: 'remove',
+    reason: 'Read-only identity planning; no deletion is authorized or dispatched',
+    reviewedSourceIds: write.sourceIds ?? [],
+  });
   return {
     identity: plan.identity,
     backend: plan.backend,

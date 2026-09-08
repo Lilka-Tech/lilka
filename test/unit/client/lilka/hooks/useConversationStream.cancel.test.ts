@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import {
-  isStaleConversationGenerationRunError,
-  resolveConversationGenerationCancelTarget,
-} from '@/client/lilka/hooks/useConversationStream';
+import { isStaleConversationGenerationRunError, resolveConversationGenerationCancelTarget } from '@/client/lilka/hooks/useConversationStream';
 
 describe('conversation generation cancel helpers', () => {
   it('prefers the server active run over a stale subscription run id', () => {

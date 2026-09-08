@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { GiveToolCallPermissionUseCase } from '@/server/lilka/tool-call-permissions/application/use-cases/give-tool-call-permission.use-case';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { ToolCallPermissionEntity } from './domain/entities/tool-call-permission.entity';
 import { ToolCallPermissionRepository } from './domain/repositories/tool-call-permission.repository';
-import { GiveToolCallPermissionUseCase } from './domain/use-cases/give-tool-call-permission.use-case';
 import { RemoveToolCallPermissionUseCase } from './domain/use-cases/remove-tool-call-permission.use-case';
 import { ToolCallPermissionRouter } from './inbound/routers/tool-call-permission.router';
 

@@ -2,11 +2,11 @@ import { useEditor } from '@client/lilka/features/code/contexts/EditorContext';
 import { useProject } from '@client/lilka/features/code/contexts/ProjectContext';
 import {
   DEFAULT_CODE_EXPLORER_HIDDEN_PATTERNS,
+  directoryPathForChangedPath,
   type FileNode,
   filterCodeExplorerProtectedNodes,
   findFileNodeByPath,
   isCodeExplorerVisiblePath,
-  directoryPathForChangedPath,
   sortCodeExplorerNodes,
   useFileTree,
 } from '@client/lilka/features/code/hooks/useFileTree';
@@ -20,6 +20,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useWorkspacePreferences } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
 import { RenameDialog } from '@/client/lilka/features/chat/components/RenameDialog';
+import { type CodeExplorerTreeMetrics, resolveCodeExplorerTreeMetrics } from '@/client/lilka/features/code/utils/codeExplorerTreeMetrics';
 import {
   joinWorkspacePath,
   useWorkspaceFileActions,
@@ -31,8 +32,7 @@ import {
 import { LILKA_FILE_CONTEXT_MIME } from '@/client/lilka/hooks/useAttachments';
 import { trpcClient } from '@/client/lilka/service';
 import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
-import { type CodeExplorerTreeMetrics, resolveCodeExplorerTreeMetrics } from '@/client/lilka/features/code/utils/codeExplorerTreeMetrics';
-import { CodeExplorerGridView, type CodeExplorerGridBreadcrumb } from './CodeExplorerGridView';
+import { type CodeExplorerGridBreadcrumb, CodeExplorerGridView } from './CodeExplorerGridView';
 
 const asideStyle: CSSProperties = {
   flex: 1,

@@ -238,7 +238,10 @@ try {
   try {
     rmSync(temp, { recursive: true, force: true });
   } catch (error) {
-    if (process.platform !== 'win32') throw error;
+    if (process.platform !== 'win32') {
+      console.error('Could not remove smoke temp directory', error);
+      process.exitCode = 1;
+    }
     await Bun.sleep(500);
     try {
       rmSync(temp, { recursive: true, force: true });

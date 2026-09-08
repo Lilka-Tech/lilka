@@ -1,18 +1,21 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { CurationStageSchema, curationStageTools } from '@/server/lilka/steps/domain/curation-stage';
+import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { CurationSourceAccessService } from './curation-source-access.service';
 import { HistoryReassessmentService } from './history-reassessment.service';
-import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
-import { CurationStageSchema, curationStageTools } from '@/server/lilka/steps/domain/curation-stage';
 
 /** Intersection with agent permissions, never a grant. Resolved from the
  * persisted task so prompts and captured content cannot select a capability set. */
 @Injectable()
 export class CurationTaskToolPolicyService {
-  constructor(@InjectDataSource() private readonly db: DataSource, private readonly sources: CurationSourceAccessService,
-    private readonly reassessment: HistoryReassessmentService) {}
+  constructor(
+    @InjectDataSource() private readonly db: DataSource,
+    private readonly sources: CurationSourceAccessService,
+    private readonly reassessment: HistoryReassessmentService,
+  ) {}
 
   async assertDispatch(taskId: string | undefined, name: string, expectedStepId?: string): Promise<void> {
     if (!taskId) throw new Error('Curation dispatch requires a task');
@@ -36,7 +39,7 @@ export class CurationTaskToolPolicyService {
       return new Set([...common, 'read_reassessment_record', 'publish_reassessment_decision']);
     }
     const { batch } = await this.sources.authorize(taskId);
-    const binding = task.triggerExecution.curation.stageBindings?.find(item => item.stepId === task.stepId);
+    const binding = task.triggerExecution.curation.stageBindings?.find((item) => item.stepId === task.stepId);
     if (!binding || binding.agencyId !== task.agencyId) throw new Error('Curation execution requires its approved stage snapshot');
     if (task.stepId) {
       const step = await this.db.getRepository(StepEntity).findOneBy({ id: task.stepId as StepEntity['id'] });

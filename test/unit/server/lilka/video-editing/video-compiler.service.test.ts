@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { VideoCompilerService } from '@/server/lilka/video-editing/domain/services/video-compiler.service';
 import { TimelineMapperService } from '@/server/lilka/video-editing/domain/services/timeline-mapper.service';
+import { VideoCompilerService } from '@/server/lilka/video-editing/domain/services/video-compiler.service';
 import { buildTalkingHeadFixture } from '../../../../fixtures/video-editing.fixture';
 
 describe('VideoCompilerService', () => {

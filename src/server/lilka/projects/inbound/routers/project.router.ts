@@ -4,7 +4,6 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
 import type { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
-import { GitWorkspaceKind, isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import {
   type AddConversationInput,
   ApplyProjectSnapshotInputSchema,
@@ -41,6 +40,7 @@ import {
   type UpdateProjectInput,
 } from '@/server/lilka/projects/inbound/dtos/project.dto';
 import { toProjectDetailResponse, toProjectListResponse } from '@/server/lilka/projects/inbound/mappers/project-response.mapper';
+import { GitWorkspaceKind, isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import { ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 import { ProjectRepository } from '../../domain/repositories/project.repository';
 import { ProjectWorkspacePolicyService } from '../../domain/services/project-workspace-policy.service';

@@ -53,20 +53,57 @@ it('shows real call duration and reported files, protects failures and filters w
     expect(container.textContent).toContain('FINAL_RESPONSE');
     await act(async () => container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
     expect(container.querySelector('[data-tool-call-id="ok"]')).not.toBeNull();
-    await act(async () => root.render(
-      <ConversationPresentationProvider principal="tool-summary">
-        <AgentMsg agentName="QA" agentAvatar="Q" agentColor="blue" body="" hideIdentity executionKey="pending:run" isStreaming awaitingUserPrompt awaitingToolCallId="permission" parts={[{ type: 'tool-call', toolCall: { id: 'permission', name: 'requires_permission', input: '{}', status: 'running' } }]} />
-      </ConversationPresentationProvider>,
-    ));
+    await act(async () =>
+      root.render(
+        <ConversationPresentationProvider principal="tool-summary">
+          <AgentMsg
+            agentName="QA"
+            agentAvatar="Q"
+            agentColor="blue"
+            body=""
+            hideIdentity
+            executionKey="pending:run"
+            isStreaming
+            awaitingUserPrompt
+            awaitingToolCallId="permission"
+            parts={[{ type: 'tool-call', toolCall: { id: 'permission', name: 'requires_permission', input: '{}', status: 'running' } }]}
+          />
+        </ConversationPresentationProvider>,
+      ),
+    );
     expect(container.textContent).toContain('aguardando confirmação');
     expect(container.textContent).toContain('0 falhas');
     expect(container.querySelector('[data-tool-error="true"]')).toBeNull();
-    await act(async () => root.render(
-      <ConversationPresentationProvider principal="tool-summary">
-        <AgentMsg agentName="QA" agentAvatar="Q" agentColor="blue" body="" hideIdentity executionKey="resolved:run" parts={[{ type: 'acp-user-prompt', prompt: { requestId: 'run:42', runId: 'run', toolCallId: 'permission', method: 'cursor/ask_question', status: 'pending', questions: [{ id: 'allow', prompt: 'Autorizar?', allowMultiple: false, options: [{ id: 'no', label: 'Não autorizar' }] }] }, resolved: { outcome: 'answered', answers: [{ questionId: 'allow', selectedOptionIds: ['no'] }] } }, { type: 'tool-call', toolCall: { id: 'permission', name: 'requires_permission', input: '{}', status: 'denied' } }]} />
-      </ConversationPresentationProvider>,
-    ));
-    await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Expandir tudo')!.click());
+    await act(async () =>
+      root.render(
+        <ConversationPresentationProvider principal="tool-summary">
+          <AgentMsg
+            agentName="QA"
+            agentAvatar="Q"
+            agentColor="blue"
+            body=""
+            hideIdentity
+            executionKey="resolved:run"
+            parts={[
+              {
+                type: 'acp-user-prompt',
+                prompt: {
+                  requestId: 'run:42',
+                  runId: 'run',
+                  toolCallId: 'permission',
+                  method: 'cursor/ask_question',
+                  status: 'pending',
+                  questions: [{ id: 'allow', prompt: 'Autorizar?', allowMultiple: false, options: [{ id: 'no', label: 'Não autorizar' }] }],
+                },
+                resolved: { outcome: 'answered', answers: [{ questionId: 'allow', selectedOptionIds: ['no'] }] },
+              },
+              { type: 'tool-call', toolCall: { id: 'permission', name: 'requires_permission', input: '{}', status: 'denied' } },
+            ]}
+          />
+        </ConversationPresentationProvider>,
+      ),
+    );
+    await act(async () => [...container.querySelectorAll('button')].find((button) => button.textContent === 'Expandir tudo')!.click());
     expect(container.textContent).toContain('Respondido');
     expect(container.textContent).toContain('Não autorizar');
     expect(container.textContent).not.toContain('aguardando confirmação');

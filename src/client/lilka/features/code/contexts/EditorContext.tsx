@@ -1,6 +1,6 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { trpcClient } from '@/client/lilka/service';
 import { isScratchDocumentPath, registerScratchDocument } from '@/client/lilka/features/code/utils/scratchDocuments';
+import { trpcClient } from '@/client/lilka/service';
 
 // --- Tab types ---
 
@@ -89,10 +89,7 @@ export interface StoredEditorState {
 }
 
 function toInitialTabs(state: StoredEditorState): OpenTab[] {
-  return [
-    ...state.openFiles,
-    ...state.openTerminals.map((terminal) => ({ type: 'terminal' as const, ...terminal })),
-  ];
+  return [...state.openFiles, ...state.openTerminals.map((terminal) => ({ type: 'terminal' as const, ...terminal }))];
 }
 
 function detectLanguage(path: string): string {
@@ -130,10 +127,7 @@ export function parseStoredEditorState(raw: string | null): StoredEditorState {
     const openTerminals = Array.isArray(parsed.openTerminals)
       ? parsed.openTerminals.filter(
           (terminal): terminal is StoredTerminalTab =>
-            Boolean(terminal) &&
-            typeof terminal.id === 'string' &&
-            typeof terminal.sessionId === 'string' &&
-            typeof terminal.label === 'string',
+            Boolean(terminal) && typeof terminal.id === 'string' && typeof terminal.sessionId === 'string' && typeof terminal.label === 'string',
         )
       : [];
     const storedActivePath = typeof parsed.activeFilePath === 'string' ? parsed.activeFilePath : null;
@@ -154,9 +148,7 @@ function writeStoredEditorState(storageKey: string, tabs: OpenTab[], activeKey: 
       .filter(isFileTab)
       .filter((file) => !isScratchDocumentPath(file.path))
       .map((file) => ({ path: file.path, language: file.language, isDirty: false, changedOnDisk: false }));
-    const openTerminals = tabs
-      .filter(isTerminalTab)
-      .map((terminal) => ({ id: terminal.id, sessionId: terminal.sessionId, label: terminal.label }));
+    const openTerminals = tabs.filter(isTerminalTab).map((terminal) => ({ id: terminal.id, sessionId: terminal.sessionId, label: terminal.label }));
     const activeFilePath = activeKey && !activeKey.startsWith('__terminal__/') && !isScratchDocumentPath(activeKey) ? activeKey : null;
     localStorage.setItem(storageKey, JSON.stringify({ openFiles, activeFilePath, openTerminals }));
   } catch {
@@ -183,6 +175,7 @@ export function EditorProvider({ children, projectId }: { children: ReactNode; p
   openTabsRef.current = openTabs;
   activeTabKeyRef.current = activeTabKey;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: These keys intentionally reset or refresh state when the owning context changes.
   useEffect(() => {
     let cancelled = false;
     const terminals = openTabsRef.current.filter(isTerminalTab);
@@ -225,8 +218,7 @@ export function EditorProvider({ children, projectId }: { children: ReactNode; p
   // --- Derived state ---
   const openFiles = openTabs.filter(isFileTab);
   const openTerminals = openTabs.filter(isTerminalTab);
-  const activeFilePath =
-    activeTabKey && !activeTabKey.startsWith('__terminal__/') && activeTabKey !== '__explorer__' ? activeTabKey : null;
+  const activeFilePath = activeTabKey && !activeTabKey.startsWith('__terminal__/') && activeTabKey !== '__explorer__' ? activeTabKey : null;
 
   // --- File operations ---
   const openFile = useCallback((path: string) => {

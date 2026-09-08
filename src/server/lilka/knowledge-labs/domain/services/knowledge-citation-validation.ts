@@ -1,4 +1,4 @@
-import type { KnowledgeCitationReference, KnowledgeCitationValidation } from './knowledge-retrieval.service';
+import type { KnowledgeCitationReference, KnowledgeCitationValidation } from './knowledge-citation.types';
 
 function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;

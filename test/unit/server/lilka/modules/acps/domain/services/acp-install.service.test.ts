@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Test } from '@nestjs/testing';
@@ -131,10 +131,12 @@ describe('AcpInstallService', () => {
     const install = service.getInstallRoot('owned-rollback');
     mkdirSync(install, { recursive: true });
     writeFileSync(join(install, 'sentinel'), 'preserved');
-    await expect(service.removeInstallAtomically('owned-rollback', async () => {
-      expect(existsSync(install)).toBe(false);
-      throw new Error('injected database commit failure');
-    })).rejects.toThrow('injected database commit failure');
+    await expect(
+      service.removeInstallAtomically('owned-rollback', async () => {
+        expect(existsSync(install)).toBe(false);
+        throw new Error('injected database commit failure');
+      }),
+    ).rejects.toThrow('injected database commit failure');
     expect(readFileSync(join(install, 'sentinel'), 'utf8')).toBe('preserved');
     expect(readdirSync(join(testHome, '.lilka', 'acp'))).toEqual(['owned-rollback']);
     expect(await service.removeInstallAtomically('owned-rollback', async () => 'committed')).toBe('committed');

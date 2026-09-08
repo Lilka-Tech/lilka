@@ -123,6 +123,8 @@ const mockWebContents = {
   })),
 };
 
+const mockPowerMonitor = { on: mock(() => {}), removeListener: mock(() => {}), getSystemIdleTime: () => 0, getSystemIdleState: () => 'active' };
+
 // Register the electron mock BEFORE importing main.ts
 // Include ALL electron exports to avoid cross-file mock conflicts in Bun
 mock.module('electron', () => ({
@@ -139,6 +141,7 @@ mock.module('electron', () => ({
     dialog: mockDialog,
     webContents: mockWebContents,
     screen: mockScreen,
+    powerMonitor: mockPowerMonitor,
   },
   app: mockApp,
   BrowserWindow: MockBrowserWindow,
@@ -152,6 +155,7 @@ mock.module('electron', () => ({
   dialog: mockDialog,
   webContents: mockWebContents,
   screen: mockScreen,
+  powerMonitor: mockPowerMonitor,
 }));
 
 // --- Helpers ---

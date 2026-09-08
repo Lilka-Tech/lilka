@@ -1,2 +1,2 @@
-const a = "findme";
+const a = 'findme';
 console.log(a);

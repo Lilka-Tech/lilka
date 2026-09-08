@@ -159,7 +159,11 @@ function readStoredPanelSizes(): Partial<Record<WorkspacePanelSizeKey, number>> 
 export function WorkspaceChromeProvider({ children }: { children: ReactNode }) {
   const [workConversationFocus, setWorkConversationFocus] = useState(() => readStoredBoolean(WORK_CONVERSATION_FOCUS_STORAGE_KEY));
   useEffect(() => {
-    try { localStorage.setItem(WORK_CONVERSATION_FOCUS_STORAGE_KEY, String(workConversationFocus)); } catch { /* Storage may be unavailable. */ }
+    try {
+      localStorage.setItem(WORK_CONVERSATION_FOCUS_STORAGE_KEY, String(workConversationFocus));
+    } catch {
+      /* Storage may be unavailable. */
+    }
   }, [workConversationFocus]);
   const [sidebarCollapsed, setSidebarCollapsedState] = useState(readStoredSidebarCollapsed);
   const [codeSidebarHidden, setCodeSidebarHiddenState] = useState(readStoredCodeSidebarHidden);

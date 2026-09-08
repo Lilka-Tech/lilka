@@ -413,7 +413,9 @@ describe('ExecuteTaskUseCase', () => {
       'root-agency': {
         id: 'root-agency',
         entryStepId: 'delegate',
-        steps: withTerminalSteps([{ id: 'delegate', name: 'Delegar', order: 0, allowedNextStepIds: ['final'], subAgency: { id: 'sub-agency', name: 'Sub agência' } }]),
+        steps: withTerminalSteps([
+          { id: 'delegate', name: 'Delegar', order: 0, allowedNextStepIds: ['final'], subAgency: { id: 'sub-agency', name: 'Sub agência' } },
+        ]),
       },
       'sub-agency': {
         id: 'sub-agency',

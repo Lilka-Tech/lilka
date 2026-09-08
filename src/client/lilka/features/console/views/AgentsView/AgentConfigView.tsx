@@ -1,9 +1,9 @@
-import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
 import { useState } from 'react';
 import { TopBar, type TopBarTabDef } from '@/client/lilka/components/molecules/TopBar';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useAgentSaveController } from '@/client/lilka/hooks/useDebouncedAgentUpdate';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
+import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
 import { ConfigTab } from './tabs/ConfigTab';
 import { PromptTab } from './tabs/PromptTab';
 import { RunsTab } from './tabs/RunsTab';

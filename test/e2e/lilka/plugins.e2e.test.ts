@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import * as path from 'node:path';
-import { NativePluginService } from '@/server/lilka/plugins/domain/services/native-plugin.service';
+import { NativePluginService } from '@/server/lilka/plugins/application/services/native-plugin.service';
 import { PluginsModule } from '@/server/lilka/plugins/plugins.module';
 import { EnsureDefaultProjectUseCase } from '@/server/lilka/projects/domain/use-cases/ensure-default-project.use-case';
 import { QueryTriggersUseCase } from '@/server/lilka/triggers/domain/use-cases/query-triggers.use-case';

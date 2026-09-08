@@ -28,7 +28,12 @@ export class UpdateTaskUseCase {
         if (data.status === TaskStatus.COMPLETED) {
           if (task.projectId)
             this.fireEventTrigger
-              ?.execute({ type: TriggerType.TASK_COMPLETE, projectId: task.projectId, context: `Task ${task.id} completed.`, source: { taskId: task.id, agencyId: task.agencyId ?? undefined } })
+              ?.execute({
+                type: TriggerType.TASK_COMPLETE,
+                projectId: task.projectId,
+                context: `Task ${task.id} completed.`,
+                source: { taskId: task.id, agencyId: task.agencyId ?? undefined },
+              })
               .catch(() => {});
           if (task.projectId && task.agencyId) {
             this.fireAgencyTaskCompleteTrigger

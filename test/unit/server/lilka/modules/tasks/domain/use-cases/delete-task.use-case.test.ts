@@ -22,7 +22,12 @@ describe('DeleteTaskUseCase', () => {
           return null;
         },
       } as any,
-      { cleanupOwnedSelection: async () => { operations.push('cleanup'); return []; } } as any,
+      {
+        cleanupOwnedSelection: async () => {
+          operations.push('cleanup');
+          return [];
+        },
+      } as any,
       { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} } as any,
     );
 

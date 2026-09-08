@@ -1,5 +1,5 @@
 import { Global, Module } from '@nestjs/common';
-import { RuntimeLivenessService } from '@/server/lilka/runtime/runtime-liveness.service';
+import { RuntimeLivenessService } from '@/server/shared/modules/runtime/runtime-liveness.service';
 import { EnvAdapter } from './env/env.adapter';
 import { EnvModule } from './env/env.port';
 import { FileValidationService } from './filesystem/file-validation.service';

@@ -35,7 +35,7 @@ describe('simple worktree UI contract', () => {
     expect(reviewWorkspace).not.toContain('Integrar agora');
     expect(reviewWorkspace).toContain('refetchInterval: 10_000');
     expect(bottomBar).toContain("activeTab === 'work'");
-    expect(work).toContain('showGitReviewPanel && !codeSidebarHidden && (!isHomeProject || codeSidebarTab === \'changes\')');
+    expect(work).toContain("showGitReviewPanel && !codeSidebarHidden && (!isHomeProject || codeSidebarTab === 'changes')");
     expect(work).toContain('if (!hasGitRepositories && !isHomeProject) setCodeSidebarHidden(true)');
     expect(work).toContain("codeSidebarTab === 'files'");
     expect(work).toContain('<WorkspaceFilesPanel');

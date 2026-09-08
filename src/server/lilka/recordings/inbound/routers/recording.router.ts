@@ -32,12 +32,20 @@ export class RecordingRouter {
 
   @Mutation({ input: CreateRecordingInput, output: RecordingResponseSchema })
   async createRecording(@Input() input: CreateRecordingInputType) {
-    try { return toRecordingResponse(await this.createRecordingUseCase.execute(input)); } catch (error) { throwRecordingError(error); }
+    try {
+      return toRecordingResponse(await this.createRecordingUseCase.execute(input));
+    } catch (error) {
+      throwRecordingError(error);
+    }
   }
 
   @Mutation({ input: DeleteRecordingInput, output: RecordingResponseSchema })
   async deleteRecording(@Input() input: DeleteRecordingInputType) {
-    try { return toRecordingResponse(await this.deleteRecordingUseCase.execute(input.id, input.projectId)); } catch (error) { throwRecordingError(error); }
+    try {
+      return toRecordingResponse(await this.deleteRecordingUseCase.execute(input.id, input.projectId));
+    } catch (error) {
+      throwRecordingError(error);
+    }
   }
 }
 

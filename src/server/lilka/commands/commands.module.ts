@@ -1,10 +1,10 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { CopyCommandToProjectUseCase } from '@/server/lilka/commands/application/use-cases/copy-command-to-project.use-case';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { CommandEntity } from './domain/entities/command.entity';
 import { CommandRepository } from './domain/repositories/command.repository';
-import { CopyCommandToProjectUseCase } from './domain/use-cases/copy-command-to-project.use-case';
 import { CreateCommandUseCase } from './domain/use-cases/create-command.use-case';
 import { DeleteCommandUseCase } from './domain/use-cases/delete-command.use-case';
 import { QueryCommandByIdUseCase } from './domain/use-cases/query-command-by-id.use-case';

@@ -31,11 +31,7 @@ describe('video-editing-agency.seed.utils', () => {
     ];
     expect(hasCoreVideoEditingSteps(partial)).toBe(false);
 
-    const complete = [
-      ...partial,
-      { id: 'b', name: 'Build Video', parentId: null },
-      { id: 'r', name: 'Review', parentId: null },
-    ];
+    const complete = [...partial, { id: 'b', name: 'Build Video', parentId: null }, { id: 'r', name: 'Review', parentId: null }];
     expect(hasCoreVideoEditingSteps(complete)).toBe(true);
   });
 

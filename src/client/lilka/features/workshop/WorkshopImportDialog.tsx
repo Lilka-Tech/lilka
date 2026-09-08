@@ -1,4 +1,3 @@
-import { AGENT_COPY_PREVIEW } from '@/client/lilka/features/agents/agentPresentation';
 import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
@@ -6,6 +5,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { trpc } from '@/client/lilka/service';
+import { AGENT_COPY_PREVIEW } from '@/client/lilka/utils/agentPresentation';
 import type { WorkshopResourceType } from './workshop.types';
 
 export interface WorkshopImportDialogProps {
@@ -177,13 +177,12 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
     return map;
   }, [projectsQuery.data]);
 
-  const projectLabel = (ownerProjectId: string | null | undefined): string => {
-    if (!ownerProjectId) return 'Global';
-    const project = projectsById.get(ownerProjectId);
-    return project ? `${project.emoji || '📁'} ${project.name}` : 'Outro projeto';
-  };
-
   const importableItems = useMemo<ImportableItem[]>(() => {
+    const projectLabel = (ownerProjectId: string | null | undefined): string => {
+      if (!ownerProjectId) return 'Global';
+      const project = projectsById.get(ownerProjectId);
+      return project ? `${project.emoji || '📁'} ${project.name}` : 'Outro projeto';
+    };
     if (resourceType === 'agents') {
       return (agentsQuery.data ?? [])
         .filter((agent) => agent.scopeProjectId !== projectId)
@@ -212,9 +211,7 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
     if (!term) return importableItems;
     return importableItems.filter(
       (item) =>
-        item.name.toLowerCase().includes(term) ||
-        (item.description ?? '').toLowerCase().includes(term) ||
-        item.projectLabel.toLowerCase().includes(term),
+        item.name.toLowerCase().includes(term) || (item.description ?? '').toLowerCase().includes(term) || item.projectLabel.toLowerCase().includes(term),
     );
   }, [importableItems, search]);
 

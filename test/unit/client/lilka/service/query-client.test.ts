@@ -12,7 +12,18 @@ describe('tool mutations refresh cached agent capabilities', () => {
     const unsubscribe = observer.subscribe(() => {});
     try {
       await observer.refetch();
-      for (const operation of ['saveTool', 'savePack', 'setSecret', 'removeSecret', 'bindMcp', 'approve', 'setEnabled', 'applyRevocations', 'remove', 'removePack']) {
+      for (const operation of [
+        'saveTool',
+        'savePack',
+        'setSecret',
+        'removeSecret',
+        'bindMcp',
+        'approve',
+        'setEnabled',
+        'applyRevocations',
+        'remove',
+        'removePack',
+      ]) {
         client.setQueryData(inactiveKey, revision);
         const mutation = client.getMutationCache().build(client, {
           mutationKey: [['customToolRouter', operation]],
@@ -23,9 +34,15 @@ describe('tool mutations refresh cached agent capabilities', () => {
         expect(client.getQueryState(inactiveKey)?.isInvalidated).toBe(true);
       }
       const before = revision;
-      await client.getMutationCache().build(client, { mutationKey: [['customToolRouter', 'test']], mutationFn: async () => ++revision }).execute(undefined);
+      await client
+        .getMutationCache()
+        .build(client, { mutationKey: [['customToolRouter', 'test']], mutationFn: async () => ++revision })
+        .execute(undefined);
       expect(client.getQueryData(activeKey)).toBe(before);
-    } finally { unsubscribe(); client.clear(); }
+    } finally {
+      unsubscribe();
+      client.clear();
+    }
   });
 
   it('refreshes after shared Harness mutations without invalidating unrelated catalogs', async () => {
@@ -34,11 +51,17 @@ describe('tool mutations refresh cached agent capabilities', () => {
     const unrelated = [['modelRouter', 'queryModels']];
     try {
       for (const operation of ['migrateV4', 'reconcile', 'decideTrust']) {
-        client.setQueryData(key, []);client.setQueryData(unrelated, []);
-        await client.getMutationCache().build(client, { mutationKey: [['harnessRouter', operation]], mutationFn: async () => ({}) }).execute(undefined);
+        client.setQueryData(key, []);
+        client.setQueryData(unrelated, []);
+        await client
+          .getMutationCache()
+          .build(client, { mutationKey: [['harnessRouter', operation]], mutationFn: async () => ({}) })
+          .execute(undefined);
         expect(client.getQueryState(key)?.isInvalidated).toBe(true);
         expect(client.getQueryState(unrelated)?.isInvalidated).toBe(false);
       }
-    } finally { client.clear(); }
+    } finally {
+      client.clear();
+    }
   });
 });

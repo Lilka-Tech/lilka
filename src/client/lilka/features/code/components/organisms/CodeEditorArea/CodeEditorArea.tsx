@@ -14,11 +14,13 @@ import {
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
 import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
+import { createCodeEditorTabIconTargets } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/codeEditorTabIconTargets';
+import { EDITOR_TAB_WIDTH } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabMetrics';
 import { isFileTab, isTerminalTab, tabKey } from '@/client/lilka/features/code/contexts/EditorContext';
 import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
+import { resolveTerminalWorktreePath } from '@/client/lilka/features/code/utils/resolveTerminalWorktreePath';
 import { getScratchDocument, getScratchDocumentLabel, isScratchDocumentPath } from '@/client/lilka/features/code/utils/scratchDocuments';
 import { trpc, trpcClient } from '@/client/lilka/service';
-import { resolveTerminalWorktreePath } from '@/client/lilka/features/code/utils/resolveTerminalWorktreePath';
 import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
 import { filesystemContent } from '../../../documents/filesystemContent';
 import { buildDocumentDescriptor, resolveViewerStrategy } from '../../../documents/registry';
@@ -26,8 +28,6 @@ import { htmlBrowserStrategy } from '../../../documents/strategies/html/html-bro
 import { buildWorkspaceAssetUrl } from '../../../documents/useWorkspaceAssetUrl';
 import { DocumentViewerHost } from '../DocumentViewerHost/DocumentViewerHost';
 import { TerminalView } from '../TerminalView/TerminalView';
-import { createCodeEditorTabIconTargets } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/codeEditorTabIconTargets';
-import { EDITOR_TAB_WIDTH } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabMetrics';
 
 const containerStyle: CSSProperties = {
   flex: 1,
@@ -160,11 +160,8 @@ export function CodeEditorArea({
   const activeOpenFile = openFiles.find((file) => file.path === activeFilePath) ?? null;
   const visibleFileTabs = useMemo(() => openTabs.filter(isFileTab), [openTabs]);
   const showTabsBar =
-    hideExplorerTab && permanentExplorerTab
-      ? !auxiliaryActive && visibleFileTabs.length > 0
-      : !auxiliaryActive || !permanentExplorerTab || hideExplorerTab;
-  const showExplorer =
-    permanentExplorerTab && !auxiliaryActive && (activeTabKey === EXPLORER_TAB_KEY || (visibleFileTabs.length === 0 && !activeFilePath));
+    hideExplorerTab && permanentExplorerTab ? !auxiliaryActive && visibleFileTabs.length > 0 : !auxiliaryActive || !permanentExplorerTab || hideExplorerTab;
+  const showExplorer = permanentExplorerTab && !auxiliaryActive && (activeTabKey === EXPLORER_TAB_KEY || (visibleFileTabs.length === 0 && !activeFilePath));
   const handleOpenAsText = useCallback((path: string) => {
     setHtmlBrowserPaths((current) => {
       if (!current.has(path)) return current;
@@ -486,7 +483,18 @@ export function CodeEditorArea({
         /* ignore */
       }
     },
-    [onEditorTabActivate, onTerminalShortcut, openTerminals, openTerminal, projectId, projectRoot, separateTerminalTabs, setActiveTab, terminalSelection, workspaceBoundaryRoot],
+    [
+      onEditorTabActivate,
+      onTerminalShortcut,
+      openTerminals,
+      openTerminal,
+      projectId,
+      projectRoot,
+      separateTerminalTabs,
+      setActiveTab,
+      terminalSelection,
+      workspaceBoundaryRoot,
+    ],
   );
 
   useEffect(() => {
@@ -598,224 +606,228 @@ export function CodeEditorArea({
   return (
     <div style={containerStyle} data-work-surface={auxiliaryActive ? undefined : 'files'}>
       {showTabsBar ? (
-      <div style={tabsBarStyle} role="tablist" aria-label="Open files">
-        {auxiliaryTabs}
-        {permanentExplorerTab && (!hideExplorerTab || visibleFileTabs.length > 0) ? (
-          <div
-            role="tab"
-            aria-selected={showExplorer}
-            tabIndex={0}
-            title={hideExplorerTab ? 'Raiz dos arquivos' : 'Arquivos'}
-            onClick={handleExplorerTabActivate}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                handleExplorerTabActivate();
-              }
-            }}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '0 10px',
-              width: 42,
-              minWidth: 42,
-              maxWidth: 42,
-              height: 34,
-              boxSizing: 'border-box',
-              flexShrink: 0,
-              background: showExplorer ? 'var(--lk-bg)' : 'transparent',
-              borderRight: '1px solid var(--lk-border)',
-              borderTop: `2px solid ${showExplorer ? 'var(--lk-accent)' : 'transparent'}`,
-              color: showExplorer ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-              cursor: 'pointer',
-              userSelect: 'none',
-              outline: 'none',
-            }}
-          >
-            <Icon
-              name={hideExplorerTab ? 'Home' : 'Folder'}
-              size="sm"
-              style={{ width: 12, height: 12, flexShrink: 0, color: showExplorer ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }}
-            />
-          </div>
-        ) : null}
-        <div style={tabsBarScrollStyle}>
-        {renderedTabs.map((tab) => {
-          const key = tabKey(tab);
-          const tabActive = (!auxiliaryActive || hideExplorerTab) && key === activeTabKey;
-
-          if (isTerminalTab(tab)) {
-            return (
-              <div
-                key={key}
-                role="tab"
-                aria-selected={tabActive}
-                tabIndex={0}
-                title={tab.label}
-                onClick={() => {
-                  onEditorTabActivate?.();
-                  setActiveTab(key);
-                }}
-                onAuxClick={(e) => {
-                  if (e.button === 1) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    handleCloseTerminal(e, tab.id, tab.sessionId);
-                  }
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onEditorTabActivate?.();
-                    setActiveTab(key);
-                  }
-                }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '0 10px',
-                  width: EDITOR_TAB_WIDTH,
-                  minWidth: EDITOR_TAB_WIDTH,
-                  maxWidth: EDITOR_TAB_WIDTH,
-                  height: 34,
-                  boxSizing: 'border-box',
-                  flexShrink: 0,
-                  background: tabActive ? 'var(--lk-bg)' : 'transparent',
-                  borderRight: '1px solid var(--lk-border)',
-                  borderTop: `2px solid ${tabActive ? 'var(--lk-accent)' : 'transparent'}`,
-                  color: tabActive ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-                  fontSize: 11.5,
-                  fontFamily: 'var(--lk-ff-mono)',
-                  cursor: 'pointer',
-                  userSelect: 'none',
-                  outline: 'none',
-                  overflow: 'hidden',
-                }}
-              >
-                <Icon name="Terminal" size="sm" style={{ width: 12, height: 12, flexShrink: 0, color: tabActive ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
-                <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tab.label}</span>
-                <button
-                  type="button"
-                  aria-label={`Close ${tab.label}`}
-                  onClick={(e) => handleCloseTerminal(e, tab.id, tab.sessionId)}
-                  style={{
-                    marginLeft: 2,
-                    display: 'grid',
-                    placeItems: 'center',
-                    width: 14,
-                    height: 14,
-                    border: 0,
-                    background: 'transparent',
-                    color: 'var(--lk-fg-4)',
-                    cursor: 'pointer',
-                    borderRadius: 3,
-                    flexShrink: 0,
-                  }}
-                >
-                  <Icon name="X" size="sm" style={{ width: 10, height: 10 }} />
-                </button>
-              </div>
-            );
-          }
-
-          // File tab
-          const ai = isAiSpecPath(tab.path);
-          const relativePath = projectRoot ? tab.path.replace(`${projectRoot}/`, '') : tab.path;
-          return (
+        <div style={tabsBarStyle} role="tablist" aria-label="Open files">
+          {auxiliaryTabs}
+          {permanentExplorerTab && (!hideExplorerTab || visibleFileTabs.length > 0) ? (
             <div
-              key={tab.path}
               role="tab"
-              aria-selected={tabActive}
+              aria-selected={showExplorer}
               tabIndex={0}
-              title={relativePath}
-              onClick={() => {
-                onEditorTabActivate?.();
-                setActiveFile(tab.path);
+              title={hideExplorerTab ? 'Raiz dos arquivos' : 'Arquivos'}
+              onClick={handleExplorerTabActivate}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleExplorerTabActivate();
+                }
               }}
-              onAuxClick={(e) => handleTabMiddleClick(e, tab.path)}
-              onKeyDown={(e) => handleTabKeyDown(e, tab.path)}
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 6,
+                justifyContent: 'center',
                 padding: '0 10px',
-                width: EDITOR_TAB_WIDTH,
-                minWidth: EDITOR_TAB_WIDTH,
-                maxWidth: EDITOR_TAB_WIDTH,
+                width: 42,
+                minWidth: 42,
+                maxWidth: 42,
                 height: 34,
                 boxSizing: 'border-box',
                 flexShrink: 0,
-                background: tabActive ? 'var(--lk-bg)' : 'transparent',
+                background: showExplorer ? 'var(--lk-bg)' : 'transparent',
                 borderRight: '1px solid var(--lk-border)',
-                borderTop: `2px solid ${tabActive ? 'var(--lk-accent)' : 'transparent'}`,
-                color: tabActive ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-                fontSize: 11.5,
-                fontFamily: 'var(--lk-ff-mono)',
+                borderTop: `2px solid ${showExplorer ? 'var(--lk-accent)' : 'transparent'}`,
+                color: showExplorer ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
                 cursor: 'pointer',
                 userSelect: 'none',
                 outline: 'none',
-                overflow: 'hidden',
               }}
             >
-              <FileSystemIconGlyph
-                icon={fileIconFor(basename(tab.path), false, false)}
-                resolvedIcon={resolvedTabIcons.get(tab.path)}
-                isDirectory={false}
-                color={ai ? 'var(--lk-accent)' : 'var(--lk-fg-4)'}
+              <Icon
+                name={hideExplorerTab ? 'Home' : 'Folder'}
+                size="sm"
+                style={{ width: 12, height: 12, flexShrink: 0, color: showExplorer ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }}
               />
-              <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tabDisplayName(tab.path)}</span>
-              {tab.isDirty && <span style={{ width: 6, height: 6, borderRadius: 999, background: 'var(--lk-fg-3)', flexShrink: 0 }} />}
-              {tab.changedOnDisk && !isScratchDocumentPath(tab.path) && (
-                <button
-                  type="button"
-                  aria-label={`Reload ${tabDisplayName(tab.path)} from disk`}
-                  title="Recarregar do disco"
-                  onClick={(e) => handleReloadFromDisk(e, tab.path, tab.language)}
+            </div>
+          ) : null}
+          <div style={tabsBarScrollStyle}>
+            {renderedTabs.map((tab) => {
+              const key = tabKey(tab);
+              const tabActive = (!auxiliaryActive || hideExplorerTab) && key === activeTabKey;
+
+              if (isTerminalTab(tab)) {
+                return (
+                  <div
+                    key={key}
+                    role="tab"
+                    aria-selected={tabActive}
+                    tabIndex={0}
+                    title={tab.label}
+                    onClick={() => {
+                      onEditorTabActivate?.();
+                      setActiveTab(key);
+                    }}
+                    onAuxClick={(e) => {
+                      if (e.button === 1) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        handleCloseTerminal(e, tab.id, tab.sessionId);
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onEditorTabActivate?.();
+                        setActiveTab(key);
+                      }
+                    }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '0 10px',
+                      width: EDITOR_TAB_WIDTH,
+                      minWidth: EDITOR_TAB_WIDTH,
+                      maxWidth: EDITOR_TAB_WIDTH,
+                      height: 34,
+                      boxSizing: 'border-box',
+                      flexShrink: 0,
+                      background: tabActive ? 'var(--lk-bg)' : 'transparent',
+                      borderRight: '1px solid var(--lk-border)',
+                      borderTop: `2px solid ${tabActive ? 'var(--lk-accent)' : 'transparent'}`,
+                      color: tabActive ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
+                      fontSize: 11.5,
+                      fontFamily: 'var(--lk-ff-mono)',
+                      cursor: 'pointer',
+                      userSelect: 'none',
+                      outline: 'none',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <Icon
+                      name="Terminal"
+                      size="sm"
+                      style={{ width: 12, height: 12, flexShrink: 0, color: tabActive ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }}
+                    />
+                    <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tab.label}</span>
+                    <button
+                      type="button"
+                      aria-label={`Close ${tab.label}`}
+                      onClick={(e) => handleCloseTerminal(e, tab.id, tab.sessionId)}
+                      style={{
+                        marginLeft: 2,
+                        display: 'grid',
+                        placeItems: 'center',
+                        width: 14,
+                        height: 14,
+                        border: 0,
+                        background: 'transparent',
+                        color: 'var(--lk-fg-4)',
+                        cursor: 'pointer',
+                        borderRadius: 3,
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Icon name="X" size="sm" style={{ width: 10, height: 10 }} />
+                    </button>
+                  </div>
+                );
+              }
+
+              // File tab
+              const ai = isAiSpecPath(tab.path);
+              const relativePath = projectRoot ? tab.path.replace(`${projectRoot}/`, '') : tab.path;
+              return (
+                <div
+                  key={tab.path}
+                  role="tab"
+                  aria-selected={tabActive}
+                  tabIndex={0}
+                  title={relativePath}
+                  onClick={() => {
+                    onEditorTabActivate?.();
+                    setActiveFile(tab.path);
+                  }}
+                  onAuxClick={(e) => handleTabMiddleClick(e, tab.path)}
+                  onKeyDown={(e) => handleTabKeyDown(e, tab.path)}
                   style={{
-                    display: 'grid',
-                    placeItems: 'center',
-                    width: 14,
-                    height: 14,
-                    border: 0,
-                    background: 'transparent',
-                    color: 'var(--lk-run)',
-                    cursor: 'pointer',
-                    borderRadius: 3,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '0 10px',
+                    width: EDITOR_TAB_WIDTH,
+                    minWidth: EDITOR_TAB_WIDTH,
+                    maxWidth: EDITOR_TAB_WIDTH,
+                    height: 34,
+                    boxSizing: 'border-box',
                     flexShrink: 0,
+                    background: tabActive ? 'var(--lk-bg)' : 'transparent',
+                    borderRight: '1px solid var(--lk-border)',
+                    borderTop: `2px solid ${tabActive ? 'var(--lk-accent)' : 'transparent'}`,
+                    color: tabActive ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
+                    fontSize: 11.5,
+                    fontFamily: 'var(--lk-ff-mono)',
+                    cursor: 'pointer',
+                    userSelect: 'none',
+                    outline: 'none',
+                    overflow: 'hidden',
                   }}
                 >
-                  <Icon name="Refresh" size="sm" style={{ width: 10, height: 10 }} />
-                </button>
-              )}
-              {ai && <Icon name="Sparkles" size="sm" style={{ color: 'var(--lk-accent)', width: 10, height: 10, flexShrink: 0 }} />}
-              <button
-                type="button"
-                aria-label={`Close ${tabDisplayName(tab.path)}`}
-                onClick={(e) => handleCloseTab(e, tab.path)}
-                style={{
-                  marginLeft: 2,
-                  display: 'grid',
-                  placeItems: 'center',
-                  width: 14,
-                  height: 14,
-                  border: 0,
-                  background: 'transparent',
-                  color: 'var(--lk-fg-4)',
-                  cursor: 'pointer',
-                  borderRadius: 3,
-                  flexShrink: 0,
-                }}
-              >
-                <Icon name="X" size="sm" style={{ width: 10, height: 10 }} />
-              </button>
-            </div>
-          );
-        })}
-        {trailingTabs}
+                  <FileSystemIconGlyph
+                    icon={fileIconFor(basename(tab.path), false, false)}
+                    resolvedIcon={resolvedTabIcons.get(tab.path)}
+                    isDirectory={false}
+                    color={ai ? 'var(--lk-accent)' : 'var(--lk-fg-4)'}
+                  />
+                  <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tabDisplayName(tab.path)}</span>
+                  {tab.isDirty && <span style={{ width: 6, height: 6, borderRadius: 999, background: 'var(--lk-fg-3)', flexShrink: 0 }} />}
+                  {tab.changedOnDisk && !isScratchDocumentPath(tab.path) && (
+                    <button
+                      type="button"
+                      aria-label={`Reload ${tabDisplayName(tab.path)} from disk`}
+                      title="Recarregar do disco"
+                      onClick={(e) => handleReloadFromDisk(e, tab.path, tab.language)}
+                      style={{
+                        display: 'grid',
+                        placeItems: 'center',
+                        width: 14,
+                        height: 14,
+                        border: 0,
+                        background: 'transparent',
+                        color: 'var(--lk-run)',
+                        cursor: 'pointer',
+                        borderRadius: 3,
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Icon name="Refresh" size="sm" style={{ width: 10, height: 10 }} />
+                    </button>
+                  )}
+                  {ai && <Icon name="Sparkles" size="sm" style={{ color: 'var(--lk-accent)', width: 10, height: 10, flexShrink: 0 }} />}
+                  <button
+                    type="button"
+                    aria-label={`Close ${tabDisplayName(tab.path)}`}
+                    onClick={(e) => handleCloseTab(e, tab.path)}
+                    style={{
+                      marginLeft: 2,
+                      display: 'grid',
+                      placeItems: 'center',
+                      width: 14,
+                      height: 14,
+                      border: 0,
+                      background: 'transparent',
+                      color: 'var(--lk-fg-4)',
+                      cursor: 'pointer',
+                      borderRadius: 3,
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Icon name="X" size="sm" style={{ width: 10, height: 10 }} />
+                  </button>
+                </div>
+              );
+            })}
+            {trailingTabs}
+          </div>
         </div>
-      </div>
       ) : null}
       <div style={{ flex: 1, display: auxiliaryActive ? 'none' : 'flex', minHeight: 0, overflow: 'hidden', position: 'relative' }}>
         {explorerContent ? (

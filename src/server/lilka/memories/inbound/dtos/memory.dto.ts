@@ -30,12 +30,14 @@ export const MemoryRuntimeBindingSchema = z.object({
 
 export const MemoryRuntimeToolsSchema = z.object({
   binding: MemoryRuntimeBindingSchema,
-  tools: z.array(z.object({
-    name: z.string(),
-    description: z.string().optional(),
-    inputSchema: JsonRecordSchema,
-    access: z.enum(['read', 'write']),
-  })),
+  tools: z.array(
+    z.object({
+      name: z.string(),
+      description: z.string().optional(),
+      inputSchema: JsonRecordSchema,
+      access: z.enum(['read', 'write']),
+    }),
+  ),
 });
 
 export const MemoryRuntimeOverviewSchema = z.object({

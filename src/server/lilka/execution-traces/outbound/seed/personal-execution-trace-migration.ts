@@ -21,7 +21,9 @@ export async function migratePersonalExecutionTraces(dataSource: DataSource): Pr
     if (!table) throw new Error('Execution trace schema is missing');
     const project = table.findColumnByName('projectId');
     if (!project) throw new Error('Execution trace project column is missing');
-    const triggers: Array<{ name: string; sql: string }> = await runner.query("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'execution_trace_entity' AND sql IS NOT NULL");
+    const triggers: Array<{ name: string; sql: string }> = await runner.query(
+      "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'execution_trace_entity' AND sql IS NOT NULL",
+    );
     if (!project.isNullable) {
       const nullable = project.clone();
       nullable.isNullable = true;
@@ -36,7 +38,10 @@ export async function migratePersonalExecutionTraces(dataSource: DataSource): Pr
     }
     await runner.query('CREATE INDEX IF NOT EXISTS ix_execution_trace_principal_task ON execution_trace_entity(principalId, taskId)');
     if ((await runner.query('PRAGMA foreign_key_check')).length) throw new Error('Personal trace migration failed foreign key validation');
-    await runner.query('INSERT INTO lilka_schema_migration VALUES (?, CURRENT_TIMESTAMP, ?)', [MIGRATION_ID, JSON.stringify({ kind: 'structural', ownership: 'project-or-personal-principal' })]);
+    await runner.query('INSERT INTO lilka_schema_migration VALUES (?, CURRENT_TIMESTAMP, ?)', [
+      MIGRATION_ID,
+      JSON.stringify({ kind: 'structural', ownership: 'project-or-personal-principal' }),
+    ]);
     await runner.commitTransaction();
   } catch (error) {
     if (runner.isTransactionActive) await runner.rollbackTransaction();

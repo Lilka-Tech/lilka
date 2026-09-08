@@ -34,9 +34,7 @@ function visibleMessageText(content: MessageEntity['content']): string {
     .flatMap((part) => {
       if (!part || typeof part !== 'object') return [];
       const record = part as unknown as Record<string, unknown>;
-      return [record.text, record.content, record.output]
-        .filter((value): value is string => typeof value === 'string')
-        .join(' ');
+      return [record.text, record.content, record.output].filter((value): value is string => typeof value === 'string').join(' ');
     })
     .join(' ');
 }
@@ -144,13 +142,18 @@ export class ConversationTools {
       {
         name: 'search_conversations',
         group: WORKSPACE_TOOL_GROUP,
-        description: 'Search conversations in the active project with ranked OR/AND terms, accent normalization and typo tolerance. Read messages with a second explicit call.',
+        description:
+          'Search conversations in the active project with ranked OR/AND terms, accent normalization and typo tolerance. Read messages with a second explicit call.',
         parametersSchema: {
           type: 'object',
           properties: {
             projectId: { type: 'string', description: 'Required active project UUID.' },
             query: { type: 'string', description: 'Text matched against title and persisted messages.' },
-            terms: { type: 'array', items: { type: 'string' }, description: 'Structured search terms. Prefer this over query; query also accepts term1|term2.' },
+            terms: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'Structured search terms. Prefer this over query; query also accepts term1|term2.',
+            },
             mode: { type: 'string', enum: ['or', 'and'], description: 'Whether any or all terms must match. Defaults to or.' },
             includeArchived: { type: 'boolean', description: 'Include archived conversations. Defaults to false.' },
             from: { type: 'string', description: 'Optional inclusive ISO date.' },
@@ -190,9 +193,7 @@ export class ConversationTools {
           if (!normalizedTerms.length) throw new Error('At least one non-empty search term is required');
           if (normalizedTerms.join(' ').length > 500) throw new Error('Search terms must contain at most 500 normalized characters');
 
-          const builder = this.conversationRepo
-            .createQueryBuilder('conversation')
-            .where('conversation.projectId = :projectId', { projectId });
+          const builder = this.conversationRepo.createQueryBuilder('conversation').where('conversation.projectId = :projectId', { projectId });
           if (!includeArchived) builder.andWhere('conversation.archived = :archived', { archived: false });
           if (from) builder.andWhere('conversation.updatedAt >= :from', { from: new Date(from) });
           if (to) builder.andWhere('conversation.updatedAt <= :to', { to: new Date(to) });
@@ -222,7 +223,9 @@ export class ConversationTools {
                 const title = normalizeSearchText(conversation.title);
                 const conversationMessages = messagesByConversation.get(conversation.id) ?? [];
                 const matchedTerms = normalizedTerms.filter(
-                  (term) => termMatches(term, title) || conversationMessages.some((message) => termMatches(term, normalizeSearchText(visibleMessageText(message.content)))),
+                  (term) =>
+                    termMatches(term, title) ||
+                    conversationMessages.some((message) => termMatches(term, normalizeSearchText(visibleMessageText(message.content)))),
                 );
                 const matches = searchMode === 'and' ? matchedTerms.length === normalizedTerms.length : matchedTerms.length > 0;
                 if (!matches) return null;
@@ -236,13 +239,20 @@ export class ConversationTools {
                   score,
                   matchedTerms,
                   matchMessageId: matchingMessage?.id ?? null,
-                  snippet: matchingMessage ? safeSnippet(visibleMessageText(matchingMessage.content), matchedTerms[0] ?? '') : safeSnippet(conversation.title, matchedTerms[0] ?? ''),
+                  snippet: matchingMessage
+                    ? safeSnippet(visibleMessageText(matchingMessage.content), matchedTerms[0] ?? '')
+                    : safeSnippet(conversation.title, matchedTerms[0] ?? ''),
                 };
               })
               .filter((item): item is NonNullable<typeof item> => Boolean(item));
             ranked.push(...batchRanked);
           }
-          ranked.sort((left, right) => right.score - left.score || right.conversation.updatedAt.getTime() - left.conversation.updatedAt.getTime() || left.conversation.id.localeCompare(right.conversation.id));
+          ranked.sort(
+            (left, right) =>
+              right.score - left.score ||
+              right.conversation.updatedAt.getTime() - left.conversation.updatedAt.getTime() ||
+              left.conversation.id.localeCompare(right.conversation.id),
+          );
           const total = ranked.length;
           const page = ranked.slice(skip, skip + take);
           return WorkspaceToolResultHelper.build('conversations', 'searched', {
@@ -274,7 +284,8 @@ export class ConversationTools {
       {
         name: 'read_conversation_messages',
         group: WORKSPACE_TOOL_GROUP,
-        description: 'Read messages in the active project. Page messages with nextCursor; continue truncated text using messageId and nextContentOffset as contentOffset. Defaults to recent messages.',
+        description:
+          'Read messages in the active project. Page messages with nextCursor; continue truncated text using messageId and nextContentOffset as contentOffset. Defaults to recent messages.',
         parametersSchema: {
           type: 'object',
           properties: {

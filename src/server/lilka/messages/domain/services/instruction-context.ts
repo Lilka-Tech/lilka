@@ -55,7 +55,7 @@ export function lilkaExecutionInstructionBlock(input: LilkaExecutionContextInput
       `Lilka execution context (${LILKA_EXECUTION_CONTEXT_VERSION})`,
       `You are ${input.agentName.trim() || 'an agent'} running inside Lilka, a local multi-agent workspace that supplies the context and capabilities listed below.`,
       scope,
-      `Workspace: ${input.hasWorkspace ? input.workspacePath ? `selected project checkout ${input.workspacePath}` : 'available within the selected project boundary' : 'not available'}`,
+      `Workspace: ${input.hasWorkspace ? (input.workspacePath ? `selected project checkout ${input.workspacePath}` : 'available within the selected project boundary') : 'not available'}`,
       resource('Tools', tools, input.toolMode),
       ...(input.nativeCapabilities?.length ? [`ACP client capabilities: ${uniqueNames(input.nativeCapabilities).join(', ')}`] : []),
       resource('Skills', skills, input.skillMode),

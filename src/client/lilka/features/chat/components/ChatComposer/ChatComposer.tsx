@@ -417,7 +417,11 @@ export function ChatComposer({
       setAgentPickerLocked(true);
     } catch (error) {
       console.error('Failed to send message:', error);
-      setSubmissionError({ message: error instanceof Error ? error.message : 'Não foi possível enviar a mensagem.', text: submittedText, attachmentNames: submittedAttachments.map(item => item.name ?? item.id) });
+      setSubmissionError({
+        message: error instanceof Error ? error.message : 'Não foi possível enviar a mensagem.',
+        text: submittedText,
+        attachmentNames: submittedAttachments.map((item) => item.name ?? item.id),
+      });
       if (draftRevision.current === clearedRevision) {
         handleTextChange(submittedText);
         handleAttachmentsChange(submittedAttachments);
@@ -500,7 +504,9 @@ export function ChatComposer({
         {submissionError && (
           <div role="alert" style={{ marginBottom: 8, color: 'var(--lk-danger)', overflowWrap: 'anywhere' }}>
             Falha ao enviar: {submissionError.message}
-            <details><summary>Mensagem não enviada</summary><pre style={{ whiteSpace: 'pre-wrap' }}>{submissionError.text}</pre>
+            <details>
+              <summary>Mensagem não enviada</summary>
+              <pre style={{ whiteSpace: 'pre-wrap' }}>{submissionError.text}</pre>
               {submissionError.attachmentNames.length > 0 && <p>Anexos: {submissionError.attachmentNames.join(', ')}</p>}
             </details>
           </div>
@@ -575,9 +581,7 @@ export function ChatComposer({
               resizeTextarea(e.target);
             }}
             onKeyDown={handleKeyDown}
-            placeholder={
-              requiresAgentSelection && (!selectedAgentId || agents.length === 0) ? 'Escolha um agente para começar' : placeholder
-            }
+            placeholder={requiresAgentSelection && (!selectedAgentId || agents.length === 0) ? 'Escolha um agente para começar' : placeholder}
             disabled={disabled || (requiresAgentSelection && (!selectedAgentId || agents.length === 0))}
             style={{
               width: '100%',
@@ -612,15 +616,7 @@ export function ChatComposer({
               </Button>
             ) : null}
             {showAgentSetupActions && onCreateAgent ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                iconOnly
-                onClick={onCreateAgent}
-                aria-label="Criar agente"
-                title="Criar agente"
-                style={borderedIconButtonStyle}
-              >
+              <Button variant="ghost" size="sm" iconOnly onClick={onCreateAgent} aria-label="Criar agente" title="Criar agente" style={borderedIconButtonStyle}>
                 <Icon name="Plus" size="sm" />
               </Button>
             ) : null}

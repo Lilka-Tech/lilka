@@ -64,7 +64,11 @@ export class ConversationRouter {
   async createConversation(@Input() input: CreateConversationInput) {
     this.logger.info(`Creating conversation with title ${input.title}`);
 
-    try { return await this.createConversationUseCase.execute(input); } catch (error) { throwConversationMutationError(error); }
+    try {
+      return await this.createConversationUseCase.execute(input);
+    } catch (error) {
+      throwConversationMutationError(error);
+    }
   }
 
   @Mutation({
@@ -74,7 +78,11 @@ export class ConversationRouter {
   async updateConversation(@Input() input: UpdateConversationInput) {
     this.logger.info(`Updating conversation with id ${input.id}`);
 
-    try { return await this.updateConversationUseCase.execute(input); } catch (error) { throwConversationMutationError(error); }
+    try {
+      return await this.updateConversationUseCase.execute(input);
+    } catch (error) {
+      throwConversationMutationError(error);
+    }
   }
 
   @Mutation({
@@ -84,7 +92,11 @@ export class ConversationRouter {
   async deleteConversation(@Input() input: DeleteConversationInput) {
     this.logger.info(`Deleting conversation with id ${input.id}`);
 
-    try { await this.deleteConversationUseCase.execute(input.id); } catch (error) { throwConversationMutationError(error); }
+    try {
+      await this.deleteConversationUseCase.execute(input.id);
+    } catch (error) {
+      throwConversationMutationError(error);
+    }
 
     return { success: true };
   }

@@ -9,17 +9,13 @@
 //
 // Run: bun test/performance/micro/project-snapshot.bench.ts
 
+import { projectSnapshotByteLength, redactProjectSnapshotValue } from '@/server/shared/helpers/project-snapshot-security.helper';
+import { ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
+import { makeProjectSnapshot, SNAPSHOT_PRESETS } from '../fixtures/project-snapshot';
 import { parseArgs } from '../lib/args.mjs';
 import { compareToBaseline, comparisonToMarkdown, loadBaseline, saveBaseline } from '../lib/baseline.mjs';
 import { runSuite } from '../lib/bench-runner.mjs';
 import { microbenchToMarkdown, printSuiteSummary, writeJsonReport, writeMarkdownReport } from '../lib/reporters.mjs';
-import { makeProjectSnapshot, SNAPSHOT_PRESETS } from '../fixtures/project-snapshot';
-
-import { ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
-import {
-  projectSnapshotByteLength,
-  redactProjectSnapshotValue,
-} from '@/server/shared/helpers/project-snapshot-security.helper';
 
 const args = parseArgs();
 const suiteLabel = 'micro-project-snapshot';

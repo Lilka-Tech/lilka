@@ -53,11 +53,13 @@ export class AcpSessionUpdateMapper {
       const name = typeof command.name === 'string' ? command.name.trim().replace(/^\/+/, '') : '';
       if (!name) return [];
       const input = command.input && typeof command.input === 'object' ? (command.input as Record<string, unknown>) : null;
-      return [{
-        name,
-        description: typeof command.description === 'string' ? command.description.trim() : '',
-        inputHint: typeof input?.hint === 'string' ? input.hint.trim() : null,
-      }];
+      return [
+        {
+          name,
+          description: typeof command.description === 'string' ? command.description.trim() : '',
+          inputHint: typeof input?.hint === 'string' ? input.hint.trim() : null,
+        },
+      ];
     });
   }
 

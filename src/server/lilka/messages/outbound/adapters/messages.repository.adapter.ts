@@ -1,10 +1,10 @@
-import { runSerializedManagerTransaction, runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
-import { assertHistoryDiagnosticWriteAllowed } from '@/server/lilka/memories/domain/services/history-diagnostic-write-guard';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { type DeepPartial, In, MoreThanOrEqual, type QueryDeepPartialEntity, Repository } from 'typeorm';
+import { assertHistoryDiagnosticWriteAllowed } from '@/server/lilka/memories/domain/services/history-diagnostic-write-guard';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
+import { runSerializedManagerTransaction, runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { AssistantGenerationResult, ParsedUserPrompt } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { MessageEntity } from '../../domain/entities/message.entity';
@@ -139,17 +139,17 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
 
     const acceptedAt = new Date();
     const result = await this.saveTaskMessage(taskId, {
-        role: MessageRole.USER,
-        actorUserId: actorUserId ?? null,
-        content: prompt,
-        input: this.stringifyPrompt(prompt),
-        taskId,
-        task: { id: taskId },
-        stepId,
-        ...(stepId ? { step: { id: stepId } } : {}),
-        acceptedAt,
-        lifecycleStatus: 'completed',
-      });
+      role: MessageRole.USER,
+      actorUserId: actorUserId ?? null,
+      content: prompt,
+      input: this.stringifyPrompt(prompt),
+      taskId,
+      task: { id: taskId },
+      stepId,
+      ...(stepId ? { step: { id: stepId } } : {}),
+      acceptedAt,
+      lifecycleStatus: 'completed',
+    });
     result.persistedAt = new Date();
     await runSerializedRepositoryWrite(this.messageRepo, () => this.messageRepo.update(result.id, { persistedAt: result.persistedAt }));
 
@@ -167,23 +167,23 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     const firstPartAt = this.streamBoundary(result.streamParts, 'first');
     const completedAt = this.streamBoundary(result.streamParts, 'last') ?? new Date();
     const message = await this.saveTaskMessage(taskId, {
-        role: MessageRole.ASSISTANT,
-        actorUserId: actorUserId ?? null,
-        content: normalizedText,
-        output: normalizedText,
-        streamParts: result.streamParts,
-        usage: result.usage,
-        finishReason: result.finishReason,
-        providerMetadata: result.providerMetadata,
-        taskId,
-        task: { id: taskId },
-        stepId,
-        ...(stepId ? { step: { id: stepId } } : {}),
-        generationStartedAt: firstPartAt,
-        firstPartAt,
-        completedAt,
-        lifecycleStatus: 'completed',
-      });
+      role: MessageRole.ASSISTANT,
+      actorUserId: actorUserId ?? null,
+      content: normalizedText,
+      output: normalizedText,
+      streamParts: result.streamParts,
+      usage: result.usage,
+      finishReason: result.finishReason,
+      providerMetadata: result.providerMetadata,
+      taskId,
+      task: { id: taskId },
+      stepId,
+      ...(stepId ? { step: { id: stepId } } : {}),
+      generationStartedAt: firstPartAt,
+      firstPartAt,
+      completedAt,
+      lifecycleStatus: 'completed',
+    });
     message.persistedAt = new Date();
     await runSerializedRepositoryWrite(this.messageRepo, () => this.messageRepo.update(message.id, { persistedAt: message.persistedAt }));
 
@@ -196,7 +196,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     this.logger.info(`Updating message: ${id}`);
 
     if (this.messageRepo.manager) {
-      await runSerializedManagerTransaction(this.messageRepo.manager, async manager => {
+      await runSerializedManagerTransaction(this.messageRepo.manager, async (manager) => {
         const repository = manager.getRepository(MessageEntity);
         const existing = await repository.findOne({ where: { id } });
         if (!existing) throw new NotFoundException(`Message not found: ${id}`);
@@ -216,7 +216,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
 
   private async saveTaskMessage(taskId: UUID, data: DeepPartial<MessageEntity>): Promise<MessageEntity> {
     if (!this.messageRepo.manager) return this.messageRepo.save(data);
-    return runSerializedManagerTransaction(this.messageRepo.manager, async manager => {
+    return runSerializedManagerTransaction(this.messageRepo.manager, async (manager) => {
       await assertHistoryDiagnosticWriteAllowed(manager, taskId);
       return manager.getRepository(MessageEntity).save(data);
     });

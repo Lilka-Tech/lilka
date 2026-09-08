@@ -7,15 +7,22 @@ import { MessagesRepositoryAdapter } from '@/server/lilka/messages/outbound/adap
 
 it('rejects late task message writes and updates after curation revocation without blocking ordinary messages', async () => {
   // Minimal message mapping retains real repository writes and SQLite transactions.
-  const mapping = new EntitySchema({ name: 'MessageEntity', target: MessageEntity, columns: {
-    id: { type: String, primary: true, generated: 'uuid' }, taskId: { type: String, nullable: true },
-    content: { type: 'simple-json' },
-  } });
+  const mapping = new EntitySchema({
+    name: 'MessageEntity',
+    target: MessageEntity,
+    columns: {
+      id: { type: String, primary: true, generated: 'uuid' },
+      taskId: { type: String, nullable: true },
+      content: { type: 'simple-json' },
+    },
+  });
   const db = await new DataSource({ type: 'sqlite', database: ':memory:', entities: [mapping], synchronize: true }).initialize();
   try {
     await db.query('CREATE TABLE task_entity (id TEXT, triggerExecution TEXT)');
     await db.query('CREATE TABLE curation_batch_entity (id TEXT, authority TEXT, state TEXT)');
-    const taskId = randomUUID(), principalId = randomUUID(), batchId = randomUUID();
+    const taskId = randomUUID(),
+      principalId = randomUUID(),
+      batchId = randomUUID();
     const authority = { batchId, principalId, target: { type: 'user', id: principalId } };
     await db.query('INSERT INTO task_entity VALUES (?,?)', [taskId, JSON.stringify({ curation: authority })]);
     await db.query('INSERT INTO curation_batch_entity VALUES (?,?,?)', [batchId, JSON.stringify(authority), 'running']);
@@ -33,5 +40,7 @@ it('rejects late task message writes and updates after curation revocation witho
     expect((await repository.findOneByOrFail({ id: ordinary.id })).content).toBe('ordinary update');
     await expect(adapter.updateMessage(ordinary.id, { taskId, content: 'scope reassignment' })).rejects.toThrow('revoked');
     expect(await repository.count()).toBe(2);
-  } finally { await db.destroy(); }
+  } finally {
+    await db.destroy();
+  }
 });

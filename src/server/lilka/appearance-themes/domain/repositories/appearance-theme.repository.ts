@@ -1,10 +1,10 @@
-import { saveManagedAppearance, deleteManagedAppearance } from '@/server/shared/helpers/appearance-managed-mutations.helper';
-import { runSerializedRepositoryWrite, runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
-import { NATIVE_THEME_NAMES } from '@/server/shared/types/appearance-native-names';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource, DeepPartial, QueryDeepPartialEntity, Repository } from 'typeorm';
+import { deleteManagedAppearance, saveManagedAppearance } from '@/server/shared/helpers/appearance-managed-mutations.helper';
+import { runSerializedRepositoryWrite, runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { NATIVE_THEME_NAMES } from '@/server/shared/types/appearance-native-names';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AppearanceThemeEntity } from '../entities/appearance-theme.entity';
 
@@ -18,7 +18,10 @@ export class AppearanceThemeRepository {
     private readonly logger: PinoLogger,
   ) {}
 
-  saveManagedAppearanceTheme(input: { id?: UUID | null; marketplaceId?: string | null; activate?: boolean; name: string }, payload: DeepPartial<AppearanceThemeEntity>): Promise<AppearanceThemeEntity> {
+  saveManagedAppearanceTheme(
+    input: { id?: UUID | null; marketplaceId?: string | null; activate?: boolean; name: string },
+    payload: DeepPartial<AppearanceThemeEntity>,
+  ): Promise<AppearanceThemeEntity> {
     return saveManagedAppearance(this.dataSource, AppearanceThemeEntity, NATIVE_THEME_NAMES, input, payload);
   }
 

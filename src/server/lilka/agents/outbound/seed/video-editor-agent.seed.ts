@@ -46,17 +46,20 @@ export class VideoEditorAgentSeed implements OnApplicationBootstrap {
     }
 
     this.logger.info('Creating Video Editor agent');
-    await this.createAgentUseCase.execute({
-      name: VIDEO_EDITOR_AGENT_NAME,
-      description: VIDEO_EDITOR_AGENT_DESCRIPTION,
-      systemPrompt: VIDEO_EDITOR_BASE_SYSTEM_PROMPT,
-      temperature: 0.4,
-      toolUseMode: AgentCapabilityMode.DIRECT,
-      skillUseMode: AgentCapabilityMode.DIRECT,
-      mcpUseMode: AgentCapabilityMode.DIRECT,
-      toolExecutionMode: ToolExecutionMode.SYNC,
-      ...(bootstrapModelId ? { modelId: bootstrapModelId } : {}),
-    }, { nativeIdentityMigration: true });
+    await this.createAgentUseCase.execute(
+      {
+        name: VIDEO_EDITOR_AGENT_NAME,
+        description: VIDEO_EDITOR_AGENT_DESCRIPTION,
+        systemPrompt: VIDEO_EDITOR_BASE_SYSTEM_PROMPT,
+        temperature: 0.4,
+        toolUseMode: AgentCapabilityMode.DIRECT,
+        skillUseMode: AgentCapabilityMode.DIRECT,
+        mcpUseMode: AgentCapabilityMode.DIRECT,
+        toolExecutionMode: ToolExecutionMode.SYNC,
+        ...(bootstrapModelId ? { modelId: bootstrapModelId } : {}),
+      },
+      { nativeIdentityMigration: true },
+    );
     this.logger.info('Video Editor agent created');
   }
 }

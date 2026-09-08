@@ -10,10 +10,23 @@ describe('UpdateProviderUseCase', () => {
     let writes = 0;
     let syncs = 0;
     let name = ProviderName.OPENAI as string;
-    const useCase = new UpdateProviderUseCase(loggerMock as any,
-      { update: async () => { writes++; } } as any,
-      { seedModels: async () => { syncs++; }, clearPricing: async () => { syncs++; } } as any,
-      { execute: async () => ({ id: 'p-1', name }) } as any);
+    const useCase = new UpdateProviderUseCase(
+      loggerMock as any,
+      {
+        update: async () => {
+          writes++;
+        },
+      } as any,
+      {
+        seedModels: async () => {
+          syncs++;
+        },
+        clearPricing: async () => {
+          syncs++;
+        },
+      } as any,
+      { execute: async () => ({ id: 'p-1', name }) } as any,
+    );
     await expect(useCase.execute({ id: 'p-1', name: 'renamed-system' })).rejects.toThrow('provider de sistema');
     await expect(useCase.execute({ id: 'p-1', name: '   ' })).rejects.toThrow('vazio');
     name = 'custom';

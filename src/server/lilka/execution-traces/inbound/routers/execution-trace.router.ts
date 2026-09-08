@@ -1,5 +1,5 @@
 import { Input, Query, Router } from 'nestjs-trpc';
-import { ExecutionTraceService } from '../../domain/services/execution-trace.service';
+import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
 import {
   ExecutionEventDetailInputSchema,
   ExecutionEventDetailSchema,

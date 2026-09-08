@@ -1,8 +1,8 @@
-import { throwDomainError } from '@/server/shared/trpc/domain-error';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { LessThan, type Repository } from 'typeorm';
+import { throwDomainError } from '@/server/shared/trpc/domain-error';
 import type { UUID } from '@/server/shared/types/uuid';
 import { KnowledgeIngestionJobEntity } from '../../domain/entities/knowledge-ingestion-job.entity';
 import { KnowledgeSourceVersionEntity } from '../../domain/entities/knowledge-source-version.entity';

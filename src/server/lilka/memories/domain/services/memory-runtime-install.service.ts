@@ -1,16 +1,16 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { createWriteStream, existsSync, lstatSync } from 'node:fs';
-import { access, chmod, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { access, chmod, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { fetch as undiciFetch } from 'undici';
 import { MemoryBackendKind } from '../memory-runtime.types';
-import { MemoryRuntimeCatalogService, type MemoryRuntimeArtifact } from './memory-runtime-catalog.service';
+import { type MemoryRuntimeArtifact, MemoryRuntimeCatalogService } from './memory-runtime-catalog.service';
 import { MEM_PALACE_EMBEDDING_ASSET, MEM_PALACE_EMBEDDING_EXTRACT, MEM_PALACE_EMBEDDING_VERIFY } from './mempalace-embedding-bootstrap';
 
 export type InstalledMemoryRuntime = {
@@ -42,12 +42,15 @@ export class MemoryRuntimeInstallService {
     if (backend === MemoryBackendKind.INVESTIGATIVE) {
       const assets = join(installRoot, MEM_PALACE_EMBEDDING_ASSET.directory);
       try {
-        embeddingAssetsPresent = [assets, join(assets, 'onnx')].every(path => lstatSync(path).isDirectory())
-          && MEM_PALACE_EMBEDDING_ASSET.files.every(name => {
+        embeddingAssetsPresent =
+          [assets, join(assets, 'onnx')].every((path) => lstatSync(path).isDirectory()) &&
+          MEM_PALACE_EMBEDDING_ASSET.files.every((name) => {
             const stat = lstatSync(join(assets, 'onnx', name));
             return stat.isFile() && stat.size > 0;
           });
-      } catch { embeddingAssetsPresent = false; }
+      } catch {
+        embeddingAssetsPresent = false;
+      }
     }
     // Presence is a cheap status check, not integrity verification. Startup hashes every asset.
     return { backend, version: artifact.version, command, installRoot, embeddingAssetsPresent };
@@ -113,23 +116,33 @@ export class MemoryRuntimeInstallService {
       await this.run(python, ['-c', MEM_PALACE_EMBEDDING_EXTRACT, archive, extracted]);
       await this.run(python, ['-c', MEM_PALACE_EMBEDDING_VERIFY, extracted]);
       // Never replace an existing asset directory that another runtime may use.
-      try { await rename(extracted, destination); }
-      catch (error) {
-        if (!await this.pathExists(destination)) throw error;
+      try {
+        await rename(extracted, destination);
+      } catch (error) {
+        if (!(await this.pathExists(destination))) throw error;
         await this.run(python, ['-c', MEM_PALACE_EMBEDDING_VERIFY, destination]);
       }
-    } finally { await rm(staging, { recursive: true, force: true }); }
+    } finally {
+      await rm(staging, { recursive: true, force: true });
+    }
   }
 
   private async installArchive(artifact: MemoryRuntimeArtifact, stagingRoot: string): Promise<void> {
     if (!artifact.archiveUrl || !artifact.sha256) throw new Error('Memory runtime archive is missing URL or checksum');
     const archivePath = join(stagingRoot, basename(new URL(artifact.archiveUrl).pathname));
     await this.download(artifact.archiveUrl, archivePath);
-    const actual = createHash('sha256').update(await readFile(archivePath)).digest('hex');
+    const actual = createHash('sha256')
+      .update(await readFile(archivePath))
+      .digest('hex');
     if (actual !== artifact.sha256) throw new Error(`Invalid ${artifact.backend} checksum: expected ${artifact.sha256}, received ${actual}`);
-    await this.run(process.platform === 'win32' ? 'powershell' : 'tar',
+    await this.run(
+      process.platform === 'win32' ? 'powershell' : 'tar',
       process.platform === 'win32'
-        ? ['-NoProfile', '-Command', `Expand-Archive -LiteralPath '${archivePath.replaceAll("'", "''")}' -DestinationPath '${stagingRoot.replaceAll("'", "''")}' -Force`]
+        ? [
+            '-NoProfile',
+            '-Command',
+            `Expand-Archive -LiteralPath '${archivePath.replaceAll("'", "''")}' -DestinationPath '${stagingRoot.replaceAll("'", "''")}' -Force`,
+          ]
         : ['-xf', archivePath, '-C', stagingRoot],
     );
     await rm(archivePath, { force: true });
@@ -154,12 +167,25 @@ export class MemoryRuntimeInstallService {
   }
 
   private async resolveHostPython(): Promise<{ command: string; prefix: string[] } | null> {
-    const candidates = process.platform === 'win32'
-      ? [{ command: 'py', prefix: ['-3.12'] }, { command: 'py', prefix: ['-3'] }, { command: 'python', prefix: [] }]
-      : [{ command: 'python3.12', prefix: [] }, { command: 'python3', prefix: [] }, { command: 'python', prefix: [] }];
+    const candidates =
+      process.platform === 'win32'
+        ? [
+            { command: 'py', prefix: ['-3.12'] },
+            { command: 'py', prefix: ['-3'] },
+            { command: 'python', prefix: [] },
+          ]
+        : [
+            { command: 'python3.12', prefix: [] },
+            { command: 'python3', prefix: [] },
+            { command: 'python', prefix: [] },
+          ];
     for (const candidate of candidates) {
       try {
-        const version = await this.run(candidate.command, [...candidate.prefix, '-c', 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")']);
+        const version = await this.run(candidate.command, [
+          ...candidate.prefix,
+          '-c',
+          'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")',
+        ]);
         const [major, minor] = version.trim().split('.').map(Number);
         if (major > 3 || (major === 3 && minor >= 9)) return candidate;
       } catch {}
@@ -211,12 +237,14 @@ export class MemoryRuntimeInstallService {
       throw new Error(`Memory runtime download failed (${response.status})`);
     }
     let received = 0;
-    const limit = new Transform({ transform(chunk: Buffer, _encoding, callback) {
-      received += chunk.length;
-      if (expectedBytes !== undefined && received > expectedBytes) {
-        callback(new Error('Memory runtime download exceeds expected size'));
-      } else callback(null, chunk);
-    } });
+    const limit = new Transform({
+      transform(chunk: Buffer, _encoding, callback) {
+        received += chunk.length;
+        if (expectedBytes !== undefined && received > expectedBytes) {
+          callback(new Error('Memory runtime download exceeds expected size'));
+        } else callback(null, chunk);
+      },
+    });
     await pipeline(response.body, limit, createWriteStream(destination));
     if (expectedBytes !== undefined && received !== expectedBytes) throw new Error('Memory runtime download is incomplete');
   }

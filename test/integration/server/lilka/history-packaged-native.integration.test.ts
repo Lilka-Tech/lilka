@@ -1,8 +1,8 @@
 import { expect, it } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 
 const runtime = process.env.LILKA_HISTORY_PACKAGED_RUNTIME;
 
@@ -11,9 +11,8 @@ it.skipIf(!runtime)('loads the shipped native addon and enforces read budgets on
     harnessIo(root: string, path: string, operation: string, content: string, immutable: boolean, temporary: string): Promise<string>;
   };
   const directory = await mkdtemp(join(tmpdir(), 'lilka-packaged-native-'));
-  const call = async (path: string, operation: string, content = '') => JSON.parse(await native.harnessIo(
-    directory, path, operation, content, false, `${crypto.randomUUID()}.tmp`,
-  ));
+  const call = async (path: string, operation: string, content = '') =>
+    JSON.parse(await native.harnessIo(directory, path, operation, content, false, `${crypto.randomUUID()}.tmp`));
   try {
     expect((await call('.', 'ensurePrivateRoot')).error).toBeUndefined();
     expect((await call('evidence.json', 'write', '"synthetic"')).error).toBeUndefined();

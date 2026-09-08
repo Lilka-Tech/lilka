@@ -5,7 +5,14 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useOptionalActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import { projectAgenciesPath, projectHarnessPath, readLastActiveProjectId } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { useMemoryAutomationInfo } from '../hooks/useMemoryAutomationInfo';
-import { INVESTIGATIVE_MEMORY_AGENT_NAME, MEMORY_EXTRACTION_AGENCY_NAME, MEMORY_MANAGER_AGENT_NAME, memoryCardStyle, memoryLabelStyle, memorySectionTitleStyle } from '../memoryUiShared';
+import {
+  INVESTIGATIVE_MEMORY_AGENT_NAME,
+  MEMORY_EXTRACTION_AGENCY_NAME,
+  MEMORY_MANAGER_AGENT_NAME,
+  memoryCardStyle,
+  memoryLabelStyle,
+  memorySectionTitleStyle,
+} from '../memoryUiShared';
 
 function InfoTile({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
@@ -46,7 +53,8 @@ export function MemoryTriggerInfoCard() {
             A extração só roda por execução manual ou trigger visível da agência{' '}
             <strong style={{ color: 'var(--lk-fg-2)', fontWeight: 600 }}>{MEMORY_EXTRACTION_AGENCY_NAME}</strong>, com o agente{' '}
             <strong style={{ color: 'var(--lk-fg-2)', fontWeight: 600 }}>{MEMORY_MANAGER_AGENT_NAME}</strong> e{' '}
-            <strong style={{ color: 'var(--lk-fg-2)', fontWeight: 600 }}>{INVESTIGATIVE_MEMORY_AGENT_NAME}</strong>. Não há captura automática, hooks ou reconciliação diária.
+            <strong style={{ color: 'var(--lk-fg-2)', fontWeight: 600 }}>{INVESTIGATIVE_MEMORY_AGENT_NAME}</strong>. Não há captura automática, hooks ou
+            reconciliação diária.
           </p>
         </div>
       </div>

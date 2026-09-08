@@ -6,7 +6,14 @@ export function projectWorkspacePath(projectId: string, tab: ProjectWorkspaceTab
 
 /** Maps legacy tab segments to the current work surface. */
 export function normalizeProjectWorkspaceTab(segment: string | undefined): ProjectWorkspaceTab {
-  if (segment === 'harness' || segment === 'workshop' || segment === 'settings' || segment === 'memories' || segment === 'providers' || segment === 'recordings') {
+  if (
+    segment === 'harness' ||
+    segment === 'workshop' ||
+    segment === 'settings' ||
+    segment === 'memories' ||
+    segment === 'providers' ||
+    segment === 'recordings'
+  ) {
     return 'harness';
   }
   return 'work';

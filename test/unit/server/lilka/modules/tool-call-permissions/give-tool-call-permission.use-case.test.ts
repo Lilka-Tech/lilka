@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { GiveToolCallPermissionUseCase } from '@/server/lilka/tool-call-permissions/domain/use-cases/give-tool-call-permission.use-case';
+import { GiveToolCallPermissionUseCase } from '@/server/lilka/tool-call-permissions/application/use-cases/give-tool-call-permission.use-case';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 
 describe('GiveToolCallPermissionUseCase', () => {
@@ -42,9 +42,9 @@ describe('GiveToolCallPermissionUseCase', () => {
       { assertSelectable: async () => Promise.reject(new Error('belongs to another project')) } as never,
     );
 
-    await expect(
-      service.execute({ agentId: 'agent-a', kind: ToolCallPermissionKind.TOOL, toolId: 'foreign-tool' } as never),
-    ).rejects.toThrow('belongs to another project');
+    await expect(service.execute({ agentId: 'agent-a', kind: ToolCallPermissionKind.TOOL, toolId: 'foreign-tool' } as never)).rejects.toThrow(
+      'belongs to another project',
+    );
     expect(granted).toBe(false);
   });
 });

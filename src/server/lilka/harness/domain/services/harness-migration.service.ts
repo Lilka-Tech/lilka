@@ -45,7 +45,12 @@ export class HarnessMigrationService {
     private readonly journal: HarnessEventJournal,
   ) {}
 
-  async migrateV4(harnessRoot: string, rawSnapshot: unknown, originId?: string | null, options: { beforePublish?: () => Promise<void> } = {}): Promise<{ manifest: HarnessManifestV2; events: number }> {
+  async migrateV4(
+    harnessRoot: string,
+    rawSnapshot: unknown,
+    originId?: string | null,
+    options: { beforePublish?: () => Promise<void> } = {},
+  ): Promise<{ manifest: HarnessManifestV2; events: number }> {
     const snapshot = ProjectSnapshotSchema.parse(rawSnapshot);
     const configured = await this.filesystem.isConfigured(harnessRoot);
     const previous: Array<{ type: HarnessResourceType; id: string; path: string; value: Record<string, unknown> }> = [];
@@ -54,17 +59,20 @@ export class HarnessMigrationService {
     if (configured) {
       const currentManifest = await this.filesystem.readManifest(harnessRoot);
       referenceAliases = currentManifest.referenceAliases ?? {};
-      for (const [type, entries] of Object.entries(currentManifest.resources)) for (const entry of entries) {
-        const value = await this.filesystem.readResource(harnessRoot, entry.path) as Record<string, unknown>;
-        if (entry.digest && entry.digest !== this.resourceDigest(value)) throw new Error(`Harness resource changed outside projection: ${entry.path}`);
-        previous.push({ type: type as HarnessResourceType, id: entry.id, path: entry.path, value });
-        const executor = (value.artifact as { executor?: { type?: string; files?: Record<string, string> } } | undefined)?.executor;
-        if (type === 'tool' && executor?.type === 'script') for (const [path, expected] of Object.entries(executor.files ?? {})) {
-          const sourcePath = `${entry.path.slice(0, entry.path.lastIndexOf('/'))}/src/${path}`;
-          if (await this.filesystem.readText(harnessRoot, sourcePath) !== expected) throw new Error(`Harness source changed outside projection: ${sourcePath}`);
-          previousSources.add(sourcePath);
+      for (const [type, entries] of Object.entries(currentManifest.resources))
+        for (const entry of entries) {
+          const value = (await this.filesystem.readResource(harnessRoot, entry.path)) as Record<string, unknown>;
+          if (entry.digest && entry.digest !== this.resourceDigest(value)) throw new Error(`Harness resource changed outside projection: ${entry.path}`);
+          previous.push({ type: type as HarnessResourceType, id: entry.id, path: entry.path, value });
+          const executor = (value.artifact as { executor?: { type?: string; files?: Record<string, string> } } | undefined)?.executor;
+          if (type === 'tool' && executor?.type === 'script')
+            for (const [path, expected] of Object.entries(executor.files ?? {})) {
+              const sourcePath = `${entry.path.slice(0, entry.path.lastIndexOf('/'))}/src/${path}`;
+              if ((await this.filesystem.readText(harnessRoot, sourcePath)) !== expected)
+                throw new Error(`Harness source changed outside projection: ${sourcePath}`);
+              previousSources.add(sourcePath);
+            }
         }
-      }
     }
     const projectId = this.slug(snapshot.meta.name);
     const resources: HarnessManifestV2['resources'] = {};
@@ -96,9 +104,9 @@ export class HarnessMigrationService {
       for (const [index, value] of layout.values(snapshot).entries()) {
         const rawId = String(value.name ?? value.title ?? value.ref ?? `${layout.type}-${index + 1}`);
         const stableRef = this.resourceRef(value);
-        const existing = stableRef ? previous.find(item => item.type === layout.type && this.resourceRef(item.value) === stableRef) : undefined;
+        const existing = stableRef ? previous.find((item) => item.type === layout.type && this.resourceRef(item.value) === stableRef) : undefined;
         let id = existing?.id ?? this.slug(rawId);
-        while (used.has(id) || (!existing && previous.some(item => item.type === layout.type && item.id === id))) id = `${id}-${index + 1}`;
+        while (used.has(id) || (!existing && previous.some((item) => item.type === layout.type && item.id === id))) id = `${id}-${index + 1}`;
         used.add(id);
         const path = existing?.path ?? (layout.type === 'tool' ? `resources/${layout.directory}/${id}/tool.yaml` : `resources/${layout.directory}/${id}.yaml`);
         projectedPaths.add(path);
@@ -165,8 +173,9 @@ export class HarnessMigrationService {
   }
 
   private resourceDigest(value: unknown): string {
-    const canonical = JSON.stringify(value, (_key, item) => item && typeof item === 'object' && !Array.isArray(item)
-      ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b))) : item);
+    const canonical = JSON.stringify(value, (_key, item) =>
+      item && typeof item === 'object' && !Array.isArray(item) ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b))) : item,
+    );
     return createHash('sha256').update(canonical).digest('hex');
   }
 

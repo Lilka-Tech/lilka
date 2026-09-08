@@ -1,5 +1,6 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { NativePluginService } from '@/server/lilka/plugins/application/services/native-plugin.service';
 import { AgentsModule } from '../agents/agents.module';
 import { CommandsModule } from '../commands/commands.module';
 import { McpsModule } from '../mcps/mcps.module';
@@ -14,7 +15,6 @@ import { PluginSecretEntity } from './domain/entities/plugin-secret.entity';
 import { PluginVersionEntity } from './domain/entities/plugin-version.entity';
 import { ExternalPluginSourceService } from './domain/services/external-plugin-source.service';
 import { GitPluginImportService } from './domain/services/git-plugin-import.service';
-import { NativePluginService } from './domain/services/native-plugin.service';
 import { NativePluginHookMapperService } from './domain/services/native-plugin-hook-mapper.service';
 import { NativePluginInspectorService } from './domain/services/native-plugin-inspector.service';
 import { PluginFormatDetectorService } from './domain/services/plugin-format-detector.service';

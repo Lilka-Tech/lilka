@@ -1,6 +1,7 @@
 import { expect, it, mock } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
+
 const discover = mock();
 mock.module('@/client/lilka/service', () => ({
   trpc: {

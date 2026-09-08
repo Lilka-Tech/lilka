@@ -12,7 +12,9 @@ export class CreateProviderUseCase {
     private readonly providersRepository: ProvidersRepository,
   ) {}
 
-  async execute(data: ProviderCreateData): Promise<ProviderEntity> {
+  async execute(initialData: ProviderCreateData): Promise<ProviderEntity> {
+    let data: ProviderCreateData = initialData;
+
     const name = data.name.trim();
     if (!name) throw new BadRequestException('O nome do provider não pode ficar vazio.');
     data = { ...data, name };

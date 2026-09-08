@@ -1,4 +1,4 @@
-import { type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type MouseEvent, type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EDITOR_TAB_WIDTH } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabMetrics';
 import { TerminalView } from '@/client/lilka/features/code/components/organisms/TerminalView/TerminalView';
@@ -103,15 +103,12 @@ export function ReviewTerminalPanel({
     [closeTerminal],
   );
 
-  const handleTabKeyDown = useCallback(
-    (event: ReactKeyboardEvent<HTMLDivElement>, terminalId: string) => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        setActiveTerminalId(terminalId);
-      }
-    },
-    [],
-  );
+  const handleTabKeyDown = useCallback((event: ReactKeyboardEvent<HTMLDivElement>, terminalId: string) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      setActiveTerminalId(terminalId);
+    }
+  }, []);
 
   const rootStyle: CSSProperties = overlay
     ? {

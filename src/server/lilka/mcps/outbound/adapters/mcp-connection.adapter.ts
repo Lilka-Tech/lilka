@@ -58,7 +58,7 @@ export class McpConnectionAdapter implements McpConnectionContract, OnApplicatio
     }
     const clients = new Set([this.clients.get(mcpId), attempt?.client].filter((client): client is McpClient => Boolean(client)));
     this.clients.delete(mcpId);
-    await Promise.all([...clients].map(client => client.close().catch(() => {})));
+    await Promise.all([...clients].map((client) => client.close().catch(() => {})));
 
     this.logger.info({ mcpId }, 'MCP disconnected');
   }
@@ -92,7 +92,7 @@ export class McpConnectionAdapter implements McpConnectionContract, OnApplicatio
 
   async onApplicationShutdown(): Promise<void> {
     this.shuttingDown = true;
-    await Promise.all([...new Set([...this.clients.keys(), ...this.connecting.keys()])].map(id => this.disconnect(id as UUID)));
+    await Promise.all([...new Set([...this.clients.keys(), ...this.connecting.keys()])].map((id) => this.disconnect(id as UUID)));
   }
 
   private async performConnect(mcp: McpEntity, attempt: ConnectionAttempt): Promise<McpDiscoveredTool[]> {

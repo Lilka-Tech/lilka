@@ -1,9 +1,9 @@
 import { lstat } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
-import { harnessFilesystemIo, type HarnessDirectoryEntry } from './harness-native-filesystem';
 import { Injectable } from '@nestjs/common';
 import type { HarnessLockV1, HarnessManifestV2, WorkspaceManifestV1 } from '@/server/shared/schemas/harness-git.schema';
 import { HarnessManifestParser } from './harness-manifest-parser.service';
+import { type HarnessDirectoryEntry, harnessFilesystemIo } from './harness-native-filesystem';
 import { HarnessSecurityService } from './harness-security.service';
 
 export const HARNESS_RESOURCE_DIRECTORIES = [
@@ -56,7 +56,10 @@ export class HarnessFilesystemStore {
 
   async initialize(harnessRoot: string, manifest: HarnessManifestV2, workspace: WorkspaceManifestV1, options: { deferManifest?: boolean } = {}): Promise<void> {
     const root = this.root(harnessRoot);
-    const previous = await lstat(root).catch((error: NodeJS.ErrnoException) => { if (error.code === 'ENOENT') return null; throw error; });
+    const previous = await lstat(root).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    });
     if (previous?.isSymbolicLink()) throw new Error('The harness root cannot be a symbolic link');
     await harnessFilesystemIo(root, 'root', 'ensureRoot');
     const stats = await lstat(root);
@@ -99,7 +102,11 @@ export class HarnessFilesystemStore {
           const match = entry.name.match(/\.([1-9]\d*)-[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}\.tmp$/i);
           if (!match) continue;
           let alive = true;
-          try { process.kill(Number(match[1]), 0); } catch (error) { alive = (error as NodeJS.ErrnoException).code !== 'ESRCH'; }
+          try {
+            process.kill(Number(match[1]), 0);
+          } catch (error) {
+            alive = (error as NodeJS.ErrnoException).code !== 'ESRCH';
+          }
           if (alive) continue;
           await this.security.assertNoSymlinkEscape(root, target);
           await harnessFilesystemIo(root, relative(root, target), 'remove');
@@ -178,7 +185,10 @@ export class HarnessFilesystemStore {
     const files: string[] = [];
     const visit = async (directory: string): Promise<void> => {
       await this.security.assertNoSymlinkEscape(root, directory);
-      for (const entry of await this.readDirectory(root, directory).catch((error: NodeJS.ErrnoException) => { if (error.code === 'ENOENT') return []; throw error; })) {
+      for (const entry of await this.readDirectory(root, directory).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return [];
+        throw error;
+      })) {
         const absolute = join(directory, entry.name);
         const relativePath = absolute.slice(root.length + 1).replaceAll('\\', '/');
         if (entry.directory) await visit(absolute);
@@ -195,7 +205,10 @@ export class HarnessFilesystemStore {
     const files: string[] = [];
     const visit = async (directory: string): Promise<void> => {
       await this.security.assertNoSymlinkEscape(root, directory);
-      for (const entry of await this.readDirectory(root, directory).catch((error: NodeJS.ErrnoException) => { if (error.code === 'ENOENT') return []; throw error; })) {
+      for (const entry of await this.readDirectory(root, directory).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return [];
+        throw error;
+      })) {
         const absolute = join(directory, entry.name);
         const relativePath = absolute.slice(root.length + 1).replaceAll('\\', '/');
         if (entry.directory) await visit(absolute);
@@ -212,7 +225,10 @@ export class HarnessFilesystemStore {
     const files: string[] = [];
     const visit = async (directory: string): Promise<void> => {
       await this.security.assertNoSymlinkEscape(root, directory);
-      for (const entry of await this.readDirectory(root, directory).catch((error: NodeJS.ErrnoException) => { if (error.code === 'ENOENT') return []; throw error; })) {
+      for (const entry of await this.readDirectory(root, directory).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return [];
+        throw error;
+      })) {
         const absolute = join(directory, entry.name);
         const relativePath = absolute.slice(root.length + 1).replaceAll('\\', '/');
         if (entry.directory) await visit(absolute);

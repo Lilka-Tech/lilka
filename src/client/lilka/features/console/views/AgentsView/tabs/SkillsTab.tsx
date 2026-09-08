@@ -9,8 +9,8 @@ import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { isAcpAgent } from '@/client/lilka/features/agents/agentPresentation';
 import { trpc } from '@/client/lilka/service';
+import { isAcpAgent } from '@/client/lilka/utils/agentPresentation';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { SkillResponse } from '@/server/lilka/skills/inbound/dtos/skill.dto';
 import type { CapabilityCatalogResponse } from '@/server/lilka/tools/inbound/dtos/capability-catalog.dto';
@@ -253,7 +253,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     onSuccess: (updated) => {
       if (updated.scopeProjectId) {
         utils.agentRouter.queryAgentsByProject.setData({ projectId: updated.scopeProjectId }, (agents) =>
-          agents?.map((item) => item.id === updated.id ? updated : item),
+          agents?.map((item) => (item.id === updated.id ? updated : item)),
         );
       }
       void utils.agentRouter.queryAgents.invalidate();
@@ -455,7 +455,8 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
           {acpAgent ? (
             <>
               <InlineStatus compact>
-                Agentes ACP recebem MCPs via <code>session/new</code> do protocolo (incluindo <code>lilka-workspace</code> quando permitido). O seletor de modo MCP abaixo vale apenas para agentes de modelo interno.
+                Agentes ACP recebem MCPs via <code>session/new</code> do protocolo (incluindo <code>lilka-workspace</code> quando permitido). O seletor de modo
+                MCP abaixo vale apenas para agentes de modelo interno.
               </InlineStatus>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <span style={{ fontSize: 12, fontWeight: 600 }}>Estratégia de ferramentas ACP</span>
@@ -689,16 +690,12 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
       )}
 
       {acpAgent ? (
-        <CollapsibleCard
-          defaultExpanded={false}
-          title="Ferramentas ACP"
-          subtitle="Permissões disponibilizadas pela estratégia ACP selecionada"
-        >
+        <CollapsibleCard defaultExpanded={false} title="Ferramentas ACP" subtitle="Permissões disponibilizadas pela estratégia ACP selecionada">
           <div style={cardContentStyle}>
             <InlineStatus compact>
-              No modo nativo, <code>file_read</code> autoriza leitura, <code>file_write</code> autoriza escrita e <code>run_shell</code> autoriza terminal.
-              No modo MCP, as ferramentas selecionadas são expostas pela bridge Lilka. O modo híbrido combina os dois caminhos, sem duplicar essas operações nativas.
-              Tools personalizadas precisam estar prontas e exigem modo MCP ou híbrido.
+              No modo nativo, <code>file_read</code> autoriza leitura, <code>file_write</code> autoriza escrita e <code>run_shell</code> autoriza terminal. No
+              modo MCP, as ferramentas selecionadas são expostas pela bridge Lilka. O modo híbrido combina os dois caminhos, sem duplicar essas operações
+              nativas. Tools personalizadas precisam estar prontas e exigem modo MCP ou híbrido.
             </InlineStatus>
             <CatalogSearch
               label="Buscar ferramenta"
@@ -970,9 +967,21 @@ function ToolSection({
                     {tool.name}
                   </div>
                   <Chip className="lk-mono">{tool.origin}</Chip>
-                  {tool.ref ? <Chip className="lk-mono" title="Referência da tool">{tool.ref}</Chip> : null}
-                  {tool.runtimeName ? <Chip className="lk-mono" title="Nome de execução">{tool.runtimeName}</Chip> : null}
-                  {tool.packRef ? <Chip className="lk-mono" title="Tool pack">{tool.packRef}</Chip> : null}
+                  {tool.ref ? (
+                    <Chip className="lk-mono" title="Referência da tool">
+                      {tool.ref}
+                    </Chip>
+                  ) : null}
+                  {tool.runtimeName ? (
+                    <Chip className="lk-mono" title="Nome de execução">
+                      {tool.runtimeName}
+                    </Chip>
+                  ) : null}
+                  {tool.packRef ? (
+                    <Chip className="lk-mono" title="Tool pack">
+                      {tool.packRef}
+                    </Chip>
+                  ) : null}
                   <Chip className="lk-mono">{tool.effective ? 'efetiva' : tool.availability}</Chip>
                   {tool.revision?.version ? <Chip className="lk-mono">v{tool.revision.version}</Chip> : null}
                   {tool.revision?.digest ? (

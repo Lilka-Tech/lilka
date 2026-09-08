@@ -70,8 +70,18 @@ export function compareToBaseline(report, baseline, options = {}) {
     return { hasBaseline: false, inconclusive: true, regressions: [], improvements: [], comparisons: [] };
   }
 
-  const incompatible = ['platform', 'arch', 'runtime', 'cpuModel'].filter(key => !baseline.environment?.[key] || baseline.environment[key] !== report.environment?.[key]);
-  if (incompatible.length) return { hasBaseline: true, inconclusive: true, reason: `Environment differs: ${incompatible.join(', ')}`, regressions: [], improvements: [], comparisons: [] };
+  const incompatible = ['platform', 'arch', 'runtime', 'cpuModel'].filter(
+    (key) => !baseline.environment?.[key] || baseline.environment[key] !== report.environment?.[key],
+  );
+  if (incompatible.length)
+    return {
+      hasBaseline: true,
+      inconclusive: true,
+      reason: `Environment differs: ${incompatible.join(', ')}`,
+      regressions: [],
+      improvements: [],
+      comparisons: [],
+    };
 
   const comparisons = [];
   const regressions = [];

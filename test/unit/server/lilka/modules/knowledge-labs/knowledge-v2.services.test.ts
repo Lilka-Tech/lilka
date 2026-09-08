@@ -220,7 +220,9 @@ describe('Knowledge Lab lifecycle', () => {
 
   test('rejects a missing project before attempting to create a lab', async () => {
     const repository = { projectExists: async () => false, create: mock(async () => ({})) };
-    await expect(new CreateKnowledgeLabUseCase(logger, repository as never).execute({ name: 'Lab', projectId: 'missing' as never })).rejects.toThrow('não existe');
+    await expect(new CreateKnowledgeLabUseCase(logger, repository as never).execute({ name: 'Lab', projectId: 'missing' as never })).rejects.toThrow(
+      'não existe',
+    );
     expect(repository.create).not.toHaveBeenCalled();
   });
 
@@ -307,9 +309,11 @@ describe('Knowledge source ingestion contracts', () => {
       /connectorId and toolName/,
     );
     for (const uri of ['not a URL', 'ftp://example.com/file', 'https://user:password@example.com']) {
-      await expect(useCase.execute({labId: 'lab-1' as never, sourceType: KnowledgeSourceType.URL, name: 'Invalid URL', uri})).rejects.toThrow();
+      await expect(useCase.execute({ labId: 'lab-1' as never, sourceType: KnowledgeSourceType.URL, name: 'Invalid URL', uri })).rejects.toThrow();
     }
-    await expect(useCase.execute({labId: 'lab-1' as never, sourceType: KnowledgeSourceType.FILE, name: 'Unsupported file', uri: 'payload.exe'})).rejects.toThrow('Unsupported');
+    await expect(
+      useCase.execute({ labId: 'lab-1' as never, sourceType: KnowledgeSourceType.FILE, name: 'Unsupported file', uri: 'payload.exe' }),
+    ).rejects.toThrow('Unsupported');
     expect(sourceRepository.create).not.toHaveBeenCalled();
   });
 
@@ -340,8 +344,15 @@ describe('Knowledge source ingestion contracts', () => {
   });
 
   test('bounds the total connector response before publishing expanded data', async () => {
-    const extractor = new KnowledgeSourceExtractorService({} as never, {tools: async () => [{name: 'list_items', readOnly: true, execute: async () => 'x'.repeat(26 * 1024 * 1024)}]} as never);
-    await expect(extractor.extract({sourceType: KnowledgeSourceType.CONNECTOR, metadata: {connectorId: 'connector', toolName: 'list_items'}} as never).then(() => undefined)).rejects.toThrow('25 MiB');
+    const extractor = new KnowledgeSourceExtractorService(
+      {} as never,
+      { tools: async () => [{ name: 'list_items', readOnly: true, execute: async () => 'x'.repeat(26 * 1024 * 1024) }] } as never,
+    );
+    await expect(
+      extractor
+        .extract({ sourceType: KnowledgeSourceType.CONNECTOR, metadata: { connectorId: 'connector', toolName: 'list_items' } } as never)
+        .then(() => undefined),
+    ).rejects.toThrow('25 MiB');
   });
 
   test('does not start a job for a disabled source', async () => {
@@ -361,19 +372,38 @@ describe('Knowledge source ingestion contracts', () => {
 
   test('manual reprocessing refreshes embeddings and coalesces concurrent requests for the source', async () => {
     let release!: () => void;
-    const gate = new Promise<void>((resolve) => { release = resolve; });
-    const source = { id: 'source-1', labId: 'lab-1', sourceType: KnowledgeSourceType.TEXT,
-      status: KnowledgeSourceStatus.READY, updatedAt: new Date('2026-09-04'), lab: { projectId: 'project-1' } };
-    const extract = mock(async () => { await gate; return { content: 'existing content', parser: 'text', metadata: {} }; });
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const source = {
+      id: 'source-1',
+      labId: 'lab-1',
+      sourceType: KnowledgeSourceType.TEXT,
+      status: KnowledgeSourceStatus.READY,
+      updatedAt: new Date('2026-09-04'),
+      lab: { projectId: 'project-1' },
+    };
+    const extract = mock(async () => {
+      await gate;
+      return { content: 'existing content', parser: 'text', metadata: {} };
+    });
     const publishSource = mock(async (_input: unknown) => []);
     const saveJob = mock(async (row: object) => row);
-    const useCase = new ProcessKnowledgeSourceUseCase(logger,
+    const useCase = new ProcessKnowledgeSourceUseCase(
+      logger,
       { findById: async () => source, update: async () => undefined } as never,
-      { publishSource } as never, { extract } as never,
+      { publishSource } as never,
+      { extract } as never,
       { embedMany: async () => [[0.5, 0.75]], model: 'recovered-local' } as never,
       { findOne: async () => ({ id: 'existing-version' }) } as never,
-      { findOne: async () => ({ id: 'existing-job', status: 'completed', attempt: 1 }), count: async () => 0,
-        create: (row: object) => row, save: saveJob, update: async () => undefined } as never);
+      {
+        findOne: async () => ({ id: 'existing-job', status: 'completed', attempt: 1 }),
+        count: async () => 0,
+        create: (row: object) => row,
+        save: saveJob,
+        update: async () => undefined,
+      } as never,
+    );
     const first = useCase.execute('source-1' as never);
     const second = useCase.execute('source-1' as never);
     release();
@@ -382,8 +412,10 @@ describe('Knowledge source ingestion contracts', () => {
     expect(saveJob).toHaveBeenCalledTimes(1);
     expect(saveJob.mock.calls[0]?.[0]).toMatchObject({ id: 'existing-job', attempt: 2 });
     expect(publishSource).toHaveBeenCalledTimes(1);
-    expect(publishSource.mock.calls[0]?.[0]).toMatchObject({ sourceVersionId: 'existing-version',
-      chunks: [{ embedding: [0.5, 0.75], metadata: { embeddingModel: 'recovered-local' } }] });
+    expect(publishSource.mock.calls[0]?.[0]).toMatchObject({
+      sourceVersionId: 'existing-version',
+      chunks: [{ embedding: [0.5, 0.75], metadata: { embeddingModel: 'recovered-local' } }],
+    });
     await useCase.execute('source-1' as never);
     expect(extract).toHaveBeenCalledTimes(2);
   });
@@ -399,7 +431,7 @@ describe('Knowledge source ingestion contracts', () => {
       getRepository: () => chunkRepository,
       query: mock(async (sql: string) => {
         statements.push(sql);
-        return sql.startsWith("SELECT s.id") ? [{id: "source-1"}] : [];
+        return sql.startsWith('SELECT s.id') ? [{ id: 'source-1' }] : [];
       }),
     };
     const repository = { manager: { connection: {}, transaction: async (work: (value: typeof manager) => Promise<unknown>) => work(manager) } };

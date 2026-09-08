@@ -68,7 +68,9 @@ export class TaskExecutionRecoveryService implements OnApplicationBootstrap, OnM
       // retries; generic task recovery must never replay an uncertain operation.
       const claimed = await this.repo.requeueStaleExecution(task.id, staleBefore);
       if (!claimed) return false;
-      await this.repo.update({ id: task.id, status: TaskStatus.FAILED,
+      await this.repo.update({
+        id: task.id,
+        status: TaskStatus.FAILED,
         terminalOutcome: { status: 'failed', summary: 'Curadoria interrompida; consulte a reconciliação do lote.', reason: 'interrupted' },
       });
       const interrupted = await this.repo.findById(task.id);

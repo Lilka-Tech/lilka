@@ -1,16 +1,16 @@
-import { ConversationTargetScopeService } from '@/server/lilka/conversations/domain/services/conversation-target-scope.service';
+import { describe, expect, it, mock } from 'bun:test';
 import { Test } from '@nestjs/testing';
-import { DataSource } from 'typeorm';
 import { getLoggerToken } from 'nestjs-pino';
+import { DataSource } from 'typeorm';
+import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { ConversationTargetScopeService } from '@/server/lilka/conversations/domain/services/conversation-target-scope.service';
 import { AcpStreamPort } from '@/server/lilka/messages/domain/contracts/acp-stream.port';
 import { AgentContract } from '@/server/lilka/messages/domain/contracts/agent.contract';
-import { AgentCapabilityResolverService } from '@/server/lilka/messages/domain/services/agent-capability-resolver.service';
-import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
-import { describe, expect, it, mock } from 'bun:test';
-import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { AcpWarmSessionService } from '@/server/lilka/messages/domain/services/acp-warm-session.service';
+import { AgentCapabilityResolverService } from '@/server/lilka/messages/domain/services/agent-capability-resolver.service';
 import type { AcpLiveConnection } from '@/server/lilka/messages/outbound/adapters/acp-live-connection.type';
 import type { AcpDiscoveryResult } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
+import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
 
 const projectId = '11111111-1111-4111-8111-111111111111' as const;
 const conversationId = '22222222-2222-4222-8222-222222222222' as const;
@@ -98,7 +98,9 @@ describe('AcpWarmSessionService', () => {
     service.releaseAcquire(first.warmSessionId);
     await service.releaseForConversation('44444444-4444-4444-8444-444444444444');
     expect(closeConnection).not.toHaveBeenCalled();
-    closeConnection.mockImplementationOnce(async () => { throw new Error('close failed'); });
+    closeConnection.mockImplementationOnce(async () => {
+      throw new Error('close failed');
+    });
     await expect(service.releaseForConversation(conversationId)).rejects.toThrow('close failed');
     expect(service.heartbeat(first.warmSessionId)).toBe(true);
     closeConnection.mockClear();
@@ -113,12 +115,23 @@ describe('AcpWarmSessionService', () => {
     const discovery: AcpDiscoveryResult = { ok: true, configOptions: [], modes: null, availableCommands: [] };
     const openConnection = mock(async () => createFakeConnection(discovery));
     const closeConnection = mock(async () => {});
-    const agent = { id: agentId, name: 'Agent', systemPrompt: 'Before', acpProvider: { command: 'owned', args: [], envData: {} }, toolCallPermissions: [] } as unknown as AgentEntity;
+    const agent = {
+      id: agentId,
+      name: 'Agent',
+      systemPrompt: 'Before',
+      acpProvider: { command: 'owned', args: [], envData: {} },
+      toolCallPermissions: [],
+    } as unknown as AgentEntity;
     const resolvedSkills: any[] = [];
     const service = new AcpWarmSessionService(
       { openConnection, closeConnection, toDiscoveryResult: (conn: AcpLiveConnection) => conn.discovery } as never,
       { queryAgentById: async () => agent } as never,
-      { resolve: async (_: string, scope: string) => { expect(scope).toBe(projectId); return { skills: resolvedSkills }; } } as never,
+      {
+        resolve: async (_: string, scope: string) => {
+          expect(scope).toBe(projectId);
+          return { skills: resolvedSkills };
+        },
+      } as never,
       { getOwnerSelection: async () => null } as never,
       createPinoLoggerMock() as never,
       { assertAgentExecution: async () => {} } as never,
@@ -127,7 +140,12 @@ describe('AcpWarmSessionService', () => {
     try {
       const first = await service.ensure(scope);
       expect(service.heartbeat(first.warmSessionId)).toBe(true);
-      for (const foreign of [{ ...scope, projectId: conversationId }, { ...scope, conversationId: projectId }, { ...scope, agentId: projectId }]) await expect(service.acquire(first.warmSessionId, foreign)).rejects.toThrow();
+      for (const foreign of [
+        { ...scope, projectId: conversationId },
+        { ...scope, conversationId: projectId },
+        { ...scope, agentId: projectId },
+      ])
+        await expect(service.acquire(first.warmSessionId, foreign)).rejects.toThrow();
       expect(closeConnection).not.toHaveBeenCalled();
       agent.systemPrompt = 'After';
       await expect(Promise.resolve().then(() => (service.acquire as any)(first.warmSessionId, scope))).rejects.toThrow();
@@ -136,15 +154,19 @@ describe('AcpWarmSessionService', () => {
       expect(next.warmSessionId).not.toBe(first.warmSessionId);
       expect(openConnection).toHaveBeenCalledTimes(2);
       const connection = await (service.acquire as any)(next.warmSessionId, scope);
-      expect(connection.sessionId).toBe('sess-1'); service.releaseAcquire(next.warmSessionId);
+      expect(connection.sessionId).toBe('sess-1');
+      service.releaseAcquire(next.warmSessionId);
       resolvedSkills.push({ id: 'owned-skill', name: 'Skill', description: 'Owned', files: [{ path: 'SKILL.md', content: 'Before' }] });
-      const skillSession = await service.ensure(scope); expect(skillSession.warmSessionId).not.toBe(next.warmSessionId);
+      const skillSession = await service.ensure(scope);
+      expect(skillSession.warmSessionId).not.toBe(next.warmSessionId);
       resolvedSkills[0].files[0].content = 'After';
       await expect(service.acquire(skillSession.warmSessionId, scope)).rejects.toThrow(/configuration changed/);
       const mcpSession = await service.ensure(scope);
       agent.toolCallPermissions = [{ kind: 'mcp', mcp: { name: 'Local MCP', command: 'owned', envData: { CONFIG: 'changed' } } }] as any;
       await expect(service.acquire(mcpSession.warmSessionId, scope)).rejects.toThrow(/configuration changed/);
-    } finally { service.onModuleDestroy(); }
+    } finally {
+      service.onModuleDestroy();
+    }
   });
 
   it('defers release while a warm connection is serving a prompt', async () => {
@@ -196,7 +218,10 @@ describe('AcpWarmSessionService', () => {
     );
 
     const first = await service.ensure({ projectId, conversationId, agentId });
-    toolPermissions = [{ kind: 'tool', tool: { name: 'list_agencies' } }, { kind: 'tool', tool: { name: 'read_file' } }];
+    toolPermissions = [
+      { kind: 'tool', tool: { name: 'list_agencies' } },
+      { kind: 'tool', tool: { name: 'read_file' } },
+    ];
     const second = await service.ensure({ projectId, conversationId, agentId });
 
     expect(first.warmSessionId).not.toBe(second.warmSessionId);
@@ -276,35 +301,60 @@ describe('AcpWarmSessionService', () => {
   });
 });
 
- it('injects the real module context and invalidates warm approval changes', async () => {
-    const connection = createFakeConnection({ ok: true, configOptions: [], modes: null, availableCommands: [] });
-    const openConnection = mock(async () => connection);
-    const closeConnection = mock(async () => {});
-    let approvals: unknown[] = [{ version: '1.0.0', digest: 'approved', approvedAt: '2026-09-05' }];
-    const query = mock(async (sql: string) => sql.includes('custom_tool_approval') ? approvals : []);
-    const module = await Test.createTestingModule({ providers: [
+it('injects the real module context and invalidates warm approval changes', async () => {
+  const connection = createFakeConnection({ ok: true, configOptions: [], modes: null, availableCommands: [] });
+  const openConnection = mock(async () => connection);
+  const closeConnection = mock(async () => {});
+  let approvals: unknown[] = [{ version: '1.0.0', digest: 'approved', approvedAt: '2026-09-05' }];
+  const query = mock(async (sql: string) => (sql.includes('custom_tool_approval') ? approvals : []));
+  const module = await Test.createTestingModule({
+    providers: [
       AcpWarmSessionService,
       { provide: ConversationTargetScopeService, useValue: { assertAgentExecution: async () => {} } },
       { provide: AcpStreamPort, useValue: { openConnection, closeConnection, toDiscoveryResult: (conn: AcpLiveConnection) => conn.discovery } },
-      { provide: AgentContract, useValue: { queryAgentById: async () => ({ id: agentId,
-        acpProvider: { id: 'provider', command: 'fixture', args: [], envData: {} },
-        toolCallPermissions: [{ kind: 'tool', toolId: 'custom', tool: { kind: 'custom', name: 'owned_runtime', runtimeName: 'owned_runtime', projectId, ref: 'owned', status: 'ready', version: '1.0.0', digest: 'approved' } }],
-      }) } },
+      {
+        provide: AgentContract,
+        useValue: {
+          queryAgentById: async () => ({
+            id: agentId,
+            acpProvider: { id: 'provider', command: 'fixture', args: [], envData: {} },
+            toolCallPermissions: [
+              {
+                kind: 'tool',
+                toolId: 'custom',
+                tool: {
+                  kind: 'custom',
+                  name: 'owned_runtime',
+                  runtimeName: 'owned_runtime',
+                  projectId,
+                  ref: 'owned',
+                  status: 'ready',
+                  version: '1.0.0',
+                  digest: 'approved',
+                },
+              },
+            ],
+          }),
+        },
+      },
       { provide: AgentCapabilityResolverService, useValue: { resolve: async () => ({ skills: [] }) } },
       { provide: WorktreeService, useValue: { getOwnerSelection: async () => null } },
       { provide: getLoggerToken(AcpWarmSessionService.name), useValue: createPinoLoggerMock() },
       { provide: DataSource, useValue: { query } },
-    ] }).compile();
-    try {
-      const service = module.get(AcpWarmSessionService);
-      const first = await service.ensure({ projectId, conversationId, agentId });
-      const unchanged = await service.ensure({ projectId, conversationId, agentId });
-      expect(unchanged.warmSessionId).toBe(first.warmSessionId);
-      approvals = [];
-      const revoked = await service.ensure({ projectId, conversationId, agentId });
-      expect(revoked.warmSessionId).not.toBe(first.warmSessionId);
-      expect(query).toHaveBeenCalled();
-      expect(openConnection).toHaveBeenCalledTimes(2);
-      expect(closeConnection).toHaveBeenCalledTimes(1);
-    } finally { await module.close(); }
-  });
+    ],
+  }).compile();
+  try {
+    const service = module.get(AcpWarmSessionService);
+    const first = await service.ensure({ projectId, conversationId, agentId });
+    const unchanged = await service.ensure({ projectId, conversationId, agentId });
+    expect(unchanged.warmSessionId).toBe(first.warmSessionId);
+    approvals = [];
+    const revoked = await service.ensure({ projectId, conversationId, agentId });
+    expect(revoked.warmSessionId).not.toBe(first.warmSessionId);
+    expect(query).toHaveBeenCalled();
+    expect(openConnection).toHaveBeenCalledTimes(2);
+    expect(closeConnection).toHaveBeenCalledTimes(1);
+  } finally {
+    await module.close();
+  }
+});

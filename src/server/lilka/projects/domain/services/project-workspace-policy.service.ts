@@ -29,7 +29,9 @@ export class ProjectWorkspacePolicyService {
     const canonicalHome = await realpath(homedir());
     if (canonicalPath === canonicalHome) {
       if (options?.allowHome) return { root: canonicalPath, kind: GitWorkspaceKind.Home, repositories: [] };
-      throw new BadRequestException('A pasta pessoal é reservada ao projeto Default. Selecione a raiz de um repositório Git ou uma pasta com repositórios em filhos diretos.');
+      throw new BadRequestException(
+        'A pasta pessoal é reservada ao projeto Default. Selecione a raiz de um repositório Git ou uma pasta com repositórios em filhos diretos.',
+      );
     }
 
     let inspection: GitWorkspaceInspection;

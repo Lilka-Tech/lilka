@@ -243,7 +243,9 @@ export function ResourceEditorShell({
         <nav data-resource-editor-nav style={sectionNavStyle} aria-label="Seções do editor">
           {groups.map(({ group, items }) => (
             <div key={group}>
-              <div data-section-group-label style={sectionGroupLabelStyle}>{group}</div>
+              <div data-section-group-label style={sectionGroupLabelStyle}>
+                {group}
+              </div>
               {items.map((section) => {
                 const isActive = section.id === activeSection;
                 return (

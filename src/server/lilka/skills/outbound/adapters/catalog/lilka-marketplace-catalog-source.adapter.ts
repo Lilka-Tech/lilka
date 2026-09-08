@@ -1,4 +1,3 @@
-import { resolveLilkaDataDirectory } from '@/server/shared/helpers/lilka-data-directory';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -6,6 +5,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { z } from 'zod';
 import { MarketplaceCatalogEntrySchema, resolveMarketplaceCatalogEntry } from '@/server/lilka/marketplace-catalog/domain/marketplace-catalog.schema';
+import { resolveLilkaDataDirectory } from '@/server/shared/helpers/lilka-data-directory';
 import type { SkillCatalogSearchOptions, SkillCatalogSourceContract } from '../../../domain/contracts/skill-catalog-source.contract';
 import { RemoteSkillImportService } from '../../../domain/services/remote-skill-import.service';
 import { SkillCatalogRefService } from '../../../domain/services/skill-catalog-ref.service';

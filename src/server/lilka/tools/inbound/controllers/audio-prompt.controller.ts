@@ -8,7 +8,7 @@ import { pipeline } from 'node:stream/promises';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import type { FastifyInstance } from 'fastify';
-import { TranscriptionService } from '../../domain/services/transcription.service';
+import { TranscriptionService } from '@/server/lilka/tools/application/services/transcription.service';
 
 const audioPromptDir = join(homedir(), '.lilka', 'audio-prompts');
 const maxAudioPromptBytes = 100 * 1024 * 1024;

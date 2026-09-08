@@ -1,4 +1,3 @@
-import { describeAgentCopy } from '@/client/lilka/features/agents/agentPresentation';
 import type { CSSProperties } from 'react';
 import { useMemo, useState } from 'react';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
@@ -6,6 +5,7 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView/NewAgentDialog';
 import { trpc } from '@/client/lilka/service';
+import { describeAgentCopy } from '@/client/lilka/utils/agentPresentation';
 import { WorkshopImportDialog } from './WorkshopImportDialog';
 import { WORKSHOP_RESOURCE_TYPES, type WorkshopResourceType } from './workshop.types';
 
@@ -165,7 +165,11 @@ export function WorkshopEmptyEditor({ resourceType, projectId, onResourceCreated
     <div style={rootStyle}>
       <EmptyState
         icon={config.icon as IconName}
-        title={isEmpty ? `${feminine ? 'Nenhuma' : 'Nenhum'} ${config.labelSingular.toLowerCase()} neste projeto` : `Selecione ${feminine ? 'uma' : 'um'} ${config.labelSingular.toLowerCase()}`}
+        title={
+          isEmpty
+            ? `${feminine ? 'Nenhuma' : 'Nenhum'} ${config.labelSingular.toLowerCase()} neste projeto`
+            : `Selecione ${feminine ? 'uma' : 'um'} ${config.labelSingular.toLowerCase()}`
+        }
         description={
           isEmpty
             ? `Crie ou importe ${feminine ? 'uma' : 'um'} ${config.labelSingular.toLowerCase()} para começar a configurar no Workshop.`
@@ -211,9 +215,7 @@ export function WorkshopEmptyEditor({ resourceType, projectId, onResourceCreated
           projectId={projectId}
           onImported={(resourceId, copyReport) => {
             onResourceCreated(resourceId);
-            toast.showSuccess(
-              resourceType === 'agents' ? describeAgentCopy(copyReport) : 'Agência importada com sucesso.',
-            );
+            toast.showSuccess(resourceType === 'agents' ? describeAgentCopy(copyReport) : 'Agência importada com sucesso.');
           }}
           onClose={() => setShowImportDialog(false)}
         />

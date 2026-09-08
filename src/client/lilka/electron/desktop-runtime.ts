@@ -1,7 +1,7 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { createWriteStream, existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { createServer } from 'node:net';
+import { homedir } from 'node:os';
 import path from 'node:path';
 import { resolveDesktopEnvPath } from './resolve-desktop-path';
 
@@ -169,15 +169,8 @@ function readDesktopGenerationHeartbeat(now = Date.now()): number {
   }
 }
 
-function resolveDesktopActiveGenerationContext(input: {
-  lastActiveGenerations: number;
-  lastHealthyAt: number;
-  probeOk: boolean;
-  now: number;
-}): number {
-  const fromHealth = shouldApplyDesktopActiveGenerationGrace(input.lastActiveGenerations, input.lastHealthyAt, input.now)
-    ? input.lastActiveGenerations
-    : 0;
+function resolveDesktopActiveGenerationContext(input: { lastActiveGenerations: number; lastHealthyAt: number; probeOk: boolean; now: number }): number {
+  const fromHealth = shouldApplyDesktopActiveGenerationGrace(input.lastActiveGenerations, input.lastHealthyAt, input.now) ? input.lastActiveGenerations : 0;
   if (input.probeOk) return fromHealth;
   return Math.max(fromHealth, readDesktopGenerationHeartbeat(input.now));
 }

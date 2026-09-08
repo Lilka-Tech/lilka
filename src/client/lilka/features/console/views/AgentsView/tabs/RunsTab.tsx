@@ -235,7 +235,17 @@ export function RunsTab({ agent, projectId }: RunsTabProps) {
             <InlineStatus tone="error" compact>
               {blockingError}
             </InlineStatus>
-            <Button variant="default" size="sm" onClick={() => { void tasksQuery.refetch(); void stepsQuery.refetch(); void conversationRunsQuery.refetch(); }}>Tentar novamente</Button>
+            <Button
+              variant="default"
+              size="sm"
+              onClick={() => {
+                void tasksQuery.refetch();
+                void stepsQuery.refetch();
+                void conversationRunsQuery.refetch();
+              }}
+            >
+              Tentar novamente
+            </Button>
           </div>
         ) : runs.length === 0 ? (
           <EmptyState
@@ -291,7 +301,17 @@ export function RunsTab({ agent, projectId }: RunsTabProps) {
                           <StatusChip status={mapRunStatus(r.status)} />
                         </td>
                         <td data-label="Detalhes" style={{ ...cellStyle, color: 'var(--lk-fg-2)' }}>
-                          {r.source === 'conversation' ? (projectId ?? r.projectId) ? <Link to={`/projects/${projectId ?? r.projectId}/work?conversation=${r.conversationId}`}>{r.title ?? r.error ?? 'Conversa sem título'}</Link> : (r.title ?? r.error ?? 'Conversa sem título') : formatTokens(tokensTotal > 0 ? tokensTotal : null)}
+                          {r.source === 'conversation' ? (
+                            (projectId ?? r.projectId) ? (
+                              <Link to={`/projects/${projectId ?? r.projectId}/work?conversation=${r.conversationId}`}>
+                                {r.title ?? r.error ?? 'Conversa sem título'}
+                              </Link>
+                            ) : (
+                              (r.title ?? r.error ?? 'Conversa sem título')
+                            )
+                          ) : (
+                            formatTokens(tokensTotal > 0 ? tokensTotal : null)
+                          )}
                         </td>
                         <td data-label="Duração" style={{ ...cellStyle, fontFamily: 'var(--lk-ff-mono)', color: 'var(--lk-fg-2)' }}>
                           {formatDuration(r.durationMs)}

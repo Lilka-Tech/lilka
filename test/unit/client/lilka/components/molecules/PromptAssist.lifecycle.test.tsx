@@ -66,10 +66,7 @@ describe('PromptAssist Command lifecycle', () => {
     expect(container.textContent).toContain('ACP · Sessão');
     await act(async () => buttons[0]?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })));
     await act(async () => buttons[1]?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })));
-    expect(selected).toMatchObject([
-      { commandId: 'command-a', commandOrigin: 'harness' },
-      { commandOrigin: 'acp-native' },
-    ]);
+    expect(selected).toMatchObject([{ commandId: 'command-a', commandOrigin: 'harness' }, { commandOrigin: 'acp-native' }]);
 
     harnessCommands = [{ id: 'command-a', name: 'ship', description: 'Renamed' }];
     await act(async () => root.render(<PickerHarness value="/shi" onSelected={(option) => selected.push(option)} />));

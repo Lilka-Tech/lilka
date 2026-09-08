@@ -1,6 +1,6 @@
-import { CreateAgentSchema, UpdateAgentSchema } from '@/server/lilka/agents/inbound/dtos/agent.dto';
-import { CreateAgencySchema, UpdateAgencySchema } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import { describe, expect, it } from 'bun:test';
+import { CreateAgencySchema, UpdateAgencySchema } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
+import { CreateAgentSchema, UpdateAgentSchema } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import {
   assertUniqueResourceName,
   buildProjectScopedResourceName,
@@ -30,7 +30,10 @@ describe('resource-name-uniqueness', () => {
   it('adds a numeric suffix when the scoped name also collides', () => {
     const name = resolveUniqueResourceName(
       'commit',
-      [{ id: '1', name: 'commit' }, { id: '2', name: 'alpha/commit' }],
+      [
+        { id: '1', name: 'commit' },
+        { id: '2', name: 'alpha/commit' },
+      ],
       { projectName: 'Alpha' },
     );
     expect(name).toBe('alpha/commit-2');

@@ -68,22 +68,35 @@ describe('ModelsSeed', () => {
   });
 });
 
-it('distinguishes provider diagnostics without echoing secrets and keeps invalid responses from deleting model inventory',async()=>{
- const logger={info(){},warn(){},debug(){},error(){}} as any;
- const secret='synthetic-secret-do-not-render';
- for(const [response,error,expected] of [
-  [{statusCode:401,body:{message:secret}},null,'Autenticação recusada'],
-  [{statusCode:403,body:{message:secret}},null,'Autenticação recusada'],
-  [{statusCode:404,body:{}},null,'Endpoint de modelos não encontrado'],
-  [{statusCode:503,body:{}},null,'HTTP 503'],
-  [null,new Error('timeout '+secret),'Tempo limite'],
-  [null,new Error('ECONNREFUSED '+secret),'Serviço indisponível'],
-  [null,new SyntaxError('Unexpected token '+secret),'Resposta inválida'],
-  [{statusCode:200,body:{unexpected:secret}},null,'Resposta inválida'],
- ] as const){
-  let synced=false;const seed=new ModelsSeed(logger,{get:async()=>[response,error]} as any,{execute:async()=>{synced=true;}} as any,{} as any);
-  const result=await seed.testProviderConnection({name:ProviderName.OLLAMA,baseUrl:'http://127.0.0.1/v1'},secret);
-  expect(result.ok).toBe(false);expect((result as {error:string}).error).toContain(expected);expect(JSON.stringify(result)).not.toContain(secret);
-  await seed.seedModels('qa',{name:ProviderName.OLLAMA,baseUrl:'http://127.0.0.1/v1'});expect(synced).toBe(false);
- }
+it('distinguishes provider diagnostics without echoing secrets and keeps invalid responses from deleting model inventory', async () => {
+  const logger = { info() {}, warn() {}, debug() {}, error() {} } as any;
+  const secret = 'synthetic-secret-do-not-render';
+  for (const [response, error, expected] of [
+    [{ statusCode: 401, body: { message: secret } }, null, 'Autenticação recusada'],
+    [{ statusCode: 403, body: { message: secret } }, null, 'Autenticação recusada'],
+    [{ statusCode: 404, body: {} }, null, 'Endpoint de modelos não encontrado'],
+    [{ statusCode: 503, body: {} }, null, 'HTTP 503'],
+    [null, new Error('timeout ' + secret), 'Tempo limite'],
+    [null, new Error('ECONNREFUSED ' + secret), 'Serviço indisponível'],
+    [null, new SyntaxError('Unexpected token ' + secret), 'Resposta inválida'],
+    [{ statusCode: 200, body: { unexpected: secret } }, null, 'Resposta inválida'],
+  ] as const) {
+    let synced = false;
+    const seed = new ModelsSeed(
+      logger,
+      { get: async () => [response, error] } as any,
+      {
+        execute: async () => {
+          synced = true;
+        },
+      } as any,
+      {} as any,
+    );
+    const result = await seed.testProviderConnection({ name: ProviderName.OLLAMA, baseUrl: 'http://127.0.0.1/v1' }, secret);
+    expect(result.ok).toBe(false);
+    expect((result as { error: string }).error).toContain(expected);
+    expect(JSON.stringify(result)).not.toContain(secret);
+    await seed.seedModels('qa', { name: ProviderName.OLLAMA, baseUrl: 'http://127.0.0.1/v1' });
+    expect(synced).toBe(false);
+  }
 });

@@ -2,17 +2,19 @@ import assert from 'node:assert/strict';
 
 /** Check rendered label bounds; page-wide scrollWidth cannot detect this overlap. */
 export async function measureHarnessCategoryLabels(page) {
-  return page.locator('[data-harness-category-nav] [data-label]').evaluateAll(nodes => nodes.map(label => {
-    const button = label.parentElement.getBoundingClientRect();
-    const rect = label.getBoundingClientRect();
-    return {
-      text: label.textContent,
-      lines: rect.height / Number.parseFloat(getComputedStyle(label).lineHeight),
-      label: { left: rect.left, right: rect.right, width: rect.width },
-      button: { left: button.left, right: button.right, width: button.width },
-      contained: rect.left >= button.left && rect.right <= button.right,
-    };
-  }));
+  return page.locator('[data-harness-category-nav] [data-label]').evaluateAll((nodes) =>
+    nodes.map((label) => {
+      const button = label.parentElement.getBoundingClientRect();
+      const rect = label.getBoundingClientRect();
+      return {
+        text: label.textContent,
+        lines: rect.height / Number.parseFloat(getComputedStyle(label).lineHeight),
+        label: { left: rect.left, right: rect.right, width: rect.width },
+        button: { left: button.left, right: button.right, width: button.width },
+        contained: rect.left >= button.left && rect.right <= button.right,
+      };
+    }),
+  );
 }
 
 export function assertHarnessCategoryLabelsContained(labels, viewportWidth) {

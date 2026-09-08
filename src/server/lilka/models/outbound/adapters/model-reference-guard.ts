@@ -11,11 +11,13 @@ export async function referencedModelIds(manager: EntityManager, ids: string[], 
   const candidates = new Set(ids);
   // Include every owning FK to a model, including preferences and legacy agents.
   for (const metadata of manager.connection.entityMetadatas) {
-    for (const relation of metadata.relations.filter(item => item.isOwning && item.inverseEntityMetadata.target === ModelEntity)) {
+    for (const relation of metadata.relations.filter((item) => item.isOwning && item.inverseEntityMetadata.target === ModelEntity)) {
       for (const column of relation.joinColumns) {
-        const rows = await manager.createQueryBuilder(metadata.target, 'owner')
+        const rows = await manager
+          .createQueryBuilder(metadata.target, 'owner')
           .select(`owner.${column.propertyPath}`, 'modelId')
-          .where(`owner.${column.propertyPath} IN (:...ids)`, { ids }).getRawMany<{ modelId: string }>();
+          .where(`owner.${column.propertyPath} IN (:...ids)`, { ids })
+          .getRawMany<{ modelId: string }>();
         for (const row of rows) referenced.add(row.modelId);
       }
     }
@@ -28,7 +30,9 @@ export async function referencedModelIds(manager: EntityManager, ids: string[], 
     }
   }
   if (manager.connection.hasMetadata(ProjectSyncMappingEntity)) {
-    const mappings = await manager.getRepository(ProjectSyncMappingEntity).find({ where: { entityType: 'model', localId: In(ids) }, select: { localId: true } });
+    const mappings = await manager
+      .getRepository(ProjectSyncMappingEntity)
+      .find({ where: { entityType: 'model', localId: In(ids) }, select: { localId: true } });
     for (const mapping of mappings) if (mapping.localId) referenced.add(mapping.localId);
   }
   if (manager.connection.hasMetadata(ExecutionModelCallEntity)) {

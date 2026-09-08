@@ -128,7 +128,10 @@ describe('stream utility', () => {
     await expectSettled(controller.promise);
     await Promise.resolve();
 
-    expect(cancelGenerationMock).toHaveBeenCalledWith({ runId: '019b96d2-8488-7c5f-9a91-7e39bb11d953', conversationId: '019b96d2-8488-7c5f-9a91-7e39bb11d951' });
+    expect(cancelGenerationMock).toHaveBeenCalledWith({
+      runId: '019b96d2-8488-7c5f-9a91-7e39bb11d953',
+      conversationId: '019b96d2-8488-7c5f-9a91-7e39bb11d951',
+    });
     expect(subscribeMock).not.toHaveBeenCalled();
   });
 

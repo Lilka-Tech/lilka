@@ -171,31 +171,67 @@ describe('paid package installation transport', () => {
     const zip = new JSZip();
     zip.file('tool.json', JSON.stringify({ artifact: { type: 'tool', ref: 'tool:owned', version: '1.0.0' } }));
     const bytes = await zip.generateAsync({ type: 'uint8array' });
-    const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(x => x.toString(16).padStart(2, '0')).join('');
+    const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((x) => x.toString(16).padStart(2, '0')).join('');
     let completed = false;
     const saved: unknown[] = [];
     const originalStorage = globalThis.localStorage;
     globalThis.localStorage = { removeItem: () => undefined } as Storage;
-    const server = Bun.serve({ port: 0, async fetch(request) {
-      const path = new URL(request.url).pathname;
-      if (request.method === 'POST') {
-        try { await request.json(); } catch { return Response.json({ message: 'JSON body is required' }, { status: 400 }); }
-      }
-      if (path.endsWith('/purchases')) return Response.json([{ id: 'owned-order', listingVersionId: 'owned-listing', status: 'paid' }]);
-      if (path.endsWith('/download-ticket')) return Response.json({ ticketId: 'owned-ticket', token: 'owned-token' });
-      if (path.endsWith('/redeem')) return Response.json({ url: new URL('/archive', request.url).href, digest });
-      if (path.endsWith('/archive')) return new Response(bytes);
-      if (path.endsWith('/complete')) { completed = true; return Response.json({ success: true }); }
-      return new Response(null, { status: 404 });
-    } });
+    const server = Bun.serve({
+      port: 0,
+      async fetch(request) {
+        const path = new URL(request.url).pathname;
+        if (request.method === 'POST') {
+          try {
+            await request.json();
+          } catch {
+            return Response.json({ message: 'JSON body is required' }, { status: 400 });
+          }
+        }
+        if (path.endsWith('/purchases')) return Response.json([{ id: 'owned-order', listingVersionId: 'owned-listing', status: 'paid' }]);
+        if (path.endsWith('/download-ticket')) return Response.json({ ticketId: 'owned-ticket', token: 'owned-token' });
+        if (path.endsWith('/redeem')) return Response.json({ url: new URL('/archive', request.url).href, digest });
+        if (path.endsWith('/archive')) return new Response(bytes);
+        if (path.endsWith('/complete')) {
+          completed = true;
+          return Response.json({ success: true });
+        }
+        return new Response(null, { status: 404 });
+      },
+    });
     try {
-      const result = await installPaidMarketplaceTool({ item: marketItem({ type: 'tool', paidListingVersionId: 'owned-listing', paidDigest: digest }),
-        projectId: 'owned-destination', request: async (path, init) => {
-          const response = await fetch(`http://127.0.0.1:${server.port}${path}`, { ...init, headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(5000) });
-          const body = await response.json();if (!response.ok) throw new Error(body.message);return body;
-        }, saveTool: async input => { saved.push(input); }, savePack: async () => { throw new Error('Unexpected pack'); } });
-      expect(result).toBe('installed');expect(completed).toBe(true);
-      expect(saved).toEqual([{ projectId: 'owned-destination', approve: false, artifact: { type: 'tool', ref: 'tool:owned', version: '1.0.0', source: { type: 'marketplace', catalog: 'paid', listingId: 'owned-listing', digest } } }]);
-    } finally { server.stop(true); if (originalStorage === undefined) delete (globalThis as any).localStorage; else globalThis.localStorage = originalStorage; }
+      const result = await installPaidMarketplaceTool({
+        item: marketItem({ type: 'tool', paidListingVersionId: 'owned-listing', paidDigest: digest }),
+        projectId: 'owned-destination',
+        request: async (path, init) => {
+          const response = await fetch(`http://127.0.0.1:${server.port}${path}`, {
+            ...init,
+            headers: { 'content-type': 'application/json' },
+            signal: AbortSignal.timeout(5000),
+          });
+          const body = await response.json();
+          if (!response.ok) throw new Error(body.message);
+          return body;
+        },
+        saveTool: async (input) => {
+          saved.push(input);
+        },
+        savePack: async () => {
+          throw new Error('Unexpected pack');
+        },
+      });
+      expect(result).toBe('installed');
+      expect(completed).toBe(true);
+      expect(saved).toEqual([
+        {
+          projectId: 'owned-destination',
+          approve: false,
+          artifact: { type: 'tool', ref: 'tool:owned', version: '1.0.0', source: { type: 'marketplace', catalog: 'paid', listingId: 'owned-listing', digest } },
+        },
+      ]);
+    } finally {
+      server.stop(true);
+      if (originalStorage === undefined) delete (globalThis as any).localStorage;
+      else globalThis.localStorage = originalStorage;
+    }
   });
 });

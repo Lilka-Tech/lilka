@@ -104,11 +104,13 @@ export function useAppearanceIcons() {
     setErrorMessage(null);
     setMessage(null);
     try {
-      const current = (await utils.appearanceIconRouter.queryAppearanceIcons.fetch()).find(theme => theme.id === id);
+      const current = (await utils.appearanceIconRouter.queryAppearanceIcons.fetch()).find((theme) => theme.id === id);
       if (!current) throw new Error('Pacote de ícones não encontrado.');
       await saveIconTheme.mutateAsync({
         ...IconRenameContentSchema.parse(current),
-        id: current.id, name: name.trim(), activate: false,
+        id: current.id,
+        name: name.trim(),
+        activate: false,
       });
       await Promise.all([
         utils.appearanceIconRouter.queryAppearanceIcons.invalidate(),

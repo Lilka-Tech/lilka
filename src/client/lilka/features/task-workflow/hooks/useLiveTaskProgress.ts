@@ -248,22 +248,25 @@ export function useLiveTaskProgress<Task = unknown>({
     [taskId],
   );
 
-  const handleMessageChunk = useCallback((raw: unknown) => {
-    const event = raw as Record<string, unknown>;
-    onEventRef.current?.(event);
-    if (event.type === 'tool-result' && event.toolName === 'post_task_comment' && taskId) {
-      void utilsRef.current.taskRouter.queryTaskComments.invalidate({ taskId });
-    }
-    if (event.type === 'stream-gap') {
-      setState((current) => ({
-        ...current,
-        errorMessage: 'Parte do histórico ao vivo expirou; reconciliando com a timeline persistida…',
-      }));
-      void refetchTimelineRef.current();
-      return;
-    }
-    setState((current) => reduceLiveTaskProgressEvent(current, event));
-  }, [taskId]);
+  const handleMessageChunk = useCallback(
+    (raw: unknown) => {
+      const event = raw as Record<string, unknown>;
+      onEventRef.current?.(event);
+      if (event.type === 'tool-result' && event.toolName === 'post_task_comment' && taskId) {
+        void utilsRef.current.taskRouter.queryTaskComments.invalidate({ taskId });
+      }
+      if (event.type === 'stream-gap') {
+        setState((current) => ({
+          ...current,
+          errorMessage: 'Parte do histórico ao vivo expirou; reconciliando com a timeline persistida…',
+        }));
+        void refetchTimelineRef.current();
+        return;
+      }
+      setState((current) => reduceLiveTaskProgressEvent(current, event));
+    },
+    [taskId],
+  );
 
   useEffect(() => {
     if (!shouldSubscribe || !taskId) return;
@@ -310,10 +313,7 @@ export function applyAgencyExecutionEventToTask(task: Record<string, unknown>, e
     nextStepId = stepId;
     const recordIndex = records.findIndex(
       (record) =>
-        record &&
-        typeof record === 'object' &&
-        (record as { stepId?: unknown }).stepId === stepId &&
-        (record as { attempt?: unknown }).attempt === attempt,
+        record && typeof record === 'object' && (record as { stepId?: unknown }).stepId === stepId && (record as { attempt?: unknown }).attempt === attempt,
     );
     const record = {
       ...(recordIndex >= 0 && records[recordIndex] && typeof records[recordIndex] === 'object' ? (records[recordIndex] as Record<string, unknown>) : {}),
@@ -330,13 +330,9 @@ export function applyAgencyExecutionEventToTask(task: Record<string, unknown>, e
   if (stepId && event.type === 'step-done') {
     const recordIndex = records.findIndex(
       (record) =>
-        record &&
-        typeof record === 'object' &&
-        (record as { stepId?: unknown }).stepId === stepId &&
-        (record as { attempt?: unknown }).attempt === attempt,
+        record && typeof record === 'object' && (record as { stepId?: unknown }).stepId === stepId && (record as { attempt?: unknown }).attempt === attempt,
     );
-    if (recordIndex >= 0)
-      records[recordIndex] = { ...(records[recordIndex] as Record<string, unknown>), status: 'completed', completedAt: event.createdAt };
+    if (recordIndex >= 0) records[recordIndex] = { ...(records[recordIndex] as Record<string, unknown>), status: 'completed', completedAt: event.createdAt };
   }
   const status = isTerminalExecutionEvent(event)
     ? event.type === 'error' || event.kind === 'task.failed'
@@ -359,8 +355,9 @@ function createAgencyTaskStub(taskId: string, event: Record<string, unknown>): R
   }
 
   const statusFromEvent = typeof event.status === 'string' ? event.status : null;
-  const status = statusFromEvent
-    ?? (isTerminalExecutionEvent(event)
+  const status =
+    statusFromEvent ??
+    (isTerminalExecutionEvent(event)
       ? event.type === 'error' || event.kind === 'task.failed'
         ? 'failed'
         : event.kind === 'task.cancelled'

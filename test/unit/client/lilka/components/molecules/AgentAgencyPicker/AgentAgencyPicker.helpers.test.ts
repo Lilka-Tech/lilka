@@ -17,22 +17,51 @@ describe('AgentAgencyPicker helpers', () => {
     const { act, createElement } = await import('react');
     const browser = new Window();
     const names = ['window', 'document', 'navigator', 'HTMLElement', 'IS_REACT_ACT_ENVIRONMENT'];
-    const previous = Object.fromEntries(names.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
-    Object.assign(globalThis, { window: browser, document: browser.document, navigator: browser.navigator, HTMLElement: browser.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true });
+    const previous = Object.fromEntries(names.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
+    Object.assign(globalThis, {
+      window: browser,
+      document: browser.document,
+      navigator: browser.navigator,
+      HTMLElement: browser.HTMLElement,
+      IS_REACT_ACT_ENVIRONMENT: true,
+    });
     const { createRoot } = await import('react-dom/client');
     const { AgentPicker } = await import('@/client/lilka/components/molecules/AgentPicker/AgentPicker');
-    const container = document.createElement('div');document.body.append(container);const root = createRoot(container);let selected: string | null = null;
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    let selected: string | null = null;
     try {
-      await act(async () => root.render(createElement(AgentPicker, { value: 'missing', agents: [{ id: 'available', name: 'Available' }], onChange: id => { selected = id; }, compact: true })));
+      await act(async () =>
+        root.render(
+          createElement(AgentPicker, {
+            value: 'missing',
+            agents: [{ id: 'available', name: 'Available' }],
+            onChange: (id) => {
+              selected = id;
+            },
+            compact: true,
+          }),
+        ),
+      );
       const select = container.querySelector('select')!;
       expect(select.value).toBe('missing');
       expect(select.selectedOptions[0].textContent).toBe('Agente indisponível');
       expect(selected).toBeNull();
-      await act(async () => { select.value = 'available';select.dispatchEvent(new browser.Event('change', { bubbles: true }) as any); });
+      await act(async () => {
+        select.value = 'available';
+        select.dispatchEvent(new browser.Event('change', { bubbles: true }) as any);
+      });
       expect(selected).toBe('available');
     } finally {
-      await act(async () => root.unmount());container.remove();await browser.happyDOM.abort();
-      for (const name of names) { const descriptor = previous[name];if (descriptor) Object.defineProperty(globalThis, name, descriptor);else delete (globalThis as any)[name]; }
+      await act(async () => root.unmount());
+      container.remove();
+      await browser.happyDOM.abort();
+      for (const name of names) {
+        const descriptor = previous[name];
+        if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+        else delete (globalThis as any)[name];
+      }
     }
   });
 

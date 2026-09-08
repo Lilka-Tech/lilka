@@ -1,9 +1,9 @@
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Query, Router } from 'nestjs-trpc';
+import { CapabilityCatalogService } from '@/server/lilka/tools/application/services/capability-catalog.service';
 import { CapabilityCatalogResponseSchema, QueryCapabilityCatalogInput } from '@/server/lilka/tools/inbound/dtos/capability-catalog.dto';
 import { QueryToolByIdInput, ToolListResponseSchema, ToolResponseSchema } from '@/server/lilka/tools/inbound/dtos/tool.dto';
 import { toToolListResponse, toToolResponse } from '@/server/lilka/tools/inbound/formatters/tool-response.formatter';
-import { CapabilityCatalogService } from '../../domain/services/capability-catalog.service';
 import { QueryToolByIdUseCase } from '../../domain/use-cases/query-tool-by-id.use-case';
 import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
 

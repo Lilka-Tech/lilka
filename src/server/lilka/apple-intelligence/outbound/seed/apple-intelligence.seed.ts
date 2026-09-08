@@ -1,7 +1,7 @@
 import { Injectable, OnApplicationBootstrap, OnModuleDestroy, Optional } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
-import { take, type Subscription } from 'rxjs';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { type Subscription, take } from 'rxjs';
 import { QueryModelsByProviderUseCase } from '@/server/lilka/models/domain/use-cases/query-models-by-provider.use-case';
 import { SyncProviderModelsUseCase } from '@/server/lilka/models/domain/use-cases/sync-provider-models.use-case';
 import { UpdateModelUseCase } from '@/server/lilka/models/domain/use-cases/update-model.use-case';

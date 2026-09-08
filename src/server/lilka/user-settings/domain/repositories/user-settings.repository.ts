@@ -1,9 +1,9 @@
-import { runSerializedManagerTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
 import type { ModelPurpose } from '@/server/shared/enums/ai/model-purpose.enum';
+import { runSerializedManagerTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { ModelPreferenceEntity } from '../entities/model-preference.entity';
 import { UserSettingsEntity } from '../entities/user-settings.entity';
 
@@ -104,7 +104,7 @@ export class UserSettingsRepository {
 
   async saveSettings(entity: UserSettingsEntity): Promise<UserSettingsEntity> {
     this.logger.debug(`input=${entity.id}`);
-    const result = runSerializedManagerTransaction(this.settingsRepo.manager, manager => manager.getRepository(UserSettingsEntity).save(entity));
+    const result = runSerializedManagerTransaction(this.settingsRepo.manager, (manager) => manager.getRepository(UserSettingsEntity).save(entity));
     this.logger.debug('completed');
     return result;
   }
@@ -134,7 +134,7 @@ export class UserSettingsRepository {
       model: { id: data.modelId } as ModelPreferenceEntity['model'],
       userSettings: { id: data.settingsId } as ModelPreferenceEntity['userSettings'],
     });
-    const result = runSerializedManagerTransaction(this.preferenceRepo.manager, manager => manager.getRepository(ModelPreferenceEntity).save(preference));
+    const result = runSerializedManagerTransaction(this.preferenceRepo.manager, (manager) => manager.getRepository(ModelPreferenceEntity).save(preference));
     this.logger.debug('completed');
     return result;
   }
@@ -152,7 +152,7 @@ export class UserSettingsRepository {
 
   async savePreferences(entities: ModelPreferenceEntity[]): Promise<ModelPreferenceEntity[]> {
     this.logger.debug(`input=count=${entities.length}`);
-    const result = runSerializedManagerTransaction(this.preferenceRepo.manager, manager => manager.getRepository(ModelPreferenceEntity).save(entities));
+    const result = runSerializedManagerTransaction(this.preferenceRepo.manager, (manager) => manager.getRepository(ModelPreferenceEntity).save(entities));
     this.logger.debug('completed');
     return result;
   }

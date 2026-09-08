@@ -59,8 +59,15 @@ describe('paid marketplace transaction', () => {
     return listing;
   };
   it('does not deliver unpublished packages even to the seller or for a free listing', async () => {
-    const listing = await service.createListing({ artifactRef: 'tool:private-draft', version: '1.0.0', sellerTenantId: 'seller-tenant',
-      digest: 'c'.repeat(64), priceMinor: 0, currency: 'USD', licenseCode: 'MIT' });
+    const listing = await service.createListing({
+      artifactRef: 'tool:private-draft',
+      version: '1.0.0',
+      sellerTenantId: 'seller-tenant',
+      digest: 'c'.repeat(64),
+      priceMinor: 0,
+      currency: 'USD',
+      licenseCode: 'MIT',
+    });
     await expect(service.requirePackageAccess('seller-tenant', listing.id)).rejects.toThrow('unavailable');
     await expect(service.requirePackageAccess('buyer-tenant', listing.id)).rejects.toThrow('unavailable');
   });

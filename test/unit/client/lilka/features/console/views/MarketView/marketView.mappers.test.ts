@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import {
   buildMarketItems,
-  filterMarketItemsByTab,
   filterMarketItemsBySearch,
+  filterMarketItemsByTab,
   marketplaceArtifactKey,
   toGitMarketplaceItems,
 } from '@/client/lilka/features/console/views/MarketView/marketView.mappers';
@@ -321,7 +321,6 @@ describe('marketView mappers', () => {
   });
 });
 
-
 describe('search across merged marketplace sources', () => {
   it('filters paid and cached results by title, description and tags on every query', () => {
     const items = [
@@ -329,12 +328,12 @@ describe('search across merged marketplace sources', () => {
       { id: 'paid-pack', title: 'pack:owned/report', description: 'Run a workflow', tags: ['bundle'] },
       { id: 'cached-skill', title: 'Planning skill', description: 'Plan milestones', tags: ['planning'] },
     ] as Parameters<typeof filterMarketItemsBySearch>[0];
-    expect(filterMarketItemsBySearch(items, ' TOOL:owned/report ').map(item => item.id)).toEqual(['paid-tool']);
-    expect(filterMarketItemsBySearch(items, 'documents').map(item => item.id)).toEqual(['paid-tool']);
-    expect(filterMarketItemsBySearch(items, 'finance').map(item => item.id)).toEqual(['paid-tool']);
+    expect(filterMarketItemsBySearch(items, ' TOOL:owned/report ').map((item) => item.id)).toEqual(['paid-tool']);
+    expect(filterMarketItemsBySearch(items, 'documents').map((item) => item.id)).toEqual(['paid-tool']);
+    expect(filterMarketItemsBySearch(items, 'finance').map((item) => item.id)).toEqual(['paid-tool']);
     expect(filterMarketItemsBySearch(items, 'owned-no-match')).toEqual([]);
     expect(filterMarketItemsBySearch(items, '   ')).toBe(items);
-    expect(filterMarketItemsBySearch(items, 'planning').map(item => item.id)).toEqual(['cached-skill']);
+    expect(filterMarketItemsBySearch(items, 'planning').map((item) => item.id)).toEqual(['cached-skill']);
     expect(items).toHaveLength(3);
   });
 });

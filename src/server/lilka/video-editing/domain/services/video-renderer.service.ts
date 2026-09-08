@@ -87,9 +87,7 @@ export class VideoRendererService {
 
     for (const [index, clip] of videoIr.clips.entries()) {
       const label = `c${index}`;
-      trimParts.push(
-        `[0:v]trim=start=${clip.sourceRange.start}:end=${clip.sourceRange.end},setpts=PTS-STARTPTS,${this.scaleFilter(videoIr)}[${label}v]`,
-      );
+      trimParts.push(`[0:v]trim=start=${clip.sourceRange.start}:end=${clip.sourceRange.end},setpts=PTS-STARTPTS,${this.scaleFilter(videoIr)}[${label}v]`);
       trimParts.push(`[0:a]atrim=start=${clip.sourceRange.start}:end=${clip.sourceRange.end},asetpts=PTS-STARTPTS[${label}a]`);
       concatInputs.push(`[${label}v][${label}a]`);
     }

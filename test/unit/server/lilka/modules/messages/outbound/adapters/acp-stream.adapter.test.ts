@@ -1,19 +1,19 @@
-import { formattedKnowledgeFixture } from '../../../../../../../utils/knowledge-context.fixture';
 import { afterEach, describe, expect, it } from 'bun:test';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
-import { AcpStreamAdapter, createSandboxedTerminalCommand } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
 import { AcpUserPromptCoordinator } from '@/server/lilka/messages/domain/services/acp-user-prompt-coordinator.service';
 import { StreamIdlePauseTracker } from '@/server/lilka/messages/domain/services/stream-idle-pause-tracker.service';
+import { AcpStreamAdapter, createSandboxedTerminalCommand } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
+import { formattedKnowledgeFixture } from '../../../../../../../utils/knowledge-context.fixture';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 type WriteFn = (obj: unknown) => void;
@@ -129,20 +129,22 @@ function createToolRegistry() {
   return { get: () => undefined, getAll: () => ({}), register: () => undefined, unregister: () => undefined, values: () => [] } as any;
 }
 
-function createAcpStreamAdapter(overrides: {
-  processManager?: any;
-  fileValidator?: FileValidationService;
-  workspaceDispatcher?: any;
-  toolRegistry?: any;
-  workspaceCommandSafety?: any;
-  acpUserPromptCoordinator?: AcpUserPromptCoordinator;
-  streamIdlePauseTracker?: StreamIdlePauseTracker;
-  logger?: any;
-  moduleRef?: any;
-  contextCheckpoints?: any;
-  dataSource?: any;
-  customToolRuntime?: any;
-} = {}) {
+function createAcpStreamAdapter(
+  overrides: {
+    processManager?: any;
+    fileValidator?: FileValidationService;
+    workspaceDispatcher?: any;
+    toolRegistry?: any;
+    workspaceCommandSafety?: any;
+    acpUserPromptCoordinator?: AcpUserPromptCoordinator;
+    streamIdlePauseTracker?: StreamIdlePauseTracker;
+    logger?: any;
+    moduleRef?: any;
+    contextCheckpoints?: any;
+    dataSource?: any;
+    customToolRuntime?: any;
+  } = {},
+) {
   return new AcpStreamAdapter(
     overrides.processManager ?? ({} as any),
     overrides.fileValidator ?? createFileValidator(),
@@ -277,12 +279,28 @@ describe('AcpStreamAdapter', () => {
   it('does not advertise unavailable or foreign-project tools in the execution context', async () => {
     const { process } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
     const adapter = createAcpStreamAdapter({ processManager: createProcessManager(process), customToolRuntime: { definition: () => null } });
-    const agent = createAgent({ toolUseMode: AgentCapabilityMode.DIRECT, toolCallPermissions: [
-      { kind: ToolCallPermissionKind.TOOL, tool: { name: 'unavailable_tool', kind: 'builtin' } },
-      { kind: ToolCallPermissionKind.TOOL, tool: { name: 'foreign_tool', runtimeName: 'foreign_tool', kind: 'custom', ref: 'tool:foreign', projectId: 'other' } },
-    ] });
+    const agent = createAgent({
+      toolUseMode: AgentCapabilityMode.DIRECT,
+      toolCallPermissions: [
+        { kind: ToolCallPermissionKind.TOOL, tool: { name: 'unavailable_tool', kind: 'builtin' } },
+        {
+          kind: ToolCallPermissionKind.TOOL,
+          tool: { name: 'foreign_tool', runtimeName: 'foreign_tool', kind: 'custom', ref: 'tool:foreign', projectId: 'other' },
+        },
+      ],
+    });
     let snapshot: any;
-    await drain(adapter.generateStream({ agent, history: [], userPrompt: 'What can you do?', projectId: 'active', onContextReady: value => { snapshot = value; } }));
+    await drain(
+      adapter.generateStream({
+        agent,
+        history: [],
+        userPrompt: 'What can you do?',
+        projectId: 'active',
+        onContextReady: (value) => {
+          snapshot = value;
+        },
+      }),
+    );
     const context = snapshot.modelInput.instructionContexts.find((block: any) => block.source === 'lilka:execution').content;
     expect(context).not.toContain('unavailable_tool');
     expect(context).not.toContain('foreign_tool');
@@ -293,9 +311,7 @@ describe('AcpStreamAdapter', () => {
     const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
     const workspaceDispatcher = {
       getSchema: (name: string) =>
-        name === 'list_agencies'
-          ? { name, group: 'workspace', description: 'List agencies', parametersSchema: { type: 'object', properties: {} } }
-          : null,
+        name === 'list_agencies' ? { name, group: 'workspace', description: 'List agencies', parametersSchema: { type: 'object', properties: {} } } : null,
       execute: async () => ({}),
       listAll: () => [],
       has: (name: string) => name === 'list_agencies',
@@ -357,35 +373,73 @@ describe('AcpStreamAdapter', () => {
     });
 
     await drain(adapter.generateStream({ agent, history: [], userPrompt: 'deploy', projectId: 'project-a' }));
-    expect(received.find(message => message.method === 'session/prompt').params.prompt[0].text).toContain('Tools (direct): deploy_local');
-    expect(received.find(message => message.method === 'session/prompt').params.prompt[0].text).toContain('MCP servers (direct): lilka-workspace');
+    expect(received.find((message) => message.method === 'session/prompt').params.prompt[0].text).toContain('Tools (direct): deploy_local');
+    expect(received.find((message) => message.method === 'session/prompt').params.prompt[0].text).toContain('MCP servers (direct): lilka-workspace');
 
     const sessionRequest = received.find((message) => message.method === 'session/new');
     expect(sessionRequest.params.mcpServers.some((server: { name?: string }) => server.name === 'lilka-workspace')).toBe(true);
   });
 
   it('does not pass foreign or unapproved refs to ACP composition executors', async () => {
-    const adapter = createAcpStreamAdapter({ customToolRuntime: { definition: async (entity: any, projectId: string, refs: Set<string>) =>
-      entity.projectId === projectId && entity.approved !== false ? { name: entity.runtimeName, description: 'Parent', group: 'custom_tools', parametersSchema: { type: 'object' }, execute: async () => [...refs].sort() } : null } });
-    const agent = createAgent({ scopeProjectId: 'project-a', toolCallPermissions: [
-      { kind: ToolCallPermissionKind.TOOL, tool: { kind: 'custom', projectId: 'project-a', name: 'parent_runtime', runtimeName: 'parent_runtime', ref: 'parent' } },
-      { kind: ToolCallPermissionKind.TOOL, tool: { kind: 'custom', projectId: 'project-b', name: 'foreign_runtime', runtimeName: 'foreign_runtime', ref: 'shared-child' } },
-      { kind: ToolCallPermissionKind.TOOL, tool: { kind: 'custom', projectId: 'project-a', name: 'pending_runtime', runtimeName: 'pending_runtime', ref: 'pending-child', approved: false } },
-    ] });
+    const adapter = createAcpStreamAdapter({
+      customToolRuntime: {
+        definition: async (entity: any, projectId: string, refs: Set<string>) =>
+          entity.projectId === projectId && entity.approved !== false
+            ? {
+                name: entity.runtimeName,
+                description: 'Parent',
+                group: 'custom_tools',
+                parametersSchema: { type: 'object' },
+                execute: async () => [...refs].sort(),
+              }
+            : null,
+      },
+    });
+    const agent = createAgent({
+      scopeProjectId: 'project-a',
+      toolCallPermissions: [
+        {
+          kind: ToolCallPermissionKind.TOOL,
+          tool: { kind: 'custom', projectId: 'project-a', name: 'parent_runtime', runtimeName: 'parent_runtime', ref: 'parent' },
+        },
+        {
+          kind: ToolCallPermissionKind.TOOL,
+          tool: { kind: 'custom', projectId: 'project-b', name: 'foreign_runtime', runtimeName: 'foreign_runtime', ref: 'shared-child' },
+        },
+        {
+          kind: ToolCallPermissionKind.TOOL,
+          tool: { kind: 'custom', projectId: 'project-a', name: 'pending_runtime', runtimeName: 'pending_runtime', ref: 'pending-child', approved: false },
+        },
+      ],
+    });
     const bridge = await (adapter as any).createWorkspaceBridge(agent, 'project-a', {});
     expect(await bridge.executeTool('parent_runtime', {})).toEqual(['parent']);
   });
 
   it('intersects the private curation catalog before resolving custom tools', async () => {
     let customResolutions = 0;
-    const adapter: any = createAcpStreamAdapter({ customToolRuntime: { definition: async () => { customResolutions++; throw new Error('must not resolve'); } } });
-    adapter.curationPolicy = { allowedTools: async (taskId: string) => { expect(taskId).toBe('curation-task'); return new Set(['read_curation_sources']); } };
+    const adapter: any = createAcpStreamAdapter({
+      customToolRuntime: {
+        definition: async () => {
+          customResolutions++;
+          throw new Error('must not resolve');
+        },
+      },
+    });
+    adapter.curationPolicy = {
+      allowedTools: async (taskId: string) => {
+        expect(taskId).toBe('curation-task');
+        return new Set(['read_curation_sources']);
+      },
+    };
     adapter.workspaceDispatcher = { getSchema: (name: string) => ({ name, group: 'workspace', description: 'Read', parametersSchema: {} }) };
-    const agent = createAgent({ toolCallPermissions: [
-      { kind: ToolCallPermissionKind.TOOL, tool: { name: 'read_curation_sources' } },
-      { kind: ToolCallPermissionKind.TOOL, tool: { name: 'write_operational_memory' } },
-      { kind: ToolCallPermissionKind.TOOL, tool: { name: 'read_curation_sources', kind: 'custom' } },
-    ] });
+    const agent = createAgent({
+      toolCallPermissions: [
+        { kind: ToolCallPermissionKind.TOOL, tool: { name: 'read_curation_sources' } },
+        { kind: ToolCallPermissionKind.TOOL, tool: { name: 'write_operational_memory' } },
+        { kind: ToolCallPermissionKind.TOOL, tool: { name: 'read_curation_sources', kind: 'custom' } },
+      ],
+    });
     const bridge = await adapter.createWorkspaceBridge(agent, undefined, {}, false, undefined, undefined, undefined, undefined, 'curation-task');
     expect(bridge.toolNames).toEqual(['read_curation_sources']);
     expect(customResolutions).toBe(0);
@@ -395,17 +449,27 @@ describe('AcpStreamAdapter', () => {
     const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
     const adapter: any = createAcpStreamAdapter({ processManager: createProcessManager(process) });
     adapter.curationPolicy = { allowedTools: async () => new Set(['read_curation_sources']) };
-    const agent = createAgent({ toolCallPermissions: [
-      { kind: ToolCallPermissionKind.TOOL, tool: { name: 'file_read', group: { slug: 'filesystem' } } },
-      { kind: ToolCallPermissionKind.TOOL, tool: { name: 'run_shell', group: { slug: 'terminal' } } },
-    ] });
+    const agent = createAgent({
+      toolCallPermissions: [
+        { kind: ToolCallPermissionKind.TOOL, tool: { name: 'file_read', group: { slug: 'filesystem' } } },
+        { kind: ToolCallPermissionKind.TOOL, tool: { name: 'run_shell', group: { slug: 'terminal' } } },
+      ],
+    });
     const borrowed = { marker: 'untouched' };
-    await drain(adapter.generateStream({ agent, history: [], userPrompt: 'curate', taskId: 'curation-task', connection: borrowed, keepAlive: true,
-      skills: [{ id: 'excluded-skill', name: 'EXCLUDED_SKILL_MARKER', description: 'Do not send', files: [] }],
-      permittedMcps: [{ name: 'EXCLUDED_MCP_MARKER', transport: McpTransport.STDIO, command: 'must-not-run', args: [] }],
-    }));
+    await drain(
+      adapter.generateStream({
+        agent,
+        history: [],
+        userPrompt: 'curate',
+        taskId: 'curation-task',
+        connection: borrowed,
+        keepAlive: true,
+        skills: [{ id: 'excluded-skill', name: 'EXCLUDED_SKILL_MARKER', description: 'Do not send', files: [] }],
+        permittedMcps: [{ name: 'EXCLUDED_MCP_MARKER', transport: McpTransport.STDIO, command: 'must-not-run', args: [] }],
+      }),
+    );
     expect(borrowed).toEqual({ marker: 'untouched' });
-    const capabilities = received.find(message => message.method === 'initialize').params.clientCapabilities;
+    const capabilities = received.find((message) => message.method === 'initialize').params.clientCapabilities;
     expect(capabilities.fs?.readTextFile ?? false).toBe(false);
     expect(capabilities.fs?.writeTextFile ?? false).toBe(false);
     expect(capabilities.terminal ?? false).toBe(false);
@@ -742,23 +806,31 @@ describe('AcpStreamAdapter', () => {
 
   it('rejects native writes and shell requests when only read and Git status were authorized', async () => {
     const workspace = makeTempDir('lilka-acp-read-only-');
-    const path = join(workspace, 'kept.txt'); writeFileSync(path, 'UNCHANGED');
+    const path = join(workspace, 'kept.txt');
+    writeFileSync(path, 'UNCHANGED');
     const { process, received } = createScriptedAgent([
-      respondOk(), respondSessionNew(),
-      (message, write, context) => { context.promptId = message.id; write({ jsonrpc: '2.0', id: 900, method: 'fs/write_text_file', params: { sessionId: 's1', path, content: 'FORBIDDEN' } }); },
+      respondOk(),
+      respondSessionNew(),
+      (message, write, context) => {
+        context.promptId = message.id;
+        write({ jsonrpc: '2.0', id: 900, method: 'fs/write_text_file', params: { sessionId: 's1', path, content: 'FORBIDDEN' } });
+      },
       (_message, write) => write({ jsonrpc: '2.0', id: 901, method: 'terminal/create', params: { sessionId: 's1', command: 'echo', args: ['FORBIDDEN'] } }),
       (_message, write, context) => write({ jsonrpc: '2.0', id: context.promptId, result: {} }),
     ]);
     const adapter = createAcpStreamAdapter({ processManager: createProcessManager(process) });
-    const agent = createAgent({ acpOptions: { acpToolStrategy: 'native' }, toolCallPermissions: [
-      { kind: ToolCallPermissionKind.TOOL, tool: { name: 'file_read', group: { slug: 'filesystem' } } },
-      { kind: ToolCallPermissionKind.TOOL, tool: { name: 'git_status', group: { slug: 'git' } } },
-    ] });
+    const agent = createAgent({
+      acpOptions: { acpToolStrategy: 'native' },
+      toolCallPermissions: [
+        { kind: ToolCallPermissionKind.TOOL, tool: { name: 'file_read', group: { slug: 'filesystem' } } },
+        { kind: ToolCallPermissionKind.TOOL, tool: { name: 'git_status', group: { slug: 'git' } } },
+      ],
+    });
     await drain(adapter.generateStream({ agent, history: [], userPrompt: 'Read only', workspaceCwd: workspace }));
-    expect(received.find(message => message.id === 900).error.code).toBe(-32601);
-    expect(received.find(message => message.id === 901).error.code).toBe(-32601);
+    expect(received.find((message) => message.id === 900).error.code).toBe(-32601);
+    expect(received.find((message) => message.id === 901).error.code).toBe(-32601);
     expect(readFileSync(path, 'utf8')).toBe('UNCHANGED');
-    const prompt = received.find(message => message.method === 'session/prompt').params.prompt[0].text;
+    const prompt = received.find((message) => message.method === 'session/prompt').params.prompt[0].text;
     expect(prompt).toContain('ACP client capabilities: fs/read_text_file');
     expect(prompt).not.toContain('ACP client capabilities: fs/write_text_file');
   });
@@ -996,30 +1068,53 @@ describe('AcpStreamAdapter', () => {
       const first = createScriptedAgent([respondOk(), respondSessionNew('first-context'), respondOk(), respondOk()]);
       const second = createScriptedAgent([respondOk(), respondSessionNew('updated-context'), respondOk()]);
       const adapter = new AcpStreamAdapter(
-        createSequencedProcessManager([first.process, second.process]), createFileValidator(), createWorkspaceDispatcher(), createToolRegistry(),
-        { assertExecutableAllowed: () => undefined } as any, new AcpUserPromptCoordinator(), new StreamIdlePauseTracker(), createPinoLoggerMock() as any,
+        createSequencedProcessManager([first.process, second.process]),
+        createFileValidator(),
+        createWorkspaceDispatcher(),
+        createToolRegistry(),
+        { assertExecutableAllowed: () => undefined } as any,
+        new AcpUserPromptCoordinator(),
+        new StreamIdlePauseTracker(),
+        createPinoLoggerMock() as any,
       );
       let projectName = 'PROJECT_BEFORE';
       (adapter as any).resolveActiveProject = async () => ({ name: projectName });
       const agent = createAgent({ systemPrompt: 'Stable agent instructions.' });
       const connection = await adapter.openConnection({ agent });
-      const memory = (content: string) => ({ projectMemory: { scopeType: 'project', scopeId: 'scope', entries: [{ id: 'entry', title: 'Rule', content }] } }) as any;
+      const memory = (content: string) =>
+        ({ projectMemory: { scopeType: 'project', scopeId: 'scope', entries: [{ id: 'entry', title: 'Rule', content }] } }) as any;
       try {
-        await drain(adapter.generateStream({ agent, history: [], userPrompt: 'first', connection, keepAlive: true,
-          knowledgeContext: changedSource === 'knowledge' ? 'KNOWLEDGE_BEFORE' : '',
-          memoryContext: changedSource === 'memory' ? memory('MEMORY_BEFORE') : {},
-        }));
+        await drain(
+          adapter.generateStream({
+            agent,
+            history: [],
+            userPrompt: 'first',
+            connection,
+            keepAlive: true,
+            knowledgeContext: changedSource === 'knowledge' ? 'KNOWLEDGE_BEFORE' : '',
+            memoryContext: changedSource === 'memory' ? memory('MEMORY_BEFORE') : {},
+          }),
+        );
         if (changedSource === 'project') projectName = 'PROJECT_AFTER';
-        await drain(adapter.generateStream({ agent, history: [], userPrompt: 'second', connection, keepAlive: true,
-          knowledgeContext: changedSource === 'knowledge' ? 'KNOWLEDGE_AFTER' : '',
-          memoryContext: changedSource === 'memory' ? memory('MEMORY_AFTER') : {},
-        }));
-        const prompt = second.received.find(message => message.method === 'session/prompt')?.params.prompt[0].text;
+        await drain(
+          adapter.generateStream({
+            agent,
+            history: [],
+            userPrompt: 'second',
+            connection,
+            keepAlive: true,
+            knowledgeContext: changedSource === 'knowledge' ? 'KNOWLEDGE_AFTER' : '',
+            memoryContext: changedSource === 'memory' ? memory('MEMORY_AFTER') : {},
+          }),
+        );
+        const prompt = second.received.find((message) => message.method === 'session/prompt')?.params.prompt[0].text;
         expect(prompt).toContain(`${changedSource.toUpperCase()}_AFTER`);
         expect(prompt).not.toContain(`${changedSource.toUpperCase()}_BEFORE`);
         expect(prompt.split('lilka-execution-v2')).toHaveLength(2);
         expect(connection.sessionId).toBe('updated-context');
-      } finally { await adapter.closeConnection(connection); }
+      } finally {
+        await adapter.closeConnection(connection);
+      }
     });
   }
 
@@ -1699,10 +1794,15 @@ it('aborts a silent borrowed ACP prompt without waiting for another protocol mes
   const controller = new AbortController();
   const iterator = { next: () => new Promise<IteratorResult<string>>(() => undefined) };
   const stream = (adapter as any).readPromptTurn(iterator, { id: 1, method: 'session/prompt' }, async () => undefined, {
-    abortSignal: controller.signal, writeResult: () => undefined, writeMethodNotFound: () => undefined,
+    abortSignal: controller.signal,
+    writeResult: () => undefined,
+    writeMethodNotFound: () => undefined,
   }) as AsyncGenerator<unknown>;
-  const next = stream.next().then(() => 'unexpected completion', (error: Error) => error.name);
+  const next = stream.next().then(
+    () => 'unexpected completion',
+    (error: Error) => error.name,
+  );
   controller.abort();
-  const result = await Promise.race([next, new Promise(resolve => setTimeout(() => resolve('still waiting on provider'), 100))]);
+  const result = await Promise.race([next, new Promise((resolve) => setTimeout(() => resolve('still waiting on provider'), 100))]);
   expect(result).toBe('AbortError');
 });

@@ -95,7 +95,7 @@ export function ReviewPanelViewToggle({
           >
             <Icon name="Folder" size="sm" />
           </button>
-          <div ref={filesToolbarSlotRef} style={filesToolbarSlotStyle} aria-label="Ferramentas do explorador">
+          <div role="group" ref={filesToolbarSlotRef} style={filesToolbarSlotStyle} aria-label="Ferramentas do explorador">
             {!filesToolbarSlotRef ? filesToolbarContent : null}
           </div>
         </div>

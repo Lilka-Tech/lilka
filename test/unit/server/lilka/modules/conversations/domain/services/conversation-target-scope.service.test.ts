@@ -2,8 +2,8 @@ import { describe, expect, it, mock } from 'bun:test';
 import { ConversationTargetScopeService } from '@/server/lilka/conversations/domain/services/conversation-target-scope.service';
 import { CreateConversationUseCase } from '@/server/lilka/conversations/domain/use-cases/create-conversation.use-case';
 import { UpdateConversationUseCase } from '@/server/lilka/conversations/domain/use-cases/update-conversation.use-case';
-import { GenerateConversationStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case';
 import { AcpWarmSessionService } from '@/server/lilka/messages/domain/services/acp-warm-session.service';
+import { GenerateConversationStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case';
 
 const logger = { info() {}, warn() {}, debug() {}, error() {} } as never;
 function fixture(type = 'acp') {
@@ -29,7 +29,9 @@ describe('conversation target project boundary', () => {
       const resolveRequest = mock(async () => ({}));
       const currentSelection = mock(async () => null);
       const useCase = new CreateConversationUseCase(logger, { createConversation } as never, { resolveRequest, currentSelection } as never, scope);
-      await expect(useCase.execute({ title: 'Foreign', kind: 'agent', targetId: 'owned', projectId: 'project-b', workspace: { mode: 'isolated' } } as never)).rejects.toThrow('outro projeto');
+      await expect(
+        useCase.execute({ title: 'Foreign', kind: 'agent', targetId: 'owned', projectId: 'project-b', workspace: { mode: 'isolated' } } as never),
+      ).rejects.toThrow('outro projeto');
       expect(createConversation).not.toHaveBeenCalled();
       expect(resolveRequest).not.toHaveBeenCalled();
       expect(currentSelection).not.toHaveBeenCalled();
@@ -49,13 +51,18 @@ describe('conversation target project boundary', () => {
       const { agents, conversation } = fixture(type);
       const touch = mock(async () => conversation);
       const stream = Object.assign(Object.create(GenerateConversationStreamUseCase.prototype), {
-        logger, fallbackContinuation: { createEmpty: () => ({}) },
+        logger,
+        fallbackContinuation: { createEmpty: () => ({}) },
         agentService: { queryAgentById: async () => agents.get('owned') },
         conversationService: { queryById: async () => conversation, touch },
       }) as GenerateConversationStreamUseCase;
-      await expect(stream.execute({ conversationId: 'conversation', agentId: 'owned', userPrompt: 'Do not execute', projectId: 'project-b' } as never).next()).rejects.toThrow('outro projeto');
+      await expect(
+        stream.execute({ conversationId: 'conversation', agentId: 'owned', userPrompt: 'Do not execute', projectId: 'project-b' } as never).next(),
+      ).rejects.toThrow('outro projeto');
       expect(touch).not.toHaveBeenCalled();
-      await expect(stream.execute({ conversationId: 'conversation', agentId: 'owned', userPrompt: 'Do not spoof', projectId: 'project-a' } as never).next()).rejects.toThrow('conversa pertence');
+      await expect(
+        stream.execute({ conversationId: 'conversation', agentId: 'owned', userPrompt: 'Do not spoof', projectId: 'project-a' } as never).next(),
+      ).rejects.toThrow('conversa pertence');
       expect(touch).not.toHaveBeenCalled();
     });
   }
@@ -65,7 +72,11 @@ describe('conversation target project boundary', () => {
     await scope.assertTarget({ kind: 'agency', targetId: 'agency', projectId: 'project-a' });
     await expect(scope.assertTarget({ kind: 'agency', targetId: 'agency', projectId: 'project-b' })).rejects.toThrow('outro projeto');
     const updateConversation = mock(async (_id: string, data: object) => data);
-    const update = new UpdateConversationUseCase(logger, { findConversationById: async () => ({ ...conversation, projectId: 'project-a' }), updateConversation } as never, scope);
+    const update = new UpdateConversationUseCase(
+      logger,
+      { findConversationById: async () => ({ ...conversation, projectId: 'project-a' }), updateConversation } as never,
+      scope,
+    );
     await expect(update.execute({ id: 'conversation', projectId: 'project-b' } as never)).rejects.toThrow('outro projeto');
     expect(updateConversation).not.toHaveBeenCalled();
     await update.execute({ id: 'conversation', targetId: 'global', projectId: 'project-b' } as never);
@@ -80,9 +91,13 @@ describe('conversation target project boundary', () => {
     try {
       await expect(warm.ensure({ projectId: 'project-b', conversationId: 'conversation', agentId: 'owned' } as never)).rejects.toThrow('outro projeto');
       await expect(warm.ensure({ projectId: 'project-a', conversationId: 'conversation', agentId: 'owned' } as never)).rejects.toThrow('conversa pertence');
-      await expect(warm.acquire('warm' as never, { projectId: 'project-b', conversationId: 'conversation', agentId: 'owned' } as never)).rejects.toThrow('outro projeto');
+      await expect(warm.acquire('warm' as never, { projectId: 'project-b', conversationId: 'conversation', agentId: 'owned' } as never)).rejects.toThrow(
+        'outro projeto',
+      );
       expect(openConnection).not.toHaveBeenCalled();
       expect(agentLookup).not.toHaveBeenCalled();
-    } finally { warm.onModuleDestroy(); }
+    } finally {
+      warm.onModuleDestroy();
+    }
   });
 });

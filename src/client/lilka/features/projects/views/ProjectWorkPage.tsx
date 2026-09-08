@@ -5,8 +5,8 @@ import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeConte
 import { ChatPage } from '@/client/lilka/features/chat/ChatPage';
 import { type BrokerArchiveType, BrokerArchiveTypeSwitch } from '../components/BrokerArchiveTypeSwitch';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
-import { useWorkCtrlTShortcut } from '../hooks/useWorkCtrlTShortcut';
 import { useCompactConversationPanels } from '../hooks/useCompactConversationPanels';
+import { useWorkCtrlTShortcut } from '../hooks/useWorkCtrlTShortcut';
 import { ProjectAgenciesPage } from './ProjectAgenciesPage';
 import { ResizableWorkSidePanel } from './ResizableWorkSidePanel';
 import { WorkspaceChangesView } from './WorkspaceChangesView';
@@ -129,10 +129,10 @@ export function ProjectWorkPage() {
             <button
               type="button"
               aria-pressed={focus}
-              onClick={() => compactPanels.compact ? compactPanels.togglePanels() : setWorkConversationFocus(!focus)}
+              onClick={() => (compactPanels.compact ? compactPanels.togglePanels() : setWorkConversationFocus(!focus))}
               title="Recolhe os painéis secundários. Ao sair, restaura o layout anterior."
             >
-              {focus ? compactPanels.compact ? 'Mostrar painéis' : 'Sair do foco' : 'Foco na conversa'}
+              {focus ? (compactPanels.compact ? 'Mostrar painéis' : 'Sair do foco') : 'Foco na conversa'}
             </button>
           </div>
         )}

@@ -60,11 +60,7 @@ describe('TimelineMapperService', () => {
   it('resolves semantic anchors through source mapping', () => {
     const { materialAnalysis, editDecisions } = buildTalkingHeadFixture('/tmp/raw.mp4', 12);
     const timeline = mapper.buildFromEditDecisions(editDecisions);
-    const anchor = mapper.resolveSemanticAnchor(
-      { semanticSegmentId: 'semantic-body', offset: 0.5 },
-      materialAnalysis,
-      timeline.segments,
-    );
+    const anchor = mapper.resolveSemanticAnchor({ semanticSegmentId: 'semantic-body', offset: 0.5 }, materialAnalysis, timeline.segments);
 
     expect(anchor).not.toBeNull();
   });

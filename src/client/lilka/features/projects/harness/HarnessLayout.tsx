@@ -13,9 +13,9 @@ import { WorkshopExplorer } from '@/client/lilka/features/workshop/WorkshopExplo
 import { getSectionsForType, type WorkshopResourceType } from '@/client/lilka/features/workshop/workshop.types';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
 import { ProjectRecordingsSection } from '../views/sections/ProjectRecordingsSection';
-import { HarnessRedirect } from './HarnessRedirect';
 import { HarnessCategoryNav } from './HarnessCategoryNav';
 import { HarnessContentShell } from './HarnessContentShell';
+import { HarnessRedirect } from './HarnessRedirect';
 import { HarnessSectionExplorer } from './HarnessSectionExplorer';
 import { getSectionsForCategory, HARNESS_SECTIONS, type HarnessCategory, type HarnessSectionDef } from './harness.types';
 import { HarnessAgenciesContent } from './sections/HarnessAgenciesContent';
@@ -204,24 +204,24 @@ function HarnessWorkshopShell({ toast }: HarnessWorkshopShellProps) {
     <>
       <HarnessCategoryNav activeCategory="workshop" onCategoryChange={handleCategoryChange} />
       <div data-workshop-pane data-has-selection={Boolean(resourceId)} style={{ display: 'flex', flex: 1, minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
-      {!workshopExplorerHidden ? (
-        <WorkshopExplorer
+        {!workshopExplorerHidden ? (
+          <WorkshopExplorer
+            resourceType={activeType}
+            projectId={projectId}
+            activeResourceId={resourceId}
+            onSelectResource={handleResourceSelect}
+            onResourceTypeChange={handleResourceTypeChange}
+            toast={toast}
+          />
+        ) : null}
+        <WorkshopEditorArea
           resourceType={activeType}
+          resourceId={resourceId}
+          section={section}
           projectId={projectId}
-          activeResourceId={resourceId}
-          onSelectResource={handleResourceSelect}
-          onResourceTypeChange={handleResourceTypeChange}
+          onSectionChange={handleSectionChange}
           toast={toast}
         />
-      ) : null}
-      <WorkshopEditorArea
-        resourceType={activeType}
-        resourceId={resourceId}
-        section={section}
-        projectId={projectId}
-        onSectionChange={handleSectionChange}
-        toast={toast}
-      />
       </div>
     </>
   );

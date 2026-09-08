@@ -38,3 +38,7 @@ graphify-out/
 /src/infrastructure/native/harness-fs/target/
 
 /test/performance/reports/
+
+# Native plugin fixtures require their dot-directory manifests in clean checkouts.
+!test/fixtures/plugins/**/.claude-plugin/
+!test/fixtures/plugins/**/.claude-plugin/plugin.json

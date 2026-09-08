@@ -16,10 +16,19 @@ export function MarketplaceCompactNavigation({ categories, category, selected, o
   return (
     <div className={styles.compactNavigation}>
       <nav aria-label="Navegação compacta do Marketplace" className={styles.compactControls}>
-        <select aria-label="Categoria do Marketplace" value={category} onChange={event => onCategoryChange(event.target.value)}>
-          {categories.map(item => <option key={item.id} value={item.id}>{item.label}{item.count === undefined ? '' : ` (${item.count})`}</option>)}
+        <select aria-label="Categoria do Marketplace" value={category} onChange={(event) => onCategoryChange(event.target.value)}>
+          {categories.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.label}
+              {item.count === undefined ? '' : ` (${item.count})`}
+            </option>
+          ))}
         </select>
-        {selected && <Button variant="ghost" size="sm" onClick={onBack}>Voltar ao catálogo</Button>}
+        {selected && (
+          <Button variant="ghost" size="sm" onClick={onBack}>
+            Voltar ao catálogo
+          </Button>
+        )}
       </nav>
       {!selected && notice && <p role="status">{notice}</p>}
       {!selected && busy && <p role="status">Instalando pacote…</p>}

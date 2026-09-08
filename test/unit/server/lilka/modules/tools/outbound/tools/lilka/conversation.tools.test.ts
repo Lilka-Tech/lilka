@@ -76,7 +76,16 @@ describe('ConversationTools', () => {
   });
 
   it('searches structured terms with accents, typo tolerance and deterministic ranking', async () => {
-    const first = { id: 'conversation-1', projectId: 'project-1', title: 'Planejamento João', archived: false, kind: 'agent', surface: 'chat', updatedAt: new Date('2026-01-02'), createdAt: new Date('2026-01-01') };
+    const first = {
+      id: 'conversation-1',
+      projectId: 'project-1',
+      title: 'Planejamento João',
+      archived: false,
+      kind: 'agent',
+      surface: 'chat',
+      updatedAt: new Date('2026-01-02'),
+      createdAt: new Date('2026-01-01'),
+    };
     const second = { ...first, id: 'conversation-2', title: 'Outro assunto', updatedAt: new Date('2026-01-03') };
     const { registeredTools } = createConversationTools(first, {
       candidates: [second, first],
@@ -102,7 +111,16 @@ describe('ConversationTools', () => {
   });
 
   it('treats pipe queries as OR and excludes archived conversations by default', async () => {
-    const candidate = { id: 'conversation-1', projectId: 'project-1', title: 'Nome dois', archived: false, kind: 'agent', surface: 'chat', updatedAt: new Date(), createdAt: new Date() };
+    const candidate = {
+      id: 'conversation-1',
+      projectId: 'project-1',
+      title: 'Nome dois',
+      archived: false,
+      kind: 'agent',
+      surface: 'chat',
+      updatedAt: new Date(),
+      createdAt: new Date(),
+    };
     const { registeredTools, conversationRepo } = createConversationTools(candidate, { candidates: [candidate] });
 
     const result = await registeredTools.get('search_conversations').execute({ query: 'nome1|nome2', projectId: 'ignored', __activeProjectId: 'project-1' });

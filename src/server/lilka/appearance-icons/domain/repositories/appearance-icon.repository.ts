@@ -1,10 +1,10 @@
-import { saveManagedAppearance, deleteManagedAppearance } from '@/server/shared/helpers/appearance-managed-mutations.helper';
-import { runSerializedRepositoryWrite, runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
-import { NATIVE_ICON_NAMES } from '@/server/shared/types/appearance-native-names';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource, DeepPartial, QueryDeepPartialEntity, Repository } from 'typeorm';
+import { deleteManagedAppearance, saveManagedAppearance } from '@/server/shared/helpers/appearance-managed-mutations.helper';
+import { runSerializedRepositoryWrite, runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { NATIVE_ICON_NAMES } from '@/server/shared/types/appearance-native-names';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AppearanceIconEntity } from '../entities/appearance-icon.entity';
 
@@ -18,7 +18,10 @@ export class AppearanceIconRepository {
     private readonly logger: PinoLogger,
   ) {}
 
-  saveManagedAppearanceIcon(input: { id?: UUID | null; marketplaceId?: string | null; activate?: boolean; name: string }, payload: DeepPartial<AppearanceIconEntity>): Promise<AppearanceIconEntity> {
+  saveManagedAppearanceIcon(
+    input: { id?: UUID | null; marketplaceId?: string | null; activate?: boolean; name: string },
+    payload: DeepPartial<AppearanceIconEntity>,
+  ): Promise<AppearanceIconEntity> {
     return saveManagedAppearance(this.dataSource, AppearanceIconEntity, NATIVE_ICON_NAMES, input, payload);
   }
 

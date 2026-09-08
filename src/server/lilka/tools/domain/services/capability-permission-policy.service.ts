@@ -1,5 +1,5 @@
-import { CustomToolRuntimeService } from './custom-tool-runtime.service';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
+import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { ToolRegistryContract } from '../contracts/tool-registry.contract';
 import { ToolRepository } from '../repositories/tool.repository';

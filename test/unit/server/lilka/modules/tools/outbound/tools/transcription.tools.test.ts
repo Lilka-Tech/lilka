@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { join } from 'node:path';
-import { TranscriptionService } from '@/server/lilka/tools/domain/services/transcription.service';
+import { TranscriptionService } from '@/server/lilka/tools/application/services/transcription.service';
 import { TranscriptionToolsProvider } from '@/server/lilka/tools/outbound/tools/system/ai/transcription.tools';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 

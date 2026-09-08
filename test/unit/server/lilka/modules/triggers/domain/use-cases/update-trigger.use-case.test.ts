@@ -6,14 +6,25 @@ const loggerStub = { info: () => {}, error: () => {}, debug: () => {}, warn: () 
 
 describe('UpdateTriggerUseCase', () => {
   it('rejects blank names before changing storage or runtime and trims valid names', async () => {
-    const writes: unknown[] = []; const notifications: unknown[] = [];
-    const useCase = new UpdateTriggerUseCase(loggerStub, {
-      findAllByProject: async () => [],
-      findByProjectAndId: async () => ({ id: 't-1', projectId: 'p-1', name: 'Original' }),
-      update: async (data: unknown) => { writes.push(data); return data; },
-    } as any, { notifyUpdated: (data: unknown) => notifications.push(data) } as any, { assertTargets: async () => {} } as any);
-    for (const name of ['', ' ', '\t\n', null]) await expect(useCase.execute({ id: 't-1', projectId: 'p-1', name })).rejects.toThrow('Nome do trigger não pode ser vazio');
-    expect(writes).toEqual([]); expect(notifications).toEqual([]);
+    const writes: unknown[] = [];
+    const notifications: unknown[] = [];
+    const useCase = new UpdateTriggerUseCase(
+      loggerStub,
+      {
+        findAllByProject: async () => [],
+        findByProjectAndId: async () => ({ id: 't-1', projectId: 'p-1', name: 'Original' }),
+        update: async (data: unknown) => {
+          writes.push(data);
+          return data;
+        },
+      } as any,
+      { notifyUpdated: (data: unknown) => notifications.push(data) } as any,
+      { assertTargets: async () => {} } as any,
+    );
+    for (const name of ['', ' ', '\t\n', null])
+      await expect(useCase.execute({ id: 't-1', projectId: 'p-1', name })).rejects.toThrow('Nome do trigger não pode ser vazio');
+    expect(writes).toEqual([]);
+    expect(notifications).toEqual([]);
     await useCase.execute({ id: 't-1', projectId: 'p-1', name: ' Renamed ' });
     expect(writes).toEqual([{ id: 't-1', projectId: 'p-1', name: 'Renamed' }]);
     expect(notifications).toEqual(writes);
@@ -35,7 +46,7 @@ describe('UpdateTriggerUseCase', () => {
       loggerStub,
       {
         findAllByProject: async () => [],
-      findByProjectAndId: async () => ({ id: 't-1', projectId: 'p-1' }),
+        findByProjectAndId: async () => ({ id: 't-1', projectId: 'p-1' }),
         update: async () => updatedTrigger,
       } as any,
       triggerRuntimeNotifier,
@@ -62,7 +73,7 @@ describe('UpdateTriggerUseCase', () => {
       loggerStub,
       {
         findAllByProject: async () => [],
-      findByProjectAndId: async () => null,
+        findByProjectAndId: async () => null,
         update: async () => null,
       } as any,
       triggerRuntimeNotifier,
@@ -77,11 +88,22 @@ describe('UpdateTriggerUseCase', () => {
 
 it('keeps storage and scheduler unchanged on a name collision in the owning project', async () => {
   const effects: unknown[] = [];
-  const useCase = new UpdateTriggerUseCase(loggerStub, {
-    findByProjectAndId: async () => ({ id: 'current', projectId: 'p-1', name: 'Original' }),
-    findAllByProject: async (id: string) => { expect(id).toBe('p-1'); return [{ id: 'other', name: 'Taken' }]; },
-    update: async (data: unknown) => { effects.push(data); return data; },
-  } as any, { notifyUpdated: (data: unknown) => effects.push(data) } as any, { assertTargets: async () => {} } as any);
+  const useCase = new UpdateTriggerUseCase(
+    loggerStub,
+    {
+      findByProjectAndId: async () => ({ id: 'current', projectId: 'p-1', name: 'Original' }),
+      findAllByProject: async (id: string) => {
+        expect(id).toBe('p-1');
+        return [{ id: 'other', name: 'Taken' }];
+      },
+      update: async (data: unknown) => {
+        effects.push(data);
+        return data;
+      },
+    } as any,
+    { notifyUpdated: (data: unknown) => effects.push(data) } as any,
+    { assertTargets: async () => {} } as any,
+  );
   await expect(useCase.execute({ id: 'current', projectId: 'p-1', name: ' TAKEN ', isActive: false })).rejects.toThrow('already exists');
   expect(effects).toEqual([]);
 });

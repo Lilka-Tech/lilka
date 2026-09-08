@@ -98,19 +98,49 @@ describe('ApplyProjectSnapshotUseCase permissions', () => {
     expect(agents.get('agent-1')?.scopeProjectId).toBe(projectId);
     expect(agents.get('agent-1')?.executionSequence).toEqual([{ type: 'model', id: 'local-model' }]);
     const priorResolve = refs.resolveMappedLocalId;
-    refs.resolveMappedLocalId = async (project, ref) => ref === 'task:private' ? 'private-task' : priorResolve(project, ref);
+    refs.resolveMappedLocalId = async (project, ref) => (ref === 'task:private' ? 'private-task' : priorResolve(project, ref));
     let privateWrites = 0;
-    useCase.tasks = { ...entityRepo, findOne: async () => ({ id: 'private-task', projectId, triggerExecution: { curation: { principalId: 'owner' } } }),
-      save: async () => { privateWrites++; } };
-    await expect(useCase.execute(projectId, { ...snapshot, tasks: { ...snapshot.tasks,
-      items: [{ ref: 'task:private', type: 'agency', status: 'completed', input: 'replacement', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }] } } as any)).rejects.toThrow('Private curation tasks');
+    useCase.tasks = {
+      ...entityRepo,
+      findOne: async () => ({ id: 'private-task', projectId, triggerExecution: { curation: { principalId: 'owner' } } }),
+      save: async () => {
+        privateWrites++;
+      },
+    };
+    await expect(
+      useCase.execute(projectId, {
+        ...snapshot,
+        tasks: {
+          ...snapshot.tasks,
+          items: [
+            {
+              ref: 'task:private',
+              type: 'agency',
+              status: 'completed',
+              input: 'replacement',
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            },
+          ],
+        },
+      } as any),
+    ).rejects.toThrow('Private curation tasks');
     expect(privateWrites).toBe(0);
-    refs.resolveMappedLocalId = async (project, ref) => ref === 'trace:private' ? 'private-trace' : priorResolve(project, ref);
+    refs.resolveMappedLocalId = async (project, ref) => (ref === 'trace:private' ? 'private-trace' : priorResolve(project, ref));
     let traceWrites = 0;
-    useCase.traces = { ...entityRepo, findOne: async () => ({ id: 'private-trace', projectId, taskId: 'private-task' }),
-      save: async () => { traceWrites++; } };
-    await expect(useCase.execute(projectId, { ...snapshot, tasks: { ...snapshot.tasks,
-      traces: [{ ref: 'trace:private', status: 'completed', createdAt: new Date().toISOString() }] } } as any)).rejects.toThrow('Private curation traces');
+    useCase.traces = {
+      ...entityRepo,
+      findOne: async () => ({ id: 'private-trace', projectId, taskId: 'private-task' }),
+      save: async () => {
+        traceWrites++;
+      },
+    };
+    await expect(
+      useCase.execute(projectId, {
+        ...snapshot,
+        tasks: { ...snapshot.tasks, traces: [{ ref: 'trace:private', status: 'completed', createdAt: new Date().toISOString() }] },
+      } as any),
+    ).rejects.toThrow('Private curation traces');
     expect(traceWrites).toBe(0);
     snapshot.harness.models = [];
     const before = JSON.stringify([...agents]);
@@ -127,8 +157,7 @@ describe('ApplyProjectSnapshotUseCase permissions', () => {
     const entityRepo = { create: (value: any) => value, save: async (value: any) => value };
     const useCase = new ApplyProjectSnapshotUseCase(
       { info: () => undefined, debug: () => undefined } as any,
-      { findById: async () => project,
-      findAll: async () => [project], update: async () => undefined },
+      { findById: async () => project, findAll: async () => [project], update: async () => undefined },
       {
         createAgent: async () => ({ id: `agent-${++createdAgent}` }),
         updateAgent: async (id: string, data: unknown) => {

@@ -1,8 +1,18 @@
 import { expect, it } from 'bun:test';
-import { toPublishedMarketplaceItems, downloadPublishedMarketplacePackage } from '@/client/lilka/features/console/views/MarketView/publishedMarketplace';
 import { dispatchMarketInstall } from '@/client/lilka/features/console/views/MarketView/marketInstall.handler';
+import { downloadPublishedMarketplacePackage, toPublishedMarketplaceItems } from '@/client/lilka/features/console/views/MarketView/publishedMarketplace';
+
 const local = { installedArtifacts: new Set<string>(), activeThemeMarketplaceId: null, activeIconMarketplaceId: null };
-const entry = { ref: 'skill:owner/qa', marketplaceId: 'theme:owner/qa', name: 'QA', description: 'Description', version: '1.0.0', publisherId: 'owner', status: 'published', downloadCount: 0 };
+const entry = {
+  ref: 'skill:owner/qa',
+  marketplaceId: 'theme:owner/qa',
+  name: 'QA',
+  description: 'Description',
+  version: '1.0.0',
+  publisherId: 'owner',
+  status: 'published',
+  downloadCount: 0,
+};
 
 it('maps published resources with separate type identity and version-aware local state', () => {
   const [theme] = toPublishedMarketplaceItems('theme', [entry], local);
@@ -21,10 +31,28 @@ it('maps published resources with separate type identity and version-aware local
 
 it('downloads full skill content through its own API and rejects a changed catalog version before installing', async () => {
   const [item] = toPublishedMarketplaceItems('skill', [entry], local);
-  const files = [{ path: 'SKILL.md', content: 'Instructions' }, { path: 'scripts/check.sh', content: 'echo qa' }];
+  const files = [
+    { path: 'SKILL.md', content: 'Instructions' },
+    { path: 'scripts/check.sh', content: 'echo qa' },
+  ];
   let installed: unknown;
-  const api = { theme: async () => { throw new Error('wrong endpoint'); }, icon: async () => { throw new Error('wrong endpoint'); }, skill: async () => ({ name: 'QA', description: 'Description', version: '1.0.0', artifact: { files, scripts: [] } }) };
-  await dispatchMarketInstall(item, { downloadPackage: () => downloadPublishedMarketplacePackage(item, api), saveRemoteSkill: async (input: unknown) => { installed = input; } } as never);
+  const api = {
+    theme: async () => {
+      throw new Error('wrong endpoint');
+    },
+    icon: async () => {
+      throw new Error('wrong endpoint');
+    },
+    skill: async () => ({ name: 'QA', description: 'Description', version: '1.0.0', artifact: { files, scripts: [] } }),
+  };
+  await dispatchMarketInstall(item, {
+    downloadPackage: () => downloadPublishedMarketplacePackage(item, api),
+    saveRemoteSkill: async (input: unknown) => {
+      installed = input;
+    },
+  } as never);
   expect(installed).toEqual({ name: 'QA', description: 'Description', files });
-  await expect(downloadPublishedMarketplacePackage(item, { ...api, skill: async () => ({ ...await api.skill(), version: '2.0.0' }) })).rejects.toThrow('versão');
+  await expect(downloadPublishedMarketplacePackage(item, { ...api, skill: async () => ({ ...(await api.skill()), version: '2.0.0' }) })).rejects.toThrow(
+    'versão',
+  );
 });

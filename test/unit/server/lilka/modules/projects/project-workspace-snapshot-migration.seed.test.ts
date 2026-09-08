@@ -15,9 +15,9 @@ describe('ProjectWorkspaceSnapshotMigrationSeed', () => {
     const migration = new ProjectWorkspaceSnapshotMigrationSeed(source);
     await migration.onApplicationBootstrap();
     await migration.onApplicationBootstrap();
-    const tables = (await source.query(
-      "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'project_workspace_%' ORDER BY name",
-    )) as Array<{ name: string }>;
+    const tables = (await source.query("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'project_workspace_%' ORDER BY name")) as Array<{
+      name: string;
+    }>;
     expect(tables.map(({ name }) => name)).toEqual([
       'project_workspace_bundle_entity',
       'project_workspace_lineage_entity',

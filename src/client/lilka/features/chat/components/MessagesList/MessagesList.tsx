@@ -1,16 +1,16 @@
 import lilkaLogo from '@brand/logo-mark.jpeg';
-import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { type CSSProperties, Fragment, type ReactNode, useMemo } from 'react';
+import { type AcpUserPromptAnswer, AcpUserPromptCard, type AcpUserPromptOutcome } from '@/client/lilka/components/molecules/AcpUserPromptCard/index';
 import { AgencyFlowInline } from '@/client/lilka/components/molecules/AgencyFlowInline';
 import { buildEntry } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
 import { AgentMsg, type AgentMsgPart, type AgentMsgProps, type AgentMsgToolCall } from '@/client/lilka/components/molecules/AgentMsg';
+import { messageContentToText } from '@/client/lilka/components/molecules/MessageContent';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
+import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
-import { AcpUserPromptCard, type AcpUserPromptAnswer, type AcpUserPromptOutcome } from '@/client/lilka/features/chat/components/AcpUserPromptCard';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import type { ConversationStreamingState } from '@/client/lilka/hooks/useConversationStream';
 import { extractStructuredToolErrorMessage, inferToolOutputStatus } from '@/client/lilka/utils/infer-tool-output-status';
-import { messageContentToText } from '@/client/lilka/components/molecules/MessageContent';
 import { mergeToolCallInput } from '@/client/lilka/utils/tool-payload';
 import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { ConversationContextCheckpoint } from '@/server/shared/types/message-generation.type';
@@ -148,13 +148,10 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
   const readability = conversationReadabilityStyle(useConversationReadability().preference);
   const streamingPartsCount = streaming?.parts.length ?? 0;
   const streamingAgencyStepsCount = streaming?.agencySteps.length ?? 0;
-  const { containerRef, isUserAtTop, hasNewContent, scrollToBottom } = useAutoScroll([
-    streaming?.text,
-    streaming?.toolCalls.length,
-    streamingPartsCount,
-    streamingAgencyStepsCount,
-    conversation.messages.length,
-  ], conversation.id);
+  const { containerRef, isUserAtTop, hasNewContent, scrollToBottom } = useAutoScroll(
+    [streaming?.text, streaming?.toolCalls.length, streamingPartsCount, streamingAgencyStepsCount, conversation.messages.length],
+    conversation.id,
+  );
 
   const assistantEntry = useMemo(
     () => buildEntry({ id: conversation.targetId ?? conversation.id, name: conversation.targetName ?? 'Assistente', role: '', kind: conversation.kind }),
@@ -171,9 +168,7 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
       const parts = resolveAgentMsgParts(msg);
       const toolsFromParts = parts?.filter((p): p is AgentMsgPart & { type: 'tool-call' } => p.type === 'tool-call').map((p) => p.toolCall) ?? [];
       const tools: AgentMsgToolCall[] =
-        toolsFromParts.length > 0
-          ? toolsFromParts
-          : (msg.toolCalls ?? []).map((t) => ({ id: t.id, name: t.name, input: t.input, out: t.output }));
+        toolsFromParts.length > 0 ? toolsFromParts : (msg.toolCalls ?? []).map((t) => ({ id: t.id, name: t.name, input: t.input, out: t.output }));
       cache.set(i, { parts, tools });
     });
     return cache;
@@ -228,149 +223,163 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
 
   return (
     <div className="lk-conversation-reading">
-    <section ref={containerRef} style={{ ...scrollerStyle, ...readability }} aria-label="Mensagens da conversa">
-      <div style={{ ...listStyle, gap: 'var(--lk-chat-message-gap, 22px)' }} role="log" aria-live="polite" aria-relevant="additions text">
-        {showAgencyFlow && (
-          <AgencyFlowInline
-            agencyName={conversation.targetName ?? 'Agência'}
-            agents={liveAgencySteps}
-            activeIdx={streaming ? activeIdx : Math.min(assistantCount - 1, liveAgencySteps.length)}
-          />
-        )}
+      <section ref={containerRef} style={{ ...scrollerStyle, ...readability }} aria-label="Mensagens da conversa">
+        <div style={{ ...listStyle, gap: 'var(--lk-chat-message-gap, 22px)' }} role="log" aria-live="polite" aria-relevant="additions text">
+          {showAgencyFlow && (
+            <AgencyFlowInline
+              agencyName={conversation.targetName ?? 'Agência'}
+              agents={liveAgencySteps}
+              activeIdx={streaming ? activeIdx : Math.min(assistantCount - 1, liveAgencySteps.length)}
+            />
+          )}
 
-        {conversation.messages.map((msg, i) => {
-          const checkpointEvents = checkpointsByAnchor.get(msg.id) ?? [];
-          const degradedEvents = degradedBeforeMessage.get(msg.id) ?? [];
-          let messageNode: ReactNode = null;
-          if (msg.role === 'user') {
-            const visibleContent = semanticMessageContent(msg.content);
-            const hasVisibleBody = typeof visibleContent === 'string' ? visibleContent.trim().length > 0 : visibleContent.length > 0;
-            messageNode = (
-              // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
-              <div key={`u-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {hasVisibleBody && <UserMsg text={visibleContent} />}
-                {msg.attachments && msg.attachments.length > 0 && (
-                  <fieldset style={{ ...attachmentListStyle, marginBlock: 0, padding: 0, border: 0 }}>
-                    <legend style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Anexos da mensagem</legend>
-                    {msg.attachments.map((att) => (
-                      <span key={att.id} title={`${att.name} · ${att.mimeType} · ${(att.size / 1024).toFixed(1)} KB`} style={attachmentChipStyle}>
-                        <span aria-hidden="true">📎</span>
-                        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{att.name}</span>
-                      </span>
-                    ))}
-                  </fieldset>
-                )}
-              </div>
-            );
-          }
-          if (msg.role === 'assistant') {
-            // The persisted assistant row can arrive a render before the stream
-            // settles. Avoid showing the completed response twice in that small
-            // overlap, while keeping partial streaming and prior history visible.
-            const hideDuplicate = Boolean(streaming && i === lastAssistantIndex && shouldHideDuplicatePersistedAssistant(msg, streaming));
-            if (!hideDuplicate) {
-              const cached = resolvedPartsCache.get(i);
-              const parts = cached?.parts;
-              const tools = cached?.tools ?? [];
-              const persistedFallbacks = msg.providerMetadata?.fallbackEvents as
-                | Array<{ from: string; to: string; providerType: 'model' | 'acp'; reason?: string }>
-                | undefined;
+          {conversation.messages.map((msg, i) => {
+            const checkpointEvents = checkpointsByAnchor.get(msg.id) ?? [];
+            const degradedEvents = degradedBeforeMessage.get(msg.id) ?? [];
+            let messageNode: ReactNode = null;
+            if (msg.role === 'user') {
+              const visibleContent = semanticMessageContent(msg.content);
+              const hasVisibleBody = typeof visibleContent === 'string' ? visibleContent.trim().length > 0 : visibleContent.length > 0;
               messageNode = (
                 // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
-                <div key={`a-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  {persistedFallbacks && persistedFallbacks.length > 0 && (
-                    <div style={fallbackBadgesContainerStyle}>
-                      {persistedFallbacks.map((event, fi) => (
-                        // biome-ignore lint/suspicious/noArrayIndexKey: fallback events are append-only per message
-                        <FallbackBadge key={`fb-${fi}`} from={event.from} to={event.to} providerType={event.providerType} reason={event.reason} />
+                <div key={`u-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {hasVisibleBody && <UserMsg text={visibleContent} />}
+                  {msg.attachments && msg.attachments.length > 0 && (
+                    <fieldset style={{ ...attachmentListStyle, marginBlock: 0, padding: 0, border: 0 }}>
+                      <legend style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Anexos da mensagem</legend>
+                      {msg.attachments.map((att) => (
+                        <span key={att.id} title={`${att.name} · ${att.mimeType} · ${(att.size / 1024).toFixed(1)} KB`} style={attachmentChipStyle}>
+                          <span aria-hidden="true">📎</span>
+                          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{att.name}</span>
+                        </span>
                       ))}
-                    </div>
+                    </fieldset>
                   )}
-                  <AgentMsg
-                    projectId={conversation.projectId}
-                    executionKey={`${conversation.projectId ?? 'global'}:${conversation.id}:${msg.generationRunId ?? msg.id}`}
-                    executionStatus={msg.lifecycleStatus === 'failed' ? 'error' : msg.lifecycleStatus === 'accepted' ? 'pending' : msg.lifecycleStatus === 'generating' ? 'running' : msg.lifecycleStatus === 'legacy' ? undefined : msg.lifecycleStatus}
-                    agentName={assistantEntry.name}
-                    agentColor={assistantEntry.color}
-                    agentAvatar={assistantEntry.avatar}
-                    body={msg.content}
-                    tools={tools}
-                    parts={parts}
-                    handoff={msg.handoff}
-                    usage={msg.usage as AgentMsgProps['usage']}
-                    generationMetrics={msg.providerMetadata?.lilkaGenerationMetrics}
-                    duration={messageRecordedDuration(msg)}
-                    groupByAgent={conversation.kind === 'agency'}
-                    hideIdentity={conversation.kind !== 'agency'}
-                  />
                 </div>
               );
             }
-          }
-          if (!messageNode && checkpointEvents.length === 0 && degradedEvents.length === 0) return null;
-          return (
-            <Fragment key={msg.id}>
-              {degradedEvents.map((checkpoint) => (
-                <ContextCheckpointDivider key={checkpoint.id} checkpoint={checkpoint} degraded />
-              ))}
-              {messageNode}
-              {checkpointEvents.map((checkpoint) => (
-                <ContextCheckpointDivider key={checkpoint.id} checkpoint={checkpoint} />
-              ))}
-            </Fragment>
-          );
-        })}
-
-        {trailingDegradedCheckpoints.map((checkpoint) => (
-          <ContextCheckpointDivider key={checkpoint.id} checkpoint={checkpoint} degraded />
-        ))}
-
-        {!hasVisibleMessages && !streaming && (
-          <div style={emptyMessageStyle} role="status">
-            <img src={lilkaLogo} alt="Lilka" style={emptyMessageLogoStyle} />
-          </div>
-        )}
-
-        {streaming && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            {streaming.fallbackEvents.length > 0 && (
-              <div style={fallbackBadgesContainerStyle}>
-                {streaming.fallbackEvents.map((event, index) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: fallback events are append-only during stream
-                  <FallbackBadge key={`fallback-${index}`} from={event.from} to={event.to} providerType={event.providerType} reason={event.reason} />
+            if (msg.role === 'assistant') {
+              // The persisted assistant row can arrive a render before the stream
+              // settles. Avoid showing the completed response twice in that small
+              // overlap, while keeping partial streaming and prior history visible.
+              const hideDuplicate = Boolean(streaming && i === lastAssistantIndex && shouldHideDuplicatePersistedAssistant(msg, streaming));
+              if (!hideDuplicate) {
+                const cached = resolvedPartsCache.get(i);
+                const parts = cached?.parts;
+                const tools = cached?.tools ?? [];
+                const persistedFallbacks = msg.providerMetadata?.fallbackEvents as
+                  | Array<{ from: string; to: string; providerType: 'model' | 'acp'; reason?: string }>
+                  | undefined;
+                messageNode = (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
+                  <div key={`a-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    {persistedFallbacks && persistedFallbacks.length > 0 && (
+                      <div style={fallbackBadgesContainerStyle}>
+                        {persistedFallbacks.map((event, fi) => (
+                          // biome-ignore lint/suspicious/noArrayIndexKey: fallback events are append-only per message
+                          <FallbackBadge key={`fb-${fi}`} from={event.from} to={event.to} providerType={event.providerType} reason={event.reason} />
+                        ))}
+                      </div>
+                    )}
+                    <AgentMsg
+                      projectId={conversation.projectId}
+                      executionKey={`${conversation.projectId ?? 'global'}:${conversation.id}:${msg.generationRunId ?? msg.id}`}
+                      executionStatus={
+                        msg.lifecycleStatus === 'failed'
+                          ? 'error'
+                          : msg.lifecycleStatus === 'accepted'
+                            ? 'pending'
+                            : msg.lifecycleStatus === 'generating'
+                              ? 'running'
+                              : msg.lifecycleStatus === 'legacy'
+                                ? undefined
+                                : msg.lifecycleStatus
+                      }
+                      agentName={assistantEntry.name}
+                      agentColor={assistantEntry.color}
+                      agentAvatar={assistantEntry.avatar}
+                      body={msg.content}
+                      tools={tools}
+                      parts={parts}
+                      handoff={msg.handoff}
+                      usage={msg.usage as AgentMsgProps['usage']}
+                      generationMetrics={msg.providerMetadata?.lilkaGenerationMetrics}
+                      duration={messageRecordedDuration(msg)}
+                      groupByAgent={conversation.kind === 'agency'}
+                      hideIdentity={conversation.kind !== 'agency'}
+                    />
+                  </div>
+                );
+              }
+            }
+            if (!messageNode && checkpointEvents.length === 0 && degradedEvents.length === 0) return null;
+            return (
+              <Fragment key={msg.id}>
+                {degradedEvents.map((checkpoint) => (
+                  <ContextCheckpointDivider key={checkpoint.id} checkpoint={checkpoint} degraded />
                 ))}
-              </div>
-            )}
-            <AgentMsg
-              projectId={conversation.projectId}
-              executionKey={streaming.runId ? `${conversation.projectId ?? 'global'}:${conversation.id}:${streaming.runId}` : undefined}
-              executionStatus="running"
-              progress={streaming.progress}
-              agentName={assistantEntry.name}
-              agentColor={assistantEntry.color}
-              agentAvatar={assistantEntry.avatar}
-              body={streaming.text}
-              tools={streaming.toolCalls}
-              parts={streaming.parts}
-              usage={streaming.usage}
-              groupByAgent={conversation.kind === 'agency'}
-              hideIdentity={conversation.kind !== 'agency'}
-              isStreaming
-              awaitingToolCallId={streaming.acpUserPrompt?.toolCallId}
-              awaitingUserPrompt={streaming.acpUserPrompt?.status === 'pending' || streaming.acpUserPrompt?.status === 'submitting'}
-            />
-            {streaming.acpUserPrompt ? (
-              <AcpUserPromptCard
-                prompt={streaming.acpUserPrompt}
-                disabled={streaming.acpUserPrompt.status === 'submitting' || !onRespondToAcpUserPrompt}
-                onSubmit={onRespondToAcpUserPrompt ?? (() => undefined)}
+                {messageNode}
+                {checkpointEvents.map((checkpoint) => (
+                  <ContextCheckpointDivider key={checkpoint.id} checkpoint={checkpoint} />
+                ))}
+              </Fragment>
+            );
+          })}
+
+          {trailingDegradedCheckpoints.map((checkpoint) => (
+            <ContextCheckpointDivider key={checkpoint.id} checkpoint={checkpoint} degraded />
+          ))}
+
+          {!hasVisibleMessages && !streaming && (
+            <div style={emptyMessageStyle} role="status">
+              <img src={lilkaLogo} alt="Lilka" style={emptyMessageLogoStyle} />
+            </div>
+          )}
+
+          {streaming && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {streaming.fallbackEvents.length > 0 && (
+                <div style={fallbackBadgesContainerStyle}>
+                  {streaming.fallbackEvents.map((event, index) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: fallback events are append-only during stream
+                    <FallbackBadge key={`fallback-${index}`} from={event.from} to={event.to} providerType={event.providerType} reason={event.reason} />
+                  ))}
+                </div>
+              )}
+              <AgentMsg
+                projectId={conversation.projectId}
+                executionKey={streaming.runId ? `${conversation.projectId ?? 'global'}:${conversation.id}:${streaming.runId}` : undefined}
+                executionStatus="running"
+                progress={streaming.progress}
+                agentName={assistantEntry.name}
+                agentColor={assistantEntry.color}
+                agentAvatar={assistantEntry.avatar}
+                body={streaming.text}
+                tools={streaming.toolCalls}
+                parts={streaming.parts}
+                usage={streaming.usage}
+                groupByAgent={conversation.kind === 'agency'}
+                hideIdentity={conversation.kind !== 'agency'}
+                isStreaming
+                awaitingToolCallId={streaming.acpUserPrompt?.toolCallId}
+                awaitingUserPrompt={streaming.acpUserPrompt?.status === 'pending' || streaming.acpUserPrompt?.status === 'submitting'}
               />
-            ) : null}
-          </div>
-        )}
-      </div>
-    </section>
-    {isUserAtTop && <button type="button" className="lk-conversation-reading__end" onClick={scrollToBottom}>{hasNewContent ? 'Novas mensagens · Ir para o fim' : 'Ir para o fim'}</button>}
+              {streaming.acpUserPrompt ? (
+                <AcpUserPromptCard
+                  prompt={streaming.acpUserPrompt}
+                  disabled={streaming.acpUserPrompt.status === 'submitting' || !onRespondToAcpUserPrompt}
+                  onSubmit={onRespondToAcpUserPrompt ?? (() => undefined)}
+                />
+              ) : null}
+            </div>
+          )}
+        </div>
+      </section>
+      {isUserAtTop && (
+        <button type="button" className="lk-conversation-reading__end" onClick={scrollToBottom}>
+          {hasNewContent ? 'Novas mensagens · Ir para o fim' : 'Ir para o fim'}
+        </button>
+      )}
     </div>
   );
 }
@@ -429,10 +438,7 @@ const checkpointTextStyle: CSSProperties = {
 };
 const checkpointWarningStyle: CSSProperties = { margin: '8px 0 0', color: 'var(--lk-warning)', lineHeight: 1.4 };
 
-export function shouldHideDuplicatePersistedAssistant(
-  msg: ConversationResponse['messages'][number],
-  streaming: ConversationStreamingState,
-): boolean {
+export function shouldHideDuplicatePersistedAssistant(msg: ConversationResponse['messages'][number], streaming: ConversationStreamingState): boolean {
   if (messageContentToText(msg.content) !== streaming.text) return false;
   return streamingHasRenderableContent(streaming);
 }
@@ -545,9 +551,15 @@ function hydrateAgentMsgPartsFromStreamParts(streamParts: NonNullable<Conversati
     }
 
     if (type === 'acp-user-prompt-resolved' && typeof part.requestId === 'string') {
-      const prompt = parts.findLast(candidate => candidate.type === 'acp-user-prompt' && candidate.prompt.requestId === part.requestId);
-      if (prompt?.type === 'acp-user-prompt' && (part.outcome === 'answered' || part.outcome === 'skipped' || part.outcome === 'cancelled' || part.outcome === 'declined')) {
-        prompt.resolved = { outcome: part.outcome, answers: Array.isArray(part.answers) ? part.answers as NonNullable<typeof prompt.resolved>['answers'] : undefined };
+      const prompt = parts.findLast((candidate) => candidate.type === 'acp-user-prompt' && candidate.prompt.requestId === part.requestId);
+      if (
+        prompt?.type === 'acp-user-prompt' &&
+        (part.outcome === 'answered' || part.outcome === 'skipped' || part.outcome === 'cancelled' || part.outcome === 'declined')
+      ) {
+        prompt.resolved = {
+          outcome: part.outcome,
+          answers: Array.isArray(part.answers) ? (part.answers as NonNullable<typeof prompt.resolved>['answers']) : undefined,
+        };
       }
       continue;
     }

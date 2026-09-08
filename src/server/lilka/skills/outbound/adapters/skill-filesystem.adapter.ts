@@ -3,7 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { SkillFilesystemContract, type SkillDirectoryChange } from '../../domain/contracts/skill-filesystem.contract';
+import { type SkillDirectoryChange, SkillFilesystemContract } from '../../domain/contracts/skill-filesystem.contract';
 import { SkillFilePathPolicy } from '../../domain/services/skill-file-path.policy';
 
 @Injectable()
@@ -30,23 +30,29 @@ export class SkillFilesystemAdapter implements SkillFilesystemContract {
     const queue = SkillFilesystemAdapter.pendingChanges;
     const pending = (queue.get(key) ?? Promise.resolve()).catch(() => undefined).then(() => this.changeDirectoryUnlocked(change, commit));
     queue.set(key, pending);
-    return pending.finally(() => { if (queue.get(key) === pending) queue.delete(key); });
+    return pending.finally(() => {
+      if (queue.get(key) === pending) queue.delete(key);
+    });
   }
 
   private async changeDirectoryUnlocked<T>(change: SkillDirectoryChange, commit: () => Promise<T>): Promise<T> {
     if (change.previousName) this.assertSkillName(change.previousName);
     if (change.nextName) this.assertSkillName(change.nextName);
     if (!change.previousName && !change.nextName) throw new Error('A skill directory is required');
-    const files = change.files.filter(file => !SkillFilePathPolicy.isSystemFilePath(file.path));
+    const files = change.files.filter((file) => !SkillFilePathPolicy.isSystemFilePath(file.path));
     for (const file of files) SkillFilePathPolicy.assertSkillFilePath(file.path);
     const base = await this.getResolvedSkillsDir();
     const previous = change.previousName ? this.validateRelativePath(base, change.previousName) : null;
     const next = change.nextName ? this.validateRelativePath(base, change.nextName) : null;
     for (const destination of [previous, next]) if (destination) await this.assertNoSymlink(base, destination);
-    if (next && next !== previous && await this.exists(next)) {
+    if (next && next !== previous && (await this.exists(next))) {
       if (change.reuseIdentical) {
         const existing = await this.readSkillDirectory(next);
-        if (existing.length === files.length && existing.every(file => files.some(candidate => candidate.path === file.path && candidate.content === file.content))) return commit();
+        if (
+          existing.length === files.length &&
+          existing.every((file) => files.some((candidate) => candidate.path === file.path && candidate.content === file.content))
+        )
+          return commit();
       }
       throw new Error('Já existe um diretório para a skill de destino');
     }
@@ -66,7 +72,7 @@ export class SkillFilesystemAdapter implements SkillFilesystemContract {
         }
         await fs.promises.mkdir(path.dirname(next), { recursive: true });
       }
-      if (previous && await this.exists(previous)) {
+      if (previous && (await this.exists(previous))) {
         await fs.promises.rename(previous, backup);
         backedUp = true;
       }
@@ -91,27 +97,39 @@ export class SkillFilesystemAdapter implements SkillFilesystemContract {
     } finally {
       // A failed cleanup must not turn an already committed change into a reported failure.
       if (committed || !backedUp) {
-        await fs.promises.rm(temporary, { recursive: true, force: true }).catch(error => this.logger.warn(`Skill temporary cleanup pending: ${temporary}: ${String(error)}`));
+        await fs.promises
+          .rm(temporary, { recursive: true, force: true })
+          .catch((error) => this.logger.warn(`Skill temporary cleanup pending: ${temporary}: ${String(error)}`));
       }
     }
   }
 
   private async exists(target: string): Promise<boolean> {
-    try { await fs.promises.lstat(target); return true; }
-    catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false; throw error; }
+    try {
+      await fs.promises.lstat(target);
+      return true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+      throw error;
+    }
   }
 
   private async assertNoSymlink(base: string, target: string): Promise<void> {
     let current = base;
     for (const part of path.relative(base, target).split(path.sep)) {
       current = path.join(current, part);
-      try { if ((await fs.promises.lstat(current)).isSymbolicLink()) throw new Error('Skill directory cannot contain symbolic links'); }
-      catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return; throw error; }
+      try {
+        if ((await fs.promises.lstat(current)).isSymbolicLink()) throw new Error('Skill directory cannot contain symbolic links');
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+        throw error;
+      }
     }
   }
 
   private assertSkillName(name: string): void {
-    if (!name.trim() || path.isAbsolute(name) || /[\\\x00-\x1f]/.test(name) || name.split('/').some(part => !part || part === '.' || part === '..')) {
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: Explicit control-byte rejection is part of the path/text safety boundary.
+    if (!name.trim() || path.isAbsolute(name) || /[\\\x00-\x1f]/.test(name) || name.split('/').some((part) => !part || part === '.' || part === '..')) {
       throw new Error('Invalid skill name: expected a relative path within the skills directory');
     }
   }

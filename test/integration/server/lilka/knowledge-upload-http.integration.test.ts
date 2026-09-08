@@ -3,6 +3,7 @@ import { mkdtemp, readdir, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Fastify from 'fastify';
+
 process.env.LILKA_KNOWLEDGE_MAX_SOURCE_BYTES = '1024';
 const { KnowledgeUploadController } = await import('@/server/lilka/knowledge-labs/inbound/controllers/knowledge-upload.controller');
 const projectId = '00000000-0000-4000-8000-000000000001';

@@ -188,7 +188,10 @@ export const HarnessStatusResponseSchema = z.object({
   changedPaths: z.array(z.string()),
   error: z.string().nullable(),
   provenanceMismatch: z.boolean(),
-  originReview: z.object({ originId: z.string().nullable(), name: z.string(), digest: z.string().regex(/^[a-f0-9]{64}$/), trusted: z.boolean() }).nullable().optional(),
+  originReview: z
+    .object({ originId: z.string().nullable(), name: z.string(), digest: z.string().regex(/^[a-f0-9]{64}$/), trusted: z.boolean() })
+    .nullable()
+    .optional(),
   manifestVersion: z.number().int().positive().optional(),
   resourceCounts: z.record(z.string(), z.number().int().nonnegative()).optional(),
   reconciliation: HarnessReconciliationResultSchema.nullable(),

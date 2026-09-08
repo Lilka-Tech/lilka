@@ -1,10 +1,10 @@
-import { McpLifecycleCoordinator } from './domain/services/mcp-lifecycle-coordinator.service';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { McpConnectionContract } from './domain/contracts/mcp-connection.contract';
 import { McpEntity } from './domain/entities/mcp.entity';
 import { McpRepository } from './domain/repositories/mcp.repository';
 import { McpToolRepository } from './domain/repositories/mcp-tool.repository';
+import { McpLifecycleCoordinator } from './domain/services/mcp-lifecycle-coordinator.service';
 import { McpSecurityPolicyService } from './domain/services/mcp-security-policy.service';
 import { PluginMcpSecretResolverService } from './domain/services/plugin-mcp-secret-resolver.service';
 import { ConnectMcpUseCase } from './domain/use-cases/connect-mcp.use-case';

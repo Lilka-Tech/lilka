@@ -1,8 +1,8 @@
 import type { CSSProperties } from 'react';
 import { useEffect, useRef } from 'react';
+import { useConversationReadability, useReducedDecorativeMotion } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import type { AppearanceBackgroundActivity, AppearanceBackgroundDefinition } from '@/server/shared/schemas/appearance-schemas';
 import { useBackground } from './BackgroundContext';
-import { useConversationReadability, useReducedDecorativeMotion } from '@/client/lilka/contexts/ConversationReadabilityContext';
 
 export const BACKGROUND_RENDERERS = {
   none: 'css',
@@ -63,13 +63,25 @@ function CssBackground({ definition, reducedMotion }: { definition: AppearanceBa
   }
 
   return (
-    <div aria-hidden="true" data-background-effect={definition.effect} style={{ ...layerStyle, backgroundImage, backgroundSize, animation: reducedMotion ? 'none' : animation }}>
+    <div
+      aria-hidden="true"
+      data-background-effect={definition.effect}
+      style={{ ...layerStyle, backgroundImage, backgroundSize, animation: reducedMotion ? 'none' : animation }}
+    >
       <style>{`@keyframes lk-background-drift { from { background-position: 0% 20%; transform: scale(1); } to { background-position: 100% 80%; transform: scale(1.04); } }`}</style>
     </div>
   );
 }
 
-function CanvasBackground({ definition, activity, reducedMotion }: { definition: AppearanceBackgroundDefinition; activity: AppearanceBackgroundActivity; reducedMotion: boolean }) {
+function CanvasBackground({
+  definition,
+  activity,
+  reducedMotion,
+}: {
+  definition: AppearanceBackgroundDefinition;
+  activity: AppearanceBackgroundActivity;
+  reducedMotion: boolean;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = canvasRef.current;

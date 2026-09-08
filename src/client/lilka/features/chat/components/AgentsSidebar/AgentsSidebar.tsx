@@ -11,7 +11,7 @@ import {
   getAgentListLabel,
   getAgentSidebarMeta,
   getAgentSidebarTypeLabel,
-} from '@/client/lilka/features/agents/agentPresentation';
+} from '@/client/lilka/utils/agentPresentation';
 
 export interface AgentsSidebarProps {
   agents: AgentSidebarItem[];

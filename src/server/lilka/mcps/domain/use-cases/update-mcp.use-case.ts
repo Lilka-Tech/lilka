@@ -1,12 +1,12 @@
-import { McpLifecycleCoordinator } from '../services/mcp-lifecycle-coordinator.service';
-import { assertUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { DeepPartial } from 'typeorm';
+import { assertUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import type { UUID } from '@/server/shared/types/uuid';
 import { McpConnectionContract } from '../contracts/mcp-connection.contract';
 import { McpEntity } from '../entities/mcp.entity';
 import { McpRepository } from '../repositories/mcp.repository';
+import { McpLifecycleCoordinator } from '../services/mcp-lifecycle-coordinator.service';
 import { McpSecurityPolicyService } from '../services/mcp-security-policy.service';
 
 @Injectable()
@@ -20,7 +20,9 @@ export class UpdateMcpUseCase {
     @Optional() private readonly lifecycle: McpLifecycleCoordinator = new McpLifecycleCoordinator(),
   ) {}
 
-  async execute(id: UUID, data: DeepPartial<McpEntity>): Promise<McpEntity> {
+  async execute(id: UUID, initialData: DeepPartial<McpEntity>): Promise<McpEntity> {
+    let data: DeepPartial<McpEntity> = initialData;
+
     return this.lifecycle.run(id, async () => {
       this.logger.info(`Updating MCP with id ${id}`);
 
@@ -28,7 +30,7 @@ export class UpdateMcpUseCase {
       if (current.originCapabilityId) throw new BadRequestException('Plugin-projected MCPs are read-only; update the source plugin instead');
       if (data.name !== undefined) {
         const name = data.name.trim();
-        const existing = (await this.mcpRepository.findAll()).filter(mcp => (mcp.originProjectId ?? null) === (current.originProjectId ?? null));
+        const existing = (await this.mcpRepository.findAll()).filter((mcp) => (mcp.originProjectId ?? null) === (current.originProjectId ?? null));
         assertUniqueResourceName('MCP', name, existing, id);
         data = { ...data, name };
       }

@@ -1,5 +1,5 @@
-import { HarnessReferenceAliasesSchema } from './harness-reference-aliases.schema';
 import { z } from 'zod';
+import { HarnessReferenceAliasesSchema } from './harness-reference-aliases.schema';
 
 export const HARNESS_MANIFEST_VERSION = 2 as const;
 export const HARNESS_DOCUMENT_VERSION = 1 as const;

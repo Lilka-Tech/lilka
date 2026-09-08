@@ -8,12 +8,7 @@ import {
   DEFAULT_SIGTERM_GRACE_MS,
   parseHealthProbeBody,
 } from '../../src/infrastructure/tooling/lilka-supervisor-health.mjs';
-import {
-  completeSupervisorRestart,
-  createSupervisorMonitorState,
-  markSupervisorRestarting,
-  runSupervisorMonitorTick,
-} from './supervisor-monitor.mjs';
+import { completeSupervisorRestart, createSupervisorMonitorState, markSupervisorRestarting, runSupervisorMonitorTick } from './supervisor-monitor.mjs';
 
 const separator = process.argv.indexOf('--');
 const commandOffset = separator >= 0 ? separator + 1 : 2;
@@ -26,9 +21,7 @@ const startupTimeoutMs = Number(process.env.LILKA_SUPERVISOR_STARTUP_TIMEOUT_MS 
 const healthIntervalMs = Number(process.env.LILKA_SUPERVISOR_HEALTH_INTERVAL_MS ?? DEFAULT_HEALTH_INTERVAL_MS);
 const healthTimeoutMs = Number(process.env.LILKA_SUPERVISOR_HEALTH_TIMEOUT_MS ?? DEFAULT_HEALTH_TIMEOUT_MS);
 const healthFailureLimit = Number(process.env.LILKA_SUPERVISOR_HEALTH_FAILURE_LIMIT ?? DEFAULT_HEALTH_FAILURE_LIMIT);
-const activeGenerationFailureLimit = Number(
-  process.env.LILKA_SUPERVISOR_ACTIVE_GENERATION_FAILURE_LIMIT ?? DEFAULT_ACTIVE_GENERATION_FAILURE_LIMIT,
-);
+const activeGenerationFailureLimit = Number(process.env.LILKA_SUPERVISOR_ACTIVE_GENERATION_FAILURE_LIMIT ?? DEFAULT_ACTIVE_GENERATION_FAILURE_LIMIT);
 const sigtermGraceMs = Number(process.env.LILKA_SUPERVISOR_SIGTERM_GRACE_MS ?? DEFAULT_SIGTERM_GRACE_MS);
 
 let child;

@@ -1,9 +1,9 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { assertAgentProjectScope } from '@/server/lilka/agents/domain/agent-project-scope';
+import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ConversationEntity } from '../entities/conversation.entity';
 
 @Injectable()

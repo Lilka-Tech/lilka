@@ -1,6 +1,6 @@
+import { describe, expect, it } from 'bun:test';
 import { getMetadataArgsStorage } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { describe, expect, it } from 'bun:test';
 import { CopyAgentToProjectUseCase } from '@/server/lilka/agents/domain/use-cases/copy-agent-to-project.use-case';
 
 const source = {
@@ -47,7 +47,19 @@ describe('CopyAgentToProjectUseCase', () => {
 
     const copied = await useCase.execute('agent-a' as never, 'project-b' as never);
 
-    expect(created).toMatchObject({ type: 'internal', name: 'Agent', description: 'desc', systemPrompt: 'Project assistant', temperature: 0.3, contextStrategy: 'compaction', acpOptions: { mode: 'code' }, model: { id: 'model-a' }, executionSequence: source.executionSequence, scopeProjectId: 'project-b', scopeType: 'project' });
+    expect(created).toMatchObject({
+      type: 'internal',
+      name: 'Agent',
+      description: 'desc',
+      systemPrompt: 'Project assistant',
+      temperature: 0.3,
+      contextStrategy: 'compaction',
+      acpOptions: { mode: 'code' },
+      model: { id: 'model-a' },
+      executionSequence: source.executionSequence,
+      scopeProjectId: 'project-b',
+      scopeType: 'project',
+    });
     expect(created?.acpEnv).toBeNull();
     expect(created?.knowledgeLabIds).toEqual([]);
     expect(copied.copyReport).toMatchObject({ copiedPermissionCount: 2, omittedProjectPermissionCount: 3 });
@@ -62,10 +74,22 @@ describe('CopyAgentToProjectUseCase', () => {
     let created: Record<string, unknown> | undefined;
     const useCase = new CopyAgentToProjectUseCase(
       { info: () => undefined } as never,
-      { findAgentById: async () => ({ ...source, acpCommand: 'runner --password ' + secret,
-        acpArgs: '--api-key=' + secret, acpOptions: { mode: 'code', token: secret },
-        systemPrompt: 'Review the project. token=' + secret }), findByProjectId: async () => [] } as never,
-      { execute: async (input: Record<string, unknown>) => { created = input; return { ...input, id: 'agent-copy' }; } } as never,
+      {
+        findAgentById: async () => ({
+          ...source,
+          acpCommand: 'runner --password ' + secret,
+          acpArgs: '--api-key=' + secret,
+          acpOptions: { mode: 'code', token: secret },
+          systemPrompt: 'Review the project. token=' + secret,
+        }),
+        findByProjectId: async () => [],
+      } as never,
+      {
+        execute: async (input: Record<string, unknown>) => {
+          created = input;
+          return { ...input, id: 'agent-copy' };
+        },
+      } as never,
     );
     const copy = await useCase.execute('agent-a' as never, 'project-b' as never);
     expect(JSON.stringify(created)).not.toContain(secret);
@@ -81,13 +105,29 @@ describe('CopyAgentToProjectUseCase', () => {
     let reservations = 0;
     const useCase = new CopyAgentToProjectUseCase(
       { info: () => undefined } as never,
-      { findAgentById: async () => ({ ...source,
-        executionSequence: [...source.executionSequence, { type: 'acp', id: 'missing-acp' }],
-        resolvedExecutionSequence: [{ type: 'model', id: 'model-a', entity: {} }],
-      }), findByProjectId: async () => [] } as never,
-      { execute: async () => { creates++; return { id: 'invalid-copy' }; } } as never,
+      {
+        findAgentById: async () => ({
+          ...source,
+          executionSequence: [...source.executionSequence, { type: 'acp', id: 'missing-acp' }],
+          resolvedExecutionSequence: [{ type: 'model', id: 'model-a', entity: {} }],
+        }),
+        findByProjectId: async () => [],
+      } as never,
+      {
+        execute: async () => {
+          creates++;
+          return { id: 'invalid-copy' };
+        },
+      } as never,
       undefined,
-      { resolveLocalId: async () => null, reserveCopy: async () => { reservations++; return { ownerToken: 'token' }; }, registerMapping: async () => undefined } as never,
+      {
+        resolveLocalId: async () => null,
+        reserveCopy: async () => {
+          reservations++;
+          return { ownerToken: 'token' };
+        },
+        registerMapping: async () => undefined,
+      } as never,
     );
     await expect(useCase.execute('agent-a' as never, 'project-b' as never)).rejects.toThrow('backend');
     expect(creates).toBe(0);
@@ -129,7 +169,9 @@ describe('CopyAgentToProjectUseCase', () => {
         registerMapping: async () => {
           throw new Error('mapping failed');
         },
-        releaseCopy: async (...args: unknown[]) => { released.push(args); },
+        releaseCopy: async (...args: unknown[]) => {
+          released.push(args);
+        },
       } as never,
     );
 
@@ -182,26 +224,57 @@ describe('CopyAgentToProjectUseCase', () => {
   });
 });
 
-
 describe('destination capability mappings', () => {
   for (const kind of ['tool', 'mcp', 'skill'] as const) {
     it(`resolves a ${kind} to a new owned destination ID and reports it`, async () => {
-      const sourceId = `${kind}-a`; const targetId = `${kind}-b`;
-      const permission = { kind, [`${kind}Id`]: sourceId,
-        [kind]: kind === 'tool' ? { projectId: 'project-a', kind: 'custom', ref: 'tool:portable' } : { originProjectId: 'project-a' } };
+      const sourceId = `${kind}-a`;
+      const targetId = `${kind}-b`;
+      const permission = {
+        kind,
+        [`${kind}Id`]: sourceId,
+        [kind]: kind === 'tool' ? { projectId: 'project-a', kind: 'custom', ref: 'tool:portable' } : { originProjectId: 'project-a' },
+      };
       let created: Record<string, unknown> | undefined;
       const lookups: unknown[] = [];
-      const useCase = new CopyAgentToProjectUseCase({ info() {} } as never,
+      const useCase = new CopyAgentToProjectUseCase(
+        { info() {} } as never,
         { findAgentById: async () => ({ ...source, toolCallPermissions: [permission] }), findByProjectId: async () => [] } as never,
-        { execute: async (input: Record<string, unknown>) => { created = input; return { ...input, id: 'copy' }; } } as never,
-        undefined, { resolveLocalId: async () => null, reserveCopy: async () => ({ ownerToken: 'owner' }),
+        {
+          execute: async (input: Record<string, unknown>) => {
+            created = input;
+            return { ...input, id: 'copy' };
+          },
+        } as never,
+        undefined,
+        {
+          resolveLocalId: async () => null,
+          reserveCopy: async () => ({ ownerToken: 'owner' }),
           resolveMappedLocalId: async (project: string, ref: string) => {
-            expect(project).toBe('project-b'); expect(ref).toBe(kind === 'tool' ? 'tool:portable' : `${kind}:${sourceId}`); return targetId;
-          }, registerMapping: async () => undefined } as never, undefined,
-        { getRepository: () => ({ findOneBy: async (where: unknown) => { lookups.push(where); return { id: targetId }; } }) } as never);
+            expect(project).toBe('project-b');
+            expect(ref).toBe(kind === 'tool' ? 'tool:portable' : `${kind}:${sourceId}`);
+            return targetId;
+          },
+          registerMapping: async () => undefined,
+        } as never,
+        undefined,
+        {
+          getRepository: () => ({
+            findOneBy: async (where: unknown) => {
+              lookups.push(where);
+              return { id: targetId };
+            },
+          }),
+        } as never,
+      );
       const copy = await useCase.execute('agent-a' as never, 'project-b' as never);
-      expect(created?.toolCallPermissions).toEqual([{ kind, toolId: kind === 'tool' ? targetId : undefined,
-        mcpId: kind === 'mcp' ? targetId : undefined, skillId: kind === 'skill' ? targetId : undefined }]);
+      expect(created?.toolCallPermissions).toEqual([
+        {
+          kind,
+          toolId: kind === 'tool' ? targetId : undefined,
+          mcpId: kind === 'mcp' ? targetId : undefined,
+          skillId: kind === 'skill' ? targetId : undefined,
+        },
+      ]);
       expect(lookups).toEqual([{ id: targetId, [kind === 'tool' ? 'projectId' : 'originProjectId']: 'project-b' }]);
       expect(copy.copyReport?.remappedPermissions).toEqual([{ kind, sourceId, targetId }]);
       expect(copy.copyReport?.omittedProjectPermissionCount).toBe(0);
@@ -210,17 +283,41 @@ describe('destination capability mappings', () => {
 
   it('omits stale or foreign mappings and releases reservation when lookup fails', async () => {
     for (const result of ['missing', 'source', 'foreign', 'error']) {
-      let creates = 0; let released = 0;
-      const useCase = new CopyAgentToProjectUseCase({ info() {} } as never,
-        { findAgentById: async () => ({ ...source, toolCallPermissions: [{ kind: 'skill', skillId: 'skill-a', skill: { originProjectId: 'project-a' } }] }), findByProjectId: async () => [] } as never,
-        { execute: async (input: Record<string, unknown>) => { creates++; expect(input.toolCallPermissions).toEqual([]); return { ...input, id: 'copy' }; } } as never,
-        undefined, { resolveLocalId: async () => null, reserveCopy: async () => ({ ownerToken: 'owner' }),
-          resolveMappedLocalId: async () => { if (result === 'error') throw Error('lookup failed'); return result === 'missing' ? null : result === 'source' ? 'skill-a' : 'skill-foreign'; },
-          registerMapping: async () => undefined, releaseCopy: async () => { released++; } } as never,
-        undefined, { getRepository: () => ({ findOneBy: async () => null }) } as never);
+      let creates = 0;
+      let released = 0;
+      const useCase = new CopyAgentToProjectUseCase(
+        { info() {} } as never,
+        {
+          findAgentById: async () => ({ ...source, toolCallPermissions: [{ kind: 'skill', skillId: 'skill-a', skill: { originProjectId: 'project-a' } }] }),
+          findByProjectId: async () => [],
+        } as never,
+        {
+          execute: async (input: Record<string, unknown>) => {
+            creates++;
+            expect(input.toolCallPermissions).toEqual([]);
+            return { ...input, id: 'copy' };
+          },
+        } as never,
+        undefined,
+        {
+          resolveLocalId: async () => null,
+          reserveCopy: async () => ({ ownerToken: 'owner' }),
+          resolveMappedLocalId: async () => {
+            if (result === 'error') throw Error('lookup failed');
+            return result === 'missing' ? null : result === 'source' ? 'skill-a' : 'skill-foreign';
+          },
+          registerMapping: async () => undefined,
+          releaseCopy: async () => {
+            released++;
+          },
+        } as never,
+        undefined,
+        { getRepository: () => ({ findOneBy: async () => null }) } as never,
+      );
       if (result === 'error') {
         await expect(useCase.execute('agent-a' as never, 'project-b' as never)).rejects.toThrow('lookup failed');
-        expect(creates).toBe(0); expect(released).toBe(1);
+        expect(creates).toBe(0);
+        expect(released).toBe(1);
       } else {
         const copy = await useCase.execute('agent-a' as never, 'project-b' as never);
         expect(copy.copyReport?.omittedProjectPermissionCount).toBe(1);
@@ -229,17 +326,40 @@ describe('destination capability mappings', () => {
   });
 });
 
-
 it('requires an explicit copy policy when an AgentEntity column or relation is added', () => {
   const policies = {
-    id: 'new', type: 'normalize', name: 'unique-redacted', description: 'redacted', emoji: 'redacted', systemPrompt: 'redacted',
-    acpCommand: 'portable-or-null', acpArgs: 'portable-or-null', acpEnv: 'null', acpOptions: 'redacted',
-    executionSequence: 'validate-copy', toolUseMode: 'copy', skillUseMode: 'copy', mcpUseMode: 'copy', toolExecutionMode: 'copy',
-    model: 'global-reference', fallbackModelIds: 'derive', acpProvider: 'global-reference', fallbackAcpProviderIds: 'derive',
-    scopeType: 'project', scopeProjectId: 'destination', temperature: 'copy', topP: 'copy', presencePenalty: 'copy', frequencyPenalty: 'copy',
-    reasoningEffort: 'copy', contextStrategy: 'copy', toolCallPermissions: 'new-owned-mapped-rows', knowledgeLabIds: 'empty', knowledgeLabBindings: 'empty',
+    id: 'new',
+    type: 'normalize',
+    name: 'unique-redacted',
+    description: 'redacted',
+    emoji: 'redacted',
+    systemPrompt: 'redacted',
+    acpCommand: 'portable-or-null',
+    acpArgs: 'portable-or-null',
+    acpEnv: 'null',
+    acpOptions: 'redacted',
+    executionSequence: 'validate-copy',
+    toolUseMode: 'copy',
+    skillUseMode: 'copy',
+    mcpUseMode: 'copy',
+    toolExecutionMode: 'copy',
+    model: 'global-reference',
+    fallbackModelIds: 'derive',
+    acpProvider: 'global-reference',
+    fallbackAcpProviderIds: 'derive',
+    scopeType: 'project',
+    scopeProjectId: 'destination',
+    temperature: 'copy',
+    topP: 'copy',
+    presencePenalty: 'copy',
+    frequencyPenalty: 'copy',
+    reasoningEffort: 'copy',
+    contextStrategy: 'copy',
+    toolCallPermissions: 'new-owned-mapped-rows',
+    knowledgeLabIds: 'empty',
+    knowledgeLabBindings: 'empty',
   };
   const storage = getMetadataArgsStorage();
-  const persisted = [...storage.columns, ...storage.relations].filter(item => item.target === AgentEntity).map(item => item.propertyName);
+  const persisted = [...storage.columns, ...storage.relations].filter((item) => item.target === AgentEntity).map((item) => item.propertyName);
   expect([...new Set(persisted)].sort()).toEqual(Object.keys(policies).sort());
 });

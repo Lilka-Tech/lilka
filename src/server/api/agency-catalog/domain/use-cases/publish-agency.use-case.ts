@@ -1,7 +1,7 @@
-import { resolvePublicationVersion } from '@/server/shared/marketplace/policies/publication-version.policy';
 import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { CatalogArtifactStore } from '@/server/shared/marketplace/contracts/catalog-artifact-store.contract';
+import { resolvePublicationVersion } from '@/server/shared/marketplace/policies/publication-version.policy';
 import { arePublishedArtifactsEqual } from '@/server/shared/marketplace/policies/published-artifact-comparison.policy';
 import type { PublishAgencyCommand } from '../dtos/publish-agency.command';
 import type { AgencyCatalogEntryEntity } from '../entities/agency-catalog-entry.entity';

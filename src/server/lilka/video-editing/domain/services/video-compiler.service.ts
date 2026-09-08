@@ -1,15 +1,15 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import {
-  AudioPlanSchema,
-  EditDecisionsSchema,
-  MaterialAnalysisSchema,
   type AudioPlan,
+  AudioPlanSchema,
   type EditDecisions,
+  EditDecisionsSchema,
   type MaterialAnalysis,
+  MaterialAnalysisSchema,
   type VideoIR,
   VideoIRSchema,
-  VisualPlanSchema,
   type VisualPlan,
+  VisualPlanSchema,
 } from '@/server/shared/schemas/video-editing.schema';
 import { TimelineMapperService } from './timeline-mapper.service';
 

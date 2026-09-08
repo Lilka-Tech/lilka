@@ -1,4 +1,4 @@
-import type { CustomToolResolution } from '@/server/lilka/tools/domain/types/tool.types';
+import type { CustomToolResolution } from '@/server/shared/types/custom-tool-resolution';
 import type { AgentCapabilityMode } from '../enums/agents/agent-capability-mode.enum';
 import type { ToolExecutionMode } from '../enums/agents/tool-execution-mode.enum';
 
@@ -69,7 +69,7 @@ export type ToolSetBuildOptions = {
     agencyId: string | null;
     terminalStep?: boolean;
     canExitSubagency?: boolean;
-    completionMode?: import('@/server/lilka/tasks/domain/types/task.types').AgencyCompletionMode;
+    completionMode?: import('@/server/shared/types/agency-completion-mode').AgencyCompletionMode;
     stepVisitId?: string | null;
     finalStepId?: string | null;
     failStepId?: string | null;
@@ -226,11 +226,7 @@ export type AssistantDomainStreamChunk =
       continuationPartsCount?: number;
     };
 
-export type GenerationInterruptionCode =
-  | 'stream_idle_timeout'
-  | 'provider_connection_lost'
-  | 'runtime_restart'
-  | 'fallback_exhausted';
+export type GenerationInterruptionCode = 'stream_idle_timeout' | 'provider_connection_lost' | 'runtime_restart' | 'fallback_exhausted';
 
 export type GenerationInterruptedChunk = {
   type: 'generation-interrupted';
@@ -241,7 +237,9 @@ export type GenerationInterruptedChunk = {
   timeoutMs?: number;
 };
 
-export type MessageStreamChunk = (AssistantDomainStreamChunk | SubagentStreamEvent | ConversationStreamEvent | GenerationInterruptedChunk) & { occurredAt?: string };
+export type MessageStreamChunk = (AssistantDomainStreamChunk | SubagentStreamEvent | ConversationStreamEvent | GenerationInterruptedChunk) & {
+  occurredAt?: string;
+};
 
 export type AssistantGenerationResult = {
   text: string;

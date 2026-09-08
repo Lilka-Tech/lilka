@@ -1,14 +1,19 @@
 import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { realpath } from 'node:fs/promises';
+import { promisify } from 'node:util';
 
 const execute = promisify(execFile);
 export type LinuxHistoryContext = { appId: string; pid: number; windowId: number; title: string };
 
 /** X11 metadata only. Wayland/XWayland must not silently inherit this binding. */
-export async function historyLinuxContext(surfaceId: string, dependencies: {
-  run?: typeof execute; executable?: (pid: number) => Promise<string>; sessionType?: string;
-} = {}): Promise<LinuxHistoryContext | null> {
+export async function historyLinuxContext(
+  surfaceId: string,
+  dependencies: {
+    run?: typeof execute;
+    executable?: (pid: number) => Promise<string>;
+    sessionType?: string;
+  } = {},
+): Promise<LinuxHistoryContext | null> {
   if ((dependencies.sessionType ?? process.env.XDG_SESSION_TYPE) !== 'x11') return null;
   const selected = /^window:(\d+):\d+$/.exec(surfaceId);
   const windowId = selected ? Number(selected[1]) : NaN;
@@ -21,16 +26,20 @@ export async function historyLinuxContext(surfaceId: string, dependencies: {
     return match ? Number(match[1]) : null;
   };
   try {
-    if (await active() !== windowId) return null;
+    if ((await active()) !== windowId) return null;
     const { stdout } = await run('/usr/bin/xprop', ['-id', String(windowId), '_NET_WM_PID', '_NET_WM_NAME'], options);
     const text = String(stdout);
     const pid = Number(/^_NET_WM_PID\(CARDINAL\) = (\d+)$/m.exec(text)?.[1]);
     const encodedTitle = /^_NET_WM_NAME\(UTF8_STRING\) = (".*")$/m.exec(text)?.[1];
     if (!Number.isSafeInteger(pid) || pid <= 0 || !encodedTitle) return null;
     const title: unknown = JSON.parse(encodedTitle);
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: Explicit control-byte rejection is part of the path/text safety boundary.
     if (typeof title !== 'string' || title.length > 4096 || /[\x00-\x1f]/.test(title)) return null;
-    const appId = await (dependencies.executable ?? (id => realpath(`/proc/${id}/exe`)))(pid);
-    if (!appId.startsWith('/') || appId.length > 4096 || /[\x00-\x1f]/.test(appId) || await active() !== windowId) return null;
+    const appId = await (dependencies.executable ?? ((id) => realpath(`/proc/${id}/exe`)))(pid);
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: Explicit control-byte rejection is part of the path/text safety boundary.
+    if (!appId.startsWith('/') || appId.length > 4096 || /[\x00-\x1f]/.test(appId) || (await active()) !== windowId) return null;
     return { appId, pid, windowId, title };
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }

@@ -1,7 +1,7 @@
-import { assertMarketplaceZipSafe } from './marketplace-zip-safety';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { loadJsZip } from '@/server/shared/helpers/jszip-runtime.helper';
 import type { MarketplacePluginMetadata } from '../entities/marketplace.entities';
+import { assertMarketplaceZipSafe } from './marketplace-zip-safety';
 
 const MAX_FILES = 5_000;
 const MAX_EXTRACTED_BYTES = 64 * 1024 * 1024;

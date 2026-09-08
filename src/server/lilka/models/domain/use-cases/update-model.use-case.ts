@@ -11,7 +11,9 @@ export class UpdateModelUseCase {
     private readonly modelsRepository: ModelsRepository,
   ) {}
 
-  async execute(id: string, data: ModelUpdatePayload): Promise<ModelEntity | null> {
+  async execute(id: string, initialData: ModelUpdatePayload): Promise<ModelEntity | null> {
+    let data: ModelUpdatePayload = initialData;
+
     if (data.name !== undefined) {
       if (!data.name.trim()) throw new BadRequestException('O nome do modelo não pode ficar vazio.');
       data = { ...data, name: data.name.trim() };

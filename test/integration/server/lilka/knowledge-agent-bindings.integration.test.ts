@@ -1,19 +1,20 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { resolve } from 'node:path';
 import { DataSource } from 'typeorm';
+import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
 import { AgentRepositoryAdapter } from '@/server/lilka/agents/outbound/adapters/agent.repository.adapter';
-import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
-import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
-import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
-import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
-import { KnowledgeLabEntity } from '@/server/lilka/knowledge-labs/domain/entities/knowledge-lab.entity';
 import { AgentKnowledgeLabBindingEntity } from '@/server/lilka/knowledge-labs/domain/entities/agent-knowledge-lab-binding.entity';
+import { KnowledgeLabEntity } from '@/server/lilka/knowledge-labs/domain/entities/knowledge-lab.entity';
 import { AgentKnowledgeLabBindingService } from '@/server/lilka/knowledge-labs/domain/services/agent-knowledge-lab-binding.service';
+import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { createPinoLoggerMock } from '../../../utils/logger.mock';
+
 let db: DataSource;
 let create: CreateAgentUseCase;
 let update: UpdateAgentUseCase;

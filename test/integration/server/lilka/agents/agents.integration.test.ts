@@ -210,12 +210,16 @@ describe('AgentService integration', () => {
 });
 
 it('persists concurrent agent creations with explicit permissions without overlapping SQLite transactions', async () => {
-  const agents = await Promise.all(Array.from({ length: 12 }, (_, index) => createAgent.execute({
-    name: `Concurrent permissions ${index}`,
-    description: 'Concurrent SQLite transaction fixture',
-    type: AgentType.INTERNAL,
-    toolCallPermissions: [],
-  })));
+  const agents = await Promise.all(
+    Array.from({ length: 12 }, (_, index) =>
+      createAgent.execute({
+        name: `Concurrent permissions ${index}`,
+        description: 'Concurrent SQLite transaction fixture',
+        type: AgentType.INTERNAL,
+        toolCallPermissions: [],
+      }),
+    ),
+  );
   expect(new Set(agents.map((agent) => agent.id)).size).toBe(12);
   for (const agent of agents) {
     const persisted = await queryAgentById.execute(agent.id);

@@ -1,4 +1,3 @@
-import { AGENT_COPY_PREVIEW, describeAgentCopy } from '@/client/lilka/features/agents/agentPresentation';
 import type { CSSProperties } from 'react';
 import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -8,6 +7,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ProjectPickerDialog } from '@/client/lilka/components/molecules/ProjectPickerDialog';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { trpc } from '@/client/lilka/service';
+import { AGENT_COPY_PREVIEW, describeAgentCopy } from '@/client/lilka/utils/agentPresentation';
 
 const installSuccessCardStyle: CSSProperties = {
   background: 'color-mix(in oklab, var(--lk-accent) 8%, var(--lk-panel))',
@@ -194,7 +194,9 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
   const handleOpenInstalledInWorkshop = useCallback(() => {
     if (!lastInstalledProject) return;
     const typeSegment = lastInstalledProject.type === 'agent' ? 'agents' : lastInstalledProject.type === 'agency' ? 'agencies' : 'commands';
-    navigate(`/projects/${lastInstalledProject.id}/harness/workshop/${typeSegment}/${lastInstalledProject.resourceId}/${lastInstalledProject.type === 'agent' ? 'identity' : 'overview'}`);
+    navigate(
+      `/projects/${lastInstalledProject.id}/harness/workshop/${typeSegment}/${lastInstalledProject.resourceId}/${lastInstalledProject.type === 'agent' ? 'identity' : 'overview'}`,
+    );
   }, [lastInstalledProject, navigate]);
 
   return (
@@ -227,7 +229,6 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
               )}
             </span>
           </div>
-
         </div>
 
         <div style={actionsRowStyle}>
@@ -241,7 +242,6 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
             <Icon name="Download" size="sm" />
             Instalar no projeto
           </Button>
-
         </div>
       </div>
 
@@ -258,7 +258,11 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
       {copyTarget && (
         <ProjectPickerDialog
           title="Instalar no projeto"
-          description={copyTarget.type === 'agent' ? AGENT_COPY_PREVIEW : `Selecione o projeto de destino para instalar este ${typeLabel(copyTarget.type)}. Uma cópia independente será criada no projeto selecionado.`}
+          description={
+            copyTarget.type === 'agent'
+              ? AGENT_COPY_PREVIEW
+              : `Selecione o projeto de destino para instalar este ${typeLabel(copyTarget.type)}. Uma cópia independente será criada no projeto selecionado.`
+          }
           onSelect={handleInstallConfirm}
           onClose={() => setCopyTarget(null)}
           isPending={copyPending}

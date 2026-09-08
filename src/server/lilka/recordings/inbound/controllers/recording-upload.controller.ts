@@ -8,7 +8,7 @@ import { promisify } from 'node:util';
 import { HttpException, Injectable, type OnModuleInit } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import type { FastifyInstance } from 'fastify';
-import { TranscriptionService } from '@/server/lilka/tools/domain/services/transcription.service';
+import { TranscriptionService } from '@/server/lilka/tools/application/services/transcription.service';
 import { CreateRecordingUseCase } from '../../domain/use-cases/create-recording.use-case';
 import { toRecordingResponse } from '../dtos/recording.dto';
 

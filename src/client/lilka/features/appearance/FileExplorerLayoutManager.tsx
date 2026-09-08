@@ -101,7 +101,11 @@ function GridPreview() {
               placeItems: 'center',
             }}
           >
-            <Icon name={icon as 'Folder' | 'File'} size="sm" style={{ width: 12, height: 12, color: icon === 'Folder' ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
+            <Icon
+              name={icon as 'Folder' | 'File'}
+              size="sm"
+              style={{ width: 12, height: 12, color: icon === 'Folder' ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }}
+            />
           </div>
           <span style={{ width: 24, height: 3, borderRadius: 999, background: 'var(--lk-fg-4)', opacity: 0.35 }} />
         </div>
@@ -116,11 +120,7 @@ export function FileExplorerLayoutManager() {
   const activeDensity = preferences.codeExplorerTreeDensity ?? 'default';
 
   return (
-    <CollapsibleCard
-      defaultExpanded
-      title="Explorador de arquivos"
-      subtitle="Escolha como os arquivos do projeto aparecem na aba Work e no Code"
-    >
+    <CollapsibleCard defaultExpanded title="Explorador de arquivos" subtitle="Escolha como os arquivos do projeto aparecem na aba Work e no Code">
       <div style={{ display: 'grid', gap: 16 }}>
         <div style={optionGridStyle}>
           {VIEW_OPTIONS.map((option) => {

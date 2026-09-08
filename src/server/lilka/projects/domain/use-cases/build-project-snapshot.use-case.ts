@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { Repository } from 'typeorm';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
-import { AgencyVersionRepository } from '@/server/lilka/agency-versions/domain/repositories/agency-version.repository';
+import { AgencyVersionRepository } from '@/server/lilka/agency-versions/application/repositories/agency-version.repository';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
 import { CommandRepository } from '@/server/lilka/commands/domain/repositories/command.repository';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
@@ -11,7 +11,7 @@ import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/ent
 import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repository';
 import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
-import { NativePluginService } from '@/server/lilka/plugins/domain/services/native-plugin.service';
+import { NativePluginService } from '@/server/lilka/plugins/application/services/native-plugin.service';
 import { ProvidersRepository } from '@/server/lilka/providers/domain/repositories/providers.repository';
 import { RecordingEntity } from '@/server/lilka/recordings/domain/entities/recording.entity';
 import { SkillRepository } from '@/server/lilka/skills/domain/repositories/skill.repository';
@@ -81,26 +81,36 @@ export class BuildProjectSnapshotUseCase {
     const agents = await this.agentRepository.findAgentsByIds((project.linkedAgentIds ?? []) as UUID[]);
     const acpRefs = new Map<string, string>();
     const acpProviders: Array<{ ref: string; name: string }> = [];
-    for (const agent of agents) for (const entry of agent.executionSequence ?? []) {
-      if (entry.type !== 'acp' || acpRefs.has(entry.id)) continue;
-      const provider = agent.resolvedExecutionSequence?.find(item => item.type === 'acp' && item.id === entry.id)?.entity
-        ?? (agent.acpProvider?.id === entry.id ? agent.acpProvider : undefined);
-      if (!provider?.name) throw new NotFoundException(`ACP backend is unavailable for export: ${entry.id}`);
-      const ref = await this.harnessRefs.getOrCreateHarnessRef(projectId, 'acp-provider', entry.id);
-      acpRefs.set(entry.id, ref);
-      acpProviders.push({ ref, name: provider.name });
-    }
-    const modelIds = unique(agents.flatMap((agent) => [
-      ...(agent.model?.id ? [agent.model.id] : []),
-      ...(agent.executionSequence ?? []).flatMap((entry) => entry.type === 'model' ? [entry.id] : []),
-    ]));
+    for (const agent of agents)
+      for (const entry of agent.executionSequence ?? []) {
+        if (entry.type !== 'acp' || acpRefs.has(entry.id)) continue;
+        const provider =
+          agent.resolvedExecutionSequence?.find((item) => item.type === 'acp' && item.id === entry.id)?.entity ??
+          (agent.acpProvider?.id === entry.id ? agent.acpProvider : undefined);
+        if (!provider?.name) throw new NotFoundException(`ACP backend is unavailable for export: ${entry.id}`);
+        const ref = await this.harnessRefs.getOrCreateHarnessRef(projectId, 'acp-provider', entry.id);
+        acpRefs.set(entry.id, ref);
+        acpProviders.push({ ref, name: provider.name });
+      }
+    const modelIds = unique(
+      agents.flatMap((agent) => [
+        ...(agent.model?.id ? [agent.model.id] : []),
+        ...(agent.executionSequence ?? []).flatMap((entry) => (entry.type === 'model' ? [entry.id] : [])),
+      ]),
+    );
     const models = this.modelsRepository ? await this.modelsRepository.findByIds(modelIds) : [];
     const providerIds = unique(models.map((model) => model.provider.id));
     const providers = this.providersRepository
       ? (await Promise.all(providerIds.map((id) => this.providersRepository?.findById(id)))).filter((provider) => provider != null)
       : [];
-    const providerRefs = new Map(await Promise.all(providers.map(async provider => [provider.id, await this.harnessRefs.getOrCreateHarnessRef(projectId, 'provider', provider.id)] as const)));
-    const modelRefs = new Map(await Promise.all(models.map(async model => [model.id, await this.harnessRefs.getOrCreateHarnessRef(projectId, 'model', model.id)] as const)));
+    const providerRefs = new Map(
+      await Promise.all(
+        providers.map(async (provider) => [provider.id, await this.harnessRefs.getOrCreateHarnessRef(projectId, 'provider', provider.id)] as const),
+      ),
+    );
+    const modelRefs = new Map(
+      await Promise.all(models.map(async (model) => [model.id, await this.harnessRefs.getOrCreateHarnessRef(projectId, 'model', model.id)] as const)),
+    );
     const agencies = await this.agencyRepository.findAgenciesByIds(
       (project.linkedAgencyIds ?? (project.linkedAgencyId ? [project.linkedAgencyId] : [])) as UUID[],
     );
@@ -145,9 +155,13 @@ export class BuildProjectSnapshotUseCase {
           presencePenalty: agent.presencePenalty ?? null,
           frequencyPenalty: agent.frequencyPenalty ?? null,
           reasoningEffort: agent.reasoningEffort ?? null,
-          executionSequence: agent.executionSequence?.length ? agent.executionSequence.map(entry => entry.type === 'acp'
-            ? { ...entry, ref: acpRefs.get(entry.id)! }
-            : { ...entry, ref: modelRefs.get(entry.id) ?? buildHarnessRef('model', entry.id) }) : undefined,
+          executionSequence: agent.executionSequence?.length
+            ? agent.executionSequence.map((entry) =>
+                entry.type === 'acp'
+                  ? { ...entry, ref: acpRefs.get(entry.id)! }
+                  : { ...entry, ref: modelRefs.get(entry.id) ?? buildHarnessRef('model', entry.id) },
+              )
+            : undefined,
           // Built-ins remain process-local; project-owned custom tools are portable by stable ref.
           toolPermissionRefs: (agent.toolCallPermissions ?? []).flatMap((permission) =>
             permission.toolId && toolRefs.has(permission.toolId) ? [toolRefs.get(permission.toolId) as string] : [],
@@ -189,12 +203,21 @@ export class BuildProjectSnapshotUseCase {
           versions: versions.map((version) => ({
             version: version.version,
             snapshotJson: (() => {
-              const { id: _id, projectId: _project, entryStepId, parentAgencyId, steps: _steps, parentAgency: _parent, ...configuration } =
-                sanitizeObject(version.snapshotJson as Record<string, unknown>) ?? {};
+              const {
+                id: _id,
+                projectId: _project,
+                entryStepId,
+                parentAgencyId,
+                steps: _steps,
+                parentAgency: _parent,
+                ...configuration
+              } = sanitizeObject(version.snapshotJson as Record<string, unknown>) ?? {};
               return {
                 ...configuration,
                 ...(entryStepId !== undefined ? { entryStepRef: typeof entryStepId === 'string' ? (stepRefs.get(entryStepId) ?? null) : null } : {}),
-                ...(parentAgencyId !== undefined ? { parentAgencyRef: typeof parentAgencyId === 'string' ? (agencyRefs.get(parentAgencyId) ?? null) : null } : {}),
+                ...(parentAgencyId !== undefined
+                  ? { parentAgencyRef: typeof parentAgencyId === 'string' ? (agencyRefs.get(parentAgencyId) ?? null) : null }
+                  : {}),
               };
             })(),
             isCurrent: version.isCurrent,
@@ -230,7 +253,7 @@ export class BuildProjectSnapshotUseCase {
       files: (s.files ?? []).filter((f) => isSafeText(f.content)).map((f) => ({ path: f.path, content: f.content })),
     }));
     const projectTasks = await this.tasks.find({ where: { projectId } });
-    const nonPrivateTaskIds = new Set(projectTasks.filter(task => !task.triggerExecution?.curation).map(task => task.id));
+    const nonPrivateTaskIds = new Set(projectTasks.filter((task) => !task.triggerExecution?.curation).map((task) => task.id));
     const conversations = await this.conversationRepository.findAllByProjectId(projectId as UUID);
     const conversationRefs = await this.portableRefs(projectId, 'conversation', conversations);
     const conversationItems = await Promise.all(
@@ -245,23 +268,28 @@ export class BuildProjectSnapshotUseCase {
           targetName: full.targetName ?? null,
           pinned: full.pinned ?? false,
           updatedAt: full.updatedAt.toISOString(),
-          messages: await Promise.all((full.messages ?? []).filter(m => !m.taskId || nonPrivateTaskIds.has(m.taskId)).map(async (m) => ({
-            ref: await this.harnessRefs.getOrCreateHarnessRef(projectId, 'message', m.id),
-            role: m.role,
-            content: m.content,
-            input: m.input ?? null,
-            output: m.output ?? null,
-            createdAt: m.createdAt.toISOString(),
-          }))),
+          messages: await Promise.all(
+            (full.messages ?? [])
+              .filter((m) => !m.taskId || nonPrivateTaskIds.has(m.taskId))
+              .map(async (m) => ({
+                ref: await this.harnessRefs.getOrCreateHarnessRef(projectId, 'message', m.id),
+                role: m.role,
+                content: m.content,
+                input: m.input ?? null,
+                output: m.output ?? null,
+                createdAt: m.createdAt.toISOString(),
+              })),
+          ),
         };
       }),
     );
     // Shared packages contain history only. Live/pending work must never be resumed on a recipient machine.
     const tasks = projectTasks.filter(
-      (task): task is PortableTaskEntity => !task.triggerExecution?.curation && (task.status === TaskStatus.COMPLETED || task.status === TaskStatus.FAILED || task.status === TaskStatus.CANCELLED),
+      (task): task is PortableTaskEntity =>
+        !task.triggerExecution?.curation && (task.status === TaskStatus.COMPLETED || task.status === TaskStatus.FAILED || task.status === TaskStatus.CANCELLED),
     );
     const taskRefs = await this.portableRefs(projectId, 'task', tasks);
-    const traces = (await this.traces.find({ where: { projectId } })).filter(trace => !trace.taskId || taskRefs.has(trace.taskId));
+    const traces = (await this.traces.find({ where: { projectId } })).filter((trace) => !trace.taskId || taskRefs.has(trace.taskId));
     const traceRefs = await this.portableRefs(projectId, 'trace', traces);
     const taskIds = tasks.map((t) => t.id);
     const comments = taskIds.length ? await this.comments.createQueryBuilder('comment').where('comment.taskId IN (:...taskIds)', { taskIds }).getMany() : [];
@@ -270,8 +298,9 @@ export class BuildProjectSnapshotUseCase {
     const recordingRefs = await this.portableRefs(projectId, 'recording', recordings);
     const triggers = await this.triggers.find({ where: { projectId } });
     const triggerRefs = await this.portableRefs(projectId, 'trigger', triggers);
-    const improvements = (await this.improvements.find())
-      .filter((item) => item.projectId === projectId || (item.targetId && (agentRefs.has(item.targetId) || agencyRefs.has(item.targetId))));
+    const improvements = (await this.improvements.find()).filter(
+      (item) => item.projectId === projectId || (item.targetId && (agentRefs.has(item.targetId) || agencyRefs.has(item.targetId))),
+    );
     const improvementRefs = await this.portableRefs(projectId, 'improvement', improvements);
     const snapshot: ProjectSnapshot = {
       schemaVersion: PROJECT_SNAPSHOT_VERSION,
@@ -481,18 +510,18 @@ export class BuildProjectSnapshotUseCase {
         idleDuration: t.idleDuration,
       })),
       improvements: improvements.map((i) => ({
-          ref: improvementRefs.get(i.id)!,
-          targetType: i.targetType,
-          targetRef: i.targetId ? (agentRefs.get(i.targetId) ?? agencyRefs.get(i.targetId) ?? null) : null,
-          title: i.title,
-          rationale: i.rationale,
-          proposedChange: sanitizeObject(i.proposedChange),
-          validationPlan: i.validationPlan,
-          riskAssessment: i.riskAssessment,
-          status: i.status,
-          createdAt: i.createdAt.toISOString(),
-          updatedAt: i.updatedAt.toISOString(),
-        })),
+        ref: improvementRefs.get(i.id)!,
+        targetType: i.targetType,
+        targetRef: i.targetId ? (agentRefs.get(i.targetId) ?? agencyRefs.get(i.targetId) ?? null) : null,
+        title: i.title,
+        rationale: i.rationale,
+        proposedChange: sanitizeObject(i.proposedChange),
+        validationPlan: i.validationPlan,
+        riskAssessment: i.riskAssessment,
+        status: i.status,
+        createdAt: i.createdAt.toISOString(),
+        updatedAt: i.updatedAt.toISOString(),
+      })),
       workspaces: (await this.workspaceSnapshots?.snapshot(projectId)) ?? { bundles: [], lineages: [], revisionSets: [], promotions: [] },
     };
     snapshot.meta.referenceAliases = await this.harnessRefs.legacyEventAliases(projectId);

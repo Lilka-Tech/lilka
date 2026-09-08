@@ -1,11 +1,11 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
-import { HistoryTriggerContract } from '@/server/lilka/memories/domain/contracts/history-trigger.contract';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
+import { HistoryTriggerContract } from '@/server/lilka/memories/domain/contracts/history-trigger.contract';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import type { TriggerEntity } from '../entities/trigger.entity';
 import type { TriggerCreateData, TriggerUpdateData } from '../repositories/trigger.repository';

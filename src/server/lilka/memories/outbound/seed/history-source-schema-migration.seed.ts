@@ -8,7 +8,7 @@ import { HISTORY_CAPTURE_STATUS_TABLE } from '../../domain/services/history-capt
 export class HistorySourceSchemaMigrationSeed implements OnApplicationBootstrap {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
   async onApplicationBootstrap(): Promise<void> {
-    await runSerializedTransaction(this.dataSource, async manager => {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
       await manager.query('CREATE TABLE IF NOT EXISTS lilka_schema_migration (id varchar PRIMARY KEY NOT NULL, appliedAt datetime NOT NULL, metadata text)');
       const id = '202609070002-history-sources-settings';
       if ((await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [id])).length) return;
@@ -28,17 +28,17 @@ export class HistorySourceSchemaMigrationSeed implements OnApplicationBootstrap 
       await manager.query('CREATE INDEX IF NOT EXISTS IDX_history_source_owner_time ON history_source_entity(principalId, observedAt)');
       await manager.query('INSERT INTO lilka_schema_migration VALUES (?, CURRENT_TIMESTAMP, ?)', [id, '{}']);
     });
-    await runSerializedTransaction(this.dataSource, async manager => {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
       const id = '202609070006-history-artifact-hashes';
       if ((await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [id])).length) return;
-      const columns = await manager.query('PRAGMA table_info(history_source_entity)') as Array<{ name: string }>;
+      const columns = (await manager.query('PRAGMA table_info(history_source_entity)')) as Array<{ name: string }>;
       for (const column of ['textHash', 'screenshotHash']) {
-        if (!columns.some(item => item.name === column)) await manager.query(`ALTER TABLE history_source_entity ADD COLUMN ${column} varchar`);
+        if (!columns.some((item) => item.name === column)) await manager.query(`ALTER TABLE history_source_entity ADD COLUMN ${column} varchar`);
       }
       await manager.query('INSERT INTO lilka_schema_migration VALUES (?, CURRENT_TIMESTAMP, ?)', [id, '{}']);
     });
-    await runSerializedTransaction(this.dataSource, async manager => {
-      const columns = await manager.query('PRAGMA table_info(history_setting_entity)') as Array<{ name: string }>;
+    await runSerializedTransaction(this.dataSource, async (manager) => {
+      const columns = (await manager.query('PRAGMA table_info(history_setting_entity)')) as Array<{ name: string }>;
       await manager.query(HISTORY_CAPTURE_STATUS_TABLE);
       await manager.query(`CREATE TABLE IF NOT EXISTS history_capture_coverage (
         principalId varchar NOT NULL, deviceId varchar NOT NULL, sessionId varchar NOT NULL,
@@ -49,9 +49,9 @@ export class HistorySourceSchemaMigrationSeed implements OnApplicationBootstrap 
         sessionId varchar NOT NULL, policyVersion integer NOT NULL, hash varchar NOT NULL,
         firstSequence integer NOT NULL, lastSequence integer NOT NULL, startedAt datetime NOT NULL,
         endedAt datetime NOT NULL, sourceIds text NOT NULL, createdAt datetime NOT NULL DEFAULT (datetime('now')))`);
-      if (!columns.some(item => item.name === 'collectionCursor')) await manager.query('ALTER TABLE history_setting_entity ADD COLUMN collectionCursor text');
+      if (!columns.some((item) => item.name === 'collectionCursor')) await manager.query('ALTER TABLE history_setting_entity ADD COLUMN collectionCursor text');
       for (const column of ['chroniclesEnabledAfter', 'historyEnabledAfter']) {
-        if (!columns.some(item => item.name === column)) await manager.query(`ALTER TABLE history_setting_entity ADD COLUMN ${column} datetime`);
+        if (!columns.some((item) => item.name === column)) await manager.query(`ALTER TABLE history_setting_entity ADD COLUMN ${column} datetime`);
       }
     });
   }

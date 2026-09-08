@@ -1,4 +1,3 @@
-import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
 import { BadRequestException, ConflictException, Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
@@ -6,11 +5,11 @@ import type { Repository } from 'typeorm';
 import { ProjectSnapshotUnitOfWorkContract } from '@/server/lilka/projects/domain/contracts/project-snapshot-unit-of-work.contract';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
+import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectLinkContract } from '../contracts/project-link.contract';
 import { AgentEntity } from '../entities/agent.entity';
 import { AgentRepository } from '../repositories/agent.repository';
-
 
 @Injectable()
 export class DeleteAgentUseCase {

@@ -3,8 +3,8 @@ import { appendLiveProgressLine } from '@/client/lilka/features/console/views/Ag
 import {
   applyAgencyExecutionEventToTask,
   buildLiveTaskProgressLinesFromTimeline,
-  mergeAgencyKanbanTasksWithExecutionEvent,
   type LiveTaskProgressState,
+  mergeAgencyKanbanTasksWithExecutionEvent,
   mergeProgressLines,
   reduceLiveTaskProgressEvent,
 } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';

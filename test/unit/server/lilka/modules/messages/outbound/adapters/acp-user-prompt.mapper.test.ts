@@ -5,7 +5,7 @@ import {
   toCursorAskQuestionResponse,
   toElicitationCreateResponse,
   validateAcpUserPromptResponse,
-} from '@/server/lilka/messages/outbound/adapters/acp-user-prompt.mapper';
+} from '@/server/lilka/messages/domain/services/acp-user-prompt-conversion';
 import type { AcpUserPrompt } from '@/server/shared/types/acp-user-prompt.type';
 
 const runId = '11111111-1111-1111-1111-111111111111';

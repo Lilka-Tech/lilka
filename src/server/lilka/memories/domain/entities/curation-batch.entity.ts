@@ -1,6 +1,6 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 import type { CurationAuthority, CurationState, HistorySourceReference } from '../history.types';
-import type { ReassessmentDecision, ReassessmentApplication } from '../reassessment-decision';
+import type { ReassessmentApplication, ReassessmentDecision } from '../reassessment-decision';
 import type { ReassessmentResumeConsent } from '../reassessment-resume-consent';
 
 @Entity()

@@ -11,7 +11,9 @@ export class CreateModelUseCase {
     private readonly modelsRepository: ModelsRepository,
   ) {}
 
-  async execute(data: ModelCreatePayload): Promise<ModelEntity> {
+  async execute(initialData: ModelCreatePayload): Promise<ModelEntity> {
+    let data: ModelCreatePayload = initialData;
+
     if (!data.name?.trim()) throw new BadRequestException('O nome do modelo não pode ficar vazio.');
     data = { ...data, name: data.name.trim() };
 

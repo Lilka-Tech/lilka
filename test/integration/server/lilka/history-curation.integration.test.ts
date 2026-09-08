@@ -4,12 +4,12 @@ import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { ChronicleEntity } from '@/server/lilka/memories/domain/entities/chronicle.entity';
 import { CurationBatchEntity } from '@/server/lilka/memories/domain/entities/curation-batch.entity';
-import { CurationBatchService } from '@/server/lilka/memories/domain/services/curation-batch.service';
-import { HistorySchemaMigrationSeed } from '@/server/lilka/memories/outbound/seed/history-schema-migration.seed';
+import { HistoryPolicySchema } from '@/server/lilka/memories/domain/history.types';
 import { MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runtime.types';
 import { ChroniclePublicationService } from '@/server/lilka/memories/domain/services/chronicle-publication.service';
+import { CurationBatchService } from '@/server/lilka/memories/domain/services/curation-batch.service';
 import { CurationSourceAccessService } from '@/server/lilka/memories/domain/services/curation-source-access.service';
-import { HistoryPolicySchema } from '@/server/lilka/memories/domain/history.types';
+import { HistorySchemaMigrationSeed } from '@/server/lilka/memories/outbound/seed/history-schema-migration.seed';
 
 it('migrates idempotently, deduplicates batches and refuses stale workers after recovery', async () => {
   const db = await new DataSource({ type: 'sqlite', database: ':memory:', entities: [ChronicleEntity, CurationBatchEntity], synchronize: false }).initialize();
@@ -29,16 +29,20 @@ it('migrates idempotently, deduplicates batches and refuses stale workers after 
     expect((await db.getRepository(CurationBatchEntity).findOneByOrFail({ id: batch.id })).reassessmentResumeConsent).toBeNull();
     expect((await service.enqueue(input)).id).toBe(batch.id);
     const countBeforeRollback = await db.getRepository(CurationBatchEntity).count();
-    await expect(db.transaction(async manager => {
-      await service.enqueue({ ...input, sources: [{ ...input.sources[0]!, id: randomUUID() }] }, manager);
-      throw new Error('rollback fixture');
-    })).rejects.toThrow('rollback fixture');
+    await expect(
+      db.transaction(async (manager) => {
+        await service.enqueue({ ...input, sources: [{ ...input.sources[0]!, id: randomUUID() }] }, manager);
+        throw new Error('rollback fixture');
+      }),
+    ).rejects.toThrow('rollback fixture');
     expect(await db.getRepository(CurationBatchEntity).count()).toBe(countBeforeRollback);
     const reassessment = { deletionId: randomUUID(), writeId: randomUUID() };
     const targeted = await service.enqueue({ ...input, authority: { ...input.authority, reassessment } });
     expect(targeted.id).not.toBe(batch.id);
     expect((await service.enqueue({ ...input, authority: { ...input.authority, reassessment } })).id).toBe(targeted.id);
-    expect((await service.enqueue({ ...input, authority: { ...input.authority, reassessment: { ...reassessment, writeId: randomUUID() } } })).id).not.toBe(targeted.id);
+    expect((await service.enqueue({ ...input, authority: { ...input.authority, reassessment: { ...reassessment, writeId: randomUUID() } } })).id).not.toBe(
+      targeted.id,
+    );
     await expect(service.enqueue({ ...input, purpose: 'chronicle', authority: { ...input.authority, reassessment } })).rejects.toThrow('memory purpose');
     await expect(service.claim(targeted.id, principalId)).rejects.toThrow('not ready');
     expect((await db.getRepository(CurationBatchEntity).findOneByOrFail({ id: targeted.id })).attempts).toBe(0);
@@ -69,7 +73,7 @@ it('migrates idempotently, deduplicates batches and refuses stale workers after 
     const readBatch = await service.enqueue({ ...input, sources: [{ ...input.sources[0]!, id: randomUUID() }] });
     const readLease = await service.claim(readBatch.id, principalId, now);
     const failureRecorder = new CurationSourceAccessService(db, {} as any, {} as any);
-    failureRecorder.authorize = async () => ({ batch: readLease } as any);
+    failureRecorder.authorize = async () => ({ batch: readLease }) as any;
     await failureRecorder.recordProviderReadFailure('fixture');
     expect(await service.finish(readBatch.id, readLease!.leaseToken!, 'completed', now)).toBe('partial');
     expect((await db.getRepository(CurationBatchEntity).findOneByOrFail({ id: readBatch.id })).errorCode).toBe('CURATION_PROVIDER_READ_FAILED');
@@ -79,7 +83,7 @@ it('migrates idempotently, deduplicates batches and refuses stale workers after 
     // A late callback from the prior attempt cannot poison the new lease.
     await failureRecorder.recordProviderReadFailure('fixture');
     expect((await db.getRepository(CurationBatchEntity).findOneByOrFail({ id: readBatch.id })).errorCode).toBeNull();
-    failureRecorder.authorize = async () => ({ batch: nextReadLease } as any);
+    failureRecorder.authorize = async () => ({ batch: nextReadLease }) as any;
     await failureRecorder.recordProviderReadFailure('fixture');
     await service.recoverExpired(new Date(now.getTime() + 300_001));
     const failedReadRecovery = await db.getRepository(CurationBatchEntity).findOneByOrFail({ id: readBatch.id });
@@ -101,16 +105,28 @@ it('migrates idempotently, deduplicates batches and refuses stale workers after 
     const recoveredBudget = await db.getRepository(CurationBatchEntity).findOneByOrFail({ id: budgetBatch.id });
     expect(recoveredBudget.state).toBe('unknown');
     expect(recoveredBudget.errorCode).toBe('CURATION_READ_BUDGET_EXHAUSTED');
-    const chronicleBatch = await service.enqueue({ ...input, authority: { ...input.authority, target: { type: MemoryStoreScopeType.PROJECT, id: randomUUID() } }, purpose: 'chronicle' });
+    const chronicleBatch = await service.enqueue({
+      ...input,
+      authority: { ...input.authority, target: { type: MemoryStoreScopeType.PROJECT, id: randomUUID() } },
+      purpose: 'chronicle',
+    });
     const chronicleLease = await service.claim(chronicleBatch.id, principalId, now);
     const publication = new ChroniclePublicationService(db);
     const publishInput = {
-      batchId: chronicleBatch.id, leaseToken: chronicleLease!.leaseToken!, principalId,
-      taskId: randomUUID(), agencyVersion: '1', promptVersion: '1', localDate: '2026-09-07',
-      summary: 'Observed evidence', sourceIds: [input.sources[0]!.id],
+      batchId: chronicleBatch.id,
+      leaseToken: chronicleLease!.leaseToken!,
+      principalId,
+      taskId: randomUUID(),
+      agencyVersion: '1',
+      promptVersion: '1',
+      localDate: '2026-09-07',
+      summary: 'Observed evidence',
+      sourceIds: [input.sources[0]!.id],
     };
     await expect(publication.publish({ ...publishInput, sourceIds: [randomUUID()] }, now)).rejects.toThrow('outside');
-    await expect(publication.publish({ ...publishInput, entries: [{ kind: 'decision', text: 'Unsupported decision', sourceIds: [randomUUID()] }] }, now)).rejects.toThrow('outside');
+    await expect(
+      publication.publish({ ...publishInput, entries: [{ kind: 'decision', text: 'Unsupported decision', sourceIds: [randomUUID()] }] }, now),
+    ).rejects.toThrow('outside');
     const chronicle = await publication.publish(publishInput, now);
     expect(chronicle.revision).toBe(1);
     expect((await publication.publish(publishInput, now)).id).toBe(chronicle.id);
@@ -119,15 +135,24 @@ it('migrates idempotently, deduplicates batches and refuses stale workers after 
     const lateSource = { ...input.sources[0]!, id: randomUUID(), hash: 'b'.repeat(64) };
     const lateBatch = await service.enqueue({ authority: chronicleBatch.authority, purpose: 'chronicle', sources: [lateSource] });
     const lateLease = await service.claim(lateBatch.id, principalId, now);
-    const entries = [{ kind: 'decision' as const, text: 'A supported late decision', sourceIds: [lateSource.id] },
-      { kind: 'event' as const, text: 'Previously observed event', sourceIds: [input.sources[0]!.id] }];
-    const lateInput = { ...publishInput, entries, batchId: lateBatch.id, leaseToken: lateLease!.leaseToken!, sourceIds: [lateSource.id], summary: 'Observed evidence and a late decision' };
+    const entries = [
+      { kind: 'decision' as const, text: 'A supported late decision', sourceIds: [lateSource.id] },
+      { kind: 'event' as const, text: 'Previously observed event', sourceIds: [input.sources[0]!.id] },
+    ];
+    const lateInput = {
+      ...publishInput,
+      entries,
+      batchId: lateBatch.id,
+      leaseToken: lateLease!.leaseToken!,
+      sourceIds: [lateSource.id],
+      summary: 'Observed evidence and a late decision',
+    };
     await expect(publication.publish(lateInput, now)).rejects.toThrow('revision changed');
     const revised = await publication.publish({ ...lateInput, baseRevision: 1 }, now);
     expect(revised.revision).toBe(2);
     expect(revised.entries).toEqual(entries);
     await expect(publication.publish({ ...lateInput, entries: [], baseRevision: 1 }, now)).rejects.toThrow('overwritten');
-    expect(revised.sources.map(source => source.id)).toEqual([input.sources[0]!.id, lateSource.id]);
+    expect(revised.sources.map((source) => source.id)).toEqual([input.sources[0]!.id, lateSource.id]);
     expect((await publication.publish({ ...lateInput, baseRevision: 1 }, now)).id).toBe(revised.id);
     expect((await db.getRepository(ChronicleEntity).findOneByOrFail({ id: chronicle.id })).summary).toBe('Observed evidence');
     await service.finish(lateBatch.id, lateLease!.leaseToken!, 'partial', now);
@@ -137,12 +162,18 @@ it('migrates idempotently, deduplicates batches and refuses stale workers after 
     await db.getRepository(ChronicleEntity).update(revised.id, { summary: 'S'.repeat(17000) });
     const reader = new CurationSourceAccessService(db, {} as any, publication);
     let authorizations = 0;
-    reader.authorize = async () => { authorizations++; return { authority: lateBatch.authority, batch: lateBatch, policy: HistoryPolicySchema.parse({}) } as any; };
-    let offset = 0; let assembled = ''; let pages = 0;
+    reader.authorize = async () => {
+      authorizations++;
+      return { authority: lateBatch.authority, batch: lateBatch, policy: HistoryPolicySchema.parse({}) } as any;
+    };
+    let offset = 0;
+    let assembled = '';
+    let pages = 0;
     for (;;) {
       const page = await reader.readPreviousChronicle('fixture', '2026-09-07', offset);
       expect(page.summary.length).toBeLessThanOrEqual(16000);
-      assembled += page.summary; pages++;
+      assembled += page.summary;
+      pages++;
       if (page.nextOffset === null) break;
       offset = page.nextOffset;
     }
@@ -154,5 +185,7 @@ it('migrates idempotently, deduplicates batches and refuses stale workers after 
       return { authority: lateBatch.authority, batch: lateBatch, policy: HistoryPolicySchema.parse({}) } as any;
     };
     await expect(reader.readPreviousChronicle('fixture', '2026-09-07')).rejects.toThrow('Chronicle changed during read');
-  } finally { await db.destroy(); }
+  } finally {
+    await db.destroy();
+  }
 });

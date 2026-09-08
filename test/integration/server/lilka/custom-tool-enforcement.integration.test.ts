@@ -1,10 +1,11 @@
-import { existsSync } from 'node:fs';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CustomToolRuntimeService } from '@/server/lilka/tools/domain/services/custom-tool-runtime.service';
+import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
 import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
+
 let root: string;
 beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), 'lilka-enforcement-'));
@@ -40,7 +41,7 @@ function fixture(code: string) {
   const entities: any[] = [entity];
   const service = new CustomToolRuntimeService(
     { findOneBy: async () => ({ localFolderPath: root }) } as never,
-    { findOne: async ({where}: any) => entities.find(item => where.ref ? item.ref === where.ref : item.id === where.id) } as never,
+    { findOne: async ({ where }: any) => entities.find((item) => (where.ref ? item.ref === where.ref : item.id === where.id)) } as never,
     { find: async () => [] } as never,
     {} as never,
     {} as never,
@@ -77,22 +78,33 @@ test('keeps failed and cancelled script traces degraded', async () => {
 });
 
 test('does not start a script when cancellation was already requested', async () => {
-  const marker=join(root,'preabort-marker');
-  const {service,traces}=fixture(`open(${JSON.stringify(marker)}, "w").write("ran")\nprint("{}")`);
-  const abort=new AbortController();abort.abort();
-  await expect(service.executeByRefDetailed('project-a','script',{},abort.signal)).rejects.toThrow('cancelled');
+  const marker = join(root, 'preabort-marker');
+  const { service, traces } = fixture(`open(${JSON.stringify(marker)}, "w").write("ran")\nprint("{}")`);
+  const abort = new AbortController();
+  abort.abort();
+  await expect(service.executeByRefDetailed('project-a', 'script', {}, abort.signal)).rejects.toThrow('cancelled');
   expect(existsSync(marker)).toBe(false);
-  expect(traces[0]).toMatchObject({enforcement:'degraded',status:'cancelled'});
+  expect(traces[0]).toMatchObject({ enforcement: 'degraded', status: 'cancelled' });
 });
 
 test('propagates observed degradation through nested compositions on success and failure', async () => {
-  for (const fail of [false,true]) {
-    const fixtureCase=fixture(fail?'raise RuntimeError("controlled failure")':'print("{}")');
-    const {service,entity,traces,entities}=fixtureCase;
-    for(const [ref,target] of [['inner','script'],['outer','inner']]) entities.push({...entity,id:ref,ref,runtimeName:ref,executor:{type:'composition',nodes:[{id:'node',toolRef:target,dependsOn:[],retries:0}]}});
-    if(fail) await expect(service.executeByRefDetailed('project-a','outer',{})).rejects.toThrow();
-    else await service.executeByRefDetailed('project-a','outer',{});
+  for (const fail of [false, true]) {
+    const fixtureCase = fixture(fail ? 'raise RuntimeError("controlled failure")' : 'print("{}")');
+    const { service, entity, traces, entities } = fixtureCase;
+    for (const [ref, target] of [
+      ['inner', 'script'],
+      ['outer', 'inner'],
+    ])
+      entities.push({
+        ...entity,
+        id: ref,
+        ref,
+        runtimeName: ref,
+        executor: { type: 'composition', nodes: [{ id: 'node', toolRef: target, dependsOn: [], retries: 0 }] },
+      });
+    if (fail) await expect(service.executeByRefDetailed('project-a', 'outer', {})).rejects.toThrow();
+    else await service.executeByRefDetailed('project-a', 'outer', {});
     expect(traces).toHaveLength(3);
-    for(const trace of traces) expect(trace).toMatchObject({enforcement:'degraded',status:fail?'failed':'succeeded'});
+    for (const trace of traces) expect(trace).toMatchObject({ enforcement: 'degraded', status: fail ? 'failed' : 'succeeded' });
   }
 });

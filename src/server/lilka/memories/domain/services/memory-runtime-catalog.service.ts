@@ -18,22 +18,32 @@ const AI_MEMORY_RELEASE_BASE = `https://github.com/akitaonrails/ai-memory/releas
 const AI_MEMORY_ARCHIVES: Record<string, { name: string; sha256: string }> = {
   'darwin-arm64': {
     name: 'ai-memory-macos-aarch64.tar.gz',
+    // Public integrity checksum for a pinned artifact/schema, not an authentication secret.
+    // nestjs-doctor-ignore-next-line security/no-hardcoded-secrets
     sha256: '466498c3dfb59b495d5ec232622357215a571dccbe4494cc3a03afa98251143f',
   },
   'darwin-x64': {
     name: 'ai-memory-macos-x86_64.tar.gz',
+    // Public integrity checksum for a pinned artifact/schema, not an authentication secret.
+    // nestjs-doctor-ignore-next-line security/no-hardcoded-secrets
     sha256: '6a47c4078215b62fd0f190892fb07cce08b6ae88dbaed324a4310b9dffd56bd6',
   },
   'linux-arm64': {
     name: 'ai-memory-linux-aarch64.tar.gz',
+    // Public integrity checksum for a pinned artifact/schema, not an authentication secret.
+    // nestjs-doctor-ignore-next-line security/no-hardcoded-secrets
     sha256: 'c053935c88c0b3f22a28a9a138fdbdbc9eb3ca5aa8626a3128fb56611460d32e',
   },
   'linux-x64': {
     name: 'ai-memory-linux-x86_64.tar.gz',
+    // Public integrity checksum for a pinned artifact/schema, not an authentication secret.
+    // nestjs-doctor-ignore-next-line security/no-hardcoded-secrets
     sha256: 'bdc2ae7623eb3bf39eb446f4c2b51aa65e60ce4496ac2c4c9618d14f59e464c9',
   },
   'win32-x64': {
     name: 'ai-memory-windows-x86_64.zip',
+    // Public integrity checksum for a pinned artifact/schema, not an authentication secret.
+    // nestjs-doctor-ignore-next-line security/no-hardcoded-secrets
     sha256: 'f5614fe3da119696ef31182032dc09cb145f71efcc8a401c50a339542a52e9e8',
   },
 };

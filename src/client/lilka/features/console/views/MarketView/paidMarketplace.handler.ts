@@ -58,7 +58,10 @@ export async function installPaidMarketplaceTool(input: {
     }
   }
 
-  const ticket = (await input.request(`/v1/marketplace/packages/${listingId}/download-ticket`, { method: 'POST', body: JSON.stringify({}) })) as { ticketId: string; token: string };
+  const ticket = (await input.request(`/v1/marketplace/packages/${listingId}/download-ticket`, { method: 'POST', body: JSON.stringify({}) })) as {
+    ticketId: string;
+    token: string;
+  };
   const redeemed = (await input.request('/v1/marketplace/download-tickets/redeem', {
     method: 'POST',
     body: JSON.stringify({ token: ticket.token }),

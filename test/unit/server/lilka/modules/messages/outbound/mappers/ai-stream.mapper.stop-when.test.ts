@@ -56,7 +56,15 @@ describe('AiStreamMapper buildStreamResult', () => {
     expect(call.activeTools).toEqual(['send_task']);
     expect(call.stopWhen).toHaveLength(2);
     const stop = call.stopWhen[1] as (input: unknown) => boolean;
-    expect(stop({ steps: [{ toolCalls: [{ toolName: 'send_task', toolCallId: 'handoff' }],
-      toolResults: [{ toolName: 'send_task', toolCallId: 'handoff', output: { success: true } }] }] })).toBe(true);
+    expect(
+      stop({
+        steps: [
+          {
+            toolCalls: [{ toolName: 'send_task', toolCallId: 'handoff' }],
+            toolResults: [{ toolName: 'send_task', toolCallId: 'handoff', output: { success: true } }],
+          },
+        ],
+      }),
+    ).toBe(true);
   });
 });

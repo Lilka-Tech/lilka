@@ -1,10 +1,10 @@
-import { McpLifecycleCoordinator } from '../services/mcp-lifecycle-coordinator.service';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { UUID } from '@/server/shared/types/uuid';
 import { McpConnectionContract } from '../contracts/mcp-connection.contract';
 import { McpEntity } from '../entities/mcp.entity';
 import { McpRepository } from '../repositories/mcp.repository';
+import { McpLifecycleCoordinator } from '../services/mcp-lifecycle-coordinator.service';
 
 @Injectable()
 export class DeleteMcpUseCase {

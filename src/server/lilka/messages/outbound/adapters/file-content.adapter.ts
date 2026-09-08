@@ -1,12 +1,12 @@
 import { resolve } from 'node:path';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { Repository } from 'typeorm';
-import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import type { Repository } from 'typeorm';
 import { GetFileStatUseCase } from '@/server/lilka/filesystem/domain/use-cases/get-file-stat.use-case';
 import { ReadFileUseCase } from '@/server/lilka/filesystem/domain/use-cases/read-file.use-case';
 import { ReadFileBinaryUseCase } from '@/server/lilka/filesystem/domain/use-cases/read-file-binary.use-case';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { MimeHelper } from '@/server/shared/helpers/mime.helper';
 import type { BinaryFileContent } from '../../domain/contracts/file-content.contract';
 import { FileContentContract } from '../../domain/contracts/file-content.contract';

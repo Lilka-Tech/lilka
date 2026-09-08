@@ -25,7 +25,13 @@ interface CommandPermissionsSectionProps {
 export function CommandPermissionsSection({ command: _command, onNavigate }: CommandPermissionsSectionProps) {
   return (
     <div style={rootStyle}>
-      <EmptyState icon="Settings" title="Permissões específicas indisponíveis" description="Não há configuração de permissões por comando nesta versão. Esta tela não adiciona regras de acesso à execução ou edição." density="panel" actions={onNavigate ? [{label: 'Abrir Implementação', onClick: () => onNavigate('implementation')}] : undefined} />
+      <EmptyState
+        icon="Settings"
+        title="Permissões específicas indisponíveis"
+        description="Não há configuração de permissões por comando nesta versão. Esta tela não adiciona regras de acesso à execução ou edição."
+        density="panel"
+        actions={onNavigate ? [{ label: 'Abrir Implementação', onClick: () => onNavigate('implementation') }] : undefined}
+      />
     </div>
   );
 }

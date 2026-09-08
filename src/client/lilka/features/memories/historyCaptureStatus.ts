@@ -10,5 +10,5 @@ const labels: Record<string, string> = {
 
 export function historyCaptureStatusLabel(state: string | null | undefined): string {
   if (!state) return 'Aguardando informação do dispositivo';
-  return Object.prototype.hasOwnProperty.call(labels, state) ? labels[state]! : 'Estado de captura não reconhecido';
+  return Object.hasOwn(labels, state) ? labels[state]! : 'Estado de captura não reconhecido';
 }

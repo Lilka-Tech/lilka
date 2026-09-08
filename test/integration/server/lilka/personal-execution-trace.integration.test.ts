@@ -2,27 +2,55 @@ import 'reflect-metadata';
 import { expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { DataSource, EntitySchema } from 'typeorm';
-import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
+import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
+import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
+import { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
-import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
 import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
 import { TraceRedactionService } from '@/server/lilka/execution-traces/domain/services/trace-redaction.service';
-import { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
-import { ExecutionJournalService } from '@/server/lilka/execution-traces/domain/services/execution-journal.service';
+import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 
 it('records personal curation under its principal without adopting another task trace', async () => {
-  const mapping = new EntitySchema({ name: 'TaskEntity', target: TaskEntity, tableName: 'task_entity', columns: {
-    id: { type: String, primary: true }, projectId: { type: String, nullable: true },
-    userProfileId: { type: String, nullable: true }, triggerExecution: { type: 'simple-json', nullable: true },
-    debugTraceId: { type: String, nullable: true }, agencyId: { type: String, nullable: true }, stepId: { type: String, nullable: true },
-  } });
-  const db = await new DataSource({ type: 'sqlite', database: ':memory:', entities: [mapping, ExecutionTraceEntity, TraceEventEntity, ExecutionModelCallEntity], synchronize: true }).initialize();
+  const mapping = new EntitySchema({
+    name: 'TaskEntity',
+    target: TaskEntity,
+    tableName: 'task_entity',
+    columns: {
+      id: { type: String, primary: true },
+      projectId: { type: String, nullable: true },
+      userProfileId: { type: String, nullable: true },
+      triggerExecution: { type: 'simple-json', nullable: true },
+      debugTraceId: { type: String, nullable: true },
+      agencyId: { type: String, nullable: true },
+      stepId: { type: String, nullable: true },
+    },
+  });
+  const db = await new DataSource({
+    type: 'sqlite',
+    database: ':memory:',
+    entities: [mapping, ExecutionTraceEntity, TraceEventEntity, ExecutionModelCallEntity],
+    synchronize: true,
+  }).initialize();
   try {
     await db.query('CREATE TABLE curation_batch_entity(id TEXT, authority TEXT, state TEXT)');
-    const tasks = db.getRepository(TaskEntity), traces = db.getRepository(ExecutionTraceEntity);
+    const tasks = db.getRepository(TaskEntity),
+      traces = db.getRepository(ExecutionTraceEntity);
     const events = db.getRepository(TraceEventEntity);
-    const service = new ExecutionTraceService({ warn() {} } as any, traces, events, {} as any, {} as any, tasks, {} as any, new TraceRedactionService(), undefined, db);
-    const principalId = randomUUID(), batchId = randomUUID(), id = randomUUID();
+    const service = new ExecutionTraceService(
+      { warn() {} } as any,
+      traces,
+      events,
+      {} as any,
+      {} as any,
+      tasks,
+      {} as any,
+      new TraceRedactionService(),
+      undefined,
+      db,
+    );
+    const principalId = randomUUID(),
+      batchId = randomUUID(),
+      id = randomUUID();
     const authority = { principalId, batchId, target: { type: 'user', id: principalId } };
     await db.query('INSERT INTO curation_batch_entity VALUES (?,?,?)', [batchId, JSON.stringify(authority), 'running']);
     const foreign = await traces.save({ projectId: null, principalId: randomUUID(), taskId: randomUUID(), status: 'running' });
@@ -49,7 +77,13 @@ it('records personal curation under its principal without adopting another task 
     expect(await service.ensureTaskTrace(ordinaryId)).toBeNull();
     await db.query("UPDATE curation_batch_entity SET state = 'cancelled'");
     const calls = db.getRepository(ExecutionModelCallEntity);
-    const call = await calls.save({ executionId: created!.id, idempotencyKey: 'revoked-call', preparedAt: new Date(), status: 'streaming', usage: { diagnostic: 'PRIVATE_OLD_USAGE' } });
+    const call = await calls.save({
+      executionId: created!.id,
+      idempotencyKey: 'revoked-call',
+      preparedAt: new Date(),
+      status: 'streaming',
+      usage: { diagnostic: 'PRIVATE_OLD_USAGE' },
+    });
     const journal = new ExecutionJournalService(calls, {} as any, service, new TraceRedactionService(), db);
     await expect(journal.startModelCall({ executionId: created!.id, idempotencyKey: 'revoked-call' })).rejects.toThrow('revoked');
     await expect(journal.markModelCallSent(call.id)).rejects.toThrow('revoked');
@@ -74,5 +108,7 @@ it('records personal curation under its principal without adopting another task 
     await expect(service.ensureTaskTrace(revokedId)).rejects.toThrow('revoked');
     expect(await traces.count()).toBe(2);
     expect((await tasks.findOneByOrFail({ id: revokedId })).debugTraceId).toBeNull();
-  } finally { await db.destroy(); }
+  } finally {
+    await db.destroy();
+  }
 });

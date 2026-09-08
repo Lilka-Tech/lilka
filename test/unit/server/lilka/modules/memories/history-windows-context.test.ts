@@ -17,6 +17,8 @@ it('binds a selected handle to a bounded native identity query and fails closed'
     run.mockImplementationOnce(async () => ({ stdout: JSON.stringify(value), stderr: '' }));
     expect(await historyWindowsContext('window:123:0', run as any)).toBeNull();
   }
-  run.mockImplementationOnce(async () => { throw new Error('Access denied'); });
+  run.mockImplementationOnce(async () => {
+    throw new Error('Access denied');
+  });
   expect(await historyWindowsContext('window:123:0', run as any)).toBeNull();
 });

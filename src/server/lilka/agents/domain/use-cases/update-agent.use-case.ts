@@ -1,4 +1,3 @@
-import { assertAgentIdentityUpdate, type NativeAgentMigrationOptions } from '../native-agent-identity.policy';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeepPartial } from 'typeorm';
@@ -6,11 +5,12 @@ import { AgentKnowledgeLabBindingService } from '@/server/lilka/knowledge-labs/d
 import { assertUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { CapabilityPermissionPolicyService } from '@/server/lilka/tools/domain/services/capability-permission-policy.service';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
-import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgentEntity } from '../entities/agent.entity';
+import { assertAgentIdentityUpdate, type NativeAgentMigrationOptions } from '../native-agent-identity.policy';
 import { AgentRepository } from '../repositories/agent.repository';
 
 type AgentMutationData = DeepPartial<AgentEntity> & {
@@ -35,27 +35,32 @@ export class UpdateAgentUseCase {
   async execute(id: UUID, data: AgentMutationData, options: NativeAgentMigrationOptions = {}): Promise<AgentEntity> {
     this.logger.info(`Updating agent with id ${id}`);
 
-    const changesIdentity = ['name', 'type', 'scopeType', 'scopeProjectId', 'executionSequence'].some(key => data[key as keyof AgentMutationData] !== undefined);
+    const changesIdentity = ['name', 'type', 'scopeType', 'scopeProjectId', 'executionSequence'].some(
+      (key) => data[key as keyof AgentMutationData] !== undefined,
+    );
     const identity = changesIdentity ? await this.agentRepository.findAgentById(id) : null;
     if (identity && !options.nativeIdentityMigration) assertAgentIdentityUpdate(identity, data);
 
-    const needsCurrent = Boolean(data.toolCallPermissions) || data.scopeProjectId !== undefined || data.scopeType !== undefined || data.knowledgeLabIds !== undefined;
+    const needsCurrent =
+      Boolean(data.toolCallPermissions) || data.scopeProjectId !== undefined || data.scopeType !== undefined || data.knowledgeLabIds !== undefined;
     const currentForPermissions = needsCurrent ? await this.agentRepository.findAgentById(id) : null;
     const targetScopeType = (data.scopeType ?? currentForPermissions?.scopeType ?? AgentScopeType.GLOBAL) as AgentScopeType;
-    const targetProjectId = targetScopeType === AgentScopeType.GLOBAL
-      ? null
-      : data.scopeProjectId !== undefined ? data.scopeProjectId : currentForPermissions?.scopeProjectId;
+    const targetProjectId =
+      targetScopeType === AgentScopeType.GLOBAL ? null : data.scopeProjectId !== undefined ? data.scopeProjectId : currentForPermissions?.scopeProjectId;
     const scopeChanged =
       (data.scopeProjectId !== undefined || data.scopeType !== undefined) &&
       (targetProjectId !== currentForPermissions?.scopeProjectId || targetScopeType !== currentForPermissions?.scopeType);
-    const existingToolIds = new Set((currentForPermissions?.toolCallPermissions ?? [])
-      .filter((permission) => permission.kind === ToolCallPermissionKind.TOOL)
-      .map((permission) => permission.toolId));
+    const existingToolIds = new Set(
+      (currentForPermissions?.toolCallPermissions ?? [])
+        .filter((permission) => permission.kind === ToolCallPermissionKind.TOOL)
+        .map((permission) => permission.toolId),
+    );
     const requestedPermissions = data.toolCallPermissions ?? (scopeChanged ? currentForPermissions?.toolCallPermissions : undefined);
     // Existing unavailable associations must remain removable. A scope transition,
     // however, must revalidate every retained tool against the destination project.
-    const permissionsToValidate = scopeChanged ? requestedPermissions : requestedPermissions?.filter((permission) =>
-      permission.kind !== ToolCallPermissionKind.TOOL || !existingToolIds.has(permission.toolId as UUID));
+    const permissionsToValidate = scopeChanged
+      ? requestedPermissions
+      : requestedPermissions?.filter((permission) => permission.kind !== ToolCallPermissionKind.TOOL || !existingToolIds.has(permission.toolId as UUID));
     await this.capabilityPermissions.assertSelectable(permissionsToValidate as never, targetProjectId as string | null | undefined);
     let mutationData = data;
     if (data.name !== undefined) {

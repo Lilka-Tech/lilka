@@ -31,7 +31,9 @@ export class TaskBootstrapService implements OnApplicationBootstrap {
     const resumeInterruptedTasks = this.settings ? ((await this.settings.execute()).resumeInterruptedTasks ?? true) : true;
     for (const task of pending) {
       if (task.triggerExecution?.curation) {
-        await this.repo.update({ id: task.id, status: TaskStatus.FAILED,
+        await this.repo.update({
+          id: task.id,
+          status: TaskStatus.FAILED,
           terminalOutcome: { status: 'failed', summary: 'Curadoria interrompida pelo reinício; consulte a reconciliação do lote.', reason: 'interrupted' },
         });
         continue;

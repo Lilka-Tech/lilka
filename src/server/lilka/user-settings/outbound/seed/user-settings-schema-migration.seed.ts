@@ -1,7 +1,7 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { ContextWindowCapMigrationSeed } from './context-window-cap-migration.seed';
-import { UserSettingsRecoveryMigrationSeed } from './user-settings-recovery-migration.seed';
 import { TranscriptionSettingsMigrationSeed } from './transcription-settings-migration.seed';
+import { UserSettingsRecoveryMigrationSeed } from './user-settings-recovery-migration.seed';
 
 /**
  * Nest initializes providers in parallel. Keep SQLite schema migrations behind a

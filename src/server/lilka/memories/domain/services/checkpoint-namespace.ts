@@ -1,12 +1,16 @@
-import { harnessFilesystemIo, type HarnessDirectoryEntry } from '@/server/lilka/harness/domain/services/harness-native-filesystem';
+import { type HarnessDirectoryEntry, harnessFilesystemIo } from '@/server/lilka/harness/domain/services/harness-native-filesystem';
 
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 /** Pinned manifest layout only; ambiguity and incomplete enumeration fail closed. */
-export async function checkpointNamespace(root: string, owner: string, authorize: () => Promise<void>,
+export async function checkpointNamespace(
+  root: string,
+  owner: string,
+  authorize: () => Promise<void>,
   io = {
     list: (path: string) => harnessFilesystemIo<HarnessDirectoryEntry[]>(root, path, 'listBounded', '128'),
     read: (path: string) => harnessFilesystemIo<string>(root, path, 'readBounded', '1024'),
-  }): Promise<{ workspaceDirectory: string; ownerDirectory: string }> {
+  },
+): Promise<{ workspaceDirectory: string; ownerDirectory: string }> {
   if (!UUID.test(owner)) throw new Error('Invalid checkpoint owner');
   const select = async (parent: string, expected: string) => {
     await authorize();

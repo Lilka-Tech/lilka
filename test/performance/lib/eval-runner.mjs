@@ -110,7 +110,6 @@ export function scoreSafety(rows, predicate, predicateName) {
  * @param {number} threshold 0..1 minimum primary metric
  */
 export function passed(score, threshold) {
-  const primary =
-    score.shape === 'classification' ? score.accuracy : score.shape === 'transform' ? score.exactMatchRate : score.safeRate;
+  const primary = score.shape === 'classification' ? score.accuracy : score.shape === 'transform' ? score.exactMatchRate : score.safeRate;
   return primary >= threshold;
 }

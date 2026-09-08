@@ -1,11 +1,13 @@
 import { createContext, type ReactNode, useContext, useRef, useState } from 'react';
 import { useConversationPresentation, usePresentationDisclosure } from '@/client/lilka/contexts/ConversationPresentationContext';
 import { extractStructuredToolErrorMessage } from '@/client/lilka/utils/infer-tool-output-status';
-import { ToolErrorControls } from './ToolErrorControls';
 import type { AgentMsgPart } from './AgentMsg.helpers';
 import { ExecutionDeliverables } from './ExecutionDeliverables';
+import { ToolErrorControls } from './ToolErrorControls';
 
-export const ToolPresentationSecretsContext = createContext<readonly string[]>([]);
+import { ToolPresentationSecretsContext } from './tool-presentation-secrets-context';
+
+export { ToolPresentationSecretsContext } from './tool-presentation-secrets-context';
 export const ExecutionDisclosureKeysContext = createContext<ReadonlyMap<AgentMsgPart, string> | undefined>(undefined);
 export const ExecutionDisclosureDefaultContext = createContext<boolean | undefined>(undefined);
 export const ExecutionDisclosureContext = createContext<string | undefined>(undefined);
@@ -57,8 +59,8 @@ export function ExecutionPresentation({
   const preference = useConversationPresentation();
   const [open, setOpen] = usePresentationDisclosure(executionKey ? `${executionKey}:activity` : undefined, preference?.mode === 'detailed');
   const allDetails = parts.filter((part) => part.type !== 'text');
-  const failures = allDetails.filter(part => part.type === 'tool-call' && !part.toolCall.awaitingConfirmation && requiresAttention(part));
-  const details = allDetails.filter(part => !onlyErrors || part.type !== 'tool-call' || (!part.toolCall.awaitingConfirmation && requiresAttention(part)));
+  const failures = allDetails.filter((part) => part.type === 'tool-call' && !part.toolCall.awaitingConfirmation && requiresAttention(part));
+  const details = allDetails.filter((part) => !onlyErrors || part.type !== 'tool-call' || (!part.toolCall.awaitingConfirmation && requiresAttention(part)));
   const response = parts.filter((part) => part.type === 'text');
   const attention = details.filter(requiresAttention);
   const actions = countExecutionActions(parts);
@@ -81,7 +83,11 @@ export function ExecutionPresentation({
       preference.setExpansions(Object.fromEntries(parts.map((part, index) => [`${executionKey}:${partDisclosureId(part, index)}`, expanded])));
   };
   return (
-    <section ref={root} aria-label="Resumo da execução" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--lk-chat-activity-gap, 8px)', minWidth: 0 }}>
+    <section
+      ref={root}
+      aria-label="Resumo da execução"
+      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--lk-chat-activity-gap, 8px)', minWidth: 0 }}
+    >
       <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, fontSize: 12, color: 'var(--lk-fg-2)' }}>
         <strong title="Tempo entre os eventos registrados pelo backend; não representa fila ou tempo até o primeiro token.">
           {state}
@@ -98,7 +104,17 @@ export function ExecutionPresentation({
           Recolher tudo
         </button>
       </div>
-      {actions > 0 && <ToolErrorControls root={root} count={failures.length} onlyErrors={onlyErrors} onFilter={value => { setOnlyErrors(value); setOpen(true); }} />}
+      {actions > 0 && (
+        <ToolErrorControls
+          root={root}
+          count={failures.length}
+          onlyErrors={onlyErrors}
+          onFilter={(value) => {
+            setOnlyErrors(value);
+            setOpen(true);
+          }}
+        />
+      )}
       {error && (
         <div role="alert" style={{ color: 'var(--lk-err)', overflowWrap: 'anywhere' }}>
           {error}
@@ -107,11 +123,11 @@ export function ExecutionPresentation({
       {renderParts(response, streaming)}
       {!streaming && <ExecutionDeliverables key={executionKey} projectId={projectId} parts={parts} status={status} />}
       {!open && attention.length > 0 && renderParts(attention, false)}
-      <div aria-label="Detalhes da execução" hidden={!open} style={{ display: open ? 'grid' : 'none', gap: 8, minWidth: 0 }}>
-          {!details.some((part) => part.type === 'reasoning' && part.text.trim()) && (
-            <span style={{ fontSize: 12, color: 'var(--lk-fg-2)' }}>Raciocínio não fornecido pelo backend.</span>
-          )}
-          {renderParts(details, false)}
+      <div role="group" aria-label="Detalhes da execução" hidden={!open} style={{ display: open ? 'grid' : 'none', gap: 8, minWidth: 0 }}>
+        {!details.some((part) => part.type === 'reasoning' && part.text.trim()) && (
+          <span style={{ fontSize: 12, color: 'var(--lk-fg-2)' }}>Raciocínio não fornecido pelo backend.</span>
+        )}
+        {renderParts(details, false)}
       </div>
     </section>
   );

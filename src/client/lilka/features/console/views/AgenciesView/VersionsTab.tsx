@@ -5,10 +5,8 @@ import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import type { AgencyVersionResponse } from '@/server/lilka/agency-versions/inbound/dtos/agency-version.dto';
 import { trpc } from '@/client/lilka/service';
-
-
+import type { AgencyVersionResponse } from '@/server/lilka/agency-versions/inbound/dtos/agency-version.dto';
 
 export interface VersionsTabProps {
   agencyId: string;
@@ -128,7 +126,11 @@ export function VersionsTab({ agencyId }: VersionsTabProps) {
     },
   });
 
-  const saveMutation = trpc.agencyVersionRouter.saveAsNewVersion.useMutation({onSuccess: () => { void utils.agencyVersionRouter.queryVersionsByAgency.invalidate({agencyId}); }});
+  const saveMutation = trpc.agencyVersionRouter.saveAsNewVersion.useMutation({
+    onSuccess: () => {
+      void utils.agencyVersionRouter.queryVersionsByAgency.invalidate({ agencyId });
+    },
+  });
   const versions = (versionsQuery.data ?? []) as AgencyVersionResponse[];
   const current = versions.find((v) => v.isCurrent) ?? versions[0];
   const isInitialLoading = versionsQuery.isLoading && versions.length === 0;
@@ -145,7 +147,9 @@ export function VersionsTab({ agencyId }: VersionsTabProps) {
   return (
     <div style={rootStyle}>
       <div style={timelineContainerStyle}>
-        <Button variant="default" size="sm" disabled={saveMutation.isPending || revertMutation.isPending} onClick={() => saveMutation.mutate({agencyId})}>Salvar nova versão</Button>
+        <Button variant="default" size="sm" disabled={saveMutation.isPending || revertMutation.isPending} onClick={() => saveMutation.mutate({ agencyId })}>
+          Salvar nova versão
+        </Button>
         {saveMutation.isError && <InlineStatus tone="error">{saveMutation.error.message}</InlineStatus>}
         <div style={statusStackStyle}>
           {revertMutation.isPending ? (
@@ -245,14 +249,15 @@ export function VersionsTab({ agencyId }: VersionsTabProps) {
                     </div>
                   </div>
                   <div style={messageStyle}>{message}</div>
-
                 </div>
               </div>
             );
           })
         )}
       </div>
-      {diffTarget && current && <DiffDrawer fromVersion={versions.find(version => version.id === diffTarget)!} toVersion={current} onClose={() => setDiffTarget(null)} />}
+      {diffTarget && current && (
+        <DiffDrawer fromVersion={versions.find((version) => version.id === diffTarget)!} toVersion={current} onClose={() => setDiffTarget(null)} />
+      )}
     </div>
   );
 }
@@ -526,6 +531,13 @@ function getFocusableElements(container: HTMLElement | null): HTMLElement[] {
 }
 
 export function compareAgencyVersionSnapshots(from: Record<string, unknown>, to: Record<string, unknown>): DiffData {
-  const fields = [...new Set([...Object.keys(from), ...Object.keys(to)])].filter(field => field !== 'projectId').sort();
-  return { metadataChanges: fields.filter(field => JSON.stringify(from[field]) !== JSON.stringify(to[field])).map(field => ({field, from:from[field], to:to[field]})), additions:[], removals:[], modifications:[] };
+  const fields = [...new Set([...Object.keys(from), ...Object.keys(to)])].filter((field) => field !== 'projectId').sort();
+  return {
+    metadataChanges: fields
+      .filter((field) => JSON.stringify(from[field]) !== JSON.stringify(to[field]))
+      .map((field) => ({ field, from: from[field], to: to[field] })),
+    additions: [],
+    removals: [],
+    modifications: [],
+  };
 }

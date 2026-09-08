@@ -1,6 +1,7 @@
 import { expect, it, mock } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act, useState } from 'react';
+
 mock.module('@/client/lilka/service', () => ({ trpc: { filesystemRouter: { listDirectory: { useQuery: () => ({ data: [], isLoading: false }) } } } }));
 it('Escape closes only the folder picker and preserves the project draft', async () => {
   const browser = new Window();

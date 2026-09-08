@@ -1,8 +1,8 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, NotFoundException } from '@nestjs/common';
 import { TRPCError } from '@trpc/server';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
-import { CustomToolCatalogService } from '../../domain/services/custom-tool-catalog.service';
-import { CustomToolRuntimeService } from '../../domain/services/custom-tool-runtime.service';
+import { CustomToolCatalogService } from '@/server/lilka/tools/application/services/custom-tool-catalog.service';
+import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
 import {
   ApplyCustomToolRevocationsInputSchema,
   BindCustomToolMcpInputSchema,

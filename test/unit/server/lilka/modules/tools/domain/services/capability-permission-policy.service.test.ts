@@ -61,8 +61,14 @@ describe('CapabilityPermissionPolicyService', () => {
   });
 });
 
- it('rejects a legacy ready row when its actual revision lacks approval', async () => {
-    const tools = { findById: async () => ({ id: ID, name: 'owned', kind: 'custom', projectId: 'project-a', executor: {}, runtimeName: 'owned_runtime', status: 'ready' }) } as any;
-    const service = new CapabilityPermissionPolicyService(tools, {} as any, { readiness: async () => ({ available: false, reason: 'A revisão atual precisa de aprovação de capacidades.' }) } as any);
-    await expect(service.assertSelectable([{ kind: ToolCallPermissionKind.TOOL, toolId: ID }], 'project-a')).rejects.toThrow('aprovação');
-  });
+it('rejects a legacy ready row when its actual revision lacks approval', async () => {
+  const tools = {
+    findById: async () => ({ id: ID, name: 'owned', kind: 'custom', projectId: 'project-a', executor: {}, runtimeName: 'owned_runtime', status: 'ready' }),
+  } as any;
+  const service = new CapabilityPermissionPolicyService(
+    tools,
+    {} as any,
+    { readiness: async () => ({ available: false, reason: 'A revisão atual precisa de aprovação de capacidades.' }) } as any,
+  );
+  await expect(service.assertSelectable([{ kind: ToolCallPermissionKind.TOOL, toolId: ID }], 'project-a')).rejects.toThrow('aprovação');
+});

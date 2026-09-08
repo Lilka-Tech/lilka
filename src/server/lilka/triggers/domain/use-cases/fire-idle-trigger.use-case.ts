@@ -9,8 +9,8 @@ import { type IdleTimerTickEvent, IdleTimerTickHandlerContract } from '../contra
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
 import { TriggerRepository } from '../repositories/trigger.repository';
 import { TriggerScopePolicyService } from '../services/trigger-scope-policy.service';
-import { ChangeTriggerStatusUseCase } from './change-trigger-status.use-case';
 import { createTriggerExecutionEnvelope } from '../types/trigger-execution.types';
+import { ChangeTriggerStatusUseCase } from './change-trigger-status.use-case';
 
 @Injectable()
 export class FireIdleTriggerUseCase extends IdleTimerTickHandlerContract {

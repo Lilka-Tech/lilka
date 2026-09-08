@@ -1,8 +1,8 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { QueryAgenciesUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agencies.use-case';
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
-import type { UUID } from '@/server/shared/types/uuid';
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
+import type { UUID } from '@/server/shared/types/uuid';
 import type { ImprovementProposalCreateData } from '../repositories/improvement-proposal.repository';
 
 /** Check again when applying: a target may have moved since proposal creation. */

@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import {
-  AGENCY_RUNTIME_CAPABILITIES,
-  getAgencyRuntimeCapability,
-} from '@/server/lilka/tools/outbound/descriptors/runtime-capability.descriptors';
+import { AGENCY_RUNTIME_CAPABILITIES, getAgencyRuntimeCapability } from '@/server/lilka/tools/outbound/descriptors/runtime-capability.descriptors';
 
 describe('agency runtime capability descriptors', () => {
   it('publishes the complete runtime inventory with concrete schemas', () => {

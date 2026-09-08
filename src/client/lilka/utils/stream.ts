@@ -141,9 +141,7 @@ export function executeStream({ input, onChunk, onError, onSubagentEvent, onStre
       if (!settled) {
         cancelRequested = true;
         if (runId) {
-          void trpcClient.messageRouter.cancelConversationGeneration
-            .mutate({ runId, ...(conversationId ? { conversationId } : {}) })
-            .catch(() => {});
+          void trpcClient.messageRouter.cancelConversationGeneration.mutate({ runId, ...(conversationId ? { conversationId } : {}) }).catch(() => {});
         }
         fail(new Error('Cancelled by user'));
       }

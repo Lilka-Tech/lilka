@@ -1,13 +1,13 @@
-import { createPortal } from 'react-dom';
-import { ThemePalettePreview } from './ThemePalettePreview';
-import { marketplaceTypeIcon, marketplaceTypeLabel as kindLabel } from './marketplaceTypes';
 import type { CSSProperties, ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { AgencyPublicPreviewPanel } from './AgencyPublicPreviewPanel';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { AgencyPublicPreviewPanel } from './AgencyPublicPreviewPanel';
+import { marketplaceTypeLabel as kindLabel, marketplaceTypeIcon } from './marketplaceTypes';
+import { ThemePalettePreview } from './ThemePalettePreview';
 import type { ListingSummary } from './types';
 
 type MarketplacePreviewItem = ListingSummary & {
@@ -162,11 +162,7 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
         tabIndex={-1}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--lk-border)', flexWrap: 'wrap' }}>
-          <Icon
-            name={marketplaceTypeIcon(item.type)}
-            size="sm"
-            aria-hidden="true"
-          />
+          <Icon name={marketplaceTypeIcon(item.type)} size="sm" aria-hidden="true" />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div
               id="marketplace-preview-title"

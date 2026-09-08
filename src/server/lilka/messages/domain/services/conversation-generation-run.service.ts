@@ -2,14 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { EventEmitter, on } from 'node:events';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { RuntimeLivenessService } from '@/server/shared/modules/runtime/runtime-liveness.service';
 import type { GenerationInterruptionCode, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
-import { RuntimeLivenessService } from '@/server/lilka/runtime/runtime-liveness.service';
+import type { ConversationGenerationRunEntity } from '../entities/conversation-generation-run.entity';
 import { ConversationGenerationRunRepository } from '../repositories/conversation-generation-run.repository';
 import { GenerateConversationStreamUseCase } from '../use-cases/generate-conversation-stream.use-case';
-import { CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE, isConversationGenerationActiveStatus } from './conversation-orphan.helper';
-import type { ConversationGenerationRunEntity } from '../entities/conversation-generation-run.entity';
 import { AcpUserPromptCoordinator } from './acp-user-prompt-coordinator.service';
+import { CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE, isConversationGenerationActiveStatus } from './conversation-orphan.helper';
 import { StreamIdleTimeoutError } from './stream-idle-timeout';
 
 export type StartConversationGenerationInput = Parameters<GenerateConversationStreamUseCase['execute']>[0];
@@ -166,8 +166,7 @@ export class ConversationGenerationRunService {
     }
 
     const persisted =
-      (await this.runRepo.findById(input.runId)) ??
-      (input.conversationId ? await this.runRepo.findActiveByConversationId(input.conversationId) : null);
+      (await this.runRepo.findById(input.runId)) ?? (input.conversationId ? await this.runRepo.findActiveByConversationId(input.conversationId) : null);
     if (persisted?.conversationId) {
       const snapshot = await this.cancelPersistedRun(persisted);
       this.logger.debug(`completed runId="${snapshot.runId}", status="${snapshot.status}" (persisted)`);
@@ -407,7 +406,11 @@ export class ConversationGenerationRunService {
   private publishChunk(run: ConversationGenerationRun, chunk: MessageStreamChunk): void {
     const observed = { ...chunk, occurredAt: chunk.occurredAt ?? new Date().toISOString() };
     run.events.push(observed);
-    this.emitter.emit(this.eventName(run.runId), { kind: 'chunk', chunk: observed, index: run.events.length - 1 } satisfies ConversationGenerationInternalEvent);
+    this.emitter.emit(this.eventName(run.runId), {
+      kind: 'chunk',
+      chunk: observed,
+      index: run.events.length - 1,
+    } satisfies ConversationGenerationInternalEvent);
   }
 
   private publishDone(runId: UUID): void {

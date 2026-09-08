@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import { trpc } from '@/client/lilka/service';
 import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
-import { useActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import { BrokerReviewWorkspace } from './BrokerReviewWorkspace';
 import { type ReviewAuxiliaryView, ReviewPanelViewToggle } from './ReviewPanelViewToggle';
 import { WorkspaceChangesBar } from './WorkspaceChangesBar';
@@ -16,11 +16,14 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
   const [importedLineageRef, setImportedLineageRef] = useState('');
   const openImportedLineage = trpc.worktreeRouter.openImportedLineage.useMutation({
     onSuccess: async (opened) => {
-      setReviewWorktreePaths(Object.fromEntries(opened.members.map(member => [member.repositoryPath, member.worktreePath])));
+      setReviewWorktreePaths(Object.fromEntries(opened.members.map((member) => [member.repositoryPath, member.worktreePath])));
       await utils.worktreeRouter.listProjectWorktrees.invalidate({ projectId });
     },
   });
-  useEffect(() => { setImportedLineageRef(''); }, [projectId]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: These keys intentionally reset or refresh state when the owning context changes.
+  useEffect(() => {
+    setImportedLineageRef('');
+  }, [projectId]);
   const repositories = worktrees.data?.repositories ?? [];
   const [selectedRepositoryPath, setSelectedRepositoryPath] = useState('');
   const [reviewWorktreePaths, setReviewWorktreePaths] = useState<Record<string, string>>({});
@@ -61,7 +64,12 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
   const reviewSelection = useMemo(
     () =>
       selection && activeMember
-        ? { version: 1 as const, members: selection.members.map((member) => toWorkspaceSelectionInput(member.repositoryPath === activeMember.repositoryPath ? activeMember : member)) }
+        ? {
+            version: 1 as const,
+            members: selection.members.map((member) =>
+              toWorkspaceSelectionInput(member.repositoryPath === activeMember.repositoryPath ? activeMember : member),
+            ),
+          }
         : selection,
     [activeMember, selection],
   );
@@ -148,7 +156,16 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
               selection={isActive && activeSession ? activeSession.selection : session.selection}
               changes={isActive ? visibleChanges : []}
               isLoading={isActive && (worktrees.isLoading || changes.isLoading)}
-              error={isActive ? ((worktrees.error ?? changes.error ?? setProjectWorkspace.error ?? cleanupOrphan.error ?? openImportedLineage.error ?? importedLineages.error) as Error | null) : null}
+              error={
+                isActive
+                  ? ((worktrees.error ??
+                      changes.error ??
+                      setProjectWorkspace.error ??
+                      cleanupOrphan.error ??
+                      openImportedLineage.error ??
+                      importedLineages.error) as Error | null)
+                  : null
+              }
               auxiliaryView={auxiliaryView}
               onAuxiliaryViewChange={setAuxiliaryView}
               onRefreshChanges={() => void changes.refetch()}
@@ -165,11 +182,34 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
       </div>
       {importedLineages.data?.length ? (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: '6px 8px', borderTop: '1px solid var(--lk-border)', alignItems: 'center' }}>
-          <select aria-label="Workspace compartilhado" value={importedLineageRef} onChange={event => setImportedLineageRef(event.target.value)} style={{ flex: '1 1 160px', minWidth: 0, height: 28, background: 'var(--lk-bg-2)', color: 'var(--lk-fg)', border: '1px solid var(--lk-border)', borderRadius: 4 }}>
+          <select
+            aria-label="Workspace compartilhado"
+            value={importedLineageRef}
+            onChange={(event) => setImportedLineageRef(event.target.value)}
+            style={{
+              flex: '1 1 160px',
+              minWidth: 0,
+              height: 28,
+              background: 'var(--lk-bg-2)',
+              color: 'var(--lk-fg)',
+              border: '1px solid var(--lk-border)',
+              borderRadius: 4,
+            }}
+          >
             <option value="">Workspaces compartilhados</option>
-            {importedLineages.data.map(item => <option key={item.ref} value={item.ref} disabled={!item.reviewed}>{item.repositoryRelativePath} · {item.destinationBranch} · {item.headSha.slice(0, 8)}{item.reviewed ? '' : ' · revisão pendente'}</option>)}
+            {importedLineages.data.map((item) => (
+              <option key={item.ref} value={item.ref} disabled={!item.reviewed}>
+                {item.repositoryRelativePath} · {item.destinationBranch} · {item.headSha.slice(0, 8)}
+                {item.reviewed ? '' : ' · revisão pendente'}
+              </option>
+            ))}
           </select>
-          <button className="lk-btn lk-ghost" type="button" disabled={!importedLineages.data.some(item => item.ref === importedLineageRef && item.reviewed) || openImportedLineage.isPending} onClick={() => openImportedLineage.mutate({ projectId, lineageRef: importedLineageRef })}>
+          <button
+            className="lk-btn lk-ghost"
+            type="button"
+            disabled={!importedLineages.data.some((item) => item.ref === importedLineageRef && item.reviewed) || openImportedLineage.isPending}
+            onClick={() => openImportedLineage.mutate({ projectId, lineageRef: importedLineageRef })}
+          >
             {openImportedLineage.isPending ? 'Abrindo…' : 'Abrir workspace'}
           </button>
         </div>
@@ -186,9 +226,14 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
           const next = selectProjectWorkspace(selection ?? fallbackSelection, repositories, worktree);
           if (!next) return;
           if (!window.confirm('Trocar o workspace ativo do projeto para este worktree? Arquivos e terminais abertos podem ser afetados.')) return;
-          setProjectWorkspace.mutate({ projectId, selection: next }, { onSuccess: () => {
-            setReviewWorktreePaths(current => ({ ...current, [worktree.repositoryPath]: worktree.worktreePath }));
-          } });
+          setProjectWorkspace.mutate(
+            { projectId, selection: next },
+            {
+              onSuccess: () => {
+                setReviewWorktreePaths((current) => ({ ...current, [worktree.repositoryPath]: worktree.worktreePath }));
+              },
+            },
+          );
         }}
         onCopyPath={(worktree) => {
           navigator.clipboard.writeText(worktree.worktreePath).catch(() => undefined);

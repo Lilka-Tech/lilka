@@ -36,20 +36,25 @@ describe('UpdateAgentUseCase', () => {
     const repository = createAgentRepositoryMock({ id: 'custom', name: 'Custom', type: AgentType.INTERNAL });
     repository.updateAgent = mock(async () => ({}));
     const useCase = new UpdateAgentUseCase(createPinoLoggerMock() as any, repository);
-    for (const patch of [{ name: ' assistente geral ' }, { type: AgentType.SYSTEM }]) await expect(useCase.execute('custom' as any, patch as any)).rejects.toThrow('reservados');
+    for (const patch of [{ name: ' assistente geral ' }, { type: AgentType.SYSTEM }])
+      await expect(useCase.execute('custom' as any, patch as any)).rejects.toThrow('reservados');
     expect(repository.updateAgent).not.toHaveBeenCalled();
   });
 
   it('allows removing unavailable tools without revalidating unchanged associations', async () => {
     const permissions = ['disabled-a', 'disabled-b'].map((toolId) => ({ kind: ToolCallPermissionKind.TOOL, toolId }));
     const current = { id: 'agent-1', scopeType: AgentScopeType.PROJECT, scopeProjectId: 'project-a', toolCallPermissions: permissions };
-    const policy = { assertSelectable: mock(async (candidates: any[]) => {
-      if (candidates?.length) throw new Error('Tool is unavailable');
-    }) };
+    const policy = {
+      assertSelectable: mock(async (candidates: any[]) => {
+        if (candidates?.length) throw new Error('Tool is unavailable');
+      }),
+    };
     const useCase = new UpdateAgentUseCase(createPinoLoggerMock() as any, createAgentRepositoryMock(current), policy as any);
     const updated = await useCase.execute('agent-1' as any, { toolCallPermissions: [permissions[1]] } as any);
     expect(updated.toolCallPermissions).toEqual([permissions[1]]);
-    await expect(useCase.execute('agent-1' as any, { toolCallPermissions: [...permissions, { kind: ToolCallPermissionKind.TOOL, toolId: 'disabled-new' }] } as any)).rejects.toThrow('Tool is unavailable');
+    await expect(
+      useCase.execute('agent-1' as any, { toolCallPermissions: [...permissions, { kind: ToolCallPermissionKind.TOOL, toolId: 'disabled-new' }] } as any),
+    ).rejects.toThrow('Tool is unavailable');
     expect(policy.assertSelectable.mock.calls[1][0]).toEqual([{ kind: ToolCallPermissionKind.TOOL, toolId: 'disabled-new' }]);
   });
 
@@ -62,9 +67,11 @@ describe('UpdateAgentUseCase', () => {
     const current = { id: 'agent-1', scopeType: AgentScopeType.PROJECT, scopeProjectId: 'project-a', toolCallPermissions: permissions };
     const repository = createAgentRepositoryMock(current);
     repository.updateAgent = mock(async () => current);
-    const policy = { assertSelectable: mock(async (candidates: any[], projectId: any) => {
-      if (candidates?.length && projectId !== 'project-a') throw new Error('Tool belongs to another project');
-    }) };
+    const policy = {
+      assertSelectable: mock(async (candidates: any[], projectId: any) => {
+        if (candidates?.length && projectId !== 'project-a') throw new Error('Tool belongs to another project');
+      }),
+    };
     const useCase = new UpdateAgentUseCase(createPinoLoggerMock() as any, repository, policy as any);
     await expect(useCase.execute('agent-1' as any, change as any)).rejects.toThrow('Tool belongs to another project');
     expect(policy.assertSelectable).toHaveBeenCalledWith(permissions, targetProject);

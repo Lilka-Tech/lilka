@@ -137,7 +137,10 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
 
   const linkedAgencies = scope?.linkedAgencies ?? EMPTY_AGENCIES;
   const [activeContext, setActiveContext] = useState<AgencyContext>('agencies');
-  const { activeAgencyId, selectAgency } = useProjectAgencySelection(projectId, linkedAgencies.map(agency => agency.id));
+  const { activeAgencyId, selectAgency } = useProjectAgencySelection(
+    projectId,
+    linkedAgencies.map((agency) => agency.id),
+  );
   const [historyTask, setHistoryTask] = useState<TaskHistorySelection | null>(null);
   const [search, setSearch] = useState('');
   const [agenciesListWidth, setAgenciesListWidth] = useState(readAgenciesListWidth);
@@ -219,7 +222,10 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
 
   useEffect(() => {
     const taskId = searchParams.get('task');
-    if (!taskId || !activeAgencyId) { setHistoryTask(null); return; }
+    if (!taskId || !activeAgencyId) {
+      setHistoryTask(null);
+      return;
+    }
     const agency = linkedAgencies.find((item) => item.id === activeAgencyId);
     setHistoryTask((current) =>
       current?.taskId === taskId && current.agencyId === activeAgencyId && current.agencyName === agency?.name
@@ -233,10 +239,13 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
     );
   }, [activeAgencyId, linkedAgencies, searchParams]);
 
-  const handleSelectAgency = useCallback((agencyId: string) => {
-    selectAgency(agencyId);
-    setHistoryTask(null);
-  }, [selectAgency]);
+  const handleSelectAgency = useCallback(
+    (agencyId: string) => {
+      selectAgency(agencyId);
+      setHistoryTask(null);
+    },
+    [selectAgency],
+  );
 
   const handleSelectTask = useCallback(
     (_taskId: string, card: StepExecutionCardData) => {

@@ -8,20 +8,20 @@
 //
 // Run: bun test/performance/micro/git-parsing.bench.ts
 
+import { prefixGitStatusEntries } from '@/server/lilka/git-status/domain/helpers/git-workspace-status.helper';
+import { GitStatusPorcelainParser } from '@/server/lilka/git-status/outbound/helpers/git.helper';
+import { lineDelimitedPorcelain, nullTerminatedPorcelain, quotedPathsPorcelain } from '../fixtures/git-porcelain.mjs';
 import { parseArgs } from '../lib/args.mjs';
 import { compareToBaseline, comparisonToMarkdown, loadBaseline, saveBaseline } from '../lib/baseline.mjs';
 import { runSuite } from '../lib/bench-runner.mjs';
 import { microbenchToMarkdown, printSuiteSummary, writeJsonReport, writeMarkdownReport } from '../lib/reporters.mjs';
-import { lineDelimitedPorcelain, nullTerminatedPorcelain, quotedPathsPorcelain } from '../fixtures/git-porcelain.mjs';
-
-import { GitStatusPorcelainParser } from '@/server/lilka/git-status/outbound/helpers/git.helper';
-import { prefixGitStatusEntries } from '@/server/lilka/git-status/domain/helpers/git-workspace-status.helper';
 
 const args = parseArgs();
 const suiteLabel = 'micro-git-parsing';
 
 // Pre-generate fixtures once (generation is not part of the measured work).
-const scales = args.get('scales', '100,1000,5000')
+const scales = args
+  .get('scales', '100,1000,5000')
   .split(',')
   .map((value) => Number.parseInt(value.trim(), 10))
   .filter((value) => Number.isFinite(value) && value > 0);

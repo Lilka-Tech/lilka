@@ -1,5 +1,5 @@
-import { MarketplaceVersionSchema } from '@/server/shared/marketplace/policies/publication-version.policy';
 import { z } from 'zod';
+import { MarketplaceVersionSchema } from '@/server/shared/marketplace/policies/publication-version.policy';
 
 export const AgencyCatalogTypeSchema = z.enum(['agent', 'agency']);
 

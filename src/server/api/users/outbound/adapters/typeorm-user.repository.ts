@@ -28,5 +28,4 @@ export class TypeOrmUserRepository extends UserRepository {
   async save(user: UserEntity): Promise<UserEntity> {
     return this.repo.save(user);
   }
-
 }

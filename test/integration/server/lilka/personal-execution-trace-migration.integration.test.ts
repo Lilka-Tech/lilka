@@ -10,18 +10,24 @@ it('upgrades project-only traces without losing child evidence and is repeatable
     await db.query('CREATE TABLE trace_child (id varchar PRIMARY KEY, traceId varchar REFERENCES execution_trace_entity(id) ON DELETE CASCADE, payload text)');
     await db.query("INSERT INTO execution_trace_entity VALUES ('trace', 'project', 'task', 'original')");
     await db.query("INSERT INTO trace_child VALUES ('child', 'trace', 'private evidence')");
-    await db.query("CREATE TRIGGER preserve_trace_rule BEFORE INSERT ON execution_trace_entity WHEN NEW.id = 'forbidden' BEGIN SELECT RAISE(ABORT, 'preserved rule'); END");
+    await db.query(
+      "CREATE TRIGGER preserve_trace_rule BEFORE INSERT ON execution_trace_entity WHEN NEW.id = 'forbidden' BEGIN SELECT RAISE(ABORT, 'preserved rule'); END",
+    );
     await migratePersonalExecutionTraces(db);
     await migratePersonalExecutionTraces(db);
     expect(await db.query('SELECT * FROM trace_child')).toEqual([{ id: 'child', traceId: 'trace', payload: 'private evidence' }]);
-    expect(await db.query("SELECT projectId, payload, principalId FROM execution_trace_entity WHERE id = 'trace'")).toEqual([{ projectId: 'project', payload: 'original', principalId: null }]);
+    expect(await db.query("SELECT projectId, payload, principalId FROM execution_trace_entity WHERE id = 'trace'")).toEqual([
+      { projectId: 'project', payload: 'original', principalId: null },
+    ]);
     await db.query("INSERT INTO execution_trace_entity(id, projectId, principalId) VALUES ('personal', NULL, 'user')");
     expect((await db.query("SELECT principalId FROM execution_trace_entity WHERE id = 'personal'"))[0].principalId).toBe('user');
     expect(await db.query('PRAGMA foreign_keys')).toEqual([{ foreign_keys: 1 }]);
     expect(await db.query('PRAGMA foreign_key_check')).toEqual([]);
     await expect(db.query("INSERT INTO trace_child VALUES ('foreign', 'missing', 'x')")).rejects.toThrow();
     await expect(db.query("INSERT INTO execution_trace_entity(id) VALUES ('forbidden')")).rejects.toThrow('preserved rule');
-  } finally { await db.destroy(); }
+  } finally {
+    await db.destroy();
+  }
 });
 
 it('rolls the schema and evidence back when the personal migration marker cannot commit', async () => {
@@ -38,5 +44,7 @@ it('rolls the schema and evidence back when the personal migration marker cannot
     expect(await db.query('SELECT * FROM execution_trace_entity')).toEqual([{ id: 'trace', projectId: 'project', taskId: 'task' }]);
     expect(await db.query('PRAGMA foreign_keys')).toEqual([{ foreign_keys: 1 }]);
     expect(await db.query('SELECT * FROM lilka_schema_migration')).toEqual([]);
-  } finally { await db.destroy(); }
+  } finally {
+    await db.destroy();
+  }
 });

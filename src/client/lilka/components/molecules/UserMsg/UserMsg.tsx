@@ -17,7 +17,10 @@ export const UserMsg = memo(function UserMsg({ text, authorInitials = 'YN' }: Us
   const readability = conversationReadabilityStyle(useConversationReadability().preference);
   const initials = authorInitials.trim().slice(0, 2).toUpperCase() || 'YN';
   return (
-    <article aria-label="Mensagem do usuário" style={{ ...readability, display: 'flex', gap: 12, alignSelf: 'flex-end', maxWidth: 'min(85%, 72ch)', minWidth: 0 }}>
+    <article
+      aria-label="Mensagem do usuário"
+      style={{ ...readability, display: 'flex', gap: 12, alignSelf: 'flex-end', maxWidth: 'min(85%, 72ch)', minWidth: 0 }}
+    >
       <div
         style={{
           flex: 1,

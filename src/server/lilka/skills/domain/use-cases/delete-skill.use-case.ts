@@ -1,9 +1,8 @@
-import { SkillMutationService } from '../services/skill-mutation.service';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { DeleteResult } from 'typeorm';
-
 import { SkillRepository } from '../repositories/skill.repository';
+import { SkillMutationService } from '../services/skill-mutation.service';
 
 @Injectable()
 export class DeleteSkillUseCase {

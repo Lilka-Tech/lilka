@@ -1,6 +1,6 @@
-import { harnessOriginReviewDigest } from '@/server/lilka/harness/domain/services/harness-origin-review-digest';
 import { describe, expect, it, mock } from 'bun:test';
-import { HarnessProjectionRefreshService } from '@/server/lilka/harness/domain/services/harness-projection-refresh.service';
+import { HarnessProjectionRefreshService } from '@/server/lilka/harness/application/services/harness-projection-refresh.service';
+import { harnessOriginReviewDigest } from '@/server/lilka/harness/domain/services/harness-origin-review-digest';
 import { createPinoLoggerMock } from '../../../../../utils/logger.mock';
 
 describe('HarnessProjectionRefreshService', () => {
@@ -16,7 +16,10 @@ describe('HarnessProjectionRefreshService', () => {
     };
     const snapshot = { schemaVersion: 4 };
     const snapshots = { execute: mock(async () => snapshot) };
-    const filesystem = { readManifest: mock(async () => ({ project: { originId: 'project-a' } })), isConfigured: mock(async (root: string) => root === '/workspace/a/.lilka') };
+    const filesystem = {
+      readManifest: mock(async () => ({ project: { originId: 'project-a' } })),
+      isConfigured: mock(async (root: string) => root === '/workspace/a/.lilka'),
+    };
     const location = {
       resolveForProject: mock((project: { localFolderPath: string | null; harnessRepositoryPath?: string | null }) => {
         if (project.harnessRepositoryPath) return { harnessRoot: project.harnessRepositoryPath, mode: 'dedicated' as const };
@@ -45,12 +48,27 @@ describe('HarnessProjectionRefreshService', () => {
 
   it('preserves a foreign Harness copied into a previously adopted project until explicit reconciliation', async () => {
     const project = { id: 'destination', localFolderPath: '/workspace/destination', harnessAdoptionStatus: 'adopted', harnessSharingEnabled: true };
-    const projects = { findAll: mock(async () => [project]), findById: mock(async () => project), update: mock(async (_id: string, patch: object) => Object.assign(project, patch)) };
+    const projects = {
+      findAll: mock(async () => [project]),
+      findById: mock(async () => project),
+      update: mock(async (_id: string, patch: object) => Object.assign(project, patch)),
+    };
     const snapshots = { execute: mock(async () => ({})) };
-    const filesystem = { root: (value: string) => value, isConfigured: mock(async () => true), readManifest: mock(async () => ({ project: { originId: 'source' } })) };
+    const filesystem = {
+      root: (value: string) => value,
+      isConfigured: mock(async () => true),
+      readManifest: mock(async () => ({ project: { originId: 'source' } })),
+    };
     const migration = { migrateV4: mock(async () => ({})) };
-    const service = new HarnessProjectionRefreshService(projects as never, snapshots as never, filesystem as never,
-      { resolveForProject: () => ({ harnessRoot: '/workspace/destination/.lilka' }) } as never, migration as never, { subscribers: [], getRepository: () => ({ findOneBy: async () => null }) } as never, createPinoLoggerMock() as never);
+    const service = new HarnessProjectionRefreshService(
+      projects as never,
+      snapshots as never,
+      filesystem as never,
+      { resolveForProject: () => ({ harnessRoot: '/workspace/destination/.lilka' }) } as never,
+      migration as never,
+      { subscribers: [], getRepository: () => ({ findOneBy: async () => null }) } as never,
+      createPinoLoggerMock() as never,
+    );
     await service.refresh();
     expect(migration.migrateV4).not.toHaveBeenCalled();
     expect(snapshots.execute).not.toHaveBeenCalled();
@@ -64,15 +82,32 @@ describe('HarnessProjectionRefreshService', () => {
       const approvedManifest = { project: { originId: 'source', name: 'Imported' } };
       const manifest = scenario === 'changed-manifest' ? { project: { originId: 'source', name: 'Replaced' } } : approvedManifest;
       const digest = harnessOriginReviewDigest(scenario === 'other-root' ? '/another/root' : root, approvedManifest);
-      const project = { id: 'destination', localFolderPath: '/workspace/destination', harnessAdoptionStatus: scenario === 'awaiting-reconcile' ? 'pending_review' : 'adopted', harnessSharingEnabled: true };
-      const projects = { findAll: async () => [project], findById: async () => project, update: async (_id: string, patch: object) => Object.assign(project, patch) };
-      const findOneBy = mock(async (key: any) => key.digest === digest && key.projectId === (scenario === 'other-project' ? 'other' : 'destination')
-        ? { decision: scenario === 'rejected' ? 'rejected' : 'trusted' } : null);
+      const project = {
+        id: 'destination',
+        localFolderPath: '/workspace/destination',
+        harnessAdoptionStatus: scenario === 'awaiting-reconcile' ? 'pending_review' : 'adopted',
+        harnessSharingEnabled: true,
+      };
+      const projects = {
+        findAll: async () => [project],
+        findById: async () => project,
+        update: async (_id: string, patch: object) => Object.assign(project, patch),
+      };
+      const findOneBy = mock(async (key: any) =>
+        key.digest === digest && key.projectId === (scenario === 'other-project' ? 'other' : 'destination')
+          ? { decision: scenario === 'rejected' ? 'rejected' : 'trusted' }
+          : null,
+      );
       const migration = { migrateV4: mock(async () => ({})) };
-      const service = new HarnessProjectionRefreshService(projects as never, { execute: async () => ({}) } as never,
+      const service = new HarnessProjectionRefreshService(
+        projects as never,
+        { execute: async () => ({}) } as never,
         { root: (value: string) => value, isConfigured: async () => true, readManifest: async () => manifest } as never,
-        { resolveForProject: () => ({ harnessRoot: root }) } as never, migration as never,
-        { subscribers: [], getRepository: () => ({ findOneBy }) } as never, createPinoLoggerMock() as never);
+        { resolveForProject: () => ({ harnessRoot: root }) } as never,
+        migration as never,
+        { subscribers: [], getRepository: () => ({ findOneBy }) } as never,
+        createPinoLoggerMock() as never,
+      );
       await service.refresh();
       expect(project.harnessAdoptionStatus).toBe(scenario === 'approved' ? 'adopted' : 'pending_review');
       expect(migration.migrateV4).toHaveBeenCalledTimes(scenario === 'approved' ? 1 : 0);

@@ -21,7 +21,8 @@ export function ExecutionRecoveryTab({ includeUserContextLimit = false }: { incl
       <div style={{ padding: 16, border: '1px solid var(--lk-border)', borderRadius: 10, background: 'var(--lk-panel)' }}>
         <label className="lk-checkbox-label" style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
           <input
-            className="lk-checkbox" type="checkbox"
+            className="lk-checkbox"
+            type="checkbox"
             checked={settings.data.resumeInterruptedTasks}
             disabled={update.isPending}
             onChange={(event) => update.mutate({ id: settings.data.id, resumeInterruptedTasks: event.target.checked })}
@@ -39,7 +40,8 @@ export function ExecutionRecoveryTab({ includeUserContextLimit = false }: { incl
         <div style={{ padding: 16, border: '1px solid var(--lk-border)', borderRadius: 10, background: 'var(--lk-panel)', display: 'grid', gap: 12 }}>
           <label className="lk-checkbox-label" style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
             <input
-              className="lk-checkbox" type="checkbox"
+              className="lk-checkbox"
+              type="checkbox"
               checked={settings.data.contextWindowCapTokens !== null}
               disabled={update.isPending}
               onChange={(event) =>

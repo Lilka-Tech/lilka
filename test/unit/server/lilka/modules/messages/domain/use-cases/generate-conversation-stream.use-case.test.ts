@@ -17,7 +17,16 @@ function createModuleRef() {
 }
 
 function createAcpWarmSession() {
-  return { ensure: async () => null, release: async () => {}, heartbeat: async () => {}, acquire: () => { throw new Error('unavailable'); }, releaseAcquire: () => {}, invalidate: () => {} } as any;
+  return {
+    ensure: async () => null,
+    release: async () => {},
+    heartbeat: async () => {},
+    acquire: () => {
+      throw new Error('unavailable');
+    },
+    releaseAcquire: () => {},
+    invalidate: () => {},
+  } as any;
 }
 
 function createAcpUserPromptCoordinator() {
@@ -38,21 +47,14 @@ describe('GenerateConversationStreamUseCase', () => {
     const useCase = Object.create(GenerateConversationStreamUseCase.prototype) as any;
     useCase.executionTraces = { captureConversationContext: async (_traceId: string, input: any) => (captured = input) };
 
-    await useCase.captureConversationTraceContext(
-      'trace-1',
-      { requestMetadata: { provider: 'test' } },
-      {},
-      {},
-      '',
-      {
-        originalPrompt: '/deploy api',
-        prompt: 'TARGET=api',
-        parts: [],
-        explicitSkills: [],
-        fileMentions: [],
-        appliedCommandProvenance: { commandId: 'command-1', projectId: 'project-1', name: 'deploy', templateHash: 'abc123' },
-      },
-    );
+    await useCase.captureConversationTraceContext('trace-1', { requestMetadata: { provider: 'test' } }, {}, {}, '', {
+      originalPrompt: '/deploy api',
+      prompt: 'TARGET=api',
+      parts: [],
+      explicitSkills: [],
+      fileMentions: [],
+      appliedCommandProvenance: { commandId: 'command-1', projectId: 'project-1', name: 'deploy', templateHash: 'abc123' },
+    });
 
     expect(captured.context.requestMetadata).toMatchObject({
       provider: 'test',
@@ -93,163 +95,176 @@ describe('GenerateConversationStreamUseCase', () => {
   });
 
   for (const scenario of ['harness', 'acp-native', 'acp-native-on-model'] as const) {
-  it(`preserves command origin and fallback policy: ${scenario}`, async () => {
-    const conversationId = '00000000-0000-0000-0000-000000000040';
-    const agentId = '00000000-0000-0000-0000-000000000041';
-    const model = { id: 'model-1', name: 'fallback-model', contextWindow: 8192, provider: { name: 'fallback-provider' } };
-    const activeHistory = [{ id: 'history-1', role: 'user', content: [{ type: 'text', text: 'earlier context' }] }];
-    const recomposedHistory = [{ id: 'bounded-1', role: 'assistant', content: [{ type: 'text', text: 'compacted context' }] }];
-    let prepareCalls = 0;
-    let capturedModelInput: any;
-    let capturedAcpInput: any;
-    let persistedUserMetadata: any;
-    let persistedGeneration: any;
+    it(`preserves command origin and fallback policy: ${scenario}`, async () => {
+      const conversationId = '00000000-0000-0000-0000-000000000040';
+      const agentId = '00000000-0000-0000-0000-000000000041';
+      const model = { id: 'model-1', name: 'fallback-model', contextWindow: 8192, provider: { name: 'fallback-provider' } };
+      const activeHistory = [{ id: 'history-1', role: 'user', content: [{ type: 'text', text: 'earlier context' }] }];
+      const recomposedHistory = [{ id: 'bounded-1', role: 'assistant', content: [{ type: 'text', text: 'compacted context' }] }];
+      let prepareCalls = 0;
+      let capturedModelInput: any;
+      let capturedAcpInput: any;
+      let persistedUserMetadata: any;
+      let persistedGeneration: any;
 
-    const useCase = new GenerateConversationStreamUseCase(
-      { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
-      {
-        generateStream: async function* (input: any) {
-          capturedModelInput = input;
-          yield { type: 'text-delta', text: 'model-ok' } as any;
-          return { text: 'model-ok', streamParts: [] };
-        },
-      } as any,
-      {
-        generateStream: async function* (input: any) {
-          capturedAcpInput = input;
-          if (input.abortSignal?.aborted) yield { type: 'text-delta', text: '' } as any;
-          yield { type: 'reasoning-delta', text: 'partial primary reasoning' } as any;
-          throw new Error('ACP process exited with code 1');
-        },
-      } as any,
-      { getOrCreateDefault: async () => ({ defaultMaxTokens: 1000 }) } as any,
-      {
-        findHistoryByConversationId: async () => activeHistory,
-        findContextHistoryByConversationId: async () => activeHistory,
-        createUserConversationMessage: async () => ({ id: 'message-1' }),
-        updateMessage: async (_id: string, update: any) => {
-          persistedUserMetadata = update.providerMetadata;
-          return { id: 'message-1', ...update };
-        },
-        createAssistantConversationMessage: async (_conversationId: string, generation: any) => {
-          persistedGeneration = generation;
-          return {};
-        },
-      } as any,
-      {
-        queryAgentById: async () => ({
-          id: agentId,
-          name: 'ACP then model',
-          type: AgentType.ACP,
-          contextStrategy: 'compact',
-          systemPrompt: 'system',
-          model,
-          resolvedExecutionSequence: scenario === 'acp-native-on-model' ? [{ type: 'model', entity: model }] : [
-            { type: 'acp', entity: { name: 'acp-primary', command: 'fake-acp', args: [], envData: null } },
-            { type: 'model', entity: model },
-          ],
+      const useCase = new GenerateConversationStreamUseCase(
+        { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
+        {
+          generateStream: async function* (input: any) {
+            capturedModelInput = input;
+            yield { type: 'text-delta', text: 'model-ok' } as any;
+            return { text: 'model-ok', streamParts: [] };
+          },
+        } as any,
+        {
+          generateStream: async function* (input: any) {
+            capturedAcpInput = input;
+            if (input.abortSignal?.aborted) yield { type: 'text-delta', text: '' } as any;
+            yield { type: 'reasoning-delta', text: 'partial primary reasoning' } as any;
+            throw new Error('ACP process exited with code 1');
+          },
+        } as any,
+        { getOrCreateDefault: async () => ({ defaultMaxTokens: 1000 }) } as any,
+        {
+          findHistoryByConversationId: async () => activeHistory,
+          findContextHistoryByConversationId: async () => activeHistory,
+          createUserConversationMessage: async () => ({ id: 'message-1' }),
+          updateMessage: async (_id: string, update: any) => {
+            persistedUserMetadata = update.providerMetadata;
+            return { id: 'message-1', ...update };
+          },
+          createAssistantConversationMessage: async (_conversationId: string, generation: any) => {
+            persistedGeneration = generation;
+            return {};
+          },
+        } as any,
+        {
+          queryAgentById: async () => ({
+            id: agentId,
+            name: 'ACP then model',
+            type: AgentType.ACP,
+            contextStrategy: 'compact',
+            systemPrompt: 'system',
+            model,
+            resolvedExecutionSequence:
+              scenario === 'acp-native-on-model'
+                ? [{ type: 'model', entity: model }]
+                : [
+                    { type: 'acp', entity: { name: 'acp-primary', command: 'fake-acp', args: [], envData: null } },
+                    { type: 'model', entity: model },
+                  ],
+          }),
+        } as any,
+        {
+          queryById: async () => ({ id: conversationId }),
+          touch: async () => ({ id: conversationId, kind: ConversationKind.AGENT, surface: ConversationSurface.CHAT, projectId: null, updatedAt: new Date() }),
+        } as any,
+        {
+          resolve: async (prompt: string) => ({
+            originalPrompt: prompt,
+            prompt: scenario === 'harness' ? 'TARGET=api' : prompt,
+            parts: [],
+            explicitSkills: [],
+            fileMentions: [],
+            appliedCommandProvenance: { commandId: 'command-1', projectId: 'project-1', name: 'deploy', templateHash: 'hash-1' },
+          }),
+        } as any,
+        { resolve: async () => [] } as any,
+        {
+          forward: async function* (stream: AsyncIterable<any>) {
+            let text = '';
+            for await (const chunk of stream) {
+              if (chunk.type === 'text-delta') text += chunk.text;
+              yield chunk;
+            }
+            return { text, streamParts: [] };
+          },
+        } as any,
+        {
+          execute: async (input: any) => {
+            prepareCalls += 1;
+            expect(input.history).toEqual(activeHistory);
+            expect(input.contextOverhead[0]).toContain('remembered context');
+            if (input.backend === 'model') {
+              expect(input.model).toBe(model);
+              return { history: recomposedHistory, conversationContext: 'checkpoint', excluded: activeHistory };
+            }
+            return { history: activeHistory, excluded: [] };
+          },
+        } as any,
+        {
+          buildContext: async () => ({
+            userMemory: { scopeType: 'user', scopeId: 'user-1', entries: [{ id: 'memory-1', title: 'Remembered', content: 'remembered context' }] },
+          }),
+        } as any,
+        createModuleRef(),
+        { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
+        createAcpWarmSession(),
+        createAcpUserPromptCoordinator(),
+        createStreamIdlePauseTracker(),
+        createFallbackContinuation(),
+        createLogger(),
+      );
+
+      if (scenario !== 'harness') {
+        await expect(
+          (async () => {
+            for await (const _chunk of useCase.execute({
+              conversationId: conversationId as any,
+              agentId: agentId as any,
+              userPrompt: '/deploy api',
+              commandOrigin: 'acp-native',
+              commandName: 'deploy',
+            })) {
+              /* drain */
+            }
+          })(),
+        ).rejects.toThrow(scenario === 'acp-native-on-model' ? 'ACP' : 'ACP process exited');
+        expect(capturedModelInput).toBeUndefined();
+        if (scenario === 'acp-native') expect(capturedAcpInput.userPrompt).toBe('/deploy api');
+        else expect(capturedAcpInput).toBeUndefined();
+        return;
+      }
+
+      const chunks: any[] = [];
+      for await (const chunk of useCase.execute({ conversationId: conversationId as any, agentId: agentId as any, userPrompt: '/deploy api' })) {
+        chunks.push(chunk);
+      }
+
+      expect(prepareCalls).toBe(2);
+      expect(chunks).toContainEqual({ type: 'reasoning-delta', text: 'partial primary reasoning' });
+      expect(chunks).toContainEqual(
+        expect.objectContaining({
+          type: 'provider-fallback',
+          from: 'acp-primary',
+          to: 'fallback-provider / fallback-model',
+          providerType: 'model',
+          reason: 'ACP process exited with code 1',
         }),
-      } as any,
-      {
-        queryById: async () => ({ id: conversationId }),
-        touch: async () => ({ id: conversationId, kind: ConversationKind.AGENT, surface: ConversationSurface.CHAT, projectId: null, updatedAt: new Date() }),
-      } as any,
-      {
-        resolve: async (prompt: string) => ({
-          originalPrompt: prompt,
-          prompt: scenario === 'harness' ? 'TARGET=api' : prompt,
-          parts: [],
-          explicitSkills: [],
-          fileMentions: [],
-          appliedCommandProvenance: { commandId: 'command-1', projectId: 'project-1', name: 'deploy', templateHash: 'hash-1' },
-        }),
-      } as any,
-      { resolve: async () => [] } as any,
-      {
-        forward: async function* (stream: AsyncIterable<any>) {
-          let text = '';
-          for await (const chunk of stream) {
-            if (chunk.type === 'text-delta') text += chunk.text;
-            yield chunk;
-          }
-          return { text, streamParts: [] };
+      );
+      expect(capturedModelInput.history).toEqual(recomposedHistory);
+      expect(capturedAcpInput.userPrompt).toBe('TARGET=api');
+      expect(capturedModelInput.parsedPrompt).toEqual([{ type: 'text', text: 'TARGET=api' }]);
+      expect(persistedUserMetadata).toEqual({
+        command: { commandId: 'command-1', projectId: 'project-1', name: 'deploy', templateHash: 'hash-1' },
+        originalPrompt: '/deploy api',
+        effectivePrompt: 'TARGET=api',
+      });
+      expect(capturedModelInput.conversationContext).toBe('checkpoint');
+      expect(capturedModelInput.memoryContext.userMemory.entries[0].content).toBe('remembered context');
+      expect(capturedModelInput.agent.fallbackModels).toEqual([]);
+      expect(persistedGeneration.providerMetadata.fallbackEvents).toEqual([
+        {
+          type: 'provider-fallback',
+          from: 'acp-primary',
+          to: 'fallback-provider / fallback-model',
+          providerType: 'model',
+          reason: 'ACP process exited with code 1',
+          hadToolActivity: false,
+          continuationPartsCount: 0,
         },
-      } as any,
-      {
-        execute: async (input: any) => {
-          prepareCalls += 1;
-          expect(input.history).toEqual(activeHistory);
-          expect(input.contextOverhead[0]).toContain('remembered context');
-          if (input.backend === 'model') {
-            expect(input.model).toBe(model);
-            return { history: recomposedHistory, conversationContext: 'checkpoint', excluded: activeHistory };
-          }
-          return { history: activeHistory, excluded: [] };
-        },
-      } as any,
-      {
-        buildContext: async () => ({
-          userMemory: { scopeType: 'user', scopeId: 'user-1', entries: [{ id: 'memory-1', title: 'Remembered', content: 'remembered context' }] },
-        }),
-      } as any,
-      createModuleRef(),
-      { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
-      createAcpWarmSession(),
-      createAcpUserPromptCoordinator(),
-      createStreamIdlePauseTracker(),
-      createFallbackContinuation(),
-      createLogger(),
-    );
-
-    if (scenario !== 'harness') {
-      await expect((async () => {
-        for await (const _chunk of useCase.execute({ conversationId: conversationId as any, agentId: agentId as any, userPrompt: '/deploy api', commandOrigin: 'acp-native', commandName: 'deploy' })) { /* drain */ }
-      })()).rejects.toThrow(scenario === 'acp-native-on-model' ? 'ACP' : 'ACP process exited');
-      expect(capturedModelInput).toBeUndefined();
-      if (scenario === 'acp-native') expect(capturedAcpInput.userPrompt).toBe('/deploy api');
-      else expect(capturedAcpInput).toBeUndefined();
-      return;
-    }
-
-    const chunks: any[] = [];
-    for await (const chunk of useCase.execute({ conversationId: conversationId as any, agentId: agentId as any, userPrompt: '/deploy api' })) {
-      chunks.push(chunk);
-    }
-
-    expect(prepareCalls).toBe(2);
-    expect(chunks).toContainEqual({ type: 'reasoning-delta', text: 'partial primary reasoning' });
-    expect(chunks).toContainEqual(
-      expect.objectContaining({
-        type: 'provider-fallback',
-        from: 'acp-primary',
-        to: 'fallback-provider / fallback-model',
-        providerType: 'model',
-        reason: 'ACP process exited with code 1',
-      }),
-    );
-    expect(capturedModelInput.history).toEqual(recomposedHistory);
-    expect(capturedAcpInput.userPrompt).toBe('TARGET=api');
-    expect(capturedModelInput.parsedPrompt).toEqual([{ type: 'text', text: 'TARGET=api' }]);
-    expect(persistedUserMetadata).toEqual({
-      command: { commandId: 'command-1', projectId: 'project-1', name: 'deploy', templateHash: 'hash-1' },
-      originalPrompt: '/deploy api',
-      effectivePrompt: 'TARGET=api',
+      ]);
     });
-    expect(capturedModelInput.conversationContext).toBe('checkpoint');
-    expect(capturedModelInput.memoryContext.userMemory.entries[0].content).toBe('remembered context');
-    expect(capturedModelInput.agent.fallbackModels).toEqual([]);
-    expect(persistedGeneration.providerMetadata.fallbackEvents).toEqual([
-      {
-        type: 'provider-fallback',
-        from: 'acp-primary',
-        to: 'fallback-provider / fallback-model',
-        providerType: 'model',
-        reason: 'ACP process exited with code 1',
-        hadToolActivity: false,
-        continuationPartsCount: 0,
-      },
-    ]);
-  });
   }
 
   it('hands off partial tool activity to the model backend after an ACP idle timeout', async () => {

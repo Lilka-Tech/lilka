@@ -2,8 +2,8 @@ import { useContext, useMemo, useState } from 'react';
 import { executionDeliverables, recordedFileInsideProject } from '@/client/lilka/utils/execution-deliverables';
 import { redactPresentationText, redactPresentationValue } from '@/shared/helpers/presentation-redaction.helper';
 import type { AgentMsgPart } from './AgentMsg.helpers';
-import { ToolPresentationSecretsContext } from './ExecutionPresentation';
 import { ToolPayloadInspector } from './ToolPayloadInspector';
+import { ToolPresentationSecretsContext } from './tool-presentation-secrets-context';
 
 export function ExecutionDeliverables({
   parts,

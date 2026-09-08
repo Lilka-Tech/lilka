@@ -28,18 +28,7 @@ export class SilenceDetectionService {
     const noiseDb = options.noiseDb ?? -30;
     const minDurationSeconds = options.minDurationSeconds ?? 0.35;
 
-    const args = [
-      '-hide_banner',
-      '-loglevel',
-      'info',
-      '-i',
-      sourcePath,
-      '-af',
-      `silencedetect=noise=${noiseDb}dB:d=${minDurationSeconds}`,
-      '-f',
-      'null',
-      '-',
-    ];
+    const args = ['-hide_banner', '-loglevel', 'info', '-i', sourcePath, '-af', `silencedetect=noise=${noiseDb}dB:d=${minDurationSeconds}`, '-f', 'null', '-'];
 
     const { stderr } = await execFileAsync('ffmpeg', args, { timeout: 120_000, maxBuffer: 4 * 1024 * 1024 });
     const silences = this.parseSilencedetect(stderr);

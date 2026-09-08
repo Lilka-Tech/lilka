@@ -1,8 +1,8 @@
-import { spawn, type ChildProcess } from 'node:child_process';
-import { once } from 'node:events';
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { describe, expect, it, mock } from 'bun:test';
+import { type ChildProcess, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { isCompatibleDesktopHealth, resolveDesktopRuntimePaths, startDesktopRuntime } from '@/client/lilka/electron/desktop-runtime';
 
@@ -48,8 +48,16 @@ describe('desktop runtime lifecycle', () => {
 
   it('never attaches an isolated profile to the legacy server', async () => {
     const fetchImpl = mock(async () => Response.json(healthy));
-    await expect(startDesktopRuntime({ resourcesPath: '/unused', userDataPath: '/isolated', logsPath: '/unused',
-      version: '1.2.3', reuseLegacyServer: false, fetchImpl: fetchImpl as typeof fetch })).rejects.toThrow('Runtime desktop incompleto');
+    await expect(
+      startDesktopRuntime({
+        resourcesPath: '/unused',
+        userDataPath: '/isolated',
+        logsPath: '/unused',
+        version: '1.2.3',
+        reuseLegacyServer: false,
+        fetchImpl: fetchImpl as typeof fetch,
+      }),
+    ).rejects.toThrow('Runtime desktop incompleto');
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
@@ -69,7 +77,6 @@ describe('desktop runtime lifecycle', () => {
   });
 });
 
-
 describe('owned backend exit acknowledgement', () => {
   for (const alreadyExited of [true, false]) {
     it(alreadyExited ? 'does not wait again after a real SIGKILL exit' : 'waits for a living backend even when killed reports a signal was sent', async () => {
@@ -84,12 +91,19 @@ describe('owned backend exit acknowledgement', () => {
         }
         let ready!: Promise<unknown>;
         controller = await startDesktopRuntime({
-          resourcesPath: root, userDataPath: path.join(root, 'data'), logsPath: path.join(root, 'logs'),
-          version: '1.2.3', reuseLegacyServer: false, resolvePathImpl: () => process.env.PATH ?? '',
+          resourcesPath: root,
+          userDataPath: path.join(root, 'data'),
+          logsPath: path.join(root, 'logs'),
+          version: '1.2.3',
+          reuseLegacyServer: false,
+          resolvePathImpl: () => process.env.PATH ?? '',
           fetchImpl: (async () => Response.json(healthy)) as typeof fetch,
           spawnImpl: (() => {
-            child = spawn(process.execPath, ['-e', "process.on('SIGTERM',()=>setTimeout(()=>process.exit(0),250));setInterval(()=>{},1000);console.log('READY');"],
-              { detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+            child = spawn(
+              process.execPath,
+              ['-e', "process.on('SIGTERM',()=>setTimeout(()=>process.exit(0),250));setInterval(()=>{},1000);console.log('READY');"],
+              { detached: true, stdio: ['ignore', 'pipe', 'pipe'] },
+            );
             ready = once(child.stdout!, 'data');
             return child;
           }) as typeof spawn,
@@ -117,7 +131,9 @@ describe('owned backend exit acknowledgement', () => {
       } finally {
         if (controller) await controller.stop();
         if (child && child.exitCode === null && !child.signalCode) {
-          const exited = once(child, 'exit'); child.kill('SIGKILL'); await exited;
+          const exited = once(child, 'exit');
+          child.kill('SIGKILL');
+          await exited;
         }
         await rm(root, { recursive: true, force: true });
       }

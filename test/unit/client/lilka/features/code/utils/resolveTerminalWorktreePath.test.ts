@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import {
-  resolveCodeExplorerRoot,
-  resolveProjectFolderPath,
-  resolveTerminalWorktreePath,
-} from '@/client/lilka/features/code/utils/resolveTerminalWorktreePath';
+import { resolveCodeExplorerRoot, resolveProjectFolderPath, resolveTerminalWorktreePath } from '@/client/lilka/features/code/utils/resolveTerminalWorktreePath';
 
 describe('resolveProjectFolderPath', () => {
   it('uses the configured project folder when a repository lives inside it', () => {

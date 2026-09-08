@@ -1,6 +1,6 @@
-import { assertUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { assertUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { TriggerRuntimeNotifierContract } from '../contracts/trigger-runtime-notifier.contract';
 import { TriggerEntity } from '../entities/trigger.entity';
 import { TriggerRepository, type TriggerUpdateData } from '../repositories/trigger.repository';
@@ -24,7 +24,7 @@ export class UpdateTriggerUseCase {
       if (current.historySettingId) throw new BadRequestException('Manage this automation in Chronicles and Computer History settings');
       if (data.name !== undefined && (data.name === null || !data.name.trim())) throw new BadRequestException('Nome do trigger não pode ser vazio');
       if (data.name !== undefined) {
-        const existing = (await this.triggerRepository.findAllByProject(data.projectId)).map(trigger => ({ id: trigger.id, name: trigger.name ?? '' }));
+        const existing = (await this.triggerRepository.findAllByProject(data.projectId)).map((trigger) => ({ id: trigger.id, name: trigger.name ?? '' }));
         assertUniqueResourceName('Trigger', data.name!, existing, data.id);
       }
       await this.triggerScopePolicy.assertTargets(data.projectId, {

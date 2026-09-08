@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { buildProtocolNudgeUserMessage } from '@/server/lilka/messages/domain/services/agency-orchestration-operational';
+import { resolveSendTaskTargetStepId as resolveNamedSendTaskTargetStepId } from '@/server/lilka/messages/domain/services/send-task-route-validation';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
 import {
   AGENCY_FAIL_STEP_NAME,
@@ -20,8 +22,6 @@ import { StepStateManager } from './step-state-manager.service';
 import { TaskCancellationHandler } from './task-cancellation-handler.service';
 import { TaskProgressPublisher } from './task-progress-publisher.service';
 import { accumulateStepUsage } from './task-usage.helper';
-import { buildProtocolNudgeUserMessage } from '@/server/lilka/messages/domain/services/agency-orchestration-operational';
-import { resolveSendTaskTargetStepId as resolveNamedSendTaskTargetStepId } from '@/server/lilka/messages/domain/services/send-task-route-validation';
 
 type PendingStepRoute = {
   targetStepId: string;
@@ -794,7 +794,7 @@ export class TaskStepTraversalService {
 
       // Automated gates follow the declared graph, independent of storage order.
       if (isQualityGateStepKind(step.stepKind)) {
-        const destinations = (step.allowedNextStepIds ?? []).filter(id => !this.isQualityGateFeedbackTarget(steps, id, step.id));
+        const destinations = (step.allowedNextStepIds ?? []).filter((id) => !this.isQualityGateFeedbackTarget(steps, id, step.id));
         if (destinations.length !== 1) throw new Error(`Quality gate "${step.name}" must have exactly one next step.`);
         const nextIndex = steps.findIndex((candidate) => candidate.id === destinations[0]);
         if (nextIndex < 0) throw new Error(`Quality gate "${step.name}" targets a step outside this agency.`);
@@ -854,12 +854,12 @@ export class TaskStepTraversalService {
   }
 
   private resolveQualityGateRetryIndex(steps: ExecutableAgencyStep[], stepIndex: number, step: ExecutableAgencyStep): number {
-    const retryId = (step.allowedNextStepIds ?? []).find(id => this.isQualityGateFeedbackTarget(steps, id, step.id));
-    return retryId ? steps.findIndex(candidate => candidate.id === retryId) : stepIndex;
+    const retryId = (step.allowedNextStepIds ?? []).find((id) => this.isQualityGateFeedbackTarget(steps, id, step.id));
+    return retryId ? steps.findIndex((candidate) => candidate.id === retryId) : stepIndex;
   }
 
   private isQualityGateFeedbackTarget(steps: ExecutableAgencyStep[], targetId: string, gateId: string): boolean {
-    const byId = new Map(steps.map(candidate => [candidate.id, candidate]));
+    const byId = new Map(steps.map((candidate) => [candidate.id, candidate]));
     const pending = [targetId];
     const visited = new Set<string>();
     while (pending.length) {
@@ -872,5 +872,4 @@ export class TaskStepTraversalService {
     }
     return false;
   }
-
 }

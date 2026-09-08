@@ -9,7 +9,19 @@ import {
 } from '@/server/shared/schemas/project-snapshot.schema';
 
 describe('ProjectSnapshotSchema V5', () => {
-  test.each(['../outside.md', '/tmp/outside.md', 'C:\\outside.md', 'C:outside.md', '..\\outside.md', 'file\0.md', '.', './', 'directory/', '   ', '.DS_Store'])('rejects unsafe imported skill path %s before applying the snapshot', path => {
+  test.each([
+    '../outside.md',
+    '/tmp/outside.md',
+    'C:\\outside.md',
+    'C:outside.md',
+    '..\\outside.md',
+    'file\0.md',
+    '.',
+    './',
+    'directory/',
+    '   ',
+    '.DS_Store',
+  ])('rejects unsafe imported skill path %s before applying the snapshot', (path) => {
     const snapshot = structuredClone(EMPTY_PROJECT_SNAPSHOT);
     snapshot.harness.skills.push({ ref: 'skill:paths', name: 'Paths', description: 'Test', files: [{ path, content: 'inert' }] });
     expect(ProjectSnapshotSchema.safeParse(snapshot).success).toBe(false);
@@ -17,7 +29,15 @@ describe('ProjectSnapshotSchema V5', () => {
 
   test('accepts nested portable skill files and rejects conflicting file identities', () => {
     const snapshot = structuredClone(EMPTY_PROJECT_SNAPSHOT);
-    const skill = { ref: 'skill:paths', name: 'Paths', description: 'Test', files: [{ path: 'SKILL.md', content: 'inert' }, { path: 'scripts/example.py', content: 'print(1)' }] };
+    const skill = {
+      ref: 'skill:paths',
+      name: 'Paths',
+      description: 'Test',
+      files: [
+        { path: 'SKILL.md', content: 'inert' },
+        { path: 'scripts/example.py', content: 'print(1)' },
+      ],
+    };
     snapshot.harness.skills.push(skill);
     expect(ProjectSnapshotSchema.safeParse(snapshot).success).toBe(true);
     skill.files.push({ path: 'skill.md', content: 'conflicting' });

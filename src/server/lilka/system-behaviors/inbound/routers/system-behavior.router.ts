@@ -1,7 +1,7 @@
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
-import { SystemBehaviorService } from '../../domain/services/system-behavior.service';
-import { SystemBehaviorKeySchema } from '../../domain/system-behavior';
+import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
+import { SystemBehaviorKeySchema } from '@/server/shared/types/system-behavior';
 
 const ScopeInput = z.object({ projectId: z.string().uuid().nullable().optional() }).optional();
 const BehaviorSchema = z.object({

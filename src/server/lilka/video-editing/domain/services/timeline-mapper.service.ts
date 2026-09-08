@@ -23,10 +23,7 @@ export class TimelineMapperService {
       .sort((left, right) => left.start - right.start);
 
     const orderedSelections = this.orderSelections(edit);
-    const keptRanges = orderedSelections
-      .map((range) => this.subtractRemovals(range, removalRanges))
-      .flat()
-      .filter((range) => range.end > range.start);
+    const keptRanges = orderedSelections.flatMap((range) => this.subtractRemovals(range, removalRanges)).filter((range) => range.end > range.start);
 
     let timelineCursor = 0;
     const segments: SourceTimelineSegment[] = keptRanges.map((range) => {
@@ -63,11 +60,7 @@ export class TimelineMapperService {
     return this.sourceToTimeline(semantic.start + anchor.offset, segments);
   }
 
-  resolveSourceAnchor(
-    anchor: { sourceRange: TimeRange; semanticSegmentId?: string },
-    segments: SourceTimelineSegment[],
-    offset = 0,
-  ): number | null {
+  resolveSourceAnchor(anchor: { sourceRange: TimeRange; semanticSegmentId?: string }, segments: SourceTimelineSegment[], offset = 0): number | null {
     return this.sourceToTimeline(anchor.sourceRange.start + offset, segments);
   }
 

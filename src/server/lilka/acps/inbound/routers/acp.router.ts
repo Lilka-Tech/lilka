@@ -104,7 +104,11 @@ export class AcpRouter {
   async createAcpProvider(@Input() data: CreateAcpProviderInput): Promise<AcpProviderEntity> {
     this.logger.info(`Creating ACP provider with name ${data.name}`);
 
-    try { return await this.createAcpProviderUseCase.execute(data); } catch (error) { throwAcpMutationError(error); }
+    try {
+      return await this.createAcpProviderUseCase.execute(data);
+    } catch (error) {
+      throwAcpMutationError(error);
+    }
   }
 
   @Mutation({
@@ -116,7 +120,11 @@ export class AcpRouter {
 
     const { id, ...payload } = data;
 
-    try { return await this.updateAcpProviderUseCase.execute(id, payload); } catch (error) { throwAcpMutationError(error); }
+    try {
+      return await this.updateAcpProviderUseCase.execute(id, payload);
+    } catch (error) {
+      throwAcpMutationError(error);
+    }
   }
 
   @Mutation({
@@ -126,7 +134,11 @@ export class AcpRouter {
   async deleteAcpProvider(@Input() data: DeleteAcpProviderInput): Promise<AcpProviderEntity> {
     this.logger.info(`Deleting ACP provider with id ${data.id}`);
 
-    try { return await this.deleteAcpProviderUseCase.execute(data.id); } catch (error) { throwAcpMutationError(error); }
+    try {
+      return await this.deleteAcpProviderUseCase.execute(data.id);
+    } catch (error) {
+      throwAcpMutationError(error);
+    }
   }
 
   @Mutation({

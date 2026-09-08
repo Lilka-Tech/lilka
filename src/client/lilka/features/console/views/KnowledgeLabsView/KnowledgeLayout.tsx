@@ -46,98 +46,144 @@ export function KnowledgeLayout({ projectId: lockedProjectId, readOnly = false }
 
   return (
     <div className={styles.root}>
-    <WorkspaceShell>
-      <div className={styles.compactPicker}>
-        {!lockedProjectId ? <select aria-label="Projeto do Knowledge Lab" value={projectId ?? ''} onChange={event => { setSelectedProjectId(event.target.value); setSelectedLabId(null); }}>
-          {!projects.length ? <option value="">Nenhum projeto disponível</option> : null}
-          {projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
-        </select> : null}
-        <select aria-label="Selecionar Knowledge Lab" value={selectedLab?.id ?? ''} disabled={labsQuery.isLoading || labsQuery.isError} onChange={event => { setSelectedLabId(event.target.value || null); setShowCreate(false); }}>
-          <option value="">{labsQuery.isLoading ? 'Carregando Knowledge Labs…' : labs.length ? 'Selecionar Knowledge Lab' : 'Nenhum Knowledge Lab'}</option>
-          {labs.map(lab => <option key={lab.id} value={lab.id}>{lab.name}</option>)}
-        </select>
-        {!readOnly && projectId ? <Button size="sm" onClick={openCreate}>Novo Knowledge Lab</Button> : null}
-        {labsQuery.isError ? <div role="alert">Não foi possível carregar os Knowledge Labs. <Button size="sm" onClick={() => void labsQuery.refetch()}>Tentar novamente</Button></div> : null}
-      </div>
-      <KnowledgeExplorer
-        labs={labs}
-        selectedLabId={selectedLabId}
-        isLoading={labsQuery.isLoading}
-        isError={labsQuery.isError}
-        onSelect={(id) => {
-          setSelectedLabId(id);
-          setShowCreate(false);
-        }}
-        onCreate={readOnly || !projectId ? undefined : openCreate}
-        projects={projects}
-        selectedProjectId={projectId}
-        lockedProject={Boolean(lockedProjectId)}
-        onProjectChange={(id) => {
-          setSelectedProjectId(id);
-          setSelectedLabId(null);
-        }}
-      />
-
-      {selectedLab && readOnly ? (
-        <ContentShell
-          hideHeader={Boolean(lockedProjectId)}
-          breadcrumbs={[lockedProjectId ? 'Harness' : 'Console', 'Knowledge', selectedLab.name]}
-          title={selectedLab.name}
-          description="Catálogo somente leitura. Fontes e artefatos são editados no Harness do projeto."
-          icon="Sparkles"
-        >
-          <div style={{ display: 'grid', gap: 12 }}>
-            <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>
-              {selectedLab.sourceCount} fontes · {selectedLab.artifactCount} artefatos
-            </div>
-            <div>
-              <Button variant="primary" onClick={() => navigate(`/projects/${selectedLab.projectId}/harness/resources/knowledge`)}>
-                Abrir no projeto
+      <WorkspaceShell>
+        <div className={styles.compactPicker}>
+          {!lockedProjectId ? (
+            <select
+              aria-label="Projeto do Knowledge Lab"
+              value={projectId ?? ''}
+              onChange={(event) => {
+                setSelectedProjectId(event.target.value);
+                setSelectedLabId(null);
+              }}
+            >
+              {!projects.length ? <option value="">Nenhum projeto disponível</option> : null}
+              {projects.map((project) => (
+                <option key={project.id} value={project.id}>
+                  {project.name}
+                </option>
+              ))}
+            </select>
+          ) : null}
+          <select
+            aria-label="Selecionar Knowledge Lab"
+            value={selectedLab?.id ?? ''}
+            disabled={labsQuery.isLoading || labsQuery.isError}
+            onChange={(event) => {
+              setSelectedLabId(event.target.value || null);
+              setShowCreate(false);
+            }}
+          >
+            <option value="">{labsQuery.isLoading ? 'Carregando Knowledge Labs…' : labs.length ? 'Selecionar Knowledge Lab' : 'Nenhum Knowledge Lab'}</option>
+            {labs.map((lab) => (
+              <option key={lab.id} value={lab.id}>
+                {lab.name}
+              </option>
+            ))}
+          </select>
+          {!readOnly && projectId ? (
+            <Button size="sm" onClick={openCreate}>
+              Novo Knowledge Lab
+            </Button>
+          ) : null}
+          {labsQuery.isError ? (
+            <div role="alert">
+              Não foi possível carregar os Knowledge Labs.{' '}
+              <Button size="sm" onClick={() => void labsQuery.refetch()}>
+                Tentar novamente
               </Button>
             </div>
-          </div>
-        </ContentShell>
-      ) : selectedLab ? (
-        <ContentShell
-          hideHeader={Boolean(lockedProjectId)}
-          breadcrumbs={[lockedProjectId ? 'Harness' : 'Console', 'Knowledge', selectedLab.name]}
-          title={selectedLab.name}
-          description={selectedLab.description ?? 'Gerencie as fontes, notas e artefatos deste Knowledge Lab.'}
-          icon="Sparkles"
-          constrainWidth={false}
-        >
-          <KnowledgeLabDetail
-            key={selectedLab.id}
-            labId={selectedLab.id}
-            projectId={selectedLab.projectId}
-            onDelete={() => {
-              setSelectedLabId(null);
-              void labsQuery.refetch();
-            }}
-            onUpdated={() => void labsQuery.refetch()}
-          />
-        </ContentShell>
-      ) : (
-        <ContentShell hideHeader={Boolean(lockedProjectId)} breadcrumbs={[lockedProjectId ? 'Harness' : 'Console', 'Knowledge']} title="Knowledge" description="Gerencie seus laboratórios de conhecimento." icon="Sparkles">
-          <EmptyState
-            icon="Sparkles"
-            title="Nenhum Knowledge Lab selecionado"
-            description={readOnly ? "Selecione um Knowledge Lab na lista para consultar e abrir no projeto proprietário." : "Selecione um item na lista lateral ou crie um novo Knowledge Lab para começar."}
-            density="fill"
-            actions={readOnly || !projectId ? undefined : [{ label: 'Novo Knowledge Lab', variant: 'primary', onClick: openCreate }]}
-          />
-        </ContentShell>
-      )}
-
-      {showCreate && !readOnly ? (
-        <KnowledgeLabCreateDialog
-          onClose={() => setShowCreate(false)}
-          onCreate={handleCreate}
-          isPending={createMutation.isPending}
-          error={createMutation.error?.message ?? null}
+          ) : null}
+        </div>
+        <KnowledgeExplorer
+          labs={labs}
+          selectedLabId={selectedLabId}
+          isLoading={labsQuery.isLoading}
+          isError={labsQuery.isError}
+          onSelect={(id) => {
+            setSelectedLabId(id);
+            setShowCreate(false);
+          }}
+          onCreate={readOnly || !projectId ? undefined : openCreate}
+          projects={projects}
+          selectedProjectId={projectId}
+          lockedProject={Boolean(lockedProjectId)}
+          onProjectChange={(id) => {
+            setSelectedProjectId(id);
+            setSelectedLabId(null);
+          }}
         />
-      ) : null}
-    </WorkspaceShell>
+
+        {selectedLab && readOnly ? (
+          <ContentShell
+            hideHeader={Boolean(lockedProjectId)}
+            breadcrumbs={[lockedProjectId ? 'Harness' : 'Console', 'Knowledge', selectedLab.name]}
+            title={selectedLab.name}
+            description="Catálogo somente leitura. Fontes e artefatos são editados no Harness do projeto."
+            icon="Sparkles"
+          >
+            <div style={{ display: 'grid', gap: 12 }}>
+              <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>
+                {selectedLab.sourceCount} fontes · {selectedLab.artifactCount} artefatos
+              </div>
+              <div>
+                <Button variant="primary" onClick={() => navigate(`/projects/${selectedLab.projectId}/harness/resources/knowledge`)}>
+                  Abrir no projeto
+                </Button>
+              </div>
+            </div>
+          </ContentShell>
+        ) : selectedLab ? (
+          <ContentShell
+            hideHeader={Boolean(lockedProjectId)}
+            breadcrumbs={[lockedProjectId ? 'Harness' : 'Console', 'Knowledge', selectedLab.name]}
+            title={selectedLab.name}
+            description={selectedLab.description ?? 'Gerencie as fontes, notas e artefatos deste Knowledge Lab.'}
+            icon="Sparkles"
+            constrainWidth={false}
+          >
+            <KnowledgeLabDetail
+              key={selectedLab.id}
+              labId={selectedLab.id}
+              projectId={selectedLab.projectId}
+              onDelete={() => {
+                setSelectedLabId(null);
+                void labsQuery.refetch();
+              }}
+              onUpdated={() => void labsQuery.refetch()}
+            />
+          </ContentShell>
+        ) : (
+          <ContentShell
+            hideHeader={Boolean(lockedProjectId)}
+            breadcrumbs={[lockedProjectId ? 'Harness' : 'Console', 'Knowledge']}
+            title="Knowledge"
+            description="Gerencie seus laboratórios de conhecimento."
+            icon="Sparkles"
+          >
+            <EmptyState
+              icon="Sparkles"
+              title="Nenhum Knowledge Lab selecionado"
+              description={
+                readOnly
+                  ? 'Selecione um Knowledge Lab na lista para consultar e abrir no projeto proprietário.'
+                  : 'Selecione um item na lista lateral ou crie um novo Knowledge Lab para começar.'
+              }
+              density="fill"
+              actions={readOnly || !projectId ? undefined : [{ label: 'Novo Knowledge Lab', variant: 'primary', onClick: openCreate }]}
+            />
+          </ContentShell>
+        )}
+
+        {showCreate && !readOnly ? (
+          <KnowledgeLabCreateDialog
+            onClose={() => setShowCreate(false)}
+            onCreate={handleCreate}
+            isPending={createMutation.isPending}
+            error={createMutation.error?.message ?? null}
+          />
+        ) : null}
+      </WorkspaceShell>
     </div>
   );
 }

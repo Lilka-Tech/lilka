@@ -19,7 +19,9 @@ export class LilkaMarketplaceMetadataVerifier {
   async verifyCatalog(indexUrl: string, catalogBody: string, previousVersion: number): Promise<number> {
     const base = new URL('../metadata/', indexUrl).toString();
     const [root, snapshot, timestamp] = await Promise.all(
-      ['root.json', 'snapshot.json', 'timestamp.json'].map(async (name) => EnvelopeSchema.parse(await (await fetch(`${base}${name}`, { signal: AbortSignal.timeout(15_000) })).json())),
+      ['root.json', 'snapshot.json', 'timestamp.json'].map(async (name) =>
+        EnvelopeSchema.parse(await (await fetch(`${base}${name}`, { signal: AbortSignal.timeout(15_000) })).json()),
+      ),
     );
     this.verifyEnvelope(root, PINNED_ROOT_JWK);
     const rootSigned = root.signed as { expiresAt?: string; keys?: Record<string, JsonWebKey> };

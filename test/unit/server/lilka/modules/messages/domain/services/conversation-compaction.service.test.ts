@@ -78,9 +78,16 @@ describe('ConversationCompactionService checkpoints', () => {
       existingCheckpoint: null,
       messages: [message('message-1', 'new context')],
       agentModel: {
-        specificationVersion: 'v3', provider: 'test', modelId: 'failing-model', supportedUrls: {},
-        doGenerate: async () => { throw new Error('provider unavailable'); },
-        doStream: async () => { throw new Error('provider unavailable'); },
+        specificationVersion: 'v3',
+        provider: 'test',
+        modelId: 'failing-model',
+        supportedUrls: {},
+        doGenerate: async () => {
+          throw new Error('provider unavailable');
+        },
+        doStream: async () => {
+          throw new Error('provider unavailable');
+        },
       } as any,
     });
 

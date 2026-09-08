@@ -1,9 +1,17 @@
 import { afterEach, describe, expect, it } from 'bun:test';
+import { StreamIdlePauseTracker } from '@/server/lilka/messages/domain/services/stream-idle-pause-tracker.service';
 import type { AcpClientCapabilities } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
 import { AcpWorkspaceBridge } from '@/server/lilka/messages/outbound/adapters/acp-workspace-bridge';
-import { StreamIdlePauseTracker } from '@/server/lilka/messages/domain/services/stream-idle-pause-tracker.service';
 
-function createMockRegistry(tools: Array<{ name: string; group: string; description: string; parametersSchema: Record<string, unknown>; execute?: (args: Record<string, unknown>) => Promise<unknown> }>) {
+function createMockRegistry(
+  tools: Array<{
+    name: string;
+    group: string;
+    description: string;
+    parametersSchema: Record<string, unknown>;
+    execute?: (args: Record<string, unknown>) => Promise<unknown>;
+  }>,
+) {
   const toolMap = new Map(tools.map((tool) => [tool.name, tool]));
   return {
     get: (name: string) => toolMap.get(name) ?? undefined,
@@ -49,18 +57,36 @@ describe('AcpWorkspaceBridge', () => {
   it('authorizes the server-bound task before dispatch and rejects revocation', async () => {
     const dispatcher = createMockDispatcher([{ name: 'read_curation_sources', group: 'workspace', description: 'Read', parametersSchema: {} }]);
     let calls = 0;
-    dispatcher.execute = async () => { calls++; return {}; };
-    const bridge = new AcpWorkspaceBridge(['read_curation_sources'], dispatcher, createMockRegistry([]), {}, false,
-      undefined, undefined, undefined, new Map(), undefined, async (name, taskId) => {
-        expect(name).toBe('read_curation_sources'); expect(taskId).toBe('server-task'); throw new Error('revoked');
-      });
+    dispatcher.execute = async () => {
+      calls++;
+      return {};
+    };
+    const bridge = new AcpWorkspaceBridge(
+      ['read_curation_sources'],
+      dispatcher,
+      createMockRegistry([]),
+      {},
+      false,
+      undefined,
+      undefined,
+      undefined,
+      new Map(),
+      undefined,
+      async (name, taskId) => {
+        expect(name).toBe('read_curation_sources');
+        expect(taskId).toBe('server-task');
+        throw new Error('revoked');
+      },
+    );
     bridges.push(bridge);
     bridge.setExecutionContext({ taskId: 'server-task' });
     const config = await bridge.open();
     const env = Object.fromEntries(config.env.map(({ name, value }) => [name, value]));
-    const response = await fetch(`${env.LILKA_WORKSPACE_URL}/execute`, { method: 'POST',
+    const response = await fetch(`${env.LILKA_WORKSPACE_URL}/execute`, {
+      method: 'POST',
       headers: { Authorization: `Bearer ${env.LILKA_WORKSPACE_TOKEN}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: 'read_curation_sources', arguments: { __activeTaskId: 'spoofed' } }) });
+      body: JSON.stringify({ name: 'read_curation_sources', arguments: { __activeTaskId: 'spoofed' } }),
+    });
     expect(response.status).toBe(500);
     expect(calls).toBe(0);
   });
@@ -154,17 +180,7 @@ describe('AcpWorkspaceBridge', () => {
         },
       ],
     ]);
-    const bridge = new AcpWorkspaceBridge(
-      ['deploy_local'],
-      dispatcher,
-      createMockRegistry([]),
-      {},
-      false,
-      undefined,
-      undefined,
-      undefined,
-      customTools,
-    );
+    const bridge = new AcpWorkspaceBridge(['deploy_local'], dispatcher, createMockRegistry([]), {}, false, undefined, undefined, undefined, customTools);
     bridges.push(bridge);
     const config = await bridge.open();
     const env = Object.fromEntries(config.env.map(({ name, value }) => [name, value]));
@@ -258,8 +274,8 @@ describe('AcpWorkspaceBridge', () => {
     });
 
     const data = (await response.json()) as { tools: Array<{ name: string }> };
-    expect(data.tools.map(tool => tool.name)).toEqual(['list_agencies', 'git_status', 'git_commit']);
-    expect(bridge.toolNames).toEqual(data.tools.map(tool => tool.name));
+    expect(data.tools.map((tool) => tool.name)).toEqual(['list_agencies', 'git_status', 'git_commit']);
+    expect(bridge.toolNames).toEqual(data.tools.map((tool) => tool.name));
   });
 
   it('keeps run_shell in the MCP bridge and forces RTK when native terminal is disabled', async () => {

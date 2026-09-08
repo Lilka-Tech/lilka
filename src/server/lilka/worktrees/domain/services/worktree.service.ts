@@ -43,21 +43,26 @@ export class WorktreeService {
   async listImportedLineages(projectId: string) {
     if (!(await this.projects.findOneBy({ id: projectId }))) throw new NotFoundException('Projeto não encontrado.');
     const snapshot = await this.workspaceSnapshots?.snapshot(projectId);
-    return (snapshot?.lineages ?? []).map(lineage => {
-      const bundle = snapshot?.bundles.find(item => item.ref === lineage.bundleRef);
+    return (snapshot?.lineages ?? []).map((lineage) => {
+      const bundle = snapshot?.bundles.find((item) => item.ref === lineage.bundleRef);
       return {
         ref: lineage.ref,
         repositoryRelativePath: lineage.repositoryRelativePath,
         destinationBranch: lineage.destinationBranch,
         headSha: lineage.continuationHeadSha || lineage.baseSha,
-        reviewed: lineage.trust === 'trusted' && lineage.reviewStatus === 'approved' && bundle?.trust === 'trusted' && bundle.reviewStatus === 'approved' && bundle.schemaVersion === 1,
+        reviewed:
+          lineage.trust === 'trusted' &&
+          lineage.reviewStatus === 'approved' &&
+          bundle?.trust === 'trusted' &&
+          bundle.reviewStatus === 'approved' &&
+          bundle.schemaVersion === 1,
       };
     });
   }
 
   async openImportedLineage(projectId: string, lineageRef: string): Promise<WorkspaceSelection> {
     const { root, repositories } = await this.projectRepositories(projectId);
-    const lineage = (await this.listImportedLineages(projectId)).find(item => item.ref === lineageRef);
+    const lineage = (await this.listImportedLineages(projectId)).find((item) => item.ref === lineageRef);
     if (!lineage || !this.workspaceSnapshots) throw new NotFoundException('Workspace importado não encontrado neste projeto.');
     if (!lineage.reviewed) throw new BadRequestException('Revise e aprove o workspace e seu bundle antes de abrir.');
     if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(lineage.headSha)) throw new BadRequestException('A revisão importada não possui um commit válido.');
@@ -67,21 +72,27 @@ export class WorktreeService {
     await this.assertBranch(repositoryPath, lineage.headSha);
     const current = await this.currentSelection(projectId);
     const worktrees = await this.listRepositoryWorktrees(repositoryPath);
-    const matchingBranch = worktrees.find(item => item.branch === lineage.destinationBranch);
+    const matchingBranch = worktrees.find((item) => item.branch === lineage.destinationBranch);
     let selected: WorkspaceSelectionMember;
     if (matchingBranch && (await this.runGit(matchingBranch.worktreePath, ['rev-parse', 'HEAD'])).trim() === lineage.headSha) {
       selected = { ...matchingBranch, repositoryRelativePath: normalizeRelative(relative(root, repositoryPath)) };
     } else {
       const identity = createHash('sha256').update(lineageRef).digest('hex').slice(0, 16);
-      selected = await this.createManagedWorktree({ projectId, ownerKind: 'task', ownerId: `import-${projectId}-${identity}`, repositoryPath, baseBranch: lineage.headSha });
+      selected = await this.createManagedWorktree({
+        projectId,
+        ownerKind: 'task',
+        ownerId: `import-${projectId}-${identity}`,
+        repositoryPath,
+        baseBranch: lineage.headSha,
+      });
     }
     if ((await this.runGit(selected.worktreePath, ['rev-parse', 'HEAD'])).trim() !== lineage.headSha) {
       throw new BadRequestException('O worktree local avançou para outra revisão. Seus arquivos foram preservados.');
     }
-    if (current.members.find(item => item.repositoryPath === repositoryPath)?.worktreePath === selected.worktreePath) return current;
+    if (current.members.find((item) => item.repositoryPath === repositoryPath)?.worktreePath === selected.worktreePath) return current;
     return this.setProjectSelection(projectId, {
       version: 1,
-      members: current.members.map(item => item.repositoryPath === repositoryPath ? selected : item),
+      members: current.members.map((item) => (item.repositoryPath === repositoryPath ? selected : item)),
     });
   }
 
@@ -419,8 +430,7 @@ export class WorktreeService {
     const projectRoot = await realpath(root);
     const canonicalProjectRoot = canonicalPath(projectRoot);
     const repositoryRoots = await Promise.all(repositories.map((repositoryPath) => realpath(repositoryPath)));
-    const usesNestedRepositories =
-      repositories.length > 1 || repositoryRoots.some((repositoryRoot) => canonicalPath(repositoryRoot) !== canonicalProjectRoot);
+    const usesNestedRepositories = repositories.length > 1 || repositoryRoots.some((repositoryRoot) => canonicalPath(repositoryRoot) !== canonicalProjectRoot);
 
     // Composite workspaces keep the shell at the configured project folder, not inside a child repo.
     if (usesNestedRepositories) {

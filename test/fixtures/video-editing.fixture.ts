@@ -1,11 +1,9 @@
-import type {
-  AudioPlan,
-  EditDecisions,
-  MaterialAnalysis,
-  VisualPlan,
-} from '@/server/shared/schemas/video-editing.schema';
+import type { AudioPlan, EditDecisions, MaterialAnalysis, VisualPlan } from '@/server/shared/schemas/video-editing.schema';
 
-export function buildTalkingHeadFixture(sourcePath: string, durationSeconds = 12): {
+export function buildTalkingHeadFixture(
+  sourcePath: string,
+  durationSeconds = 12,
+): {
   materialAnalysis: MaterialAnalysis;
   editDecisions: EditDecisions;
   visualPlan: VisualPlan;

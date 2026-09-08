@@ -1,9 +1,9 @@
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { projectAgenciesPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { AgencyConfigPanel } from '@/client/lilka/features/chat/components/AgencyConfigDrawer';
+import { projectAgenciesPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import { ResourceEditorShell } from '../../ResourceEditorShell';
@@ -71,7 +71,11 @@ export function AgencyEditorShell({ agencyId, section, onSectionChange, projectI
       activeSection={validSection}
       onSectionChange={onSectionChange}
       headerActions={
-        <Button size="sm" title="Abrir a agência no Work para configurar e iniciar uma execução" onClick={() => navigate(projectAgenciesPath(projectId, agencyId))}>
+        <Button
+          size="sm"
+          title="Abrir a agência no Work para configurar e iniciar uma execução"
+          onClick={() => navigate(projectAgenciesPath(projectId, agencyId))}
+        >
           Abrir execução
         </Button>
       }

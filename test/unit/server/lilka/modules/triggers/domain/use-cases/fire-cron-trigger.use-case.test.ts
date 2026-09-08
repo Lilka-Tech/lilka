@@ -72,10 +72,14 @@ describe('FireCronTriggerUseCase', () => {
       cronExpression: '0 9 * * *',
     });
 
-    expect(createAgencyTask).toHaveBeenCalledWith('agency-1', 'Cron trigger fired: 0 9 * * *', expect.objectContaining({
-      projectId: 'project-1',
-      triggerExecution: expect.objectContaining({ triggerId: 'trigger-1', type: TriggerType.CRON, projectId: 'project-1' }),
-    }));
+    expect(createAgencyTask).toHaveBeenCalledWith(
+      'agency-1',
+      'Cron trigger fired: 0 9 * * *',
+      expect.objectContaining({
+        projectId: 'project-1',
+        triggerExecution: expect.objectContaining({ triggerId: 'trigger-1', type: TriggerType.CRON, projectId: 'project-1' }),
+      }),
+    );
     expect(executeSafely).toHaveBeenCalledWith('task-1');
   });
 

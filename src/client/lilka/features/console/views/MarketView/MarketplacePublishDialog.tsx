@@ -1,8 +1,7 @@
-import { buildSkillPublicationContent } from './marketplace-publication-artifacts';
-import { createPortal } from 'react-dom';
 import JSZip from 'jszip';
 import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
@@ -10,6 +9,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { resolveApiRestOrigin } from '@/client/lilka/config';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { apiTrpc, trpc } from '@/client/lilka/service';
+import { buildSkillPublicationContent } from './marketplace-publication-artifacts';
 
 export interface MarketplacePublishDialogProps {
   onClose: () => void;
@@ -276,17 +276,42 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
         if (!skill) throw new Error('Skill selecionada não encontrada.');
         const content = buildSkillPublicationContent(skill.files ?? [], trimmedSemver);
         setIsPublishing(true);
-        const entry = await apiUtils.client.skillCatalogRouter.publishSkill.mutate({ name: trimmedTitle, description: trimmedDescription, version: trimmedSemver, ...content, tags, price: 0, currency: 'USD' });
+        const entry = await apiUtils.client.skillCatalogRouter.publishSkill.mutate({
+          name: trimmedTitle,
+          description: trimmedDescription,
+          version: trimmedSemver,
+          ...content,
+          tags,
+          price: 0,
+          currency: 'USD',
+        });
         listingId = entry.id;
       } else if (type === 'theme') {
-        const artifact = visualMode === 'new' ? await createThemeArtifact() : themeEntityToArtifact(requireSelectedTheme(trimmedEntityId) as AppearanceThemeEntityLike, trimmedSemver);
+        const artifact =
+          visualMode === 'new'
+            ? await createThemeArtifact()
+            : themeEntityToArtifact(requireSelectedTheme(trimmedEntityId) as AppearanceThemeEntityLike, trimmedSemver);
         setIsPublishing(true);
-        const entry = await apiUtils.client.appearanceRouter.publishTheme.mutate({ ...artifact, name: trimmedTitle, description: trimmedDescription, version: trimmedSemver });
+        const entry = await apiUtils.client.appearanceRouter.publishTheme.mutate({
+          ...artifact,
+          name: trimmedTitle,
+          description: trimmedDescription,
+          version: trimmedSemver,
+        });
         listingId = entry.id;
       } else if (type === 'iconTheme') {
-        const artifact = visualMode === 'new' ? await createIconThemeArtifact() : iconEntityToArtifact(requireSelectedIconTheme(trimmedEntityId) as AppearanceIconEntityLike, trimmedSemver);
+        const artifact =
+          visualMode === 'new'
+            ? await createIconThemeArtifact()
+            : iconEntityToArtifact(requireSelectedIconTheme(trimmedEntityId) as AppearanceIconEntityLike, trimmedSemver);
         setIsPublishing(true);
-        const entry = await apiUtils.client.appearanceRouter.publishIcon.mutate({ ...artifact, assets: artifact.assets ?? {}, name: trimmedTitle, description: trimmedDescription, version: trimmedSemver });
+        const entry = await apiUtils.client.appearanceRouter.publishIcon.mutate({
+          ...artifact,
+          assets: artifact.assets ?? {},
+          name: trimmedTitle,
+          description: trimmedDescription,
+          version: trimmedSemver,
+        });
         listingId = entry.id;
       } else {
         throw new Error('Publicação deste tipo ainda não está disponível.');
@@ -471,9 +496,8 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
           </fieldset>
 
           <InlineStatus compact>
-            Escolha o recurso e a versão que deseja disponibilizar no Marketplace.
-            Agentes e agências ainda não têm exportação completa para publicação. Plugins ainda não têm publicação por este diálogo.
-            MCPs, Harness, comandos, providers e modelos não são tipos publicáveis no Marketplace.
+            Escolha o recurso e a versão que deseja disponibilizar no Marketplace. Agentes e agências ainda não têm exportação completa para publicação. Plugins
+            ainda não têm publicação por este diálogo. MCPs, Harness, comandos, providers e modelos não são tipos publicáveis no Marketplace.
           </InlineStatus>
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -763,7 +787,11 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
                 setErrorMessage(null);
               }}
               disabled={busy}
-              placeholder={type === 'toolPack' ? 'Ex.: Conjunto de tools para preparar dados e gerar relatórios.' : 'Ex.: Converte uma tabela CSV em JSON preservando os nomes das colunas.'}
+              placeholder={
+                type === 'toolPack'
+                  ? 'Ex.: Conjunto de tools para preparar dados e gerar relatórios.'
+                  : 'Ex.: Converte uma tabela CSV em JSON preservando os nomes das colunas.'
+              }
               aria-describedby={showDescriptionError ? 'marketplace-publish-description-error' : 'marketplace-publish-description'}
               aria-invalid={showDescriptionError || undefined}
               required

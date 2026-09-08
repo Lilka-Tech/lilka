@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { GenerationMetricsSchema } from '@/shared/schemas/generation-metrics.schema';
 import { MessageQueryService } from '@/server/lilka/messages/domain/services/message-query.service';
 import type { UUID } from '@/server/shared/types/uuid';
+import { GenerationMetricsSchema } from '@/shared/schemas/generation-metrics.schema';
 import { MessageQueryContract } from '../../domain/contracts/message-query.contract';
 import type { TaskExecutionMessage } from '../../domain/dtos/task-execution.dto';
 

@@ -33,7 +33,7 @@ function toGridItem(mcp: McpServer): ConsoleCatalogGridItem {
     searchableText: mcp.command ?? '',
     badges: (
       <>
-<Chip>Ferramentas catalogadas</Chip>
+        <Chip>Ferramentas catalogadas</Chip>
         {mcp.isProjectShadow ? <Chip>Projeto</Chip> : null}
       </>
     ),
@@ -90,7 +90,12 @@ export function McpLayout() {
   }
 
   return (
-    <ContentShell breadcrumbs={['Console', 'MCP']} title="MCP" description="Servidores cadastrados e ferramentas catalogadas. A lista não indica o estado atual da conexão." icon="Web">
+    <ContentShell
+      breadcrumbs={['Console', 'MCP']}
+      title="MCP"
+      description="Servidores cadastrados e ferramentas catalogadas. A lista não indica o estado atual da conexão."
+      icon="Web"
+    >
       <ConsoleCatalogGrid
         items={gridItems}
         isLoading={mcpsQuery.isLoading}

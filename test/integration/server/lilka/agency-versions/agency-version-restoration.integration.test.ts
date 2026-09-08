@@ -2,10 +2,11 @@ import { afterAll, beforeAll, expect, it } from 'bun:test';
 import { resolve } from 'node:path';
 import { DataSource } from 'typeorm';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
+import { AgencyVersionRepository } from '@/server/lilka/agency-versions/application/repositories/agency-version.repository';
 import { AgencyVersionEntity } from '@/server/lilka/agency-versions/domain/entities/agency-version.entity';
-import { AgencyVersionRepository } from '@/server/lilka/agency-versions/domain/repositories/agency-version.repository';
 import { AgencyVersionListResponseSchema } from '@/server/lilka/agency-versions/inbound/dtos/agency-version.dto';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+
 let db: DataSource;
 beforeAll(async () => {
   db = await new DataSource({ type: 'sqlite', database: ':memory:', entities: [resolve('src/**/*.entity.ts')], synchronize: true }).initialize();

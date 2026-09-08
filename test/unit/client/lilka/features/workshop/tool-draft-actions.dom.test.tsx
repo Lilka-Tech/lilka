@@ -1,7 +1,8 @@
 import { expect, it, mock } from 'bun:test';
+import { QueryClient, QueryClientProvider, useMutation, useQuery } from '@tanstack/react-query';
 import { Window } from 'happy-dom';
 import { act, useState } from 'react';
-import { QueryClient, QueryClientProvider, useMutation, useQuery } from '@tanstack/react-query';
+
 const cache = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false }, mutations: { retry: false } } });
 let tool = {
   ref: 'qa-script',
@@ -12,13 +13,17 @@ let tool = {
   executor: { type: 'script', runtime: 'python' },
 };
 let traces: any[] = [];
-let fail = false;
+const fail = false;
 mock.module('@/client/lilka/components/atoms/Button', () => ({ Button: ({ children, variant, ...props }: any) => <button {...props}>{children}</button> }));
 mock.module('@/client/lilka/features/workshop/ResourceEditorShell', () => ({
   ResourceEditorShell: ({ children, headerActions, onSectionChange }: any) => (
     <div>
-      <button onClick={() => onSectionChange('test')}>Testar</button>
-      <button onClick={() => onSectionChange('traces')}>Execuções</button>
+      <button type="button" onClick={() => onSectionChange('test')}>
+        Testar
+      </button>
+      <button type="button" onClick={() => onSectionChange('traces')}>
+        Execuções
+      </button>
       {headerActions}
       {children}
     </div>

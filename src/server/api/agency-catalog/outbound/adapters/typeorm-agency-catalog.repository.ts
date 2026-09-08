@@ -50,7 +50,12 @@ export class TypeOrmAgencyCatalogRepository extends AgencyCatalogRepository {
       const repo = manager.getRepository(AgencyCatalogEntryEntity);
       const existing = await this.findExistingForUpdate(repo, entry);
       if (existing) {
-        if (existing.status === 'published' && (entry.version === undefined || (existing.version ?? null) === entry.version) && entry.packageJson !== undefined && !arePublishedArtifactsEqual(existing.packageJson, entry.packageJson)) {
+        if (
+          existing.status === 'published' &&
+          (entry.version === undefined || (existing.version ?? null) === entry.version) &&
+          entry.packageJson !== undefined &&
+          !arePublishedArtifactsEqual(existing.packageJson, entry.packageJson)
+        ) {
           throw new ConflictException('Published package artifact is immutable');
         }
         return repo.save({ ...existing, ...entry });

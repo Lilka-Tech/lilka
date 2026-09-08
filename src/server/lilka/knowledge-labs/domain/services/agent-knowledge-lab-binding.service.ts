@@ -1,9 +1,9 @@
-import { runSerializedManagerTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
+import { runSerializedManagerTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgentKnowledgeLabBindingEntity } from '../entities/agent-knowledge-lab-binding.entity';
 import { KnowledgeLabEntity } from '../entities/knowledge-lab.entity';

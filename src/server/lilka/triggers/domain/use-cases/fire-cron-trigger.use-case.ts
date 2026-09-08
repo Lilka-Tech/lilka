@@ -5,8 +5,9 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { QueryConversationByIdUseCase } from '@/server/lilka/conversations/domain/use-cases/query-conversation-by-id.use-case';
+import { HistoryTriggerContract } from '@/server/lilka/memories/domain/contracts/history-trigger.contract';
 import { CreateNotificationUseCase } from '@/server/lilka/notifications/domain/use-cases/create-notification.use-case';
-import { SystemBehaviorService } from '@/server/lilka/system-behaviors/domain/services/system-behavior.service';
+import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { NotificationType } from '@/server/shared/enums/notifications/notification-type.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
@@ -15,9 +16,8 @@ import { ConversationResumeContract } from '../contracts/conversation-resume.con
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
 import { TriggerRepository } from '../repositories/trigger.repository';
 import { TriggerScopePolicyService } from '../services/trigger-scope-policy.service';
-import { ChangeTriggerStatusUseCase } from './change-trigger-status.use-case';
 import { createTriggerExecutionEnvelope } from '../types/trigger-execution.types';
-import { HistoryTriggerContract } from '@/server/lilka/memories/domain/contracts/history-trigger.contract';
+import { ChangeTriggerStatusUseCase } from './change-trigger-status.use-case';
 
 const DEFAULT_RESUME_PROMPT = 'Continue where you left off.';
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { CreateProviderSchema, UpdateProviderSchema } from '@/server/lilka/providers/inbound/dtos/provider.dto';
 import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
+import { CreateProviderSchema, UpdateProviderSchema } from '@/server/lilka/providers/inbound/dtos/provider.dto';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 
 describe('CreateProviderUseCase', () => {

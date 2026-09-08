@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
-import { ResourceEditorShell } from '../../ResourceEditorShell';
-import { TOOL_SECTIONS } from '../../workshop.types';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { trpc } from '@/client/lilka/service';
+import { ResourceEditorShell } from '../../ResourceEditorShell';
+import { TOOL_SECTIONS } from '../../workshop.types';
 
 export function ToolEditorShell({
   toolRef,
@@ -105,12 +105,25 @@ export function ToolEditorShell({
         <InlineStatus icon="Refresh">Carregando tool...</InlineStatus>
       </main>
     );
-  if (catalog.isError) return <div style={panelStyle}><InlineStatus tone="error">{catalog.error.message}</InlineStatus><Button onClick={() => void catalog.refetch()}>Tentar novamente</Button></div>;
-  if (!tool) return <div style={panelStyle}><InlineStatus>Tool não encontrada neste projeto.</InlineStatus></div>;
+  if (catalog.isError)
+    return (
+      <div style={panelStyle}>
+        <InlineStatus tone="error">{catalog.error.message}</InlineStatus>
+        <Button onClick={() => void catalog.refetch()}>Tentar novamente</Button>
+      </div>
+    );
+  if (!tool)
+    return (
+      <div style={panelStyle}>
+        <InlineStatus>Tool não encontrada neste projeto.</InlineStatus>
+      </div>
+    );
   const executor = tool.executor as { type?: string; runtime?: string } | null;
   // Current hosts cannot observe/enforce every declared script capability.
   // Keep the UI aligned with the runtime trace instead of trusting manifest claims.
-  const degraded = executor?.type === 'script' || (executor?.type === 'composition' && traces.data?.some((trace) => trace.digest === tool.digest && trace.enforcement === 'degraded'));
+  const degraded =
+    executor?.type === 'script' ||
+    (executor?.type === 'composition' && traces.data?.some((trace) => trace.digest === tool.digest && trace.enforcement === 'degraded'));
   const parsed = parseDefinition(definition);
   const hasDraftChanges = JSON.stringify(parsed) !== JSON.stringify(initialArtifact);
   const actionPending = save.isPending || approve.isPending || test.isPending;
@@ -143,140 +156,171 @@ export function ToolEditorShell({
   };
 
   return (
-    <ResourceEditorShell resourceType="tools" saveStatus={save.isPending ? 'saving' : save.isError ? 'error' : hasDraftChanges ? 'dirty' : 'saved'} resourceName={tool.displayName ?? tool.name} resourceDescription={tool.description} sections={TOOL_SECTIONS} activeSection={section} onSectionChange={onSectionChange} headerActions={<div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
-        <Button
-          onClick={() => {
-            try {
-              save.mutate({
-                projectId,
-                artifact: JSON.parse(definition),
-                approve: false,
-              });
-            } catch {
-              toast.showError('A definição não é JSON válido.');
-            }
-          }}
-          disabled={actionPending || !hasDraftChanges}
-          title="Salvar a definição como revisão; isso não aprova capacidades nem executa a tool"
-        >
-          {save.isPending ? 'Salvando revisão…' : 'Salvar revisão'}
-        </Button>
-        <Button variant="default" title="Autorizar as capacidades da revisão salva e do digest atual" onClick={() => approve.mutate({ projectId, toolRef })} disabled={actionPending || hasDraftChanges || tool.status === 'ready'}>
-          {approve.isPending ? 'Aprovando…' : 'Aprovar capabilities'}
-        </Button>
-      </div>}>
-      <div style={panelStyle}>
-      <div style={{...mutedStyle,marginBottom:12}}>{executor?.type ?? 'unresolved'} · {tool.version} · {tool.status}</div>
-      <InlineStatus tone={hasDraftChanges ? 'warning' : 'info'}>{nextStep}</InlineStatus>
-      {degraded ? (
-        <div style={warningStyle}>
-          <strong>Enforcement degradado.</strong> Timeout, ambiente mínimo, limites e redação continuam ativos, mas filesystem, rede ou subprocessos não estão
-          tecnicamente isolados nesta plataforma.
-        </div>
-      ) : null}
-      {section === 'test' ? (
-        <section style={sectionStyle}>
-          <label style={labelStyle}>
-            Input JSON
-            <textarea style={editorStyle} value={testInput} onChange={(event) => setTestInput(event.target.value)} />
-          </label>
+    <ResourceEditorShell
+      resourceType="tools"
+      saveStatus={save.isPending ? 'saving' : save.isError ? 'error' : hasDraftChanges ? 'dirty' : 'saved'}
+      resourceName={tool.displayName ?? tool.name}
+      resourceDescription={tool.description}
+      sections={TOOL_SECTIONS}
+      activeSection={section}
+      onSectionChange={onSectionChange}
+      headerActions={
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <Button
-            disabled={actionPending || hasDraftChanges || tool.status !== 'ready'}
-            title={nextStep}
             onClick={() => {
               try {
-                test.mutate({
+                save.mutate({
                   projectId,
-                  toolRef,
-                  input: JSON.parse(testInput),
+                  artifact: JSON.parse(definition),
+                  approve: false,
                 });
               } catch {
-                setTestResult('{"error":"Input inválido"}');
+                toast.showError('A definição não é JSON válido.');
               }
             }}
+            disabled={actionPending || !hasDraftChanges}
+            title="Salvar a definição como revisão; isso não aprova capacidades nem executa a tool"
           >
-            {test.isPending ? 'Executando…' : 'Executar com identidade de teste'}
+            {save.isPending ? 'Salvando revisão…' : 'Salvar revisão'}
           </Button>
-          <label style={labelStyle}>
-            Output, logs e enforcement
-            <textarea readOnly style={editorStyle} value={testResult} />
-          </label>
-        </section>
-      ) : section === 'traces' ? (
-        <section style={sectionStyle}>
-          <p style={mutedStyle}>Cada execução registra revisão, digest, executor e enforcement sem persistir argumentos, outputs ou secrets.</p>
-          {(traces.data ?? []).map((trace) => (
-            <article key={trace.id} style={cardStyle}>
-              <strong>{trace.status}</strong> · {trace.source === 'workshop' ? 'teste do Workshop' : trace.source} · {trace.executor} ·{' '}
-              {trace.enforcement} · {trace.durationMs}ms
-              <div style={mutedStyle}>
-                {new Date(trace.createdAt).toLocaleString()} · {trace.digest.slice(0, 12)}
-              </div>
-              {trace.error ? <pre style={preStyle}>{JSON.stringify(trace.error, null, 2)}</pre> : null}
-            </article>
-          ))}
-        </section>
-      ) : section === 'revisions' ? (
-        <section style={sectionStyle}>
-          {(revisions.data ?? []).map((revision) => (
-            <article key={revision.id} style={cardStyle}>
-              <strong>{revision.version}</strong> · {revision.digest}
-              <div style={mutedStyle}>{new Date(revision.createdAt).toLocaleString()}</div>
-            </article>
-          ))}
-        </section>
-      ) : section === 'security' ? (
-        <section style={sectionStyle}>
-          <p style={mutedStyle}>Capabilities declaradas</p>
-          <pre style={preStyle}>{JSON.stringify(tool.permissionManifest, null, 2)}</pre>
-          <p style={mutedStyle}>
-            Secrets: {(secrets.data ?? []).map((item) => `${item.name}: ${item.configured ? 'configurado' : 'pendente'}`).join(', ') || 'nenhum'}. Valores nunca
-            entram no Harness.
-          </p>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <input style={inputStyle} aria-label="Nome do secret" placeholder="Nome declarado" value={secretName} onChange={(event) => setSecretName(event.target.value)} />
-            <input style={inputStyle} aria-label="Valor local do secret" type="password" placeholder="Valor local" value={secretValue} onChange={(event) => setSecretValue(event.target.value)} />
-            <Button
-              onClick={() =>
-                setSecret.mutate({
-                  projectId,
-                  toolRef,
-                  name: secretName,
-                  value: secretValue,
-                })
-              }
-            >
-              Salvar secret
-            </Button>
-          </div>
-        </section>
-      ) : (
-        <section style={sectionStyle}>
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              gap: 12,
-            }}
+          <Button
+            variant="default"
+            title="Autorizar as capacidades da revisão salva e do digest atual"
+            onClick={() => approve.mutate({ projectId, toolRef })}
+            disabled={actionPending || hasDraftChanges || tool.status === 'ready'}
           >
-            <p style={mutedStyle}>A versão é imutável. Salvar um digest novo exige revisão explícita das capabilities.</p>
-            <Button variant="ghost" onClick={() => setAdvanced((value) => !value)}>
-              {advanced ? 'Editor guiado' : 'JSON avançado'}
-            </Button>
+            {approve.isPending ? 'Aprovando…' : 'Aprovar capabilities'}
+          </Button>
+        </div>
+      }
+    >
+      <div style={panelStyle}>
+        <div style={{ ...mutedStyle, marginBottom: 12 }}>
+          {executor?.type ?? 'unresolved'} · {tool.version} · {tool.status}
+        </div>
+        <InlineStatus tone={hasDraftChanges ? 'warning' : 'info'}>{nextStep}</InlineStatus>
+        {degraded ? (
+          <div style={warningStyle}>
+            <strong>Enforcement degradado.</strong> Timeout, ambiente mínimo, limites e redação continuam ativos, mas filesystem, rede ou subprocessos não estão
+            tecnicamente isolados nesta plataforma.
           </div>
-          {advanced || !parsed ? (
-            <textarea
-              aria-label="Definição JSON da tool"
-              spellCheck={false}
-              style={{ ...editorStyle, minHeight: 520 }}
-              value={definition}
-              onChange={(event) => setDefinition(event.target.value)}
-            />
-          ) : (
-            <GuidedToolEditor artifact={parsed} patch={patch} patchExecutor={patchExecutor} />
-          )}
-        </section>
-      )}
+        ) : null}
+        {section === 'test' ? (
+          <section style={sectionStyle}>
+            <label style={labelStyle}>
+              Input JSON
+              <textarea style={editorStyle} value={testInput} onChange={(event) => setTestInput(event.target.value)} />
+            </label>
+            <Button
+              disabled={actionPending || hasDraftChanges || tool.status !== 'ready'}
+              title={nextStep}
+              onClick={() => {
+                try {
+                  test.mutate({
+                    projectId,
+                    toolRef,
+                    input: JSON.parse(testInput),
+                  });
+                } catch {
+                  setTestResult('{"error":"Input inválido"}');
+                }
+              }}
+            >
+              {test.isPending ? 'Executando…' : 'Executar com identidade de teste'}
+            </Button>
+            <label style={labelStyle}>
+              Output, logs e enforcement
+              <textarea readOnly style={editorStyle} value={testResult} />
+            </label>
+          </section>
+        ) : section === 'traces' ? (
+          <section style={sectionStyle}>
+            <p style={mutedStyle}>Cada execução registra revisão, digest, executor e enforcement sem persistir argumentos, outputs ou secrets.</p>
+            {(traces.data ?? []).map((trace) => (
+              <article key={trace.id} style={cardStyle}>
+                <strong>{trace.status}</strong> · {trace.source === 'workshop' ? 'teste do Workshop' : trace.source} · {trace.executor} · {trace.enforcement} ·{' '}
+                {trace.durationMs}ms
+                <div style={mutedStyle}>
+                  {new Date(trace.createdAt).toLocaleString()} · {trace.digest.slice(0, 12)}
+                </div>
+                {trace.error ? <pre style={preStyle}>{JSON.stringify(trace.error, null, 2)}</pre> : null}
+              </article>
+            ))}
+          </section>
+        ) : section === 'revisions' ? (
+          <section style={sectionStyle}>
+            {(revisions.data ?? []).map((revision) => (
+              <article key={revision.id} style={cardStyle}>
+                <strong>{revision.version}</strong> · {revision.digest}
+                <div style={mutedStyle}>{new Date(revision.createdAt).toLocaleString()}</div>
+              </article>
+            ))}
+          </section>
+        ) : section === 'security' ? (
+          <section style={sectionStyle}>
+            <p style={mutedStyle}>Capabilities declaradas</p>
+            <pre style={preStyle}>{JSON.stringify(tool.permissionManifest, null, 2)}</pre>
+            <p style={mutedStyle}>
+              Secrets: {(secrets.data ?? []).map((item) => `${item.name}: ${item.configured ? 'configurado' : 'pendente'}`).join(', ') || 'nenhum'}. Valores
+              nunca entram no Harness.
+            </p>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input
+                style={inputStyle}
+                aria-label="Nome do secret"
+                placeholder="Nome declarado"
+                value={secretName}
+                onChange={(event) => setSecretName(event.target.value)}
+              />
+              <input
+                style={inputStyle}
+                aria-label="Valor local do secret"
+                type="password"
+                placeholder="Valor local"
+                value={secretValue}
+                onChange={(event) => setSecretValue(event.target.value)}
+              />
+              <Button
+                onClick={() =>
+                  setSecret.mutate({
+                    projectId,
+                    toolRef,
+                    name: secretName,
+                    value: secretValue,
+                  })
+                }
+              >
+                Salvar secret
+              </Button>
+            </div>
+          </section>
+        ) : (
+          <section style={sectionStyle}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                gap: 12,
+              }}
+            >
+              <p style={mutedStyle}>A versão é imutável. Salvar um digest novo exige revisão explícita das capabilities.</p>
+              <Button variant="ghost" onClick={() => setAdvanced((value) => !value)}>
+                {advanced ? 'Editor guiado' : 'JSON avançado'}
+              </Button>
+            </div>
+            {advanced || !parsed ? (
+              <textarea
+                aria-label="Definição JSON da tool"
+                spellCheck={false}
+                style={{ ...editorStyle, minHeight: 520 }}
+                value={definition}
+                onChange={(event) => setDefinition(event.target.value)}
+              />
+            ) : (
+              <GuidedToolEditor artifact={parsed} patch={patch} patchExecutor={patchExecutor} />
+            )}
+          </section>
+        )}
       </div>
     </ResourceEditorShell>
   );
@@ -506,7 +550,14 @@ function CompositionEditor({ nodes, onChange }: { nodes: unknown[]; onChange: (n
             />
             <label style={labelStyle}>
               Retries
-              <input style={inputStyle} type="number" min={0} max={5} value={node.retries ?? 0} onChange={(event) => update(index, { retries: Number(event.target.value) })} />
+              <input
+                style={inputStyle}
+                type="number"
+                min={0}
+                max={5}
+                value={node.retries ?? 0}
+                onChange={(event) => update(index, { retries: Number(event.target.value) })}
+              />
             </label>
             <label style={labelStyle}>
               Mapping de input

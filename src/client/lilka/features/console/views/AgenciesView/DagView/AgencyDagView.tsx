@@ -576,7 +576,16 @@ function StepCard({
     setParallelTasks(storedParallelTasks);
     setMaxRetries(node.step.maxRetries ?? 3);
     setCurationStage(node.step.curationStage ?? null);
-  }, [node.step.name, node.step.description, node.step.agentId, node.step.subAgencyId, node.step.maxRetries, node.step.curationStage, storedKind, storedParallelTasks]);
+  }, [
+    node.step.name,
+    node.step.description,
+    node.step.agentId,
+    node.step.subAgencyId,
+    node.step.maxRetries,
+    node.step.curationStage,
+    storedKind,
+    storedParallelTasks,
+  ]);
   const width = node.width;
   const resources = kind === 'agent' ? agents : agencies;
   const invalidParallelTasks = kind === 'parallel' && (parallelTasks.length < 2 || parallelTasks.some((task) => !task.name.trim() || !task.agentId));
@@ -873,7 +882,11 @@ function StepCard({
           </label>
           <label style={labelStyle}>
             Função na curadoria de memória
-            <select value={curationStage ?? ''} onChange={(event) => setCurationStage((event.target.value || null) as StepResponse['curationStage'])} style={inputStyle}>
+            <select
+              value={curationStage ?? ''}
+              onChange={(event) => setCurationStage((event.target.value || null) as StepResponse['curationStage'])}
+              style={inputStyle}
+            >
               <option value="">Não configurada</option>
               <option value="classify">Classificar — somente leitura</option>
               <option value="operational">Memória operacional — ai-memory</option>
@@ -881,7 +894,9 @@ function StepCard({
               <option value="summary">Resumo — sem acesso aos provedores</option>
               <option value="chronicle">Publicar Chronicle</option>
             </select>
-            <span style={{ fontSize: 11, color: 'var(--lk-fg-2)' }}>Restringe ferramentas em execuções de curadoria; não concede permissões ao agente nem altera o usuário/projeto de destino.</span>
+            <span style={{ fontSize: 11, color: 'var(--lk-fg-2)' }}>
+              Restringe ferramentas em execuções de curadoria; não concede permissões ao agente nem altera o usuário/projeto de destino.
+            </span>
           </label>
           <div style={{ display: 'grid', gridTemplateColumns: '106px minmax(0, 1fr)', gap: 10 }}>
             <label style={labelStyle}>

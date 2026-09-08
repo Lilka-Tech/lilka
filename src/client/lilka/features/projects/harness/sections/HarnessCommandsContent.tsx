@@ -180,11 +180,16 @@ export function HarnessCommandsContent() {
                     <Button size="sm" variant="ghost" onClick={() => setEditing(command)}>
                       Editar
                     </Button>
-                    <Button size="sm" variant="ghost" onClick={() => {
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
                         if (window.confirm(`Excluir o comando “${command.name}”? Esta ação remove o atalho deste projeto.`)) {
                           remove.mutate({ id: command.id, projectId });
                         }
-                      }} disabled={remove.isPending}>
+                      }}
+                      disabled={remove.isPending}
+                    >
                       Excluir
                     </Button>
                   </>

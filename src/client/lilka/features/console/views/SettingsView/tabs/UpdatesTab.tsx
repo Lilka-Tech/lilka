@@ -11,8 +11,18 @@ export function UpdatesTab() {
 
   useEffect(() => {
     if (!api?.getAutoUpdateState || !api.getAutoUpdatePreferences || !api.onAutoUpdateState) return;
-    void api.getAutoUpdateState().then(setState).catch(error => setState({status:'error',message:`Falha ao consultar atualizações do desktop: ${error instanceof Error ? error.message : String(error)}`}));
-    void api.getAutoUpdatePreferences().then(setPreferences).catch(error => setState({status:'error',message:`Falha ao consultar preferências do desktop: ${error instanceof Error ? error.message : String(error)}`}));
+    void api
+      .getAutoUpdateState()
+      .then(setState)
+      .catch((error) =>
+        setState({ status: 'error', message: `Falha ao consultar atualizações do desktop: ${error instanceof Error ? error.message : String(error)}` }),
+      );
+    void api
+      .getAutoUpdatePreferences()
+      .then(setPreferences)
+      .catch((error) =>
+        setState({ status: 'error', message: `Falha ao consultar preferências do desktop: ${error instanceof Error ? error.message : String(error)}` }),
+      );
     return api.onAutoUpdateState(setState);
   }, [api]);
 
@@ -22,7 +32,13 @@ export function UpdatesTab() {
   };
 
   const disabledMessage =
-    state.disabledReason === 'environment' ? 'Atualizações desabilitadas por LILKA_DISABLE_AUTO_UPDATE.' : state.disabledReason === 'development' ? 'Atualizações desabilitadas neste build de desenvolvimento.' : api?.isElectron ? 'O serviço de atualização ainda não está disponível neste aplicativo.' : 'Atualizações estão disponíveis apenas no aplicativo instalado.';
+    state.disabledReason === 'environment'
+      ? 'Atualizações desabilitadas por LILKA_DISABLE_AUTO_UPDATE.'
+      : state.disabledReason === 'development'
+        ? 'Atualizações desabilitadas neste build de desenvolvimento.'
+        : api?.isElectron
+          ? 'O serviço de atualização ainda não está disponível neste aplicativo.'
+          : 'Atualizações estão disponíveis apenas no aplicativo instalado.';
 
   return (
     <section style={{ maxWidth: 760, display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -50,12 +66,18 @@ export function UpdatesTab() {
       {preferences ? (
         <div style={{ padding: 16, border: '1px solid var(--lk-border)', borderRadius: 10, display: 'grid', gap: 12 }}>
           <label className="lk-checkbox-label">
-            <input className="lk-checkbox" type="checkbox" checked={preferences.checkAutomatically} onChange={(event) => void update({ checkAutomatically: event.target.checked })} />{' '}
+            <input
+              className="lk-checkbox"
+              type="checkbox"
+              checked={preferences.checkAutomatically}
+              onChange={(event) => void update({ checkAutomatically: event.target.checked })}
+            />{' '}
             Verificar automaticamente
           </label>
           <label className="lk-checkbox-label">
             <input
-              className="lk-checkbox" type="checkbox"
+              className="lk-checkbox"
+              type="checkbox"
               checked={preferences.downloadAutomatically}
               onChange={(event) => void update({ downloadAutomatically: event.target.checked })}
             />{' '}
@@ -66,7 +88,12 @@ export function UpdatesTab() {
       ) : null}
 
       <div style={{ display: 'flex', gap: 8 }}>
-        <Button size="sm" variant="ghost" disabled={!api?.checkForUpdates || state.status === 'checking' || state.status === 'unavailable'} onClick={() => void api?.checkForUpdates?.()}>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={!api?.checkForUpdates || state.status === 'checking' || state.status === 'unavailable'}
+          onClick={() => void api?.checkForUpdates?.()}
+        >
           Verificar agora
         </Button>
         {state.status === 'available' ? (

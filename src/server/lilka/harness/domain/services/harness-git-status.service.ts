@@ -1,10 +1,9 @@
-import { harnessGit } from './harness-native-filesystem';
 import { access, realpath } from 'node:fs/promises';
 import { isAbsolute, join, relative } from 'node:path';
 import { Injectable } from '@nestjs/common';
+import type { HarnessRepositoryMode } from '@/server/lilka/harness/application/services/harness-location-resolver.service';
 import { HarnessFilesystemStore } from './harness-filesystem.store';
-import type { HarnessRepositoryMode } from './harness-location-resolver.service';
-
+import { harnessGit } from './harness-native-filesystem';
 
 export type HarnessGitStatus = {
   state: 'unconfigured' | 'valid' | 'dirty' | 'conflicted' | 'incompatible' | 'pending-review';
@@ -98,9 +97,27 @@ export class HarnessGitStatusService {
       const lines = stdout.split('\n').filter(Boolean);
       const changedPaths = lines.map((line) => line.slice(3).trim()).filter(Boolean);
       const conflicted = lines.some((line) => /^(?:DD|AU|UD|UA|DU|AA|UU)/.test(line));
-      return this.result(conflicted ? 'conflicted' : lines.length ? 'dirty' : 'valid', true, repositoryMode, harnessMode, harnessPath, repositoryPath, changedPaths, null);
+      return this.result(
+        conflicted ? 'conflicted' : lines.length ? 'dirty' : 'valid',
+        true,
+        repositoryMode,
+        harnessMode,
+        harnessPath,
+        repositoryPath,
+        changedPaths,
+        null,
+      );
     } catch (error) {
-      return this.result('incompatible', true, repositoryMode, harnessMode, harnessPath, repositoryPath, [], error instanceof Error ? error.message : String(error));
+      return this.result(
+        'incompatible',
+        true,
+        repositoryMode,
+        harnessMode,
+        harnessPath,
+        repositoryPath,
+        [],
+        error instanceof Error ? error.message : String(error),
+      );
     }
   }
 

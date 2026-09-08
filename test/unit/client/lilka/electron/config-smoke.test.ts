@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { parse } from 'yaml';
 
 /**
  * Smoke tests for package.json scripts and electron-builder configuration.
@@ -101,9 +102,10 @@ describe('Electron builder configuration', () => {
   });
 
   it('uses committed Lilka icons for every desktop platform', () => {
-    expect(yml).toMatch(/^mac:\n\s+icon:\s*src\/assets\/packaging\/icon\.icns$/m);
-    expect(yml).toMatch(/^win:\n\s+icon:\s*src\/assets\/packaging\/icon\.ico$/m);
-    expect(yml).toMatch(/^linux:\n\s+icon:\s*src\/assets\/packaging\/icons$/m);
+    const config = parse(yml);
+    expect(config.mac.icon).toBe('src/assets/packaging/icon.icns');
+    expect(config.win.icon).toBe('src/assets/packaging/icon.ico');
+    expect(config.linux.icon).toBe('src/assets/packaging/icons');
     expect(existsSync(resolve(projectRoot, 'src/assets/packaging/icon.png'))).toBe(true);
     expect(existsSync(resolve(projectRoot, 'src/assets/packaging/icon.icns'))).toBe(true);
     expect(existsSync(resolve(projectRoot, 'src/assets/packaging/icon.ico'))).toBe(true);

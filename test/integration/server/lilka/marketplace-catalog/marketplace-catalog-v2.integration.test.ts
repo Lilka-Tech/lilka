@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { readFile, mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
+import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
-import { MarketplaceCatalogService } from '@/server/lilka/marketplace-catalog/domain/marketplace-catalog.service';
+import { MarketplaceCatalogService } from '@/server/lilka/marketplace-catalog/application/marketplace-catalog.service';
 import { MarketplaceCatalogModule } from '@/server/lilka/marketplace-catalog/marketplace-catalog.module';
 import { ProvidersSeed } from '@/server/lilka/providers/outbound/seed/provider.seed';
 import { LilkaMarketplaceMetadataVerifier } from '@/server/lilka/skills/outbound/adapters/catalog/lilka-marketplace-metadata.verifier';
@@ -30,10 +31,11 @@ beforeAll(async () => {
     port: 0,
     idleTimeout: 30,
     async fetch(request) {
-      if (stallCatalog) await new Promise<void>(resolve => {
-        if (request.signal.aborted) resolve();
-        else request.signal.addEventListener('abort', () => resolve(), { once: true });
-      });
+      if (stallCatalog)
+        await new Promise<void>((resolve) => {
+          if (request.signal.aborted) resolve();
+          else request.signal.addEventListener('abort', () => resolve(), { once: true });
+        });
       return new Response(body, { headers: { 'content-type': 'application/json', etag: '"fixture"' } });
     },
   });
@@ -59,17 +61,21 @@ beforeAll(async () => {
     .overrideProvider(LilkaMarketplaceMetadataVerifier)
     .useValue({ verifyCatalog: async () => 1 })
     .compile();
-  app = moduleRef.createNestApplication();
+  app = moduleRef.createNestApplication(new FastifyAdapter());
   await app.init();
   catalog = app.get(MarketplaceCatalogService);
 });
 
 afterAll(async () => {
-  try { await app?.close(); } finally {
+  try {
+    await app?.close();
+  } finally {
     server?.stop(true);
     if (dataDir) await rm(dataDir, { recursive: true, force: true });
-    if (oldCatalogUrl === undefined) delete process.env.LILKA_MARKETPLACE_CATALOG_URL; else process.env.LILKA_MARKETPLACE_CATALOG_URL = oldCatalogUrl;
-    if (oldDataDir === undefined) delete process.env.LILKA_DATA_DIR; else process.env.LILKA_DATA_DIR = oldDataDir;
+    if (oldCatalogUrl === undefined) delete process.env.LILKA_MARKETPLACE_CATALOG_URL;
+    else process.env.LILKA_MARKETPLACE_CATALOG_URL = oldCatalogUrl;
+    if (oldDataDir === undefined) delete process.env.LILKA_DATA_DIR;
+    else process.env.LILKA_DATA_DIR = oldDataDir;
   }
 });
 
@@ -99,7 +105,8 @@ describe('Marketplace catalog v2 integration', () => {
       expect(entries).toEqual(expected);
       expect(performance.now() - started).toBeGreaterThanOrEqual(14_000);
       expect(performance.now() - started).toBeLessThan(22_000);
-    } finally { stallCatalog = false; }
+    } finally {
+      stallCatalog = false;
+    }
   }, 25_000);
-
 });

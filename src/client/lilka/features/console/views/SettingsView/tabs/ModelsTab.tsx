@@ -3,8 +3,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
+import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { ConsoleCatalogGrid, type ConsoleCatalogGridItem, type ConsoleCatalogGridSection } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
 import {
@@ -198,21 +198,28 @@ export function ModelsTab() {
   const pricingValid = pricingValues.every((value) => value == null || (Number.isFinite(value) && value >= 0));
   const savePricing = async () => {
     if (!selectedPricingModel || !pricingValid) return;
-    if (!editName.trim()) { setEditError('O nome do modelo não pode ficar vazio.'); return; }
+    if (!editName.trim()) {
+      setEditError('O nome do modelo não pode ficar vazio.');
+      return;
+    }
     setEditError(null);
     try {
       await updateModel.mutateAsync({
         id: selectedPricingModel.id,
         name: editName.trim(),
-        ...(selectedPricingModel.provider?.billingMode === 'metered' ? {
-          pricePerMTokensIn: pricingValues[0],
-          pricePerMTokensOut: pricingValues[1],
-          pricePerMTokensCachedIn: pricingValues[2],
-        } : {}),
+        ...(selectedPricingModel.provider?.billingMode === 'metered'
+          ? {
+              pricePerMTokensIn: pricingValues[0],
+              pricePerMTokensOut: pricingValues[1],
+              pricePerMTokensCachedIn: pricingValues[2],
+            }
+          : {}),
       });
       setPricingModelId(null);
       void utils.agentRouter.queryAgents.invalidate();
-    } catch { /* Mutation state keeps the editor open with a retryable error. */ }
+    } catch {
+      /* Mutation state keeps the editor open with a retryable error. */
+    }
   };
 
   return (
@@ -220,14 +227,20 @@ export function ModelsTab() {
       <ConfirmDialog
         isOpen={Boolean(pendingDelete)}
         title="Excluir modelo"
-        message={pendingDelete ? `Excluir "${pendingDelete.name}" deste catálogo local? Referências de agentes, preferências, Harness ou execuções ativas bloqueiam a exclusão. O provider e suas credenciais permanecem. Uma sincronização pode adicionar novamente um modelo oferecido pelo provider.` : ''}
+        message={
+          pendingDelete
+            ? `Excluir "${pendingDelete.name}" deste catálogo local? Referências de agentes, preferências, Harness ou execuções ativas bloqueiam a exclusão. O provider e suas credenciais permanecem. Uma sincronização pode adicionar novamente um modelo oferecido pelo provider.`
+            : ''
+        }
         confirmLabel="Excluir modelo"
         cancelLabel="Cancelar"
         variant="danger"
         isPending={deleteModel.isPending}
         errorMessage={deleteModel.error?.message ?? null}
         onConfirm={() => pendingDelete && deleteModel.mutate({ id: pendingDelete.id })}
-        onCancel={() => { if (!deleteModel.isPending) setPendingDelete(null); }}
+        onCancel={() => {
+          if (!deleteModel.isPending) setPendingDelete(null);
+        }}
       />
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <div style={{ flex: 1 }}>
@@ -315,35 +328,58 @@ export function ModelsTab() {
           <div style={{ gridColumn: '1 / -1', fontSize: 12, fontWeight: 600 }}>Editar modelo · {selectedPricingModel.name}</div>
           <label style={{ ...fieldLabelStyle, gridColumn: '1 / -1' }}>
             <span style={fieldLabelTextStyle}>Nome do modelo</span>
-            <input value={editName} onChange={event => setEditName(event.target.value)} aria-required="true" aria-invalid={Boolean(editError)} style={inputStyle} />
-            <span style={fieldLabelTextStyle}>Nome enviado ao provider nas próximas execuções. As referências por ID são preservadas. A sincronização pode adicionar novamente o nome original do catálogo.</span>
+            <input
+              value={editName}
+              onChange={(event) => setEditName(event.target.value)}
+              aria-required="true"
+              aria-invalid={Boolean(editError)}
+              style={inputStyle}
+            />
+            <span style={fieldLabelTextStyle}>
+              Nome enviado ao provider nas próximas execuções. As referências por ID são preservadas. A sincronização pode adicionar novamente o nome original
+              do catálogo.
+            </span>
           </label>
           {selectedPricingModel.provider?.billingMode === 'metered' ? <div style={{ gridColumn: '1 / -1' }}>Preço por milhão de tokens</div> : null}
-          {selectedPricingModel.provider?.billingMode === 'metered' ? (
-            [
-              ['Entrada', 'input'],
-              ['Saída', 'output'],
-              ['Entrada em cache', 'cachedInput'],
-            ] as const
-          ).map(([label, field]) => (
-            <label key={field} style={fieldLabelStyle}>
-              <span style={fieldLabelTextStyle}>{label}</span>
-              <input
-                type="number"
-                min="0"
-                step="any"
-                value={pricingDraft[field]}
-                onChange={(event) => setPricingDraft((current) => ({ ...current, [field]: event.target.value }))}
-                placeholder="Desconhecido"
-                style={inputStyle}
-              />
-            </label>
-          )) : null}
+          {selectedPricingModel.provider?.billingMode === 'metered'
+            ? (
+                [
+                  ['Entrada', 'input'],
+                  ['Saída', 'output'],
+                  ['Entrada em cache', 'cachedInput'],
+                ] as const
+              ).map(([label, field]) => (
+                <label key={field} style={fieldLabelStyle}>
+                  <span style={fieldLabelTextStyle}>{label}</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={pricingDraft[field]}
+                    onChange={(event) => setPricingDraft((current) => ({ ...current, [field]: event.target.value }))}
+                    placeholder="Desconhecido"
+                    style={inputStyle}
+                  />
+                </label>
+              ))
+            : null}
           <Button variant="primary" size="sm" disabled={!pricingValid || updateModel.isPending} onClick={() => void savePricing()}>
             {updateModel.isPending ? 'Salvando modelo' : 'Salvar modelo'}
           </Button>
-          <Button variant="ghost" size="sm" disabled={updateModel.isPending || deleteModel.isPending} onClick={() => setPricingModelId(null)}>Cancelar edição</Button>
-          <Button variant="ghost" size="sm" disabled={updateModel.isPending || deleteModel.isPending} onClick={() => { deleteModel.reset(); setPendingDelete(selectedPricingModel); }}>Excluir modelo</Button>
+          <Button variant="ghost" size="sm" disabled={updateModel.isPending || deleteModel.isPending} onClick={() => setPricingModelId(null)}>
+            Cancelar edição
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={updateModel.isPending || deleteModel.isPending}
+            onClick={() => {
+              deleteModel.reset();
+              setPendingDelete(selectedPricingModel);
+            }}
+          >
+            Excluir modelo
+          </Button>
           {editError ? <InlineStatus tone="error">{editError}</InlineStatus> : null}
           {updateModel.isError ? <InlineStatus tone="error">{updateModel.error.message}</InlineStatus> : null}
         </div>

@@ -14,7 +14,9 @@ export type StepExecutionValidation = {
   updatedAt?: string;
 };
 
-export type AgencyCompletionMode = 'handoff' | 'task_terminal' | 'subagency_terminal' | 'parallel_branch';
+import type { AgencyCompletionMode } from '@/server/shared/types/agency-completion-mode';
+
+export type { AgencyCompletionMode } from '@/server/shared/types/agency-completion-mode';
 
 export type AgencyInvocationScope = {
   agencyId: string;

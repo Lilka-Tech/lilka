@@ -1,4 +1,5 @@
 import { afterEach, expect, it, mock } from 'bun:test';
+
 let lookups = 0;
 let addresses = [{ address: '93.184.216.34', family: 4 }];
 let dispatcher: { connect: { lookup: (...args: any[]) => void } } | undefined;

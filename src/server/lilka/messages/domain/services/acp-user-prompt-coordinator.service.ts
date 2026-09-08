@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { validateAcpUserPromptResponse } from '@/server/lilka/messages/outbound/adapters/acp-user-prompt.mapper';
+import { validateAcpUserPromptResponse } from '@/server/lilka/messages/domain/services/acp-user-prompt-conversion';
 import type { AcpUserPrompt, AcpUserPromptResponse } from '@/server/shared/types/acp-user-prompt.type';
 import type { UUID } from '@/server/shared/types/uuid';
 
@@ -27,12 +27,7 @@ export class AcpUserPromptCoordinator {
     return this.pendingByRequestId.get(requestId)?.prompt ?? null;
   }
 
-  waitForResponse(input: {
-    runId: UUID;
-    rpcId: number;
-    prompt: AcpUserPrompt;
-    abortSignal?: AbortSignal;
-  }): Promise<AcpUserPromptResponse> {
+  waitForResponse(input: { runId: UUID; rpcId: number; prompt: AcpUserPrompt; abortSignal?: AbortSignal }): Promise<AcpUserPromptResponse> {
     if (this.pendingByRunId.has(input.runId)) {
       return Promise.reject(new Error(`Conversation generation ${input.runId} already has a pending ACP user prompt`));
     }

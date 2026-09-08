@@ -1,7 +1,7 @@
 import { type CSSProperties, useEffect, useState, useSyncExternalStore } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Button } from '@/client/lilka/components/ui/button';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
+import { Button } from '@/client/lilka/components/ui/button';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { getElectronAPI, isElectron } from '@/client/lilka/lib/electron';
 import { trpc } from '@/client/lilka/service';

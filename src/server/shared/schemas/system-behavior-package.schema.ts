@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SystemBehaviorKeySchema } from '@/server/lilka/system-behaviors/domain/system-behavior';
+import { SystemBehaviorKeySchema } from '@/server/shared/types/system-behavior';
 
 const SystemBehaviorPackageEntrySchema = z
   .object({
@@ -10,9 +10,10 @@ const SystemBehaviorPackageEntrySchema = z
 
 export const SystemBehaviorPackageSchema = z
   .object(
-    Object.fromEntries(
-      SystemBehaviorKeySchema.options.map((key) => [key, SystemBehaviorPackageEntrySchema.optional()]),
-    ) as unknown as Record<(typeof SystemBehaviorKeySchema.options)[number], typeof SystemBehaviorPackageEntrySchema>,
+    Object.fromEntries(SystemBehaviorKeySchema.options.map((key) => [key, SystemBehaviorPackageEntrySchema.optional()])) as unknown as Record<
+      (typeof SystemBehaviorKeySchema.options)[number],
+      typeof SystemBehaviorPackageEntrySchema
+    >,
   )
   .partial()
   .strict();

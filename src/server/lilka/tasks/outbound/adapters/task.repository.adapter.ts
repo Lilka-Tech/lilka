@@ -2,9 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Between, type FindOptionsWhere, IsNull, Repository } from 'typeorm';
+import {
+  assertHistoryCurationEnvelopeUnchanged,
+  assertHistoryDiagnosticWriteAllowed,
+  HistoryDiagnosticRevokedError,
+} from '@/server/lilka/memories/domain/services/history-diagnostic-write-guard';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { runSerializedManagerTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
-import { assertHistoryCurationEnvelopeUnchanged, assertHistoryDiagnosticWriteAllowed, HistoryDiagnosticRevokedError } from '@/server/lilka/memories/domain/services/history-diagnostic-write-guard';
 import { TaskEntity } from '../../domain/entities/task.entity';
 import { TaskRepository } from '../../domain/repositories/task.repository';
 import type { TaskCreatePayload as TaskCreateData, TaskType, TaskUpdatePayload as TaskUpdateData } from '../../domain/types/task.types';
@@ -66,7 +70,7 @@ export class TaskRepositoryAdapter implements TaskRepository {
       .leftJoinAndSelect('task.agency', 'agency')
       .where('task.projectId = :projectId', { projectId })
       .andWhere('task.agencyId != :agencyId', { agencyId })
-      .andWhere('task.stepExecutions LIKE :pattern', { pattern: `%\"agencyId\":\"${agencyId}\"%` })
+      .andWhere('task.stepExecutions LIKE :pattern', { pattern: `%"agencyId":"${agencyId}"%` })
       .orderBy('task.createdAt', 'DESC')
       .take(limit ?? 50)
       .getMany();
@@ -187,7 +191,7 @@ export class TaskRepositoryAdapter implements TaskRepository {
     }
     if (Object.keys(clean).length > 0) {
       if (this.repo.manager) {
-        await runSerializedManagerTransaction(this.repo.manager, async manager => {
+        await runSerializedManagerTransaction(this.repo.manager, async (manager) => {
           await assertHistoryDiagnosticWriteAllowed(manager, id);
           if ('triggerExecution' in clean) {
             const existing = await manager.getRepository(TaskEntity).findOneByOrFail({ id });
@@ -215,7 +219,7 @@ export class TaskRepositoryAdapter implements TaskRepository {
   async save(task: TaskEntity) {
     this.logger.debug(`input=${task.id}`);
     if (this.repo.manager) {
-      await runSerializedManagerTransaction(this.repo.manager, async manager => {
+      await runSerializedManagerTransaction(this.repo.manager, async (manager) => {
         const existing = await manager.getRepository(TaskEntity).findOne({ where: { id: task.id } });
         if (existing) {
           await assertHistoryDiagnosticWriteAllowed(manager, task.id);
@@ -236,7 +240,7 @@ export class TaskRepositoryAdapter implements TaskRepository {
   async updateStatus(id: string, status: TaskEntity['status']) {
     this.logger.debug(`input=${JSON.stringify({ id, status })}`);
     if (this.repo.manager) {
-      await runSerializedManagerTransaction(this.repo.manager, async manager => {
+      await runSerializedManagerTransaction(this.repo.manager, async (manager) => {
         try {
           await assertHistoryDiagnosticWriteAllowed(manager, id);
         } catch (error) {
@@ -266,7 +270,7 @@ export class TaskRepositoryAdapter implements TaskRepository {
         : {}),
     };
     if (this.repo.manager) {
-      await runSerializedManagerTransaction(this.repo.manager, async manager => {
+      await runSerializedManagerTransaction(this.repo.manager, async (manager) => {
         const repository = manager.getRepository(TaskEntity);
         try {
           await assertHistoryDiagnosticWriteAllowed(manager, id);
@@ -288,22 +292,22 @@ export class TaskRepositoryAdapter implements TaskRepository {
   }
 
   async claimPendingExecutionLease(id: string, runnerId: string, now: Date): Promise<boolean> {
-    return this.withAuthorizedExecutionLease(id, async repository => {
-    const result = await repository
-      .createQueryBuilder()
-      .update(TaskEntity)
-      .set({ status: TaskStatus.RUNNING, executionRunnerId: runnerId, executionHeartbeatAt: now })
-      .where('id = :id AND status = :status', { id, status: TaskStatus.PENDING })
-      .execute();
-    return (result.affected ?? 0) === 1;
+    return this.withAuthorizedExecutionLease(id, async (repository) => {
+      const result = await repository
+        .createQueryBuilder()
+        .update(TaskEntity)
+        .set({ status: TaskStatus.RUNNING, executionRunnerId: runnerId, executionHeartbeatAt: now })
+        .where('id = :id AND status = :status', { id, status: TaskStatus.PENDING })
+        .execute();
+      return (result.affected ?? 0) === 1;
     });
   }
 
   private async withAuthorizedExecutionLease(id: string, operation: (repository: Repository<TaskEntity>) => Promise<boolean>): Promise<boolean> {
     if (!this.repo.manager) return operation(this.repo);
-    return runSerializedManagerTransaction(this.repo.manager, async manager => {
+    return runSerializedManagerTransaction(this.repo.manager, async (manager) => {
       const repository = manager.getRepository(TaskEntity);
-      if (!await repository.findOne({ where: { id }, select: { id: true } })) return false;
+      if (!(await repository.findOne({ where: { id }, select: { id: true } }))) return false;
       try {
         await assertHistoryDiagnosticWriteAllowed(manager, id);
       } catch (error) {
@@ -344,15 +348,15 @@ export class TaskRepositoryAdapter implements TaskRepository {
   }
 
   async requeueStaleExecution(id: string, staleBefore: Date): Promise<boolean> {
-    return this.withAuthorizedExecutionLease(id, async repository => {
-    const result = await repository
-      .createQueryBuilder()
-      .update(TaskEntity)
-      .set({ status: TaskStatus.PENDING, executionRunnerId: null, executionHeartbeatAt: null })
-      .where('id = :id AND status = :status', { id, status: TaskStatus.RUNNING })
-      .andWhere('(executionHeartbeatAt IS NULL OR executionHeartbeatAt <= :staleBefore)', { staleBefore })
-      .execute();
-    return (result.affected ?? 0) === 1;
+    return this.withAuthorizedExecutionLease(id, async (repository) => {
+      const result = await repository
+        .createQueryBuilder()
+        .update(TaskEntity)
+        .set({ status: TaskStatus.PENDING, executionRunnerId: null, executionHeartbeatAt: null })
+        .where('id = :id AND status = :status', { id, status: TaskStatus.RUNNING })
+        .andWhere('(executionHeartbeatAt IS NULL OR executionHeartbeatAt <= :staleBefore)', { staleBefore })
+        .execute();
+      return (result.affected ?? 0) === 1;
     });
   }
 
@@ -371,7 +375,7 @@ export class TaskRepositoryAdapter implements TaskRepository {
       executionHeartbeatAt: null,
     };
     if (this.repo.manager) {
-      await runSerializedManagerTransaction(this.repo.manager, async manager => {
+      await runSerializedManagerTransaction(this.repo.manager, async (manager) => {
         await assertHistoryDiagnosticWriteAllowed(manager, id);
         await manager.getRepository(TaskEntity).update(id, fields);
       });
@@ -384,13 +388,13 @@ export class TaskRepositoryAdapter implements TaskRepository {
   async prepareForResume(id: string) {
     this.logger.debug(`input=${id}`);
     if (this.repo.manager) {
-      await runSerializedManagerTransaction(this.repo.manager, async manager => {
+      await runSerializedManagerTransaction(this.repo.manager, async (manager) => {
         await assertHistoryDiagnosticWriteAllowed(manager, id);
         const repository = manager.getRepository(TaskEntity);
         const task = await repository.findOneByOrFail({ id });
         await repository.update(id, {
           status: TaskStatus.PENDING,
-          stepExecutions: (task.stepExecutions ?? []).filter(record => record.status !== 'running'),
+          stepExecutions: (task.stepExecutions ?? []).filter((record) => record.status !== 'running'),
           executionRunnerId: null,
           executionHeartbeatAt: null,
         });

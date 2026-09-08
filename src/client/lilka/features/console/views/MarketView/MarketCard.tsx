@@ -1,8 +1,8 @@
-import { marketplaceTypeLabel as kindLabel, marketplaceTypeIcon as kindIcon } from './marketplaceTypes';
 import type { CSSProperties } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { marketplaceTypeIcon as kindIcon, marketplaceTypeLabel as kindLabel } from './marketplaceTypes';
 import type { ListingSummary } from './types';
 
 type MarketCardItem = ListingSummary & {
@@ -47,8 +47,6 @@ const actionRowStyle: CSSProperties = {
   flexWrap: 'wrap',
   marginTop: 'auto',
 };
-
-
 
 function sellerLabel(sellerName: string | null): string {
   const normalized = sellerName?.trim();
@@ -117,7 +115,11 @@ export function MarketCard({ item, compact, onOpen, onInstall }: MarketCardProps
         <div style={{ padding: '8px 10px', background: 'var(--lk-bg-2)', borderRadius: 6, border: '1px solid var(--lk-border)', display: 'flex', gap: 6 }}>
           <Icon name={kindIcon(item.type)} size="sm" style={{ color: 'var(--lk-accent)' }} />
           <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
-            {item.type === 'theme' ? (item.themePreviewTokens ? 'Prévia de cores disponível sem aplicar o tema.' : 'Prévia visual indisponível: cores não disponíveis localmente.') : 'Ícones aplicados ao explorer do Code.'}
+            {item.type === 'theme'
+              ? item.themePreviewTokens
+                ? 'Prévia de cores disponível sem aplicar o tema.'
+                : 'Prévia visual indisponível: cores não disponíveis localmente.'
+              : 'Ícones aplicados ao explorer do Code.'}
           </span>
         </div>
       )}

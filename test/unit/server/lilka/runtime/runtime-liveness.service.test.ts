@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { unlinkSync } from 'node:fs';
-import { RuntimeLivenessService, resolveRuntimeHeartbeatPath } from '@/server/lilka/runtime/runtime-liveness.service';
+import { RuntimeLivenessService, resolveRuntimeHeartbeatPath } from '@/server/shared/modules/runtime/runtime-liveness.service';
 
 describe('RuntimeLivenessService', () => {
   it('tracks active generations and reports lag snapshot', () => {

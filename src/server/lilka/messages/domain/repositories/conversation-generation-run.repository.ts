@@ -26,7 +26,10 @@ export abstract class ConversationGenerationRunRepository {
   abstract update(
     id: UUID,
     data: Partial<
-      Pick<ConversationGenerationRunUpsert, 'conversationId' | 'status' | 'completedAt' | 'error' | 'errorCode' | 'canResend' | 'interruptedBackend' | 'interruptionTimeoutMs'>
+      Pick<
+        ConversationGenerationRunUpsert,
+        'conversationId' | 'status' | 'completedAt' | 'error' | 'errorCode' | 'canResend' | 'interruptedBackend' | 'interruptionTimeoutMs'
+      >
     >,
   ): Promise<ConversationGenerationRunEntity | null>;
 }

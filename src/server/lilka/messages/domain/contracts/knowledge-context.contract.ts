@@ -1,6 +1,6 @@
-import type { UUID } from '@/server/shared/types/uuid';
-import type { KnowledgeCitationReference } from '@/server/lilka/knowledge-labs/domain/services/knowledge-retrieval.service';
 import { validateKnowledgeResponse } from '@/server/lilka/knowledge-labs/domain/services/knowledge-citation-validation';
+import type { KnowledgeCitationReference } from '@/server/lilka/knowledge-labs/domain/services/knowledge-retrieval.service';
+import type { UUID } from '@/server/shared/types/uuid';
 export type PreparedKnowledgeContext = {
   context: string;
   citations: KnowledgeCitationReference[];

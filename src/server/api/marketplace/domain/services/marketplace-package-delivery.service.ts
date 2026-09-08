@@ -207,8 +207,7 @@ export class MarketplacePackageDeliveryService {
     }
     if (candidate.status !== 'publishing' || !candidate.listingVersionId || !candidate.immutableObjectKey)
       throw new ConflictException('Submission is not publishing');
-    await this.gitPublication.verifyMergedPublication(candidate, commitSha,
-      await this.storage.readObject(candidate.immutableObjectKey, MAX_PACKAGE_BYTES));
+    await this.gitPublication.verifyMergedPublication(candidate, commitSha, await this.storage.readObject(candidate.immutableObjectKey, MAX_PACKAGE_BYTES));
     return this.dataSource.transaction(async (manager) => {
       const submission = await manager.findOneByOrFail(MarketplacePackageSubmissionEntity, { id });
       if (submission.status === 'published') {

@@ -7,7 +7,10 @@ describe('QueryTasksByAgencyUseCase', () => {
     let workspaceArgs: unknown[] = [];
     const useCase = new QueryTasksByAgencyUseCase(
       {
-        findByAgencyWorkspace: async (...args: unknown[]) => { workspaceArgs = args; return []; },
+        findByAgencyWorkspace: async (...args: unknown[]) => {
+          workspaceArgs = args;
+          return [];
+        },
         findByAgencyId: async (id: string) => {
           receivedId = id;
           return [{ projectId: 'project-a' }];

@@ -64,10 +64,7 @@ export function microbenchToMarkdown(report) {
     `- Runtime: ${report.environment.runtime} · ${report.environment.platform}/${report.environment.arch} · ${report.environment.cpus} cores`,
     `- Started: ${report.startedAt}`,
     '',
-    markdownTable(
-      ['case', 'iters', 'ops/sec', 'p50 ms', 'p95 ms', 'p99 ms', 'CoV', 'cpu%', 'heapΔ MiB'],
-      rows,
-    ),
+    markdownTable(['case', 'iters', 'ops/sec', 'p50 ms', 'p95 ms', 'p99 ms', 'CoV', 'cpu%', 'heapΔ MiB'], rows),
     '',
   ].join('\n');
 }

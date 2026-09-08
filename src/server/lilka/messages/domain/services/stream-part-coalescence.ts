@@ -1,5 +1,5 @@
+import type { JournalPart } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
 import type { MessageStreamChunk, StoredStreamPart } from '@/server/shared/types/message-generation.type';
-import type { JournalPart } from '@/server/lilka/execution-traces/domain/services/execution-journal.service';
 import { appendNarrativeText } from '@/shared/helpers/narrative-text.helper';
 
 const EPHEMERAL_STREAM_PART_TYPES = new Set([

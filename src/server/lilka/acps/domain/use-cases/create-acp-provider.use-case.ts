@@ -1,7 +1,7 @@
-import { ACP_REGISTRY_ID_PATTERN } from '@/server/shared/types/acp-registry-id';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { DeepPartial } from 'typeorm';
+import { ACP_REGISTRY_ID_PATTERN } from '@/server/shared/types/acp-registry-id';
 import type { AcpProviderEntity } from '../entities/acp-provider.entity';
 import { AcpProviderRepository } from '../repositories/acp-provider.repository';
 
@@ -13,8 +13,11 @@ export class CreateAcpProviderUseCase {
     private readonly acpProviderRepository: AcpProviderRepository,
   ) {}
 
-  async execute(data: DeepPartial<AcpProviderEntity>): Promise<AcpProviderEntity> {
-    if (data.registryId !== undefined && !ACP_REGISTRY_ID_PATTERN.test(data.registryId)) throw new BadRequestException('Identificador de registry ACP inválido.');
+  async execute(initialData: DeepPartial<AcpProviderEntity>): Promise<AcpProviderEntity> {
+    let data: DeepPartial<AcpProviderEntity> = initialData;
+
+    if (data.registryId !== undefined && !ACP_REGISTRY_ID_PATTERN.test(data.registryId))
+      throw new BadRequestException('Identificador de registry ACP inválido.');
     if (!data.name?.trim()) throw new BadRequestException('Nome e comando do ACP não podem ficar vazios.');
     if (!data.command?.trim()) throw new BadRequestException('Nome e comando do ACP não podem ficar vazios.');
     data = { ...data, ...(data.name !== undefined ? { name: data.name.trim() } : {}), ...(data.command !== undefined ? { command: data.command.trim() } : {}) };

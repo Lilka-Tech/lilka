@@ -28,8 +28,8 @@ import { UserProfileQueryContract } from './domain/contracts/user-profile-query.
 
 import { TaskEntity } from './domain/entities/task.entity';
 import { TaskRepository } from './domain/repositories/task.repository';
-import { QualityGateEvaluator } from './domain/services/quality-gate-evaluator.service';
 import { CommandTaskValidationService } from './domain/services/command-task-validation.service';
+import { QualityGateEvaluator } from './domain/services/quality-gate-evaluator.service';
 import { StepPreparationService } from './domain/services/step-preparation.service';
 import { StepStateManager } from './domain/services/step-state-manager.service';
 import { TaskAbortRegistryService } from './domain/services/task-abort-registry.service';

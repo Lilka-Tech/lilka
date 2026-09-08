@@ -1,12 +1,12 @@
-import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { randomUUID } from 'node:crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { type DeepPartial, Repository } from 'typeorm';
-import type { UUID } from '@/server/shared/types/uuid';
-import { runSerializedManagerTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { assertUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
+import { runSerializedManagerTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import type { UUID } from '@/server/shared/types/uuid';
 import { KnowledgeLabEntity } from '../../domain/entities/knowledge-lab.entity';
 import { KnowledgeLabRepository } from '../../domain/repositories/knowledge-lab.repository';
 

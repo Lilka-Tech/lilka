@@ -1,18 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { execFile } from 'node:child_process';
-import { chmod, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readdir, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
+import { HarnessReconciliationService } from '@/server/lilka/harness/application/services/harness-reconciliation.service';
 import { HarnessEventJournal } from '@/server/lilka/harness/domain/services/harness-event-journal.service';
 import { HarnessFilesystemStore } from '@/server/lilka/harness/domain/services/harness-filesystem.store';
 import { HarnessGitStatusService } from '@/server/lilka/harness/domain/services/harness-git-status.service';
 import { HarnessManifestParser } from '@/server/lilka/harness/domain/services/harness-manifest-parser.service';
-import { HarnessReferenceAliasesSchema } from '@/server/shared/schemas/harness-reference-aliases.schema';
-import { HarnessReconciliationService } from '@/server/lilka/harness/domain/services/harness-reconciliation.service';
 import { HarnessMigrationService } from '@/server/lilka/harness/domain/services/harness-migration.service';
 import { HarnessSecurityService } from '@/server/lilka/harness/domain/services/harness-security.service';
 import { HARNESS_DOCUMENT_VERSION, HARNESS_MANIFEST_VERSION } from '@/server/shared/schemas/harness-git.schema';
+import { HarnessReferenceAliasesSchema } from '@/server/shared/schemas/harness-reference-aliases.schema';
 import { EMPTY_PROJECT_SNAPSHOT, ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 
 const exec = promisify(execFile);
@@ -50,14 +50,29 @@ describe('Git-native harness core', () => {
     const migration = new HarnessMigrationService(filesystem, journal);
     const legacyConversation = 'conversation:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
     const legacyTrace = 'trace:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
-    const snapshot = ProjectSnapshotSchema.parse({ ...EMPTY_PROJECT_SNAPSHOT,
+    const snapshot = ProjectSnapshotSchema.parse({
+      ...EMPTY_PROJECT_SNAPSHOT,
       meta: { ...EMPTY_PROJECT_SNAPSHOT.meta, referenceAliases: { [legacyConversation]: 'conversation:main', [legacyTrace]: 'trace:main' } },
-      conversations: { items: [{ ref: 'conversation:main', title: 'Canonical conversation', kind: 'agent', surface: 'chat', updatedAt: '2026-09-06T00:00:00Z', messages: [] }] },
-      tasks: { items: [], comments: [], traces: [{ ref: 'trace:main', conversationRef: 'conversation:main', status: 'completed', createdAt: '2026-09-06T00:00:00Z' }] },
+      conversations: {
+        items: [{ ref: 'conversation:main', title: 'Canonical conversation', kind: 'agent', surface: 'chat', updatedAt: '2026-09-06T00:00:00Z', messages: [] }],
+      },
+      tasks: {
+        items: [],
+        comments: [],
+        traces: [{ ref: 'trace:main', conversationRef: 'conversation:main', status: 'completed', createdAt: '2026-09-06T00:00:00Z' }],
+      },
     });
     await migration.migrateV4(harnessRoot, snapshot);
-    const oldPath = await journal.append(harnessRoot, { schemaVersion: 1, id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', type: 'trace', projectRef: 'project', entityRef: legacyTrace,
-      occurredAt: '2026-09-07T00:00:00Z', checkpoint: 'completed', payload: { ref: legacyTrace, conversationRef: legacyConversation, status: 'completed', createdAt: '2026-09-06T00:00:00Z' } });
+    const oldPath = await journal.append(harnessRoot, {
+      schemaVersion: 1,
+      id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+      type: 'trace',
+      projectRef: 'project',
+      entityRef: legacyTrace,
+      occurredAt: '2026-09-07T00:00:00Z',
+      checkpoint: 'completed',
+      payload: { ref: legacyTrace, conversationRef: legacyConversation, status: 'completed', createdAt: '2026-09-06T00:00:00Z' },
+    });
     const oldBytes = await filesystem.readText(harnessRoot, oldPath);
     const current = ProjectSnapshotSchema.parse({ ...snapshot, meta: { ...snapshot.meta, referenceAliases: {} } });
     await migration.migrateV4(harnessRoot, current);
@@ -70,19 +85,48 @@ describe('Git-native harness core', () => {
     expect(target.tasks.traces[0]?.conversationRef).toBe('conversation:main');
     expect(await filesystem.readText(harnessRoot, oldPath)).toBe(oldBytes);
     const content = [{ type: 'text', ref: legacyTrace, text: legacyConversation }];
-    const normalized = (reconciliation as any).canonicalEventReferences({ ref: legacyConversation, messages: [{ ref: legacyTrace, content }] }, { [legacyConversation]: 'conversation:main', [legacyTrace]: 'trace:main' });
+    const normalized = (reconciliation as any).canonicalEventReferences(
+      { ref: legacyConversation, messages: [{ ref: legacyTrace, content }] },
+      { [legacyConversation]: 'conversation:main', [legacyTrace]: 'trace:main' },
+    );
     expect(normalized.messages[0].content).toEqual(content);
   });
 
   it('replays legacy tool-prefixed task checkpoints without duplicating tasks or rewriting journal bytes', async () => {
-    const taskId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', traceId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
-    const snapshot = ProjectSnapshotSchema.parse({ ...EMPTY_PROJECT_SNAPSHOT,
-      meta: { ...EMPTY_PROJECT_SNAPSHOT.meta, name: 'Legacy checkpoint', referenceAliases: { [`task:${taskId}`]: 'task:main', [`trace:${traceId}`]: 'trace:main' } },
-      tasks: { items: [{ ref: 'task:main', type: 'agency', status: 'completed', createdAt: '2026-09-06T00:00:00Z', updatedAt: '2026-09-06T00:00:00Z' }], comments: [], traces: [] } });
+    const taskId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      traceId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const snapshot = ProjectSnapshotSchema.parse({
+      ...EMPTY_PROJECT_SNAPSHOT,
+      meta: {
+        ...EMPTY_PROJECT_SNAPSHOT.meta,
+        name: 'Legacy checkpoint',
+        referenceAliases: { [`task:${taskId}`]: 'task:main', [`trace:${traceId}`]: 'trace:main' },
+      },
+      tasks: {
+        items: [{ ref: 'task:main', type: 'agency', status: 'completed', createdAt: '2026-09-06T00:00:00Z', updatedAt: '2026-09-06T00:00:00Z' }],
+        comments: [],
+        traces: [],
+      },
+    });
     const journal = new HarnessEventJournal(filesystem, security);
     await new HarnessMigrationService(filesystem, journal).migrateV4(harnessRoot, snapshot);
-    const payload = { ...snapshot.tasks.items[0], ref: `tool:${taskId}`, traceRef: `tool:${traceId}`, input: `literal tool:${taskId}`, updatedAt: '2026-09-07T00:00:00Z' };
-    const path = await journal.append(harnessRoot, { schemaVersion: 1, id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', type: 'task', projectRef: 'project', entityRef: `tool:${taskId}`, checkpoint: 'completed', occurredAt: '2026-09-07T00:00:00Z', payload });
+    const payload = {
+      ...snapshot.tasks.items[0],
+      ref: `tool:${taskId}`,
+      traceRef: `tool:${traceId}`,
+      input: `literal tool:${taskId}`,
+      updatedAt: '2026-09-07T00:00:00Z',
+    };
+    const path = await journal.append(harnessRoot, {
+      schemaVersion: 1,
+      id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+      type: 'task',
+      projectRef: 'project',
+      entityRef: `tool:${taskId}`,
+      checkpoint: 'completed',
+      occurredAt: '2026-09-07T00:00:00Z',
+      payload,
+    });
     const bytes = await filesystem.readText(harnessRoot, path);
     const target = ProjectSnapshotSchema.parse(EMPTY_PROJECT_SNAPSHOT);
     const reconciliation = new HarnessReconciliationService(filesystem, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
@@ -97,7 +141,12 @@ describe('Git-native harness core', () => {
   it('rejects alias chains, cycles, cross-type redirects and non-UUID legacy identities', () => {
     const first = 'trace:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
     const second = 'trace:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
-    for (const aliases of [{ [first]: second, [second]: 'trace:main' }, { [first]: second, [second]: first }, { [first]: 'task:main' }, { 'trace:main': 'trace:other' }]) {
+    for (const aliases of [
+      { [first]: second, [second]: 'trace:main' },
+      { [first]: second, [second]: first },
+      { [first]: 'task:main' },
+      { 'trace:main': 'trace:other' },
+    ]) {
       expect(HarnessReferenceAliasesSchema.safeParse(aliases).success).toBe(false);
     }
   });
@@ -129,15 +178,18 @@ describe('Git-native harness core', () => {
     const commands = join(harnessRoot, 'resources/commands');
     await mkdir(commands, { recursive: true });
     const migration = new HarnessMigrationService(filesystem, new HarnessEventJournal(filesystem, security));
-    const snapshot = ProjectSnapshotSchema.parse({ ...EMPTY_PROJECT_SNAPSHOT,
+    const snapshot = ProjectSnapshotSchema.parse({
+      ...EMPTY_PROJECT_SNAPSHOT,
       harness: { ...EMPTY_PROJECT_SNAPSHOT.harness, commands: [{ ref: 'command:retry', name: 'Retry', description: 'Recovered projection' }] },
     });
     await chmod(commands, 0o500);
     try {
       await expect(migration.migrateV4(harnessRoot, snapshot)).rejects.toThrow('EACCES');
       expect(await filesystem.isConfigured(harnessRoot)).toBe(false);
-      expect((await readdir(commands)).filter(name => name.endsWith('.tmp'))).toEqual([]);
-    } finally { await chmod(commands, 0o700); }
+      expect((await readdir(commands)).filter((name) => name.endsWith('.tmp'))).toEqual([]);
+    } finally {
+      await chmod(commands, 0o700);
+    }
     await migration.migrateV4(harnessRoot, snapshot);
     expect((await filesystem.readManifest(harnessRoot)).resources.command).toHaveLength(1);
     expect(await filesystem.readResource(harnessRoot, 'resources/commands/retry.yaml')).toMatchObject({ description: 'Recovered projection' });
@@ -146,15 +198,21 @@ describe('Git-native harness core', () => {
   it('publishes the configured marker only after Git preparation succeeds', async () => {
     const migration = new HarnessMigrationService(filesystem, new HarnessEventJournal(filesystem, security));
     const snapshot = ProjectSnapshotSchema.parse(EMPTY_PROJECT_SNAPSHOT);
-    await expect(migration.migrateV4(harnessRoot, snapshot, null, { beforePublish: async () => {
-      expect(await filesystem.isConfigured(harnessRoot)).toBe(false);
-      throw new Error('Git preparation failed');
-    } })).rejects.toThrow('Git preparation failed');
+    await expect(
+      migration.migrateV4(harnessRoot, snapshot, null, {
+        beforePublish: async () => {
+          expect(await filesystem.isConfigured(harnessRoot)).toBe(false);
+          throw new Error('Git preparation failed');
+        },
+      }),
+    ).rejects.toThrow('Git preparation failed');
     expect(await filesystem.isConfigured(harnessRoot)).toBe(false);
-    await migration.migrateV4(harnessRoot, snapshot, null, { beforePublish: async () => {
-      expect(await filesystem.isConfigured(harnessRoot)).toBe(false);
-      await exec('git', ['init', '-b', 'main'], { cwd: harnessRoot });
-    } });
+    await migration.migrateV4(harnessRoot, snapshot, null, {
+      beforePublish: async () => {
+        expect(await filesystem.isConfigured(harnessRoot)).toBe(false);
+        await exec('git', ['init', '-b', 'main'], { cwd: harnessRoot });
+      },
+    });
     expect(await filesystem.isConfigured(harnessRoot)).toBe(true);
     expect((await exec('git', ['rev-parse', '--is-inside-work-tree'], { cwd: harnessRoot })).stdout.trim()).toBe('true');
   });
@@ -281,10 +339,13 @@ trust:
   it('rejects initialization through an existing resources symlink before creating outside directories', async () => {
     const outside = await mkdtemp(join(tmpdir(), 'lilka-harness-init-outside-'));
     try {
-      await mkdir(harnessRoot); await symlink(outside, join(harnessRoot, 'resources'));
+      await mkdir(harnessRoot);
+      await symlink(outside, join(harnessRoot, 'resources'));
       await expect(filesystem.initialize(harnessRoot, manifestFor(), emptyWorkspace)).rejects.toThrow('symlink');
       expect(await readdir(outside)).toEqual([]);
-    } finally { await rm(outside, { recursive: true, force: true }); }
+    } finally {
+      await rm(outside, { recursive: true, force: true });
+    }
   });
 
   it('rejects a leaf document symlink and a replaced root before reading outside content', async () => {
@@ -294,9 +355,12 @@ trust:
       await writeFile(join(outside, 'private.yaml'), 'private: OUTSIDE');
       await symlink(join(outside, 'private.yaml'), join(harnessRoot, 'resources', 'skills', 'linked.yaml'));
       await expect(filesystem.readResource(harnessRoot, 'resources/skills/linked.yaml')).rejects.toThrow('symlink');
-      await rm(harnessRoot, { recursive: true }); await symlink(outside, harnessRoot);
+      await rm(harnessRoot, { recursive: true });
+      await symlink(outside, harnessRoot);
       await expect(filesystem.readText(harnessRoot, 'private.yaml')).rejects.toThrow('symbolic link');
-    } finally { await rm(outside, { recursive: true, force: true }); }
+    } finally {
+      await rm(outside, { recursive: true, force: true });
+    }
   });
 
   it('rejects a collection root symlink before listing external files', async () => {
@@ -304,19 +368,25 @@ trust:
     const outside = await mkdtemp(join(tmpdir(), 'lilka-harness-list-outside-'));
     try {
       await writeFile(join(outside, 'private.yaml'), 'private: OUTSIDE');
-      await rm(join(harnessRoot, 'resources'), { recursive: true }); await symlink(outside, join(harnessRoot, 'resources'));
+      await rm(join(harnessRoot, 'resources'), { recursive: true });
+      await symlink(outside, join(harnessRoot, 'resources'));
       await expect(filesystem.listResourceFiles(harnessRoot)).rejects.toThrow('symlink');
-    } finally { await rm(outside, { recursive: true, force: true }); }
+    } finally {
+      await rm(outside, { recursive: true, force: true });
+    }
   });
 
   it('rejects linked parents before creating nested resource directories outside the root', async () => {
     await filesystem.initialize(harnessRoot, manifestFor(), emptyWorkspace);
     const outside = await mkdtemp(join(tmpdir(), 'lilka-harness-mkdir-outside-'));
     try {
-      await rm(join(harnessRoot, 'resources', 'tools'), { recursive: true }); await symlink(outside, join(harnessRoot, 'resources', 'tools'));
+      await rm(join(harnessRoot, 'resources', 'tools'), { recursive: true });
+      await symlink(outside, join(harnessRoot, 'resources', 'tools'));
       await expect(filesystem.writeResource(harnessRoot, 'resources/tools/new/nested.yaml', { name: 'escape' })).rejects.toThrow('symlink');
       expect(await readdir(outside)).toEqual([]);
-    } finally { await rm(outside, { recursive: true, force: true }); }
+    } finally {
+      await rm(outside, { recursive: true, force: true });
+    }
   });
 
   it('rejects a document swapped to an external symlink after path validation', async () => {
@@ -324,14 +394,20 @@ trust:
     const outside = await mkdtemp(join(tmpdir(), 'lilka-harness-swap-outside-'));
     const target = join(harnessRoot, 'resources', 'skills', 'race.yaml');
     try {
-      await writeFile(target, 'name: original'); await writeFile(join(outside, 'private.yaml'), 'name: OUTSIDE');
+      await writeFile(target, 'name: original');
+      await writeFile(join(outside, 'private.yaml'), 'name: OUTSIDE');
       const validate = security.assertNoSymlinkEscape.bind(security);
       security.assertNoSymlinkEscape = async (root, path) => {
         await validate(root, path);
-        if (path === target) { await rm(target); await symlink(join(outside, 'private.yaml'), target); }
+        if (path === target) {
+          await rm(target);
+          await symlink(join(outside, 'private.yaml'), target);
+        }
       };
       await expect(filesystem.readResource(harnessRoot, 'resources/skills/race.yaml')).rejects.toThrow();
-    } finally { await rm(outside, { recursive: true, force: true }); }
+    } finally {
+      await rm(outside, { recursive: true, force: true });
+    }
   });
 
   for (const operation of ['read', 'write', 'remove', 'list'] as const) {
@@ -354,12 +430,19 @@ trust:
           await rename(collection, collection + '-owned-backup');
           await symlink(outside, collection);
         };
-        const action = operation === 'read' ? filesystem.readResource(harnessRoot, relative) :
-          operation === 'write' ? filesystem.writeResource(harnessRoot, relative, { name: 'NEW' }) :
-          operation === 'remove' ? filesystem.removeProjectedResource(harnessRoot, relative) : filesystem.listResourceFiles(harnessRoot);
+        const action =
+          operation === 'read'
+            ? filesystem.readResource(harnessRoot, relative)
+            : operation === 'write'
+              ? filesystem.writeResource(harnessRoot, relative, { name: 'NEW' })
+              : operation === 'remove'
+                ? filesystem.removeProjectedResource(harnessRoot, relative)
+                : filesystem.listResourceFiles(harnessRoot);
         await expect(action).rejects.toThrow();
         expect(await readFile(join(outside, 'race.yaml'), 'utf8')).toBe('name: OUTSIDE');
-      } finally { await rm(outside, { recursive: true, force: true }); }
+      } finally {
+        await rm(outside, { recursive: true, force: true });
+      }
     });
   }
 
@@ -374,13 +457,17 @@ trust:
       const validate = security.assertNoSymlinkEscape.bind(security);
       security.assertNoSymlinkEscape = async (checkedRoot, target) => {
         await validate(checkedRoot, target);
-        await rename(root, saved); moved = true;
+        await rename(root, saved);
+        moved = true;
         await symlink(outside, root);
       };
       await expect(filesystem.readText(harnessRoot, 'manifest.yaml')).rejects.toThrow();
       expect(await readFile(join(outside, '.lilka', 'manifest.yaml'), 'utf8')).toBe('name: OUTSIDE');
     } finally {
-      if (moved) { await rm(root, { force: true }); await rename(saved, root); }
+      if (moved) {
+        await rm(root, { force: true });
+        await rename(saved, root);
+      }
       await rm(outside, { recursive: true, force: true });
     }
   });
@@ -469,5 +556,4 @@ trust:
     expect(status.state).toBe('incompatible');
     expect(status.changedPaths).toEqual([]);
   });
-
 });

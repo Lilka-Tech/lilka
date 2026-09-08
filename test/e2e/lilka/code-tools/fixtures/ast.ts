@@ -1,2 +1,4 @@
-function foo() { console.log("hello"); }
+function foo() {
+  console.log('hello');
+}
 foo();

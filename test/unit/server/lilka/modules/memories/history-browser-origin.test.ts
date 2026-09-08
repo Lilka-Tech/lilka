@@ -4,7 +4,8 @@ import { browserOrigin, historyMacBrowserOrigin } from '@/client/lilka/electron/
 it('retains only HTTP origins and rejects page text, opaque URLs and oversized responses', () => {
   expect(browserOrigin('https://user:secret@EXAMPLE.com/path?token=secret#fragment')).toBe('https://example.com');
   expect(browserOrigin('http://localhost:4567/test')).toBe('http://localhost:4567');
-  for (const input of [null, {}, 'example.com', 'file:///private/test', 'data:text/plain,test', 'javascript:alert(1)', 'x'.repeat(4097)]) expect(browserOrigin(input)).toBeNull();
+  for (const input of [null, {}, 'example.com', 'file:///private/test', 'data:text/plain,test', 'javascript:alert(1)', 'x'.repeat(4097)])
+    expect(browserOrigin(input)).toBeNull();
 });
 
 it('uses a bounded read-only native query only for explicitly supported browser identities', async () => {
@@ -18,7 +19,9 @@ it('uses a bounded read-only native query only for explicitly supported browser 
   expect(args.slice(-2)).toEqual(['com.google.Chrome', '123']);
   expect(args[3]).toContain('activeTab.url()');
   expect(options).toEqual({ timeout: 5000, maxBuffer: 8192 });
-  run.mockImplementationOnce(async () => { throw new Error('Automation permission denied'); });
+  run.mockImplementationOnce(async () => {
+    throw new Error('Automation permission denied');
+  });
   expect(await historyMacBrowserOrigin({ appId: 'com.google.Chrome', pid: 123 }, run as any)).toBeNull();
   for (const appId of ['com.apple.Safari', 'company.thebrowser.dia']) {
     expect(await historyMacBrowserOrigin({ appId, pid: 123 }, run as any)).toBe('https://example.com');

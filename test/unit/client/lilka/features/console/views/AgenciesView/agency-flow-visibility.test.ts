@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import {
-  getFlowVisibleSteps,
-  isFlowCollapsedParallelChild,
-} from '@/client/lilka/features/console/views/AgenciesView/agency-flow-visibility';
+import { getFlowVisibleSteps, isFlowCollapsedParallelChild } from '@/client/lilka/features/console/views/AgenciesView/agency-flow-visibility';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 
 function step(id: string, overrides: Partial<StepResponse> = {}): StepResponse {
@@ -35,10 +32,7 @@ describe('agency-flow-visibility', () => {
   });
 
   it('keeps sub-agency child steps visible when the parent is a sub-agency wrapper', () => {
-    const steps = [
-      step('sub', { subAgencyId: 'child-agency' }),
-      step('inner', { parentId: 'sub', agentId: 'agent-inner' }),
-    ];
+    const steps = [step('sub', { subAgencyId: 'child-agency' }), step('inner', { parentId: 'sub', agentId: 'agent-inner' })];
     const stepsById = new Map(steps.map((item) => [item.id, item]));
 
     expect(isFlowCollapsedParallelChild('inner', stepsById)).toBe(false);
