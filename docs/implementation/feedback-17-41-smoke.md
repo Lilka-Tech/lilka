@@ -49,10 +49,12 @@ A API de Marketplace também foi executada localmente com identidade de teste e 
 
 ## Validação automatizada
 
-- Rodada consolidada: **181 testes passaram em 41 arquivos (1.471 assertions), zero falhas**, cada arquivo em processo isolado sob watchdog (evita vazamento de mocks globais).
+- Rodada consolidada: **188 testes passaram em 43 arquivos após a atualização das dependências, zero falhas**, cada arquivo em processo isolado sob watchdog (evita vazamento de mocks globais).
 - Suíte de Marketplace/Cloud usada pela CI: **249 testes passaram em 54 arquivos, 840 assertions**. Atualizado o contrato de interface que ainda buscava textos literais em português; ações de cancelar/repetir e aviso de segredo continuam verificados.
 - Regressão adicional de Worktree/Terminal: **13 testes, 62 assertions**, Git/filesystem reais.
 - Geração dos contratos tRPC, TypeScript completo, Biome dos arquivos alterados e build Vite do aplicativo passaram. Build mantém aviso de chunks grandes; Biome terminou sem erros, com warnings de código preexistentes; teto do watchdog de 4 GiB usado para build/typecheck.
+- Auditoria de produção encontrou [GHSA-j95f-988m-3j2f](https://github.com/advisories/GHSA-j95f-988m-3j2f) no Tiptap preexistente. Família Tiptap alinhada em 3.30.5, ProseMirror deduplicado e lockfile atualizado; auditoria sem achados high/critical, sem desligar o gate. Dois testes dos parsers Markdown cobrem as entradas patológicas completas com limite de tempo; typecheck/build repetidos.
+- Smoke Playwright adicional após atualizar Tiptap: editor Word de produção preservou negrito, dividiu parágrafos e criou lista ordenada; Save persistiu DOCX (XML com texto, formatação e numeração), reload/reabrir Edit preservou tudo. Cache Vite reotimizado após troca do lockfile; sem aviso de ProseMirror duplicado ou erros na rodada final.
 - Testes de aparência usam SQLite real; migração de emoji é idempotente; falhas de revisão e fronteira de pasta têm verificações negativas.
 
 Comandos-base: `bun run test:bounded -- bun test <arquivo>`, `bun run generate:ci`, `bun run typecheck`, `bunx biome check --config-path src/infrastructure/repo/biome.json <arquivos>`, `bunx vite build --config src/client/lilka/vite.config.ts` (com watchdog nas operações longas).
