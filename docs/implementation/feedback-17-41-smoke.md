@@ -50,6 +50,7 @@ A API de Marketplace também foi executada localmente com identidade de teste e 
 ## Validação automatizada
 
 - Rodada consolidada: **181 testes passaram em 41 arquivos (1.471 assertions), zero falhas**, cada arquivo em processo isolado sob watchdog (evita vazamento de mocks globais).
+- Suíte de Marketplace/Cloud usada pela CI: **249 testes passaram em 54 arquivos, 840 assertions**. Atualizado o contrato de interface que ainda buscava textos literais em português; ações de cancelar/repetir e aviso de segredo continuam verificados.
 - Regressão adicional de Worktree/Terminal: **13 testes, 62 assertions**, Git/filesystem reais.
 - Geração dos contratos tRPC, TypeScript completo, Biome dos arquivos alterados e build Vite do aplicativo passaram. Build mantém aviso de chunks grandes; Biome terminou sem erros, com warnings de código preexistentes; teto do watchdog de 4 GiB usado para build/typecheck.
 - Testes de aparência usam SQLite real; migração de emoji é idempotente; falhas de revisão e fronteira de pasta têm verificações negativas.
