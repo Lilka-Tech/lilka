@@ -3,6 +3,7 @@ import { ModuleRef } from '@nestjs/core';
 import { ToolRegistryContract } from '@server/lilka/tools/domain/contracts/tool-registry.contract';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { OAuthConnectionsRepository } from '@/server/lilka/oauth-connections/domain/repositories/oauth-connections.repository';
+import { serverMessage } from '@/server/shared/i18n/server-messages';
 import { ConnectorEntity } from '../entities/connector.entity';
 import { AsanaConnector } from '../providers/asana.connector';
 import { GmailConnector } from '../providers/gmail.connector';
@@ -138,12 +139,12 @@ export class ConnectorService implements OnModuleInit {
     this.logger.info(`Testing connection for connector id=${id}`);
     const connector = await this.repo.findById(id);
     if (!connector) {
-      return { ok: false, error: 'Connector não encontrado.' };
+      return { ok: false, error: serverMessage('errors.connectors.connectorNotFound') };
     }
 
     const provider = this.registry.get(connector.providerSlug);
     if (!provider) {
-      return { ok: false, error: `Provider ${connector.providerSlug} não suportado.` };
+      return { ok: false, error: serverMessage('errors.connectors.providerIsNotSupported', [connector.providerSlug]) };
     }
 
     try {

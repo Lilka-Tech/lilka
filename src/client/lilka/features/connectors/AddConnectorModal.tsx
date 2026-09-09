@@ -1,5 +1,6 @@
 import { type CSSProperties, useCallback, useEffect } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 import { getProviderLabel, ProviderIcon } from './ProviderIcon';
 
 export interface ProviderInfo {
@@ -187,12 +188,12 @@ export function AddConnectorModal({ open, onClose, onConnect, providers }: AddCo
       }}
       role="dialog"
       aria-modal="true"
-      aria-label="Adicionar Conector"
+      aria-label={uiText('connectors.add.connector.ce5a2d')}
     >
       <div style={modalStyle}>
         <div style={headerStyle}>
-          <span style={titleStyle}>Adicionar Conector</span>
-          <button type="button" style={closeBtnStyle} onClick={onClose} aria-label="Fechar">
+          <span style={titleStyle}>{uiText('connectors.add.connector.ce5a2d')}</span>
+          <button type="button" style={closeBtnStyle} onClick={onClose} aria-label={uiText('components.close.7b2006')}>
             <Icon name="X" size="sm" />
           </button>
         </div>
@@ -213,11 +214,11 @@ export function AddConnectorModal({ open, onClose, onConnect, providers }: AddCo
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
                       <span style={authBadgeStyle}>{p.authMethod}</span>
                       <button type="button" style={connectButtonStyle} disabled={disabled} onClick={() => onConnect(p.slug)}>
-                        Conectar
+                        {uiText('connectors.connect.7765ef')}
                       </button>
                     </div>
                   ) : (
-                    <span style={soonBadgeStyle}>Em breve</span>
+                    <span style={soonBadgeStyle}>{uiText('components.coming.soon.0f6dfc')}</span>
                   )}
                 </div>
               );

@@ -1,6 +1,7 @@
 import { init } from 'pptx-preview';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 import { MarkdownRichEditor } from '../../components/MarkdownRichEditor';
 import { OfficeEditorToolbar } from '../../components/OfficeEditorToolbar';
 import type { DocumentViewerProps } from '../../types';
@@ -110,14 +111,14 @@ export function PptxViewer({ ctx }: DocumentViewerProps) {
           {status === 'loading' && (
             <div style={overlayStyle} role="status">
               <Icon name="Refresh" size="lg" style={{ color: 'var(--lk-fg-3)' }} />
-              <span style={{ fontSize: 13, color: 'var(--lk-fg-2)' }}>Renderizando slides…</span>
+              <span style={{ fontSize: 13, color: 'var(--lk-fg-2)' }}>{uiText('components.rendering.slides.981374')}</span>
             </div>
           )}
           {(status === 'error' || status === 'unsupported') && (
             <div style={overlayStyle} role="status">
               <Icon name="Layers" size="lg" style={{ color: 'var(--lk-fg-3)' }} />
               <span style={{ fontSize: 13, color: 'var(--lk-fg-2)', textAlign: 'center', maxWidth: 380 }}>
-                Não foi possível pré-visualizar esta apresentação. Você pode editá-la ou baixá-la.
+                {uiText('code.could.not.preview.this.presentation.you.can.edit.or.271211')}
               </span>
             </div>
           )}
@@ -125,14 +126,18 @@ export function PptxViewer({ ctx }: DocumentViewerProps) {
       ) : (
         <div style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: '24px 16px', background: 'var(--lk-bg)' }}>
           {editor.loadingMarkdown ? (
-            <div style={noticeStyle}>Preparando apresentação para edição…</div>
+            <div style={noticeStyle}>{uiText('code.preparing.presentation.for.editing.ab599a')}</div>
           ) : (
             <div style={{ maxWidth: 820, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
               {editor.importWarning && <div style={{ ...noticeStyle, color: 'var(--lk-warn)' }}>{editor.importWarning}</div>}
-              <div style={noticeStyle}>Use títulos de nível 1 (#) e linhas horizontais (---) para separar slides.</div>
+              <div style={noticeStyle}>{uiText('code.use.level.1.headings.and.horizontal.rules.to.separate.53bb67')}</div>
               {editor.markdown !== null && (
                 <div style={pageStyle}>
-                  <MarkdownRichEditor initialMarkdown={editor.markdown} placeholder="Escreva o roteiro dos slides…" onChange={editor.onDraftChange} />
+                  <MarkdownRichEditor
+                    initialMarkdown={editor.markdown}
+                    placeholder={uiText('components.write.the.slide.outline.645f58')}
+                    onChange={editor.onDraftChange}
+                  />
                 </div>
               )}
             </div>

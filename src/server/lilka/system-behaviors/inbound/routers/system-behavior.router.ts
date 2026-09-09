@@ -1,3 +1,5 @@
+import { ConflictException } from '@nestjs/common';
+import { TRPCError } from '@trpc/server';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
 import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
@@ -56,9 +58,15 @@ export class SystemBehaviorRouter {
     return this.service.compressionPromptAlternatives(input.projectId);
   }
   @Mutation({ input: UpdateInput, output: BehaviorSchema }) updateSystemBehavior(@Input() input: z.infer<typeof UpdateInput>) {
-    return this.service.update(input);
+    return this.service.update(input).catch((error: unknown) => {
+      if (error instanceof ConflictException) throw new TRPCError({ code: 'CONFLICT', message: error.message, cause: error });
+      throw error;
+    });
   }
   @Mutation({ input: RestoreInput, output: BehaviorSchema }) restoreSystemBehavior(@Input() input: z.infer<typeof RestoreInput>) {
-    return this.service.restore(input.behaviorKey, input.projectId, input.expectedRevision);
+    return this.service.restore(input.behaviorKey, input.projectId, input.expectedRevision).catch((error: unknown) => {
+      if (error instanceof ConflictException) throw new TRPCError({ code: 'CONFLICT', message: error.message, cause: error });
+      throw error;
+    });
   }
 }

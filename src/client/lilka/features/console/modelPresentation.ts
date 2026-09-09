@@ -1,4 +1,5 @@
 import type { ChipTone } from '@/client/lilka/components/atoms/Chip';
+import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 
 export type ModelListItem = {
   id: string;
@@ -24,17 +25,17 @@ export function modelMetadataStatus(model: ModelListItem): ModelMetadataStatus {
 export function modelMetadataBadge(status: ModelMetadataStatus): { label: string; tone: ChipTone } {
   switch (status) {
     case 'enriched':
-      return { label: 'Sincronizado', tone: 'ok' };
+      return { label: uiText('components.synced.21d92e'), tone: 'ok' };
     case 'partial':
       return { label: 'Manual', tone: 'info' };
     default:
-      return { label: 'Metadados pendentes', tone: 'default' };
+      return { label: uiText('components.pending.metadata.047d55'), tone: 'default' };
   }
 }
 
 export function formatContextWindow(contextWindow?: number | null): string | null {
   if (!contextWindow || contextWindow <= 0) return null;
-  return `${new Intl.NumberFormat('pt-BR').format(contextWindow)} tokens`;
+  return `${new Intl.NumberFormat(UI_LOCALE).format(contextWindow)} tokens`;
 }
 
 export function isExperimentalModelName(name: string): boolean {
@@ -65,13 +66,13 @@ export function groupModelsWithinProvider(models: ModelListItem[]): Array<{ buck
   const sections: Array<{ bucket: ModelDisplayBucket; label: string; models: ModelListItem[] }> = [];
 
   if (buckets.ready.length > 0) {
-    sections.push({ bucket: 'ready', label: 'Com metadados', models: buckets.ready });
+    sections.push({ bucket: 'ready', label: uiText('console.with.metadata.968fe3'), models: buckets.ready });
   }
   if (buckets.pendingMetadata.length > 0) {
-    sections.push({ bucket: 'pendingMetadata', label: 'Metadados pendentes', models: buckets.pendingMetadata });
+    sections.push({ bucket: 'pendingMetadata', label: uiText('components.pending.metadata.047d55'), models: buckets.pendingMetadata });
   }
   if (buckets.experimental.length > 0) {
-    sections.push({ bucket: 'experimental', label: 'Experimentais', models: buckets.experimental });
+    sections.push({ bucket: 'experimental', label: uiText('components.experimental.09cc1d'), models: buckets.experimental });
   }
 
   return sections;
@@ -83,16 +84,18 @@ export function countPendingMetadata(models: ModelListItem[]): number {
 
 export function formatSyncSummary(synced: number, failedCount: number): string {
   if (failedCount > 0) {
-    return `${synced} provider(s) sincronizado(s), ${failedCount} com falha`;
+    return uiText('console.provider.s.synced.failed.7cdda5', { value0: synced, value1: failedCount });
   }
-  return `${synced} provider(s) sincronizado(s)`;
+  return uiText('console.provider.s.synced.f7de18', { value0: synced });
 }
 
 export function formatLastSyncLabel(syncedAt: Date): string {
-  return `Última sincronização: ${syncedAt.toLocaleString('pt-BR', {
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  })}`;
+  return uiText('console.last.sync.798bec', {
+    value0: syncedAt.toLocaleString(UI_LOCALE, {
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    }),
+  });
 }

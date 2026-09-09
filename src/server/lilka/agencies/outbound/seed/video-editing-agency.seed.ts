@@ -105,7 +105,6 @@ export class VideoEditingAgencySeed implements OnApplicationBootstrap {
       name: AUTOMATED_VIDEO_EDITING_AGENCY_NAME,
       description:
         'Automated talking-head video editing: understand raw material, specialize in parallel (edit/visuals/audio), compile to VideoIR, render preview, review, and iterate repairs before final delivery.',
-      emoji: '🎬',
       projectId: projectId as never,
     });
 

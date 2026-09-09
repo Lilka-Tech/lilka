@@ -7,6 +7,7 @@ import { EditorProvider, useEditor } from '@/client/lilka/features/code/contexts
 import { ProjectProvider, useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
 import { resolveCodeExplorerRoot } from '@/client/lilka/features/code/utils/resolveTerminalWorktreePath';
 import { resolveWorkSurfaceFromFocus } from '@/client/lilka/features/projects/hooks/useWorkCtrlTShortcut';
+import { t as uiText } from '@/client/lilka/i18n';
 import { WORK_NEW_BLANK_EDITOR_EVENT, WORK_NEW_TERMINAL_EVENT } from '@/client/lilka/lib/events';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import { type ReviewAuxiliaryView, ReviewPanelViewToggle } from './ReviewPanelViewToggle';
@@ -102,7 +103,7 @@ function WorkspaceFilesPanelContent({ showChangesOption }: { showChangesOption: 
       setAuxiliaryView('terminal');
     } catch (terminalError) {
       console.warn('[workspace-files] failed to create terminal:', terminalError instanceof Error ? terminalError.message : String(terminalError));
-      window.alert('Não foi possível abrir o terminal deste workspace.');
+      window.alert(uiText('projects.could.not.open.this.workspace.s.terminal.3ba885'));
     }
   }, [openTerminal, projectId, terminalWorktreePath]);
 
@@ -114,7 +115,7 @@ function WorkspaceFilesPanelContent({ showChangesOption }: { showChangesOption: 
     const onNewBlankEditor = () => {
       if (resolveWorkSurfaceFromFocus() !== 'files') return;
       if (auxiliaryView === 'terminal') return;
-      openScratchDocument('Sem título', '', 'plaintext');
+      openScratchDocument(uiText('chat.untitled.224273'), '', 'plaintext');
       setAuxiliaryView('files');
     };
     window.addEventListener(WORK_NEW_TERMINAL_EVENT, onNewTerminal);
@@ -180,10 +181,10 @@ function WorkspaceFilesPanelContent({ showChangesOption }: { showChangesOption: 
       </div>
       {auxiliaryView === 'changes' && (
         <p role="status" style={{ padding: 16 }}>
-          Nenhum repositório Git configurado neste projeto. Arquivos e terminais continuam disponíveis.
+          {uiText('projects.no.git.repository.configured.for.this.project.files.and.304ad9')}
         </p>
       )}
-      <div style={panelBarStyle} role="group" aria-label="Visualização do painel lateral">
+      <div style={panelBarStyle} role="group" aria-label={uiText('projects.side.panel.view.f35076')}>
         <ReviewPanelViewToggle
           view={auxiliaryView}
           onViewChange={setAuxiliaryView}
@@ -232,7 +233,7 @@ export function WorkspaceFilesPanel({
             minHeight: 0,
             background: 'var(--lk-bg-2)',
           }}
-          aria-label="Arquivos do workspace"
+          aria-label={uiText('projects.workspace.files.705374')}
         >
           <WorkspaceFilesPanelContent showChangesOption={showChangesOption} />
         </aside>

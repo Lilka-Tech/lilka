@@ -4,6 +4,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { AGENT_COPY_PREVIEW } from '@/client/lilka/utils/agentPresentation';
 import type { WorkshopResourceType } from './workshop.types';
@@ -143,11 +144,10 @@ type ImportableItem = {
   name: string;
   description: string | null;
   projectLabel: string;
-  emoji?: string | null;
 };
 
 function resourceLabel(resourceType: WorkshopResourceType): string {
-  return resourceType === 'agents' ? 'agente' : 'agência';
+  return resourceType === 'agents' ? uiText('components.agent.168fed') : uiText('console.agency.bb858c');
 }
 
 function resourceIcon(resourceType: WorkshopResourceType): IconName {
@@ -181,7 +181,7 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
     const projectLabel = (ownerProjectId: string | null | undefined): string => {
       if (!ownerProjectId) return 'Global';
       const project = projectsById.get(ownerProjectId);
-      return project ? `${project.emoji || '📁'} ${project.name}` : 'Outro projeto';
+      return project ? project.name : uiText('workshop.another.project.95989a');
     };
     if (resourceType === 'agents') {
       return (agentsQuery.data ?? [])
@@ -191,7 +191,6 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
           name: agent.name,
           description: agent.description ?? null,
           projectLabel: projectLabel(agent.scopeProjectId),
-          emoji: typeof agent.emoji === 'string' ? agent.emoji : null,
         }));
     }
 
@@ -202,7 +201,6 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
         name: agency.name,
         description: agency.description ?? null,
         projectLabel: projectLabel(typeof agency.projectId === 'string' ? agency.projectId : null),
-        emoji: typeof agency.emoji === 'string' ? agency.emoji : null,
       }));
   }, [agenciesQuery.data, agentsQuery.data, projectId, projectsById, resourceType]);
 
@@ -245,19 +243,16 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
       }
       onClose();
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : `Erro ao importar ${resourceLabel(resourceType)}.`);
+      setErrorMessage(error instanceof Error ? error.message : uiText('workshop.could.not.import.1e7cfd', { value0: resourceLabel(resourceType) }));
     }
   };
 
-  const title = resourceType === 'agents' ? 'Importar agente' : 'Importar agência';
-  const description =
-    resourceType === 'agents'
-      ? AGENT_COPY_PREVIEW
-      : 'Selecione uma agência de qualquer projeto. A agência e todos os seus agentes serão copiados para este projeto.';
+  const title = resourceType === 'agents' ? uiText('chat.import.agent.c10db7') : uiText('workshop.import.agency.4ba8b1');
+  const description = resourceType === 'agents' ? AGENT_COPY_PREVIEW : uiText('workshop.select.an.agency.from.any.project.the.agency.and.23c615');
 
   return (
     <div style={backdropStyle}>
-      <button type="button" aria-label="Fechar" onClick={onClose} disabled={isPending} tabIndex={-1} style={backdropButtonStyle} />
+      <button type="button" aria-label={uiText('components.close.7b2006')} onClick={onClose} disabled={isPending} tabIndex={-1} style={backdropButtonStyle} />
       <div ref={dialogRef} style={modalStyle} role="dialog" aria-modal="true" aria-labelledby="workshop-import-title" tabIndex={-1}>
         <div style={headerStyle}>
           <Icon name={resourceIcon(resourceType)} size="sm" aria-hidden="true" />
@@ -267,7 +262,7 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
             </div>
             <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginTop: 2 }}>{description}</div>
           </div>
-          <Button variant="ghost" size="sm" iconOnly aria-label="Fechar" onClick={onClose} disabled={isPending}>
+          <Button variant="ghost" size="sm" iconOnly aria-label={uiText('components.close.7b2006')} onClick={onClose} disabled={isPending}>
             <Icon name="X" size="sm" aria-hidden="true" />
           </Button>
         </div>
@@ -277,9 +272,9 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
             type="text"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder={`Buscar ${resourceLabel(resourceType)}...`}
+            placeholder={uiText('workshop.search.cedadf', { value0: resourceLabel(resourceType) })}
             style={searchInputStyle}
-            aria-label={`Buscar ${resourceLabel(resourceType)}`}
+            aria-label={uiText('workshop.search.8a4181', { value0: resourceLabel(resourceType) })}
           />
         </div>
 
@@ -287,18 +282,20 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
           {isLoading && (
             <div style={{ padding: 16, textAlign: 'center' }}>
               <InlineStatus icon="Refresh" compact>
-                Carregando...
+                {uiText('components.loading.9e0a40')}
               </InlineStatus>
             </div>
           )}
           {hasError && (
             <div style={{ padding: 16, color: 'var(--lk-error)', fontSize: 12, textAlign: 'center' }}>
-              Falha ao carregar {resourceType === 'agents' ? 'agentes' : 'agências'}.
+              {uiText('workshop.failed.to.load.3466a2')} {resourceType === 'agents' ? uiText('workshop.agents.fa8286') : uiText('workshop.agencies.9cdebe')}.
             </div>
           )}
           {!isLoading && !hasError && filteredItems.length === 0 && (
             <div style={{ padding: 16, color: 'var(--lk-fg-3)', fontSize: 12, textAlign: 'center' }}>
-              {search.trim() ? 'Nenhum resultado para esta busca.' : `Nenhum ${resourceLabel(resourceType)} disponível para importar.`}
+              {search.trim()
+                ? uiText('workshop.no.results.for.this.search.091cae')
+                : uiText('workshop.no.available.to.import.fb4f33', { value0: resourceLabel(resourceType) })}
             </div>
           )}
           {filteredItems.map((item) => (
@@ -310,10 +307,7 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
               aria-pressed={selectedId === item.id}
             >
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={itemNameStyle}>
-                  {item.emoji ? `${item.emoji} ` : ''}
-                  {item.name}
-                </div>
+                <div style={itemNameStyle}>{item.name}</div>
                 {item.description ? <div style={itemMetaStyle}>{item.description}</div> : null}
                 <div style={itemMetaStyle}>{item.projectLabel}</div>
               </div>
@@ -331,10 +325,10 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
 
         <div style={footerStyle}>
           <Button size="sm" onClick={onClose} disabled={isPending}>
-            Cancelar
+            {uiText('components.cancel.c111e0')}
           </Button>
           <Button variant="primary" size="sm" onClick={handleConfirm} disabled={!selectedId || isPending}>
-            {isPending ? 'Importando…' : 'Importar cópia'}
+            {isPending ? uiText('components.importing.f1c6a8') : uiText('workshop.import.copy.4badb8')}
           </Button>
         </div>
       </div>

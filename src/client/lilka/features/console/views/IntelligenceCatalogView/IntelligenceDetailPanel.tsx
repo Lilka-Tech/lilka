@@ -6,6 +6,7 @@ import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ProjectPickerDialog } from '@/client/lilka/components/molecules/ProjectPickerDialog';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { AGENT_COPY_PREVIEW, describeAgentCopy } from '@/client/lilka/utils/agentPresentation';
 
@@ -36,13 +37,13 @@ export interface CatalogItem {
 function typeLabel(type: CatalogEntityType): string {
   switch (type) {
     case 'agent':
-      return 'Agente';
+      return uiText('components.agent.354b2d');
     case 'agency':
-      return 'Agência';
+      return uiText('components.agency.0a20ba');
     case 'command':
-      return 'Comando';
+      return uiText('components.command.b03980');
     case 'custom-tool':
-      return 'Tool personalizada';
+      return uiText('components.custom.tool.5f4a1e');
   }
 }
 
@@ -177,13 +178,13 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
         }
         void utils.projectRouter.queryProjects.invalidate();
         if (copyTarget.type !== 'agent') {
-          setStatusMessage({ tone: 'success', text: `${typeLabel(copyTarget.type)} instalado no projeto com sucesso.` });
+          setStatusMessage({ tone: 'success', text: uiText('console.successfully.installed.in.the.project.95c407', { value0: typeLabel(copyTarget.type) }) });
         }
-        if (!resourceId) throw new Error('A cópia não retornou um identificador para abrir o recurso.');
+        if (!resourceId) throw new Error(uiText('console.the.copy.did.not.return.an.identifier.to.open.2f721d'));
         setLastInstalledProject({ id: targetProjectId, type: copyTarget.type, resourceId });
         setCopyTarget(null);
       } catch (err) {
-        setStatusMessage({ tone: 'error', text: err instanceof Error ? err.message : 'Erro ao instalar no projeto.' });
+        setStatusMessage({ tone: 'error', text: err instanceof Error ? err.message : uiText('console.could.not.install.in.the.project.8f4b4b') });
       } finally {
         setCopyPending(false);
       }
@@ -219,15 +220,7 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
         <div style={detailMetaStyle}>
           <div style={detailMetaRowStyle}>
             <Icon name="FolderOpen" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
-            <span>
-              {item.projectName ? (
-                <>
-                  {item.projectEmoji || '📁'} {item.projectName}
-                </>
-              ) : (
-                'Global · sem projeto'
-              )}
-            </span>
+            <span>{item.projectName ? <>{item.projectName}</> : uiText('console.global.no.project.dad8bf')}</span>
           </div>
         </div>
 
@@ -235,13 +228,15 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
           {item.projectId && (
             <Button size="sm" variant="default" onClick={handleOpenInProject}>
               <Icon name="Arrow" size="sm" />
-              Abrir no projeto
+
+              {uiText('console.open.in.project.c56e97')}
             </Button>
           )}
           {item.type !== 'custom-tool' && (
             <Button size="sm" variant="primary" onClick={handleInstallToProject}>
               <Icon name="Download" size="sm" />
-              Instalar no projeto
+
+              {uiText('console.install.in.project.8c8001')}
             </Button>
           )}
         </div>
@@ -250,20 +245,20 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
       {lastInstalledProject && (
         <div style={installSuccessCardStyle}>
           <Icon name="Check" size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} />
-          <span style={{ flex: 1 }}>Instalado com sucesso. Agora é uma instância independente do projeto.</span>
+          <span style={{ flex: 1 }}>{uiText('console.installed.successfully.this.is.now.an.independent.project.instance.9e8971')}</span>
           <Button size="sm" variant="ghost" onClick={handleOpenInstalledInWorkshop} style={{ flexShrink: 0 }}>
-            Abrir no Workshop →
+            {uiText('console.open.in.workshop.dbc352')}
           </Button>
         </div>
       )}
 
       {copyTarget && (
         <ProjectPickerDialog
-          title="Instalar no projeto"
+          title={uiText('console.install.in.project.8c8001')}
           description={
             copyTarget.type === 'agent'
               ? AGENT_COPY_PREVIEW
-              : `Selecione o projeto de destino para instalar este ${typeLabel(copyTarget.type)}. Uma cópia independente será criada no projeto selecionado.`
+              : uiText('console.select.the.destination.project.to.install.this.an.e4f801', { value0: typeLabel(copyTarget.type) })
           }
           onSelect={handleInstallConfirm}
           onClose={() => setCopyTarget(null)}

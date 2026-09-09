@@ -3,6 +3,7 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 import { ContextNav, type ContextNavItem } from '@/client/lilka/components/shells/ContextNav';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { ChatPage } from '@/client/lilka/features/chat/ChatPage';
+import { t as uiText } from '@/client/lilka/i18n';
 import { type BrokerArchiveType, BrokerArchiveTypeSwitch } from '../components/BrokerArchiveTypeSwitch';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
 import { useWorkCtrlTShortcut } from '../hooks/useWorkCtrlTShortcut';
@@ -14,17 +15,17 @@ import { WorkspaceFilesPanel } from './WorkspaceFilesPanel';
 export type WorkSection = 'conversations' | 'agencies' | 'archived';
 
 const WORK_SECTIONS: ContextNavItem[] = [
-  { id: 'conversations', label: 'Conversas', icon: 'Chat' },
-  { id: 'agencies', label: 'Agências', icon: 'Agency' },
+  { id: 'conversations', label: uiText('components.conversations.86d0e6'), icon: 'Chat' },
+  { id: 'agencies', label: uiText('components.agencies.24a882'), icon: 'Agency' },
 ];
 
-const WORK_FOOTER_SECTIONS: ContextNavItem[] = [{ id: 'archived', label: 'Arquivados', icon: 'Archive' }];
+const WORK_FOOTER_SECTIONS: ContextNavItem[] = [{ id: 'archived', label: uiText('components.archived.40f199'), icon: 'Archive' }];
 const CHANGES_PANEL_WIDTH_KEY = 'lilka:work:changesPanelWidth';
 const FILES_PANEL_WIDTH_KEY = 'lilka:work:filesPanelWidth';
 
 function ResizableChangesPanel({ projectId, showChangesOption }: { projectId: string; showChangesOption: boolean }) {
   return (
-    <ResizableWorkSidePanel resizeAriaLabel="Redimensionar painel de alterações" storageKey={CHANGES_PANEL_WIDTH_KEY}>
+    <ResizableWorkSidePanel resizeAriaLabel={uiText('projects.resize.changes.panel.370dd6')} storageKey={CHANGES_PANEL_WIDTH_KEY}>
       <WorkspaceChangesView projectId={projectId} showChangesOption={showChangesOption} />
     </ResizableWorkSidePanel>
   );
@@ -108,7 +109,13 @@ export function ProjectWorkPage() {
       }}
     >
       <div className="lk-work-layout__navigation">
-        <ContextNav items={sectionItems} footerItems={WORK_FOOTER_SECTIONS} activeId={activeSection} onSelect={handleSectionChange} ariaLabel="Áreas do Work" />
+        <ContextNav
+          items={sectionItems}
+          footerItems={WORK_FOOTER_SECTIONS}
+          activeId={activeSection}
+          onSelect={handleSectionChange}
+          ariaLabel={uiText('projects.work.areas.e91863')}
+        />
       </div>
       <div
         className="lk-work-layout__workspace"
@@ -137,7 +144,7 @@ export function ProjectWorkPage() {
       </div>
       {changesVisible ? <ResizableChangesPanel key={scope.projectId} projectId={scope.projectId} showChangesOption={!isHomeProject} /> : null}
       {filesVisible ? (
-        <ResizableWorkSidePanel resizeAriaLabel="Redimensionar painel de arquivos" storageKey={FILES_PANEL_WIDTH_KEY}>
+        <ResizableWorkSidePanel resizeAriaLabel={uiText('projects.resize.files.panel.9bae71')} storageKey={FILES_PANEL_WIDTH_KEY}>
           {scope.project.localFolderPath ? (
             <WorkspaceFilesPanel
               key={scope.projectId}
@@ -147,7 +154,7 @@ export function ProjectWorkPage() {
             />
           ) : (
             <p role="status" style={{ padding: 16 }}>
-              Configure a pasta local no Harness do projeto para abrir arquivos e terminais.
+              {uiText('projects.configure.the.local.folder.in.the.project.s.harness.ab989a')}
             </p>
           )}
         </ResizableWorkSidePanel>

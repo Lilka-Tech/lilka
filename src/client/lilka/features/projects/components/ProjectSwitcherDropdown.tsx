@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { projectWorkspacePath, writeLastActiveProjectId } from '../projectWorkspaceStorage';
 import { RecordingsMenuSection } from './ActiveRecordingsMenu';
@@ -159,7 +160,7 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
     setOpen(false);
   };
 
-  const triggerLabel = currentProjectName ?? 'Projetos';
+  const triggerLabel = currentProjectName ?? uiText('components.projects.2ae76d');
 
   return (
     <div ref={wrapperRef} style={wrapperStyle}>
@@ -172,7 +173,7 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
         onMouseLeave={() => setHovered(false)}
         aria-expanded={open}
         aria-haspopup="menu"
-        aria-label={currentProjectName ? `Projeto atual: ${currentProjectName}` : 'Selecionar projeto'}
+        aria-label={currentProjectName ? uiText('projects.current.project.d848fc', { value0: currentProjectName }) : uiText('components.select.project.3d8174')}
       >
         <Icon name="FolderOpen" size="sm" style={{ width: 13, height: 13, flexShrink: 0, opacity: 0.8 }} />
         <span style={nameSpanStyle}>{triggerLabel}</span>
@@ -181,7 +182,12 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
 
       {open && menuPos
         ? createPortal(
-            <div ref={menuRef} role="menu" style={{ ...menuStyle, top: menuPos.top, left: menuPos.left }} aria-label="Selecionar projeto">
+            <div
+              ref={menuRef}
+              role="menu"
+              style={{ ...menuStyle, top: menuPos.top, left: menuPos.left }}
+              aria-label={uiText('components.select.project.3d8174')}
+            >
               {projects.map((project) => {
                 const isCurrent = project.id === currentProjectId;
                 return (
@@ -222,7 +228,7 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
                 }}
               >
                 <Icon name="Grid" size="sm" style={{ width: 12, height: 12, flexShrink: 0 }} />
-                <span style={nameSpanStyle}>Ver todos os projetos</span>
+                <span style={nameSpanStyle}>{uiText('projects.view.all.projects.6a1d90')}</span>
               </button>
               <div style={separatorStyle} />
               <RecordingsMenuSection onNavigate={() => setOpen(false)} />

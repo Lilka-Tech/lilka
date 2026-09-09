@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AcpUserPromptAnswer, AcpUserPromptOutcome, AcpUserPromptState } from '@/client/lilka/components/molecules/AcpUserPromptCard/index';
 import { projectSyncOrchestrator } from '@/client/lilka/features/projects/sync/ProjectSyncOrchestrator';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import { advanceConversationProgress, type ConversationProgress } from '@/client/lilka/utils/conversation-progress';
 import { extractStructuredToolErrorMessage, inferToolOutputStatus } from '@/client/lilka/utils/infer-tool-output-status';
@@ -505,7 +506,7 @@ export function useConversationStream({
         void refreshServerActiveRun();
         return true;
       }
-      setError(new Error(`Não foi possível interromper a geração: ${message}`));
+      setError(new Error(uiText('hooks.could.not.stop.generation.2f6366', { value0: message })));
       return false;
     }
     current?.unsubscribe();
@@ -526,7 +527,7 @@ export function useConversationStream({
       const requestProjectId = projectIdRef.current;
       const trimmed = userPrompt.trim();
       if (!trimmed && !attachments?.length) {
-        setError(new Error('Prompt vazio: digite uma mensagem antes de enviar.'));
+        setError(new Error(uiText('hooks.empty.prompt.enter.a.message.before.sending.39aec4')));
         return;
       }
       if (subscriptionRef.current) {
@@ -928,7 +929,7 @@ function subscribeConversationGeneration(input: {
         } else if (p.type === 'error') {
           const parsed = parseStreamUiEvent(p);
           if (!structuredInterruptionSeen) {
-            input.setError(new Error(formatStreamRecoveryMessage(parsed?.type === 'error' ? parsed.message : 'Erro na geração')));
+            input.setError(new Error(formatStreamRecoveryMessage(parsed?.type === 'error' ? parsed.message : uiText('hooks.generation.error.6eef24'))));
           }
           input.settle();
           return;
@@ -1072,7 +1073,7 @@ function createEmptyStreamingState(current?: ConversationStreamingState | null):
 function buildPendingUserMessage(userPrompt: string, attachments?: ConversationStreamAttachmentInput[]): ConversationMessage {
   const fileAttachments = attachments?.map((attachment) => ({
     id: attachment.id ?? crypto.randomUUID(),
-    name: attachment.name ?? attachment.path?.split('/').pop() ?? 'Arquivo',
+    name: attachment.name ?? attachment.path?.split('/').pop() ?? uiText('components.file.aaf389'),
     mimeType: attachment.mimeType ?? 'application/octet-stream',
     size: attachment.size ?? 0,
   }));

@@ -10,6 +10,7 @@ import { resolveWorkSurfaceFromFocus } from '@/client/lilka/features/projects/ho
 import { AgencyTaskCreateForm } from '@/client/lilka/features/task-workflow/components/AgencyTaskCreateForm';
 import { AgencyKanbanProvider } from '@/client/lilka/hooks/AgencyKanbanContext';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
+import { t as uiText } from '@/client/lilka/i18n';
 import { WORK_NEW_AGENCY_TASK_EVENT } from '@/client/lilka/lib/events';
 
 const rootStyle: CSSProperties = {
@@ -138,14 +139,16 @@ export function AgencyKanbanMonitorPane({
       data-work-surface="agency"
       style={rootStyle}
       aria-live="polite"
-      aria-label={`Fluxo operacional da agência ${agencyName || 'Agência'}`}
+      aria-label={uiText('projects.operational.workflow.for.agency.c687cc', { value0: agencyName || uiText('components.agency.0a20ba') })}
     >
       <BackgroundCanvas />
       <div style={graphStyle}>
-        {isLoading && steps.length === 0 && <div style={{ margin: 'auto', color: 'var(--lk-fg-3)', fontSize: 12.5 }}>Carregando…</div>}
+        {isLoading && steps.length === 0 && (
+          <div style={{ margin: 'auto', color: 'var(--lk-fg-3)', fontSize: 12.5 }}>{uiText('components.loading.bca482')}</div>
+        )}
         {!isLoading && steps.length === 0 && (
           <div style={{ margin: 'auto', color: 'var(--lk-fg-3)', fontSize: 12.5, textAlign: 'center', maxWidth: 360, lineHeight: 1.45 }}>
-            Nenhum passo definido para esta agência.
+            {uiText('chat.no.steps.defined.for.this.agency.351094')}
           </div>
         )}
         {steps.length > 0 ? (
@@ -172,13 +175,13 @@ export function AgencyKanbanMonitorPane({
             aria-controls="agency-task-create-surface"
             style={{ position: 'absolute', right: 20, bottom: 20, zIndex: 3, boxShadow: '0 12px 32px color-mix(in oklab, var(--lk-accent) 30%, transparent)' }}
           >
-            Criar task
+            {uiText('projects.create.task.5fdd2e')}
           </Button>
 
           {taskFormOpen && (
             <div id="agency-task-create-surface" style={taskFormOverlayStyle} role="presentation">
               <style>{`@keyframes lk-agency-task-form-expand { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } } @media (prefers-reduced-motion: reduce) { #agency-task-create-surface [role="dialog"] { animation: none !important; } }`}</style>
-              <div style={taskFormDialogStyle} role="dialog" aria-modal="true" aria-label="Criar task">
+              <div style={taskFormDialogStyle} role="dialog" aria-modal="true" aria-label={uiText('projects.create.task.5fdd2e')}>
                 <div
                   style={{
                     minHeight: 48,
@@ -192,10 +195,19 @@ export function AgencyKanbanMonitorPane({
                   }}
                 >
                   <div>
-                    <strong style={{ display: 'block', fontSize: 13, color: 'var(--lk-fg)' }}>Criar task</strong>
-                    <span style={{ display: 'block', marginTop: 2, fontSize: 11, color: 'var(--lk-fg-3)' }}>{agencyName || 'Agência'}</span>
+                    <strong style={{ display: 'block', fontSize: 13, color: 'var(--lk-fg)' }}>{uiText('projects.create.task.5fdd2e')}</strong>
+                    <span style={{ display: 'block', marginTop: 2, fontSize: 11, color: 'var(--lk-fg-3)' }}>
+                      {agencyName || uiText('components.agency.0a20ba')}
+                    </span>
                   </div>
-                  <Button variant="ghost" size="sm" iconOnly onClick={() => setTaskFormOpen(false)} aria-label="Fechar criação de task" title="Fechar">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    iconOnly
+                    onClick={() => setTaskFormOpen(false)}
+                    aria-label={uiText('projects.close.task.creation.418d8e')}
+                    title={uiText('components.close.7b2006')}
+                  >
                     <Icon name="X" size="sm" />
                   </Button>
                 </div>

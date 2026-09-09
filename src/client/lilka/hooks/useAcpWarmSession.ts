@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpcClient } from '@/client/lilka/service';
 import type { AcpDiscoveryResultResponse } from '@/server/lilka/acps/inbound/dtos/acp-provider.dto';
 
@@ -13,6 +14,7 @@ export interface UseAcpWarmSessionOptions {
 }
 
 export interface UseAcpWarmSessionReturn {
+  providerName: string | null;
   warmSessionId: string | null;
   status: AcpWarmSessionStatus;
   discovery: AcpDiscoveryResultResponse | null;
@@ -23,6 +25,7 @@ const HEARTBEAT_MS = 30_000;
 const RELEASE_DELAY_MS = 250;
 
 export function useAcpWarmSession({ projectId, conversationId, agentId, workspaceCwd, enabled = true }: UseAcpWarmSessionOptions): UseAcpWarmSessionReturn {
+  const [providerName, setProviderName] = useState<string | null>(null);
   const [warmSessionId, setWarmSessionId] = useState<string | null>(null);
   const [status, setStatus] = useState<AcpWarmSessionStatus>('idle');
   const [discovery, setDiscovery] = useState<AcpDiscoveryResultResponse | null>(null);
@@ -52,6 +55,7 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
     if (!enabled || !projectId || !conversationId || !agentId) {
       warmSessionIdRef.current = null;
       setStatus('idle');
+      setProviderName(null);
       setDiscovery(null);
       setWarmSessionId(null);
       return;
@@ -70,6 +74,7 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
       if (disposed || scopeKeyRef.current !== scopeKey) return;
 
       setStatus('warming');
+      setProviderName(null);
       setDiscovery(null);
 
       try {
@@ -86,6 +91,7 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
 
         warmSessionIdRef.current = result.warmSessionId;
         setWarmSessionId(result.warmSessionId);
+        setProviderName(result.providerName ?? null);
         setStatus(result.status === 'error' || !result.ok ? 'error' : result.status === 'ready' ? 'ready' : result.status === 'busy' ? 'busy' : 'warming');
         setDiscovery({
           ok: result.ok,
@@ -98,7 +104,14 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
       } catch {
         if (!disposed) {
           setStatus('error');
-          setDiscovery({ ok: false, error: 'Falha ao aquecer sessão ACP', configOptions: [], modes: null, availableCommands: [], agentCapabilities: null });
+          setDiscovery({
+            ok: false,
+            error: uiText('hooks.failed.to.warm.up.acp.session.aa7a2b'),
+            configOptions: [],
+            modes: null,
+            availableCommands: [],
+            agentCapabilities: null,
+          });
         }
       }
     })();
@@ -116,6 +129,7 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
         }, RELEASE_DELAY_MS);
       }
       setStatus('idle');
+      setProviderName(null);
       setDiscovery(null);
     };
   }, [enabled, projectId, conversationId, agentId, refreshToken]);
@@ -135,5 +149,5 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
     return () => window.clearInterval(intervalId);
   }, [warmSessionId, status, refresh]);
 
-  return { warmSessionId, status, discovery, refresh };
+  return { warmSessionId, status, discovery, refresh, providerName };
 }

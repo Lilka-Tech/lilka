@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { SystemBehaviorDetailPanel } from '@/client/lilka/features/projects/harness/sections/SystemBehaviorDetailPanel';
+import { t as uiText } from '@/client/lilka/i18n';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 
 const BEHAVIORS = [
   ['context-compression', 'Context Compression'],
-  ['conversation-title', 'Geração de título'],
+  ['conversation-title', uiText('projects.title.generation.e45d55')],
   ['memory-extraction', 'Memory Extraction'],
   ['self-improvement', 'Self Improvement'],
-  ['streaming-status', 'Mensagens de atividade'],
+  ['streaming-status', uiText('projects.activity.messages.41c9b8')],
 ] as const;
 
 export function HarnessBehaviorsContent() {
@@ -16,9 +17,7 @@ export function HarnessBehaviorsContent() {
   const [selected, setSelected] = useState<(typeof BEHAVIORS)[number][0]>('context-compression');
   return (
     <div style={{ display: 'grid', gap: 16 }}>
-      <InlineStatus compact>
-        Este projeto herda o padrão global até que um override explícito seja salvo aqui. Restaurar remove apenas o override do projeto.
-      </InlineStatus>
+      <InlineStatus compact>{uiText('projects.these.settings.belong.to.this.project.restoring.defaults.changes.7a7ace')}</InlineStatus>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
         {BEHAVIORS.map(([key, label]) => (
           <button key={key} type="button" className={`lk-btn lk-sm ${selected === key ? 'lk-primary' : 'lk-ghost'}`} onClick={() => setSelected(key)}>

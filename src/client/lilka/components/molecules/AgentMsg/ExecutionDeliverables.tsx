@@ -1,4 +1,5 @@
 import { useContext, useMemo, useState } from 'react';
+import { t as uiText } from '@/client/lilka/i18n';
 import { executionDeliverables, recordedFileInsideProject } from '@/client/lilka/utils/execution-deliverables';
 import { redactPresentationText, redactPresentationValue } from '@/shared/helpers/presentation-redaction.helper';
 import type { AgentMsgPart } from './AgentMsg.helpers';
@@ -33,48 +34,53 @@ export function ExecutionDeliverables({
       const { trpcClient } = await import('@/client/lilka/service/index.js');
       const project = await trpcClient.projectRouter.queryProjectById.query({ id: projectId });
       const root = project?.localFolderPath;
-      if (!root || !recordedFileInsideProject(path, root))
-        throw new Error('O caminho registrado não pertence à pasta atual deste projeto. Consulte o resultado da execução.');
+      if (!root || !recordedFileInsideProject(path, root)) throw new Error(uiText('components.the.recorded.path.is.outside.this.project.s.current.936d4a'));
       const stat = await trpcClient.filesystemRouter.getFileStat.query({ path, projectRoot: root });
-      if (!stat.isFile || stat.size > 2 * 1024 * 1024) throw new Error('Visualização disponível apenas para arquivos de até 2 MiB.');
+      if (!stat.isFile || stat.size > 2 * 1024 * 1024) throw new Error(uiText('components.preview.is.available.only.for.files.up.to.2.5de3a8'));
       const file = await trpcClient.filesystemRouter.readFile.query({ path, projectRoot: root });
       const content = file.stringContent ?? (typeof file.content === 'string' ? file.content : undefined);
-      if (typeof content !== 'string') throw new Error('O conteúdo textual deste arquivo não está disponível.');
+      if (typeof content !== 'string') throw new Error(uiText('components.the.text.content.of.this.file.is.unavailable.9a095c'));
       setOpenedFile({ path, content: protect(content) });
     } catch (error) {
-      setFeedback(protect(error instanceof Error ? error.message : 'Não foi possível abrir o arquivo.'));
+      setFeedback(protect(error instanceof Error ? error.message : uiText('components.could.not.open.the.file.63f1dc')));
     } finally {
       setLoading(false);
     }
   };
   return (
     <section
-      aria-label="Entregáveis desta execução"
+      aria-label={uiText('components.deliverables.from.this.run.5617da')}
       style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: 10, display: 'grid', gap: 8, minWidth: 0 }}
     >
-      <strong>Entregáveis desta execução</strong>
+      <strong>{uiText('components.deliverables.from.this.run.5617da')}</strong>
       <span>
-        {pending ? 'Resultado parcial · há pendências.' : 'Execução concluída.'}{' '}
+        {pending ? uiText('components.partial.result.some.items.remain.unresolved.8c78ce') : uiText('components.execution.completed.b1d51b')}{' '}
         {files.length > 0 && validations.length === 0
-          ? 'Validação não registrada; objetivo ainda não validado.'
-          : 'Os resultados abaixo não atestam, por si só, o objetivo completo.'}
+          ? uiText('components.no.validation.recorded.the.objective.has.not.been.validated.4d4304')
+          : uiText('components.the.results.below.do.not.by.themselves.confirm.that.b1c0d3')}
       </span>
       <ul style={{ paddingLeft: 18, margin: 0, display: 'grid', gap: 8 }}>
         {entries.map((entry, index) => (
           <li key={`${entry.call.id ?? index}:${index}`} style={{ overflowWrap: 'anywhere', minWidth: 0 }}>
             <span title={protect(entry.label)}>
-              {entry.kind === 'pending' ? 'Pendente: ' : entry.kind === 'validation' ? (entry.passed ? 'Validação passou: ' : 'Validação não passou: ') : ''}
+              {entry.kind === 'pending'
+                ? uiText('components.pending.08dea5')
+                : entry.kind === 'validation'
+                  ? entry.passed
+                    ? uiText('components.validation.passed.055452')
+                    : uiText('components.validation.failed.3f3e5d')
+                  : ''}
               {protect(entry.path ? entry.label.replace(entry.path, entry.path.split('/').filter(Boolean).at(-1) ?? entry.path) : entry.label)}
             </span>
             {entry.kind === 'file' && entry.call.name !== 'file_delete' && entry.path?.startsWith('/') && projectId && (
               <button type="button" className="lk-btn lk-ghost lk-sm" disabled={loading} onClick={() => void openFile(entry.path!)}>
-                Abrir arquivo
+                {uiText('components.open.file.3779cd')}
               </button>
             )}
             <details>
-              <summary>Ver resultado registrado</summary>
+              <summary>{uiText('components.view.recorded.result.0b5a40')}</summary>
               <ToolPayloadInspector
-                label="Registro"
+                label={uiText('components.record.b6965e')}
                 value={JSON.stringify(
                   redactPresentationValue(
                     {
@@ -105,29 +111,29 @@ export function ExecutionDeliverables({
                 entries
                   .map(
                     (entry) =>
-                      `${entry.kind === 'validation' ? (entry.passed ? 'Passou' : 'Não passou') : entry.kind === 'pending' ? 'Pendente' : 'Registrado'}: ${entry.label}\n${entry.call.out ?? 'Sem resultado registrado'}`,
+                      `${entry.kind === 'validation' ? (entry.passed ? uiText('components.passed.195273') : uiText('components.failed.af8f18')) : entry.kind === 'pending' ? uiText('components.pending.87d9a8') : uiText('components.recorded.3a7c6d')}: ${entry.label}\n${entry.call.out ?? uiText('components.no.result.recorded.2ada37')}`,
                   )
                   .join('\n\n'),
               ),
             );
-            setFeedback('Resultado copiado.');
+            setFeedback(uiText('components.result.copied.10fc45'));
           } catch {
-            setFeedback('Não foi possível copiar o resultado.');
+            setFeedback(uiText('components.could.not.copy.the.result.a43865'));
           }
         }}
       >
-        Copiar resultado
+        {uiText('components.copy.result.76021b')}
       </button>
-      {loading && <span role="status">Abrindo arquivo…</span>}
+      {loading && <span role="status">{uiText('components.opening.file.b6a1c5')}</span>}
       {feedback && <span role="status">{feedback}</span>}
       {openedFile && (
-        <section aria-label="Arquivo do entregável" style={{ minWidth: 0 }}>
+        <section aria-label={uiText('components.deliverable.file.05f607')} style={{ minWidth: 0 }}>
           <strong>{protect(openedFile.path)}</strong>
-          <p>Conteúdo atual do arquivo; pode ter mudado depois desta execução.</p>
+          <p>{uiText('components.current.file.content.it.may.have.changed.since.this.235538')}</p>
           <button type="button" className="lk-btn lk-ghost lk-sm" onClick={() => setOpenedFile(undefined)}>
-            Fechar arquivo
+            {uiText('components.close.file.100f02')}
           </button>
-          <ToolPayloadInspector label="Arquivo" value={openedFile.content} />
+          <ToolPayloadInspector label={uiText('components.file.aaf389')} value={openedFile.content} />
         </section>
       )}
     </section>

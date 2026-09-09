@@ -17,6 +17,7 @@ import {
   improvementPanelStyle,
   improvementScrollStyle,
 } from '@/client/lilka/features/improvements/improvementUiShared';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
@@ -60,15 +61,15 @@ const filterRowStyle: CSSProperties = {
 };
 
 const TARGET_LABELS: Record<ImprovementTargetType, string> = {
-  [ImprovementTargetType.AGENT_PROMPT]: 'Prompt de agente',
+  [ImprovementTargetType.AGENT_PROMPT]: uiText('console.agent.prompt.e26643'),
   [ImprovementTargetType.SKILL]: 'Skill',
-  [ImprovementTargetType.AGENCY]: 'Agência',
+  [ImprovementTargetType.AGENCY]: uiText('components.agency.0a20ba'),
 };
 
 const STATUS_LABELS: Record<ImprovementProposalStatus, string> = {
-  [ImprovementProposalStatus.PENDING]: 'Pendente',
-  [ImprovementProposalStatus.APPLIED]: 'Aplicada',
-  [ImprovementProposalStatus.REJECTED]: 'Rejeitada',
+  [ImprovementProposalStatus.PENDING]: uiText('components.pending.87d9a8'),
+  [ImprovementProposalStatus.APPLIED]: uiText('components.applied.e89005'),
+  [ImprovementProposalStatus.REJECTED]: uiText('components.rejected.23bf35'),
 };
 
 type FilterStatus = 'all' | ImprovementProposalStatus;
@@ -83,8 +84,14 @@ export interface ImprovementsViewProps {
 
 export function ImprovementsView({ initialProposalId = null, embedded = false, projectId = null, isApprover = true }: ImprovementsViewProps) {
   return (
-    <section style={embedded ? embeddedPanelStyle : improvementPanelStyle} aria-label="Melhorias">
-      {!embedded ? <TopBar icon="Sparkles" title="Melhorias" subtitle="Propostas do Improvement Manager, revisão e automação do projeto." /> : null}
+    <section style={embedded ? embeddedPanelStyle : improvementPanelStyle} aria-label={uiText('components.improvements.944ffb')}>
+      {!embedded ? (
+        <TopBar
+          icon="Sparkles"
+          title={uiText('components.improvements.944ffb')}
+          subtitle={uiText('console.improvement.manager.proposals.review.and.project.automation.f891db')}
+        />
+      ) : null}
       <ImprovementsWorkspace initialProposalId={initialProposalId} projectId={projectId} isApprover={isApprover} />
     </section>
   );
@@ -158,7 +165,7 @@ function ImprovementsWorkspace({
       utils.improvementRouter.queryProposals.invalidate();
       setReviewProposalId(result.id);
       setActionError(null);
-      setActionSuccess('Proposta rejeitada.');
+      setActionSuccess(uiText('components.proposal.rejected.6983c3'));
     },
     onError: (error) => {
       setActionSuccess(null);
@@ -183,12 +190,17 @@ function ImprovementsWorkspace({
     <>
       <div style={improvementScrollStyle}>
         <div style={improvementContentStyle}>
-          <CollapsibleCard defaultExpanded title="Automação" subtitle="Quando rodar, notificações e aprovação automática">
-            {prefsLoading ? <InlineStatus compact>Carregando preferências…</InlineStatus> : null}
+          <CollapsibleCard
+            defaultExpanded
+            title={uiText('console.automation.12abc5')}
+            subtitle={uiText('console.scheduling.notifications.and.automatic.approval.84fef1')}
+          >
+            {prefsLoading ? <InlineStatus compact>{uiText('console.loading.preferences.1c0f4e')}</InlineStatus> : null}
             {updatePreferences.isError ? <InlineStatus tone="error">{updatePreferences.error.message}</InlineStatus> : null}
             <InlineStatus compact tone={selfImprovementBehavior?.enabled ? 'success' : 'warning'}>
-              Comportamento Self Improvement: {selfImprovementBehavior?.enabled ? 'disponível' : 'desabilitado'} ·{' '}
-              {selfImprovementBehavior?.activeTriggerCount ?? 0} schedule(s) ativo(s)
+              {uiText('components.self.improvement.behavior.3d0077')}{' '}
+              {selfImprovementBehavior?.enabled ? uiText('components.available.63117b') : uiText('components.disabled.9f8751')} ·{' '}
+              {selfImprovementBehavior?.activeTriggerCount ?? 0} {uiText('components.active.schedules.cece67')}
             </InlineStatus>
 
             <ImprovementTriggerInfoCard />
@@ -196,18 +208,18 @@ function ImprovementsWorkspace({
             {prefs ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 14 }}>
                 <PreferenceRow
-                  label="Notificar propostas na inbox"
-                  help="Receba um aviso quando uma proposta durável for criada."
+                  label={uiText('components.notify.about.proposals.in.inbox.dbf343')}
+                  help={uiText('console.get.notified.when.a.durable.proposal.is.created.b1838f')}
                   checked={prefs.improvementProposal}
                   disabled={updatePreferences.isPending}
                   onChange={(checked) => updatePreferences.mutate({ improvementProposal: checked })}
                 />
                 <PreferenceRow
-                  label="Aplicar melhorias automaticamente"
+                  label={uiText('components.apply.improvements.automatically.942747')}
                   help={
                     isApprover
-                      ? 'Pode alterar AGENTS.md, skills, prompts, agências e arquivos do workspace sem revisão individual.'
-                      : 'Somente aprovadores do projeto (owner ou admin) podem ativar a aprovação automática.'
+                      ? uiText('console.may.change.agents.md.skills.prompts.agencies.and.workspace.cd674c')
+                      : uiText('console.only.project.approvers.owner.or.admin.can.enable.automatic.3841c9')
                   }
                   checked={prefs.autoApplyImprovementProposals}
                   disabled={updatePreferences.isPending || !isApprover}
@@ -215,7 +227,9 @@ function ImprovementsWorkspace({
                     if (
                       checked &&
                       !window.confirm(
-                        `Ativar aplicação automática${projectId ? ` neste projeto (${projectId})` : ''}? Propostas poderão alterar prompts, skills, agências e arquivos sem revisão individual.`,
+                        uiText('console.enable.automatic.application.proposals.may.change.prompts.skills.71d0a5', {
+                          value0: projectId ? uiText('console.in.this.project.e9d310', { value0: projectId }) : '',
+                        }),
                       )
                     )
                       return;
@@ -226,7 +240,11 @@ function ImprovementsWorkspace({
             ) : null}
           </CollapsibleCard>
 
-          <CollapsibleCard defaultExpanded title="Propostas" subtitle="Revise e decida mudanças sugeridas pelo Improvement Manager">
+          <CollapsibleCard
+            defaultExpanded
+            title={uiText('components.proposals.5bcdbc')}
+            subtitle={uiText('console.review.and.decide.on.changes.suggested.by.improvement.manager.6d84e7')}
+          >
             <div style={filterRowStyle}>
               {(['all', ImprovementProposalStatus.PENDING, ImprovementProposalStatus.APPLIED, ImprovementProposalStatus.REJECTED] as const).map((value) => (
                 <button
@@ -243,28 +261,28 @@ function ImprovementsWorkspace({
                     color: filter === value ? 'var(--lk-accent)' : 'var(--lk-fg-2)',
                   }}
                 >
-                  {value === 'all' ? 'Todas' : STATUS_LABELS[value]}
+                  {value === 'all' ? uiText('components.all.8a3c34') : STATUS_LABELS[value]}
                 </button>
               ))}
               <Button size="sm" variant="ghost" onClick={() => setShowCreateDialog(true)} style={{ marginLeft: 'auto' }}>
-                + Nova proposta
+                {uiText('console.new.proposal.6e63b6')}
               </Button>
             </div>
 
             <div style={statGridStyle}>
-              <StatChip label="Pendentes" value={counts.pending} />
-              <StatChip label="Aplicadas" value={counts.applied} />
-              <StatChip label="Rejeitadas" value={counts.rejected} />
+              <StatChip label={uiText('components.pending.020db6')} value={counts.pending} />
+              <StatChip label={uiText('components.applied.3d7916')} value={counts.applied} />
+              <StatChip label={uiText('components.rejected.297664')} value={counts.rejected} />
             </div>
 
-            {isLoading ? <InlineStatus compact>Carregando propostas…</InlineStatus> : null}
-            {isError ? <InlineStatus tone="error">Não foi possível carregar propostas.</InlineStatus> : null}
+            {isLoading ? <InlineStatus compact>{uiText('console.loading.proposals.3ea299')}</InlineStatus> : null}
+            {isError ? <InlineStatus tone="error">{uiText('console.could.not.load.proposals.4b0389')}</InlineStatus> : null}
 
             {!isLoading && proposals.length === 0 ? (
               <EmptyState
                 icon={Sparkles}
-                title="Sem propostas"
-                description="Quando o Improvement Manager registrar uma proposta para revisão, ela aparecerá aqui."
+                title={uiText('console.no.proposals.cfa64a')}
+                description={uiText('console.when.improvement.manager.submits.a.proposal.for.review.it.12955f')}
                 density="inline"
               />
             ) : null}

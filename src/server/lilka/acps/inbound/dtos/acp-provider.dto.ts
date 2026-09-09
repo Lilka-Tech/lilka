@@ -168,6 +168,8 @@ export const AcpWarmSessionIdSchema = z.object({
 export const AcpWarmSessionStatusSchema = z.enum(['warming', 'ready', 'busy', 'error']);
 
 export const AcpWarmSessionResponseSchema = z.object({
+  providerId: z.string().optional(),
+  providerName: z.string().optional(),
   warmSessionId: UuidSchema,
   status: AcpWarmSessionStatusSchema,
   ok: z.boolean(),

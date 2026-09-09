@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { t as uiText } from '@/client/lilka/i18n';
 
 const rootStyle: CSSProperties = {
   padding: 24,
@@ -27,10 +28,10 @@ export function CommandTriggerSection({ command: _command, onNavigate }: Command
     <div style={rootStyle}>
       <EmptyState
         icon="Settings"
-        title="Execução manual"
-        description="Execute este comando pelo seletor / no Work do projeto. Agendamento próprio do comando não está disponível nesta versão."
+        title={uiText('workshop.manual.execution.da439b')}
+        description={uiText('workshop.run.this.command.through.the.selector.in.the.project.71f3da')}
         density="panel"
-        actions={onNavigate ? [{ label: 'Abrir Implementação', onClick: () => onNavigate('implementation') }] : undefined}
+        actions={onNavigate ? [{ label: uiText('workshop.open.implementation.1a28de'), onClick: () => onNavigate('implementation') }] : undefined}
       />
     </div>
   );

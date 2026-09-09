@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { consoleLabelStyle, consoleSectionBodyStyle } from '@/client/lilka/features/console/consoleViewLayout';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { type AcpCatalogAgent, AcpCatalogGrid } from './AcpCatalogGrid';
 import { AcpConnectionChip, type AcpConnectStatus, providerConnectStatus } from './AcpConnectionChip';
@@ -141,10 +142,10 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
       await utils.acpRouter.queryAcpRegistry.invalidate();
       setPendingDelete(null);
       setDeleteError(null);
-      setStatusNotice('Provedor ACP excluído.');
+      setStatusNotice(uiText('console.acp.provider.deleted.2aa8d7'));
       onDeleted();
     },
-    onError: (err) => setDeleteError(err.message || 'Falha ao excluir provedor ACP.'),
+    onError: (err) => setDeleteError(err.message || uiText('console.could.not.delete.the.acp.provider.1771e8')),
   });
 
   const installMutation = trpc.acpRouter.installFromRegistry.useMutation({
@@ -154,13 +155,13 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
       const installed = result as unknown as AcpProvider;
       onCreated(installed.id);
       if (installed.lastTestStatus === 'ok') {
-        setStatusNotice(`Provedor "${installed.name}" instalado com teste de conexão validado.`);
+        setStatusNotice(uiText('console.provider.installed.and.connection.test.passed.e8298e', { value0: installed.name }));
       } else {
         setInstallError(installed.lastTestError ?? null);
-        setStatusNotice(`Provedor "${installed.name}" instalado, mas o teste de conexão falhou.`);
+        setStatusNotice(uiText('console.provider.installed.but.connection.test.failed.7cf3ec', { value0: installed.name }));
       }
     },
-    onError: (err) => setInstallError(err.message || 'Falha ao instalar agente ACP.'),
+    onError: (err) => setInstallError(err.message || uiText('console.could.not.install.the.acp.agent.39e8d5')),
     onSettled: () => setInstallingRegistryId(null),
   });
 
@@ -172,11 +173,11 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
       await utils.acpRouter.queryAcpProviders.invalidate();
       const tested = result.provider as unknown as AcpProvider;
       if (tested.lastTestStatus === 'ok') {
-        setStatusNotice(`Conexão com "${tested.name}" validada.`);
+        setStatusNotice(uiText('console.connection.to.verified.2ae0c8', { value0: tested.name }));
         setInstallError(null);
       } else {
-        setStatusNotice(`Falha ao testar conexão com "${tested.name}".`);
-        setInstallError(tested.lastTestError ?? result.error ?? 'Handshake ACP falhou.');
+        setStatusNotice(uiText('console.connection.test.to.failed.4cad88', { value0: tested.name }));
+        setInstallError(tested.lastTestError ?? result.error ?? uiText('components.acp.handshake.failed.22af23'));
       }
     },
     onSettled: (_result, _error, variables) => {
@@ -190,10 +191,10 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
 
   const loginMutation = trpc.acpRouter.loginAcpProvider.useMutation({
     onSuccess: () => {
-      setStatusNotice('O login do Cursor foi aberto no navegador padrão. Conclua-o e teste a conexão.');
+      setStatusNotice(uiText('console.cursor.sign.in.opened.in.your.default.browser.complete.286ca6'));
       setInstallError(null);
     },
-    onError: (err) => setFormError(err.message || 'Não foi possível iniciar o login do Cursor.'),
+    onError: (err) => setFormError(err.message || uiText('console.could.not.start.cursor.sign.in.a01057')),
   });
 
   const isSaving = createMutation.isPending || updateMutation.isPending;
@@ -204,7 +205,7 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
     const name = draft.name.trim();
     const command = draft.command.trim();
     if (!name || !command) {
-      setFormError('Nome e comando do ACP não podem ficar vazios.');
+      setFormError(uiText('console.acp.name.and.command.cannot.be.empty.6331cd'));
       return;
     }
 
@@ -223,7 +224,7 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
         ? await createMutation.mutateAsync(payload)
         : await updateMutation.mutateAsync({ id: provider.id, ...payload })) as unknown as AcpProvider;
       onCreated(result.id);
-      setStatusNotice('Provedor ACP salvo.');
+      setStatusNotice(uiText('components.acp.provider.saved.01ce57'));
     } catch (err) {
       setFormError(err instanceof Error ? err.message : String(err));
     }
@@ -260,7 +261,7 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
         <AcpCatalogGrid
           agents={(registryQuery.data?.agents ?? []) as AcpCatalogAgent[]}
           isLoading={registryQuery.isLoading}
-          errorMessage={installError ?? (registryQuery.isError ? 'Não foi possível carregar o catálogo ACP.' : null)}
+          errorMessage={installError ?? (registryQuery.isError ? uiText('console.could.not.load.the.acp.catalog.80ad4f') : null)}
           installingId={installingRegistryId}
           onInstall={installFromRegistry}
           onCustomAgent={() => onCreated('')}
@@ -279,31 +280,31 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
 
       <CollapsibleCard
         defaultExpanded
-        title={panelMode === 'create' ? 'Novo provedor ACP' : 'Configuração'}
-        subtitle="Comando, argumentos e variáveis de ambiente do provedor"
+        title={panelMode === 'create' ? uiText('console.new.acp.provider.76edad') : uiText('chat.settings.cfe85a')}
+        subtitle={uiText('console.provider.command.arguments.and.environment.variables.c3fba1')}
         right={provider ? <AcpConnectionChip status={selectedStatus} /> : undefined}
       >
         <div style={sectionBodyStyle}>
           {provider?.registryId ? (
             <InlineStatus compact>
-              Instalado do registry: {provider.registryId}
+              {uiText('components.installed.from.registry.898a2c')} {provider.registryId}
               {provider.installedVersion ? ` · v${provider.installedVersion}` : ''}
             </InlineStatus>
           ) : null}
 
           <label style={labelStyle}>
-            <span style={labelTextStyle}>Nome</span>
+            <span style={labelTextStyle}>{uiText('account.name.13030d')}</span>
             <input
               value={draft.name}
               onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
-              placeholder="meu-acp"
+              placeholder={uiText('components.my.acp.4faa54')}
               style={inputStyle}
             />
           </label>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr', gap: 10 }}>
             <label style={labelStyle}>
-              <span style={labelTextStyle}>Comando</span>
+              <span style={labelTextStyle}>{uiText('components.command.b03980')}</span>
               <input
                 value={draft.command}
                 onChange={(event) => setDraft((current) => ({ ...current, command: event.target.value }))}
@@ -312,7 +313,7 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
               />
             </label>
             <label style={labelStyle}>
-              <span style={labelTextStyle}>Argumentos</span>
+              <span style={labelTextStyle}>{uiText('components.arguments.ed343d')}</span>
               <input
                 value={draft.args}
                 onChange={(event) => setDraft((current) => ({ ...current, args: event.target.value }))}
@@ -323,7 +324,7 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
           </div>
 
           <label style={labelStyle}>
-            <span style={labelTextStyle}>Variáveis de ambiente</span>
+            <span style={labelTextStyle}>{uiText('console.environment.variables.a42a00')}</span>
             <textarea
               value={draft.env}
               onChange={(event) => setDraft((current) => ({ ...current, env: event.target.value }))}
@@ -358,7 +359,7 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
                 }}
               >
                 <Icon name="ChevR" size="sm" style={{ transform: expandedErrorId === provider.id ? 'rotate(90deg)' : undefined }} />
-                {expandedErrorId === provider.id ? 'Esconder log' : 'Falha no teste - ver log'}
+                {expandedErrorId === provider.id ? uiText('components.hide.log.22820b') : uiText('console.test.failed.view.log.3f12da')}
               </button>
               {expandedErrorId === provider.id ? (
                 <pre
@@ -389,7 +390,7 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
                   setDeleteError(null);
                 }}
               >
-                Excluir
+                {uiText('chat.delete.8e7c13')}
               </Button>
             ) : (
               <div />
@@ -397,16 +398,16 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
               {provider ? (
                 <Button variant="ghost" size="sm" disabled={isTesting || isSaving} onClick={testConnection}>
-                  {isTesting ? 'Testando...' : 'Testar conexão'}
+                  {isTesting ? uiText('components.testing.982c61') : uiText('console.test.connection.c24ce0')}
                 </Button>
               ) : null}
               {provider?.registryId === 'cursor' ? (
                 <Button variant="ghost" size="sm" disabled={loginMutation.isPending || isSaving} onClick={login}>
-                  {loginMutation.isPending ? 'Abrindo login...' : 'Fazer login'}
+                  {loginMutation.isPending ? uiText('components.opening.sign.in.c52622') : uiText('components.sign.in.5cc159')}
                 </Button>
               ) : null}
               <Button variant="ghost" size="sm" disabled={isSaving} onClick={onOpenCatalog}>
-                Catálogo
+                {uiText('console.catalog.d92b81')}
               </Button>
               <Button
                 variant="ghost"
@@ -417,10 +418,10 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
                   else setDraft(emptyDraft());
                 }}
               >
-                Descartar
+                {uiText('components.discard.63a77c')}
               </Button>
               <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} disabled={!canSave} onClick={save}>
-                {isSaving ? 'Salvando...' : 'Salvar'}
+                {isSaving ? uiText('common.saving') : uiText('chat.save.93bf2d')}
               </Button>
             </div>
           </div>
@@ -429,13 +430,9 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
 
       <ConfirmDialog
         isOpen={pendingDelete !== null}
-        title="Excluir provedor ACP?"
-        message={
-          pendingDelete
-            ? `Excluir "${pendingDelete.name}" desta instalação? Agentes ou referências no Harness bloqueiam a exclusão. A instalação local do registry também será removida quando nenhuma outra configuração ACP a utiliza.`
-            : ''
-        }
-        confirmLabel="Excluir"
+        title={uiText('console.delete.acp.provider.f059ac')}
+        message={pendingDelete ? uiText('console.delete.from.this.installation.agents.or.harness.references.9ec43d', { value0: pendingDelete.name }) : ''}
+        confirmLabel={uiText('chat.delete.8e7c13')}
         variant="danger"
         isPending={deleteMutation.isPending}
         errorMessage={deleteError}

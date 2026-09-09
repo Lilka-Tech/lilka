@@ -12,6 +12,7 @@ import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useDebouncedAgentUpdate } from '@/client/lilka/hooks';
+import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { consoleSectionPath } from '@/client/lilka/layouts/ConsoleSidebar';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
@@ -55,8 +56,8 @@ const tabSectionsCss = `
 `;
 
 const providerDisplayName = (providerName?: string | null) => {
-  if (!providerName) return 'Sem provider';
-  if (providerName === 'openai-account') return 'OpenAI (assinatura ChatGPT)';
+  if (!providerName) return uiText('console.no.provider.906591');
+  if (providerName === 'openai-account') return uiText('components.openai.chatgpt.subscription.2790d5');
   return providerName;
 };
 
@@ -66,12 +67,12 @@ const contextStrategyOptions = [
   {
     value: AgentContextStrategy.SLIDING_WINDOW,
     label: 'Sliding window',
-    description: 'Remove as mensagens mais antigas quando a janela enche.',
+    description: uiText('console.removes.the.oldest.messages.when.the.context.window.fills.9c1402'),
   },
   {
     value: AgentContextStrategy.COMPACTION,
-    label: 'Compactação',
-    description: 'Resume o histórico antigo e mantém as mensagens recentes.',
+    label: uiText('console.compaction.526028'),
+    description: uiText('console.summarizes.older.history.and.keeps.recent.messages.949608'),
   },
 ];
 
@@ -118,7 +119,6 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
 
   const nativeIdentity = isNativeAgentIdentity(agent);
   const [name, setName] = useState(agent.name ?? '');
-  const [emoji, setEmoji] = useState(agent.emoji ?? '');
   const [description, setDescription] = useState(agent.description ?? '');
   const [executionSequence, setExecutionSequence] = useState<ExecutionSequenceEntry[]>(() => agent.executionSequence ?? []);
   const [addMode, setAddMode] = useState<'none' | 'model' | 'acp'>('none');
@@ -137,7 +137,6 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: agent identity intentionally owns the form reset boundary.
   useEffect(() => {
     setName(agent.name ?? '');
-    setEmoji(agent.emoji ?? '');
     setDescription(agent.description ?? '');
     setExecutionSequence(agent.executionSequence ?? []);
     setAddMode('none');
@@ -290,16 +289,14 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
       <style>{tabSectionsCss}</style>
       <CollapsibleCard
         defaultExpanded
-        title="Identidade"
-        subtitle="Nome, descrição e avatar visíveis no Workshop e no Harness"
+        title={uiText('components.identity.75d067')}
+        subtitle={uiText('console.name.and.description.shown.in.workshop.and.harness.b38d48')}
         right={<SaveStatusLabel status={status} error={error} lastSavedAt={lastSavedAt} />}
       >
-        {nativeIdentity ? (
-          <InlineStatus>Identidade nativa: nome, tipo e escopo são protegidos. A configuração de execução continua disponível.</InlineStatus>
-        ) : null}
-        <Row label="Nome">
+        {nativeIdentity ? <InlineStatus>{uiText('console.native.identity.name.type.and.scope.are.protected.execution.97adfe')}</InlineStatus> : null}
+        <Row label={uiText('account.name.13030d')}>
           <input
-            aria-label="Nome do agente"
+            aria-label={uiText('console.agent.name.b2695a')}
             readOnly={nativeIdentity}
             value={name}
             onChange={(e) => {
@@ -309,7 +306,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
             style={inputStyle}
           />
         </Row>
-        <Row label="Descrição">
+        <Row label={uiText('components.description.469768')}>
           <textarea
             rows={2}
             style={{ ...inputStyle, resize: 'vertical', lineHeight: 1.5, minHeight: 78, height: 'auto', padding: '10px 12px' }}
@@ -320,26 +317,14 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
             }}
           />
         </Row>
-        <Row label="Avatar">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-            <EntityIdentityBadge kind="agent" name={name} emoji={emoji} size="md" />
-            <input
-              aria-label="Emoji do agente"
-              value={emoji}
-              onChange={(e) => {
-                setEmoji(e.target.value);
-                updateField('emoji', e.target.value.trim() || null);
-              }}
-              placeholder="Emoji opcional"
-              maxLength={16}
-              style={{ ...inputStyle, maxWidth: 180 }}
-            />
-          </div>
-        </Row>
       </CollapsibleCard>
 
       {/* Unified execution backends section */}
-      <CollapsibleCard defaultExpanded title="Backends de execução" subtitle="Lista ordenada de backends (ACP e LLM) usados por este agente">
+      <CollapsibleCard
+        defaultExpanded
+        title={uiText('console.execution.backends.67ce66')}
+        subtitle={uiText('console.ordered.list.of.backends.acp.and.llm.used.by.c5dc74')}
+      >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {/* Current execution sequence list */}
           {executionSequence.length > 0 ? (
@@ -376,8 +361,8 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
                     iconOnly
                     leftIcon={<Icon name="Arrow" size="sm" style={{ transform: 'rotate(-90deg)' }} />}
                     disabled={index === 0}
-                    aria-label={`Subir ${entry.name}`}
-                    title={`Subir ${entry.name}`}
+                    aria-label={uiText('console.move.up.c2044f', { value0: entry.name })}
+                    title={uiText('console.move.up.c2044f', { value0: entry.name })}
                     onClick={() => moveInSequence(index, -1)}
                   />
                   <Button
@@ -386,8 +371,8 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
                     iconOnly
                     leftIcon={<Icon name="Arrow" size="sm" style={{ transform: 'rotate(90deg)' }} />}
                     disabled={index === executionSequence.length - 1}
-                    aria-label={`Descer ${entry.name}`}
-                    title={`Descer ${entry.name}`}
+                    aria-label={uiText('console.move.down.a11b50', { value0: entry.name })}
+                    title={uiText('console.move.down.a11b50', { value0: entry.name })}
                     onClick={() => moveInSequence(index, 1)}
                   />
                   <Button
@@ -395,8 +380,8 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
                     size="sm"
                     iconOnly
                     leftIcon={<Icon name="X" size="sm" />}
-                    aria-label={`Remover ${entry.name}`}
-                    title={`Remover ${entry.name}`}
+                    aria-label={uiText('console.remove.4e5e5e', { value0: entry.name })}
+                    title={uiText('console.remove.4e5e5e', { value0: entry.name })}
                     onClick={() => removeFromSequence(index)}
                   />
                 </div>
@@ -404,7 +389,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
             </div>
           ) : (
             <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4, padding: '4px 0' }}>
-              Nenhum backend configurado. Adicione um modelo LLM ou provedor ACP abaixo.
+              {uiText('console.no.backend.configured.add.an.llm.model.or.acp.c8506e')}
             </div>
           )}
 
@@ -416,7 +401,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
               leftIcon={<Icon name="Model" size="sm" />}
               onClick={() => setAddMode(addMode === 'model' ? 'none' : 'model')}
             >
-              Adicionar Modelo
+              {uiText('console.add.model.9964af')}
             </Button>
             <Button
               variant={addMode === 'acp' ? 'primary' : 'ghost'}
@@ -424,7 +409,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
               leftIcon={<Icon name="Settings" size="sm" />}
               onClick={() => setAddMode(addMode === 'acp' ? 'none' : 'acp')}
             >
-              Adicionar ACP
+              {uiText('console.add.acp.307c8d')}
             </Button>
           </div>
 
@@ -441,13 +426,13 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
                 background: 'var(--lk-bg-2)',
               }}
             >
-              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>Selecione um modelo para adicionar à sequência</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>{uiText('console.select.a.model.to.add.to.the.sequence.beeb41')}</div>
               <div style={{ position: 'relative' }}>
                 <input
-                  aria-label="Buscar modelo"
+                  aria-label={uiText('console.search.models.1b5d1c')}
                   value={modelSearch}
                   onChange={(e) => setModelSearch(e.target.value)}
-                  placeholder="Buscar por modelo ou provedor..."
+                  placeholder={uiText('console.search.by.model.or.provider.e6966b')}
                   style={{ ...inputStyle, paddingLeft: 10 }}
                 />
               </div>
@@ -466,16 +451,20 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
                     margin: 0,
                   }}
                 >
-                  <legend style={{ padding: '0 4px', fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>Providers visíveis</legend>
+                  <legend style={{ padding: '0 4px', fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>
+                    {uiText('console.visible.providers.86c5de')}
+                  </legend>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flexWrap: 'wrap' }}>
                     <div style={{ flex: '1 1 160px', minWidth: 0 }}>
-                      <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', lineHeight: 1.35 }}>Oculte providers que não quer ver nesta seleção.</div>
+                      <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', lineHeight: 1.35 }}>
+                        {uiText('console.hide.providers.you.do.not.want.to.see.in.1f0ca7')}
+                      </div>
                     </div>
                     <Button variant="ghost" size="sm" disabled={hiddenModelProviderIds.size === 0} onClick={showAllModelProviders}>
-                      Mostrar todos
+                      {uiText('console.show.all.c3c304')}
                     </Button>
                     <Button variant="ghost" size="sm" disabled={hiddenModelProviderIds.size >= modelProviderFilters.length} onClick={hideAllModelProviders}>
-                      Ocultar todos
+                      {uiText('console.hide.all.90fbc0')}
                     </Button>
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, minWidth: 0 }}>
@@ -499,7 +488,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
                           <Toggle
                             on={visible}
                             onChange={(next) => setProviderVisible(provider.key, next)}
-                            ariaLabel={`${visible ? 'Ocultar' : 'Mostrar'} provider ${provider.label}`}
+                            ariaLabel={`${visible ? uiText('components.hide.4f5841') : uiText('components.show.906dc6')} provider ${provider.label}`}
                           />
                           <span
                             title={provider.label}
@@ -596,8 +585,9 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
                                 whiteSpace: 'nowrap',
                               }}
                             >
-                              {m.supportsTools ? 'usa ferramentas' : 'sem ferramentas'} · {m.supportsStreaming ? 'com streaming' : 'sem streaming'}
-                              {m.contextWindow ? ` · ${m.contextWindow.toLocaleString()} ctx` : ''}
+                              {m.supportsTools ? uiText('console.supports.tools.95834d') : uiText('console.no.tools.3d1bef')} ·{' '}
+                              {m.supportsStreaming ? uiText('console.streaming.ddc139') : uiText('console.no.streaming.6535f3')}
+                              {m.contextWindow ? ` · ${m.contextWindow.toLocaleString(UI_LOCALE)} ctx` : ''}
                             </div>
                           </div>
                           <Button
@@ -605,10 +595,10 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
                             size="sm"
                             leftIcon={<Icon name={alreadyInSequence ? 'Check' : 'Plus'} size="sm" />}
                             disabled={alreadyInSequence}
-                            title={alreadyInSequence ? 'Já adicionado à sequência' : 'Adicionar à sequência'}
+                            title={alreadyInSequence ? uiText('console.already.added.to.the.sequence.0f9d6a') : uiText('console.add.to.sequence.78bac1')}
                             onClick={() => addModelToSequence(m)}
                           >
-                            {alreadyInSequence ? 'Adicionado' : 'Adicionar'}
+                            {alreadyInSequence ? uiText('components.added.abe29a') : uiText('console.add.fadcf2')}
                           </Button>
                         </div>
                       );
@@ -616,21 +606,21 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
                   </div>
                 ))}
               </div>
-              {models.length === 0 && modelsQuery.isLoading && <InlineStatus compact>Carregando modelos disponíveis.</InlineStatus>}
+              {models.length === 0 && modelsQuery.isLoading && <InlineStatus compact>{uiText('console.loading.available.models.7421ed')}</InlineStatus>}
               {!modelsQuery.isLoading && models.length > 0 && filteredModels.length === 0 && (
                 <EmptyState
                   icon="Search"
-                  title="Nenhum modelo corresponde à busca"
-                  description={`Não encontramos modelos ou provedores para "${modelSearch.trim()}". Limpe a busca ou tente outro nome de modelo.`}
+                  title={uiText('console.no.models.match.your.search.10d06b')}
+                  description={uiText('console.no.models.or.providers.found.for.clear.the.93b91e', { value0: modelSearch.trim() })}
                   density="inline"
-                  actions={[{ label: 'Limpar busca', variant: 'secondary', onClick: () => setModelSearch('') }]}
+                  actions={[{ label: uiText('console.clear.search.7a08af'), variant: 'secondary', onClick: () => setModelSearch('') }]}
                 />
               )}
               {!modelsQuery.isLoading && models.length === 0 && (
                 <EmptyState
                   icon="Model"
-                  title="Nenhum modelo cadastrado"
-                  description="Cadastre um modelo em AI antes de selecionar a família e a variante deste agente."
+                  title={uiText('console.no.models.configured.a9e583')}
+                  description={uiText('console.configure.a.model.in.ai.before.selecting.this.agent.b24204')}
                   density="inline"
                 />
               )}
@@ -650,7 +640,9 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
                 background: 'var(--lk-bg-2)',
               }}
             >
-              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>Selecione um provedor ACP para adicionar à sequência</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>
+                {uiText('console.select.an.acp.provider.to.add.to.the.sequence.785527')}
+              </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 {acpProviders.map((provider) => {
                   const alreadyInSequence = executionSequence.some((e) => e.type === 'acp' && e.id === provider.id);
@@ -679,17 +671,17 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
                         size="sm"
                         leftIcon={<Icon name={alreadyInSequence ? 'Check' : 'Plus'} size="sm" />}
                         disabled={alreadyInSequence}
-                        title={alreadyInSequence ? 'Já adicionado à sequência' : 'Adicionar à sequência'}
+                        title={alreadyInSequence ? uiText('console.already.added.to.the.sequence.0f9d6a') : uiText('console.add.to.sequence.78bac1')}
                         onClick={() => addAcpToSequence(provider)}
                       >
-                        {alreadyInSequence ? 'Adicionado' : 'Adicionar'}
+                        {alreadyInSequence ? uiText('components.added.abe29a') : uiText('console.add.fadcf2')}
                       </Button>
                     </div>
                   );
                 })}
                 {acpProviders.length === 0 && (
                   <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', padding: '8px 0', textAlign: 'center' }}>
-                    Nenhum provedor ACP cadastrado. Crie um na tela de ACPs.
+                    {uiText('console.no.acp.provider.configured.create.one.on.the.acp.41e373')}
                   </div>
                 )}
               </div>
@@ -700,7 +692,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
                 onClick={() => navigate(consoleSectionPath('acp'))}
                 style={{ alignSelf: 'flex-start' }}
               >
-                Gerenciar ACPs
+                {uiText('components.manage.acps.d67b86')}
               </Button>
             </div>
           )}
@@ -721,16 +713,16 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
           ) : null;
         })}
 
-      <CollapsibleCard defaultExpanded title="Parâmetros" subtitle="Controles finos de geração">
+      <CollapsibleCard defaultExpanded title={uiText('console.parameters.405e9a')} subtitle={uiText('console.generation.controls.d7dd53')}>
         <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4, marginBottom: 8 }}>
-          Aplicável apenas quando o backend ativo for um modelo LLM.
+          {uiText('console.applies.only.when.the.active.backend.is.an.llm.f97fbf')}
         </div>
         <Slider
-          label="Temperatura"
+          label={uiText('components.temperature.df1278')}
           value={temperature}
           max={1}
           step={0.05}
-          help="Mais alto = mais criativo."
+          help={uiText('components.higher.more.creative.fc68cd')}
           onChange={(v) => {
             setTemperature(v);
             updateField('temperature', v);
@@ -748,7 +740,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
           }}
         />
         <Slider
-          label="Penalidade de repetição"
+          label={uiText('console.repetition.penalty.fc2ba2')}
           value={frequencyPenalty}
           min={-2}
           max={2}
@@ -760,9 +752,13 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
         />
       </CollapsibleCard>
 
-      <CollapsibleCard defaultExpanded title="Contexto" subtitle="Estratégia usada quando a conversa chega perto do limite">
+      <CollapsibleCard
+        defaultExpanded
+        title={uiText('components.context.007861')}
+        subtitle={uiText('console.strategy.used.when.the.conversation.approaches.its.context.limit.cab371')}
+      >
         {!compressionEnabled ? (
-          <InlineStatus tone="warning">Compaction indisponível: desativada no Intelligence. Este agente usa sliding window em runtime.</InlineStatus>
+          <InlineStatus tone="warning">{uiText('console.compaction.unavailable.disabled.in.harness.this.agent.uses.a.fef75f')}</InlineStatus>
         ) : null}
         <div style={{ display: 'grid', gap: 8 }}>
           {contextStrategyOptions.map((option) => {
@@ -800,7 +796,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
         </div>
       </CollapsibleCard>
 
-      <CollapsibleCard defaultExpanded title="Knowledge Labs" subtitle="Fontes priorizadas automaticamente no contexto deste agente">
+      <CollapsibleCard defaultExpanded title="Knowledge Labs" subtitle={uiText('console.sources.automatically.prioritized.in.this.agent.s.context.793a54')}>
         <KnowledgeLabBindings
           projectId={agent.scopeProjectId}
           labs={knowledgeLabsQuery.data ?? []}
@@ -816,20 +812,26 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
       </CollapsibleCard>
 
       {actions && (
-        <CollapsibleCard defaultExpanded title="Ações" subtitle="Operações administrativas deste agente">
+        <CollapsibleCard defaultExpanded title={uiText('console.actions.66c341')} subtitle={uiText('console.administrative.operations.for.this.agent.131f69')}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             <Button
               variant="primary"
               size="sm"
               leftIcon={<Icon name="Check" size="sm" />}
               disabled={actions.isSaving}
-              title={actions.saveError ?? 'Salva as alterações pendentes desta aba'}
+              title={actions.saveError ?? uiText('console.saves.this.tab.s.pending.changes.17bc1c')}
               onClick={actions.onSave}
             >
               {actions.saveLabel}
             </Button>
-            <Button size="sm" leftIcon={<Icon name="Trash" size="sm" />} disabled={actions.isDeleting} title="Excluir agente" onClick={actions.onDelete}>
-              {actions.isDeleting ? 'Excluindo agente...' : 'Excluir agente'}
+            <Button
+              size="sm"
+              leftIcon={<Icon name="Trash" size="sm" />}
+              disabled={actions.isDeleting}
+              title={uiText('agents.delete.agent.f0f37d')}
+              onClick={actions.onDelete}
+            >
+              {actions.isDeleting ? uiText('console.deleting.agent.a735d2') : uiText('agents.delete.agent.f0f37d')}
             </Button>
           </div>
         </CollapsibleCard>

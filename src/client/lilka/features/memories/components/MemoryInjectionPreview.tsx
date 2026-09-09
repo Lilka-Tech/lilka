@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { memoryCardStyle, memoryLabelStyle, memorySectionTitleStyle } from '../memoryUiShared';
 
@@ -25,7 +26,7 @@ type MemoryInjectionPreviewProps = {
   title?: string;
 };
 
-export function MemoryInjectionPreview({ projectId, title = 'Prévia do que os agentes recebem' }: MemoryInjectionPreviewProps) {
+export function MemoryInjectionPreview({ projectId, title = uiText('memories.preview.what.agents.receive.9ef607') }: MemoryInjectionPreviewProps) {
   const [expanded, setExpanded] = useState(false);
   const contextQuery = trpc.memoryRouter.buildMemoryContext.useQuery(
     {
@@ -43,19 +44,19 @@ export function MemoryInjectionPreview({ projectId, title = 'Prévia do que os a
         <div style={{ flex: '1 1 180px', minWidth: 0 }}>
           <div style={memorySectionTitleStyle}>{title}</div>
           <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 4 }}>
-            Texto injetado no system prompt quando estes escopos participam da execução.
+            {uiText('memories.text.injected.into.the.system.prompt.when.these.scopes.6bca94')}
           </div>
         </div>
         <Button size="sm" variant="ghost" onClick={() => setExpanded((value) => !value)}>
-          {expanded ? 'Ocultar' : 'Ver prévia'}
+          {expanded ? uiText('components.hide.4f5841') : uiText('memories.show.preview.b656f8')}
         </Button>
       </div>
 
-      {expanded && contextQuery.isLoading && <InlineStatus compact>Montando contexto de memória…</InlineStatus>}
-      {expanded && contextQuery.isError && <InlineStatus tone="error">Não foi possível montar a prévia.</InlineStatus>}
+      {expanded && contextQuery.isLoading && <InlineStatus compact>{uiText('memories.building.memory.context.5eb07d')}</InlineStatus>}
+      {expanded && contextQuery.isError && <InlineStatus tone="error">{uiText('memories.could.not.build.the.preview.1f2a30')}</InlineStatus>}
       {expanded && !contextQuery.isLoading && !contextQuery.isError && !context && (
         <InlineStatus compact style={{ marginTop: 10 }}>
-          Nenhuma memória ativa para injetar neste contexto.
+          {uiText('memories.no.active.memory.to.inject.into.this.context.b92411')}
         </InlineStatus>
       )}
       {expanded && context && (

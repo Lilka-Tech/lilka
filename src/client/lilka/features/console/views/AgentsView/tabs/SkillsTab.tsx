@@ -9,6 +9,7 @@ import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { isAcpAgent } from '@/client/lilka/utils/agentPresentation';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
@@ -391,10 +392,11 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
       <style>{skillsTabCss}</style>
       <style>{tabSectionsCss}</style>
 
-      {isSavingCapability ? <InlineStatus compact>Salvando permissões e modos deste agente.</InlineStatus> : null}
+      {isSavingCapability ? <InlineStatus compact>{uiText('console.saving.this.agent.s.permissions.and.modes.101e68')}</InlineStatus> : null}
       {updateAgent.isError ? (
         <InlineStatus tone="error" compact>
-          Não foi possível salvar as capacidades do agente. {updateAgent.error?.message ?? 'Revise o serviço local e tente novamente.'}
+          {uiText('console.could.not.save.the.agent.s.capabilities.fb54e5')}{' '}
+          {updateAgent.error?.message ?? uiText('console.check.the.local.service.and.try.again.d142f5')}
         </InlineStatus>
       ) : null}
 
@@ -411,23 +413,33 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
         }}
       >
         <Icon name="Tool" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
-        <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--lk-fg)' }}>Capacidades do agente</span>
-        <Chip className="lk-mono">{selectedCatalogToolCount} selecionadas</Chip>
-        <Chip className="lk-mono">{automaticCapabilityCount} automáticas</Chip>
-        <Chip className="lk-mono">{effectiveCapabilityCount} efetivas</Chip>
-        {dynamicCapabilityCount ? <Chip className="lk-mono">{dynamicCapabilityCount} dinâmicas/erro</Chip> : null}
+        <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--lk-fg)' }}>{uiText('console.agent.capabilities.c1047f')}</span>
+        <Chip className="lk-mono">
+          {selectedCatalogToolCount} {uiText('components.selected.d5d222')}
+        </Chip>
+        <Chip className="lk-mono">
+          {automaticCapabilityCount} {uiText('console.automatic.339a10')}
+        </Chip>
+        <Chip className="lk-mono">
+          {effectiveCapabilityCount} {uiText('components.effective.ee2379')}
+        </Chip>
+        {dynamicCapabilityCount ? (
+          <Chip className="lk-mono">
+            {dynamicCapabilityCount} {uiText('console.dynamic.error.67c55d')}
+          </Chip>
+        ) : null}
         <Chip className="lk-mono">{selectedMcpIds.size} MCPs</Chip>
         <Chip className="lk-mono">{selectedSkillIds.size} skills</Chip>
-        <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--lk-fg-3)' }}>Expanda apenas a categoria que deseja revisar.</span>
+        <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--lk-fg-3)' }}>{uiText('components.expand.the.category.you.want.to.review.cfbb1b')}</span>
       </div>
 
       <CollapsibleCard
         defaultExpanded={false}
-        title="Modos de execução"
+        title={uiText('console.execution.modes.0c20ce')}
         subtitle={
           acpAgent
-            ? 'Como Skills e MCPs permitidos chegam ao LLM. Ferramentas nativas não se aplicam a agentes ACP.'
-            : 'Como ferramentas, Skills e MCPs permitidos chegam ao LLM.'
+            ? uiText('console.how.permitted.skills.and.mcps.reach.the.llm.native.1fec70')
+            : uiText('console.how.permitted.tools.skills.and.mcps.reach.the.llm.344884')
         }
       >
         <div style={{ ...cardContentStyle, gap: 16 }}>
@@ -440,13 +452,14 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
           )}
           {acpAgent ? null : toolExecutionMode === ToolExecutionMode.ASYNC ? (
             <InlineStatus compact>
-              No modo assíncrono, as tools <code>check_process</code> e <code>await_process</code> são adicionadas automaticamente ao tool set do agente.
+              {uiText('console.in.asynchronous.mode.the.tools.a094fc')} <code>check_process</code> e <code>await_process</code>{' '}
+              {uiText('console.are.automatically.added.to.the.agent.s.tool.set.2b5c82')}
             </InlineStatus>
           ) : null}
           {acpAgent ? null : (
             <AgentCapabilityModePicker
-              label="Modo de ferramentas"
-              description="Afeta chamadas nativas de ferramentas operacionais (filesystem, git, workspace, etc.)."
+              label={uiText('console.tool.mode.701290')}
+              description={uiText('console.controls.native.operational.tool.calls.filesystem.git.workspace.etc.f59432')}
               value={toolUseMode}
               disabled={updateAgent.isPending}
               onChange={(value) => updateCapabilityMode('toolUseMode', value)}
@@ -455,13 +468,14 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
           {acpAgent ? (
             <>
               <InlineStatus compact>
-                Agentes ACP recebem MCPs via <code>session/new</code> do protocolo (incluindo <code>lilka-workspace</code> quando permitido). O seletor de modo
-                MCP abaixo vale apenas para agentes de modelo interno.
+                {uiText('console.acp.agents.receive.mcps.through.cffcac')} <code>session/new</code> {uiText('components.of.the.protocol.including.0afa01')}{' '}
+                <code>lilka-workspace</code> {uiText('console.when.permitted.the.mcp.mode.selector.below.applies.only.0a7b6d')}
               </InlineStatus>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <span style={{ fontSize: 12, fontWeight: 600 }}>Estratégia de ferramentas ACP</span>
+                <span style={{ fontSize: 12, fontWeight: 600 }}>{uiText('console.acp.tool.strategy.cf8363')}</span>
                 <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
-                  Controla se o agente usa capacidades nativas do protocolo ACP, o bridge <code>lilka-workspace</code> via MCP, ou ambos.
+                  {uiText('console.controls.whether.the.agent.uses.native.acp.protocol.capabilities.c13b4e')} <code>lilka-workspace</code>{' '}
+                  {uiText('components.via.mcp.or.both.40bad5')}
                 </span>
                 <select
                   value={typeof agent.acpOptions?.acpToolStrategy === 'string' ? agent.acpOptions.acpToolStrategy : 'hybrid'}
@@ -476,24 +490,24 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
                   }}
                   style={{ ...inputStyle, maxWidth: 280 }}
                 >
-                  <option value="hybrid">Híbrido (nativo + lilka-workspace)</option>
-                  <option value="native">Nativo (somente protocolo ACP)</option>
-                  <option value="mcp">MCP (somente lilka-workspace)</option>
+                  <option value="hybrid">{uiText('console.hybrid.native.lilka.workspace.992daf')}</option>
+                  <option value="native">{uiText('components.native.acp.protocol.only.b18185')}</option>
+                  <option value="mcp">{uiText('components.mcp.lilka.workspace.only.b119a4')}</option>
                 </select>
               </label>
             </>
           ) : (
             <AgentCapabilityModePicker
-              label="Modo de MCP"
-              description="Afeta como ferramentas de servidores MCP anexados chegam ao LLM."
+              label={uiText('components.mcp.mode.53c1b5')}
+              description={uiText('console.controls.how.tools.from.attached.mcp.servers.reach.the.87dd59')}
               value={mcpUseMode}
               disabled={updateAgent.isPending}
               onChange={(value) => updateCapabilityMode('mcpUseMode', value)}
             />
           )}
           <AgentCapabilityModePicker
-            label="Modo de Skills"
-            description="Afeta como o agente descobre e executa skills do catálogo."
+            label={uiText('components.skills.mode.77b1b1')}
+            description={uiText('console.controls.how.the.agent.discovers.and.executes.catalog.skills.c9f8c0')}
             value={skillUseMode}
             disabled={updateAgent.isPending}
             onChange={(value) => updateCapabilityMode('skillUseMode', value)}
@@ -504,11 +518,17 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
       <CollapsibleCard
         defaultExpanded
         title="Plugins"
-        subtitle="Skills e MCPs nativos Codex/Claude habilitados explicitamente para este agente"
-        right={<Chip className="lk-mono">{pluginBindingsQuery.data?.filter((binding) => binding.active).length ?? 0} ativos</Chip>}
+        subtitle={uiText('console.native.codex.claude.skills.and.mcps.explicitly.enabled.for.eda9ef')}
+        right={
+          <Chip className="lk-mono">
+            {pluginBindingsQuery.data?.filter((binding) => binding.active).length ?? 0} {uiText('components.active.7ee580')}
+          </Chip>
+        }
       >
         <div style={cardContentStyle}>
-          {pluginsQuery.isLoading || pluginBindingsQuery.isLoading ? <InlineStatus compact>Carregando plugins e vínculos.</InlineStatus> : null}
+          {pluginsQuery.isLoading || pluginBindingsQuery.isLoading ? (
+            <InlineStatus compact>{uiText('console.loading.plugins.and.bindings.20a26c')}</InlineStatus>
+          ) : null}
           {pluginsQuery.data?.map((plugin) => {
             const components = plugin.components.filter((component) => component.kind === 'skill' || component.kind === 'mcp');
             const missingSecrets = plugin.secrets.filter((secret) => !secret.configured).map((secret) => secret.name);
@@ -520,14 +540,16 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
                   <Chip className="lk-mono">{plugin.format}</Chip>
                   <Chip className="lk-mono">v{plugin.version}</Chip>
                   <Chip className="lk-mono">{plugin.scope}</Chip>
-                  <span style={{ fontSize: 11, color: ready ? 'var(--lk-ok)' : 'var(--lk-fg-3)' }}>{ready ? 'confiável e ativo' : plugin.status}</span>
+                  <span style={{ fontSize: 11, color: ready ? 'var(--lk-ok)' : 'var(--lk-fg-3)' }}>
+                    {ready ? uiText('console.trusted.and.active.773469') : plugin.status}
+                  </span>
                 </div>
                 <div className="lk-mono" style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
                   {plugin.namespace} · {plugin.digest.slice(0, 12)}
                 </div>
                 {missingSecrets.length ? (
                   <InlineStatus compact tone="warning">
-                    Secrets pendentes no Console: {missingSecrets.join(', ')}
+                    {uiText('components.pending.secrets.in.console.1c1377')} {missingSecrets.join(', ')}
                   </InlineStatus>
                 ) : null}
                 {components.map((component) => {
@@ -545,7 +567,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
                           if (!component.id) return;
                           (checked ? bindPlugin : unbindPlugin).mutate({ componentId: component.id, agentId: agent.id });
                         }}
-                        ariaLabel={`${binding?.active ? 'Desativar' : 'Ativar'} ${component.namespace}`}
+                        ariaLabel={`${binding?.active ? uiText('console.disable.79db9f') : uiText('console.enable.dbb3d0')} ${component.namespace}`}
                       />
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -558,7 +580,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
                     </div>
                   );
                 })}
-                {!components.length ? <InlineStatus compact>O plugin não possui Skills ou MCPs executáveis na v1.</InlineStatus> : null}
+                {!components.length ? <InlineStatus compact>{uiText('console.this.plugin.has.no.executable.skills.or.mcps.in.753bdb')}</InlineStatus> : null}
               </section>
             );
           })}
@@ -572,8 +594,8 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
           {!pluginsQuery.isLoading && !pluginsQuery.data?.length ? (
             <EmptyState
               icon="Box"
-              title="Nenhum plugin instalado"
-              description="Importe e aprove um plugin no Console para disponibilizá-lo neste agente."
+              title={uiText('console.no.plugins.installed.063535')}
+              description={uiText('console.import.and.approve.a.plugin.in.console.to.make.af7431')}
               density="inline"
             />
           ) : null}
@@ -583,14 +605,19 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
       <CollapsibleCard
         defaultExpanded={false}
         title="Skills"
-        subtitle="Pacotes de comportamento vinculados a este agente"
+        subtitle={uiText('console.behavior.packages.linked.to.this.agent.e6a32b')}
         right={
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <Chip className="lk-mono">{selectedSkillIds.size}</Chip>
-            <Toggle on={showInvalid} onChange={setShowInvalid} label="Inválidas" ariaLabel="Mostrar skills inválidas" />
+            <Toggle
+              on={showInvalid}
+              onChange={setShowInvalid}
+              label={uiText('console.invalid.89a34a')}
+              ariaLabel={uiText('console.show.invalid.skills.0b091f')}
+            />
             {onOpenSkills ? (
               <Button size="sm" leftIcon={<Icon name="Sparkles" size="sm" />} onClick={onOpenSkills}>
-                Catálogo
+                {uiText('console.catalog.d92b81')}
               </Button>
             ) : null}
           </div>
@@ -598,18 +625,20 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
       >
         <div style={cardContentStyle}>
           <CatalogSearch
-            label="Buscar skill"
+            label={uiText('console.search.skills.17046b')}
             value={skillSearch}
             onChange={setSkillSearch}
-            placeholder="Nome, descrição ou grupo"
+            placeholder={uiText('console.name.description.or.group.61cb92')}
             onClear={() => setSkillSearch('')}
           />
-          {skillsQuery.isLoading || skillGroupsQuery.isLoading ? <InlineStatus compact>Carregando skills e grupos do catálogo local.</InlineStatus> : null}
+          {skillsQuery.isLoading || skillGroupsQuery.isLoading ? (
+            <InlineStatus compact>{uiText('console.loading.skills.and.groups.from.the.local.catalog.5c51c5')}</InlineStatus>
+          ) : null}
           {skillsCatalogError ? (
             <EmptyState
               icon="Flag"
-              title="Não foi possível carregar skills"
-              description="Atualize a Console depois de verificar o catálogo local de skills e seus grupos."
+              title={uiText('console.could.not.load.skills.34f35c')}
+              description={uiText('console.check.the.local.skills.catalog.and.its.groups.then.b0d668')}
               tone="error"
               density="inline"
               role="alert"
@@ -621,14 +650,14 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
           {!skillsQuery.isLoading && !skillsCatalogError && skillSections.length === 0 ? (
             <EmptyState
               icon="Sparkles"
-              title={skillSearch.trim() ? 'Nenhuma skill corresponde à busca' : 'Nenhuma skill disponível'}
+              title={skillSearch.trim() ? uiText('console.no.skills.match.your.search.e25db0') : uiText('console.no.skills.available.b6127d')}
               description={
                 skillSearch.trim()
-                  ? 'Ajuste o termo para procurar por nome, descrição ou grupo.'
-                  : 'Quando o catálogo local tiver skills válidas, elas poderão ser vinculadas a este agente aqui.'
+                  ? uiText('console.search.by.name.description.or.group.4853c3')
+                  : uiText('console.valid.skills.in.the.local.catalog.can.be.linked.cc49b4')
               }
               density="inline"
-              actions={skillSearch.trim() ? [{ label: 'Limpar busca', onClick: () => setSkillSearch('') }] : undefined}
+              actions={skillSearch.trim() ? [{ label: uiText('console.clear.search.7a08af'), onClick: () => setSkillSearch('') }] : undefined}
             />
           ) : null}
         </div>
@@ -637,24 +666,26 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
       {acpAgent ? null : (
         <CollapsibleCard
           defaultExpanded={false}
-          title="Ferramentas"
-          subtitle="Chamadas nativas liberadas para este agente"
+          title={uiText('console.tools.1edaef')}
+          subtitle={uiText('console.native.calls.enabled.for.this.agent.518990')}
           right={<Chip className="lk-mono">{selectedCatalogToolCount}</Chip>}
         >
           <div style={cardContentStyle}>
             <CatalogSearch
-              label="Buscar ferramenta"
+              label={uiText('console.search.tools.24757a')}
               value={toolSearch}
               onChange={setToolSearch}
-              placeholder="Nome, referência, nome de execução ou grupo"
+              placeholder={uiText('console.name.reference.runtime.name.or.group.a57502')}
               onClear={() => setToolSearch('')}
             />
-            {capabilityCatalogQuery.isLoading ? <InlineStatus compact>Carregando ferramentas e grupos disponíveis para agentes.</InlineStatus> : null}
+            {capabilityCatalogQuery.isLoading ? (
+              <InlineStatus compact>{uiText('console.loading.tools.and.groups.available.to.agents.17968e')}</InlineStatus>
+            ) : null}
             {toolsCatalogError ? (
               <EmptyState
                 icon="Flag"
-                title="Não foi possível carregar ferramentas"
-                description="Atualize a Console depois de verificar o catálogo local de ferramentas e seus grupos."
+                title={uiText('console.could.not.load.tools.c4e9e3')}
+                description={uiText('console.check.the.local.tool.catalog.and.its.groups.then.a440df')}
                 tone="error"
                 density="inline"
                 role="alert"
@@ -675,14 +706,14 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
             {!capabilityCatalogQuery.isLoading && !toolsCatalogError && toolSections.length === 0 ? (
               <EmptyState
                 icon="Tool"
-                title={toolSearch.trim() ? 'Nenhuma ferramenta corresponde à busca' : 'Nenhuma ferramenta disponível'}
+                title={toolSearch.trim() ? uiText('console.no.tools.match.your.search.7d0c31') : uiText('console.no.tools.available.b22380')}
                 description={
                   toolSearch.trim()
-                    ? 'Ajuste o termo para procurar por nome, descrição, grupo ou slug.'
-                    : 'Quando ferramentas nativas estiverem registradas, elas poderão ser liberadas para este agente aqui.'
+                    ? uiText('console.search.by.name.description.group.or.slug.8e83b1')
+                    : uiText('console.registered.native.tools.can.be.enabled.for.this.agent.1f0085')
                 }
                 density="inline"
-                actions={toolSearch.trim() ? [{ label: 'Limpar busca', onClick: () => setToolSearch('') }] : undefined}
+                actions={toolSearch.trim() ? [{ label: uiText('console.clear.search.7a08af'), onClick: () => setToolSearch('') }] : undefined}
               />
             ) : null}
           </div>
@@ -690,26 +721,32 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
       )}
 
       {acpAgent ? (
-        <CollapsibleCard defaultExpanded={false} title="Ferramentas ACP" subtitle="Permissões disponibilizadas pela estratégia ACP selecionada">
+        <CollapsibleCard
+          defaultExpanded={false}
+          title={uiText('console.acp.tools.b07d40')}
+          subtitle={uiText('console.permissions.provided.by.the.selected.acp.strategy.07313e')}
+        >
           <div style={cardContentStyle}>
             <InlineStatus compact>
-              No modo nativo, <code>file_read</code> autoriza leitura, <code>file_write</code> autoriza escrita e <code>run_shell</code> autoriza terminal. No
-              modo MCP, as ferramentas selecionadas são expostas pela bridge Lilka. O modo híbrido combina os dois caminhos, sem duplicar essas operações
-              nativas. Tools personalizadas precisam estar prontas e exigem modo MCP ou híbrido.
+              {uiText('components.in.native.mode.e407fc')} <code>file_read</code> {uiText('components.authorizes.reading.640cc3')} <code>file_write</code>{' '}
+              {uiText('components.authorizes.writing.and.e41eb7')} <code>run_shell</code>{' '}
+              {uiText('console.authorizes.terminal.access.in.mcp.mode.the.selected.tools.9c9381')}
             </InlineStatus>
             <CatalogSearch
-              label="Buscar ferramenta"
+              label={uiText('console.search.tools.24757a')}
               value={toolSearch}
               onChange={setToolSearch}
-              placeholder="Nome, referência, nome de execução ou grupo"
+              placeholder={uiText('console.name.reference.runtime.name.or.group.a57502')}
               onClear={() => setToolSearch('')}
             />
-            {capabilityCatalogQuery.isLoading ? <InlineStatus compact>Carregando ferramentas e grupos disponíveis para agentes.</InlineStatus> : null}
+            {capabilityCatalogQuery.isLoading ? (
+              <InlineStatus compact>{uiText('console.loading.tools.and.groups.available.to.agents.17968e')}</InlineStatus>
+            ) : null}
             {toolsCatalogError ? (
               <EmptyState
                 icon="Flag"
-                title="Não foi possível carregar ferramentas"
-                description="Atualize a Console depois de verificar o catálogo local de ferramentas e seus grupos."
+                title={uiText('console.could.not.load.tools.c4e9e3')}
+                description={uiText('console.check.the.local.tool.catalog.and.its.groups.then.a440df')}
                 tone="error"
                 density="inline"
                 role="alert"
@@ -730,14 +767,14 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
             {!capabilityCatalogQuery.isLoading && !toolsCatalogError && toolSections.length === 0 ? (
               <EmptyState
                 icon="Tool"
-                title={toolSearch.trim() ? 'Nenhuma ferramenta corresponde à busca' : 'Nenhuma ferramenta disponível'}
+                title={toolSearch.trim() ? uiText('console.no.tools.match.your.search.7d0c31') : uiText('console.no.tools.available.b22380')}
                 description={
                   toolSearch.trim()
-                    ? 'Ajuste o termo para procurar por nome, descrição, grupo ou slug.'
-                    : 'Quando ferramentas nativas estiverem registradas, elas poderão ser liberadas para este agente aqui.'
+                    ? uiText('console.search.by.name.description.group.or.slug.8e83b1')
+                    : uiText('console.registered.native.tools.can.be.enabled.for.this.agent.1f0085')
                 }
                 density="inline"
-                actions={toolSearch.trim() ? [{ label: 'Limpar busca', onClick: () => setToolSearch('') }] : undefined}
+                actions={toolSearch.trim() ? [{ label: uiText('console.clear.search.7a08af'), onClick: () => setToolSearch('') }] : undefined}
               />
             ) : null}
           </div>
@@ -747,23 +784,23 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
       <CollapsibleCard
         defaultExpanded={false}
         title="MCP"
-        subtitle="Servidores externos habilitados para este agente"
+        subtitle={uiText('console.external.servers.enabled.for.this.agent.e91a40')}
         right={<Chip className="lk-mono">{selectedMcpIds.size}</Chip>}
       >
         <div style={cardContentStyle}>
           <CatalogSearch
-            label="Buscar servidor MCP"
+            label={uiText('console.search.mcp.servers.ca9629')}
             value={mcpSearch}
             onChange={setMcpSearch}
-            placeholder="Nome, transporte, comando ou URL"
+            placeholder={uiText('console.name.transport.command.or.url.e8dd01')}
             onClear={() => setMcpSearch('')}
           />
-          {mcpsQuery.isLoading ? <InlineStatus compact>Carregando servidores MCP configurados.</InlineStatus> : null}
+          {mcpsQuery.isLoading ? <InlineStatus compact>{uiText('console.loading.configured.mcp.servers.cd7d05')}</InlineStatus> : null}
           {mcpsQuery.isError ? (
             <EmptyState
               icon="Flag"
-              title="Não foi possível carregar servidores MCP"
-              description="Atualize a Console depois de verificar a configuração local de MCP."
+              title={uiText('console.could.not.load.mcp.servers.420924')}
+              description={uiText('console.check.the.local.mcp.configuration.then.refresh.console.ebdc43')}
               tone="error"
               density="inline"
               role="alert"
@@ -775,14 +812,14 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
           {!mcpsQuery.isLoading && !mcpsQuery.isError && mcps.length === 0 ? (
             <EmptyState
               icon="Terminal"
-              title={mcpSearch.trim() ? 'Nenhum MCP corresponde à busca' : 'Nenhum servidor MCP configurado'}
+              title={mcpSearch.trim() ? uiText('console.no.mcps.match.your.search.c143b9') : uiText('console.no.mcp.servers.configured.2618e3')}
               description={
                 mcpSearch.trim()
-                  ? 'Ajuste o termo para procurar por nome, transporte, comando ou URL.'
-                  : 'Configure servidores em Console > MCP antes de anexá-los a este agente.'
+                  ? uiText('console.search.by.name.transport.command.or.url.bf1017')
+                  : uiText('console.configure.servers.in.console.mcp.before.attaching.them.to.c1b180')
               }
               density="inline"
-              actions={mcpSearch.trim() ? [{ label: 'Limpar busca', onClick: () => setMcpSearch('') }] : undefined}
+              actions={mcpSearch.trim() ? [{ label: uiText('console.clear.search.7a08af'), onClick: () => setMcpSearch('') }] : undefined}
             />
           ) : null}
         </div>
@@ -817,7 +854,7 @@ function CatalogSearch({
         />
       </label>
       <Button variant="ghost" size="sm" disabled={!value.trim()} onClick={onClear}>
-        Limpar busca
+        {uiText('console.clear.search.7a08af')}
       </Button>
     </div>
   );
@@ -838,21 +875,26 @@ function McpItem({
   const endpoint = transport === 'stdio' ? [mcp.command, ...(mcp.args ?? [])].filter(Boolean).join(' ') : (mcp.url ?? '');
   return (
     <div style={{ ...itemStyle, borderColor: selected ? 'var(--lk-accent)' : 'var(--lk-border)' }}>
-      <Toggle on={selected} disabled={disabled} onChange={(checked) => onToggle(mcp.id, checked)} ariaLabel={`Alternar MCP ${mcp.name}`} />
+      <Toggle
+        on={selected}
+        disabled={disabled}
+        onChange={(checked) => onToggle(mcp.id, checked)}
+        ariaLabel={uiText('console.toggle.mcp.cb1e9f', { value0: mcp.name })}
+      />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flexWrap: 'wrap' }}>
           <div title={mcp.name} style={{ ...textWrapStyle, fontSize: 12.5, fontWeight: 600 }}>
             {mcp.name}
           </div>
           <Chip className="lk-mono">{transport}</Chip>
-          {mcp.originCapabilityId ? <Chip className="lk-mono">plugin nativo</Chip> : null}
+          {mcp.originCapabilityId ? <Chip className="lk-mono">{uiText('components.native.plugin.ef1143')}</Chip> : null}
         </div>
         <div
           className="lk-mono lk-agent-capability-secondary"
-          title={endpoint || 'Sem endpoint configurado'}
+          title={endpoint || uiText('console.no.endpoint.configured.813a25')}
           style={{ ...textWrapStyle, fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4 }}
         >
-          {endpoint || 'Sem endpoint configurado'}
+          {endpoint || uiText('console.no.endpoint.configured.813a25')}
         </div>
       </div>
     </div>
@@ -885,7 +927,7 @@ function SkillSection({
             on={selected.has(skill.id)}
             disabled={disabled}
             onChange={(checked) => onToggle(skill.id, checked)}
-            ariaLabel={`Alternar skill ${skill.name}`}
+            ariaLabel={uiText('console.toggle.skill.23acd4', { value0: skill.name })}
           />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div title={skill.name} style={{ ...textWrapStyle, fontSize: 12.5, fontWeight: 600 }}>
@@ -925,7 +967,7 @@ function ToolSection({
   const toolIds = section.items.filter((tool) => tool.selectable).map((tool) => tool.id);
   const selectedCount = toolIds.filter((toolId) => selected.has(toolId)).length;
   const allSelected = toolIds.length > 0 && selectedCount === toolIds.length;
-  const groupLabel = allSelected ? 'Remover grupo' : 'Permitir grupo';
+  const groupLabel = allSelected ? uiText('console.remove.group.4083e6') : uiText('components.allow.group.d5456b');
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -937,7 +979,7 @@ function ToolSection({
             {section.title}
           </span>
           <Chip className="lk-mono">
-            {selectedCount}/{toolIds.length} selecionáveis · {section.items.length} visíveis
+            {selectedCount}/{toolIds.length} {uiText('console.selectable.cea889')} {section.items.length} {uiText('console.visible.5e9fb8')}
           </Chip>
         </button>
         <Toggle
@@ -956,7 +998,7 @@ function ToolSection({
                   on={selected.has(tool.id)}
                   disabled={disabled}
                   onChange={(checked) => onToggle(tool.id, checked)}
-                  ariaLabel={`Alternar ferramenta ${tool.name}`}
+                  ariaLabel={uiText('console.toggle.tool.babf29', { value0: tool.name })}
                 />
               ) : (
                 <Icon name="Tool" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0, marginTop: 2 }} />
@@ -968,12 +1010,12 @@ function ToolSection({
                   </div>
                   <Chip className="lk-mono">{tool.origin}</Chip>
                   {tool.ref ? (
-                    <Chip className="lk-mono" title="Referência da tool">
+                    <Chip className="lk-mono" title={uiText('console.tool.reference.080747')}>
                       {tool.ref}
                     </Chip>
                   ) : null}
                   {tool.runtimeName ? (
-                    <Chip className="lk-mono" title="Nome de execução">
+                    <Chip className="lk-mono" title={uiText('console.runtime.name.66236f')}>
                       {tool.runtimeName}
                     </Chip>
                   ) : null}
@@ -982,7 +1024,7 @@ function ToolSection({
                       {tool.packRef}
                     </Chip>
                   ) : null}
-                  <Chip className="lk-mono">{tool.effective ? 'efetiva' : tool.availability}</Chip>
+                  <Chip className="lk-mono">{tool.effective ? uiText('components.effective.5d419c') : tool.availability}</Chip>
                   {tool.revision?.version ? <Chip className="lk-mono">v{tool.revision.version}</Chip> : null}
                   {tool.revision?.digest ? (
                     <Chip className="lk-mono" title={tool.revision.digest}>
@@ -999,7 +1041,7 @@ function ToolSection({
                   {tool.description}
                 </div>
                 <div style={{ ...textWrapStyle, marginTop: 5, fontSize: 10.5, color: 'var(--lk-fg-2)', lineHeight: 1.4 }}>
-                  {tool.reason} · owner: {tool.owner.name ?? tool.owner.type} · escopo: {tool.scopes.join(', ')}
+                  {tool.reason} · owner: {tool.owner.name ?? tool.owner.type} {uiText('components.scope.bd99de')} {tool.scopes.join(', ')}
                 </div>
               </div>
             </div>
@@ -1010,8 +1052,8 @@ function ToolSection({
 }
 
 const TOOL_EXECUTION_MODE_OPTIONS: Array<{ value: ToolExecutionMode; label: string; help: string }> = [
-  { value: ToolExecutionMode.SYNC, label: 'Sync', help: 'Execução síncrona. Tools sempre bloqueiam até completar.' },
-  { value: ToolExecutionMode.ASYNC, label: 'Async', help: 'Permite execução em background. Inclui check_process e await_process.' },
+  { value: ToolExecutionMode.SYNC, label: 'Sync', help: uiText('console.synchronous.execution.tools.always.block.until.they.complete.3e2732') },
+  { value: ToolExecutionMode.ASYNC, label: 'Async', help: uiText('console.allows.background.execution.includes.check.process.and.await.process.201567') },
 ];
 
 function ToolExecutionModePicker({
@@ -1034,15 +1076,15 @@ function ToolExecutionModePicker({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-        <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--lk-fg)' }}>Modo de execução de tools</div>
+        <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--lk-fg)' }}>{uiText('console.tool.execution.mode.d2c4f9')}</div>
         <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>
-          Controla se ferramentas podem executar em background ou se sempre bloqueiam o agente.
+          {uiText('console.controls.whether.tools.can.run.in.the.background.or.51e18c')}
         </div>
       </div>
       <div
         style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))', gap: 8 }}
         role="radiogroup"
-        aria-label="Modo de execução de tools"
+        aria-label={uiText('console.tool.execution.mode.d2c4f9')}
       >
         {TOOL_EXECUTION_MODE_OPTIONS.map((option) => {
           const active = option.value === value;
@@ -1101,9 +1143,9 @@ function groupSkills(skills: SkillResponse[], groups: Array<{ id: string; name: 
   const sections = groups
     .map((group) => ({ id: group.id, title: group.name, items: ordinarySkills.filter((skill) => skill.groupId === group.id) }))
     .filter((section) => section.items.length > 0);
-  if (pluginSkills.length > 0) sections.unshift({ id: 'plugins', title: 'Plugins nativos', items: pluginSkills });
+  if (pluginSkills.length > 0) sections.unshift({ id: 'plugins', title: uiText('components.native.plugins.d514dd'), items: pluginSkills });
   const ungrouped = ordinarySkills.filter((skill) => !skill.groupId);
-  if (ungrouped.length > 0) sections.push({ id: 'ungrouped', title: 'Sem grupo', items: ungrouped });
+  if (ungrouped.length > 0) sections.push({ id: 'ungrouped', title: uiText('console.no.group.576edc'), items: ungrouped });
   return sections;
 }
 
@@ -1119,7 +1161,7 @@ export function groupTools(tools: ToolItem[], queryRaw: string): Array<Section<T
   const groups = new Map<string, Section<ToolItem>>();
   for (const tool of filtered) {
     const id = tool.group?.id ?? tool.groupId ?? 'ungrouped';
-    const section = groups.get(id) ?? { id, title: tool.group?.name ?? 'Sem grupo', items: [] };
+    const section = groups.get(id) ?? { id, title: tool.group?.name ?? uiText('console.no.group.576edc'), items: [] };
     section.items.push(tool);
     groups.set(id, section);
   }

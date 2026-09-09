@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { t as uiText } from '@/client/lilka/i18n';
 import { cn } from '@/client/lilka/lib/utils';
 import { Icon } from '../Icon';
 
@@ -13,14 +14,14 @@ export interface ConversationKindBadgeProps {
 const KIND_CONFIG = {
   agent: {
     icon: 'Agents',
-    label: 'Agente',
+    label: uiText('components.agent.354b2d'),
     bg: 'var(--lk-accent-soft)',
     fg: 'var(--lk-accent)',
     border: 'var(--lk-accent-ring)',
   },
   agency: {
     icon: 'Agency',
-    label: 'Agência',
+    label: uiText('components.agency.0a20ba'),
     bg: 'var(--lk-info-soft)',
     fg: 'var(--lk-info)',
     border: 'var(--lk-info)',
@@ -28,8 +29,8 @@ const KIND_CONFIG = {
 } as const;
 
 const KIND_LABEL_BY_KIND: Record<ConversationKind, string> = {
-  agent: 'Conversa com agente',
-  agency: 'Conversa com agência',
+  agent: uiText('components.agent.conversation.1cb8a9'),
+  agency: uiText('components.agency.conversation.8def37'),
 };
 
 /**

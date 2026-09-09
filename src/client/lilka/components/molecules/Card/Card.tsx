@@ -1,5 +1,6 @@
 import { type CSSProperties, type ReactNode, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export interface CardProps {
   title?: ReactNode;
@@ -88,7 +89,7 @@ const titleButtonStyle: CSSProperties = {
  */
 export function CollapsibleCard({ defaultExpanded = true, right, children, pad, title, subtitle }: CollapsibleCardProps) {
   const [expanded, setExpanded] = useState(defaultExpanded);
-  const titleText = typeof title === 'string' ? title : 'esta seção';
+  const titleText = typeof title === 'string' ? title : uiText('components.this.section.330ad1');
 
   const toggleExpanded = () => setExpanded((current) => !current);
 
@@ -107,7 +108,10 @@ export function CollapsibleCard({ defaultExpanded = true, right, children, pad, 
         <button
           type="button"
           aria-expanded={expanded}
-          aria-label={`${expanded ? 'Recolher' : 'Expandir'} seção ${titleText}`}
+          aria-label={uiText('components.section.1cd6e4', {
+            value0: expanded ? uiText('components.collapse.a5691e') : uiText('components.expand.a06da2'),
+            value1: titleText,
+          })}
           onClick={toggleExpanded}
           style={chevronButtonStyle}
         >

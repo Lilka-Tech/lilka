@@ -10,6 +10,7 @@ import { conversationReadabilityStyle, useConversationReadability } from '@/clie
 import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import type { ConversationStreamingState } from '@/client/lilka/hooks/useConversationStream';
+import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { extractStructuredToolErrorMessage, inferToolOutputStatus } from '@/client/lilka/utils/infer-tool-output-status';
 import { mergeToolCallInput } from '@/client/lilka/utils/tool-payload';
 import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
@@ -40,10 +41,10 @@ const fallbackBadgeStyle: CSSProperties = {
 
 function FallbackBadge({ from, to }: { from: string; to: string; providerType: 'model' | 'acp'; reason?: string }) {
   return (
-    <div style={fallbackBadgeStyle} role="note" aria-label="Uso de fallback">
+    <div style={fallbackBadgeStyle} role="note" aria-label={uiText('components.fallback.used.d3596c')}>
       <span style={{ opacity: 0.7 }}>⚡</span>
       <span>
-        Fallback utilizado: {from || 'origem indisponível'} → {to || 'destino indisponível'}
+        {uiText('components.fallback.used.4e39bc')} {from || uiText('chat.source.unavailable.f95147')} → {to || uiText('chat.destination.unavailable.ab6c48')}
       </span>
     </div>
   );
@@ -157,7 +158,7 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
     () =>
       buildEntry({
         id: conversation.targetId ?? conversation.id,
-        name: conversation.targetName ?? 'Assistente',
+        name: conversation.targetName ?? uiText('components.assistant.4bd9b3'),
         role: '',
         kind: conversation.kind,
       }),
@@ -248,11 +249,11 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
 
   return (
     <div className="lk-conversation-reading">
-      <section ref={containerRef} style={{ ...scrollerStyle, ...readability }} aria-label="Mensagens da conversa">
+      <section ref={containerRef} style={{ ...scrollerStyle, ...readability }} aria-label={uiText('chat.conversation.messages.0c3607')}>
         <div style={{ ...listStyle, gap: 'var(--lk-chat-message-gap, 22px)' }} role="log" aria-live="polite" aria-relevant="additions text">
           {showAgencyFlow && (
             <AgencyFlowInline
-              agencyName={conversation.targetName ?? 'Agência'}
+              agencyName={conversation.targetName ?? uiText('components.agency.0a20ba')}
               agents={liveAgencySteps}
               activeIdx={streaming ? activeIdx : Math.min(assistantCount - 1, liveAgencySteps.length)}
             />
@@ -287,7 +288,7 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
                           clip: 'rect(0 0 0 0)',
                         }}
                       >
-                        Anexos da mensagem
+                        {uiText('components.message.attachments.5385c4')}
                       </legend>
                       {msg.attachments.map((att) => (
                         <span key={att.id} title={`${att.name} · ${att.mimeType} · ${(att.size / 1024).toFixed(1)} KB`} style={attachmentChipStyle}>
@@ -317,7 +318,7 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
                 const origin = msg.providerMetadata?.agent as { id?: unknown; name?: unknown } | undefined;
                 const messageAgent = buildEntry({
                   id: typeof origin?.id === 'string' ? origin.id : msg.id,
-                  name: typeof origin?.name === 'string' ? origin.name : 'Assistente',
+                  name: typeof origin?.name === 'string' ? origin.name : uiText('components.assistant.4bd9b3'),
                   role: '',
                   kind: conversation.kind,
                 });
@@ -439,7 +440,7 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
       </section>
       {isUserAtTop && (
         <button type="button" className="lk-conversation-reading__end" onClick={scrollToBottom}>
-          {hasNewContent ? 'Novas mensagens · Ir para o fim' : 'Ir para o fim'}
+          {hasNewContent ? uiText('chat.new.messages.jump.to.bottom.18069d') : uiText('chat.jump.to.bottom.4f4ae8')}
         </button>
       )}
     </div>
@@ -449,25 +450,25 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
 function ContextCheckpointDivider({ checkpoint, degraded = false }: { checkpoint: ConversationContextCheckpoint; degraded?: boolean }) {
   const reduction = checkpoint.tokensBefore > 0 ? Math.max(0, checkpoint.tokensBefore - checkpoint.tokensAfter) : null;
   return (
-    <section role="status" aria-label={`Contexto resumido, versão ${checkpoint.version}`} style={checkpointStyle}>
+    <section role="status" aria-label={uiText('chat.summarized.context.version.246b2a', { value0: checkpoint.version })} style={checkpointStyle}>
       <div aria-hidden="true" style={checkpointRuleStyle} />
       <details open style={{ width: '100%' }}>
         <summary style={checkpointSummaryStyle}>
-          <span>Contexto resumido</span>
+          <span>{uiText('components.summarized.context.ce3ed2')}</span>
           <span style={checkpointMetaStyle}>
-            {checkpoint.sourceMessageCount} mensagem(ns)
-            {reduction !== null ? ` · ~${reduction.toLocaleString('pt-BR')} tokens liberados` : ''}
+            {checkpoint.sourceMessageCount} {uiText('components.messages.725711')}
+            {reduction !== null ? uiText('chat.tokens.freed.2eaadb', { value0: reduction.toLocaleString(UI_LOCALE) }) : ''}
           </span>
         </summary>
         <div style={checkpointBodyStyle}>
           <pre style={checkpointTextStyle}>{checkpoint.summary}</pre>
-          {checkpoint.fallbackUsed && <p style={checkpointWarningStyle}>O resumo automático falhou; este é o fallback que foi usado.</p>}
-          {checkpoint.continuity === 'not_retransmitted' && (
-            <p style={checkpointWarningStyle}>
-              As mensagens anteriores não foram reenviadas pela Lilka. A sessão ACP permaneceu ativa e ainda pode conservá-las internamente.
-            </p>
+          {checkpoint.fallbackUsed && (
+            <p style={checkpointWarningStyle}>{uiText('chat.automatic.summarization.failed.this.is.the.fallback.that.was.84cc13')}</p>
           )}
-          {degraded && <p style={checkpointWarningStyle}>A mensagem de referência não está disponível; a posição deste evento é aproximada.</p>}
+          {checkpoint.continuity === 'not_retransmitted' && (
+            <p style={checkpointWarningStyle}>{uiText('chat.lilka.did.not.resend.the.previous.messages.the.acp.7b1ba0')}</p>
+          )}
+          {degraded && <p style={checkpointWarningStyle}>{uiText('chat.the.reference.message.is.unavailable.this.event.s.position.9832de')}</p>}
         </div>
       </details>
     </section>
@@ -690,7 +691,7 @@ function hydrateAgentMsgPartsFromStreamParts(streamParts: NonNullable<Conversati
         toolCall.status = inferToolOutputStatus(toolCall.out) ?? 'done';
       }
       if (type === 'tool-error' || type === 'tool-output-error' || type === 'tool-output-denied') {
-        const fallback = type === 'tool-output-denied' ? 'A saída da ferramenta foi negada.' : 'A execução da ferramenta falhou.';
+        const fallback = type === 'tool-output-denied' ? uiText('chat.tool.output.was.denied.fdae10') : uiText('chat.tool.execution.failed.b01d67');
         const message = errorTextValue(part.error) ?? errorTextValue(part.errorText) ?? errorTextValue(part.output) ?? fallback;
         toolCall.out = stringifyPayload({ error: message });
         toolCall.status = type === 'tool-output-denied' ? 'denied' : 'error';

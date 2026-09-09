@@ -66,7 +66,7 @@ async function choose(text: string) {
   await act(async () => button!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })));
 }
 async function send() {
-  await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Enviar"]')!.click());
+  await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.click());
 }
 it('preserves a selected Harness command when a file suggestion is inserted', async () => {
   const calls: any[] = [];

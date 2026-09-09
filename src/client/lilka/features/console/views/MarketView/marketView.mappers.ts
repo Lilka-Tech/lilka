@@ -1,3 +1,4 @@
+import { t as uiText } from '@/client/lilka/i18n';
 import type { MarketFilterId, MarketItem, MarketSortId } from './types';
 
 type AgencyCatalogEntry = {
@@ -240,8 +241,8 @@ export function toAppearanceThemeCatalogMarketItems(themes: AppearanceCatalogEnt
     sellerAvatarUrl: null,
     type: 'theme',
     title: theme.name,
-    description: theme.description || `Tema de cores publicado por ${sourceLabel(theme.source)}.`,
-    tags: ['Catálogo', sourceLabel(theme.source), 'aplicável'].slice(0, 10),
+    description: theme.description || uiText('console.color.theme.published.by.7ea967', { value0: sourceLabel(theme.source) }),
+    tags: [uiText('console.catalog.d92b81'), sourceLabel(theme.source), uiText('console.applicable.bf1944')].slice(0, 10),
     price: 0,
     currency: 'usd',
     status: theme.status,
@@ -264,8 +265,8 @@ export function toAppearanceIconCatalogMarketItems(icons: AppearanceCatalogEntry
     sellerAvatarUrl: null,
     type: 'iconTheme',
     title: icon.name,
-    description: icon.description || `Tema de ícones publicado por ${sourceLabel(icon.source)}.`,
-    tags: ['Catálogo', sourceLabel(icon.source), 'Code', 'Cowork'].slice(0, 10),
+    description: icon.description || uiText('console.icon.theme.published.by.c457e2', { value0: sourceLabel(icon.source) }),
+    tags: [uiText('console.catalog.d92b81'), sourceLabel(icon.source), 'Code', 'Cowork'].slice(0, 10),
     price: 0,
     currency: 'usd',
     status: icon.status,

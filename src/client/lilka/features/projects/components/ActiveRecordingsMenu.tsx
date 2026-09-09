@@ -2,6 +2,7 @@ import { type CSSProperties, useMemo, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
+import { t as uiText } from '@/client/lilka/i18n';
 import { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
 import { trpc } from '@/client/lilka/service';
 import { projectWorkspacePath } from '../projectWorkspaceStorage';
@@ -143,15 +144,19 @@ export function RecordingsMenuSection({ onNavigate }: { onNavigate?: () => void 
   return (
     <div>
       <div style={sectionHeaderStyle}>
-        <span style={sectionTitleStyle}>Gravações</span>
-        {activeSnapshots.length > 0 ? <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>{activeSnapshots.length} ativa(s)</span> : null}
+        <span style={sectionTitleStyle}>{uiText('components.recordings.af7ab8')}</span>
+        {activeSnapshots.length > 0 ? (
+          <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
+            {activeSnapshots.length} {uiText('components.active.fbaf94')}
+          </span>
+        ) : null}
       </div>
 
       {activeSnapshots.length === 0 ? (
-        <div style={emptyStyle}>Nenhuma gravação em andamento.</div>
+        <div style={emptyStyle}>{uiText('projects.no.recording.in.progress.645580')}</div>
       ) : (
         activeSnapshots.map((snapshot) => {
-          const projectName = projectNames.get(snapshot.projectId) ?? 'Projeto';
+          const projectName = projectNames.get(snapshot.projectId) ?? uiText('console.project.a29580');
           const isSaving = snapshot.state === 'saving';
           const isPaused = snapshot.state === 'paused';
 
@@ -165,22 +170,28 @@ export function RecordingsMenuSection({ onNavigate }: { onNavigate?: () => void 
                     onNavigate?.();
                   }}
                   style={{ ...projectStyle, background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}
-                  title={`Abrir ${projectName}`}
+                  title={uiText('projects.open.d14d79', { value0: projectName })}
                 >
                   {projectName}
                 </button>
                 <div style={detailStyle}>
-                  <span>{isSaving ? 'Salvando…' : isPaused ? 'Pausada' : 'Gravando'}</span>
+                  <span>
+                    {isSaving ? uiText('components.saving.87ef46') : isPaused ? uiText('components.paused.144ffd') : uiText('components.recording.afb1c4')}
+                  </span>
                   {!isSaving ? <span style={{ fontFamily: 'monospace' }}>{formatDuration(snapshot.elapsedMs)}</span> : null}
                 </div>
               </div>
               {!isSaving ? (
                 <>
-                  <Tooltip label={isPaused ? 'Retomar' : 'Pausar'}>
+                  <Tooltip label={isPaused ? uiText('components.resume.daaa72') : uiText('projects.pause.8e0f5e')}>
                     <button
                       type="button"
                       style={iconButtonStyle}
-                      aria-label={isPaused ? `Retomar gravação de ${projectName}` : `Pausar gravação de ${projectName}`}
+                      aria-label={
+                        isPaused
+                          ? uiText('projects.resume.recording.1a23e8', { value0: projectName })
+                          : uiText('projects.pause.recording.a52e1a', { value0: projectName })
+                      }
                       onClick={() =>
                         isPaused ? globalRecordingSessionManager.resumeRecording(snapshot.id) : globalRecordingSessionManager.pauseRecording(snapshot.id)
                       }
@@ -195,11 +206,11 @@ export function RecordingsMenuSection({ onNavigate }: { onNavigate?: () => void 
                       )}
                     </button>
                   </Tooltip>
-                  <Tooltip label="Finalizar">
+                  <Tooltip label={uiText('components.finish.e9de33')}>
                     <button
                       type="button"
                       style={stopButtonStyle}
-                      aria-label={`Finalizar gravação de ${projectName}`}
+                      aria-label={uiText('projects.finish.recording.a52a62', { value0: projectName })}
                       onClick={() => void globalRecordingSessionManager.stopRecording(snapshot.id)}
                     >
                       <Icon name="Square" size="sm" style={{ width: 11, height: 11 }} />
@@ -227,7 +238,8 @@ export function RecordingsMenuSection({ onNavigate }: { onNavigate?: () => void 
         }}
       >
         <Icon name="Plus" size="sm" />
-        Nova gravação
+
+        {uiText('projects.new.recording.7353bb')}
       </button>
     </div>
   );

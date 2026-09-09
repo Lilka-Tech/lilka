@@ -1,6 +1,7 @@
 import { type ChangeEvent, type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 export interface AttachmentItem {
@@ -136,7 +137,7 @@ export function AttachmentPicker({ onAttachmentsSelected, disabled, filesOnly = 
         iconOnly
         disabled={disabled}
         onClick={() => (filesOnly ? void selectLocalFiles() : setMenuOpen(!menuOpen))}
-        aria-label={filesOnly ? 'Anexar arquivos' : 'Anexar arquivo, gravação ou item do harness'}
+        aria-label={filesOnly ? uiText('components.attach.files.24b833') : uiText('components.attach.a.file.recording.or.harness.item.78d0a8')}
         style={{ minHeight: 28, height: 28, minWidth: 28, width: 28, border: '1px solid var(--lk-border)', borderRadius: 6 }}
       >
         <Icon name="Paperclip" size="sm" />
@@ -163,58 +164,58 @@ export function AttachmentPicker({ onAttachmentsSelected, disabled, filesOnly = 
             overflowY: 'auto',
           }}
         >
-          <div style={sectionHeaderStyle}>Arquivos</div>
+          <div style={sectionHeaderStyle}>{uiText('components.files.be74c5')}</div>
           <Button variant="ghost" size="sm" onClick={() => void selectLocalFiles()} style={{ justifyContent: 'flex-start' }}>
-            <Icon name="Plus" size="sm" /> Escolher arquivo local
+            <Icon name="Plus" size="sm" /> {uiText('components.choose.local.file.04d28d')}
           </Button>
 
           {projectId && (
             <>
               <div style={dividerStyle} />
-              <div style={sectionHeaderStyle}>Gravações</div>
-              {recordingsQuery.isLoading && <div style={hintStyle}>Carregando...</div>}
+              <div style={sectionHeaderStyle}>{uiText('components.recordings.af7ab8')}</div>
+              {recordingsQuery.isLoading && <div style={hintStyle}>{uiText('components.loading.9e0a40')}</div>}
               {recordingsQuery.data?.map((rec) => (
                 <Button key={rec.id} variant="ghost" size="sm" onClick={() => handleSelectRecording(rec)} style={itemStyle}>
                   <Icon name="PlayO" size="sm" style={{ flexShrink: 0 }} />
                   <span style={labelStyle}>{rec.name}</span>
                 </Button>
               ))}
-              {recordingsQuery.data?.length === 0 && <div style={hintStyle}>Nenhuma gravação encontrada</div>}
+              {recordingsQuery.data?.length === 0 && <div style={hintStyle}>{uiText('components.no.recordings.found.4eb6b0')}</div>}
             </>
           )}
 
           <div style={dividerStyle} />
-          <div style={sectionHeaderStyle}>Agentes</div>
-          {!projectId && <div style={hintStyle}>Selecione um projeto para anexar recursos do Harness.</div>}
+          <div style={sectionHeaderStyle}>{uiText('components.agents.9930c6')}</div>
+          {!projectId && <div style={hintStyle}>{uiText('components.select.a.project.to.attach.harness.resources.e2513b')}</div>}
           {agentsQuery.isError && (
             <Button variant="ghost" size="sm" onClick={() => void agentsQuery.refetch()}>
-              Tentar carregar agentes novamente
+              {uiText('components.try.loading.agents.again.24fbb6')}
             </Button>
           )}
-          {agentsQuery.isLoading && <div style={hintStyle}>Carregando...</div>}
+          {agentsQuery.isLoading && <div style={hintStyle}>{uiText('components.loading.9e0a40')}</div>}
           {agentsQuery.data?.map((agent) => (
             <Button key={agent.id} variant="ghost" size="sm" onClick={() => handleSelectHarnessItem('agent', agent)} style={itemStyle}>
               <Icon name="Agents" size="sm" style={{ flexShrink: 0 }} />
               <span style={labelStyle}>{agent.displayName ?? agent.name}</span>
             </Button>
           ))}
-          {!agentsQuery.isLoading && agentsQuery.data?.length === 0 && <div style={hintStyle}>Nenhum agente</div>}
+          {!agentsQuery.isLoading && agentsQuery.data?.length === 0 && <div style={hintStyle}>{uiText('components.no.agents.437fc6')}</div>}
 
           <div style={dividerStyle} />
-          <div style={sectionHeaderStyle}>Agências</div>
+          <div style={sectionHeaderStyle}>{uiText('components.agencies.24a882')}</div>
           {agenciesQuery.isError && (
             <Button variant="ghost" size="sm" onClick={() => void agenciesQuery.refetch()}>
-              Tentar carregar agências novamente
+              {uiText('components.try.loading.agencies.again.1eefd1')}
             </Button>
           )}
-          {agenciesQuery.isLoading && <div style={hintStyle}>Carregando...</div>}
+          {agenciesQuery.isLoading && <div style={hintStyle}>{uiText('components.loading.9e0a40')}</div>}
           {agenciesQuery.data?.map((agency) => (
             <Button key={agency.id} variant="ghost" size="sm" onClick={() => handleSelectHarnessItem('agency', agency)} style={itemStyle}>
               <Icon name="Agency" size="sm" style={{ flexShrink: 0 }} />
               <span style={labelStyle}>{agency.name}</span>
             </Button>
           ))}
-          {!agenciesQuery.isLoading && agenciesQuery.data?.length === 0 && <div style={hintStyle}>Nenhuma agência</div>}
+          {!agenciesQuery.isLoading && agenciesQuery.data?.length === 0 && <div style={hintStyle}>{uiText('components.no.agencies.0cc9ab')}</div>}
         </div>
       )}
 

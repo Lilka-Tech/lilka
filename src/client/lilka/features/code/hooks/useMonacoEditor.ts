@@ -13,6 +13,7 @@ import {
   readWorkbenchThemeSnapshot,
   type WorkbenchThemeMode,
 } from '@/client/lilka/features/appearance/workbenchTheme';
+import { t as uiText } from '@/client/lilka/i18n';
 
 self.MonacoEnvironment = {
   getWorker(_: unknown, label: string) {
@@ -172,7 +173,7 @@ export function useMonacoEditor(options: UseMonacoEditorOptions = {}) {
 
     editor.addAction({
       id: 'add-to-chat',
-      label: 'Adicionar Seleção ao Chat (AI)',
+      label: uiText('code.add.selection.to.chat.ai.2e3bfa'),
       keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyL],
       contextMenuGroupId: 'navigation',
       contextMenuOrder: 1.5,

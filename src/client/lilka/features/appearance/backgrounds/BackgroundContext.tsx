@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import {
   type AppearanceBackgroundActivity,
@@ -36,10 +37,10 @@ type BackgroundContextValue = {
 const BackgroundContext = createContext<BackgroundContextValue | null>(null);
 
 export function normalizeActiveBackground(value: unknown): ActiveAppearanceBackground {
-  if (!value || typeof value !== 'object') return { id: 'none', name: 'Sem efeito', definition: FALLBACK_DEFINITION, isBuiltin: true };
+  if (!value || typeof value !== 'object') return { id: 'none', name: uiText('appearance.no.effect.4f5d26'), definition: FALLBACK_DEFINITION, isBuiltin: true };
   const item = value as Record<string, unknown>;
   const parsed = AppearanceBackgroundDefinitionSchema.safeParse(item.definition);
-  if (!parsed.success) return { id: 'none', name: 'Sem efeito', definition: FALLBACK_DEFINITION, isBuiltin: true };
+  if (!parsed.success) return { id: 'none', name: uiText('appearance.no.effect.4f5d26'), definition: FALLBACK_DEFINITION, isBuiltin: true };
   return {
     id: typeof item.id === 'string' ? item.id : 'none',
     name: typeof item.name === 'string' ? item.name : 'Background',

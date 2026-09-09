@@ -1166,3 +1166,17 @@ body[data-electron="true"] [contenteditable="true"] {
 .lk-conversation-row[data-running="true"]::after { content: ''; pointer-events: none; position: absolute; inset: -1px; border: 1px solid var(--lk-accent); border-radius: inherit; box-shadow: 0 0 6px color-mix(in oklab, var(--lk-accent) 65%, transparent); animation: lk-conversation-running 2.8s ease-in-out infinite; }
 @keyframes lk-conversation-running { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .lk-conversation-row[data-running="true"]::after { animation: none; opacity: .8; } }
+
+/* One stable creation control: keyboard focus and touch reveal both actions. */
+.lk-new-chat-control { display: flex; height: 44px; width: 100%; min-width: 0; overflow: hidden; border: 1px solid var(--lk-border); border-radius: 8px; background: var(--lk-accent); color: var(--lk-on-accent, #fff); box-sizing: border-box; }
+.lk-new-chat-control__button { display: flex; align-items: center; justify-content: center; height: 100%; min-width: 44px; padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; cursor: pointer; }
+.lk-new-chat-control__button:hover { background: color-mix(in oklab, currentColor 12%, transparent); }
+.lk-new-chat-control__button:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+.lk-new-chat-control__current { flex: 1; }
+.lk-new-chat-control__worktree { flex: 0 0 auto; width: 0; opacity: 0; overflow: hidden; pointer-events: none; transition: width 180ms ease-out, opacity 180ms ease-out; }
+.lk-new-chat-control__worktree > button { width: 44px; border-right: 1px solid color-mix(in oklab, currentColor 35%, transparent); }
+.lk-new-chat-control:hover .lk-new-chat-control__worktree,
+.lk-new-chat-control:focus-within .lk-new-chat-control__worktree,
+.lk-new-chat-control[data-picker-open="true"] .lk-new-chat-control__worktree { width: 44px; opacity: 1; pointer-events: auto; }
+@media (hover: none) { .lk-new-chat-control__worktree { width: 44px; opacity: 1; pointer-events: auto; } }
+@media (prefers-reduced-motion: reduce) { .lk-new-chat-control__worktree { transition: none; } }

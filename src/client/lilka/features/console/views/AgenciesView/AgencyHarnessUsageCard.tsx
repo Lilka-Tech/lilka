@@ -5,6 +5,7 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { findProjectsUsingAgency } from '@/client/lilka/features/agencies/agencyPresentation';
 import { projectWorkspacePath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 export interface AgencyHarnessUsageCardProps {
@@ -32,22 +33,21 @@ export function AgencyHarnessUsageCard({ agencyId }: AgencyHarnessUsageCardProps
   const empty = !isLoading && !hasError && linkedProjects.length === 0 && agencyConversations.length === 0;
 
   return (
-    <Card title="Onde é usada" subtitle="Vínculos de Harness em projetos e conversas de agência">
-      {isLoading ? <InlineStatus compact>Carregando projetos e conversas vinculadas.</InlineStatus> : null}
+    <Card title={uiText('console.where.it.is.used.418774')} subtitle={uiText('console.harness.links.in.projects.and.agency.conversations.18a5f5')}>
+      {isLoading ? <InlineStatus compact>{uiText('console.loading.linked.projects.and.conversations.c2bbfe')}</InlineStatus> : null}
       {hasError ? (
         <InlineStatus tone="error" compact>
-          Não foi possível carregar o uso desta agência. {projectsQuery.error?.message ?? conversationsQuery.error?.message}
+          {uiText('console.could.not.load.this.agency.s.usage.42c5b1')} {projectsQuery.error?.message ?? conversationsQuery.error?.message}
         </InlineStatus>
       ) : null}
 
       {!isLoading && !hasError && !empty ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>Projetos (Harness)</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>{uiText('console.projects.harness.1b4830')}</div>
             {linkedProjects.length === 0 ? (
               <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>
-                Nenhum projeto vinculou esta agência. O registro global continua no Workshop; projetos expõem o workflow em Chat e Cowork quando vinculados no
-                Harness.
+                {uiText('console.no.projects.have.linked.this.agency.its.global.record.450ae9')}
               </div>
             ) : (
               linkedProjects.map((project) => (
@@ -65,20 +65,19 @@ export function AgencyHarnessUsageCard({ agencyId }: AgencyHarnessUsageCardProps
                     minWidth: 0,
                   }}
                 >
-                  <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
-                    {project.emoji ? `${project.emoji} ` : ''}
-                    {project.name}
-                  </div>
-                  <div style={{ color: 'var(--lk-fg-3)', fontSize: 10.5, marginTop: 2 }}>Abrir Harness do projeto</div>
+                  <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{project.name}</div>
+                  <div style={{ color: 'var(--lk-fg-3)', fontSize: 10.5, marginTop: 2 }}>{uiText('console.open.project.harness.0f591b')}</div>
                 </Link>
               ))
             )}
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>Conversas recentes</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>{uiText('components.recent.conversations.7e61e4')}</div>
             {agencyConversations.length === 0 ? (
-              <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>Nenhuma conversa de agência registrada para este workflow.</div>
+              <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>
+                {uiText('console.no.agency.conversations.recorded.for.this.workflow.8356f4')}
+              </div>
             ) : (
               agencyConversations.map((conversation) => (
                 <div
@@ -106,8 +105,8 @@ export function AgencyHarnessUsageCard({ agencyId }: AgencyHarnessUsageCardProps
       {empty ? (
         <EmptyState
           icon="Agency"
-          title="Ainda sem vínculos"
-          description="Vincule esta agência no Harness de um projeto ou inicie uma conversa de agência para ver o uso aqui."
+          title={uiText('console.no.links.yet.89a18e')}
+          description={uiText('console.link.this.agency.in.a.project.s.harness.or.3f1f05')}
           density="inline"
           role="status"
         />

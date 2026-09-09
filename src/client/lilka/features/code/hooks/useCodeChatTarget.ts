@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import type { ProjectScope } from '@/client/lilka/features/projects/types';
 import { useConversations } from '@/client/lilka/hooks/useConversations';
 import { useProjectConversations } from '@/client/lilka/hooks/useProjectConversations';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
@@ -81,7 +82,7 @@ export function useCodeChatTarget(projectScope?: ProjectScope | null): UseCodeCh
         surface: ConversationSurface.CHAT,
         targetId: agentId,
         targetName: agentName,
-        title: agentName || 'Agente',
+        title: agentName || uiText('components.agent.354b2d'),
         ...(projectId ? { projectId } : {}),
       });
       return created.id;
@@ -100,7 +101,7 @@ export function useCodeChatTarget(projectScope?: ProjectScope | null): UseCodeCh
       resolveAgentConversationId(id, name)
         .then((conversationId) => setActiveConversationId(conversationId))
         .catch((err: unknown) => {
-          setResolveError(err instanceof Error ? err.message : 'Não foi possível preparar a conversa.');
+          setResolveError(err instanceof Error ? err.message : uiText('code.could.not.prepare.the.conversation.e5574b'));
         })
         .finally(() => setIsResolving(false));
     },
@@ -109,10 +110,10 @@ export function useCodeChatTarget(projectScope?: ProjectScope | null): UseCodeCh
 
   const openConversation = useCallback((conversation: Pick<ConversationListItemResponse, 'id' | 'kind' | 'targetId' | 'targetName' | 'title'>) => {
     if (conversation.kind !== ConversationKind.AGENT || !conversation.targetId) {
-      setResolveError('Esta conversa não está vinculada a um agente.');
+      setResolveError(uiText('code.this.conversation.is.not.linked.to.an.agent.93224a'));
       return;
     }
-    setSelection({ type: 'agent', id: conversation.targetId, name: conversation.targetName ?? conversation.title ?? 'Agente' });
+    setSelection({ type: 'agent', id: conversation.targetId, name: conversation.targetName ?? conversation.title ?? uiText('components.agent.354b2d') });
     setActiveConversationId(conversation.id);
     setResolveError(null);
     setIsResolving(false);

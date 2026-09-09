@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { MarketItem } from './types';
 
 type ApiRequest = (path: string, init?: RequestInit) => Promise<unknown>;
@@ -21,7 +22,7 @@ export async function installPaidMarketplaceTool(input: {
 }): Promise<'installed' | 'checkout'> {
   const listingId = input.item.paidListingVersionId;
   const expectedDigest = input.item.paidDigest;
-  if (!listingId || !expectedDigest) throw new Error('A versão paga selecionada está incompleta.');
+  if (!listingId || !expectedDigest) throw new Error(uiText('console.the.selected.paid.version.is.incomplete.d55a8d'));
   const purchases = (await input.request('/v1/marketplace/purchases')) as Array<{
     id: string;
     listingVersionId: string;
@@ -67,13 +68,13 @@ export async function installPaidMarketplaceTool(input: {
     body: JSON.stringify({ token: ticket.token }),
   })) as { url: string; digest: string };
   const response = await fetch(String(redeemed.url));
-  if (!response.ok) throw new Error('Falha ao baixar o package pago.');
+  if (!response.ok) throw new Error(uiText('console.failed.to.download.the.paid.package.29d356'));
   const archive = await response.arrayBuffer();
   const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', archive))].map((value) => value.toString(16).padStart(2, '0')).join('');
-  if (digest !== expectedDigest || digest !== String(redeemed.digest)) throw new Error('O SHA-256 do package pago não confere.');
+  if (digest !== expectedDigest || digest !== String(redeemed.digest)) throw new Error(uiText('console.the.paid.package.sha.256.does.not.match.a0e960'));
   const zip = await JSZip.loadAsync(archive, { checkCRC32: true });
   const entry = zip.file('package.json') ?? zip.file('tool.json') ?? zip.file('tool-pack.json');
-  if (!entry) throw new Error('O package pago não contém um manifesto suportado.');
+  if (!entry) throw new Error(uiText('console.the.paid.package.has.no.supported.manifest.8ccf49'));
   const manifest = JSON.parse(await entry.async('text')) as Record<string, unknown>;
   const definition = manifest.artifact && typeof manifest.artifact === 'object' ? (manifest.artifact as Record<string, unknown>) : manifest;
   const source = {

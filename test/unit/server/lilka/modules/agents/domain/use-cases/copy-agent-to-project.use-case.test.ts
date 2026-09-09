@@ -336,7 +336,6 @@ it('requires an explicit copy policy when an AgentEntity column or relation is a
     type: 'normalize',
     name: 'unique-redacted',
     description: 'redacted',
-    emoji: 'redacted',
     systemPrompt: 'redacted',
     acpCommand: 'portable-or-null',
     acpArgs: 'portable-or-null',

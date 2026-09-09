@@ -15,6 +15,7 @@ import {
   isPersonalSettingsSection,
   personalSettingsPath,
 } from '@/client/lilka/features/settings/settings-navigation';
+import { t as uiText } from '@/client/lilka/i18n';
 import { appModeFromPathSegment, appModePath, PROFILE_MENU_SURFACE_ITEMS } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
 import { ElectronProfileMenu } from '@/client/lilka/layouts/ElectronTitlebar/ElectronProfileMenu';
 import { normalizeProjectWorkspaceTab } from '@/client/lilka/lib/routes';
@@ -39,8 +40,8 @@ const PROJECT_TABS: Array<{ id: ProjectWorkspaceTab; label: string; icon: IconNa
 ];
 
 const ACCOUNT_TABS: Array<{ id: AccountTabId; label: string; icon: IconName; to: string }> = [
-  { id: 'perfil', label: 'Perfil', icon: 'User', to: personalSettingsPath(DEFAULT_PERSONAL_SETTINGS_SECTION) },
-  { id: 'configuracoes', label: 'Configurações', icon: 'Settings', to: personalSettingsPath(DEFAULT_SETTINGS_TAB_SECTION) },
+  { id: 'perfil', label: uiText('settings.profile.d197d5'), icon: 'User', to: personalSettingsPath(DEFAULT_PERSONAL_SETTINGS_SECTION) },
+  { id: 'configuracoes', label: uiText('inbox.settings.871f24'), icon: 'Settings', to: personalSettingsPath(DEFAULT_SETTINGS_TAB_SECTION) },
 ];
 
 const tabStyle: CSSProperties = {
@@ -103,17 +104,21 @@ export function ElectronTitlebar({
 
   return (
     <div className="lk-electron-titlebar">
-      <nav className="lk-electron-titlebar__nav lk-electron-titlebar__nav--primary" aria-label="Projeto">
+      <nav className="lk-electron-titlebar__nav lk-electron-titlebar__nav--primary" aria-label={uiText('console.project.a29580')}>
         <ProjectSwitcherDropdown currentProjectId={projectId} currentProjectName={projectTitle} />
       </nav>
 
       {hasProject && projectId ? (
-        <nav className="lk-electron-titlebar__center" aria-label="Superfícies do projeto">
+        <nav className="lk-electron-titlebar__center" aria-label={uiText('layouts.project.areas.f115be')}>
           {PROJECT_TABS.map((tab) => (
             <NavLink
               key={tab.id}
               to={projectWorkspacePath(projectId, tab.id)}
-              title={tab.id === 'work' ? 'Work — conversar, executar e acompanhar' : 'Harness — gerenciar recursos e configurar o projeto'}
+              title={
+                tab.id === 'work'
+                  ? uiText('layouts.work.chat.run.and.monitor.ba894a')
+                  : uiText('layouts.harness.manage.resources.and.configure.the.project.5be38b')
+              }
               style={() => ({ ...tabStyle, ...(activeTab === tab.id ? activeTabStyle : {}) })}
               onClick={() => writeProjectLastTab(projectId, tab.id)}
               aria-current={activeTab === tab.id ? 'page' : undefined}
@@ -124,7 +129,7 @@ export function ElectronTitlebar({
           ))}
         </nav>
       ) : isConsole ? (
-        <nav className="lk-electron-titlebar__center" aria-label="Categorias do Console">
+        <nav className="lk-electron-titlebar__center" aria-label={uiText('components.console.categories.0188d3')}>
           {CONSOLE_CATEGORIES.map((category) => (
             <NavLink
               key={category.id}
@@ -139,7 +144,7 @@ export function ElectronTitlebar({
           ))}
         </nav>
       ) : isSettings ? (
-        <nav className="lk-electron-titlebar__center" aria-label="Seções da conta">
+        <nav className="lk-electron-titlebar__center" aria-label={uiText('layouts.account.sections.ed4d2e')}>
           {ACCOUNT_TABS.map((tab) => (
             <NavLink
               key={tab.id}
@@ -155,7 +160,7 @@ export function ElectronTitlebar({
         </nav>
       ) : null}
 
-      <nav className="lk-electron-titlebar__actions" aria-label="Conta">
+      <nav className="lk-electron-titlebar__actions" aria-label={uiText('components.account.4d0751')}>
         <ElectronProfileMenu onNavigate={onNavigate} />
       </nav>
     </div>

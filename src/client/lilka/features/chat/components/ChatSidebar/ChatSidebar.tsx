@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -7,6 +7,7 @@ import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { ActionMenu, type ActionMenuItem } from '@/client/lilka/features/chat/components/ActionMenu';
 import type { ChatAction } from '@/client/lilka/features/chat/components/ChatActionsMenu';
 import { isPlaceholderConversation } from '@/client/lilka/features/chat/conversationPresentation';
+import { t, UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 
@@ -38,7 +39,7 @@ export interface ChatSidebarProps {
   archived?: boolean;
 }
 
-type TargetIdentityMap = Map<string, { name: string; emoji?: string | null }>;
+type TargetIdentityMap = Map<string, { name: string }>;
 
 type ConversationSection = {
   key: string;
@@ -114,7 +115,7 @@ function bucketConversations(conversations: ConversationListItemResponse[]): Con
   if (placeholders.length > 0) {
     ordered.unshift({
       key: 'placeholders',
-      label: 'Sem mensagens',
+      label: uiText('chat.no.messages.7ea994'),
       items: placeholders,
     });
   }
@@ -126,7 +127,7 @@ function bucketConversationsByAgent(conversations: ConversationListItemResponse[
 
   for (const conversation of conversations) {
     const targetKey = conversation.targetId ? `${conversation.kind}:${conversation.targetId}` : 'unassigned';
-    const label = conversation.targetId ? getTargetLabel(conversation, targetIdentity) : 'Sem agente';
+    const label = conversation.targetId ? getTargetLabel(conversation, targetIdentity) : uiText('chat.no.agent.8262a9');
     const current = sections.get(targetKey) ?? {
       key: targetKey,
       label,
@@ -145,12 +146,12 @@ function bucketConversationsByAgent(conversations: ConversationListItemResponse[
 }
 
 function getConversationSection(date: Date, diffDays: number): Omit<ConversationSection, 'items'> {
-  if (diffDays < 1) return { key: 'today', label: 'Hoje' };
-  if (diffDays < 2) return { key: 'yesterday', label: 'Ontem' };
+  if (diffDays < 1) return { key: 'today', label: uiText('chat.today.ba0084') };
+  if (diffDays < 2) return { key: 'yesterday', label: uiText('chat.yesterday.96dd86') };
   if (diffDays < 7) return { key: 'week', label: '7 dias anteriores' };
   if (diffDays < 30) return { key: 'month', label: '30 dias anteriores' };
 
-  const month = date.toLocaleDateString('pt-BR', {
+  const month = date.toLocaleDateString(UI_LOCALE, {
     month: 'long',
     year: 'numeric',
   });
@@ -168,7 +169,7 @@ function getTargetLabel(conversation: ConversationListItemResponse, targetIdenti
   return (
     targetIdentity.get(`${conversation.kind}:${conversation.targetId}`)?.name ??
     conversation.targetName ??
-    (conversation.kind === 'agency' ? 'Agência' : 'Agente')
+    (conversation.kind === 'agency' ? uiText('components.agency.0a20ba') : uiText('components.agent.354b2d'))
   );
 }
 
@@ -199,13 +200,13 @@ function rowActionItems(
   const lifecycleItems: ActionMenuItem<ConversationRowAction>[] = [
     {
       action: conversation.archived ? 'unarchive' : 'archive',
-      label: conversation.archived ? 'Desarquivar conversa' : 'Arquivar conversa',
+      label: conversation.archived ? uiText('chat.unarchive.conversation.5cc570') : uiText('chat.archive.conversation.40bf97'),
     },
-    { action: 'share', label: 'Compartilhar conversa' },
-    { action: 'rename', label: 'Renomear conversa' },
+    { action: 'share', label: uiText('chat.share.conversation.ae8bd1') },
+    { action: 'rename', label: uiText('chat.rename.conversation.4fd6e2') },
     {
       action: 'delete',
-      label: 'Deletar conversa',
+      label: uiText('chat.delete.conversation.594d4d'),
       danger: true,
       separatorBefore: true,
     },
@@ -218,8 +219,8 @@ function rowActionItems(
       ? [
           {
             action: 'manage-agent' as const,
-            label: 'Gerenciar agente',
-            description: 'Editar o agente no projeto',
+            label: uiText('chat.manage.agent.ee8005'),
+            description: uiText('chat.edit.the.agent.in.the.project.f83519'),
           },
         ]
       : []),
@@ -227,21 +228,21 @@ function rowActionItems(
       ? [
           {
             action: 'inspect' as const,
-            label: 'Ver atividade',
-            description: 'Inspecionar esta conversa sem executar novamente',
+            label: uiText('components.view.activity.79b4df'),
+            description: uiText('chat.inspect.this.conversation.without.running.it.again.94555a'),
           },
         ]
       : []),
     {
       action: 'export-json',
-      label: 'Exportar JSON',
-      description: 'Baixar o histórico estruturado',
+      label: uiText('chat.export.json.0a6bd2'),
+      description: uiText('chat.download.structured.history.131fe8'),
       separatorBefore: activeConversationMenu.canManageAgent || activeConversationMenu.canInspect,
     },
     {
       action: 'export-md',
-      label: 'Exportar markdown',
-      description: 'Baixar uma cópia para leitura',
+      label: uiText('chat.export.markdown.1cb7fb'),
+      description: uiText('chat.download.a.readable.copy.030bcc'),
     },
   ];
 
@@ -266,13 +267,13 @@ function ConversationRowMenu({
       items={rowActionItems(conversation, activeId, activeConversationMenu)}
       minWidth={260}
       onAction={onAction}
-      ariaLabel="Ações da conversa"
+      ariaLabel={uiText('chat.conversation.actions.18fbf9')}
       trigger={(open, toggle) => (
         <Button
           variant="ghost"
           size="sm"
           iconOnly
-          aria-label="Mais ações da conversa"
+          aria-label={uiText('chat.more.conversation.actions.e6c1f4')}
           aria-haspopup="menu"
           aria-expanded={open}
           onClick={(event) => {
@@ -331,7 +332,7 @@ function ConversationRow({
         <div style={{ flex: 1, minWidth: 0 }}>
           <ConvItem
             id={conversation.id}
-            title={conversation.title.trim() || 'Sem título'}
+            title={conversation.title.trim() || uiText('chat.untitled.224273')}
             kind={conversation.kind}
             muted={muted}
             active={isActive}
@@ -340,7 +341,7 @@ function ConversationRow({
           />
           {generating && (
             <span className="lk-sr-only" role="status">
-              Execução em andamento
+              {uiText('chat.execution.in.progress.8b4289')}
             </span>
           )}
         </div>
@@ -388,7 +389,7 @@ export function ChatSidebar({
   );
 
   return (
-    <WorkspaceSidebar title="Chat" ariaLabel="Lista de conversas" hideHeader>
+    <WorkspaceSidebar title="Chat" ariaLabel={uiText('components.conversation.list.69f77b')} hideHeader>
       {header ? <div style={{ flexShrink: 0, padding: '10px 10px 4px' }}>{header}</div> : null}
       <div style={listStyle} aria-live="polite">
         {sections.map((section, sectionIndex) => (
@@ -428,10 +429,10 @@ export function ChatSidebar({
         {sections.length === 0 && (
           <div style={emptyStateStyle} role="status">
             {query
-              ? 'Nenhuma conversa corresponde à busca.'
+              ? uiText('chat.no.conversations.match.your.search.ca4fd5')
               : archived
-                ? 'Nenhuma conversa arquivada. As conversas arquivadas aparecem aqui para consulta e recuperação.'
-                : 'Nenhuma conversa ainda. Crie uma conversa com um agente para começar.'}
+                ? uiText('chat.no.archived.conversations.archived.conversations.appear.here.for.reference.84921d')
+                : uiText('chat.no.conversations.yet.start.a.conversation.with.an.agent.3bb60d')}
           </div>
         )}
       </div>
@@ -452,14 +453,14 @@ export function ChatSidebar({
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Buscar por título ou destino"
+            placeholder={uiText('chat.search.by.title.or.target.315307')}
             style={{
               ...sidebarControlStyle,
               paddingLeft: 32,
               width: '100%',
               boxSizing: 'border-box',
             }}
-            aria-label="Buscar conversas por título ou agente"
+            aria-label={uiText('chat.search.conversations.by.title.or.agent.99e190')}
           />
         </div>
 
@@ -477,7 +478,7 @@ export function ChatSidebar({
   );
 }
 
-function NewConversationButton({
+export function NewConversationButton({
   onCurrent,
   onWorktree,
   worktreeBasePicker,
@@ -502,10 +503,10 @@ function NewConversationButton({
 
   const worktreeTriggerRef = useRef<HTMLButtonElement | null>(null);
   const openNativeSelect = useRef<HTMLSelectElement | null>(null);
-  const closeWorktreeMenu = () => {
+  const closeWorktreeMenu = useCallback(() => {
     setWorktreeMenuOpen(false);
     requestAnimationFrame(() => worktreeTriggerRef.current?.focus());
-  };
+  }, []);
 
   useEffect(() => {
     if (!worktreeMenuOpen) {
@@ -515,14 +516,14 @@ function NewConversationButton({
     const frame = requestAnimationFrame(() => worktreeMenuRef.current?.querySelector<HTMLElement>('input, select, button, [tabindex="0"]')?.focus());
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node | null;
-      if (target && !anchorRef.current?.contains(target) && !worktreeMenuRef.current?.contains(target)) setWorktreeMenuOpen(false);
+      if (target && !anchorRef.current?.contains(target) && !worktreeMenuRef.current?.contains(target)) closeWorktreeMenu();
     };
     document.addEventListener('pointerdown', onPointerDown);
     return () => {
       cancelAnimationFrame(frame);
       document.removeEventListener('pointerdown', onPointerDown);
     };
-  }, [worktreeMenuOpen]);
+  }, [worktreeMenuOpen, closeWorktreeMenu]);
 
   useLayoutEffect(() => {
     if (!worktreeMenuOpen) return;
@@ -542,81 +543,52 @@ function NewConversationButton({
     return () => window.removeEventListener('resize', positionMenu);
   }, [worktreeMenuOpen]);
 
-  if (!canChooseWorkspace) {
-    return (
-      <Button
-        variant="primary"
-        size="sm"
-        leftIcon={<Icon name="Pencil" size="sm" />}
-        onClick={onCurrent}
-        aria-label="Nova conversa"
-        style={{ width: '100%', justifyContent: 'center' }}
-      >
-        Nova conversa
-      </Button>
-    );
-  }
-
   return (
     <fieldset
       ref={anchorRef}
-      aria-label="Criar nova conversa"
-      style={{
-        position: 'relative',
-        minWidth: 0,
-        margin: 0,
-        padding: 0,
-        border: 0,
-      }}
+      aria-label={t('chat.createChat')}
+      style={{ position: 'relative', minWidth: 0, margin: 0, padding: 0, border: 0 }}
       onBlurCapture={(event) => {
         const nextTarget = event.relatedTarget as Node | null;
         if (nextTarget && !event.currentTarget.contains(nextTarget) && !worktreeMenuRef.current?.contains(nextTarget)) setWorktreeMenuOpen(false);
       }}
     >
-      <div style={{ display: 'grid', gap: 6 }}>
-        <Button
-          variant="primary"
-          size="sm"
-          leftIcon={<Icon name="Pencil" size="sm" />}
+      <div className="lk-new-chat-control" data-picker-open={worktreeMenuOpen}>
+        {canChooseWorkspace && (
+          <div className="lk-new-chat-control__worktree">
+            <button
+              ref={worktreeTriggerRef}
+              type="button"
+              className="lk-new-chat-control__button"
+              aria-label={t('chat.newChatWorktree')}
+              title={t('chat.newChatWorktree')}
+              aria-haspopup="dialog"
+              aria-expanded={worktreeMenuOpen}
+              onClick={() => setWorktreeMenuOpen((open) => !open)}
+            >
+              <Icon name="Git" size="sm" aria-hidden />
+            </button>
+          </div>
+        )}
+        <button
+          type="button"
+          className="lk-new-chat-control__button lk-new-chat-control__current"
+          aria-label={t('chat.newChatCurrent')}
+          title={t('chat.newChatCurrent')}
           onClick={() => {
             setWorktreeMenuOpen(false);
             onCurrent();
           }}
-          aria-label="Nova conversa no workspace atual"
-          title="Abrir um rascunho no workspace atual; nada é enviado ainda"
-          style={{ width: '100%', justifyContent: 'center' }}
         >
-          Nova conversa
-        </Button>
-        <span
-          style={{
-            fontSize: 10.5,
-            color: 'var(--lk-fg-3)',
-            textAlign: 'center',
-          }}
-        >
-          No workspace atual
-        </span>
-        <Button
-          ref={worktreeTriggerRef}
-          size="sm"
-          leftIcon={<Icon name="Git" size="sm" />}
-          onClick={() => setWorktreeMenuOpen((open) => !open)}
-          aria-label="Nova conversa em uma worktree"
-          aria-haspopup="dialog"
-          aria-expanded={worktreeMenuOpen}
-          title="Escolher a base de uma worktree isolada antes de criar a conversa"
-          style={{ width: '100%', justifyContent: 'center' }}
-        >
-          Em worktree…
-        </Button>
+          <Icon name="Pencil" size="sm" aria-hidden />
+        </button>
       </div>
       {worktreeMenuOpen
         ? createPortal(
             <div
               ref={worktreeMenuRef}
               role="dialog"
-              aria-label="Selecionar base da nova worktree"
+              aria-label={t('chat.worktreeBaseTitle')}
               onPointerDownCapture={(event) => {
                 if (event.target instanceof HTMLSelectElement) openNativeSelect.current = event.target;
               }}
@@ -659,7 +631,7 @@ function NewConversationButton({
               }}
             >
               <div style={{ display: 'grid', gap: 2 }}>
-                <strong style={{ color: 'var(--lk-fg)', fontSize: 12.5 }}>Nova conversa isolada</strong>
+                <strong style={{ color: 'var(--lk-fg)', fontSize: 12.5 }}>{t('chat.isolatedChatTitle')}</strong>
                 <span
                   style={{
                     color: 'var(--lk-fg-3)',
@@ -667,7 +639,7 @@ function NewConversationButton({
                     lineHeight: 1.35,
                   }}
                 >
-                  Escolha a branch usada como base da worktree.
+                  {t('chat.worktreeBaseHelp')}
                 </span>
               </div>
               {worktreeBasePicker}
@@ -683,10 +655,10 @@ function NewConversationButton({
                 aria-describedby={worktreeCreationDisabled && worktreeCreationDisabledReason ? 'lk-worktree-create-reason' : undefined}
                 style={{ width: '100%', justifyContent: 'center' }}
               >
-                Criar em worktree
+                {t('chat.createInWorktree')}
               </Button>
               <Button size="sm" variant="ghost" onClick={closeWorktreeMenu}>
-                Cancelar
+                {t('common.cancel')}
               </Button>
               {worktreeCreationDisabled && worktreeCreationDisabledReason ? (
                 <span

@@ -1,3 +1,4 @@
+import { t as uiText } from '@/client/lilka/i18n';
 import type { SaveRemoteSkillInput } from '@/server/lilka/skills/domain/types/skill-catalog.types';
 import { isAppearanceCatalogPlaceholder } from '@/server/shared/marketplace/appearance-catalog.constants';
 import type { MarketItem } from './types';
@@ -48,7 +49,7 @@ export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketIn
       version: item.marketplaceCatalogVersion,
     });
     if (isAppearanceCatalogPlaceholder(theme.tokens as Record<string, string>)) {
-      throw new Error('Não foi possível baixar o tema. Tente outro item ou busque novamente.');
+      throw new Error(uiText('console.could.not.download.the.theme.try.another.item.or.6e7d61'));
     }
     return dispatch.saveAppearanceTheme({
       marketplaceId: item.marketplaceCatalogId,
@@ -70,7 +71,7 @@ export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketIn
       version: item.marketplaceCatalogVersion,
     });
     if (isAppearanceCatalogPlaceholder(icon.definition as Record<string, string>)) {
-      throw new Error('Não foi possível baixar o pacote de ícones. Tente outro item ou busque novamente.');
+      throw new Error(uiText('console.could.not.download.the.icon.package.try.another.item.abd0ad'));
     }
     return dispatch.saveAppearanceIcon({
       marketplaceId: item.marketplaceCatalogId,
@@ -124,7 +125,7 @@ export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketIn
   }
 
   if (item.marketplaceCatalogId && item.marketplaceCatalogVersion && (item.type === 'tool' || item.type === 'toolPack')) {
-    if (!dispatch.projectId) throw new Error('Selecione um projeto para instalar esta tool.');
+    if (!dispatch.projectId) throw new Error(uiText('console.select.a.project.to.install.this.tool.d4e62f'));
     const { packageJson, entry } = await dispatch.downloadPackage({
       id: item.marketplaceCatalogId,
       version: item.marketplaceCatalogVersion,
@@ -175,5 +176,5 @@ export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketIn
     return dispatch.savePack({ projectId: dispatch.projectId, artifact });
   }
 
-  throw new Error('Este item do marketplace não pode ser instalado.');
+  throw new Error(uiText('console.this.marketplace.item.cannot.be.installed.a50287'));
 }

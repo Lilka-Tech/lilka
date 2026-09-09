@@ -92,6 +92,47 @@ export class SystemBehaviorMigrationSeed implements OnModuleInit {
         JSON.stringify({ projectCount: projects.length }),
       ]);
     });
+    await this.localizeOwnedDisplayDefaults();
+  }
+
+  async localizeOwnedDisplayDefaults() {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
+      const projects: Array<{ id: string }> = await manager.query('SELECT id FROM project_entity');
+      for (const project of projects) {
+        for (const key of ['context-compression', 'streaming-status']) {
+          await manager.query('UPDATE agent_entity SET description = ? WHERE id = ? AND description = ?', [
+            `Fixed project helper agent: ${key}. Runs without tools or recursive automations.`,
+            behaviorAgentId(project.id, key),
+            `Agente auxiliar fixo do projeto: ${key}. Execução sem ferramentas ou automações recursivas.`,
+          ]);
+        }
+        await manager.query('UPDATE agency_entity SET description = ? WHERE id = ? AND description = ?', [
+          'Default title generation agency. Configure its triggers in the Harness.',
+          behaviorAgentId(project.id, 'title-agency'),
+          'Agência default de geração de título. Configure seus triggers no Harness.',
+        ]);
+      }
+      const legacy: Record<string, string> = {
+        connecting: 'Preparando o contexto\nConectando ao modelo\nOrganizando a conversa',
+        compacting: 'Compactando o contexto\nResumindo o histórico\nLiberando espaço para continuar',
+        reasoning: 'Analisando a solicitação\nConectando os pontos\nPensando nos detalhes',
+        toolCalling: 'Executando {tool}\nConsultando {tool}\nTrabalhando com {tool}',
+        generating: 'Construindo a resposta\nOrganizando as ideias\nFinalizando a resposta',
+      };
+      const rows: Array<{ id: string; prompts: string }> = await manager.query(
+        "SELECT id, prompts FROM system_behavior_setting_entity WHERE behaviorKey = 'streaming-status'",
+      );
+      for (const row of rows) {
+        const prompts = JSON.parse(row.prompts);
+        let changed = false;
+        for (const [key, value] of Object.entries(legacy))
+          if (prompts[key] === value) {
+            prompts[key] = SYSTEM_BEHAVIOR_DEFINITIONS['streaming-status'].defaultPrompts[key];
+            changed = true;
+          }
+        if (changed) await manager.query('UPDATE system_behavior_setting_entity SET prompts = ? WHERE id = ?', [JSON.stringify(prompts), row.id]);
+      }
+    });
   }
 
   async ensureTitleAgencies() {
@@ -115,16 +156,16 @@ export class SystemBehaviorMigrationSeed implements OnModuleInit {
               id: stableAgencyId,
               projectId,
               name: 'Conversation Titles',
-              description: 'Agência default de geração de título. Configure seus triggers no Harness.',
+              description: 'Default title generation agency. Configure its triggers in the Harness.',
             }),
           );
           const steps = manager.getRepository(StepEntity);
-          const final = await steps.save(steps.create({ agencyId: agency.id, name: 'Concluir', stepKind: 'final' }));
+          const final = await steps.save(steps.create({ agencyId: agency.id, name: 'Finish', stepKind: 'final' }));
           const entry = await steps.save(
             steps.create({
               agencyId: agency.id,
               agentId: agent.id,
-              name: 'Gerar título',
+              name: 'Generate title',
               description: 'Use a conversa exata recebida no evento. Atualize o título uma única vez.',
               allowedNextStepIds: [final.id],
             }),

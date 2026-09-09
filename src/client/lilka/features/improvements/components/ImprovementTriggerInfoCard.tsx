@@ -4,6 +4,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useOptionalActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import { projectAgenciesPath, projectHarnessPath, readLastActiveProjectId } from '@/client/lilka/features/projects/projectWorkspaceStorage';
+import { t as uiText } from '@/client/lilka/i18n';
 import { useImprovementAutomationInfo } from '../hooks/useImprovementAutomationInfo';
 import {
   IMPROVEMENT_MANAGER_AGENT_NAME,
@@ -47,47 +48,61 @@ export function ImprovementTriggerInfoCard() {
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 12 }}>
         <Icon name="Bolt" size="sm" style={{ color: 'var(--lk-accent)', marginTop: 2, flexShrink: 0 }} />
         <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={improvementSectionTitleStyle}>Agendamento Self Improvement</div>
+          <div style={improvementSectionTitleStyle}>{uiText('components.self.improvement.schedule.2ee1fe')}</div>
           <p style={{ fontSize: 12.5, color: 'var(--lk-fg-3)', margin: '6px 0 0', lineHeight: 1.5 }}>
-            A revisão automática não é configurada aqui. Ela roda pela agência de sistema{' '}
-            <strong style={{ color: 'var(--lk-fg-2)', fontWeight: 600 }}>{SELF_IMPROVEMENT_AGENCY_NAME}</strong>, com o agente{' '}
-            <strong style={{ color: 'var(--lk-fg-2)', fontWeight: 600 }}>{IMPROVEMENT_MANAGER_AGENT_NAME}</strong>, agendada como qualquer outro trigger no{' '}
-            <strong style={{ color: 'var(--lk-fg-2)', fontWeight: 600 }}>Harness do projeto</strong>.
+            {uiText('improvements.automatic.review.is.not.configured.here.it.runs.through.ae2aff')}{' '}
+            <strong style={{ color: 'var(--lk-fg-2)', fontWeight: 600 }}>{SELF_IMPROVEMENT_AGENCY_NAME}</strong>
+            {uiText('improvements.with.the.agent.f68aa5')}{' '}
+            <strong style={{ color: 'var(--lk-fg-2)', fontWeight: 600 }}>{IMPROVEMENT_MANAGER_AGENT_NAME}</strong>
+            {uiText('components.scheduled.like.any.other.trigger.in.a7ba8e')}{' '}
+            <strong style={{ color: 'var(--lk-fg-2)', fontWeight: 600 }}>{uiText('improvements.project.harness.98c495')}</strong>.
           </p>
         </div>
       </div>
 
-      {automation.isLoading ? <InlineStatus compact>Carregando trigger da agência…</InlineStatus> : null}
-      {automation.isError ? <InlineStatus tone="error">Não foi possível carregar o trigger de melhorias.</InlineStatus> : null}
+      {automation.isLoading ? <InlineStatus compact>{uiText('improvements.loading.agency.trigger.d78460')}</InlineStatus> : null}
+      {automation.isError ? <InlineStatus tone="error">{uiText('improvements.could.not.load.the.improvement.trigger.648211')}</InlineStatus> : null}
 
       {!automation.isLoading && !automation.isError ? (
         <>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
             <InfoTile
-              label="Agente"
+              label={uiText('components.agent.354b2d')}
               value={automation.agent?.name ?? IMPROVEMENT_MANAGER_AGENT_NAME}
-              hint={automation.agent ? 'Agente de sistema seedado' : 'Aguardando seed no servidor'}
+              hint={automation.agent ? uiText('improvements.seeded.system.agent.34832b') : uiText('components.waiting.for.server.seed.25531a')}
             />
             <InfoTile
-              label="Agendamento"
-              value={automation.cronSummary ?? 'Cron não configurado'}
-              hint={automation.cronExpression ? `Expressão: ${automation.cronExpression}` : 'Configure no Harness do projeto'}
+              label={uiText('components.schedule.433dad')}
+              value={automation.cronSummary ?? uiText('improvements.cron.not.configured.b97159')}
+              hint={
+                automation.cronExpression
+                  ? uiText('improvements.expression.439f4d', { value0: automation.cronExpression })
+                  : uiText('improvements.configure.in.the.project.harness.280e23')
+              }
             />
             <InfoTile
-              label="Status do trigger"
-              value={automation.cronTrigger ? (automation.triggerActive ? 'Ativo' : 'Pausado') : 'Ausente'}
-              hint={automation.agency ? `Agência ${automation.agency.name}` : 'Agência não encontrada'}
+              label={uiText('components.trigger.status.6750d3')}
+              value={
+                automation.cronTrigger
+                  ? automation.triggerActive
+                    ? uiText('components.active.8263fd')
+                    : uiText('components.paused.7f7e6f')
+                  : uiText('components.missing.84a2c2')
+              }
+              hint={automation.agency ? uiText('improvements.agency.63d2a9', { value0: automation.agency.name }) : uiText('console.agency.not.found.e924a6')}
             />
           </div>
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
             <Button size="sm" variant="primary" onClick={openTriggers}>
               <Icon name="Bolt" size="sm" />
-              Abrir Triggers
+
+              {uiText('improvements.open.triggers.09ecd7')}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => navigate(activeProject?.projectId ? projectAgenciesPath(activeProject.projectId) : '/projects')}>
               <Icon name="Agency" size="sm" />
-              Ver agências
+
+              {uiText('improvements.view.agencies.873380')}
             </Button>
           </div>
         </>

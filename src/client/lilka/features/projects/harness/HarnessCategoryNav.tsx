@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import { t as uiText } from '@/client/lilka/i18n';
 import styles from './HarnessEditorial.module.css';
 import { HARNESS_CATEGORIES, type HarnessCategory } from './harness.types';
 
@@ -60,7 +61,12 @@ interface HarnessCategoryNavProps {
 
 export function HarnessCategoryNav({ activeCategory, onCategoryChange }: HarnessCategoryNavProps) {
   return (
-    <nav style={{ ...navStyle, background: undefined }} className={styles.categoryNav} aria-label="Categorias do Harness" data-harness-category-nav>
+    <nav
+      style={{ ...navStyle, background: undefined }}
+      className={styles.categoryNav}
+      aria-label={uiText('components.harness.categories.8a6222')}
+      data-harness-category-nav
+    >
       {HARNESS_CATEGORIES.map((category) => {
         const isActive = activeCategory === category.id;
         return (

@@ -1,9 +1,11 @@
+import { t as uiText } from '@/client/lilka/i18n';
+
 type SkillFile = { path: string; content: string };
 type ScriptListing = { name: string; description?: string; args?: Record<string, string> };
 
 /** Package actual files, including script entrypoints and support files. Never mutate the local skill. */
 export function buildSkillPublicationContent(sourceFiles: SkillFile[], version: string): { files: SkillFile[]; scripts: ScriptListing[] } {
-  if (!sourceFiles.length) throw new Error('A skill selecionada não possui arquivos para publicar.');
+  if (!sourceFiles.length) throw new Error(uiText('console.the.selected.skill.has.no.files.to.publish.fa0781'));
   const seen = new Set<string>();
   const files = sourceFiles.map(({ path, content }) => {
     if (
@@ -13,9 +15,9 @@ export function buildSkillPublicationContent(sourceFiles: SkillFile[], version: 
       path.split('/').some((part) => part === '..' || part === '.' || !part) ||
       /^[a-z]+:/i.test(path)
     ) {
-      throw new Error('A skill contém um caminho de arquivo inválido.');
+      throw new Error(uiText('console.the.skill.contains.an.invalid.file.path.bf1da3'));
     }
-    if (seen.has(path)) throw new Error('A skill contém caminhos de arquivo duplicados.');
+    if (seen.has(path)) throw new Error(uiText('console.the.skill.contains.duplicate.file.paths.67ab70'));
     seen.add(path);
     return { path, content };
   });
@@ -25,10 +27,10 @@ export function buildSkillPublicationContent(sourceFiles: SkillFile[], version: 
   try {
     parsed = JSON.parse(manifest.content);
   } catch {
-    throw new Error('O manifest.json da skill é inválido.');
+    throw new Error(uiText('console.the.skill.s.manifest.json.is.invalid.aeb2cd'));
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || (parsed.scripts !== undefined && !Array.isArray(parsed.scripts)))
-    throw new Error('O manifest.json da skill é inválido.');
+    throw new Error(uiText('console.the.skill.s.manifest.json.is.invalid.aeb2cd'));
   const scripts = (parsed.scripts ?? []) as Array<{
     name?: unknown;
     description?: unknown;
@@ -37,7 +39,7 @@ export function buildSkillPublicationContent(sourceFiles: SkillFile[], version: 
   }>;
   const listings = scripts.map((script) => {
     if (typeof script.name !== 'string' || !script.name.trim() || typeof script.entrypoint !== 'string' || !seen.has(script.entrypoint))
-      throw new Error('Um script da skill não possui um arquivo de entrada válido.');
+      throw new Error(uiText('console.a.skill.script.has.no.valid.entry.file.1c43e4'));
     return {
       name: script.name,
       ...(typeof script.description === 'string' ? { description: script.description } : {}),

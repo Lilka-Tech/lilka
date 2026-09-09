@@ -2,6 +2,7 @@ import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEf
 import { createPortal } from 'react-dom';
 import type { IconName } from '@/client/lilka/components/atoms/Icon';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { WorktreeDescriptor } from '@/server/lilka/worktrees/domain/workspace-selection';
 
 // ─── Repository / worktree shapes (subset consumed by the bar) ───────────────────
@@ -448,7 +449,7 @@ function shortHandle(worktree: WorktreeDescriptor): string {
 }
 
 export function worktreeDisplayLabel(worktree: WorktreeDescriptor): string {
-  if (worktree.isMain) return worktree.branch || 'principal';
+  if (worktree.isMain) return worktree.branch || uiText('components.main.35a34c');
   const owner = worktree.assignedTo[0];
   if (owner?.label) return owner.label;
   if (worktree.branch && !worktree.detached) return worktree.branch;
@@ -528,7 +529,7 @@ export function WorkspaceChangesBar({
         active={isActive}
         icon={worktree.isMain ? 'Git' : 'Split'}
         label={worktreeDisplayLabel(worktree)}
-        hint={orphan ? 'órfã' : worktree.isMain ? 'principal' : undefined}
+        hint={orphan ? uiText('projects.orphaned.16e78f') : worktree.isMain ? uiText('components.main.35a34c') : undefined}
         disabled={actionsDisabled}
         onClick={() => {
           // Main and managed worktrees persist the project workspace; any other
@@ -542,24 +543,24 @@ export function WorkspaceChangesBar({
 
   return (
     // biome-ignore lint/a11y/useSemanticElements: role="group" labels this cluster of controls; no native element fits.
-    <div style={barStyle} role="group" aria-label="Repositório e workspace do worktree">
+    <div style={barStyle} role="group" aria-label={uiText('projects.worktree.repository.and.workspace.2f9e32')}>
       {showRepoSegment ? (
         <>
           <InlinePopover
-            ariaLabel="Selecionar repositório"
+            ariaLabel={uiText('projects.select.repository.ab595a')}
             trigger={({ open, toggle, ref }) => (
               <BarSegment
                 icon="Folder"
-                label={activeRepository.repositoryRelativePath || 'repositório'}
+                label={activeRepository.repositoryRelativePath || uiText('projects.repository.ef866d')}
                 triggerRef={ref}
                 onClick={toggle}
                 open={open}
-                ariaLabel="Repositório"
+                ariaLabel={uiText('chat.repository.074421')}
                 segment="repository"
               />
             )}
           >
-            <PopoverGroup label="Repositórios">
+            <PopoverGroup label={uiText('projects.repositories.d552e4')}>
               {repositories.map((repository) => (
                 <PopoverRadioItem
                   key={repository.repositoryPath}
@@ -578,21 +579,36 @@ export function WorkspaceChangesBar({
       ) : null}
 
       <InlinePopover
-        ariaLabel="Selecionar branch ou workspace"
+        ariaLabel={uiText('projects.select.branch.or.workspace.5e8dc1')}
         trigger={({ open, toggle, ref }) => (
-          <BarSegment icon="GitCommit" label={branchLabel} triggerRef={ref} onClick={toggle} open={open} ariaLabel="Branch ou workspace" segment="branch" />
+          <BarSegment
+            icon="GitCommit"
+            label={branchLabel}
+            triggerRef={ref}
+            onClick={toggle}
+            open={open}
+            ariaLabel={uiText('components.branch.or.workspace.b59acf')}
+            segment="branch"
+          />
         )}
       >
-        {groups.main.length > 0 ? <PopoverGroup label="Principal">{groups.main.map(renderWorktreeItem)}</PopoverGroup> : null}
-        {groups.isolated.length > 0 ? <PopoverGroup label="Isolados">{groups.isolated.map(renderWorktreeItem)}</PopoverGroup> : null}
-        {groups.others.length > 0 ? <PopoverGroup label="Outros">{groups.others.map(renderWorktreeItem)}</PopoverGroup> : null}
+        {groups.main.length > 0 ? <PopoverGroup label={uiText('components.main.f3b86b')}>{groups.main.map(renderWorktreeItem)}</PopoverGroup> : null}
+        {groups.isolated.length > 0 ? (
+          <PopoverGroup label={uiText('components.isolated.a5aba5')}>{groups.isolated.map(renderWorktreeItem)}</PopoverGroup>
+        ) : null}
+        {groups.others.length > 0 ? <PopoverGroup label={uiText('components.other.abd538')}>{groups.others.map(renderWorktreeItem)}</PopoverGroup> : null}
 
         {(activeIsManaged || activeIsMain) && activeMember ? (
           <>
             <PopoverSeparator />
-            {onCopyPath ? <PopoverActionItem icon="Copy" label="Copiar caminho" onClick={() => onCopyPath(activeMember)} /> : null}
+            {onCopyPath ? <PopoverActionItem icon="Copy" label={uiText('code.copy.path.7e1428')} onClick={() => onCopyPath(activeMember)} /> : null}
             {activeIsOrphan && onCleanupOrphan ? (
-              <PopoverActionItem icon="Trash" label="Remover órfã" disabled={actionsDisabled} onClick={() => onCleanupOrphan(activeMember)} />
+              <PopoverActionItem
+                icon="Trash"
+                label={uiText('projects.remove.orphan.2093c2')}
+                disabled={actionsDisabled}
+                onClick={() => onCleanupOrphan(activeMember)}
+              />
             ) : null}
           </>
         ) : null}

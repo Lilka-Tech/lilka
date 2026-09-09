@@ -9,6 +9,7 @@ import { EditorProvider, useEditor } from '@/client/lilka/features/code/contexts
 import { ProjectProvider, useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
 import { type ListedRepository, resolveCodeExplorerRoot } from '@/client/lilka/features/code/utils/resolveTerminalWorktreePath';
 import { resolveWorkSurfaceFromFocus } from '@/client/lilka/features/projects/hooks/useWorkCtrlTShortcut';
+import { t as uiText } from '@/client/lilka/i18n';
 import { WORK_NEW_BLANK_EDITOR_EVENT, WORK_NEW_TERMINAL_EVENT } from '@/client/lilka/lib/events';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import type { FileChangeEntry } from '@/server/lilka/worktrees/domain/file-change.types';
@@ -115,7 +116,7 @@ function BrokerReviewWorkspaceContent({
       if (entry.status === 'deleted') return;
       const path = resolveReviewFilePath(rootPath, entry.path);
       if (!path) {
-        window.alert('O caminho deste arquivo não pertence à worktree revisada.');
+        window.alert(uiText('projects.this.file.path.is.outside.the.worktree.under.review.ad3347'));
         return;
       }
       openFile(path);
@@ -143,8 +144,8 @@ function BrokerReviewWorkspaceContent({
       const quotaExceeded = message.includes('quota exceeded') || message.includes('TOO_MANY_REQUESTS');
       window.alert(
         quotaExceeded
-          ? 'Limite de terminais ativos atingido. Feche terminais antigos ou troque de worktree e tente novamente.'
-          : 'Não foi possível abrir o terminal desta worktree.',
+          ? uiText('components.active.terminal.limit.reached.close.older.terminals.or.switch.e17a2f')
+          : uiText('projects.could.not.open.this.worktree.s.terminal.cda146'),
       );
     }
   }, [onAuxiliaryViewChange, openTerminal, projectId, repositoryPath, rootPath]);
@@ -157,7 +158,7 @@ function BrokerReviewWorkspaceContent({
     const onNewBlankEditor = () => {
       if (!active || resolveWorkSurfaceFromFocus() !== 'files') return;
       if (auxiliaryView === 'terminal') return;
-      openScratchDocument('Sem título', '', 'plaintext');
+      openScratchDocument(uiText('chat.untitled.224273'), '', 'plaintext');
       onAuxiliaryViewChange('files');
     };
     window.addEventListener(WORK_NEW_TERMINAL_EVENT, onNewTerminal);
@@ -206,8 +207,8 @@ function BrokerReviewWorkspaceContent({
         changes={changes}
         isLoading={isLoading}
         error={error}
-        emptyTitle="Worktree limpo"
-        emptyDescription="Não há alterações staged, unstaged ou untracked neste worktree."
+        emptyTitle={uiText('components.clean.worktree.1fb3bb')}
+        emptyDescription={uiText('projects.there.are.no.staged.unstaged.or.untracked.changes.in.990750')}
         showHeader={false}
         showRepositoryGroups={false}
         onSendLineComment={onSendLineComment}

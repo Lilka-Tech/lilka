@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AGENCY_KANBAN_TASK_LIMIT } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { appendLiveProgressLine, type LiveProgressLine, toLiveProgressLine } from '@/client/lilka/features/console/views/AgenciesView/LiveProgress';
 import { isTerminalExecutionEvent, taskLiveSubscriptionManager } from '@/client/lilka/features/task-workflow/hooks/task-live-subscription.manager';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 export const DISABLED_TASK_PROGRESS_ID = '00000000-0000-0000-0000-000000000000';
@@ -258,7 +259,7 @@ export function useLiveTaskProgress<Task = unknown>({
       if (event.type === 'stream-gap') {
         setState((current) => ({
           ...current,
-          errorMessage: 'Parte do histórico ao vivo expirou; reconciliando com a timeline persistida…',
+          errorMessage: uiText('task-workflow.part.of.the.live.history.expired.reconciling.with.the.11d0f5'),
         }));
         void refetchTimelineRef.current();
         return;
@@ -318,7 +319,7 @@ export function applyAgencyExecutionEventToTask(task: Record<string, unknown>, e
     const record = {
       ...(recordIndex >= 0 && records[recordIndex] && typeof records[recordIndex] === 'object' ? (records[recordIndex] as Record<string, unknown>) : {}),
       stepId,
-      stepName: typeof event.stepName === 'string' ? event.stepName : 'Etapa',
+      stepName: typeof event.stepName === 'string' ? event.stepName : uiText('components.step.a15572'),
       agentName: typeof event.agentName === 'string' ? event.agentName : null,
       status: 'running',
       attempt,

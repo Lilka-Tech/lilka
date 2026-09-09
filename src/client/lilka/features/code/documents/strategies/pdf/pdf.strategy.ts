@@ -1,4 +1,5 @@
 import { lazy } from 'react';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { DocumentViewerStrategy } from '../../types';
 
 export const pdfStrategy: DocumentViewerStrategy = {
@@ -13,7 +14,7 @@ export const pdfStrategy: DocumentViewerStrategy = {
   aiActions: [
     {
       id: 'summarize',
-      label: 'Resumir PDF',
+      label: uiText('components.summarize.pdf.6d5aa4'),
       icon: 'Sparkles',
       buildPrompt: () => 'Resuma este PDF e destaque os pontos principais.',
     },

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { getElectronAPI } from '@/client/lilka/lib/electron';
 import type { AutoUpdatePreferences, AutoUpdateState } from '@/client/lilka/types/electron';
 
@@ -15,13 +16,19 @@ export function UpdatesTab() {
       .getAutoUpdateState()
       .then(setState)
       .catch((error) =>
-        setState({ status: 'error', message: `Falha ao consultar atualizações do desktop: ${error instanceof Error ? error.message : String(error)}` }),
+        setState({
+          status: 'error',
+          message: uiText('console.could.not.check.desktop.updates.a9ad3b', { value0: error instanceof Error ? error.message : String(error) }),
+        }),
       );
     void api
       .getAutoUpdatePreferences()
       .then(setPreferences)
       .catch((error) =>
-        setState({ status: 'error', message: `Falha ao consultar preferências do desktop: ${error instanceof Error ? error.message : String(error)}` }),
+        setState({
+          status: 'error',
+          message: uiText('console.could.not.load.desktop.preferences.a7339a', { value0: error instanceof Error ? error.message : String(error) }),
+        }),
       );
     return api.onAutoUpdateState(setState);
   }, [api]);
@@ -33,21 +40,23 @@ export function UpdatesTab() {
 
   const disabledMessage =
     state.disabledReason === 'environment'
-      ? 'Atualizações desabilitadas por LILKA_DISABLE_AUTO_UPDATE.'
+      ? uiText('console.updates.are.disabled.by.lilka.disable.auto.update.9e22a1')
       : state.disabledReason === 'development'
-        ? 'Atualizações desabilitadas neste build de desenvolvimento.'
+        ? uiText('console.updates.are.disabled.in.this.development.build.e4819c')
         : api?.isElectron
-          ? 'O serviço de atualização ainda não está disponível neste aplicativo.'
-          : 'Atualizações estão disponíveis apenas no aplicativo instalado.';
+          ? uiText('console.the.update.service.is.not.yet.available.in.this.642672')
+          : uiText('console.updates.are.available.only.in.the.installed.app.655610');
 
   return (
     <section style={{ maxWidth: 760, display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ padding: 16, border: '1px solid var(--lk-border)', borderRadius: 10, background: 'var(--lk-panel)' }}>
-        <strong>Atualizações do desktop</strong>
-        <div style={{ marginTop: 8, color: 'var(--lk-fg-3)', fontSize: 12 }}>Versão atual: {api?.appVersion ?? 'indisponível'} · Canal estável</div>
+        <strong>{uiText('console.desktop.updates.322448')}</strong>
+        <div style={{ marginTop: 8, color: 'var(--lk-fg-3)', fontSize: 12 }}>
+          {uiText('console.current.version.78784b')} {api?.appVersion ?? uiText('console.unavailable.e451e5')} {uiText('console.stable.channel.cd4b38')}
+        </div>
         <div style={{ marginTop: 12, display: 'grid', gap: 6 }}>
           <InlineStatus compact tone={state.status === 'error' ? 'error' : state.status === 'ready' ? 'success' : undefined}>
-            Estado: {state.status}
+            {uiText('components.status.d25c1e')} {state.status}
             {state.version ? ` · ${state.version}` : ''}
             {state.percent != null ? ` · ${state.percent}%` : ''}
           </InlineStatus>
@@ -58,7 +67,9 @@ export function UpdatesTab() {
             </InlineStatus>
           ) : null}
           {state.lastCheckedAt ? (
-            <span style={{ fontSize: 11, color: 'var(--lk-fg-4)' }}>Última verificação: {new Date(state.lastCheckedAt).toLocaleString()}</span>
+            <span style={{ fontSize: 11, color: 'var(--lk-fg-4)' }}>
+              {uiText('console.last.checked.05db4e')} {new Date(state.lastCheckedAt).toLocaleString(UI_LOCALE)}
+            </span>
           ) : null}
         </div>
       </div>
@@ -72,7 +83,7 @@ export function UpdatesTab() {
               checked={preferences.checkAutomatically}
               onChange={(event) => void update({ checkAutomatically: event.target.checked })}
             />{' '}
-            Verificar automaticamente
+            {uiText('components.check.automatically.13104d')}
           </label>
           <label className="lk-checkbox-label">
             <input
@@ -81,9 +92,9 @@ export function UpdatesTab() {
               checked={preferences.downloadAutomatically}
               onChange={(event) => void update({ downloadAutomatically: event.target.checked })}
             />{' '}
-            Baixar automaticamente
+            {uiText('components.download.automatically.f38a94')}
           </label>
-          <InlineStatus compact>A instalação sempre exige “Reiniciar para atualizar”; fechar o Lilka não instala silenciosamente.</InlineStatus>
+          <InlineStatus compact>{uiText('console.installation.always.requires.restart.to.update.closing.lilka.never.54b85e')}</InlineStatus>
         </div>
       ) : null}
 
@@ -94,16 +105,16 @@ export function UpdatesTab() {
           disabled={!api?.checkForUpdates || state.status === 'checking' || state.status === 'unavailable'}
           onClick={() => void api?.checkForUpdates?.()}
         >
-          Verificar agora
+          {uiText('components.check.now.8b60bd')}
         </Button>
         {state.status === 'available' ? (
           <Button size="sm" variant="primary" onClick={() => void api?.downloadUpdate?.()}>
-            Baixar atualização
+            {uiText('console.download.update.71552b')}
           </Button>
         ) : null}
         {state.status === 'ready' ? (
           <Button size="sm" variant="primary" onClick={() => void api?.restartToUpdate?.()}>
-            Reiniciar para atualizar
+            {uiText('console.restart.to.update.9d8427')}
           </Button>
         ) : null}
       </div>

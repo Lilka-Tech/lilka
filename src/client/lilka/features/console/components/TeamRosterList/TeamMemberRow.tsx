@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 import { pickAgentAvatar, pickAgentColor } from '../../utils/agency-ui.helpers';
 
 export interface TeamMemberRowProps {
@@ -147,7 +148,8 @@ export function TeamMemberRow({ id, name, description, agentId, subAgencyId, kin
         ) : (
           <div style={{ ...routesStyle, color: 'var(--lk-fg-4)' }}>
             <Icon name="Arrow" size="sm" style={{ flexShrink: 0 }} />
-            próximo na sequência
+
+            {uiText('console.next.in.sequence.6e07fa')}
           </div>
         )}
       </div>

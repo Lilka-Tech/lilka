@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, useContext } from 'react';
 import { useConversationPresentation, usePresentationDisclosure } from '@/client/lilka/contexts/ConversationPresentationContext';
+import { t as uiText } from '@/client/lilka/i18n';
 import { extractStructuredToolErrorMessage } from '@/client/lilka/utils/infer-tool-output-status';
 import type { AgentMsgPart } from './AgentMsg.helpers';
 import { ExecutionDeliverables } from './ExecutionDeliverables';
@@ -55,7 +56,7 @@ export function ExecutionPresentation({
   const visibleParts = parts.filter((part) => part.type === 'text' || preference?.mode === 'detailed' || requiresAttention(part));
   return (
     <section
-      aria-label="Conteúdo da conversa"
+      aria-label={uiText('components.conversation.content.5f3a7f')}
       style={{
         display: 'flex',
         flexDirection: 'column',

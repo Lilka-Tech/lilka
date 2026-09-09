@@ -3,6 +3,7 @@ import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import type { ProjectWorkspaceTab } from '@/client/lilka/features/projects/types';
+import { t as uiText } from '@/client/lilka/i18n';
 import { normalizeProjectWorkspaceTab } from '@/client/lilka/lib/routes';
 
 function BottomBarToggle({ label, pressed, icon, onToggle }: { label: string; pressed: boolean; icon: IconName; onToggle: () => void }) {
@@ -75,7 +76,7 @@ export function BottomBarLeftToggles({
       return (
         <BottomBarSideGroup side="left">
           <BottomBarToggle
-            label={agenciesSidebarHidden ? 'Mostrar lista de agências' : 'Ocultar lista de agências'}
+            label={agenciesSidebarHidden ? uiText('layouts.show.agency.list.26cf80') : uiText('layouts.hide.agency.list.63c60c')}
             pressed={!agenciesSidebarHidden}
             icon={agenciesSidebarHidden ? 'PanelLeftOpen' : 'PanelLeftClose'}
             onToggle={toggleAgenciesSidebarHidden}
@@ -86,7 +87,9 @@ export function BottomBarLeftToggles({
     return (
       <BottomBarSideGroup side="left">
         <BottomBarToggle
-          label={chatSidebarHidden || workConversationFocus ? 'Mostrar lista de conversas' : 'Ocultar lista de conversas'}
+          label={
+            chatSidebarHidden || workConversationFocus ? uiText('components.show.conversation.list.ef815c') : uiText('layouts.hide.conversation.list.a8ffe4')
+          }
           pressed={!chatSidebarHidden && !workConversationFocus}
           icon={chatSidebarHidden || workConversationFocus ? 'PanelLeftOpen' : 'PanelLeftClose'}
           onToggle={() => {
@@ -105,7 +108,7 @@ export function BottomBarLeftToggles({
       return (
         <BottomBarSideGroup side="left">
           <BottomBarToggle
-            label={workshopExplorerHidden ? 'Mostrar lista do Workshop' : 'Ocultar lista do Workshop'}
+            label={workshopExplorerHidden ? uiText('components.show.workshop.list.74b2cd') : uiText('layouts.hide.workshop.list.f35e89')}
             pressed={!workshopExplorerHidden}
             icon={workshopExplorerHidden ? 'PanelLeftOpen' : 'PanelLeftClose'}
             onToggle={toggleWorkshopExplorerHidden}
@@ -117,7 +120,7 @@ export function BottomBarLeftToggles({
     return (
       <BottomBarSideGroup side="left">
         <BottomBarToggle
-          label={harnessNavigationHidden ? 'Mostrar seções do Harness' : 'Ocultar seções do Harness'}
+          label={harnessNavigationHidden ? uiText('layouts.show.harness.sections.f8fec1') : uiText('layouts.hide.harness.sections.9a7c7e')}
           pressed={!harnessNavigationHidden}
           icon={harnessNavigationHidden ? 'PanelLeftOpen' : 'PanelLeftClose'}
           onToggle={toggleHarnessNavigationHidden}
@@ -143,7 +146,7 @@ export function BottomBarRightToggles({
   return (
     <BottomBarSideGroup side="right">
       <BottomBarToggle
-        label={codeSidebarHidden ? 'Mostrar arquivos e terminais' : 'Ocultar painel lateral'}
+        label={codeSidebarHidden ? uiText('layouts.show.files.and.terminals.d6c239') : uiText('layouts.hide.side.panel.3eb496')}
         pressed={!codeSidebarHidden}
         icon={codeSidebarHidden ? 'PanelRightOpen' : 'PanelRightClose'}
         onToggle={() => setCodeSidebarHidden(!codeSidebarHidden)}

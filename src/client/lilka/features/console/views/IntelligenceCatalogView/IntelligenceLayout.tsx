@@ -9,6 +9,7 @@ import {
   type ConsoleCatalogGridItem,
   type ConsoleCatalogGridSection,
 } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { type CatalogItem, IntelligenceDetailPanel } from './IntelligenceDetailPanel';
 
@@ -16,23 +17,23 @@ type CatalogEntityType = 'agent' | 'agency' | 'command' | 'custom-tool';
 type IntelligenceCategory = 'by-project' | 'tools' | 'agents' | 'agencies' | 'commands';
 
 const INTELLIGENCE_CATEGORIES: ContextNavItem[] = [
-  { id: 'by-project', label: 'Por projeto', icon: 'FolderOpen' },
-  { id: 'tools', label: 'Tools personalizadas', icon: 'Bolt' },
-  { id: 'agents', label: 'Agentes', icon: 'Agents' },
-  { id: 'agencies', label: 'Agências', icon: 'Agency' },
-  { id: 'commands', label: 'Comandos', icon: 'Terminal' },
+  { id: 'by-project', label: uiText('console.by.project.0cea9b'), icon: 'FolderOpen' },
+  { id: 'tools', label: uiText('components.custom.tools.aa3cec'), icon: 'Bolt' },
+  { id: 'agents', label: uiText('components.agents.9930c6'), icon: 'Agents' },
+  { id: 'agencies', label: uiText('components.agencies.24a882'), icon: 'Agency' },
+  { id: 'commands', label: uiText('components.commands.0c3e00'), icon: 'Terminal' },
 ];
 
 function typeLabel(type: CatalogEntityType): string {
   switch (type) {
     case 'agent':
-      return 'Agente';
+      return uiText('components.agent.354b2d');
     case 'agency':
-      return 'Agência';
+      return uiText('components.agency.0a20ba');
     case 'command':
-      return 'Comando';
+      return uiText('components.command.b03980');
     case 'custom-tool':
-      return 'Tool personalizada';
+      return uiText('components.custom.tool.5f4a1e');
   }
 }
 
@@ -52,15 +53,15 @@ function typeIcon(type: CatalogEntityType): ConsoleCatalogGridItem['icon'] {
 function categoryTitle(category: IntelligenceCategory): string {
   switch (category) {
     case 'agents':
-      return 'Agentes';
+      return uiText('components.agents.9930c6');
     case 'agencies':
-      return 'Agências';
+      return uiText('components.agencies.24a882');
     case 'commands':
-      return 'Comandos';
+      return uiText('components.commands.0c3e00');
     case 'by-project':
-      return 'Por projeto';
+      return uiText('console.by.project.0cea9b');
     case 'tools':
-      return 'Tools personalizadas';
+      return uiText('components.custom.tools.aa3cec');
   }
 }
 
@@ -73,7 +74,7 @@ function toGridItem(item: CatalogItem): ConsoleCatalogGridItem {
     id: catalogItemKey(item),
     name: item.name,
     description: item.description,
-    meta: item.projectName ? `${item.projectEmoji || '📁'} ${item.projectName}` : 'Global · sem projeto',
+    meta: item.projectName ? item.projectName : uiText('console.global.no.project.dad8bf'),
     icon: typeIcon(item.type),
     searchableText: `${item.type} ${item.projectName ?? ''}`,
     badges: <Chip>{typeLabel(item.type)}</Chip>,
@@ -208,7 +209,7 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
       .map((project) => {
         const items = catalogItems.filter((item) => item.projectId === project.id).map(toGridItem);
         return {
-          title: `${project.emoji || '📁'} ${project.name}`,
+          title: project.name,
           items,
         };
       })
@@ -217,7 +218,7 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
 
     const unassignedItems = catalogItems.filter((item) => !item.projectId).map(toGridItem);
     if (unassignedItems.length > 0) {
-      sections.push({ title: 'Sem projeto', items: unassignedItems });
+      sections.push({ title: uiText('console.no.project.ef1fd8'), items: unassignedItems });
     }
 
     return sections;
@@ -271,7 +272,7 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
         <ContentShell
           breadcrumbs={['Console', 'Intelligence', selectedItem.name]}
           title={selectedItem.name}
-          description="Catálogo somente leitura. Para editar ou executar, abra ou instale uma cópia no projeto."
+          description={uiText('console.read.only.catalog.to.edit.or.run.open.it.4634ab')}
           headerActions={<ConsoleBackButton onClick={() => setSelectedId(null)} />}
           icon={typeIcon(selectedItem.type)}
         >
@@ -288,12 +289,12 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
             setCategory(id as IntelligenceCategory);
             setSelectedId(null);
           }}
-          ariaLabel="Categorias de inteligência"
+          ariaLabel={uiText('console.intelligence.categories.237912')}
         />
         <ContentShell
           breadcrumbs={['Console', 'Intelligence', selectedItem.name]}
           title={selectedItem.name}
-          description={`${typeLabel(selectedItem.type)} · ${selectedItem.projectName ?? 'Sem projeto'}`}
+          description={`${typeLabel(selectedItem.type)} · ${selectedItem.projectName ?? uiText('console.no.project.ef1fd8')}`}
           icon={typeIcon(selectedItem.type)}
           headerActions={<ConsoleBackButton onClick={() => setSelectedId(null)} />}
         >
@@ -312,22 +313,22 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
           setCategory(id as IntelligenceCategory);
           setSelectedId(null);
         }}
-        ariaLabel="Categorias de inteligência"
+        ariaLabel={uiText('console.intelligence.categories.237912')}
       />
       <ContentShell
         breadcrumbs={['Console', 'Intelligence', title]}
         title={title}
-        description="Consulta de agentes, agências, comandos e tools personalizadas. O escopo aparece em cada recurso; edição e execução ficam no projeto."
+        description={uiText('console.browse.agents.agencies.commands.and.custom.tools.each.resource.4f4153')}
         icon="Agents"
       >
         <ConsoleCatalogGrid
           items={category === 'by-project' ? undefined : gridItems}
           sections={category === 'by-project' ? projectSections : undefined}
           isLoading={isLoading}
-          errorMessage={hasError ? 'Falha ao carregar o catálogo de inteligência.' : null}
-          emptyTitle="Nenhum item encontrado"
-          emptyDescription="Crie agentes, agências, comandos ou tools em um projeto para visualizá-los aqui."
-          searchPlaceholder="Buscar agente, agência, comando ou tool..."
+          errorMessage={hasError ? uiText('console.could.not.load.the.intelligence.catalog.f7c852') : null}
+          emptyTitle={uiText('console.no.items.found.ea7cf0')}
+          emptyDescription={uiText('console.create.agents.agencies.commands.or.tools.in.a.project.e04e84')}
+          searchPlaceholder={uiText('console.search.agents.agencies.commands.or.tools.26f8ff')}
           searchValue={search}
           onSearchChange={setSearch}
           selectedId={lastSelectedId}
@@ -335,7 +336,7 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
             setLastSelectedId(id);
             setSelectedId(id);
           }}
-          ariaLabel="Catálogo de inteligência"
+          ariaLabel={uiText('console.intelligence.catalog.032176')}
         />
       </ContentShell>
     </WorkspaceShell>

@@ -8,6 +8,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { AgentsSidebar } from '@/client/lilka/features/chat/components/AgentsSidebar';
 import { AgentConfigView } from '@/client/lilka/features/console/views/AgentsView/AgentConfigView';
 import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView/NewAgentDialog';
+import { t as uiText } from '@/client/lilka/i18n';
 import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
@@ -52,12 +53,12 @@ const statusBarStyle: CSSProperties = {
 
 function getAgentDisplayName(agent: AgentResponse | null): string {
   const name = typeof agent?.name === 'string' ? agent.name.trim() : '';
-  return name || 'este agente';
+  return name || uiText('agents.this.agent.ed6158');
 }
 
 function getDeleteMessage(agent: AgentResponse | null): string {
   const name = getAgentDisplayName(agent);
-  return `Excluir "${name}"? Esta ação não pode ser desfeita.`;
+  return uiText('agents.delete.this.action.cannot.be.undone.63fc21', { value0: name });
 }
 
 export function AgentsPage() {
@@ -73,13 +74,13 @@ export function AgentsPage() {
   const deleteAgentMutation = trpc.agentRouter.deleteAgent.useMutation({
     onSuccess: () => {
       setDeleteError(null);
-      showInfo('Agente removido');
+      showInfo(uiText('agents.agent.removed.22de66'));
       const remaining = agents.filter((agent) => agent.id !== agentToDelete?.id);
       setActiveAgentId(remaining[0]?.id ?? null);
       setAgentToDelete(null);
       void utils.agentRouter.queryAgents.invalidate();
     },
-    onError: (err) => setDeleteError(err.message || 'Falha ao excluir agente.'),
+    onError: (err) => setDeleteError(err.message || uiText('agents.could.not.delete.the.agent.f0f85a')),
   });
 
   useEffect(() => {
@@ -102,9 +103,16 @@ export function AgentsPage() {
       <WorkspaceSidebar
         title="Agents"
         icon="Agents"
-        ariaLabel="Navegação Agents"
+        ariaLabel={uiText('agents.agents.navigation.d12337')}
         headerAccessory={
-          <Button variant="ghost" size="sm" iconOnly onClick={() => setNewAgentOpen(true)} aria-label="Novo agente" style={{ height: 28, width: 28 }}>
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            onClick={() => setNewAgentOpen(true)}
+            aria-label={uiText('agents.new.agent.768362')}
+            style={{ height: 28, width: 28 }}
+          >
             <Icon name="Plus" size="sm" />
           </Button>
         }
@@ -117,14 +125,14 @@ export function AgentsPage() {
           isLoading={agentsQuery.isLoading}
         />
       </WorkspaceSidebar>
-      <main style={mainStyle} aria-label="Gerenciamento de agentes">
-        <h1 className="lk-sr-only">Gerenciamento de agentes</h1>
+      <main style={mainStyle} aria-label={uiText('agents.agent.management.acf9a6')}>
+        <h1 className="lk-sr-only">{uiText('agents.agent.management.acf9a6')}</h1>
         {shouldShowLoadingState ? (
           <div style={stateShellStyle}>
             <EmptyState
               icon="Refresh"
-              title="Carregando agentes"
-              description="A lista de agentes e suas configurações será exibida assim que o workspace responder."
+              title={uiText('agents.loading.agents.6f0dd7')}
+              description={uiText('agents.the.agents.and.their.settings.will.appear.when.the.595ef4')}
               density="fill"
               role="status"
             />
@@ -133,24 +141,24 @@ export function AgentsPage() {
           <div style={stateShellStyle}>
             <EmptyState
               icon="X"
-              title="Não foi possível carregar agentes"
-              description={agentsQuery.error?.message ?? 'Atualize a lista antes de criar, selecionar ou alterar agentes neste workspace.'}
+              title={uiText('agents.could.not.load.agents.ba029a')}
+              description={agentsQuery.error?.message ?? uiText('agents.refresh.the.list.before.creating.selecting.or.changing.agents.560706')}
               tone="error"
               density="fill"
               role="alert"
-              actions={[{ label: 'Tentar novamente', onClick: () => void agentsQuery.refetch() }]}
+              actions={[{ label: uiText('components.try.again.04fc24'), onClick: () => void agentsQuery.refetch() }]}
             />
           </div>
         ) : activeAgent ? (
           <div style={contentStackStyle}>
             {deleteAgentMutation.isPending ? (
               <InlineStatus compact style={statusBarStyle}>
-                Removendo {getAgentDisplayName(agentToDelete)} e atualizando a lista de agentes.
+                {uiText('components.removing.c3aeda')} {getAgentDisplayName(agentToDelete)} {uiText('agents.and.refreshing.the.agent.list.5f8218')}
               </InlineStatus>
             ) : null}
             {agentsQuery.isError ? (
               <InlineStatus tone="error" compact style={statusBarStyle}>
-                A lista não foi atualizada. As alterações neste agente continuam visíveis com os dados carregados anteriormente.
+                {uiText('agents.the.list.was.not.refreshed.this.agent.s.changes.c10783')}
               </InlineStatus>
             ) : null}
             <AgentConfigView
@@ -168,10 +176,10 @@ export function AgentsPage() {
           <div style={stateShellStyle}>
             <EmptyState
               icon="Agents"
-              title="Crie um agente para configurar trabalho assistido"
-              description="Agentes guardam modelo, prompt, permissões de tools e histórico de execuções para tarefas recorrentes do workspace."
+              title={uiText('agents.create.an.agent.to.configure.assisted.work.0a081a')}
+              description={uiText('agents.agents.store.a.model.prompt.tool.permissions.and.execution.67c390')}
               density="fill"
-              actions={[{ label: 'Criar agente', variant: 'primary', onClick: () => setNewAgentOpen(true) }]}
+              actions={[{ label: uiText('agents.create.agent.ba3b25'), variant: 'primary', onClick: () => setNewAgentOpen(true) }]}
             />
           </div>
         )}
@@ -184,16 +192,16 @@ export function AgentsPage() {
           onCreated={(agentId) => {
             setActiveAgentId(agentId);
             setNewAgentOpen(false);
-            showSuccess('Agente criado');
+            showSuccess(uiText('agents.agent.created.1fabf1'));
           }}
         />
       )}
       <ConfirmDialog
         isOpen={Boolean(agentToDelete)}
-        title="Excluir agente"
+        title={uiText('agents.delete.agent.f0f37d')}
         message={getDeleteMessage(agentToDelete)}
-        confirmLabel="Excluir agente"
-        cancelLabel="Manter agente"
+        confirmLabel={uiText('agents.delete.agent.f0f37d')}
+        cancelLabel={uiText('agents.keep.agent.f1df62')}
         variant="danger"
         isPending={deleteAgentMutation.isPending}
         errorMessage={deleteError}

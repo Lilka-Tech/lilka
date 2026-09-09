@@ -4,6 +4,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useDebouncedAgentUpdate } from '@/client/lilka/hooks';
+import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import { SaveStatusLabel } from './SaveStatusLabel';
 
@@ -100,8 +101,8 @@ export function PromptTab({ agent }: PromptTabProps) {
     <div style={rootStyle}>
       <style>{promptEditorCss}</style>
       <Card
-        title="Prompt do sistema"
-        subtitle="Instruções base que orientam todo comportamento do agente"
+        title={uiText('components.system.prompt.8269be')}
+        subtitle={uiText('console.base.instructions.that.guide.all.agent.behavior.db84b1')}
         pad={false}
         right={
           <div className="lk-agent-prompt-actions">
@@ -110,28 +111,28 @@ export function PromptTab({ agent }: PromptTabProps) {
               size="sm"
               leftIcon={<Icon name="Sparkles" size="sm" />}
               disabled
-              title="Sugestões automáticas ainda não estão disponíveis para este agente."
+              title={uiText('console.automatic.suggestions.are.not.yet.available.for.this.agent.db7554')}
             >
-              Sugerir prompt
+              {uiText('components.suggest.prompt.4aa879')}
             </Button>
             <Button
               variant="ghost"
               size="sm"
               leftIcon={<Icon name="Git" size="sm" />}
               disabled
-              title="Histórico de versões ainda não está disponível para prompts."
+              title={uiText('console.version.history.is.not.yet.available.for.prompts.ad49a7')}
             >
-              Ver versões
+              {uiText('console.view.versions.279493')}
             </Button>
           </div>
         }
       >
         <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <InlineStatus compact role="note" icon="Flag" style={{ color: 'var(--lk-fg-2)' }}>
-            Sugestões e histórico ainda estão bloqueados. Edite o prompt diretamente; mudanças são salvas ao parar de digitar ou sair do campo.
+            {uiText('console.suggestions.and.history.are.not.available.yet.edit.the.aafaa5')}
           </InlineStatus>
           <textarea
-            aria-label="Prompt do sistema"
+            aria-label={uiText('components.system.prompt.8269be')}
             className="lk-agent-prompt-editor"
             value={systemPrompt}
             onChange={(e) => {
@@ -149,7 +150,7 @@ export function PromptTab({ agent }: PromptTabProps) {
           ) : null}
           <div className="lk-agent-prompt-footer">
             <span>
-              ~{approxTokens} tokens · {chars.toLocaleString()} caracteres
+              ~{approxTokens} tokens · {chars.toLocaleString(UI_LOCALE)} {uiText('components.characters.04ff0b')}
             </span>
             <SaveStatusLabel status={status} error={error} lastSavedAt={lastSavedAt} />
           </div>

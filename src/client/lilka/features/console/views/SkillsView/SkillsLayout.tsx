@@ -6,6 +6,7 @@ import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { ContextNav, type ContextNavItem } from '@/client/lilka/components/shells/ContextNav';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { ConsoleBackButton, ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { SkillResponse } from '@/server/lilka/skills/inbound/dtos/skill.dto';
 import { SkillEditorPanel } from './SkillEditorPanel';
@@ -13,10 +14,10 @@ import { effectiveSkillGroup } from './skill-groups';
 
 type SkillCategory = 'library' | 'groups';
 const SKILL_CATEGORIES: ContextNavItem[] = [
-  { id: 'library', label: 'Biblioteca', icon: 'Book' },
-  { id: 'groups', label: 'Grupos', icon: 'Layers' },
+  { id: 'library', label: uiText('components.library.497ac5'), icon: 'Book' },
+  { id: 'groups', label: uiText('components.groups.83f3eb'), icon: 'Layers' },
 ];
-const categoryTitle = (category: SkillCategory) => (category === 'groups' ? 'Grupos' : 'Biblioteca');
+const categoryTitle = (category: SkillCategory) => (category === 'groups' ? uiText('components.groups.83f3eb') : uiText('components.library.497ac5'));
 
 function toGridItem(skill: SkillResponse): ConsoleCatalogGridItem {
   return {
@@ -77,11 +78,16 @@ export function SkillsLayout() {
   if (selected || isCreating) {
     return (
       <WorkspaceShell>
-        <ContextNav items={categoriesWithCounts} activeId={category} onSelect={(id) => setCategory(id as SkillCategory)} ariaLabel="Categorias de Skills" />
+        <ContextNav
+          items={categoriesWithCounts}
+          activeId={category}
+          onSelect={(id) => setCategory(id as SkillCategory)}
+          ariaLabel={uiText('components.skill.categories.adfce5')}
+        />
         <ContentShell
-          breadcrumbs={['Console', 'Skills', isCreating ? 'Nova skill' : (selected?.name ?? '')]}
-          title={isCreating ? 'Nova skill' : (selected?.name ?? '')}
-          description={isCreating ? 'Configure nome, descrição e arquivos da skill.' : (selected?.description ?? '')}
+          breadcrumbs={['Console', 'Skills', isCreating ? uiText('console.new.skill.ea235e') : (selected?.name ?? '')]}
+          title={isCreating ? uiText('console.new.skill.ea235e') : (selected?.name ?? '')}
+          description={isCreating ? uiText('console.configure.the.skill.s.name.description.and.files.3e2583') : (selected?.description ?? '')}
           icon="Sparkles"
           headerActions={
             <ConsoleBackButton
@@ -112,11 +118,21 @@ export function SkillsLayout() {
 
   return (
     <WorkspaceShell>
-      <ContextNav items={categoriesWithCounts} activeId={category} onSelect={(id) => setCategory(id as SkillCategory)} ariaLabel="Categorias de Skills" />
-      <ContentShell breadcrumbs={['Console', 'Skills', title]} title={title} description="Gerencie skills reutilizáveis para agentes." icon="Sparkles">
+      <ContextNav
+        items={categoriesWithCounts}
+        activeId={category}
+        onSelect={(id) => setCategory(id as SkillCategory)}
+        ariaLabel={uiText('components.skill.categories.adfce5')}
+      />
+      <ContentShell
+        breadcrumbs={['Console', 'Skills', title]}
+        title={title}
+        description={uiText('console.manage.reusable.agent.skills.124203')}
+        icon="Sparkles"
+      >
         {category === 'groups' && (
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
-            <Button onClick={() => setGroupFilter(null)}>Todos</Button>
+            <Button onClick={() => setGroupFilter(null)}>{uiText('chat.all.a4114a')}</Button>
             {[
               ...new Map([
                 ...skills.map((skill) => {
@@ -136,9 +152,9 @@ export function SkillsLayout() {
                 if (newGroup.trim()) createGroup.mutate({ name: newGroup.trim() });
               }}
             >
-              <input aria-label="Nome do novo grupo" value={newGroup} onChange={(event) => setNewGroup(event.target.value)} />
+              <input aria-label={uiText('console.new.group.name.46e1d7')} value={newGroup} onChange={(event) => setNewGroup(event.target.value)} />
               <Button type="submit" disabled={!newGroup.trim() || createGroup.isPending}>
-                Criar grupo
+                {uiText('console.create.group.9a10c9')}
               </Button>
               {createGroup.error && <span role="alert">{createGroup.error.message}</span>}
             </form>
@@ -147,18 +163,18 @@ export function SkillsLayout() {
         <ConsoleCatalogGrid
           items={gridItems}
           isLoading={skillsQuery.isLoading}
-          errorMessage={skillsQuery.isError ? 'Falha ao carregar skills.' : null}
-          emptyTitle="Nenhuma skill"
-          emptyDescription="Crie uma skill para começar."
-          searchPlaceholder="Buscar skill..."
+          errorMessage={skillsQuery.isError ? uiText('console.failed.to.load.skills.42f3c8') : null}
+          emptyTitle={uiText('console.no.skills.74747e')}
+          emptyDescription={uiText('console.create.a.skill.to.get.started.be0ac6')}
+          searchPlaceholder={uiText('console.search.skills.05e50f')}
           onItemClick={(id) => {
             setSelectedId(id);
             setIsCreating(false);
           }}
-          ariaLabel="Catálogo de skills"
+          ariaLabel={uiText('console.skill.catalog.34dba1')}
           toolbar={
             <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={openCreate}>
-              Nova skill
+              {uiText('console.new.skill.ea235e')}
             </Button>
           }
         />

@@ -317,7 +317,6 @@ export class ApplyProjectSnapshotUseCase {
       const payload = {
         name: uniqueName,
         description: item.description,
-        emoji: item.emoji ?? null,
         type: item.type,
         systemPrompt: item.systemPrompt ?? null,
         toolUseMode: item.toolUseMode,
@@ -440,7 +439,6 @@ export class ApplyProjectSnapshotUseCase {
       const payload = {
         name: uniqueName,
         description: item.description,
-        emoji: item.emoji ?? null,
         outputFormat: item.outputFormat ? (item.outputFormat as OutputFormat) : undefined,
         projectId: projectId as UUID,
         originProjectId: projectId as UUID,

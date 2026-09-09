@@ -1,0 +1,25 @@
+import { productEnglish } from './en.generated';
+export type Message = string | { one: string; other: string; zero?: string };
+export const en: Record<string, Message> = {
+  ...productEnglish,
+  'common.chats': 'Chats',
+  'workshop.emptyResource': 'No {resource} in this project',
+  'workshop.selectResource': 'Select {resource}',
+  'workshop.createResource': 'Create or import {resource} to start configuring in Workshop.',
+  'workshop.importResource': 'Import {resource}',
+  'common.saving': 'Saving…',
+  'common.input': 'Input',
+  'common.output': 'Output',
+  'common.details': 'Details',
+  'common.duration': 'Duration',
+  'chat.newChatCurrent': 'New chat in current workspace',
+  'chat.newChatWorktree': 'New chat in worktree',
+  'chat.createChat': 'Create a new chat',
+  'chat.worktreeBaseTitle': 'Select the new worktree base',
+  'chat.isolatedChatTitle': 'New isolated chat',
+  'chat.worktreeBaseHelp': 'Choose the branch to use as the worktree base.',
+  'chat.createInWorktree': 'Create in worktree',
+  'common.cancel': 'Cancel',
+  'common.unavailable': 'Unavailable',
+  'common.itemCount': { one: '{count} item', other: '{count} items' },
+};

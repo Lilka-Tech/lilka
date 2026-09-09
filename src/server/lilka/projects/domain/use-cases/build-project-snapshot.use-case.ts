@@ -145,7 +145,6 @@ export class BuildProjectSnapshotUseCase {
           ref,
           name: agent.name,
           description: agent.description,
-          emoji: agent.emoji ?? null,
           type: agent.type,
           systemPrompt: agent.systemPrompt ?? null,
           toolUseMode: agent.toolUseMode,
@@ -200,7 +199,6 @@ export class BuildProjectSnapshotUseCase {
           ref,
           name: detailed.name,
           description: detailed.description,
-          emoji: detailed.emoji ?? null,
           outputFormat: detailed.outputFormat,
           entryStepRef: detailed.entryStepId ? (stepRefs.get(detailed.entryStepId) ?? null) : null,
           versions: versions.map((version) => ({
@@ -208,6 +206,7 @@ export class BuildProjectSnapshotUseCase {
             snapshotJson: (() => {
               const {
                 id: _id,
+                emoji: _legacyEmoji,
                 projectId: _project,
                 entryStepId,
                 parentAgencyId,

@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 
@@ -55,22 +56,26 @@ export function AgencyParticipantsSection({ agency }: AgencyParticipantsSectionP
   if (participants.length === 0) {
     return (
       <div style={rootStyle}>
-        <EmptyState icon="Agents" title="Nenhum participante" description="Adicione agentes aos passos do fluxo para vê-los aqui." density="panel" />
+        <EmptyState
+          icon="Agents"
+          title={uiText('workshop.no.participants.92e6d8')}
+          description={uiText('workshop.add.agents.to.workflow.steps.to.see.them.here.1380f0')}
+          density="panel"
+        />
       </div>
     );
   }
 
   return (
     <div style={rootStyle}>
-      <h2 style={{ fontSize: 14, fontWeight: 700, color: 'var(--lk-fg-2)', margin: 0 }}>Participantes · {participants.length}</h2>
+      <h2 style={{ fontSize: 14, fontWeight: 700, color: 'var(--lk-fg-2)', margin: 0 }}>
+        {uiText('components.participants.da5613')} {participants.length}
+      </h2>
       {participants.map((agent) => (
         <div key={agent.id} style={cardStyle}>
           <Icon name="Agents" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
           <div>
-            <div style={nameStyle}>
-              {agent.emoji ? `${agent.emoji} ` : ''}
-              {agent.name}
-            </div>
+            <div style={nameStyle}>{agent.name}</div>
             {agent.description && <div style={descStyle}>{agent.description}</div>}
           </div>
         </div>

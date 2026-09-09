@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { useEffect } from 'react';
 import type { IconName } from '@/client/lilka/components/atoms/Icon';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
 
 export interface FileSystemIconGlyphProps {
@@ -91,7 +92,7 @@ export function FileSystemIconGlyph({
   const fallbackIcon = icon ?? iconFromLabel(resolvedIcon?.label, isDirectory);
   const inlineBoxSize = size ?? 14;
   const resolvedIconSize = variant === 'tile' ? 30 : Math.max(12, inlineBoxSize - 2);
-  const iconLabel = resolvedIcon?.label?.trim() || (isDirectory ? 'Pasta' : 'Arquivo');
+  const iconLabel = resolvedIcon?.label?.trim() || (isDirectory ? uiText('components.folder.ea6752') : uiText('components.file.aaf389'));
 
   useEffect(() => {
     if (resolvedIcon) injectFontFace(resolvedIcon);

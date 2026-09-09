@@ -20,6 +20,7 @@ import { isFileTab, isTerminalTab, tabKey } from '@/client/lilka/features/code/c
 import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
 import { resolveTerminalWorktreePath } from '@/client/lilka/features/code/utils/resolveTerminalWorktreePath';
 import { getScratchDocument, getScratchDocumentLabel, isScratchDocumentPath } from '@/client/lilka/features/code/utils/scratchDocuments';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
 import { filesystemContent } from '../../../documents/filesystemContent';
@@ -361,9 +362,9 @@ export function CodeEditorArea({
     const dirtyFiles = filesToClose.filter((file) => file.isDirty);
     if (dirtyFiles.length === 0) return true;
     if (dirtyFiles.length === 1) {
-      return window.confirm(`Fechar ${basename(dirtyFiles[0].path)} sem salvar?`);
+      return window.confirm(uiText('code.close.without.saving.210aba', { value0: basename(dirtyFiles[0].path) }));
     }
-    return window.confirm(`Fechar ${dirtyFiles.length} abas com alterações não salvas?`);
+    return window.confirm(uiText('code.close.tabs.with.unsaved.changes.92e7a9', { value0: dirtyFiles.length }));
   }, []);
 
   const closeEditorFiles = useCallback(
@@ -399,7 +400,7 @@ export function CodeEditorArea({
       onFileSaved?.(activeFile.path);
     } catch (error) {
       console.warn(`[code] failed to save ${activeFile.path}: ${error instanceof Error ? error.message : String(error)}`);
-      window.alert(`Não foi possível salvar ${basename(activeFile.path)}.`);
+      window.alert(uiText('code.could.not.save.9dc040', { value0: basename(activeFile.path) }));
     } finally {
       endWrite();
     }
@@ -613,7 +614,7 @@ export function CodeEditorArea({
               role="tab"
               aria-selected={showExplorer}
               tabIndex={0}
-              title={hideExplorerTab ? 'Raiz dos arquivos' : 'Arquivos'}
+              title={hideExplorerTab ? uiText('code.files.root.bcd865') : uiText('components.files.be74c5')}
               onClick={handleExplorerTabActivate}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
@@ -783,7 +784,7 @@ export function CodeEditorArea({
                     <button
                       type="button"
                       aria-label={`Reload ${tabDisplayName(tab.path)} from disk`}
-                      title="Recarregar do disco"
+                      title={uiText('components.reload.from.disk.753dc0')}
                       onClick={(e) => handleReloadFromDisk(e, tab.path, tab.language)}
                       style={{
                         display: 'grid',
@@ -875,9 +876,10 @@ export function CodeEditorArea({
             }}
           >
             <Icon name="HardDrive" size="lg" style={{ color: 'var(--lk-run)' }} />
-            <strong style={{ color: 'var(--lk-fg)' }}>Arquivo muito grande para o editor</strong>
+            <strong style={{ color: 'var(--lk-fg)' }}>{uiText('code.file.too.large.for.the.editor.f7bbf3')}</strong>
             <span style={{ maxWidth: 420, fontSize: 12.5, lineHeight: 1.45 }}>
-              {basename(largeTextFile.path)} tem {(largeTextFile.sizeBytes / (1024 * 1024)).toFixed(1)} MB. O conteúdo não foi lido para não travar o Cowork.
+              {basename(largeTextFile.path)} {uiText('components.has.8ac2bd')} {(largeTextFile.sizeBytes / (1024 * 1024)).toFixed(1)}{' '}
+              {uiText('code.mb.the.content.was.not.read.to.avoid.freezing.8c0262')}
             </span>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
               <button
@@ -885,10 +887,10 @@ export function CodeEditorArea({
                 className="lk-btn lk-ghost lk-sm"
                 onClick={() => window.open(buildWorkspaceAssetUrl(largeTextFile.path, workspaceBoundaryRoot, { download: true }), '_blank')}
               >
-                <Icon name="Download" size="sm" /> Baixar
+                <Icon name="Download" size="sm" /> {uiText('components.download.aaf7c7')}
               </button>
               <button type="button" className="lk-btn lk-ghost lk-sm" onClick={() => handleClosePaths([largeTextFile.path])}>
-                <Icon name="X" size="sm" /> Fechar aba
+                <Icon name="X" size="sm" /> {uiText('code.close.tab.28d136')}
               </button>
             </div>
           </div>
@@ -910,11 +912,11 @@ export function CodeEditorArea({
             }}
           >
             <Icon name="CodeM" size="lg" style={{ color: 'var(--lk-accent)' }} />
-            <span style={{ color: 'var(--lk-fg)', fontSize: 15, fontWeight: 600 }}>Nenhum arquivo aberto</span>
+            <span style={{ color: 'var(--lk-fg)', fontSize: 15, fontWeight: 600 }}>{uiText('code.no.file.open.9e9ccf')}</span>
             <span style={{ maxWidth: 360, lineHeight: 1.5 }}>
               {isProjectScoped
-                ? 'Selecione um arquivo no explorador à esquerda, crie um novo arquivo pelo menu de contexto ou peça ajuda ao agente no painel Cowork.'
-                : 'Abra um arquivo no painel do Code, use a busca ou peça ajuda ao chat do workspace.'}
+                ? uiText('code.select.a.file.in.the.explorer.on.the.left.481515')
+                : uiText('code.open.a.file.in.the.code.panel.use.search.57f7cf')}
             </span>
           </div>
         )}

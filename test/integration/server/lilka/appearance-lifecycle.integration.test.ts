@@ -10,6 +10,47 @@ import { SaveAppearanceThemeUseCase } from '@/server/lilka/appearance-themes/dom
 const logger = { info() {} } as never;
 describe('managed appearance atomicity and native identities', () => {
   for (const kind of ['theme', 'icon'] as const) {
+    it(`${kind}: installing identical published local content reconciles identity without overwriting other drafts`, async () => {
+      const entity = kind === 'theme' ? AppearanceThemeEntity : AppearanceIconEntity;
+      const db = await new DataSource({ type: 'sqlite', database: ':memory:', entities: [entity], synchronize: true }).initialize();
+      try {
+        const rows = db.getRepository(entity as typeof AppearanceThemeEntity);
+        const repository: any = kind === 'theme' ? new AppearanceThemeRepository(rows, db, logger) : new AppearanceIconRepository(rows as never, db, logger);
+        const save: any = kind === 'theme' ? new SaveAppearanceThemeUseCase(repository, logger) : new SaveAppearanceIconUseCase(repository, logger);
+        const content = kind === 'theme' ? { tokens: { '--lk-bg': '#123456' } } : { definition: { file: 'file.svg' }, assets: { 'file.svg': '<svg />' } };
+        const original = await save.execute({ ...content, name: 'Authored here', description: 'Local author notes', activate: false });
+        const installed = await save.execute({
+          ...content,
+          name: original.name,
+          description: 'Public listing description',
+          marketplaceId: 'catalog:owned',
+          activate: true,
+        });
+        expect(installed.description).toBe('Local author notes');
+        expect(installed.id).toBe(original.id);
+        expect(installed.marketplaceId).toBe('catalog:owned');
+        expect(installed.isActive).toBe(true);
+        expect(await rows.count()).toBe(1);
+        const repeated = await save.execute({ ...content, name: original.name, marketplaceId: 'catalog:owned', activate: true });
+        expect(repeated.id).toBe(original.id);
+        await expect(save.execute({ ...content, name: original.name, marketplaceId: 'catalog:other', activate: true })).rejects.toThrow('Já existe');
+        const draft = await save.execute({ ...content, name: 'Changed locally', description: 'Keep my edits' });
+        await expect(
+          save.execute({
+            ...content,
+            ...(kind === 'theme' ? { tokens: { '--lk-bg': '#abcdef' } } : { assets: { 'file.svg': '<svg>changed</svg>' } }),
+            name: draft.name,
+            description: 'Published version',
+            marketplaceId: 'catalog:changed',
+            activate: true,
+          }),
+        ).rejects.toThrow('Já existe');
+        expect((await rows.findOneByOrFail({ id: draft.id })).description).toBe('Keep my edits');
+        expect((await rows.findOneByOrFail({ id: original.id })).isActive).toBe(true);
+      } finally {
+        await db.destroy();
+      }
+    });
     it(`${kind}: failure preserves active selection, native guard, collision and rollback of delete/fallback`, async () => {
       const entity = kind === 'theme' ? AppearanceThemeEntity : AppearanceIconEntity;
       const db = await new DataSource({ type: 'sqlite', database: ':memory:', entities: [entity], synchronize: true }).initialize();

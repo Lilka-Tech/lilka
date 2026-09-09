@@ -32,7 +32,6 @@ function toHarnessAgent(agent: AgentResponse): ProjectHarnessAgent {
     id: agent.id,
     name: agent.name,
     description: agent.description ?? null,
-    emoji: agent.emoji ?? null,
     acpProvider: agent.acpProvider ?? null,
     executionSequence: agent.executionSequence,
     model: agent.model,
@@ -44,7 +43,6 @@ function toHarnessAgency(agency: AgencyResponse): ProjectHarnessAgency {
     id: agency.id,
     name: agency.name,
     description: agency.description ?? null,
-    emoji: null,
     steps: Array.isArray(agency.steps) ? agency.steps : [],
   };
 }

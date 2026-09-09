@@ -94,7 +94,7 @@ export class CopyAgentToProjectUseCase {
     const remappedPermissions: Array<{ kind: string; sourceId: UUID; targetId: UUID }> = [];
     let copy: AgentEntity;
     const resetFields = ['acpEnv', 'knowledgeLabIds'];
-    const portableText = (field: 'name' | 'description' | 'emoji' | 'systemPrompt') => {
+    const portableText = (field: 'name' | 'description' | 'systemPrompt') => {
       const value = source[field];
       if (typeof value !== 'string') return value;
       const sanitized = redactProjectSnapshotText(value);
@@ -151,7 +151,6 @@ export class CopyAgentToProjectUseCase {
         type: source.type,
         name: uniqueName,
         description: portableText('description') as string,
-        emoji: portableText('emoji'),
         systemPrompt: portableText('systemPrompt'),
         acpCommand: portableLaunchField('acpCommand'),
         acpArgs: portableLaunchField('acpArgs'),

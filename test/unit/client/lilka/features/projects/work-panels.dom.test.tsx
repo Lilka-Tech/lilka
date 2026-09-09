@@ -52,7 +52,7 @@ it('keeps project panels available without Git and limits only Home diff, cleari
     await render('project', true);
     expect(container.textContent).toContain('Revisão Git');
     await render('project', false, '');
-    expect(container.textContent).toContain('Configure a pasta local');
+    expect(container.textContent).toContain('Configure the local folder');
     hidden = true;
     await render('project', false);
     expect(container.querySelector('aside')).toBeNull();

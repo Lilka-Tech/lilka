@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 
 const rootStyle: CSSProperties = {
@@ -31,9 +32,9 @@ export function AgencyVariablesSection({ agency, onNavigate }: AgencyVariablesSe
       <div style={rootStyle}>
         <EmptyState
           icon="Settings"
-          title="Variáveis globais indisponíveis"
-          description="Não há um editor de variáveis globais da agência nesta versão. Abra o Fluxo para editar os passos existentes."
-          actions={onNavigate ? [{ label: 'Abrir Fluxo', onClick: () => onNavigate('flow') }] : undefined}
+          title={uiText('workshop.global.variables.unavailable.79bb8a')}
+          description={uiText('workshop.this.version.has.no.agency.global.variables.editor.open.3c2de7')}
+          actions={onNavigate ? [{ label: uiText('workshop.open.workflow.4f229d'), onClick: () => onNavigate('flow') }] : undefined}
           density="panel"
         />
       </div>
@@ -42,7 +43,9 @@ export function AgencyVariablesSection({ agency, onNavigate }: AgencyVariablesSe
 
   return (
     <div style={rootStyle}>
-      <h2 style={{ fontSize: 14, fontWeight: 700, color: 'var(--lk-fg-2)', margin: 0 }}>Variáveis · {entries.length}</h2>
+      <h2 style={{ fontSize: 14, fontWeight: 700, color: 'var(--lk-fg-2)', margin: 0 }}>
+        {uiText('workshop.variables.7aa87c')} {entries.length}
+      </h2>
       {entries.map(([key, value]) => (
         <div
           key={key}

@@ -2,6 +2,7 @@ import { Activity, type CSSProperties, lazy, Suspense, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { t as uiText } from '@/client/lilka/i18n';
 import { AppBottomBarContainer } from '@/client/lilka/layouts/AppBottomBar/AppBottomBarContainer';
 import { normalizeProjectWorkspaceTab, projectWorkspacePath } from '@/client/lilka/lib/routes';
 import { ActiveProjectProvider, useActiveProject } from './contexts/ActiveProjectContext';
@@ -54,7 +55,7 @@ function PersistentWorkSurface({ active }: { active: boolean }) {
     <Activity mode={active ? 'visible' : 'hidden'}>
       <div style={surfaceVisibleStyle}>
         <WorkspaceSurfaceActivityProvider active={active}>
-          <Suspense fallback={<ProjectSurfaceFallback>Abrindo Work do projeto.</ProjectSurfaceFallback>}>
+          <Suspense fallback={<ProjectSurfaceFallback>{uiText('projects.opening.project.work.cf42c4')}</ProjectSurfaceFallback>}>
             <ProjectWorkPage />
           </Suspense>
         </WorkspaceSurfaceActivityProvider>
@@ -75,7 +76,7 @@ function TransientRoutes() {
       <Route
         path="harness/*"
         element={
-          <Suspense fallback={<ProjectSurfaceFallback>Abrindo Harness do projeto.</ProjectSurfaceFallback>}>
+          <Suspense fallback={<ProjectSurfaceFallback>{uiText('projects.opening.project.harness.e6f0ca')}</ProjectSurfaceFallback>}>
             <HarnessLayout />
           </Suspense>
         }
@@ -118,7 +119,7 @@ function ProjectWorkspaceShell() {
   if (isLoading) {
     return (
       <div style={{ ...shellStyle, alignItems: 'center', justifyContent: 'center' }}>
-        <InlineStatus icon="Refresh">Carregando projeto e harness compartilhado.</InlineStatus>
+        <InlineStatus icon="Refresh">{uiText('projects.loading.project.and.shared.harness.f4d531')}</InlineStatus>
       </div>
     );
   }
@@ -128,8 +129,8 @@ function ProjectWorkspaceShell() {
       <div style={shellStyle}>
         <EmptyState
           icon="Flag"
-          title="Não foi possível carregar o projeto"
-          description={error?.message ?? 'Tente novamente em instantes.'}
+          title={uiText('projects.could.not.load.the.project.7ba134')}
+          description={error?.message ?? uiText('components.try.again.shortly.1bb9de')}
           density="fill"
           tone="error"
           role="alert"
@@ -141,7 +142,13 @@ function ProjectWorkspaceShell() {
   if (!project || !scope) {
     return (
       <div style={shellStyle}>
-        <EmptyState icon="FolderOpen" title="Projeto não encontrado" description="Volte para a lista e selecione outro projeto." density="fill" role="note" />
+        <EmptyState
+          icon="FolderOpen"
+          title={uiText('projects.project.not.found.ddd5d2')}
+          description={uiText('projects.return.to.the.list.and.select.another.project.d4a898')}
+          density="fill"
+          role="note"
+        />
       </div>
     );
   }

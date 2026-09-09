@@ -7,6 +7,7 @@ import type { AppMode } from '@/client/lilka/contexts/AppModeContext';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { InboxBadge } from '@/client/lilka/features/inbox/InboxBadge';
 import { personalSettingsPath } from '@/client/lilka/features/settings/settings-navigation';
+import { t as uiText } from '@/client/lilka/i18n';
 import { OPEN_INBOX_MODAL_EVENT } from '@/client/lilka/lib/events';
 
 const PANEL_BACKDROP_Z_INDEX = 89;
@@ -111,11 +112,11 @@ export function ElectronProfileMenu({ onNavigate }: ElectronProfileMenuProps) {
 
   return (
     <div ref={wrapperRef} style={{ position: 'relative' }}>
-      <Tooltip label={isAuthenticated ? (displayName ?? 'Conta') : 'Conta'}>
+      <Tooltip label={isAuthenticated ? (displayName ?? uiText('components.account.4d0751')) : uiText('components.account.4d0751')}>
         <button
           type="button"
           className="lk-electron-titlebar__item lk-electron-titlebar__profile"
-          aria-label="Menu de conta"
+          aria-label={uiText('components.account.menu.19e22d')}
           aria-haspopup="menu"
           aria-expanded={open}
           onMouseDown={(event) => event.preventDefault()}
@@ -132,11 +133,15 @@ export function ElectronProfileMenu({ onNavigate }: ElectronProfileMenuProps) {
           <>
             <button
               type="button"
-              aria-label="Fechar menu de conta"
+              aria-label={uiText('layouts.close.account.menu.782b61')}
               onClick={close}
               style={{ position: 'fixed', inset: 0, zIndex: PANEL_BACKDROP_Z_INDEX, border: 0, background: 'transparent', padding: 0, cursor: 'default' }}
             />
-            <div role="menu" aria-label="Conta" style={{ ...panelStyle, ...floatingStyle, visibility: floatingStyle ? 'visible' : 'hidden' }}>
+            <div
+              role="menu"
+              aria-label={uiText('components.account.4d0751')}
+              style={{ ...panelStyle, ...floatingStyle, visibility: floatingStyle ? 'visible' : 'hidden' }}
+            >
               <button
                 type="button"
                 role="menuitem"
@@ -147,7 +152,8 @@ export function ElectronProfileMenu({ onNavigate }: ElectronProfileMenuProps) {
                   <Icon name="Bell" size="sm" style={{ width: 14, height: 14 }} />
                   <InboxBadge />
                 </span>
-                Notificações
+
+                {uiText('inbox.notifications.e9c967')}
               </button>
               <button type="button" role="menuitem" style={rowButtonStyle} onClick={() => run(() => onNavigate('marketplace'))}>
                 <Icon name="Market" size="sm" style={{ width: 14, height: 14 }} />
@@ -159,7 +165,8 @@ export function ElectronProfileMenu({ onNavigate }: ElectronProfileMenuProps) {
               </button>
               <button type="button" role="menuitem" style={rowButtonStyle} onClick={() => run(() => navigate(personalSettingsPath('account')))}>
                 <Icon name="User" size="sm" style={{ width: 14, height: 14 }} />
-                Perfil
+
+                {uiText('settings.profile.d197d5')}
               </button>
             </div>
           </>,

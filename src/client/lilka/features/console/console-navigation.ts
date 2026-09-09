@@ -1,4 +1,5 @@
 import type { IconName } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export type ConsoleCategoryId = 'intelligence' | 'capabilities' | 'integrations' | 'system';
 export type ConsoleSectionId =
@@ -33,7 +34,7 @@ export interface ConsoleCategoryDefinition {
 export const CONSOLE_CATEGORIES: readonly ConsoleCategoryDefinition[] = [
   {
     id: 'intelligence',
-    label: 'Inteligência',
+    label: uiText('console.intelligence.b8e0b1'),
     icon: 'Agents',
     sections: [
       { id: 'catalog', label: 'Intelligence', icon: 'Agents', owner: 'runtime' },
@@ -42,7 +43,7 @@ export const CONSOLE_CATEGORIES: readonly ConsoleCategoryDefinition[] = [
   },
   {
     id: 'capabilities',
-    label: 'Capacidades',
+    label: uiText('components.capabilities.a4a9d4'),
     icon: 'Sparkles',
     sections: [
       { id: 'skills', label: 'Skills', icon: 'Sparkles', owner: 'runtime' },
@@ -51,7 +52,7 @@ export const CONSOLE_CATEGORIES: readonly ConsoleCategoryDefinition[] = [
   },
   {
     id: 'integrations',
-    label: 'Integrações',
+    label: uiText('console.integrations.935a73'),
     icon: 'Web',
     sections: [
       { id: 'mcp', label: 'MCP', icon: 'Web', owner: 'runtime' },
@@ -62,14 +63,14 @@ export const CONSOLE_CATEGORIES: readonly ConsoleCategoryDefinition[] = [
   },
   {
     id: 'system',
-    label: 'Sistema',
+    label: uiText('components.system.c00416'),
     icon: 'Settings',
     sections: [
-      { id: 'usage', label: 'Uso e custos', icon: 'Activity', owner: 'runtime' },
+      { id: 'usage', label: uiText('components.usage.and.costs.5fc88f'), icon: 'Activity', owner: 'runtime' },
       { id: 'computer-use', label: 'Computer Use', icon: 'Lock', owner: 'device' },
-      { id: 'transcription', label: 'Transcrição', icon: 'Mic', owner: 'device' },
-      { id: 'execution', label: 'Execução', icon: 'Activity', owner: 'device' },
-      { id: 'updates', label: 'Atualizações', icon: 'Download', owner: 'device' },
+      { id: 'transcription', label: uiText('console.transcription.cd57aa'), icon: 'Mic', owner: 'device' },
+      { id: 'execution', label: uiText('console.execution.52a6ac'), icon: 'Activity', owner: 'device' },
+      { id: 'updates', label: uiText('console.updates.cfeb11'), icon: 'Download', owner: 'device' },
     ],
   },
 ];

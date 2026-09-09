@@ -11,6 +11,7 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { resolveApiRestOrigin } from '@/client/lilka/config';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
+import { t as uiText } from '@/client/lilka/i18n';
 import { apiTrpc, trpc } from '@/client/lilka/service';
 import { MarketplaceCompactNavigation } from './MarketplaceCompactNavigation';
 import { MarketplaceDetailPanel } from './MarketplaceDetailPanel';
@@ -46,17 +47,17 @@ type PaidListingRow = {
 type MarketplaceSourceState = 'loading' | 'ready' | 'degraded';
 
 const MARKET_CATEGORIES: ContextNavItem[] = [
-  { id: 'discover', label: 'Descobrir', icon: 'Search' },
+  { id: 'discover', label: uiText('components.discover.61c735'), icon: 'Search' },
   ...Object.entries(MARKETPLACE_TYPES).map(([id, meta]) => ({ id, label: meta.category, icon: meta.icon })),
-  { id: 'installed', label: 'Instalados', icon: 'Check' },
+  { id: 'installed', label: uiText('components.installed.242117'), icon: 'Check' },
 ];
 
 // --- Sort options ---
 
 const sortOptions: { id: MarketSortId; label: string }[] = [
-  { id: 'recent', label: 'Mais recentes' },
-  { id: 'trending', label: 'Em alta' },
-  { id: 'famous', label: 'Mais famosos' },
+  { id: 'recent', label: uiText('components.newest.23ea5d') },
+  { id: 'trending', label: uiText('components.trending.5f8727') },
+  { id: 'famous', label: uiText('components.most.popular.40a7e0') },
 ];
 
 // --- Helpers ---
@@ -103,9 +104,9 @@ export function MarketplaceLayout() {
   const marketplaceRequest = useCallback(
     async (path: string, init?: RequestInit) => {
       const token = await getAccessToken();
-      if (!token) throw new Error('Faça login para comprar ou instalar packages pagos.');
+      if (!token) throw new Error(uiText('console.sign.in.to.buy.or.install.paid.packages.d43c0a'));
       const tenantId = localStorage.getItem('lilka:active-tenant-id');
-      if (!tenantId) throw new Error('Selecione um tenant antes de continuar.');
+      if (!tenantId) throw new Error(uiText('components.select.a.tenant.before.continuing.710434'));
       const response = await fetch(`${apiOrigin}${path}`, {
         ...init,
         headers: {
@@ -116,7 +117,7 @@ export function MarketplaceLayout() {
         },
       });
       const body = await response.json();
-      if (!response.ok) throw new Error(body?.error?.message ?? body?.message ?? 'Falha na API do Marketplace.');
+      if (!response.ok) throw new Error(body?.error?.message ?? body?.message ?? uiText('console.marketplace.api.failure.1fe1dc'));
       return body;
     },
     [apiOrigin, getAccessToken],
@@ -140,7 +141,7 @@ export function MarketplaceLayout() {
               sellerAvatarUrl: null,
               type: row.artifactType,
               title: row.artifactRef,
-              description: String(row.support?.description ?? `Package pago ${row.version}`),
+              description: String(row.support?.description ?? uiText('console.paid.package.db8254', { value0: row.version })),
               tags: ['paid', row.artifactType],
               price: row.priceMinor,
               currency: row.currency,
@@ -152,7 +153,7 @@ export function MarketplaceLayout() {
               marketplaceCatalogVersion: row.version,
               artifactRef: row.artifactRef,
               paidDigest: row.digest,
-              sourceLabel: 'Lilka Marketplace · pago',
+              sourceLabel: uiText('components.lilka.marketplace.paid.72b841'),
               installable: true,
             })),
         );
@@ -226,7 +227,7 @@ export function MarketplaceLayout() {
       setPreviewItem(null);
     },
     onError: (error) => {
-      setInstallError(error.message ?? 'Erro ao salvar tema localmente.');
+      setInstallError(error.message ?? uiText('console.failed.to.save.the.theme.locally.ed6bc9'));
     },
   });
   const saveAppearanceIcon = trpc.appearanceIconRouter.saveAppearanceIcon.useMutation({
@@ -236,7 +237,7 @@ export function MarketplaceLayout() {
       setPreviewItem(null);
     },
     onError: (error) => {
-      setInstallError(error.message ?? 'Erro ao salvar ícones localmente.');
+      setInstallError(error.message ?? uiText('console.failed.to.save.icons.locally.6f8dfd'));
     },
   });
 
@@ -247,7 +248,7 @@ export function MarketplaceLayout() {
       setPreviewItem(null);
     },
     onError: (error) => {
-      setInstallError(error.message ?? 'Erro ao salvar skill localmente.');
+      setInstallError(error.message ?? uiText('console.failed.to.save.the.skill.locally.cafde4'));
     },
   });
   const installCatalogSkill = trpc.skillRouter.installCatalogSkill.useMutation({
@@ -257,7 +258,7 @@ export function MarketplaceLayout() {
       setPreviewItem(null);
     },
     onError: (error) => {
-      setInstallError(error.message ?? 'Erro ao instalar skill do catálogo público.');
+      setInstallError(error.message ?? uiText('console.failed.to.install.the.skill.from.the.public.catalog.b20baf'));
     },
   });
 
@@ -270,7 +271,7 @@ export function MarketplaceLayout() {
       setPreviewItem(null);
     },
     onError: (error) => {
-      setInstallError(error.message ?? 'Erro ao importar pacote do marketplace.');
+      setInstallError(error.message ?? uiText('console.failed.to.import.the.marketplace.package.6a20b7'));
     },
   });
   const saveMarketplaceTool = trpc.customToolRouter.saveTool.useMutation();
@@ -442,7 +443,7 @@ export function MarketplaceLayout() {
       detail: {
         version: paidDetail.row.version,
         digest: paidDetail.row.digest,
-        licenseCode: paidDetail.row.licenseCode ?? 'Não informado',
+        licenseCode: paidDetail.row.licenseCode ?? uiText('console.not.provided.0cd27e'),
         permissions: paidDetail.row.permissions ?? {},
         support: paidDetail.row.support ?? {},
         availableVersions: paidDetail.versions.map((version) => version.version),
@@ -482,17 +483,17 @@ export function MarketplaceLayout() {
   const hasBlockingLoadError = catalogQuery.isError && !catalogQuery.data?.length && !publishedItems.length && !paidItems.length;
   const sourceWarnings = [
     ...(publishedThemes.isError || publishedIcons.isError || publishedSkills.isError
-      ? ['Parte do catálogo de publicações está indisponível; os demais itens continuam disponíveis.']
+      ? [uiText('console.part.of.the.publication.catalog.is.unavailable.other.items.263800')]
       : []),
     ...(catalogQuery.isError
       ? [
           catalogQuery.data?.length
-            ? 'O catálogo Git está usando os últimos dados válidos em cache.'
-            : 'O catálogo Git está indisponível; os demais itens continuam disponíveis.',
+            ? uiText('console.the.git.catalog.is.using.its.last.valid.cached.215ad1')
+            : uiText('console.the.git.catalog.is.unavailable.other.items.remain.available.601a96'),
         ]
       : []),
-    ...(paidSourceState === 'degraded' ? ['O catálogo pago está indisponível; itens públicos continuam disponíveis.'] : []),
-    ...(revocationSourceState === 'degraded' ? ['Não foi possível atualizar revogações; confirme o status antes de usar tools pagas.'] : []),
+    ...(paidSourceState === 'degraded' ? [uiText('console.the.paid.catalog.is.unavailable.public.items.remain.available.517af7')] : []),
+    ...(revocationSourceState === 'degraded' ? [uiText('console.could.not.refresh.revocations.check.the.status.before.using.127ec3')] : []),
   ];
   const reloadCatalog = () => {
     setPaidSourceState('loading');
@@ -551,7 +552,7 @@ export function MarketplaceLayout() {
         .then(({ packageJson }) => {
           setPreviewItem((current) => (current?.id === item.id ? { ...current, themePreviewTokens: packageJson.tokens as Record<string, string> } : current));
         })
-        .catch((error) => setInstallError(error instanceof Error ? error.message : 'Não foi possível carregar a prévia.'));
+        .catch((error) => setInstallError(error instanceof Error ? error.message : uiText('console.could.not.load.the.preview.dd71cc')));
   };
 
   const handleInstall = (item: ListingSummary) => {
@@ -575,7 +576,7 @@ export function MarketplaceLayout() {
     setInstallingItemId(marketItem.id);
     if (marketItem.paidListingVersionId) {
       if (!projectId) {
-        setInstallError('Selecione um projeto para instalar esta tool paga.');
+        setInstallError(uiText('console.select.a.project.to.install.this.paid.tool.5a354c'));
         setInstallingItemId(null);
         return;
       }
@@ -646,7 +647,7 @@ export function MarketplaceLayout() {
         if (marketItem.type === 'plugin') void utils.pluginRouter.listPlugins.invalidate();
       })
       .catch((error) => {
-        setInstallError(error instanceof Error ? error.message : 'Erro ao instalar item do marketplace.');
+        setInstallError(error instanceof Error ? error.message : uiText('console.failed.to.install.the.marketplace.item.538231'));
       })
       .finally(() => {
         setInstallingItemId(null);
@@ -689,14 +690,14 @@ export function MarketplaceLayout() {
       setSelectedId(null);
       setPendingRemoval(null);
     } catch (error) {
-      setInstallError(error instanceof Error ? error.message : 'Não foi possível remover o item.');
+      setInstallError(error instanceof Error ? error.message : uiText('console.could.not.remove.the.item.387ff6'));
     }
   };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: checkout resume is intentionally one-shot for the returned listing.
   useEffect(() => {
     if (consumeCancelledMarketplaceCheckout()) {
-      setInstallationNotice('Checkout cancelado. Se quiser continuar, selecione o recurso novamente.');
+      setInstallationNotice(uiText('components.checkout.canceled.select.the.resource.again.to.continue.aff9af'));
       return;
     }
     if (new URL(window.location.href).searchParams.get('marketplaceCheckout') !== 'success') return;
@@ -752,7 +753,7 @@ export function MarketplaceLayout() {
             setCategory(id as MarketCategory);
             setSelectedId(null);
           }}
-          ariaLabel="Categorias do Marketplace"
+          ariaLabel={uiText('components.marketplace.categories.d34a5b')}
           variant="editorial"
         />
         <MarketplaceExplorer
@@ -811,8 +812,8 @@ export function MarketplaceLayout() {
         )}
         {pendingInstallItem && !installingItemId && (
           <ProjectPickerDialog
-            title="Instalar no projeto"
-            description={`Selecione o projeto onde deseja instalar "${pendingInstallItem.title}".`}
+            title={uiText('console.install.in.project.8c8001')}
+            description={uiText('console.select.the.project.where.you.want.to.install.df7aa7', { value0: pendingInstallItem.title })}
             onSelect={handleProjectPickerSelect}
             onClose={() => setPendingInstallItem(null)}
             isPending={Boolean(installingItemId)}
@@ -820,9 +821,9 @@ export function MarketplaceLayout() {
         )}
         <ConfirmDialog
           isOpen={Boolean(pendingRemoval)}
-          title="Remover item do Marketplace?"
-          message={`Isso remove "${pendingRemoval?.title ?? ''}" e suas projeções locais. Vínculos em uso impedem a remoção.`}
-          confirmLabel="Remover"
+          title={uiText('console.remove.marketplace.item.0e60eb')}
+          message={uiText('console.this.removes.and.its.local.projections.active.references.5bd48f', { value0: pendingRemoval?.title ?? '' })}
+          confirmLabel={uiText('chat.remove.4bd4ea')}
           isPending={removeMarketplaceTool.isPending || removeMarketplacePack.isPending || removeMarketplacePlugin.isPending}
           errorMessage={installError}
           onConfirm={() => void executeRemoval()}
@@ -868,7 +869,12 @@ export function MarketplaceExplorer({
 }: MarketplaceExplorerProps) {
   const explorerControls = (
     <div className={styles.explorerControls}>
-      <select value={sort} onChange={(e) => onSortChange(e.target.value as MarketSortId)} aria-label="Ordenar marketplace" className={styles.sortSelect}>
+      <select
+        value={sort}
+        onChange={(e) => onSortChange(e.target.value as MarketSortId)}
+        aria-label={uiText('components.sort.marketplace.98ec4f')}
+        className={styles.sortSelect}
+      >
         {sortOptions.map((opt) => (
           <option key={opt.id} value={opt.id}>
             {opt.label}
@@ -876,26 +882,26 @@ export function MarketplaceExplorer({
         ))}
       </select>
       <Button size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={onPublish} className={styles.publishButton}>
-        Publicar
+        {uiText('components.publish.9df643')}
       </Button>
     </div>
   );
 
   return (
     <ResourceExplorer
-      title="Catálogo"
+      title={uiText('console.catalog.d92b81')}
       icon="Market"
       count={items.length}
       search={search}
       onSearchChange={onSearchChange}
-      searchPlaceholder="Buscar pacote..."
+      searchPlaceholder={uiText('console.search.packages.bc7ebe')}
       controls={explorerControls}
       variant="editorial"
     >
       {isPaidLoading && (
         <div style={{ padding: '6px 10px' }}>
           <InlineStatus icon="Refresh" compact role="status">
-            Atualizando catálogo pago…
+            {uiText('console.refreshing.paid.catalog.cac47d')}
           </InlineStatus>
         </div>
       )}
@@ -909,25 +915,25 @@ export function MarketplaceExplorer({
       {sourceWarnings.length > 0 && !hasError && (
         <div style={{ padding: '6px 10px' }}>
           <Button size="sm" onClick={onReload} disabled={isLoading}>
-            Tentar atualizar catálogos novamente
+            {uiText('console.retry.catalog.refresh.e8a149')}
           </Button>
         </div>
       )}
       {isLoading && (
         <div style={{ padding: 20, textAlign: 'center' }}>
           <InlineStatus icon="Refresh" compact role="status">
-            Carregando catálogo...
+            {uiText('console.loading.catalog.0cddb1')}
           </InlineStatus>
         </div>
       )}
       {hasError && (
         <EmptyState
           icon="Market"
-          title="Erro ao carregar"
-          description="Não foi possível carregar o catálogo do marketplace."
+          title={uiText('console.failed.to.load.4e6ebf')}
+          description={uiText('console.could.not.load.the.marketplace.catalog.a2a2aa')}
           density="panel"
           tone="error"
-          actions={[{ label: 'Recarregar', variant: 'primary', onClick: onReload }]}
+          actions={[{ label: uiText('components.reload.3a7708'), variant: 'primary', onClick: onReload }]}
         />
       )}
       {!hasError &&
@@ -940,20 +946,25 @@ export function MarketplaceExplorer({
             isActive={item.id === selectedId}
             onSelect={onSelect}
             icon={kindIcon(item.type)}
-            badges={[...(item.active ? ['Ativo'] : item.installed ? ['Instalado'] : []), ...item.tags.slice(0, 1)]}
-            badge={item.active ? 'Ativo' : item.installed ? 'Instalado' : (item.sourceLabel ?? item.tags[0])}
+            badges={[
+              ...(item.active ? [uiText('components.active.8263fd')] : item.installed ? [uiText('components.installed.256806')] : []),
+              ...item.tags.slice(0, 1),
+            ]}
+            badge={
+              item.active ? uiText('components.active.8263fd') : item.installed ? uiText('components.installed.256806') : (item.sourceLabel ?? item.tags[0])
+            }
             variant="editorial"
           />
         ))}
       {!isLoading && !hasError && items.length === 0 && (
         <EmptyState
           icon="Market"
-          title={search ? 'Nenhum resultado' : 'Nenhum item publicado'}
-          description={search ? 'Ajuste a busca ou limpe o filtro.' : 'Publique um pacote para começar.'}
+          title={search ? uiText('code.no.results.44deb7') : uiText('console.no.published.items.39f5ac')}
+          description={search ? uiText('components.adjust.the.search.or.clear.the.filter.165b85') : uiText('console.publish.a.package.to.get.started.bc9beb')}
           density="panel"
           actions={[
             {
-              label: 'Publicar pacote',
+              label: uiText('components.publish.package.34b3e1'),
               variant: 'primary',
               onClick: onPublish,
             },
@@ -994,19 +1005,19 @@ export function MarketplaceContentArea({
       <ContentShell
         breadcrumbs={['Marketplace', categoryLabel(category)]}
         title="Marketplace"
-        description="Encontre, avalie e instale pacotes do catálogo."
+        description={uiText('console.find.review.and.install.catalog.packages.4d183a')}
         icon="Market"
         variant="editorial"
       >
         {installationNotice && <p role="status">{installationNotice}</p>}
         <EmptyState
           icon="Market"
-          title="Nenhum pacote selecionado"
-          description="Selecione um item na lista para ver detalhes, preview e opções de instalação."
+          title={uiText('console.no.package.selected.793fb2')}
+          description={uiText('console.select.an.item.to.see.details.a.preview.and.8ceb99')}
           density="fill"
           actions={[
             {
-              label: 'Publicar pacote',
+              label: uiText('components.publish.package.34b3e1'),
               variant: 'primary',
               onClick: onPublish,
             },
@@ -1026,7 +1037,7 @@ export function MarketplaceContentArea({
       headerActions={
         selectedItem.installed && selectedItem.removalTarget && !selectedItem.versionChangeAvailable ? (
           <Button size="sm" leftIcon={<Icon name="Trash" size="sm" />} onClick={() => onRemove(selectedItem)} style={{ color: 'var(--lk-err)' }}>
-            Remover
+            {uiText('chat.remove.4bd4ea')}
           </Button>
         ) : (
           <Button
@@ -1045,14 +1056,14 @@ export function MarketplaceContentArea({
             }
           >
             {selectedItem.active
-              ? 'Ativo'
+              ? uiText('components.active.8263fd')
               : selectedItem.versionChangeAvailable
-                ? 'Trocar versão'
+                ? uiText('console.change.version.57374e')
                 : selectedItem.installed
                   ? selectedItem.type === 'theme' || selectedItem.type === 'iconTheme'
-                    ? 'Aplicar'
-                    : 'Instalado'
-                  : 'Instalar'}
+                    ? uiText('components.apply.4ac3b3')
+                    : uiText('components.installed.256806')
+                  : uiText('components.install.ccb19c')}
           </Button>
         )
       }

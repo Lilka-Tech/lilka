@@ -83,7 +83,7 @@ export function startAutoUpdates(
   autoUpdater.on('error', (error) => {
     console.error('Lilka auto-update failed:', error);
     log('auto-update-failed', { error: error.message });
-    publish({ status: 'error', message: 'Não foi possível buscar a atualização.' });
+    publish({ status: 'error', message: 'Could not check for updates.' });
   });
 
   const check = async () => {
@@ -92,7 +92,7 @@ export function startAutoUpdates(
       await autoUpdater.checkForUpdates();
       return true;
     } catch (error) {
-      publish({ status: 'error', message: `Não foi possível buscar a atualização: ${error instanceof Error ? error.message : String(error)}` });
+      publish({ status: 'error', message: `Could not check for updates: ${error instanceof Error ? error.message : String(error)}` });
       return false;
     }
   };

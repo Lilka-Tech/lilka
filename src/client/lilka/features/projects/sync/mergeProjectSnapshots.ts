@@ -1,3 +1,4 @@
+import { t as uiText } from '@/client/lilka/i18n';
 import type { ProjectSnapshot } from '@/server/shared/schemas/project-snapshot.schema';
 import { PROJECT_SNAPSHOT_VERSION } from '@/server/shared/schemas/project-snapshot.schema';
 
@@ -99,10 +100,10 @@ function mergeHarnessEntities<T extends HarnessEntity>(localItems: T[], remoteIt
 
 function mergeMeta(local: ProjectSnapshot, remote: ProjectSnapshot, conflicts: SnapshotSectionConflict[]): ProjectSnapshot['meta'] {
   const fields: Array<{ key: keyof ProjectSnapshot['meta']; label: string }> = [
-    { key: 'name', label: 'Nome' },
+    { key: 'name', label: uiText('account.name.13030d') },
     { key: 'emoji', label: 'Emoji' },
-    { key: 'description', label: 'Descrição' },
-    { key: 'visibility', label: 'Visibilidade' },
+    { key: 'description', label: uiText('components.description.469768') },
+    { key: 'visibility', label: uiText('components.visibility.040c89') },
   ];
 
   const merged = { ...remote.meta };
@@ -202,7 +203,13 @@ function mergeBehaviors(local: ProjectSnapshot, remote: ProjectSnapshot, conflic
     const other = merged.get(item.key);
     if (!other) merged.set(item.key, item);
     else if (stableJson(item) !== stableJson(other))
-      conflicts.push({ section: 'harness', key: `Behavior:${item.key}`, label: `Comportamento ${item.key}`, localValue: item, remoteValue: other });
+      conflicts.push({
+        section: 'harness',
+        key: `Behavior:${item.key}`,
+        label: uiText('projects.behavior.ae6388', { value0: item.key }),
+        localValue: item,
+        remoteValue: other,
+      });
   }
   return [...merged.values()];
 }
@@ -218,8 +225,8 @@ export function mergeProjectSnapshots(local: ProjectSnapshot, remote: ProjectSna
       acpProviders: mergeByRef(local.harness.acpProviders ?? [], remote.harness.acpProviders ?? []),
       providers: mergeByRef(local.harness.providers, remote.harness.providers),
       models: mergeByRef(local.harness.models, remote.harness.models),
-      agents: mergeHarnessEntities(local.harness.agents, remote.harness.agents, 'Agente', conflicts),
-      agencies: mergeHarnessEntities(local.harness.agencies, remote.harness.agencies, 'Agência', conflicts),
+      agents: mergeHarnessEntities(local.harness.agents, remote.harness.agents, uiText('components.agent.354b2d'), conflicts),
+      agencies: mergeHarnessEntities(local.harness.agencies, remote.harness.agencies, uiText('components.agency.0a20ba'), conflicts),
       commands: mergeByRef(local.harness.commands, remote.harness.commands),
       mcps: mergeByRef(local.harness.mcps, remote.harness.mcps),
       skills: mergeByRef(local.harness.skills, remote.harness.skills),
@@ -276,7 +283,7 @@ export function applyConflictResolutions(
 
     if (conflict.section === 'harness' && typeof value === 'object' && value && 'ref' in value) {
       const entity = value as HarnessEntity;
-      const isAgent = conflict.key.startsWith('Agente:');
+      const isAgent = conflict.key.startsWith('Agent:') || conflict.key.startsWith('Agente:');
       if (isAgent) {
         const agent = entity as ProjectSnapshot['harness']['agents'][number];
         const index = next.harness.agents.findIndex((item) => item.ref === agent.ref);

@@ -2,13 +2,13 @@ import { existsSync, mkdirSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { ConsoleLogger, Module } from '@nestjs/common';
-
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
 import { compactLogMethod } from '@/server/shared/helpers/compact-log-method.helper';
 import { localHttpLogRedaction } from '@/server/shared/helpers/local-http-log-redaction';
 import { publicRpcErrorData } from '@/server/shared/helpers/public-rpc-error-data';
+import { localizeServerError } from '@/server/shared/i18n/server-messages';
 import { EnvModule } from '@/server/shared/modules/env/env.port';
 import { GlobalModule } from '../shared/modules/global.module';
 import { AcpsModule } from './acps/acps.module';
@@ -163,10 +163,13 @@ function toPromptDirectiveError(cause: unknown): PromptDirectiveFileMentionError
       logger: trpcLogger,
       errorFormatter({ shape, error }) {
         const promptDirective = toPromptDirectiveError(error.cause);
+        const localized = localizeServerError(shape.message);
         return {
           ...shape,
+          message: localized.message,
           data: {
             ...publicRpcErrorData(shape.data),
+            ...(localized.domainCode ? { domainCode: localized.domainCode } : {}),
             ...(promptDirective ? { promptDirective } : {}),
           },
         };

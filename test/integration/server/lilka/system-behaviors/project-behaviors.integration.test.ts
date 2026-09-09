@@ -40,6 +40,40 @@ afterAll(async () => {
 });
 
 describe('project behavior boundaries and persistence', () => {
+  it('localizes exact owned display defaults without changing custom names or prompts', async () => {
+    const current = await service.resolve('streaming-status', a);
+    const agentId = behaviorAgentId(a, 'streaming-status');
+    await db.getRepository(AgentEntity).update(agentId as never, {
+      name: 'Meu agente 🧪',
+      systemPrompt: 'Meu prompt personalizado',
+      description: 'Agente auxiliar fixo do projeto: streaming-status. Execução sem ferramentas ou automações recursivas.',
+    });
+    const repo = db.getRepository(SystemBehaviorSettingEntity);
+    await repo.update(
+      { projectId: a as never, behaviorKey: 'streaming-status' },
+      {
+        prompts: {
+          ...current.prompts,
+          connecting: 'Preparando o contexto\nConectando ao modelo\nOrganizando a conversa',
+          reasoning: 'Minha mensagem',
+          prompt: 'Meu prompt',
+        },
+      },
+    );
+    await migration.localizeOwnedDisplayDefaults();
+    await migration.localizeOwnedDisplayDefaults();
+    const agent = await db.getRepository(AgentEntity).findOneByOrFail({ id: agentId as never });
+    expect(agent.name).toBe('Meu agente 🧪');
+    expect(agent.systemPrompt).toBe('Meu prompt personalizado');
+    expect(agent.description).toBe('Fixed project helper agent: streaming-status. Runs without tools or recursive automations.');
+    const row = await repo.findOneByOrFail({ projectId: a as never, behaviorKey: 'streaming-status' });
+    expect(row.prompts.connecting).toContain('Preparing');
+    expect(row.prompts.reasoning).toBe('Minha mensagem');
+    expect(row.prompts.prompt).toBe('Meu prompt');
+    await db.getRepository(AgentEntity).update(agentId as never, { description: 'Minha descrição' });
+    await migration.localizeOwnedDisplayDefaults();
+    expect((await db.getRepository(AgentEntity).findOneByOrFail({ id: agentId as never })).description).toBe('Minha descrição');
+  });
   it('materializes old global values once and removes mutable globals', async () => {
     expect((await service.resolve('context-compression', a)).enabled).toBe(false);
     expect((await service.resolve('context-compression', b)).prompts.prompt).toBe('custom summary');
@@ -93,7 +127,7 @@ describe('project behavior boundaries and persistence', () => {
     rows.push({ projectId: a, behaviorKey: 'context-compression', prompts: JSON.stringify({ preflight: 'private A preparation' }) });
     await db.query('UPDATE behavior_legacy_backup SET data = ?', [JSON.stringify(rows)]);
     const own = await service.compressionPromptAlternatives(a);
-    expect(own.selectedVariant).toBe('Conversa');
+    expect(own.selectedVariant).toBe('Conversation');
     expect(own.alternatives.find((value) => value.key === 'preflight')?.prompt).toBe('private A preparation');
     const other = await service.compressionPromptAlternatives(b);
     expect(other.alternatives.some((value) => value.prompt === 'private A preparation')).toBe(false);

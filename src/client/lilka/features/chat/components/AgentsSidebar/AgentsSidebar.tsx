@@ -3,6 +3,7 @@ import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EntityListItem } from '@/client/lilka/components/molecules/EntityListItem';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { t as uiText } from '@/client/lilka/i18n';
 import {
   type AgentSidebarGroupId,
   type AgentSidebarItem,
@@ -24,17 +25,17 @@ export interface AgentsSidebarProps {
 type AgentFilter = 'all' | AgentSidebarGroupId;
 
 const groupMeta: Record<AgentSidebarGroupId, { label: string }> = {
-  system: { label: 'Sistema' },
-  user: { label: 'Meus Agentes' },
-  acp: { label: 'ACP externo' },
+  system: { label: uiText('components.system.c00416') },
+  user: { label: uiText('chat.my.agents.da37ad') },
+  acp: { label: uiText('components.external.acp.e4f0d1') },
 };
 
 const groupOrder: AgentSidebarGroupId[] = ['system', 'user', 'acp'];
 
 const FILTER_OPTIONS: Array<{ id: AgentFilter; label: string }> = [
-  { id: 'all', label: 'Todos' },
-  { id: 'user', label: 'Meus' },
-  { id: 'system', label: 'Sistema' },
+  { id: 'all', label: uiText('chat.all.a4114a') },
+  { id: 'user', label: uiText('components.mine.c8ed7f') },
+  { id: 'system', label: uiText('components.system.c00416') },
   { id: 'acp', label: 'ACP' },
 ];
 
@@ -112,14 +113,14 @@ export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, isLoading 
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar por nome ou descrição…"
+            placeholder={uiText('chat.search.by.name.or.description.e28084')}
             style={{ ...inputStyle, paddingLeft: 26, minHeight: 32, fontSize: 12 }}
-            aria-label="Buscar agentes"
+            aria-label={uiText('chat.search.agents.0f7a02')}
           />
         </div>
       </div>
 
-      <fieldset style={{ ...filterRowStyle, border: 'none', margin: 0, padding: '0 8px 6px' }} aria-label="Filtrar agentes">
+      <fieldset style={{ ...filterRowStyle, border: 'none', margin: 0, padding: '0 8px 6px' }} aria-label={uiText('chat.filter.agents.e398a9')}>
         {FILTER_OPTIONS.map((option) => {
           const active = groupFilter === option.id;
           return (
@@ -177,8 +178,6 @@ export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, isLoading 
                 group.agents.map((agent) => (
                   <EntityListItem
                     key={agent.id}
-                    emoji={agent.emoji}
-                    fallbackEmoji="🤖"
                     fallbackIcon={group.id === 'acp' ? 'Terminal' : group.id === 'system' ? 'Settings' : 'Agents'}
                     showAvatar
                     name={getAgentListLabel(agent)}
@@ -192,11 +191,15 @@ export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, isLoading 
           );
         })}
 
-        {isLoading && filteredCount === 0 && <div style={{ padding: 14, fontSize: 11, color: 'var(--lk-fg-3)', textAlign: 'center' }}>Carregando…</div>}
+        {isLoading && filteredCount === 0 && (
+          <div style={{ padding: 14, fontSize: 11, color: 'var(--lk-fg-3)', textAlign: 'center' }}>{uiText('components.loading.bca482')}</div>
+        )}
 
         {!isLoading && filteredCount === 0 && (
           <div style={{ padding: 14, fontSize: 11, lineHeight: 1.45, color: 'var(--lk-fg-3)', textAlign: 'center' }}>
-            {query || groupFilter !== 'all' ? 'Nenhum agente corresponde aos filtros.' : 'Nenhum agente ainda. Crie um agente LLM ou ACP externo.'}
+            {query || groupFilter !== 'all'
+              ? uiText('chat.no.agents.match.the.filters.415122')
+              : uiText('chat.no.agents.yet.create.an.llm.or.external.acp.4d7774')}
           </div>
         )}
       </div>

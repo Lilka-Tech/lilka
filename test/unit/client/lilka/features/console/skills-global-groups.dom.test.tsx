@@ -60,18 +60,18 @@ it('lists skills globally with system and downloads as groups and moves download
   try {
     await act(async () => root.render(<SkillsLayout />));
     expect(skillQuery).toEqual({});
-    expect(container.querySelector('nav')?.textContent).toBe('BibliotecaGrupos');
-    await click('Grupos');
-    await click('Sistema');
+    expect(container.querySelector('nav')?.textContent).toBe('LibraryGroups');
+    await click('Groups');
+    await click('System');
     expect(container.querySelector('ul')?.textContent).toBe('System skill');
-    await click('Baixadas');
+    await click('Downloaded');
     expect(container.querySelector('ul')?.textContent).toBe('Downloaded skill');
     skills = skills.map((skill) => (skill.id === 'd' ? { ...skill, groupId: 'c', group: { id: 'c', name: 'Custom group' } } : skill));
     await act(async () => root.render(<SkillsLayout />));
     expect(container.querySelector('ul')?.textContent).toBe('');
     await click('Custom group');
     expect(container.querySelector('ul')?.textContent).toBe('Downloaded skill');
-    await click('Biblioteca');
+    await click('Library');
     expect([...container.querySelectorAll('li')].filter((item) => item.textContent === 'Downloaded skill')).toHaveLength(1);
   } finally {
     await act(async () => root.unmount());

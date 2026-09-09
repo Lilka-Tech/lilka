@@ -1,15 +1,14 @@
 import type { CSSProperties } from 'react';
+import { t as uiText } from '@/client/lilka/i18n';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 
 export const MEMORY_MANAGER_AGENT_NAME = 'Operational Memory Curator';
 export const INVESTIGATIVE_MEMORY_AGENT_NAME = 'Investigative Memory Archivist';
 export const MEMORY_EXTRACTION_AGENCY_NAME = 'Memory Extraction';
 
-export const memoryGranularProductHint =
-  'O ai-memory injeta contexto operacional relevante; o MemPalace permanece disponível para investigação profunda sob demanda.';
+export const memoryGranularProductHint = uiText('memories.ai.memory.injects.relevant.operational.context.mempalace.remains.available.700a6d');
 
-export const memoryGranularExplainerHint =
-  'Evidências, cronologia, decisões e correções detalhadas ficam no MemPalace e não são duplicadas no briefing operacional.';
+export const memoryGranularExplainerHint = uiText('memories.detailed.evidence.chronology.decisions.and.corrections.stay.in.mempalace.2cbfee');
 
 export const memoryPanelStyle: CSSProperties = {
   flex: 1,
@@ -67,13 +66,13 @@ export const memorySectionTitleStyle: CSSProperties = {
 };
 
 export const scopeTypeLabels: Record<MemoryScopeType, string> = {
-  [MemoryScopeType.USER]: 'Minha memória',
-  [MemoryScopeType.PROJECT]: 'Memória do projeto',
+  [MemoryScopeType.USER]: uiText('console.my.memory.c4baca'),
+  [MemoryScopeType.PROJECT]: uiText('memories.project.memory.98a4a4'),
 };
 
 export const scopeInjectionHints: Record<MemoryScopeType, string> = {
-  [MemoryScopeType.USER]: 'Privada · acompanha a conta e nunca entra no Harness.',
-  [MemoryScopeType.PROJECT]: 'Pertence ao projeto · armazenada em .lilka/memory e compartilhada entre worktrees.',
+  [MemoryScopeType.USER]: uiText('components.private.follows.the.account.and.never.enters.the.harness.fd19b4'),
+  [MemoryScopeType.PROJECT]: uiText('memories.owned.by.the.project.stored.in.lilka.memory.and.87c528'),
 };
 
 export function scopeKey(scopeType: MemoryScopeType, scopeId?: string | null): string {
@@ -88,6 +87,7 @@ export function formatScopeLabel(
   if (scopeType === MemoryScopeType.USER) return scopeTypeLabels[MemoryScopeType.USER];
   const name = scopeId ? nameMaps[scopeType]?.get(scopeId) : null;
   if (name) return name;
-  if (scopeType === MemoryScopeType.PROJECT) return scopeId ? `Projeto ${scopeId.slice(0, 8)}…` : 'Projeto';
+  if (scopeType === MemoryScopeType.PROJECT)
+    return scopeId ? uiText('memories.project.49dbee', { value0: scopeId.slice(0, 8) }) : uiText('console.project.a29580');
   return `${scopeType}${scopeId ? ` ${scopeId}` : ''}`;
 }

@@ -10,6 +10,7 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { NewProjectDialog } from './components/NewProjectDialog';
 import { projectWorkspacePath, writeLastActiveProjectId } from './projectWorkspaceStorage';
@@ -46,7 +47,7 @@ const itemStyle: CSSProperties = {
 function relativeTime(dateString: string): string {
   const diff = Date.now() - new Date(dateString).getTime();
   const mins = Math.floor(diff / 60_000);
-  if (mins < 1) return 'agora';
+  if (mins < 1) return uiText('components.now.39a44d');
   if (mins < 60) return `${mins} min`;
   const hours = Math.floor(mins / 60);
   if (hours < 24) return `${hours} h`;
@@ -99,10 +100,10 @@ export function ProjectsListLayout() {
           const discovery = created.harnessDiscovery;
           showSuccess(
             discovery?.status === 'pending_review'
-              ? `Projeto criado. Harness detectado em ${discovery.harnessPath}; revise a importação na área Harness.`
+              ? uiText('projects.project.created.harness.detected.at.review.the.import.5991a1', { value0: discovery.harnessPath })
               : discovery?.status === 'invalid'
-                ? 'Projeto criado. O .lilka encontrado é inválido e não foi importado.'
-                : 'Projeto criado',
+                ? uiText('projects.project.created.the.discovered.lilka.is.invalid.and.was.2089d9')
+                : uiText('projects.project.created.16ba6c'),
           );
           setCreateOpen(false);
           if (discovery?.status === 'pending_review' || discovery?.status === 'invalid') {
@@ -110,7 +111,7 @@ export function ProjectsListLayout() {
             navigate(`${projectWorkspacePath(created.id, 'harness')}/settings/general`);
           } else openProject(created.id);
         },
-        onError: (err) => showError(err.message ?? 'Erro ao criar projeto'),
+        onError: (err) => showError(err.message ?? uiText('projects.failed.to.create.project.4674e3')),
       });
     },
     [create, openProject, showError, showSuccess, navigate],
@@ -119,18 +120,18 @@ export function ProjectsListLayout() {
   return (
     <WorkspaceShell>
       <ContentShell
-        breadcrumbs={['Projetos']}
-        title="Projetos"
+        breadcrumbs={[uiText('components.projects.2ae76d')]}
+        title={uiText('components.projects.2ae76d')}
         icon="FolderOpen"
         headerActions={
           <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => setCreateOpen(true)}>
-            Novo projeto
+            {uiText('chat.new.project.77aee6')}
           </Button>
         }
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <label style={{ position: 'relative', width: 'min(360px, 100%)' }}>
-            <span className="lk-sr-only">Buscar projetos</span>
+            <span className="lk-sr-only">{uiText('chat.search.projects.6edafa')}</span>
             <Icon
               name="Search"
               size="sm"
@@ -144,7 +145,7 @@ export function ProjectsListLayout() {
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Buscar projetos..."
+              placeholder={uiText('projects.search.projects.63db2a')}
               style={{
                 width: '100%',
                 height: 32,
@@ -161,18 +162,18 @@ export function ProjectsListLayout() {
           </label>
 
           {isLoading ? (
-            <InlineStatus icon="Refresh">Carregando projetos...</InlineStatus>
+            <InlineStatus icon="Refresh">{uiText('projects.loading.projects.3a7212')}</InlineStatus>
           ) : isError ? (
             <EmptyState
               icon="Flag"
-              title="Não foi possível carregar projetos"
-              description={error?.message ?? 'Revise a conexão com o serviço local e tente carregar a lista novamente.'}
+              title={uiText('projects.could.not.load.projects.99fa0f')}
+              description={error?.message ?? uiText('projects.check.the.local.service.connection.and.try.loading.the.a159c2')}
               density="inline"
               tone="error"
               role="alert"
               actions={[
                 {
-                  label: 'Recarregar projetos',
+                  label: uiText('projects.reload.projects.1014be'),
                   variant: 'primary',
                   onClick: () => void refetch(),
                 },
@@ -181,13 +182,17 @@ export function ProjectsListLayout() {
           ) : filteredProjects.length === 0 ? (
             <EmptyState
               icon={projects.length === 0 ? 'FolderOpen' : 'Search'}
-              title={projects.length === 0 ? 'Crie um projeto' : 'Nenhum resultado'}
-              description={projects.length === 0 ? 'Agrupe agentes, agências, arquivos e conversas em um contexto.' : 'Ajuste a busca ou o filtro.'}
+              title={projects.length === 0 ? uiText('projects.create.a.project.274ca7') : uiText('code.no.results.44deb7')}
+              description={
+                projects.length === 0
+                  ? uiText('projects.group.agents.agencies.files.and.conversations.in.one.context.b7f62d')
+                  : uiText('components.adjust.the.search.or.filter.b74aaf')
+              }
               density="inline"
               role="note"
             />
           ) : (
-            <ul style={gridStyle} aria-label="Lista de projetos">
+            <ul style={gridStyle} aria-label={uiText('projects.project.list.4c9664')}>
               {filteredProjects.map((project) => (
                 <li key={project.id}>
                   <button type="button" style={itemStyle} onClick={() => openProject(project.id)}>
@@ -203,8 +208,7 @@ export function ProjectsListLayout() {
                           whiteSpace: 'nowrap',
                         }}
                       >
-                        {project.emoji ? `${project.emoji} ` : ''}
-                        {project.name || 'Sem nome'}
+                        {project.name || uiText('components.unnamed.54e5aa')}
                       </span>
                       <span
                         style={{
@@ -218,7 +222,7 @@ export function ProjectsListLayout() {
                           whiteSpace: 'nowrap',
                         }}
                       >
-                        {project.description || project.localFolderPath || 'Projeto'}
+                        {project.description || project.localFolderPath || uiText('console.project.a29580')}
                       </span>
                     </span>
                     <span
@@ -231,7 +235,7 @@ export function ProjectsListLayout() {
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      Atualizado {relativeTime(project.updatedAt)}
+                      {uiText('components.updated.bf6414')} {relativeTime(project.updatedAt)}
                       <Icon name="ChevR" size="sm" />
                     </span>
                   </button>

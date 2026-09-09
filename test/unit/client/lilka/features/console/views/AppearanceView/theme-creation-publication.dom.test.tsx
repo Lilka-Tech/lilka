@@ -63,24 +63,24 @@ it('opens creation from theme list and saves edited theme before publication wit
   };
   try {
     await act(async () => root.render(<ThemeManager />));
-    expect(container.textContent).not.toContain('Editor visual');
+    expect(container.textContent).not.toContain('Visual editor');
     expect(container.querySelector('input[placeholder="One Dark Modern"]')).toBeNull();
-    await click('Criar tema');
+    await click('Create theme');
     expect(container.querySelector('input[placeholder="One Dark Modern"]')).not.toBeNull();
-    await click('Fechar editor');
-    await click('Editar');
+    await click('Close editor');
+    await click('Edit');
     const field = container.querySelector<HTMLInputElement>('input[placeholder="One Dark Modern"]')!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, 'Edited theme');
       field.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    await click('Publicar no Marketplace');
+    await click('Publish to Marketplace');
     expect(saves).toBe(1);
     expect(published).toMatchObject({ id: 'theme-1', name: 'Edited theme', semver: '1.0.0' });
     await click('Fechar publicação');
     published = null;
     failSave = true;
-    await click('Publicar no Marketplace');
+    await click('Publish to Marketplace');
     expect(saves).toBe(2);
     expect(published).toBeNull();
   } finally {

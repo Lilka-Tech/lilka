@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { serverMessage } from '@/server/shared/i18n/server-messages';
 
 export namespace SkillDto {
   /**
@@ -13,14 +14,14 @@ export namespace SkillDto {
     .trim()
     .min(3, 'Nome precisa ter pelo menos 3 caracteres')
     .refine((name) => !InvalidSkillNamePatterns.some((re) => re.test(name.trim())), {
-      message: 'Nome de skill inválido (use algo mais descritivo)',
+      message: serverMessage('errors.skills.invalidSkillNameUseAMoreDescriptive'),
     });
 
   const SkillDescription = z
     .string()
     .min(5, 'Descrição precisa ter pelo menos 5 caracteres')
     .refine((desc) => desc.trim() !== '>' && desc.trim() !== '=>', {
-      message: 'Descrição inválida',
+      message: serverMessage('errors.skills.invalidDescription'),
     });
 
   export const CreateInput = z.object({

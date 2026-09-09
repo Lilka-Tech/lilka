@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { historyPersonalCacheHash } from '../historyPersonalCache';
 
@@ -9,7 +10,7 @@ export function HistoryExecutionJournal({ batchId, projectId }: { batchId: strin
   return (
     <div>
       <Button size="sm" variant="ghost" onClick={() => setOpen((value) => !value)}>
-        {open ? 'Fechar eventos' : 'Ver eventos da execução'}
+        {open ? uiText('memories.close.events.58c444') : uiText('memories.view.execution.events.4aa5c1')}
       </Button>
       {open && <JournalPage key={`${projectId ?? 'user'}:${batchId}`} batchId={batchId} projectId={projectId} />}
     </div>
@@ -24,27 +25,28 @@ function JournalPage({ batchId, projectId }: { batchId: string; projectId?: stri
     { enabled: !authLoading, queryKeyHashFn: historyPersonalCacheHash(user), gcTime: 0, staleTime: 0 },
   );
   return (
-    <section aria-label="Eventos da curadoria" style={{ marginTop: 8 }}>
-      <small>Journal da execução. Prompts, imagens e conteúdo das ferramentas não são incluídos nesta listagem.</small>
-      {query.isLoading && <p role="status">Carregando eventos…</p>}
-      {query.isError && <p role="alert">Não foi possível consultar os eventos. Verifique o acesso e tente novamente.</p>}
+    <section aria-label={uiText('components.curation.events.b0ee7c')} style={{ marginTop: 8 }}>
+      <small>{uiText('memories.execution.journal.prompts.images.and.tool.contents.are.not.55a82b')}</small>
+      {query.isLoading && <p role="status">{uiText('memories.loading.events.59f664')}</p>}
+      {query.isError && <p role="alert">{uiText('memories.could.not.query.events.check.access.and.try.again.a3e033')}</p>}
       {!query.isError && query.data && (
         <>
-          {query.data.events.length === 0 && <p>Nenhum evento registrado nesta página.</p>}
+          {query.data.events.length === 0 && <p>{uiText('memories.no.events.recorded.on.this.page.e261dd')}</p>}
           <ol>
             {query.data.events.map((event) => (
               <li key={event.id} style={{ overflowWrap: 'anywhere' }}>
                 {event.type} · {event.occurredAt}
                 <br />
                 <small>
-                  Tarefa: {event.taskId} · execução: {event.traceId} · sequência: {event.sequence}
+                  {uiText('components.task.ff0860')} {event.taskId} {uiText('memories.run.939115')} {event.traceId} {uiText('memories.sequence.eb8463')}{' '}
+                  {event.sequence}
                 </small>
               </li>
             ))}
           </ol>
           {query.data.nextCursor && (
             <Button size="sm" variant="ghost" onClick={() => setCursor(query.data!.nextCursor!)}>
-              Próximos eventos
+              {uiText('memories.next.events.726415')}
             </Button>
           )}
         </>
@@ -58,7 +60,7 @@ function JournalPage({ batchId, projectId }: { batchId: string; projectId?: stri
           void query.refetch();
         }}
       >
-        Atualizar desde o início
+        {uiText('memories.refresh.from.the.beginning.0ef36a')}
       </Button>
     </section>
   );

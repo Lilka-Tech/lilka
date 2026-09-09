@@ -10,6 +10,7 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export type ActionMenuItem<Action extends string> = {
   action: Action;
@@ -79,7 +80,13 @@ const separatorStyle: CSSProperties = {
   background: 'var(--lk-border)',
 };
 
-export function ActionMenu<Action extends string>({ trigger, items, onAction, minWidth = 180, ariaLabel = 'Menu de ações' }: ActionMenuProps<Action>) {
+export function ActionMenu<Action extends string>({
+  trigger,
+  items,
+  onAction,
+  minWidth = 180,
+  ariaLabel = uiText('chat.actions.menu.88eb04'),
+}: ActionMenuProps<Action>) {
   const menuId = useId();
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -225,7 +232,7 @@ export function ActionMenu<Action extends string>({ trigger, items, onAction, mi
           <>
             <button
               type="button"
-              aria-label={`Fechar ${ariaLabel.toLowerCase()}`}
+              aria-label={uiText('chat.close.030ba4', { value0: ariaLabel.toLowerCase() })}
               onClick={() => closeMenu()}
               style={{ position: 'fixed', inset: 0, zIndex: MENU_BACKDROP_Z_INDEX, border: 0, background: 'transparent', padding: 0, cursor: 'default' }}
             />

@@ -1,5 +1,6 @@
 import { type CSSProperties } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { OfficeEditorMode } from '../useOfficeDocumentEditor';
 
 const toolbarStyle: CSSProperties = {
@@ -32,29 +33,29 @@ export interface OfficeEditorToolbarProps {
 /** Shared toolbar (title, Ler/Editar toggle, Salvar, IA, Baixar) for office document viewers. */
 export function OfficeEditorToolbar({ name, icon, editable, mode, onRead, onEdit, canSave, onSave, onAskAi, downloadUrl }: OfficeEditorToolbarProps) {
   return (
-    <div style={toolbarStyle} role="toolbar" aria-label="Ferramentas do documento">
+    <div style={toolbarStyle} role="toolbar" aria-label={uiText('code.document.tools.e17b14')}>
       <Icon name={icon} size="sm" style={{ color: 'var(--lk-fg-2)' }} />
       <span style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 240 }} title={name}>
         {name}
       </span>
       <div style={{ display: 'inline-flex', border: '1px solid var(--lk-border)', borderRadius: 6, overflow: 'hidden' }}>
         <button type="button" className="lk-btn lk-ghost lk-sm" style={toggleStyle(mode === 'read')} onClick={onRead} aria-pressed={mode === 'read'}>
-          <Icon name="Eye" size="sm" /> Ler
+          <Icon name="Eye" size="sm" /> {uiText('components.read.a8af6d')}
         </button>
         {editable && (
           <button type="button" className="lk-btn lk-ghost lk-sm" style={toggleStyle(mode === 'edit')} onClick={onEdit} aria-pressed={mode === 'edit'}>
-            <Icon name="Pencil" size="sm" /> Editar
+            <Icon name="Pencil" size="sm" /> {uiText('chat.edit.2b5f23')}
           </button>
         )}
       </div>
       {mode === 'edit' && (
         <button type="button" className="lk-btn lk-sm" disabled={!canSave} onClick={onSave}>
-          <Icon name="Check" size="sm" /> Salvar
+          <Icon name="Check" size="sm" /> {uiText('chat.save.93bf2d')}
         </button>
       )}
       <div style={{ flex: 1 }} />
       <button type="button" className="lk-btn lk-ghost lk-sm" onClick={onAskAi}>
-        <Icon name="Sparkles" size="sm" /> Perguntar à IA
+        <Icon name="Sparkles" size="sm" /> {uiText('components.ask.ai.5d7b75')}
       </button>
       <a
         className="lk-btn lk-ghost lk-sm"
@@ -62,7 +63,7 @@ export function OfficeEditorToolbar({ name, icon, editable, mode, onRead, onEdit
         download={name}
         style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}
       >
-        <Icon name="Download" size="sm" /> Baixar
+        <Icon name="Download" size="sm" /> {uiText('components.download.aaf7c7')}
       </a>
     </div>
   );

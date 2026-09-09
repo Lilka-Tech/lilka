@@ -2,6 +2,7 @@ import { type CSSProperties, useId, useMemo } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
 
@@ -151,9 +152,19 @@ function stateOption(kind: TriggerKind, status: NonNullable<PromptAssistOption['
 function noMatchesOption(trigger: PromptTrigger): PromptAssistOption {
   const query = trigger.query.trim();
   if (trigger.kind === 'command') {
-    return stateOption('command', 'empty', query ? `Nenhum comando para /${query}` : 'Nenhum comando disponível', 'Tente outro nome de comando.');
+    return stateOption(
+      'command',
+      'empty',
+      query ? uiText('components.no.commands.for.ca53f9', { value0: query }) : uiText('components.no.commands.available.328f38'),
+      uiText('components.try.another.command.name.b77e45'),
+    );
   }
-  return stateOption('file', 'empty', query ? `Nenhum arquivo para @${query}` : 'Nenhum arquivo disponível', 'Tente outro nome ou caminho.');
+  return stateOption(
+    'file',
+    'empty',
+    query ? uiText('components.no.files.for.f15d36', { value0: query }) : uiText('components.no.files.available.30b212'),
+    uiText('components.try.another.name.or.path.75ee10'),
+  );
 }
 
 function uniqFiles(files: PromptFileCandidate[]): PromptFileCandidate[] {
@@ -182,10 +193,12 @@ export function usePromptAssist({ value, projectId, fileCandidates = [], limit =
     if (!trigger) return [];
     if (trigger.kind === 'command') {
       if (commandsQuery.isError) {
-        return [stateOption('command', 'error', 'Não foi possível carregar comandos', 'Verifique a conexão e tente novamente.')];
+        return [
+          stateOption('command', 'error', uiText('components.could.not.load.commands.22f803'), uiText('components.check.your.connection.and.try.again.9bcc75')),
+        ];
       }
       if (commandsQuery.isLoading && !commandsQuery.data) {
-        return [stateOption('command', 'loading', 'Carregando comandos', 'A lista aparecerá aqui em instantes.')];
+        return [stateOption('command', 'loading', uiText('components.loading.commands.9b58ac'), uiText('components.the.list.will.appear.here.shortly.5de507'))];
       }
       const harnessCommands = (commandsQuery.data ?? []) as PromptCommand[];
       const commands = [
@@ -202,8 +215,8 @@ export function usePromptAssist({ value, projectId, fileCandidates = [], limit =
         .slice(0, optionLimit)
         .map((command) => ({
           kind: 'command' as const,
-          label: cleanText(command.name, 'Comando sem nome'),
-          description: `${command.origin === 'harness' ? 'Harness · Projeto' : 'ACP · Sessão'}${command.description?.trim() ? ` · ${command.description.trim()}` : ''}`,
+          label: cleanText(command.name, uiText('components.unnamed.command.4cbd3f')),
+          description: `${command.origin === 'harness' ? uiText('components.harness.project.e26ade') : uiText('components.acp.session.0e11d1')}${command.description?.trim() ? ` · ${command.description.trim()}` : ''}`,
           replacement: `/${command.name} `,
           commandId: 'id' in command ? command.id : undefined,
           commandOrigin: command.origin,
@@ -215,8 +228,8 @@ export function usePromptAssist({ value, projectId, fileCandidates = [], limit =
       .slice(0, optionLimit)
       .map((file) => ({
         kind: 'file' as const,
-        label: cleanText(file.name, 'Arquivo sem nome'),
-        description: cleanText(file.path, 'Caminho indisponível'),
+        label: cleanText(file.name, uiText('components.unnamed.file.959d4a')),
+        description: cleanText(file.path, uiText('components.path.unavailable.63f0cb')),
         replacement: formatPromptFileReplacement(file.path, file.isDirectory),
         isDirectory: file.isDirectory,
         icon: file.icon,
@@ -249,7 +262,7 @@ export function PromptAssistPanel({
   const activeOptionId = activeIndex >= 0 && activeIndex < options.length ? `${optionIdPrefix}-${activeIndex}` : undefined;
   if (options.length === 0) return null;
   return (
-    <div style={panelStyle} role="listbox" aria-label="Sugestões do prompt" aria-activedescendant={activeOptionId} tabIndex={-1}>
+    <div style={panelStyle} role="listbox" aria-label={uiText('components.prompt.suggestions.621a42')} aria-activedescendant={activeOptionId} tabIndex={-1}>
       {options.map((option, index) => {
         const description = option.description ? `, ${option.description}` : '';
         const isActive = index === activeIndex;

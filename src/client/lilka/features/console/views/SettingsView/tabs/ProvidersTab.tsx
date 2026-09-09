@@ -7,6 +7,7 @@ import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
@@ -167,7 +168,7 @@ export function ProvidersTab() {
     } catch (error) {
       setTestResults((current) => ({
         ...current,
-        [providerId]: { ok: false, error: error instanceof Error ? error.message : 'Falha ao testar provider.' },
+        [providerId]: { ok: false, error: error instanceof Error ? error.message : uiText('console.provider.test.failed.1cf592') },
       }));
     } finally {
       setTestingProviderId(null);
@@ -188,10 +189,10 @@ export function ProvidersTab() {
       icon: 'Tool',
       badges: (
         <>
-          <Chip tone={systemProvider ? 'default' : 'ok'}>{systemProvider ? 'sistema' : 'custom'}</Chip>
-          {hasAuth ? <Chip tone="ok">auth configurada</Chip> : null}
+          <Chip tone={systemProvider ? 'default' : 'ok'}>{systemProvider ? uiText('components.system.2bd603') : 'custom'}</Chip>
+          {hasAuth ? <Chip tone="ok">{uiText('components.authentication.configured.48df4a')}</Chip> : null}
           <Chip tone={p.billingMode === 'local' ? 'ok' : p.billingMode === 'metered' ? 'default' : 'info'}>
-            {p.billingMode === 'local' ? 'local' : p.billingMode === 'metered' ? 'tarifado' : 'custo desconhecido'}
+            {p.billingMode === 'local' ? 'local' : p.billingMode === 'metered' ? uiText('components.metered.b0e9c2') : uiText('console.unknown.cost.353cd6')}
           </Chip>
         </>
       ),
@@ -199,23 +200,25 @@ export function ProvidersTab() {
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
           {testResult ? (
             <InlineStatus tone={testResult.ok ? 'success' : 'error'} compact>
-              {testResult.ok ? `${testResult.modelCount ?? 0} modelos` : (testResult.error ?? 'Falha ao testar provider. Tente novamente.')}
+              {testResult.ok
+                ? uiText('console.models.d910d3', { value0: testResult.modelCount ?? 0 })
+                : (testResult.error ?? uiText('console.provider.test.failed.try.again.4a937c'))}
             </InlineStatus>
           ) : null}
           {showTest ? (
             <Button variant="default" size="sm" disabled={isTesting} onClick={() => void handleTestProvider(p.id)}>
-              {isTesting ? 'Testando...' : 'Testar'}
+              {isTesting ? uiText('components.testing.982c61') : uiText('components.test.25b9d5')}
             </Button>
           ) : null}
           <Button variant={hasAuth ? 'ghost' : 'default'} size="sm" onClick={() => startEdit(p)}>
-            {hasAuth ? 'Editar' : 'Adicionar API key'}
+            {hasAuth ? uiText('chat.edit.2b5f23') : uiText('console.add.api.key.5f9528')}
           </Button>
           {systemProvider ? null : (
             <Button
               variant="ghost"
               size="sm"
               iconOnly
-              aria-label={`Excluir provider ${p.name}`}
+              aria-label={uiText('console.delete.provider.e43ea5', { value0: p.name })}
               disabled={remove.isPending}
               onClick={() => setPendingProviderDelete({ id: p.id, name: p.name })}
             >
@@ -234,19 +237,15 @@ export function ProvidersTab() {
       <div>
         <div style={{ fontWeight: 600, fontSize: 13 }}>Providers</div>
         <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>
-          Configure endpoints, chaves e campos de autenticação para providers nativos ou customizados.
+          {uiText('console.configure.endpoints.keys.and.authentication.fields.for.built.in.c677f8')}
         </div>
       </div>
       <ConfirmDialog
         isOpen={Boolean(pendingProviderDelete)}
-        title="Excluir provider customizado"
-        message={
-          pendingProviderDelete
-            ? `Excluir "${pendingProviderDelete.name}"? Modelos ou configurações ainda em uso bloqueiam a exclusão. Sem dependências, seus modelos e as credenciais locais serão apagados.`
-            : ''
-        }
-        confirmLabel="Excluir provider"
-        cancelLabel="Cancelar"
+        title={uiText('console.delete.custom.provider.b221d1')}
+        message={pendingProviderDelete ? uiText('console.delete.models.or.settings.still.in.use.prevent.7c9617', { value0: pendingProviderDelete.name }) : ''}
+        confirmLabel={uiText('console.delete.provider.9ad5d5')}
+        cancelLabel={uiText('components.cancel.c111e0')}
         variant="danger"
         isPending={remove.isPending}
         errorMessage={remove.error?.message ?? null}
@@ -257,12 +256,12 @@ export function ProvidersTab() {
       />
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {providers.isLoading ? <InlineStatus compact>Carregando providers configurados.</InlineStatus> : null}
+        {providers.isLoading ? <InlineStatus compact>{uiText('console.loading.configured.providers.805232')}</InlineStatus> : null}
         {providers.isError ? (
           <EmptyState
             icon="Flag"
-            title="Não foi possível carregar providers"
-            description={providers.error?.message ?? 'Atualize a Console antes de criar, editar ou remover providers.'}
+            title={uiText('console.could.not.load.providers.42ef2e')}
+            description={providers.error?.message ?? uiText('console.refresh.the.console.before.creating.editing.or.removing.providers.0d8df4')}
             tone="error"
             density="inline"
             role="alert"
@@ -271,19 +270,23 @@ export function ProvidersTab() {
         {!providers.isLoading && !providers.isError && providerList.length === 0 ? (
           <EmptyState
             icon="Tool"
-            title="Nenhum provider configurado"
-            description="Aguarde os providers nativos aparecerem quando o serviço local responder, ou crie um provider customizado abaixo."
+            title={uiText('console.no.configured.providers.adfe54')}
+            description={uiText('console.wait.for.built.in.providers.to.appear.when.the.ede987')}
             density="inline"
           />
         ) : null}
 
-        {update.isPending ? <InlineStatus compact>Salvando alterações do provider.</InlineStatus> : null}
-        {update.isError ? <InlineStatus tone="error">{update.error?.message ?? 'Não foi possível salvar o provider.'}</InlineStatus> : null}
-        {remove.isPending ? <InlineStatus compact>Removendo provider customizado.</InlineStatus> : null}
-        {remove.isError ? <InlineStatus tone="error">{remove.error?.message ?? 'Não foi possível remover o provider.'}</InlineStatus> : null}
+        {update.isPending ? <InlineStatus compact>{uiText('console.saving.provider.changes.67aa1e')}</InlineStatus> : null}
+        {update.isError ? <InlineStatus tone="error">{update.error?.message ?? uiText('console.could.not.save.the.provider.3779ec')}</InlineStatus> : null}
+        {remove.isPending ? <InlineStatus compact>{uiText('components.removing.custom.provider.439180')}</InlineStatus> : null}
+        {remove.isError ? <InlineStatus tone="error">{remove.error?.message ?? uiText('console.could.not.remove.the.provider.645f9c')}</InlineStatus> : null}
 
         {!providers.isLoading && !providers.isError && providerList.length > 0 ? (
-          <ConsoleCatalogGrid items={providerGridItems} searchPlaceholder="Buscar providers..." ariaLabel="Providers configurados" />
+          <ConsoleCatalogGrid
+            items={providerGridItems}
+            searchPlaceholder={uiText('console.search.providers.55fb7c')}
+            ariaLabel={uiText('components.configured.providers.51f717')}
+          />
         ) : null}
 
         {editingProvider && editingDraft ? (
@@ -302,7 +305,7 @@ export function ProvidersTab() {
               draft={editingDraft}
               onChange={setEditingDraft}
               nameReadOnly={isSystemProvider(editingProvider.name)}
-              title={`Editar provider · ${editingProvider.name}`}
+              title={uiText('console.edit.provider.4a699f', { value0: editingProvider.name })}
             />
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <Button
@@ -313,10 +316,10 @@ export function ProvidersTab() {
                   setEditingDraft(null);
                 }}
               >
-                Cancelar
+                {uiText('components.cancel.c111e0')}
               </Button>
               <Button variant="primary" size="sm" disabled={update.isPending} onClick={() => void saveEdit(editingProvider.id)}>
-                {update.isPending ? 'Salvando provider' : 'Salvar provider'}
+                {update.isPending ? uiText('components.saving.provider.fadcac') : uiText('console.save.provider.62a2de')}
               </Button>
             </div>
           </div>
@@ -324,14 +327,14 @@ export function ProvidersTab() {
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <ProviderForm draft={draft} onChange={setDraft} title="Novo provider customizado" />
+        <ProviderForm draft={draft} onChange={setDraft} title={uiText('console.new.custom.provider.a1de2c')} />
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <Button variant="primary" size="sm" disabled={!canCreate} onClick={() => void saveNew()} leftIcon={<Icon name="Plus" size="sm" />}>
-            {create.isPending ? 'Criando provider' : 'Criar provider'}
+            {create.isPending ? uiText('components.creating.provider.da1354') : uiText('console.create.provider.e35f4b')}
           </Button>
         </div>
-        {create.isPending ? <InlineStatus compact>Criando provider e atualizando a lista.</InlineStatus> : null}
-        {create.isError ? <InlineStatus tone="error">{create.error?.message ?? 'Não foi possível criar o provider.'}</InlineStatus> : null}
+        {create.isPending ? <InlineStatus compact>{uiText('components.creating.provider.and.updating.the.list.2b2f58')}</InlineStatus> : null}
+        {create.isError ? <InlineStatus tone="error">{create.error?.message ?? uiText('console.could.not.create.the.provider.4aa221')}</InlineStatus> : null}
       </div>
     </div>
   );
@@ -358,10 +361,13 @@ function ProviderForm({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 10, border: '1px solid var(--lk-border)', borderRadius: 'var(--lk-r-sm)' }}>
       <div style={{ fontSize: 12, fontWeight: 600 }}>{title}</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 8 }}>
-        <Field label="Nome do provider" hint={nameReadOnly ? 'O nome identifica esta integração de sistema e permanece fixo.' : undefined}>
+        <Field
+          label={uiText('console.provider.name.c734ce')}
+          hint={nameReadOnly ? uiText('console.the.name.identifies.this.system.integration.and.cannot.be.ad8148') : undefined}
+        >
           <input
-            aria-label="Nome do provider"
-            placeholder="minha-api"
+            aria-label={uiText('console.provider.name.c734ce')}
+            placeholder={uiText('components.my.api.17d6db')}
             readOnly={nameReadOnly}
             aria-required="true"
             value={draft.name}
@@ -371,31 +377,31 @@ function ProviderForm({
         </Field>
         <Field label="Base URL">
           <input
-            aria-label="Base URL do provider"
+            aria-label={uiText('components.provider.base.url.00da8b')}
             placeholder="https://host/v1"
             value={draft.baseUrl}
             onChange={(e) => setField('baseUrl', e.target.value)}
             style={{ ...inputStyle, width: '100%', minWidth: 0 }}
           />
         </Field>
-        <Field label="Cobrança por tokens">
+        <Field label={uiText('console.token.based.billing.052836')}>
           <select
-            aria-label="Cobrança por tokens"
+            aria-label={uiText('console.token.based.billing.052836')}
             value={draft.billingMode}
             onChange={(e) => setField('billingMode', e.target.value as ProviderDraft['billingMode'])}
             style={{ ...inputStyle, width: '100%', minWidth: 0 }}
           >
-            <option value="unknown">Desconhecida</option>
-            <option value="local">Local, sem cobrança</option>
-            <option value="metered">Tarifada</option>
+            <option value="unknown">{uiText('components.unknown.385c6f')}</option>
+            <option value="local">{uiText('console.local.no.billing.7739d4')}</option>
+            <option value="metered">{uiText('components.metered.3e51ea')}</option>
           </select>
         </Field>
       </div>
-      <Field label="API key padrão" hint="Opcional. Use quando o provider aceita Authorization: Bearer.">
+      <Field label={uiText('console.default.api.key.438fd6')} hint={uiText('components.optional.use.when.the.provider.accepts.authorization.bearer.c91e95')}>
         <input
           type="password"
-          aria-label="API key padrão"
-          placeholder="Cole a chave ou deixe em branco"
+          aria-label={uiText('console.default.api.key.438fd6')}
+          placeholder={uiText('components.paste.the.key.or.leave.blank.ec436a')}
           value={draft.apiKey}
           onChange={(e) => setField('apiKey', e.target.value)}
           style={{ ...inputStyle, width: '100%', minWidth: 0 }}
@@ -404,18 +410,18 @@ function ProviderForm({
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-          <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--lk-fg-2)' }}>Campos de autenticação</div>
+          <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--lk-fg-2)' }}>{uiText('console.authentication.fields.5f143d')}</div>
           <Button
             variant="ghost"
             size="sm"
             leftIcon={<Icon name="Plus" size="sm" />}
             onClick={() => setField('authFields', [...draft.authFields, createAuthFieldDraft()])}
           >
-            Adicionar campo
+            {uiText('console.add.field.756c84')}
           </Button>
         </div>
         {draft.authFields.some((field) => field.configured) ? (
-          <InlineStatus compact>Campos já configurados ficam preservados quando o valor secreto permanece em branco.</InlineStatus>
+          <InlineStatus compact>{uiText('console.configured.fields.are.preserved.when.their.secret.value.is.710765')}</InlineStatus>
         ) : null}
         {draft.authFields.map((field, index) => (
           <div
@@ -428,9 +434,9 @@ function ProviderForm({
               minWidth: 0,
             }}
           >
-            <Field label="Destino">
+            <Field label={uiText('components.destination.bd2fd9')}>
               <select
-                aria-label="Destino do campo de autenticação"
+                aria-label={uiText('console.authentication.field.target.72498d')}
                 value={field.target}
                 onChange={(e) => updateAuthField(index, { target: e.target.value as AuthFieldTarget })}
                 style={{ ...inputStyle, width: '100%', minWidth: 0 }}
@@ -440,29 +446,31 @@ function ProviderForm({
                 <option value="body">Body</option>
               </select>
             </Field>
-            <Field label="Nome do campo">
+            <Field label={uiText('console.field.name.7a6dd3')}>
               <input
-                aria-label="Nome do campo de autenticação"
+                aria-label={uiText('console.authentication.field.name.dc0ce4')}
                 placeholder="Authorization"
                 value={field.name}
                 onChange={(e) => updateAuthField(index, { name: e.target.value })}
                 style={{ ...inputStyle, width: '100%', minWidth: 0 }}
               />
             </Field>
-            <Field label="Prefixo">
+            <Field label={uiText('components.prefix.5be254')}>
               <input
-                aria-label="Prefixo do campo de autenticação"
+                aria-label={uiText('console.authentication.field.prefix.c8b048')}
                 placeholder="Bearer "
                 value={field.prefix}
                 onChange={(e) => updateAuthField(index, { prefix: e.target.value })}
                 style={{ ...inputStyle, width: '100%', minWidth: 0 }}
               />
             </Field>
-            <Field label="Valor secreto">
+            <Field label={uiText('components.secret.value.d37ff1')}>
               <input
                 type="password"
-                aria-label="Valor secreto do campo de autenticação"
-                placeholder={field.configured ? 'Em branco preserva o valor salvo' : 'Cole o valor secreto'}
+                aria-label={uiText('console.authentication.field.secret.value.4877f8')}
+                placeholder={
+                  field.configured ? uiText('components.leave.blank.to.preserve.the.saved.value.8b04ce') : uiText('components.paste.the.secret.value.9a117b')
+                }
                 value={field.value}
                 onChange={(e) => updateAuthField(index, { value: e.target.value })}
                 style={{ ...inputStyle, width: '100%', minWidth: 0 }}
@@ -472,7 +480,7 @@ function ProviderForm({
               variant="ghost"
               size="sm"
               iconOnly
-              aria-label="Remover campo de autenticação"
+              aria-label={uiText('console.remove.authentication.field.b012f9')}
               onClick={() =>
                 setField(
                   'authFields',

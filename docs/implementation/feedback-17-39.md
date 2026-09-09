@@ -1,5 +1,7 @@
 # Feedback de produto #17–#39
 
+> Registro da primeira entrega. A validação posterior, incluindo Playwright funcional e #40/#41, está em [feedback-17-41-smoke.md](feedback-17-41-smoke.md).
+
 Implementação sobre `c2370d1fb665d1dc485486d1d8c76f29c145aa4b`, em 08/09/2026. Os cards preservam o refinamento original; este documento registra a entrega e os limites da validação para a revisão independente. Não representa aceite de QA.
 
 | Cards | Entrega |

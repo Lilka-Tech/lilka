@@ -62,7 +62,7 @@ export class AgencyFinalStepService {
     try {
       const created = await this.stepRepository.create({
         agencyId,
-        name: AGENCY_FINAL_STEP_NAME,
+        name: 'Completed',
         description: AGENCY_FINAL_STEP_DESCRIPTION,
         stepKind: 'final',
         allowedNextStepIds: [],
@@ -94,7 +94,7 @@ export class AgencyFinalStepService {
     try {
       const created = await this.stepRepository.create({
         agencyId,
-        name: AGENCY_FAIL_STEP_NAME,
+        name: 'Failed',
         description: AGENCY_FAIL_STEP_DESCRIPTION,
         stepKind: 'fail',
         allowedNextStepIds: [],

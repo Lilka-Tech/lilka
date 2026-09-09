@@ -1,3 +1,4 @@
+import { t as uiText } from '@/client/lilka/i18n';
 import { marketplaceArtifactKey } from './marketView.mappers';
 import type { MarketItem } from './types';
 
@@ -35,7 +36,7 @@ export function toPublishedMarketplaceItems(type: PublishedType, entries: Publis
         id: catalogId,
         apiCatalogRef: ref,
         sellerId: entry.publisherId,
-        sellerName: 'Publicador',
+        sellerName: uiText('components.publisher.c82d31'),
         sellerAvatarUrl: null,
         type,
         title: entry.name,
@@ -49,10 +50,10 @@ export function toPublishedMarketplaceItems(type: PublishedType, entries: Publis
         publishedAt: entry.publishedAt ?? null,
         marketplaceCatalogId: catalogId,
         marketplaceCatalogVersion: version,
-        sourceLabel: 'Publicado no Lilka',
+        sourceLabel: uiText('components.published.on.lilka.cc6e14'),
         installed,
         installable: Boolean(version),
-        installUnavailableReason: version ? undefined : 'Este item não possui uma versão publicável.',
+        installUnavailableReason: version ? undefined : uiText('console.this.item.has.no.publishable.version.2feef6'),
         versionChangeAvailable: [...(local.installedArtifacts ?? [])].some(
           (key) => key.startsWith(`public:${catalogId}@`) && key !== marketplaceArtifactKey('public', catalogId, version),
         ),
@@ -72,7 +73,7 @@ export async function downloadPublishedMarketplacePackage(
     skill: (ref: string) => Promise<{ name: string; description: string; version: string | null; artifact: { files: unknown; scripts: unknown } }>;
   },
 ): Promise<{ packageJson: Record<string, unknown> }> {
-  if (!item.apiCatalogRef) throw new Error('Referência da publicação indisponível.');
+  if (!item.apiCatalogRef) throw new Error(uiText('console.publication.reference.unavailable.bc61d3'));
   let packageJson: Record<string, unknown>;
   if (item.type === 'theme') packageJson = await api.theme(item.apiCatalogRef);
   else if (item.type === 'iconTheme') packageJson = await api.icon(item.apiCatalogRef);
@@ -85,7 +86,8 @@ export async function downloadPublishedMarketplacePackage(
       files: result.artifact.files,
       scripts: result.artifact.scripts,
     };
-  } else throw new Error('Tipo de publicação incompatível.');
-  if (packageJson.version !== item.marketplaceCatalogVersion) throw new Error('A versão do catálogo mudou. Atualize a lista antes de instalar.');
+  } else throw new Error(uiText('console.incompatible.publication.type.c8660b'));
+  if (packageJson.version !== item.marketplaceCatalogVersion)
+    throw new Error(uiText('console.the.catalog.version.changed.refresh.the.list.before.installing.21e818'));
   return { packageJson: { ...packageJson, type: item.type } };
 }

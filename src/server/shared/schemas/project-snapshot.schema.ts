@@ -9,6 +9,7 @@ import { MessageRole } from '@/server/shared/enums/conversations/message-role.en
 import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { buildHarnessRef } from '@/server/shared/helpers/harness-ref.helper';
+import { omitLegacyEntityEmoji } from '@/server/shared/helpers/legacy-entity-emoji';
 import { projectSnapshotByteLength, redactProjectSnapshotValue } from '@/server/shared/helpers/project-snapshot-security.helper';
 import { SkillFilePathPolicy } from '@/server/shared/helpers/skill-file-path-policy';
 import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
@@ -222,30 +223,32 @@ export const CustomToolPackSnapshotSchema = z.union([
     .strict(),
 ]);
 
-export const AgentSnapshotSchema = z
-  .object({
-    ref: RefSchema,
-    name: z.string().min(1).max(200),
-    description: z.string().max(20_000),
-    emoji: z.string().max(10).nullable().optional(),
-    type: z.enum(AgentType).default(AgentType.INTERNAL),
-    systemPrompt: SafeTextSchema.nullable().optional(),
-    toolUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT),
-    skillUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT),
-    mcpUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT),
-    toolExecutionMode: z.enum(ToolExecutionMode).default(ToolExecutionMode.SYNC),
-    modelRef: RefSchema.nullable().optional(),
-    temperature: z.number().nullable().optional(),
-    topP: z.number().nullable().optional(),
-    presencePenalty: z.number().nullable().optional(),
-    frequencyPenalty: z.number().nullable().optional(),
-    reasoningEffort: z.number().nullable().optional(),
-    executionSequence: z.array(SnapshotExecutionBackendSchema).optional(),
-    toolPermissionRefs: BoundedRefsSchema.default([]),
-    mcpRefs: BoundedRefsSchema.default([]),
-    skillRefs: BoundedRefsSchema.default([]),
-  })
-  .strict();
+export const AgentSnapshotSchema = z.preprocess(
+  omitLegacyEntityEmoji,
+  z
+    .object({
+      ref: RefSchema,
+      name: z.string().min(1).max(200),
+      description: z.string().max(20_000),
+      type: z.enum(AgentType).default(AgentType.INTERNAL),
+      systemPrompt: SafeTextSchema.nullable().optional(),
+      toolUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT),
+      skillUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT),
+      mcpUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT),
+      toolExecutionMode: z.enum(ToolExecutionMode).default(ToolExecutionMode.SYNC),
+      modelRef: RefSchema.nullable().optional(),
+      temperature: z.number().nullable().optional(),
+      topP: z.number().nullable().optional(),
+      presencePenalty: z.number().nullable().optional(),
+      frequencyPenalty: z.number().nullable().optional(),
+      reasoningEffort: z.number().nullable().optional(),
+      executionSequence: z.array(SnapshotExecutionBackendSchema).optional(),
+      toolPermissionRefs: BoundedRefsSchema.default([]),
+      mcpRefs: BoundedRefsSchema.default([]),
+      skillRefs: BoundedRefsSchema.default([]),
+    })
+    .strict(),
+);
 
 export const StepSnapshotSchema = z
   .object({
@@ -262,27 +265,29 @@ export const StepSnapshotSchema = z
   })
   .strict();
 
-export const AgencySnapshotSchema = z
-  .object({
-    ref: RefSchema,
-    name: z.string().min(1).max(200),
-    description: z.string().max(20_000),
-    emoji: z.string().max(10).nullable().optional(),
-    outputFormat: z.string().max(64).nullable().optional(),
-    entryStepRef: RefSchema.nullable(),
-    steps: z.array(StepSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_NESTED_ITEMS).default([]),
-    versions: z
-      .array(
-        z.object({
-          version: z.number().int().nonnegative(),
-          snapshotJson: z.record(z.string(), z.unknown()),
-          isCurrent: z.boolean(),
-        }),
-      )
-      .max(MAX_PROJECT_SNAPSHOT_NESTED_ITEMS)
-      .default([]),
-  })
-  .strict();
+export const AgencySnapshotSchema = z.preprocess(
+  omitLegacyEntityEmoji,
+  z
+    .object({
+      ref: RefSchema,
+      name: z.string().min(1).max(200),
+      description: z.string().max(20_000),
+      outputFormat: z.string().max(64).nullable().optional(),
+      entryStepRef: RefSchema.nullable(),
+      steps: z.array(StepSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_NESTED_ITEMS).default([]),
+      versions: z
+        .array(
+          z.object({
+            version: z.number().int().nonnegative(),
+            snapshotJson: z.record(z.string(), z.unknown()).transform(omitLegacyEntityEmoji),
+            isCurrent: z.boolean(),
+          }),
+        )
+        .max(MAX_PROJECT_SNAPSHOT_NESTED_ITEMS)
+        .default([]),
+    })
+    .strict(),
+);
 
 export const CommandSnapshotSchema = z
   .object({

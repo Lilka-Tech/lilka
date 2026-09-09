@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { projectAgenciesPath, projectHarnessWorkshopPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
+import { projectHarnessWorkshopPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 type BehaviorKey = 'context-compression' | 'conversation-title' | 'memory-extraction' | 'self-improvement' | 'streaming-status';
@@ -29,22 +30,22 @@ export function SystemBehaviorDetailPanel({ behaviorKey, fixedProjectId }: { beh
     setEnabled(behavior?.enabled ?? false);
     setPrompts(behavior?.prompts ?? {});
   }, [behavior, projectId, behaviorKey]);
-  if (!projectId) return <InlineStatus compact>Selecione um projeto no Harness.</InlineStatus>;
-  if (!behavior) return <InlineStatus compact>{query.isError ? 'Falha ao carregar comportamento.' : 'Carregando comportamento…'}</InlineStatus>;
+  if (!projectId) return <InlineStatus compact>{uiText('projects.select.a.project.in.harness.94a288')}</InlineStatus>;
+  if (!behavior)
+    return (
+      <InlineStatus compact>{query.isError ? uiText('projects.failed.to.load.behavior.743617') : uiText('projects.loading.behavior.de2822')}</InlineStatus>
+    );
   if (behaviorKey in agencyNames)
     return (
       <section style={{ display: 'grid', gap: 12, maxWidth: 760 }}>
         <strong>{behavior.name}</strong>
+        <p>{uiText('projects.this.behavior.is.managed.by.its.agency.configure.steps.bd3f68')}</p>
         <p>
-          Este comportamento é gerenciado pela agência correspondente: etapas, instruções e execução são configuradas na agência e nos seus triggers. Para
-          geração automática, configure o trigger manualmente no Harness.
+          {uiText('projects.we.recommend.the.default.lilka.agency.cbe100')} {agencyNames[behaviorKey as keyof typeof agencyNames]}
+          {uiText('projects.if.it.is.not.in.the.project.yet.install.d35a56')}
         </p>
-        <p>
-          Recomendamos a agência default do Lilka: {agencyNames[behaviorKey as keyof typeof agencyNames]}. Se ela ainda não estiver no projeto, instale-a pelo
-          catálogo de agências.
-        </p>
-        <Button size="sm" onClick={() => navigate(projectAgenciesPath(projectId))}>
-          Gerenciar agências deste projeto
+        <Button size="sm" onClick={() => navigate(projectHarnessWorkshopPath(projectId, 'agencies'))}>
+          {uiText('projects.manage.this.project.s.agencies.133338')}
         </Button>
       </section>
     );
@@ -56,9 +57,9 @@ export function SystemBehaviorDetailPanel({ behaviorKey, fixedProjectId }: { beh
       if (reset) await restore.mutateAsync({ behaviorKey, projectId: targetProject, expectedRevision: behavior.promptRevision ?? undefined });
       else await update.mutateAsync({ behaviorKey, projectId: targetProject, enabled, prompts, expectedRevision: behavior.promptRevision ?? undefined });
       await utils.systemBehaviorRouter.querySystemBehaviors.invalidate({ projectId: targetProject });
-      setMessage('Configuração salva neste projeto.');
+      setMessage(uiText('projects.settings.saved.in.this.project.d2e134'));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Falha ao salvar. Recarregue antes de tentar novamente.');
+      setMessage(error instanceof Error ? error.message : uiText('projects.failed.to.save.reload.before.trying.again.346870'));
     }
   };
   return (
@@ -66,30 +67,30 @@ export function SystemBehaviorDetailPanel({ behaviorKey, fixedProjectId }: { beh
       <strong>{behavior.name}</strong>
       <p>
         {status
-          ? 'Escolha frases fixas ou mensagens criadas por um agente auxiliar.'
-          : 'Um único prompt orienta a compactação do histórico, a preparação do contexto e o resumo de ferramentas.'}
+          ? uiText('projects.choose.fixed.phrases.or.messages.written.by.an.auxiliary.9ee107')
+          : uiText('projects.one.prompt.guides.history.compaction.context.preparation.and.tool.3facfb')}
       </p>
       <label>
-        <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} /> Habilitado neste projeto
+        <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} /> {uiText('projects.enabled.in.this.project.fed7de')}
       </label>
       {status && (
         <label>
-          Mensagens de atividade
+          {uiText('projects.activity.messages.41c9b8')}
           <select
-            aria-label="Modo de mensagens de atividade"
+            aria-label={uiText('projects.activity.message.mode.5bd722')}
             style={inputStyle}
             value={generated ? 'agent' : 'fixed'}
             onChange={(event) => setPrompts((current) => ({ ...current, mode: event.target.value }))}
           >
-            <option value="fixed">Mensagens fixas</option>
-            <option value="agent">Mensagens geradas por agente</option>
+            <option value="fixed">{uiText('projects.fixed.messages.6a7800')}</option>
+            <option value="agent">{uiText('projects.agent.generated.messages.8f1e09')}</option>
           </select>
         </label>
       )}
       {!status || generated ? (
         <>
           <label>
-            Prompt do agente fixo
+            {uiText('projects.fixed.agent.prompt.f985c6')}
             <textarea
               style={{ ...inputStyle, minHeight: 220, fontFamily: 'var(--lk-ff-mono)' }}
               value={prompts.prompt ?? ''}
@@ -99,13 +100,13 @@ export function SystemBehaviorDetailPanel({ behaviorKey, fixedProjectId }: { beh
           {!status && Boolean(legacy.data?.alternatives.length) && (
             <div style={{ display: 'grid', gap: 8 }}>
               <small>
-                Na migração, o prompt de {legacy.data?.selectedVariant ?? 'conversa'} foi escolhido. As variantes anteriores foram preservadas. Escolha uma
-                alternativa para carregá-la no editor e clique em Salvar para aplicá-la.
+                {uiText('projects.during.migration.the.prompt.for.89f833')} {legacy.data?.selectedVariant ?? uiText('chat.conversation.64ad60')}{' '}
+                {uiText('projects.was.selected.previous.variants.have.been.preserved.choose.an.bfc969')}
               </small>
               <label>
-                Recuperar variante anterior
+                {uiText('projects.recover.previous.variant.7e7992')}
                 <select
-                  aria-label="Recuperar variante de compressão"
+                  aria-label={uiText('projects.restore.compression.variant.41e6df')}
                   style={inputStyle}
                   value=""
                   onChange={(event) => {
@@ -113,7 +114,7 @@ export function SystemBehaviorDetailPanel({ behaviorKey, fixedProjectId }: { beh
                     if (alternative) setPrompts((current) => ({ ...current, prompt: alternative.prompt }));
                   }}
                 >
-                  <option value="">Selecionar variante…</option>
+                  <option value="">{uiText('projects.select.a.variant.4e6749')}</option>
                   {legacy.data?.alternatives.map((item) => (
                     <option key={item.key} value={item.key}>
                       {item.label}
@@ -123,18 +124,26 @@ export function SystemBehaviorDetailPanel({ behaviorKey, fixedProjectId }: { beh
               </label>
             </div>
           )}
-          <small>O contexto da execução é anexado automaticamente. Alterações passam a valer na próxima chamada.</small>
+          <small>{uiText('projects.execution.context.is.attached.automatically.changes.take.effect.on.2c3d51')}</small>
           {status && (
-            <Button size="sm" variant="ghost" onClick={() => navigate(projectHarnessWorkshopPath(projectId, 'agents'))}>
-              Configurar o modelo do agente Activity Messages
+            <Button size="sm" variant="ghost" onClick={() => navigate(projectHarnessWorkshopPath(projectId, 'agents', behavior.agentId ?? undefined))}>
+              {uiText('projects.configure.the.activity.messages.agent.model.7ee404')}
             </Button>
           )}
         </>
       ) : (
         ['connecting', 'compacting', 'reasoning', 'toolCalling', 'generating'].map((key) => (
           <label key={key}>
-            {{ connecting: 'Conexão', compacting: 'Compressão', reasoning: 'Raciocínio', toolCalling: 'Ferramentas ({tool})', generating: 'Resposta' }[key]} —
-            uma frase por linha
+            {
+              {
+                connecting: uiText('projects.connection.ef46fe'),
+                compacting: uiText('conversation-debugger.compression.c17feb'),
+                reasoning: uiText('components.reasoning.b25905'),
+                toolCalling: uiText('projects.tools.tool.5f403b'),
+                generating: uiText('components.response.40f5bf'),
+              }[key]
+            }{' '}
+            {uiText('projects.one.phrase.per.line.3c2b08')}
             <textarea
               rows={3}
               style={inputStyle}
@@ -147,10 +156,10 @@ export function SystemBehaviorDetailPanel({ behaviorKey, fixedProjectId }: { beh
       {message && <InlineStatus compact>{message}</InlineStatus>}
       <div style={{ display: 'flex', gap: 8 }}>
         <Button size="sm" disabled={update.isPending || restore.isPending} onClick={() => void save()}>
-          Salvar
+          {uiText('chat.save.93bf2d')}
         </Button>
         <Button size="sm" variant="ghost" disabled={update.isPending || restore.isPending} onClick={() => void save(true)}>
-          Restaurar padrão
+          {uiText('projects.restore.default.93248f')}
         </Button>
       </div>
     </section>

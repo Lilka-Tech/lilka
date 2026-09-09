@@ -7,6 +7,7 @@ import { AuthFieldTarget } from '@/server/shared/enums/auth/auth-field-target.en
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import { RetryHelper } from '@/server/shared/helpers/retry.helper';
 import { StringHelper } from '@/server/shared/helpers/string.helper';
+import { serverMessage } from '@/server/shared/i18n/server-messages';
 import { HttpPort } from '@/server/shared/modules/http/http.port';
 import type { ProviderAuthField } from '@/server/shared/types/ai-provider.type';
 import type { Result } from '@/server/shared/types/result-helper.type';
@@ -53,7 +54,7 @@ export class ModelsSeed {
     const isLocal = ProviderClassifier.isLocal(providerConfig.name);
 
     if (!hasConfiguredAuth && !isLocal && ProviderClassifier.needsApiKey(providerConfig.name)) {
-      return { ok: false, error: 'Configure uma API key ou campos de autenticação antes de testar.' };
+      return { ok: false, error: serverMessage('errors.models.configureAnApiKeyOrAuthenticationFields') };
     }
 
     const authConfig = this.buildProviderAuth(providerConfig, apiKey);

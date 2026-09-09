@@ -147,7 +147,7 @@ export class SystemBehaviorService {
       ...JSON.parse(local?.prompts ?? '{}'),
     };
     const migrated = migrateCompressionPrompt(effective);
-    const labels: Record<string, string> = { conversation: 'Conversa', preflight: 'Preparação de contexto', toolCalls: 'Histórico de ferramentas' };
+    const labels: Record<string, string> = { conversation: 'Conversation', preflight: 'Context preparation', toolCalls: 'Tool history' };
     const alternatives = Object.entries(migrated.alternatives).map(([key, prompt]) => ({ key, label: labels[key] ?? key, prompt }));
     return { selectedVariant: alternatives.find((item) => item.prompt === migrated.prompt)?.label ?? null, alternatives };
   }
@@ -176,7 +176,7 @@ export class SystemBehaviorService {
           id,
           type: AgentType.SYSTEM,
           name: key === 'context-compression' ? 'Context Compression' : 'Activity Messages',
-          description: `Agente auxiliar fixo do projeto: ${key}. Execução sem ferramentas ou automações recursivas.`,
+          description: `Fixed project helper agent: ${key}. Runs without tools or recursive automations.`,
           scopeType: AgentScopeType.PROJECT,
           scopeProjectId: projectId as AgentEntity['scopeProjectId'],
           systemPrompt: key === 'context-compression' ? migrateCompressionPrompt(prompts).prompt : (prompts.prompt ?? STATUS_AGENT_PROMPT),
@@ -192,7 +192,7 @@ export class SystemBehaviorService {
   private systemAgencyName(key: SystemBehaviorKey): string | null {
     if (key === 'memory-extraction') return 'Memory Extraction';
     if (key === 'self-improvement') return 'Self Improvement';
-    if (key === 'conversation-title') return 'Conversation Titles';
+    if (key === 'conversation-title') return 'Conversationtion Titles';
     return null;
   }
 
@@ -216,11 +216,11 @@ export class SystemBehaviorService {
       configuredTriggerCount: triggers.length,
       activeTriggerCount,
       blockedReason: !enabled
-        ? 'Comportamento desabilitado'
+        ? 'Behavior disabled'
         : triggers.length === 0
-          ? 'Nenhum trigger configurado'
+          ? 'No configured triggers'
           : activeTriggerCount === 0
-            ? 'Todos os triggers estão pausados'
+            ? 'All triggers are paused'
             : null,
     };
   }

@@ -1,5 +1,6 @@
 import { type CSSProperties, useEffect, useRef } from 'react';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { t as uiText } from '@/client/lilka/i18n';
 import {
   buildLiveProgressLanes,
   type LiveProgressLane,
@@ -22,13 +23,19 @@ export function LiveProgress({ lines, records, status = 'running' }: LiveProgres
         <div style={consoleEmptyStyle}>
           <EmptyState
             icon={status === 'completed' ? 'Check' : status === 'failed' ? 'Activity' : 'Clock'}
-            title={status === 'completed' ? 'Execução finalizada' : status === 'failed' ? 'Execução finalizada com erro' : 'Aguardando eventos da execução'}
+            title={
+              status === 'completed'
+                ? uiText('console.run.completed.b70deb')
+                : status === 'failed'
+                  ? uiText('console.run.completed.with.an.error.ea8413')
+                  : uiText('console.waiting.for.run.events.0f7362')
+            }
             description={
               status === 'completed'
-                ? 'A task terminou sem produzir linhas adicionais no console.'
+                ? uiText('console.the.task.finished.without.additional.console.output.52c4fb')
                 : status === 'failed'
-                  ? 'A task terminou antes de produzir linhas adicionais no console.'
-                  : 'Entradas, chamadas de ferramenta, validações e erros aparecerão aqui em ordem.'
+                  ? uiText('components.the.task.ended.before.producing.additional.console.output.7a0589')
+                  : uiText('console.inputs.tool.calls.validations.and.errors.will.appear.here.cf1229')
             }
             density="inline"
             role="status"
@@ -61,14 +68,14 @@ function ConsoleStatus({ status }: { status: NonNullable<LiveProgressProps['stat
   const terminal = status === 'completed' || status === 'failed' || status === 'cancelled';
   const label =
     status === 'completed'
-      ? 'Execução finalizada'
+      ? uiText('console.run.completed.b70deb')
       : status === 'failed'
-        ? 'Finalizada com erro'
+        ? uiText('console.completed.with.an.error.7357d2')
         : status === 'cancelled'
-          ? 'Execução cancelada'
+          ? uiText('console.run.canceled.04fdcc')
           : status === 'pending'
-            ? 'Aguardando execução'
-            : 'Executando em tempo real';
+            ? uiText('console.waiting.to.run.5348f4')
+            : uiText('components.running.live.82a0e5');
   return (
     <div style={consoleStatusStyle}>
       <span style={{ ...consoleDotStyle, background: status === 'failed' ? 'var(--lk-err)' : terminal ? 'var(--lk-ok)' : 'var(--lk-run)' }} />
@@ -151,7 +158,7 @@ function LiveProgressPane({ lane, compact = false, fill = false }: { lane: LiveP
         }}
       >
         {lane.lines.length === 0 ? (
-          <span style={{ color: 'var(--lk-fg-3)' }}>Aguardando eventos deste ramo.</span>
+          <span style={{ color: 'var(--lk-fg-3)' }}>{uiText('components.waiting.for.events.from.this.branch.b0a474')}</span>
         ) : (
           lane.lines.map((line) => <LiveProgressSegment key={line.id} line={line} />)
         )}
@@ -161,7 +168,7 @@ function LiveProgressPane({ lane, compact = false, fill = false }: { lane: LiveP
 }
 
 function LiveProgressSegment({ line }: { line: LiveProgressLine }) {
-  const label = line.stepName ? `${line.stepName}${line.attempt ? ` · tentativa ${line.attempt}` : ''}` : undefined;
+  const label = line.stepName ? `${line.stepName}${line.attempt ? uiText('console.attempt.2863a4', { value0: line.attempt }) : ''}` : undefined;
   if (line.kind === 'reasoning') {
     return (
       <div style={{ color: 'var(--lk-fg-3)', fontStyle: 'italic', overflowWrap: 'anywhere' }}>
@@ -202,7 +209,7 @@ function LiveProgressSegment({ line }: { line: LiveProgressLine }) {
     return (
       <div style={{ color: 'var(--lk-fg-3)', overflowWrap: 'anywhere' }}>
         <span style={progressSegmentLabelStyle}>Step</span>
-        {label ? `${label} iniciado` : 'Iniciado'}
+        {label ? uiText('console.started.31a4dc', { value0: label }) : uiText('components.started.d0519f')}
       </div>
     );
   }
@@ -210,23 +217,23 @@ function LiveProgressSegment({ line }: { line: LiveProgressLine }) {
     return (
       <div style={{ color: 'var(--lk-ok)', overflowWrap: 'anywhere' }}>
         <span style={progressSegmentLabelStyle}>Step</span>
-        {label ? `${label} concluído` : 'Concluído'}
+        {label ? uiText('console.completed.96eab9', { value0: label }) : uiText('console.completed.dbeb4d')}
       </div>
     );
   }
   if (line.kind === 'quality-gate-result') {
     return (
       <div style={{ color: line.passed ? 'var(--lk-ok)' : 'var(--lk-err)', overflowWrap: 'anywhere' }}>
-        <span style={progressSegmentLabelStyle}>Validador</span>
+        <span style={progressSegmentLabelStyle}>{uiText('components.validator.4a4c1a')}</span>
         {label ? `${label} ` : ''}
-        {line.passed ? 'aprovado' : 'ajustes solicitados'}
+        {line.passed ? uiText('components.approved.23e9e7') : uiText('components.changes.requested.c87a42')}
       </div>
     );
   }
   return (
     <div style={{ color: 'var(--lk-err)', overflowWrap: 'anywhere' }}>
-      <span style={progressSegmentLabelStyle}>Erro</span>
-      {line.text ?? 'Erro na execução'}
+      <span style={progressSegmentLabelStyle}>{uiText('connectors.error.8dba36')}</span>
+      {line.text ?? uiText('console.run.error.d1f9c6')}
     </div>
   );
 }

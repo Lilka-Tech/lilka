@@ -30,6 +30,7 @@ import {
   workspaceRelativePath,
 } from '@/client/lilka/features/workspace-files';
 import { LILKA_FILE_CONTEXT_MIME } from '@/client/lilka/hooks/useAttachments';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpcClient } from '@/client/lilka/service';
 import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
 import { type CodeExplorerGridBreadcrumb, CodeExplorerGridView } from './CodeExplorerGridView';
@@ -195,7 +196,10 @@ function FileRow({
             minWidth: 0,
           }}
           title={node.name}
-          aria-label={`${node.isExpanded ? 'Recolher' : 'Expandir'} pasta ${node.name}`}
+          aria-label={uiText('code.folder.3e5c89', {
+            value0: node.isExpanded ? uiText('components.collapse.a5691e') : uiText('components.expand.a06da2'),
+            value1: node.name,
+          })}
           aria-expanded={node.isExpanded}
         >
           <Icon
@@ -285,7 +289,9 @@ function FileRow({
       }}
       disabled={gitStatus?.kind === 'deleted'}
       title={gitStatus?.kind === 'deleted' ? `${node.name} (${gitStatus.title})` : node.name}
-      aria-label={gitStatus?.kind === 'deleted' ? `${node.name}, arquivo removido` : `Abrir arquivo ${node.name}`}
+      aria-label={
+        gitStatus?.kind === 'deleted' ? uiText('code.deleted.file.96ee0a', { value0: node.name }) : uiText('code.open.file.bb1160', { value0: node.name })
+      }
     >
       <FileSystemIconGlyph
         icon={fileIconFor(node.name, false, false)}
@@ -326,13 +332,13 @@ function collectGridIconTargets(nodes: FileNode[], gitRoot: string): FileSystemI
 function buildGridBreadcrumbs(currentDirectory: string, projectRoot: string): CodeExplorerGridBreadcrumb[] {
   if (!projectRoot) return [];
   if (currentDirectory === projectRoot) {
-    const rootName = projectRoot.split('/').filter(Boolean).pop() ?? 'Raiz';
+    const rootName = projectRoot.split('/').filter(Boolean).pop() ?? uiText('components.root.6d3577');
     return [{ name: rootName, path: projectRoot }];
   }
 
   const relative = workspaceRelativePath(projectRoot, currentDirectory);
   const parts = relative.split('/').filter(Boolean);
-  const rootName = projectRoot.split('/').filter(Boolean).pop() ?? 'Raiz';
+  const rootName = projectRoot.split('/').filter(Boolean).pop() ?? uiText('components.root.6d3577');
   const segments: CodeExplorerGridBreadcrumb[] = [{ name: rootName, path: projectRoot }];
   let currentPath = projectRoot;
   for (const part of parts) {
@@ -686,16 +692,16 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
   }, [contextMenu]);
 
   return (
-    <aside style={asideStyle} aria-label="Explorador do projeto">
+    <aside style={asideStyle} aria-label={uiText('code.project.explorer.7ae8b4')}>
       {gitStatusError && (
-        <InlineStatus tone="warning" compact title="Status Git indisponível" style={{ margin: '8px 8px 0' }}>
-          As decorações Git não carregaram. O explorador continua disponível.
+        <InlineStatus tone="warning" compact title={uiText('code.git.status.unavailable.d4475a')} style={{ margin: '8px 8px 0' }}>
+          {uiText('code.git.decorations.did.not.load.the.explorer.remains.available.97226f')}
         </InlineStatus>
       )}
       {treeError && (
-        <InlineStatus tone="error" compact title="Não foi possível carregar arquivos" style={{ margin: '8px 8px 0' }}>
-          {treeError.message || 'Tente recarregar os arquivos do projeto.'}
-          {configuredProjectRoot ? ` Pasta configurada: ${configuredProjectRoot}` : ''}
+        <InlineStatus tone="error" compact title={uiText('code.could.not.load.files.62e8f3')} style={{ margin: '8px 8px 0' }}>
+          {treeError.message || uiText('code.try.reloading.the.project.files.d9c013')}
+          {configuredProjectRoot ? uiText('code.configured.folder.a80d22', { value0: configuredProjectRoot }) : ''}
         </InlineStatus>
       )}
       {explorerViewMode === 'grid' ? (
@@ -703,15 +709,15 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
           {!isTreeLoading && projectRootStatus === 'ready' && gridItems.length === 0 ? (
             <EmptyState
               icon="Folder"
-              title={projectRoot ? 'Nenhum arquivo visível' : 'Abra uma pasta'}
+              title={projectRoot ? uiText('code.no.visible.files.9c24f4') : uiText('code.open.a.folder.4f4a4e')}
               description={
                 projectRoot
-                  ? 'O explorador não encontrou arquivos dentro dos filtros atuais. Mostre arquivos protegidos ou recarregue o projeto.'
-                  : 'Escolha uma pasta para carregar os arquivos do workspace.'
+                  ? uiText('code.the.explorer.found.no.files.matching.the.current.filters.7e1cca')
+                  : uiText('code.choose.a.folder.to.load.the.workspace.files.7ae824')
               }
               density="inline"
               role="status"
-              actions={projectRoot ? [{ label: 'Recarregar arquivos', onClick: () => void refreshTree() }] : undefined}
+              actions={projectRoot ? [{ label: uiText('code.reload.files.ff8ef9'), onClick: () => void refreshTree() }] : undefined}
             />
           ) : (
             <CodeExplorerGridView
@@ -736,22 +742,27 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
           )}
         </>
       ) : (
-        <div style={{ ...treeBodyStyle, fontSize: treeMetrics.fontSize }} role="tree" aria-label="Árvore de arquivos" onContextMenu={openRootContextMenu}>
+        <div
+          style={{ ...treeBodyStyle, fontSize: treeMetrics.fontSize }}
+          role="tree"
+          aria-label={uiText('code.file.tree.918cc2')}
+          onContextMenu={openRootContextMenu}
+        >
           {isTreeLoading && visibleRootNodes.length === 0 && projectRootStatus === 'ready' && (
-            <InlineStatus compact>Carregando arquivos do projeto.</InlineStatus>
+            <InlineStatus compact>{uiText('code.loading.project.files.9b8d15')}</InlineStatus>
           )}
           {!isTreeLoading && projectRootStatus === 'ready' && visibleRootNodes.length === 0 ? (
             <EmptyState
               icon="Folder"
-              title={projectRoot ? 'Nenhum arquivo visível' : 'Abra uma pasta'}
+              title={projectRoot ? uiText('code.no.visible.files.9c24f4') : uiText('code.open.a.folder.4f4a4e')}
               description={
                 projectRoot
-                  ? 'A árvore não encontrou arquivos dentro dos filtros atuais. Mostre arquivos protegidos ou recarregue o projeto.'
-                  : 'Escolha uma pasta para carregar a árvore de arquivos do workspace.'
+                  ? uiText('code.the.file.tree.found.no.files.matching.the.current.6b8dde')
+                  : uiText('code.choose.a.folder.to.load.the.workspace.file.tree.549fa0')
               }
               density="inline"
               role="status"
-              actions={projectRoot ? [{ label: 'Recarregar árvore', onClick: () => void refreshTree() }] : undefined}
+              actions={projectRoot ? [{ label: uiText('code.reload.tree.748bac'), onClick: () => void refreshTree() }] : undefined}
             />
           ) : null}
           {visibleRootNodes.length > 0 &&
@@ -775,7 +786,7 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
       )}
       {contextMenu && (
         <WorkspaceFileContextMenu
-          label={contextMenu.node ? `Ações de ${contextMenu.node.name}` : 'Ações do projeto'}
+          label={contextMenu.node ? uiText('code.actions.for.18ac3d', { value0: contextMenu.node.name }) : uiText('code.project.actions.f5b7dc')}
           x={contextMenu.x}
           y={contextMenu.y}
           actions={
@@ -803,11 +814,11 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
       <RenameDialog
         isOpen={Boolean(renameTarget)}
         initialValue={renameTarget?.name ?? ''}
-        title="Renomear arquivo"
-        description="Informe o novo nome para este arquivo ou pasta."
-        inputLabel="Novo nome"
-        cancelLabel="Cancelar"
-        confirmLabel="Renomear"
+        title={uiText('code.rename.file.ed149c')}
+        description={uiText('code.enter.the.new.name.for.this.file.or.folder.1f8e70')}
+        inputLabel={uiText('code.new.name.2aab7b')}
+        cancelLabel={uiText('components.cancel.c111e0')}
+        confirmLabel={uiText('components.rename.5f9fc7')}
         isPending={fileActions.isRunning}
         onCancel={() => setRenameTarget(null)}
         onConfirm={(name) => {
@@ -817,9 +828,9 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
       />
       <ConfirmDialog
         isOpen={Boolean(deleteTarget)}
-        title={`Excluir ${deleteTarget?.isDirectory ? 'pasta' : 'arquivo'}?`}
-        message={deleteTarget ? `“${deleteTarget.name}” será removido permanentemente.` : ''}
-        confirmLabel="Excluir"
+        title={uiText('code.delete.86af59', { value0: deleteTarget?.isDirectory ? uiText('components.folder.46139b') : uiText('components.file.df562e') })}
+        message={deleteTarget ? uiText('code.will.be.permanently.deleted.846bc1', { value0: deleteTarget.name }) : ''}
+        confirmLabel={uiText('chat.delete.8e7c13')}
         isPending={fileActions.isRunning}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => {
@@ -830,11 +841,11 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
       <RenameDialog
         isOpen={Boolean(createTarget)}
         initialValue=""
-        title={createTarget?.kind === 'folder' ? 'Nova pasta' : 'Novo arquivo'}
-        description={createTarget?.kind === 'folder' ? 'Informe o nome da nova pasta.' : 'Informe o nome do novo arquivo.'}
-        inputLabel={createTarget?.kind === 'folder' ? 'Nome da pasta' : 'Nome do arquivo'}
-        cancelLabel="Cancelar"
-        confirmLabel="Criar"
+        title={createTarget?.kind === 'folder' ? uiText('code.new.folder.3a0708') : uiText('code.new.file.cf9b44')}
+        description={createTarget?.kind === 'folder' ? uiText('code.enter.the.new.folder.name.c4ae21') : uiText('code.enter.the.new.file.name.6ab9fb')}
+        inputLabel={createTarget?.kind === 'folder' ? uiText('code.folder.name.0d3f38') : uiText('code.file.name.ddccf2')}
+        cancelLabel={uiText('components.cancel.c111e0')}
+        confirmLabel={uiText('components.create.af3d3c')}
         isPending={fileActions.isRunning}
         onCancel={() => setCreateTarget(null)}
         onConfirm={(name) => {
@@ -897,31 +908,31 @@ function codeExplorerMenuActions({
   const actions: WorkspaceFileContextMenuAction[] = [];
   if (node.isDirectory) {
     actions.push(
-      { id: 'new-file', label: 'Novo arquivo', icon: 'File', onSelect: () => onCreate(node.path, 'file') },
-      { id: 'new-folder', label: 'Nova pasta', icon: 'Folder', onSelect: () => onCreate(node.path, 'folder') },
+      { id: 'new-file', label: uiText('code.new.file.cf9b44'), icon: 'File', onSelect: () => onCreate(node.path, 'file') },
+      { id: 'new-folder', label: uiText('code.new.folder.3a0708'), icon: 'Folder', onSelect: () => onCreate(node.path, 'folder') },
     );
   }
   actions.push(
-    { id: 'rename', label: 'Renomear', icon: 'File', separatorBefore: actions.length > 0, onSelect: () => onRename(node) },
-    { id: 'duplicate', label: 'Duplicar', icon: 'Copy', onSelect: () => void fileActions.duplicate(node) },
+    { id: 'rename', label: uiText('components.rename.5f9fc7'), icon: 'File', separatorBefore: actions.length > 0, onSelect: () => onRename(node) },
+    { id: 'duplicate', label: uiText('components.duplicate.c76882'), icon: 'Copy', onSelect: () => void fileActions.duplicate(node) },
     {
       id: hidden ? 'unhide' : 'hide',
-      label: hidden ? 'Mostrar no explorer' : 'Ocultar do explorer',
+      label: hidden ? uiText('components.show.in.explorer.49a866') : uiText('code.hide.from.explorer.f97310'),
       icon: hidden ? 'Eye' : 'EyeOff',
       onSelect: () => (hidden ? onUnhide(node) : onHide(node)),
     },
-    { id: 'copy-path', label: 'Copiar caminho', icon: 'Copy', separatorBefore: true, onSelect: () => void fileActions.copyPath(node.path) },
+    { id: 'copy-path', label: uiText('code.copy.path.7e1428'), icon: 'Copy', separatorBefore: true, onSelect: () => void fileActions.copyPath(node.path) },
     {
       id: 'copy-relative-path',
-      label: 'Copiar caminho relativo',
+      label: uiText('code.copy.relative.path.00f145'),
       icon: 'Copy',
       disabled: !relativePath,
       onSelect: () => void fileActions.copyPath(relativePath),
     },
-    { id: 'delete', label: 'Excluir', icon: 'Trash', danger: true, separatorBefore: true, onSelect: () => onDelete(node) },
+    { id: 'delete', label: uiText('chat.delete.8e7c13'), icon: 'Trash', danger: true, separatorBefore: true, onSelect: () => onDelete(node) },
   );
   if (!node.isDirectory && /\.html?$/i.test(node.name)) {
-    actions.push({ id: 'open-browser', label: 'Abrir como navegador', icon: 'Web', onSelect: () => onOpenHtmlInBrowser(node.path) });
+    actions.push({ id: 'open-browser', label: uiText('code.open.in.browser.829f9c'), icon: 'Web', onSelect: () => onOpenHtmlInBrowser(node.path) });
   }
   return actions;
 }
@@ -933,7 +944,7 @@ interface CodeExplorerRootMenuOptions {
 
 function codeExplorerRootMenuActions({ projectRoot, onCreate }: CodeExplorerRootMenuOptions): WorkspaceFileContextMenuAction[] {
   return [
-    { id: 'new-file', label: 'Novo arquivo', icon: 'File', onSelect: () => onCreate(projectRoot, 'file') },
-    { id: 'new-folder', label: 'Nova pasta', icon: 'Folder', onSelect: () => onCreate(projectRoot, 'folder') },
+    { id: 'new-file', label: uiText('code.new.file.cf9b44'), icon: 'File', onSelect: () => onCreate(projectRoot, 'file') },
+    { id: 'new-folder', label: uiText('code.new.folder.3a0708'), icon: 'Folder', onSelect: () => onCreate(projectRoot, 'folder') },
   ];
 }

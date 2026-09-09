@@ -13,7 +13,7 @@ export const UpdateAgencySchema = AgencyBaseSchema.omit({ id: true })
     id: UuidSchema,
     name: z.string().trim().min(1).optional(),
   })
-  .strict();
+  .strip();
 
 export const QueryAgencyByIdSchema = z.object({
   id: UuidSchema,

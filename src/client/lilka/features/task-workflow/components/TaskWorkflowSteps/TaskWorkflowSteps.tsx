@@ -7,6 +7,7 @@ import {
   type StepExecutionRecord,
   type TaskLike,
 } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export interface TaskWorkflowStepDefinition {
   stepId: string;
@@ -54,14 +55,14 @@ export function TaskWorkflowSteps({ task, steps, activeStepId = null, currentSte
                   title={step.stepName}
                 >
                   {step.stepName}
-                  {isCurrent && status !== 'done' ? ' · aqui parou' : ''}
+                  {isCurrent && status !== 'done' ? uiText('components.stopped.here.e42dd9') : ''}
                 </div>
                 <div
                   style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-                  title={step.agentName ?? 'Sem agente'}
+                  title={step.agentName ?? uiText('chat.no.agent.8262a9')}
                 >
-                  {step.agentName ?? 'Sem agente'}
-                  {record?.attempt && record.attempt > 1 ? ` · tentativa ${record.attempt}` : ''}
+                  {step.agentName ?? uiText('chat.no.agent.8262a9')}
+                  {record?.attempt && record.attempt > 1 ? uiText('task-workflow.attempt.2863a4', { value0: record.attempt }) : ''}
                 </div>
               </div>
               <span style={{ flexShrink: 0 }}>

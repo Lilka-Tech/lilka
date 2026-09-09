@@ -4,6 +4,7 @@ import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog
 import { ProjectForm, type ProjectFormValues } from '@/client/lilka/components/molecules/ProjectForm';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export interface ProjectActionsMenuProject {
   id: string;
@@ -150,9 +151,9 @@ export function ProjectActionsMenu({ project, onDeleted, align = 'right', size =
         {
           onSuccess: () => {
             setEditOpen(false);
-            showSuccess('Projeto atualizado');
+            showSuccess(uiText('projects.project.updated.4d29d0'));
           },
-          onError: (err) => showError(err.message ?? 'Erro ao atualizar projeto'),
+          onError: (err) => showError(err.message ?? uiText('projects.failed.to.update.project.145765')),
         },
       );
     },
@@ -167,7 +168,7 @@ export function ProjectActionsMenu({ project, onDeleted, align = 'right', size =
           setConfirmOpen(false);
           onDeleted?.(project.id);
         },
-        onError: (err) => showError(err.message ?? 'Erro ao excluir projeto'),
+        onError: (err) => showError(err.message ?? uiText('projects.failed.to.delete.project.a658ab')),
       },
     );
   }, [project.id, remove, onDeleted, showError]);
@@ -178,10 +179,10 @@ export function ProjectActionsMenu({ project, onDeleted, align = 'right', size =
     <div ref={containerRef} style={{ position: 'relative', display: 'inline-flex' }}>
       <button
         type="button"
-        aria-label={ariaLabel ?? `Ações do projeto ${project.name}`}
+        aria-label={ariaLabel ?? uiText('projects.actions.for.project.32f79b', { value0: project.name })}
         aria-haspopup="menu"
         aria-expanded={menuOpen}
-        title="Ações do projeto"
+        title={uiText('code.project.actions.f5b7dc')}
         onClick={(e) => {
           e.stopPropagation();
           setMenuOpen((v) => !v);
@@ -192,7 +193,7 @@ export function ProjectActionsMenu({ project, onDeleted, align = 'right', size =
       </button>
 
       {menuOpen && (
-        <div role="menu" aria-label={`Ações do projeto ${project.name}`} style={{ ...menuStyle, [align]: 0 }}>
+        <div role="menu" aria-label={uiText('projects.actions.for.project.32f79b', { value0: project.name })} style={{ ...menuStyle, [align]: 0 }}>
           {project.workspaceKind !== 'home' ? (
             <button
               type="button"
@@ -210,7 +211,7 @@ export function ProjectActionsMenu({ project, onDeleted, align = 'right', size =
                 e.currentTarget.style.background = 'transparent';
               }}
             >
-              <Icon name="Settings" size="sm" /> Editar projeto
+              <Icon name="Settings" size="sm" /> {uiText('projects.edit.project.69d197')}
             </button>
           ) : null}
           <button
@@ -229,7 +230,7 @@ export function ProjectActionsMenu({ project, onDeleted, align = 'right', size =
               e.currentTarget.style.background = 'transparent';
             }}
           >
-            <Icon name="Trash" size="sm" /> Excluir projeto
+            <Icon name="Trash" size="sm" /> {uiText('projects.delete.project.05e1fb')}
           </button>
         </div>
       )}
@@ -238,7 +239,7 @@ export function ProjectActionsMenu({ project, onDeleted, align = 'right', size =
         <div style={editOverlayStyle}>
           <button
             type="button"
-            aria-label="Fechar edição"
+            aria-label={uiText('projects.close.editor.d40f3e')}
             tabIndex={-1}
             onClick={() => setEditOpen(false)}
             style={{ position: 'absolute', inset: 0, cursor: 'default', border: 0, background: 'transparent' }}
@@ -246,11 +247,11 @@ export function ProjectActionsMenu({ project, onDeleted, align = 'right', size =
           <section style={{ ...editCardStyle, position: 'relative', zIndex: 1 }} role="dialog" aria-modal="true" aria-labelledby={titleId}>
             <div style={editHeaderStyle}>
               <div id={titleId} style={{ minWidth: 0, fontSize: 14, fontWeight: 700, lineHeight: 1.35, color: 'var(--lk-fg)' }}>
-                Editar projeto
+                {uiText('projects.edit.project.69d197')}
               </div>
               <button
                 type="button"
-                aria-label="Fechar edição"
+                aria-label={uiText('projects.close.editor.d40f3e')}
                 onClick={() => setEditOpen(false)}
                 style={{
                   display: 'grid',
@@ -286,9 +287,9 @@ export function ProjectActionsMenu({ project, onDeleted, align = 'right', size =
 
       <ConfirmDialog
         isOpen={confirmOpen}
-        title="Excluir projeto"
-        message={`Tem certeza que deseja excluir "${project.name}"? Recursos ainda vinculados bloqueiam esta ação e serão informados. Sem dependências, conversas serão preservadas sem vínculo e comandos e configurações locais serão removidos. A pasta do projeto e seu Harness no disco serão preservados.`}
-        confirmLabel="Excluir projeto"
+        title={uiText('projects.delete.project.05e1fb')}
+        message={uiText('projects.are.you.sure.you.want.to.delete.linked.fd793b', { value0: project.name })}
+        confirmLabel={uiText('projects.delete.project.05e1fb')}
         variant="danger"
         isPending={remove.isPending}
         errorMessage={remove.error?.message ?? null}

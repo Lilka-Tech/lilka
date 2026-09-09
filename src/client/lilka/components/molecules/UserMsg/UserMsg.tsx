@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
+import { t as uiText } from '@/client/lilka/i18n';
 import { MessageContent, type RenderableMessageContent } from '../MessageContent';
 
 export interface UserMsgProps {
@@ -18,7 +19,7 @@ export const UserMsg = memo(function UserMsg({ text, authorInitials = 'YN' }: Us
   const initials = authorInitials.trim().slice(0, 2).toUpperCase() || 'YN';
   return (
     <article
-      aria-label="Mensagem do usuário"
+      aria-label={uiText('components.user.message.a2dafa')}
       style={{ ...readability, display: 'flex', gap: 12, alignSelf: 'flex-end', maxWidth: 'min(85%, 72ch)', minWidth: 0 }}
     >
       <div
@@ -52,7 +53,7 @@ export const UserMsg = memo(function UserMsg({ text, authorInitials = 'YN' }: Us
           fontWeight: 600,
           flexShrink: 0,
         }}
-        title="Você"
+        title={uiText('components.you.281007')}
         aria-hidden="true"
       >
         {initials}

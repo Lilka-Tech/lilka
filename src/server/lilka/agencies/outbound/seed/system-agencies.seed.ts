@@ -74,7 +74,6 @@ type SystemAgencyDefinition = {
   id: string;
   name: string;
   description: string;
-  emoji: string;
   agentName: string;
   cronExpression: string;
   steps: Array<{ name: string; description: string; maxRetries?: number; curationStage?: CurationStage }>;
@@ -85,7 +84,6 @@ const SYSTEM_AGENCIES: SystemAgencyDefinition[] = [
     id: '00000000-0000-4000-8000-000000000103',
     name: 'Chronicle Curation',
     description: 'Creates source-grounded daily Chronicles from user-authorized evidence batches.',
-    emoji: '📖',
     agentName: 'Chronicle Curator',
     cronExpression: '*/30 * * * *',
     steps: [
@@ -102,7 +100,6 @@ const SYSTEM_AGENCIES: SystemAgencyDefinition[] = [
     id: MEMORY_EXTRACTION_AGENCY_ID,
     name: MEMORY_EXTRACTION_AGENCY_NAME,
     description: 'User-triggered curation into complementary operational and investigative memory stores.',
-    emoji: '🧠',
     agentName: MEMORY_MANAGER_AGENT_NAME,
     cronExpression: '0 12 * * *',
     steps: [
@@ -116,7 +113,6 @@ const SYSTEM_AGENCIES: SystemAgencyDefinition[] = [
     id: SELF_IMPROVEMENT_AGENCY_ID,
     name: SELF_IMPROVEMENT_AGENCY_NAME,
     description: 'Daily self-improvement review of recent conversations for skill, prompt, and agency upgrades.',
-    emoji: '✨',
     agentName: IMPROVEMENT_MANAGER_AGENT_NAME,
     cronExpression: '0 13 * * *',
     steps: [
@@ -250,7 +246,6 @@ export class SystemAgenciesSeed {
       id: definition.id as never,
       name: definition.name,
       description: definition.description,
-      emoji: definition.emoji,
       projectId: projectId as never,
     });
 

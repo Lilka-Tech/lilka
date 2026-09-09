@@ -6,6 +6,7 @@ import { inputStyle as sharedInputStyle } from '@/client/lilka/components/molecu
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useDebouncedCallback } from '@/client/lilka/hooks';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 type SearchHit = {
@@ -180,15 +181,15 @@ export function CodeSearchPanel() {
   }, [query]);
 
   return (
-    <aside style={asideStyle} aria-label="Buscar no projeto">
-      <div style={headerStyle}>Busca</div>
+    <aside style={asideStyle} aria-label={uiText('code.search.project.63df15')}>
+      <div style={headerStyle}>{uiText('components.search.670e4a')}</div>
       <div style={searchControlsStyle}>
         <input
           value={query}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={onKeyDown}
-          placeholder="Buscar texto, símbolo ou caminho"
-          aria-label="Buscar no projeto"
+          placeholder={uiText('code.search.text.symbols.or.paths.9fd4cb')}
+          aria-label={uiText('code.search.project.63df15')}
           style={searchInputStyle}
           spellCheck={false}
         />
@@ -200,11 +201,13 @@ export function CodeSearchPanel() {
           disabled={!canSearchNow}
           style={searchButtonStyle}
         >
-          <span style={searchButtonTextStyle}>Buscar no projeto</span>
+          <span style={searchButtonTextStyle}>{uiText('code.search.project.63df15')}</span>
         </Button>
         {showingSummary && (
           <div style={summaryStyle}>
-            {total === 0 ? 'Nenhum resultado' : `${total} ocorrência${total === 1 ? '' : 's'} em ${grouped.length} arquivo${grouped.length === 1 ? '' : 's'}`}
+            {total === 0
+              ? uiText('code.no.results.44deb7')
+              : uiText('code.match.in.file.204c33', { value0: total, value2: grouped.length, value3: grouped.length === 1 ? '' : 's', count: total })}
           </div>
         )}
       </div>
@@ -214,8 +217,8 @@ export function CodeSearchPanel() {
           <div style={stateShellStyle}>
             <EmptyState
               icon="FolderOpen"
-              title="Abra um projeto para buscar"
-              description="A busca usa a pasta ativa do Code para localizar texto em arquivos do workspace."
+              title={uiText('code.open.a.project.to.search.68b7db')}
+              description={uiText('code.search.uses.the.active.code.folder.to.find.text.8229b8')}
               density="inline"
               role="note"
             />
@@ -224,13 +227,13 @@ export function CodeSearchPanel() {
         {searchQuery.isLoading && activeQuery.length >= 2 && (
           <div style={stateShellStyle}>
             <InlineStatus compact icon="Search">
-              Buscando ocorrências no projeto atual.
+              {uiText('code.searching.the.current.project.2153fb')}
             </InlineStatus>
           </div>
         )}
         {searchQuery.error && (
           <div style={stateShellStyle}>
-            <InlineStatus tone="error" title="Não foi possível buscar" compact>
+            <InlineStatus tone="error" title={uiText('code.could.not.search.e9f966')} compact>
               {searchQuery.error.message}
             </InlineStatus>
           </div>
@@ -239,8 +242,8 @@ export function CodeSearchPanel() {
           <div style={stateShellStyle}>
             <EmptyState
               icon="Search"
-              title="Digite ao menos 2 caracteres"
-              description="Use a busca para encontrar símbolos, trechos de código ou nomes de arquivo dentro do projeto."
+              title={uiText('components.enter.at.least.2.characters.6f143a')}
+              description={uiText('code.use.search.to.find.symbols.code.snippets.or.file.7be112')}
               density="inline"
               role="note"
             />
@@ -250,8 +253,8 @@ export function CodeSearchPanel() {
           <div style={stateShellStyle}>
             <EmptyState
               icon="Search"
-              title="Nenhuma ocorrência encontrada"
-              description={`A busca por "${activeQuery}" não retornou arquivos. Revise o termo ou tente um identificador mais curto.`}
+              title={uiText('code.no.matches.found.76c749')}
+              description={uiText('code.the.search.for.returned.no.files.check.the.4eaf1c', { value0: activeQuery })}
               density="inline"
               role="status"
             />
@@ -268,10 +271,14 @@ export function CodeSearchPanel() {
             {hits.slice(0, 20).map((h) => (
               <div key={`${filePath}:${h.line}`} style={hitRowStyle} title={`${filePath}:${h.line}`}>
                 <span style={{ width: 38, color: 'var(--lk-fg-4)', textAlign: 'right', flexShrink: 0 }}>{h.line}</span>
-                <span style={hitContentStyle}>{h.content || 'Linha vazia'}</span>
+                <span style={hitContentStyle}>{h.content || uiText('components.empty.line.5d99d0')}</span>
               </div>
             ))}
-            {hits.length > 20 && <div style={hiddenHitsStyle}>{hits.length - 20} ocorrências ocultas</div>}
+            {hits.length > 20 && (
+              <div style={hiddenHitsStyle}>
+                {hits.length - 20} {uiText('code.hidden.matches.4d220e')}
+              </div>
+            )}
           </div>
         ))}
       </div>

@@ -46,8 +46,8 @@ it('preserves stream order and attention without an execution toolbar in both pr
 
   try {
     await render();
-    expect(container.textContent).not.toContain('registrados');
-    expect(container.textContent).not.toContain('Expandir tudo');
+    expect(container.querySelector('[aria-label="Execution controls"]')).toBeNull();
+    expect(container.textContent).not.toContain('Expand all');
     expect(container.textContent).toContain('FINAL_RESPONSE');
     expect(container.textContent).toContain('failed_read');
     expect(container.textContent).not.toContain('BACKEND_REASONING');
@@ -55,19 +55,19 @@ it('preserves stream order and attention without an execution toolbar in both pr
     localStorage.setItem('lilka:conversation-presentation:summary-test', JSON.stringify({ mode: 'detailed' }));
     root = createRoot(container);
     await render(true);
-    expect(container.textContent).toContain('Raciocínio');
+    expect(container.textContent).toContain('Reasoning');
     // Open reasoning's individual disclosure and verify its actual position.
-    const reasoning = [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('Raciocínio'));
+    const reasoning = [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('Reasoning'));
     if (reasoning) await act(async () => reasoning.click());
     const text = container.textContent!;
-    expect(text.indexOf('Raciocínio')).toBeLessThan(text.indexOf('read_file'));
+    expect(text.indexOf('Reasoning')).toBeLessThan(text.indexOf('read_file'));
     expect(text.indexOf('read_file')).toBeLessThan(text.indexOf('failed_read'));
     expect(text.indexOf('failed_read')).toBeLessThan(text.indexOf('FINAL_RESPONSE'));
     await act(async () => root.unmount());
     root = createRoot(container);
     await render();
-    expect(container.textContent!.indexOf('Raciocínio')).toBeLessThan(container.textContent!.indexOf('FINAL_RESPONSE'));
-    expect(container.textContent).not.toContain('Expandir atividade');
+    expect(container.textContent!.indexOf('Reasoning')).toBeLessThan(container.textContent!.indexOf('FINAL_RESPONSE'));
+    expect(container.textContent).not.toContain('Expand activity');
   } finally {
     await act(async () => root.unmount());
     container.remove();

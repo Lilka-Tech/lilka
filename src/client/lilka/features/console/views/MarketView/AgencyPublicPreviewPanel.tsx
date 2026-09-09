@@ -1,22 +1,23 @@
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyPublicPreview } from '@/server/lilka/marketplace-catalog/domain/agency-public-preview';
 
 export function AgencyPublicPreviewPanel({ catalogId, version }: { catalogId?: string; version?: string }) {
-  if (!catalogId || !version) return <InlineStatus>Os detalhes públicos do fluxo não estão disponíveis neste catálogo.</InlineStatus>;
+  if (!catalogId || !version) return <InlineStatus>{uiText('console.public.workflow.details.are.not.available.in.this.catalog.14d2c2')}</InlineStatus>;
   return <VerifiedAgencyPreview catalogId={catalogId} version={version} />;
 }
 
 function VerifiedAgencyPreview({ catalogId, version }: { catalogId: string; version: string }) {
   const query = trpc.marketplaceCatalogRouter.previewMarketplaceAgency.useQuery({ id: catalogId, version }, { staleTime: 60_000, retry: false });
-  if (query.isPending) return <InlineStatus>Carregando o fluxo do pacote verificado…</InlineStatus>;
+  if (query.isPending) return <InlineStatus>{uiText('console.loading.the.verified.package.workflow.0dd625')}</InlineStatus>;
   if (query.isError)
     return (
       <InlineStatus tone="error">
-        Não foi possível verificar o fluxo deste pacote.{' '}
+        {uiText('console.could.not.verify.this.package.s.workflow.47f7ca')}{' '}
         <Button size="sm" variant="ghost" onClick={() => void query.refetch()}>
-          Tentar novamente
+          {uiText('components.try.again.04fc24')}
         </Button>
       </InlineStatus>
     );
@@ -24,28 +25,26 @@ function VerifiedAgencyPreview({ catalogId, version }: { catalogId: string; vers
 }
 
 export function AgencyPublicWorkflow({ preview }: { preview: AgencyPublicPreview }) {
-  const unavailable = 'Não informado pelo autor.';
+  const unavailable = uiText('console.not.provided.by.the.author.e1edc5');
   return (
-    <section aria-label="Fluxo público da agência" style={{ display: 'grid', gap: 12, minWidth: 0, overflowWrap: 'anywhere' }}>
-      <h3 style={{ margin: 0 }}>Fluxo público</h3>
+    <section aria-label={uiText('console.public.agency.workflow.110395')} style={{ display: 'grid', gap: 12, minWidth: 0, overflowWrap: 'anywhere' }}>
+      <h3 style={{ margin: 0 }}>{uiText('console.public.workflow.06cf2d')}</h3>
       <dl style={{ margin: 0, display: 'grid', gap: 6 }}>
-        <dt>Objetivo</dt>
+        <dt>{uiText('components.objective.fb097b')}</dt>
         <dd style={{ margin: 0 }}>{preview.objective ?? unavailable}</dd>
-        <dt>Entrada esperada</dt>
+        <dt>{uiText('console.expected.input.71b890')}</dt>
         <dd style={{ margin: 0 }}>{preview.input ?? unavailable}</dd>
-        <dt>Saída esperada</dt>
+        <dt>{uiText('console.expected.output.a156f4')}</dt>
         <dd style={{ margin: 0 }}>
           {preview.output ?? unavailable}
-          {preview.outputFormat ? ` Formato: ${preview.outputFormat}.` : ''}
+          {preview.outputFormat ? uiText('console.format.6c1389', { value0: preview.outputFormat }) : ''}
         </dd>
-        <dt>Papéis</dt>
+        <dt>{uiText('console.roles.0680da')}</dt>
         <dd style={{ margin: 0 }}>{preview.roles.join(', ') || unavailable}</dd>
-        <dt>Dependências e capacidades declaradas</dt>
+        <dt>{uiText('console.declared.dependencies.and.capabilities.310d68')}</dt>
         <dd style={{ margin: 0 }}>{preview.requirements.join(', ') || unavailable}</dd>
       </dl>
-      <p style={{ margin: 0, color: 'var(--lk-fg-3)' }}>
-        Etapas e relações declaradas no pacote. A execução pode seguir condições e retornos configurados pelo autor.
-      </p>
+      <p style={{ margin: 0, color: 'var(--lk-fg-3)' }}>{uiText('console.steps.and.relationships.declared.in.the.package.execution.may.ffcb87')}</p>
       {preview.steps.length ? (
         <ol style={{ margin: 0, paddingLeft: 24, display: 'grid', gap: 8 }}>
           {preview.steps.map((step, index) => (
@@ -57,28 +56,40 @@ export function AgencyPublicWorkflow({ preview }: { preview: AgencyPublicPreview
                 </summary>
                 <p>{step.description ?? unavailable}</p>
                 <p>
-                  Ordem declarada: {step.order + 1}
-                  {step.parent ? ` · Dentro de: ${step.parent}` : ''}
+                  {uiText('components.declared.order.fb931b')} {step.order + 1}
+                  {step.parent ? uiText('console.inside.238a9b', { value0: step.parent }) : ''}
                 </p>
-                {step.next.length > 0 && <p>Segue para → {step.next.join(', ')}</p>}
-                {step.returnsTo && <p>Retorno configurado → {step.returnsTo}</p>}
+                {step.next.length > 0 && (
+                  <p>
+                    {uiText('console.continues.to.2fa27a')} {step.next.join(', ')}
+                  </p>
+                )}
+                {step.returnsTo && (
+                  <p>
+                    {uiText('components.configured.return.eef9e2')} {step.returnsTo}
+                  </p>
+                )}
               </details>
             </li>
           ))}
         </ol>
       ) : (
-        <InlineStatus>As etapas públicas não foram informadas. Nenhum fluxo ilustrativo foi criado.</InlineStatus>
+        <InlineStatus>{uiText('console.public.steps.were.not.provided.no.illustrative.workflow.was.0385d5')}</InlineStatus>
       )}
-      {preview.truncated && <InlineStatus>Este pacote excede o limite de detalhes do preview; o fluxo exibido está incompleto.</InlineStatus>}
+      {preview.truncated && <InlineStatus>{uiText('console.this.package.exceeds.the.preview.detail.limit.the.displayed.04a2b9')}</InlineStatus>}
       <details>
-        <summary style={{ cursor: 'pointer' }}>Exemplo de tarefa e resultado</summary>
+        <summary style={{ cursor: 'pointer' }}>{uiText('components.example.task.and.result.3c0065')}</summary>
         {preview.example ? (
           <>
-            <p>Exemplo de entrada: {preview.example.input}</p>
-            <p>Resultado esperado no exemplo: {preview.example.output}</p>
+            <p>
+              {uiText('console.sample.input.c954cf')} {preview.example.input}
+            </p>
+            <p>
+              {uiText('components.expected.example.result.6e0b5d')} {preview.example.output}
+            </p>
           </>
         ) : (
-          <p>O autor não forneceu um exemplo público de entrada e resultado.</p>
+          <p>{uiText('console.the.author.did.not.provide.a.public.input.and.8cfb80')}</p>
         )}
       </details>
     </section>

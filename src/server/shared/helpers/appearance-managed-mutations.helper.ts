@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { DataSource, DeepPartial, EntityTarget, FindOptionsWhere } from 'typeorm';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -15,6 +16,7 @@ export function saveManagedAppearance<T extends AppearanceIdentity>(
 ): Promise<T> {
   return runSerializedTransaction(dataSource, async (manager) => {
     const repository = manager.getRepository(entity);
+    let resolvedPayload = payload;
     const name = input.name.trim();
     if (!name || name.length > 120) throw new BadRequestException('O nome deve conter entre 1 e 120 caracteres.');
     let existing = input.id ? await repository.findOneBy({ id: input.id } as FindOptionsWhere<T>) : null;
@@ -27,6 +29,22 @@ export function saveManagedAppearance<T extends AppearanceIdentity>(
     if (nativeNames.includes(name) || (existing && nativeNames.includes(existing.name)))
       throw new ForbiddenException('Esta aparência é nativa. Crie uma cópia personalizada para editar; a identidade original é protegida.');
     const sameName = await repository.findOneBy({ name } as FindOptionsWhere<T>);
+    // A locally authored appearance can be published and installed back into the
+    // same workspace. Reconcile only identical, unlinked content: a name alone
+    // must never authorize replacing a custom draft or another catalog item.
+    if (!existing && !input.id && input.marketplaceId && sameName && !sameName.marketplaceId) {
+      const sameContent = Object.entries(payload).every(
+        ([key, value]) =>
+          ['name', 'description', 'marketplaceId', 'isActive'].includes(key) ||
+          isDeepStrictEqual((sameName as Record<string, unknown>)[key] ?? null, value ?? null),
+      );
+      if (sameContent) {
+        existing = sameName;
+        // Listing copy may differ from the author's private local description.
+        // Attach identity without replacing that local metadata.
+        resolvedPayload = { ...payload, description: (sameName as Record<string, unknown>).description } as DeepPartial<T>;
+      }
+    }
     if (sameName && sameName.id !== existing?.id) throw new ConflictException('Já existe uma aparência com esse nome.');
     if (input.activate)
       await repository
@@ -36,7 +54,9 @@ export function saveManagedAppearance<T extends AppearanceIdentity>(
         .execute();
     // activate=false means save without selecting a new appearance. Editing
     // the current selection must not leave the application without one.
-    return repository.save(repository.create({ ...existing, ...payload, name, isActive: input.activate || existing?.isActive || false } as DeepPartial<T>));
+    return repository.save(
+      repository.create({ ...existing, ...resolvedPayload, name, isActive: input.activate || existing?.isActive || false } as DeepPartial<T>),
+    );
   });
 }
 

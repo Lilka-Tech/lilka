@@ -51,7 +51,7 @@ mock.module('@/client/lilka/components/shells/ContentShell', () => ({
 mock.module('@/client/lilka/features/console/components/ConsoleCatalogGrid', () => ({
   ConsoleBackButton: ({ onClick }: any) => (
     <button type="button" onClick={onClick}>
-      Voltar
+      Back
     </button>
   ),
   ConsoleCatalogGrid: ({ items, sections, onItemClick }: any) => (
@@ -78,16 +78,16 @@ it('opens duplicate tool refs under their owning project without exposing instal
   };
   try {
     await act(async () => root.render(<IntelligenceLayout />));
-    await click('Tools personalizadas');
+    await click('Custom tools');
     expect(container.textContent).toContain('Tool p1');
     expect(container.textContent).toContain('Tool p2');
     await click('Tool p2');
-    expect(container.textContent).not.toContain('Instalar no projeto');
-    await click('Abrir no projeto');
+    expect(container.textContent).not.toContain('Install in project');
+    await click('Open in project');
     expect(destination).toBe('/projects/p2/harness/workshop/tools/tool%2Fshared/overview');
-    await click('Voltar');
+    await click('Back');
     await click('Tool p1');
-    await click('Abrir no projeto');
+    await click('Open in project');
     expect(destination).toBe('/projects/p1/harness/workshop/tools/tool%2Fshared/overview');
   } finally {
     await act(async () => root.unmount());

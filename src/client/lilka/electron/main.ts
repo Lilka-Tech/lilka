@@ -245,9 +245,9 @@ app.whenReady().then(async () => {
           appendMainLog('desktop-server-exited', { code, signal, logPath });
           void dialog.showMessageBox({
             type: 'warning',
-            title: 'O backend do Lilka está sendo recuperado',
-            message: 'O serviço local apresentou falhas repetidas. O Lilka continuará tentando reiniciá-lo automaticamente.',
-            detail: `A interface pode ficar temporariamente indisponível. Consulte o log em ${logPath}.`,
+            title: 'Lilka is recovering its backend',
+            message: 'The local service failed repeatedly. Lilka will keep trying to restart it automatically.',
+            detail: `The interface may be temporarily unavailable. See the log at ${logPath}.`,
           });
         },
       });
@@ -257,9 +257,9 @@ app.whenReady().then(async () => {
       appendMainLog('desktop-server-start-failed', { error: message });
       await dialog.showMessageBox({
         type: 'error',
-        title: 'Não foi possível iniciar o Lilka',
+        title: 'Lilka could not start',
         message,
-        detail: `Consulte os logs em ${app.getPath('logs')}.`,
+        detail: `See the logs at ${app.getPath('logs')}.`,
       });
       app.quit();
       return;
@@ -319,7 +319,7 @@ app.whenReady().then(async () => {
   });
   ipcMain.handle('select-plugin-source', async () => {
     const result = await dialog.showOpenDialog({
-      title: 'Selecione um plugin Codex/Claude',
+      title: 'Select a Codex/Claude plugin',
       properties: ['openFile', 'openDirectory'],
       filters: [{ name: 'Plugin ZIP', extensions: ['zip'] }],
     });

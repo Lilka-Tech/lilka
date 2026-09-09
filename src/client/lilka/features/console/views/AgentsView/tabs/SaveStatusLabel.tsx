@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { AgentSaveStatus } from '@/client/lilka/hooks';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export interface SaveStatusLabelProps {
   status: AgentSaveStatus;
@@ -9,11 +10,11 @@ export interface SaveStatusLabelProps {
 
 function formatRelative(ms: number, now: number): string {
   const diff = Math.max(0, Math.floor((now - ms) / 1000));
-  if (diff < 5) return 'agora';
-  if (diff < 60) return `há ${diff}s`;
+  if (diff < 5) return uiText('components.now.39a44d');
+  if (diff < 60) return uiText('console.s.ago.fe43bf', { value0: diff });
   const mins = Math.floor(diff / 60);
-  if (mins < 60) return `há ${mins}min`;
-  return 'faz tempo';
+  if (mins < 60) return uiText('console.min.ago.974a08', { value0: mins });
+  return uiText('components.a.while.ago.739344');
 }
 
 /**
@@ -29,20 +30,24 @@ export function SaveStatusLabel({ status, error, lastSavedAt }: SaveStatusLabelP
   }, [status, lastSavedAt]);
 
   if (status === 'dirty') {
-    return <span style={{ fontSize: 11, color: 'var(--lk-warn)' }}>alterações pendentes</span>;
+    return <span style={{ fontSize: 11, color: 'var(--lk-warn)' }}>{uiText('console.pending.changes.81e965')}</span>;
   }
   if (status === 'saving') {
-    return <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>salvando…</span>;
+    return <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>{uiText('components.saving.42716f')}</span>;
   }
   if (status === 'error') {
     return (
       <span style={{ fontSize: 11, color: 'var(--lk-err)' }} title={error ?? ''}>
-        erro ao salvar
+        {uiText('console.save.failed.590eed')}
       </span>
     );
   }
   if (status === 'saved' && lastSavedAt != null) {
-    return <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>salvo · {formatRelative(lastSavedAt, now)}</span>;
+    return (
+      <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
+        {uiText('components.saved.4c6326')} {formatRelative(lastSavedAt, now)}
+      </span>
+    );
   }
   return null;
 }
