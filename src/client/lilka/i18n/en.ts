@@ -2,6 +2,33 @@ import { productEnglish } from './en.generated';
 export type Message = string | { one: string; other: string; zero?: string };
 export const en: Record<string, Message> = {
   ...productEnglish,
+  'marketplace.remove.appearance':
+    'Remove "{value0}" from this device? If it is active, the built-in default will be selected. You can reinstall it from the catalog.',
+  'console.choose.the.resource.and.version.to.publish.on.the.51d72e':
+    'Choose the resource and version. Free packages are published to your GitHub repository; only their listing is proposed to the catalog.',
+  'marketplace.publication.repository': 'Public GitHub repository',
+  'marketplace.publication.repositoryHelp':
+    'Package files stay in your repository. The catalog pull request contains only the listing and immutable source reference.',
+  'marketplace.publication.path': 'Package directory',
+  'marketplace.publication.githubHelp': 'Sign in with GitHub CLI (gh auth login) to list repositories you can publish to.',
+  'marketplace.publication.openPr': 'Publish files and open catalog PR',
+  'marketplace.publication.created': 'Catalog pull request opened',
+  'marketplace.publication.reviewHelp': 'The package appears after the catalog PR is merged and its signed index is published.',
+  'marketplace.publication.viewPr': 'Open pull request',
+  'marketplace.publication.viewFiles': 'Open published files',
+  'marketplace.publication.selectRepo': 'Select a public repository',
+  'marketplace.publication.pluginFiles': 'Plugin folder',
+  'marketplace.publication.filesCount': '{count} files selected',
+  'marketplace.publication.bindingsHelp':
+    'Agents include their prompt, sampling settings and tool requirements. The installer configures local models, ACP and credentials.',
+  'marketplace.publication.unsupportedDependencies':
+    'This agent has Skill or MCP bindings. Export its Harness to preserve these dependencies before publishing.',
+  'marketplace.publication.missingTool': 'A required tool cannot be resolved. Restore it before publishing.',
+  'marketplace.publication.ambiguousSteps': 'Agency step names must be unique before publishing.',
+  'marketplace.publication.missingStep': 'An agency edge points to a missing step.',
+  'marketplace.publication.missingAgent': 'An agency step references a missing agent.',
+  'marketplace.publication.nestedAgency': 'Export the Harness for agencies with nested sub-agencies.',
+  'marketplace.publication.chooseFiles': 'Select the plugin folder to publish.',
   'common.chats': 'Chats',
   'workshop.emptyResource': 'No {resource} in this project',
   'workshop.selectResource': 'Select {resource}',

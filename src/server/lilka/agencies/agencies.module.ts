@@ -2,6 +2,7 @@ import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyVersionsModule } from '../agency-versions/agency-versions.module';
 import { AgentsModule } from '../agents/agents.module';
+import { MarketplaceInstallationEntity } from '../marketplace-catalog/domain/marketplace-installation.entity';
 import { ModelsModule } from '../models/models.module';
 import { ProjectsModule } from '../projects/projects.module';
 import { StepEntity } from '../steps/domain/entities/step.entity';
@@ -27,7 +28,7 @@ import { VideoEditingAgencySeed } from './outbound/seed/video-editing-agency.see
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([StepEntity, TaskEntity, TriggerEntity, ToolEntity]),
+    TypeOrmModule.forFeature([StepEntity, TaskEntity, TriggerEntity, ToolEntity, MarketplaceInstallationEntity]),
     AgencyCoreModule,
     AgencyVersionsModule,
     AgentsModule,

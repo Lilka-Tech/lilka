@@ -9,8 +9,8 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { resolveApiRestOrigin } from '@/client/lilka/config';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { t as uiText } from '@/client/lilka/i18n';
-import { apiTrpc, trpc } from '@/client/lilka/service';
-import { buildSkillPublicationContent } from './marketplace-publication-artifacts';
+import { trpc } from '@/client/lilka/service';
+import { buildAgencyPublication, buildAgentPublication, buildSkillPublicationContent } from './marketplace-publication-artifacts';
 
 export interface MarketplacePublishDialogProps {
   initialTheme?: { id: string; name: string; description: string; semver: string };
@@ -18,7 +18,7 @@ export interface MarketplacePublishDialogProps {
   onPublished?: (listingId: string) => void;
 }
 
-type ListingType = 'agency' | 'agent' | 'skill' | 'theme' | 'iconTheme' | 'tool' | 'toolPack';
+type ListingType = 'agency' | 'agent' | 'skill' | 'theme' | 'iconTheme' | 'tool' | 'toolPack' | 'plugin';
 type VisualPublishMode = 'new' | 'existing';
 type AppearanceThemeEntityLike = {
   name: string;
@@ -173,10 +173,14 @@ const controlStyle: CSSProperties = {
 
 export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }: MarketplacePublishDialogProps) {
   const dialogRef = useRef<HTMLFormElement>(null);
-  const apiUtils = apiTrpc.useUtils();
   const localClient = trpc.useUtils().client;
   const { getAccessToken } = useAuth();
   const [type, setType] = useState<ListingType>(initialTheme ? 'theme' : 'tool');
+  const repositories = trpc.marketplaceCatalogRouter.publicationRepositories.useQuery(undefined, { retry: false });
+  const [repository, setRepository] = useState('');
+  const [packagePath, setPackagePath] = useState('');
+  const [pluginFiles, setPluginFiles] = useState<Array<{ path: string; content: string; encoding: 'base64' }>>([]);
+  const [publication, setPublication] = useState<{ pullRequestUrl: string | null; artifactUrl: string } | null>(null);
   const [entityId, setEntityId] = useState(initialTheme?.id ?? '');
   const [projectId, setProjectId] = useState('');
   const [priceMinor, setPriceMinor] = useState(0);
@@ -243,12 +247,14 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
     const isVisualCreation = (type === 'theme' || type === 'iconTheme') && visualMode === 'new';
     if (!trimmedTitle) return setErrorMessage(uiText('console.enter.the.public.listing.title.c133b7'));
     if (!trimmedDescription) return setErrorMessage(uiText('console.describe.what.this.listing.provides.to.users.who.install.1cbdc2'));
-    if (!isVisualCreation && !trimmedEntityId)
+    if (type !== 'plugin' && !isVisualCreation && !trimmedEntityId)
       return setErrorMessage(uiText('console.select.the.to.package.04c3d7', { value0: artifactLabel(type).toLowerCase() }));
     if (!SEMVER_REGEX.test(trimmedSemver)) return setErrorMessage(uiText('console.use.a.version.such.as.1.0.0.or.f8294d'));
 
     setIsPackaging(true);
     try {
+      let artifact: Record<string, unknown> = {};
+      let files: Array<{ path: string; content: string; encoding?: 'utf8' | 'base64' }> = [];
       if (type === 'tool' || type === 'toolPack') {
         if (!projectId) throw new Error(uiText('console.select.the.artifact.s.owning.project.de5074'));
         const selected =
@@ -256,73 +262,102 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
             ? toolCatalog.data?.tools.find((item) => item.ref === trimmedEntityId)
             : toolCatalog.data?.packs.find((item) => item.ref === trimmedEntityId);
         if (!selected) throw new Error(uiText('console.the.selected.artifact.was.not.found.in.the.project.181b83'));
-        const selectedArtifact = type === 'tool' ? toolEntityToArtifact(selected as Record<string, unknown>) : (selected as { artifact?: unknown }).artifact;
-        if (!selectedArtifact || typeof selectedArtifact !== 'object')
-          throw new Error(uiText('console.the.selected.artifact.has.no.publishable.manifest.67b002'));
+        artifact = type === 'tool' ? toolEntityToArtifact(selected as Record<string, unknown>) : (selected as { artifact: Record<string, unknown> }).artifact;
+        if (!artifact) throw new Error(uiText('console.the.selected.artifact.has.no.publishable.manifest.67b002'));
+        artifact = { ...artifact, version: trimmedSemver };
         if (!redistributionAttested) throw new Error(uiText('console.confirm.that.you.have.permission.to.redistribute.this.artifact.0d6ce9'));
-        const artifact = { ...(selectedArtifact as Record<string, unknown>), version: trimmedSemver };
-        const submission = await publishToolArtifact({
-          artifact,
-          type,
-          priceMinor,
-          licenseCode: licenseCode.trim(),
-          redistributionAttested,
-          support: { title: trimmedTitle, description: trimmedDescription, tags },
-          getAccessToken,
-        });
-        onPublished?.(submission.id);
-        onClose();
-        return;
-      }
-      let listingId: string;
-      if (type === 'skill') {
+        if (priceMinor > 0) {
+          const submission = await publishToolArtifact({
+            artifact,
+            type,
+            priceMinor,
+            licenseCode: licenseCode.trim(),
+            redistributionAttested,
+            support: { title: trimmedTitle, description: trimmedDescription, tags },
+            getAccessToken,
+          });
+          onPublished?.(submission.id);
+          onClose();
+          return;
+        }
+      } else if (type === 'skill') {
         const skill = await localClient.skillRouter.querySkillById.query({ id: trimmedEntityId });
         if (!skill) throw new Error(uiText('console.selected.skill.not.found.d484f2'));
         const content = buildSkillPublicationContent(skill.files ?? [], trimmedSemver);
-        setIsPublishing(true);
-        const entry = await apiUtils.client.skillCatalogRouter.publishSkill.mutate({
-          name: trimmedTitle,
-          description: trimmedDescription,
-          version: trimmedSemver,
-          ...content,
-          tags,
-          price: 0,
-          currency: 'USD',
-        });
-        listingId = entry.id;
+        files = content.files;
+        artifact = { manifestVersion: '1.0', ...content };
       } else if (type === 'theme') {
-        const artifact =
+        artifact =
           visualMode === 'new'
             ? await createThemeArtifact()
             : themeEntityToArtifact(requireSelectedTheme(trimmedEntityId) as AppearanceThemeEntityLike, trimmedSemver);
-        setIsPublishing(true);
-        const entry = await apiUtils.client.appearanceRouter.publishTheme.mutate({
-          ...artifact,
-          name: trimmedTitle,
-          description: trimmedDescription,
-          version: trimmedSemver,
-        });
-        listingId = entry.id;
       } else if (type === 'iconTheme') {
-        const artifact =
+        artifact =
           visualMode === 'new'
             ? await createIconThemeArtifact()
             : iconEntityToArtifact(requireSelectedIconTheme(trimmedEntityId) as AppearanceIconEntityLike, trimmedSemver);
-        setIsPublishing(true);
-        const entry = await apiUtils.client.appearanceRouter.publishIcon.mutate({
-          ...artifact,
-          assets: artifact.assets ?? {},
-          name: trimmedTitle,
-          description: trimmedDescription,
-          version: trimmedSemver,
-        });
-        listingId = entry.id;
-      } else {
-        throw new Error(uiText('console.publishing.this.type.is.not.available.yet.7ea3c3'));
+      } else if (type === 'agent' || type === 'agency') {
+        const tools = await localClient.toolRouter.queryTools.query();
+        if (type === 'agent') {
+          const agent = await localClient.agentRouter.queryAgentById.query({ id: trimmedEntityId });
+          const portable = buildAgentPublication(agent, tools);
+          artifact = { manifestVersion: '1.0', entrypoint: { kind: 'agent', name: portable.name }, agent: portable };
+        } else {
+          const agency = await localClient.agencyRouter.queryAgencyById.query({ id: trimmedEntityId });
+          const steps = await localClient.stepRouter.queryStepsByAgency.query(trimmedEntityId);
+          const agentIds = [...new Set(steps.flatMap((step) => (step.agentId ? [step.agentId] : [])))];
+          const agents = await Promise.all(agentIds.map((id) => localClient.agentRouter.queryAgentById.query({ id })));
+          artifact = {
+            manifestVersion: '2.0',
+            agency: buildAgencyPublication(agency as unknown as Record<string, unknown>, steps as unknown as Array<Record<string, unknown>>, agents),
+            agents: agents.map((agent) => buildAgentPublication(agent, tools)),
+          };
+        }
+      } else if (type === 'plugin') {
+        if (!pluginFiles.length) throw new Error(uiText('marketplace.publication.chooseFiles'));
+        files = pluginFiles;
       }
-      void apiUtils.invalidate();
-      onPublished?.(listingId);
-      onClose();
+      if (!repository) throw new Error(uiText('marketplace.publication.selectRepo'));
+      if (type !== 'plugin')
+        files = [
+          ...files.filter((file) => file.path !== 'package.json'),
+          {
+            path: 'package.json',
+            content:
+              JSON.stringify(
+                {
+                  ...artifact,
+                  type,
+                  version: trimmedSemver,
+                  ...(type === 'tool' || type === 'toolPack' ? {} : { name: trimmedTitle, description: trimmedDescription, semver: trimmedSemver }),
+                },
+                null,
+                2,
+              ) + '\n',
+          },
+        ];
+      setIsPublishing(true);
+      const result = await localClient.marketplaceCatalogRouter.publishFreePackage.mutate({
+        repository,
+        path:
+          packagePath.trim() ||
+          `packages/${type}/${trimmedTitle
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-|-$/g, '')}/${trimmedSemver}`,
+        type,
+        name: trimmedTitle,
+        description: trimmedDescription,
+        version: trimmedSemver,
+        tags,
+        license: licenseCode.trim(),
+        files,
+        ...(type === 'plugin'
+          ? { pluginFormat: pluginFiles.some((file) => file.path === '.codex-plugin/plugin.json') ? ('codex' as const) : ('claude' as const) }
+          : {}),
+      });
+      setPublication(result);
+      onPublished?.(result.catalogEntry.id);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : uiText('console.failed.to.generate.the.package.snapshot.0b9535'));
     } finally {
@@ -393,6 +428,9 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
   };
 
   const typeOptions: Array<{ id: ListingType; label: string }> = [
+    { id: 'agent', label: uiText('components.agent.354b2d') },
+    { id: 'agency', label: uiText('components.agency.0a20ba') },
+    { id: 'plugin', label: 'Plugin' },
     { id: 'tool', label: 'Tool' },
     { id: 'toolPack', label: 'Tool pack' },
     { id: 'skill', label: 'Skill' },
@@ -408,7 +446,7 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
   const trimmedSemver = semver.trim();
   const showTitleError = submitAttempted && !trimmedTitle;
   const showDescriptionError = submitAttempted && !trimmedDescription;
-  const showEntityError = submitAttempted && !isVisualCreation && !trimmedEntityId;
+  const showEntityError = submitAttempted && type !== 'plugin' && !isVisualCreation && !trimmedEntityId;
   const showSemverError = submitAttempted && !SEMVER_REGEX.test(trimmedSemver);
   const statusId = errorMessage || busy ? 'marketplace-publish-status' : undefined;
   const describedBy = ['marketplace-publish-description', statusId].filter(Boolean).join(' ');
@@ -507,6 +545,54 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
             </div>
           </fieldset>
 
+          {publication ? (
+            <InlineStatus tone="success" title={uiText('marketplace.publication.created')}>
+              <p>{uiText('marketplace.publication.reviewHelp')}</p>
+              {publication.pullRequestUrl && (
+                <a href={publication.pullRequestUrl} target="_blank" rel="noreferrer">
+                  {uiText('marketplace.publication.viewPr')}
+                </a>
+              )}
+              {' · '}
+              <a href={publication.artifactUrl} target="_blank" rel="noreferrer">
+                {uiText('marketplace.publication.viewFiles')}
+              </a>
+            </InlineStatus>
+          ) : null}
+          {(!(type === 'tool' || type === 'toolPack') || priceMinor === 0) && (
+            <fieldset style={fieldsetStyle} disabled={busy || Boolean(publication)}>
+              <legend style={labelStyle}>{uiText('marketplace.publication.repository')}</legend>
+              <select
+                aria-label={uiText('marketplace.publication.repository')}
+                value={repository}
+                onChange={(event) => setRepository(event.target.value)}
+                style={controlStyle}
+              >
+                <option value="">{uiText('marketplace.publication.selectRepo')}</option>
+                {(repositories.data?.repositories ?? []).map((repo) => (
+                  <option key={repo.fullName} value={repo.fullName}>
+                    {repo.fullName}
+                  </option>
+                ))}
+              </select>
+              <span style={fieldHelpStyle}>{uiText('marketplace.publication.repositoryHelp')}</span>
+              {repositories.isError && (
+                <InlineStatus tone="error">
+                  {uiText('marketplace.publication.githubHelp')} {repositories.error.message}
+                </InlineStatus>
+              )}
+              <label style={fieldStyle}>
+                <span>{uiText('marketplace.publication.path')}</span>
+                <input
+                  value={packagePath}
+                  onChange={(event) => setPackagePath(event.target.value)}
+                  placeholder={`packages/${type}/name/${semver}`}
+                  style={controlStyle}
+                />
+              </label>
+            </fieldset>
+          )}
+          {(type === 'agent' || type === 'agency') && <InlineStatus compact>{uiText('marketplace.publication.bindingsHelp')}</InlineStatus>}
           <InlineStatus compact>{uiText('console.choose.the.resource.and.version.to.publish.on.the.51d72e')}</InlineStatus>
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -611,6 +697,34 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
                 </select>
               ) : type === 'theme' || type === 'iconTheme' ? (
                 <div style={fieldHelpStyle}>{uiText('console.fill.in.the.fields.below.to.generate.the.artifact.236726')}</div>
+              ) : type === 'plugin' ? (
+                <label style={fieldStyle}>
+                  <span>{uiText('marketplace.publication.pluginFiles')}</span>
+                  <input
+                    type="file"
+                    multiple
+                    {...{ webkitdirectory: '' }}
+                    disabled={busy}
+                    onChange={async (event) => {
+                      const selected = Array.from(event.target.files ?? []);
+                      const converted = await Promise.all(
+                        selected.map(async (file) => {
+                          const bytes = new Uint8Array(await file.arrayBuffer());
+                          let binary = '';
+                          for (const byte of bytes) binary += String.fromCharCode(byte);
+                          return {
+                            path: file.webkitRelativePath.split('/').slice(1).join('/') || file.name,
+                            content: btoa(binary),
+                            encoding: 'base64' as const,
+                          };
+                        }),
+                      );
+                      setPluginFiles(converted);
+                      setErrorMessage(null);
+                    }}
+                  />
+                  <span>{uiText('marketplace.publication.filesCount', { count: pluginFiles.length })}</span>
+                </label>
               ) : type === 'tool' || type === 'toolPack' ? (
                 <div style={{ display: 'grid', gap: 8 }}>
                   <select
@@ -661,7 +775,7 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
                     <input
                       value={licenseCode}
                       onChange={(event) => setLicenseCode(event.target.value)}
-                      pattern="[A-Za-z0-9.+-]{1,64}"
+                      pattern={String.raw`[A-Za-z0-9.+\-]{1,64}`}
                       placeholder="MIT"
                       required
                       style={controlStyle}
@@ -867,8 +981,10 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
           <Button size="sm" onClick={onClose} disabled={busy} type="button">
             {uiText('components.cancel.c111e0')}
           </Button>
-          <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} disabled={busy} type="submit">
-            {busy ? busyLabel : uiText('components.publish.listing.055d6f')}
+          <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} disabled={busy || Boolean(publication)} type="submit">
+            {busy
+              ? busyLabel
+              : uiText((type === 'tool' || type === 'toolPack') && priceMinor > 0 ? 'components.publish.listing.055d6f' : 'marketplace.publication.openPr')}
           </Button>
         </div>
       </form>
@@ -1194,6 +1310,7 @@ function artifactLabel(type: ListingType): string {
   if (type === 'agency') return uiText('components.agency.0a20ba');
   if (type === 'agent') return uiText('components.agent.354b2d');
   if (type === 'skill') return 'Skill';
+  if (type === 'plugin') return 'Plugin';
   if (type === 'theme') return uiText('components.theme.6ae1bc');
   if (type === 'tool') return 'Tool';
   if (type === 'toolPack') return 'Tool pack';

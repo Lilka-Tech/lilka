@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
@@ -6,6 +7,7 @@ import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/ag
 import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
+import { MarketplaceInstallationEntity } from '@/server/lilka/marketplace-catalog/domain/marketplace-installation.entity';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { QueryModelsUseCase } from '@/server/lilka/models/domain/use-cases/query-models.use-case';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
@@ -78,6 +80,7 @@ type MarketplacePackage = {
 
 export type ImportMarketplacePackageInput = {
   packageJson: Record<string, unknown>;
+  source?: { catalog: 'public' | 'paid'; catalogId: string; version: string; digest: string };
   projectId: string;
 };
 
@@ -109,9 +112,24 @@ export class ImportMarketplacePackageUseCase {
     @Optional() private readonly projectRepository?: ProjectRepository,
     @Optional() private readonly updateAgentUseCase?: UpdateAgentUseCase,
     @Optional() private readonly stepRepository?: StepRepository,
+    @Optional() @InjectRepository(MarketplaceInstallationEntity) private readonly installations?: Repository<MarketplaceInstallationEntity>,
   ) {}
 
+  private readonly pendingImports = new Map<string, Promise<unknown>>();
+
   async execute(input: ImportMarketplacePackageInput): Promise<ImportMarketplacePackageOutput> {
+    const key = JSON.stringify([input.projectId, input.source?.catalog, input.source?.catalogId]);
+    const previous = this.pendingImports.get(key) ?? Promise.resolve();
+    const pending = previous.catch(() => undefined).then(() => this.importPackage(input));
+    this.pendingImports.set(key, pending);
+    try {
+      return await pending;
+    } finally {
+      if (this.pendingImports.get(key) === pending) this.pendingImports.delete(key);
+    }
+  }
+
+  private async importPackage(input: ImportMarketplacePackageInput): Promise<ImportMarketplacePackageOutput> {
     const projectId = input.projectId?.trim();
     if (!projectId) throw new BadRequestException('projectId is required to import marketplace resources into a project workspace.');
     const project = await this.projectRepository?.findById(projectId);
@@ -128,12 +146,80 @@ export class ImportMarketplacePackageUseCase {
 
       this.validateAgencyGraph(agencyDef);
     }
+    const source = input.source;
+    if (source && !this.installations) throw new BadRequestException('Marketplace installation storage is unavailable.');
+    const installation = source
+      ? await this.installations!.findOneBy({
+          catalog: source.catalog,
+          catalogId: source.catalogId,
+          artifactType: pkg.type as 'agent' | 'agency',
+          projectScope: projectId,
+        })
+      : null;
+    const priorTarget = installation?.target ?? {};
+    const packageHash = createHash('sha256').update(JSON.stringify(input.packageJson)).digest('hex');
+    const digest = source?.digest.replace(/^sha256:/, '');
+    if (
+      installation &&
+      installation.version === source?.version &&
+      (installation.digest !== digest || (priorTarget.packageHash && priorTarget.packageHash !== packageHash))
+    ) {
+      throw new BadRequestException('This marketplace version changed content. Publish a new version before updating.');
+    }
+    const projectAgents = (await this.queryAgentsUseCase.execute()).filter((agent) => agent.scopeProjectId === projectId);
+    const projectAgencies = (await this.agencyRepository?.findByProjectId(projectId as never)) ?? [];
+    const priorAgents = typeof priorTarget.agentsByName === 'object' && priorTarget.agentsByName ? (priorTarget.agentsByName as Record<string, string>) : {};
+    const targetExists =
+      pkg.type === 'agent'
+        ? projectAgents.some((agent) => agent.id === priorTarget.agentId)
+        : projectAgencies.some((agency) => agency.id === priorTarget.agencyId);
+    if (
+      installation &&
+      installation.version === source?.version &&
+      targetExists &&
+      Object.values(priorAgents).every((id) => projectAgents.some((agent) => agent.id === id))
+    ) {
+      return {
+        success: true,
+        type: pkg.type as 'agent' | 'agency',
+        ...(pkg.type === 'agent' ? { agentId: priorTarget.agentId as string } : { agencyId: priorTarget.agencyId as string }),
+        agentIds: Object.values(priorAgents),
+        projectId,
+      };
+    }
+    const saveInstallation = async (target: Record<string, unknown>) => {
+      if (!source) return;
+      await this.installations!.save(
+        this.installations!.create({
+          ...(installation ?? {}),
+          catalog: source.catalog,
+          catalogId: source.catalogId,
+          artifactType: pkg.type as 'agent' | 'agency',
+          version: source.version,
+          digest: digest!,
+          projectScope: projectId,
+          target: { ...target, agentsByName: Object.fromEntries(agentIdsByName), packageHash },
+        }),
+      );
+    };
     const agentIdsByName = new Map<string, string>();
     const localModels = await this.queryModelsUseCase.execute();
 
     const agentDefs = collectAgentDefinitions(pkg);
+    // Resolve all deterministic dependencies before the first resource write.
+    const agentNames = new Set(agentDefs.map((agent) => agent.name));
+    if (agentDefs.some((agent) => !agent.name.trim())) throw new BadRequestException('Marketplace agent name is required.');
+    if (new Set(agentDefs.map((agent) => agent.name.trim())).size !== agentDefs.length) throw new BadRequestException('Duplicate marketplace agent names.');
+    for (const agent of agentDefs) await this.resolveToolPermissions(agent.toolRefs ?? [], projectId);
+    if (pkg.type === 'agent') {
+      const entry = pkg.entrypoint?.name ?? pkg.agent?.name ?? agentDefs[0]?.name;
+      if (!entry || !agentNames.has(entry)) throw new BadRequestException('Marketplace agent entrypoint was not found.');
+    }
+    for (const step of (pkg.agency?.steps ?? []).flatMap((step) => [step, ...(step.parallelChildren ?? [])])) {
+      if (step.agentRef && !agentNames.has(step.agentRef)) throw new BadRequestException(`Agent reference was not found: ${step.agentRef}`);
+    }
     for (const agentDef of agentDefs) {
-      const agentId = await this.ensureAgent(agentDef, localModels, projectId, project.name);
+      const agentId = await this.ensureAgent(agentDef, localModels, projectId, project.name, priorAgents[agentDef.name]);
       agentIdsByName.set(agentDef.name, agentId);
     }
 
@@ -141,6 +227,7 @@ export class ImportMarketplacePackageUseCase {
       const entryName = pkg.entrypoint?.name ?? pkg.agent?.name ?? agentDefs[0]?.name;
       const agentId = entryName ? agentIdsByName.get(entryName) : undefined;
       if (!agentId) throw new BadRequestException('Pacote de agente inválido: entrypoint não encontrado.');
+      await saveInstallation({ agentId });
       this.logger.info(`Imported marketplace agent id=${agentId}`);
       return {
         success: true,
@@ -153,8 +240,7 @@ export class ImportMarketplacePackageUseCase {
 
     if (pkg.type === 'agency') {
       const agencyDef = pkg.agency!;
-      const projectAgencies = (await this.agencyRepository?.findByProjectId(projectId as never)) ?? [];
-      const existingAgency = projectAgencies.find((candidate) => candidate.name === agencyDef.name.trim());
+      const existingAgency = projectAgencies.find((candidate) => candidate.id === priorTarget.agencyId);
       const agencyName = resolveUniqueResourceName(agencyDef.name.trim(), existingAgency ? [] : projectAgencies, {
         projectName: project.name,
       });
@@ -253,7 +339,10 @@ export class ImportMarketplacePackageUseCase {
           id: string;
           parentId?: string | null;
           allowedNextStepIds?: string[];
-        } = { id: stepId };
+        } =
+          existingAgency && !this.agencyFinalStepService.classifyTerminalStep(stepDef)
+            ? { id: stepId, parentId: null, allowedNextStepIds: [] }
+            : { id: stepId };
         if (stepDef.parentRef) {
           const parentId = stepIdsByName.get(stepDef.parentRef);
           if (parentId) updates.parentId = parentId;
@@ -281,6 +370,7 @@ export class ImportMarketplacePackageUseCase {
         });
       }
 
+      await saveInstallation({ agencyId: agency.id });
       this.logger.info(`Imported marketplace agency id=${agency.id}`);
       return {
         success: true,
@@ -302,6 +392,8 @@ export class ImportMarketplacePackageUseCase {
   private validateAgencyGraph(agency: MarketplacePackageAgency): void {
     const flattened = (agency.steps ?? []).flatMap((step) => [step, ...(step.parallelChildren ?? [])]);
     const names = new Set(flattened.map((step) => step.name));
+    if (names.size !== flattened.length || flattened.some((step) => !step.name?.trim()))
+      throw new BadRequestException('Agency step names must be present and unique.');
     if (agency.entryStepRef && !names.has(agency.entryStepRef)) throw new BadRequestException(`Entrada da agência não encontrada: ${agency.entryStepRef}`);
     for (const step of flattened) {
       for (const ref of [...(step.nextStepRefs ?? []), ...(step.returnToStepRef ? [step.returnToStepRef] : []), ...(step.parentRef ? [step.parentRef] : [])]) {
@@ -310,12 +402,18 @@ export class ImportMarketplacePackageUseCase {
     }
   }
 
-  private async ensureAgent(agentDef: MarketplacePackageAgent, localModels: ModelEntity[], projectId: string, projectName: string): Promise<string> {
+  private async ensureAgent(
+    agentDef: MarketplacePackageAgent,
+    localModels: ModelEntity[],
+    projectId: string,
+    projectName: string,
+    installedId?: string,
+  ): Promise<string> {
     const name = agentDef.name.trim();
     if (!name) throw new BadRequestException('Pacote inválido: agente sem nome.');
 
     const projectAgents = (await this.queryAgentsUseCase.execute()).filter((agent) => agent.scopeProjectId === projectId);
-    const matched = projectAgents.find((agent) => agent.name === name);
+    const matched = projectAgents.find((agent) => agent.id === installedId);
     if (matched) {
       if (!this.updateAgentUseCase) return matched.id;
       const toolCallPermissions = await this.resolveToolPermissions(agentDef.toolRefs ?? [], projectId);

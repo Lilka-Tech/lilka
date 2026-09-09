@@ -43,7 +43,7 @@ export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketIn
   if (item.skillCatalogRef && item.installed) return;
 
   if (item.marketplaceCatalogId && item.marketplaceCatalogVersion && item.type === 'theme') {
-    if (item.active) return;
+    if (item.active && !item.versionChangeAvailable) return;
     const { packageJson: theme } = await dispatch.downloadPackage({
       id: item.marketplaceCatalogId,
       version: item.marketplaceCatalogVersion,
@@ -65,7 +65,7 @@ export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketIn
   }
 
   if (item.marketplaceCatalogId && item.marketplaceCatalogVersion && item.type === 'iconTheme') {
-    if (item.active) return;
+    if (item.active && !item.versionChangeAvailable) return;
     const { packageJson: icon } = await dispatch.downloadPackage({
       id: item.marketplaceCatalogId,
       version: item.marketplaceCatalogVersion,
@@ -92,6 +92,7 @@ export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketIn
     const files = packageJson.files;
     if (!Array.isArray(files) || files.length === 0) throw new Error('Skill package contains no installable files.');
     return dispatch.saveRemoteSkill({
+      source: { catalogId: item.marketplaceCatalogId, version: item.marketplaceCatalogVersion, digest: item.paidDigest ?? '' },
       name: String(packageJson.name),
       description: typeof packageJson.description === 'string' ? packageJson.description : '',
       files: files as SaveRemoteSkillInput['files'],

@@ -6,13 +6,19 @@ import { SaveAppearanceIconUseCase } from '@/server/lilka/appearance-icons/domai
 import { AppearanceThemeEntity } from '@/server/lilka/appearance-themes/domain/entities/appearance-theme.entity';
 import { AppearanceThemeRepository } from '@/server/lilka/appearance-themes/domain/repositories/appearance-theme.repository';
 import { SaveAppearanceThemeUseCase } from '@/server/lilka/appearance-themes/domain/use-cases/save-appearance-theme.use-case';
+import { MarketplaceInstallationEntity } from '@/server/lilka/marketplace-catalog/domain/marketplace-installation.entity';
 
 const logger = { info() {} } as never;
 describe('managed appearance atomicity and native identities', () => {
   for (const kind of ['theme', 'icon'] as const) {
     it(`${kind}: installing identical published local content reconciles identity without overwriting other drafts`, async () => {
       const entity = kind === 'theme' ? AppearanceThemeEntity : AppearanceIconEntity;
-      const db = await new DataSource({ type: 'sqlite', database: ':memory:', entities: [entity], synchronize: true }).initialize();
+      const db = await new DataSource({
+        type: 'sqlite',
+        database: ':memory:',
+        entities: [entity, MarketplaceInstallationEntity],
+        synchronize: true,
+      }).initialize();
       try {
         const rows = db.getRepository(entity as typeof AppearanceThemeEntity);
         const repository: any = kind === 'theme' ? new AppearanceThemeRepository(rows, db, logger) : new AppearanceIconRepository(rows as never, db, logger);
@@ -53,7 +59,12 @@ describe('managed appearance atomicity and native identities', () => {
     });
     it(`${kind}: failure preserves active selection, native guard, collision and rollback of delete/fallback`, async () => {
       const entity = kind === 'theme' ? AppearanceThemeEntity : AppearanceIconEntity;
-      const db = await new DataSource({ type: 'sqlite', database: ':memory:', entities: [entity], synchronize: true }).initialize();
+      const db = await new DataSource({
+        type: 'sqlite',
+        database: ':memory:',
+        entities: [entity, MarketplaceInstallationEntity],
+        synchronize: true,
+      }).initialize();
       try {
         const rows = db.getRepository(entity as typeof AppearanceThemeEntity);
         const repository: any = kind === 'theme' ? new AppearanceThemeRepository(rows, db, logger) : new AppearanceIconRepository(rows as never, db, logger);
@@ -79,6 +90,23 @@ describe('managed appearance atomicity and native identities', () => {
         await expect(save.execute({ ...defaults, id: second.id, name: second.name, activate: true })).rejects.toThrow('owned save failure');
         expect(await seedActive()).toEqual([first.id]);
         await db.query('DROP TRIGGER owned_save_failure');
+        const ledger = db.getRepository(MarketplaceInstallationEntity);
+        await rows.update(first.id, { marketplaceId: 'catalog:delete' });
+        await ledger.save(
+          ledger.create({
+            catalog: 'public',
+            artifactType: kind === 'theme' ? 'theme' : 'iconTheme',
+            catalogId: 'catalog:delete',
+            version: '1.0.0',
+            digest: 'test',
+            projectScope: 'personal',
+          }),
+        );
+        const guardedRemove = (id: string, expected: string) =>
+          kind === 'theme' ? repository.deleteManagedAppearanceTheme(id, expected) : repository.deleteManagedAppearanceIcon(id, expected);
+        await expect(guardedRemove(first.id, 'catalog:other')).rejects.toThrow('identity changed');
+        expect(await ledger.count()).toBe(1);
+        expect(await rows.findOneBy({ id: first.id })).not.toBeNull();
         const remove = (id: string) => (kind === 'theme' ? repository.deleteManagedAppearanceTheme(id) : repository.deleteManagedAppearanceIcon(id));
         await expect(remove(native.id)).rejects.toThrow('nativa');
         await db.query(
@@ -86,11 +114,13 @@ describe('managed appearance atomicity and native identities', () => {
         );
         await expect(remove(first.id)).rejects.toThrow('owned fallback failure');
         expect(await rows.findOneBy({ id: first.id })).not.toBeNull();
+        expect(await ledger.count()).toBe(1);
         expect(await seedActive()).toEqual([first.id]);
         await db.query('DROP TRIGGER owned_fallback_failure');
         await remove(first.id);
         expect(await rows.findOneBy({ id: first.id })).toBeNull();
         expect(await seedActive()).toEqual([native.id]);
+        expect(await ledger.count()).toBe(0);
         expect(await rows.findOneBy({ id: second.id })).not.toBeNull();
       } finally {
         await db.destroy();

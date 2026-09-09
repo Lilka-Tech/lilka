@@ -80,7 +80,13 @@ export class CustomToolCatalogService {
   }
 
   async applyRevocations(
-    revocations: Array<{ listingVersionId: string; artifactRef: string; version: string; digest: string; reason: string }>,
+    revocations: Array<{
+      listingVersionId: string;
+      artifactRef: string;
+      version: string;
+      digest: string;
+      reason: string;
+    }>,
   ): Promise<{ suspended: number }> {
     return this.write((service) => service.applyRevocationsWithin(revocations));
   }
@@ -99,7 +105,7 @@ export class CustomToolCatalogService {
     };
   }
 
-  private async saveToolWithin(projectId: string, raw: unknown, approve = false): Promise<ToolEntity> {
+  private async saveToolWithin(projectId: string, raw: unknown, approve = false, ownerPackRef?: string): Promise<ToolEntity> {
     this.assertWritesEnabled();
     const artifact = ToolArtifactV1Schema.parse(raw);
     await this.assertAvailable(projectId, artifact);
@@ -108,6 +114,21 @@ export class CustomToolCatalogService {
       where: { projectId, ref: artifact.ref },
       relations: ['group'],
     });
+    if (
+      current &&
+      artifact.source.type === 'marketplace' &&
+      (current.origin?.type !== 'marketplace' || current.origin.catalog !== artifact.source.catalog || current.origin.listingId !== artifact.source.listingId)
+    ) {
+      // A pack may reuse an identical standalone tool without taking ownership of it.
+      if (current.version === artifact.version && current.digest === customToolDigest({ ...artifact, source: current.origin })) {
+        if (!ownerPackRef && current.packRef) {
+          current.packRef = null;
+          await this.tools.save(current);
+        }
+        return current;
+      }
+      throw new ConflictException('This tool reference belongs to another source. Choose a different reference; existing tools are preserved.');
+    }
     if (current?.version === artifact.version && current.digest !== digest) throw new ConflictException('A custom tool version is immutable');
     const sameRevision = current?.version === artifact.version && current.digest === digest;
     const group = await this.groups.findOneBy({ slug: 'custom_tools' });
@@ -137,7 +158,12 @@ export class CustomToolCatalogService {
         origin: artifact.source,
       }),
     );
-    const revision = await this.revisions.findOneBy({ projectId, toolRef: artifact.ref, version: artifact.version, digest });
+    const revision = await this.revisions.findOneBy({
+      projectId,
+      toolRef: artifact.ref,
+      version: artifact.version,
+      digest,
+    });
     if (!revision) {
       await this.revisions.save(
         this.revisions.create({
@@ -173,10 +199,21 @@ export class CustomToolCatalogService {
       projectId,
       ref: artifact.ref,
     });
+    const incomingOrigin = artifact.tools[0]?.source;
+    if (
+      current &&
+      incomingOrigin?.type === 'marketplace' &&
+      (current.origin?.type !== 'marketplace' || current.origin.catalog !== incomingOrigin.catalog || current.origin.listingId !== incomingOrigin.listingId)
+    ) {
+      throw new ConflictException('This tool pack reference belongs to another source. Choose a different reference; existing packs are preserved.');
+    }
     if (current?.version === artifact.version && current.digest !== digest) throw new ConflictException('A custom tool pack version is immutable');
+    const members: ToolEntity[] = [];
     for (const tool of artifact.tools) {
-      await this.saveTool(projectId, { ...tool, permissions: this.mergePermissions(artifact, tool) }, false);
-      await this.tools.update({ projectId, ref: tool.ref }, { packRef: artifact.ref });
+      const previous = await this.tools.findOneBy({ projectId, ref: tool.ref });
+      const saved = await this.saveToolWithin(projectId, { ...tool, permissions: this.mergePermissions(artifact, tool) }, false, artifact.ref);
+      if (!previous) await this.tools.update({ projectId, ref: tool.ref }, { packRef: artifact.ref });
+      members.push(saved);
     }
     return this.packs.save(
       this.packs.create({
@@ -188,7 +225,11 @@ export class CustomToolCatalogService {
         version: artifact.version,
         digest,
         artifact,
-        status: artifact.tools.some((tool) => this.status(tool) !== 'ready') ? 'configuration-required' : 'ready',
+        status: members.some((tool) => tool.status === 'configuration-required')
+          ? 'configuration-required'
+          : members.some((tool) => tool.status !== 'ready')
+            ? 'review-required'
+            : 'ready',
         origin: artifact.tools[0]?.source ?? null,
       }),
     );
@@ -237,7 +278,15 @@ export class CustomToolCatalogService {
 
   async remove(projectId: string, toolRef: string, force = false): Promise<void> {
     const removed = await this.write((service) => service.removeSelectionWithin(projectId, toolRef, null, force));
-    if (force) console.info(JSON.stringify({ event: 'custom_tool_forced_removal', projectId, requestedToolRef: toolRef, removedToolRefs: removed }));
+    if (force)
+      console.info(
+        JSON.stringify({
+          event: 'custom_tool_forced_removal',
+          projectId,
+          requestedToolRef: toolRef,
+          removedToolRefs: removed,
+        }),
+      );
   }
 
   async secretStatus(projectId: string, toolRef: string): Promise<Array<{ name: string; configured: boolean }>> {
@@ -276,11 +325,18 @@ export class CustomToolCatalogService {
     const dependentPacks = (await this.packs.find({ where: { projectId } }))
       .filter((pack) => pack.artifact?.tools.some((candidate) => candidate.ref === toolRef))
       .map((pack) => ({ ref: pack.ref, name: pack.name }));
-    return { grantedPermissions, grantedAgents, dependentTools, dependentPacks };
+    return {
+      grantedPermissions,
+      grantedAgents,
+      dependentTools,
+      dependentPacks,
+    };
   }
 
   async packDependencies(projectId: string, packRef: string) {
-    const pack = await this.packs.findOne({ where: { projectId, ref: packRef } });
+    const pack = await this.packs.findOne({
+      where: { projectId, ref: packRef },
+    });
     if (!pack) throw new NotFoundException(`Custom tool pack not found: ${packRef}`);
     const declared = new Set(pack.artifact?.tools.map((tool) => tool.ref) ?? []);
     const members = (await this.tools.find({ where: { projectId, kind: 'custom' } })).filter(
@@ -353,19 +409,33 @@ export class CustomToolCatalogService {
 
   async removePack(projectId: string, packRef: string, force = false): Promise<void> {
     const removed = await this.write((service) => service.removeSelectionWithin(projectId, null, packRef, force));
-    if (force) console.info(JSON.stringify({ event: 'custom_tool_pack_forced_removal', projectId, requestedPackRef: packRef, removedToolRefs: removed }));
+    if (force)
+      console.info(
+        JSON.stringify({
+          event: 'custom_tool_pack_forced_removal',
+          projectId,
+          requestedPackRef: packRef,
+          removedToolRefs: removed,
+        }),
+      );
   }
 
   private async removeSelectionWithin(projectId: string, toolRef: string | null, packRef: string | null, force: boolean): Promise<string[]> {
-    const allTools = await this.tools.find({ where: { projectId, kind: 'custom' } });
+    const allTools = await this.tools.find({
+      where: { projectId, kind: 'custom' },
+    });
     const allPacks = await this.packs.find({ where: { projectId } });
     const pack = packRef ? allPacks.find((item) => item.ref === packRef) : null;
     if (packRef && !pack) throw new NotFoundException(`Custom tool pack not found: ${packRef}`);
     if (toolRef && !allTools.some((item) => item.ref === toolRef)) throw new NotFoundException(`Custom tool not found: ${toolRef}`);
-    const members = new Set(pack?.artifact?.tools.map((item) => item.ref) ?? []);
+    const sharedRefs = new Set(allPacks.filter((item) => item.ref !== packRef).flatMap((item) => item.artifact?.tools.map((member) => member.ref) ?? []));
+    const belongsToPackOrigin = (item: ToolEntity) => {
+      if (pack?.origin?.type !== 'marketplace') return true;
+      return item.origin?.type === 'marketplace' && item.origin.catalog === pack.origin.catalog && item.origin.listingId === pack.origin.listingId;
+    };
     const planned = new Set(
       allTools
-        .filter((item) => (packRef ? item.packRef === packRef || members.has(item.ref ?? '') : item.ref === toolRef))
+        .filter((item) => (packRef ? item.packRef === packRef && belongsToPackOrigin(item) && !sharedRefs.has(item.ref ?? '') : item.ref === toolRef))
         .flatMap((item) => (item.ref ? [item.ref] : [])),
     );
     let dependentTools: ToolEntity[];
@@ -407,7 +477,10 @@ export class CustomToolCatalogService {
       await this.traces.delete({ projectId, toolRef: ref });
       await this.tools.delete({ id: item.id, projectId });
     }
-    if (pack) await this.packs.delete({ id: pack.id, projectId });
+    if (pack) {
+      await this.tools.update({ projectId, packRef: pack.ref }, { packRef: null });
+      await this.packs.delete({ id: pack.id, projectId });
+    }
     return [...planned];
   }
 

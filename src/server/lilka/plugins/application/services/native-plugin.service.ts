@@ -104,9 +104,9 @@ export class NativePluginService {
               format: inspection.format,
               scope,
               projectId: projectId ?? null,
-              status: existing?.activeVersionId ? existing.status : 'review-required',
-              trusted: existing?.trusted ?? false,
-              degradedReason: existing?.degradedReason ?? null,
+              status: existing?.activeVersionId && existing.status !== 'removed' ? existing.status : 'review-required',
+              trusted: existing?.status === 'removed' ? false : (existing?.trusted ?? false),
+              degradedReason: existing?.status === 'removed' ? null : (existing?.degradedReason ?? null),
             }),
           );
           let version = await versionRepo.findOne({ where: { pluginId: plugin.id, digest } });
@@ -171,7 +171,7 @@ export class NativePluginService {
           if (!plugin.activeVersionId) {
             plugin.activeVersionId = version.id;
             plugin.pendingVersionId = version.id;
-          } else if (plugin.activeVersionId !== version.id) {
+          } else if (existing?.status === 'removed' || plugin.activeVersionId !== version.id) {
             plugin.pendingVersionId = version.id;
           }
           await pluginRepo.save(plugin);

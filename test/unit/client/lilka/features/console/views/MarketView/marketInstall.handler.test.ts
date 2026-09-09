@@ -152,7 +152,7 @@ describe('marketInstall.handler', () => {
 
     await expect(
       dispatchMarketInstall(marketItem({ type: 'theme', marketplaceCatalogId: 'pending', marketplaceCatalogVersion: '1.0.0' }), dispatch),
-    ).rejects.toThrow('Não foi possível baixar o tema');
+    ).rejects.toThrow('Could not download the theme');
   });
 
   it('does not reinstall already installed skills', async () => {
@@ -234,4 +234,19 @@ describe('paid package installation transport', () => {
       else globalThis.localStorage = originalStorage;
     }
   });
+});
+
+it('updates active appearances when another version is selected, but skips the same active version', async () => {
+  for (const [type, id] of [
+    ['theme', 'theme-1'],
+    ['iconTheme', 'icon-1'],
+  ] as const) {
+    const { calls, dispatch } = createDispatch();
+    const item = marketItem({ type, marketplaceCatalogId: id, marketplaceCatalogVersion: '2.0.0', active: true, versionChangeAvailable: true });
+    await dispatchMarketInstall(item, dispatch);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain(`${id}:activate`);
+    await dispatchMarketInstall({ ...item, versionChangeAvailable: false }, dispatch);
+    expect(calls).toHaveLength(1);
+  }
 });

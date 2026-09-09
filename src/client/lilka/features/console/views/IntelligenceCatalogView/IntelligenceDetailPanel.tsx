@@ -128,10 +128,21 @@ export interface IntelligenceDetailPanelProps {
 export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) {
   const navigate = useNavigate();
   const utils = trpc.useUtils();
-  const [copyTarget, setCopyTarget] = useState<{ itemId: string; type: CatalogEntityType; sourceProjectId?: string } | null>(null);
+  const [copyTarget, setCopyTarget] = useState<{
+    itemId: string;
+    type: CatalogEntityType;
+    sourceProjectId?: string;
+  } | null>(null);
   const [copyPending, setCopyPending] = useState(false);
-  const [statusMessage, setStatusMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
-  const [lastInstalledProject, setLastInstalledProject] = useState<{ id: string; type: CatalogEntityType; resourceId: string } | null>(null);
+  const [statusMessage, setStatusMessage] = useState<{
+    tone: 'success' | 'error';
+    text: string;
+  } | null>(null);
+  const [lastInstalledProject, setLastInstalledProject] = useState<{
+    id: string;
+    type: CatalogEntityType;
+    resourceId: string;
+  } | null>(null);
 
   const copyAgentMutation = trpc.agentRouter.copyAgentToProject.useMutation();
   const copyAgencyMutation = trpc.agencyRouter.copyAgencyToProject.useMutation();
@@ -144,7 +155,11 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
   }, [item, navigate]);
 
   const handleInstallToProject = useCallback(() => {
-    setCopyTarget({ itemId: item.id, type: item.type, sourceProjectId: item.projectId ?? undefined });
+    setCopyTarget({
+      itemId: item.id,
+      type: item.type,
+      sourceProjectId: item.projectId ?? undefined,
+    });
     setStatusMessage(null);
     setLastInstalledProject(null);
   }, [item]);
@@ -157,13 +172,24 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
         if (copyTarget.type === 'custom-tool') return;
         let resourceId: string | null = null;
         if (copyTarget.type === 'agent') {
-          const copied = await copyAgentMutation.mutateAsync({ agentId: copyTarget.itemId, targetProjectId });
+          const copied = await copyAgentMutation.mutateAsync({
+            agentId: copyTarget.itemId,
+            targetProjectId,
+          });
           resourceId = typeof copied.id === 'string' ? copied.id : null;
           void utils.agentRouter.queryAgents.invalidate();
-          void utils.agentRouter.queryAgentsByProject.invalidate({ projectId: targetProjectId });
-          setStatusMessage({ tone: 'success', text: describeAgentCopy(copied.copyReport) });
+          void utils.agentRouter.queryAgentsByProject.invalidate({
+            projectId: targetProjectId,
+          });
+          setStatusMessage({
+            tone: 'success',
+            text: describeAgentCopy(copied.copyReport),
+          });
         } else if (copyTarget.type === 'agency') {
-          const copied = await copyAgencyMutation.mutateAsync({ agencyId: copyTarget.itemId, targetProjectId });
+          const copied = await copyAgencyMutation.mutateAsync({
+            agencyId: copyTarget.itemId,
+            targetProjectId,
+          });
           resourceId = typeof copied.id === 'string' ? copied.id : null;
           void utils.agencyRouter.queryAgencies.invalidate();
         } else if (copyTarget.type === 'command') {
@@ -174,17 +200,29 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
             targetProjectId,
           });
           resourceId = typeof copied.id === 'string' ? copied.id : null;
-          void utils.commandRouter.queryCommands.invalidate({ projectId: targetProjectId });
+          void utils.commandRouter.queryCommands.invalidate({
+            projectId: targetProjectId,
+          });
         }
         void utils.projectRouter.queryProjects.invalidate();
         if (copyTarget.type !== 'agent') {
-          setStatusMessage({ tone: 'success', text: uiText('console.successfully.installed.in.the.project.95c407', { value0: typeLabel(copyTarget.type) }) });
+          setStatusMessage({
+            tone: 'success',
+            text: uiText('console.successfully.installed.in.the.project.95c407', { value0: typeLabel(copyTarget.type) }),
+          });
         }
         if (!resourceId) throw new Error(uiText('console.the.copy.did.not.return.an.identifier.to.open.2f721d'));
-        setLastInstalledProject({ id: targetProjectId, type: copyTarget.type, resourceId });
+        setLastInstalledProject({
+          id: targetProjectId,
+          type: copyTarget.type,
+          resourceId,
+        });
         setCopyTarget(null);
       } catch (err) {
-        setStatusMessage({ tone: 'error', text: err instanceof Error ? err.message : uiText('console.could.not.install.in.the.project.8f4b4b') });
+        setStatusMessage({
+          tone: 'error',
+          text: err instanceof Error ? err.message : uiText('console.could.not.install.in.the.project.8f4b4b'),
+        });
       } finally {
         setCopyPending(false);
       }
@@ -196,7 +234,7 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
     if (!lastInstalledProject) return;
     const typeSegment = lastInstalledProject.type === 'agent' ? 'agents' : lastInstalledProject.type === 'agency' ? 'agencies' : 'commands';
     navigate(
-      `/projects/${lastInstalledProject.id}/harness/workshop/${typeSegment}/${lastInstalledProject.resourceId}/${lastInstalledProject.type === 'agent' ? 'identity' : 'overview'}`,
+      `/projects/${lastInstalledProject.id}/harness/workshop/${typeSegment}/${encodeURIComponent(lastInstalledProject.resourceId)}/${lastInstalledProject.type === 'agent' ? 'identity' : 'overview'}`,
     );
   }, [lastInstalledProject, navigate]);
 

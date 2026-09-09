@@ -162,7 +162,7 @@ function HarnessWorkshopShell({ toast }: HarnessWorkshopShellProps) {
   if (!validTypes.includes(resourceType)) return <Navigate to={`/projects/${projectId}/harness/workshop/agents`} replace />;
   if (section && !getSectionsForType(activeType).some((candidate) => candidate.id === section)) {
     const fallback = activeType === 'agencies' ? 'flow' : 'overview';
-    return <Navigate to={`/projects/${projectId}/harness/workshop/${activeType}/${resourceId}/${fallback}`} replace />;
+    return <Navigate to={`/projects/${projectId}/harness/workshop/${activeType}/${encodeURIComponent(resourceId ?? '')}/${fallback}`} replace />;
   }
 
   const handleCategoryChange = (category: HarnessCategory) => {
@@ -188,12 +188,12 @@ function HarnessWorkshopShell({ toast }: HarnessWorkshopShellProps) {
       return;
     }
     const targetSection = section ?? (activeType === 'agencies' ? 'flow' : 'overview');
-    navigate(`/projects/${projectId}/harness/workshop/${activeType}/${id}/${targetSection}`);
+    navigate(`/projects/${projectId}/harness/workshop/${activeType}/${encodeURIComponent(id)}/${targetSection}`);
   };
 
   const handleSectionChange = (newSection: string) => {
     if (resourceId) {
-      navigate(`/projects/${projectId}/harness/workshop/${activeType}/${resourceId}/${newSection}`);
+      navigate(`/projects/${projectId}/harness/workshop/${activeType}/${encodeURIComponent(resourceId)}/${newSection}`);
     }
   };
 
@@ -204,7 +204,17 @@ function HarnessWorkshopShell({ toast }: HarnessWorkshopShellProps) {
   return (
     <>
       <HarnessCategoryNav activeCategory="workshop" onCategoryChange={handleCategoryChange} />
-      <div data-workshop-pane data-has-selection={Boolean(resourceId)} style={{ display: 'flex', flex: 1, minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
+      <div
+        data-workshop-pane
+        data-has-selection={Boolean(resourceId)}
+        style={{
+          display: 'flex',
+          flex: 1,
+          minWidth: 0,
+          minHeight: 0,
+          overflow: 'hidden',
+        }}
+      >
         {!workshopExplorerHidden ? (
           <WorkshopExplorer
             resourceType={activeType}
@@ -247,7 +257,7 @@ function WorkshopEditorArea({ resourceType, resourceId, section, projectId, onSe
   const handleResourceCreated = (id: string) => {
     if (!id) return;
     const targetSection = section ?? (resourceType === 'agencies' ? 'flow' : 'overview');
-    navigate(`/projects/${projectId}/harness/workshop/${resourceType}/${id}/${targetSection}`);
+    navigate(`/projects/${projectId}/harness/workshop/${resourceType}/${encodeURIComponent(id)}/${targetSection}`);
   };
 
   if (!resourceId) {
@@ -292,22 +302,39 @@ export function resolveFromUrl(
 
   // Workshop category is handled by a separate shell
   if (pathAfterHarness.startsWith('workshop')) {
-    return { activeCategory: 'workshop', activeSection: null, canonicalPath: null };
+    return {
+      activeCategory: 'workshop',
+      activeSection: null,
+      canonicalPath: null,
+    };
   }
 
   const section = HARNESS_SECTIONS.find((s) => s.path === pathAfterHarness);
   if (section) {
-    return { activeCategory: section.category, activeSection: section, canonicalPath: null };
+    return {
+      activeCategory: section.category,
+      activeSection: section,
+      canonicalPath: null,
+    };
   }
 
   // Fallback: try to find by sectionId param
   if (params.sectionId) {
     const byId = HARNESS_SECTIONS.find((s) => s.id === params.sectionId);
-    if (byId) return { activeCategory: byId.category, activeSection: byId, canonicalPath: byId.path === pathAfterHarness ? null : byId.path };
+    if (byId)
+      return {
+        activeCategory: byId.category,
+        activeSection: byId,
+        canonicalPath: byId.path === pathAfterHarness ? null : byId.path,
+      };
   }
 
   const resourcesSection = getSectionsForCategory('resources')[0] ?? null;
-  return { activeCategory: 'resources', activeSection: resourcesSection, canonicalPath: resourcesSection?.path ?? 'resources/sharing' };
+  return {
+    activeCategory: 'resources',
+    activeSection: resourcesSection,
+    canonicalPath: resourcesSection?.path ?? 'resources/sharing',
+  };
 }
 
 interface ContentAreaProps {

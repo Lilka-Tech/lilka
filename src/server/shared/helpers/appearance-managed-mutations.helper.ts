@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { DataSource, DeepPartial, EntityTarget, FindOptionsWhere } from 'typeorm';
+import { MarketplaceInstallationEntity } from '@/server/lilka/marketplace-catalog/domain/marketplace-installation.entity';
 import type { UUID } from '@/server/shared/types/uuid';
 import { runSerializedTransaction } from './sqlite-write-coordinator.helper';
 
@@ -65,15 +66,22 @@ export function deleteManagedAppearance<T extends AppearanceIdentity>(
   entity: EntityTarget<T>,
   nativeNames: readonly string[],
   id: UUID,
+  options?: { expectedMarketplaceId?: string; artifactType?: 'theme' | 'iconTheme' },
 ): Promise<T> {
   return runSerializedTransaction(dataSource, async (manager) => {
     const repository = manager.getRepository(entity);
     const current = await repository.findOneBy({ id } as FindOptionsWhere<T>);
     if (!current) throw new NotFoundException('Aparência não encontrada.');
+    if (options?.expectedMarketplaceId && current.marketplaceId !== options.expectedMarketplaceId)
+      throw new ConflictException('Marketplace appearance identity changed; refresh before removing.');
     if (nativeNames.includes(current.name)) throw new ForbiddenException('Esta aparência é nativa e não pode ser removida.');
     const fallback = current.isActive ? await repository.findOneBy({ name: nativeNames[0] } as FindOptionsWhere<T>) : null;
     if (current.isActive && !fallback) throw new ConflictException('A aparência padrão não está disponível. A seleção atual foi preservada.');
     await repository.delete(id);
+    if (current.marketplaceId && options?.artifactType)
+      await manager
+        .getRepository(MarketplaceInstallationEntity)
+        .delete({ catalogId: current.marketplaceId, artifactType: options.artifactType, projectScope: 'personal' });
     if (fallback) await repository.update(fallback.id, { isActive: true } as never);
     return current;
   });

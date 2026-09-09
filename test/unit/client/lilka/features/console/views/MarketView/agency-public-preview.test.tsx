@@ -27,20 +27,20 @@ it('renders distinct declared workflows and keeps prompts and secrets out of the
   expect(html).toContain('Deliver');
   expect(html).toContain('Gardening');
   expect(html).toContain('web-search');
-  expect(other).toContain('Retorno configurado');
+  expect(other).toContain('Configured return');
   expect(other).toContain('Plan');
   expect(other).not.toContain('Research');
   expect(JSON.stringify(first)).not.toContain('PRIVATE_');
   expect(html).not.toContain('PRIVATE_');
-  expect(other).toContain('Não informado pelo autor');
-  expect(other).toContain('não forneceu um exemplo público');
+  expect(other).toContain('Not provided by the author');
+  expect(other).toContain('did not provide a public');
 });
 
 it('does not invent a flow for missing metadata and limits deeply nested packages', () => {
   const empty = agencyPublicPreview({ type: 'agency' });
   expect(empty.steps).toEqual([]);
   expect(empty.example).toBeNull();
-  expect(renderToStaticMarkup(<AgencyPublicWorkflow preview={empty} />)).toContain('Nenhum fluxo ilustrativo foi criado');
+  expect(renderToStaticMarkup(<AgencyPublicWorkflow preview={empty} />)).toContain('No illustrative workflow was generated');
   const large = agencyPublicPreview({ type: 'agency', agency: { steps: Array.from({ length: 101 }, (_, n) => ({ name: `Step ${n}` })) } });
   expect(large.steps).toHaveLength(100);
   expect(large.truncated).toBe(true);

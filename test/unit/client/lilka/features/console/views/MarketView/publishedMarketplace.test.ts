@@ -51,8 +51,13 @@ it('downloads full skill content through its own API and rejects a changed catal
       installed = input;
     },
   } as never);
-  expect(installed).toEqual({ name: 'QA', description: 'Description', files });
+  expect(installed).toEqual({
+    name: 'QA',
+    description: 'Description',
+    files,
+    source: { catalogId: 'published:skill:skill:owner/qa', version: '1.0.0', digest: '' },
+  });
   await expect(downloadPublishedMarketplacePackage(item, { ...api, skill: async () => ({ ...(await api.skill()), version: '2.0.0' }) })).rejects.toThrow(
-    'versão',
+    'version',
   );
 });

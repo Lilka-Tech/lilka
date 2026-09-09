@@ -278,6 +278,8 @@ export function MarketplaceLayout() {
   const saveMarketplacePack = trpc.customToolRouter.savePack.useMutation();
   const removeMarketplaceTool = trpc.customToolRouter.remove.useMutation();
   const removeMarketplacePack = trpc.customToolRouter.removePack.useMutation();
+  const removeMarketplaceTheme = trpc.appearanceThemeRouter.deleteAppearanceTheme.useMutation();
+  const removeMarketplaceIcon = trpc.appearanceIconRouter.deleteAppearanceIcon.useMutation();
   const removeMarketplacePlugin = trpc.pluginRouter.removePlugin.useMutation();
   const applyToolRevocations = trpc.customToolRouter.applyRevocations.useMutation();
   const applyRevocations = applyToolRevocations.mutateAsync;
@@ -317,6 +319,14 @@ export function MarketplaceLayout() {
     const installedIconMarketplaceIds = collectMarketplaceIds(localIconsQuery.data);
     const installedToolArtifacts = new Set<string>();
     const removalTargets = new Map<string, MarketItem['removalTarget']>();
+    for (const [kind, records] of [
+      ['theme', localThemesQuery.data],
+      ['iconTheme', localIconsQuery.data],
+    ] as const) {
+      for (const record of records ?? [])
+        if (typeof record.marketplaceId === 'string' && typeof record.id === 'string')
+          removalTargets.set(`${kind}:${record.marketplaceId}`, { kind, id: record.id, marketplaceId: record.marketplaceId });
+    }
     const installedArtifacts = new Set<string>();
     for (const raw of installationsQuery.data ?? []) {
       const installation = raw as {
@@ -615,7 +625,21 @@ export function MarketplaceLayout() {
       saveAppearanceTheme: (input) => saveAppearanceTheme.mutateAsync(input) as Promise<{ id: string }>,
       saveAppearanceIcon: (input) => saveAppearanceIcon.mutateAsync(input) as Promise<{ id: string }>,
       saveRemoteSkill: (input) => saveRemoteSkill.mutateAsync(input),
-      importPackage: (input) => importPackage.mutateAsync({ packageJson: input, projectId }),
+      importPackage: (input) =>
+        importPackage.mutateAsync({
+          packageJson: input,
+          projectId,
+          ...(marketItem.marketplaceCatalogId && marketItem.marketplaceCatalogVersion
+            ? {
+                source: {
+                  catalog: 'public' as const,
+                  catalogId: marketItem.marketplaceCatalogId,
+                  version: marketItem.marketplaceCatalogVersion,
+                  digest: marketItem.paidDigest ?? '',
+                },
+              }
+            : {}),
+        }),
       installCatalogSkill: (input) => installCatalogSkill.mutateAsync(input),
       downloadPackage: (input) => (marketItem.apiCatalogRef ? downloadPublished(marketItem) : downloadPackage.mutateAsync(input)),
       installGitPlugin: (input) => installGitPlugin.mutateAsync(input),
@@ -624,7 +648,13 @@ export function MarketplaceLayout() {
       projectId,
     })
       .then(async (result) => {
-        if (marketItem.marketplaceCatalogId && marketItem.marketplaceCatalogVersion) {
+        if (
+          marketItem.marketplaceCatalogId &&
+          marketItem.marketplaceCatalogVersion &&
+          marketItem.type !== 'agent' &&
+          marketItem.type !== 'agency' &&
+          marketItem.type !== 'skill'
+        ) {
           await recordInstallation.mutateAsync({
             catalog: 'public',
             artifactType: marketItem.type,
@@ -634,8 +664,8 @@ export function MarketplaceLayout() {
             projectId,
             target: result && typeof result === 'object' ? (result as Record<string, unknown>) : null,
           });
-          await utils.marketplaceCatalogRouter.listMarketplaceInstallations.invalidate();
         }
+        await utils.marketplaceCatalogRouter.listMarketplaceInstallations.invalidate();
         if (marketItem.type === 'theme' || marketItem.type === 'iconTheme') invalidateLocalAppearance();
         if (marketItem.type === 'skill') void utils.skillRouter.querySkills.invalidate();
         if (marketItem.type === 'agent' || marketItem.type === 'agency') {
@@ -664,7 +694,9 @@ export function MarketplaceLayout() {
     const target = pendingRemoval?.removalTarget;
     if (!target) return;
     try {
-      if (target.kind === 'plugin') await removeMarketplacePlugin.mutateAsync({ pluginId: target.pluginId });
+      if (target.kind === 'theme') await removeMarketplaceTheme.mutateAsync({ id: target.id, expectedMarketplaceId: target.marketplaceId });
+      else if (target.kind === 'iconTheme') await removeMarketplaceIcon.mutateAsync({ id: target.id, expectedMarketplaceId: target.marketplaceId });
+      else if (target.kind === 'plugin') await removeMarketplacePlugin.mutateAsync({ pluginId: target.pluginId });
       else if (target.kind === 'toolPack') await removeMarketplacePack.mutateAsync({ projectId: target.projectId, packRef: target.ref, force: false });
       else await removeMarketplaceTool.mutateAsync({ projectId: target.projectId, toolRef: target.ref, force: false });
       if (pendingRemoval?.marketplaceCatalogId) {
@@ -672,17 +704,21 @@ export function MarketplaceLayout() {
           catalog: 'public',
           artifactType: pendingRemoval.type,
           catalogId: pendingRemoval.marketplaceCatalogId,
-          projectId: target.kind === 'plugin' ? undefined : target.projectId,
+          projectId: 'projectId' in target ? target.projectId : undefined,
         });
       } else if (pendingRemoval?.paidListingVersionId) {
         await forgetInstallation.mutateAsync({
           catalog: 'paid',
           artifactType: pendingRemoval.type,
           catalogId: pendingRemoval.artifactRef ?? pendingRemoval.paidListingVersionId,
-          projectId: target.kind === 'plugin' ? undefined : target.projectId,
+          projectId: 'projectId' in target ? target.projectId : undefined,
         });
       }
       await Promise.all([
+        utils.appearanceThemeRouter.queryAppearanceThemes.invalidate(),
+        utils.appearanceThemeRouter.queryActiveAppearanceTheme.invalidate(),
+        utils.appearanceIconRouter.queryAppearanceIcons.invalidate(),
+        utils.appearanceIconRouter.queryActiveAppearanceIcon.invalidate(),
         utils.pluginRouter.listPlugins.invalidate(),
         utils.customToolRouter.list.invalidate(),
         utils.marketplaceCatalogRouter.listMarketplaceInstallations.invalidate(),
@@ -822,9 +858,20 @@ export function MarketplaceLayout() {
         <ConfirmDialog
           isOpen={Boolean(pendingRemoval)}
           title={uiText('console.remove.marketplace.item.0e60eb')}
-          message={uiText('console.this.removes.and.its.local.projections.active.references.5bd48f', { value0: pendingRemoval?.title ?? '' })}
+          message={uiText(
+            pendingRemoval?.type === 'theme' || pendingRemoval?.type === 'iconTheme'
+              ? 'marketplace.remove.appearance'
+              : 'console.this.removes.and.its.local.projections.active.references.5bd48f',
+            { value0: pendingRemoval?.title ?? '' },
+          )}
           confirmLabel={uiText('chat.remove.4bd4ea')}
-          isPending={removeMarketplaceTool.isPending || removeMarketplacePack.isPending || removeMarketplacePlugin.isPending}
+          isPending={
+            removeMarketplaceTool.isPending ||
+            removeMarketplacePack.isPending ||
+            removeMarketplacePlugin.isPending ||
+            removeMarketplaceTheme.isPending ||
+            removeMarketplaceIcon.isPending
+          }
           errorMessage={installError}
           onConfirm={() => void executeRemoval()}
           onCancel={() => setPendingRemoval(null)}

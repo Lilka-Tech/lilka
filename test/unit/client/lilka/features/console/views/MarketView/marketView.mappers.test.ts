@@ -8,6 +8,31 @@ import {
 } from '@/client/lilka/features/console/views/MarketView/marketView.mappers';
 
 describe('marketView mappers', () => {
+  it('allows reinstall after native plugin removal even when its audit ledger remains', () => {
+    const entry = {
+      id: 'owner/plugin',
+      name: 'Plugin',
+      description: 'Fixture',
+      type: 'plugin' as const,
+      version: '1.0.0',
+      digest: 'sha256:abc',
+      tags: [],
+      downloads: 0,
+      publishedAt: '2026-09-09T00:00:00Z',
+    };
+    const local = {
+      installedThemeMarketplaceIds: new Set<string>(),
+      installedIconMarketplaceIds: new Set<string>(),
+      installedSkillRefs: new Set<string>(),
+      activeThemeMarketplaceId: null,
+      activeIconMarketplaceId: null,
+      installedArtifacts: new Set([marketplaceArtifactKey('public', entry.id, entry.version, entry.digest)]),
+      installedPluginCatalogRefs: new Set<string>(),
+    };
+    expect(toGitMarketplaceItems([entry], local)[0].installed).toBe(false);
+    local.installedPluginCatalogRefs.add(`${entry.id}@${entry.version}`);
+    expect(toGitMarketplaceItems([entry], local)[0].installed).toBe(true);
+  });
   it('builds marketplace items from API catalog sources only', () => {
     const items = buildMarketItems({
       agencyEntries: [
@@ -336,4 +361,62 @@ describe('search across merged marketplace sources', () => {
     expect(filterMarketItemsBySearch(items, 'planning').map((item) => item.id)).toEqual(['cached-skill']);
     expect(items).toHaveLength(3);
   });
+});
+
+it('uses recorded versions over legacy appearance IDs and permits agency updates', () => {
+  for (const type of ['theme', 'iconTheme', 'agency'] as const) {
+    const entry = {
+      id: 'owner/item',
+      name: 'Item',
+      description: '',
+      type,
+      version: '2.0.0',
+      digest: 'sha256:new',
+      downloads: 0,
+      tags: [],
+      publishedAt: '',
+      source: { kind: 'github', owner: 'Author', repo: 'packages', ref: 'a'.repeat(40), path: 'item' },
+    };
+    const local = {
+      installedSkillRefs: new Set<string>(),
+      installedThemeMarketplaceIds: new Set([entry.id]),
+      installedIconMarketplaceIds: new Set([entry.id]),
+      activeThemeMarketplaceId: entry.id,
+      activeIconMarketplaceId: entry.id,
+      installedArtifacts: new Set([marketplaceArtifactKey('public', entry.id, '1.0.0', 'old')]),
+    };
+    const [next] = toGitMarketplaceItems([entry], local);
+    expect(next).toMatchObject({ installed: false, active: false, versionChangeAvailable: true, sellerName: 'Author' });
+    local.installedArtifacts = new Set([marketplaceArtifactKey('public', entry.id, '2.0.0', 'new')]);
+    expect(toGitMarketplaceItems([entry], local)[0]).toMatchObject({ installed: true, active: type !== 'agency', versionChangeAvailable: false });
+    if (type !== 'agency')
+      expect(toGitMarketplaceItems([entry], { ...local, installedArtifacts: new Set() })[0]).toMatchObject({ installed: true, active: true });
+  }
+});
+
+it.each(['theme', 'iconTheme'] as const)('uses persisted %s marketplace identity for removal, never its display name', (kind) => {
+  const target = { kind, id: 'local-owned-id', marketplaceId: 'catalog-owned' };
+  const items = toGitMarketplaceItems(
+    [
+      {
+        id: 'catalog-owned',
+        name: 'Shared name',
+        tags: [],
+        description: '',
+        type: kind,
+        version: '1.0.0',
+        digest: 'abc',
+        source: { kind: 'github', owner: 'owner', repo: 'repo', ref: 'sha', path: 'theme' },
+      },
+    ] as never,
+    {
+      installedThemeMarketplaceIds: new Set(['catalog-owned']),
+      installedIconMarketplaceIds: new Set(['catalog-owned']),
+      installedSkillRefs: new Set(),
+      activeThemeMarketplaceId: null,
+      activeIconMarketplaceId: null,
+      removalTargets: new Map([[`${kind}:catalog-owned`, target]]),
+    },
+  );
+  expect(items[0]?.removalTarget).toEqual(target);
 });

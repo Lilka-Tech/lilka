@@ -19,7 +19,8 @@ export function ToolPackEditorShell({
   const utils = trpc.useUtils();
   const catalog = trpc.customToolRouter.list.useQuery({ projectId });
   const pack = catalog.data?.packs.find((item) => item.ref === packRef);
-  const tools = (catalog.data?.tools ?? []).filter((tool) => tool.packRef === packRef);
+  const memberRefs = new Set(pack?.artifact?.tools.map((tool) => tool.ref) ?? []);
+  const tools = (catalog.data?.tools ?? []).filter((tool) => tool.packRef === packRef || (tool.ref !== null && memberRefs.has(tool.ref)));
   const [definition, setDefinition] = useState('');
   useEffect(() => {
     if (pack?.artifact) setDefinition(JSON.stringify(pack.artifact, null, 2));

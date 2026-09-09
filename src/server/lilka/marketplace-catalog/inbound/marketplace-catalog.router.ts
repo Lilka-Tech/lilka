@@ -1,9 +1,18 @@
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { TRPCError } from '@trpc/server';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import type { Repository } from 'typeorm';
 import { z } from 'zod';
 import { MarketplaceCatalogService } from '@/server/lilka/marketplace-catalog/application/marketplace-catalog.service';
+import { FreeGitPublicationService } from '../application/free-git-publication.service';
 import { AgencyPublicPreviewSchema, agencyPublicPreview } from '../domain/agency-public-preview';
+import {
+  PublicationRepositoriesOutputSchema,
+  type PublishFreePackageInput,
+  PublishFreePackageInputSchema,
+  PublishFreePackageOutputSchema,
+} from '../domain/free-publication.schema';
 import {
   type BrowseMarketplaceCatalogInput,
   BrowseMarketplaceCatalogInputSchema,
@@ -19,8 +28,19 @@ import { MarketplaceInstallationEntity } from '../domain/marketplace-installatio
 export class MarketplaceCatalogRouter {
   constructor(
     private readonly catalog: MarketplaceCatalogService,
+    private readonly publication: FreeGitPublicationService,
     @InjectRepository(MarketplaceInstallationEntity) private readonly installations: Repository<MarketplaceInstallationEntity>,
   ) {}
+
+  @Query({ output: PublicationRepositoriesOutputSchema })
+  publicationRepositories() {
+    return this.publication.repositories().catch(throwPublicationError);
+  }
+
+  @Mutation({ input: PublishFreePackageInputSchema, output: PublishFreePackageOutputSchema })
+  publishFreePackage(@Input() input: PublishFreePackageInput) {
+    return this.publication.publish(input).catch(throwPublicationError);
+  }
 
   @Query({ output: z.array(z.unknown()) })
   listMarketplaceInstallations() {
@@ -103,4 +123,12 @@ export class MarketplaceCatalogRouter {
   installGitPlugin(@Input() input: z.infer<typeof InstallGitPluginInputSchema>) {
     return this.catalog.installGitPlugin(input);
   }
+}
+
+function throwPublicationError(error: unknown): never {
+  if (error instanceof BadRequestException) throw new TRPCError({ code: 'BAD_REQUEST', message: error.message, cause: error });
+  if (error instanceof ConflictException) throw new TRPCError({ code: 'CONFLICT', message: error.message, cause: error });
+  if (error instanceof ForbiddenException) throw new TRPCError({ code: 'FORBIDDEN', message: error.message, cause: error });
+  if (error instanceof NotFoundException) throw new TRPCError({ code: 'NOT_FOUND', message: error.message, cause: error });
+  throw error;
 }

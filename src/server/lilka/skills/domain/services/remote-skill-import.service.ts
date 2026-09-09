@@ -5,12 +5,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ExecHelper } from '../../../../shared/helpers/exec.helper';
 import { ManifestScriptSchema } from '../types/skill.types';
-import { CreateSkillUseCase } from '../use-cases/create-skill.use-case';
-import { DeleteSkillUseCase } from '../use-cases/delete-skill.use-case';
-import { QuerySkillByNameUseCase } from '../use-cases/query-skill-by-name.use-case';
-import { UpdateSkillUseCase } from '../use-cases/update-skill.use-case';
 import { SkillFilePathPolicy } from './skill-file-path.policy';
-import { SkillFileSyncService } from './skill-file-sync.service';
+import { SkillMutationService } from './skill-mutation.service';
 
 const TEXT_EXTENSIONS = new Set([
   '.cjs',
@@ -33,6 +29,7 @@ const TEXT_EXTENSIONS = new Set([
 
 export type RemoteSkillImportInput = {
   repo: string;
+  source?: { catalogId: string; version: string; digest: string };
   /** Immutable Git commit selected by a signed/cataloged marketplace entry. */
   commit?: string;
   /** Repository-relative directory containing SKILL.md. */
@@ -47,11 +44,7 @@ export class RemoteSkillImportService {
   constructor(
     @InjectPinoLogger(RemoteSkillImportService.name)
     private readonly logger: PinoLogger,
-    private readonly querySkillByNameUseCase: QuerySkillByNameUseCase,
-    private readonly createSkillUseCase: CreateSkillUseCase,
-    private readonly updateSkillUseCase: UpdateSkillUseCase,
-    private readonly fileSyncService: SkillFileSyncService,
-    private readonly deleteSkillUseCase: DeleteSkillUseCase,
+    private readonly mutations: SkillMutationService,
   ) {}
 
   async importFromGitHub(input: RemoteSkillImportInput): Promise<{ skillId: string }> {
@@ -76,50 +69,21 @@ export class RemoteSkillImportService {
       const name = input.displayName || input.skillName || path.basename(skillDir);
       const description = input.description || this.extractDescription(skillMd?.content, name);
 
-      const existing = await this.querySkillByNameUseCase.execute(name);
-      const [createdResult, createError] = existing
-        ? [existing, null]
-        : await this.createSkillUseCase.execute({
-            name,
-            installationOrigin: 'downloaded',
-            description,
-            promptTemplate: skillMd?.content,
-          });
-      const skill = existing ?? createdResult;
-      if (createError || !skill) throw createError ?? new Error(`Failed to import skill "${name}"`);
-
-      await this.syncImportedFiles(skill.id, files, !existing);
-      if (existing && (existing.description !== description || existing.installationOrigin !== 'downloaded')) {
-        await this.updateSkillUseCase.execute({ id: existing.id, description, installationOrigin: 'downloaded' });
-      }
-      this.logger.debug(`completed skillId=${skill.id}`);
-      return { skillId: skill.id };
+      return this.mutations.importFiles({ name, description, files, source: input.source });
     } finally {
       await fs.promises.rm(workspace, { recursive: true, force: true });
     }
   }
 
-  async importFiles(input: { name: string; description: string; files: Array<{ path: string; content: string }> }): Promise<{ skillId: string }> {
+  async importFiles(input: {
+    source?: { catalogId: string; version: string; digest: string };
+    name: string;
+    description: string;
+    files: Array<{ path: string; content: string }>;
+  }): Promise<{ skillId: string }> {
     this.logger.debug(`input=${JSON.stringify({ name: input.name, files: input.files.length })}`);
     this.validateImportedFiles(input.files);
-    const skillMd = input.files.find((file) => file.path === 'SKILL.md');
-    const existing = await this.querySkillByNameUseCase.execute(input.name);
-    const [createdResult, createError] = existing
-      ? [existing, null]
-      : await this.createSkillUseCase.execute({
-          installationOrigin: 'downloaded',
-          name: input.name,
-          description: input.description,
-          promptTemplate: skillMd?.content,
-        });
-    const skill = existing ?? createdResult;
-    if (createError || !skill) throw createError ?? new Error(`Failed to import skill "${input.name}"`);
-    await this.syncImportedFiles(skill.id, input.files, !existing);
-    if (existing && (existing.description !== input.description || existing.installationOrigin !== 'downloaded')) {
-      await this.updateSkillUseCase.execute({ id: existing.id, description: input.description, installationOrigin: 'downloaded' });
-    }
-    this.logger.debug(`completed skillId=${skill.id}`);
-    return { skillId: skill.id };
+    return this.mutations.importFiles(input);
   }
 
   private static toGitHubUrl(repo: string): string {
@@ -170,17 +134,6 @@ export class RemoteSkillImportService {
       return true;
     });
     return files.sort((left, right) => left.path.localeCompare(right.path));
-  }
-
-  private async syncImportedFiles(skillId: string, files: Array<{ path: string; content: string }>, deleteOnFailure: boolean): Promise<void> {
-    try {
-      await this.fileSyncService.syncFiles(skillId, files);
-    } catch (error) {
-      if (deleteOnFailure) {
-        await this.deleteSkillUseCase.execute(skillId);
-      }
-      throw error;
-    }
   }
 
   private validateImportedFiles(files: Array<{ path: string; content: string }>): void {

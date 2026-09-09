@@ -76,7 +76,7 @@ describe('Marketplace browse and lifecycle DOM', () => {
     };
     await act(async () => root.render(<MarketplaceCompactNavigation {...props} />));
     const picker = container.querySelector('select')!;
-    expect(picker.getAttribute('aria-label')).toBe('Categoria do Marketplace');
+    expect(picker.getAttribute('aria-label')).toBe('Marketplace category');
     expect([...picker.options].map((option) => option.text)).toEqual(['Descobrir (8)', 'Plugins (1)']);
     await act(async () => {
       picker.value = 'plugin';
@@ -84,14 +84,14 @@ describe('Marketplace browse and lifecycle DOM', () => {
     });
     expect(category).toBe('plugin');
     expect(container.textContent).toContain('Checkout cancelado');
-    expect(container.textContent).toContain('Instalando pacote');
+    expect(container.textContent).toContain('Installing package');
     expect(container.querySelector('[role="alert"]')?.textContent).toBe('Falha no download');
-    expect(container.textContent).not.toContain('Voltar ao catálogo');
+    expect(container.textContent).not.toContain('Back to catalog');
     await act(async () => root.render(<MarketplaceCompactNavigation {...props} category="plugin" selected />));
     expect(container.querySelector('select')?.value).toBe('plugin');
     expect(container.querySelector('[role="alert"]')).toBeNull();
     expect(container.querySelector('[role="status"]')).toBeNull();
-    const button = [...container.querySelectorAll('button')].find((element) => element.textContent?.includes('Voltar ao catálogo'))!;
+    const button = [...container.querySelectorAll('button')].find((element) => element.textContent?.includes('Back to catalog'))!;
     await act(async () => button.click());
     expect(back).toBe(1);
   });
@@ -113,7 +113,7 @@ describe('Marketplace browse and lifecycle DOM', () => {
       ),
     );
     expect(container.querySelector('[role="status"]')?.textContent).toContain('Checkout cancelado');
-    expect(container.textContent).toContain('Nenhum pacote selecionado');
+    expect(container.textContent).toContain('No package selected');
   });
 
   it('renders browse results and propagates search and detail selection', async () => {
@@ -137,7 +137,7 @@ describe('Marketplace browse and lifecycle DOM', () => {
       ),
     );
     expect(container.textContent).toContain('Delivery Agency');
-    expect((container.querySelector('input') as HTMLInputElement).placeholder).toContain('Buscar pacote');
+    expect((container.querySelector('input') as HTMLInputElement).placeholder).toContain('Search packages');
     const resultButton = [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('Delivery Agency'));
     await act(async () => resultButton?.click());
     expect(selected).toBe('agency-1');
@@ -160,7 +160,7 @@ describe('Marketplace browse and lifecycle DOM', () => {
         />,
       ),
     );
-    expect(container.textContent).toContain('Nenhum resultado');
+    expect(container.textContent).toContain('No results');
   });
 
   it('keeps public results selectable while the paid catalog is loading', async () => {
@@ -188,12 +188,12 @@ describe('Marketplace browse and lifecycle DOM', () => {
         ),
       );
     await render(true);
-    expect(container.querySelector('[role="status"]')?.textContent).toContain('Atualizando catálogo pago…');
+    expect(container.querySelector('[role="status"]')?.textContent).toContain('Refreshing paid catalog…');
     const result = [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('Delivery Agency'));
     await act(async () => result!.click());
     expect(selected).toBe('agency-1');
     await render(false);
-    expect(container.textContent).not.toContain('Atualizando catálogo pago…');
+    expect(container.textContent).not.toContain('Refreshing paid catalog…');
     expect(container.textContent).toContain('Delivery Agency');
   });
 
@@ -221,7 +221,7 @@ describe('Marketplace browse and lifecycle DOM', () => {
       ),
     );
     expect(container.textContent).toContain('Available paid tool');
-    expect(container.textContent).toContain('Carregando catálogo');
+    expect(container.textContent).toContain('Loading catalog');
     const result = [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('Available paid tool'));
     await act(async () => result!.click());
     expect(selected).toBe('paid-tool');
@@ -250,7 +250,7 @@ describe('Marketplace browse and lifecycle DOM', () => {
       ),
     );
     expect(container.textContent).toContain('Delivery Agency');
-    const retry = [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('Tentar atualizar catálogos novamente'));
+    const retry = [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('Retry catalog refresh'));
     expect(retry).toBeDefined();
     await act(async () => retry!.click());
     expect(reloads).toBe(1);
@@ -265,7 +265,7 @@ describe('Marketplace browse and lifecycle DOM', () => {
         </>,
       ),
     );
-    expect(container.textContent).toContain('etapas declaradas pelo autor');
+    expect(container.textContent).toContain('steps declared by the author');
     expect(container.textContent).not.toContain('Research');
     expect(container.textContent).not.toContain('Draft');
     expect(container.querySelector('svg[role="img"]')).toBeNull();
@@ -290,18 +290,18 @@ describe('Marketplace browse and lifecycle DOM', () => {
       );
 
     await render(item());
-    expect(container.textContent).toContain('Os detalhes públicos do fluxo não estão disponíveis neste catálogo.');
+    expect(container.textContent).toContain('Public workflow details are not available in this catalog.');
     expect(container.textContent).not.toContain('Research');
     expect(container.querySelector('[role="alert"]')?.textContent).toContain('Falha de rede');
-    await act(async () => [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('Instalar'))?.click());
+    await act(async () => [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('Install'))?.click());
 
     await render(item({ installed: true, versionChangeAvailable: true, removalTarget: { kind: 'tool', projectId: 'project-1', ref: 'agency-1' } }));
-    const update = [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('Trocar versão'));
+    const update = [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('Change version'));
     expect(update).toBeTruthy();
     await act(async () => update?.click());
 
     await render(item({ installed: true, removalTarget: { kind: 'tool', projectId: 'project-1', ref: 'agency-1' } }));
-    await act(async () => [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('Remover'))?.click());
+    await act(async () => [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('Remove'))?.click());
     expect(actions).toEqual(['install', 'install', 'remove']);
   });
 });

@@ -4,6 +4,7 @@ import { access, mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
+import { MarketplaceInstallationEntity } from '@/server/lilka/marketplace-catalog/domain/marketplace-installation.entity';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
 import { SkillGroupEntity } from '@/server/lilka/skills/domain/entities/skill-group.entity';
@@ -21,7 +22,7 @@ beforeEach(async () => {
   db = await new DataSource({
     type: 'sqlite',
     database: ':memory:',
-    entities: [SkillEntity, SkillFileEntity, SkillGroupEntity],
+    entities: [MarketplaceInstallationEntity, SkillEntity, SkillFileEntity, SkillGroupEntity],
     synchronize: true,
   }).initialize();
   const filesystem = new SkillFilesystemAdapter({ debug() {}, warn() {} } as never);
@@ -124,5 +125,60 @@ describe('skills database and filesystem lifecycle', () => {
     expect(await db.manager.count(SkillEntity)).toBe(0);
     expect(await db.manager.count(SkillFileEntity)).toBe(0);
     expect(await readdir(root)).toEqual([]);
+  });
+});
+
+describe('marketplace skill identity and atomic replacement', () => {
+  const source = { catalogId: 'publisher/repository/skill/demo', version: '1.0.0', digest: 'a'.repeat(64) };
+  const payload = {
+    name: 'Original',
+    description: 'Catalog description',
+    files: [
+      { path: 'SKILL.md', content: 'CATALOG' },
+      { path: 'references/guide.md', content: 'REFERENCE' },
+    ],
+    source,
+  };
+  it('preserves local homonyms, repeats by ID, updates files exactly, and forgets only the removed target', async () => {
+    const local = await create();
+    const first = await service.importFiles(payload);
+    expect(first.skillId).not.toBe(local.id);
+    expect(await readFile(join(root, 'Original', 'SKILL.md'), 'utf8')).toBe('# Original prompt');
+    expect(await service.importFiles(payload)).toEqual(first);
+    expect(await db.manager.count(SkillEntity)).toBe(2);
+    await expect(service.importFiles({ ...payload, source: { ...source, digest: 'b'.repeat(64) } })).rejects.toThrow('digest');
+    expect(
+      await service.importFiles({
+        ...payload,
+        source: { ...source, version: '1.0.1', digest: 'b'.repeat(64) },
+        files: [{ path: 'SKILL.md', content: 'UPDATED' }],
+      }),
+    ).toEqual(first);
+    const installed = await db.manager.findOneByOrFail(SkillEntity, { id: first.skillId });
+    expect(await readFile(join(root, installed.name, 'SKILL.md'), 'utf8')).toBe('UPDATED');
+    expect(await exists(join(root, installed.name, 'references/guide.md'))).toBe(false);
+    await service.remove(first.skillId);
+    expect(await db.manager.count(MarketplaceInstallationEntity)).toBe(0);
+    expect(await exists(join(root, installed.name))).toBe(false);
+    expect(await readFile(join(root, 'Original', 'SKILL.md'), 'utf8')).toBe('# Original prompt');
+    expect((await service.importFiles(payload)).skillId).not.toBe(first.skillId);
+  });
+  it('rolls back imported files, metadata, and ledger together when commit fails', async () => {
+    const first = await service.importFiles(payload);
+    const runner = db.createQueryRunner();
+    const original = runner.commitTransaction;
+    runner.commitTransaction = async () => {
+      throw new Error('Commit failed');
+    };
+    try {
+      await expect(
+        service.importFiles({ ...payload, source: { ...source, version: '2.0.0' }, files: [{ path: 'SKILL.md', content: 'BROKEN' }] }),
+      ).rejects.toThrow('Commit failed');
+    } finally {
+      runner.commitTransaction = original;
+    }
+    expect(await readFile(join(root, 'Original', 'SKILL.md'), 'utf8')).toBe('CATALOG');
+    expect((await db.manager.findOneByOrFail(MarketplaceInstallationEntity, { catalogId: source.catalogId })).version).toBe('1.0.0');
+    expect((await db.manager.findOneByOrFail(SkillEntity, { id: first.skillId })).promptTemplate).toBe('CATALOG');
   });
 });

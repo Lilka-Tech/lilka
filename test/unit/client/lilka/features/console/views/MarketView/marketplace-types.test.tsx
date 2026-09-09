@@ -52,7 +52,7 @@ for (const [type, label] of [
       expect(html).toContain(label);
       expect(html).not.toContain('>ícones<');
     }
-    expect(renderToStaticMarkup(<MarketplacePreviewDialog item={item} onInstall={() => {}} onClose={() => {}} />)).toContain(`Instalar ${label}`);
+    expect(renderToStaticMarkup(<MarketplacePreviewDialog item={item} onInstall={() => {}} onClose={() => {}} />)).toContain(`Install ${label}`);
   });
 }
 
@@ -61,10 +61,10 @@ it('previews installed colors in a scoped element without requiring activation',
   const tokens = { '--lk-bg': '#123456', '--lk-fg': '#eeeeee', '--lk-accent': '#abcdef', '--lk-panel': '#222222', '--lk-border': '#444444' };
   const before = { ...tokens };
   const html = renderToStaticMarkup(<ThemePalettePreview tokens={tokens} />);
-  expect(html).toContain('Prévia isolada de cores');
+  expect(html).toContain('Isolated color preview');
   expect(html).toContain('--lk-bg:#123456');
-  expect(html).toContain('sem alterar o tema ativo');
+  expect(html).toContain('does not change the active theme');
   expect(html).not.toContain('<style');
   expect(tokens).toEqual(before);
-  expect(renderToStaticMarkup(<ThemePalettePreview />)).toContain('cores deste tema não estão disponíveis localmente');
+  expect(renderToStaticMarkup(<ThemePalettePreview />)).toContain('colors are not available locally');
 });

@@ -104,6 +104,7 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
 
   const deleteSkillMutation = trpc.skillRouter.deleteSkill.useMutation({
     onSuccess: () => {
+      void utils.marketplaceCatalogRouter.listMarketplaceInstallations.invalidate();
       void utils.skillRouter.querySkills.invalidate();
       void utils.skillGroupRouter.querySkillGroups.invalidate();
       setPendingDelete(null);

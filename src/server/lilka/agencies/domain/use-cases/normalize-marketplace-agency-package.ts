@@ -32,11 +32,11 @@ export function normalizeMarketplaceAgencyPackage(input: Record<string, unknown>
     });
   if (invalid)
     throw new BadRequestException(
-      'Pacote legado ambíguo: publique entryStepRef e nextStepRefs explícitos; a conversão aceita apenas etapas lineares com order único.',
+      'Ambiguous legacy package: publish explicit entryStepRef and nextStepRefs; conversion only accepts linear steps with unique order values.',
     );
   const sorted = [...steps].sort((a, b) => Number(a.order) - Number(b.order));
   return {
-    migration: 'Fluxo legado convertido para grafo linear, preservando a ordem publicada das etapas.',
+    migration: 'Legacy workflow converted to an explicit linear graph, preserving the published step order.',
     packageJson: {
       ...input,
       agency: {

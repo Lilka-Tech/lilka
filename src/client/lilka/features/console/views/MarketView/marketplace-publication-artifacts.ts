@@ -21,6 +21,7 @@ export function buildSkillPublicationContent(sourceFiles: SkillFile[], version: 
     seen.add(path);
     return { path, content };
   });
+  files.sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
   const manifest = files.find((file) => file.path === 'manifest.json');
   if (!manifest) return { files, scripts: [] };
   let parsed: Record<string, unknown>;
@@ -48,4 +49,59 @@ export function buildSkillPublicationContent(sourceFiles: SkillFile[], version: 
   });
   manifest.content = JSON.stringify({ ...parsed, version }, null, 2) + '\n';
   return { files, scripts: listings };
+}
+
+/** Portable publication: credentials, local IDs and runtime state never leave this boundary. */
+export function buildAgentPublication(agent: Record<string, unknown>, tools: Array<Record<string, unknown>>) {
+  const permissions = (agent.toolCallPermissions ?? []) as Array<Record<string, unknown>>;
+  if (permissions.some((permission) => permission.kind !== 'tool')) throw new Error(uiText('marketplace.publication.unsupportedDependencies'));
+  const toolRefs = permissions.map((permission) => {
+    const tool = tools.find((candidate) => candidate.id === permission.toolId);
+    if (!tool || typeof tool.name !== 'string') throw new Error(uiText('marketplace.publication.missingTool'));
+    return tool.name;
+  });
+  return {
+    name: String(agent.name ?? ''),
+    description: String(agent.description ?? ''),
+    systemPrompt: agent.systemPrompt ?? null,
+    temperature: agent.temperature ?? null,
+    topP: agent.topP ?? null,
+    presencePenalty: agent.presencePenalty ?? null,
+    frequencyPenalty: agent.frequencyPenalty ?? null,
+    toolRefs,
+    modelPolicy: { requirements: { supportsTools: toolRefs.length > 0 } },
+  };
+}
+
+export function buildAgencyPublication(agency: Record<string, unknown>, steps: Array<Record<string, unknown>>, agents: Array<Record<string, unknown>>) {
+  const names = new Map(steps.map((step) => [step.id, String(step.name)]));
+  if (new Set(names.values()).size !== steps.length) throw new Error(uiText('marketplace.publication.ambiguousSteps'));
+  const ref = (id: unknown) => {
+    if (!id) return null;
+    const name = names.get(id);
+    if (!name) throw new Error(uiText('marketplace.publication.missingStep'));
+    return name;
+  };
+  const step = (item: Record<string, unknown>): Record<string, unknown> => {
+    if (item.subAgencyId) throw new Error(uiText('marketplace.publication.nestedAgency'));
+    const agent = item.agentId ? agents.find((candidate) => candidate.id === item.agentId) : undefined;
+    if (item.agentId && !agent) throw new Error(uiText('marketplace.publication.missingAgent'));
+    return {
+      name: item.name,
+      description: item.description,
+      stepKind: item.stepKind,
+      maxRetries: item.maxRetries,
+      numberOfReexecutions: item.numberOfReexecutions,
+      nextStepRefs: ((item.allowedNextStepIds ?? []) as string[]).map(ref),
+      agentRef: agent?.name ?? null,
+      parallelChildren: steps.filter((child) => child.parentId === item.id).map(step),
+    };
+  };
+  return {
+    name: agency.name,
+    description: agency.description,
+    outputFormat: agency.outputFormat,
+    entryStepRef: ref(agency.entryStepId),
+    steps: steps.filter((item) => !item.parentId).map(step),
+  };
 }

@@ -75,6 +75,20 @@ describe('private marketplace package delivery', () => {
         licenseCode: 'MIT',
       }),
     ).rejects.toThrow('Explicit redistribution attestation');
+    await expect(
+      service.createSubmission({
+        sellerTenantId: created.submission.sellerTenantId,
+        actorId: 'user-a',
+        idempotencyKey: 'free-retired',
+        artifactRef: 'tool:free',
+        version: '1.0.0',
+        digest: 'a'.repeat(64),
+        priceMinor: 0,
+        currency: 'USD',
+        licenseCode: 'MIT',
+        pluginMetadata: { redistributionAttested: true },
+      }),
+    ).rejects.toThrow('Publish to GitHub');
     expect(await dataSource.getRepository(MarketplacePackageSubmissionEntity).count()).toBe(1);
     const confirmed = await service.confirmUpload(created.submission.id, created.submission.sellerTenantId);
     expect(confirmed.status).toBe('awaiting_moderation');
