@@ -68,3 +68,8 @@ Capturas do runtime real em [evidence/feedback-17-41](evidence/feedback-17-41), 
 Não foi executado o Electron empacotado nem publicação pública/login Google. O catálogo Git externo estava indisponível no ambiente isolado; o catálogo publicado local funcionou. Não se afirma que todos os providers/registries externos foram validados. As operações de compressão/status controladas comprovam integração do pipeline, não qualidade de geração.
 
 O shell herdou uma mensagem de inicialização do Kiro sobre limite de caminho do socket na pasta temporária longa; `pwd` e os comandos seguintes funcionaram. Erros transitórios durante reinícios deliberados/HMR não representam a rodada final. A pasta pessoal do projeto mcp-of-mcps não foi alterada. Não há garantia de ausência absoluta de defeitos: os cards ficam disponíveis para revisão independente, sem merge nem fechamento como Done.
+
+
+## Complemento: catálogo público real
+
+A validação posterior concluiu publicação GitHub, PR/merge, importação e instalação dos oito tipos, atualização de tema e remoção/reinstalação. Veja [relatório completo do catálogo](catalog-e2e.md), com capturas e limites explícitos. Essa prova substitui a limitação anterior de publicação apenas na API isolada para o fluxo gratuito.
