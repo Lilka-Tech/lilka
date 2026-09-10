@@ -6,7 +6,7 @@ import type { SubagentExecutionContext } from './subagent-executor.contract';
 export type AdvisorReference = { id?: string; name?: string };
 
 export type ConsultAdvisorParams = {
-  /** The agent invoking `ask_advisor`. Its `advisorAgentIds` allow-list is enforced. */
+  /** The agent invoking the advisor tool. Used for the self-consult and same-project scope guards. */
   callerAgent: AgentEntity;
   /** Which advisor to consult, by id (preferred) or name. */
   advisorRef: AdvisorReference;
