@@ -88,6 +88,20 @@ export class AgentEntity {
   @ZodColumn({ type: 'varchar', default: ToolExecutionMode.SYNC }, z.enum(ToolExecutionMode).default(ToolExecutionMode.SYNC))
   toolExecutionMode!: ToolExecutionMode;
 
+  /**
+   * When false (default), the body of each directly-attached skill's `SKILL.md` is omitted from
+   * the assembled system context; only the skill name/description remain visible.
+   */
+  @ZodColumn({ type: 'boolean', default: false }, z.boolean().default(false))
+  injectSkillMarkdown!: boolean;
+
+  /**
+   * When false (default), automatic Knowledge context retrieval is skipped for this agent even if
+   * it has active Knowledge Lab bindings (workspace knowledge tools are unaffected).
+   */
+  @ZodColumn({ type: 'boolean', default: false }, z.boolean().default(false))
+  injectKnowledgeContext!: boolean;
+
   @ManyToOne(() => ModelEntity, { nullable: true, onDelete: 'SET NULL' })
   model?: Relation<ModelEntity> | null;
 
