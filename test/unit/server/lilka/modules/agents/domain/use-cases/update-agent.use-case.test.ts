@@ -87,34 +87,38 @@ describe('UpdateAgentUseCase', () => {
     await expect(useCase.execute('agent-1' as any, { name: 'REVIEWER' } as any)).rejects.toThrow(/already exists/i);
   });
 
-  it('rejects an advisor allow-list entry that belongs to another project', async () => {
+  it('rejects an advisor permission whose target belongs to another project', async () => {
     const current = { id: 'agent-1', scopeType: AgentScopeType.PROJECT, scopeProjectId: 'project-a', toolCallPermissions: [] };
     const repository = createAgentRepositoryMock(current);
     repository.findAgentById = async (id: string) =>
       id === 'foreign-advisor' ? { id: 'foreign-advisor', name: 'Foreign', scopeProjectId: 'project-b' } : current;
     repository.updateAgent = mock(async () => current);
     const useCase = new UpdateAgentUseCase(createPinoLoggerMock() as any, repository);
-    await expect(useCase.execute('agent-1' as any, { advisorAgentIds: ['foreign-advisor'] } as any)).rejects.toThrow('another project');
+    await expect(
+      useCase.execute('agent-1' as any, { toolCallPermissions: [{ kind: 'advisor', advisorAgentId: 'foreign-advisor' }] } as any),
+    ).rejects.toThrow('project');
     expect(repository.updateAgent).not.toHaveBeenCalled();
   });
 
-  it('rejects an agent listing itself as its own advisor', async () => {
+  it('rejects an agent granting itself as its own advisor', async () => {
     const current = { id: 'agent-1', scopeType: AgentScopeType.PROJECT, scopeProjectId: 'project-a', toolCallPermissions: [] };
     const repository = createAgentRepositoryMock(current);
     repository.updateAgent = mock(async () => current);
     const useCase = new UpdateAgentUseCase(createPinoLoggerMock() as any, repository);
-    await expect(useCase.execute('agent-1' as any, { advisorAgentIds: ['agent-1'] } as any)).rejects.toThrow('itself');
+    await expect(useCase.execute('agent-1' as any, { toolCallPermissions: [{ kind: 'advisor', advisorAgentId: 'agent-1' }] } as any)).rejects.toThrow('itself');
     expect(repository.updateAgent).not.toHaveBeenCalled();
   });
 
-  it('accepts a global advisor for a project agent', async () => {
+  it('rejects a global advisor for a project agent (same-project only)', async () => {
     const current = { id: 'agent-1', scopeType: AgentScopeType.PROJECT, scopeProjectId: 'project-a', toolCallPermissions: [] };
     const repository = createAgentRepositoryMock(current);
     repository.findAgentById = async (id: string) => (id === 'global-advisor' ? { id: 'global-advisor', name: 'Global', scopeProjectId: null } : current);
     repository.updateAgent = mock(async (_id: string, data: any) => ({ ...current, ...data }));
     const useCase = new UpdateAgentUseCase(createPinoLoggerMock() as any, repository);
-    const updated = await useCase.execute('agent-1' as any, { advisorAgentIds: ['global-advisor'] } as any);
-    expect(updated.advisorAgentIds).toEqual(['global-advisor']);
+    await expect(
+      useCase.execute('agent-1' as any, { toolCallPermissions: [{ kind: 'advisor', advisorAgentId: 'global-advisor' }] } as any),
+    ).rejects.toThrow('project');
+    expect(repository.updateAgent).not.toHaveBeenCalled();
   });
 
   it('keeps systemPrompt untouched for non-ACP agents', async () => {
