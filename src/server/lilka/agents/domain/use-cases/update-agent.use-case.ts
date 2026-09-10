@@ -62,6 +62,9 @@ export class UpdateAgentUseCase {
       ? requestedPermissions
       : requestedPermissions?.filter((permission) => permission.kind !== ToolCallPermissionKind.TOOL || !existingToolIds.has(permission.toolId as UUID));
     await this.capabilityPermissions.assertSelectable(permissionsToValidate as never, targetProjectId as string | null | undefined);
+    if (data.advisorAgentIds !== undefined) {
+      await this.assertAdvisorsInScope(id, data.advisorAgentIds as UUID[], targetProjectId as UUID | null | undefined);
+    }
     let mutationData = data;
     if (data.name !== undefined) {
       const current = await this.agentRepository.findAgentById(id);
@@ -106,6 +109,30 @@ export class UpdateAgentUseCase {
 
     this.logger.info(`Agent with id ${id} updated`);
     return agent;
+  }
+
+  /**
+   * Validates that every advisor in the allow-list exists, is not the agent itself, and is
+   * visible in the target scope (global or same project). Keeps the advisor executor's project
+   * boundary enforceable and avoids dangling references to deleted/foreign agents.
+   */
+  private async assertAdvisorsInScope(agentId: UUID, advisorAgentIds: UUID[], scopeProjectId: UUID | null | undefined): Promise<void> {
+    const ids = [...new Set(advisorAgentIds)];
+    if (ids.length === 0) return;
+    const projectId = scopeProjectId ?? null;
+    for (const id of ids) {
+      if (id === agentId) throw new Error('An agent cannot list itself as its own advisor');
+      let advisor: AgentEntity | null = null;
+      try {
+        advisor = await this.agentRepository.findAgentById(id);
+      } catch {
+        advisor = null;
+      }
+      if (!advisor) throw new Error(`Unknown advisor agent: ${id}`);
+      if (advisor.scopeProjectId && advisor.scopeProjectId !== projectId) {
+        throw new Error(`Advisor "${advisor.name}" belongs to another project and cannot be added to this agent's advisor allow-list`);
+      }
+    }
   }
 
   /**

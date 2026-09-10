@@ -30,8 +30,25 @@ describe('SubagentExecutorAdapter', () => {
     }),
   } as any;
 
+  const mockGithubCopilotStream = { stream: async function* () {} } as any;
+
+  const mockAdvisorExecutor = {
+    // biome-ignore lint/correctness/useYield: fixture returns without emitting.
+    consultAdvisorStream: async function* () {
+      return { text: 'advisor answer' };
+    },
+  } as any;
+
   const createService = () =>
-    new SubagentExecutorAdapter(createPinoLoggerMock() as any, mockAiPort, mockToolSetBuilder, mockProgressiveInstructions, mockBindingResolver);
+    new SubagentExecutorAdapter(
+      createPinoLoggerMock() as any,
+      mockAiPort,
+      mockToolSetBuilder,
+      mockProgressiveInstructions,
+      mockBindingResolver,
+      mockGithubCopilotStream,
+      mockAdvisorExecutor,
+    );
 
   it('uses the authoritative execution project instead of the agent ownership project', async () => {
     let received: any;
@@ -156,6 +173,48 @@ describe('SubagentExecutorAdapter', () => {
     const completed = await stream.next();
     expect(completed.done).toBe(true);
     expect(completed.value.text).toContain('Error:');
+  });
+
+  it('routes a nested ask_advisor tool-call to the advisor executor at depth+1 and re-emits as subagent events', async () => {
+    const seen: any[] = [];
+    const advisorExecutor = {
+      consultAdvisorStream: async function* (params: any) {
+        seen.push(params);
+        yield { type: 'advisor-text-delta', advisorSessionId: 's', depth: params.depth, text: 'advice' };
+        return { text: 'final advice', usage: { totalTokens: 3 } };
+      },
+    };
+    const service = new SubagentExecutorAdapter(
+      createPinoLoggerMock() as any,
+      mockAiPort,
+      mockToolSetBuilder,
+      mockProgressiveInstructions,
+      mockBindingResolver,
+      mockGithubCopilotStream,
+      advisorExecutor as any,
+    );
+    const result = {
+      fullStream: (async function* () {
+        yield { type: 'tool-call', toolCallId: 'a', toolName: 'ask_advisor', input: { advisorId: 'advisor-9', question: 'help' } };
+        yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 } };
+      })(),
+    };
+    const events: any[] = [];
+    const stream = (service as any).processStream(result, 'child', 1, { id: 'parent' }, { provider: {} }, mockUserSettings, undefined, {
+      projectId: 'p1',
+    });
+    let next = await stream.next();
+    while (!next.done) {
+      events.push(next.value);
+      next = await stream.next();
+    }
+    // Advisor consulted at depth+1 (2) from a subagent running at depth 1.
+    expect(seen[0].depth).toBe(2);
+    expect(seen[0].advisorRef).toEqual({ id: 'advisor-9', name: undefined });
+    expect(seen[0].executionContext).toEqual({ projectId: 'p1' });
+    // Advisor text is re-emitted as subagent events and folded into the result.
+    expect(events.some((e) => e.type === 'subagent-text-delta' && e.text === 'advice')).toBe(true);
+    expect(next.value.text).toContain('[Advisor result]: final advice');
   });
 
   describe('static properties', () => {

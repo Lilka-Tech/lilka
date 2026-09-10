@@ -36,6 +36,7 @@ describe('AiAdapter', () => {
       { getModelInstance: () => ({}), getModelInstanceAsync: async () => ({}) } as any,
       (overrides?.toolSetBuilder ?? { buildToolSet: () => ({}) }) as any,
       { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
+      { consultAdvisorStream: () => {} } as any,
       progressiveInstructions,
       overrides?.mapper ?? new AiStreamMapper(),
       historyWindow,
@@ -113,6 +114,90 @@ describe('AiAdapter', () => {
     await discovery.executeSubagent('spawn_subagent', { prompt: 'read history', systemPrompt: 'scoped' });
     expect(seen).toHaveLength(2);
     for (const params of seen) expect(params.executionContext).toEqual({ projectId: 'active-project', conversationId: 'active-conversation' });
+  });
+
+  it('intercepts ask_advisor tool-calls and routes them to the advisor executor', async () => {
+    const seen: any[] = [];
+    const mapper = new AiStreamMapper();
+    mapper.buildStreamResult = () =>
+      ({
+        fullStream: (async function* () {
+          yield {
+            type: 'tool-call',
+            toolCallId: 'advisor-call',
+            toolName: 'ask_advisor',
+            input: { advisorId: 'advisor-1', question: 'How do I fix this?', context: 'stack trace' },
+          };
+        })(),
+        text: Promise.resolve(''),
+      }) as any;
+    let discovery: any;
+    const adapter = createAdapter({
+      mapper,
+      toolSetBuilder: {
+        buildToolSet: async (_permissions: any, options: any) => {
+          discovery = options.subagentDiscovery;
+          return {};
+        },
+      },
+    });
+    (adapter as any).advisorExecutor = {
+      consultAdvisorStream: async function* (params: any) {
+        seen.push(params);
+        yield { type: 'advisor-start', advisorSessionId: 's', advisorId: params.advisorRef.id, advisorName: 'A', depth: params.depth };
+        return { text: 'advisor answer', advisorId: params.advisorRef.id };
+      },
+    };
+    for await (const _chunk of adapter.generateStream({
+      agent: { id: 'caller-agent', name: 'Caller', scopeProjectId: null, systemPrompt: '' },
+      userSettings: { id: 'settings-1', defaultTemperature: 0, defaultTimeout: 1000 },
+      parsedPrompt: [{ type: 'text', text: 'ask' }],
+      history: [],
+      model: { id: 'model-1', name: 'model' },
+      projectId: 'active-project',
+      conversationId: 'active-conversation',
+    } as any)) {
+    }
+    // Discovery path also routes ask_advisor to the advisor executor.
+    await discovery.executeSubagent('ask_advisor', { advisorId: 'advisor-1', question: 'q' });
+
+    expect(seen.length).toBeGreaterThanOrEqual(1);
+    expect(seen[0].advisorRef).toEqual({ id: 'advisor-1', name: undefined });
+    expect(seen[0].question).toBe('How do I fix this?');
+    expect(seen[0].context).toBe('stack trace');
+    expect(seen[0].depth).toBe(1);
+    expect(seen[0].executionContext).toEqual({ projectId: 'active-project', conversationId: 'active-conversation' });
+  });
+
+  it('does not expose advisor/subagent (intercepted) tools to a github-copilot caller', async () => {
+    let buildOptions: any;
+    const mapper = new AiStreamMapper();
+    mapper.buildStreamResult = () => ({ fullStream: (async function* () {})(), text: Promise.resolve('') }) as any;
+    const adapter = createAdapter({
+      mapper,
+      toolSetBuilder: {
+        buildToolSet: async (_permissions: any, options: any) => {
+          buildOptions = options;
+          return {};
+        },
+      },
+    });
+    // Avoid the real Copilot stream path; we only assert the tool-set options here.
+    (adapter as any).buildStreamResult = async () => ({ fullStream: (async function* () {})(), text: Promise.resolve('') });
+    try {
+      for await (const _chunk of adapter.generateStream({
+        agent: { id: 'copilot-agent', name: 'Copilot', scopeProjectId: null, systemPrompt: '' },
+        userSettings: { id: 'settings-1', defaultTimeout: 1000 },
+        parsedPrompt: [{ type: 'text', text: 'hi' }],
+        history: [],
+        model: { id: 'model-1', name: 'gpt', provider: { name: 'github-copilot-account' } },
+      } as any)) {
+      }
+    } catch {
+      // An empty stubbed stream throws "no meaningful output"; irrelevant to this assertion.
+    }
+    // Declaration-only intercepted tools would crash the Copilot stream, so they are withheld.
+    expect(buildOptions.subagentToolNames).toEqual([]);
   });
 
   it('does not execute an invalid or unadvertised subagent call', async () => {
@@ -214,6 +299,7 @@ describe('AiAdapter', () => {
         },
       } as any,
       { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
+      { consultAdvisorStream: () => {} } as any,
       progressiveInstructions,
       new AiStreamMapper(),
       historyWindow,
@@ -232,7 +318,7 @@ describe('AiAdapter', () => {
     await stream.next();
 
     expect(buildCall?.permissions).toEqual([]);
-    expect(buildCall?.options).toMatchObject({ subagentToolNames: ['spawn_subagent', 'spawn_subagent_team', 'submit_result'] });
+    expect(buildCall?.options).toMatchObject({ subagentToolNames: ['spawn_subagent', 'spawn_subagent_team', 'submit_result', 'ask_advisor'] });
   });
 
   it('passes agent capability options into the executable tool set', async () => {
@@ -291,6 +377,7 @@ describe('AiAdapter', () => {
         },
       } as any,
       { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
+      { consultAdvisorStream: () => {} } as any,
       progressiveInstructions,
       new AiStreamMapper(),
       historyWindow,
@@ -326,7 +413,7 @@ describe('AiAdapter', () => {
       toolUseMode: AgentCapabilityMode.DISCOVERY,
       skillUseMode: AgentCapabilityMode.DIRECT,
       skillRefs: ['skill-1', 'Research'],
-      subagentToolNames: ['spawn_subagent', 'spawn_subagent_team', 'submit_result'],
+      subagentToolNames: ['spawn_subagent', 'spawn_subagent_team', 'submit_result', 'ask_advisor'],
     });
   });
 
@@ -647,6 +734,7 @@ describe('AiAdapter', () => {
       } as any,
       { buildToolSet: () => ({}) } as any,
       { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
+      { consultAdvisorStream: () => {} } as any,
       progressiveInstructions,
       mapper,
       historyWindow,
@@ -723,6 +811,7 @@ describe('AiAdapter', () => {
       } as any,
       { buildToolSet: () => ({}) } as any,
       { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
+      { consultAdvisorStream: () => {} } as any,
       progressiveInstructions,
       mapper,
       historyWindow,
@@ -800,6 +889,7 @@ describe('AiAdapter', () => {
       } as any,
       { buildToolSet: () => ({}) } as any,
       { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
+      { consultAdvisorStream: () => {} } as any,
       progressiveInstructions,
       mapper,
       historyWindow,

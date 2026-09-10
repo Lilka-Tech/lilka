@@ -16,7 +16,7 @@ import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-m
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import type { AttachedSkillMetadata, DomainToolSet, ToolSetBuildOptions } from '@/server/shared/types/message-generation.type';
-import { SUBAGENT_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
+import { ADVISOR_STYLE_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import { validateSendTaskRoute } from '../../domain/services/send-task-route-validation';
@@ -363,7 +363,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
         : (this.workspaceDispatcher.getSchema(name) ?? this.toolRegistry.get(name));
       if (!definition) continue;
 
-      const isSubagentTool = (SUBAGENT_TOOL_NAMES as readonly string[]).includes(definition.name);
+      const isSubagentTool = (ADVISOR_STYLE_TOOL_NAMES as readonly string[]).includes(definition.name);
       const isWorkspaceTool = this.workspaceDispatcher.has(definition.name);
       const definitionExecute = definition.execute;
       const rawExecute: ((input: unknown, signal?: AbortSignal) => Promise<unknown>) | undefined = isSubagentTool

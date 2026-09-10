@@ -110,6 +110,13 @@ export type SubagentStreamEvent =
   | { type: 'subagent-done'; subagentId: string; depth: number; result: string }
   | { type: 'subagent-error'; subagentId: string; depth: number; error: string };
 
+export type AdvisorStreamEvent =
+  | { type: 'advisor-start'; advisorSessionId: string; advisorId: string; advisorName: string; depth: number }
+  | { type: 'advisor-text-delta'; advisorSessionId: string; depth: number; text: string }
+  | { type: 'advisor-tool-call'; advisorSessionId: string; depth: number; toolName: string; args: unknown }
+  | { type: 'advisor-done'; advisorSessionId: string; depth: number; result: string }
+  | { type: 'advisor-error'; advisorSessionId: string; depth: number; error: string };
+
 export type ConversationContextCheckpoint = {
   id: string;
   version: number;
@@ -237,7 +244,13 @@ export type GenerationInterruptedChunk = {
   timeoutMs?: number;
 };
 
-export type MessageStreamChunk = (AssistantDomainStreamChunk | SubagentStreamEvent | ConversationStreamEvent | GenerationInterruptedChunk) & {
+export type MessageStreamChunk = (
+  | AssistantDomainStreamChunk
+  | SubagentStreamEvent
+  | AdvisorStreamEvent
+  | ConversationStreamEvent
+  | GenerationInterruptedChunk
+) & {
   occurredAt?: string;
 };
 
@@ -256,6 +269,26 @@ export type SubagentGenerationResult = {
   providerMetadata?: DomainProviderMetadata;
 };
 
+export type AdvisorGenerationResult = {
+  text: string;
+  advisorId?: string;
+  advisorName?: string;
+  usage?: DomainLanguageModelUsage;
+  finishReason?: string;
+  providerMetadata?: DomainProviderMetadata;
+  /** Present when the consultation failed a guard (nonexistent, self, allow-list, ACP, depth). */
+  error?: string;
+  errorCode?:
+    | 'ADVISOR_NOT_FOUND'
+    | 'ADVISOR_SELF_CONSULT'
+    | 'ADVISOR_NOT_ALLOWED'
+    | 'ADVISOR_NOT_LLM'
+    | 'ADVISOR_MAX_DEPTH'
+    | 'ADVISOR_AMBIGUOUS'
+    | 'ADVISOR_OUT_OF_SCOPE'
+    | 'ADVISOR_EMPTY_QUESTION';
+};
+
 // biome-ignore lint/suspicious/noExplicitAny: tool executors are adapter-defined SDK boundary functions.
 type DomainToolExecute = (...args: any[]) => unknown | Promise<unknown>;
 
@@ -269,6 +302,21 @@ export type DomainToolSet = Record<
 >;
 
 export const SUBAGENT_TOOL_NAMES = ['spawn_subagent', 'spawn_subagent_team', 'submit_result'] as const;
+
+/**
+ * Names of the advisor consultation tool. Unlike subagent tools, `ask_advisor` is a
+ * regular, assignable catalog tool (group `ai`) that any agent may be granted. It is
+ * still executed like a subagent tool — intercepted in the generation stream — because
+ * it needs the caller agent, model, and user settings that are unavailable to the plain
+ * tool registry.
+ */
+export const ASK_ADVISOR_TOOL_NAMES = ['ask_advisor'] as const;
+
+/**
+ * Tools that must be intercepted in the generation stream (not executed by the plain
+ * registry) because they run another LLM turn. Combines subagent tools and the advisor tool.
+ */
+export const ADVISOR_STYLE_TOOL_NAMES = [...SUBAGENT_TOOL_NAMES, ...ASK_ADVISOR_TOOL_NAMES] as const;
 
 export function isSubagentToolAvailable(toolName: string, context?: { currentDepth?: number; maxDepth?: number; subagentRole?: SubagentRole }): boolean {
   if (!(SUBAGENT_TOOL_NAMES as readonly string[]).includes(toolName)) return true;

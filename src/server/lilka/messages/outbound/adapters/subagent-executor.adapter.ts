@@ -24,7 +24,8 @@ import type {
   SubagentGenerationResult,
   SubagentStreamEvent,
 } from '@/server/shared/types/message-generation.type';
-import { SUBAGENT_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
+import { ADVISOR_STYLE_TOOL_NAMES, SUBAGENT_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
+import { AdvisorExecutorContract } from '../../domain/contracts/advisor-executor.contract';
 import { ProgressiveInstructionContract } from '../../domain/contracts/progressive-instruction.contract';
 import { type SubagentExecutionContext, SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
@@ -57,6 +58,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     private readonly progressiveInstructionService: ProgressiveInstructionContract,
     private readonly agentCapabilityResolver: AgentCapabilityResolverService,
     private readonly githubCopilotStream: GitHubCopilotStreamAdapter,
+    private readonly advisorExecutor: AdvisorExecutorContract,
   ) {}
 
   async *executeSubagentStream(params: {
@@ -178,7 +180,8 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       subagentDiscovery: this.buildSubagentDiscovery(parentAgent, model, userSettings, depth, memoryContext, abortSignal, executionContext),
       currentDepth: depth,
       maxDepth: SubagentExecutorAdapter.MAX_DEPTH,
-      subagentToolNames: [...SUBAGENT_TOOL_NAMES],
+      // Copilot streams reject declaration-only (intercepted) tools; do not expose them there.
+      subagentToolNames: model.provider?.name === 'github-copilot-account' ? [] : [...ADVISOR_STYLE_TOOL_NAMES],
       subagentRole: role,
       projectId,
       conversationId,
@@ -198,6 +201,21 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     return {
       depth: depth + 1,
       executeSubagent: async (toolName, args) => {
+        if (toolName === 'ask_advisor') {
+          const advisorStream = this.advisorExecutor.consultAdvisorStream({
+            callerAgent: parentAgent,
+            advisorRef: { id: args.advisorId ? String(args.advisorId) : undefined, name: args.advisorName ? String(args.advisorName) : undefined },
+            question: String(args.question ?? ''),
+            context: args.context !== undefined ? String(args.context) : undefined,
+            depth: depth + 1,
+            userSettings,
+            abortSignal,
+            executionContext,
+          });
+          let next = await advisorStream.next();
+          while (!next.done) next = await advisorStream.next();
+          return next.value ?? { text: '' };
+        }
         const stream =
           toolName === 'spawn_subagent'
             ? this.executeSubagentStream({
@@ -333,6 +351,16 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         chunk.type === 'tool-call' &&
         !('invalid' in chunk && chunk.invalid) &&
         model.provider?.name !== 'github-copilot-account' &&
+        chunk.toolName === 'ask_advisor'
+      ) {
+        const childResult = yield* this.consultAdvisorAsSubagent(chunk.input, parentAgent, subagentId, depth, userSettings, abortSignal, executionContext);
+        accumulatedText += `\n[Advisor result]: ${childResult.text}\n`;
+        usage = LanguageModelUsageHelper.add(usage, childResult.usage);
+        providerMetadata = providerMetadata ?? childResult.providerMetadata;
+      } else if (
+        chunk.type === 'tool-call' &&
+        !('invalid' in chunk && chunk.invalid) &&
+        model.provider?.name !== 'github-copilot-account' &&
         (SUBAGENT_TOOL_NAMES as readonly string[]).includes(chunk.toolName)
       ) {
         if (chunk.toolName === 'submit_result') {
@@ -457,6 +485,48 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     }
 
     return { text: '' };
+  }
+
+  /**
+   * Runs `ask_advisor` from within a nested subagent/team turn. The advisor consultation
+   * increments depth (bounded by MAX_DEPTH inside AdvisorExecutorAdapter) and its events are
+   * re-emitted as subagent-* events so the nested stream stays a single SubagentStreamEvent flow.
+   */
+  private async *consultAdvisorAsSubagent(
+    input: unknown,
+    parentAgent: AgentEntity,
+    subagentId: string,
+    depth: number,
+    userSettings: UserSettingsEntity,
+    abortSignal?: AbortSignal,
+    executionContext?: SubagentExecutionContext,
+  ): AsyncGenerator<SubagentStreamEvent, SubagentGenerationResult, unknown> {
+    const args = input as { advisorId?: string; advisorName?: string; question?: string; context?: string };
+    const advisorStream = this.advisorExecutor.consultAdvisorStream({
+      callerAgent: parentAgent,
+      advisorRef: { id: args.advisorId, name: args.advisorName },
+      question: args.question ?? '',
+      context: args.context,
+      depth: depth + 1,
+      userSettings,
+      abortSignal,
+      executionContext,
+    });
+
+    let next = await advisorStream.next();
+    while (!next.done) {
+      const event = next.value;
+      if (event.type === 'advisor-text-delta') {
+        yield { type: 'subagent-text-delta', subagentId, depth, text: event.text };
+      } else if (event.type === 'advisor-tool-call') {
+        yield { type: 'subagent-tool-call', subagentId, depth, toolName: event.toolName, args: event.args };
+      } else if (event.type === 'advisor-error') {
+        yield { type: 'subagent-error', subagentId, depth, error: event.error };
+      }
+      next = await advisorStream.next();
+    }
+    const result = next.value ?? { text: '' };
+    return { text: result.text, usage: result.usage, finishReason: result.finishReason, providerMetadata: result.providerMetadata };
   }
 
   private buildAbortSignal(timeoutMs?: number, abortSignal?: AbortSignal): AbortSignal | undefined {

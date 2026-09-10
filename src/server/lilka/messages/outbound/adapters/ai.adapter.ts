@@ -24,16 +24,17 @@ import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import {
+  ADVISOR_STYLE_TOOL_NAMES,
   type AssistantGenerationResult,
   type AttachedSkillMetadata,
   type MessageStreamChunk,
   type ParsedUserPrompt,
-  SUBAGENT_TOOL_NAMES,
   type SubagentDiscoveryContext,
   type SubagentGenerationResult,
   type WorkspaceContext,
 } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
+import { AdvisorExecutorContract } from '../../domain/contracts/advisor-executor.contract';
 import { AiContract } from '../../domain/contracts/ai.contract';
 import { ProgressiveInstructionContract } from '../../domain/contracts/progressive-instruction.contract';
 import { type SubagentExecutionContext, SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
@@ -142,6 +143,7 @@ export class AiAdapter implements AiContract {
     private readonly aiPort: AiPort,
     private readonly toolSetBuilderContract: ToolSetBuilderContract,
     private readonly subagentExecutor: SubagentExecutorContract,
+    private readonly advisorExecutor: AdvisorExecutorContract,
     private readonly progressiveInstructionService: ProgressiveInstructionContract,
     private readonly aiStreamMapper: AiStreamMapper,
     private readonly conversationHistoryWindow: ConversationHistoryWindowService,
@@ -184,7 +186,9 @@ export class AiAdapter implements AiContract {
           projectId: params.projectId,
           conversationId: params.conversationId,
         }),
-        subagentToolNames: [...SUBAGENT_TOOL_NAMES],
+        // GitHub Copilot streams reject declaration-only tools (advisor/subagent tools are
+        // intercepted, never executed by the registry), so do not expose them to a Copilot caller.
+        subagentToolNames: models[0]?.provider?.name === 'github-copilot-account' ? [] : [...ADVISOR_STYLE_TOOL_NAMES],
         abortSignal: params.abortSignal,
         taskContext: params.taskContext,
         conversationId: params.conversationId,
@@ -398,7 +402,7 @@ export class AiAdapter implements AiContract {
         chunk.type === 'tool-call' &&
         !('invalid' in chunk && chunk.invalid) &&
         model.provider?.name !== 'github-copilot-account' &&
-        (SUBAGENT_TOOL_NAMES as readonly string[]).includes(chunk.toolName)
+        (ADVISOR_STYLE_TOOL_NAMES as readonly string[]).includes(chunk.toolName)
       ) {
         const subagentResult = yield* this.handleSubagentToolCall(chunk.toolName, chunk.input, agent, model, userSettings, abortSignal, executionContext);
         this.aiStreamMapper.captureSubagentResult(state, subagentResult);
@@ -427,7 +431,24 @@ export class AiAdapter implements AiContract {
       objective?: string;
       suggestedTasks?: string[];
       leaderSystemPrompt?: string;
+      advisorId?: string;
+      advisorName?: string;
+      question?: string;
+      context?: string;
     };
+
+    if (toolName === 'ask_advisor') {
+      return yield* this.advisorExecutor.consultAdvisorStream({
+        callerAgent: agent,
+        advisorRef: { id: args.advisorId, name: args.advisorName },
+        question: args.question ?? '',
+        context: args.context,
+        depth: 1,
+        userSettings,
+        abortSignal,
+        executionContext,
+      });
+    }
 
     const stream =
       toolName === 'spawn_subagent'
@@ -753,6 +774,21 @@ export class AiAdapter implements AiContract {
     return {
       depth: 1,
       executeSubagent: async (toolName, args) => {
+        if (toolName === 'ask_advisor') {
+          const advisorStream = this.advisorExecutor.consultAdvisorStream({
+            callerAgent: agent,
+            advisorRef: { id: args.advisorId ? String(args.advisorId) : undefined, name: args.advisorName ? String(args.advisorName) : undefined },
+            question: String(args.question ?? ''),
+            context: args.context !== undefined ? String(args.context) : undefined,
+            depth: 1,
+            userSettings,
+            abortSignal,
+            executionContext,
+          });
+          let next = await advisorStream.next();
+          while (!next.done) next = await advisorStream.next();
+          return next.value ?? { text: '' };
+        }
         const stream =
           toolName === 'spawn_subagent'
             ? this.subagentExecutor.executeSubagentStream({

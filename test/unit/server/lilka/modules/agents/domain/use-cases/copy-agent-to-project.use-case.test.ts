@@ -182,6 +182,83 @@ describe('CopyAgentToProjectUseCase', () => {
     expect(released).toEqual([['project-b', 'copy-agent:agent-a', 'owner']]);
   });
 
+  it('carries only advisor allow-list entries that exist in the target project (matched by name)', async () => {
+    let created: Record<string, unknown> | undefined;
+    const sourceWithAdvisors = {
+      ...source,
+      advisorAgentIds: ['advisor-1', 'advisor-2'],
+    };
+    const advisorsById: Record<string, { id: string; name: string }> = {
+      'advisor-1': { id: 'advisor-1', name: 'Researcher' },
+      'advisor-2': { id: 'advisor-2', name: 'OnlyInSource' },
+    };
+    const useCase = new CopyAgentToProjectUseCase(
+      { info: () => undefined } as never,
+      {
+        findAgentById: async (id: string) => (id === 'agent-a' ? sourceWithAdvisors : advisorsById[id]),
+        // Target project has a "Researcher" (matches advisor-1) but not "OnlyInSource".
+        findByProjectId: async () => [{ id: 'target-researcher', name: 'Researcher' }],
+      } as never,
+      {
+        execute: async (input: Record<string, unknown>) => {
+          created = input;
+          return { ...input, id: 'agent-copy' };
+        },
+      } as never,
+    );
+
+    const copy = await useCase.execute('agent-a' as never, 'project-b' as never);
+
+    expect(created?.advisorAgentIds).toEqual(['target-researcher']);
+    expect(copy.copyReport?.resetFields).toEqual(expect.arrayContaining(['advisorAgentIds']));
+  });
+
+  it('drops an advisor whose target name is ambiguous (duplicate agents in target project)', async () => {
+    let created: Record<string, unknown> | undefined;
+    const sourceWithAdvisors = { ...source, advisorAgentIds: ['advisor-1'] };
+    const useCase = new CopyAgentToProjectUseCase(
+      { info: () => undefined } as never,
+      {
+        findAgentById: async (id: string) => (id === 'agent-a' ? sourceWithAdvisors : { id: 'advisor-1', name: 'Reviewer' }),
+        // Two agents named "Reviewer" in the target → ambiguous, cannot remap by name.
+        findByProjectId: async () => [
+          { id: 't1', name: 'Reviewer' },
+          { id: 't2', name: 'Reviewer' },
+        ],
+      } as never,
+      {
+        execute: async (input: Record<string, unknown>) => {
+          created = input;
+          return { ...input, id: 'agent-copy' };
+        },
+      } as never,
+    );
+
+    const copy = await useCase.execute('agent-a' as never, 'project-b' as never);
+
+    expect(created?.advisorAgentIds).toEqual([]);
+    expect(copy.copyReport?.resetFields).toEqual(expect.arrayContaining(['advisorAgentIds']));
+  });
+
+  it('does not reset advisorAgentIds when the source has no advisors', async () => {
+    let created: Record<string, unknown> | undefined;
+    const useCase = new CopyAgentToProjectUseCase(
+      { info: () => undefined } as never,
+      { findAgentById: async () => source, findByProjectId: async () => [] } as never,
+      {
+        execute: async (input: Record<string, unknown>) => {
+          created = input;
+          return { ...input, id: 'agent-copy' };
+        },
+      } as never,
+    );
+
+    const copy = await useCase.execute('agent-a' as never, 'project-b' as never);
+
+    expect(created?.advisorAgentIds).toEqual([]);
+    expect(copy.copyReport?.resetFields).not.toContain('advisorAgentIds');
+  });
+
   it('reuses persistent lineage for retries and coalesces concurrent requests', async () => {
     let mappedId: string | null = null;
     let creates = 0;
@@ -359,6 +436,7 @@ it('requires an explicit copy policy when an AgentEntity column or relation is a
     reasoningEffort: 'copy',
     contextStrategy: 'copy',
     toolCallPermissions: 'new-owned-mapped-rows',
+    advisorAgentIds: 'portable-by-name',
     knowledgeLabIds: 'empty',
     knowledgeLabBindings: 'empty',
   };

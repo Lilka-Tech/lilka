@@ -1,9 +1,0 @@
-repositories:
-  - defaultBranch: codex/lilka-feedback-17-39
-    id: lilka
-    path: lilka
-    remotes:
-      - name: origin
-        url: https://github.com/Lilka-Tech/lilka.git
-    role: code
-schemaVersion: 1

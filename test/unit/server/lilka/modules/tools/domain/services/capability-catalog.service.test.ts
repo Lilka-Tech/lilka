@@ -17,6 +17,7 @@ const SUBAGENT_TOOL_IDS = {
   spawn_subagent_team: '00000000-0000-4000-8000-000000000011',
   submit_result: '00000000-0000-4000-8000-000000000012',
 } as const;
+const ASK_ADVISOR_TOOL_ID = '00000000-0000-4000-8000-000000000013';
 
 function makeService(overrides: Partial<AgentEntity> = {}) {
   const tool = {
@@ -41,7 +42,8 @@ function makeService(overrides: Partial<AgentEntity> = {}) {
   } as unknown as AgentEntity;
   const agents = { findOne: async () => agent } as unknown as Repository<AgentEntity>;
   const subagentTools = Object.entries(SUBAGENT_TOOL_IDS).map(([name, id]) => ({ ...tool, id, name }));
-  const tools = { findAll: async () => [tool, ...subagentTools] } as unknown as ToolRepository;
+  const askAdvisorTool = { ...tool, id: ASK_ADVISOR_TOOL_ID, name: 'ask_advisor', group: { id: 'ai', name: 'AI' } };
+  const tools = { findAll: async () => [tool, ...subagentTools, askAdvisorTool] } as unknown as ToolRepository;
   const definitions = [
     { name: 'read_file', description: 'Read a file', group: 'filesystem', parametersSchema: { type: 'object' } },
     { name: 'search_tools', description: 'Discover tools', group: 'discovery', parametersSchema: { type: 'object' }, persist: false },
@@ -49,6 +51,7 @@ function makeService(overrides: Partial<AgentEntity> = {}) {
     { name: 'spawn_subagent', description: 'Spawn', group: 'ai', parametersSchema: { type: 'object' } },
     { name: 'spawn_subagent_team', description: 'Spawn team', group: 'ai', parametersSchema: { type: 'object' } },
     { name: 'submit_result', description: 'Submit', group: 'ai', parametersSchema: { type: 'object' } },
+    { name: 'ask_advisor', description: 'Consult an advisor', group: 'ai', parametersSchema: { type: 'object' }, executeIn: 'subagent' },
   ];
   const registry = { values: () => definitions } as unknown as ToolRegistryContract;
   return new CapabilityCatalogService(agents, tools, registry);
@@ -62,6 +65,39 @@ describe('CapabilityCatalogService', () => {
 
     const asyncCatalog = await makeService({ toolExecutionMode: ToolExecutionMode.ASYNC }).query({ agentId: AGENT_ID });
     expect(asyncCatalog.find((item) => item.name === 'check_process')).toMatchObject({ selectable: false, automatic: true, effective: true });
+  });
+
+  it('exposes ask_advisor as a selectable ai tool that becomes effective when granted in direct mode', async () => {
+    const tool = {
+      id: TOOL_ID,
+      name: 'read_file',
+      description: 'Read a file',
+      source: 'internal',
+      groupId: null,
+      group: null,
+      parametersSchema: { type: 'object' },
+    };
+    // Not granted: selectable but not selected/effective.
+    const ungranted = await makeService().query({ agentId: AGENT_ID });
+    expect(ungranted.find((item) => item.name === 'ask_advisor')).toMatchObject({
+      selectable: true,
+      selected: false,
+      effective: false,
+      group: { name: 'ai' },
+    });
+
+    // Granted in direct mode: effective.
+    const granted = await makeService({
+      toolCallPermissions: [
+        { kind: ToolCallPermissionKind.TOOL, toolId: TOOL_ID, tool },
+        {
+          kind: ToolCallPermissionKind.TOOL,
+          toolId: ASK_ADVISOR_TOOL_ID,
+          tool: { id: ASK_ADVISOR_TOOL_ID, name: 'ask_advisor', description: 'Consult an advisor', group: { id: 'ai', name: 'ai' } },
+        },
+      ],
+    } as never).query({ agentId: AGENT_ID });
+    expect(granted.find((item) => item.name === 'ask_advisor')).toMatchObject({ selectable: true, selected: true, effective: true });
   });
 
   it('projects progressive proxies and keeps the operational permission selected but not natively effective', async () => {

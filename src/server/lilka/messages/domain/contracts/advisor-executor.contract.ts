@@ -1,0 +1,32 @@
+import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
+import type { AdvisorGenerationResult, AdvisorStreamEvent } from '@/server/shared/types/message-generation.type';
+import type { SubagentExecutionContext } from './subagent-executor.contract';
+
+export type AdvisorReference = { id?: string; name?: string };
+
+export type ConsultAdvisorParams = {
+  /** The agent invoking `ask_advisor`. Its `advisorAgentIds` allow-list is enforced. */
+  callerAgent: AgentEntity;
+  /** Which advisor to consult, by id (preferred) or name. */
+  advisorRef: AdvisorReference;
+  /** The full, self-contained question for the advisor. */
+  question: string;
+  /** Optional extra background appended to the question. */
+  context?: string;
+  /** Current depth in the advisor/subagent call chain. Root callers pass 1. */
+  depth: number;
+  userSettings: UserSettingsEntity;
+  abortSignal?: AbortSignal;
+  /** Inherited project/conversation context so the advisor can access project files. */
+  executionContext?: SubagentExecutionContext;
+};
+
+export abstract class AdvisorExecutorContract {
+  /**
+   * Consult a configured advisor agent for a single, synchronous answer. The advisor runs
+   * one bounded LLM turn using its OWN system prompt, model, and granted tools, inheriting
+   * the caller's project context. Streams intermediate events and resolves to the final text.
+   */
+  abstract consultAdvisorStream(params: ConsultAdvisorParams): AsyncGenerator<AdvisorStreamEvent, AdvisorGenerationResult, unknown>;
+}

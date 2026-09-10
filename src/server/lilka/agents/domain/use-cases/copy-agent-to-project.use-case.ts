@@ -94,6 +94,38 @@ export class CopyAgentToProjectUseCase {
     const remappedPermissions: Array<{ kind: string; sourceId: UUID; targetId: UUID }> = [];
     let copy: AgentEntity;
     const resetFields = ['acpEnv', 'knowledgeLabIds'];
+    // Advisor allow-list references agents by ID. Those IDs do not exist in the destination
+    // project, so remap each source advisor to a target agent with the same name. When the
+    // target has multiple agents sharing that name (duplicates are allowed), the mapping is
+    // ambiguous and that advisor is dropped. Record a reset when any reference is lost.
+    const targetAgentsForAdvisors = await this.agentRepository.findByProjectId(targetProjectId);
+    const targetByNormalizedName = new Map<string, UUID[]>();
+    for (const candidate of targetAgentsForAdvisors) {
+      const key = candidate.name.trim().toLowerCase();
+      const bucket = targetByNormalizedName.get(key) ?? [];
+      bucket.push(candidate.id as UUID);
+      targetByNormalizedName.set(key, bucket);
+    }
+    const sourceAdvisorIds = source.advisorAgentIds ?? [];
+    let portableAdvisorAgentIds: UUID[] = [];
+    if (sourceAdvisorIds.length > 0) {
+      const mapped = new Set<UUID>();
+      for (const advisorId of sourceAdvisorIds) {
+        let name: string | undefined;
+        try {
+          const advisor = await this.agentRepository.findAgentById(advisorId);
+          name = advisor?.name?.trim().toLowerCase();
+        } catch {
+          // A missing source advisor is simply not portable.
+        }
+        if (!name) continue;
+        const candidates = targetByNormalizedName.get(name) ?? [];
+        // Only an unambiguous single match is portable; duplicates cannot be resolved by name.
+        if (candidates.length === 1) mapped.add(candidates[0]);
+      }
+      portableAdvisorAgentIds = [...mapped];
+      if (portableAdvisorAgentIds.length !== sourceAdvisorIds.length) resetFields.push('advisorAgentIds');
+    }
     const portableText = (field: 'name' | 'description' | 'systemPrompt') => {
       const value = source[field];
       if (typeof value !== 'string') return value;
@@ -173,6 +205,7 @@ export class CopyAgentToProjectUseCase {
         contextStrategy: source.contextStrategy,
         // Knowledge is project-owned. A copy never carries bindings across the project boundary.
         knowledgeLabIds: [],
+        advisorAgentIds: portableAdvisorAgentIds,
         scopeType: AgentScopeType.PROJECT,
         scopeProjectId: targetProjectId,
         ...(source.model ? { model: { id: source.model.id } } : {}),
