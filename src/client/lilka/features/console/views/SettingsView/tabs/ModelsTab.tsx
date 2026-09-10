@@ -11,9 +11,11 @@ import {
   formatContextWindow,
   formatLastSyncLabel,
   formatSyncSummary,
+  isSubscriptionModel,
   type ModelListItem,
   modelMetadataBadge,
   modelMetadataStatus,
+  providerDisplayName,
 } from '@/client/lilka/features/console/modelPresentation';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -49,18 +51,10 @@ const fieldLabelTextStyle: CSSProperties = {
   fontWeight: 600,
 };
 
-const providerDisplayName = (providerName?: string | null) => {
-  if (!providerName) return uiText('console.no.provider.906591');
-  if (providerName === 'openai-account') return uiText('components.openai.chatgpt.subscription.2790d5');
-  if (providerName === 'github-copilot-account') return 'GitHub Copilot (subscription)';
-  return providerName;
-};
-
 function modelToGridItem(m: ModelListItem): ConsoleCatalogGridItem {
   const metadataStatus = modelMetadataStatus(m);
   const metadata = modelMetadataBadge(metadataStatus);
   const contextLabel = formatContextWindow(m.contextWindow);
-  const isSubscription = m.provider?.billingMode === 'subscription';
 
   return {
     id: m.id,
@@ -69,7 +63,7 @@ function modelToGridItem(m: ModelListItem): ConsoleCatalogGridItem {
     icon: 'Model',
     badges: (
       <>
-        {isSubscription ? <Chip tone="info">OAuth subscription</Chip> : null}
+        {isSubscriptionModel(m) ? <Chip tone="info">{uiText('components.oauth.subscription.badge.d4e5f6')}</Chip> : null}
         <Chip tone={metadata.tone}>{metadata.label}</Chip>
       </>
     ),

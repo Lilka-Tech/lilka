@@ -57,4 +57,6 @@ export const en: Record<string, Message> = {
   'projects.select.a.model.a1b2c4': 'Select a model',
   'projects.task.prompt.a1b2c6': 'Task prompt (the input this behavior receives)',
   'conversation-debugger.schedule.a1b2c5': 'Schedule (cron)',
+  'components.github.copilot.subscription.f3b1a2': 'GitHub Copilot (subscription)',
+  'components.oauth.subscription.badge.d4e5f6': 'OAuth subscription',
 };

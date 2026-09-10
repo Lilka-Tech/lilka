@@ -4,13 +4,13 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
-import { EntityIdentityBadge } from '@/client/lilka/components/molecules/EntityIdentityBadge';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Row } from '@/client/lilka/components/molecules/Row';
 import { Slider } from '@/client/lilka/components/molecules/Slider';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { providerDisplayName } from '@/client/lilka/features/console/modelPresentation';
 import { useDebouncedAgentUpdate } from '@/client/lilka/hooks';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { consoleSectionPath } from '@/client/lilka/layouts/ConsoleSidebar';
@@ -54,12 +54,6 @@ const tabSectionsCss = `
   min-width: 0;
 }
 `;
-
-const providerDisplayName = (providerName?: string | null) => {
-  if (!providerName) return uiText('console.no.provider.906591');
-  if (providerName === 'openai-account') return uiText('components.openai.chatgpt.subscription.2790d5');
-  return providerName;
-};
 
 const providerKey = (model: { provider?: { id?: string | null } | null }) => model.provider?.id ?? '__missing-provider';
 

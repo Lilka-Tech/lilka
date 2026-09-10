@@ -14,6 +14,23 @@ export type ModelListItem = {
 
 export type ModelMetadataStatus = 'enriched' | 'partial' | 'pending';
 
+/**
+ * Human-friendly provider label, with OAuth subscription accounts (Copilot / OpenAI ChatGPT)
+ * surfaced explicitly so their origin is clear in model lists. Centralized here so every
+ * console surface (Models tab, agent editor, providers) renders the same names.
+ */
+export function providerDisplayName(providerName?: string | null): string {
+  if (!providerName) return uiText('console.no.provider.906591');
+  if (providerName === 'openai-account') return uiText('components.openai.chatgpt.subscription.2790d5');
+  if (providerName === 'github-copilot-account') return uiText('components.github.copilot.subscription.f3b1a2');
+  return providerName;
+}
+
+/** True when the model is provided by an OAuth subscription account (Copilot / OpenAI ChatGPT). */
+export function isSubscriptionModel(model: ModelListItem): boolean {
+  return model.provider?.billingMode === 'subscription';
+}
+
 const EXPERIMENTAL_PATTERN = /(?:^|[/_-])(?:exp(?:erimental)?|preview|beta|alpha|nightly|unstable|test|canary|dev|internal)(?:$|[/_-])/i;
 
 export function modelMetadataStatus(model: ModelListItem): ModelMetadataStatus {
