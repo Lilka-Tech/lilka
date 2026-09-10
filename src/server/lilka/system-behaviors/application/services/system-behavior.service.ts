@@ -34,13 +34,13 @@ export class SystemBehaviorService {
     const project = await this.find(behaviorKey, projectId);
     const enabled = project?.enabled ?? definition.defaultEnabled;
     const prompts = { ...definition.defaultPrompts, ...(project?.prompts ?? {}) };
-    const fixed = behaviorKey === 'context-compression' || behaviorKey === 'streaming-status';
-    const agent = fixed ? await this.ensureAgent(behaviorKey, projectId, prompts) : null;
+    // Context compression is still backed by a project helper agent (prompt lives on the agent).
+    // Activity messages (streaming-status) are configured inline with a model + prompt only.
+    const agent = behaviorKey === 'context-compression' ? await this.ensureAgent(behaviorKey, projectId, prompts) : null;
     if (behaviorKey === 'context-compression' && agent) {
       prompts.prompt = agent.systemPrompt!;
       prompts.conversation = prompts.preflight = prompts.toolCalls = agent.systemPrompt!;
     }
-    if (behaviorKey === 'streaming-status' && agent) prompts.prompt = agent.systemPrompt!;
     const operational = await this.operationalState(behaviorKey, projectId, enabled);
     return {
       ...definition,
@@ -69,7 +69,10 @@ export class SystemBehaviorService {
     const projectId = await this.projectScope(input.projectId);
     const resolved = await this.resolve(input.behaviorKey, projectId);
     const text = input.prompts?.prompt;
-    if (text !== undefined && (!text.trim() || text.length > 100_000)) throw new BadRequestException('INVALID_BEHAVIOR_PROMPT');
+    // Activity messages may be saved with just a model (prompt falls back to the default),
+    // so an empty prompt is permitted there; other behaviors require a non-empty prompt.
+    const emptyAllowed = input.behaviorKey === 'streaming-status';
+    if (text !== undefined && ((!text.trim() && !emptyAllowed) || text.length > 100_000)) throw new BadRequestException('INVALID_BEHAVIOR_PROMPT');
     await runSerializedTransaction(this.repository.manager.connection, async (manager) => {
       const repository = manager.getRepository(SystemBehaviorSettingEntity);
       const current = await repository.findOne({ where: { behaviorKey: input.behaviorKey, projectId } });
@@ -94,9 +97,12 @@ export class SystemBehaviorService {
         }
       }
       const prompts = { ...(current?.prompts ?? {}), ...(input.prompts ?? {}) };
-      // The agent is authoritative; legacy variants are archived by migration, never edited copies.
-      delete prompts.prompt;
-      if (input.behaviorKey === 'context-compression') for (const key of ['conversation', 'preflight', 'toolCalls']) delete prompts[key];
+      // For context-compression the agent is authoritative, so the inline prompt copy is archived
+      // (never edited here). Activity messages store their prompt + modelId directly in the settings.
+      if (input.behaviorKey === 'context-compression') {
+        delete prompts.prompt;
+        for (const key of ['conversation', 'preflight', 'toolCalls']) delete prompts[key];
+      }
       await repository.save(
         repository.create({
           ...current,

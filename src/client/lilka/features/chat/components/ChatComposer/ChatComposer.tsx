@@ -727,7 +727,7 @@ export function ChatComposer({
               flexWrap: 'wrap',
             }}
           >
-            <AttachmentPicker disabled={disabled} onAttachmentsSelected={handleAttachmentsSelected} projectId={projectId} />
+            <AttachmentPicker filesOnly disabled={disabled} onAttachmentsSelected={handleAttachmentsSelected} projectId={projectId} />
             {showAgentSetupActions && onImportAgent ? (
               <Button
                 variant="ghost"

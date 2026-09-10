@@ -61,6 +61,25 @@ export interface InboxPanelProps {
   titleId?: string;
 }
 
+type DateGroupId = 'today' | 'lastWeek' | 'lastMonth' | 'older';
+
+const DATE_GROUP_ORDER: { id: DateGroupId; label: string }[] = [
+  { id: 'today', label: uiText('inbox.group.today') },
+  { id: 'lastWeek', label: uiText('inbox.group.lastWeek') },
+  { id: 'lastMonth', label: uiText('inbox.group.lastMonth') },
+  { id: 'older', label: uiText('inbox.group.older') },
+];
+
+const DAY_MS = 86_400_000;
+
+function dateGroupFor(createdAt: string): DateGroupId {
+  const ageDays = (Date.now() - new Date(createdAt).getTime()) / DAY_MS;
+  if (ageDays < 1) return 'today';
+  if (ageDays < 7) return 'lastWeek';
+  if (ageDays < 30) return 'lastMonth';
+  return 'older';
+}
+
 export function InboxPanel({ layout = 'page', onClose, titleId }: InboxPanelProps) {
   const navigate = useNavigate();
   const { setMode } = useAppMode();
@@ -151,17 +170,19 @@ export function InboxPanel({ layout = 'page', onClose, titleId }: InboxPanelProp
           ) : null}
         </div>
         <div className={styles.headerActions}>
-          <Button
-            variant={showPrefs ? 'default' : 'ghost'}
-            size="sm"
-            iconOnly
-            aria-label={uiText('inbox.notification.settings.d8b3a2')}
-            title={uiText('inbox.settings.871f24')}
-            aria-pressed={showPrefs}
-            onClick={() => setShowPrefs((value) => !value)}
-          >
-            <Icon name="Settings" size="sm" />
-          </Button>
+          {isModal ? (
+            <Button
+              variant={showPrefs ? 'default' : 'ghost'}
+              size="sm"
+              iconOnly
+              aria-label={uiText('inbox.notification.settings.d8b3a2')}
+              title={uiText('inbox.settings.871f24')}
+              aria-pressed={showPrefs}
+              onClick={() => setShowPrefs((value) => !value)}
+            >
+              <Icon name="Settings" size="sm" />
+            </Button>
+          ) : null}
           {isModal && onClose ? (
             <Button variant="ghost" size="sm" iconOnly aria-label={uiText('inbox.close.notifications.c99068')} onClick={onClose}>
               <Icon name="X" size="sm" />
@@ -210,8 +231,8 @@ export function InboxPanel({ layout = 'page', onClose, titleId }: InboxPanelProp
             density={isModal ? 'panel' : 'fill'}
           />
         ) : (
-          <div className={styles.listContainer}>
-            {notifications.map((n) => {
+          (() => {
+            const renderCard = (n: (typeof notifications)[number]) => {
               const meta = notificationMeta(n.type);
               const metadataLine = notificationMetadataLine(notificationMetadataChips(n.type, n.metadata));
               return (
@@ -232,8 +253,31 @@ export function InboxPanel({ layout = 'page', onClose, titleId }: InboxPanelProp
                   <span className={styles.metaInfo}>{relativeTime(n.createdAt)}</span>
                 </button>
               );
-            })}
-          </div>
+            };
+
+            if (isModal) {
+              return <div className={styles.listContainer}>{notifications.map(renderCard)}</div>;
+            }
+
+            const grouped = new Map<DateGroupId, typeof notifications>();
+            for (const n of notifications) {
+              const group = dateGroupFor(n.createdAt);
+              const bucket = grouped.get(group);
+              if (bucket) bucket.push(n);
+              else grouped.set(group, [n]);
+            }
+
+            return (
+              <div className={styles.listContainer}>
+                {DATE_GROUP_ORDER.filter((group) => grouped.has(group.id)).map((group) => (
+                  <div key={group.id}>
+                    <div className={styles.groupHeading}>{group.label}</div>
+                    <div className={styles.groupItems}>{(grouped.get(group.id) ?? []).map(renderCard)}</div>
+                  </div>
+                ))}
+              </div>
+            );
+          })()
         )}
       </div>
 

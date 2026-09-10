@@ -18,6 +18,7 @@ export function SystemBehaviorDetailPanel({ behaviorKey, fixedProjectId }: { beh
     { projectId },
     { enabled: Boolean(projectId) && behaviorKey === 'context-compression' },
   );
+  const modelsQuery = trpc.modelRouter.queryModels.useQuery(undefined, { enabled: Boolean(projectId) && behaviorKey === 'streaming-status' });
   const behavior = query.data?.find((item) => item.key === behaviorKey);
   const [enabled, setEnabled] = useState(false);
   const [prompts, setPrompts] = useState<Record<string, string>>({});
@@ -126,9 +127,22 @@ export function SystemBehaviorDetailPanel({ behaviorKey, fixedProjectId }: { beh
           )}
           <small>{uiText('projects.execution.context.is.attached.automatically.changes.take.effect.on.2c3d51')}</small>
           {status && (
-            <Button size="sm" variant="ghost" onClick={() => navigate(projectHarnessWorkshopPath(projectId, 'agents', behavior.agentId ?? undefined))}>
-              {uiText('projects.configure.the.activity.messages.agent.model.7ee404')}
-            </Button>
+            <label>
+              {uiText('projects.activity.messages.model.a1b2c3')}
+              <select
+                aria-label={uiText('projects.activity.messages.model.a1b2c3')}
+                style={inputStyle}
+                value={prompts.modelId ?? ''}
+                onChange={(event) => setPrompts((current) => ({ ...current, modelId: event.target.value }))}
+              >
+                <option value="">{uiText('projects.select.a.model.a1b2c4')}</option>
+                {((modelsQuery.data ?? []) as Array<{ id: string; name: string }>).map((model) => (
+                  <option key={model.id} value={model.id}>
+                    {model.name}
+                  </option>
+                ))}
+              </select>
+            </label>
           )}
         </>
       ) : (

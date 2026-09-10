@@ -51,6 +51,25 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
   const [folderPickerOpen, setFolderPickerOpen] = useState(false);
   const [errors, setErrors] = useState<ProjectFormErrors>({});
 
+  const chooseFolder = useCallback(async () => {
+    const selectFolder = window.electronAPI?.selectFolder;
+    if (selectFolder) {
+      const path = await selectFolder(localFolderPath || undefined);
+      if (path) {
+        setLocalFolderPath(path);
+        setErrors((current) => {
+          if (!current.localFolderPath) return current;
+          const next = { ...current };
+          delete next.localFolderPath;
+          return next;
+        });
+      }
+      return;
+    }
+    // Fallback for non-Electron contexts: the in-app folder browser.
+    setFolderPickerOpen(true);
+  }, [localFolderPath]);
+
   const clearError = useCallback((field: keyof ProjectFormErrors) => {
     setErrors((current) => {
       if (!current[field]) return current;
@@ -157,7 +176,7 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
             iconOnly
             className="shrink-0"
             style={{ ...compactButtonStyle, width: 34 }}
-            onClick={() => setFolderPickerOpen(true)}
+            onClick={() => void chooseFolder()}
             aria-label={uiText('components.choose.folder.7753c1')}
           >
             <Icon name="FolderOpen" size="sm" />

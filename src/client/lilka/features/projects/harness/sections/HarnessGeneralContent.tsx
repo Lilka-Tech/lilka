@@ -8,7 +8,6 @@ import { FormField } from '@/client/lilka/components/molecules/FormField/FormFie
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
-import { consoleSectionPath } from '@/client/lilka/layouts/ConsoleSidebar';
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 
@@ -258,6 +257,8 @@ export function HarnessGeneralContent() {
 
   if (!project) return null;
 
+  const isHomeProject = project.workspaceKind === 'home';
+
   return (
     <>
       {/* Config section */}
@@ -410,188 +411,185 @@ export function HarnessGeneralContent() {
         </Button>
       </div>
 
-      <div style={harnessGitCardStyle}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)' }}>Harness Git-native</div>
-            <p style={{ ...helperStyle, marginTop: 4 }}>
-              {uiText('projects.agents.agencies.skills.and.collaboration.history.are.versioned.through.bb9086')} <code>.lilka/</code>{' '}
-              {uiText('projects.inside.the.project.folder.or.in.a.dedicated.harness.ddc379')}
-            </p>
+      {!isHomeProject && (
+        <div style={harnessGitCardStyle}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)' }}>Harness Git-native</div>
+              <p style={{ ...helperStyle, marginTop: 4 }}>
+                {uiText('projects.agents.agencies.skills.and.collaboration.history.are.versioned.through.bb9086')} <code>.lilka/</code>{' '}
+                {uiText('projects.inside.the.project.folder.or.in.a.dedicated.harness.ddc379')}
+              </p>
+            </div>
+            {harnessStatus.data ? (
+              <InlineStatus tone={harnessStateCopy[harnessStatus.data.state].tone} compact>
+                {harnessStateCopy[harnessStatus.data.state].label}
+              </InlineStatus>
+            ) : null}
           </div>
-          {harnessStatus.data ? (
-            <InlineStatus tone={harnessStateCopy[harnessStatus.data.state].tone} compact>
-              {harnessStateCopy[harnessStatus.data.state].label}
+
+          <Toggle
+            on={project.harnessSharingEnabled}
+            disabled={setSharing.isPending}
+            onChange={(enabled) => {
+              if (enabled) setConfirmSharingEnable(true);
+              else setSharing.mutate({ projectId, enabled: false });
+            }}
+            label={uiText('projects.share.this.project.s.harness.b0df47')}
+            helpText={uiText('projects.yes.keeps.portable.resources.in.git.no.stops.new.46d2bc')}
+            ariaLabel={uiText('projects.share.this.project.s.harness.b0df47')}
+          />
+
+          {confirmSharingEnable ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 10, border: '1px solid var(--lk-border)', borderRadius: 8 }}>
+              <strong style={{ fontSize: 12.5 }}>{uiText('projects.confirm.sharing.4ab4b3')}</strong>
+              <p style={helperStyle}>
+                {uiText('projects.this.choice.authorizes.all.portable.resources.without.individual.review.3f60ee')}{' '}
+                <code>{harnessStatus.data?.harnessPath}</code>
+                {uiText('projects.the.snapshot.includes.agents.agencies.skills.commands.tools.mcps.1d97d1')} <code>.runtime</code>{' '}
+                {uiText('projects.remain.local.no.commit.or.push.will.be.performed.d42f57')}
+              </p>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <Button size="sm" variant="accent" onClick={() => setSharing.mutate({ projectId, enabled: true })} disabled={setSharing.isPending}>
+                  {uiText('components.yes.share.a1868b')}
+                </Button>
+                <Button size="sm" variant="default" onClick={() => setConfirmSharingEnable(false)} disabled={setSharing.isPending}>
+                  {uiText('projects.no.cancel.170f90')}
+                </Button>
+              </div>
+            </div>
+          ) : null}
+
+          {preservedHarnessPath ? (
+            <InlineStatus tone="warning" compact>
+              {uiText('components.sharing.is.disabled.the.harness.remains.preserved.in.c97069')} <code>{preservedHarnessPath}</code>
+              {uiText('projects.no.files.were.removed.or.moved.2888b3')}
             </InlineStatus>
           ) : null}
-        </div>
 
-        <Toggle
-          on={project.harnessSharingEnabled}
-          disabled={setSharing.isPending}
-          onChange={(enabled) => {
-            if (enabled) setConfirmSharingEnable(true);
-            else setSharing.mutate({ projectId, enabled: false });
-          }}
-          label={uiText('projects.share.this.project.s.harness.b0df47')}
-          helpText={uiText('projects.yes.keeps.portable.resources.in.git.no.stops.new.46d2bc')}
-          ariaLabel={uiText('projects.share.this.project.s.harness.b0df47')}
-        />
+          {setSharing.isError ? (
+            <InlineStatus tone="error" compact role="alert">
+              {setSharing.error?.message ?? uiText('projects.could.not.change.harness.sharing.ba5288')}
+            </InlineStatus>
+          ) : null}
 
-        {confirmSharingEnable ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 10, border: '1px solid var(--lk-border)', borderRadius: 8 }}>
-            <strong style={{ fontSize: 12.5 }}>{uiText('projects.confirm.sharing.4ab4b3')}</strong>
-            <p style={helperStyle}>
-              {uiText('projects.this.choice.authorizes.all.portable.resources.without.individual.review.3f60ee')} <code>{harnessStatus.data?.harnessPath}</code>
-              {uiText('projects.the.snapshot.includes.agents.agencies.skills.commands.tools.mcps.1d97d1')} <code>.runtime</code>{' '}
-              {uiText('projects.remain.local.no.commit.or.push.will.be.performed.d42f57')}
-            </p>
-            <div style={{ display: 'flex', gap: 6 }}>
-              <Button size="sm" variant="accent" onClick={() => setSharing.mutate({ projectId, enabled: true })} disabled={setSharing.isPending}>
-                {uiText('components.yes.share.a1868b')}
-              </Button>
-              <Button size="sm" variant="default" onClick={() => setConfirmSharingEnable(false)} disabled={setSharing.isPending}>
-                {uiText('projects.no.cancel.170f90')}
+          <div style={fieldGroupStyle}>
+            <label style={labelStyle} htmlFor={`${fieldPrefix}-harness-repo`}>
+              {uiText('projects.dedicated.harness.repository.223c2f')}
+            </label>
+            <div style={folderRowStyle}>
+              <input
+                id={`${fieldPrefix}-harness-repo`}
+                style={inputStyle}
+                value={harnessRepoPath}
+                placeholder={uiText('components.empty.harness.embedded.in.lilka.8bc03f')}
+                onChange={(event) => setHarnessRepoPath(event.target.value)}
+              />
+              <Button size="sm" variant="default" style={compactButtonStyle} onClick={() => setHarnessRepoPickerOpen(true)}>
+                {uiText('components.choose.dbbdb9')}
               </Button>
             </div>
-          </div>
-        ) : null}
-
-        {preservedHarnessPath ? (
-          <InlineStatus tone="warning" compact>
-            {uiText('components.sharing.is.disabled.the.harness.remains.preserved.in.c97069')} <code>{preservedHarnessPath}</code>
-            {uiText('projects.no.files.were.removed.or.moved.2888b3')}
-          </InlineStatus>
-        ) : null}
-
-        {setSharing.isError ? (
-          <InlineStatus tone="error" compact role="alert">
-            {setSharing.error?.message ?? uiText('projects.could.not.change.harness.sharing.ba5288')}
-          </InlineStatus>
-        ) : null}
-
-        <div style={fieldGroupStyle}>
-          <label style={labelStyle} htmlFor={`${fieldPrefix}-harness-repo`}>
-            {uiText('projects.dedicated.harness.repository.223c2f')}
-          </label>
-          <div style={folderRowStyle}>
-            <input
-              id={`${fieldPrefix}-harness-repo`}
-              style={inputStyle}
-              value={harnessRepoPath}
-              placeholder={uiText('components.empty.harness.embedded.in.lilka.8bc03f')}
-              onChange={(event) => setHarnessRepoPath(event.target.value)}
-            />
-            <Button size="sm" variant="default" style={compactButtonStyle} onClick={() => setHarnessRepoPickerOpen(true)}>
-              {uiText('components.choose.dbbdb9')}
-            </Button>
-          </div>
-          <p style={helperStyle}>
-            {uiText('projects.point.to.a.separate.git.repository.to.share.the.f60048')} <code>.lilka/</code>.
-          </p>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <Button
-              size="sm"
-              variant="accent"
-              style={compactButtonStyle}
-              disabled={project.harnessSharingEnabled || setHarnessRepository.isPending || harnessRepoPath.trim() === (project?.harnessRepositoryPath ?? '')}
-              onClick={() => setHarnessRepository.mutate({ projectId, repositoryPath: harnessRepoPath.trim() || null })}
-            >
-              {harnessRepoPath.trim() ? uiText('projects.link.repository.16018c') : uiText('components.use.embedded.lilka.2e7a1c')}
-            </Button>
-            {project?.harnessRepositoryPath ? (
+            <p style={helperStyle}>
+              {uiText('projects.point.to.a.separate.git.repository.to.share.the.f60048')} <code>.lilka/</code>.
+            </p>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               <Button
                 size="sm"
-                variant="default"
+                variant="accent"
                 style={compactButtonStyle}
-                disabled={project.harnessSharingEnabled || setHarnessRepository.isPending}
-                onClick={() => {
-                  setHarnessRepoPath('');
-                  setHarnessRepository.mutate({ projectId, repositoryPath: null });
-                }}
+                disabled={project.harnessSharingEnabled || setHarnessRepository.isPending || harnessRepoPath.trim() === (project?.harnessRepositoryPath ?? '')}
+                onClick={() => setHarnessRepository.mutate({ projectId, repositoryPath: harnessRepoPath.trim() || null })}
               >
-                {uiText('components.unlink.cfb7f1')}
+                {harnessRepoPath.trim() ? uiText('projects.link.repository.16018c') : uiText('components.use.embedded.lilka.2e7a1c')}
+              </Button>
+              {project?.harnessRepositoryPath ? (
+                <Button
+                  size="sm"
+                  variant="default"
+                  style={compactButtonStyle}
+                  disabled={project.harnessSharingEnabled || setHarnessRepository.isPending}
+                  onClick={() => {
+                    setHarnessRepoPath('');
+                    setHarnessRepository.mutate({ projectId, repositoryPath: null });
+                  }}
+                >
+                  {uiText('components.unlink.cfb7f1')}
+                </Button>
+              ) : null}
+            </div>
+            {setHarnessRepository.isError ? (
+              <InlineStatus tone="error" compact role="alert">
+                {setHarnessRepository.error?.message ?? uiText('projects.could.not.link.the.harness.repository.b12e5a')}
+              </InlineStatus>
+            ) : null}
+            {orphanedHarnessPath ? (
+              <InlineStatus tone="warning" compact>
+                {uiText('projects.the.previous.harness.remains.on.disk.at.61a186')} <code>{orphanedHarnessPath}</code>{' '}
+                {uiText('projects.and.is.no.longer.linked.to.this.project.remove.2a0da8')}
+              </InlineStatus>
+            ) : null}
+          </div>
+
+          {harnessStatus.data?.harnessPath ? (
+            <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', overflowWrap: 'anywhere' }}>
+              {harnessStatus.data.harnessMode === 'dedicated'
+                ? uiText('components.dedicated.harness.root.920f7f')
+                : uiText('projects.harness.embedded.in.project.9311fe')}
+              : {harnessStatus.data.harnessPath}
+            </div>
+          ) : null}
+          {harnessStatus.data?.manifestVersion ? (
+            <InlineStatus tone="info" compact>
+              {uiText('components.manifest.v.cdee33')}
+              {harnessStatus.data.manifestVersion} · {Object.values(harnessStatus.data.resourceCounts ?? {}).reduce((total, count) => total + count, 0)}{' '}
+              {uiText('components.declared.resources.ab62b9')}
+            </InlineStatus>
+          ) : null}
+
+          {project?.harnessRepositoryPath && harnessStatus.data && !harnessStatus.data.configured ? (
+            <InlineStatus tone="info" compact>
+              {uiText('projects.the.dedicated.repository.does.not.yet.contain.a.harness.5c4e8e')}
+            </InlineStatus>
+          ) : null}
+
+          {(harnessStatus.data?.changedPaths.length ?? 0) > 0 ? (
+            <div style={{ fontSize: 11.5, color: 'var(--lk-fg-2)' }}>
+              {harnessStatus.data?.changedPaths.length} {uiText('projects.changed.file.s.without.automatic.commit.or.push.56eaed')}
+            </div>
+          ) : null}
+
+          {hasUnboundAcp ? (
+            <InlineStatus tone="warning" compact>
+              {uiText('projects.configure.acp.backends.in.profile.your.selection.applies.across.6fb3f5')}
+              <Button variant="ghost" size="sm" onClick={() => navigate('/settings')}>
+                {uiText('projects.open.profile.51eeda')}
+              </Button>
+            </InlineStatus>
+          ) : null}
+
+          {harnessStatus.data?.error || reconcileHarness.error ? (
+            <InlineStatus tone="error" compact role="alert">
+              {harnessStatus.data?.error ?? reconcileHarness.error?.message}
+            </InlineStatus>
+          ) : null}
+
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {harnessStatus.data?.configured ? (
+              <Button
+                variant="default"
+                size="sm"
+                disabled={!project.harnessSharingEnabled || reconcileHarness.isPending || hasUnboundAcp}
+                onClick={() => reconcileHarness.mutate({ projectId })}
+              >
+                {reconcileHarness.isPending ? uiText('components.validating.a82d53') : uiText('components.validate.and.reconcile.6d272b')}
               </Button>
             ) : null}
           </div>
-          {setHarnessRepository.isError ? (
-            <InlineStatus tone="error" compact role="alert">
-              {setHarnessRepository.error?.message ?? uiText('projects.could.not.link.the.harness.repository.b12e5a')}
-            </InlineStatus>
-          ) : null}
-          {orphanedHarnessPath ? (
-            <InlineStatus tone="warning" compact>
-              {uiText('projects.the.previous.harness.remains.on.disk.at.61a186')} <code>{orphanedHarnessPath}</code>{' '}
-              {uiText('projects.and.is.no.longer.linked.to.this.project.remove.2a0da8')}
-            </InlineStatus>
-          ) : null}
         </div>
-
-        {harnessStatus.data?.harnessPath ? (
-          <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', overflowWrap: 'anywhere' }}>
-            {harnessStatus.data.harnessMode === 'dedicated'
-              ? uiText('components.dedicated.harness.root.920f7f')
-              : uiText('projects.harness.embedded.in.project.9311fe')}
-            : {harnessStatus.data.harnessPath}
-          </div>
-        ) : null}
-        {harnessStatus.data?.manifestVersion ? (
-          <InlineStatus tone="info" compact>
-            {uiText('components.manifest.v.cdee33')}
-            {harnessStatus.data.manifestVersion} · {Object.values(harnessStatus.data.resourceCounts ?? {}).reduce((total, count) => total + count, 0)}{' '}
-            {uiText('components.declared.resources.ab62b9')}
-          </InlineStatus>
-        ) : null}
-
-        {project?.harnessRepositoryPath && harnessStatus.data && !harnessStatus.data.configured ? (
-          <InlineStatus tone="info" compact>
-            {uiText('projects.the.dedicated.repository.does.not.yet.contain.a.harness.5c4e8e')}
-          </InlineStatus>
-        ) : null}
-
-        {(harnessStatus.data?.changedPaths.length ?? 0) > 0 ? (
-          <div style={{ fontSize: 11.5, color: 'var(--lk-fg-2)' }}>
-            {harnessStatus.data?.changedPaths.length} {uiText('projects.changed.file.s.without.automatic.commit.or.push.56eaed')}
-          </div>
-        ) : null}
-
-        {hasUnboundAcp ? (
-          <InlineStatus tone="warning" compact>
-            {uiText('projects.configure.acp.backends.in.profile.your.selection.applies.across.6fb3f5')}
-            <Button variant="ghost" size="sm" onClick={() => navigate('/settings')}>
-              {uiText('projects.open.profile.51eeda')}
-            </Button>
-          </InlineStatus>
-        ) : null}
-
-        {harnessStatus.data?.error || reconcileHarness.error ? (
-          <InlineStatus tone="error" compact role="alert">
-            {harnessStatus.data?.error ?? reconcileHarness.error?.message}
-          </InlineStatus>
-        ) : null}
-
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {harnessStatus.data?.configured ? (
-            <Button
-              variant="default"
-              size="sm"
-              disabled={!project.harnessSharingEnabled || reconcileHarness.isPending || hasUnboundAcp}
-              onClick={() => reconcileHarness.mutate({ projectId })}
-            >
-              {reconcileHarness.isPending ? uiText('components.validating.a82d53') : uiText('components.validate.and.reconcile.6d272b')}
-            </Button>
-          ) : null}
-        </div>
-      </div>
+      )}
 
       {/* Danger zone */}
-      {project.workspaceKind === 'home' ? (
-        <div style={dangerSeparatorStyle}>
-          <InlineStatus tone="info" compact>
-            {uiText('projects.the.default.home.project.is.protected.you.can.rename.c5a468')}
-          </InlineStatus>
-        </div>
-      ) : (
+      {!isHomeProject && (
         <div style={dangerSeparatorStyle}>
           <div style={dangerCardStyle}>
             <div style={dangerRowStyle}>

@@ -2,22 +2,15 @@ import type { CSSProperties } from 'react';
 import { useCallback, useEffect, useMemo } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
 import { type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { CONSOLE_CATEGORIES, type ConsoleCategoryId, consolePath } from '@/client/lilka/features/console/console-navigation';
+import { RecordingsDropdown } from '@/client/lilka/features/projects/components/ActiveRecordingsMenu';
 import { ProjectSwitcherDropdown } from '@/client/lilka/features/projects/components/ProjectSwitcherDropdown';
 import { projectWorkspacePath, resolveProjectsNavTarget, writeProjectLastTab } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from '@/client/lilka/features/projects/types';
-import {
-  type AccountTabId,
-  accountTabForSection,
-  DEFAULT_PERSONAL_SETTINGS_SECTION,
-  DEFAULT_SETTINGS_TAB_SECTION,
-  isPersonalSettingsSection,
-  personalSettingsPath,
-} from '@/client/lilka/features/settings/settings-navigation';
 import { t as uiText } from '@/client/lilka/i18n';
 import { appModeFromPathSegment, appModePath, PROFILE_MENU_SURFACE_ITEMS } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
-import { ElectronProfileMenu } from '@/client/lilka/layouts/ElectronTitlebar/ElectronProfileMenu';
 import { normalizeProjectWorkspaceTab } from '@/client/lilka/lib/routes';
 
 export { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
@@ -26,22 +19,15 @@ import { trpc } from '@/client/lilka/service';
 
 interface ElectronTitlebarProps {
   activeMode: AppMode;
-  onNavigate: (mode: AppMode) => void;
   projectTitle?: string | null;
   projectId?: string | null;
   activeTab: ProjectWorkspaceTab;
   activeConsoleCategory: ConsoleCategoryId;
-  activeAccountTab: AccountTabId;
 }
 
 const PROJECT_TABS: Array<{ id: ProjectWorkspaceTab; label: string; icon: IconName }> = [
   { id: 'work', label: 'Work', icon: 'Chat' },
   { id: 'harness', label: 'Harness', icon: 'FolderOpen' },
-];
-
-const ACCOUNT_TABS: Array<{ id: AccountTabId; label: string; icon: IconName; to: string }> = [
-  { id: 'perfil', label: uiText('settings.profile.d197d5'), icon: 'User', to: personalSettingsPath(DEFAULT_PERSONAL_SETTINGS_SECTION) },
-  { id: 'configuracoes', label: uiText('inbox.settings.871f24'), icon: 'Settings', to: personalSettingsPath(DEFAULT_SETTINGS_TAB_SECTION) },
 ];
 
 const tabStyle: CSSProperties = {
@@ -83,24 +69,9 @@ function activeConsoleCategoryFromPath(pathname: string): ConsoleCategoryId {
   return match?.id ?? CONSOLE_CATEGORIES[0].id;
 }
 
-function activeAccountTabFromPath(pathname: string): AccountTabId {
-  const section = pathname.split('/').filter(Boolean)[1];
-  if (isPersonalSettingsSection(section)) return accountTabForSection(section);
-  return 'perfil';
-}
-
-export function ElectronTitlebar({
-  activeMode,
-  onNavigate,
-  projectTitle,
-  projectId,
-  activeTab,
-  activeConsoleCategory,
-  activeAccountTab,
-}: ElectronTitlebarProps) {
+export function ElectronTitlebar({ activeMode, projectTitle, projectId, activeTab, activeConsoleCategory }: ElectronTitlebarProps) {
   const hasProject = Boolean(projectId);
   const isConsole = activeMode === 'console';
-  const isSettings = activeMode === 'settings';
 
   return (
     <div className="lk-electron-titlebar">
@@ -143,25 +114,20 @@ export function ElectronTitlebar({
             </NavLink>
           ))}
         </nav>
-      ) : isSettings ? (
-        <nav className="lk-electron-titlebar__center" aria-label={uiText('layouts.account.sections.ed4d2e')}>
-          {ACCOUNT_TABS.map((tab) => (
-            <NavLink
-              key={tab.id}
-              to={tab.to}
-              title={tab.label}
-              style={() => ({ ...tabStyle, ...(activeAccountTab === tab.id ? activeTabStyle : {}) })}
-              aria-current={activeAccountTab === tab.id ? 'page' : undefined}
-            >
-              <Icon name={tab.icon} size="sm" />
-              {tab.label}
-            </NavLink>
-          ))}
-        </nav>
       ) : null}
 
-      <nav className="lk-electron-titlebar__actions" aria-label={uiText('components.account.4d0751')}>
-        <ElectronProfileMenu onNavigate={onNavigate} />
+      <nav className="lk-electron-titlebar__actions" aria-label={uiText('components.projects.2ae76d')}>
+        <RecordingsDropdown />
+        <Tooltip label={uiText('components.projects.2ae76d')}>
+          <NavLink
+            to="/projects"
+            className="lk-electron-titlebar__item"
+            aria-label={uiText('components.projects.2ae76d')}
+            onMouseDown={(event) => event.preventDefault()}
+          >
+            <Icon name="Home" size="sm" style={{ width: 15, height: 15 }} />
+          </NavLink>
+        </Tooltip>
       </nav>
     </div>
   );
@@ -176,7 +142,6 @@ export function ElectronTitlebarContainer() {
   const activeProjectId = useMemo(() => projectIdFromPath(location.pathname), [location.pathname]);
   const activeTab = useMemo(() => activeTabFromPath(location.pathname), [location.pathname]);
   const activeConsoleCategory = useMemo(() => activeConsoleCategoryFromPath(location.pathname), [location.pathname]);
-  const activeAccountTab = useMemo(() => activeAccountTabFromPath(location.pathname), [location.pathname]);
   const projectQuery = trpc.projectRouter.queryProjectById.useQuery({ id: activeProjectId ?? '' }, { enabled: Boolean(activeProjectId), staleTime: 30_000 });
 
   const goTo = useCallback(
@@ -207,12 +172,10 @@ export function ElectronTitlebarContainer() {
   return (
     <ElectronTitlebar
       activeMode={activeMode}
-      onNavigate={goTo}
       projectTitle={projectQuery.data?.name ?? null}
       projectId={activeProjectId}
       activeTab={activeTab}
       activeConsoleCategory={activeConsoleCategory}
-      activeAccountTab={activeAccountTab}
     />
   );
 }

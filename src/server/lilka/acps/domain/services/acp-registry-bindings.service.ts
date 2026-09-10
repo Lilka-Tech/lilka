@@ -47,6 +47,33 @@ export class AcpRegistryBindingsService implements OnModuleInit {
       }
     }
     await this.db.query('INSERT OR IGNORE INTO acp_registry_binding_migration(id, ownerId) VALUES (1, ?)', [owner]);
+    await this.cleanupSupersededLegacyRequirements(owner);
+  }
+
+  /**
+   * Removes stale `legacy.<providerUuid>` requirement rows that duplicate an already-satisfied
+   * registry ACP. A legacy requirement is superseded when its source provider carries a real
+   * registryId that is either bound for this owner or installed as a local provider. Idempotent,
+   * so it also heals rows written before requirements began keying on the real registryId.
+   */
+  private async cleanupSupersededLegacyRequirements(owner: string): Promise<void> {
+    const hasProviderTable = await this.db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='acp_provider_entity'");
+    if (!hasProviderTable.length) return;
+    const legacy: Array<{ registryId: string }> = await this.db.query(
+      "SELECT registryId FROM acp_registry_requirement WHERE ownerId = ? AND registryId LIKE 'legacy.%'",
+      [owner],
+    );
+    for (const row of legacy) {
+      const providerId = row.registryId.slice('legacy.'.length);
+      const source: Array<{ registryId: string | null }> = await this.db.query('SELECT registryId FROM acp_provider_entity WHERE id = ?', [providerId]);
+      const realRegistryId = source[0]?.registryId?.toLowerCase();
+      if (!realRegistryId) continue;
+      const bound = await this.db.query('SELECT 1 FROM acp_registry_binding WHERE ownerId = ? AND registryId = ? LIMIT 1', [owner, realRegistryId]);
+      const installed = await this.db.query('SELECT 1 FROM acp_provider_entity WHERE lower(registryId) = ? LIMIT 1', [realRegistryId]);
+      if (bound.length || installed.length) {
+        await this.db.query('DELETE FROM acp_registry_requirement WHERE ownerId = ? AND registryId = ?', [owner, row.registryId]);
+      }
+    }
   }
 
   private async owner() {

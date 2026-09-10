@@ -59,7 +59,7 @@ export class HarnessReconciliationService {
   async inspect(harnessRoot: string, projectId?: string): Promise<HarnessReconciliationResult> {
     const analysis = await this.analyze(harnessRoot, projectId);
     if (!projectId) return analysis.result;
-    const requirements = new Map<string, { ref: string; name: string }>();
+    const requirements = new Map<string, { ref: string; name: string; registryId?: string }>();
     for (const document of analysis.documents.filter((item) => item.type === 'acp-provider')) {
       const parsed = AcpProviderRequirementSchema.safeParse(document.value);
       if (parsed.success) requirements.set(parsed.data.ref, parsed.data);
@@ -70,7 +70,15 @@ export class HarnessReconciliationService {
       for (const entry of sequence)
         if (entry?.type === 'acp' && typeof entry.id === 'string') {
           const ref = snapshotExecutionBackendRef(entry);
-          if (!requirements.has(ref)) requirements.set(ref, { ref, name: `ACP — ${String(document.value.name ?? 'agente importado')}` });
+          // Preserve the registry identity so the requirement keys on the real registryId
+          // (e.g. "opencode") and resolves against existing account bindings, instead of a
+          // synthetic legacy.<uuid> key that never matches a bound provider.
+          if (!requirements.has(ref))
+            requirements.set(ref, {
+              ref,
+              name: `ACP — ${String(document.value.name ?? 'agente importado')}`,
+              ...(typeof entry.registryId === 'string' ? { registryId: entry.registryId } : {}),
+            });
         }
     }
     if (!requirements.size) return analysis.result;

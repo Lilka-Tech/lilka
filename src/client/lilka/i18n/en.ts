@@ -49,4 +49,10 @@ export const en: Record<string, Message> = {
   'common.cancel': 'Cancel',
   'common.unavailable': 'Unavailable',
   'common.itemCount': { one: '{count} item', other: '{count} items' },
+  'inbox.group.today': 'Today',
+  'inbox.group.lastWeek': 'Last week',
+  'inbox.group.lastMonth': 'Last month',
+  'inbox.group.older': 'Older',
+  'projects.activity.messages.model.a1b2c3': 'Activity messages model',
+  'projects.select.a.model.a1b2c4': 'Select a model',
 };

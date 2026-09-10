@@ -20,14 +20,11 @@ import { trpc } from '@/client/lilka/service';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { ConversationPresentationSettings } from './ConversationPresentationSettings';
 import {
-  accountTabForSection,
   DEFAULT_PERSONAL_SETTINGS_SECTION,
   isPersonalSettingsSection,
   PERSONAL_SETTINGS_SECTIONS,
   type PersonalSettingsSection,
-  PROFILE_TAB_SECTIONS,
   personalSettingsPath,
-  SETTINGS_TAB_SECTIONS,
 } from './settings-navigation';
 
 export function SettingsPage() {
@@ -36,18 +33,36 @@ export function SettingsPage() {
   if (!section) return <Navigate to={personalSettingsPath(DEFAULT_PERSONAL_SETTINGS_SECTION)} replace />;
   if (!isPersonalSettingsSection(section)) return <Navigate to={personalSettingsPath(DEFAULT_PERSONAL_SETTINGS_SECTION)} replace />;
 
-  const activeTab = accountTabForSection(section);
-  const tabSectionIds = activeTab === 'perfil' ? PROFILE_TAB_SECTIONS : SETTINGS_TAB_SECTIONS;
-  const navItems = PERSONAL_SETTINGS_SECTIONS.filter((item) => tabSectionIds.includes(item.id));
+  return (
+    <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <WorkspaceShell>
+        <ContextNav
+          items={PERSONAL_SETTINGS_SECTIONS.map((item) => ({ ...item }))}
+          activeId={section}
+          onSelect={(next) => navigate(personalSettingsPath(next as PersonalSettingsSection))}
+          ariaLabel={uiText('settings.personal.settings.50603a')}
+        />
+        <PersonalSection section={section} />
+      </WorkspaceShell>
+    </div>
+  );
+}
+
+/**
+ * Self-contained settings surface with its own section state, for rendering
+ * inline (e.g. inside the projects layout) without relying on the route param.
+ */
+export function SettingsContent({ initialSection = DEFAULT_PERSONAL_SETTINGS_SECTION }: { initialSection?: PersonalSettingsSection }) {
+  const [section, setSection] = useState<PersonalSettingsSection>(initialSection);
 
   return (
     <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
       <WorkspaceShell>
         <ContextNav
-          items={navItems.map((item) => ({ ...item }))}
+          items={PERSONAL_SETTINGS_SECTIONS.map((item) => ({ ...item }))}
           activeId={section}
-          onSelect={(next) => navigate(personalSettingsPath(next as PersonalSettingsSection))}
-          ariaLabel={activeTab === 'perfil' ? uiText('settings.profile.d197d5') : uiText('inbox.settings.871f24')}
+          onSelect={(next) => setSection(next as PersonalSettingsSection)}
+          ariaLabel={uiText('settings.personal.settings.50603a')}
         />
         <PersonalSection section={section} />
       </WorkspaceShell>

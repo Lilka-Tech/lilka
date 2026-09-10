@@ -1,12 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ConversationGenerationRunEntity } from '@/server/lilka/messages/domain/entities/conversation-generation-run.entity';
+import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
+import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
+import { STATUS_AGENT_PROMPT } from './behavior-prompt';
 import { SystemBehaviorService } from './system-behavior.service';
+
+/** Upper bound of recent activity signals fed to the model so the summary stays cheap and focused. */
+const MAX_ACTIVITY_SIGNALS = 12;
+const MAX_SIGNAL_CHARS = 400;
 
 @Injectable()
 export class ActivityMessageService {
@@ -21,7 +27,12 @@ export class ActivityMessageService {
     const run = await this.db.getRepository(ConversationGenerationRunEntity).findOne({ where: { id: runId as never }, relations: { conversation: true } });
     if (!run || !['pending', 'running'].includes(run.status) || !run.conversation?.projectId) return { text: null, runId };
     const behavior = await this.behaviors.resolve('streaming-status', run.conversation.projectId);
-    if (!behavior.enabled || behavior.mode !== 'agent' || !behavior.agentId) return { text: null, runId };
+    // Only the generated ("agent") mode produces model-written messages; fixed phrases are handled client-side.
+    if (!behavior.enabled || behavior.mode !== 'agent') return { text: null, runId };
+    const modelId = behavior.prompts.modelId;
+    if (!modelId) return { text: null, runId };
+    const prompt = behavior.prompts.prompt?.trim() || STATUS_AGENT_PROMPT;
+
     const old = this.entries.get(runId);
     if (old && Date.now() - old.at < 15_000) {
       const text = await (old.pending ?? old.text);
@@ -32,16 +43,61 @@ export class ActivityMessageService {
     if (this.entries.size >= 200) this.entries.delete(this.entries.keys().next().value!);
     const entry: { at: number; text: string | null; pending?: Promise<string | null> } = { at: Date.now(), text: null };
     this.entries.set(runId, entry);
-    entry.pending = this.call(behavior.agentId, behavior.prompts.prompt).catch(() => null);
+    entry.pending = this.call(modelId, prompt, runId, run.conversationId).catch(() => null);
     entry.text = await entry.pending;
     delete entry.pending;
     const current = await this.db.getRepository(ConversationGenerationRunEntity).findOneBy({ id: runId as never });
     return { text: current && ['pending', 'running'].includes(current.status) ? entry.text : null, runId };
   }
 
-  private async call(agentId: string, prompt: string): Promise<string | null> {
-    const agent = await this.db.getRepository(AgentEntity).findOne({ where: { id: agentId as never }, relations: { model: { provider: true } } });
-    const model = agent?.model;
+  /**
+   * Collects the most recent activity signals (tool calls, reasoning, partial text) produced by the
+   * in-progress generation. These are the tool calls / thinking that happened since the last
+   * activity text, and are the sole basis for the generated message.
+   */
+  private async collectRecentActivity(runId: string, conversationId: string | null): Promise<string[]> {
+    const repository = this.db.getRepository(MessageEntity);
+    // The assistant message for this run carries live stream parts; fall back to the latest
+    // conversation message when the run message has not been persisted yet.
+    let message = await repository.findOne({ where: { generationRunId: runId as never }, order: { createdAt: 'DESC' } });
+    if (!message && conversationId) {
+      message = await repository.findOne({ where: { conversationId: conversationId as never }, order: { createdAt: 'DESC' } });
+    }
+    if (!message) return [];
+
+    const signals: string[] = [];
+    const push = (label: string, value: unknown) => {
+      const text = typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+      if (text) signals.push(`${label}: ${text.slice(0, MAX_SIGNAL_CHARS)}`);
+    };
+
+    for (const part of message.streamParts ?? []) {
+      const record = part as Record<string, unknown>;
+      switch (record.type) {
+        case 'tool-call':
+        case 'tool-input-start':
+          push('tool', typeof record.toolName === 'string' ? record.toolName : 'tool');
+          break;
+        case 'tool-result':
+          push('tool result', typeof record.toolName === 'string' ? record.toolName : 'tool');
+          break;
+        case 'reasoning':
+        case 'reasoning-delta':
+          push('thinking', record.text ?? record.delta ?? record.reasoning);
+          break;
+        case 'text-delta':
+        case 'text':
+          push('drafting', record.text ?? record.delta);
+          break;
+      }
+    }
+
+    // Keep only the most recent signals so the summary reflects "what is happening now".
+    return signals.slice(-MAX_ACTIVITY_SIGNALS);
+  }
+
+  private async call(modelId: string, prompt: string, runId: string, conversationId: string | null): Promise<string | null> {
+    const model = await this.db.getRepository(ModelEntity).findOne({ where: { id: modelId as never }, relations: { provider: true } });
     if (!model?.provider) return null;
     const instance = await this.ai.getModelInstanceAsync({
       name: model.name,
@@ -52,12 +108,19 @@ export class ActivityMessageService {
         authFields: (model.provider.authFields ?? []) as AiModelConfig['provider']['authFields'],
       },
     });
+
+    const signals = await this.collectRecentActivity(runId, conversationId);
+    const activity = signals.length
+      ? `Recent activity signals (most recent last):\n${signals.join('\n')}`
+      : 'The execution is active but no detailed tool calls or reasoning have been observed yet.';
+    const userPrompt = `${activity}\n\nWrite one short present-tense message describing what is happening right now, based only on the signals above. Language: Portuguese.`;
+
     const { generateText } = await loadAiRuntime();
     // Deliberately no tools, memories, triggers, conversation creation or recursive compaction.
     const result = await generateText({
       model: instance,
       system: prompt,
-      prompt: 'Observed state: the conversation execution is active. No more detailed progress has been confirmed. Language: Portuguese.',
+      prompt: userPrompt,
       maxOutputTokens: 80,
       abortSignal: AbortSignal.timeout(5000),
       maxRetries: 0,

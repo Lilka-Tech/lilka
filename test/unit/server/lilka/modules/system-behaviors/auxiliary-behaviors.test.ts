@@ -10,7 +10,7 @@ describe('auxiliary execution boundaries', () => {
     const repository = { findOne: async () => ({ status, conversation: { projectId: 'p' } }), findOneBy: async () => ({ status }) };
     const service = new ActivityMessageService(
       { getRepository: () => repository } as never,
-      { resolve: async () => ({ enabled: true, mode: 'agent', agentId: 'a', prompts: { prompt: 'custom' } }) } as never,
+      { resolve: async () => ({ enabled: true, mode: 'agent', agentId: 'a', prompts: { prompt: 'custom', modelId: 'm1' } }) } as never,
       {} as never,
     );
     (service as any).call = async () => {

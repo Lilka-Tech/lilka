@@ -317,6 +317,14 @@ app.whenReady().then(async () => {
     const result = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'] });
     return result.canceled ? [] : result.filePaths;
   });
+  ipcMain.handle('select-folder', async (_event, defaultPath?: string) => {
+    const expanded = defaultPath?.startsWith('~') ? defaultPath.replace(/^~(?=$|\/)/, homedir()) : defaultPath;
+    const result = await dialog.showOpenDialog({
+      properties: ['openDirectory', 'createDirectory'],
+      defaultPath: expanded || undefined,
+    });
+    return result.canceled ? null : (result.filePaths[0] ?? null);
+  });
   ipcMain.handle('select-plugin-source', async () => {
     const result = await dialog.showOpenDialog({
       title: 'Select a Codex/Claude plugin',
@@ -424,6 +432,7 @@ app.whenReady().then(async () => {
     ipcMain.removeHandler('download-update');
     ipcMain.removeHandler('open-path');
     ipcMain.removeHandler('select-files');
+    ipcMain.removeHandler('select-folder');
     ipcMain.removeHandler('get-desktop-sources');
     ipcMain.removeHandler('get-screen-access');
     ipcMain.removeHandler('set-pending-desktop-capture-source');

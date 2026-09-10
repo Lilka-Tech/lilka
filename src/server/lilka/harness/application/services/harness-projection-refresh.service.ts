@@ -7,6 +7,7 @@ import { HarnessFilesystemStore } from '@/server/lilka/harness/domain/services/h
 import { HarnessMigrationService } from '@/server/lilka/harness/domain/services/harness-migration.service';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/build-project-snapshot.use-case';
+import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 
 const INVALIDATION_DEBOUNCE_MS = 300;
 const PROJECTED_TABLES = new Set([
@@ -160,6 +161,8 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
       for (const project of projects) {
         if (this.stopped) return;
         if (projectIds && !projectIds.has(project.id)) continue;
+        // The home/Default project is not Git-backed and has no repository to project into.
+        if (isHomeProjectPath(project.localFolderPath)) continue;
         if (!project.localFolderPath?.trim() && !project.harnessRepositoryPath?.trim()) continue;
         if (!project.harnessSharingEnabled || project.harnessAdoptionStatus !== 'adopted') continue;
         let harnessRoot: string;

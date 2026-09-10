@@ -17,6 +17,14 @@ export function AcpNativeOptions({ provider, saved, onChange }: Props) {
   const discovery = trpc.acpRouter.discoverOptions.useMutation();
   const [values, setValues] = useState<Record<string, unknown>>(saved ?? {});
   useEffect(() => setValues(saved ?? {}), [saved]);
+  const discover = discovery.mutate;
+  // Auto-load the ACP's native options (model, effort/reasoning mode, etc.) so they surface
+  // without a manual click whenever the backing provider changes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only re-run when the provider command/args/env change.
+  useEffect(() => {
+    if (!provider.command) return;
+    discover({ acpCommand: provider.command, acpArgs: JSON.stringify(provider.args ?? []), acpEnv: JSON.stringify(provider.envData ?? {}) });
+  }, [discover, provider.command, JSON.stringify(provider.args ?? []), JSON.stringify(provider.envData ?? {})]);
   const update = (key: string, value: string | boolean) => {
     const next = { ...values, [key]: value };
     setValues(next);

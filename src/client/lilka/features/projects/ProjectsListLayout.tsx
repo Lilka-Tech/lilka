@@ -1,6 +1,6 @@
+import lilkaWordmark from '@brand/logo-wordmark.jpeg';
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { ProjectFormValues } from '@/client/lilka/components/molecules/ProjectForm';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
@@ -8,17 +8,25 @@ import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import type { AppMode } from '@/client/lilka/contexts/AppModeContext';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
+import { MarketView } from '@/client/lilka/features/console/views/MarketView/MarketView';
+import { InboxBadge } from '@/client/lilka/features/inbox/InboxBadge';
+import { InboxPanel } from '@/client/lilka/features/inbox/InboxPanel';
+import { SettingsContent } from '@/client/lilka/features/settings/SettingsPage';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
 import { t as uiText } from '@/client/lilka/i18n';
+import { appModePath } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
 import { trpc } from '@/client/lilka/service';
 import { NewProjectDialog } from './components/NewProjectDialog';
 import { projectWorkspacePath, writeLastActiveProjectId } from './projectWorkspaceStorage';
 import { projectSyncOrchestrator } from './sync/ProjectSyncOrchestrator';
 
+type ProjectsView = 'projects' | 'notifications' | 'marketplace' | 'settings';
+
 const gridStyle: CSSProperties = {
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 220px), 1fr))',
+  gridTemplateColumns: 'repeat(4, 1fr)',
   gap: 10,
   listStyle: 'none',
   margin: 0,
@@ -44,14 +52,182 @@ const itemStyle: CSSProperties = {
   transition: 'border-color 150ms ease-out, background 150ms ease-out, transform 150ms ease-out',
 };
 
-function relativeTime(dateString: string): string {
-  const diff = Date.now() - new Date(dateString).getTime();
-  const mins = Math.floor(diff / 60_000);
-  if (mins < 1) return uiText('components.now.39a44d');
-  if (mins < 60) return `${mins} min`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours} h`;
-  return `${Math.floor(hours / 24)} d`;
+const headerBarStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 10,
+  padding: '16px 14px 12px',
+  flexShrink: 0,
+};
+
+const logoStyle: CSSProperties = {
+  height: 26,
+  width: 'auto',
+  objectFit: 'contain',
+  borderRadius: 6,
+};
+
+const layoutStyle: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'row',
+  width: '100%',
+  height: '100%',
+  minHeight: 0,
+};
+
+const sidebarStyle: CSSProperties = {
+  width: 216,
+  minWidth: 216,
+  display: 'flex',
+  flexDirection: 'column',
+  borderRight: '1px solid var(--lk-border)',
+  background: 'var(--lk-bg)',
+  flexShrink: 0,
+  height: '100%',
+  boxSizing: 'border-box',
+};
+
+const sidebarNavStyle: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 2,
+  padding: '8px',
+  overflowY: 'auto',
+  flex: 1,
+  minHeight: 0,
+};
+
+const sidebarDividerStyle: CSSProperties = {
+  height: 1,
+  margin: '6px 8px',
+  background: 'var(--lk-border)',
+};
+
+const sidebarItemStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 10,
+  width: '100%',
+  padding: '9px 10px',
+  border: 'none',
+  borderRadius: 8,
+  background: 'transparent',
+  color: 'var(--lk-fg-2)',
+  fontFamily: 'var(--lk-ff)',
+  fontSize: 13,
+  fontWeight: 550,
+  cursor: 'pointer',
+  textAlign: 'left',
+  position: 'relative',
+  transition: 'background 120ms ease, color 120ms ease',
+};
+
+const sidebarItemAccentStyle: CSSProperties = {
+  ...sidebarItemStyle,
+  color: 'var(--lk-accent)',
+  fontWeight: 650,
+};
+
+const sidebarIconWrapStyle: CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  width: 20,
+  height: 20,
+  flexShrink: 0,
+  position: 'relative',
+};
+
+const sidebarBottomStyle: CSSProperties = {
+  marginTop: 'auto',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 2,
+  paddingTop: 6,
+};
+
+const contentAreaStyle: CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  overflow: 'auto',
+};
+
+function SidebarItem({
+  icon,
+  label,
+  onClick,
+  accent,
+  active,
+  badge,
+}: {
+  icon: 'FolderPlus' | 'FolderOpen' | 'Search' | 'Bell' | 'Market' | 'Box' | 'User';
+  label: string;
+  onClick: () => void;
+  accent?: boolean;
+  active?: boolean;
+  badge?: boolean;
+}) {
+  const [hovered, setHovered] = useState(false);
+  const base = accent ? sidebarItemAccentStyle : sidebarItemStyle;
+  const style = hovered || active ? { ...base, background: 'var(--lk-accent-soft)', color: 'var(--lk-accent)' } : base;
+  return (
+    <button
+      type="button"
+      style={style}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onClick={onClick}
+      aria-label={label}
+      aria-current={active ? 'page' : undefined}
+    >
+      <span style={sidebarIconWrapStyle}>
+        <Icon name={icon} size="md" />
+        {badge ? <InboxBadge /> : null}
+      </span>
+      {label}
+    </button>
+  );
+}
+
+function ProjectsSidebar({
+  view,
+  onSelectView,
+  onNewProject,
+  goTo,
+}: {
+  view: ProjectsView;
+  onSelectView: (view: ProjectsView) => void;
+  onNewProject: () => void;
+  goTo: (mode: AppMode) => void;
+}) {
+  return (
+    <aside style={sidebarStyle} aria-label={uiText('components.projects.2ae76d')}>
+      <div style={headerBarStyle}>
+        <img src={lilkaWordmark} alt="Lilka" style={logoStyle} />
+      </div>
+
+      <nav style={sidebarNavStyle} aria-label={uiText('components.projects.2ae76d')}>
+        <SidebarItem icon="FolderOpen" label={uiText('components.projects.2ae76d')} onClick={() => onSelectView('projects')} active={view === 'projects'} />
+        <SidebarItem
+          icon="Bell"
+          label={uiText('inbox.notifications.e9c967')}
+          onClick={() => onSelectView('notifications')}
+          active={view === 'notifications'}
+          badge
+        />
+        <SidebarItem icon="Market" label="Marketplace" onClick={() => onSelectView('marketplace')} active={view === 'marketplace'} />
+        <SidebarItem icon="Box" label="Console" onClick={() => goTo('console')} />
+
+        <div style={sidebarBottomStyle}>
+          <div style={sidebarDividerStyle} />
+          <SidebarItem icon="FolderPlus" label={uiText('chat.new.project.77aee6')} onClick={onNewProject} accent />
+          <SidebarItem icon="User" label={uiText('settings.profile.d197d5')} onClick={() => onSelectView('settings')} active={view === 'settings'} />
+        </div>
+      </nav>
+    </aside>
+  );
 }
 
 export function ProjectsListLayout() {
@@ -63,6 +239,8 @@ export function ProjectsListLayout() {
   const { projects, isLoading, isError, error, refetch, create } = useProjects();
   const [query, setQuery] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
+  const [view, setView] = useState<ProjectsView>('projects');
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (authLoading || !isAuthenticated || !isAuthEnabled || importStartedRef.current) return;
@@ -93,6 +271,8 @@ export function ProjectsListLayout() {
     [navigate],
   );
 
+  const goTo = useCallback((mode: AppMode) => navigate(appModePath(mode)), [navigate]);
+
   const handleNewProject = useCallback(
     (values: ProjectFormValues) => {
       create.mutate(values, {
@@ -119,130 +299,109 @@ export function ProjectsListLayout() {
 
   return (
     <WorkspaceShell>
-      <ContentShell
-        breadcrumbs={[uiText('components.projects.2ae76d')]}
-        title={uiText('components.projects.2ae76d')}
-        icon="FolderOpen"
-        headerActions={
-          <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => setCreateOpen(true)}>
-            {uiText('chat.new.project.77aee6')}
-          </Button>
-        }
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <label style={{ position: 'relative', width: 'min(360px, 100%)' }}>
-            <span className="lk-sr-only">{uiText('chat.search.projects.6edafa')}</span>
-            <Icon
-              name="Search"
-              size="sm"
-              style={{
-                position: 'absolute',
-                top: 8,
-                left: 9,
-                color: 'var(--lk-fg-3)',
-              }}
-            />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={uiText('projects.search.projects.63db2a')}
-              style={{
-                width: '100%',
-                height: 32,
-                boxSizing: 'border-box',
-                padding: '0 10px 0 30px',
-                border: '1px solid var(--lk-border)',
-                borderRadius: 6,
-                background: 'var(--lk-bg)',
-                color: 'var(--lk-fg)',
-                fontFamily: 'var(--lk-ff)',
-                fontSize: 12,
-              }}
-            />
-          </label>
+      <ContentShell breadcrumbs={[uiText('components.projects.2ae76d')]} hideHeader title={uiText('components.projects.2ae76d')} constrainWidth={false}>
+        <div style={layoutStyle}>
+          <ProjectsSidebar view={view} onSelectView={setView} onNewProject={() => setCreateOpen(true)} goTo={goTo} />
 
-          {isLoading ? (
-            <InlineStatus icon="Refresh">{uiText('projects.loading.projects.3a7212')}</InlineStatus>
-          ) : isError ? (
-            <EmptyState
-              icon="Flag"
-              title={uiText('projects.could.not.load.projects.99fa0f')}
-              description={error?.message ?? uiText('projects.check.the.local.service.connection.and.try.loading.the.a159c2')}
-              density="inline"
-              tone="error"
-              role="alert"
-              actions={[
-                {
-                  label: uiText('projects.reload.projects.1014be'),
-                  variant: 'primary',
-                  onClick: () => void refetch(),
-                },
-              ]}
-            />
-          ) : filteredProjects.length === 0 ? (
-            <EmptyState
-              icon={projects.length === 0 ? 'FolderOpen' : 'Search'}
-              title={projects.length === 0 ? uiText('projects.create.a.project.274ca7') : uiText('code.no.results.44deb7')}
-              description={
-                projects.length === 0
-                  ? uiText('projects.group.agents.agencies.files.and.conversations.in.one.context.b7f62d')
-                  : uiText('components.adjust.the.search.or.filter.b74aaf')
-              }
-              density="inline"
-              role="note"
-            />
-          ) : (
-            <ul style={gridStyle} aria-label={uiText('projects.project.list.4c9664')}>
-              {filteredProjects.map((project) => (
-                <li key={project.id}>
-                  <button type="button" style={itemStyle} onClick={() => openProject(project.id)}>
-                    <span style={{ minWidth: 0, width: '100%' }}>
-                      <span
-                        style={{
-                          display: 'block',
-                          fontSize: 14,
-                          fontWeight: 650,
-                          lineHeight: 1.4,
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {project.name || uiText('components.unnamed.54e5aa')}
-                      </span>
-                      <span
-                        style={{
-                          display: 'block',
-                          marginTop: 2,
-                          color: 'var(--lk-fg-3)',
-                          fontSize: 12,
-                          lineHeight: 1.4,
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {project.description || project.localFolderPath || uiText('console.project.a29580')}
-                      </span>
-                    </span>
-                    <span
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        color: 'var(--lk-fg-3)',
-                        fontSize: 11,
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {uiText('components.updated.bf6414')} {relativeTime(project.updatedAt)}
-                      <Icon name="ChevR" size="sm" />
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <div style={contentAreaStyle}>
+            {view === 'notifications' ? (
+              <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+                <InboxPanel layout="page" />
+              </div>
+            ) : view === 'marketplace' ? (
+              <MarketView />
+            ) : view === 'settings' ? (
+              <SettingsContent />
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: '20px 24px', width: '100%', boxSizing: 'border-box' }}>
+                <label style={{ position: 'relative', width: 'min(360px, 100%)' }}>
+                  <span className="lk-sr-only">{uiText('chat.search.projects.6edafa')}</span>
+                  <Icon name="Search" size="sm" style={{ position: 'absolute', top: 8, left: 9, color: 'var(--lk-fg-3)' }} />
+                  <input
+                    ref={searchInputRef}
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder={uiText('projects.search.projects.63db2a')}
+                    style={{
+                      width: '100%',
+                      height: 32,
+                      boxSizing: 'border-box',
+                      padding: '0 10px 0 30px',
+                      border: '1px solid var(--lk-border)',
+                      borderRadius: 6,
+                      background: 'var(--lk-bg)',
+                      color: 'var(--lk-fg)',
+                      fontFamily: 'var(--lk-ff)',
+                      fontSize: 12,
+                    }}
+                  />
+                </label>
+
+                {isLoading ? (
+                  <InlineStatus icon="Refresh">{uiText('projects.loading.projects.3a7212')}</InlineStatus>
+                ) : isError ? (
+                  <EmptyState
+                    icon="Flag"
+                    title={uiText('projects.could.not.load.projects.99fa0f')}
+                    description={error?.message ?? uiText('projects.check.the.local.service.connection.and.try.loading.the.a159c2')}
+                    density="inline"
+                    tone="error"
+                    role="alert"
+                    actions={[
+                      {
+                        label: uiText('projects.reload.projects.1014be'),
+                        variant: 'primary',
+                        onClick: () => void refetch(),
+                      },
+                    ]}
+                  />
+                ) : (
+                  <ul style={gridStyle} aria-label={uiText('projects.project.list.4c9664')}>
+                    {filteredProjects.map((project) => {
+                      const isDefaultProject = (project.description ?? '').startsWith('Default project');
+                      return (
+                        <li key={project.id}>
+                          <button type="button" style={itemStyle} onClick={() => openProject(project.id)}>
+                            <span style={{ minWidth: 0, width: '100%' }}>
+                              <span
+                                style={{
+                                  display: 'block',
+                                  fontSize: 14,
+                                  fontWeight: 650,
+                                  lineHeight: 1.4,
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                {project.name || uiText('components.unnamed.54e5aa')}
+                              </span>
+                              {isDefaultProject && (
+                                <span
+                                  style={{
+                                    display: 'block',
+                                    marginTop: 2,
+                                    color: 'var(--lk-fg-3)',
+                                    fontSize: 12,
+                                    lineHeight: 1.4,
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    whiteSpace: 'nowrap',
+                                  }}
+                                >
+                                  Default Project
+                                </span>
+                              )}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
         {createOpen && <NewProjectDialog onSubmit={handleNewProject} onClose={() => setCreateOpen(false)} />}

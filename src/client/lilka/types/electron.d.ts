@@ -47,6 +47,7 @@ export interface ElectronAPI {
   isElectron: true;
   openPath?: (path: string) => Promise<{ success: boolean }>;
   selectFiles?: () => Promise<string[]>;
+  selectFolder?: (defaultPath?: string) => Promise<string | null>;
   selectPluginSource?: () => Promise<string | null>;
   getDesktopSources?: () => Promise<DesktopSource[]>;
   selectHistorySurface?: (id: string | null) => Promise<{ state: string; surfaceId: string | null }>;

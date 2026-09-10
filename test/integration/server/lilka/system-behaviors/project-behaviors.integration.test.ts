@@ -41,31 +41,32 @@ afterAll(async () => {
 
 describe('project behavior boundaries and persistence', () => {
   it('localizes exact owned display defaults without changing custom names or prompts', async () => {
-    const current = await service.resolve('streaming-status', a);
-    const agentId = behaviorAgentId(a, 'streaming-status');
+    // context-compression remains agent-backed; its agent identity/prompt localize as before.
+    await service.resolve('context-compression', a);
+    const agentId = behaviorAgentId(a, 'context-compression');
     await db.getRepository(AgentEntity).update(agentId as never, {
       name: 'Meu agente 🧪',
       systemPrompt: 'Meu prompt personalizado',
-      description: 'Agente auxiliar fixo do projeto: streaming-status. Execução sem ferramentas ou automações recursivas.',
+      description: 'Agente auxiliar fixo do projeto: context-compression. Execução sem ferramentas ou automações recursivas.',
     });
+    // streaming-status is configured inline (model + prompt); its phrases live in the settings row.
+    await service.resolve('streaming-status', a);
     const repo = db.getRepository(SystemBehaviorSettingEntity);
-    await repo.update(
-      { projectId: a as never, behaviorKey: 'streaming-status' },
-      {
-        prompts: {
-          ...current.prompts,
-          connecting: 'Preparando o contexto\nConectando ao modelo\nOrganizando a conversa',
-          reasoning: 'Minha mensagem',
-          prompt: 'Meu prompt',
-        },
+    await service.update({
+      behaviorKey: 'streaming-status',
+      projectId: a,
+      prompts: {
+        connecting: 'Preparando o contexto\nConectando ao modelo\nOrganizando a conversa',
+        reasoning: 'Minha mensagem',
+        prompt: 'Meu prompt',
       },
-    );
+    });
     await migration.localizeOwnedDisplayDefaults();
     await migration.localizeOwnedDisplayDefaults();
     const agent = await db.getRepository(AgentEntity).findOneByOrFail({ id: agentId as never });
     expect(agent.name).toBe('Meu agente 🧪');
     expect(agent.systemPrompt).toBe('Meu prompt personalizado');
-    expect(agent.description).toBe('Fixed project helper agent: streaming-status. Runs without tools or recursive automations.');
+    expect(agent.description).toBe('Fixed project helper agent: context-compression. Runs without tools or recursive automations.');
     const row = await repo.findOneByOrFail({ projectId: a as never, behaviorKey: 'streaming-status' });
     expect(row.prompts.connecting).toContain('Preparing');
     expect(row.prompts.reasoning).toBe('Minha mensagem');

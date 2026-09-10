@@ -6,7 +6,6 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { projectWorkspacePath, writeLastActiveProjectId } from '../projectWorkspaceStorage';
-import { RecordingsMenuSection } from './ActiveRecordingsMenu';
 
 interface ProjectSwitcherDropdownProps {
   currentProjectId?: string | null;
@@ -90,12 +89,6 @@ const activeItemStyle: CSSProperties = {
   fontWeight: 650,
 };
 
-const separatorStyle: CSSProperties = {
-  height: 1,
-  margin: '4px 8px',
-  background: 'var(--lk-border)',
-};
-
 const nameSpanStyle: CSSProperties = {
   overflow: 'hidden',
   textOverflow: 'ellipsis',
@@ -155,14 +148,7 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
     setOpen(false);
   };
 
-  const handleGoToProjects = () => {
-    navigate('/projects');
-    setOpen(false);
-  };
-
-  const triggerLabel = currentProjectName ?? uiText('components.projects.2ae76d');
-
-  return (
+  return currentProjectId ? (
     <div ref={wrapperRef} style={wrapperStyle}>
       <button
         ref={triggerRef}
@@ -175,9 +161,8 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
         aria-haspopup="menu"
         aria-label={currentProjectName ? uiText('projects.current.project.d848fc', { value0: currentProjectName }) : uiText('components.select.project.3d8174')}
       >
-        <Icon name="FolderOpen" size="sm" style={{ width: 13, height: 13, flexShrink: 0, opacity: 0.8 }} />
-        <span style={nameSpanStyle}>{triggerLabel}</span>
-        <Icon name="Chev" size="sm" style={{ width: 12, height: 12, flexShrink: 0, opacity: 0.7 }} />
+        <span style={nameSpanStyle}>{currentProjectName ?? uiText('components.projects.2ae76d')}</span>
+        <Icon name={open ? 'Chev' : 'ChevR'} size="sm" style={{ width: 12, height: 12, flexShrink: 0, opacity: 0.7 }} />
       </button>
 
       {open && menuPos
@@ -214,28 +199,10 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
                   </button>
                 );
               })}
-              <div style={separatorStyle} />
-              <button
-                type="button"
-                role="menuitem"
-                style={itemStyle}
-                onClick={handleGoToProjects}
-                onMouseEnter={(e) => {
-                  (e.currentTarget as HTMLElement).style.background = 'var(--lk-accent-soft)';
-                }}
-                onMouseLeave={(e) => {
-                  (e.currentTarget as HTMLElement).style.background = 'transparent';
-                }}
-              >
-                <Icon name="Grid" size="sm" style={{ width: 12, height: 12, flexShrink: 0 }} />
-                <span style={nameSpanStyle}>{uiText('projects.view.all.projects.6a1d90')}</span>
-              </button>
-              <div style={separatorStyle} />
-              <RecordingsMenuSection onNavigate={() => setOpen(false)} />
             </div>,
             document.body,
           )
         : null}
     </div>
-  );
+  ) : null;
 }
