@@ -40,7 +40,7 @@ function makeService(overrides: Partial<AgentEntity> = {}) {
     toolCallPermissions: [{ kind: ToolCallPermissionKind.TOOL, toolId: TOOL_ID, tool }],
     ...overrides,
   } as unknown as AgentEntity;
-  const agents = { findOne: async () => agent } as unknown as Repository<AgentEntity>;
+  const agents = { findOne: async () => agent, find: async () => [] } as unknown as Repository<AgentEntity>;
   const subagentTools = Object.entries(SUBAGENT_TOOL_IDS).map(([name, id]) => ({ ...tool, id, name }));
   const askAdvisorTool = { ...tool, id: ASK_ADVISOR_TOOL_ID, name: 'ask_advisor', group: { id: 'ai', name: 'AI' } };
   const tools = { findAll: async () => [tool, ...subagentTools, askAdvisorTool] } as unknown as ToolRepository;
@@ -58,6 +58,69 @@ function makeService(overrides: Partial<AgentEntity> = {}) {
 }
 
 describe('CapabilityCatalogService', () => {
+  it('exposes one advisor item per same-project agent (self excluded) under the Advisor group', async () => {
+    const PROJECT = '00000000-0000-4000-8000-0000000000a0';
+    const agent = {
+      id: AGENT_ID,
+      type: AgentType.INTERNAL,
+      toolUseMode: AgentCapabilityMode.DIRECT,
+      skillUseMode: AgentCapabilityMode.DIRECT,
+      mcpUseMode: AgentCapabilityMode.DIRECT,
+      toolExecutionMode: ToolExecutionMode.SYNC,
+      scopeProjectId: PROJECT,
+      // Already granted an advisor permission targeting "advisor-a".
+      toolCallPermissions: [{ kind: ToolCallPermissionKind.ADVISOR, advisorAgentId: 'advisor-a' }],
+    } as unknown as AgentEntity;
+    const candidates = [
+      { id: AGENT_ID, name: 'Self', type: AgentType.INTERNAL, scopeProjectId: PROJECT },
+      { id: 'advisor-a', name: 'Architect', type: AgentType.INTERNAL, scopeProjectId: PROJECT },
+      { id: 'advisor-b', name: 'ACP Only', type: AgentType.ACP, scopeProjectId: PROJECT },
+    ];
+    const agents = { findOne: async () => agent, find: async () => candidates } as unknown as Repository<AgentEntity>;
+    const tools = { findAll: async () => [] } as unknown as ToolRepository;
+    const registry = { values: () => [] } as unknown as ToolRegistryContract;
+    const service = new CapabilityCatalogService(agents, tools, registry);
+
+    const result = await service.query({ agentId: AGENT_ID, projectId: PROJECT });
+    const advisorItems = result.filter((item) => item.origin === 'advisor');
+
+    // Self is excluded; two candidates remain.
+    expect(advisorItems.map((item) => item.name).sort()).toEqual(['ask_advisor_acp_only', 'ask_advisor_architect']);
+    const architect = advisorItems.find((item) => item.name === 'ask_advisor_architect');
+    expect(architect?.group).toEqual({ key: 'advisor', name: 'Advisor' });
+    expect(architect?.permission).toEqual({ kind: 'advisor', id: 'advisor-a' });
+    expect(architect?.selected).toBe(true);
+    expect(architect?.effective).toBe(true);
+    // ACP-only advisor is not selectable/effective (no Lilka model).
+    const acp = advisorItems.find((item) => item.name === 'ask_advisor_acp_only');
+    expect(acp?.selectable).toBe(false);
+    expect(acp?.effective).toBe(false);
+  });
+
+  it('does not expose advisor items for a global (projectless) agent', async () => {
+    const agent = {
+      id: AGENT_ID,
+      type: AgentType.INTERNAL,
+      toolUseMode: AgentCapabilityMode.DIRECT,
+      skillUseMode: AgentCapabilityMode.DIRECT,
+      mcpUseMode: AgentCapabilityMode.DIRECT,
+      toolExecutionMode: ToolExecutionMode.SYNC,
+      scopeProjectId: null,
+      toolCallPermissions: [],
+    } as unknown as AgentEntity;
+    const agents = {
+      findOne: async () => agent,
+      find: async () => {
+        throw new Error('find should not be called for a global agent');
+      },
+    } as unknown as Repository<AgentEntity>;
+    const service = new CapabilityCatalogService(agents, { findAll: async () => [] } as unknown as ToolRepository, {
+      values: () => [],
+    } as unknown as ToolRegistryContract);
+    const result = await service.query({ agentId: AGENT_ID });
+    expect(result.filter((item) => item.origin === 'advisor')).toEqual([]);
+  });
+
   it('matches direct and async effective runtime tools without making automatic tools selectable', async () => {
     const direct = await makeService().query({ agentId: AGENT_ID });
     expect(direct.find((item) => item.name === 'read_file')).toMatchObject({ selectable: true, selected: true, effective: true });
