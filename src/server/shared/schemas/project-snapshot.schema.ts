@@ -24,7 +24,7 @@ import {
 import { HarnessReferenceAliasesSchema } from './harness-reference-aliases.schema';
 
 /** The only supported project package format. Local v0 state is deliberately reset on upgrade. */
-export const PROJECT_SNAPSHOT_VERSION = 8 as const;
+export const PROJECT_SNAPSHOT_VERSION = 9 as const;
 export const PROJECT_SNAPSHOT_SCHEMA_VERSION = PROJECT_SNAPSHOT_VERSION;
 
 const RefSchema = z.string().min(1).max(512);
@@ -330,6 +330,17 @@ export const ConversationMessageSnapshotSchema = z.object({
   content: z.union([SafeTextSchema, z.array(z.object({ type: z.string().max(100) }).passthrough()).max(MAX_PROJECT_SNAPSHOT_NESTED_ITEMS)]),
   input: SafeTextSchema.nullable().optional(),
   output: SafeTextSchema.nullable().optional(),
+  /**
+   * Portable record of the streamed assistant activity for this message,
+   * including `tool-call`/`tool-result`/`tool-error` parts. Optional and
+   * additive: older packages omit it. Values are secret-redacted and
+   * credential-bearing keys sanitized before export.
+   */
+  streamParts: z
+    .array(z.object({ type: z.string().max(100) }).passthrough())
+    .max(MAX_PROJECT_SNAPSHOT_NESTED_ITEMS)
+    .nullable()
+    .optional(),
   createdAt: z.string(),
 });
 export const ConversationSnapshotSchema = z.object({
@@ -393,6 +404,26 @@ export const TraceReferenceSnapshotSchema = z.object({
   status: z.string(),
   createdAt: z.string(),
   completedAt: z.string().nullable().optional(),
+  /**
+   * Portable, read-only record of the execution activity for this trace:
+   * ordered execution events (tool calls, model calls, lifecycle) with
+   * secret-redacted payloads. Optional and additive; historical only — a
+   * recipient never resumes execution from this content.
+   */
+  content: z
+    .array(
+      z.object({
+        sequence: z.number().int().nonnegative().optional(),
+        type: z.string().max(200),
+        status: z.string().max(100).nullable().optional(),
+        toolCallId: z.string().max(200).nullable().optional(),
+        occurredAt: z.string(),
+        payload: z.record(z.string().max(256), z.unknown()).nullable().optional(),
+      }),
+    )
+    .max(MAX_PROJECT_SNAPSHOT_NESTED_ITEMS)
+    .nullable()
+    .optional(),
 });
 export const RecordingMetadataSnapshotSchema = z.object({
   ref: RefSchema,
@@ -530,13 +561,18 @@ const HarnessV5Schema = HarnessV4Schema.extend({
     .array(
       z.object({
         ref: z.string(),
-        key: z.enum(['context-compression', 'conversation-title', 'memory-extraction', 'self-improvement', 'streaming-status']),
+        key: z.enum(['context-compression', 'conversation-title', 'memory-extraction', 'self-improvement', 'streaming-status', 'chronicle']),
         enabled: z.boolean(),
         prompts: z.record(z.string(), z.string()),
+        // Agent-less behaviors (compression, streaming) carry their config inline. Agency-backed
+        // behaviors never carry an agentRef; their execution lives in the seeded agency.
+        systemPrompt: SafeTextSchema.nullable().optional(),
+        taskPrompt: SafeTextSchema.nullable().optional(),
+        modelRef: RefSchema.nullable().optional(),
         agentRef: z.string().nullable(),
       }),
     )
-    .max(5)
+    .max(6)
     .refine((items) => new Set(items.map((item) => item.key)).size === items.length, 'Duplicate behavior key')
     .default([]),
   acpProviders: z
@@ -582,16 +618,21 @@ export const ProjectSnapshotV5Schema = z
 
 export const ProjectSnapshotSchema = z.preprocess((value) => {
   const redacted = redactProjectSnapshotValue(value);
-  if (redacted && typeof redacted === 'object' && [6, 7].includes(Number((redacted as { schemaVersion?: unknown }).schemaVersion))) {
+  const sourceVersion = Number((redacted as { schemaVersion?: unknown })?.schemaVersion);
+  if (redacted && typeof redacted === 'object' && [6, 7, 8].includes(sourceVersion)) {
     const legacy = redacted as Record<string, unknown> & { harness?: Record<string, unknown> };
     const tasks = legacy.tasks && typeof legacy.tasks === 'object' ? (legacy.tasks as Record<string, unknown>) : {};
-    const comments = Array.isArray(tasks.comments)
-      ? tasks.comments.map((comment) => ({ ...(comment as Record<string, unknown>), stepRef: null, attempt: null, executionScope: null }))
-      : [];
+    // v6/v7 comments lacked step/attempt/scope fields; v8 already carries them.
+    const comments =
+      sourceVersion <= 7 && Array.isArray(tasks.comments)
+        ? tasks.comments.map((comment) => ({ ...(comment as Record<string, unknown>), stepRef: null, attempt: null, executionScope: null }))
+        : (tasks.comments ?? []);
     return {
       ...legacy,
       schemaVersion: PROJECT_SNAPSHOT_VERSION,
-      harness: Number((redacted as { schemaVersion?: unknown }).schemaVersion) === 6 ? { ...legacy.harness, tools: [], toolPacks: [] } : legacy.harness,
+      // v6 predates custom tools; v7+ already carries them. Behaviors gain optional inline fields
+      // that older packages simply omit (agent-less config falls back to defaults on import).
+      harness: sourceVersion === 6 ? { ...legacy.harness, tools: [], toolPacks: [] } : legacy.harness,
       tasks: { ...tasks, comments },
     };
   }

@@ -85,6 +85,113 @@ it('writes and reopens workspace metadata from a Git directory without inventing
   }
 });
 
+it('writes and reopens a conversation as a single file that preserves tool activity and reopens a trace with execution content', async () => {
+  const f = await fixture();
+  try {
+    f.snapshot.conversations.items = [
+      {
+        ref: 'conversation:c1',
+        title: 'Tooling conversation',
+        kind: 'agent',
+        surface: 'chat',
+        targetRef: 'agent:1',
+        targetName: 'Agent',
+        pinned: false,
+        updatedAt: '2026-09-06T00:02:00.000Z',
+        messages: [
+          { ref: 'message:m1', role: 'user', content: 'run the tool', input: 'run the tool', output: null, createdAt: '2026-09-06T00:00:00.000Z' },
+          {
+            ref: 'message:m2',
+            role: 'assistant',
+            content: 'done',
+            input: null,
+            output: 'done',
+            streamParts: [
+              { type: 'tool-call', toolCallId: 't1', toolName: 'shell', input: { command: 'ls' } },
+              { type: 'tool-result', toolCallId: 't1', output: { stdout: 'file.txt' } },
+            ],
+            createdAt: '2026-09-06T00:01:00.000Z',
+          },
+        ],
+      },
+    ];
+    f.snapshot.tasks.traces = [
+      {
+        ref: 'trace:tr1',
+        taskRef: null,
+        conversationRef: 'conversation:c1',
+        status: 'completed',
+        createdAt: '2026-09-06T00:00:00.000Z',
+        completedAt: '2026-09-06T00:02:00.000Z',
+        content: [
+          { sequence: 1, type: 'tool.call', status: 'completed', toolCallId: 't1', occurredAt: '2026-09-06T00:01:00.000Z', payload: { toolName: 'shell' } },
+        ],
+      },
+    ];
+    await f.migration.migrateV4(f.root, f.snapshot);
+
+    // One file per conversation, written directly under events/conversations/.
+    const conversationFiles = (await f.fs.listEventFiles(f.root)).filter((path) => path.startsWith('events/conversations/'));
+    expect(conversationFiles).toHaveLength(1);
+    expect(conversationFiles[0]).toMatch(/^events\/conversations\/c1-[a-f0-9]{16}\.json$/);
+    const conversationPath = conversationFiles[0]!;
+
+    const reopened = ProjectSnapshotSchema.parse(EMPTY_PROJECT_SNAPSHOT);
+    await (f.reconcile as any).projectEvents(f.root, reopened);
+
+    // Conversation is reopened whole, with tool activity intact.
+    expect(reopened.conversations.items).toHaveLength(1);
+    const assistant = reopened.conversations.items[0]!.messages[1]!;
+    expect(assistant.streamParts?.map((part) => part.type)).toEqual(['tool-call', 'tool-result']);
+    // Trace execution content survives the round-trip.
+    expect(reopened.tasks.traces[0]!.content?.[0]?.toolCallId).toBe('t1');
+
+    // Rewriting the same conversation overwrites its single file in place.
+    await f.migration.migrateV4(f.root, f.snapshot);
+    const afterRewrite = (await f.fs.listEventFiles(f.root)).filter((path) => path.startsWith('events/conversations/'));
+    expect(afterRewrite).toEqual([conversationPath]);
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
+});
+
+it('redacts secrets and neutralizes credential keys in exported tool activity', async () => {
+  const f = await fixture();
+  try {
+    f.snapshot.conversations.items = [
+      {
+        ref: 'conversation:c2',
+        title: 'Secret-bearing conversation',
+        kind: 'agent',
+        surface: 'chat',
+        targetRef: null,
+        targetName: null,
+        pinned: false,
+        updatedAt: '2026-09-06T00:02:00.000Z',
+        messages: [
+          {
+            ref: 'message:s1',
+            role: 'assistant',
+            content: 'done',
+            input: null,
+            output: 'done',
+            streamParts: [{ type: 'tool-result', toolCallId: 't1', output: { token: 'sk-verysecretvalue1234567890', note: 'ok' } }],
+            createdAt: '2026-09-06T00:01:00.000Z',
+          },
+        ],
+      },
+    ];
+    // The secret value must never survive into the portable package.
+    await f.migration.migrateV4(f.root, f.snapshot);
+    const [conversationFile] = (await f.fs.listEventFiles(f.root)).filter((path) => path.startsWith('events/conversations/'));
+    const raw = await f.fs.readText(f.root, conversationFile!);
+    expect(raw).not.toContain('sk-verysecretvalue1234567890');
+    expect(raw).toContain('<redacted>');
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
+});
+
 it('projects ACP requirements as inert metadata and reopens their stable references', async () => {
   const f = await fixture();
   try {

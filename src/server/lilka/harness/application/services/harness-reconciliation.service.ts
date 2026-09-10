@@ -398,16 +398,26 @@ export class HarnessReconciliationService {
       if (index >= 0) items[index] = value;
       else items.push(value);
     };
+    // A conversation that has a complete snapshot event must ignore any legacy
+    // per-turn patch events for the same ref, so stale/superseded turns from the
+    // pre-single-file layout never resurrect after the authoritative snapshot.
+    const completeConversationRefs = new Set(
+      events.filter((event) => event.type === 'conversation' && !event.payload.patch).map((event) => String(event.payload.ref ?? event.entityRef)),
+    );
     for (const event of events) {
       if (event.type === 'conversation') {
+        const ref = String(event.payload.ref ?? event.entityRef);
         const patch = event.payload.patch as
           | {
               updatedAt?: string;
               messages?: ProjectSnapshot['conversations']['items'][number]['messages'];
             }
           | undefined;
-        const ref = String(event.payload.ref ?? event.entityRef);
         if (patch) {
+          if (completeConversationRefs.has(ref)) continue;
+          // Legacy per-turn patch event: merge messages into an existing
+          // conversation. Retained only for harnesses written before the
+          // single-file-per-conversation model.
           const conversation = snapshot.conversations.items.find((item) => item.ref === ref);
           if (!conversation) continue;
           const messages = new Map(conversation.messages.map((message) => [message.ref, message]));
@@ -415,7 +425,13 @@ export class HarnessReconciliationService {
           conversation.messages = [...messages.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
           conversation.updatedAt = patch.updatedAt ?? conversation.updatedAt;
         } else {
-          upsert(snapshot.conversations.items, event.payload as ProjectSnapshot['conversations']['items'][number]);
+          // Complete conversation snapshot: replace by ref. Order messages
+          // defensively; the writer already orders them by creation.
+          const value = event.payload as ProjectSnapshot['conversations']['items'][number];
+          if (Array.isArray(value.messages)) {
+            value.messages = [...value.messages].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+          }
+          upsert(snapshot.conversations.items, value);
         }
       } else if (event.type === 'task') upsert(snapshot.tasks.items, event.payload as ProjectSnapshot['tasks']['items'][number]);
       else if (event.type === 'task-comment') upsert(snapshot.tasks.comments, event.payload as ProjectSnapshot['tasks']['comments'][number]);

@@ -642,12 +642,25 @@ export class GenerateConversationStreamUseCase {
       await this.conversationService.touch(conversationId);
       const checkpointProjectId = conversation.projectId ?? input.projectId;
       if (checkpointProjectId)
-        void this.moduleRef.get(HarnessCheckpointService, { strict: false }).conversationCompleted({
-          projectId: checkpointProjectId,
-          conversationId,
-          messages: [userMessage, assistantMessage],
-          occurredAt: assistantMessage.persistedAt ?? new Date(),
-        });
+        void (async () => {
+          try {
+            const allMessages = await this.messagesRepository.findHistoryByConversationId(conversationId as UUID);
+            await this.moduleRef.get(HarnessCheckpointService, { strict: false }).conversationCompleted({
+              projectId: checkpointProjectId,
+              conversationId,
+              title: conversation.title,
+              kind: conversation.kind,
+              surface: conversation.surface,
+              targetRef: conversation.targetId ?? null,
+              targetName: conversation.targetName ?? null,
+              pinned: conversation.pinned ?? false,
+              messages: allMessages,
+              occurredAt: assistantMessage.persistedAt ?? new Date(),
+            });
+          } catch {
+            // Journal writes are best-effort and must never affect generation.
+          }
+        })();
 
       // Conversation titles are maintained by triggered agents. Keep memory
       // extraction independent from that optional automation.

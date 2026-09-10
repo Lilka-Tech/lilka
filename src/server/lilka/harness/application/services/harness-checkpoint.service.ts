@@ -5,6 +5,7 @@ import { ProjectHarnessService } from '@/server/lilka/harness/application/servic
 import type { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { HarnessRefResolverService } from '@/server/lilka/projects/domain/services/harness-ref-resolver.service';
 import type { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
+import { portableMessageContent, portableStreamParts, sanitizeHarnessText } from '@/server/shared/helpers/project-snapshot-security.helper';
 
 /** Best-effort boundary between runtime completion and the Git-owned journal. */
 @Injectable()
@@ -52,7 +53,13 @@ export class HarnessCheckpointService {
   async conversationCompleted(input: {
     projectId: string;
     conversationId: string;
-    messages: Pick<MessageEntity, 'id' | 'role' | 'content' | 'input' | 'output' | 'createdAt'>[];
+    title: string;
+    kind: string;
+    surface: string;
+    targetRef?: string | null;
+    targetName?: string | null;
+    pinned?: boolean;
+    messages: Pick<MessageEntity, 'id' | 'role' | 'content' | 'input' | 'output' | 'streamParts' | 'createdAt'>[];
     occurredAt?: Date;
   }): Promise<void> {
     try {
@@ -60,26 +67,42 @@ export class HarnessCheckpointService {
       if (!status.configured || status.state === 'incompatible') return;
       const occurredAt = input.occurredAt ?? new Date();
       const conversationRef = await this.refs.getOrCreateHarnessRef(input.projectId, 'conversation', input.conversationId);
+      // A conversation is now a single mutable file holding its complete state:
+      // the full ordered message history plus each message's streamed tool
+      // activity. Writing the complete snapshot (not a per-turn patch) is what
+      // keeps one file == one conversation. Every free-text field, message
+      // content and streamed activity is sanitized (secret values redacted,
+      // credential keys neutralized) so the harness safety visitor never
+      // rejects the event — a rejection here would silently drop the whole
+      // conversation from the shared package.
+      const messages = await Promise.all(
+        input.messages.map(async (message) => ({
+          ref: await this.refs.getOrCreateHarnessRef(input.projectId, 'message', message.id),
+          role: message.role,
+          content: portableMessageContent(message.content),
+          input: sanitizeHarnessText(message.input ?? null),
+          output: sanitizeHarnessText(message.output ?? null),
+          streamParts: portableStreamParts(message.streamParts),
+          createdAt: message.createdAt.toISOString(),
+        })),
+      );
       await this.harness.append(input.projectId, {
         schemaVersion: 1,
-        id: this.uuid(`conversation:${input.conversationId}:message:${input.messages.at(-1)?.id ?? occurredAt.toISOString()}`),
+        id: this.uuid(`conversation:${input.conversationId}`),
         type: 'conversation',
         entityRef: conversationRef,
         checkpoint: 'completed',
         occurredAt: occurredAt.toISOString(),
         payload: {
           ref: conversationRef,
-          patch: {
-            updatedAt: occurredAt.toISOString(),
-            messages: input.messages.map((message) => ({
-              ref: `message:${encodeURIComponent(message.id)}`,
-              role: message.role,
-              content: message.content,
-              input: message.input ?? null,
-              output: message.output ?? null,
-              createdAt: message.createdAt.toISOString(),
-            })),
-          },
+          title: sanitizeHarnessText(input.title),
+          kind: input.kind,
+          surface: input.surface,
+          targetRef: input.targetRef ?? null,
+          targetName: sanitizeHarnessText(input.targetName ?? null),
+          pinned: input.pinned ?? false,
+          updatedAt: occurredAt.toISOString(),
+          messages,
         },
       });
     } catch (error) {

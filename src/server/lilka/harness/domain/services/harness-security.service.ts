@@ -10,6 +10,12 @@ const CREDENTIAL_URL_PATTERN = /^[a-z][a-z0-9+.-]*:\/\/[^/@\s]+:[^/@\s]+@/i;
 export class HarnessSecurityService {
   readonly maxDocumentBytes = 2 * 1024 * 1024;
   readonly maxEventBytes = 512 * 1024;
+  /**
+   * Conversation events now carry the full message history plus streamed tool
+   * activity in a single mutable file, so they need more headroom than the
+   * append-only per-turn events they replaced.
+   */
+  readonly maxConversationEventBytes = 4 * 1024 * 1024;
 
   assertSafeDocument(value: unknown, source = 'harness document'): void {
     this.visit(value, source, new WeakSet<object>());

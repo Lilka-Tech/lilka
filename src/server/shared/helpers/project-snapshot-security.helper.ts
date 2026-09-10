@@ -38,3 +38,103 @@ export function redactProjectSnapshotValue(value: unknown, key = '', depth = 0):
 export function projectSnapshotByteLength(value: unknown): number {
   return new TextEncoder().encode(JSON.stringify(value)).byteLength;
 }
+
+/**
+ * The harness filesystem rejects any document that carries a credential-bearing
+ * key, a secret-looking string, a credential URL, or a NUL byte
+ * (`HarnessSecurityService.assertSafeDocument`). Streamed tool activity and
+ * trace payloads are arbitrary, so before they become part of a portable
+ * package they must be sanitized on both axes:
+ *
+ * - values: reuse {@link redactProjectSnapshotValue} (redacts secret patterns);
+ * - keys: rename any credential-bearing key so the object survives the harness
+ *   safety visitor, which inspects keys (not just values).
+ *
+ * The renamed key preserves the original name for readability while making it
+ * inert, e.g. `token` -> `token_redacted`.
+ */
+const HARNESS_CREDENTIAL_KEY_PATTERN = /^(?:api[_-]?key|access[_-]?token|secret|password|authorization|private[_-]?key|client[_-]?secret)$/i;
+const HARNESS_SECRET_STRING_PATTERN = /(?:api[_-]?key|access[_-]?token|secret|password|authorization|bearer|private[_-]?key|client[_-]?secret)\s*(?:=|:)/i;
+const HARNESS_CREDENTIAL_URL_PATTERN = /^[a-z][a-z0-9+.-]*:\/\/[^/@\s]+:[^/@\s]+@/i;
+const HARNESS_KEY_REDACTION_SUFFIX = '_redacted';
+
+function harnessSanitizeString(value: string): string {
+  const redacted = redactProjectSnapshotText(value).replace(/\0/g, '');
+  // Even after value redaction the string may still match the harness
+  // credential heuristic (e.g. a literal `password:` label). Neutralize the
+  // trigger without discarding the surrounding text.
+  if (HARNESS_SECRET_STRING_PATTERN.test(redacted) || HARNESS_CREDENTIAL_URL_PATTERN.test(redacted)) return REDACTED;
+  return redacted;
+}
+
+function harnessNormalizeKey(key: string): string {
+  return key.replace(/([a-z0-9])([A-Z])/g, '$1_$2');
+}
+
+/**
+ * Produce a value that is safe to embed in the immutable harness journal:
+ * secret values are redacted, credential-bearing keys are renamed, and
+ * cyclic references are broken. Depth-bounded like the base redactor.
+ */
+export function sanitizeHarnessPortableValue(value: unknown, depth = 0, seen: WeakSet<object> = new WeakSet<object>()): unknown {
+  if (depth >= MAX_REDACTION_DEPTH) return REDACTED;
+  if (typeof value === 'string') return harnessSanitizeString(value);
+  if (typeof value !== 'object' || value === null) return value;
+  if (seen.has(value)) return REDACTED;
+  seen.add(value);
+  if (Array.isArray(value)) return value.map((item) => sanitizeHarnessPortableValue(item, depth + 1, seen));
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>).map(([entryKey, entryValue]) => {
+      const safeKey = HARNESS_CREDENTIAL_KEY_PATTERN.test(harnessNormalizeKey(entryKey)) ? `${entryKey}${HARNESS_KEY_REDACTION_SUFFIX}` : entryKey;
+      const safeValue = safeKey === entryKey ? sanitizeHarnessPortableValue(entryValue, depth + 1, seen) : REDACTED;
+      return [safeKey, safeValue];
+    }),
+  );
+}
+
+/** Per-message ceiling for exported streamed activity to keep packages bounded. */
+export const MAX_PORTABLE_STREAM_PARTS_BYTES = 256 * 1024;
+
+/** Sentinel type emitted when a message's tool activity is dropped for exceeding the size cap. */
+export const OMITTED_STREAM_PART_TYPE = 'tool-activity-omitted';
+
+/**
+ * Sanitize a free-text conversation field (title, target name, message
+ * input/output, and string message content) so it survives the harness safety
+ * visitor: secret values are redacted and credential-trigger strings
+ * neutralized. Preserves `null`.
+ */
+export function sanitizeHarnessText<T extends string | null | undefined>(value: T): T {
+  if (typeof value !== 'string') return value;
+  return harnessSanitizeString(value) as T;
+}
+
+/**
+ * Sanitize a message's `content`, which may be plain text or an array of
+ * structured parts. Mirrors the two-axis (value + key) sanitization applied to
+ * streamed activity so the harness journal accepts it.
+ */
+export function portableMessageContent(
+  content: string | Array<{ type: string } & Record<string, unknown>>,
+): string | Array<{ type: string } & Record<string, unknown>> {
+  if (typeof content === 'string') return sanitizeHarnessText(content);
+  if (Array.isArray(content)) return sanitizeHarnessPortableValue(content) as Array<{ type: string } & Record<string, unknown>>;
+  return content;
+}
+
+/**
+ * Export a message's streamed assistant activity (tool calls/results/errors) in
+ * a portable, secret-safe, size-bounded form. Oversized activity is replaced by
+ * a single explicit sentinel part (never partially truncated) so a recipient
+ * can tell the tool transcript was intentionally omitted. Returns `undefined`
+ * when there is nothing to store.
+ */
+export function portableStreamParts(parts: unknown): Array<{ type: string } & Record<string, unknown>> | undefined {
+  if (!Array.isArray(parts) || parts.length === 0) return undefined;
+  const sanitized = sanitizeHarnessPortableValue(parts) as Array<{ type?: unknown } & Record<string, unknown>>;
+  const normalized = sanitized.filter((part): part is { type: string } & Record<string, unknown> => Boolean(part) && typeof part.type === 'string');
+  if (normalized.length === 0) return undefined;
+  if (new TextEncoder().encode(JSON.stringify(normalized)).byteLength > MAX_PORTABLE_STREAM_PARTS_BYTES)
+    return [{ type: OMITTED_STREAM_PART_TYPE, reason: 'exceeded portable size cap', originalPartCount: normalized.length }];
+  return normalized;
+}

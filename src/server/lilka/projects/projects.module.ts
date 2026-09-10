@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AcpBindingsModule } from '@/server/lilka/acps/acp-bindings.module';
 import { SystemBehaviorSettingEntity } from '@/server/lilka/system-behaviors/domain/entities/system-behavior-setting.entity';
 import { AcpProviderEntity } from '../acps/domain/entities/acp-provider.entity';
+import { AgencyModule } from '../agencies/agencies.module';
 import { AgencyCoreModule } from '../agencies/agencies-core.module';
 import { ProjectAgencyLinkContract } from '../agencies/domain/contracts/project-agency-link.contract';
 import { AgencyVersionsModule } from '../agency-versions/agency-versions.module';
@@ -11,6 +12,7 @@ import { ProjectLinkContract } from '../agents/domain/contracts/project-link.con
 import { CommandsModule } from '../commands/commands.module';
 import { ConversationsModule } from '../conversations/conversations.module';
 import { ExecutionTraceEntity } from '../execution-traces/domain/entities/execution-trace.entity';
+import { TraceEventEntity } from '../execution-traces/domain/entities/trace-event.entity';
 import { ImprovementProposalEntity } from '../improvements/domain/entities/improvement-proposal.entity';
 import { McpsModule } from '../mcps/mcps.module';
 import { MessageEntity } from '../messages/domain/entities/message.entity';
@@ -102,6 +104,7 @@ import { SyncProjectAgencyLinksSeed } from './outbound/seed/sync-project-agency-
       TaskEntity,
       TaskCommentEntity,
       ExecutionTraceEntity,
+      TraceEventEntity,
       RecordingEntity,
       TriggerEntity,
       ImprovementProposalEntity,
@@ -114,6 +117,7 @@ import { SyncProjectAgencyLinksSeed } from './outbound/seed/sync-project-agency-
       CustomToolApprovalEntity,
     ]),
     forwardRef(() => AgencyCoreModule),
+    forwardRef(() => AgencyModule),
     AgencyVersionsModule,
     forwardRef(() => AgentsModule),
     ConversationsModule,
