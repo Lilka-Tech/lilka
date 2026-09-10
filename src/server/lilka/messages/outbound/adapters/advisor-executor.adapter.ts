@@ -85,14 +85,6 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
       return { text: `Error: ${error}`, advisorId: advisor.id, advisorName: advisor.name, error, errorCode: 'ADVISOR_SELF_CONSULT' };
     }
 
-    // Guard: enforce the caller's advisor allow-list when configured (non-empty).
-    const allowList = callerAgent.advisorAgentIds ?? [];
-    if (allowList.length > 0 && !allowList.includes(advisor.id)) {
-      const error = `Advisor "${advisor.name}" is not in this agent's advisor allow-list.`;
-      yield { type: 'advisor-error', advisorSessionId, depth, error };
-      return { text: `Error: ${error}`, advisorId: advisor.id, advisorName: advisor.name, error, errorCode: 'ADVISOR_NOT_ALLOWED' };
-    }
-
     // Guard: the advisor must run on a Lilka model (ACP agents have no model selector).
     const model = this.resolveAdvisorModel(advisor);
     if (!model) {
@@ -139,30 +131,19 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
 
   private async resolveAdvisor(ref: AdvisorReference, callerAgent: AgentEntity): Promise<AgentEntity> {
     const callerProjectId = callerAgent.scopeProjectId ?? null;
-    // An advisor is visible to the caller only when it is global or shares the caller's project.
-    const inScope = (advisor: AgentEntity): boolean => !advisor.scopeProjectId || advisor.scopeProjectId === callerProjectId;
-
-    if (ref.id) {
-      const advisor = await this.agentRepository.findAgentById(ref.id as UUID);
-      if (!inScope(advisor)) {
-        throw new AdvisorResolutionError(`Advisor "${advisor.name}" belongs to another project and cannot be consulted from here.`, 'ADVISOR_OUT_OF_SCOPE');
-      }
-      return advisor;
+    const advisor = await this.agentRepository.findAgentById(ref.id as UUID);
+    // Same-project only: the advisor must belong to the caller's project (globals are not eligible).
+    if ((advisor.scopeProjectId ?? null) !== callerProjectId) {
+      throw new AdvisorResolutionError(`Advisor "${advisor.name}" is not in this agent's project and cannot be consulted from here.`, 'ADVISOR_OUT_OF_SCOPE');
     }
-    const name = ref.name?.trim();
-    if (!name) throw new AdvisorResolutionError('An advisorId or advisorName is required to consult an advisor.', 'ADVISOR_NOT_FOUND');
-    const agents = await this.agentRepository.findAllAgents();
-    const matches = agents.filter((agent) => agent.name.trim().toLowerCase() === name.toLowerCase() && inScope(agent));
-    if (matches.length === 0) throw new AdvisorResolutionError(`No advisor named "${name}" is available in this scope.`, 'ADVISOR_NOT_FOUND');
-    if (matches.length > 1) throw new AdvisorResolutionError(`Multiple agents are named "${name}"; consult by advisorId instead.`, 'ADVISOR_AMBIGUOUS');
-    return matches[0];
+    return advisor;
   }
 
   private toResolutionFailure(err: unknown, ref: AdvisorReference): AdvisorGenerationResult {
     if (err instanceof AdvisorResolutionError) {
       return { text: `Error: ${err.message}`, error: err.message, errorCode: err.code };
     }
-    const message = ref.id ? `Advisor with id "${ref.id}" was not found.` : `Advisor "${ref.name ?? ''}" could not be resolved.`;
+    const message = `Advisor with id "${ref.id}" was not found.`;
     return { text: `Error: ${message}`, error: message, errorCode: 'ADVISOR_NOT_FOUND' };
   }
 
@@ -188,7 +169,7 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
     const systemInstructions = await this.buildSystemPrompt(advisor);
     const skillBlocks: InstructionBlock[] =
       advisor.skillUseMode === AgentCapabilityMode.DIRECT
-        ? buildDirectSkillInstructionBlocks(resolvedCapabilities.skills).map((block) => ({ ...block, source: block.source as InstructionBlock['source'] }))
+        ? buildDirectSkillInstructionBlocks(resolvedCapabilities.skills, { includeSkillMarkdown: advisor.injectSkillMarkdown ?? false }).map((block) => ({ ...block, source: block.source as InstructionBlock['source'] }))
         : [];
     const instructionBlocks = [...skillBlocks];
 

@@ -6,6 +6,7 @@ import { assertUniqueResourceName } from '@/server/lilka/shared/domain/resource-
 import { CapabilityPermissionPolicyService } from '@/server/lilka/tools/domain/services/capability-permission-policy.service';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectLinkContract } from '../contracts/project-link.contract';
@@ -19,6 +20,9 @@ type AgentMutationData = DeepPartial<AgentEntity> & {
   fallbackAcpProviderIds?: UUID[];
   executionSequence?: ExecutionBackendEntry[];
 };
+
+/** Minimal shape of a tool-call permission input used for advisor scope validation. */
+type ToolCallPermissionInput = { kind: ToolCallPermissionKind; advisorAgentId?: UUID | null };
 
 @Injectable()
 export class CreateAgentUseCase {
@@ -38,9 +42,7 @@ export class CreateAgentUseCase {
     this.logger.info(`Creating agent with name ${data.name}`);
 
     await this.capabilityPermissions.assertSelectable(data.toolCallPermissions as never, data.scopeProjectId as string | null | undefined);
-    if (data.advisorAgentIds !== undefined) {
-      await this.assertAdvisorsInScope(data.advisorAgentIds as UUID[], data.scopeProjectId as UUID | null | undefined);
-    }
+    await this.assertAdvisorPermissionsInScope(data.toolCallPermissions as ToolCallPermissionInput[] | undefined, data.scopeProjectId as UUID | null | undefined);
     if (data.knowledgeLabIds !== undefined) {
       const bindings = this.knowledgeBindings;
       if (!bindings) throw new Error('Knowledge Lab binding service is unavailable');
@@ -95,12 +97,18 @@ export class CreateAgentUseCase {
   }
 
   /**
-   * Validates that every advisor in the allow-list exists and is visible to an agent in the
-   * given scope (a global advisor, or one in the same project). Prevents storing references
-   * that would let the advisor executor cross the project boundary or dangle on deleted agents.
+   * Validates advisor-kind permissions: each referenced advisor must exist and be in the SAME
+   * project as this agent (globals are not eligible advisors). Duplicate references are
+   * collapsed. Keeps the advisor executor's project boundary enforceable and avoids dangling
+   * references.
    */
-  private async assertAdvisorsInScope(advisorAgentIds: UUID[], scopeProjectId: UUID | null | undefined): Promise<void> {
-    const ids = [...new Set(advisorAgentIds)];
+  private async assertAdvisorPermissionsInScope(
+    permissions: ToolCallPermissionInput[] | undefined,
+    scopeProjectId: UUID | null | undefined,
+  ): Promise<void> {
+    if (!permissions) return;
+    const advisorIds = permissions.filter((p) => p.kind === ToolCallPermissionKind.ADVISOR).map((p) => p.advisorAgentId);
+    const ids = [...new Set(advisorIds.filter((id): id is UUID => Boolean(id)))];
     if (ids.length === 0) return;
     const projectId = scopeProjectId ?? null;
     for (const id of ids) {
@@ -111,8 +119,9 @@ export class CreateAgentUseCase {
         advisor = null;
       }
       if (!advisor) throw new Error(`Unknown advisor agent: ${id}`);
-      if (advisor.scopeProjectId && advisor.scopeProjectId !== projectId) {
-        throw new Error(`Advisor "${advisor.name}" belongs to another project and cannot be added to this agent's advisor allow-list`);
+      // Same-project only: an advisor must belong to this agent's project (no globals, no cross-project).
+      if ((advisor.scopeProjectId ?? null) !== projectId) {
+        throw new Error(`Advisor "${advisor.name}" is not in this agent's project and cannot be granted as an advisor tool`);
       }
     }
   }

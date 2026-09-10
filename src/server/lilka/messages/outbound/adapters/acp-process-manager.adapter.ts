@@ -26,10 +26,24 @@ export class AcpProcessManager {
 
     this.logger.info(`Spawning ACP process: ${command} ${args.join(' ')}`);
 
+    // Spawn the ACP binary directly. Using `shell: true` routes the launch
+    // through `/bin/sh -c`, which both opens a command-injection surface and,
+    // under this runtime's file-descriptor pressure, intermittently fails the
+    // piped-stdio launch with `EBADF: bad file descriptor, posix_spawn
+    // '/bin/sh'`. ACP commands are always an absolute binary path plus an argv
+    // array, so no shell is needed.
     const child = spawn(command, args, {
       stdio: ['pipe', 'pipe', 'pipe'],
       env,
-      shell: true,
+      windowsHide: true,
+    });
+
+    let spawnError: Error | null = null;
+    // `EBADF` and similar launch failures surface asynchronously via the
+    // 'error' event with no pid, rather than throwing from spawn(). Capture the
+    // first error so callers can retry on a transient descriptor failure.
+    child.once('error', (err) => {
+      spawnError = err;
     });
 
     const kill = () => {
@@ -47,9 +61,13 @@ export class AcpProcessManager {
       this.logger.error(`ACP process error: ${err.message}`);
     });
 
-    if (!child.stdin || !child.stdout || !child.stderr) {
+    // A failed launch (e.g. transient `EBADF` from posix_spawn under fd
+    // pressure) leaves the child without a pid and without usable stdio.
+    // Surface it synchronously so the connection layer can retry the spawn.
+    if (spawnError || child.pid === undefined || !child.stdin || !child.stdout || !child.stderr) {
       kill();
-      throw new Error(`ACP process stdio was not available for ${command}`);
+      const detail = spawnError ? `: ${(spawnError as Error).message}` : '';
+      throw new Error(`ACP process failed to spawn for ${command}${detail}`);
     }
 
     return {

@@ -20,6 +20,9 @@ type AgentMutationData = DeepPartial<AgentEntity> & {
   executionSequence?: ExecutionBackendEntry[] | DeepPartial<ExecutionBackendEntry[]>;
 };
 
+/** Minimal shape of a tool-call permission input used for advisor scope validation. */
+type ToolCallPermissionInput = { kind: ToolCallPermissionKind; advisorAgentId?: UUID | null };
+
 @Injectable()
 export class UpdateAgentUseCase {
   constructor(
@@ -62,9 +65,7 @@ export class UpdateAgentUseCase {
       ? requestedPermissions
       : requestedPermissions?.filter((permission) => permission.kind !== ToolCallPermissionKind.TOOL || !existingToolIds.has(permission.toolId as UUID));
     await this.capabilityPermissions.assertSelectable(permissionsToValidate as never, targetProjectId as string | null | undefined);
-    if (data.advisorAgentIds !== undefined) {
-      await this.assertAdvisorsInScope(id, data.advisorAgentIds as UUID[], targetProjectId as UUID | null | undefined);
-    }
+    await this.assertAdvisorPermissionsInScope(id, requestedPermissions as ToolCallPermissionInput[] | undefined, targetProjectId as UUID | null | undefined);
     let mutationData = data;
     if (data.name !== undefined) {
       const current = await this.agentRepository.findAgentById(id);
@@ -112,16 +113,22 @@ export class UpdateAgentUseCase {
   }
 
   /**
-   * Validates that every advisor in the allow-list exists, is not the agent itself, and is
-   * visible in the target scope (global or same project). Keeps the advisor executor's project
-   * boundary enforceable and avoids dangling references to deleted/foreign agents.
+   * Validates advisor-kind permissions: each referenced advisor must exist, must NOT be the
+   * agent itself, and must be in the SAME target project (globals are not eligible advisors).
+   * Keeps the advisor executor's project boundary enforceable and avoids dangling/foreign refs.
    */
-  private async assertAdvisorsInScope(agentId: UUID, advisorAgentIds: UUID[], scopeProjectId: UUID | null | undefined): Promise<void> {
-    const ids = [...new Set(advisorAgentIds)];
+  private async assertAdvisorPermissionsInScope(
+    agentId: UUID,
+    permissions: ToolCallPermissionInput[] | undefined,
+    scopeProjectId: UUID | null | undefined,
+  ): Promise<void> {
+    if (!permissions) return;
+    const advisorIds = permissions.filter((p) => p.kind === ToolCallPermissionKind.ADVISOR).map((p) => p.advisorAgentId);
+    const ids = [...new Set(advisorIds.filter((id): id is UUID => Boolean(id)))];
     if (ids.length === 0) return;
     const projectId = scopeProjectId ?? null;
     for (const id of ids) {
-      if (id === agentId) throw new Error('An agent cannot list itself as its own advisor');
+      if (id === agentId) throw new Error('An agent cannot be granted itself as an advisor');
       let advisor: AgentEntity | null = null;
       try {
         advisor = await this.agentRepository.findAgentById(id);
@@ -129,8 +136,8 @@ export class UpdateAgentUseCase {
         advisor = null;
       }
       if (!advisor) throw new Error(`Unknown advisor agent: ${id}`);
-      if (advisor.scopeProjectId && advisor.scopeProjectId !== projectId) {
-        throw new Error(`Advisor "${advisor.name}" belongs to another project and cannot be added to this agent's advisor allow-list`);
+      if ((advisor.scopeProjectId ?? null) !== projectId) {
+        throw new Error(`Advisor "${advisor.name}" is not in this agent's project and cannot be granted as an advisor tool`);
       }
     }
   }

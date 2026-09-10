@@ -22,6 +22,7 @@ const AgentToolCallPermissionInputSchema = z.object({
   toolId: UuidSchema.nullable().optional(),
   mcpId: UuidSchema.nullable().optional(),
   skillId: UuidSchema.nullable().optional(),
+  advisorAgentId: UuidSchema.nullable().optional(),
 });
 
 const FallbackModelIdsSchema = z.array(UuidSchema);
@@ -43,7 +44,8 @@ export const CreateAgentSchema = AgentSchemas.create.extend({
   scopeProjectId: UuidSchema.nullable().optional(),
   toolCallPermissions: z.array(AgentToolCallPermissionInputSchema).optional(),
   knowledgeLabIds: z.array(UuidSchema).optional(),
-  advisorAgentIds: z.array(UuidSchema).optional(),
+  injectSkillMarkdown: z.boolean().optional(),
+  injectKnowledgeContext: z.boolean().optional(),
 });
 
 export const UpdateAgentSchema = z
@@ -72,7 +74,8 @@ export const UpdateAgentSchema = z
         scopeProjectId: UuidSchema.nullable().optional(),
         toolCallPermissions: z.array(AgentToolCallPermissionInputSchema).optional(),
         knowledgeLabIds: z.array(UuidSchema).optional(),
-        advisorAgentIds: z.array(UuidSchema).optional(),
+        injectSkillMarkdown: z.boolean().optional(),
+        injectKnowledgeContext: z.boolean().optional(),
       }),
   );
 
@@ -104,6 +107,7 @@ export const AgentToolCallPermissionResponseSchema = z.object({
   toolId: UuidSchema.nullable().optional(),
   mcpId: UuidSchema.nullable().optional(),
   skillId: UuidSchema.nullable().optional(),
+  advisorAgentId: UuidSchema.nullable().optional(),
 });
 
 const AcpProviderRefSchema = z
@@ -160,7 +164,8 @@ export const AgentResponseSchema = z.object({
   toolCallPermissions: AgentToolCallPermissionResponseSchema.array().optional(),
   knowledgeLabIds: z.array(UuidSchema),
   knowledgeLabs: z.array(z.object({ id: UuidSchema, name: z.string(), projectId: UuidSchema })),
-  advisorAgentIds: z.array(UuidSchema),
+  injectSkillMarkdown: z.boolean(),
+  injectKnowledgeContext: z.boolean(),
   copyReport: z
     .object({
       copiedPermissionCount: z.number().int().nonnegative(),
@@ -244,7 +249,8 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
     presencePenalty: entity.presencePenalty ?? null,
     frequencyPenalty: entity.frequencyPenalty ?? null,
     reasoningEffort: entity.reasoningEffort ?? null,
-    advisorAgentIds: entity.advisorAgentIds ?? [],
+    injectSkillMarkdown: entity.injectSkillMarkdown ?? false,
+    injectKnowledgeContext: entity.injectKnowledgeContext ?? false,
     knowledgeLabIds: entity.knowledgeLabBindings?.map((binding) => binding.labId) ?? entity.knowledgeLabIds ?? [],
     knowledgeLabs:
       entity.knowledgeLabBindings
@@ -261,6 +267,7 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
       toolId: permission.toolId ?? null,
       mcpId: permission.mcpId ?? null,
       skillId: permission.skillId ?? null,
+      advisorAgentId: permission.advisorAgentId ?? null,
     })),
     copyReport: entity.copyReport,
   };

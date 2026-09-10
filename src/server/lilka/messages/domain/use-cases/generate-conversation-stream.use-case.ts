@@ -49,6 +49,7 @@ import { resolveAgentExecutionEntries } from '../services/agent-execution-sequen
 import { AssistantStreamCollectorService } from '../services/assistant-stream-collector.service';
 import { resolveEffectiveContextWindow } from '../services/context-window-policy';
 import { FallbackContinuationService, type FallbackContinuationState } from '../services/fallback-continuation.service';
+import { isInternalPersistenceError } from '../services/internal-persistence-error';
 import { LocalAttachmentResolverService } from '../services/local-attachment-resolver.service';
 import { PromptDirectiveResolverService } from '../services/prompt-directive-resolver.service';
 import { StreamIdlePauseTracker } from '../services/stream-idle-pause-tracker.service';
@@ -762,9 +763,10 @@ export class GenerateConversationStreamUseCase {
     };
   }
 
-  private interruptionCode(error: unknown): 'stream_idle_timeout' | 'provider_connection_lost' | 'fallback_exhausted' {
+  private interruptionCode(error: unknown): 'stream_idle_timeout' | 'provider_connection_lost' | 'fallback_exhausted' | 'internal_error' {
     if (error instanceof StreamIdleTimeoutError) return 'stream_idle_timeout';
     const message = this.errorMessage(error).toLowerCase();
+    if (isInternalPersistenceError(message)) return 'internal_error';
     if (message.includes('socket') || message.includes('connection') || message.includes('fetch failed')) return 'provider_connection_lost';
     return 'fallback_exhausted';
   }

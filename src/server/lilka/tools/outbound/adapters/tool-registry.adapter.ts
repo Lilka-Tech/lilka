@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { ToolRegistryContract } from '../../domain/contracts/tool-registry.contract';
 import type { ToolDefinition, ToolExecuteIn } from '../../domain/types/tool.types';
 import { InstructionTools, MetaDiscoveryTools } from '../tools/runtime';
-import { AdvisorTools } from '../tools/system/ai/advisor.tools';
 import { BackgroundProcessTools } from '../tools/system/ai/background-process.tools';
 import { SubagentTools } from '../tools/system/ai/subagent.tools';
 import { TranscriptionToolsProvider } from '../tools/system/ai/transcription.tools';
@@ -72,7 +71,6 @@ export class ToolRegistryAdapter implements ToolRegistryContract {
       ...InstructionTools,
       ...MetaDiscoveryTools,
       ...withExecuteIn(SubagentTools, 'subagent'),
-      ...withExecuteIn(AdvisorTools, 'subagent'),
       ...BackgroundProcessTools,
     };
   }

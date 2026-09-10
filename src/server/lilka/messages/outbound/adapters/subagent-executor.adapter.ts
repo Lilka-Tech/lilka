@@ -24,7 +24,7 @@ import type {
   SubagentGenerationResult,
   SubagentStreamEvent,
 } from '@/server/shared/types/message-generation.type';
-import { ADVISOR_STYLE_TOOL_NAMES, SUBAGENT_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
+import { SUBAGENT_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
 import { AdvisorExecutorContract } from '../../domain/contracts/advisor-executor.contract';
 import { ProgressiveInstructionContract } from '../../domain/contracts/progressive-instruction.contract';
 import { type SubagentExecutionContext, SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
@@ -181,7 +181,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       currentDepth: depth,
       maxDepth: SubagentExecutorAdapter.MAX_DEPTH,
       // Copilot streams reject declaration-only (intercepted) tools; do not expose them there.
-      subagentToolNames: model.provider?.name === 'github-copilot-account' ? [] : [...ADVISOR_STYLE_TOOL_NAMES],
+      subagentToolNames: model.provider?.name === 'github-copilot-account' ? [] : [...SUBAGENT_TOOL_NAMES],
       subagentRole: role,
       projectId,
       conversationId,
@@ -275,7 +275,10 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     const systemInstructions = await this.buildSystemPrompt(systemPrompt, parentAgent);
     const skillBlocks: InstructionBlock[] =
       parentAgent.skillUseMode === AgentCapabilityMode.DIRECT
-        ? buildDirectSkillInstructionBlocks(resolvedCapabilities.skills).map((block) => ({ ...block, source: block.source as InstructionBlock['source'] }))
+        ? buildDirectSkillInstructionBlocks(resolvedCapabilities.skills, { includeSkillMarkdown: parentAgent.injectSkillMarkdown ?? false }).map((block) => ({
+            ...block,
+            source: block.source as InstructionBlock['source'],
+          }))
         : [];
     const instructionBlocks = [...skillBlocks, ...memoryInstructionBlocks(memoryContext)];
     if (model.provider?.name === 'github-copilot-account') {

@@ -7,6 +7,7 @@ import { CustomToolRuntimeService } from '@/server/lilka/tools/application/servi
 import { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts/tool-registry.contract';
 import { agencyRuntimeCatalogCopy, listAgencyRuntimeCapabilities } from '@/server/lilka/tools/domain/descriptors/agency-runtime-capabilities';
 import { ToolRepository } from '@/server/lilka/tools/domain/repositories/tool.repository';
+import { advisorToolName, advisorToolNamesFor } from '@/server/lilka/tools/domain/services/advisor-tool-name';
 import { isToolPermissionSelectable } from '@/server/lilka/tools/domain/services/capability-permission-policy.service';
 import type { CapabilityCatalogItem, CapabilityCatalogOrigin } from '@/server/lilka/tools/domain/types/capability-catalog.types';
 import type { ToolDefinition, ToolParametersSchema } from '@/server/lilka/tools/domain/types/tool.types';
@@ -205,7 +206,67 @@ export class CapabilityCatalogService {
       }
     }
 
+    await this.appendAdvisorItems(result, agent, activeProjectId, toolMode);
+
     return result.sort((a, b) => a.group.name.localeCompare(b.group.name) || a.name.localeCompare(b.name));
+  }
+
+  /**
+   * Appends one synthetic `ask_advisor_<slug>` catalog item per eligible advisor agent. Eligible
+   * advisors are agents in the SAME project as the caller (globals are not eligible) excluding the
+   * caller itself. Selecting an item creates a `kind: 'advisor'` permission targeting that agent.
+   * Effective only in DIRECT tool mode and when the advisor is LLM-capable (not ACP-only).
+   */
+  private async appendAdvisorItems(
+    result: CapabilityCatalogItem[],
+    agent: AgentEntity,
+    activeProjectId: string | undefined,
+    toolMode: AgentCapabilityMode,
+  ): Promise<void> {
+    if (!activeProjectId) return;
+    const candidates = (await this.agents.find({ where: { scopeProjectId: activeProjectId as UUID }, relations: ['model'] })).filter(
+      (candidate) => candidate.id !== agent.id,
+    );
+    if (candidates.length === 0) return;
+
+    const grantedAdvisorIds = new Set(
+      (agent.toolCallPermissions ?? []).flatMap((permission) =>
+        permission.kind === ToolCallPermissionKind.ADVISOR && permission.advisorAgentId ? [permission.advisorAgentId] : [],
+      ),
+    );
+    const toolNames = advisorToolNamesFor(candidates.map((candidate) => ({ id: candidate.id, name: candidate.name })));
+
+    for (const advisor of candidates) {
+      const toolName = toolNames.get(advisor.id) ?? advisorToolName({ id: advisor.id, name: advisor.name });
+      const selected = grantedAdvisorIds.has(advisor.id as UUID);
+      const isLlmCapable = advisor.type !== AgentType.ACP;
+      const effective = selected && isLlmCapable && toolMode === AgentCapabilityMode.DIRECT;
+      result.push({
+        key: `advisor:${advisor.id}`,
+        kind: 'tool',
+        name: toolName,
+        description: `Consult the "${advisor.name}" agent as a one-shot advisor. Provide a self-contained question and optional context; the advisor answers in a single turn using its own prompt, model, and tools.`,
+        group: { key: 'advisor', name: 'Advisor' },
+        origin: 'advisor',
+        owner: { type: 'advisor', id: advisor.id, name: advisor.name },
+        scopes: ['agent'],
+        selectable: isLlmCapable,
+        selected,
+        automatic: false,
+        availability: isLlmCapable ? (effective ? 'available' : 'conditional') : 'unavailable',
+        effective,
+        reasonCode: !isLlmCapable ? 'ADVISOR_NOT_LLM' : effective ? 'EFFECTIVE_IN_AGENT_CONTEXT' : selected ? 'SELECTED_MODE_INACTIVE' : 'NOT_SELECTED',
+        reason: !isLlmCapable
+          ? 'Agente ACP-only não pode ser consultado como advisor (sem modelo Lilka).'
+          : effective
+            ? 'Incluída no conjunto efetivo: o agente pode consultar este advisor.'
+            : selected
+              ? 'Selecionada, mas só fica efetiva no modo de ferramentas direto (DIRECT).'
+              : 'Disponível no catálogo, mas não selecionada para este agente.',
+        permission: { kind: 'advisor', id: advisor.id },
+        protocolEffect: 'native-tool',
+      });
+    }
   }
 
   private item(

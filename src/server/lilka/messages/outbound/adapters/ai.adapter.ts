@@ -24,16 +24,20 @@ import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import {
-  ADVISOR_STYLE_TOOL_NAMES,
   type AssistantGenerationResult,
   type AttachedSkillMetadata,
+  isAdvisorStyleToolName,
+  isStreamInterceptedToolName,
   type MessageStreamChunk,
   type ParsedUserPrompt,
   type SubagentDiscoveryContext,
   type SubagentGenerationResult,
+  SUBAGENT_TOOL_NAMES,
   type WorkspaceContext,
 } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
+import { advisorToolNamesFor } from '@/server/lilka/tools/domain/services/advisor-tool-name';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { AdvisorExecutorContract } from '../../domain/contracts/advisor-executor.contract';
 import { AiContract } from '../../domain/contracts/ai.contract';
 import { ProgressiveInstructionContract } from '../../domain/contracts/progressive-instruction.contract';
@@ -171,6 +175,9 @@ export class AiAdapter implements AiContract {
     const resolvedCapabilities = await this.agentCapabilityResolver.resolve(agent.id, params.projectId as never);
     const useRtk = await this.resolveProjectRtkPreference(params.projectId);
     const customToolResolutions = new Map<string, CustomToolResolution>();
+    // Advisor tools are synthetic and stream-intercepted. Derive the tool-name -> advisor binding
+    // once so the tool set exposes them and the interception layer can resolve the fixed advisor.
+    const advisorBindings = this.buildAdvisorBindings(resolvedCapabilities.toolPermissions);
     const [promptContext, preBuiltTools, activeProject] = await Promise.all([
       this.buildPromptContext(agent, resolvedCapabilities, params.agencyContext, params.memoryContext, params.conversationContext),
       this.toolSetBuilderContract.buildToolSet(resolvedCapabilities.toolPermissions, {
@@ -188,7 +195,8 @@ export class AiAdapter implements AiContract {
         }),
         // GitHub Copilot streams reject declaration-only tools (advisor/subagent tools are
         // intercepted, never executed by the registry), so do not expose them to a Copilot caller.
-        subagentToolNames: models[0]?.provider?.name === 'github-copilot-account' ? [] : [...ADVISOR_STYLE_TOOL_NAMES],
+        subagentToolNames: models[0]?.provider?.name === 'github-copilot-account' ? [] : [...SUBAGENT_TOOL_NAMES],
+        advisorBindings: models[0]?.provider?.name === 'github-copilot-account' ? {} : advisorBindings,
         abortSignal: params.abortSignal,
         taskContext: params.taskContext,
         conversationId: params.conversationId,
@@ -342,6 +350,7 @@ export class AiAdapter implements AiContract {
             await params.onStreamPart?.(part, `${modelCallId}:${traceSourceReference(part, streamPartIndex++)}`, modelAttempt);
           },
           { projectId: params.projectId, conversationId: params.conversationId },
+          advisorBindings,
         );
         yield* this.tryFallbackText(result, state);
         this.assertMeaningfulGeneration(params, agent, state);
@@ -382,6 +391,7 @@ export class AiAdapter implements AiContract {
     abortSignal?: AbortSignal,
     onStreamPart?: (part: MessageStreamChunk) => Promise<void>,
     executionContext?: SubagentExecutionContext,
+    advisorBindings?: Record<string, { advisorAgentId: string; advisorName: string }>,
   ): AsyncGenerator<MessageStreamChunk> {
     for await (const chunk of result.fullStream) {
       if (isContextCompactionActivityEvent(chunk)) {
@@ -402,9 +412,18 @@ export class AiAdapter implements AiContract {
         chunk.type === 'tool-call' &&
         !('invalid' in chunk && chunk.invalid) &&
         model.provider?.name !== 'github-copilot-account' &&
-        (ADVISOR_STYLE_TOOL_NAMES as readonly string[]).includes(chunk.toolName)
+        isStreamInterceptedToolName(chunk.toolName)
       ) {
-        const subagentResult = yield* this.handleSubagentToolCall(chunk.toolName, chunk.input, agent, model, userSettings, abortSignal, executionContext);
+        const subagentResult = yield* this.handleSubagentToolCall(
+          chunk.toolName,
+          chunk.input,
+          agent,
+          model,
+          userSettings,
+          abortSignal,
+          executionContext,
+          advisorBindings,
+        );
         this.aiStreamMapper.captureSubagentResult(state, subagentResult);
         continue;
       }
@@ -416,6 +435,26 @@ export class AiAdapter implements AiContract {
     }
   }
 
+  /** Builds the tool-name -> advisor binding from the agent's granted advisor permissions. */
+  private buildAdvisorBindings(
+    permissions: ResolvedAgentCapabilities['toolPermissions'],
+  ): Record<string, { advisorAgentId: string; advisorName: string }> {
+    const advisors = permissions
+      .filter((permission) => permission.kind === ToolCallPermissionKind.ADVISOR && permission.advisorAgentId)
+      .map((permission) => ({
+        id: permission.advisorAgentId as string,
+        name: permission.advisorAgent?.name ?? 'advisor',
+      }));
+    if (advisors.length === 0) return {};
+    const names = advisorToolNamesFor(advisors);
+    const bindings: Record<string, { advisorAgentId: string; advisorName: string }> = {};
+    for (const advisor of advisors) {
+      const toolName = names.get(advisor.id);
+      if (toolName) bindings[toolName] = { advisorAgentId: advisor.id, advisorName: advisor.name };
+    }
+    return bindings;
+  }
+
   private async *handleSubagentToolCall(
     toolName: string,
     input: unknown,
@@ -424,6 +463,7 @@ export class AiAdapter implements AiContract {
     userSettings: UserSettingsEntity,
     abortSignal?: AbortSignal,
     executionContext?: SubagentExecutionContext,
+    advisorBindings?: Record<string, { advisorAgentId: string; advisorName: string }>,
   ): AsyncGenerator<MessageStreamChunk, SubagentGenerationResult, unknown> {
     const args = input as {
       prompt?: string;
@@ -431,16 +471,19 @@ export class AiAdapter implements AiContract {
       objective?: string;
       suggestedTasks?: string[];
       leaderSystemPrompt?: string;
-      advisorId?: string;
-      advisorName?: string;
       question?: string;
       context?: string;
     };
 
-    if (toolName === 'ask_advisor') {
+    if (isAdvisorStyleToolName(toolName)) {
+      const binding = advisorBindings?.[toolName];
+      if (!binding) {
+        // The model called an advisor tool that is not bound (e.g. permission removed mid-stream).
+        return { text: `Error: advisor tool "${toolName}" is not available for this agent.` };
+      }
       return yield* this.advisorExecutor.consultAdvisorStream({
         callerAgent: agent,
-        advisorRef: { id: args.advisorId, name: args.advisorName },
+        advisorRef: { id: binding.advisorAgentId as UUID },
         question: args.question ?? '',
         context: args.context,
         depth: 1,
@@ -699,7 +742,10 @@ export class AiAdapter implements AiContract {
       .join('\n\n');
     const skillBlocks =
       agent.skillUseMode === AgentCapabilityMode.DIRECT
-        ? buildDirectSkillInstructionBlocks(resolvedCapabilities.skills).map((block) => ({ ...block, source: block.source as InstructionBlock['source'] }))
+        ? buildDirectSkillInstructionBlocks(resolvedCapabilities.skills, { includeSkillMarkdown: agent.injectSkillMarkdown ?? false }).map((block) => ({
+            ...block,
+            source: block.source as InstructionBlock['source'],
+          }))
         : [];
     const instructionBlocks: InstructionBlock[] = [
       ...(operational ? [{ source: 'operational' as const, content: operational }] : []),

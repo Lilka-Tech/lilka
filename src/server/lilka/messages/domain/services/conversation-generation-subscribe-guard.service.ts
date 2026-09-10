@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import type { MessageStreamChunk } from '@/server/shared/types/message-generation.type';
+import type { GenerationInterruptionCode, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ConversationGenerationRunRepository } from '../repositories/conversation-generation-run.repository';
 import { ConversationGenerationRunService } from './conversation-generation-run.service';
@@ -62,7 +62,7 @@ export class ConversationGenerationSubscribeGuardService {
         replay: [
           {
             type: 'generation-interrupted',
-            code: (persisted.errorCode as 'stream_idle_timeout' | 'provider_connection_lost' | 'runtime_restart' | 'fallback_exhausted') ?? 'runtime_restart',
+            code: (persisted.errorCode as GenerationInterruptionCode) ?? 'runtime_restart',
             message: persisted.error ?? CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE,
             canResend: persisted.canResend,
             interruptedBackend: persisted.interruptedBackend ?? undefined,

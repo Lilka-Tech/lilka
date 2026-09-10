@@ -10,6 +10,7 @@ export type CapabilityCatalogOrigin =
   | 'mcp'
   | 'execution-runtime'
   | 'project-tool'
+  | 'advisor'
   | 'acp';
 export type CapabilityCatalogScope = 'agent' | 'project-workspace' | 'agency-task' | 'subagency' | 'skill' | 'mcp' | 'subagent' | 'system';
 export type CapabilityAvailability = 'available' | 'conditional' | 'unavailable' | 'dynamic' | 'error';
@@ -35,7 +36,7 @@ export type CapabilityCatalogItem = {
   reasonCode: string;
   reason: string;
   effectiveWhen?: string;
-  permission?: { kind: 'tool' | 'skill' | 'mcp'; id: string };
+  permission?: { kind: 'tool' | 'skill' | 'mcp' | 'advisor'; id: string };
   protocolEffect?: 'native-tool' | 'fs' | 'terminal' | 'mcp' | 'ignored';
   dynamicState?: 'not-requested' | 'cached' | 'connected' | 'disconnected' | 'failed';
   revision?: { version: string | null; digest: string | null; status: string };

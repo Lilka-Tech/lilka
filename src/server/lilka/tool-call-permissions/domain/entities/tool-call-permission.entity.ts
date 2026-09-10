@@ -14,6 +14,7 @@ import { ToolCallPermissionKind } from '../../../../shared/enums/tools/tool-call
 @Unique('UQ_tool_call_permission_tool', ['agentId', 'kind', 'toolId'])
 @Unique('UQ_tool_call_permission_mcp', ['agentId', 'kind', 'mcpId'])
 @Unique('UQ_tool_call_permission_skill', ['agentId', 'kind', 'skillId'])
+@Unique('UQ_tool_call_permission_advisor', ['agentId', 'kind', 'advisorAgentId'])
 export class ToolCallPermissionEntity {
   @PrimaryGeneratedColumn('uuid')
   @ZodProperty(UuidSchema)
@@ -34,6 +35,10 @@ export class ToolCallPermissionEntity {
   @ZodColumn({ type: 'uuid', nullable: true }, NullableUuidSchema)
   skillId?: UUID | null;
 
+  /** Target advisor agent for `kind = advisor`. Null for other kinds. */
+  @ZodColumn({ type: 'uuid', nullable: true }, NullableUuidSchema)
+  advisorAgentId?: UUID | null;
+
   @ManyToOne(
     () => AgentEntity,
     (agent) => agent.toolCallPermissions,
@@ -49,4 +54,11 @@ export class ToolCallPermissionEntity {
 
   @ManyToOne(() => SkillEntity, { onDelete: 'CASCADE', nullable: true })
   skill?: Relation<SkillEntity> | null;
+
+  /**
+   * The advisor agent referenced by `advisorAgentId`. Deleting the advisor cascades this
+   * permission away so the caller never keeps a dangling advisor tool.
+   */
+  @ManyToOne(() => AgentEntity, { onDelete: 'CASCADE', nullable: true })
+  advisorAgent?: Relation<AgentEntity> | null;
 }

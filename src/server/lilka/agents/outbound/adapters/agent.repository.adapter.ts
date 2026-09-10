@@ -17,6 +17,7 @@ type ToolCallPermissionMutation = {
   toolId?: UUID | null;
   mcpId?: UUID | null;
   skillId?: UUID | null;
+  advisorAgentId?: UUID | null;
 };
 
 @Injectable()
@@ -31,6 +32,7 @@ export class AgentRepositoryAdapter implements AgentRepository {
     'toolCallPermissions.mcp',
     'toolCallPermissions.skill',
     'toolCallPermissions.skill.files',
+    'toolCallPermissions.advisorAgent',
     'knowledgeLabBindings',
     'knowledgeLabBindings.lab',
   ] as const;
@@ -276,6 +278,7 @@ export class AgentRepositoryAdapter implements AgentRepository {
         toolId: permission.kind === ToolCallPermissionKind.TOOL ? permission.toolId : null,
         mcpId: permission.kind === ToolCallPermissionKind.MCP ? permission.mcpId : null,
         skillId: permission.kind === ToolCallPermissionKind.SKILL ? permission.skillId : null,
+        advisorAgentId: permission.kind === ToolCallPermissionKind.ADVISOR ? permission.advisorAgentId : null,
       }),
     );
   }

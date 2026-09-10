@@ -16,7 +16,7 @@ import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-m
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import type { AttachedSkillMetadata, DomainToolSet, ToolSetBuildOptions } from '@/server/shared/types/message-generation.type';
-import { ADVISOR_STYLE_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
+import { isStreamInterceptedToolName } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import { validateSendTaskRoute } from '../../domain/services/send-task-route-validation';
@@ -125,6 +125,12 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
 
     const tools: DomainToolSet = {};
     Object.assign(tools, await this.buildDirectTools(directNames, permissions, options, toolExecutionMode, customDefinitions));
+
+    // Synthetic per-advisor tools (`ask_advisor_<slug>`) are declaration-only and intercepted in
+    // the generation stream. Expose them only in DIRECT tool mode (parity with subagent tools).
+    if (toolUseMode === AgentCapabilityMode.DIRECT && options?.advisorBindings) {
+      Object.assign(tools, this.buildAdvisorTools(options.advisorBindings));
+    }
 
     if (options?.taskContext?.agencyId) {
       const completionMode =
@@ -344,6 +350,34 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     return toolExecutionMode === ToolExecutionMode.ASYNC ? this.injectBackgroundProcessTools(tools, options?.abortSignal) : tools;
   }
 
+  private buildAdvisorTools(advisorBindings: Record<string, { advisorAgentId: string; advisorName: string }>): DomainToolSet {
+    const tools: DomainToolSet = {};
+    for (const [toolName, binding] of Object.entries(advisorBindings)) {
+      tools[toolName] = this.tool({
+        description:
+          `Consult the "${binding.advisorName}" agent as a one-shot advisor. Provide a self-contained ` +
+          'question and optional context; the advisor answers in a single turn using its own system prompt, model, and tools. ' +
+          'There is no follow-up turn, so include everything the advisor needs in `question`.',
+        inputSchema: this.jsonSchema<{ question: string; context?: string }>({
+          type: 'object',
+          properties: {
+            question: {
+              type: 'string',
+              description: 'The full, self-contained question or request for the advisor, including all context and the expected form of the answer.',
+            },
+            context: {
+              type: 'string',
+              description: 'Optional extra background (code snippets, prior decisions, error output) to help the advisor answer accurately.',
+            },
+          },
+          required: ['question'],
+        }),
+        // Declaration-only: advisor tools are intercepted in processStream (they run another LLM turn).
+      } as never) as unknown as DomainToolSet[string];
+    }
+    return tools;
+  }
+
   private async buildDirectTools(
     names: string[],
     permissions: ToolCallPermissionEntity[],
@@ -363,7 +397,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
         : (this.workspaceDispatcher.getSchema(name) ?? this.toolRegistry.get(name));
       if (!definition) continue;
 
-      const isSubagentTool = (ADVISOR_STYLE_TOOL_NAMES as readonly string[]).includes(definition.name);
+      const isSubagentTool = isStreamInterceptedToolName(definition.name);
       const isWorkspaceTool = this.workspaceDispatcher.has(definition.name);
       const definitionExecute = definition.execute;
       const rawExecute: ((input: unknown, signal?: AbortSignal) => Promise<unknown>) | undefined = isSubagentTool

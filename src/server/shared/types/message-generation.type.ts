@@ -95,6 +95,12 @@ export type ToolSetBuildOptions = {
   projectId?: string;
   useRtk?: boolean;
   generationRunId?: string;
+  /**
+   * Synthetic advisor tools granted to this agent, keyed by tool name (`ask_advisor_<slug>`),
+   * each bound to a single advisor agent id. The stream interception layer resolves the bound
+   * advisor from this map when it sees a matching tool call.
+   */
+  advisorBindings?: Record<string, { advisorAgentId: string; advisorName: string }>;
 };
 
 export type FallbackContinuationHandoff = {
@@ -233,7 +239,7 @@ export type AssistantDomainStreamChunk =
       continuationPartsCount?: number;
     };
 
-export type GenerationInterruptionCode = 'stream_idle_timeout' | 'provider_connection_lost' | 'runtime_restart' | 'fallback_exhausted';
+export type GenerationInterruptionCode = 'stream_idle_timeout' | 'provider_connection_lost' | 'runtime_restart' | 'fallback_exhausted' | 'internal_error';
 
 export type GenerationInterruptedChunk = {
   type: 'generation-interrupted';
@@ -304,19 +310,26 @@ export type DomainToolSet = Record<
 export const SUBAGENT_TOOL_NAMES = ['spawn_subagent', 'spawn_subagent_team', 'submit_result'] as const;
 
 /**
- * Names of the advisor consultation tool. Unlike subagent tools, `ask_advisor` is a
- * regular, assignable catalog tool (group `ai`) that any agent may be granted. It is
- * still executed like a subagent tool — intercepted in the generation stream — because
- * it needs the caller agent, model, and user settings that are unavailable to the plain
- * tool registry.
+ * Prefix of the per-advisor synthetic tools. Each advisor agent publishes exactly one tool
+ * named `ask_advisor_<slug>` that consults that specific agent. Kept in sync with
+ * `ADVISOR_TOOL_PREFIX` in the tools domain (`advisor-tool-name.ts`); duplicated here to keep
+ * this shared type module free of server-module imports.
  */
-export const ASK_ADVISOR_TOOL_NAMES = ['ask_advisor'] as const;
+export const ADVISOR_TOOL_NAME_PREFIX = 'ask_advisor_';
+
+/** True when `name` is a per-advisor synthetic tool (`ask_advisor_<slug>`). */
+export function isAdvisorStyleToolName(name: string): boolean {
+  return name.startsWith(ADVISOR_TOOL_NAME_PREFIX) && name.length > ADVISOR_TOOL_NAME_PREFIX.length;
+}
 
 /**
- * Tools that must be intercepted in the generation stream (not executed by the plain
- * registry) because they run another LLM turn. Combines subagent tools and the advisor tool.
+ * True when a tool must be intercepted in the generation stream (not executed by the plain
+ * registry) because it runs another LLM turn: subagent tools (exact match) or any per-advisor
+ * tool (prefix match).
  */
-export const ADVISOR_STYLE_TOOL_NAMES = [...SUBAGENT_TOOL_NAMES, ...ASK_ADVISOR_TOOL_NAMES] as const;
+export function isStreamInterceptedToolName(name: string): boolean {
+  return (SUBAGENT_TOOL_NAMES as readonly string[]).includes(name) || isAdvisorStyleToolName(name);
+}
 
 export function isSubagentToolAvailable(toolName: string, context?: { currentDepth?: number; maxDepth?: number; subagentRole?: SubagentRole }): boolean {
   if (!(SUBAGENT_TOOL_NAMES as readonly string[]).includes(toolName)) return true;

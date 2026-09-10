@@ -10,6 +10,7 @@ import { ConversationGenerationRunRepository } from '../repositories/conversatio
 import { GenerateConversationStreamUseCase } from '../use-cases/generate-conversation-stream.use-case';
 import { AcpUserPromptCoordinator } from './acp-user-prompt-coordinator.service';
 import { CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE, isConversationGenerationActiveStatus } from './conversation-orphan.helper';
+import { isInternalPersistenceError } from './internal-persistence-error';
 import { StreamIdleTimeoutError } from './stream-idle-timeout';
 
 export type StartConversationGenerationInput = Parameters<GenerateConversationStreamUseCase['execute']>[0];
@@ -543,6 +544,7 @@ export class ConversationGenerationRunService {
   private interruption(error: unknown): { code: GenerationInterruptionCode; backend?: string; timeoutMs?: number } {
     if (error instanceof StreamIdleTimeoutError) return { code: error.code, backend: error.backend, timeoutMs: error.timeoutMs };
     const message = this.errorMessage(error).toLowerCase();
+    if (isInternalPersistenceError(message)) return { code: 'internal_error' };
     if (message.includes('socket') || message.includes('connection') || message.includes('fetch failed')) return { code: 'provider_connection_lost' };
     return { code: 'fallback_exhausted' };
   }

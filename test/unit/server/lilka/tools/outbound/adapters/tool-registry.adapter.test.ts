@@ -123,19 +123,6 @@ describe('ToolRegistryAdapter', () => {
     expect(all.document_read).toBeDefined();
   });
 
-  it('registers ask_advisor as an assignable ai tool executed like a subagent tool', () => {
-    const registry = buildRegistry();
-    const advisor = registry.get('ask_advisor');
-
-    expect(advisor).toBeDefined();
-    expect(advisor?.group).toBe('ai');
-    // Executed by interception in the generation stream, not by the plain registry.
-    expect(advisor?.executeIn).toBe('subagent');
-    expect(advisor?.execute).toBeUndefined();
-    // Persisted into the catalog so it is assignable via tool permissions.
-    expect(advisor?.persist).not.toBe(false);
-  });
-
   it('keeps Computer Use tools in their dedicated permission group', () => {
     const registry = buildRegistry();
     const computerTools = Object.values(registry.getAll()).filter((tool) => tool.name.startsWith('computer_'));

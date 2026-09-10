@@ -116,7 +116,7 @@ describe('AiAdapter', () => {
     for (const params of seen) expect(params.executionContext).toEqual({ projectId: 'active-project', conversationId: 'active-conversation' });
   });
 
-  it('intercepts ask_advisor tool-calls and routes them to the advisor executor', async () => {
+  it('intercepts a per-advisor tool-call and routes it to the advisor executor with the bound id', async () => {
     const seen: any[] = [];
     const mapper = new AiStreamMapper();
     mapper.buildStreamResult = () =>
@@ -125,21 +125,23 @@ describe('AiAdapter', () => {
           yield {
             type: 'tool-call',
             toolCallId: 'advisor-call',
-            toolName: 'ask_advisor',
-            input: { advisorId: 'advisor-1', question: 'How do I fix this?', context: 'stack trace' },
+            toolName: 'ask_advisor_researcher',
+            input: { question: 'How do I fix this?', context: 'stack trace' },
           };
         })(),
         text: Promise.resolve(''),
       }) as any;
-    let discovery: any;
     const adapter = createAdapter({
       mapper,
-      toolSetBuilder: {
-        buildToolSet: async (_permissions: any, options: any) => {
-          discovery = options.subagentDiscovery;
-          return {};
-        },
+      // The caller has a granted advisor permission -> the binding maps ask_advisor_researcher -> advisor-1.
+      bindingResolver: {
+        resolve: async () => ({
+          toolPermissions: [{ kind: 'advisor', advisorAgentId: 'advisor-1', advisorAgent: { id: 'advisor-1', name: 'Researcher' } }],
+          skills: [],
+          mcpIds: [],
+        }),
       },
+      toolSetBuilder: { buildToolSet: async () => ({}) },
     });
     (adapter as any).advisorExecutor = {
       consultAdvisorStream: async function* (params: any) {
@@ -158,11 +160,9 @@ describe('AiAdapter', () => {
       conversationId: 'active-conversation',
     } as any)) {
     }
-    // Discovery path also routes ask_advisor to the advisor executor.
-    await discovery.executeSubagent('ask_advisor', { advisorId: 'advisor-1', question: 'q' });
 
     expect(seen.length).toBeGreaterThanOrEqual(1);
-    expect(seen[0].advisorRef).toEqual({ id: 'advisor-1', name: undefined });
+    expect(seen[0].advisorRef).toEqual({ id: 'advisor-1' });
     expect(seen[0].question).toBe('How do I fix this?');
     expect(seen[0].context).toBe('stack trace');
     expect(seen[0].depth).toBe(1);
@@ -318,7 +318,7 @@ describe('AiAdapter', () => {
     await stream.next();
 
     expect(buildCall?.permissions).toEqual([]);
-    expect(buildCall?.options).toMatchObject({ subagentToolNames: ['spawn_subagent', 'spawn_subagent_team', 'submit_result', 'ask_advisor'] });
+    expect(buildCall?.options).toMatchObject({ subagentToolNames: ['spawn_subagent', 'spawn_subagent_team', 'submit_result'] });
   });
 
   it('passes agent capability options into the executable tool set', async () => {
@@ -413,7 +413,7 @@ describe('AiAdapter', () => {
       toolUseMode: AgentCapabilityMode.DISCOVERY,
       skillUseMode: AgentCapabilityMode.DIRECT,
       skillRefs: ['skill-1', 'Research'],
-      subagentToolNames: ['spawn_subagent', 'spawn_subagent_team', 'submit_result', 'ask_advisor'],
+      subagentToolNames: ['spawn_subagent', 'spawn_subagent_team', 'submit_result'],
     });
   });
 
@@ -990,6 +990,7 @@ describe('AiAdapter', () => {
         toolUseMode: AgentCapabilityMode.DIRECT,
         skillUseMode: AgentCapabilityMode.DIRECT,
         mcpUseMode: AgentCapabilityMode.DIRECT,
+        injectSkillMarkdown: true,
       },
       userSettings: {
         id: 'settings-1',

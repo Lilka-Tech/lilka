@@ -5,7 +5,7 @@ import { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/servic
 import { lazyModule } from '@/server/shared/helpers/lazy-module.helper';
 import { summarizeToolArgs } from '@/server/shared/helpers/log-redaction.helper';
 import type { AttachedSkillMetadata, SubagentDiscoveryContext } from '@/server/shared/types/message-generation.type';
-import { ADVISOR_STYLE_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
+import { isStreamInterceptedToolName } from '@/server/shared/types/message-generation.type';
 import { McpToolClientContract, type McpToolDescriptor } from '../contracts/mcp-tool-client.contract';
 import { ToolRegistryContract } from '../contracts/tool-registry.contract';
 import type { ToolSearchResult as SearchResult, ToolDefinition, ToolParametersSchema } from '../types/tool.types';
@@ -79,7 +79,7 @@ export class ToolDiscoveryService {
     context?: ToolDiscoveryExecuteContext,
   ): Promise<unknown> {
     this.logger.debug(`input=name="${name}", args=${summarizeToolArgs(args)}, permissions=${permissions.length}`);
-    if ((ADVISOR_STYLE_TOOL_NAMES as readonly string[]).includes(name)) {
+    if (isStreamInterceptedToolName(name)) {
       if (!permissions.includes(name)) {
         this.logger.debug(`completed`);
         return { error: `Permission denied for tool "${name}"` };

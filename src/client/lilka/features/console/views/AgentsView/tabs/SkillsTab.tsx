@@ -45,11 +45,14 @@ export type ToolItem = {
   revision?: CapabilityCatalogResponse[number]['revision'];
   groupId?: string | null;
   group?: { id: string; name: string; slug: string; icon: string | null } | null;
+  permissionKind?: 'tool' | 'skill' | 'mcp' | 'advisor';
 };
 
 type AgentToolPermission = { kind: ToolCallPermissionKind.TOOL; toolId: string };
 type AgentMcpPermission = { kind: ToolCallPermissionKind.MCP; mcpId: string };
 type AgentSkillPermission = { kind: ToolCallPermissionKind.SKILL; skillId: string };
+type AgentAdvisorPermission = { kind: ToolCallPermissionKind.ADVISOR; advisorAgentId: string };
+type AnyAgentPermission = AgentToolPermission | AgentMcpPermission | AgentSkillPermission | AgentAdvisorPermission;
 
 type McpItemData = {
   id: string;
@@ -71,7 +74,7 @@ type Section<T> = {
   items: T[];
 };
 
-function collectPermissionIds(permissions: Array<AgentToolPermission | AgentMcpPermission | AgentSkillPermission>, kind: ToolCallPermissionKind): Set<string> {
+function collectPermissionIds(permissions: AnyAgentPermission[], kind: ToolCallPermissionKind): Set<string> {
   return new Set(
     permissions
       .filter((permission) => permission.kind === kind)
@@ -79,17 +82,19 @@ function collectPermissionIds(permissions: Array<AgentToolPermission | AgentMcpP
         if (kind === ToolCallPermissionKind.TOOL) return (permission as AgentToolPermission).toolId;
         if (kind === ToolCallPermissionKind.MCP) return (permission as AgentMcpPermission).mcpId;
         if (kind === ToolCallPermissionKind.SKILL) return (permission as AgentSkillPermission).skillId;
+        if (kind === ToolCallPermissionKind.ADVISOR) return (permission as AgentAdvisorPermission).advisorAgentId;
         return '';
       })
       .filter(Boolean),
   );
 }
 
-function buildPermissions(toolIds: Set<string>, mcpIds: Set<string>, skillIds: Set<string>) {
+function buildPermissions(toolIds: Set<string>, mcpIds: Set<string>, skillIds: Set<string>, advisorAgentIds: Set<string>) {
   return [
     ...[...toolIds].map((toolId) => ({ kind: ToolCallPermissionKind.TOOL, toolId })),
     ...[...mcpIds].map((mcpId) => ({ kind: ToolCallPermissionKind.MCP, mcpId })),
     ...[...skillIds].map((skillId) => ({ kind: ToolCallPermissionKind.SKILL, skillId })),
+    ...[...advisorAgentIds].map((advisorAgentId) => ({ kind: ToolCallPermissionKind.ADVISOR, advisorAgentId })),
   ];
 }
 
@@ -209,14 +214,12 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
   const [collapsedToolGroupIds, setCollapsedToolGroupIds] = useState<Set<string>>(() => new Set());
   const initializedToolGroupsRef = useRef(false);
 
-  const permissions = useMemo(
-    () => (agent.toolCallPermissions ?? []) as Array<AgentToolPermission | AgentMcpPermission | AgentSkillPermission>,
-    [agent.toolCallPermissions],
-  );
+  const permissions = useMemo(() => (agent.toolCallPermissions ?? []) as AnyAgentPermission[], [agent.toolCallPermissions]);
 
   const [selectedSkillIdsDraft, setSelectedSkillIdsDraft] = useState<Set<string>>(() => collectPermissionIds(permissions, ToolCallPermissionKind.SKILL));
   const [selectedToolIdsDraft, setSelectedToolIdsDraft] = useState<Set<string>>(() => collectPermissionIds(permissions, ToolCallPermissionKind.TOOL));
   const [selectedMcpIdsDraft, setSelectedMcpIdsDraft] = useState<Set<string>>(() => collectPermissionIds(permissions, ToolCallPermissionKind.MCP));
+  const [selectedAdvisorIdsDraft, setSelectedAdvisorIdsDraft] = useState<Set<string>>(() => collectPermissionIds(permissions, ToolCallPermissionKind.ADVISOR));
 
   const syncedAgentIdRef = useRef(agent.id);
 
@@ -266,23 +269,37 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
   const selectedSkillIdsFromAgent = useMemo(() => collectPermissionIds(permissions, ToolCallPermissionKind.SKILL), [permissions]);
   const selectedToolIdsFromAgent = useMemo(() => collectPermissionIds(permissions, ToolCallPermissionKind.TOOL), [permissions]);
   const selectedMcpIdsFromAgent = useMemo(() => collectPermissionIds(permissions, ToolCallPermissionKind.MCP), [permissions]);
+  const selectedAdvisorIdsFromAgent = useMemo(() => collectPermissionIds(permissions, ToolCallPermissionKind.ADVISOR), [permissions]);
 
   const selectedSkillIds = selectedSkillIdsDraft;
   const selectedToolIds = selectedToolIdsDraft;
   const selectedMcpIds = selectedMcpIdsDraft;
+  const selectedAdvisorIds = selectedAdvisorIdsDraft;
+  // Tool sections render both tool-kind and advisor-kind items; the toggles route by id kind.
+  const selectedToolSectionIds = useMemo(() => new Set([...selectedToolIds, ...selectedAdvisorIds]), [selectedToolIds, selectedAdvisorIds]);
 
   const mcpList = (mcpsQuery.data ?? []) as McpItemData[];
   const catalogTools = useMemo(
     () =>
       ((capabilityCatalogQuery.data ?? []) as CapabilityCatalogResponse).map((item) => ({
         ...item,
-        id: item.permission?.kind === 'tool' ? item.permission.id : item.key,
+        // Tool/advisor items carry their own permission id; others fall back to the catalog key.
+        id: item.permission?.kind === 'tool' || item.permission?.kind === 'advisor' ? item.permission.id : item.key,
+        permissionKind: item.permission?.kind,
         groupId: item.group.key,
         group: { id: item.group.key, name: item.group.name, slug: item.group.key, icon: item.group.icon ?? null },
       })),
     [capabilityCatalogQuery.data],
   );
-  const catalogToolIds = useMemo(() => new Set(catalogTools.filter((tool) => tool.selectable).map((tool) => tool.id)), [catalogTools]);
+  const catalogToolIds = useMemo(
+    () => new Set(catalogTools.filter((tool) => tool.selectable && tool.permissionKind !== 'advisor').map((tool) => tool.id)),
+    [catalogTools],
+  );
+  // Advisor items are governed by advisor-kind permissions keyed by advisorAgentId.
+  const advisorCatalogIds = useMemo(
+    () => new Set(catalogTools.filter((tool) => tool.permissionKind === 'advisor').map((tool) => tool.id)),
+    [catalogTools],
+  );
   const selectedCatalogToolCount = useMemo(() => [...selectedToolIds].filter((toolId) => catalogToolIds.has(toolId)).length, [catalogToolIds, selectedToolIds]);
 
   const skillSections = useMemo(
@@ -307,6 +324,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     setSelectedSkillIdsDraft(selectedSkillIdsFromAgent);
     setSelectedToolIdsDraft(selectedToolIdsFromAgent);
     setSelectedMcpIdsDraft(selectedMcpIdsFromAgent);
+    setSelectedAdvisorIdsDraft(selectedAdvisorIdsFromAgent);
   };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: refetches for the same agent must not overwrite local permission drafts.
@@ -334,25 +352,55 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
       mutation.mutate({ componentId: projected.component.id, agentId: agent.id }, { onError: resetCapabilityDrafts });
       return;
     }
-    updateAgent.mutate({ id: agent.id, toolCallPermissions: buildPermissions(selectedToolIds, selectedMcpIds, next) }, { onError: resetCapabilityDrafts });
+    updateAgent.mutate(
+      { id: agent.id, toolCallPermissions: buildPermissions(selectedToolIds, selectedMcpIds, next, selectedAdvisorIds) },
+      { onError: resetCapabilityDrafts },
+    );
   };
 
   const toggleTool = (toolId: string, checked: boolean) => {
+    // Advisor items are governed by a separate advisor-kind permission keyed by advisorAgentId.
+    if (advisorCatalogIds.has(toolId)) {
+      const nextAdvisors = new Set(selectedAdvisorIds);
+      if (checked) nextAdvisors.add(toolId);
+      else nextAdvisors.delete(toolId);
+      setSelectedAdvisorIdsDraft(nextAdvisors);
+      updateAgent.mutate(
+        { id: agent.id, toolCallPermissions: buildPermissions(selectedToolIds, selectedMcpIds, selectedSkillIds, nextAdvisors) },
+        { onError: resetCapabilityDrafts },
+      );
+      return;
+    }
     const next = new Set(selectedToolIds);
     if (checked) next.add(toolId);
     else next.delete(toolId);
     setSelectedToolIdsDraft(next);
-    updateAgent.mutate({ id: agent.id, toolCallPermissions: buildPermissions(next, selectedMcpIds, selectedSkillIds) }, { onError: resetCapabilityDrafts });
+    updateAgent.mutate(
+      { id: agent.id, toolCallPermissions: buildPermissions(next, selectedMcpIds, selectedSkillIds, selectedAdvisorIds) },
+      { onError: resetCapabilityDrafts },
+    );
   };
 
   const toggleToolGroupPermission = (toolIds: string[], checked: boolean) => {
-    const next = new Set(selectedToolIds);
-    for (const toolId of toolIds) {
-      if (checked) next.add(toolId);
-      else next.delete(toolId);
+    // A group may be advisor-only (the "Advisor" group) or tool-only; route by membership.
+    const advisorTargets = toolIds.filter((id) => advisorCatalogIds.has(id));
+    const toolTargets = toolIds.filter((id) => !advisorCatalogIds.has(id));
+    const nextTools = new Set(selectedToolIds);
+    for (const toolId of toolTargets) {
+      if (checked) nextTools.add(toolId);
+      else nextTools.delete(toolId);
     }
-    setSelectedToolIdsDraft(next);
-    updateAgent.mutate({ id: agent.id, toolCallPermissions: buildPermissions(next, selectedMcpIds, selectedSkillIds) }, { onError: resetCapabilityDrafts });
+    const nextAdvisors = new Set(selectedAdvisorIds);
+    for (const advisorId of advisorTargets) {
+      if (checked) nextAdvisors.add(advisorId);
+      else nextAdvisors.delete(advisorId);
+    }
+    setSelectedToolIdsDraft(nextTools);
+    setSelectedAdvisorIdsDraft(nextAdvisors);
+    updateAgent.mutate(
+      { id: agent.id, toolCallPermissions: buildPermissions(nextTools, selectedMcpIds, selectedSkillIds, nextAdvisors) },
+      { onError: resetCapabilityDrafts },
+    );
   };
 
   const toggleMcp = (mcpId: string, checked: boolean) => {
@@ -367,7 +415,10 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
       mutation.mutate({ componentId: projected.component.id, agentId: agent.id }, { onError: resetCapabilityDrafts });
       return;
     }
-    updateAgent.mutate({ id: agent.id, toolCallPermissions: buildPermissions(selectedToolIds, next, selectedSkillIds) }, { onError: resetCapabilityDrafts });
+    updateAgent.mutate(
+      { id: agent.id, toolCallPermissions: buildPermissions(selectedToolIds, next, selectedSkillIds, selectedAdvisorIds) },
+      { onError: resetCapabilityDrafts },
+    );
   };
 
   const toggleToolGroup = (groupId: string) => {
@@ -695,7 +746,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
               <ToolSection
                 key={section.id}
                 section={section}
-                selected={selectedToolIds}
+                selected={selectedToolSectionIds}
                 disabled={updateAgent.isPending}
                 collapsed={collapsedToolGroupIds.has(section.id)}
                 onGroupToggle={() => toggleToolGroup(section.id)}
@@ -756,7 +807,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
               <ToolSection
                 key={section.id}
                 section={section}
-                selected={selectedToolIds}
+                selected={selectedToolSectionIds}
                 disabled={updateAgent.isPending}
                 collapsed={collapsedToolGroupIds.has(section.id)}
                 onGroupToggle={() => toggleToolGroup(section.id)}

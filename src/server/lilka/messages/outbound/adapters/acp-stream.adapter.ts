@@ -746,7 +746,11 @@ export class AcpStreamAdapter {
       message.includes('internal error') ||
       message.includes('-32603') ||
       message.includes('econnreset') ||
-      message.includes('econnrefused')
+      message.includes('econnrefused') ||
+      // Transient process-launch failures (descriptor pressure): retry the spawn.
+      message.includes('ebadf') ||
+      message.includes('failed to spawn') ||
+      message.includes('exited before')
     );
   }
 
@@ -877,7 +881,15 @@ export class AcpStreamAdapter {
           version: '0.0.0',
         },
       });
-      await this.readUntilResponsePaused(runId, iterator, initializeRequest, handleClientRequest);
+      const initializeResult = await this.readUntilResponsePaused(runId, iterator, initializeRequest, handleClientRequest);
+
+      // ACP agents that advertise `authMethods` (e.g. Cursor's `cursor_login`)
+      // will silently never answer `session/new` until the client authenticates.
+      // Perform the handshake up front using the first available method.
+      await this.authenticateIfRequired(initializeResult, {
+        writeRequest,
+        readUntilResponse: (request) => this.readUntilResponsePaused(runId, iterator, request, handleClientRequest),
+      });
 
       const orchestrationMcp = orchestrationBridge ? await orchestrationBridge.open() : null;
       const workspaceMcp = workspaceBridge && workspaceBridge.toolCount > 0 ? await workspaceBridge.open() : null;
@@ -1580,7 +1592,10 @@ export class AcpStreamAdapter {
       .join('\n\n');
     const skillBlocks =
       skills.length > 0 && agent.skillUseMode === AgentCapabilityMode.DIRECT
-        ? buildDirectSkillInstructionBlocks(skills).map((block) => ({ ...block, source: block.source as InstructionBlock['source'] }))
+        ? buildDirectSkillInstructionBlocks(skills, { includeSkillMarkdown: agent.injectSkillMarkdown ?? false }).map((block) => ({
+            ...block,
+            source: block.source as InstructionBlock['source'],
+          }))
         : [];
     const knowledgeBlock = knowledgeInstructionBlock(knowledgeContext);
     const taskMissionBlock = taskMissionInstructionBlock(taskMissionContext);
@@ -1593,6 +1608,41 @@ export class AcpStreamAdapter {
       ...(knowledgeBlock ? [knowledgeBlock] : []),
       ...(conversationContext.trim() ? [{ source: 'conversation' as const, content: conversationContext.trim() }] : []),
     ];
+  }
+
+  /**
+   * Performs the ACP `authenticate` handshake when the agent advertised
+   * `authMethods` during `initialize`. Agents such as Cursor accept an already
+   * established login through `authenticate({ methodId })` and will otherwise
+   * never answer `session/new`, leaving the session stuck as "unavailable".
+   * Idempotent for logged-in agents (they return an empty success result).
+   */
+  private async authenticateIfRequired(
+    initializeResult: unknown,
+    io: {
+      writeRequest: (method: string, params: Record<string, unknown>) => JsonRpcRequest;
+      readUntilResponse: (request: JsonRpcRequest) => Promise<unknown>;
+    },
+  ): Promise<void> {
+    const methods = this.parseAuthMethods(initializeResult);
+    if (methods.length === 0) return;
+    const methodId = methods[0];
+    try {
+      const request = io.writeRequest('authenticate', { methodId });
+      await io.readUntilResponse(request);
+    } catch (error) {
+      // Surface a clear, retryable reason instead of a silent session/new hang.
+      throw new Error(`ACP authentication failed for method "${methodId}": ${this.errorMessage(error)}`);
+    }
+  }
+
+  private parseAuthMethods(initializeResult: unknown): string[] {
+    const methods = this.asRecord(initializeResult)?.authMethods;
+    if (!Array.isArray(methods)) return [];
+    return methods.flatMap((item) => {
+      const id = this.asRecord(item)?.id;
+      return typeof id === 'string' && id ? [id] : [];
+    });
   }
 
   /**
@@ -1696,6 +1746,11 @@ export class AcpStreamAdapter {
         clientInfo: { name: 'lilka', title: 'Lilka', version: '0.0.0' },
       });
       const initializeResult = await this.readWithTimeout(iterator, initializeRequest, handleClientRequest);
+
+      await this.authenticateIfRequired(initializeResult, {
+        writeRequest,
+        readUntilResponse: (request) => this.readWithTimeout(iterator, request, handleClientRequest),
+      });
 
       const sessionRequest = writeRequest('session/new', { cwd: process.cwd(), mcpServers: [] });
       let availableCommands: AcpDiscoveryResult['availableCommands'] = [];

@@ -53,7 +53,7 @@ async function drain(stream: AsyncGenerator<any, any, any>) {
 }
 
 describe('AdvisorExecutorAdapter guards', () => {
-  const caller = { id: 'caller-1', advisorAgentIds: [] } as any;
+  const caller = { id: 'caller-1' } as any;
 
   it('has MAX_DEPTH of 3 shared with subagent execution', () => {
     expect(AdvisorExecutorAdapter.MAX_DEPTH).toBe(3);
@@ -89,21 +89,6 @@ describe('AdvisorExecutorAdapter guards', () => {
     expect(result.errorCode).toBe('ADVISOR_SELF_CONSULT');
   });
 
-  it('errors when the advisor is not in a non-empty allow-list', async () => {
-    const restrictedCaller = { id: 'caller-1', advisorAgentIds: ['advisor-allowed'] } as any;
-    const adapter = createAdapter({ findAgentById: async () => makeAdvisor() });
-    const { result } = await drain(
-      adapter.consultAdvisorStream({
-        callerAgent: restrictedCaller,
-        advisorRef: { id: 'advisor-1' },
-        question: 'q',
-        depth: 1,
-        userSettings: mockUserSettings,
-      }),
-    );
-    expect(result.errorCode).toBe('ADVISOR_NOT_ALLOWED');
-  });
-
   it('errors when the advisor has no Lilka model (ACP-only)', async () => {
     const acpAdvisor = makeAdvisor({ model: null, resolvedExecutionSequence: [{ type: 'acp', id: 'acp-1', entity: {} }] });
     const adapter = createAdapter({ findAgentById: async () => acpAdvisor });
@@ -111,16 +96,6 @@ describe('AdvisorExecutorAdapter guards', () => {
       adapter.consultAdvisorStream({ callerAgent: caller, advisorRef: { id: 'advisor-1' }, question: 'q', depth: 1, userSettings: mockUserSettings }),
     );
     expect(result.errorCode).toBe('ADVISOR_NOT_LLM');
-  });
-
-  it('resolves an advisor by name and reports ambiguity', async () => {
-    const adapter = createAdapter({
-      findAllAgents: async () => [makeAdvisor({ id: 'a1', name: 'Twin' }), makeAdvisor({ id: 'a2', name: 'Twin' })],
-    });
-    const { result } = await drain(
-      adapter.consultAdvisorStream({ callerAgent: caller, advisorRef: { name: 'Twin' }, question: 'q', depth: 1, userSettings: mockUserSettings }),
-    );
-    expect(result.errorCode).toBe('ADVISOR_AMBIGUOUS');
   });
 
   it('errors when the question is empty', async () => {
@@ -133,7 +108,7 @@ describe('AdvisorExecutorAdapter guards', () => {
 
   it('blocks consulting an advisor that belongs to another project (by id)', async () => {
     const foreignAdvisor = makeAdvisor({ scopeProjectId: 'project-B' });
-    const projectCaller = { id: 'caller-1', advisorAgentIds: [], scopeProjectId: 'project-A' } as any;
+    const projectCaller = { id: 'caller-1', scopeProjectId: 'project-A' } as any;
     const adapter = createAdapter({ findAgentById: async () => foreignAdvisor });
     const { result } = await drain(
       adapter.consultAdvisorStream({ callerAgent: projectCaller, advisorRef: { id: 'advisor-1' }, question: 'q', depth: 1, userSettings: mockUserSettings }),
@@ -141,28 +116,26 @@ describe('AdvisorExecutorAdapter guards', () => {
     expect(result.errorCode).toBe('ADVISOR_OUT_OF_SCOPE');
   });
 
-  it('does not resolve a foreign-project advisor by name (out of scope is invisible)', async () => {
-    const projectCaller = { id: 'caller-1', advisorAgentIds: [], scopeProjectId: 'project-A' } as any;
-    const adapter = createAdapter({
-      findAllAgents: async () => [makeAdvisor({ id: 'a-b', name: 'Reviewer', scopeProjectId: 'project-B' })],
-    });
+  it('blocks a global advisor for a project caller (same-project only)', async () => {
+    const projectCaller = { id: 'caller-1', scopeProjectId: 'project-A' } as any;
+    const adapter = createAdapter({ findAgentById: async () => makeAdvisor({ scopeProjectId: null }) });
     const { result } = await drain(
-      adapter.consultAdvisorStream({ callerAgent: projectCaller, advisorRef: { name: 'Reviewer' }, question: 'q', depth: 1, userSettings: mockUserSettings }),
+      adapter.consultAdvisorStream({ callerAgent: projectCaller, advisorRef: { id: 'advisor-1' }, question: 'q', depth: 1, userSettings: mockUserSettings }),
     );
-    expect(result.errorCode).toBe('ADVISOR_NOT_FOUND');
+    expect(result.errorCode).toBe('ADVISOR_OUT_OF_SCOPE');
   });
 
-  it('allows a global advisor and a same-project advisor', async () => {
-    const projectCaller = { id: 'caller-1', advisorAgentIds: [], scopeProjectId: 'project-A' } as any;
-    const globalAdapter = createAdapter({ findAgentById: async () => makeAdvisor({ scopeProjectId: null }) });
-    (globalAdapter as any).startStream = async () => ({
+  it('allows a same-project advisor', async () => {
+    const projectCaller = { id: 'caller-1', scopeProjectId: 'project-A' } as any;
+    const adapter = createAdapter({ findAgentById: async () => makeAdvisor({ scopeProjectId: 'project-A' }) });
+    (adapter as any).startStream = async () => ({
       fullStream: (async function* () {
         yield { type: 'text-delta', text: 'ok' };
         yield { type: 'finish', finishReason: 'stop', totalUsage: { totalTokens: 1 } };
       })(),
     });
-    const globalResult = await drain(
-      globalAdapter.consultAdvisorStream({
+    const { result } = await drain(
+      adapter.consultAdvisorStream({
         callerAgent: projectCaller,
         advisorRef: { id: 'advisor-1' },
         question: 'q',
@@ -170,12 +143,12 @@ describe('AdvisorExecutorAdapter guards', () => {
         userSettings: mockUserSettings,
       }),
     );
-    expect(globalResult.result.errorCode).toBeUndefined();
+    expect(result.errorCode).toBeUndefined();
   });
 });
 
 describe('AdvisorExecutorAdapter happy path', () => {
-  const caller = { id: 'caller-1', advisorAgentIds: [] } as any;
+  const caller = { id: 'caller-1' } as any;
 
   it('runs the advisor one-shot and returns its final text with cost applied', async () => {
     const adapter = createAdapter({ findAgentById: async () => makeAdvisor() });

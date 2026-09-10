@@ -124,17 +124,8 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const [contextStrategy, setContextStrategy] = useState(agent.contextStrategy ?? AgentContextStrategy.SLIDING_WINDOW);
   const [knowledgeLabIds, setKnowledgeLabIds] = useState<string[]>(agent.knowledgeLabIds ?? []);
   const persistedKnowledgeLabIds = [...(agent.knowledgeLabIds ?? [])].sort().join('\0');
-  const [advisorAgentIds, setAdvisorAgentIds] = useState<string[]>(agent.advisorAgentIds ?? []);
-  const persistedAdvisorAgentIds = [...(agent.advisorAgentIds ?? [])].sort().join('\0');
-  const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
-  const advisorCandidates = useMemo(
-    () =>
-      ((agentsQuery.data ?? []) as Array<{ id: string; name: string; displayName?: string; scopeProjectId?: string | null }>)
-        .filter((candidate) => candidate.id !== agent.id)
-        // Only offer advisors in the same scope: global agents, or project agents in this agent's project.
-        .filter((candidate) => !candidate.scopeProjectId || candidate.scopeProjectId === agent.scopeProjectId),
-    [agentsQuery.data, agent.id, agent.scopeProjectId],
-  );
+  const [injectSkillMarkdown, setInjectSkillMarkdown] = useState<boolean>(agent.injectSkillMarkdown ?? false);
+  const [injectKnowledgeContext, setInjectKnowledgeContext] = useState<boolean>(agent.injectKnowledgeContext ?? false);
 
   // Resync local state when switching agents (not on every tRPC refetch).
   // Using agent.id as the sole dependency avoids unnecessary resets caused by
@@ -150,6 +141,8 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     setTopP(agent.topP ?? 0.95);
     setFrequencyPenalty(agent.frequencyPenalty ?? 0);
     setContextStrategy(agent.contextStrategy ?? AgentContextStrategy.SLIDING_WINDOW);
+    setInjectSkillMarkdown(agent.injectSkillMarkdown ?? false);
+    setInjectKnowledgeContext(agent.injectKnowledgeContext ?? false);
   }, [agent.id]);
 
   // The selection is optimistic while saving, then converges to the binding
@@ -158,11 +151,6 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
   useEffect(() => {
     setKnowledgeLabIds(agent.knowledgeLabIds ?? []);
   }, [agent.id, agent.scopeProjectId, persistedKnowledgeLabIds]);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: stable serialized IDs avoid resets caused by query object identity.
-  useEffect(() => {
-    setAdvisorAgentIds(agent.advisorAgentIds ?? []);
-  }, [agent.id, agent.scopeProjectId, persistedAdvisorAgentIds]);
 
   // --- Model filtering logic (reused for "Adicionar Modelo") ---
 
@@ -806,6 +794,33 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
         </div>
       </CollapsibleCard>
 
+      <CollapsibleCard
+        defaultExpanded
+        title={uiText('console.context.injection.a1b2c3')}
+        subtitle={uiText('console.control.what.this.agent.injects.into.its.context.d4e5f6')}
+      >
+        <div style={{ display: 'grid', gap: 12 }}>
+          <Toggle
+            on={injectSkillMarkdown}
+            label={uiText('console.inject.skill.markdown.111aaa')}
+            helpText={uiText('console.inject.skill.markdown.help.222bbb')}
+            onChange={(next) => {
+              setInjectSkillMarkdown(next);
+              updateField('injectSkillMarkdown', next as never);
+            }}
+          />
+          <Toggle
+            on={injectKnowledgeContext}
+            label={uiText('console.inject.knowledge.context.333ccc')}
+            helpText={uiText('console.inject.knowledge.context.help.444ddd')}
+            onChange={(next) => {
+              setInjectKnowledgeContext(next);
+              updateField('injectKnowledgeContext', next as never);
+            }}
+          />
+        </div>
+      </CollapsibleCard>
+
       <CollapsibleCard defaultExpanded title="Knowledge Labs" subtitle={uiText('console.sources.automatically.prioritized.in.this.agent.s.context.793a54')}>
         <KnowledgeLabBindings
           projectId={agent.scopeProjectId}
@@ -819,54 +834,6 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
             updateField('knowledgeLabIds', next as never);
           }}
         />
-      </CollapsibleCard>
-
-      <CollapsibleCard defaultExpanded title="Advisors" subtitle="Agents this agent may consult with the ask_advisor tool">
-        <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4, marginBottom: 8 }}>
-          Leave empty to allow consulting any agent in scope. Selecting advisors restricts ask_advisor to just those agents.
-        </div>
-        {agentsQuery.isLoading ? (
-          <InlineStatus compact>{uiText('console.loading.available.models.7421ed')}</InlineStatus>
-        ) : advisorCandidates.length === 0 ? (
-          <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', padding: '4px 0' }}>No other agents are available to consult in this scope.</div>
-        ) : (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {advisorCandidates.map((candidate) => {
-              const selected = advisorAgentIds.includes(candidate.id);
-              const label = candidate.displayName ?? candidate.name;
-              return (
-                <button
-                  key={candidate.id}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => {
-                    const next = selected ? advisorAgentIds.filter((id) => id !== candidate.id) : [...advisorAgentIds, candidate.id];
-                    setAdvisorAgentIds(next);
-                    updateField('advisorAgentIds', next as never);
-                  }}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    padding: '6px 10px',
-                    borderRadius: 8,
-                    border: `1px solid ${selected ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
-                    background: selected ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)',
-                    color: 'var(--lk-fg)',
-                    cursor: 'pointer',
-                    fontSize: 12,
-                    fontWeight: 600,
-                  }}
-                >
-                  <Icon name={selected ? 'Check' : 'Plus'} size="sm" />
-                  <span title={label} style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {label}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
       </CollapsibleCard>
 
       {actions && (
