@@ -34,6 +34,7 @@ export const SkillResponseSchema = z.object({
   name: z.string(),
   description: z.string(),
   files: SkillFileResponseSchema.array().optional(),
+  installationOrigin: z.enum(['system', 'downloaded', 'local']).default('local'),
   groupId: z.string().nullable().optional(),
   group: SkillGroupRefSchema,
   originCapabilityId: z.uuid().nullable().optional(),
@@ -100,6 +101,9 @@ export function toSkillResponse(entity: SkillEntity | SkillWithFiles): SkillResp
     name: entity.name,
     description: entity.description,
     files: files ? files.map((file) => toSkillFileResponse(file)) : undefined,
+    installationOrigin: entity.installationOrigin ?? 'local',
+    originProjectId: entity.originProjectId ?? null,
+    originCapabilityId: entity.originCapabilityId ?? null,
     groupId: entity.groupId ?? null,
     group: entity.group
       ? {

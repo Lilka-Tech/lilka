@@ -4,6 +4,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
 
@@ -50,9 +51,9 @@ const textareaStyle: CSSProperties = { ...inputStyle, height: 'auto', minHeight:
 const selectStyle: CSSProperties = { ...inputStyle, cursor: 'pointer' };
 
 const TARGET_LABELS: Record<ImprovementTargetType, string> = {
-  [ImprovementTargetType.AGENT_PROMPT]: 'Prompt de agente',
+  [ImprovementTargetType.AGENT_PROMPT]: uiText('console.agent.prompt.e26643'),
   [ImprovementTargetType.SKILL]: 'Skill',
-  [ImprovementTargetType.AGENCY]: 'Agência',
+  [ImprovementTargetType.AGENCY]: uiText('components.agency.0a20ba'),
 };
 
 interface CreateProposalDialogProps {
@@ -119,7 +120,7 @@ export function CreateProposalDialog({ isOpen, projectId, onClose, onSuccess }: 
       try {
         proposedChange = JSON.parse(proposedChangeText);
       } catch {
-        setParseError('JSON inválido na mudança proposta. Verifique a sintaxe.');
+        setParseError(uiText('improvements.invalid.json.in.the.proposed.change.check.the.syntax.e118ab'));
         return;
       }
     }
@@ -177,7 +178,7 @@ export function CreateProposalDialog({ isOpen, projectId, onClose, onSuccess }: 
       <button
         type="button"
         style={{ position: 'absolute', inset: 0, cursor: 'default', border: 0, background: 'transparent' }}
-        aria-label="Fechar formulário"
+        aria-label={uiText('improvements.close.form.d176ab')}
         tabIndex={-1}
         onClick={onClose}
         disabled={createProposal.isPending}
@@ -185,9 +186,17 @@ export function CreateProposalDialog({ isOpen, projectId, onClose, onSuccess }: 
       <section style={dialogStyle} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px 12px', borderBottom: '1px solid var(--lk-divider)' }}>
           <h2 id={titleId} style={{ margin: 0, fontSize: 15, fontWeight: 700, flex: 1 }}>
-            Nova proposta de melhoria
+            {uiText('improvements.new.improvement.proposal.9724e7')}
           </h2>
-          <Button ref={closeButtonRef} variant="ghost" size="sm" iconOnly aria-label="Fechar" onClick={onClose} disabled={createProposal.isPending}>
+          <Button
+            ref={closeButtonRef}
+            variant="ghost"
+            size="sm"
+            iconOnly
+            aria-label={uiText('components.close.7b2006')}
+            onClick={onClose}
+            disabled={createProposal.isPending}
+          >
             <Icon name="X" size="sm" />
           </Button>
         </div>
@@ -199,7 +208,7 @@ export function CreateProposalDialog({ isOpen, projectId, onClose, onSuccess }: 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             <div style={fieldStyle}>
               <label style={labelStyle} htmlFor={`${idBase}-targetType`}>
-                Tipo de alvo
+                {uiText('improvements.target.type.732692')}
               </label>
               <select
                 id={`${idBase}-targetType`}
@@ -220,10 +229,10 @@ export function CreateProposalDialog({ isOpen, projectId, onClose, onSuccess }: 
 
             <div style={fieldStyle}>
               <label style={labelStyle} htmlFor={`${idBase}-targetId`}>
-                Alvo (opcional)
+                {uiText('components.target.optional.e89f70')}
               </label>
               <select id={`${idBase}-targetId`} value={targetId} onChange={(e) => setTargetId(e.target.value)} style={selectStyle}>
-                <option value="">— Selecione —</option>
+                <option value="">{uiText('components.select.5b9c7b')}</option>
                 {targetOptions.map((opt) => (
                   <option key={opt.id} value={opt.id}>
                     {opt.name}
@@ -235,13 +244,13 @@ export function CreateProposalDialog({ isOpen, projectId, onClose, onSuccess }: 
 
           <div style={fieldStyle}>
             <label style={labelStyle} htmlFor={`${idBase}-title`}>
-              Título *
+              {uiText('improvements.title.6f5f9c')}
             </label>
             <input
               id={`${idBase}-title`}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Título descritivo e técnico da proposta"
+              placeholder={uiText('improvements.descriptive.technical.proposal.title.c05b6a')}
               style={inputStyle}
               maxLength={200}
             />
@@ -249,13 +258,13 @@ export function CreateProposalDialog({ isOpen, projectId, onClose, onSuccess }: 
 
           <div style={fieldStyle}>
             <label style={labelStyle} htmlFor={`${idBase}-rationale`}>
-              Racional
+              {uiText('components.rationale.45c169')}
             </label>
             <textarea
               id={`${idBase}-rationale`}
               value={rationale}
               onChange={(e) => setRationale(e.target.value)}
-              placeholder="Evidência que justifica a mudança"
+              placeholder={uiText('improvements.evidence.supporting.the.change.9ddcbb')}
               style={textareaStyle}
               rows={3}
             />
@@ -263,7 +272,7 @@ export function CreateProposalDialog({ isOpen, projectId, onClose, onSuccess }: 
 
           <div style={fieldStyle}>
             <label style={labelStyle} htmlFor={`${idBase}-proposedChange`}>
-              Mudança proposta (JSON)
+              {uiText('improvements.proposed.change.json.f7d8a7')}
             </label>
             <textarea
               id={`${idBase}-proposedChange`}
@@ -281,26 +290,26 @@ export function CreateProposalDialog({ isOpen, projectId, onClose, onSuccess }: 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             <div style={fieldStyle}>
               <label style={labelStyle} htmlFor={`${idBase}-validation`}>
-                Plano de validação
+                {uiText('improvements.validation.plan.33bb0a')}
               </label>
               <textarea
                 id={`${idBase}-validation`}
                 value={validationPlan}
                 onChange={(e) => setValidationPlan(e.target.value)}
-                placeholder="Como verificar que funcionou"
+                placeholder={uiText('components.how.to.verify.it.worked.f7a5fe')}
                 style={textareaStyle}
                 rows={2}
               />
             </div>
             <div style={fieldStyle}>
               <label style={labelStyle} htmlFor={`${idBase}-risk`}>
-                Avaliação de riscos
+                {uiText('improvements.risk.assessment.fc9083')}
               </label>
               <textarea
                 id={`${idBase}-risk`}
                 value={riskAssessment}
                 onChange={(e) => setRiskAssessment(e.target.value)}
-                placeholder="Riscos e conflitos potenciais"
+                placeholder={uiText('components.potential.risks.and.conflicts.e91d60')}
                 style={textareaStyle}
                 rows={2}
               />
@@ -319,10 +328,10 @@ export function CreateProposalDialog({ isOpen, projectId, onClose, onSuccess }: 
           }}
         >
           <Button variant="ghost" size="sm" onClick={onClose} disabled={createProposal.isPending}>
-            Cancelar
+            {uiText('components.cancel.c111e0')}
           </Button>
           <Button variant="primary" size="sm" onClick={handleSubmit} disabled={!canSubmit}>
-            {createProposal.isPending ? 'Criando…' : 'Criar proposta'}
+            {createProposal.isPending ? uiText('components.creating.64356c') : uiText('improvements.create.proposal.f25d4f')}
           </Button>
         </div>
       </section>

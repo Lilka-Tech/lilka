@@ -3,6 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { ProjectFormValues } from '@/client/lilka/components/molecules/ProjectForm';
 import { ProjectForm } from '@/client/lilka/components/molecules/ProjectForm';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export interface NewProjectDialogProps {
   onClose: () => void;
@@ -127,7 +128,14 @@ export function NewProjectDialog({ onClose, onSubmit }: NewProjectDialogProps) {
 
   return (
     <div style={backdropStyle}>
-      <button type="button" aria-label="Fechar diálogo de novo projeto" aria-hidden="true" tabIndex={-1} onClick={onClose} style={backdropButtonStyle} />
+      <button
+        type="button"
+        aria-label={uiText('projects.close.new.project.dialog.0c7e32')}
+        aria-hidden="true"
+        tabIndex={-1}
+        onClick={onClose}
+        style={backdropButtonStyle}
+      />
       <div
         ref={dialogRef}
         style={modalStyle}
@@ -146,9 +154,17 @@ export function NewProjectDialog({ onClose, onSubmit }: NewProjectDialogProps) {
         <div style={modalHeaderStyle}>
           <Icon name="FolderOpen" size="sm" aria-hidden="true" />
           <div id={titleId} style={modalTitleStyle}>
-            Novo projeto
+            {uiText('chat.new.project.77aee6')}
           </div>
-          <Button variant="ghost" size="sm" iconOnly aria-label="Fechar diálogo de novo projeto" onClick={onClose} type="button" style={{ minHeight: 32 }}>
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            aria-label={uiText('projects.close.new.project.dialog.0c7e32')}
+            onClick={onClose}
+            type="button"
+            style={{ minHeight: 32 }}
+          >
             <Icon name="X" size="sm" aria-hidden="true" />
           </Button>
         </div>

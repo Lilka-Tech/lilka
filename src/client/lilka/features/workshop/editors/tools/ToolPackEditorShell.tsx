@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 export function ToolPackEditorShell({
@@ -18,7 +19,8 @@ export function ToolPackEditorShell({
   const utils = trpc.useUtils();
   const catalog = trpc.customToolRouter.list.useQuery({ projectId });
   const pack = catalog.data?.packs.find((item) => item.ref === packRef);
-  const tools = (catalog.data?.tools ?? []).filter((tool) => tool.packRef === packRef);
+  const memberRefs = new Set(pack?.artifact?.tools.map((tool) => tool.ref) ?? []);
+  const tools = (catalog.data?.tools ?? []).filter((tool) => tool.packRef === packRef || (tool.ref !== null && memberRefs.has(tool.ref)));
   const [definition, setDefinition] = useState('');
   useEffect(() => {
     if (pack?.artifact) setDefinition(JSON.stringify(pack.artifact, null, 2));
@@ -26,7 +28,7 @@ export function ToolPackEditorShell({
   const save = trpc.customToolRouter.savePack.useMutation({
     onSuccess: () => {
       void utils.customToolRouter.list.invalidate({ projectId });
-      toast.showSuccess('Nova revisão imutável do pack salva.');
+      toast.showSuccess(uiText('workshop.new.immutable.pack.revision.saved.dca5af'));
     },
     onError: (error) => toast.showError(error.message),
   });
@@ -39,7 +41,7 @@ export function ToolPackEditorShell({
   if (!pack)
     return (
       <main style={panelStyle}>
-        <InlineStatus icon="Refresh">Carregando pack...</InlineStatus>
+        <InlineStatus icon="Refresh">{uiText('workshop.loading.pack.4e8ac9')}</InlineStatus>
       </main>
     );
   return (
@@ -56,15 +58,15 @@ export function ToolPackEditorShell({
             try {
               save.mutate({ projectId, artifact: JSON.parse(definition) });
             } catch {
-              toast.showError('A definição do pack não é JSON válido.');
+              toast.showError(uiText('workshop.the.pack.definition.is.not.valid.json.0332cb'));
             }
           }}
         >
-          Salvar revisão
+          {uiText('workshop.save.revision.9316f0')}
         </Button>
       </header>
       <section style={sectionStyle}>
-        <p style={mutedStyle}>O pack e seu digest permanecem íntegros. Tools podem ser desabilitadas localmente depois da instalação.</p>
+        <p style={mutedStyle}>{uiText('workshop.the.pack.and.its.digest.remain.intact.tools.can.60ead4')}</p>
         {tools.map((tool) => (
           <article key={tool.ref ?? tool.id} style={cardStyle}>
             <div>
@@ -83,14 +85,14 @@ export function ToolPackEditorShell({
                 })
               }
             >
-              {tool.status === 'disabled' ? 'Ativar' : 'Desabilitar'}
+              {tool.status === 'disabled' ? uiText('console.enable.dbb3d0') : uiText('components.disable.f7a735')}
             </Button>
           </article>
         ))}
         <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
-          Manifesto do pack
+          {uiText('components.pack.manifest.941d53')}
           <textarea
-            aria-label="Definição JSON do pack"
+            aria-label={uiText('workshop.pack.json.definition.9f9f7d')}
             spellCheck={false}
             style={editorStyle}
             value={definition}

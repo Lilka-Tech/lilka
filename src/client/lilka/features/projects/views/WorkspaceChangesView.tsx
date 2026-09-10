@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
 import { BrokerReviewWorkspace } from './BrokerReviewWorkspace';
@@ -138,7 +139,7 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
         borderRight: '1px solid var(--lk-border)',
         background: 'var(--lk-bg-2)',
       }}
-      aria-label="Revisão do workspace"
+      aria-label={uiText('projects.workspace.review.4e8dfc')}
     >
       <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex' }}>
         {renderedSessions.map((session) => {
@@ -183,7 +184,7 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
       {importedLineages.data?.length ? (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: '6px 8px', borderTop: '1px solid var(--lk-border)', alignItems: 'center' }}>
           <select
-            aria-label="Workspace compartilhado"
+            aria-label={uiText('components.shared.workspace.32abb4')}
             value={importedLineageRef}
             onChange={(event) => setImportedLineageRef(event.target.value)}
             style={{
@@ -196,11 +197,11 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
               borderRadius: 4,
             }}
           >
-            <option value="">Workspaces compartilhados</option>
+            <option value="">{uiText('components.shared.workspaces.e3dde4')}</option>
             {importedLineages.data.map((item) => (
               <option key={item.ref} value={item.ref} disabled={!item.reviewed}>
                 {item.repositoryRelativePath} · {item.destinationBranch} · {item.headSha.slice(0, 8)}
-                {item.reviewed ? '' : ' · revisão pendente'}
+                {item.reviewed ? '' : uiText('projects.review.pending.4e4e2a')}
               </option>
             ))}
           </select>
@@ -210,7 +211,7 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
             disabled={!importedLineages.data.some((item) => item.ref === importedLineageRef && item.reviewed) || openImportedLineage.isPending}
             onClick={() => openImportedLineage.mutate({ projectId, lineageRef: importedLineageRef })}
           >
-            {openImportedLineage.isPending ? 'Abrindo…' : 'Abrir workspace'}
+            {openImportedLineage.isPending ? uiText('components.opening.a46e25') : uiText('projects.open.workspace.e90243')}
           </button>
         </div>
       ) : null}
@@ -225,7 +226,7 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
         onActivateWorkspace={(worktree) => {
           const next = selectProjectWorkspace(selection ?? fallbackSelection, repositories, worktree);
           if (!next) return;
-          if (!window.confirm('Trocar o workspace ativo do projeto para este worktree? Arquivos e terminais abertos podem ser afetados.')) return;
+          if (!window.confirm(uiText('projects.switch.the.project.s.active.workspace.to.this.worktree.dfbd65'))) return;
           setProjectWorkspace.mutate(
             { projectId, selection: next },
             {

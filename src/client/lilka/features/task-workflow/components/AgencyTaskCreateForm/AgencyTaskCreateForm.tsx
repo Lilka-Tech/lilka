@@ -8,6 +8,7 @@ import { StatusChip } from '@/client/lilka/components/molecules/StatusChip';
 import { type TaskLike, taskLabel, toShortId, upsertTaskCache } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { useOptionalAgencyKanban } from '@/client/lilka/hooks/AgencyKanbanContext';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 
@@ -165,7 +166,7 @@ function AgencyTaskCreateFormContent({
       setLocalError(null);
     },
     onError: (err) => {
-      const message = err.message ?? 'Erro ao criar tarefa';
+      const message = err.message ?? uiText('task-workflow.failed.to.create.task.5a5fe6');
       setLocalError(message);
       onError?.(message);
     },
@@ -193,7 +194,9 @@ function AgencyTaskCreateFormContent({
     if (!canCreate) return;
     if (autoStart && invalidAggregators.length > 0) {
       setLocalError(
-        `Corrija o fluxo antes de executar: ${invalidAggregators.map((step) => `"${step.name}"`).join(', ')} ${invalidAggregators.length === 1 ? 'precisa' : 'precisam'} ter exatamente uma saída.`,
+        uiText('task-workflow.fix.the.workflow.before.running.have.exactly.one.a87944', {
+          value0: invalidAggregators.map((step) => `"${step.name}"`).join(', '),
+        }),
       );
       return;
     }
@@ -267,7 +270,7 @@ function AgencyTaskCreateFormContent({
                 whiteSpace: 'nowrap',
               }}
             >
-              {agencyName || 'Agência'}
+              {agencyName || uiText('components.agency.0a20ba')}
             </div>
             <div
               style={{
@@ -278,14 +281,14 @@ function AgencyTaskCreateFormContent({
                 whiteSpace: 'nowrap',
               }}
             >
-              Fluxo · {currentVersionLabel}
+              {uiText('components.workflow.6f4b60')} {currentVersionLabel}
             </div>
           </div>
           {showHeaderMetrics && (
             <>
-              <Metric label="Exec." value={running} />
-              <Metric label="Feitas" value={done} />
-              <Metric label="Erro" value={errored} />
+              <Metric label={uiText('components.runs.f6768d')} value={running} />
+              <Metric label={uiText('components.done.431092')} value={done} />
+              <Metric label={uiText('connectors.error.8dba36')} value={errored} />
             </>
           )}
         </div>
@@ -299,12 +302,14 @@ function AgencyTaskCreateFormContent({
           alignItems: isInlineDock ? 'stretch' : undefined,
         }}
       >
-        {!isInlineDock && <span style={labelTextStyle}>Entrada principal</span>}
+        {!isInlineDock && <span style={labelTextStyle}>{uiText('task-workflow.main.input.ae011a')}</span>}
         <textarea
           ref={textareaRef}
           value={input}
           onChange={(event) => setInput(event.target.value)}
-          placeholder={isInlineDock ? 'Descreva a task para a agência…' : 'Contexto, comando ou dados para a tarefa'}
+          placeholder={
+            isInlineDock ? uiText('task-workflow.describe.the.task.for.the.agency.977041') : uiText('task-workflow.context.command.or.data.for.the.task.c436de')
+          }
           disabled={controlsDisabled}
           aria-describedby={localError ? `${inputHelpId} ${errorId}` : inputHelpId}
           style={{
@@ -326,12 +331,12 @@ function AgencyTaskCreateFormContent({
             aria-describedby={localError ? errorId : undefined}
             style={{ alignSelf: 'stretch', minWidth: 132 }}
           >
-            <Icon name="Play" size="sm" /> {createTask.isPending ? 'Executando...' : 'Executar task'}
+            <Icon name="Play" size="sm" /> {createTask.isPending ? uiText('components.running.46c6dc') : uiText('task-workflow.run.task.7579ac')}
           </Button>
         )}
         {!isInlineDock && (
           <span id={inputHelpId} style={helpTextStyle}>
-            Pode ficar vazio; nesse caso a tarefa começa com o contexto da agência e da coluna selecionada.
+            {uiText('task-workflow.can.be.left.empty.the.task.will.start.with.925d29')}
           </span>
         )}
         {!isInlineDock && attachments.length > 0 && (
@@ -355,7 +360,7 @@ function AgencyTaskCreateFormContent({
 
       {sidebarDock ? (
         <section
-          aria-label="Configurar execução e anexos"
+          aria-label={uiText('task-workflow.configure.execution.and.attachments.a0b790')}
           style={{
             display: 'flex',
             flexDirection: 'column',
@@ -367,7 +372,7 @@ function AgencyTaskCreateFormContent({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 13, fontWeight: 700, color: 'var(--lk-fg)' }}>
-            <Icon name="Settings" size="sm" /> Execução e anexos
+            <Icon name="Settings" size="sm" /> {uiText('task-workflow.execution.and.attachments.2a72cd')}
           </div>
           {attachments.length > 0 && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -395,7 +400,7 @@ function AgencyTaskCreateFormContent({
             controlsDisabled={controlsDisabled}
             dependencyOptions={dependencyOptions}
             steps={steps}
-            agencyName={agencyName || 'Agência'}
+            agencyName={agencyName || uiText('components.agency.0a20ba')}
             dependencyHelpId={dependencyHelpId}
             targetStepHelpId={targetStepHelpId}
             initialStepHelpId={initialStepHelpId}
@@ -419,7 +424,7 @@ function AgencyTaskCreateFormContent({
               padding: '9px 11px',
             }}
           >
-            Configurar execução e anexos
+            {uiText('task-workflow.configure.execution.and.attachments.a0b790')}
           </summary>
           <div
             style={{
@@ -455,7 +460,7 @@ function AgencyTaskCreateFormContent({
               controlsDisabled={controlsDisabled}
               dependencyOptions={dependencyOptions}
               steps={steps}
-              agencyName={agencyName || 'Agência'}
+              agencyName={agencyName || uiText('components.agency.0a20ba')}
               dependencyHelpId={dependencyHelpId}
               targetStepHelpId={targetStepHelpId}
               initialStepHelpId={initialStepHelpId}
@@ -476,7 +481,7 @@ function AgencyTaskCreateFormContent({
           controlsDisabled={controlsDisabled}
           dependencyOptions={dependencyOptions}
           steps={steps}
-          agencyName={agencyName || 'Agência'}
+          agencyName={agencyName || uiText('components.agency.0a20ba')}
           dependencyHelpId={dependencyHelpId}
           targetStepHelpId={targetStepHelpId}
           initialStepHelpId={initialStepHelpId}
@@ -495,7 +500,7 @@ function AgencyTaskCreateFormContent({
           }}
         >
           <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 11, fontWeight: 650 }}>
-            <span>Worktree separada</span>
+            <span>{uiText('components.separate.worktree.25fb9a')}</span>
             <input
               type="checkbox"
               role="switch"
@@ -508,7 +513,7 @@ function AgencyTaskCreateFormContent({
           {isolatedWorkspace ? (
             <>
               <button type="button" className="lk-btn lk-ghost lk-sm" onClick={() => setWorkspaceAdvancedOpen((value) => !value)}>
-                {workspaceAdvancedOpen ? 'Ocultar bases' : 'Avançado · editar bases'}
+                {workspaceAdvancedOpen ? uiText('task-workflow.hide.bases.e18a86') : uiText('task-workflow.advanced.edit.bases.53a3c8')}
               </button>
               {workspaceAdvancedOpen
                 ? worktrees.repositories.map((repository) => (
@@ -532,7 +537,7 @@ function AgencyTaskCreateFormContent({
                 : null}
             </>
           ) : (
-            <span style={{ fontSize: 10, color: 'var(--lk-fg-3)' }}>Usa o workspace atual do projeto.</span>
+            <span style={{ fontSize: 10, color: 'var(--lk-fg-3)' }}>{uiText('task-workflow.uses.the.project.s.current.workspace.b4f684')}</span>
           )}
         </div>
       ) : null}
@@ -546,7 +551,7 @@ function AgencyTaskCreateFormContent({
           aria-describedby={localError ? errorId : undefined}
           style={{ width: '100%', justifyContent: 'center' }}
         >
-          <Icon name="Play" size="sm" /> {createTask.isPending ? 'Executando...' : 'Executar task'}
+          <Icon name="Play" size="sm" /> {createTask.isPending ? uiText('components.running.46c6dc') : uiText('task-workflow.run.task.7579ac')}
         </Button>
       )}
 
@@ -573,7 +578,7 @@ function AgencyTaskCreateFormContent({
                   whiteSpace: 'nowrap',
                 }}
               >
-                {input.trim() || 'Tarefa sem entrada explícita'}
+                {input.trim() || uiText('task-workflow.task.without.explicit.input.3b22c2')}
               </div>
               <div
                 style={{
@@ -587,9 +592,21 @@ function AgencyTaskCreateFormContent({
                 }}
               >
                 <span>{startModeLabel(startMode)}</span>
-                {selectedDependency && <span>depende de {toShortId(selectedDependency.id)}</span>}
-                {selectedTargetStep && <span>até {selectedTargetStep.name}</span>}
-                {selectedInitialStep && <span>coluna {selectedInitialStep.name}</span>}
+                {selectedDependency && (
+                  <span>
+                    {uiText('components.depends.on.6f80dc')} {toShortId(selectedDependency.id)}
+                  </span>
+                )}
+                {selectedTargetStep && (
+                  <span>
+                    {uiText('task-workflow.until.6a471d')} {selectedTargetStep.name}
+                  </span>
+                )}
+                {selectedInitialStep && (
+                  <span>
+                    {uiText('components.column.b101ec')} {selectedInitialStep.name}
+                  </span>
+                )}
               </div>
             </div>
             <span style={{ flexShrink: 0 }}>
@@ -610,7 +627,7 @@ function AgencyTaskCreateFormContent({
             overflowWrap: 'anywhere',
           }}
         >
-          {localError ?? 'Não há tarefas anteriores para aguardar. Crie uma tarefa sem dependência primeiro.'}
+          {localError ?? uiText('task-workflow.there.are.no.previous.tasks.to.wait.for.create.575fa4')}
         </div>
       )}
 
@@ -634,17 +651,17 @@ function AgencyTaskCreateFormContent({
           >
             {!isInlineDock && (
               <Button size="sm" disabled={disabled || !hasDraft || createTask.isPending} onClick={reset}>
-                Limpar
+                {uiText('task-workflow.clear.765fbe')}
               </Button>
             )}
             {!isInlineDock && (
               <Button variant="ghost" size="sm" disabled={!canCreate} onClick={() => submit(false)} aria-describedby={localError ? errorId : undefined}>
-                <Icon name="Plus" size="sm" /> {createTask.isPending ? 'Criando...' : 'Criar task'}
+                <Icon name="Plus" size="sm" /> {createTask.isPending ? uiText('components.creating.b7fa87') : uiText('projects.create.task.5fdd2e')}
               </Button>
             )}
             {!isInlineDock && (
               <Button variant="primary" size="sm" disabled={!canAutoStart} onClick={() => submit(true)} aria-describedby={localError ? errorId : undefined}>
-                <Icon name="Play" size="sm" /> {createTask.isPending ? 'Executando...' : 'Executar task'}
+                <Icon name="Play" size="sm" /> {createTask.isPending ? uiText('components.running.46c6dc') : uiText('task-workflow.run.task.7579ac')}
               </Button>
             )}
           </div>
@@ -702,21 +719,36 @@ function AdvancedTaskOptions({
       }}
     >
       <div>
-        <div style={{ fontSize: 12.5, fontWeight: 750, color: 'var(--lk-fg)' }}>Configuração de execução</div>
-        <div style={{ ...helpTextStyle, marginTop: 2 }}>Defina quando a task começa e em qual coluna entra no fluxo.</div>
+        <div style={{ fontSize: 12.5, fontWeight: 750, color: 'var(--lk-fg)' }}>{uiText('task-workflow.execution.settings.2f903f')}</div>
+        <div style={{ ...helpTextStyle, marginTop: 2 }}>{uiText('task-workflow.set.when.the.task.starts.and.which.workflow.column.f3e990')}</div>
       </div>
       <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-        <legend style={{ ...labelTextStyle, marginBottom: 6 }}>Quando iniciar</legend>
+        <legend style={{ ...labelTextStyle, marginBottom: 6 }}>{uiText('components.when.to.start.44c781')}</legend>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <ModeButton label="Iniciar normalmente" active={startMode === 'manual'} disabled={controlsDisabled} onClick={() => setStartMode('manual')} />
-          <ModeButton label="Após outra task" active={startMode === 'dependency'} disabled={controlsDisabled} onClick={() => setStartMode('dependency')} />
+          <ModeButton
+            label={uiText('components.start.normally.550dd4')}
+            active={startMode === 'manual'}
+            disabled={controlsDisabled}
+            onClick={() => setStartMode('manual')}
+          />
+          <ModeButton
+            label={uiText('task-workflow.after.another.task.74400c')}
+            active={startMode === 'dependency'}
+            disabled={controlsDisabled}
+            onClick={() => setStartMode('dependency')}
+          />
         </div>
       </fieldset>
 
       <div style={fieldGridStyle}>
         {startMode === 'dependency' && (
           <>
-            <Field label="Esperar tarefa" htmlFor={`${formId}-dependency`} help="A nova tarefa só começa depois desta referência." helpId={dependencyHelpId}>
+            <Field
+              label={uiText('components.wait.for.task.6784e5')}
+              htmlFor={`${formId}-dependency`}
+              help={uiText('task-workflow.the.new.task.starts.only.after.this.reference.825610')}
+              helpId={dependencyHelpId}
+            >
               <select
                 id={`${formId}-dependency`}
                 value={dependsOnTaskId}
@@ -725,18 +757,20 @@ function AdvancedTaskOptions({
                 aria-describedby={dependencyHelpId}
                 style={inputStyle}
               >
-                <option value="">{dependencyOptions.length === 0 ? 'Nenhuma tarefa disponível' : 'Selecione uma tarefa'}</option>
+                <option value="">
+                  {dependencyOptions.length === 0 ? uiText('task-workflow.no.tasks.available.515ca8') : uiText('task-workflow.select.a.task.572638')}
+                </option>
                 {dependencyOptions.map((task) => (
                   <option key={task.id} value={task.id}>
-                    {toShortId(task.id)} · {taskLabel(task, agencyName || 'Tarefa')}
+                    {toShortId(task.id)} · {taskLabel(task, agencyName || uiText('components.task.839905'))}
                   </option>
                 ))}
               </select>
             </Field>
             <Field
-              label="Condição"
+              label={uiText('task-workflow.condition.db4792')}
               htmlFor={`${formId}-target-step`}
-              help="Sem coluna marcada, a dependência espera a tarefa terminar."
+              help={uiText('task-workflow.without.a.selected.column.the.dependency.waits.for.the.5ca061')}
               helpId={targetStepHelpId}
             >
               <select
@@ -747,7 +781,7 @@ function AdvancedTaskOptions({
                 aria-describedby={targetStepHelpId}
                 style={inputStyle}
               >
-                <option value="">Tarefa concluída</option>
+                <option value="">{uiText('console.task.completed.deea87')}</option>
                 {steps.map((step) => (
                   <option key={step.id} value={step.id}>
                     {step.name}
@@ -758,9 +792,9 @@ function AdvancedTaskOptions({
           </>
         )}
         <Field
-          label="Coluna inicial"
+          label={uiText('components.initial.column.20e62b')}
           htmlFor={`${formId}-initial-step`}
-          help="Escolha uma coluna para iniciar fora da primeira etapa."
+          help={uiText('task-workflow.choose.a.column.to.start.outside.the.first.step.e0ff60')}
           helpId={initialStepHelpId}
         >
           <select
@@ -771,7 +805,7 @@ function AdvancedTaskOptions({
             aria-describedby={initialStepHelpId}
             style={inputStyle}
           >
-            <option value="">Entrada padrão da agência</option>
+            <option value="">{uiText('task-workflow.agency.default.entry.2c3439')}</option>
             {steps.map((step) => (
               <option key={step.id} value={step.id}>
                 {step.name}
@@ -836,6 +870,6 @@ function Metric({ label, value }: { label: string; value: number }) {
 }
 
 function startModeLabel(mode: StartMode): string {
-  if (mode === 'dependency') return 'Aguardando dependência';
-  return 'Sem dependência';
+  if (mode === 'dependency') return uiText('task-workflow.waiting.for.dependency.609554');
+  return uiText('task-workflow.no.dependency.1ad6a2');
 }

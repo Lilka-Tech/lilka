@@ -28,6 +28,7 @@ import { useRootPromptFileCandidates } from '@/client/lilka/features/workspace-f
 import { useAcpWarmSession } from '@/client/lilka/hooks/useAcpWarmSession';
 import { getFileContextDropResult } from '@/client/lilka/hooks/useAttachments';
 import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { getPrimaryAcpProvider, isAcpAgent } from '@/client/lilka/utils/agentPresentation';
 import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
@@ -267,7 +268,7 @@ export function CodeChatPanel({
     const handleAddToChat = (e: Event) => {
       const customEvent = e as CustomEvent<{ text: string; uri: string }>;
       const { text, uri } = customEvent.detail;
-      const fileName = uri.split('/').pop() ?? 'arquivo';
+      const fileName = uri.split('/').pop() ?? uiText('components.file.df562e');
       setInput((prev) => {
         const separator = prev ? '\n\n' : '';
         return `${prev}${separator}\`\`\`${fileName}\n${text}\n\`\`\`\n`;
@@ -281,7 +282,7 @@ export function CodeChatPanel({
     if (!composeRequest) return;
     if (composeRequest.attachmentPath) {
       const path = composeRequest.attachmentPath;
-      const name = path.split('/').pop() ?? 'arquivo';
+      const name = path.split('/').pop() ?? uiText('components.file.df562e');
       updateComposerAttachments((prev) => (prev.some((attachment) => attachment.path === path) ? prev : [...prev, toComposerAttachment(name, path)]));
     }
     const prompt = composeRequest.prompt;
@@ -401,7 +402,8 @@ export function CodeChatPanel({
     setDragActive(false);
   }, []);
 
-  const resizeValueText = dock === 'bottom' ? `${bottomHeight} pixels de altura` : `${sideWidth} pixels de largura`;
+  const resizeValueText =
+    dock === 'bottom' ? uiText('code.pixels.high.54348b', { value0: bottomHeight }) : uiText('code.pixels.wide.cf25c7', { value0: sideWidth });
 
   return (
     <aside
@@ -419,7 +421,7 @@ export function CodeChatPanel({
         outline: dragActive ? '2px solid var(--lk-accent)' : undefined,
         outlineOffset: dragActive ? -2 : undefined,
       }}
-      aria-label="Chat de assistente"
+      aria-label={uiText('components.assistant.chat.5ceff5')}
       onDrop={handleDrop}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
@@ -429,13 +431,13 @@ export function CodeChatPanel({
         <div
           role="separator"
           tabIndex={0}
-          aria-label="Redimensionar chat"
+          aria-label={uiText('components.resize.chat.32da23')}
           aria-orientation={dock === 'bottom' ? 'horizontal' : 'vertical'}
           aria-valuemin={dock === 'bottom' ? CODE_CHAT_BOTTOM_MIN_HEIGHT : CODE_CHAT_SIDE_MIN_WIDTH}
           aria-valuemax={dock === 'bottom' ? CODE_CHAT_BOTTOM_MAX_HEIGHT : CODE_CHAT_SIDE_MAX_WIDTH}
           aria-valuenow={dock === 'bottom' ? bottomHeight : sideWidth}
           aria-valuetext={resizeValueText}
-          title="Arraste para redimensionar"
+          title={uiText('code.drag.to.resize.c0e589')}
           onPointerDown={startResize}
           onKeyDown={handleResizeKeyDown}
           style={{
@@ -469,15 +471,23 @@ export function CodeChatPanel({
               size="sm"
               onClick={onToggleList}
               iconOnly
-              aria-label={listCollapsed ? 'Mostrar lista de conversas' : 'Recolher lista de conversas'}
-              title={listCollapsed ? 'Mostrar lista' : 'Recolher lista'}
+              aria-label={listCollapsed ? uiText('components.show.conversation.list.ef815c') : uiText('components.collapse.conversation.list.7e0a9a')}
+              title={listCollapsed ? uiText('components.show.list.3f0eeb') : uiText('components.collapse.list.933771')}
               style={{ marginLeft: 0 }}
             >
               <Icon name={listCollapsed ? 'PanelLeftOpen' : 'PanelLeftClose'} size="sm" />
             </Button>
           )}
           {onBack && (
-            <Button variant="ghost" size="sm" onClick={onBack} iconOnly aria-label="Fechar conversa" title="Fechar conversa" style={{ marginLeft: 'auto' }}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onBack}
+              iconOnly
+              aria-label={uiText('code.close.conversation.380ae5')}
+              title={uiText('code.close.conversation.380ae5')}
+              style={{ marginLeft: 'auto' }}
+            >
               <Icon name="X" size="sm" />
             </Button>
           )}
@@ -511,7 +521,9 @@ export function CodeChatPanel({
                 {resolveError}
               </p>
             ) : isResolving ? (
-              <p style={{ maxWidth: 280, fontSize: 12, color: 'var(--lk-fg-3)', textAlign: 'center', lineHeight: 1.5 }}>Preparando conversa...</p>
+              <p style={{ maxWidth: 280, fontSize: 12, color: 'var(--lk-fg-3)', textAlign: 'center', lineHeight: 1.5 }}>
+                {uiText('code.preparing.conversation.28c7f7')}
+              </p>
             ) : (
               <img src={lilkaLogo} alt="Lilka" style={{ width: 72, height: 72, borderRadius: 16, boxShadow: 'var(--lk-sh-2)', opacity: 0.9 }} />
             )}
@@ -522,7 +534,7 @@ export function CodeChatPanel({
             attachments={composerAttachments}
             onAttachmentsChange={setComposerAttachments}
             onSend={() => {}}
-            placeholder={isResolving ? 'Preparando conversa...' : undefined}
+            placeholder={isResolving ? uiText('code.preparing.conversation.28c7f7') : undefined}
             agents={agents}
             selectedAgentId={selectedAgentId}
             onAgentChange={handleAgentChange}
@@ -574,7 +586,7 @@ interface ActiveAgentChatProps {
   attachments: ChatComposerAttachment[];
   onAttachmentsChange: (attachments: ChatComposerAttachment[]) => void;
   onStreamingChange: (isStreaming: boolean) => void;
-  agents: Array<{ id: string; name: string; description?: string | null; emoji?: string | null }>;
+  agents: Array<{ id: string; name: string; description?: string | null }>;
   selectedAgentId: string | null;
   onAgentChange: (agentId: string) => void;
   acpProvider: { id: string; name: string; command: string } | null;
@@ -678,7 +690,7 @@ function ActiveAgentChat({
           <span>{error.message}</span>
           {resend && (
             <button type="button" className="ml-2 underline font-semibold" onClick={() => void resend()}>
-              Reenviar
+              {uiText('components.resend.7ab7bf')}
             </button>
           )}
         </div>
@@ -700,7 +712,9 @@ function ActiveAgentChat({
             }}
           >
             <span style={{ width: 6, height: 6, borderRadius: 999, background: 'var(--lk-run)', animation: 'lk-pulse 1s ease-in-out infinite' }} />
-            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{agentName} em execução</span>
+            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {agentName} {uiText('components.running.bb3647')}
+            </span>
           </span>
         </div>
       )}
@@ -719,12 +733,11 @@ function ActiveAgentChat({
         onStop={cancel}
         generating={isGenerating}
         disabled={isLoading}
-        placeholder="Descreva a tarefa. Enter envia."
+        placeholder={uiText('components.describe.the.task.press.enter.to.send.3d986a')}
         fileCandidates={fileCandidates}
         agents={agents}
         selectedAgentId={selectedAgentId}
         onAgentChange={onAgentChange}
-        hideAgentPicker={messages.length > 0}
         acpProvider={acpProvider}
         acpAgentId={acpAgentId}
         acpDiscovery={

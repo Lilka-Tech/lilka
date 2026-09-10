@@ -38,6 +38,9 @@ export class CreateAgentUseCase {
     this.logger.info(`Creating agent with name ${data.name}`);
 
     await this.capabilityPermissions.assertSelectable(data.toolCallPermissions as never, data.scopeProjectId as string | null | undefined);
+    if (data.advisorAgentIds !== undefined) {
+      await this.assertAdvisorsInScope(data.advisorAgentIds as UUID[], data.scopeProjectId as UUID | null | undefined);
+    }
     if (data.knowledgeLabIds !== undefined) {
       const bindings = this.knowledgeBindings;
       if (!bindings) throw new Error('Knowledge Lab binding service is unavailable');
@@ -89,6 +92,29 @@ export class CreateAgentUseCase {
 
     this.logger.info(`Agent ${agent.id} created`);
     return data.knowledgeLabIds !== undefined && this.knowledgeBindings ? this.agentRepository.findAgentById(agent.id as UUID) : agent;
+  }
+
+  /**
+   * Validates that every advisor in the allow-list exists and is visible to an agent in the
+   * given scope (a global advisor, or one in the same project). Prevents storing references
+   * that would let the advisor executor cross the project boundary or dangle on deleted agents.
+   */
+  private async assertAdvisorsInScope(advisorAgentIds: UUID[], scopeProjectId: UUID | null | undefined): Promise<void> {
+    const ids = [...new Set(advisorAgentIds)];
+    if (ids.length === 0) return;
+    const projectId = scopeProjectId ?? null;
+    for (const id of ids) {
+      let advisor: AgentEntity | null = null;
+      try {
+        advisor = await this.agentRepository.findAgentById(id);
+      } catch {
+        advisor = null;
+      }
+      if (!advisor) throw new Error(`Unknown advisor agent: ${id}`);
+      if (advisor.scopeProjectId && advisor.scopeProjectId !== projectId) {
+        throw new Error(`Advisor "${advisor.name}" belongs to another project and cannot be added to this agent's advisor allow-list`);
+      }
+    }
   }
 
   /**

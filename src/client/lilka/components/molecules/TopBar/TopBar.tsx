@@ -1,5 +1,6 @@
 import { type KeyboardEvent, type ReactNode, useId, useRef } from 'react';
 import { Chip, Icon, type IconName } from '@/client/lilka/components/atoms';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export type { IconName } from '@/client/lilka/components/atoms';
 
@@ -121,7 +122,7 @@ export function TopBar({ title, icon, subtitle, afterTitle, tabs, activeTab, onT
           ref={tabListRef}
           role="tablist"
           aria-orientation="horizontal"
-          aria-label={ariaLabel ? `${ariaLabel}: abas` : 'Abas'}
+          aria-label={ariaLabel ? uiText('components.tabs.044cc5', { value0: ariaLabel }) : uiText('components.tabs.3cc23b')}
           style={{
             display: 'flex',
             alignItems: 'center',

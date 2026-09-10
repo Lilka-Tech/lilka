@@ -3,6 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { TaskExecutionMessageLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { AgentActivityTimeline, mergeTraceDetails } from '@/client/lilka/features/task-workflow/components/TaskExecutionHistory/TaskActivityTimeline';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 export interface ConversationActivityProps {
@@ -38,7 +39,7 @@ export function ConversationActivity({ projectId, conversationId, messages = [],
     let previousFocus: HTMLElement | null = null;
     const frame = requestAnimationFrame(() => {
       previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      panelRef.current?.querySelector<HTMLButtonElement>('button[aria-label="Fechar atividade"]')?.focus();
+      panelRef.current?.querySelector<HTMLButtonElement>(`button[aria-label="${uiText('conversation-debugger.close.activity.1b57ed')}"]`)?.focus();
     });
     return () => {
       cancelAnimationFrame(frame);
@@ -84,7 +85,7 @@ export function ConversationActivity({ projectId, conversationId, messages = [],
     <section
       ref={panelRef}
       style={{ ...rootStyle, ...(overlay ? overlayRootStyle : {}) }}
-      aria-label="Atividade da conversa"
+      aria-label={uiText('conversation-debugger.conversation.activity.a5bdad')}
       onKeyDown={(event) => {
         if (overlay && onClose && event.key === 'Escape' && !event.defaultPrevented) {
           event.preventDefault();
@@ -95,21 +96,33 @@ export function ConversationActivity({ projectId, conversationId, messages = [],
     >
       <header style={headerStyle}>
         <Icon name="Activity" size="sm" />
-        <strong style={{ fontSize: 13 }}>Atividade</strong>
-        {hasRunningExecution && <span style={liveBadgeStyle}>ao vivo</span>}
+        <strong style={{ fontSize: 13 }}>{uiText('components.activity.c1076f')}</strong>
+        {hasRunningExecution && <span style={liveBadgeStyle}>{uiText('components.live.baec5d')}</span>}
         <span style={{ flex: 1 }} />
         {onClose && (
-          <Button variant="ghost" size="sm" iconOnly aria-label="Fechar atividade" onClick={onClose}>
+          <Button variant="ghost" size="sm" iconOnly aria-label={uiText('conversation-debugger.close.activity.1b57ed')} onClick={onClose}>
             <Icon name="X" size="sm" />
           </Button>
         )}
       </header>
       <div style={bodyStyle}>
-        {isLoading && <div style={stateStyle}>Carregando atividade dos agentes…</div>}
-        {runsQuery.isError && <div style={errorStyle}>Não foi possível carregar as execuções: {runsQuery.error.message}</div>}
-        {traceError && <div style={errorStyle}>Não foi possível carregar a atividade: {traceError.message}</div>}
+        {isLoading && <div style={stateStyle}>{uiText('conversation-debugger.loading.agent.activity.d573b2')}</div>}
+        {runsQuery.isError && (
+          <div style={errorStyle}>
+            {uiText('conversation-debugger.could.not.load.runs.51aafb')} {runsQuery.error.message}
+          </div>
+        )}
+        {traceError && (
+          <div style={errorStyle}>
+            {uiText('conversation-debugger.could.not.load.activity.706ca2')} {traceError.message}
+          </div>
+        )}
         {!isLoading && runs.length === 0 && (
-          <div style={stateStyle}>{live ? 'Aguardando os primeiros eventos da execução…' : 'Nenhuma atividade detalhada foi registrada nesta conversa.'}</div>
+          <div style={stateStyle}>
+            {live
+              ? uiText('conversation-debugger.waiting.for.the.first.execution.events.148ae7')
+              : uiText('conversation-debugger.no.detailed.activity.was.recorded.in.this.conversation.151b69')}
+          </div>
         )}
         {!isLoading && mergedEvents.length > 0 && (
           <AgentActivityTimeline
@@ -118,8 +131,8 @@ export function ConversationActivity({ projectId, conversationId, messages = [],
             snapshots={mergedSnapshots}
             responsePartBatches={responsePartBatches}
             messages={messages}
-            scopeTitle="Conversa"
-            scopeSubtitle="Atividade do agente nesta conversa"
+            scopeTitle={uiText('chat.conversation.b70a33')}
+            scopeSubtitle={uiText('conversation-debugger.agent.activity.in.this.conversation.e94a63')}
             grouped={false}
           />
         )}

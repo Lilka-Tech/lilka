@@ -1,5 +1,6 @@
 import type { KeyboardEvent } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 
 export type SidebarView = 'conversations' | 'projects' | 'agencies' | 'agents';
 
@@ -10,14 +11,14 @@ export interface SidebarViewToggleProps {
 }
 
 const TABS: { id: SidebarView; label: string; icon: IconName }[] = [
-  { id: 'conversations', label: 'Conversas', icon: 'Chat' },
-  { id: 'projects', label: 'Projetos', icon: 'Folder' },
-  { id: 'agents', label: 'Agentes', icon: 'Agents' },
-  { id: 'agencies', label: 'Agências', icon: 'Agency' },
+  { id: 'conversations', label: uiText('common.chats'), icon: 'Chat' },
+  { id: 'projects', label: uiText('components.projects.2ae76d'), icon: 'Folder' },
+  { id: 'agents', label: uiText('components.agents.9930c6'), icon: 'Agents' },
+  { id: 'agencies', label: uiText('components.agencies.24a882'), icon: 'Agency' },
 ];
 
-const COUNT_FORMATTER = new Intl.NumberFormat('pt-BR');
-const COMPACT_COUNT_FORMATTER = new Intl.NumberFormat('pt-BR', {
+const COUNT_FORMATTER = new Intl.NumberFormat(UI_LOCALE);
+const COMPACT_COUNT_FORMATTER = new Intl.NumberFormat(UI_LOCALE, {
   notation: 'compact',
   maximumFractionDigits: 1,
 });
@@ -64,7 +65,7 @@ export function SidebarViewToggle({ view, onChange, counts }: SidebarViewToggleP
   return (
     <div
       role="tablist"
-      aria-label="Alternar visualização da sidebar"
+      aria-label={uiText('components.toggle.sidebar.view.dc2108')}
       aria-orientation="vertical"
       style={{
         display: 'flex',
@@ -88,7 +89,7 @@ export function SidebarViewToggle({ view, onChange, counts }: SidebarViewToggleP
             type="button"
             role="tab"
             aria-selected={active}
-            aria-label={countLabel === null ? tab.label : `${tab.label}, ${countLabel} itens`}
+            aria-label={countLabel === null ? tab.label : uiText('components.items.cd0f2e', { value0: tab.label, value1: countLabel ?? '' })}
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(tab.id)}
             onKeyDown={(event) => handleKeyDown(event, index)}
@@ -117,7 +118,7 @@ export function SidebarViewToggle({ view, onChange, counts }: SidebarViewToggleP
             {count !== null && compactCountLabel !== null && (
               <span
                 aria-hidden="true"
-                title={`${countLabel} itens`}
+                title={uiText('components.items.d61d2b', { value0: countLabel ?? '' })}
                 style={{
                   minWidth: 24,
                   maxWidth: 48,

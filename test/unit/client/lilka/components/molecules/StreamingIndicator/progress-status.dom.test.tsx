@@ -2,18 +2,36 @@ import { expect, it, mock } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
 
-it('shows active silence without declaring an error or reading decorative completion as factual status', async () => {
+// Capture the real timer before happy-dom overwrites globals, so async flushes
+// in tests resolve deterministically instead of waiting on the DOM event loop.
+const realSetTimeout = globalThis.setTimeout;
+const flush = () => new Promise((resolve) => realSetTimeout(resolve, 0));
+
+function installEnv() {
   const window = new Window();
   Object.assign(globalThis, { window, document: window.document, navigator: window.navigator, IS_REACT_ACT_ENVIRONMENT: true });
-  mock.module('@/client/lilka/service', () => ({
-    trpc: {
-      systemBehaviorRouter: {
-        querySystemBehaviors: {
-          useQuery: () => ({ data: [{ key: 'streaming-status', enabled: true, prompts: { connecting: 'Concluído — frase decorativa' } }] }),
-        },
-      },
+  return window;
+}
+
+const noopMutation = { mutateAsync: async () => ({ text: '' }) };
+
+const serviceStub = () => ({
+  trpc: {
+    systemBehaviorRouter: {
+      querySystemBehaviors: { useQuery: () => ({ data: [{ key: 'streaming-status', enabled: true, prompts: undefined }] }) },
+      generateActivityMessage: { useMutation: () => noopMutation },
     },
-  }));
+  },
+  apiTrpc: {},
+  apiTrpcClient: {},
+  trpcClient: {},
+  setApiTokenGetter: () => {},
+  TRPCProvider: ({ children }: { children: unknown }) => children,
+});
+
+it('renders a single animated status phrase per phase without timer or silence text', async () => {
+  const window = installEnv();
+  mock.module('@/client/lilka/service', serviceStub);
   const { createRoot } = await import('react-dom/client');
   const { StreamingIndicator } = await import('@/client/lilka/components/molecules/StreamingIndicator/StreamingIndicator');
   const { ConversationProgressContext } = await import('@/client/lilka/contexts/ConversationProgressContext');
@@ -24,42 +42,137 @@ it('shows active silence without declaring an error or reading decorative comple
   try {
     await act(async () =>
       root.render(
-        <ConversationProgressContext.Provider
-          value={{ phase: 'waiting-provider', startedAt: new Date(now - 20000).toISOString(), lastEventAt: new Date(now - 16000).toISOString() }}
-        >
+        <ConversationProgressContext.Provider value={{ phase: 'waiting-provider', startedAt: new Date(now - 20000).toISOString() }}>
           <StreamingIndicator />
         </ConversationProgressContext.Provider>,
       ),
     );
-    expect(container.querySelector('[role="status"]')!.textContent).toContain('Aguardando eventos do provedor');
-    expect(container.querySelector('[role="status"]')!.textContent).toContain('continua ativa');
-    expect(container.querySelector('[role="status"]')!.textContent).not.toContain('Concluído');
-    expect(container.querySelector('[aria-hidden="true"]')!.textContent).toContain('frase decorativa');
-    expect(container.querySelector('[aria-live="off"]')!.textContent).toContain('Sem novos eventos há 16 s');
-    expect(container.querySelector('[role="alert"]')).toBeNull();
+    const status = container.querySelector('[role="status"]')!;
+    expect(status.getAttribute('aria-live')).toBe('polite');
+    // waiting-provider maps to the connecting pool whose first phrase is the default.
+    expect(status.textContent).toContain('Preparing context');
+    // The single line is both the visible phrase and the accessible status.
+    expect(container.querySelector('.lk-streaming-phrase')).not.toBeNull();
+    // No timer, silence, factual duplicate, or decorative prefix remain.
+    expect(container.textContent).not.toContain('Running time');
+    expect(container.textContent).not.toContain('Start time');
+    expect(container.textContent).not.toContain('No new events');
+    expect(container.textContent).not.toContain('still active');
+    expect(container.textContent).not.toContain('Presentation phrase');
+    expect(container.querySelector('[aria-live="off"]')).toBeNull();
+
     await act(async () =>
       root.render(
-        <ConversationProgressContext.Provider
-          value={{ phase: 'generating', startedAt: new Date(now - 20000).toISOString(), lastEventAt: new Date(now).toISOString() }}
-        >
+        <ConversationProgressContext.Provider value={{ phase: 'tool-calling', toolName: 'search_files', startedAt: new Date(now - 20000).toISOString() }}>
           <StreamingIndicator />
         </ConversationProgressContext.Provider>,
       ),
     );
-    expect(container.textContent).not.toContain('Sem novos eventos há');
+    expect(container.querySelector('[role="status"]')!.textContent).toContain('search_files');
+    expect(container.textContent).not.toContain('Running time');
+
     await act(async () =>
       root.render(
-        <ConversationProgressContext.Provider
-          value={{ phase: 'finalizing', startedAt: new Date(now - 20000).toISOString(), lastEventAt: new Date(now).toISOString() }}
-        >
+        <ConversationProgressContext.Provider value={{ phase: 'generating', startedAt: new Date(now - 20000).toISOString() }}>
           <StreamingIndicator />
         </ConversationProgressContext.Provider>,
       ),
     );
-    expect(container.querySelector('[role="status"]')!.textContent).toContain('Finalizando o registro');
-    expect(container.querySelector('[role="status"]')!.textContent).not.toContain('Concluído');
+    expect(container.querySelector('[role="status"]')!.textContent).toContain('Building the response');
+
+    await act(async () =>
+      root.render(
+        <ConversationProgressContext.Provider value={{ phase: 'finalizing', startedAt: new Date(now - 20000).toISOString() }}>
+          <StreamingIndicator />
+        </ConversationProgressContext.Provider>,
+      ),
+    );
+    // finalizing maps to generating; still a single phrase, no factual "record" label.
+    expect(container.querySelector('[role="status"]')!.textContent).toContain('Building the response');
+    expect(container.textContent).not.toContain('Finalizing the execution record');
   } finally {
     await act(async () => root.unmount());
+    container.remove();
+    window.happyDOM.abort();
+  }
+});
+
+it('keeps the phrase as a solid accessible status under reduced motion', async () => {
+  const window = installEnv();
+  mock.module('@/client/lilka/service', serviceStub);
+  mock.module('@/client/lilka/contexts/ConversationReadabilityContext', () => ({
+    useReducedDecorativeMotion: () => true,
+  }));
+  const { createRoot } = await import('react-dom/client');
+  const { StreamingIndicator } = await import('@/client/lilka/components/molecules/StreamingIndicator/StreamingIndicator');
+  const { ConversationProgressContext } = await import('@/client/lilka/contexts/ConversationProgressContext');
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () =>
+      root.render(
+        <ConversationProgressContext.Provider value={{ phase: 'generating', startedAt: new Date().toISOString() }}>
+          <StreamingIndicator />
+        </ConversationProgressContext.Provider>,
+      ),
+    );
+    const phrase = container.querySelector('.lk-streaming-phrase')!;
+    expect(phrase.getAttribute('data-motion')).toBe('reduce');
+    expect(phrase.textContent).toContain('Building the response');
+    expect(container.querySelector('[role="status"]')!.getAttribute('aria-live')).toBe('polite');
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    window.happyDOM.abort();
+  }
+});
+
+it('shows the agent-generated phrase when the behavior runs in agent mode', async () => {
+  const window = installEnv();
+  mock.module('@/client/lilka/service', () => ({
+    ...serviceStub(),
+    trpc: {
+      systemBehaviorRouter: {
+        querySystemBehaviors: { useQuery: () => ({ data: [{ key: 'streaming-status', enabled: true, mode: 'agent', prompts: undefined }] }) },
+        generateActivityMessage: { useMutation: () => ({ mutateAsync: async () => ({ text: 'Reviewing the repository layout' }) }) },
+      },
+    },
+  }));
+  mock.module('@/client/lilka/contexts/ConversationReadabilityContext', () => ({
+    useReducedDecorativeMotion: () => false,
+  }));
+  const { createRoot } = await import('react-dom/client');
+  const { StreamingIndicator } = await import('@/client/lilka/components/molecules/StreamingIndicator/StreamingIndicator');
+  const { ConversationProgressContext } = await import('@/client/lilka/contexts/ConversationProgressContext');
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  // Rendering happens outside act() on purpose (see below); silence the expected warning.
+  const consoleError = console.error;
+  console.error = (...args: unknown[]) => {
+    if (typeof args[0] === 'string' && args[0].includes('was not wrapped in act')) return;
+    consoleError(...(args as []));
+  };
+  try {
+    // Render outside act: this component runs an async effect that also schedules
+    // a long polling interval, which makes act() await indefinitely. We render
+    // synchronously and poll the DOM with the real timer instead.
+    root.render(
+      <ConversationProgressContext.Provider value={{ phase: 'generating', runId: 'run-1', startedAt: new Date().toISOString() }}>
+        <StreamingIndicator />
+      </ConversationProgressContext.Provider>,
+    );
+    let text = '';
+    for (let i = 0; i < 25; i++) {
+      await flush();
+      text = container.querySelector('[role="status"]')?.textContent ?? '';
+      if (text.includes('Reviewing the repository layout')) break;
+    }
+    expect(text).toContain('Reviewing the repository layout');
+  } finally {
+    root.unmount();
+    console.error = consoleError;
     container.remove();
     window.happyDOM.abort();
   }

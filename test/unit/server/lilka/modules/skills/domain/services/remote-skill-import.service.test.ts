@@ -3,43 +3,14 @@ import { RemoteSkillImportService } from '@/server/lilka/skills/domain/services/
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 function makeService(overrides: Record<string, any> = {}) {
-  const calls = {
-    query: [] as string[],
-    create: [] as any[],
-    update: [] as any[],
-    sync: [] as any[],
-    delete: [] as string[],
-  };
+  const calls = { query: [], create: [], update: [], sync: [] as any[], delete: [] };
   const service = new RemoteSkillImportService(
     createPinoLoggerMock() as any,
     {
-      execute: mock(async (name: string) => {
-        calls.query.push(name);
-        return overrides.existing ?? null;
-      }),
-    } as any,
-    {
-      execute: mock(async (input: any) => {
-        calls.create.push(input);
-        return [overrides.created ?? { id: 'skill-1', name: input.name, description: input.description }, null];
-      }),
-    } as any,
-    {
-      execute: mock(async (input: any) => {
-        calls.update.push(input);
-        return [{ id: input.id, description: input.description }, null];
-      }),
-    } as any,
-    {
-      syncFiles: mock(async (skillId: string, files: any[]) => {
-        calls.sync.push({ skillId, files });
+      importFiles: mock(async (input: any) => {
+        calls.sync.push(input);
         if (overrides.syncError) throw overrides.syncError;
-      }),
-    } as any,
-    {
-      execute: mock(async (skillId: string) => {
-        calls.delete.push(skillId);
-        return { affected: 1 };
+        return { skillId: 'skill-1' };
       }),
     } as any,
   );
@@ -112,7 +83,7 @@ describe('RemoteSkillImportService', () => {
     expect(calls.delete).toEqual([]);
   });
 
-  it('compensates new skill records when imported file writes fail', async () => {
+  it('propagates atomic mutation failures without legacy compensating deletes', async () => {
     const { service, calls } = makeService({
       syncError: new Error('write failed'),
     });
@@ -125,9 +96,9 @@ describe('RemoteSkillImportService', () => {
       }),
     ).rejects.toThrow('write failed');
 
-    expect(calls.create).toHaveLength(1);
+    expect(calls.create).toHaveLength(0);
     expect(calls.sync).toHaveLength(1);
     expect(calls.update).toEqual([]);
-    expect(calls.delete).toEqual(['skill-1']);
+    expect(calls.delete).toEqual([]);
   });
 });

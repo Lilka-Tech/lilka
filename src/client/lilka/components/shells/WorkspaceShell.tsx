@@ -31,8 +31,8 @@ const contentStyle: CSSProperties = {
 
 const RESPONSIVE_CSS = `
 @media (max-width: 1200px) {
-  [data-context-nav] { width: 80px !important; min-width: 80px !important; }
-  [data-context-nav] [data-label] { white-space: normal; overflow-wrap: anywhere; }
+  [data-context-nav] { width: 96px !important; min-width: 96px !important; }
+  [data-context-nav] [data-label] { white-space: normal; overflow-wrap: normal; }
   [data-context-nav] [data-count] { display: none; }
 }
 @media (max-width: 900px) {

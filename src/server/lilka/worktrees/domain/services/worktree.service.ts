@@ -97,7 +97,8 @@ export class WorktreeService {
   }
 
   async listProjectWorktrees(projectId: string) {
-    const { project, root, repositories } = await this.projectRepositories(projectId);
+    const { project, root, repositories } = await this.projectRepositories(projectId, true);
+    if (!repositories.length) return { repositories: [], selection: null, workspacePath: root };
     const assignments = await this.assignments(projectId);
     const effectiveSelection = project.workspaceSelection ?? (await this.defaultSelection(projectId));
     return {
@@ -426,8 +427,17 @@ export class WorktreeService {
     projectId: string,
     options: { worktreePath?: string; repositoryPath?: string; selection?: WorkspaceSelection },
   ): Promise<string> {
-    const { root, repositories } = await this.projectRepositories(projectId);
+    const { root, repositories } = await this.projectRepositories(projectId, true);
     const projectRoot = await realpath(root);
+    if (!repositories.length) {
+      if (options.repositoryPath?.trim() || options.selection?.members.length) {
+        throw new BadRequestException('This project has no Git checkout to select.');
+      }
+      if (options.worktreePath?.trim() && canonicalPath(await realpath(options.worktreePath.trim())) !== canonicalPath(projectRoot)) {
+        throw new BadRequestException('The terminal must use the configured project folder.');
+      }
+      return projectRoot;
+    }
     const canonicalProjectRoot = canonicalPath(projectRoot);
     const repositoryRoots = await Promise.all(repositories.map((repositoryPath) => realpath(repositoryPath)));
     const usesNestedRepositories = repositories.length > 1 || repositoryRoots.some((repositoryRoot) => canonicalPath(repositoryRoot) !== canonicalProjectRoot);
@@ -578,11 +588,18 @@ export class WorktreeService {
     }
   }
 
-  private async projectRepositories(projectId: string) {
+  private async projectRepositories(projectId: string, allowWithoutGit = false) {
     const project = await this.projects.findOneBy({ id: projectId });
     if (!project?.localFolderPath) throw new NotFoundException('Projeto sem pasta local configurada.');
-    if (isHomeProjectPath(project.localFolderPath)) throw new BadRequestException('O projeto Default não possui repositórios Git próprios.');
     const root = await realpath(project.localFolderPath);
+    if (isHomeProjectPath(project.localFolderPath)) {
+      if (allowWithoutGit) return { project, root, repositories: [] as string[] };
+      throw new BadRequestException('O projeto Default não possui repositórios Git próprios.');
+    }
+    if (allowWithoutGit) {
+      const inspection = await inspectGitWorkspace(root);
+      return { project, root: inspection.root, repositories: inspection.repositories };
+    }
     const persistedRepositories = [
       ...new Set(
         (project.workspaceSelection?.members ?? [])

@@ -4,6 +4,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
+import { t as uiText } from '@/client/lilka/i18n';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import { harnessEntityGridStyle, harnessLinkedEntityActionsStyle, harnessLinkedEntityHeaderStyle, harnessLinkedEntityStyle } from '../../harnessUiShared';
 import { projectAgenciesPath, projectHarnessWorkshopPath } from '../../projectWorkspaceStorage';
@@ -38,7 +39,7 @@ export function HarnessAgenciesContent({ toast }: HarnessAgenciesContentProps) {
       {linkedAgencies.length > 0 ? (
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginBottom: 4 }}>
           <Button variant="default" size="sm" onClick={() => navigate(projectAgenciesPath(projectId))}>
-            <Icon name="Grid" size="sm" /> Abrir no Broker
+            <Icon name="Grid" size="sm" /> {uiText('projects.open.in.broker.97fb69')}
           </Button>
         </div>
       ) : null}
@@ -52,23 +53,28 @@ export function HarnessAgenciesContent({ toast }: HarnessAgenciesContentProps) {
                   {agency.name}
                 </div>
                 <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {agency.description || 'Sem descrição'}
+                  {agency.description || uiText('console.no.description.583d8a')}
                 </div>
               </div>
             </div>
             <div style={harnessLinkedEntityActionsStyle}>
               <Button variant="default" size="sm" onClick={() => navigate(projectAgenciesPath(projectId, agency.id))}>
-                <Icon name="Grid" size="sm" /> Ver kanban
+                <Icon name="Grid" size="sm" /> {uiText('components.view.kanban.294890')}
               </Button>
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() =>
-                  mutateProjectRelation(unlinkAgency, { projectId, agencyId: agency.id }, 'Agência desvinculada do projeto', 'Erro ao desvincular agência')
+                  mutateProjectRelation(
+                    unlinkAgency,
+                    { projectId, agencyId: agency.id },
+                    uiText('projects.agency.unlinked.from.project.df1526'),
+                    uiText('projects.failed.to.unlink.agency.d9fe66'),
+                  )
                 }
                 style={{ color: 'var(--lk-err)' }}
               >
-                <Icon name="X" size="sm" /> Desvincular
+                <Icon name="X" size="sm" /> {uiText('components.unlink.cfb7f1')}
               </Button>
             </div>
           </div>
@@ -78,11 +84,13 @@ export function HarnessAgenciesContent({ toast }: HarnessAgenciesContentProps) {
       {linkedAgencies.length === 0 && (
         <EmptyState
           icon="Agency"
-          title="Nenhuma agência vinculada"
-          description="Crie ou importe agências no Workshop para executar e monitorar workflows no Broker."
+          title={uiText('projects.no.linked.agencies.ff8a85')}
+          description={uiText('projects.create.or.import.agencies.in.workshop.to.run.and.d9db3f')}
           density="inline"
           role="note"
-          actions={[{ label: 'Ir para Workshop', variant: 'primary', onClick: () => navigate(projectHarnessWorkshopPath(projectId, 'agencies')) }]}
+          actions={[
+            { label: uiText('projects.go.to.workshop.0f011c'), variant: 'primary', onClick: () => navigate(projectHarnessWorkshopPath(projectId, 'agencies')) },
+          ]}
         />
       )}
     </>

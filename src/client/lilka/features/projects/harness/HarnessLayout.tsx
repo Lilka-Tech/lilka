@@ -11,6 +11,7 @@ import { ToolPackEditorShell } from '@/client/lilka/features/workshop/editors/to
 import { WorkshopEmptyEditor } from '@/client/lilka/features/workshop/WorkshopEmptyEditor';
 import { WorkshopExplorer } from '@/client/lilka/features/workshop/WorkshopExplorer';
 import { getSectionsForType, type WorkshopResourceType } from '@/client/lilka/features/workshop/workshop.types';
+import { t as uiText } from '@/client/lilka/i18n';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
 import { ProjectRecordingsSection } from '../views/sections/ProjectRecordingsSection';
 import { HarnessCategoryNav } from './HarnessCategoryNav';
@@ -161,7 +162,7 @@ function HarnessWorkshopShell({ toast }: HarnessWorkshopShellProps) {
   if (!validTypes.includes(resourceType)) return <Navigate to={`/projects/${projectId}/harness/workshop/agents`} replace />;
   if (section && !getSectionsForType(activeType).some((candidate) => candidate.id === section)) {
     const fallback = activeType === 'agencies' ? 'flow' : 'overview';
-    return <Navigate to={`/projects/${projectId}/harness/workshop/${activeType}/${resourceId}/${fallback}`} replace />;
+    return <Navigate to={`/projects/${projectId}/harness/workshop/${activeType}/${encodeURIComponent(resourceId ?? '')}/${fallback}`} replace />;
   }
 
   const handleCategoryChange = (category: HarnessCategory) => {
@@ -187,12 +188,12 @@ function HarnessWorkshopShell({ toast }: HarnessWorkshopShellProps) {
       return;
     }
     const targetSection = section ?? (activeType === 'agencies' ? 'flow' : 'overview');
-    navigate(`/projects/${projectId}/harness/workshop/${activeType}/${id}/${targetSection}`);
+    navigate(`/projects/${projectId}/harness/workshop/${activeType}/${encodeURIComponent(id)}/${targetSection}`);
   };
 
   const handleSectionChange = (newSection: string) => {
     if (resourceId) {
-      navigate(`/projects/${projectId}/harness/workshop/${activeType}/${resourceId}/${newSection}`);
+      navigate(`/projects/${projectId}/harness/workshop/${activeType}/${encodeURIComponent(resourceId)}/${newSection}`);
     }
   };
 
@@ -203,7 +204,17 @@ function HarnessWorkshopShell({ toast }: HarnessWorkshopShellProps) {
   return (
     <>
       <HarnessCategoryNav activeCategory="workshop" onCategoryChange={handleCategoryChange} />
-      <div data-workshop-pane data-has-selection={Boolean(resourceId)} style={{ display: 'flex', flex: 1, minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
+      <div
+        data-workshop-pane
+        data-has-selection={Boolean(resourceId)}
+        style={{
+          display: 'flex',
+          flex: 1,
+          minWidth: 0,
+          minHeight: 0,
+          overflow: 'hidden',
+        }}
+      >
         {!workshopExplorerHidden ? (
           <WorkshopExplorer
             resourceType={activeType}
@@ -246,7 +257,7 @@ function WorkshopEditorArea({ resourceType, resourceId, section, projectId, onSe
   const handleResourceCreated = (id: string) => {
     if (!id) return;
     const targetSection = section ?? (resourceType === 'agencies' ? 'flow' : 'overview');
-    navigate(`/projects/${projectId}/harness/workshop/${resourceType}/${id}/${targetSection}`);
+    navigate(`/projects/${projectId}/harness/workshop/${resourceType}/${encodeURIComponent(id)}/${targetSection}`);
   };
 
   if (!resourceId) {
@@ -291,22 +302,39 @@ export function resolveFromUrl(
 
   // Workshop category is handled by a separate shell
   if (pathAfterHarness.startsWith('workshop')) {
-    return { activeCategory: 'workshop', activeSection: null, canonicalPath: null };
+    return {
+      activeCategory: 'workshop',
+      activeSection: null,
+      canonicalPath: null,
+    };
   }
 
   const section = HARNESS_SECTIONS.find((s) => s.path === pathAfterHarness);
   if (section) {
-    return { activeCategory: section.category, activeSection: section, canonicalPath: null };
+    return {
+      activeCategory: section.category,
+      activeSection: section,
+      canonicalPath: null,
+    };
   }
 
   // Fallback: try to find by sectionId param
   if (params.sectionId) {
     const byId = HARNESS_SECTIONS.find((s) => s.id === params.sectionId);
-    if (byId) return { activeCategory: byId.category, activeSection: byId, canonicalPath: byId.path === pathAfterHarness ? null : byId.path };
+    if (byId)
+      return {
+        activeCategory: byId.category,
+        activeSection: byId,
+        canonicalPath: byId.path === pathAfterHarness ? null : byId.path,
+      };
   }
 
   const resourcesSection = getSectionsForCategory('resources')[0] ?? null;
-  return { activeCategory: 'resources', activeSection: resourcesSection, canonicalPath: resourcesSection?.path ?? 'resources/sharing' };
+  return {
+    activeCategory: 'resources',
+    activeSection: resourcesSection,
+    canonicalPath: resourcesSection?.path ?? 'resources/sharing',
+  };
 }
 
 interface ContentAreaProps {
@@ -322,18 +350,18 @@ interface ContentAreaProps {
 }
 
 const SECTION_DESCRIPTIONS: Record<string, string> = {
-  sharing: 'Ao publicar o projeto, o pacote remoto preserva a continuidade do trabalho sem transportar credenciais ou acesso local.',
-  agents: 'Disponíveis no Broker e no Cowork deste projeto. Usam skills, MCPs e memórias do harness sem mudar a configuração global do agente.',
-  agencies: 'Workflows executados neste projeto. Crie e monitore tasks na área Agências do Broker.',
-  conversations: 'Histórico de conversas do Broker e do Cowork que usam o harness deste projeto.',
-  commands: 'Comandos disponíveis neste projeto para agentes e automações.',
-  memories: 'Memórias persistentes e contexto do projeto.',
-  knowledge: 'Knowledge Labs pertencentes a este projeto.',
-  recordings: 'Vídeos capturados e salvos neste projeto. Inicie novas gravações e gerencie o histórico em um só lugar.',
-  triggers: 'Automações e gatilhos configurados para o projeto.',
-  improvements: 'Propostas do Improvement Manager, aprovação automática e agendamento via Self Improvement.',
-  general: 'Nome, pasta local e configurações gerais do projeto.',
-  behaviors: 'Overrides explícitos deste projeto sobre os comportamentos globais do runtime.',
+  sharing: uiText('projects.when.you.publish.the.project.the.remote.package.preserves.d10c7d'),
+  agents: uiText('projects.available.in.this.project.s.broker.and.cowork.they.df4a9d'),
+  agencies: uiText('projects.workflows.executed.in.this.project.create.and.monitor.tasks.fac30e'),
+  conversations: uiText('projects.broker.and.cowork.conversation.history.using.this.project.s.860673'),
+  commands: uiText('projects.commands.available.to.agents.and.automations.in.this.project.434c79'),
+  memories: uiText('projects.persistent.project.memories.and.context.11f0f5'),
+  knowledge: uiText('projects.knowledge.labs.owned.by.this.project.312315'),
+  recordings: uiText('projects.videos.captured.and.saved.in.this.project.start.recordings.1a262f'),
+  triggers: uiText('projects.automations.and.triggers.configured.for.the.project.ed8e61'),
+  improvements: uiText('projects.improvement.manager.proposals.automatic.approval.and.scheduling.through.self.346bdf'),
+  general: uiText('projects.project.name.local.folder.and.general.settings.a8cdec'),
+  behaviors: uiText('projects.behavior.settings.owned.by.this.project.711b76'),
 };
 
 function HarnessContentArea({ section, category, sections, onSectionSelect, toast }: ContentAreaProps) {
@@ -396,6 +424,6 @@ function renderSectionContent(sectionId: string, toast: ContentAreaProps['toast'
     case 'behaviors':
       return <HarnessBehaviorsContent />;
     default:
-      return <div style={{ padding: 20, color: 'var(--lk-fg-3)' }}>Seção não encontrada.</div>;
+      return <div style={{ padding: 20, color: 'var(--lk-fg-3)' }}>{uiText('projects.section.not.found.92b147')}</div>;
   }
 }

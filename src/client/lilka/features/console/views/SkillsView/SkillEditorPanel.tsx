@@ -7,6 +7,7 @@ import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { consoleLabelStyle, consoleSectionBodyStyle } from '@/client/lilka/features/console/consoleViewLayout';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { SkillFileResponse, SkillGroupResponse, SkillResponse } from '@/server/lilka/skills/inbound/dtos/skill.dto';
 
@@ -86,9 +87,9 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
       if (created) onCreated(created.id);
       setActiveFileId(null);
       setFormError(null);
-      setStatusMessage('Skill criada.');
+      setStatusMessage(uiText('components.skill.created.196932'));
     },
-    onError: (err) => setFormError(err.message || 'Falha ao criar skill.'),
+    onError: (err) => setFormError(err.message || uiText('console.failed.to.create.the.skill.615ebe')),
   });
 
   const updateSkill = trpc.skillRouter.updateSkill.useMutation({
@@ -96,21 +97,22 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
       void utils.skillRouter.querySkills.invalidate();
       void utils.skillGroupRouter.querySkillGroups.invalidate();
       setFormError(null);
-      setStatusMessage('Skill salva.');
+      setStatusMessage(uiText('components.skill.saved.4a1aab'));
     },
-    onError: (err) => setFormError(err.message || 'Falha ao atualizar skill.'),
+    onError: (err) => setFormError(err.message || uiText('console.failed.to.update.the.skill.bae105')),
   });
 
   const deleteSkillMutation = trpc.skillRouter.deleteSkill.useMutation({
     onSuccess: () => {
+      void utils.marketplaceCatalogRouter.listMarketplaceInstallations.invalidate();
       void utils.skillRouter.querySkills.invalidate();
       void utils.skillGroupRouter.querySkillGroups.invalidate();
       setPendingDelete(null);
       setDeleteError(null);
-      setStatusMessage('Skill removida.');
+      setStatusMessage(uiText('components.skill.removed.8d3e19'));
       onDeleted();
     },
-    onError: (err) => setDeleteError(err.message || 'Falha ao remover skill.'),
+    onError: (err) => setDeleteError(err.message || uiText('console.failed.to.remove.the.skill.71a37d')),
   });
 
   const createSkillFile = trpc.skillRouter.createSkillFile.useMutation({
@@ -122,7 +124,7 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
       setNewFileContent('');
       setFileError(null);
     },
-    onError: (err) => setFileError(err.message || 'Falha ao criar arquivo.'),
+    onError: (err) => setFileError(err.message || uiText('console.failed.to.create.the.file.fbe1e2')),
   });
 
   const updateSkillFile = trpc.skillRouter.updateSkillFile.useMutation({
@@ -132,7 +134,7 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
       setActiveFileId(file.id);
       setFileError(null);
     },
-    onError: (err) => setFileError(err.message || 'Falha ao salvar arquivo.'),
+    onError: (err) => setFileError(err.message || uiText('console.failed.to.save.the.file.8c058c')),
   });
 
   const deleteSkillFile = trpc.skillRouter.deleteSkillFileById.useMutation({
@@ -145,7 +147,7 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
       setFileContent('');
       setFileError(null);
     },
-    onError: (err) => setFileError(err.message || 'Falha ao remover arquivo.'),
+    onError: (err) => setFileError(err.message || uiText('console.failed.to.remove.the.file.2bce60')),
   });
 
   // Sync form state from skill
@@ -187,8 +189,8 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
     const trimmedDescription = description.trim();
     setFormError(null);
     setStatusMessage(null);
-    if (!trimmedName) return setFormError('Informe um nome para a skill.');
-    if (!trimmedDescription) return setFormError('Informe uma descrição para explicar quando usar esta skill.');
+    if (!trimmedName) return setFormError(uiText('console.enter.a.skill.name.1e243f'));
+    if (!trimmedDescription) return setFormError(uiText('console.enter.a.description.explaining.when.to.use.this.skill.db0857'));
     const payload = { name: trimmedName, description: trimmedDescription, groupId: groupId || undefined };
     if (isCreating) {
       createSkill.mutate(payload);
@@ -203,7 +205,7 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
     const path = newFilePath.trim();
     setFileError(null);
     if (!path) {
-      setFileError('Informe o caminho do arquivo.');
+      setFileError(uiText('console.enter.the.file.path.abef81'));
       return;
     }
     createSkillFile.mutate({ skillId: skill.id, path, content: newFileContent });
@@ -214,7 +216,7 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
     const path = filePath.trim();
     setFileError(null);
     if (!path) {
-      setFileError('Informe o caminho do arquivo.');
+      setFileError(uiText('console.enter.the.file.path.abef81'));
       return;
     }
     updateSkillFile.mutate({ id: activeFile.id, path, content: fileContent });
@@ -228,26 +230,30 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
         </InlineStatus>
       )}
 
-      <CollapsibleCard defaultExpanded title={isCreating ? 'Nova skill' : (skill?.name ?? 'Skill')} subtitle="Nome e descrição">
+      <CollapsibleCard
+        defaultExpanded
+        title={isCreating ? uiText('console.new.skill.ea235e') : (skill?.name ?? 'Skill')}
+        subtitle={uiText('console.name.and.description.84845c')}
+      >
         <div style={sectionBodyStyle}>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span style={labelStyle}>Nome</span>
-            <input aria-label="Nome da skill" value={name} onChange={(event) => setName(event.target.value)} style={inputStyle} />
+            <span style={labelStyle}>{uiText('account.name.13030d')}</span>
+            <input aria-label={uiText('console.skill.name.21942a')} value={name} onChange={(event) => setName(event.target.value)} style={inputStyle} />
           </label>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span style={labelStyle}>Descrição</span>
+            <span style={labelStyle}>{uiText('components.description.469768')}</span>
             <textarea
               rows={5}
-              aria-label="Descrição da skill"
+              aria-label={uiText('console.skill.description.551844')}
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               style={{ ...inputStyle, minHeight: 140, height: 'auto', resize: 'vertical', padding: '10px 12px', lineHeight: 1.5 }}
             />
           </label>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span style={labelStyle}>Grupo opcional</span>
+            <span style={labelStyle}>{uiText('components.optional.group.46093d')}</span>
             <select value={groupId} onChange={(event) => setGroupId(event.target.value)} style={inputStyle}>
-              <option value="">Sem grupo</option>
+              <option value="">{uiText('console.no.group.576edc')}</option>
               {groups.map((group) => (
                 <option key={group.id} value={group.id}>
                   {group.name}
@@ -273,7 +279,7 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
                   setPendingDelete(skill);
                 }}
               >
-                {deleteSkillMutation.isPending ? 'Removendo skill...' : 'Remover skill'}
+                {deleteSkillMutation.isPending ? uiText('components.removing.skill.d48faf') : uiText('console.remove.skill.a07e01')}
               </Button>
             )}
             <div style={{ flex: 1 }} />
@@ -284,7 +290,7 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
               disabled={createSkill.isPending || updateSkill.isPending}
               onClick={handleSubmit}
             >
-              {isCreating ? 'Criar skill' : 'Salvar skill'}
+              {isCreating ? uiText('console.create.skill.e11dae') : uiText('console.save.skill.751770')}
             </Button>
           </div>
         </div>
@@ -293,8 +299,8 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
       {!isCreating && skill && (
         <CollapsibleCard
           defaultExpanded={false}
-          title="Arquivos da skill"
-          subtitle={`${files.length} arquivo${files.length === 1 ? '' : 's'} versionado${files.length === 1 ? '' : 's'} com a skill`}
+          title={uiText('console.skill.files.666827')}
+          subtitle={uiText('console.file.versioned.with.the.skill.283798', { value0: files.length, count: files.length })}
           right={<Chip className="lk-mono">{files.length}</Chip>}
         >
           <div style={fileEditorGridStyle}>
@@ -302,17 +308,17 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
               <div style={fileListStyle}>
                 {skillFilesQuery.isLoading && (
                   <InlineStatus compact style={{ margin: 10 }}>
-                    Carregando arquivos versionados da skill.
+                    {uiText('console.loading.versioned.skill.files.eb6984')}
                   </InlineStatus>
                 )}
                 {skillFilesQuery.isError && (
                   <InlineStatus tone="error" compact style={{ margin: 10 }}>
-                    Não foi possível carregar arquivos desta skill. Tente selecionar a skill novamente.
+                    {uiText('console.could.not.load.this.skill.s.files.try.selecting.5c74d2')}
                   </InlineStatus>
                 )}
                 {!skillFilesQuery.isLoading && !skillFilesQuery.isError && files.length === 0 && (
                   <InlineStatus compact style={{ margin: 10 }}>
-                    Adicione SKILL.md ou outro arquivo para dar instruções executáveis a esta skill.
+                    {uiText('console.add.skill.md.or.another.file.to.provide.executable.0346ba')}
                   </InlineStatus>
                 )}
                 {files.map((file) => {
@@ -336,9 +342,9 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <span style={labelStyle}>Novo arquivo</span>
+                <span style={labelStyle}>{uiText('code.new.file.cf9b44')}</span>
                 <input
-                  aria-label="Caminho do novo arquivo da skill"
+                  aria-label={uiText('console.new.skill.file.path.57d785')}
                   value={newFilePath}
                   onChange={(event) => setNewFilePath(event.target.value)}
                   placeholder="scripts/run.py"
@@ -346,10 +352,10 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
                 />
                 <textarea
                   rows={5}
-                  aria-label="Conteúdo inicial do novo arquivo da skill"
+                  aria-label={uiText('console.initial.contents.of.the.new.skill.file.fe9923')}
                   value={newFileContent}
                   onChange={(event) => setNewFileContent(event.target.value)}
-                  placeholder="Conteúdo inicial"
+                  placeholder={uiText('console.initial.contents.51c1ab')}
                   style={{ ...inputStyle, minHeight: 120, height: 'auto', resize: 'vertical', padding: '10px 12px', fontFamily: 'var(--lk-ff-mono)' }}
                 />
                 <Button
@@ -358,7 +364,7 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
                   disabled={createSkillFile.isPending || !newFilePath.trim()}
                   onClick={handleCreateFile}
                 >
-                  Adicionar arquivo
+                  {uiText('console.add.file.bffecf')}
                 </Button>
               </div>
             </div>
@@ -367,11 +373,11 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
               {activeFile ? (
                 <>
                   <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <span style={labelStyle}>Caminho</span>
+                    <span style={labelStyle}>{uiText('components.path.05bdb2')}</span>
                     <input value={filePath} onChange={(event) => setFilePath(event.target.value)} style={{ ...inputStyle, fontFamily: 'var(--lk-ff-mono)' }} />
                   </label>
                   <label style={{ display: 'flex', flex: 1, flexDirection: 'column', gap: 6, minHeight: 0 }}>
-                    <span style={labelStyle}>Conteúdo</span>
+                    <span style={labelStyle}>{uiText('components.content.bdc1d8')}</span>
                     <textarea
                       value={fileContent}
                       onChange={(event) => setFileContent(event.target.value)}
@@ -396,7 +402,7 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
                   )}
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                     <Button variant="ghost" size="sm" leftIcon={<Icon name="Trash" size="sm" />} onClick={() => setPendingDeleteFile(activeFile)}>
-                      Remover arquivo
+                      {uiText('console.remove.file.9d6e65')}
                     </Button>
                     <Button
                       variant="primary"
@@ -405,13 +411,13 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
                       disabled={updateSkillFile.isPending}
                       onClick={handleSaveFile}
                     >
-                      Salvar arquivo
+                      {uiText('console.save.file.592265')}
                     </Button>
                   </div>
                 </>
               ) : (
                 <div style={{ display: 'grid', placeItems: 'center', minHeight: 280, color: 'var(--lk-fg-3)', fontSize: 13 }}>
-                  Selecione um arquivo existente ou crie SKILL.md para editar o conteúdo.
+                  {uiText('console.select.an.existing.file.or.create.skill.md.to.fdd3e1')}
                 </div>
               )}
             </div>
@@ -421,9 +427,9 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
 
       <ConfirmDialog
         isOpen={pendingDelete !== null}
-        title="Remover skill"
-        message={pendingDelete ? `Remover a skill "${pendingDelete.name}"? Esta ação não pode ser desfeita.` : ''}
-        confirmLabel="Remover skill"
+        title={uiText('console.remove.skill.a07e01')}
+        message={pendingDelete ? uiText('console.remove.skill.this.action.cannot.be.undone.4cdf9d', { value0: pendingDelete.name }) : ''}
+        confirmLabel={uiText('console.remove.skill.a07e01')}
         variant="danger"
         isPending={deleteSkillMutation.isPending}
         errorMessage={deleteError}
@@ -439,9 +445,9 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
       />
       <ConfirmDialog
         isOpen={pendingDeleteFile !== null}
-        title="Remover arquivo"
-        message={pendingDeleteFile ? `Remover "${pendingDeleteFile.path}" desta skill?` : ''}
-        confirmLabel="Remover arquivo"
+        title={uiText('console.remove.file.9d6e65')}
+        message={pendingDeleteFile ? uiText('console.remove.from.this.skill.946206', { value0: pendingDeleteFile.path }) : ''}
+        confirmLabel={uiText('console.remove.file.9d6e65')}
         variant="danger"
         isPending={deleteSkillFile.isPending}
         onConfirm={() => {

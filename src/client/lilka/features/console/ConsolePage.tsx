@@ -4,10 +4,10 @@ import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { ContextNav } from '@/client/lilka/components/shells/ContextNav';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { t as uiText } from '@/client/lilka/i18n';
 import { OwnershipChip } from './components/OwnershipChip';
-import { type ConsoleSectionId, consolePath, findConsoleLocation, legacyConsolePath } from './console-navigation';
+import { type ConsoleSectionId, consolePath, findConsoleLocation, legacyConsolePath, retiredConsoleDestination } from './console-navigation';
 import { UsageTab } from './views/AiView/UsageTab';
-import { GlobalBehaviorsView } from './views/IntelligenceCatalogView/GlobalBehaviorsView';
 import { ComputerUseTab } from './views/SettingsView/tabs/ComputerUseTab';
 import { ExecutionRecoveryTab } from './views/SettingsView/tabs/ExecutionRecoveryTab';
 import { ModelsTab } from './views/SettingsView/tabs/ModelsTab';
@@ -41,7 +41,7 @@ export function ConsolePage() {
         // Storage is optional.
       }
     }
-    navigate(destination, { replace: true });
+    navigate(retiredConsoleDestination(destination), { replace: true });
   }, [category, location.search, navigate, section]);
 
   useEffect(() => {
@@ -54,6 +54,8 @@ export function ConsolePage() {
   }, [resolved]);
 
   if (!category && !section) return null;
+  const retired = retiredConsoleDestination(location.pathname);
+  if (retired !== location.pathname) return <Navigate to={retired} replace />;
   if (!resolved) return <Navigate to={legacyConsolePath(null)} replace />;
 
   return (
@@ -63,9 +65,15 @@ export function ConsolePage() {
           items={resolved.category.sections.map((item) => ({ id: item.id, label: item.label, icon: item.icon }))}
           activeId={resolved.section.id}
           onSelect={(next) => navigate(consolePath(resolved.category.id, next as ConsoleSectionId))}
-          ariaLabel={`Seções de ${resolved.category.label}`}
+          ariaLabel={uiText('console.sections.of.01ac1a', { value0: resolved.category.label })}
         />
-        <Suspense fallback={<InlineStatus compact>Carregando {resolved.section.label}…</InlineStatus>}>
+        <Suspense
+          fallback={
+            <InlineStatus compact>
+              {uiText('code.loading.b41988')} {resolved.section.label}…
+            </InlineStatus>
+          }
+        >
           <ConsoleSection section={resolved.section.id} owner={resolved.section.owner} />
         </Suspense>
       </WorkspaceShell>
@@ -79,10 +87,6 @@ function ConsoleSection({ section, owner }: { section: ConsoleSectionId; owner: 
       return <IntelligenceCatalogView readOnly />;
     case 'knowledge':
       return <KnowledgeLabsView readOnly />;
-    case 'memory':
-      return <RuntimeMemoryOverview />;
-    case 'behaviors':
-      return <GlobalBehaviorsView />;
     case 'skills':
       return <SkillsView />;
     case 'plugins':
@@ -93,39 +97,59 @@ function ConsoleSection({ section, owner }: { section: ConsoleSectionId; owner: 
       return <AcpView />;
     case 'models':
       return (
-        <TechnicalContent title="Models" description="Modelos disponíveis para todos os agentes desta instalação." icon="Model" owner={owner}>
+        <TechnicalContent title="Models" description={uiText('console.models.available.to.all.agents.in.this.installation.600207')} icon="Model" owner={owner}>
           <ModelsTab />
         </TechnicalContent>
       );
     case 'providers':
       return (
-        <TechnicalContent title="Providers" description="Endpoints, autenticação local e política de custo dos providers." icon="Tool" owner={owner}>
+        <TechnicalContent
+          title="Providers"
+          description={uiText('console.provider.endpoints.local.authentication.and.cost.policies.960638')}
+          icon="Tool"
+          owner={owner}
+        >
           <ProvidersTab />
         </TechnicalContent>
       );
     case 'usage':
       return (
-        <TechnicalContent title="Uso e custos" description="Telemetria agregada desta instalação, não atribuída a uma pessoa." icon="Activity" owner={owner}>
+        <TechnicalContent
+          title={uiText('components.usage.and.costs.5fc88f')}
+          description={uiText('console.aggregated.telemetry.for.this.installation.not.attributed.to.an.e758c2')}
+          icon="Activity"
+          owner={owner}
+        >
           <UsageTab />
         </TechnicalContent>
       );
     case 'computer-use':
       return (
-        <TechnicalContent title="Computer Use" description="Permissões de aplicativos armazenadas somente neste dispositivo." icon="Lock" owner={owner}>
+        <TechnicalContent
+          title="Computer Use"
+          description={uiText('console.application.permissions.stored.only.on.this.device.0045bb')}
+          icon="Lock"
+          owner={owner}
+        >
           <ComputerUseTab />
         </TechnicalContent>
       );
     case 'transcription':
       return (
-        <TechnicalContent title="Runtime de transcrição" description="Modelo Whisper e dependências instaladas neste dispositivo." icon="Mic" owner={owner}>
+        <TechnicalContent
+          title={uiText('console.transcription.runtime.43e4ff')}
+          description={uiText('console.whisper.model.and.dependencies.installed.on.this.device.87794d')}
+          icon="Mic"
+          owner={owner}
+        >
           <TranscriptionTab />
         </TechnicalContent>
       );
     case 'execution':
       return (
         <TechnicalContent
-          title="Execução e recuperação"
-          description="Comportamento de retomada e limites aplicados por esta instalação."
+          title={uiText('console.execution.and.recovery.5a379d')}
+          description={uiText('console.resume.behavior.and.limits.applied.by.this.installation.d9371e')}
           icon="Activity"
           owner={owner}
         >
@@ -134,7 +158,12 @@ function ConsoleSection({ section, owner }: { section: ConsoleSectionId; owner: 
       );
     case 'updates':
       return (
-        <TechnicalContent title="Atualizações" description="Versão e atualização do aplicativo instalado." icon="Download" owner={owner}>
+        <TechnicalContent
+          title={uiText('console.updates.cfeb11')}
+          description={uiText('console.installed.application.version.and.updates.9a0a8b')}
+          icon="Download"
+          owner={owner}
+        >
           <UpdatesTab />
         </TechnicalContent>
       );
@@ -157,20 +186,6 @@ function TechnicalContent({
   return (
     <ContentShell breadcrumbs={['Console', title]} title={title} description={description} icon={icon} headerActions={<OwnershipChip owner={owner} />}>
       {children}
-    </ContentShell>
-  );
-}
-
-function RuntimeMemoryOverview() {
-  return (
-    <ContentShell
-      breadcrumbs={['Console', 'Inteligência', 'Memory']}
-      title="Memory runtime"
-      description="Estado global do mecanismo de memória. Memória privada vive nas configurações pessoais; memória de projeto vive no Harness."
-      icon="Brain"
-      headerActions={<OwnershipChip owner="runtime" />}
-    >
-      <InlineStatus compact>Memory Extraction é controlado em Comportamentos. Nenhuma memória pessoal ou de projeto é editada nesta tela.</InlineStatus>
     </ContentShell>
   );
 }

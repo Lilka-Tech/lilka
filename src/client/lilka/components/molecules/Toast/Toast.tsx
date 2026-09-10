@@ -1,6 +1,7 @@
 import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export interface ToastProps {
   message: string;
@@ -49,7 +50,7 @@ export const Toast: React.FC<ToastProps> = ({ message, type = 'info', duration =
   const currentTone = tone[type];
   const role = type === 'error' ? 'alert' : 'status';
   const ariaLive = type === 'error' ? 'assertive' : 'polite';
-  const closeLabel = type === 'error' ? 'Fechar alerta' : 'Fechar aviso';
+  const closeLabel = type === 'error' ? uiText('components.close.alert.676c1c') : uiText('components.dismiss.notice.6e68f7');
 
   return (
     <div

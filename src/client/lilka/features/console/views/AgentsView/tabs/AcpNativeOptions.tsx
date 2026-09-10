@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 type Provider = { id: string; name: string; command: string; args?: string[]; envData?: Record<string, string> };
@@ -16,6 +17,14 @@ export function AcpNativeOptions({ provider, saved, onChange }: Props) {
   const discovery = trpc.acpRouter.discoverOptions.useMutation();
   const [values, setValues] = useState<Record<string, unknown>>(saved ?? {});
   useEffect(() => setValues(saved ?? {}), [saved]);
+  const discover = discovery.mutate;
+  // Auto-load the ACP's native options (model, effort/reasoning mode, etc.) so they surface
+  // without a manual click whenever the backing provider changes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only re-run when the provider command/args/env change.
+  useEffect(() => {
+    if (!provider.command) return;
+    discover({ acpCommand: provider.command, acpArgs: JSON.stringify(provider.args ?? []), acpEnv: JSON.stringify(provider.envData ?? {}) });
+  }, [discover, provider.command, JSON.stringify(provider.args ?? []), JSON.stringify(provider.envData ?? {})]);
   const update = (key: string, value: string | boolean) => {
     const next = { ...values, [key]: value };
     setValues(next);
@@ -24,13 +33,13 @@ export function AcpNativeOptions({ provider, saved, onChange }: Props) {
   const data = discovery.data;
   return (
     <section
-      aria-label={`Opções nativas de ${provider.name}`}
+      aria-label={uiText('console.native.options.for.04d702', { value0: provider.name })}
       style={{ display: 'grid', gap: 12, padding: 12, border: '1px solid var(--lk-border)', borderRadius: 8 }}
     >
-      <div style={{ fontWeight: 600 }}>Opções nativas · {provider.name}</div>
-      <p style={{ margin: 0, fontSize: 12, color: 'var(--lk-fg-3)' }}>
-        Carregue as opções expostas pelo ACP. As escolhas ficam neste agente e serão usadas nas próximas sessões.
-      </p>
+      <div style={{ fontWeight: 600 }}>
+        {uiText('console.native.options.4f0e1c')} {provider.name}
+      </div>
+      <p style={{ margin: 0, fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('console.load.the.options.exposed.by.the.acp.choices.are.126ebd')}</p>
       <Button
         variant="default"
         size="sm"
@@ -39,10 +48,12 @@ export function AcpNativeOptions({ provider, saved, onChange }: Props) {
           discovery.mutate({ acpCommand: provider.command, acpArgs: JSON.stringify(provider.args ?? []), acpEnv: JSON.stringify(provider.envData ?? {}) })
         }
       >
-        {discovery.isPending ? 'Carregando opções…' : 'Carregar opções do ACP'}
+        {discovery.isPending ? uiText('console.loading.options.2cbf85') : uiText('console.load.acp.options.871931')}
       </Button>
       {(discovery.isError || data?.ok === false) && (
-        <InlineStatus tone="error">{discovery.error?.message ?? data?.error ?? 'Não foi possível consultar o ACP. Tente carregar novamente.'}</InlineStatus>
+        <InlineStatus tone="error">
+          {discovery.error?.message ?? data?.error ?? uiText('console.could.not.query.the.acp.try.loading.again.d853ef')}
+        </InlineStatus>
       )}
       {data?.ok &&
         data.configOptions.map((option) => (
@@ -63,7 +74,7 @@ export function AcpNativeOptions({ provider, saved, onChange }: Props) {
                 onChange={(event) => update(option.id, event.target.value)}
               >
                 <option value="" disabled>
-                  Selecione uma opção
+                  {uiText('console.select.an.option.8fd904')}
                 </option>
                 {option.options?.map((item) => (
                   <option key={item.value} value={item.value}>
@@ -77,7 +88,7 @@ export function AcpNativeOptions({ provider, saved, onChange }: Props) {
         ))}
       {data?.ok && data.modes && (
         <label htmlFor={`${prefix}-mode`} style={{ display: 'grid', gap: 4, fontSize: 12 }}>
-          <span>Modo ACP</span>
+          <span>{uiText('components.acp.mode.4839f9')}</span>
           <select
             id={`${prefix}-mode`}
             style={inputStyle}
@@ -92,7 +103,9 @@ export function AcpNativeOptions({ provider, saved, onChange }: Props) {
           </select>
         </label>
       )}
-      {data?.ok && !data.configOptions.length && !data.modes && <InlineStatus>Este ACP não expõe opções de configuração.</InlineStatus>}
+      {data?.ok && !data.configOptions.length && !data.modes && (
+        <InlineStatus>{uiText('console.this.acp.does.not.expose.configuration.options.68520f')}</InlineStatus>
+      )}
     </section>
   );
 }

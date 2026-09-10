@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AcpBindingsModule } from '@/server/lilka/acps/acp-bindings.module';
 import { AgencyCoreModule } from '@/server/lilka/agencies/agencies-core.module';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
@@ -8,6 +9,7 @@ import { ExecutionTracesModule } from '@/server/lilka/execution-traces/execution
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
 import { KnowledgeLabsModule } from '@/server/lilka/knowledge-labs/knowledge-labs.module';
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
+import { ModelsModule } from '@/server/lilka/models/models.module';
 import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';
 import { OAuthProviderAdapter } from '@/server/lilka/oauth-connections/outbound/adapters/oauth-provider.adapter';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
@@ -23,6 +25,7 @@ import { AiPort, OAUTH_PROVIDER_ADAPTER } from '@/server/shared/modules/ai/ai.po
 import { CustomOpenAiCompatibleProviderFactory } from '@/server/shared/modules/ai/custom-openai.port';
 import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
 import { AcpStreamPort } from './domain/contracts/acp-stream.port';
+import { AdvisorExecutorContract } from './domain/contracts/advisor-executor.contract';
 import { AgentContract } from './domain/contracts/agent.contract';
 import { AiContract } from './domain/contracts/ai.contract';
 import { CommandContract } from './domain/contracts/command.contract';
@@ -67,6 +70,7 @@ import { UpdateMessageUseCase } from './domain/use-cases/update-message.use-case
 import { MessageRouter } from './inbound/routers/message.router';
 import { AcpProcessManager } from './outbound/adapters/acp-process-manager.adapter';
 import { AcpStreamAdapter } from './outbound/adapters/acp-stream.adapter';
+import { AdvisorExecutorAdapter } from './outbound/adapters/advisor-executor.adapter';
 import { AgentAdapter } from './outbound/adapters/agent.adapter';
 import { AiAdapter } from './outbound/adapters/ai.adapter';
 import { CommandAdapter } from './outbound/adapters/command.adapter';
@@ -89,6 +93,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
 
 @Module({
   imports: [
+    AcpBindingsModule,
     TypeOrmModule.forFeature([MessageEntity, ConversationCompactionEntity, ConversationGenerationRunEntity, ProjectEntity]),
     UserSettingsModule,
     ToolsModule,
@@ -101,6 +106,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     StepsModule,
     SystemBehaviorsModule,
     MemoriesModule,
+    ModelsModule,
     KnowledgeLabsModule,
     OAuthConnectionsModule,
     SchedulerModule,
@@ -159,6 +165,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     { provide: UserSettingsContract, useClass: UserSettingsAdapter },
     { provide: ToolSetBuilderContract, useClass: ToolSetBuilderAdapter },
     { provide: SubagentExecutorContract, useClass: SubagentExecutorAdapter },
+    { provide: AdvisorExecutorContract, useClass: AdvisorExecutorAdapter },
   ],
   exports: [
     GenerateTaskStepMessageUseCase,

@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export interface ComposerAttachmentChipProps {
   icon?: IconName;
@@ -132,8 +133,8 @@ export function ComposerAttachmentChip({
           type="button"
           style={removeButtonStyle}
           onClick={onRemove}
-          aria-label={removeAriaLabel ?? `Remover anexo ${title}`}
-          title="Remover anexo"
+          aria-label={removeAriaLabel ?? uiText('components.remove.attachment.e97f15', { value0: title })}
+          title={uiText('components.remove.attachment.d074cb')}
           onMouseEnter={(e) => {
             e.currentTarget.style.opacity = '1';
             e.currentTarget.style.background = 'color-mix(in oklab, var(--lk-fg) 8%, transparent)';

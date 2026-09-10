@@ -2,6 +2,7 @@ import type { Attachment } from '@client/lilka/hooks/useAttachments';
 import type React from 'react';
 import { useCallback, useEffect, useId, useRef } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 import { cn } from '@/client/lilka/lib/utils';
 
 export interface ChatInputProps {
@@ -16,7 +17,7 @@ export interface ChatInputProps {
 }
 
 function cleanAttachmentName(name: string): string {
-  return name.trim() || 'Arquivo sem nome';
+  return name.trim() || uiText('components.unnamed.file.959d4a');
 }
 
 function cleanAttachmentExtension(extension?: string): string | null {
@@ -31,7 +32,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   attachments,
   onRemoveAttachment,
   disabled = false,
-  placeholder = 'Digite uma mensagem...',
+  placeholder = uiText('components.type.a.message.2cc199'),
   inputModalities,
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -56,7 +57,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const hasMessage = value.trim().length > 0;
   const canSend = (hasMessage || hasAttachments) && !disabled;
   const supportsNonTextInput = !inputModalities || inputModalities.some((m) => m === 'image' || m === 'audio' || m === 'video');
-  const sendDisabledCopy = disabled ? 'Entrada desativada' : 'Digite uma mensagem ou anexe um arquivo para enviar';
+  const sendDisabledCopy = disabled ? uiText('components.input.disabled.fd65ea') : uiText('components.type.a.message.or.attach.a.file.to.send.766871');
 
   const handleTextareaChange = useCallback(
     (e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -80,7 +81,10 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   return (
     <div className="flex flex-col border-t border-border bg-bg">
       {hasAttachments && (
-        <ul className="m-0 flex max-h-28 list-none flex-wrap gap-2 overflow-y-auto border-b border-border px-3 py-2 sm:px-4" aria-label="Anexos da mensagem">
+        <ul
+          className="m-0 flex max-h-28 list-none flex-wrap gap-2 overflow-y-auto border-b border-border px-3 py-2 sm:px-4"
+          aria-label={uiText('components.message.attachments.5385c4')}
+        >
           {attachments.map((attachment) => {
             const displayName = cleanAttachmentName(attachment.name);
             const displayExtension = cleanAttachmentExtension(attachment.extension);
@@ -107,8 +111,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   className="inline-flex min-h-11 min-w-11 flex-shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-xs)] border-0 bg-transparent p-0 text-fg-subtle transition duration-fast ease-out hover:bg-bg hover:text-fg focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40"
                   onClick={() => onRemoveAttachment(attachment.id)}
                   disabled={disabled}
-                  aria-label={`Remover anexo ${displayName}`}
-                  title={`Remover anexo ${displayName}`}
+                  aria-label={uiText('components.remove.attachment.e97f15', { value0: displayName })}
+                  title={uiText('components.remove.attachment.e97f15', { value0: displayName })}
                 >
                   <Icon name="X" size="sm" aria-hidden="true" />
                 </button>
@@ -132,7 +136,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           placeholder={placeholder}
           disabled={disabled}
           rows={1}
-          aria-label="Mensagem"
+          aria-label={uiText('components.message.eaffb6')}
           aria-describedby={!supportsNonTextInput && attachments.length === 0 ? textOnlyNoticeId : undefined}
           aria-keyshortcuts="Enter Shift+Enter"
         />
@@ -140,9 +144,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           <span
             id={textOnlyNoticeId}
             className="min-h-11 max-w-24 self-center overflow-hidden text-ellipsis whitespace-nowrap rounded-sm border border-border px-2 py-3 text-[11px] text-fg-subtle sm:max-w-none"
-            title="Este agente aceita apenas mensagens de texto"
+            title={uiText('components.this.agent.accepts.text.messages.only.6e8816')}
           >
-            Somente texto
+            {uiText('components.text.only.fe818e')}
           </span>
         )}
         <div className="flex flex-shrink-0 items-center">
@@ -156,8 +160,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             )}
             onClick={onSend}
             disabled={!canSend}
-            title={canSend ? 'Enviar mensagem (Enter)' : sendDisabledCopy}
-            aria-label={canSend ? 'Enviar mensagem' : sendDisabledCopy}
+            title={canSend ? uiText('components.send.message.enter.87e9ca') : sendDisabledCopy}
+            aria-label={canSend ? uiText('components.send.message.87ae45') : sendDisabledCopy}
             aria-keyshortcuts="Enter"
           >
             <Icon name="Send" size="sm" aria-hidden="true" />

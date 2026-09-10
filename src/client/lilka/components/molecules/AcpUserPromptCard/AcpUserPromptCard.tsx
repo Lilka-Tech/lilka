@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import type { AcpUserPromptAnswer, AcpUserPromptOutcome, AcpUserPromptState } from '@/client/lilka/components/molecules/AcpUserPromptCard/acpUserPrompt.types';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export interface AcpUserPromptCardProps {
   prompt: AcpUserPromptState;
@@ -44,7 +45,7 @@ export function AcpUserPromptCard({ prompt, disabled = false, onSubmit }: AcpUse
   return (
     <div
       role="form"
-      aria-label={prompt.title ?? 'Pergunta do agente'}
+      aria-label={prompt.title ?? uiText('components.agent.question.15dfdd')}
       style={{
         marginTop: 10,
         padding: 12,
@@ -95,10 +96,10 @@ export function AcpUserPromptCard({ prompt, disabled = false, onSubmit }: AcpUse
       ))}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, flexWrap: 'wrap' }}>
         <Button variant="ghost" size="sm" disabled={disabled} onClick={() => void onSubmit({ outcome: 'skipped' })}>
-          Pular
+          {uiText('components.skip.6ec317')}
         </Button>
         <Button variant="default" size="sm" disabled={disabled || !canConfirm} onClick={submitAnswered}>
-          Confirmar
+          {uiText('components.confirm.81b4b6')}
         </Button>
       </div>
     </div>

@@ -5,6 +5,7 @@ import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { AGENCY_HARNESS_EXPLANATION, AGENCY_WORKFLOW_EXPLANATION } from '@/client/lilka/features/agencies/agencyPresentation';
 import { AgencyHarnessUsageCard } from '@/client/lilka/features/console/views/AgenciesView/AgencyHarnessUsageCard';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import { DrawerShell } from '../DrawerShell';
@@ -28,7 +29,13 @@ export interface AgencyConfigDrawerProps {
  */
 export function AgencyConfigDrawer({ agencyId, onClose, onSaved }: AgencyConfigDrawerProps) {
   return (
-    <DrawerShell title="Configuração" icon="Settings" ariaLabel="Configuração da agência" closeBackdropLabel="Fechar configuração" onClose={onClose}>
+    <DrawerShell
+      title={uiText('chat.settings.cfe85a')}
+      icon="Settings"
+      ariaLabel={uiText('chat.agency.settings.82fd69')}
+      closeBackdropLabel={uiText('chat.close.settings.139d90')}
+      onClose={onClose}
+    >
       <AgencyConfigPanel agencyId={agencyId} onSaved={onSaved} onClose={onClose} />
     </DrawerShell>
   );
@@ -62,10 +69,10 @@ export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequ
       if (updatedAgency.projectId) {
         void utils.agencyRouter.queryAgenciesByProject.invalidate({ projectId: updatedAgency.projectId });
       }
-      setSavedMessage('Configuração salva.');
+      setSavedMessage(uiText('chat.settings.saved.5bc006'));
       onSaved?.();
     },
-    onError: (err) => setErrorMessage(err.message || 'Falha ao atualizar agência.'),
+    onError: (err) => setErrorMessage(err.message || uiText('chat.could.not.update.the.agency.f43ba1')),
   });
 
   /* Sync form fields when agency data loads or changes */
@@ -89,11 +96,11 @@ export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequ
     const trimmedName = name.trim();
     const trimmedDescription = description.trim();
     if (!trimmedName) {
-      setErrorMessage('Nome é obrigatório.');
+      setErrorMessage(uiText('chat.name.is.required.689246'));
       return;
     }
     if (!trimmedDescription) {
-      setErrorMessage('Descrição é obrigatória.');
+      setErrorMessage(uiText('chat.description.is.required.48615f'));
       return;
     }
     setErrorMessage(null);
@@ -129,33 +136,40 @@ export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequ
           </>
         ) : (
           <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: 'var(--lk-fg-3)' }}>
-            Configuração da agência do projeto. Execute o fluxo pelo Work e edite seus recursos no Harness.
+            {uiText('chat.project.agency.settings.run.the.workflow.in.work.and.e711be')}
           </p>
         )}
 
-        {agencyQuery.isLoading && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Carregando configuração da agência.</div>}
+        {agencyQuery.isLoading && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>{uiText('chat.loading.agency.settings.8bbd2a')}</div>}
         {agencyQuery.isError && (
           <div style={{ border: '1px solid var(--lk-err)', borderRadius: 8, padding: 12, color: 'var(--lk-err)', fontSize: 12, lineHeight: 1.5 }}>
-            Não foi possível carregar a configuração. Feche o painel e tente abrir a agência novamente.
+            {uiText('chat.could.not.load.settings.close.the.panel.and.try.4aa7f4')}
           </div>
         )}
 
         {agency && (
           <>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Nome da agência</span>
-              <input value={name} onChange={(e) => setName(e.target.value)} style={inputStyle} aria-invalid={errorMessage === 'Nome é obrigatório.'} />
+              <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>
+                {uiText('chat.agency.name.0fde44')}
+              </span>
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                style={inputStyle}
+                aria-invalid={errorMessage === uiText('chat.name.is.required.689246')}
+              />
             </label>
 
             <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>
-                Descrição da agência
+                {uiText('chat.agency.description.e16283')}
               </span>
               <textarea
                 rows={4}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                aria-invalid={errorMessage === 'Descrição é obrigatória.'}
+                aria-invalid={errorMessage === uiText('chat.description.is.required.48615f')}
                 style={{ ...inputStyle, padding: '10px 12px', minHeight: 110, height: 'auto', resize: 'vertical', fontSize: 12 }}
               />
             </label>
@@ -180,15 +194,15 @@ export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequ
       >
         {embedded && onRequestDelete ? (
           <Button size="sm" leftIcon={<Icon name="Trash" size="sm" />} onClick={onRequestDelete} disabled={!agency}>
-            Excluir agência
+            {uiText('chat.delete.agency.c1e414')}
           </Button>
         ) : null}
         <div style={{ display: 'flex', gap: 8, marginLeft: 'auto' }}>
           <Button size="sm" disabled={updateAgency.isPending || !agency} onClick={handleDiscard}>
-            Descartar alterações
+            {uiText('chat.discard.changes.b86c89')}
           </Button>
           <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} onClick={handleSave} disabled={updateAgency.isPending || !agency}>
-            {updateAgency.isPending ? 'Salvando...' : 'Salvar configuração'}
+            {updateAgency.isPending ? uiText('common.saving') : uiText('chat.save.settings.7b62aa')}
           </Button>
         </div>
       </div>

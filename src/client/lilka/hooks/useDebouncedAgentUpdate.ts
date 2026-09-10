@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { UpdateAgentInput } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 
@@ -138,7 +139,7 @@ export function useDebouncedAgentUpdate(agentId: string, delay = 800): UseDeboun
         onError: (err) => {
           pendingRef.current = { ...patch, ...pendingRef.current };
           setStatus('error');
-          setError(err.message || 'Falha ao salvar agente');
+          setError(err.message || uiText('hooks.failed.to.save.agent.28572f'));
         },
       },
     );

@@ -15,7 +15,17 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 20px 24px 12px;
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--lk-border);
+}
+
+.header .title {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.header .unreadSummary {
+  font-size: 12.5px;
 }
 
 .modalHeader {
@@ -123,6 +133,99 @@
 
 .modalBody .listContainer {
   padding: 0 2px 4px;
+}
+
+/* ── Page layout: roomier, bordered cards with larger text ── */
+
+.pageBody .listContainer {
+  gap: 6px;
+  padding: 4px 24px 24px;
+}
+
+.pageBody .notificationCard {
+  gap: 11px;
+  padding: 10px 12px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-md, 10px);
+  background: var(--lk-bg-2);
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.pageBody .notificationCard:hover {
+  background: var(--lk-bg-2);
+  border-color: color-mix(in oklab, var(--lk-accent) 45%, var(--lk-border));
+  box-shadow: var(--lk-sh-1, 0 2px 8px rgba(0, 0, 0, 0.12));
+}
+
+.pageBody .card--unread {
+  border-left: 3px solid var(--lk-accent);
+}
+
+.pageBody .card--unread::before {
+  display: none;
+}
+
+.pageBody .iconWrap {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--lk-accent) 12%, var(--lk-bg-2));
+  border: 1px solid color-mix(in oklab, var(--lk-accent) 30%, var(--lk-border));
+  color: var(--lk-accent);
+}
+
+.pageBody .iconWrap svg {
+  width: 15px !important;
+  height: 15px !important;
+}
+
+.pageBody .cardTitle {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.pageBody .descriptionText {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--lk-fg-2);
+  -webkit-line-clamp: 1;
+}
+
+.pageBody .metaLine {
+  font-size: 11px;
+  color: var(--lk-fg-3);
+  padding-top: 1px;
+}
+
+.pageBody .metaInfo {
+  font-size: 11px;
+  color: var(--lk-fg-3);
+  padding-top: 1px;
+}
+
+/* ── Page layout: date group headings ── */
+
+.groupHeading {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--lk-fg-3);
+  padding: 14px 4px 2px;
+}
+
+.groupHeading:first-child {
+  padding-top: 2px;
+}
+
+.groupItems {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .notificationCard {

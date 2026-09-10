@@ -1,4 +1,5 @@
 import { type CSSProperties, memo, useState } from 'react';
+import { t as uiText } from '@/client/lilka/i18n';
 import { Icon } from '../../atoms/Icon';
 import { ToolPayloadInspector } from './ToolPayloadInspector';
 
@@ -65,11 +66,11 @@ export const CodeModeHtmlPreview = memo(function CodeModeHtmlPreview({ html, tit
           style={{ fontSize: 10, minHeight: 24, padding: '2px 6px' }}
         >
           <Icon name="CodeM" size="sm" />
-          {showSource ? 'Preview' : 'Código'}
+          {showSource ? 'Preview' : uiText('components.code.c35510')}
         </button>
       </div>
       {showSource ? (
-        <ToolPayloadInspector label="Código HTML" value={html} />
+        <ToolPayloadInspector label={uiText('components.html.code.11d6fa')} value={html} />
       ) : (
         <iframe title={title} srcDoc={html} sandbox="allow-scripts allow-forms" style={iframeStyle} aria-label={`HTML preview: ${title}`} />
       )}

@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export type CodeActivityPanel = 'files' | 'search';
 
@@ -11,8 +12,8 @@ interface ActivityItem {
 }
 
 const ITEMS: readonly ActivityItem[] = [
-  { id: 'files', icon: 'Folder', label: 'Arquivos' },
-  { id: 'search', icon: 'Search', label: 'Busca' },
+  { id: 'files', icon: 'Folder', label: uiText('components.files.be74c5') },
+  { id: 'search', icon: 'Search', label: uiText('components.search.670e4a') },
 ];
 
 const toolbarStyle: CSSProperties = {
@@ -51,7 +52,7 @@ export interface CodeActivityBarProps {
 
 export function CodeActivityBar({ activePanel, onPanelChange, onSelectFolder, onRefresh, onToggleTerminal, terminalOpen = false }: CodeActivityBarProps) {
   return (
-    <div style={toolbarStyle} role="toolbar" aria-label="Ferramentas do Code">
+    <div style={toolbarStyle} role="toolbar" aria-label={uiText('code.code.tools.88413e')}>
       {ITEMS.map((item) => {
         const active = item.id === activePanel;
         return (
@@ -77,8 +78,8 @@ export function CodeActivityBar({ activePanel, onPanelChange, onSelectFolder, on
       {onToggleTerminal && (
         <button
           type="button"
-          title={terminalOpen ? 'Ocultar terminal' : 'Abrir terminal'}
-          aria-label={terminalOpen ? 'Ocultar terminal' : 'Abrir terminal'}
+          title={terminalOpen ? uiText('code.hide.terminal.d7fba5') : uiText('code.open.terminal.35b627')}
+          aria-label={terminalOpen ? uiText('code.hide.terminal.d7fba5') : uiText('code.open.terminal.35b627')}
           aria-pressed={terminalOpen}
           onClick={onToggleTerminal}
           style={{
@@ -93,12 +94,18 @@ export function CodeActivityBar({ activePanel, onPanelChange, onSelectFolder, on
       )}
       <span style={{ flex: 1 }} />
       {onSelectFolder && (
-        <button type="button" title="Selecionar pasta" aria-label="Selecionar pasta" onClick={onSelectFolder} style={buttonBase}>
+        <button
+          type="button"
+          title={uiText('code.select.folder.94a199')}
+          aria-label={uiText('code.select.folder.94a199')}
+          onClick={onSelectFolder}
+          style={buttonBase}
+        >
           <Icon name="FolderOpen" size="md" />
         </button>
       )}
       {onRefresh && (
-        <button type="button" title="Recarregar arquivos" aria-label="Recarregar arquivos" onClick={onRefresh} style={buttonBase}>
+        <button type="button" title={uiText('code.reload.files.ff8ef9')} aria-label={uiText('code.reload.files.ff8ef9')} onClick={onRefresh} style={buttonBase}>
           <Icon name="Refresh" size="md" />
         </button>
       )}

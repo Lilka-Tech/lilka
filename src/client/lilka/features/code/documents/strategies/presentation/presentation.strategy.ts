@@ -1,9 +1,10 @@
 import { lazy } from 'react';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { DocumentViewerStrategy } from '../../types';
 
 export const presentationStrategy: DocumentViewerStrategy = {
   id: 'presentation',
-  title: 'Apresenta\u00e7\u00e3o',
+  title: uiText('code.presentation.885d45'),
   priority: 80,
   matches: (d) => ['.pptx', '.ppt', '.ppsx'].includes(d.extension),
   loadMode: 'array-buffer',

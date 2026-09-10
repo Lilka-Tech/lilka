@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export type BrokerArchiveType = 'conversations' | 'tasks';
 
@@ -25,10 +26,10 @@ const buttonStyle: CSSProperties = {
 
 export function BrokerArchiveTypeSwitch({ value, onChange }: { value: BrokerArchiveType; onChange: (value: BrokerArchiveType) => void }) {
   return (
-    <div role="tablist" aria-label="Tipo de item arquivado" style={groupStyle}>
+    <div role="tablist" aria-label={uiText('projects.archived.item.type.186b69')} style={groupStyle}>
       {(
         [
-          ['conversations', 'Conversas'],
+          ['conversations', uiText('components.conversations.86d0e6')],
           ['tasks', 'Tasks'],
         ] as const
       ).map(([id, label]) => {

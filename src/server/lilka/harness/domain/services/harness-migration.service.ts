@@ -23,6 +23,7 @@ const RESOURCE_LAYOUT: Array<{ type: HarnessResourceType; directory: string; val
   { type: 'mcp', directory: 'mcps', values: (snapshot) => snapshot.harness.mcps },
   { type: 'plugin', directory: 'plugins', values: (snapshot) => snapshot.harness.plugins },
   { type: 'tool', directory: 'tools', values: (snapshot) => snapshot.harness.tools },
+  { type: 'behavior', directory: 'behaviors', values: (snapshot) => snapshot.harness.behaviors },
   { type: 'tool-pack', directory: 'tool-packs', values: (snapshot) => snapshot.harness.toolPacks },
   { type: 'trigger', directory: 'triggers', values: (snapshot) => snapshot.triggers },
   {
@@ -81,7 +82,7 @@ export class HarnessMigrationService {
       project: { id: projectId, originId: originId ?? null, name: snapshot.meta.name, description: snapshot.meta.description ?? null },
       resources,
       referenceAliases: { ...referenceAliases, ...snapshot.meta.referenceAliases },
-      trust: { executableChanges: 'review-required', externalLinks: 'review-required' },
+      trust: { executableChanges: 'project-consent', externalLinks: 'project-consent' },
     };
     const workspace: WorkspaceManifestV1 = {
       schemaVersion: 1,

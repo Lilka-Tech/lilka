@@ -14,7 +14,7 @@ describe('Marketplace installation ledger', () => {
         return input;
       },
     };
-    const router = new MarketplaceCatalogRouter({} as never, repository as never);
+    const router = new MarketplaceCatalogRouter({} as never, {} as never, repository as never);
     const artifactTypes = ['agent', 'agency', 'skill', 'plugin', 'theme', 'iconTheme', 'tool', 'toolPack'] as const;
 
     for (const artifactType of artifactTypes) {

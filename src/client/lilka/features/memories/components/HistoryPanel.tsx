@@ -3,6 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
+import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { HistoryCaptureCapabilities } from '@/server/shared/schemas/history-capture-capabilities';
 import { historyCaptureStatusLabel } from '../historyCaptureStatus';
@@ -17,22 +18,23 @@ import { HistoryProjectRules } from './HistoryProjectRules';
 import { HistoryStorageCapacityStatus } from './HistoryStorageCapacityStatus';
 
 const curationReasons: Record<string, string> = {
-  CURATION_DEPENDENCIES_UNAVAILABLE:
-    'Aguardando agência, modelo ou provedor disponível e preparado. Nenhuma tentativa foi iniciada; prepare as dependências e processe as fontes pendentes.',
-  CURATION_POLICY_REAUTHORIZATION_REQUIRED:
-    'A política mudou antes da execução. O lote não foi enviado ao modelo e precisa de nova autorização; repetir sob a autorização antiga não é permitido.',
-  CURATION_POLICY_REVOKED:
-    'Lote encerrado após mudança de política, sem escritas nos provedores. As fontes foram preservadas, mas não serão reprocessadas automaticamente.',
-  CURATION_POLICY_REVOKED_RESULTS_PRESERVED:
-    'Lote encerrado após mudança de política. Chronicles já publicados foram preservados; nenhuma escrita nos provedores ou nova execução foi realizada nesta recuperação.',
-  CURATION_READ_BUDGET_EXHAUSTED: 'O orçamento de leitura desta tarefa foi esgotado. Há trabalho pendente; verifique os resultados parciais antes de retomar.',
-  LEASE_EXPIRED_RECONCILIATION_REQUIRED: 'O executor parou de renovar a reserva. Verifique os resultados antes de retomar.',
-  PROVIDER_OR_EXECUTION_RECONCILIATION_REQUIRED: 'O resultado da execução ou de uma escrita é incerto. A retomada exige reconciliação.',
-  CURATION_INCOMPLETE: 'A tarefa não concluiu todos os resultados esperados ou houve falha parcial.',
-  CURATION_FAILED: 'A curadoria falhou; os dados existentes foram preservados.',
-  PUBLICATION_RECONCILED_AFTER_INTERRUPTION: 'Publicação confirmada após interrupção, sem executar o modelo novamente.',
+  CURATION_DEPENDENCIES_UNAVAILABLE: uiText('memories.waiting.for.an.available.prepared.agency.model.or.provider.89acfe'),
+  CURATION_POLICY_REAUTHORIZATION_REQUIRED: uiText('memories.the.policy.changed.before.execution.the.batch.was.not.bda47b'),
+  CURATION_POLICY_REVOKED: uiText('memories.batch.closed.after.a.policy.change.without.provider.writes.7dc7e3'),
+  CURATION_POLICY_REVOKED_RESULTS_PRESERVED: uiText('memories.batch.closed.after.a.policy.change.previously.published.chronicles.23a548'),
+  CURATION_READ_BUDGET_EXHAUSTED: uiText('memories.this.task.s.read.budget.is.exhausted.work.remains.3b56d8'),
+  LEASE_EXPIRED_RECONCILIATION_REQUIRED: uiText('components.the.executor.stopped.renewing.its.lease.check.results.before.be4c3b'),
+  PROVIDER_OR_EXECUTION_RECONCILIATION_REQUIRED: uiText('memories.the.execution.or.write.outcome.is.uncertain.resumption.requires.8d6a2d'),
+  CURATION_INCOMPLETE: uiText('memories.the.task.did.not.complete.all.expected.results.or.5318f7'),
+  CURATION_FAILED: uiText('components.curation.failed.existing.data.was.preserved.f87929'),
+  PUBLICATION_RECONCILED_AFTER_INTERRUPTION: uiText('memories.publication.confirmed.after.interruption.without.rerunning.the.model.1de375'),
 };
-const chronicleEntryLabels = { event: 'Acontecimento', decision: 'Decisão', outcome: 'Resultado', pending: 'Pendência' };
+const chronicleEntryLabels = {
+  event: uiText('components.event.b74b37'),
+  decision: uiText('memories.decision.3d31f8'),
+  outcome: uiText('components.result.c7589d'),
+  pending: uiText('memories.pending.issue.6cee3f'),
+};
 
 export function HistoryPanel({ projectId, editable }: { projectId?: string; editable: boolean }) {
   const { user, isLoading: authLoading } = useAuth();
@@ -108,22 +110,20 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
     { enabled: !!sourceId && !projectId && !authLoading, queryKeyHashFn: historyPersonalCacheHash(user), gcTime: 0, staleTime: 0 },
   );
   const sourceText = source.error
-    ? 'Não foi possível consultar a evidência.'
-    : (source.data?.text ?? (source.data ? historyEvidenceStatus(source.data.state).description : 'Carregando evidência…'));
+    ? uiText('memories.could.not.query.the.evidence.ef8dea')
+    : (source.data?.text ?? (source.data ? historyEvidenceStatus(source.data.state).description : uiText('memories.loading.evidence.0dde14')));
   const setting = query.data?.setting;
   return (
-    <section style={{ ...memoryEntryStyle, marginTop: 12 }} aria-label="Chronicles e Computer History">
-      <strong>Chronicles e Computer History</strong>
-      <p style={{ fontSize: 12 }}>
-        Chronicles organiza acontecimentos e decisões. A extração usa ai-memory e MemPalace, independentemente de gerar Chronicles.
-      </p>
-      {query.isLoading && <InlineStatus>Carregando configurações…</InlineStatus>}
+    <section style={{ ...memoryEntryStyle, marginTop: 12 }} aria-label={uiText('components.chronicles.and.computer.history.ef1eeb')}>
+      <strong>{uiText('components.chronicles.and.computer.history.ef1eeb')}</strong>
+      <p style={{ fontSize: 12 }}>{uiText('memories.chronicles.organizes.events.and.decisions.extraction.uses.ai.memory.26b92d')}</p>
+      {query.isLoading && <InlineStatus>{uiText('memories.loading.settings.3be2d1')}</InlineStatus>}
       {setting && (
         <>
           {editable && (
             <label style={{ display: 'block', fontSize: 12, marginBottom: 12 }}>
-              <input type="checkbox" checked={disclosure} onChange={(event) => setDisclosure(event.target.checked)} /> Autorizo o processamento dos textos e
-              imagens pelos modelos configurados nas agências, inclusive provedores remotos.
+              <input type="checkbox" checked={disclosure} onChange={(event) => setDisclosure(event.target.checked)} />{' '}
+              {uiText('memories.i.authorize.processing.texts.and.images.using.the.models.b7dcda')}
             </label>
           )}
           <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
@@ -137,7 +137,7 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
                     configure.mutate({ policy: { ...setting.policy, enabled: event.target.checked }, processingDisclosureAccepted: disclosure })
                   }
                 />{' '}
-                Computer History neste dispositivo
+                {uiText('components.computer.history.on.this.device.594c8f')}
               </label>
             )}
             <label>
@@ -147,55 +147,43 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
                 disabled={!editable || configure.isPending || (!setting.chroniclesEnabled && !disclosure)}
                 onChange={(event) => configure.mutate({ projectId, chroniclesEnabled: event.target.checked, processingDisclosureAccepted: disclosure })}
               />{' '}
-              Chronicles {projectId ? 'do projeto' : 'pessoal'}
+              Chronicles {projectId ? uiText('memories.of.the.project.0f92ab') : uiText('components.personal.510480')}
             </label>
           </div>
           <InlineStatus compact style={{ marginTop: 10 }}>
             {projectId
-              ? 'Chronicles desligado não desativa a memória de fontes explicitamente vinculadas.'
-              : `Captura: ${historyCaptureStatusLabel(captureState ?? setting.captureState)}`}
+              ? uiText('memories.disabling.chronicles.does.not.disable.memory.from.explicitly.linked.37b4e0')
+              : uiText('memories.capture.b2e9a9', { value0: historyCaptureStatusLabel(captureState ?? setting.captureState) })}
           </InlineStatus>
           {!projectId && <HistoryCaptureCapabilitiesPanel capabilities={captureCapabilities} />}
           {!projectId && <HistoryCaptureDeliveryStatus failed={statusDeliveryError} />}
           {!projectId && !!query.data?.captureStatuses?.length && (
             <details>
-              <summary>Estados recentes da captura (até 20)</summary>
-              <p style={{ fontSize: 12 }}>
-                Ocorrências informadas pelo dispositivo, não uma linha do tempo completa. Ausência de registros não prova captura contínua nem ausência de
-                atividade. O horário observado pode divergir do recebimento pelo servidor.
-              </p>
+              <summary>{uiText('memories.recent.capture.states.up.to.20.45ea45')}</summary>
+              <p style={{ fontSize: 12 }}>{uiText('memories.occurrences.reported.by.the.device.not.a.complete.timeline.2194f8')}</p>
               {query.data.captureStatuses.map((item) => (
                 <p key={item.id} style={{ fontSize: 12 }}>
-                  {historyCaptureStatusLabel(item.state)} · Observado: {item.observedAt} · Recebido (UTC): {item.receivedAt}
+                  {historyCaptureStatusLabel(item.state)} {uiText('components.observed.b4a60f')} {item.observedAt} {uiText('components.received.utc.f6078c')}{' '}
+                  {item.receivedAt}
                 </p>
               ))}
             </details>
           )}
           {!projectId && !!query.data?.deliveryGaps?.length && (
             <details>
-              <summary>Lacunas na entrega do histórico</summary>
-              <p style={{ fontSize: 12 }}>
-                Há eventos não recebidos nas sessões abaixo. Isso indica cobertura incompleta, não ausência de atividade. A causa não foi determinada; eventos
-                atrasados podem preencher essas lacunas.
-              </p>
+              <summary>{uiText('memories.history.delivery.gaps.912c6c')}</summary>
+              <p style={{ fontSize: 12 }}>{uiText('memories.some.events.from.the.sessions.below.have.not.been.fd725f')}</p>
               {query.data.deliveryGaps.map((gap) => (
                 <p key={gap.sessionId} style={{ fontSize: 12 }}>
-                  Sessão {gap.sessionId}: {gap.missingCount} eventos não recebidos
+                  {uiText('memories.session.de10fc')} {gap.sessionId}: {gap.missingCount} {uiText('memories.events.not.received.f2e103')}
                 </p>
               ))}
             </details>
           )}
           {!projectId && setting.policy.enabled && (
             <div style={{ marginTop: 10 }}>
-              <p style={{ fontSize: 12 }}>
-                No macOS, Chrome/Chromium, Safari e Dia podem solicitar permissão de Automação para identificar o site ativo. Somente a origem do site é
-                registrada, sem caminho ou parâmetros da URL. Com exclusões de sites configuradas, superfícies sem identidade de site disponível ficam
-                indisponíveis para captura.
-              </p>
-              <p style={{ fontSize: 12 }}>
-                Selecione a janela a acompanhar. A captura de uma tela inclui seu conteúdo visível. Pause antes de abrir informações sensíveis. A seleção
-                precisa ser renovada após reiniciar o app.
-              </p>
+              <p style={{ fontSize: 12 }}>{uiText('memories.on.macos.chrome.chromium.safari.and.dia.may.request.90b0f2')}</p>
+              <p style={{ fontSize: 12 }}>{uiText('memories.select.the.window.to.monitor.screen.capture.includes.its.00903b')}</p>
               <Button
                 size="sm"
                 variant="ghost"
@@ -204,7 +192,7 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
                   void window.electronAPI?.getDesktopSources?.().then(setSurfaces);
                 }}
               >
-                Selecionar superfície
+                {uiText('memories.select.surface.352d22')}
               </Button>
               <Button
                 size="sm"
@@ -213,11 +201,11 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
                   void window.electronAPI?.selectHistorySurface?.(null).then((value) => setCaptureState(value.state));
                 }}
               >
-                Pausar captura
+                {uiText('memories.pause.capture.003497')}
               </Button>
               {surfaces.length > 0 && (
                 <select
-                  aria-label="Superfície de captura"
+                  aria-label={uiText('memories.capture.surface.0cadb4')}
                   style={inputStyle}
                   defaultValue=""
                   onChange={(event) => {
@@ -227,7 +215,7 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
                     });
                   }}
                 >
-                  <option value="">Selecione uma janela ou tela</option>
+                  <option value="">{uiText('memories.select.a.window.or.screen.6f648f')}</option>
                   {surfaces.map((surface) => (
                     <option key={surface.id} value={surface.id}>
                       {surface.name}
@@ -238,19 +226,18 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
             </div>
           )}
           <p style={{ fontSize: 12 }}>
-            Agências: Memory Extraction e Chronicle Curation · processamento a cada {setting.policy.curationMinutes} minutos · última execução:{' '}
-            {setting.lastProcessedAt ? new Date(setting.lastProcessedAt).toLocaleString() : 'nenhuma'}
+            {uiText('memories.agencies.memory.extraction.and.chronicle.curation.processing.every.ef95c5')} {setting.policy.curationMinutes}{' '}
+            {uiText('memories.minutes.last.run.f06d3d')}{' '}
+            {setting.lastProcessedAt ? new Date(setting.lastProcessedAt).toLocaleString(UI_LOCALE) : uiText('console.none.815c88')}
           </p>
           {!!query.data?.seedReviews?.length && (
             <details role="status">
-              <summary>Configurações de curadoria diferem da seed atual</summary>
-              <p style={{ fontSize: 12 }}>
-                Suas personalizações foram preservadas. Revise os agentes e as agências abaixo antes de usar as novas capacidades. Este aviso não aplica
-                alterações automaticamente.
-              </p>
+              <summary>{uiText('memories.curation.settings.differ.from.the.current.seed.7a8703')}</summary>
+              <p style={{ fontSize: 12 }}>{uiText('memories.your.customizations.were.preserved.review.the.agents.and.agencies.b75302')}</p>
               {query.data.seedReviews.map((review) => (
                 <p key={`${review.targetType}-${review.targetId}-${review.seedVersion}`} style={{ fontSize: 12 }}>
-                  {review.targetType === 'agent' ? 'Agente' : 'Agência'}: {review.targetId} · versão proposta: {review.seedVersion}
+                  {review.targetType === 'agent' ? uiText('components.agent.354b2d') : uiText('components.agency.0a20ba')}: {review.targetId}{' '}
+                  {uiText('memories.proposed.version.6736d4')} {review.seedVersion}
                 </p>
               ))}
             </details>
@@ -268,10 +255,10 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
             }}
           >
             <label style={{ fontSize: 12 }}>
-              Limite por execução (segundos)
+              {uiText('memories.time.limit.per.run.seconds.d3e84f')}
               <input
                 name="seconds"
-                aria-label="Limite de curadoria em segundos"
+                aria-label={uiText('components.curation.limit.in.seconds.cb2b98')}
                 type="number"
                 min={30}
                 max={3600}
@@ -283,49 +270,61 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
               />
             </label>
             <Button size="sm" variant="ghost" type="submit" disabled={!editable || configure.isPending}>
-              Salvar limite
+              {uiText('memories.save.limit.bd7fbb')}
             </Button>
           </form>
           {query.data?.automation && (
             <details>
-              <summary>Automação gerenciada · {query.data.automation.active ? 'ativa' : 'inativa'}</summary>
+              <summary>
+                {uiText('memories.managed.automation.b40d7d')}{' '}
+                {query.data.automation.active ? uiText('components.active.1b9e54') : uiText('components.inactive.50a9ec')}
+              </summary>
               <p style={{ fontSize: 12 }}>
-                Disparo: {query.data.automation.triggerId ?? 'ainda não configurado'}
+                {uiText('components.trigger.3faf1d')} {query.data.automation.triggerId ?? uiText('memories.not.configured.yet.e3bb88')}
                 <br />
-                Extração de memória: {query.data.automation.memoryEnabled ? 'habilitada' : 'desabilitada'} · Chronicles:{' '}
-                {query.data.automation.chroniclesEnabled ? 'habilitado' : 'desabilitado'}
+                {uiText('memories.memory.extraction.df718b')}{' '}
+                {query.data.automation.memoryEnabled ? uiText('components.enabled.c28687') : uiText('components.disabled.2fb5af')} · Chronicles:{' '}
+                {query.data.automation.chroniclesEnabled ? uiText('components.enabled.58d66b') : uiText('components.disabled.9f8751')}
               </p>
               {projectId &&
                 query.data.automation.linkedRules.map((rule, index) => (
                   <p key={`${rule.kind}-${rule.value}-${index}`} style={{ fontSize: 12 }}>
-                    Vínculo autorizado nas configurações pessoais: {rule.kind} · {rule.value}
+                    {uiText('memories.authorized.binding.in.personal.settings.36aef4')} {rule.kind} · {rule.value}
                   </p>
                 ))}
               {query.data.automation.reassessmentPending && (
-                <p style={{ fontSize: 12 }}>Reavaliação pendente com retomada autorizada neste disparo. Isso não habilita captura nem novos Chronicles.</p>
+                <p style={{ fontSize: 12 }}>{uiText('memories.pending.reevaluation.with.authorized.resumption.through.this.trigger.this.be447d')}</p>
               )}
             </details>
           )}
           {!projectId && (
             <details>
-              <summary>Retenção e exclusões</summary>
+              <summary>{uiText('memories.retention.and.exclusions.cd34a0')}</summary>
               <p style={{ fontSize: 12 }}>
-                Screenshots: {setting.policy.screenshotDays} dias · texto: {setting.policy.textDays} dias · limite:{' '}
-                {(setting.policy.maxBytes / 1024 ** 3).toFixed(1)} GiB. Chronicles e memórias permanecem após expiração das fontes.
+                Screenshots: {setting.policy.screenshotDays} {uiText('components.days.text.ff6231')} {setting.policy.textDays}{' '}
+                {uiText('components.days.limit.028dbd')} {(setting.policy.maxBytes / 1024 ** 3).toFixed(1)}{' '}
+                {uiText('memories.gib.chronicles.and.memories.remain.after.sources.expire.f38962')}
               </p>
               <p style={{ fontSize: 12 }}>
                 {usage.data?.state === 'measured'
-                  ? `Uso físico observado: ${usage.data.bytes.toLocaleString()} bytes (${(usage.data.bytes / 1024 ** 2).toFixed(2)} MiB) em ${usage.data.files} arquivos, incluindo filas locais. Medição não atômica; não comprova aplicação da cota global.`
+                  ? uiText('memories.observed.physical.usage.bytes.mib.across.files.including.f16edc', {
+                      value0: usage.data.bytes.toLocaleString(UI_LOCALE),
+                      value1: (usage.data.bytes / 1024 ** 2).toFixed(2),
+                      value2: usage.data.files,
+                    })
                   : usage.isLoading
-                    ? 'Medindo armazenamento privado…'
-                    : 'Medição física indisponível; não significa uso zero.'}
+                    ? uiText('components.measuring.private.storage.e378d2')
+                    : uiText('memories.physical.usage.measurement.unavailable.this.does.not.mean.zero.897010')}
               </p>
               <HistoryStorageCapacityStatus bytes={usage.data?.state === 'measured' ? usage.data.bytes : undefined} maxBytes={setting.policy.maxBytes} />
               {usage.data?.state === 'measured' && (
-                <p style={{ fontSize: 12 }}>Medição realizada em {new Date(usage.data.observedAt).toLocaleString()}. O uso pode ter mudado desde então.</p>
+                <p style={{ fontSize: 12 }}>
+                  {uiText('memories.measured.at.c05547')} {new Date(usage.data.observedAt).toLocaleString(UI_LOCALE)}
+                  {uiText('memories.usage.may.have.changed.since.then.f1754d')}
+                </p>
               )}
               <Button size="sm" variant="ghost" disabled={usage.isFetching || authLoading} onClick={() => void usage.refetch()}>
-                {usage.isFetching ? 'Medindo armazenamento…' : 'Atualizar uso de armazenamento'}
+                {usage.isFetching ? uiText('components.measuring.storage.977643') : uiText('memories.refresh.storage.usage.417617')}
               </Button>
               <form
                 key={`retention-${setting.version}`}
@@ -345,9 +344,9 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
               >
                 <fieldset disabled={!editable || configure.isPending} style={{ border: 0, padding: 0, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
                   <label>
-                    Screenshots (dias)
+                    {uiText('components.screenshots.days.4e19cd')}
                     <input
-                      aria-label="Retenção de screenshots em dias"
+                      aria-label={uiText('memories.screenshot.retention.in.days.70e3d7')}
                       name="screenshotDays"
                       type="number"
                       min={1}
@@ -359,9 +358,9 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
                     />
                   </label>
                   <label>
-                    Texto bruto (dias)
+                    {uiText('components.raw.text.days.012539')}
                     <input
-                      aria-label="Retenção de texto em dias"
+                      aria-label={uiText('memories.text.retention.in.days.be7964')}
                       name="textDays"
                       type="number"
                       min={1}
@@ -373,9 +372,9 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
                     />
                   </label>
                   <label>
-                    Armazenamento (MiB)
+                    {uiText('components.storage.mib.339e8e')}
                     <input
-                      aria-label="Limite de armazenamento em MiB"
+                      aria-label={uiText('components.storage.limit.in.mib.3c34dd')}
                       name="maxMiB"
                       type="number"
                       min={64}
@@ -387,16 +386,13 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
                     />
                   </label>
                   <Button size="sm" variant="ghost" type="submit">
-                    Salvar retenção
+                    {uiText('memories.save.retention.ab703d')}
                   </Button>
                 </fieldset>
-                <p style={{ fontSize: 12 }}>
-                  Reduzir os limites remove fontes antigas na próxima limpeza automática, inclusive com captura desligada. Isso não exclui Chronicles ou
-                  memórias derivados.
-                </p>
+                <p style={{ fontSize: 12 }}>{uiText('memories.reducing.limits.removes.old.sources.during.the.next.automatic.343d69')}</p>
               </form>
               <label style={{ display: 'block', fontSize: 12 }}>
-                Aplicativos excluídos (identificadores, um por linha)
+                {uiText('memories.excluded.apps.identifiers.one.per.line.57e744')}
                 <textarea
                   style={inputStyle}
                   defaultValue={setting.policy.excludedApps.join('\n')}
@@ -412,7 +408,7 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
                 />
               </label>
               <label style={{ display: 'block', fontSize: 12 }}>
-                Domínios excluídos (um por linha)
+                {uiText('memories.excluded.domains.one.per.line.c57a78')}
                 <textarea
                   style={inputStyle}
                   defaultValue={setting.policy.excludedDomains.join('\n')}
@@ -437,7 +433,7 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
             />
           )}
           <details style={{ marginTop: 12 }}>
-            <summary>Orçamento de leitura por tarefa</summary>
+            <summary>{uiText('memories.read.budget.per.task.cdfbef')}</summary>
             <form
               key={`budget-${setting.version}`}
               onSubmit={(event) => {
@@ -457,11 +453,11 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
             >
               <fieldset disabled={!editable || configure.isPending}>
                 <label>
-                  Chamadas de leitura
+                  {uiText('components.read.calls.a9c59e')}
                   <input name="maxReadCalls" type="number" min={1} max={2000} step={1} required defaultValue={setting.policy.maxReadCalls} style={inputStyle} />
                 </label>
                 <label>
-                  Caracteres de texto
+                  {uiText('components.text.characters.b26226')}
                   <input
                     name="maxReadTextCharacters"
                     type="number"
@@ -474,7 +470,7 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
                   />
                 </label>
                 <label>
-                  Bytes de imagens
+                  {uiText('components.image.bytes.ea5009')}
                   <input
                     name="maxReadImageBytes"
                     type="number"
@@ -487,18 +483,15 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
                   />
                 </label>
                 <Button size="sm" variant="ghost" type="submit">
-                  Salvar orçamento
+                  {uiText('memories.save.budget.e3f410')}
                 </Button>
               </fieldset>
-              <p style={{ fontSize: 12 }}>
-                Leituras repetidas também contam. Alterar a política invalida a autorização de tarefas pendentes; não zera o consumo de tarefas existentes.
-                Estes limites não representam custo ou tokens do modelo.
-              </p>
+              <p style={{ fontSize: 12 }}>{uiText('memories.repeated.reads.also.count.changing.policy.invalidates.authorization.for.df983e')}</p>
             </form>
           </details>
           {editable && (
             <Button size="sm" variant="ghost" disabled={run.isPending || !query.data?.automation.canProcess} onClick={() => run.mutate({ projectId })}>
-              {run.isPending ? 'Processando…' : 'Processar fontes pendentes'}
+              {run.isPending ? uiText('components.processing.53acce') : uiText('components.process.pending.sources.8cd97d')}
             </Button>
           )}
           <details style={{ marginTop: 12 }}>
@@ -506,39 +499,39 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
             {query.data?.chronicles.map((item) => (
               <article key={item.id} style={{ marginTop: 12 }}>
                 <strong>
-                  {item.localDate} · revisão {item.revision}
+                  {item.localDate} {uiText('memories.revision.d13413')} {item.revision}
                 </strong>
                 <p style={{ whiteSpace: 'pre-wrap' }}>{item.summary}</p>
                 <small>
-                  {item.sources.length} fontes · tarefa {item.taskId}
+                  {item.sources.length} {uiText('components.sources.task.638b79')} {item.taskId}
                 </small>
                 {!!item.entries?.length && (
                   <details>
-                    <summary>Acontecimentos, decisões, resultados e pendências</summary>
+                    <summary>{uiText('memories.events.decisions.results.and.pending.work.5cc856')}</summary>
                     {item.entries.map((entry, index) => (
                       <div key={index} style={{ marginTop: 8 }}>
                         <strong>{chronicleEntryLabels[entry.kind]}</strong>
                         <p style={{ whiteSpace: 'pre-wrap' }}>{entry.text}</p>
-                        <small>Fontes: {entry.sourceIds.join(', ')}</small>
+                        <small>
+                          {uiText('components.sources.adbf7d')} {entry.sourceIds.join(', ')}
+                        </small>
                       </div>
                     ))}
                   </details>
                 )}
                 {item.evidence.some((source) => source.state !== 'available') && (
-                  <InlineStatus compact>
-                    A evidência original de parte deste Chronicle expirou, foi excluída ou está indisponível. O artefato foi preservado.
-                  </InlineStatus>
+                  <InlineStatus compact>{uiText('memories.some.original.evidence.for.this.chronicle.expired.was.deleted.912625')}</InlineStatus>
                 )}
                 <details>
-                  <summary>Proveniência</summary>
+                  <summary>{uiText('memories.provenance.5ae87e')}</summary>
                   <div style={{ fontSize: 12, overflowWrap: 'anywhere', marginTop: 6 }}>
-                    Processado em: {item.createdAt}
+                    {uiText('components.processed.at.1b8ffb')} {item.createdAt}
                     <br />
-                    Lote: {item.batchId}
+                    {uiText('components.batch.a4a0fc')} {item.batchId}
                     <br />
-                    Versão da agência: {item.agencyVersion}
+                    {uiText('memories.agency.version.129962')} {item.agencyVersion}
                     <br />
-                    Versão do prompt: {item.promptVersion}
+                    {uiText('memories.prompt.version.8bd49b')} {item.promptVersion}
                   </div>
                   {item.sources.map((reference) => {
                     const evidence = item.evidence.find((source) => source.id === reference.id);
@@ -547,13 +540,13 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
                         {reference.kind} · {reference.observedAt} ·{' '}
                         <span title={historyEvidenceStatus(evidence?.state).description}>{historyEvidenceStatus(evidence?.state).label}</span>
                         <br />
-                        Fonte: {reference.id}
+                        {uiText('components.source.72876e')} {reference.id}
                         <br />
                         SHA-256: {reference.hash}
                         {!projectId && evidence?.state === 'available' && (
                           <div style={{ marginTop: 6 }}>
                             <Button size="sm" variant="ghost" onClick={() => setSourceId(reference.id)}>
-                              Consultar evidência
+                              {uiText('memories.query.evidence.111734')}
                             </Button>
                           </div>
                         )}
@@ -565,10 +558,14 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
             ))}
           </details>
           <details style={{ marginTop: 12 }}>
-            <summary>Execuções de curadoria ({query.data?.batches.length ?? 0})</summary>
+            <summary>
+              {uiText('memories.curation.runs.39d530')}
+              {query.data?.batches.length ?? 0})
+            </summary>
             {query.data?.batches.map((batch) => (
               <div key={batch.id}>
-                {batch.purpose} · {batch.state} · {batch.attempts} tentativa(s) {batch.errorCode && (curationReasons[batch.errorCode] ?? batch.errorCode)}{' '}
+                {batch.purpose} · {batch.state} · {batch.attempts} {uiText('components.attempts.50dcac')}{' '}
+                {batch.errorCode && (curationReasons[batch.errorCode] ?? batch.errorCode)}{' '}
                 {editable && batch.errorCode === 'CURATION_POLICY_REAUTHORIZATION_REQUIRED' && batch.attempts === 0 ? (
                   <Button
                     size="sm"
@@ -576,13 +573,13 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
                     disabled={reauthorize.isPending}
                     onClick={() => reauthorize.mutate({ id: batch.id, acknowledgeCurrentPolicy: true })}
                   >
-                    Autorizar com a política atual e processar
+                    {uiText('memories.authorize.under.current.policy.and.process.51863f')}
                   </Button>
                 ) : (
                   editable &&
                   ['unknown', 'failed', 'partial'].includes(batch.state) && (
                     <Button size="sm" variant="ghost" disabled={retry.isPending} onClick={() => retry.mutate({ id: batch.id })}>
-                      Verificar e retomar
+                      {uiText('components.check.and.resume.d06f99')}
                     </Button>
                   )
                 )}
@@ -591,13 +588,16 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
             ))}
           </details>
           <details style={{ marginTop: 12 }}>
-            <summary>Fontes recentes ({query.data?.sources.length ?? 0})</summary>
+            <summary>
+              {uiText('components.recent.sources.febc1e')}
+              {query.data?.sources.length ?? 0})
+            </summary>
             {query.data?.sources.map((item) => (
               <div key={item.id} style={{ marginTop: 6 }}>
                 {item.localDate} · {item.kind} · <span title={historyEvidenceStatus(item.state).description}>{historyEvidenceStatus(item.state).label}</span>{' '}
                 {!projectId && (
                   <Button size="sm" variant="ghost" onClick={() => setSourceId(item.id)}>
-                    Abrir
+                    {uiText('memories.open.bf763d')}
                   </Button>
                 )}
               </div>
@@ -605,9 +605,11 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
           </details>
           <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
             <Button size="sm" variant="ghost" disabled={offset === 0 || query.isFetching} onClick={() => setOffset(Math.max(0, offset - 50))}>
-              Página anterior
+              {uiText('memories.previous.page.070728')}
             </Button>
-            <span style={{ fontSize: 12 }}>Página {Math.floor(offset / 50) + 1}</span>
+            <span style={{ fontSize: 12 }}>
+              {uiText('memories.page.b3a7f9')} {Math.floor(offset / 50) + 1}
+            </span>
             <Button
               size="sm"
               variant="ghost"
@@ -616,7 +618,7 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
                 if (query.data?.nextOffset != null) setOffset(query.data.nextOffset);
               }}
             >
-              Registros mais antigos
+              {uiText('components.oldest.records.f77de1')}
             </Button>
           </div>
           {!projectId && (
@@ -632,11 +634,15 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
           {sourceId && !projectId && (
             <div>
               <Button size="sm" variant="ghost" onClick={() => setSourceId(undefined)}>
-                Fechar fonte
+                {uiText('memories.close.source.fe464c')}
               </Button>
               <pre style={{ whiteSpace: 'pre-wrap', maxHeight: 300, overflow: 'auto' }}>{sourceText}</pre>
               {!source.error && source.data?.screenshot && (
-                <img alt="Captura da fonte selecionada" style={{ maxWidth: '100%' }} src={`data:image/png;base64,${source.data.screenshot.data}`} />
+                <img
+                  alt={uiText('components.selected.source.capture.455dd4')}
+                  style={{ maxWidth: '100%' }}
+                  src={`data:image/png;base64,${source.data.screenshot.data}`}
+                />
               )}
             </div>
           )}

@@ -1,8 +1,8 @@
+import { t as uiText } from '@/client/lilka/i18n';
 export function HistoryCaptureDeliveryStatus({ failed }: { failed: boolean }) {
   return failed ? (
     <p role="status" style={{ fontSize: 12 }}>
-      Não foi possível registrar ou entregar o estado da captura. Diagnósticos já salvos serão reenviados quando possível; isso não confirma interrupção da
-      captura nem entrega das evidências.
+      {uiText('memories.could.not.record.or.deliver.capture.status.saved.diagnostics.a5e8f7')}
     </p>
   ) : null;
 }

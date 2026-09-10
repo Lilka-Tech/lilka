@@ -253,6 +253,7 @@ describe('GenerateConversationStreamUseCase', () => {
       expect(capturedModelInput.conversationContext).toBe('checkpoint');
       expect(capturedModelInput.memoryContext.userMemory.entries[0].content).toBe('remembered context');
       expect(capturedModelInput.agent.fallbackModels).toEqual([]);
+      expect(persistedGeneration.providerMetadata.agent).toEqual({ id: agentId, name: 'ACP then model' });
       expect(persistedGeneration.providerMetadata.fallbackEvents).toEqual([
         {
           type: 'provider-fallback',

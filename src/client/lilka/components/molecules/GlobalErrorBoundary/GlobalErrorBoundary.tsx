@@ -1,6 +1,7 @@
 import React, { type ReactNode } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 import { logger } from '@/client/lilka/lib/logger';
 
 interface Props {
@@ -72,10 +73,10 @@ export class GlobalErrorBoundary extends React.Component<Props, State> {
               <Icon name="Flag" size="md" />
             </div>
             <h1 id="global-error-title" style={{ margin: 0, color: 'var(--lk-fg)', fontSize: 16, lineHeight: 1.3, fontWeight: 700 }}>
-              Lilka encontrou um erro fatal
+              {uiText('components.lilka.encountered.a.fatal.error.e683b0')}
             </h1>
             <p style={{ margin: 0, color: 'var(--lk-fg-2)', fontSize: 13, lineHeight: 1.5 }}>
-              Recarregue o workspace para restaurar a interface. Se o erro voltar, preserve a mensagem abaixo para depuração.
+              {uiText('components.reload.the.workspace.to.restore.the.interface.if.the.d00460')}
             </p>
             <pre
               style={{
@@ -100,7 +101,7 @@ export class GlobalErrorBoundary extends React.Component<Props, State> {
               {this.state.error?.message}
             </pre>
             <Button variant="primary" size="sm" leftIcon={<Icon name="Refresh" size="sm" />} onClick={() => window.location.reload()}>
-              Recarregar workspace
+              {uiText('components.reload.workspace.6ec9b3')}
             </Button>
           </section>
         </main>

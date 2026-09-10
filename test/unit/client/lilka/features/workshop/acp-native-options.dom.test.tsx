@@ -37,7 +37,7 @@ mock.module('@/client/lilka/service', () => ({
     },
   },
 }));
-it('edits native model and mode in the agent editor and discovers only on explicit action', async () => {
+it('edits native model and mode in the agent editor and auto-discovers native options on mount', async () => {
   const browser = new Window();
   Object.assign(globalThis, {
     window: browser,
@@ -58,8 +58,7 @@ it('edits native model and mode in the agent editor and discovers only on explic
         <AcpNativeOptions provider={{ id: 'qa', name: 'QA ACP', command: 'node', args: ['fixture.mjs'] }} saved={{ custom: true }} onChange={change} />,
       ),
     );
-    expect(discover).not.toHaveBeenCalled();
-    await act(async () => container.querySelector<HTMLButtonElement>('button')!.click());
+    // Options are discovered automatically so the model/effort fields surface without a manual click.
     expect(discover).toHaveBeenCalledWith({ acpCommand: 'node', acpArgs: '["fixture.mjs"]', acpEnv: '{}' });
     const selects = container.querySelectorAll('select');
     expect(selects).toHaveLength(2);

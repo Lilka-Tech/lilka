@@ -2,6 +2,7 @@ import type { CSSProperties, DragEvent, PointerEvent as ReactPointerEvent, Wheel
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
@@ -591,7 +592,7 @@ function StepCard({
   const invalidParallelTasks = kind === 'parallel' && (parallelTasks.length < 2 || parallelTasks.some((task) => !task.name.trim() || !task.agentId));
   const save = () =>
     onUpdateStep(node.step.id, {
-      name: name.trim() || 'Novo passo',
+      name: name.trim() || uiText('console.new.step.db32d2'),
       description,
       agentId: kind === 'agent' ? executorId || null : null,
       subAgencyId: kind === 'subagency' ? executorId || null : null,
@@ -634,16 +635,16 @@ function StepCard({
           }}
         >
           {invalidAggregator
-            ? 'Fluxo incompleto · requer uma saída'
+            ? uiText('console.incomplete.flow.output.required.522fbb')
             : isEntry
-              ? 'Entrada'
+              ? uiText('components.input.73f831')
               : terminal
-                ? 'Conclusão'
+                ? uiText('console.completion.3f5734')
                 : kind === 'parallel'
-                  ? `Execução paralela · ${parallelTasks.length} tarefas`
+                  ? uiText('console.parallel.execution.tasks.713bf9', { value0: parallelTasks.length })
                   : node.step.subAgencyId
-                    ? 'Subagência'
-                    : 'Agente'}
+                    ? uiText('console.subagency.d2f342')
+                    : uiText('components.agent.354b2d')}
         </span>
         <strong
           style={{
@@ -670,7 +671,7 @@ function StepCard({
               whiteSpace: 'nowrap',
             }}
           >
-            {node.step.description || 'Sem instruções'}
+            {node.step.description || uiText('console.no.instructions.9cdba3')}
           </span>
         ) : null}
       </button>
@@ -692,7 +693,7 @@ function StepCard({
         <button
           type="button"
           draggable
-          aria-label={`Criar seta a partir de ${node.step.name}`}
+          aria-label={uiText('console.create.an.arrow.from.cd1ec9', { value0: node.step.name })}
           onDragStart={(event) => onConnectStart(event, node.step.id)}
           style={{
             position: 'absolute',
@@ -713,7 +714,7 @@ function StepCard({
       {node.expanded ? (
         <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid var(--lk-divider)', display: 'flex', flexDirection: 'column', gap: 13 }}>
           <label style={labelStyle}>
-            Nome do passo
+            {uiText('console.step.name.6e2677')}
             <input value={name} onChange={(event) => setName(event.target.value)} style={inputStyle} />
           </label>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.2fr', gap: 8 }}>
@@ -725,7 +726,7 @@ function StepCard({
               }}
               style={segmentStyle(kind === 'agent')}
             >
-              Agente
+              {uiText('components.agent.354b2d')}
             </button>
             <button
               type="button"
@@ -735,7 +736,7 @@ function StepCard({
               }}
               style={segmentStyle(kind === 'subagency')}
             >
-              Subagência
+              {uiText('console.subagency.d2f342')}
             </button>
             <button
               type="button"
@@ -744,8 +745,8 @@ function StepCard({
                 if (parallelTasks.length < 2) {
                   setParallelTasks(
                     agents.slice(0, 2).map((agent, index) => ({
-                      name: `Tarefa ${index + 1}`,
-                      description: 'Descreva a responsabilidade específica desta tarefa.',
+                      name: uiText('console.task.cecc6c', { value0: index + 1 }),
+                      description: uiText('console.describe.the.specific.responsibility.of.this.task.901add'),
                       agentId: agent.id,
                       maxRetries: maxRetries || 3,
                     })),
@@ -754,14 +755,14 @@ function StepCard({
               }}
               style={segmentStyle(kind === 'parallel')}
             >
-              Execução paralela
+              {uiText('console.parallel.execution.b21e6e')}
             </button>
           </div>
           {kind === 'parallel' ? (
             <div style={{ padding: 10, border: '1px solid var(--lk-accent)', borderRadius: 7, background: 'var(--lk-accent-soft)' }}>
-              <strong style={{ display: 'block', color: 'var(--lk-accent)', fontSize: 11 }}>Tarefas executadas ao mesmo tempo</strong>
+              <strong style={{ display: 'block', color: 'var(--lk-accent)', fontSize: 11 }}>{uiText('components.tasks.running.concurrently.9993f9')}</strong>
               <span style={{ display: 'block', marginTop: 3, color: 'var(--lk-fg-2)', fontSize: 10 }}>
-                Cada responsável recebe o mesmo contexto inicial, mas executa sua própria missão. O próximo passo recebe todas as saídas identificadas.
+                {uiText('console.each.assignee.receives.the.same.initial.context.but.carries.aa6c19')}
               </span>
               <div
                 onWheel={(event) => event.stopPropagation()}
@@ -783,7 +784,7 @@ function StepCard({
                   >
                     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 150px', gap: 8 }}>
                       <label style={labelStyle}>
-                        Responsabilidade
+                        {uiText('components.responsibility.5991c6')}
                         <input
                           value={task.name}
                           onChange={(event) =>
@@ -791,12 +792,12 @@ function StepCard({
                               current.map((item, itemIndex) => (itemIndex === index ? { ...item, name: event.target.value } : item)),
                             )
                           }
-                          placeholder="Ex.: Verificar riscos"
+                          placeholder={uiText('components.e.g.check.risks.bd54cb')}
                           style={inputStyle}
                         />
                       </label>
                       <label style={labelStyle}>
-                        Responsável
+                        {uiText('console.assignee.b1ce0b')}
                         <select
                           value={task.agentId}
                           onChange={(event) =>
@@ -806,7 +807,7 @@ function StepCard({
                           }
                           style={inputStyle}
                         >
-                          <option value="">Selecione</option>
+                          <option value="">{uiText('components.select.ba8aed')}</option>
                           {agents.map((agent) => (
                             <option key={agent.id} value={agent.id}>
                               {agent.name}
@@ -816,7 +817,7 @@ function StepCard({
                       </label>
                     </div>
                     <label style={{ ...labelStyle, marginTop: 7 }}>
-                      Instruções específicas
+                      {uiText('console.specific.instructions.6eafa2')}
                       <textarea
                         value={task.description}
                         onChange={(event) =>
@@ -834,7 +835,7 @@ function StepCard({
                         onClick={() => setParallelTasks((current) => current.filter((_, itemIndex) => itemIndex !== index))}
                         style={{ marginTop: 6 }}
                       >
-                        Remover tarefa
+                        {uiText('console.remove.task.521d32')}
                       </Button>
                     ) : null}
                   </div>
@@ -847,8 +848,8 @@ function StepCard({
                   setParallelTasks((current) => [
                     ...current,
                     {
-                      name: `Tarefa ${current.length + 1}`,
-                      description: 'Descreva a responsabilidade específica desta tarefa.',
+                      name: uiText('console.task.cecc6c', { value0: current.length + 1 }),
+                      description: uiText('console.describe.the.specific.responsibility.of.this.task.901add'),
                       agentId: agents.find((agent) => !current.some((task) => task.agentId === agent.id))?.id ?? agents[0]?.id ?? '',
                       maxRetries: maxRetries || 3,
                     },
@@ -856,14 +857,14 @@ function StepCard({
                 }
                 style={{ marginTop: 8 }}
               >
-                <Icon name="Plus" size="sm" /> Adicionar tarefa
+                <Icon name="Plus" size="sm" /> {uiText('console.add.task.ec3413')}
               </Button>
             </div>
           ) : (
             <label style={labelStyle}>
-              Responsável
+              {uiText('console.assignee.b1ce0b')}
               <select value={executorId} onChange={(event) => setExecutorId(event.target.value)} style={inputStyle}>
-                <option value="">Selecione</option>
+                <option value="">{uiText('components.select.ba8aed')}</option>
                 {resources.map((resource) => (
                   <option key={resource.id} value={resource.id}>
                     {resource.name}
@@ -873,7 +874,7 @@ function StepCard({
             </label>
           )}
           <label style={labelStyle}>
-            Instruções
+            {uiText('console.instructions.7961e8')}
             <textarea
               value={description}
               onChange={(event) => setDescription(event.target.value)}
@@ -881,22 +882,20 @@ function StepCard({
             />
           </label>
           <label style={labelStyle}>
-            Função na curadoria de memória
+            {uiText('console.memory.curation.role.10b92e')}
             <select
               value={curationStage ?? ''}
               onChange={(event) => setCurationStage((event.target.value || null) as StepResponse['curationStage'])}
               style={inputStyle}
             >
-              <option value="">Não configurada</option>
-              <option value="classify">Classificar — somente leitura</option>
-              <option value="operational">Memória operacional — ai-memory</option>
-              <option value="investigative">Memória investigativa — MemPalace</option>
-              <option value="summary">Resumo — sem acesso aos provedores</option>
-              <option value="chronicle">Publicar Chronicle</option>
+              <option value="">{uiText('console.not.configured.7cc6b8')}</option>
+              <option value="classify">{uiText('components.classify.read.only.edb836')}</option>
+              <option value="operational">{uiText('console.operational.memory.ai.memory.1c2fdf')}</option>
+              <option value="investigative">{uiText('console.investigative.memory.mempalace.d0bbdd')}</option>
+              <option value="summary">{uiText('console.summary.no.provider.access.e071d9')}</option>
+              <option value="chronicle">{uiText('components.publish.chronicle.fc3776')}</option>
             </select>
-            <span style={{ fontSize: 11, color: 'var(--lk-fg-2)' }}>
-              Restringe ferramentas em execuções de curadoria; não concede permissões ao agente nem altera o usuário/projeto de destino.
-            </span>
+            <span style={{ fontSize: 11, color: 'var(--lk-fg-2)' }}>{uiText('console.restricts.tools.during.curation.runs.does.not.grant.agent.2e18e1')}</span>
           </label>
           <div style={{ display: 'grid', gridTemplateColumns: '106px minmax(0, 1fr)', gap: 10 }}>
             <label style={labelStyle}>
@@ -904,25 +903,28 @@ function StepCard({
               <input type="number" min={1} max={10} value={maxRetries} onChange={(event) => setMaxRetries(Number(event.target.value))} style={inputStyle} />
             </label>
             <div style={{ ...labelStyle, justifyContent: 'end' }}>
-              <span>Próximos passos</span>
+              <span>{uiText('console.next.steps.8fb164')}</span>
               <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--lk-fg-2)' }}>
                 {(node.step.allowedNextStepIds ?? []).length
-                  ? `${(node.step.allowedNextStepIds ?? []).length} definida${(node.step.allowedNextStepIds ?? []).length === 1 ? '' : 's'} pelas setas`
-                  : 'Arraste a seta'}
+                  ? uiText('console.defined.by.arrows.e6d645', {
+                      value0: (node.step.allowedNextStepIds ?? []).length,
+                      value1: (node.step.allowedNextStepIds ?? []).length === 1 ? '' : 's',
+                    })
+                  : uiText('components.drag.the.arrow.bc1261')}
               </span>
             </div>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
             <Button variant="ghost" size="sm" onClick={() => onDeleteStep(node.step.id)} disabled={isSaving}>
-              Excluir passo
+              {uiText('console.delete.step.fe1871')}
             </Button>
             {!terminal && !isEntry ? (
               <Button variant="ghost" size="sm" onClick={() => onSetEntryStep(node.step.id)} disabled={isSaving}>
-                Tornar entrada
+                {uiText('console.set.as.entry.1fd660')}
               </Button>
             ) : null}
             <Button variant="primary" size="sm" onClick={save} disabled={isSaving || invalidParallelTasks}>
-              {isSaving ? 'Salvando...' : 'Salvar passo'}
+              {isSaving ? uiText('common.saving') : uiText('console.save.step.1c7888')}
             </Button>
           </div>
         </div>
@@ -974,7 +976,13 @@ function MonitorStepNode({
             letterSpacing: 0.4,
           }}
         >
-          {failure ? 'Falha' : terminal ? 'Conclusão' : node.step.subAgencyId ? 'Subagência' : 'Agente'}
+          {failure
+            ? uiText('console.failed.a183ed')
+            : terminal
+              ? uiText('console.completion.3f5734')
+              : node.step.subAgencyId
+                ? uiText('console.subagency.d2f342')
+                : uiText('components.agent.354b2d')}
         </span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 5 }}>
           <strong style={{ flex: 1, minWidth: 0, color: 'var(--lk-fg)', fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -987,7 +995,7 @@ function MonitorStepNode({
         <span
           style={{ display: 'block', marginTop: 3, color: 'var(--lk-fg-3)', fontSize: 11, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
         >
-          {node.step.description || 'Sem instruções'}
+          {node.step.description || uiText('console.no.instructions.9cdba3')}
         </span>
       </div>
       <div
@@ -1129,11 +1137,17 @@ export function AgencyDagView({
           }}
         >
           <div style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            <strong style={{ fontSize: 12, color: 'var(--lk-fg)' }}>Fluxo</strong>
-            <span style={{ marginLeft: 8, color: 'var(--lk-fg-3)', fontSize: 11 }}>Arraste o conector de qualquer step para criar uma seta.</span>
+            <strong style={{ fontSize: 12, color: 'var(--lk-fg)' }}>{uiText('components.workflow.f7cf4e')}</strong>
+            <span style={{ marginLeft: 8, color: 'var(--lk-fg-3)', fontSize: 11 }}>{uiText('console.drag.a.connector.from.any.step.to.create.an.b98879')}</span>
           </div>
           <div style={{ flexShrink: 0, display: 'flex', gap: 4, alignItems: 'center' }}>
-            <Button variant="ghost" size="sm" iconOnly aria-label="Diminuir zoom" onClick={() => setZoom((current) => clampZoom(current - 0.1))}>
+            <Button
+              variant="ghost"
+              size="sm"
+              iconOnly
+              aria-label={uiText('components.zoom.out.6a1d87')}
+              onClick={() => setZoom((current) => clampZoom(current - 0.1))}
+            >
               <Icon name="Minus" size="sm" />
             </Button>
             <button
@@ -1143,11 +1157,17 @@ export function AgencyDagView({
             >
               {Math.round(zoom * 100)}%
             </button>
-            <Button variant="ghost" size="sm" iconOnly aria-label="Aumentar zoom" onClick={() => setZoom((current) => clampZoom(current + 0.1))}>
+            <Button
+              variant="ghost"
+              size="sm"
+              iconOnly
+              aria-label={uiText('components.zoom.in.3f2e3f')}
+              onClick={() => setZoom((current) => clampZoom(current + 0.1))}
+            >
               <Icon name="Plus" size="sm" />
             </Button>
             <Button variant="default" size="sm" onClick={onAddStep}>
-              <Icon name="Plus" size="sm" /> Adicionar passo
+              <Icon name="Plus" size="sm" /> {uiText('console.add.step.7047dc')}
             </Button>
           </div>
         </div>
@@ -1155,7 +1175,7 @@ export function AgencyDagView({
       <div
         ref={canvasRef}
         role="application"
-        aria-label={mode === 'edit' ? 'Editor visual do fluxo' : 'Monitor visual do fluxo'}
+        aria-label={mode === 'edit' ? uiText('components.visual.flow.editor.02863f') : uiText('components.visual.flow.monitor.c311ff')}
         onPointerDown={startPan}
         onPointerMove={movePan}
         onPointerUp={stopPan}
@@ -1229,7 +1249,7 @@ export function AgencyDagView({
                       strokeWidth="14"
                       role="button"
                       tabIndex={0}
-                      aria-label={`Remover ligação de ${edge.source.step.name} para ${edge.target.step.name}`}
+                      aria-label={uiText('console.remove.connection.from.to.1ccb79', { value0: edge.source.step.name, value1: edge.target.step.name })}
                       style={{ cursor: 'pointer', pointerEvents: 'stroke' }}
                       onPointerDown={(event) => event.stopPropagation()}
                       onClick={(event) => {
@@ -1240,7 +1260,7 @@ export function AgencyDagView({
                         if (event.key === 'Enter' || event.key === ' ') setSelectedEdge({ sourceId: edge.source.step.id, targetId: edge.target.step.id });
                       }}
                     >
-                      <title>Remover ligação</title>
+                      <title>{uiText('console.remove.connection.68a9a2')}</title>
                     </path>
                   ) : null}
                 </g>
@@ -1300,7 +1320,10 @@ export function AgencyDagView({
         {mode === 'edit' && selectedFlowEdge && selectedEdgePosition ? (
           <button
             type="button"
-            aria-label={`Remover ligação de ${selectedFlowEdge.source.step.name} para ${selectedFlowEdge.target.step.name}`}
+            aria-label={uiText('console.remove.connection.from.to.1ccb79', {
+              value0: selectedFlowEdge.source.step.name,
+              value1: selectedFlowEdge.target.step.name,
+            })}
             onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => {
               event.stopPropagation();

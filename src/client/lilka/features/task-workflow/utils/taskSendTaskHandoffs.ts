@@ -1,5 +1,6 @@
 import type { StepExecutionRecord, TaskExecutionMessageLike, TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { sortStepExecutions } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export type SendTaskHandoffItem = {
   id: string;
@@ -61,7 +62,7 @@ function resolveAgentName(task: TaskLike | null | undefined, stepId?: string | n
 }
 
 export function resolveHandoffTargetName(task: TaskLike | null | undefined, targetStepId?: string | null, targetRecord?: StepExecutionRecord): string {
-  return targetRecord?.agentName?.trim() || resolveAgentName(task, targetStepId) || targetRecord?.stepName?.trim() || 'Próximo agente';
+  return targetRecord?.agentName?.trim() || resolveAgentName(task, targetStepId) || targetRecord?.stepName?.trim() || uiText('task-workflow.next.agent.ead630');
 }
 
 function findRecord(records: StepExecutionRecord[], stepId?: string | null, attempt?: number | null): StepExecutionRecord | undefined {
@@ -141,7 +142,7 @@ function isRecordTransitionHandoff(previous: StepExecutionRecord, current: StepE
 
 function buildParallelFromLabel(parent: StepExecutionRecord, children: StepExecutionRecord[]): string {
   const childNames = children.map((child) => child.stepName?.trim() || child.stepId).filter(Boolean);
-  const parentName = parent.stepName?.trim() || 'Paralelo';
+  const parentName = parent.stepName?.trim() || uiText('components.parallel.d4e975');
   if (childNames.length === 0) return parentName;
   return `${parentName} · ${childNames.join(' + ')}`;
 }
@@ -179,7 +180,10 @@ function extractParallelContinuationHandoffs(records: StepExecutionRecord[], tas
     handoffs.push({
       id: `send_task:parallel:${parent?.visitId ?? parentStepId}:${target.visitId ?? target.stepId}`,
       kind: 'send_task',
-      fromAgentName: buildParallelFromLabel(parent ?? { stepId: parentStepId, stepName: 'Paralelo', input: '', status: 'completed' }, children),
+      fromAgentName: buildParallelFromLabel(
+        parent ?? { stepId: parentStepId, stepName: uiText('components.parallel.d4e975'), input: '', status: 'completed' },
+        children,
+      ),
       toAgentName: resolveHandoffTargetName(task, target.stepId, target),
       instruction,
       fromStepId,
@@ -220,7 +224,7 @@ function extractSendTaskHandoffsFromMessages(
       handoffs.push({
         id: `send_task:${toolCallId}`,
         kind: 'send_task',
-        fromAgentName: sourceRecord?.agentName?.trim() || resolveAgentName(task, sourceStepId) || 'Agente',
+        fromAgentName: sourceRecord?.agentName?.trim() || resolveAgentName(task, sourceStepId) || uiText('components.agent.354b2d'),
         toAgentName: resolveHandoffTargetName(task, targetStepId, targetRecord),
         instruction,
         fromStepId: sourceStepId,
@@ -250,7 +254,7 @@ function extractSendTaskHandoffsFromRecords(records: StepExecutionRecord[], task
     handoffs.push({
       id: `send_task:record:${previous.visitId ?? previous.stepId}:${current.visitId ?? current.stepId}:${index}`,
       kind: 'send_task',
-      fromAgentName: previous.agentName?.trim() || resolveAgentName(task, previous.stepId) || 'Agente',
+      fromAgentName: previous.agentName?.trim() || resolveAgentName(task, previous.stepId) || uiText('components.agent.354b2d'),
       toAgentName: resolveHandoffTargetName(task, current.stepId, current),
       instruction,
       fromStepId: previous.stepId,

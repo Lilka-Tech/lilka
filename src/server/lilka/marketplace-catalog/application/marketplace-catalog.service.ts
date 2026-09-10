@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import * as os from 'node:os';
@@ -20,6 +20,7 @@ import { ExternalPluginSourceService } from '@/server/lilka/plugins/domain/servi
 import { LilkaMarketplaceMetadataVerifier } from '@/server/lilka/skills/outbound/adapters/catalog/lilka-marketplace-metadata.verifier';
 import { resolveLilkaDataDirectory } from '@/server/shared/helpers/lilka-data-directory';
 import { canonicalToolArtifactValue } from '@/server/shared/schemas/custom-tool.schema';
+import { resolveMarketplaceCatalogRevision } from '../../skills/outbound/adapters/catalog/marketplace-catalog-revision';
 
 const CacheSchema = z.object({
   etag: z.string().optional(),
@@ -168,20 +169,32 @@ export class MarketplaceCatalogService {
     }
   }
 
-  private async loadCatalog(): Promise<MarketplaceCatalogEntry[]> {
+  private refreshPromise: Promise<MarketplaceCatalogEntry[]> | null = null;
+
+  private loadCatalog(): Promise<MarketplaceCatalogEntry[]> {
+    if (this.refreshPromise) return this.refreshPromise;
+    const pending = this.refreshCatalog().finally(() => {
+      if (this.refreshPromise === pending) this.refreshPromise = null;
+    });
+    this.refreshPromise = pending;
+    return pending;
+  }
+
+  private async refreshCatalog(): Promise<MarketplaceCatalogEntry[]> {
     await fs.promises.mkdir(path.dirname(this.cachePath), { recursive: true });
     const cached = await this.readCache();
     try {
-      const response = await fetch(this.indexUrl, {
+      const resolvedUrl = await resolveMarketplaceCatalogRevision(this.indexUrl);
+      const response = await fetch(resolvedUrl, {
         signal: AbortSignal.timeout(15_000),
-        headers: cached?.etag ? { 'if-none-match': cached.etag } : undefined,
+        headers: resolvedUrl === this.indexUrl && cached?.etag ? { 'if-none-match': cached.etag } : undefined,
       });
       if (response.status === 304 && cached) return cached.entries;
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const body = await response.text();
       if (body.length > 2 * 1024 * 1024) throw new Error('Marketplace catalog exceeds 2 MiB');
       const catalog = MarketplaceCatalogSchema.parse(JSON.parse(body));
-      const metadataVersion = await this.metadata.verifyCatalog(this.indexUrl, body, cached?.metadataVersion ?? 0);
+      const metadataVersion = await this.metadata.verifyCatalog(resolvedUrl, body, cached?.metadataVersion ?? 0);
       const envelope = {
         etag: response.headers.get('etag') ?? undefined,
         sha256: createHash('sha256').update(body).digest('hex'),
@@ -190,11 +203,13 @@ export class MarketplaceCatalogService {
         entries: catalog.entries,
       };
       if (cached && cached.commit === catalog.commit && cached.sha256 !== envelope.sha256) throw new Error('Marketplace catalog changed without a new commit');
-      const temporary = `${this.cachePath}.${process.pid}.tmp`;
-      await fs.promises.writeFile(temporary, JSON.stringify(envelope), {
-        mode: 0o600,
-      });
-      await fs.promises.rename(temporary, this.cachePath);
+      const temporary = `${this.cachePath}.${process.pid}.${randomUUID()}.tmp`;
+      try {
+        await fs.promises.writeFile(temporary, JSON.stringify(envelope), { mode: 0o600, flag: 'wx' });
+        await fs.promises.rename(temporary, this.cachePath);
+      } finally {
+        await fs.promises.rm(temporary, { force: true });
+      }
       return catalog.entries;
     } catch (error) {
       if (cached) {

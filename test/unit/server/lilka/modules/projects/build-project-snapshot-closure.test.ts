@@ -60,6 +60,7 @@ function createUseCase() {
     { find: async () => [] },
     { find: async () => [], createQueryBuilder: () => ({ where: () => ({ getMany: async () => [] }) }) },
     { find: async () => [], createQueryBuilder: () => ({ where: () => ({ getMany: async () => [] }) }) },
+    { createQueryBuilder: () => ({ where: () => ({ orderBy: () => ({ addOrderBy: () => ({ getMany: async () => [] }) }) }) }) },
     { find: async () => [] },
     { find: async () => [] },
     { find: async () => [] },

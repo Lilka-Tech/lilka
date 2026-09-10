@@ -32,7 +32,16 @@ export class QueryModelsUseCase {
     return models;
   }
 
-  private async syncConnectedAccountModels(): Promise<void> {
+  /**
+   * Re-discovers models for connected OAuth subscription accounts. Passing `force` bypasses the
+   * TTL so an explicit user action (e.g. the Models "Sync" button) always refreshes the account
+   * model lists instead of returning the cached catalog.
+   */
+  async syncAccountModels(force = false): Promise<void> {
+    await this.syncConnectedAccountModels(force);
+  }
+
+  private async syncConnectedAccountModels(force = false): Promise<void> {
     const connections = await this.oauthConnectionsRepository.findAll();
     const now = Date.now();
 
@@ -43,7 +52,7 @@ export class QueryModelsUseCase {
       if (connection.status !== 'connected' && config.strategy !== 'github_copilot_cli') continue;
 
       const lastSyncAt = this.lastAccountModelSyncByProvider.get(connection.providerName) ?? 0;
-      if (now - lastSyncAt < ACCOUNT_MODEL_SYNC_TTL_MS) continue;
+      if (!force && now - lastSyncAt < ACCOUNT_MODEL_SYNC_TTL_MS) continue;
 
       try {
         const models = await this.oauthModelDiscoveryService.discoverModels(connection);

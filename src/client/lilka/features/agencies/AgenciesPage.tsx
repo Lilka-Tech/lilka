@@ -8,6 +8,7 @@ import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeConte
 import { AgenciesSidebar } from '@/client/lilka/features/chat/components/AgenciesSidebar';
 import { AgencyKanbanPane } from '@/client/lilka/features/chat/components/AgencyKanbanPane';
 import { NewAgencyDialog } from '@/client/lilka/features/console/views/NewAgencyDialog';
+import { t as uiText } from '@/client/lilka/i18n';
 import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 import { trpc } from '@/client/lilka/service';
 
@@ -71,9 +72,16 @@ export function AgenciesPage() {
       <WorkspaceSidebar
         title="Agencies"
         icon="Agency"
-        ariaLabel="Navegação Agencies"
+        ariaLabel={uiText('agencies.agencies.navigation.36ffb7')}
         headerAccessory={
-          <Button variant="ghost" size="sm" iconOnly onClick={() => setNewAgencyOpen(true)} aria-label="Nova agência" style={{ height: 28, width: 28 }}>
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            onClick={() => setNewAgencyOpen(true)}
+            aria-label={uiText('agencies.new.agency.e28757')}
+            style={{ height: 28, width: 28 }}
+          >
             <Icon name="Plus" size="sm" />
           </Button>
         }
@@ -86,8 +94,8 @@ export function AgenciesPage() {
           isLoading={agenciesQuery.isLoading}
         />
       </WorkspaceSidebar>
-      <main style={mainStyle} aria-label="Gerenciamento de agências">
-        <h1 className="lk-sr-only">Gerenciamento de agências</h1>
+      <main style={mainStyle} aria-label={uiText('agencies.agency.management.8b8cca')}>
+        <h1 className="lk-sr-only">{uiText('agencies.agency.management.8b8cca')}</h1>
         {activeAgencyId ? (
           <AgencyKanbanPane
             agencyId={activeAgencyId}
@@ -100,21 +108,21 @@ export function AgenciesPage() {
             {agenciesQuery.isLoading ? (
               <EmptyState
                 icon="Refresh"
-                title="Carregando agências"
-                description="A lista de agências está sendo preparada para selecionar o próximo fluxo."
+                title={uiText('agencies.loading.agencies.e52f9b')}
+                description={uiText('agencies.preparing.the.agency.list.so.you.can.select.the.c2e483')}
                 density="fill"
                 role="status"
               />
             ) : (
               <EmptyState
                 icon="Agency"
-                title="Crie uma agência para orquestrar agentes"
-                description="Agências organizam etapas executáveis, responsáveis e histórico de execuções em uma fila acompanhável."
+                title={uiText('agencies.create.an.agency.to.orchestrate.agents.58902d')}
+                description={uiText('agencies.agencies.organize.executable.steps.assignees.and.execution.history.in.117d99')}
                 density="fill"
                 role="status"
               >
                 <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => setNewAgencyOpen(true)}>
-                  Criar agência
+                  {uiText('agencies.create.agency.d8e173')}
                 </Button>
               </EmptyState>
             )}
@@ -129,7 +137,7 @@ export function AgenciesPage() {
           onCreated={(agencyId) => {
             setActiveAgencyId(agencyId);
             setNewAgencyOpen(false);
-            showSuccess('Agência criada');
+            showSuccess(uiText('agencies.agency.created.5e8f9b'));
           }}
         />
       )}

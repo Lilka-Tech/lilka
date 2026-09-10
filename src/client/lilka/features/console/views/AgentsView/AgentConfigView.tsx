@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { TopBar, type TopBarTabDef } from '@/client/lilka/components/molecules/TopBar';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useAgentSaveController } from '@/client/lilka/hooks/useDebouncedAgentUpdate';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
 import { ConfigTab } from './tabs/ConfigTab';
@@ -21,9 +22,9 @@ export interface AgentConfigViewProps {
 
 const TABS: TopBarTabDef[] = [
   { id: 'prompt', label: 'Prompt', icon: 'File' },
-  { id: 'config', label: 'Identidade', icon: 'Settings' },
-  { id: 'skills', label: 'Capacidades', icon: 'Tool' },
-  { id: 'runs', label: 'Execuções', icon: 'List' },
+  { id: 'config', label: uiText('components.identity.75d067'), icon: 'Settings' },
+  { id: 'skills', label: uiText('components.capabilities.a4a9d4'), icon: 'Tool' },
+  { id: 'runs', label: uiText('console.runs.e5187d'), icon: 'List' },
 ];
 
 export function AgentConfigView({ agent, onOpenSkills, onRequestDelete, isDeleting = false }: AgentConfigViewProps) {
@@ -33,12 +34,12 @@ export function AgentConfigView({ agent, onOpenSkills, onRequestDelete, isDeleti
   const protectedAgent = isNativeAgentIdentity(agent);
   const saveLabel =
     saveController.status === 'saving'
-      ? 'Salvando...'
+      ? uiText('common.saving')
       : saveController.status === 'dirty'
-        ? 'Salvar alterações'
+        ? uiText('console.save.changes.3bbd53')
         : saveController.status === 'error'
-          ? 'Tentar salvar'
-          : 'Salvo';
+          ? uiText('console.try.saving.8df12b')
+          : uiText('components.saved.d569ac');
 
   const configActions = protectedAgent
     ? undefined
@@ -53,7 +54,7 @@ export function AgentConfigView({ agent, onOpenSkills, onRequestDelete, isDeleti
 
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0, overflow: 'hidden' }}>
-      <TopBar ariaLabel="Configuração do agente" tabs={TABS} activeTab={tab} onTabChange={(id) => setTab(id as TabId)} />
+      <TopBar ariaLabel={uiText('console.agent.configuration.85b877')} tabs={TABS} activeTab={tab} onTabChange={(id) => setTab(id as TabId)} />
 
       {saveController.error && (
         <InlineStatus tone="error" compact style={{ margin: '10px 22px 0' }}>

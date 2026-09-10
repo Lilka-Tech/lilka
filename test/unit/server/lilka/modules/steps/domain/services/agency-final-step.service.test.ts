@@ -2,6 +2,29 @@ import { describe, expect, it } from 'bun:test';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
 
 describe('AgencyFinalStepService', () => {
+  it('creates English display metadata while preserving legacy terminal recognition', async () => {
+    const rows: any[] = [];
+    const service = new AgencyFinalStepService(
+      { info() {} } as never,
+      {
+        findByAgency: async () => rows,
+        create: async (data: any) => {
+          const row = { ...data, id: String(rows.length) };
+          rows.push(row);
+          return row;
+        },
+      } as never,
+    );
+    const final = await service.ensureFinalStep('agency' as never);
+    const fail = await service.ensureFailStep('agency' as never);
+    expect(final.name).toBe('Completed');
+    expect(fail.name).toBe('Failed');
+    expect(final.description).toContain('Agency terminal step');
+    expect(final.description).toContain('cancelado, concluído, or falha');
+    expect(service.classifyTerminalStep({ name: 'Finalizado', stepKind: 'normal' })).toBe('final');
+    expect(service.classifyTerminalStep({ name: 'Falha', stepKind: 'normal' })).toBe('fail');
+    expect(service.classifyTerminalStep({ name: 'Completed', stepKind: 'normal' })).toBeNull();
+  });
   it('converges duplicate terminals and remaps incoming routes idempotently', async () => {
     const steps: any[] = [
       { id: 'a', agencyId: 'agency', name: 'Work', stepKind: 'normal', order: 0, parentId: null, allowedNextStepIds: ['f2'] },

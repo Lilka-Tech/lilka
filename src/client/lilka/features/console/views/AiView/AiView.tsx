@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { ContextNav, type ContextNavItem } from '@/client/lilka/components/shells/ContextNav';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
+import { t as uiText } from '@/client/lilka/i18n';
 import { ComputerUseTab } from '../SettingsView/tabs/ComputerUseTab';
 import { ExecutionRecoveryTab } from '../SettingsView/tabs/ExecutionRecoveryTab';
 import { ModelsTab } from '../SettingsView/tabs/ModelsTab';
@@ -18,10 +19,10 @@ const AI_CATEGORIES: ContextNavItem[] = [
   { id: 'providers', label: 'Providers', icon: 'Tool' },
   { id: 'oauth', label: 'OAuth', icon: 'Lock' },
   { id: 'usage', label: 'Usage', icon: 'Activity' },
-  { id: 'transcription', label: 'Transcrição', icon: 'Mic' },
+  { id: 'transcription', label: uiText('console.transcription.cd57aa'), icon: 'Mic' },
   { id: 'computer-use', label: 'Computer Use', icon: 'Lock' },
-  { id: 'execution', label: 'Execução', icon: 'Activity' },
-  { id: 'updates', label: 'Atualizações', icon: 'Download' },
+  { id: 'execution', label: uiText('console.execution.52a6ac'), icon: 'Activity' },
+  { id: 'updates', label: uiText('console.updates.cfeb11'), icon: 'Download' },
 ];
 
 export function AiView() {
@@ -29,7 +30,12 @@ export function AiView() {
 
   return (
     <WorkspaceShell>
-      <ContextNav items={AI_CATEGORIES} activeId={category} onSelect={(id) => setCategory(id as AiCategory)} ariaLabel="Categorias AI" />
+      <ContextNav
+        items={AI_CATEGORIES}
+        activeId={category}
+        onSelect={(id) => setCategory(id as AiCategory)}
+        ariaLabel={uiText('components.ai.categories.879059')}
+      />
       <AiContentArea category={category} />
     </WorkspaceShell>
   );
@@ -41,7 +47,7 @@ function AiContentArea({ category }: { category: AiCategory }) {
         <ContentShell
           breadcrumbs={['Console', 'AI', 'Models']}
           title="Models"
-          description="Modelos configurados, sincronizados e suas capacidades."
+          description={uiText('components.configured.and.synced.models.and.their.capabilities.2461d6')}
           icon="Model"
         >
           <ModelsTab />
@@ -49,7 +55,12 @@ function AiContentArea({ category }: { category: AiCategory }) {
       );
     case 'providers':
       return (
-        <ContentShell breadcrumbs={['Console', 'AI', 'Providers']} title="Providers" description="Providers de AI configurados e sua autenticação." icon="Tool">
+        <ContentShell
+          breadcrumbs={['Console', 'AI', 'Providers']}
+          title="Providers"
+          description={uiText('console.configured.ai.providers.and.their.authentication.f56fc0')}
+          icon="Tool"
+        >
           <ProvidersTab />
         </ContentShell>
       );
@@ -58,7 +69,7 @@ function AiContentArea({ category }: { category: AiCategory }) {
         <ContentShell
           breadcrumbs={['Console', 'AI', 'OAuth']}
           title="OAuth"
-          description="Conexões de conta para usar modelos incluídos em assinaturas."
+          description={uiText('console.account.connections.for.using.models.included.in.subscriptions.2bd33a')}
           icon="Lock"
         >
           <OAuthTab />
@@ -66,7 +77,12 @@ function AiContentArea({ category }: { category: AiCategory }) {
       );
     case 'usage':
       return (
-        <ContentShell breadcrumbs={['Console', 'AI', 'Usage']} title="Usage" description="Consumo registrado por provider e modelo." icon="Activity">
+        <ContentShell
+          breadcrumbs={['Console', 'AI', 'Usage']}
+          title="Usage"
+          description={uiText('console.recorded.usage.by.provider.and.model.df404b')}
+          icon="Activity"
+        >
           <UsageTab />
         </ContentShell>
       );
@@ -75,7 +91,7 @@ function AiContentArea({ category }: { category: AiCategory }) {
         <ContentShell
           breadcrumbs={['Console', 'AI', 'Computer Use']}
           title="Computer Use"
-          description="Apps que o agente pode operar via Computer Use e permissões do sistema."
+          description={uiText('console.apps.the.agent.can.operate.through.computer.use.and.a39329')}
           icon="Lock"
         >
           <ComputerUseTab />
@@ -84,9 +100,9 @@ function AiContentArea({ category }: { category: AiCategory }) {
     case 'transcription':
       return (
         <ContentShell
-          breadcrumbs={['Console', 'AI', 'Transcrição']}
-          title="Transcrição"
-          description="Configure o Whisper local usado em áudio e prompts de voz."
+          breadcrumbs={['Console', 'AI', uiText('console.transcription.cd57aa')]}
+          title={uiText('console.transcription.cd57aa')}
+          description={uiText('console.configure.the.local.whisper.model.used.for.audio.and.9380fe')}
           icon="Mic"
         >
           <TranscriptionTab />
@@ -95,9 +111,9 @@ function AiContentArea({ category }: { category: AiCategory }) {
     case 'execution':
       return (
         <ContentShell
-          breadcrumbs={['Console', 'AI', 'Execução']}
-          title="Execução e recuperação"
-          description="Controle o que acontece com tasks interrompidas quando o Lilka reinicia."
+          breadcrumbs={['Console', 'AI', uiText('console.execution.52a6ac')]}
+          title={uiText('console.execution.and.recovery.5a379d')}
+          description={uiText('console.control.what.happens.to.interrupted.tasks.when.lilka.restarts.0e617b')}
           icon="Activity"
         >
           <ExecutionRecoveryTab />
@@ -106,9 +122,9 @@ function AiContentArea({ category }: { category: AiCategory }) {
     case 'updates':
       return (
         <ContentShell
-          breadcrumbs={['Console', 'AI', 'Atualizações']}
-          title="Atualizações"
-          description="Verificação, download e instalação do aplicativo."
+          breadcrumbs={['Console', 'AI', uiText('console.updates.cfeb11')]}
+          title={uiText('console.updates.cfeb11')}
+          description={uiText('console.application.update.checks.downloads.and.installation.fb2557')}
           icon="Download"
         >
           <UpdatesTab />

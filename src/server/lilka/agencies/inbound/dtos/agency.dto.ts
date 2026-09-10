@@ -13,7 +13,7 @@ export const UpdateAgencySchema = AgencyBaseSchema.omit({ id: true })
     id: UuidSchema,
     name: z.string().trim().min(1).optional(),
   })
-  .strict();
+  .strip();
 
 export const QueryAgencyByIdSchema = z.object({
   id: UuidSchema,
@@ -67,6 +67,7 @@ export const AgencyResponseSchema = AgencyBaseSchema.extend({
 export const AgencyListResponseSchema = z.array(AgencyResponseSchema);
 
 export const ImportMarketplacePackageInputSchema = z.object({
+  source: z.object({ catalog: z.enum(['public', 'paid']), catalogId: z.string().min(1), version: z.string().min(1), digest: z.string().min(1) }).optional(),
   packageJson: z.record(z.string(), z.unknown()),
   projectId: UuidSchema,
 });

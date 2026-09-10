@@ -13,6 +13,7 @@ export const AppearanceIconResponseSchema = AppearanceIconSchemas.full;
 export const AppearanceIconListResponseSchema = z.array(AppearanceIconResponseSchema);
 
 export const AppearanceIconIdInputSchema = z.object({
+  expectedMarketplaceId: z.string().min(1).optional(),
   id: UuidSchema,
 });
 

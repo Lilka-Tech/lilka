@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 import { marketplaceTypeIcon as kindIcon, marketplaceTypeLabel as kindLabel } from './marketplaceTypes';
 import type { ListingSummary } from './types';
 
@@ -67,13 +68,19 @@ export function MarketCard({ item, compact, onOpen, onInstall }: MarketCardProps
   const isSelection = Boolean(item.appearanceThemeId || item.appearanceIconThemeId);
   const appearanceItem = isAppearanceItem(item.type);
   const installDisabled = item.active === true || (!isSelection && item.installed === true && !appearanceItem) || item.installable === false;
-  const installLabel = item.active ? 'Ativo' : isSelection || (appearanceItem && item.installed) ? 'Aplicar' : item.installed ? 'Instalado' : 'Instalar';
+  const installLabel = item.active
+    ? uiText('components.active.8263fd')
+    : isSelection || (appearanceItem && item.installed)
+      ? uiText('components.apply.4ac3b3')
+      : item.installed
+        ? uiText('components.installed.256806')
+        : uiText('components.install.ccb19c');
   const seller = sellerLabel(item.sellerName);
-  const previewLabel = `Abrir preview de ${item.title}`;
+  const previewLabel = uiText('console.open.preview.of.239394', { value0: item.title });
   const installActionLabel = `${installLabel} ${item.title}`;
 
   return (
-    <article style={cardStyle} aria-label={`Item do marketplace: ${item.title}`}>
+    <article style={cardStyle} aria-label={uiText('console.marketplace.item.12f59d', { value0: item.title })}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', minWidth: 0 }}>
         <Chip
           tone={item.type === 'agency' ? 'accent' : 'default'}
@@ -87,7 +94,9 @@ export function MarketCard({ item, compact, onOpen, onInstall }: MarketCardProps
       </div>
       <div style={{ minWidth: 0 }}>
         <h3 style={{ fontSize: 13.5, fontWeight: 650, lineHeight: 1.35, overflowWrap: 'anywhere', margin: 0 }}>{item.title}</h3>
-        <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginTop: 1 }}>por {seller}</div>
+        <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginTop: 1 }}>
+          {uiText('components.by.0e4434')} {seller}
+        </div>
       </div>
       <div
         style={{
@@ -108,7 +117,7 @@ export function MarketCard({ item, compact, onOpen, onInstall }: MarketCardProps
       </div>
       {!compact && item.type === 'agency' && (
         <div style={{ padding: '8px 10px', background: 'var(--lk-bg-2)', borderRadius: 6, border: '1px solid var(--lk-border)' }}>
-          <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>Abra o preview para consultar as etapas declaradas pelo autor.</span>
+          <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>{uiText('console.open.the.preview.to.inspect.the.steps.declared.by.66b110')}</span>
         </div>
       )}
       {!compact && (item.type === 'theme' || item.type === 'iconTheme') && (
@@ -117,9 +126,9 @@ export function MarketCard({ item, compact, onOpen, onInstall }: MarketCardProps
           <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
             {item.type === 'theme'
               ? item.themePreviewTokens
-                ? 'Prévia de cores disponível sem aplicar o tema.'
-                : 'Prévia visual indisponível: cores não disponíveis localmente.'
-              : 'Ícones aplicados ao explorer do Code.'}
+                ? uiText('console.color.preview.available.without.applying.the.theme.ef47dc')
+                : uiText('console.visual.preview.unavailable.colors.are.not.available.locally.708e38')
+              : uiText('console.icons.applied.to.the.code.explorer.7a1338')}
           </span>
         </div>
       )}
@@ -131,12 +140,12 @@ export function MarketCard({ item, compact, onOpen, onInstall }: MarketCardProps
         <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end', minWidth: 0 }}>
           {item.active && (
             <Chip tone="ok" style={{ fontSize: 10 }}>
-              Ativo
+              {uiText('components.active.8263fd')}
             </Chip>
           )}
           {!item.active && item.installed && (
             <Chip tone="ok" style={{ fontSize: 10 }}>
-              Instalado
+              {uiText('components.installed.256806')}
             </Chip>
           )}
           {item.tags.slice(0, compact ? 1 : 2).map((t) => (

@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
 import { compactLogMethod } from '@/server/shared/helpers/compact-log-method.helper';
+import { localizeServerError } from '@/server/shared/i18n/server-messages';
 import { AgencyCatalogModule } from './agency-catalog/agency-catalog.module';
 import { AppearanceModule } from './appearance/appearance.module';
 import { AuthModule } from './auth/auth.module';
@@ -44,7 +45,14 @@ const trpcLogger = process.env.LILKA_COMPACT_LOGS === 'true' ? new ConsoleLogger
 
 @Module({
   imports: [
-    TRPCModule.forRoot({ context: MarketplaceTrpcContext, logger: trpcLogger }),
+    TRPCModule.forRoot({
+      context: MarketplaceTrpcContext,
+      logger: trpcLogger,
+      errorFormatter({ shape }) {
+        const localized = localizeServerError(shape.message);
+        return { ...shape, message: localized.message, data: { ...shape.data, ...(localized.domainCode ? { domainCode: localized.domainCode } : {}) } };
+      },
+    }),
     LogModule,
     OrmModule,
     AuthModule,

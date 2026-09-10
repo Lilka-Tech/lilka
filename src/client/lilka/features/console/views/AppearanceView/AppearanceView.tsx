@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -10,8 +10,10 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
 import { consolePanelContentStyle, consolePanelStyle, consoleTabSectionsCss, consoleViewRootStyle } from '@/client/lilka/features/console/consoleViewLayout';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { ColorThemeManifest, IconThemeManifest } from '@/server/shared/schemas/appearance-schemas';
 import { NATIVE_ICON_NAMES, NATIVE_THEME_NAMES } from '@/server/shared/types/appearance-native-names';
+import { MarketplacePublishDialog } from '../MarketView/MarketplacePublishDialog';
 import { createThemeDraft, sourceLabel, type ThemeDraft, themeDraftFromLocal, themeDraftToArtifact } from './appearanceView.mappers';
 import { useAppearanceIcons } from './useAppearanceIcons';
 import { useAppearanceThemes } from './useAppearanceThemes';
@@ -118,16 +120,11 @@ export function AppearanceView() {
 export function ThemeManager() {
   const { clearError, activeThemeId, availableThemes, busy, errorMessage, isLoading, localThemes, message, removeTheme, saveTheme, selectTheme } =
     useAppearanceThemes();
-  const selectedTheme = useMemo(() => localThemes.find((theme) => theme.id === activeThemeId) ?? localThemes[0] ?? null, [activeThemeId, localThemes]);
-  const [draft, setDraft] = useState<ThemeDraft>(() => (selectedTheme ? themeDraftFromLocal(selectedTheme) : createThemeDraft()));
+  const [draft, setDraft] = useState<ThemeDraft>(() => createThemeDraft());
+  const [editing, setEditing] = useState(false);
+  const [publishing, setPublishing] = useState<{ id: string; name: string; description: string; semver: string } | null>(null);
   const hasThemes = availableThemes.length > 0;
   const [pendingRemove, setPendingRemove] = useState<{ id: string; name: string } | null>(null);
-  const nativeDraft = Boolean(selectedTheme && draft.id === selectedTheme.id && NATIVE_THEME_NAMES.some((name) => name === selectedTheme.name));
-
-  useEffect(() => {
-    setDraft(selectedTheme ? themeDraftFromLocal(selectedTheme) : createThemeDraft());
-  }, [selectedTheme]);
-
   const handleSaveTheme = async () => {
     const savedTheme = await saveTheme(draft);
     if (savedTheme) setDraft(themeDraftFromLocal(savedTheme));
@@ -135,60 +132,92 @@ export function ThemeManager() {
 
   return (
     <div style={responsiveManagerGridStyle}>
-      <Card title="Temas disponíveis" subtitle={`${availableThemes.length} itens instalados`} right={<Chip>{availableThemes.length}</Chip>} pad={false}>
+      <Card
+        title={uiText('console.available.themes.e6e09c')}
+        subtitle={uiText('console.installed.items.025314', { value0: availableThemes.length })}
+        right={<Chip>{availableThemes.length}</Chip>}
+        pad={false}
+      >
         <div style={listBodyStyle}>
+          <Button
+            variant="primary"
+            onClick={() => {
+              setDraft(createThemeDraft());
+              clearError();
+              setEditing(true);
+            }}
+          >
+            {uiText('console.create.theme.c4f516')}
+          </Button>
           {errorMessage ? (
             <InlineStatus tone="error" icon="X" compact>
-              Não foi possível atualizar a aparência. {errorMessage}
+              {uiText('console.could.not.update.appearance.435069')} {errorMessage}
             </InlineStatus>
           ) : message ? (
             <InlineStatus tone="success" icon="Check" compact>
               {message}
             </InlineStatus>
           ) : null}
-          {isLoading ? <SmallMutedText role="status">Carregando temas salvos...</SmallMutedText> : null}
+          {isLoading ? <SmallMutedText role="status">{uiText('console.loading.saved.themes.bbee4c')}</SmallMutedText> : null}
           {!isLoading && !hasThemes ? (
             <EmptyState
               icon="Settings"
-              title="Nenhum tema instalado"
-              description="Salve o rascunho abaixo para criar um tema local. Temas instalados aparecerão nesta lista."
+              title={uiText('console.no.themes.installed.bcff50')}
+              description={uiText('console.use.create.theme.to.create.a.local.theme.installed.b008c3')}
               density="inline"
             />
           ) : null}
           {!isLoading && hasThemes ? (
             <ConsoleCatalogGrid
               items={availableThemes.map((theme) =>
-                themeToGridItem(theme, Boolean(activeThemeId && theme.id === activeThemeId), busy, selectTheme, (id) => {
-                  clearError();
-                  setPendingRemove({ id, name: theme.label });
-                }),
+                themeToGridItem(
+                  theme,
+                  Boolean(activeThemeId && theme.id === activeThemeId),
+                  busy,
+                  selectTheme,
+                  (id) => {
+                    clearError();
+                    setPendingRemove({ id, name: theme.label });
+                  },
+                  (id) => {
+                    const theme = localThemes.find((item) => item.id === id);
+                    if (theme) {
+                      setDraft(themeDraftFromLocal(theme));
+                      clearError();
+                      setEditing(true);
+                    }
+                  },
+                  async (id) => {
+                    const theme = editing && draft.id === id ? await saveTheme(draft) : localThemes.find((item) => item.id === id);
+                    if (theme) {
+                      const value = themeDraftFromLocal(theme);
+                      if (editing && draft.id === id) setDraft(value);
+                      setPublishing({ id, name: value.name, description: value.description, semver: value.semver });
+                    }
+                  },
+                ),
               )}
-              searchPlaceholder="Buscar temas..."
-              ariaLabel="Temas disponíveis"
+              searchPlaceholder={uiText('console.search.themes.c7bd4e')}
+              ariaLabel={uiText('console.available.themes.e6e09c')}
             />
           ) : null}
         </div>
       </Card>
 
-      <CollapsibleCard defaultExpanded title="Editor visual" subtitle={selectedTheme?.name ?? 'Tema custom'} pad>
-        {nativeDraft ? (
-          <div style={{ display: 'grid', gap: 12 }}>
-            <InlineStatus>Este tema é nativo e é mantido pelo Lilka. Crie uma cópia personalizada para editar sem alterar o original.</InlineStatus>
-            <Button onClick={() => setDraft((current) => ({ ...current, id: null, name: `${selectedTheme?.name ?? 'Tema'} personalizado` }))} disabled={busy}>
-              Criar cópia personalizada
-            </Button>
-          </div>
-        ) : (
+      {editing && (
+        <Card title={draft.id ? uiText('console.edit.theme.98b4f5') : uiText('console.create.theme.c4f516')} pad>
           <ThemeSurfaceEditorBody draft={draft} busy={busy} onChange={setDraft} onSave={() => void handleSaveTheme()} saving={busy} />
-        )}
-      </CollapsibleCard>
+          <Button variant="ghost" disabled={busy} onClick={() => setEditing(false)}>
+            {uiText('console.close.editor.7ffecd')}
+          </Button>
+        </Card>
+      )}
+      {publishing && <MarketplacePublishDialog initialTheme={publishing} onClose={() => setPublishing(null)} />}
       <ConfirmDialog
         isOpen={Boolean(pendingRemove)}
-        title="Remover tema"
-        message={
-          pendingRemove ? `Remover "${pendingRemove.name}" deste dispositivo? Os projetos continuam disponíveis. O item pode ser instalado novamente.` : ''
-        }
-        confirmLabel="Remover tema"
+        title={uiText('console.remove.theme.4f84ae')}
+        message={pendingRemove ? uiText('console.remove.from.this.device.projects.remain.available.you.a09236', { value0: pendingRemove.name }) : ''}
+        confirmLabel={uiText('console.remove.theme.4f84ae')}
         isPending={busy}
         errorMessage={errorMessage}
         onCancel={() => {
@@ -217,26 +246,26 @@ export function IconThemeManager() {
     <div style={responsiveManagerGridStyle}>
       <CollapsibleCard
         defaultExpanded={false}
-        title="Ícones disponíveis"
-        subtitle={`${availableIconThemes.length} pacotes instalados`}
+        title={uiText('console.available.icons.4953f6')}
+        subtitle={uiText('console.installed.packages.9b0eee', { value0: availableIconThemes.length })}
         right={<Chip>{availableIconThemes.length}</Chip>}
       >
         <div style={listBodyStyle}>
           {errorMessage ? (
             <InlineStatus tone="error" icon="X" compact>
-              Não foi possível atualizar a aparência. {errorMessage}
+              {uiText('console.could.not.update.appearance.435069')} {errorMessage}
             </InlineStatus>
           ) : message ? (
             <InlineStatus tone="success" icon="Check" compact>
               {message}
             </InlineStatus>
           ) : null}
-          {isLoading ? <SmallMutedText role="status">Carregando temas de ícones...</SmallMutedText> : null}
+          {isLoading ? <SmallMutedText role="status">{uiText('console.loading.icon.themes.f4d80d')}</SmallMutedText> : null}
           {!isLoading && !hasIconThemes ? (
             <EmptyState
               icon="File"
-              title="Nenhum tema de ícones instalado"
-              description="Instale ou adicione um pacote de ícones para aplicar em Code e Cowork."
+              title={uiText('console.no.icon.themes.installed.bf7bc9')}
+              description={uiText('console.install.or.add.an.icon.pack.to.use.in.aac09c')}
               density="inline"
             />
           ) : null}
@@ -277,19 +306,17 @@ export function IconThemeManager() {
                   ) : null,
                 ),
               )}
-              searchPlaceholder="Buscar pacotes de ícones..."
-              ariaLabel="Ícones disponíveis"
+              searchPlaceholder={uiText('console.search.icon.packs.ea11ad')}
+              ariaLabel={uiText('console.available.icons.4953f6')}
             />
           ) : null}
         </div>
       </CollapsibleCard>
       <ConfirmDialog
         isOpen={Boolean(pendingRemove)}
-        title="Remover pacote de ícones"
-        message={
-          pendingRemove ? `Remover "${pendingRemove.name}" deste dispositivo? Os projetos continuam disponíveis. O item pode ser instalado novamente.` : ''
-        }
-        confirmLabel="Remover pacote de ícones"
+        title={uiText('console.remove.icon.pack.5c8806')}
+        message={pendingRemove ? uiText('console.remove.from.this.device.projects.remain.available.you.a09236', { value0: pendingRemove.name }) : ''}
+        confirmLabel={uiText('console.remove.icon.pack.5c8806')}
         isPending={busy}
         errorMessage={errorMessage}
         onCancel={() => {
@@ -312,6 +339,8 @@ function themeToGridItem(
   disabled: boolean | undefined,
   onSelect: (themeId: string) => void,
   onRemove: (themeId: string) => void,
+  onEdit: (themeId: string) => void,
+  onPublish: (themeId: string) => void,
 ): ConsoleCatalogGridItem {
   return {
     id: theme.id,
@@ -321,19 +350,29 @@ function themeToGridItem(
     searchableText: theme.sourceExtensionId ?? '',
     badges: (
       <>
-        {active ? <Chip tone="ok">ativo</Chip> : null}
-        {NATIVE_THEME_NAMES.some((name) => name === theme.label) ? <Chip>Nativo</Chip> : null}
+        {active ? <Chip tone="ok">{uiText('components.active.4d5335')}</Chip> : null}
+        {NATIVE_THEME_NAMES.some((name) => name === theme.label) ? <Chip>{uiText('components.native.fffb17')}</Chip> : null}
       </>
     ),
     footer: (
       <div style={actionRowStyle}>
+        {!NATIVE_THEME_NAMES.some((name) => name === theme.label) && (
+          <>
+            <Button size="sm" variant="ghost" disabled={disabled} onClick={() => onEdit(theme.id)}>
+              {uiText('chat.edit.2b5f23')}
+            </Button>
+            <Button size="sm" variant="ghost" disabled={disabled} onClick={() => onPublish(theme.id)}>
+              {uiText('components.publish.to.marketplace.aeb411')}
+            </Button>
+          </>
+        )}
         {!active && !NATIVE_THEME_NAMES.some((name) => name === theme.label) ? (
           <Button size="sm" variant="ghost" disabled={disabled} onClick={() => void onRemove(theme.id)} leftIcon={<Icon name="Trash" size="sm" />}>
-            Remover
+            {uiText('chat.remove.4bd4ea')}
           </Button>
         ) : null}
         <Button size="sm" variant={active ? 'default' : 'primary'} disabled={disabled || active} onClick={() => onSelect(theme.id)}>
-          {disabled && !active ? 'Aplicando...' : active ? 'Selecionado' : 'Aplicar tema'}
+          {disabled && !active ? uiText('components.applying.4a4306') : active ? uiText('components.selected.995a3d') : uiText('components.apply.theme.8802da')}
         </Button>
       </div>
     ),
@@ -357,8 +396,8 @@ function iconThemeToGridItem(
     searchableText: theme.sourceExtensionId ?? '',
     badges: (
       <>
-        {active ? <Chip tone="ok">ativo</Chip> : null}
-        {NATIVE_ICON_NAMES.some((name) => name === theme.label) ? <Chip>Nativo</Chip> : null}
+        {active ? <Chip tone="ok">{uiText('components.active.4d5335')}</Chip> : null}
+        {NATIVE_ICON_NAMES.some((name) => name === theme.label) ? <Chip>{uiText('components.native.fffb17')}</Chip> : null}
         {theme.capabilities?.font ? <Chip>font</Chip> : null}
         {theme.capabilities?.svg ? <Chip>svg</Chip> : null}
       </>
@@ -368,16 +407,16 @@ function iconThemeToGridItem(
         {renameForm ||
           (!NATIVE_ICON_NAMES.some((name) => name === theme.label) ? (
             <Button size="sm" variant="ghost" disabled={disabled} onClick={onRename}>
-              Renomear
+              {uiText('components.rename.5f9fc7')}
             </Button>
           ) : null)}
         {!active && !NATIVE_ICON_NAMES.some((name) => name === theme.label) ? (
           <Button size="sm" variant="ghost" disabled={disabled} onClick={() => void onRemove(theme.id)} leftIcon={<Icon name="Trash" size="sm" />}>
-            Remover
+            {uiText('chat.remove.4bd4ea')}
           </Button>
         ) : null}
         <Button size="sm" variant={active ? 'default' : 'primary'} disabled={disabled || active} onClick={() => onSelect(theme.id)}>
-          {disabled && !active ? 'Aplicando...' : active ? 'Selecionado' : 'Aplicar ícones'}
+          {disabled && !active ? uiText('components.applying.4a4306') : active ? uiText('components.selected.995a3d') : uiText('console.apply.icons.a82303')}
         </Button>
       </div>
     ),
@@ -407,7 +446,7 @@ export function IconThemeRenameForm({
       }}
     >
       <label style={{ ...fieldLabelStyle, display: 'grid', gap: 6 }}>
-        Novo nome do pacote de ícones
+        {uiText('console.new.icon.pack.name.a9aa9b')}
         <input autoFocus maxLength={120} value={name} disabled={busy} onChange={(event) => setName(event.target.value)} style={inputStyle} />
       </label>
       {errorMessage ? (
@@ -417,10 +456,10 @@ export function IconThemeRenameForm({
       ) : null}
       <div style={actionRowStyle}>
         <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
-          Cancelar
+          {uiText('components.cancel.c111e0')}
         </Button>
         <Button type="submit" size="sm" disabled={busy || !name.trim()}>
-          {busy ? 'Salvando...' : 'Salvar nome'}
+          {busy ? uiText('common.saving') : uiText('console.save.name.a89224')}
         </Button>
       </div>
     </form>
@@ -462,18 +501,18 @@ function ThemeSurfaceEditorBody({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <div style={helperTextStyle}>Edite o tema local que será salvo para Code e Cowork. Nome e versão são obrigatórios.</div>
+      <div style={helperTextStyle}>{uiText('console.edit.the.local.theme.to.save.for.code.and.c7af17')}</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 138px), 1fr))', gap: 10 }}>
         <label style={fieldLabelStyle}>
-          Nome do tema
+          {uiText('console.theme.name.d1d3b9')}
           <input value={draft.name} onChange={(event) => update('name', event.target.value)} placeholder="One Dark Modern" style={inputStyle} />
         </label>
         <label style={fieldLabelStyle}>
-          Versão
+          {uiText('console.version.eb428e')}
           <input value={draft.semver} onChange={(event) => update('semver', event.target.value)} placeholder="1.0.0" style={inputStyle} />
         </label>
         <label style={fieldLabelStyle}>
-          Modo
+          {uiText('components.mode.0efb19')}
           <select value={draft.modeHint} onChange={(event) => update('modeHint', event.target.value as ThemeDraft['modeHint'])} style={inputStyle}>
             <option value="dark">Dark</option>
             <option value="light">Light</option>
@@ -482,23 +521,23 @@ function ThemeSurfaceEditorBody({
       </div>
 
       <label style={fieldLabelStyle}>
-        Descrição
+        {uiText('components.description.469768')}
         <input
           value={draft.description}
           onChange={(event) => update('description', event.target.value)}
-          placeholder="Uso recomendado ou origem do tema"
+          placeholder={uiText('components.recommended.use.or.theme.source.095038')}
           style={inputStyle}
         />
       </label>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 138px), 1fr))', gap: 10 }}>
-        <ColorField label="Fundo" value={draft.background} onChange={(value) => update('background', value)} />
+        <ColorField label={uiText('components.background.159a83')} value={draft.background} onChange={(value) => update('background', value)} />
         <ColorField label="Panel" value={draft.panel} onChange={(value) => update('panel', value)} />
-        <ColorField label="Texto" value={draft.foreground} onChange={(value) => update('foreground', value)} />
+        <ColorField label={uiText('components.text.6eeba6')} value={draft.foreground} onChange={(value) => update('foreground', value)} />
         <ColorField label="Accent" value={draft.accent} onChange={(value) => update('accent', value)} />
-        <ColorField label="Borda" value={draft.border} onChange={(value) => update('border', value)} />
+        <ColorField label={uiText('components.border.b903e2')} value={draft.border} onChange={(value) => update('border', value)} />
         <label style={fieldLabelStyle}>
-          Ajuste da imagem
+          {uiText('components.image.fit.b28f16')}
           <select
             value={draft.backgroundFit}
             onChange={(event) => update('backgroundFit', event.target.value as ThemeDraft['backgroundFit'])}
@@ -512,7 +551,7 @@ function ThemeSurfaceEditorBody({
       </div>
 
       <label style={fieldLabelStyle}>
-        Imagem de fundo
+        {uiText('components.background.image.167b6f')}
         <input
           value={draft.backgroundImage}
           onChange={(event) => update('backgroundImage', event.target.value)}
@@ -523,16 +562,16 @@ function ThemeSurfaceEditorBody({
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 138px), 1fr))', gap: 10 }}>
         <label style={fieldLabelStyle}>
-          Textura
+          {uiText('components.texture.fa191d')}
           <select value={draft.texture} onChange={(event) => update('texture', event.target.value as ThemeDraft['texture'])} style={inputStyle}>
-            <option value="none">Nenhuma</option>
+            <option value="none">{uiText('console.none.761716')}</option>
             <option value="grid">Grid</option>
             <option value="dots">Dots</option>
             <option value="diagonal">Diagonal</option>
           </select>
         </label>
         <label style={fieldLabelStyle}>
-          Opacidade
+          {uiText('components.opacity.7c0996')}
           <input
             type="range"
             min={0}
@@ -546,18 +585,26 @@ function ThemeSurfaceEditorBody({
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 138px), 1fr))', gap: 10 }}>
-        <ColorField label="Seleção" value={draft.editorSelection} onChange={(value) => update('editorSelection', value)} />
-        <ColorField label="Linha ativa" value={draft.editorLineHighlight} onChange={(value) => update('editorLineHighlight', value)} />
+        <ColorField label={uiText('console.selection.9e6cea')} value={draft.editorSelection} onChange={(value) => update('editorSelection', value)} />
+        <ColorField
+          label={uiText('components.active.line.c75a4a')}
+          value={draft.editorLineHighlight}
+          onChange={(value) => update('editorLineHighlight', value)}
+        />
         <ColorField label="Cursor" value={draft.editorCursor} onChange={(value) => update('editorCursor', value)} />
-        <ColorField label="Busca" value={draft.editorSearchMatch} onChange={(value) => update('editorSearchMatch', value)} />
+        <ColorField label={uiText('components.search.670e4a')} value={draft.editorSearchMatch} onChange={(value) => update('editorSearchMatch', value)} />
       </div>
 
       <ThemeSurfacePreview draft={draft} editorColors={editorColors} />
 
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        {!draft.name.trim() || !draft.semver.trim() ? <SmallMutedText>Informe nome e versão antes de salvar.</SmallMutedText> : <span />}
+        {!draft.name.trim() || !draft.semver.trim() ? (
+          <SmallMutedText>{uiText('console.enter.a.name.and.version.before.saving.e080d6')}</SmallMutedText>
+        ) : (
+          <span />
+        )}
         <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} disabled={!canSave} onClick={onSave}>
-          {saving ? 'Salvando tema...' : 'Salvar tema'}
+          {saving ? uiText('components.saving.theme.9adc8a') : uiText('console.save.theme.08191e')}
         </Button>
       </div>
     </div>
@@ -573,13 +620,13 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
           type="color"
           value={toColorInputValue(value)}
           onChange={(event) => onChange(event.target.value)}
-          aria-label={`${label} no seletor de cor`}
+          aria-label={uiText('console.in.color.picker.00e862', { value0: label })}
           style={colorInputStyle}
         />
         <input
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          aria-label={`${label} em hexadecimal`}
+          aria-label={uiText('console.as.hexadecimal.22c594', { value0: label })}
           spellCheck={false}
           style={colorTextInputStyle}
         />

@@ -1,5 +1,6 @@
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 type Rule = { projectId: string; authorized: true; kind: 'app' | 'domain' | 'folder'; value: string };
@@ -8,21 +9,17 @@ export function HistoryProjectRules({ rules, disabled, save }: { rules: Rule[]; 
   const projects = trpc.projectRouter.queryProjects.useQuery();
   return (
     <details style={{ marginTop: 12 }}>
-      <summary>Vínculos explícitos com projetos ({rules.length})</summary>
-      <p style={{ fontSize: 12 }}>
-        Vincular autoriza o recorte correspondente a alimentar a memória do projeto, mesmo com Chronicles desligado. Se duas regras apontarem para projetos
-        diferentes, o conteúdo permanece pessoal.
-      </p>
-      <p style={{ fontSize: 12 }}>
-        No macOS, o identificador é o bundle ID; no Windows, o caminho do executável. Domínios e pastas só correspondem quando há metadados nativos
-        verificáveis. A pasta deve ser um caminho canônico dentro do diretório atual do projeto. Sem documento identificado ou após mudança da pasta do projeto,
-        o vínculo pode deixar de corresponder. A disponibilidade depende do aplicativo e das permissões; títulos de janela não são usados para inferir caminhos.
-      </p>
+      <summary>
+        {uiText('memories.explicit.project.bindings.fa1326')}
+        {rules.length})
+      </summary>
+      <p style={{ fontSize: 12 }}>{uiText('memories.linking.authorizes.the.corresponding.portion.to.feed.project.memory.db5404')}</p>
+      <p style={{ fontSize: 12 }}>{uiText('memories.on.macos.the.identifier.is.the.bundle.id.on.2ac7a3')}</p>
       {rules.map((rule, index) => (
         <div key={`${rule.projectId}-${rule.kind}-${rule.value}-${index}`} style={{ marginBottom: 6, overflowWrap: 'anywhere' }}>
           {projects.data?.find((project) => project.id === rule.projectId)?.name ?? rule.projectId} · {rule.kind} · {rule.value}
           <Button size="sm" variant="ghost" disabled={disabled} onClick={() => save(rules.filter((_, position) => position !== index))}>
-            Revogar vínculo
+            {uiText('memories.revoke.binding.adfbdd')}
           </Button>
         </div>
       ))}
@@ -43,10 +40,10 @@ export function HistoryProjectRules({ rules, disabled, save }: { rules: Rule[]; 
       >
         <fieldset disabled={disabled || projects.isLoading || rules.length >= 200} style={{ border: 0, padding: 0 }}>
           <label>
-            Projeto
-            <select name="project" aria-label="Projeto do vínculo de histórico" required defaultValue="" style={inputStyle}>
+            {uiText('console.project.a29580')}
+            <select name="project" aria-label={uiText('memories.history.binding.project.edbc05')} required defaultValue="" style={inputStyle}>
               <option value="" disabled>
-                Selecione
+                {uiText('components.select.ba8aed')}
               </option>
               {projects.data?.map((project) => (
                 <option key={project.id} value={project.id}>
@@ -56,22 +53,22 @@ export function HistoryProjectRules({ rules, disabled, save }: { rules: Rule[]; 
             </select>
           </label>
           <label>
-            Regra
-            <select name="kind" aria-label="Tipo de vínculo de histórico" style={inputStyle}>
-              <option value="app">Identificador do aplicativo/janela</option>
-              <option value="domain">Domínio do site</option>
-              <option value="folder">Pasta do projeto (documento verificado)</option>
+            {uiText('components.rule.e6ee04')}
+            <select name="kind" aria-label={uiText('memories.history.binding.type.e2a8b8')} style={inputStyle}>
+              <option value="app">{uiText('components.app.window.identifier.ea6f5a')}</option>
+              <option value="domain">{uiText('memories.site.domain.6ce95f')}</option>
+              <option value="folder">{uiText('memories.project.folder.verified.document.bf5646')}</option>
             </select>
           </label>
           <label>
-            Correspondência
-            <input name="value" aria-label="Valor do vínculo de histórico" required maxLength={1024} style={inputStyle} />
+            {uiText('memories.match.db9bc8')}
+            <input name="value" aria-label={uiText('memories.history.binding.value.d2c64e')} required maxLength={1024} style={inputStyle} />
           </label>
           <label style={{ display: 'block', fontSize: 12 }}>
-            <input type="checkbox" required /> Autorizo este recorte do meu histórico a alimentar a memória deste projeto.
+            <input type="checkbox" required /> {uiText('memories.i.authorize.this.portion.of.my.history.to.feed.e87d2f')}
           </label>
           <Button size="sm" variant="ghost" type="submit">
-            Adicionar vínculo
+            {uiText('memories.add.binding.23d644')}
           </Button>
         </fieldset>
       </form>

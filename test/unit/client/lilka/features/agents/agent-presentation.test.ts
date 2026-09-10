@@ -18,7 +18,6 @@ function agent(overrides: Partial<Parameters<typeof isAcpAgent>[0]> & { id?: str
     type: overrides.type ?? AgentType.INTERNAL,
     acpCommand: overrides.acpCommand ?? null,
     model: overrides.model ?? null,
-    emoji: null,
   };
 }
 
@@ -40,7 +39,7 @@ describe('agentPresentation', () => {
 
   it('labels ACP execution without Sem modelo', () => {
     expect(getAgentExecutionLabel(agent({ type: AgentType.ACP, acpCommand: 'kiro-cli chat' }))).toBe('kiro-cli chat');
-    expect(getAgentExecutionLabel(agent({ type: AgentType.ACP }))).toBe('ACP externo');
+    expect(getAgentExecutionLabel(agent({ type: AgentType.ACP }))).toBe('External ACP');
   });
 
   it('flags missing model only for LLM agents', () => {

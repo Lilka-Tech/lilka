@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { TriggersView } from '@/client/lilka/features/console/views/TriggersView';
+import { t as uiText } from '@/client/lilka/i18n';
 import { HarnessSection } from '../../components/HarnessSection';
 
 export function ProjectTriggersSection() {
@@ -14,7 +15,7 @@ export function ProjectTriggersSection() {
       variant="panel"
       icon="Bolt"
       title="Triggers"
-      description="Disparos por arquivo e cron."
+      description={uiText('projects.file.and.cron.triggers.0cbdab')}
       actions={<div ref={setActionsTarget} style={{ display: 'contents' }} />}
     >
       <TriggersView embedded initialTriggerId={initialTriggerId} headerActionsTarget={actionsTarget} />

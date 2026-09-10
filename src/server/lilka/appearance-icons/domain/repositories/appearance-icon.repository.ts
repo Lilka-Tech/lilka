@@ -25,8 +25,8 @@ export class AppearanceIconRepository {
     return saveManagedAppearance(this.dataSource, AppearanceIconEntity, NATIVE_ICON_NAMES, input, payload);
   }
 
-  deleteManagedAppearanceIcon(id: UUID): Promise<AppearanceIconEntity> {
-    return deleteManagedAppearance(this.dataSource, AppearanceIconEntity, NATIVE_ICON_NAMES, id);
+  deleteManagedAppearanceIcon(id: UUID, expectedMarketplaceId?: string): Promise<AppearanceIconEntity> {
+    return deleteManagedAppearance(this.dataSource, AppearanceIconEntity, NATIVE_ICON_NAMES, id, { expectedMarketplaceId, artifactType: 'iconTheme' });
   }
 
   async listAppearanceIcons(): Promise<AppearanceIconEntity[]> {

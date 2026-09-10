@@ -6,6 +6,7 @@ import { Card } from '@/client/lilka/components/molecules/Card';
 import { StatusChip, type StatusKind } from '@/client/lilka/components/molecules/StatusChip';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { TaskResponse } from '@/server/lilka/tasks/inbound/dtos/task.dto';
@@ -134,26 +135,26 @@ function toRelative(createdAt: Date | string): string {
   try {
     const d = typeof createdAt === 'string' ? new Date(createdAt) : createdAt;
     const minutes = Math.floor((Date.now() - d.getTime()) / 60_000);
-    if (minutes < 1) return 'agora mesmo';
-    if (minutes < 60) return `há ${minutes} min`;
+    if (minutes < 1) return uiText('components.just.now.1defc1');
+    if (minutes < 60) return uiText('console.min.ago.1cf63b', { value0: minutes });
     const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `há ${hours}h`;
+    if (hours < 24) return uiText('console.h.ago.ba7af6', { value0: hours });
     const days = Math.floor(hours / 24);
-    return `há ${days}d`;
+    return uiText('console.d.ago.92cb95', { value0: days });
   } catch {
     return String(createdAt);
   }
 }
 
 function formatTokens(n: number | null | undefined): string {
-  if (n == null) return 'Sem dados';
+  if (n == null) return uiText('console.no.data.bdf048');
   if (n < 1000) return String(n);
   if (n < 1_000_000) return `${(n / 1000).toFixed(1)}k`;
   return `${(n / 1_000_000).toFixed(1)}M`;
 }
 
 function formatDuration(ms: number | null | undefined): string {
-  if (ms == null) return 'Sem dados';
+  if (ms == null) return uiText('console.no.data.bdf048');
   if (ms < 1000) return `${ms}ms`;
   if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
   return `${Math.floor(ms / 60_000)}m${Math.floor((ms % 60_000) / 1000)}s`;
@@ -215,11 +216,11 @@ export function RunsTab({ agent, projectId }: RunsTabProps) {
 
   const isLoadingRuns = tasksQuery.isLoading || stepsQuery.isLoading || conversationRunsQuery.isLoading;
   const blockingError = tasksQuery.isError
-    ? 'Não foi possível carregar execuções. Atualize a Console depois de verificar o serviço local de tasks.'
+    ? uiText('console.could.not.load.runs.check.the.local.task.service.5f9770')
     : stepsQuery.isError
-      ? 'Não foi possível carregar os passos do agente. A lista de execuções pode ficar incompleta sem esse vínculo.'
+      ? uiText('console.could.not.load.the.agent.s.steps.the.run.960aa6')
       : conversationRunsQuery.isError
-        ? 'Não foi possível carregar as execuções de conversa deste agente.'
+        ? uiText('console.could.not.load.this.agent.s.conversation.runs.e41b1c')
         : null;
 
   return (
@@ -228,7 +229,7 @@ export function RunsTab({ agent, projectId }: RunsTabProps) {
       <Card pad={false}>
         {isLoadingRuns ? (
           <div style={cardBodyStyle}>
-            <InlineStatus compact>Carregando execuções deste agente, incluindo tasks vinculadas aos seus passos.</InlineStatus>
+            <InlineStatus compact>{uiText('console.loading.this.agent.s.runs.including.tasks.linked.to.44741f')}</InlineStatus>
           </div>
         ) : blockingError ? (
           <div style={cardBodyStyle}>
@@ -244,28 +245,35 @@ export function RunsTab({ agent, projectId }: RunsTabProps) {
                 void conversationRunsQuery.refetch();
               }}
             >
-              Tentar novamente
+              {uiText('components.try.again.04fc24')}
             </Button>
           </div>
         ) : runs.length === 0 ? (
           <EmptyState
             icon="List"
-            title="Sem execuções para este agente"
-            description="Quando este agente executar uma conversa ou task, o histórico aparece aqui."
+            title={uiText('console.no.runs.for.this.agent.5f221e')}
+            description={uiText('console.when.this.agent.runs.a.conversation.or.task.its.436d53')}
             role="status"
           />
         ) : (
           <div style={cardBodyStyle}>
             {agenciesQuery.isError ? (
               <InlineStatus tone="warning" compact>
-                A lista de agências não carregou. As execuções continuam visíveis, mas alguns nomes podem aparecer como não carregados.
+                {uiText('console.the.agency.list.did.not.load.runs.are.still.b9a9bf')}
               </InlineStatus>
             ) : null}
             <div style={tableShellStyle}>
               <table className="lk-agent-runs-table" style={{ width: '100%', minWidth: 660, borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead>
                   <tr style={{ background: 'var(--lk-bg-2)', borderBottom: '1px solid var(--lk-border)' }}>
-                    {['ID', 'Quando', 'Origem', 'Status', 'Detalhes', 'Duração'].map((h) => (
+                    {[
+                      'ID',
+                      uiText('components.when.9cd63d'),
+                      uiText('components.source.8adfd7'),
+                      'Status',
+                      uiText('chat.details.6dd94e'),
+                      uiText('console.duration.92fabe'),
+                    ].map((h) => (
                       <th
                         key={h}
                         style={{
@@ -291,29 +299,33 @@ export function RunsTab({ agent, projectId }: RunsTabProps) {
                         <td data-label="ID" style={{ ...cellStyle, fontFamily: 'var(--lk-ff-mono)', fontSize: 11.5 }}>
                           {r.id.slice(0, 8)}
                         </td>
-                        <td data-label="Quando" style={{ ...cellStyle, color: 'var(--lk-fg-3)' }}>
+                        <td data-label={uiText('components.when.9cd63d')} style={{ ...cellStyle, color: 'var(--lk-fg-3)' }}>
                           {toRelative(r.createdAt)}
                         </td>
-                        <td data-label="Origem" style={cellStyle}>
-                          {r.source === 'conversation' ? 'Conversa' : r.agencyId ? (agencyMap.get(r.agencyId) ?? 'Agência não carregada') : 'Task direta'}
+                        <td data-label={uiText('components.source.d8ecad')} style={cellStyle}>
+                          {r.source === 'conversation'
+                            ? uiText('chat.conversation.b70a33')
+                            : r.agencyId
+                              ? (agencyMap.get(r.agencyId) ?? uiText('console.agency.not.loaded.1a2b1a'))
+                              : uiText('components.direct.task.0879e8')}
                         </td>
                         <td data-label="Status" style={cellStyle}>
                           <StatusChip status={mapRunStatus(r.status)} />
                         </td>
-                        <td data-label="Detalhes" style={{ ...cellStyle, color: 'var(--lk-fg-2)' }}>
+                        <td data-label={uiText('common.details')} style={{ ...cellStyle, color: 'var(--lk-fg-2)' }}>
                           {r.source === 'conversation' ? (
                             (projectId ?? r.projectId) ? (
                               <Link to={`/projects/${projectId ?? r.projectId}/work?conversation=${r.conversationId}`}>
-                                {r.title ?? r.error ?? 'Conversa sem título'}
+                                {r.title ?? r.error ?? uiText('components.untitled.conversation.2c1f01')}
                               </Link>
                             ) : (
-                              (r.title ?? r.error ?? 'Conversa sem título')
+                              (r.title ?? r.error ?? uiText('components.untitled.conversation.2c1f01'))
                             )
                           ) : (
                             formatTokens(tokensTotal > 0 ? tokensTotal : null)
                           )}
                         </td>
-                        <td data-label="Duração" style={{ ...cellStyle, fontFamily: 'var(--lk-ff-mono)', color: 'var(--lk-fg-2)' }}>
+                        <td data-label={uiText('common.duration')} style={{ ...cellStyle, fontFamily: 'var(--lk-ff-mono)', color: 'var(--lk-fg-2)' }}>
                           {formatDuration(r.durationMs)}
                         </td>
                       </tr>

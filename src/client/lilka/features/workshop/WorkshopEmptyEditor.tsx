@@ -4,6 +4,7 @@ import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView/NewAgentDialog';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { describeAgentCopy } from '@/client/lilka/utils/agentPresentation';
 import { WorkshopImportDialog } from './WorkshopImportDialog';
@@ -36,7 +37,6 @@ export function WorkshopEmptyEditor({ resourceType, projectId, onResourceCreated
   const [showNewAgentDialog, setShowNewAgentDialog] = useState(false);
   const [showImportDialog, setShowImportDialog] = useState(false);
   const utils = trpc.useUtils();
-  const feminine = resourceType === 'agencies' || resourceType === 'tools';
   const config = WORKSHOP_RESOURCE_TYPES.find((t) => t.id === resourceType) ?? WORKSHOP_RESOURCE_TYPES[0];
 
   const agentsQuery = trpc.agentRouter.queryAgentsByProject.useQuery({ projectId }, { enabled: resourceType === 'agents', staleTime: 30_000 });
@@ -69,21 +69,21 @@ export function WorkshopEmptyEditor({ resourceType, projectId, onResourceCreated
       void utils.agencyRouter.queryAgenciesByProject.invalidate({ projectId });
       void utils.projectRouter.queryProjectById.invalidate({ id: projectId });
       onResourceCreated(agency.id);
-      toast.showSuccess('Agência criada. Complete o fluxo.');
+      toast.showSuccess(uiText('workshop.agency.created.complete.the.workflow.ab9d48'));
     },
   });
   const createCommand = trpc.commandRouter.createCommand.useMutation({
     onSuccess: (command) => {
       void utils.commandRouter.queryCommands.invalidate({ projectId });
       onResourceCreated((command as { id: string }).id);
-      toast.showSuccess('Comando criado. Complete a configuração.');
+      toast.showSuccess(uiText('workshop.command.created.complete.the.configuration.c9c635'));
     },
   });
   const saveTool = trpc.customToolRouter.saveTool.useMutation({
     onSuccess: (tool) => {
       void utils.customToolRouter.list.invalidate({ projectId });
       onResourceCreated((tool as { ref: string }).ref);
-      toast.showSuccess('Tool criada. Configure e teste antes de concedê-la a um agente.');
+      toast.showSuccess(uiText('workshop.tool.created.configure.and.test.it.before.granting.access.e969d3'));
     },
   });
 
@@ -94,16 +94,16 @@ export function WorkshopEmptyEditor({ resourceType, projectId, onResourceCreated
     }
     if (resourceType === 'agencies') {
       createAgency.mutate({
-        name: 'Nova agência',
-        description: 'Descreva o objetivo deste workflow.',
+        name: uiText('agencies.new.agency.e28757'),
+        description: uiText('components.describe.this.workflow.s.purpose.9b2197'),
         projectId,
       });
       return;
     }
     if (resourceType === 'commands') {
       createCommand.mutate({
-        name: 'Novo comando',
-        description: 'Descreva o que este comando executa.',
+        name: uiText('projects.new.command.cd4c7d'),
+        description: uiText('workshop.describe.what.this.command.does.f58b2e'),
         projectId,
       });
       return;
@@ -116,9 +116,9 @@ export function WorkshopEmptyEditor({ resourceType, projectId, onResourceCreated
         schemaVersion: 1,
         type: 'tool',
         ref: `local.tool.${suffix}`,
-        name: 'Nova tool HTTP',
+        name: uiText('workshop.new.http.tool.02f0da'),
         runtimeName: `custom_tool_${suffix}`,
-        description: 'Descreva o que esta tool executa.',
+        description: uiText('workshop.describe.what.this.tool.does.84908c'),
         version: '0.1.0',
         inputSchema: { type: 'object', properties: {} },
         outputSchema: null,
@@ -155,7 +155,7 @@ export function WorkshopEmptyEditor({ resourceType, projectId, onResourceCreated
     return (
       <div style={rootStyle}>
         <InlineStatus icon="Refresh" compact>
-          Carregando...
+          {uiText('components.loading.9e0a40')}
         </InlineStatus>
       </div>
     );
@@ -165,15 +165,11 @@ export function WorkshopEmptyEditor({ resourceType, projectId, onResourceCreated
     <div style={rootStyle}>
       <EmptyState
         icon={config.icon as IconName}
-        title={
-          isEmpty
-            ? `${feminine ? 'Nenhuma' : 'Nenhum'} ${config.labelSingular.toLowerCase()} neste projeto`
-            : `Selecione ${feminine ? 'uma' : 'um'} ${config.labelSingular.toLowerCase()}`
-        }
+        title={uiText(isEmpty ? 'workshop.emptyResource' : 'workshop.selectResource', { resource: config.labelSingular.toLowerCase() })}
         description={
           isEmpty
-            ? `Crie ou importe ${feminine ? 'uma' : 'um'} ${config.labelSingular.toLowerCase()} para começar a configurar no Workshop.`
-            : 'Escolha um item na lista para visualizar e editar.'
+            ? uiText('workshop.createResource', { resource: config.labelSingular.toLowerCase() })
+            : uiText('workshop.choose.an.item.from.the.list.to.view.and.db2983')
         }
         density="fill"
         actions={
@@ -182,14 +178,14 @@ export function WorkshopEmptyEditor({ resourceType, projectId, onResourceCreated
                 ...(supportsImport(resourceType)
                   ? [
                       {
-                        label: `Importar ${config.labelSingular.toLowerCase()}`,
+                        label: uiText('workshop.importResource', { resource: config.labelSingular.toLowerCase() }),
                         variant: 'secondary' as const,
                         onClick: () => setShowImportDialog(true),
                       },
                     ]
                   : []),
                 {
-                  label: `Criar ${config.labelSingular.toLowerCase()}`,
+                  label: uiText('workshop.create.65fcd4', { value0: config.labelSingular.toLowerCase() }),
                   variant: 'primary' as const,
                   onClick: handleCreate,
                 },
@@ -215,7 +211,7 @@ export function WorkshopEmptyEditor({ resourceType, projectId, onResourceCreated
           projectId={projectId}
           onImported={(resourceId, copyReport) => {
             onResourceCreated(resourceId);
-            toast.showSuccess(resourceType === 'agents' ? describeAgentCopy(copyReport) : 'Agência importada com sucesso.');
+            toast.showSuccess(resourceType === 'agents' ? describeAgentCopy(copyReport) : uiText('workshop.agency.imported.successfully.b31df3'));
           }}
           onClose={() => setShowImportDialog(false)}
         />

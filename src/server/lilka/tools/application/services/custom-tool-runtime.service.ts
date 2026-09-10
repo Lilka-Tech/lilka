@@ -23,6 +23,7 @@ import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import type { CustomToolResolution, ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
 import { isNonPublicAddress } from '@/server/shared/helpers/public-network-address.helper';
 import { runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { serverMessage } from '@/server/shared/i18n/server-messages';
 import type { CustomToolExecutor, ToolPermissionManifest } from '@/server/shared/schemas/custom-tool.schema';
 import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
 
@@ -51,7 +52,7 @@ export class CustomToolRuntimeService {
         available: false,
         status: 'unavailable',
         reasonCode: 'CUSTOM_TOOL_PROJECT_SCOPE_MISMATCH',
-        reason: 'Permissão fora do projeto da execução; ferramenta omitida.',
+        reason: serverMessage('errors.tools.permissionIsOutsideTheExecutionProjectTool'),
       };
     }
     const metadata = {
@@ -85,7 +86,13 @@ export class CustomToolRuntimeService {
       if (!binding || !(await this.mcps.findOneBy({ id: binding.mcpId as never })))
         return unavailable('configuration-required', 'CUSTOM_TOOL_MCP_BINDING_REQUIRED', 'Vincule um servidor MCP existente à ferramenta.');
     }
-    return { ...metadata, available: true, status: 'ready', reasonCode: 'CUSTOM_TOOL_READY', reason: 'Revisão aprovada e configurada para este projeto.' };
+    return {
+      ...metadata,
+      available: true,
+      status: 'ready',
+      reasonCode: 'CUSTOM_TOOL_READY',
+      reason: serverMessage('errors.tools.revisionApprovedAndConfiguredForThisProject'),
+    };
   }
 
   async definition(

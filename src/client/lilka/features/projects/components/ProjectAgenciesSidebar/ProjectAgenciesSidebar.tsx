@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export interface ProjectAgenciesSidebarAgency {
   id: string;
@@ -47,11 +48,15 @@ const activeItemStyle: CSSProperties = {
 
 export function ProjectAgenciesSidebar({ agencies, activeAgencyId, onSelectAgency }: ProjectAgenciesSidebarProps) {
   if (agencies.length === 0) {
-    return <div style={{ ...listStyle, color: 'var(--lk-fg-3)', fontSize: 12.5, lineHeight: 1.45 }}>Nenhuma agência vinculada ao projeto.</div>;
+    return (
+      <div style={{ ...listStyle, color: 'var(--lk-fg-3)', fontSize: 12.5, lineHeight: 1.45 }}>
+        {uiText('projects.no.agencies.linked.to.this.project.1a80c9')}
+      </div>
+    );
   }
 
   return (
-    <nav style={listStyle} aria-label="Agências do projeto">
+    <nav style={listStyle} aria-label={uiText('projects.project.agencies.757643')}>
       {agencies.map((agency) => {
         const isActive = agency.id === activeAgencyId;
         return (

@@ -5,6 +5,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 /**
@@ -35,7 +36,7 @@ export function ComputerUseTab() {
     try {
       const result = await allow.mutateAsync({ appName: trimmed });
       if (!result.granted) {
-        setBlockedNotice(`"${trimmed}" não pode ser permitido: terminais e o próprio Lilka são bloqueados por segurança.`);
+        setBlockedNotice(uiText('console.cannot.be.allowed.terminals.and.lilka.itself.are.232e64', { value0: trimmed }));
         return;
       }
       setAppName('');
@@ -47,20 +48,19 @@ export function ComputerUseTab() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div>
-        <div style={{ fontWeight: 600, fontSize: 13 }}>Apps permitidos</div>
+        <div style={{ fontWeight: 600, fontSize: 13 }}>{uiText('components.allowed.apps.30baa2')}</div>
         <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>
-          Controle quais aplicativos o agente pode operar via Computer Use. Terminais e o próprio Lilka são sempre bloqueados. No macOS, conceda também Screen
-          Recording e Accessibility em Ajustes do Sistema.
+          {uiText('console.control.which.apps.the.agent.can.operate.through.computer.8e77ff')}
         </div>
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {permissions.isLoading ? <InlineStatus compact>Carregando apps permitidos.</InlineStatus> : null}
+        {permissions.isLoading ? <InlineStatus compact>{uiText('console.loading.allowed.apps.ede3c6')}</InlineStatus> : null}
         {permissions.isError ? (
           <EmptyState
             icon="Flag"
-            title="Não foi possível carregar as permissões"
-            description={permissions.error?.message ?? 'Atualize a Console e tente novamente.'}
+            title={uiText('console.could.not.load.permissions.fb9f8a')}
+            description={permissions.error?.message ?? uiText('components.refresh.console.and.try.again.79ac9c')}
             tone="error"
             density="inline"
             role="alert"
@@ -70,8 +70,8 @@ export function ComputerUseTab() {
         {!permissions.isLoading && !permissions.isError && alwaysAllowed.length === 0 ? (
           <EmptyState
             icon="Lock"
-            title="Nenhum app sempre-permitido"
-            description="Adicione um app abaixo para que o agente possa operá-lo sem pedir permissão a cada vez."
+            title={uiText('console.no.always.allowed.apps.689b4c')}
+            description={uiText('console.add.an.app.below.so.the.agent.can.operate.44da4a')}
             density="inline"
           />
         ) : null}
@@ -95,13 +95,13 @@ export function ComputerUseTab() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
                   <Icon name="Tool" size="sm" />
                   <span style={{ fontSize: 12.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{app}</span>
-                  <Chip tone="ok">sempre permitido</Chip>
+                  <Chip tone="ok">{uiText('components.always.allowed.d2c674')}</Chip>
                 </div>
                 <Button
                   variant="ghost"
                   size="sm"
                   iconOnly
-                  aria-label={`Revogar permissão de ${app}`}
+                  aria-label={uiText('console.revoke.permission.for.ad438a', { value0: app })}
                   disabled={revoke.isPending}
                   onClick={() => revoke.mutate({ appName: app })}
                 >
@@ -112,15 +112,15 @@ export function ComputerUseTab() {
           </div>
         ) : null}
 
-        {revoke.isError ? <InlineStatus tone="error">{revoke.error?.message ?? 'Não foi possível revogar o app.'}</InlineStatus> : null}
+        {revoke.isError ? <InlineStatus tone="error">{revoke.error?.message ?? uiText('console.could.not.revoke.app.access.859d81')}</InlineStatus> : null}
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: 1, minWidth: 200 }}>
-            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--lk-fg-2)' }}>Nome do app</span>
+            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--lk-fg-2)' }}>{uiText('console.app.name.7f5082')}</span>
             <input
-              aria-label="Nome do app para permitir"
+              aria-label={uiText('console.name.of.the.app.to.allow.1670ac')}
               placeholder="Safari, Calculator, Notepad..."
               value={appName}
               onChange={(e) => setAppName(e.target.value)}
@@ -131,11 +131,11 @@ export function ComputerUseTab() {
             />
           </div>
           <Button variant="primary" size="sm" disabled={!canAdd} onClick={() => void addApp()} leftIcon={<Icon name="Plus" size="sm" />}>
-            {allow.isPending ? 'Adicionando' : 'Sempre permitir'}
+            {allow.isPending ? uiText('components.adding.6b6ddf') : uiText('components.always.allow.12eea6')}
           </Button>
         </div>
         {blockedNotice ? <InlineStatus tone="error">{blockedNotice}</InlineStatus> : null}
-        {allow.isError ? <InlineStatus tone="error">{allow.error?.message ?? 'Não foi possível adicionar o app.'}</InlineStatus> : null}
+        {allow.isError ? <InlineStatus tone="error">{allow.error?.message ?? uiText('console.could.not.add.the.app.96f971')}</InlineStatus> : null}
       </div>
     </div>
   );

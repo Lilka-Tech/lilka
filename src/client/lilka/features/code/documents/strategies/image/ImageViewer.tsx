@@ -1,5 +1,6 @@
 import { type CSSProperties, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { DocumentViewerProps } from '../../types';
 import { buildWorkspaceAssetUrl } from '../../useWorkspaceAssetUrl';
 
@@ -34,12 +35,12 @@ export function ImageViewer({ ctx }: DocumentViewerProps) {
 
   return (
     <div style={wrapStyle}>
-      <div style={toolbarStyle} role="toolbar" aria-label="Ferramentas da imagem">
+      <div style={toolbarStyle} role="toolbar" aria-label={uiText('code.image.tools.c27ae0')}>
         <button
           type="button"
           className="lk-btn lk-ghost lk-sm lk-icon"
-          aria-label="Diminuir zoom"
-          title="Diminuir zoom"
+          aria-label={uiText('components.zoom.out.6a1d87')}
+          title={uiText('components.zoom.out.6a1d87')}
           onClick={() => setZoomIndex((i) => Math.max(0, i - 1))}
         >
           <Icon name="Minus" size="sm" />
@@ -50,14 +51,14 @@ export function ImageViewer({ ctx }: DocumentViewerProps) {
         <button
           type="button"
           className="lk-btn lk-ghost lk-sm lk-icon"
-          aria-label="Aumentar zoom"
-          title="Aumentar zoom"
+          aria-label={uiText('components.zoom.in.3f2e3f')}
+          title={uiText('components.zoom.in.3f2e3f')}
           onClick={() => setZoomIndex((i) => Math.min(ZOOM_STEPS.length - 1, i + 1))}
         >
           <Icon name="Plus" size="sm" />
         </button>
         <button type="button" className="lk-btn lk-ghost lk-sm" onClick={() => setZoomIndex(3)}>
-          Ajustar
+          {uiText('components.fit.8a91ae')}
         </button>
         <div style={{ flex: 1 }} />
         <button
@@ -65,10 +66,10 @@ export function ImageViewer({ ctx }: DocumentViewerProps) {
           className="lk-btn lk-ghost lk-sm"
           onClick={() => ctx.ai.compose('Descreva esta imagem e o que ela contém.', { attachmentPath: ctx.descriptor.path })}
         >
-          <Icon name="Sparkles" size="sm" /> Perguntar à IA
+          <Icon name="Sparkles" size="sm" /> {uiText('components.ask.ai.5d7b75')}
         </button>
         <a className="lk-btn lk-ghost lk-sm" href={downloadUrl} download={ctx.descriptor.name}>
-          <Icon name="Download" size="sm" /> Baixar
+          <Icon name="Download" size="sm" /> {uiText('components.download.aaf7c7')}
         </a>
       </div>
       <div style={canvasStyle}>

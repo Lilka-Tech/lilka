@@ -76,7 +76,7 @@ describe('Marketplace tool publication', () => {
           permissions: { filesystem: 'none' },
         },
         type: 'tool',
-        priceMinor: 0,
+        priceMinor: 100,
         licenseCode: 'Apache-2.0',
         redistributionAttested: true,
         support: { title: 'Echo', description: 'Echo tool', tags: ['utility'] },
@@ -113,7 +113,7 @@ describe('Marketplace tool publication', () => {
       publishToolArtifact({
         artifact: { ref: 'tool:test/echo', version: '1.0.0' },
         type: 'tool',
-        priceMinor: 0,
+        priceMinor: 100,
         licenseCode: 'MIT',
         redistributionAttested: true,
         support: { title: 'Echo', description: 'Echo', tags: [] },
@@ -133,13 +133,13 @@ describe('Marketplace tool publication', () => {
       publishToolArtifact({
         artifact: { ref: 'tool:test/echo', version: '1.0.0' },
         type: 'tool',
-        priceMinor: 0,
+        priceMinor: 100,
         licenseCode: 'MIT',
         redistributionAttested: false,
         support: { title: 'Echo', description: 'Echo tool', tags: [] },
         getAccessToken: async () => 'token',
       }),
-    ).rejects.toThrow('atestar');
+    ).rejects.toThrow('redistribution rights');
     expect(fetched).toBe(false);
   });
 });

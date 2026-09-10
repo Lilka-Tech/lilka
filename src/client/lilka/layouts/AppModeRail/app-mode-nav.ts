@@ -1,5 +1,6 @@
 import type { IconName } from '@/client/lilka/components/atoms/Icon';
 import type { AppMode } from '@/client/lilka/contexts/AppModeContext';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export interface AppModeNavItem {
   id: AppMode;
@@ -10,9 +11,9 @@ export interface AppModeNavItem {
 
 /** All primary app surfaces — used by the command palette and path resolution. */
 export const ALL_APP_MODE_NAV_ITEMS: readonly AppModeNavItem[] = [
-  { id: 'projects', label: 'Projetos', icon: 'FolderOpen', path: '/projects' },
+  { id: 'projects', label: uiText('components.projects.2ae76d'), icon: 'FolderOpen', path: '/projects' },
   { id: 'console', label: 'Console', icon: 'Box', path: '/console' },
-  { id: 'settings', label: 'Configurações pessoais', icon: 'User', path: '/settings' },
+  { id: 'settings', label: uiText('settings.personal.settings.50603a'), icon: 'User', path: '/settings' },
   { id: 'inbox', label: 'Inbox', icon: 'Bell', path: '/inbox' },
   { id: 'marketplace', label: 'Marketplace', icon: 'Market', path: '/marketplace' },
 ];

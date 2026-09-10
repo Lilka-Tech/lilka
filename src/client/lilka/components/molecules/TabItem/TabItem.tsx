@@ -1,5 +1,6 @@
 import type React from 'react';
 import { Typography } from '@/client/lilka/components/ui/typography';
+import { t as uiText } from '@/client/lilka/i18n';
 import { cn } from '@/client/lilka/lib/utils';
 
 export interface TabItemProps {
@@ -10,7 +11,7 @@ export interface TabItemProps {
 }
 
 export const TabItem: React.FC<TabItemProps> = ({ label, active, onClick, controlsId }) => {
-  const labelText = label.trim() || 'Aba';
+  const labelText = label.trim() || uiText('components.tab.13a169');
   return (
     <button
       type="button"

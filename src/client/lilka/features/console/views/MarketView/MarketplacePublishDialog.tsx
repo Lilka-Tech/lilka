@@ -8,15 +8,17 @@ import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { resolveApiRestOrigin } from '@/client/lilka/config';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
-import { apiTrpc, trpc } from '@/client/lilka/service';
-import { buildSkillPublicationContent } from './marketplace-publication-artifacts';
+import { t as uiText } from '@/client/lilka/i18n';
+import { trpc } from '@/client/lilka/service';
+import { buildAgencyPublication, buildAgentPublication, buildSkillPublicationContent } from './marketplace-publication-artifacts';
 
 export interface MarketplacePublishDialogProps {
+  initialTheme?: { id: string; name: string; description: string; semver: string };
   onClose: () => void;
   onPublished?: (listingId: string) => void;
 }
 
-type ListingType = 'agency' | 'agent' | 'skill' | 'theme' | 'iconTheme' | 'tool' | 'toolPack';
+type ListingType = 'agency' | 'agent' | 'skill' | 'theme' | 'iconTheme' | 'tool' | 'toolPack' | 'plugin';
 type VisualPublishMode = 'new' | 'existing';
 type AppearanceThemeEntityLike = {
   name: string;
@@ -169,26 +171,30 @@ const controlStyle: CSSProperties = {
   minHeight: 44,
 };
 
-export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePublishDialogProps) {
+export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }: MarketplacePublishDialogProps) {
   const dialogRef = useRef<HTMLFormElement>(null);
-  const apiUtils = apiTrpc.useUtils();
   const localClient = trpc.useUtils().client;
   const { getAccessToken } = useAuth();
-  const [type, setType] = useState<ListingType>('tool');
-  const [entityId, setEntityId] = useState('');
+  const [type, setType] = useState<ListingType>(initialTheme ? 'theme' : 'tool');
+  const repositories = trpc.marketplaceCatalogRouter.publicationRepositories.useQuery(undefined, { retry: false });
+  const [repository, setRepository] = useState('');
+  const [packagePath, setPackagePath] = useState('');
+  const [pluginFiles, setPluginFiles] = useState<Array<{ path: string; content: string; encoding: 'base64' }>>([]);
+  const [publication, setPublication] = useState<{ pullRequestUrl: string | null; artifactUrl: string } | null>(null);
+  const [entityId, setEntityId] = useState(initialTheme?.id ?? '');
   const [projectId, setProjectId] = useState('');
   const [priceMinor, setPriceMinor] = useState(0);
   const [licenseCode, setLicenseCode] = useState('MIT');
   const [redistributionAttested, setRedistributionAttested] = useState(false);
-  const [semver, setSemver] = useState('1.0.0');
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
+  const [semver, setSemver] = useState(initialTheme?.semver ?? '1.0.0');
+  const [title, setTitle] = useState(initialTheme?.name ?? '');
+  const [description, setDescription] = useState(initialTheme?.description ?? '');
   const [tagsRaw, setTagsRaw] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [isPackaging, setIsPackaging] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
-  const [visualMode, setVisualMode] = useState<VisualPublishMode>('new');
+  const [visualMode, setVisualMode] = useState<VisualPublishMode>(initialTheme ? 'existing' : 'new');
   const [themeModeHint, setThemeModeHint] = useState<'dark' | 'light'>('dark');
   const [themeBackground, setThemeBackground] = useState('#282a36');
   const [themePanel, setThemePanel] = useState('#303241');
@@ -239,88 +245,121 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
     const trimmedEntityId = entityId.trim();
     const trimmedSemver = semver.trim();
     const isVisualCreation = (type === 'theme' || type === 'iconTheme') && visualMode === 'new';
-    if (!trimmedTitle) return setErrorMessage('Informe o título público do listing.');
-    if (!trimmedDescription) return setErrorMessage('Descreva o que este listing entrega para quem instalar.');
-    if (!isVisualCreation && !trimmedEntityId) return setErrorMessage(`Selecione o ${artifactLabel(type).toLowerCase()} que será empacotado.`);
-    if (!SEMVER_REGEX.test(trimmedSemver)) return setErrorMessage('Use uma versão no formato 1.0.0 ou 1.2.0-beta.');
+    if (!trimmedTitle) return setErrorMessage(uiText('console.enter.the.public.listing.title.c133b7'));
+    if (!trimmedDescription) return setErrorMessage(uiText('console.describe.what.this.listing.provides.to.users.who.install.1cbdc2'));
+    if (type !== 'plugin' && !isVisualCreation && !trimmedEntityId)
+      return setErrorMessage(uiText('console.select.the.to.package.04c3d7', { value0: artifactLabel(type).toLowerCase() }));
+    if (!SEMVER_REGEX.test(trimmedSemver)) return setErrorMessage(uiText('console.use.a.version.such.as.1.0.0.or.f8294d'));
 
     setIsPackaging(true);
     try {
+      let artifact: Record<string, unknown> = {};
+      let files: Array<{ path: string; content: string; encoding?: 'utf8' | 'base64' }> = [];
       if (type === 'tool' || type === 'toolPack') {
-        if (!projectId) throw new Error('Selecione o projeto proprietário do artefato.');
+        if (!projectId) throw new Error(uiText('console.select.the.artifact.s.owning.project.de5074'));
         const selected =
           type === 'tool'
             ? toolCatalog.data?.tools.find((item) => item.ref === trimmedEntityId)
             : toolCatalog.data?.packs.find((item) => item.ref === trimmedEntityId);
-        if (!selected) throw new Error('Artefato selecionado não encontrado no projeto.');
-        const selectedArtifact = type === 'tool' ? toolEntityToArtifact(selected as Record<string, unknown>) : (selected as { artifact?: unknown }).artifact;
-        if (!selectedArtifact || typeof selectedArtifact !== 'object') throw new Error('O artefato selecionado não possui manifesto publicável.');
-        if (!redistributionAttested) throw new Error('Confirme que você possui o direito de redistribuir este artefato.');
-        const artifact = { ...(selectedArtifact as Record<string, unknown>), version: trimmedSemver };
-        const submission = await publishToolArtifact({
-          artifact,
-          type,
-          priceMinor,
-          licenseCode: licenseCode.trim(),
-          redistributionAttested,
-          support: { title: trimmedTitle, description: trimmedDescription, tags },
-          getAccessToken,
-        });
-        onPublished?.(submission.id);
-        onClose();
-        return;
-      }
-      let listingId: string;
-      if (type === 'skill') {
+        if (!selected) throw new Error(uiText('console.the.selected.artifact.was.not.found.in.the.project.181b83'));
+        artifact = type === 'tool' ? toolEntityToArtifact(selected as Record<string, unknown>) : (selected as { artifact: Record<string, unknown> }).artifact;
+        if (!artifact) throw new Error(uiText('console.the.selected.artifact.has.no.publishable.manifest.67b002'));
+        artifact = { ...artifact, version: trimmedSemver };
+        if (!redistributionAttested) throw new Error(uiText('console.confirm.that.you.have.permission.to.redistribute.this.artifact.0d6ce9'));
+        if (priceMinor > 0) {
+          const submission = await publishToolArtifact({
+            artifact,
+            type,
+            priceMinor,
+            licenseCode: licenseCode.trim(),
+            redistributionAttested,
+            support: { title: trimmedTitle, description: trimmedDescription, tags },
+            getAccessToken,
+          });
+          onPublished?.(submission.id);
+          onClose();
+          return;
+        }
+      } else if (type === 'skill') {
         const skill = await localClient.skillRouter.querySkillById.query({ id: trimmedEntityId });
-        if (!skill) throw new Error('Skill selecionada não encontrada.');
+        if (!skill) throw new Error(uiText('console.selected.skill.not.found.d484f2'));
         const content = buildSkillPublicationContent(skill.files ?? [], trimmedSemver);
-        setIsPublishing(true);
-        const entry = await apiUtils.client.skillCatalogRouter.publishSkill.mutate({
-          name: trimmedTitle,
-          description: trimmedDescription,
-          version: trimmedSemver,
-          ...content,
-          tags,
-          price: 0,
-          currency: 'USD',
-        });
-        listingId = entry.id;
+        files = content.files;
+        artifact = { manifestVersion: '1.0', ...content };
       } else if (type === 'theme') {
-        const artifact =
+        artifact =
           visualMode === 'new'
             ? await createThemeArtifact()
             : themeEntityToArtifact(requireSelectedTheme(trimmedEntityId) as AppearanceThemeEntityLike, trimmedSemver);
-        setIsPublishing(true);
-        const entry = await apiUtils.client.appearanceRouter.publishTheme.mutate({
-          ...artifact,
-          name: trimmedTitle,
-          description: trimmedDescription,
-          version: trimmedSemver,
-        });
-        listingId = entry.id;
       } else if (type === 'iconTheme') {
-        const artifact =
+        artifact =
           visualMode === 'new'
             ? await createIconThemeArtifact()
             : iconEntityToArtifact(requireSelectedIconTheme(trimmedEntityId) as AppearanceIconEntityLike, trimmedSemver);
-        setIsPublishing(true);
-        const entry = await apiUtils.client.appearanceRouter.publishIcon.mutate({
-          ...artifact,
-          assets: artifact.assets ?? {},
-          name: trimmedTitle,
-          description: trimmedDescription,
-          version: trimmedSemver,
-        });
-        listingId = entry.id;
-      } else {
-        throw new Error('Publicação deste tipo ainda não está disponível.');
+      } else if (type === 'agent' || type === 'agency') {
+        const tools = await localClient.toolRouter.queryTools.query();
+        if (type === 'agent') {
+          const agent = await localClient.agentRouter.queryAgentById.query({ id: trimmedEntityId });
+          const portable = buildAgentPublication(agent, tools);
+          artifact = { manifestVersion: '1.0', entrypoint: { kind: 'agent', name: portable.name }, agent: portable };
+        } else {
+          const agency = await localClient.agencyRouter.queryAgencyById.query({ id: trimmedEntityId });
+          const steps = await localClient.stepRouter.queryStepsByAgency.query(trimmedEntityId);
+          const agentIds = [...new Set(steps.flatMap((step) => (step.agentId ? [step.agentId] : [])))];
+          const agents = await Promise.all(agentIds.map((id) => localClient.agentRouter.queryAgentById.query({ id })));
+          artifact = {
+            manifestVersion: '2.0',
+            agency: buildAgencyPublication(agency as unknown as Record<string, unknown>, steps as unknown as Array<Record<string, unknown>>, agents),
+            agents: agents.map((agent) => buildAgentPublication(agent, tools)),
+          };
+        }
+      } else if (type === 'plugin') {
+        if (!pluginFiles.length) throw new Error(uiText('marketplace.publication.chooseFiles'));
+        files = pluginFiles;
       }
-      void apiUtils.invalidate();
-      onPublished?.(listingId);
-      onClose();
+      if (!repository) throw new Error(uiText('marketplace.publication.selectRepo'));
+      if (type !== 'plugin')
+        files = [
+          ...files.filter((file) => file.path !== 'package.json'),
+          {
+            path: 'package.json',
+            content:
+              JSON.stringify(
+                {
+                  ...artifact,
+                  type,
+                  version: trimmedSemver,
+                  ...(type === 'tool' || type === 'toolPack' ? {} : { name: trimmedTitle, description: trimmedDescription, semver: trimmedSemver }),
+                },
+                null,
+                2,
+              ) + '\n',
+          },
+        ];
+      setIsPublishing(true);
+      const result = await localClient.marketplaceCatalogRouter.publishFreePackage.mutate({
+        repository,
+        path:
+          packagePath.trim() ||
+          `packages/${type}/${trimmedTitle
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-|-$/g, '')}/${trimmedSemver}`,
+        type,
+        name: trimmedTitle,
+        description: trimmedDescription,
+        version: trimmedSemver,
+        tags,
+        license: licenseCode.trim(),
+        files,
+        ...(type === 'plugin'
+          ? { pluginFormat: pluginFiles.some((file) => file.path === '.codex-plugin/plugin.json') ? ('codex' as const) : ('claude' as const) }
+          : {}),
+      });
+      setPublication(result);
+      onPublished?.(result.catalogEntry.id);
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Falha ao gerar snapshot do pacote.');
+      setErrorMessage(err instanceof Error ? err.message : uiText('console.failed.to.generate.the.package.snapshot.0b9535'));
     } finally {
       setIsPackaging(false);
       setIsPublishing(false);
@@ -378,25 +417,28 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
 
   const requireSelectedTheme = (id: string) => {
     const theme = ((themesQuery.data ?? []) as Array<Record<string, unknown>>).find((item) => item.id === id);
-    if (!theme) throw new Error('Tema selecionado não encontrado.');
+    if (!theme) throw new Error(uiText('console.selected.theme.not.found.b0d7db'));
     return theme;
   };
 
   const requireSelectedIconTheme = (id: string) => {
     const iconTheme = ((iconThemesQuery.data ?? []) as Array<Record<string, unknown>>).find((item) => item.id === id);
-    if (!iconTheme) throw new Error('Tema de ícones selecionado não encontrado.');
+    if (!iconTheme) throw new Error(uiText('console.selected.icon.theme.not.found.377324'));
     return iconTheme;
   };
 
   const typeOptions: Array<{ id: ListingType; label: string }> = [
+    { id: 'agent', label: uiText('components.agent.354b2d') },
+    { id: 'agency', label: uiText('components.agency.0a20ba') },
+    { id: 'plugin', label: 'Plugin' },
     { id: 'tool', label: 'Tool' },
     { id: 'toolPack', label: 'Tool pack' },
     { id: 'skill', label: 'Skill' },
-    { id: 'theme', label: 'Tema' },
-    { id: 'iconTheme', label: 'Ícones' },
+    { id: 'theme', label: uiText('components.theme.6ae1bc') },
+    { id: 'iconTheme', label: uiText('console.icons.3cd9b3') },
   ];
 
-  const busyLabel = isPublishing ? 'Publicando…' : 'Empacotando…';
+  const busyLabel = isPublishing ? uiText('components.publishing.ecbf57') : uiText('components.packaging.ceef77');
   const isVisualCreation = (type === 'theme' || type === 'iconTheme') && visualMode === 'new';
   const trimmedTitle = title.trim();
   const trimmedDescription = description.trim();
@@ -404,7 +446,7 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
   const trimmedSemver = semver.trim();
   const showTitleError = submitAttempted && !trimmedTitle;
   const showDescriptionError = submitAttempted && !trimmedDescription;
-  const showEntityError = submitAttempted && !isVisualCreation && !trimmedEntityId;
+  const showEntityError = submitAttempted && type !== 'plugin' && !isVisualCreation && !trimmedEntityId;
   const showSemverError = submitAttempted && !SEMVER_REGEX.test(trimmedSemver);
   const statusId = errorMessage || busy ? 'marketplace-publish-status' : undefined;
   const describedBy = ['marketplace-publish-description', statusId].filter(Boolean).join(' ');
@@ -413,7 +455,7 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
     <div style={backdropStyle}>
       <button
         type="button"
-        aria-label="Fechar diálogo de publicação no marketplace"
+        aria-label={uiText('console.close.marketplace.publishing.dialog.75937b')}
         onClick={onClose}
         disabled={busy}
         tabIndex={-1}
@@ -437,13 +479,21 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
           <Icon name="Plus" size="sm" aria-hidden="true" />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div id="marketplace-publish-title" style={modalTitleStyle}>
-              Publicar no marketplace
+              {uiText('components.publish.to.marketplace.2df24a')}
             </div>
             <div id="marketplace-publish-description" style={{ marginTop: 3, ...fieldHelpStyle }}>
-              Escolha o artefato, revise os dados públicos e envie um snapshot para o catálogo.
+              {uiText('console.choose.an.artifact.review.its.public.details.and.submit.55685b')}
             </div>
           </div>
-          <Button variant="ghost" size="sm" iconOnly aria-label="Fechar diálogo de publicação no marketplace" onClick={onClose} disabled={busy} type="button">
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            aria-label={uiText('console.close.marketplace.publishing.dialog.75937b')}
+            onClick={onClose}
+            disabled={busy}
+            type="button"
+          >
             <Icon name="X" size="sm" aria-hidden="true" />
           </Button>
         </div>
@@ -451,7 +501,7 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
         <div style={modalBodyStyle}>
           <fieldset style={fieldsetStyle} disabled={busy}>
             <legend id="marketplace-publish-type-label" style={labelStyle}>
-              Tipo de listing
+              {uiText('console.listing.type.682bd0')}
             </legend>
             <div style={typeTabsStyle}>
               {typeOptions.map((opt) => {
@@ -466,7 +516,7 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
                       setErrorMessage(null);
                     }}
                     aria-pressed={active}
-                    aria-label={`Publicar ${opt.label.toLowerCase()}`}
+                    aria-label={uiText('console.publish.9d4a38', { value0: opt.label.toLowerCase() })}
                     disabled={busy}
                     style={{
                       alignItems: 'center',
@@ -495,21 +545,66 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
             </div>
           </fieldset>
 
-          <InlineStatus compact>
-            Escolha o recurso e a versão que deseja disponibilizar no Marketplace. Agentes e agências ainda não têm exportação completa para publicação. Plugins
-            ainda não têm publicação por este diálogo. MCPs, Harness, comandos, providers e modelos não são tipos publicáveis no Marketplace.
-          </InlineStatus>
+          {publication ? (
+            <InlineStatus tone="success" title={uiText('marketplace.publication.created')}>
+              <p>{uiText('marketplace.publication.reviewHelp')}</p>
+              {publication.pullRequestUrl && (
+                <a href={publication.pullRequestUrl} target="_blank" rel="noreferrer">
+                  {uiText('marketplace.publication.viewPr')}
+                </a>
+              )}
+              {' · '}
+              <a href={publication.artifactUrl} target="_blank" rel="noreferrer">
+                {uiText('marketplace.publication.viewFiles')}
+              </a>
+            </InlineStatus>
+          ) : null}
+          {(!(type === 'tool' || type === 'toolPack') || priceMinor === 0) && (
+            <fieldset style={fieldsetStyle} disabled={busy || Boolean(publication)}>
+              <legend style={labelStyle}>{uiText('marketplace.publication.repository')}</legend>
+              <select
+                aria-label={uiText('marketplace.publication.repository')}
+                value={repository}
+                onChange={(event) => setRepository(event.target.value)}
+                style={controlStyle}
+              >
+                <option value="">{uiText('marketplace.publication.selectRepo')}</option>
+                {(repositories.data?.repositories ?? []).map((repo) => (
+                  <option key={repo.fullName} value={repo.fullName}>
+                    {repo.fullName}
+                  </option>
+                ))}
+              </select>
+              <span style={fieldHelpStyle}>{uiText('marketplace.publication.repositoryHelp')}</span>
+              {repositories.isError && (
+                <InlineStatus tone="error">
+                  {uiText('marketplace.publication.githubHelp')} {repositories.error.message}
+                </InlineStatus>
+              )}
+              <label style={fieldStyle}>
+                <span>{uiText('marketplace.publication.path')}</span>
+                <input
+                  value={packagePath}
+                  onChange={(event) => setPackagePath(event.target.value)}
+                  placeholder={`packages/${type}/name/${semver}`}
+                  style={controlStyle}
+                />
+              </label>
+            </fieldset>
+          )}
+          {(type === 'agent' || type === 'agency') && <InlineStatus compact>{uiText('marketplace.publication.bindingsHelp')}</InlineStatus>}
+          <InlineStatus compact>{uiText('console.choose.the.resource.and.version.to.publish.on.the.51d72e')}</InlineStatus>
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <fieldset style={{ ...fieldsetStyle, flex: '1 1 260px' }}>
               <legend id="marketplace-publish-artifact-label" style={labelStyle}>
-                {artifactLabel(type)} a empacotar
+                {artifactLabel(type)} {uiText('components.to.package.58101a')}
               </legend>
               {(type === 'theme' || type === 'iconTheme') && (
                 <div style={typeTabsStyle}>
                   {[
-                    { id: 'new' as const, label: 'Criar novo' },
-                    { id: 'existing' as const, label: 'Existente' },
+                    { id: 'new' as const, label: uiText('console.create.new.02c457') },
+                    { id: 'existing' as const, label: uiText('components.existing.1d4cce') },
                   ].map((opt) => {
                     const active = visualMode === opt.id;
                     return (
@@ -523,7 +618,9 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
                         }}
                         aria-pressed={active}
                         aria-label={
-                          opt.id === 'new' ? `Criar novo ${artifactLabel(type).toLowerCase()}` : `Usar ${artifactLabel(type).toLowerCase()} existente`
+                          opt.id === 'new'
+                            ? uiText('console.create.new.1e5ff9', { value0: artifactLabel(type).toLowerCase() })
+                            : uiText('console.use.existing.f5d832', { value0: artifactLabel(type).toLowerCase() })
                         }
                         disabled={busy}
                         style={{
@@ -567,11 +664,11 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
                   style={controlStyle}
                 >
                   <option value="" disabled>
-                    {themesQuery.isLoading ? 'Carregando temas…' : 'Selecione um tema'}
+                    {themesQuery.isLoading ? uiText('console.loading.themes.72ac47') : uiText('components.select.a.theme.8d159f')}
                   </option>
                   {((themesQuery.data ?? []) as Array<Record<string, unknown>>).map((theme) => (
                     <option key={readString(theme.id, '')} value={readString(theme.id, '')}>
-                      {readString(theme.name, 'Tema')}
+                      {readString(theme.name, uiText('components.theme.6ae1bc'))}
                     </option>
                   ))}
                 </select>
@@ -590,16 +687,44 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
                   style={controlStyle}
                 >
                   <option value="" disabled>
-                    {iconThemesQuery.isLoading ? 'Carregando temas de ícones…' : 'Selecione um tema de ícones'}
+                    {iconThemesQuery.isLoading ? uiText('console.loading.icon.themes.f5334d') : uiText('console.select.an.icon.theme.8450ab')}
                   </option>
                   {((iconThemesQuery.data ?? []) as Array<Record<string, unknown>>).map((iconTheme) => (
                     <option key={readString(iconTheme.id, '')} value={readString(iconTheme.id, '')}>
-                      {readString(iconTheme.name, 'Tema de ícones')}
+                      {readString(iconTheme.name, uiText('console.icon.theme.c290a9'))}
                     </option>
                   ))}
                 </select>
               ) : type === 'theme' || type === 'iconTheme' ? (
-                <div style={fieldHelpStyle}>Preencha os campos abaixo para gerar o artefato antes da publicação.</div>
+                <div style={fieldHelpStyle}>{uiText('console.fill.in.the.fields.below.to.generate.the.artifact.236726')}</div>
+              ) : type === 'plugin' ? (
+                <label style={fieldStyle}>
+                  <span>{uiText('marketplace.publication.pluginFiles')}</span>
+                  <input
+                    type="file"
+                    multiple
+                    {...{ webkitdirectory: '' }}
+                    disabled={busy}
+                    onChange={async (event) => {
+                      const selected = Array.from(event.target.files ?? []);
+                      const converted = await Promise.all(
+                        selected.map(async (file) => {
+                          const bytes = new Uint8Array(await file.arrayBuffer());
+                          let binary = '';
+                          for (const byte of bytes) binary += String.fromCharCode(byte);
+                          return {
+                            path: file.webkitRelativePath.split('/').slice(1).join('/') || file.name,
+                            content: btoa(binary),
+                            encoding: 'base64' as const,
+                          };
+                        }),
+                      );
+                      setPluginFiles(converted);
+                      setErrorMessage(null);
+                    }}
+                  />
+                  <span>{uiText('marketplace.publication.filesCount', { count: pluginFiles.length })}</span>
+                </label>
               ) : type === 'tool' || type === 'toolPack' ? (
                 <div style={{ display: 'grid', gap: 8 }}>
                   <select
@@ -610,7 +735,7 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
                     }}
                     style={controlStyle}
                   >
-                    <option value="">Selecione o projeto</option>
+                    <option value="">{uiText('console.select.a.project.4e671f')}</option>
                     {(projectsQuery.data ?? []).map((project) => (
                       <option key={project.id} value={project.id}>
                         {project.name}
@@ -623,7 +748,11 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
                     disabled={!projectId || toolCatalog.isLoading}
                     style={controlStyle}
                   >
-                    <option value="">{toolCatalog.isLoading ? 'Carregando…' : `Selecione ${artifactLabel(type).toLowerCase()}`}</option>
+                    <option value="">
+                      {toolCatalog.isLoading
+                        ? uiText('components.loading.bca482')
+                        : uiText('console.select.bb8d3f', { value0: artifactLabel(type).toLowerCase() })}
+                    </option>
                     {(type === 'tool' ? (toolCatalog.data?.tools ?? []) : (toolCatalog.data?.packs ?? [])).map((item) => (
                       <option key={item.ref ?? item.id} value={item.ref ?? ''}>
                         {item.displayName ?? item.name} · {item.version}
@@ -631,7 +760,7 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
                     ))}
                   </select>
                   <label style={fieldStyle}>
-                    <span style={labelStyle}>Preço em centavos (0 = gratuito)</span>
+                    <span style={labelStyle}>{uiText('console.price.in.cents.0.free.51cb3c')}</span>
                     <input
                       type="number"
                       min={0}
@@ -642,20 +771,21 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
                     />
                   </label>
                   <label style={fieldStyle}>
-                    <span style={labelStyle}>Licença</span>
+                    <span style={labelStyle}>{uiText('console.license.2bd557')}</span>
                     <input
                       value={licenseCode}
                       onChange={(event) => setLicenseCode(event.target.value)}
-                      pattern="[A-Za-z0-9.+-]{1,64}"
+                      pattern={String.raw`[A-Za-z0-9.+\-]{1,64}`}
                       placeholder="MIT"
                       required
                       style={controlStyle}
                     />
-                    <span style={fieldHelpStyle}>Identificador SPDX ou proprietary.</span>
+                    <span style={fieldHelpStyle}>{uiText('components.spdx.identifier.or.proprietary.6caa11')}</span>
                   </label>
                   <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, color: 'var(--lk-fg-2)' }}>
                     <input type="checkbox" checked={redistributionAttested} onChange={(event) => setRedistributionAttested(event.target.checked)} required />
-                    Confirmo que possuo o direito de redistribuir este artefato e seus arquivos.
+
+                    {uiText('console.i.confirm.that.i.have.permission.to.redistribute.this.0e504c')}
                   </label>
                 </div>
               ) : (
@@ -674,12 +804,12 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
               )}
               {showEntityError && (
                 <div id="marketplace-publish-entity-error" role="alert" style={fieldErrorStyle}>
-                  Selecione o {artifactLabel(type).toLowerCase()} que será empacotado.
+                  {uiText('components.select.the.8011e6')} {artifactLabel(type).toLowerCase()} {uiText('console.to.be.packaged.a1820e')}
                 </div>
               )}
             </fieldset>
             <label style={{ ...fieldStyle, flex: '1 1 130px' }}>
-              <span style={labelStyle}>Versão</span>
+              <span style={labelStyle}>{uiText('console.version.eb428e')}</span>
               <input
                 value={semver}
                 onChange={(e) => {
@@ -695,11 +825,11 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
                 style={{ ...controlStyle, fontFamily: 'var(--lk-ff-mono)' }}
               />
               <span id="marketplace-publish-semver-help" style={fieldHelpStyle}>
-                Use três números separados por pontos, por exemplo 1.0.0. Aumente a versão ao publicar uma atualização.
+                {uiText('console.use.three.dot.separated.numbers.such.as.1.0.2eb5b1')}
               </span>
               {showSemverError && (
                 <span id="marketplace-publish-semver-error" role="alert" style={fieldErrorStyle}>
-                  Use uma versão no formato 1.0.0 ou 1.2.0-beta.
+                  {uiText('console.use.a.version.such.as.1.0.0.or.f8294d')}
                 </span>
               )}
             </label>
@@ -707,7 +837,7 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
 
           {type === 'theme' && visualMode === 'new' && (
             <fieldset style={fieldsetStyle} disabled={busy}>
-              <legend style={labelStyle}>Tokens do tema</legend>
+              <legend style={labelStyle}>{uiText('components.theme.tokens.4bda34')}</legend>
               <div
                 style={{
                   display: 'grid',
@@ -715,21 +845,21 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
                   gap: 10,
                 }}
               >
-                <ColorField label="Fundo" value={themeBackground} onChange={setThemeBackground} disabled={busy} />
-                <ColorField label="Painel" value={themePanel} onChange={setThemePanel} disabled={busy} />
-                <ColorField label="Texto" value={themeForeground} onChange={setThemeForeground} disabled={busy} />
-                <ColorField label="Acento" value={themeAccent} onChange={setThemeAccent} disabled={busy} />
-                <ColorField label="Borda" value={themeBorder} onChange={setThemeBorder} disabled={busy} />
+                <ColorField label={uiText('components.background.159a83')} value={themeBackground} onChange={setThemeBackground} disabled={busy} />
+                <ColorField label={uiText('console.panel.78b1d5')} value={themePanel} onChange={setThemePanel} disabled={busy} />
+                <ColorField label={uiText('components.text.6eeba6')} value={themeForeground} onChange={setThemeForeground} disabled={busy} />
+                <ColorField label={uiText('components.accent.574225')} value={themeAccent} onChange={setThemeAccent} disabled={busy} />
+                <ColorField label={uiText('components.border.b903e2')} value={themeBorder} onChange={setThemeBorder} disabled={busy} />
                 <label style={fieldStyle}>
-                  <span style={labelStyle}>Modo</span>
+                  <span style={labelStyle}>{uiText('components.mode.0efb19')}</span>
                   <select
                     value={themeModeHint}
                     onChange={(event) => setThemeModeHint(event.target.value as typeof themeModeHint)}
                     disabled={busy}
                     style={controlStyle}
                   >
-                    <option value="dark">Escuro</option>
-                    <option value="light">Claro</option>
+                    <option value="dark">{uiText('components.dark.0d7f97')}</option>
+                    <option value="light">{uiText('components.light.21f72c')}</option>
                   </select>
                 </label>
               </div>
@@ -738,7 +868,7 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
 
           {type === 'iconTheme' && visualMode === 'new' && (
             <fieldset style={fieldsetStyle} disabled={busy}>
-              <legend style={labelStyle}>SVGs do tema de ícones</legend>
+              <legend style={labelStyle}>{uiText('console.icon.theme.svgs.147f33')}</legend>
               <div
                 style={{
                   display: 'grid',
@@ -746,8 +876,8 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
                   gap: 10,
                 }}
               >
-                <SvgField label="Pasta" value={folderSvg} onChange={setFolderSvg} disabled={busy} />
-                <SvgField label="Arquivo" value={fileSvg} onChange={setFileSvg} disabled={busy} />
+                <SvgField label={uiText('components.folder.ea6752')} value={folderSvg} onChange={setFolderSvg} disabled={busy} />
+                <SvgField label={uiText('components.file.aaf389')} value={fileSvg} onChange={setFileSvg} disabled={busy} />
                 <SvgField label=".ts/.tsx" value={typescriptSvg} onChange={setTypescriptSvg} disabled={busy} />
                 <SvgField label=".json" value={jsonSvg} onChange={setJsonSvg} disabled={busy} />
               </div>
@@ -755,7 +885,7 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
           )}
 
           <label style={fieldStyle}>
-            <span style={labelStyle}>Título público do listing</span>
+            <span style={labelStyle}>{uiText('console.public.listing.title.1695a2')}</span>
             <input
               value={title}
               onChange={(e) => {
@@ -764,7 +894,7 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
               }}
               disabled={busy}
               maxLength={200}
-              placeholder={type === 'toolPack' ? 'Ex.: Ferramentas para relatórios' : 'Ex.: Conversor de CSV para JSON'}
+              placeholder={type === 'toolPack' ? uiText('console.e.g.reporting.tools.b6b0b5') : uiText('console.e.g.csv.to.json.converter.3271a8')}
               aria-describedby={showTitleError ? 'marketplace-publish-title-error' : 'marketplace-publish-description'}
               aria-invalid={showTitleError || undefined}
               required
@@ -772,13 +902,13 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
             />
             {showTitleError && (
               <span id="marketplace-publish-title-error" role="alert" style={fieldErrorStyle}>
-                Informe o título público do listing.
+                {uiText('console.enter.the.public.listing.title.c133b7')}
               </span>
             )}
           </label>
 
           <label style={fieldStyle}>
-            <span style={labelStyle}>Descrição pública</span>
+            <span style={labelStyle}>{uiText('console.public.description.4c74e2')}</span>
             <textarea
               rows={3}
               value={description}
@@ -789,8 +919,8 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
               disabled={busy}
               placeholder={
                 type === 'toolPack'
-                  ? 'Ex.: Conjunto de tools para preparar dados e gerar relatórios.'
-                  : 'Ex.: Converte uma tabela CSV em JSON preservando os nomes das colunas.'
+                  ? uiText('console.e.g.a.set.of.tools.for.preparing.data.76a2d8')
+                  : uiText('console.e.g.converts.a.csv.table.to.json.while.cfb1d9')
               }
               aria-describedby={showDescriptionError ? 'marketplace-publish-description-error' : 'marketplace-publish-description'}
               aria-invalid={showDescriptionError || undefined}
@@ -807,24 +937,24 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
             />
             {showDescriptionError && (
               <span id="marketplace-publish-description-error" role="alert" style={fieldErrorStyle}>
-                Descreva o que este listing entrega para quem instalar.
+                {uiText('console.describe.what.this.listing.provides.to.users.who.install.1cbdc2')}
               </span>
             )}
           </label>
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <label style={{ ...fieldStyle, flex: '1 1 220px' }}>
-              <span style={labelStyle}>Tags (até 10, separadas por vírgula)</span>
+              <span style={labelStyle}>{uiText('console.tags.up.to.10.comma.separated.5ecba5')}</span>
               <input
                 value={tagsRaw}
                 onChange={(e) => setTagsRaw(e.target.value)}
                 disabled={busy}
-                placeholder="pesquisa, análise, vendas"
+                placeholder={uiText('console.research.analysis.sales.e3cedf')}
                 aria-describedby="marketplace-publish-tags-help"
                 style={controlStyle}
               />
               <span id="marketplace-publish-tags-help" style={fieldHelpStyle}>
-                As dez primeiras tags válidas serão enviadas.
+                {uiText('console.the.first.ten.valid.tags.will.be.submitted.ed1b77')}
               </span>
             </label>
           </div>
@@ -832,13 +962,15 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
           {busy && (
             <div id="marketplace-publish-status">
               <InlineStatus icon={isPackaging ? 'Box' : 'Market'} compact>
-                {isPackaging ? 'Gerando o pacote local antes da publicação.' : 'Enviando o listing para o marketplace.'}
+                {isPackaging
+                  ? uiText('console.generating.the.local.package.before.publishing.e6fb83')
+                  : uiText('console.submitting.the.listing.to.the.marketplace.378e4e')}
               </InlineStatus>
             </div>
           )}
           {!busy && errorMessage && (
             <div id="marketplace-publish-status">
-              <InlineStatus tone="error" title="Não foi possível publicar" compact>
+              <InlineStatus tone="error" title={uiText('console.could.not.publish.560595')} compact>
                 {errorMessage}
               </InlineStatus>
             </div>
@@ -847,10 +979,12 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
 
         <div style={modalFooterStyle}>
           <Button size="sm" onClick={onClose} disabled={busy} type="button">
-            Cancelar
+            {uiText('components.cancel.c111e0')}
           </Button>
-          <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} disabled={busy} type="submit">
-            {busy ? busyLabel : 'Publicar listing'}
+          <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} disabled={busy || Boolean(publication)} type="submit">
+            {busy
+              ? busyLabel
+              : uiText((type === 'tool' || type === 'toolPack') && priceMinor > 0 ? 'components.publish.listing.055d6f' : 'marketplace.publication.openPr')}
           </Button>
         </div>
       </form>
@@ -893,16 +1027,16 @@ function EntityPicker({
     if (type === 'agent')
       return ((agentsQuery.data ?? []) as Array<Record<string, unknown>>).map((a) => ({
         id: readString(a.id, ''),
-        label: readString(a.name, 'Agente sem nome'),
+        label: readString(a.name, uiText('console.unnamed.agent.5c3222')),
       }));
     if (type === 'agency')
       return ((agenciesQuery.data ?? []) as Array<Record<string, unknown>>).map((a) => ({
         id: readString(a.id, ''),
-        label: readString(a.name, 'Agência sem nome'),
+        label: readString(a.name, uiText('components.unnamed.agency.11605d')),
       }));
     return ((skillsQuery.data ?? []) as Array<Record<string, unknown>>).map((s) => ({
       id: readString(s.id, ''),
-      label: readString(s.name, 'Skill sem nome'),
+      label: readString(s.name, uiText('console.unnamed.skill.207dd3')),
     }));
   })();
 
@@ -921,7 +1055,11 @@ function EntityPicker({
       style={{ ...controlStyle, fontFamily: 'var(--lk-ff-mono)' }}
     >
       <option value="" disabled>
-        {isLoading ? 'Carregando opções…' : options.length === 0 ? `Nenhum ${artifactName} disponível para empacotar` : `Selecione um ${artifactName}`}
+        {isLoading
+          ? uiText('console.loading.options.2cbf85')
+          : options.length === 0
+            ? uiText('console.no.available.to.package.5054e8', { value0: artifactName })
+            : uiText('console.select.a.b1e843', { value0: artifactName })}
       </option>
       {options.map((opt) => (
         <option key={opt.id} value={opt.id}>
@@ -1098,7 +1236,7 @@ function readString(value: unknown, fallback: string): string {
 
 function toSvgDataUri(svg: string): string {
   const trimmed = svg.trim();
-  if (!trimmed.startsWith('<svg')) throw new Error('SVG inválido: o desenho deve começar com <svg.');
+  if (!trimmed.startsWith('<svg')) throw new Error(uiText('console.invalid.svg.the.drawing.must.start.with.svg.7a3e04'));
   return `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(trimmed)))}`;
 }
 
@@ -1136,7 +1274,9 @@ function getFocusableElements(container: HTMLElement | null): HTMLElement[] {
 function focusFirstDialogControl(dialog: HTMLElement | null) {
   window.setTimeout(() => {
     const focusable = getFocusableElements(dialog);
-    const firstTaskControl = focusable.find((element) => !element.getAttribute('aria-label')?.toLowerCase().startsWith('fechar diálogo')) ?? focusable[0];
+    const firstTaskControl =
+      focusable.find((element) => !element.getAttribute('aria-label')?.toLowerCase().startsWith(uiText('components.close.dialog.ae0b45').toLowerCase())) ??
+      focusable[0];
     (firstTaskControl ?? dialog)?.focus();
   }, 0);
 }
@@ -1167,13 +1307,14 @@ function handleDialogKeydown(event: KeyboardEvent, dialog: HTMLElement | null, b
 }
 
 function artifactLabel(type: ListingType): string {
-  if (type === 'agency') return 'Agência';
-  if (type === 'agent') return 'Agente';
+  if (type === 'agency') return uiText('components.agency.0a20ba');
+  if (type === 'agent') return uiText('components.agent.354b2d');
   if (type === 'skill') return 'Skill';
-  if (type === 'theme') return 'Tema';
+  if (type === 'plugin') return 'Plugin';
+  if (type === 'theme') return uiText('components.theme.6ae1bc');
   if (type === 'tool') return 'Tool';
   if (type === 'toolPack') return 'Tool pack';
-  return 'Tema de ícones';
+  return uiText('console.icon.theme.c290a9');
 }
 
 export function toolEntityToArtifact(tool: Record<string, unknown>) {
@@ -1212,9 +1353,9 @@ export async function publishToolArtifact({
   support: { title: string; description: string; tags: string[] };
   getAccessToken: () => Promise<string | null>;
 }) {
-  if (!SEMVER_REGEX.test(String(artifact.version ?? ''))) throw new Error('O manifesto deve usar a mesma versão semver informada no formulário.');
-  if (!/^[A-Za-z0-9-.+]{1,64}$/.test(licenseCode)) throw new Error('Informe uma licença SPDX válida ou proprietary.');
-  if (!redistributionAttested) throw new Error('É necessário atestar o direito de redistribuição.');
+  if (!SEMVER_REGEX.test(String(artifact.version ?? ''))) throw new Error(uiText('console.the.manifest.must.use.the.same.semantic.version.entered.973691'));
+  if (!/^[A-Za-z0-9-.+]{1,64}$/.test(licenseCode)) throw new Error(uiText('console.enter.a.valid.spdx.license.or.proprietary.f3a9df'));
+  if (!redistributionAttested) throw new Error(uiText('console.you.must.confirm.redistribution.rights.9ae572'));
   const zip = new JSZip();
   zip.file(type === 'tool' ? 'tool.json' : 'tool-pack.json', JSON.stringify({ artifact }, null, 2), { date: new Date(0) });
   const bytes = await zip.generateAsync({
@@ -1224,9 +1365,9 @@ export async function publishToolArtifact({
   const archive = Uint8Array.from(bytes).buffer;
   const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', archive))].map((value) => value.toString(16).padStart(2, '0')).join('');
   const token = await getAccessToken();
-  if (!token) throw new Error('Faça login para publicar no Marketplace.');
+  if (!token) throw new Error(uiText('console.sign.in.to.publish.on.the.marketplace.642b35'));
   const tenantId = localStorage.getItem('lilka:active-tenant-id');
-  if (!tenantId) throw new Error('Selecione um tenant antes de publicar.');
+  if (!tenantId) throw new Error(uiText('components.select.a.tenant.before.publishing.a291dd'));
   const origin = resolveApiRestOrigin();
   const headers = {
     authorization: `Bearer ${token}`,
@@ -1251,16 +1392,16 @@ export async function publishToolArtifact({
     }),
   });
   const created = await response.json();
-  if (!response.ok) throw new Error(created.message ?? 'Falha ao criar submissão.');
+  if (!response.ok) throw new Error(created.message ?? uiText('console.failed.to.create.the.submission.005243'));
   const uploaded = await fetch(created.uploadUrl, {
     method: 'PUT',
     body: archive,
   });
-  if (!uploaded.ok) throw new Error('Falha ao enviar archive para o storage privado.');
+  if (!uploaded.ok) throw new Error(uiText('console.failed.to.upload.the.archive.to.private.storage.ccc541'));
   const confirmed = await fetch(`${origin}/v1/marketplace/submissions/${created.submission.id}/confirm`, { method: 'POST', headers, body: JSON.stringify({}) });
   const submission = await confirmed.json();
-  if (!confirmed.ok) throw new Error(submission.message ?? 'Falha ao validar submissão.');
-  if (submission.status === 'rejected') throw new Error(submission.error ?? 'O pacote foi rejeitado na validação. Revise o artefato e tente novamente.');
+  if (!confirmed.ok) throw new Error(submission.message ?? uiText('console.failed.to.validate.the.submission.4e9bb7'));
+  if (submission.status === 'rejected') throw new Error(submission.error ?? uiText('console.the.package.failed.validation.review.the.artifact.and.try.ffc873'));
   return submission;
 }
 

@@ -42,7 +42,7 @@ export function reserveLoopbackPort(): Promise<number> {
       server.close((closeError) => {
         if (closeError) reject(closeError);
         else if (port > 0) resolve(port);
-        else reject(new Error('Não foi possível reservar uma porta local livre para o backend do Lilka.'));
+        else reject(new Error('Could not reserve an available local port for the Lilka backend.'));
       });
     });
   });
@@ -389,7 +389,7 @@ export async function startDesktopRuntime(options: StartDesktopRuntimeOptions): 
       };
     }
     if (exit && !restartScheduled) {
-      throw new Error(`O backend do Lilka encerrou durante a inicialização (${JSON.stringify(exit)}). Consulte ${serverLogPath}.`);
+      throw new Error(`The Lilka backend exited during startup (${JSON.stringify(exit)}). See ${serverLogPath}.`);
     }
     if (now() - startedAt >= DESKTOP_HEALTH_TIMEOUT_MS && existsSync(path.join(options.userDataPath, 'lilka.db'))) {
       // Existing databases get a clear readiness diagnostic, while the absolute
@@ -400,5 +400,5 @@ export async function startDesktopRuntime(options: StartDesktopRuntimeOptions): 
   }
 
   await stopOwnedProcess(child, platform, spawnImpl);
-  throw new Error(`O backend do Lilka não ficou pronto em ${DESKTOP_STARTUP_TIMEOUT_MS / 1_000}s. Consulte ${serverLogPath}.`);
+  throw new Error(`The Lilka backend was not ready after ${DESKTOP_STARTUP_TIMEOUT_MS / 1_000}s. See ${serverLogPath}.`);
 }

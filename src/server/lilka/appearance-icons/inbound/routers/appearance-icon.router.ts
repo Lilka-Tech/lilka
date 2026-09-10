@@ -51,7 +51,7 @@ export class AppearanceIconRouter {
 
   @Mutation({ input: AppearanceIconIdInputSchema, output: DeleteAppearanceIconResponseSchema })
   async deleteAppearanceIcon(@Input() input: AppearanceIconIdInput) {
-    await this.deleteAppearanceIconUseCase.execute(input.id).catch(throwAppearanceError);
+    await this.deleteAppearanceIconUseCase.execute(input.id, input.expectedMarketplaceId).catch(throwAppearanceError);
     return { success: true };
   }
 

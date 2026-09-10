@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { serverMessage } from '@/server/shared/i18n/server-messages';
 import { ProviderConnectionTester } from '../contracts/provider-connection-tester.contract';
 import type { TestProviderResult } from '../dtos/test-provider-result';
 import { ProvidersRepository } from '../repositories/providers.repository';
@@ -18,7 +19,7 @@ export class TestProviderUseCase {
 
     const provider = await this.providersRepository.findById(id);
     if (!provider) {
-      return { ok: false, error: 'Provider não encontrado.' };
+      return { ok: false, error: serverMessage('errors.providers.providerNotFound') };
     }
 
     return this.connectionTester.testProviderConnection(

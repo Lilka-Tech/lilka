@@ -4,6 +4,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { DrawerShell } from '@/client/lilka/features/chat/components/DrawerShell';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 export interface JsonDrawerProps {
@@ -19,10 +20,10 @@ export interface JsonDrawerProps {
 export function JsonDrawer({ agencyId, onClose }: JsonDrawerProps) {
   return (
     <DrawerShell
-      title="Snapshot JSON da agência"
+      title={uiText('console.agency.json.snapshot.7d43bc')}
       icon="Code"
-      ariaLabel="Snapshot JSON da agência"
-      closeBackdropLabel="Fechar snapshot JSON da agência"
+      ariaLabel={uiText('console.agency.json.snapshot.7d43bc')}
+      closeBackdropLabel={uiText('console.close.agency.json.snapshot.a1a062')}
       onClose={onClose}
     >
       <JsonPanel agencyId={agencyId} onClose={onClose} />
@@ -74,27 +75,29 @@ export function JsonPanel({ agencyId }: JsonDrawerProps) {
           flexWrap: 'wrap',
         }}
       >
-        <span style={{ minWidth: 0, color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.45 }}>Snapshot somente leitura da agência atual e suas etapas.</span>
+        <span style={{ minWidth: 0, color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.45 }}>
+          {uiText('console.read.only.snapshot.of.the.current.agency.and.its.490b46')}
+        </span>
         <Button size="sm" leftIcon={<Icon name="Copy" size="sm" />} onClick={handleCopy} disabled={!json || agencyQuery.isLoading || stepsQuery.isLoading}>
-          {copied ? 'Snapshot copiado' : 'Copiar snapshot'}
+          {copied ? uiText('components.snapshot.copied.ecda94') : uiText('console.copy.snapshot.1316c6')}
         </Button>
       </div>
       <div style={{ flex: 1, overflow: 'auto', padding: 16, background: 'var(--lk-bg-2)', display: 'flex', flexDirection: 'column', gap: 12 }}>
         {copyError && (
           <InlineStatus tone="warning" icon="Flag" compact>
-            O navegador bloqueou a cópia automática. Selecione o JSON no painel e copie manualmente.
+            {uiText('console.the.browser.blocked.automatic.copying.select.the.json.in.94b7ed')}
           </InlineStatus>
         )}
         {(agencyQuery.isLoading || stepsQuery.isLoading) && (
           <InlineStatus tone="info" icon="Refresh" compact>
-            Carregando agência e etapas para montar o snapshot.
+            {uiText('console.loading.the.agency.and.its.steps.to.build.the.1e96b2')}
           </InlineStatus>
         )}
         {(agencyQuery.isError || stepsQuery.isError) && (
           <EmptyState
             icon="Code"
-            title="Não foi possível montar o snapshot"
-            description="A agência ou suas etapas não responderam. Feche o painel e abra a agência novamente para repetir a consulta."
+            title={uiText('console.could.not.build.the.snapshot.984720')}
+            description={uiText('console.the.agency.or.its.steps.did.not.respond.close.7442f6')}
             tone="error"
             density="inline"
             role="alert"

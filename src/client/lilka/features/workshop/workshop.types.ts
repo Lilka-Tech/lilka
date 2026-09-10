@@ -1,3 +1,4 @@
+import { t as uiText } from '@/client/lilka/i18n';
 export type WorkshopResourceType = 'agents' | 'agencies' | 'commands' | 'tools';
 
 export interface WorkshopResourceTypeConfig {
@@ -8,17 +9,17 @@ export interface WorkshopResourceTypeConfig {
 }
 
 export const WORKSHOP_RESOURCE_TYPES: WorkshopResourceTypeConfig[] = [
-  { id: 'agents', label: 'Agentes', labelSingular: 'Agente', icon: 'Agents' },
+  { id: 'agents', label: uiText('components.agents.9930c6'), labelSingular: uiText('components.agent.354b2d'), icon: 'Agents' },
   {
     id: 'agencies',
-    label: 'Agências',
-    labelSingular: 'Agência',
+    label: uiText('components.agencies.24a882'),
+    labelSingular: uiText('components.agency.0a20ba'),
     icon: 'Agency',
   },
   {
     id: 'commands',
-    label: 'Comandos',
-    labelSingular: 'Comando',
+    label: uiText('components.commands.0c3e00'),
+    labelSingular: uiText('components.command.b03980'),
     icon: 'Terminal',
   },
   { id: 'tools', label: 'Tools', labelSingular: 'Tool', icon: 'Tool' },
@@ -32,63 +33,63 @@ export interface ResourceSectionDef {
 }
 
 export const AGENT_SECTIONS: ResourceSectionDef[] = [
-  { id: 'overview', label: 'Visão geral', icon: 'Home', group: 'Geral' },
-  { id: 'prompt', label: 'Prompt', icon: 'Prompt', group: 'Comportamento' },
-  { id: 'identity', label: 'Identidade', icon: 'User', group: 'Comportamento' },
-  { id: 'capabilities', label: 'Capacidades', icon: 'Tool', group: 'Recursos' },
-  { id: 'executions', label: 'Execuções', icon: 'Play', group: 'Runtime' },
+  { id: 'overview', label: uiText('workshop.overview.d30838'), icon: 'Home', group: uiText('components.general.b6748d') },
+  { id: 'prompt', label: 'Prompt', icon: 'Prompt', group: uiText('components.behavior.9d6e76') },
+  { id: 'identity', label: uiText('components.identity.75d067'), icon: 'User', group: uiText('components.behavior.9d6e76') },
+  { id: 'capabilities', label: uiText('components.capabilities.a4a9d4'), icon: 'Tool', group: uiText('components.resources.fb7f24') },
+  { id: 'executions', label: uiText('console.runs.e5187d'), icon: 'Play', group: 'Runtime' },
 ];
 
 export const AGENCY_SECTIONS: ResourceSectionDef[] = [
-  { id: 'overview', label: 'Visão geral', icon: 'Home', group: 'Geral' },
-  { id: 'details', label: 'Detalhes', icon: 'Settings', group: 'Geral' },
-  { id: 'flow', label: 'Fluxo', icon: 'Split', group: 'Design' },
+  { id: 'overview', label: uiText('workshop.overview.d30838'), icon: 'Home', group: uiText('components.general.b6748d') },
+  { id: 'details', label: uiText('chat.details.6dd94e'), icon: 'Settings', group: uiText('components.general.b6748d') },
+  { id: 'flow', label: uiText('components.workflow.f7cf4e'), icon: 'Split', group: 'Design' },
   {
     id: 'participants',
-    label: 'Participantes',
+    label: uiText('components.participants.5bb68a'),
     icon: 'Agents',
     group: 'Design',
   },
   {
     id: 'variables',
-    label: 'Variáveis',
+    label: uiText('workshop.variables.eea9c8'),
     icon: 'Settings',
-    group: 'Configuração',
+    group: uiText('chat.settings.cfe85a'),
   },
-  { id: 'rules', label: 'Regras', icon: 'Flag', group: 'Configuração' },
-  { id: 'executions', label: 'Execuções', icon: 'Play', group: 'Runtime' },
-  { id: 'versions', label: 'Versões', icon: 'Clock', group: 'Runtime' },
+  { id: 'rules', label: uiText('components.rules.c3aec1'), icon: 'Flag', group: uiText('chat.settings.cfe85a') },
+  { id: 'executions', label: uiText('console.runs.e5187d'), icon: 'Play', group: 'Runtime' },
+  { id: 'versions', label: uiText('chat.versions.0529ad'), icon: 'Clock', group: 'Runtime' },
 ];
 
 export const COMMAND_SECTIONS: ResourceSectionDef[] = [
-  { id: 'overview', label: 'Visão geral', icon: 'Home', group: 'Geral' },
-  { id: 'trigger', label: 'Trigger', icon: 'Zap', group: 'Configuração' },
+  { id: 'overview', label: uiText('workshop.overview.d30838'), icon: 'Home', group: uiText('components.general.b6748d') },
+  { id: 'trigger', label: 'Trigger', icon: 'Zap', group: uiText('chat.settings.cfe85a') },
   {
     id: 'implementation',
-    label: 'Implementação',
+    label: uiText('workshop.implementation.09af8e'),
     icon: 'Code',
-    group: 'Configuração',
+    group: uiText('chat.settings.cfe85a'),
   },
   {
     id: 'parameters',
-    label: 'Parâmetros',
+    label: uiText('console.parameters.405e9a'),
     icon: 'Settings',
-    group: 'Configuração',
+    group: uiText('chat.settings.cfe85a'),
   },
-  { id: 'permissions', label: 'Permissões', icon: 'Lock', group: 'Segurança' },
-  { id: 'history', label: 'Histórico', icon: 'Clock', group: 'Runtime' },
+  { id: 'permissions', label: uiText('workshop.permissions.bed37b'), icon: 'Lock', group: uiText('workshop.security.27a028') },
+  { id: 'history', label: uiText('workshop.history.bea29e'), icon: 'Clock', group: 'Runtime' },
 ];
 
 export const TOOL_SECTIONS: ResourceSectionDef[] = [
-  { id: 'overview', label: 'Definição', icon: 'Code', group: 'Geral' },
-  { id: 'test', label: 'Testar', icon: 'Play', group: 'Runtime' },
-  { id: 'traces', label: 'Execuções', icon: 'Clock', group: 'Runtime' },
-  { id: 'revisions', label: 'Revisões', icon: 'History', group: 'Runtime' },
+  { id: 'overview', label: uiText('workshop.definition.f5f98c'), icon: 'Code', group: uiText('components.general.b6748d') },
+  { id: 'test', label: uiText('components.test.25b9d5'), icon: 'Play', group: 'Runtime' },
+  { id: 'traces', label: uiText('console.runs.e5187d'), icon: 'Clock', group: 'Runtime' },
+  { id: 'revisions', label: uiText('workshop.revisions.76d41b'), icon: 'History', group: 'Runtime' },
   {
     id: 'security',
-    label: 'Secrets e permissões',
+    label: uiText('workshop.secrets.and.permissions.ab257e'),
     icon: 'Lock',
-    group: 'Segurança',
+    group: uiText('workshop.security.27a028'),
   },
 ];
 

@@ -11,6 +11,19 @@ const agencyRepository = {
 } as never;
 const importInput = (packageJson: Record<string, unknown>) => ({ packageJson, projectId });
 
+const source = { catalog: 'public' as const, catalogId: 'test-package', version: '2.0.0', digest: 'new-digest' };
+const installationStore = (target: Record<string, unknown> = {}, version = '1.0.0') => {
+  let row: any = { version, digest: 'old-digest', target };
+  return {
+    findOneBy: async () => row,
+    create: (input: unknown) => input,
+    save: async (input: unknown) => {
+      row = input;
+      return input;
+    },
+  };
+};
+
 const testAgent = (name: string) => ({
   name,
   description: 'Test agent',
@@ -109,13 +122,15 @@ describe('ImportMarketplacePackageUseCase', () => {
       projectRepository,
       { execute: async () => ({ id: 'agent-existing' }) } as never,
       repository,
+      installationStore({ agencyId: existingAgency.id, agentsByName: { 'General Assistant': 'agent-existing' } }) as never,
     );
 
-    const result = await useCase.execute(importInput(CONTENT_PIPELINE_PACKAGE));
+    const result = await useCase.execute({ ...importInput(CONTENT_PIPELINE_PACKAGE), source });
 
     expect(result.agencyId).toBe('agency-existing');
     expect(updatedSteps).toContainEqual(expect.objectContaining({ id: 'research-existing', name: 'Research Topic' }));
     expect(deleted).toEqual(['obsolete-step']);
+    expect(updatedSteps).toContainEqual(expect.objectContaining({ id: 'new-Deliver Content', allowedNextStepIds: [], parentId: null }));
   });
 
   it('updates an existing project agent in place when a marketplace version changes', async () => {
@@ -139,15 +154,18 @@ describe('ImportMarketplacePackageUseCase', () => {
           return existing;
         },
       } as never,
+      undefined,
+      installationStore({ agentId: existing.id, agentsByName: { 'General Assistant': existing.id } }) as never,
     );
 
-    const result = await useCase.execute(
-      importInput({
+    const result = await useCase.execute({
+      ...importInput({
         ...GENERAL_ASSISTANT_PACKAGE,
         semver: '2.0.0',
         agent: { ...GENERAL_ASSISTANT_PACKAGE.agent, description: 'Updated', systemPrompt: 'New prompt' },
       }),
-    );
+      source,
+    });
 
     expect(result.agentId).toBe('agent-existing');
     expect(updated).toMatchObject({ description: 'Updated', systemPrompt: 'New prompt' });
@@ -388,4 +406,162 @@ describe('ImportMarketplacePackageUseCase', () => {
     expect(createdSteps).toHaveLength(0);
     expect(updates).toHaveLength(0);
   });
+});
+
+describe('Marketplace package identity', () => {
+  function fixture() {
+    const agents: any[] = [{ id: 'local-agent', name: 'General Assistant', scopeProjectId: projectId, systemPrompt: 'KEEP LOCAL' }];
+    const writes: string[] = [];
+    const store = installationStore();
+    store.findOneBy = async () => null;
+    let persisted: any = null;
+    store.findOneBy = async () => persisted;
+    store.save = async (input: any) => {
+      persisted = input;
+      return input;
+    };
+    const useCase = new ImportMarketplacePackageUseCase(
+      { info: () => {} } as never,
+      { execute: async () => agents } as never,
+      { execute: async () => [] } as never,
+      {
+        execute: async (input: any) => {
+          const agent = { ...input, id: `imported-${agents.length}` };
+          agents.push(agent);
+          writes.push('create');
+          return agent;
+        },
+      } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      terminalService as never,
+      undefined,
+      agencyRepository,
+      projectRepository,
+      {
+        execute: async (id: string, input: any) => {
+          writes.push(id);
+          Object.assign(
+            agents.find((agent) => agent.id === id),
+            input,
+          );
+        },
+      } as never,
+      undefined,
+      store as never,
+    );
+    return { useCase, agents, writes };
+  }
+  it('keeps unrelated same-name agents intact and repeats the same version without writes', async () => {
+    const { useCase, agents, writes } = fixture();
+    const input = { ...importInput(GENERAL_ASSISTANT_PACKAGE), source };
+    const first = await useCase.execute(input);
+    const second = await useCase.execute(input);
+    expect(first.agentId).toBe(second.agentId);
+    expect(first.agentId).not.toBe('local-agent');
+    expect(agents[0].systemPrompt).toBe('KEEP LOCAL');
+    expect(agents[1].name).not.toBe(agents[0].name);
+    expect(writes).toEqual(['create']);
+  });
+  it('rejects altered content of the same immutable version before writes', async () => {
+    const { useCase, writes } = fixture();
+    await useCase.execute({ ...importInput(GENERAL_ASSISTANT_PACKAGE), source });
+    await expect(
+      useCase.execute({ ...importInput({ ...GENERAL_ASSISTANT_PACKAGE, agent: { ...GENERAL_ASSISTANT_PACKAGE.agent, systemPrompt: 'changed' } }), source }),
+    ).rejects.toThrow('new version');
+    expect(writes).toEqual(['create']);
+  });
+  it('serializes concurrent installation requests to prevent duplicate resources', async () => {
+    const { useCase, writes } = fixture();
+    const input = { ...importInput(GENERAL_ASSISTANT_PACKAGE), source };
+    const [one, two] = await Promise.all([useCase.execute(input), useCase.execute(input)]);
+    expect(one.agentId).toBe(two.agentId);
+    expect(writes).toEqual(['create']);
+  });
+  it('updates only the installed identity on a new version and recreates a deleted target safely', async () => {
+    const { useCase, writes, agents } = fixture();
+    const first = await useCase.execute({ ...importInput(GENERAL_ASSISTANT_PACKAGE), source });
+    await useCase.execute({
+      ...importInput({ ...GENERAL_ASSISTANT_PACKAGE, agent: { ...GENERAL_ASSISTANT_PACKAGE.agent, systemPrompt: 'v3' } }),
+      source: { ...source, version: '3.0.0', digest: 'v3' },
+    });
+    expect(writes).toEqual(['create', first.agentId!]);
+    expect(agents[0].systemPrompt).toBe('KEEP LOCAL');
+    agents.splice(1, 1);
+    await useCase.execute({ ...importInput(GENERAL_ASSISTANT_PACKAGE), source: { ...source, version: '4.0.0', digest: 'v4' } });
+    expect(writes).toEqual(['create', first.agentId!, 'create']);
+  });
+});
+
+it('does not overwrite an unrelated agency with the same catalog display name', async () => {
+  const local = { id: 'local-agency', name: 'Content Pipeline', projectId, description: 'KEEP LOCAL' };
+  let createdName = '';
+  let updated = false;
+  const useCase = new ImportMarketplacePackageUseCase(
+    { info: () => {} } as never,
+    { execute: async () => [] } as never,
+    { execute: async () => [] } as never,
+    { execute: async () => ({ id: 'import-agent' }) } as never,
+    {
+      execute: async (input: any) => {
+        createdName = input.name;
+        return { ...input, id: 'new-agency' };
+      },
+    } as never,
+    { execute: async (input: any) => ({ ...input, id: input.name }) } as never,
+    { execute: async () => ({}) } as never,
+    terminalService as never,
+    undefined,
+    {
+      findByProjectId: async () => [local],
+      update: async (id: string) => {
+        updated = id === local.id;
+        return local;
+      },
+    } as never,
+    projectRepository,
+  );
+  const result = await useCase.execute(importInput(CONTENT_PIPELINE_PACKAGE));
+  expect(result.agencyId).toBe('new-agency');
+  expect(createdName).not.toBe(local.name);
+  expect(updated).toBe(false);
+  expect(local.description).toBe('KEEP LOCAL');
+});
+
+it.each(['missing second-agent tool', 'missing step agent'])('preflights %s before creating the first resource', async (scenario) => {
+  const writes: string[] = [];
+  const useCase = new ImportMarketplacePackageUseCase(
+    { info: () => {} } as never,
+    { execute: async () => [] } as never,
+    { execute: async () => [] } as never,
+    {
+      execute: async () => {
+        writes.push('agent');
+        return { id: 'partial' };
+      },
+    } as never,
+    {
+      execute: async () => {
+        writes.push('agency');
+        return { id: 'partial-agency' };
+      },
+    } as never,
+    {} as never,
+    {} as never,
+    terminalService as never,
+    { findOne: async () => null } as never,
+    agencyRepository,
+    projectRepository,
+  );
+  const packageJson = {
+    ...CONTENT_PIPELINE_PACKAGE,
+    agents: [testAgent('General Assistant'), { ...testAgent('Second'), toolRefs: scenario === 'missing second-agent tool' ? ['not-installed'] : [] }],
+    agency: {
+      ...CONTENT_PIPELINE_PACKAGE.agency,
+      steps: [{ name: 'Research Topic', agentRef: scenario === 'missing step agent' ? 'Absent' : 'General Assistant' }],
+    },
+  };
+  await expect(useCase.execute(importInput(packageJson))).rejects.toThrow();
+  expect(writes).toEqual([]);
 });

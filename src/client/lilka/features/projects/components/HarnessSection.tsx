@@ -1,6 +1,7 @@
 import { type CSSProperties, type KeyboardEvent, type ReactNode, useId, useRef } from 'react';
 import { Chip, Icon, type IconName } from '@/client/lilka/components/atoms';
 import type { TopBarTabDef } from '@/client/lilka/components/molecules/TopBar';
+import { t as uiText } from '@/client/lilka/i18n';
 import {
   HARNESS_PANEL_MIN_HEIGHT,
   harnessPanelBodyStyle,
@@ -91,7 +92,13 @@ export function HarnessSection({
       </div>
 
       {hasTabs ? (
-        <div ref={tabListRef} role="tablist" aria-orientation="horizontal" aria-label={`${title}: abas`} style={harnessSectionTabsStyle}>
+        <div
+          ref={tabListRef}
+          role="tablist"
+          aria-orientation="horizontal"
+          aria-label={uiText('projects.tabs.044cc5', { value0: title })}
+          style={harnessSectionTabsStyle}
+        >
           {tabs?.map((tab, index) => {
             const active = activeTab === tab.id;
             const tabId = `${idBase}-${tab.id}`;

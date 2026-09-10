@@ -23,6 +23,7 @@ export type MidGenerationCompactionInput = {
   steps: StoredStreamPart[];
   contextWindow: number;
   taskId?: string;
+  projectId?: string | null;
   stepId?: string | null;
   modelMetadata?: Record<string, unknown> | null;
   compactionIteration?: number;
@@ -51,12 +52,14 @@ export class MidGenerationCompactionService {
   async compact(input: MidGenerationCompactionInput): Promise<MidGenerationCompactionResult> {
     const { model, steps, contextWindow } = input;
     if (!input.taskId) throw new Error('MID_GENERATION_CHECKPOINT_OWNER_REQUIRED');
-    const behavior = await this.systemBehaviors?.resolve('context-compression');
+    const behavior = await this.systemBehaviors?.resolve('context-compression', input.projectId);
     if (behavior?.enabled === false) throw new Error('CONTEXT_COMPRESSION_DISABLED');
     input.modelMetadata = {
       ...(input.modelMetadata ?? {}),
       compressionPromptVersion: behavior?.defaultVersion ?? 'mid-generation-compaction/v1',
       compressionPromptVariant: 'toolCalls',
+      compressionPromptRevision: behavior?.promptRevision,
+      compressionAgentId: behavior?.agentId,
     };
 
     this.logger.info(`Mid-generation compaction started: ${JSON.stringify({ steps: steps.length, contextWindow })}`);

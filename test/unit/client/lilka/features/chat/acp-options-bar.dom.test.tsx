@@ -5,11 +5,14 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 
 mock.module('@/client/lilka/service', () => ({
-  trpc: { useUtils: () => ({}), agentRouter: { queryAgentById: { useQuery: () => ({ data: { acpOptions: {} } }) } } },
-  trpcClient: { agentRouter: { updateAgent: { mutate: mock() } } },
+  trpc: {
+    useUtils: () => ({ agentRouter: { queryAgentById: { invalidate: mock(async () => {}) } } }),
+    agentRouter: { queryAgentById: { useQuery: () => ({ data: { acpOptions: {} } }) } },
+  },
+  trpcClient: { agentRouter: { updateAgent: { mutate: mock(async () => ({})) } } },
 }));
 const { AcpOptionsBar } = await import('@/client/lilka/features/chat/components/AcpOptionsBar');
-it('keeps ACP model and mode editing on the agent screen while chat shows session state', async () => {
+it('renders ACP model and mode selectors inline in chat when the session is ready', async () => {
   const browser = new Window();
   Object.assign(globalThis, {
     window: browser,
@@ -47,9 +50,11 @@ it('keeps ACP model and mode editing on the agent screen while chat shows sessio
         </MemoryRouter>,
       ),
     );
-    expect(container.querySelectorAll('select,input')).toHaveLength(0);
-    expect(container.querySelector('a')?.getAttribute('href')).toBe('/projects/project-a/harness/workshop/agents/agent-a/identity');
-    expect(container.textContent).toContain('Sessão pronta');
+    // When ready, the ACP-native options (model config + mode) render inline; no "Configure agent" link.
+    expect(container.querySelectorAll('select').length).toBe(2);
+    expect(container.querySelector('a')).toBeNull();
+    // In the ready state only the ACP option controls show — no loose status text.
+    expect(container.textContent).not.toContain('Session ready');
     await act(async () =>
       root.render(
         <MemoryRouter>
@@ -57,11 +62,18 @@ it('keeps ACP model and mode editing on the agent screen while chat shows sessio
         </MemoryRouter>,
       ),
     );
-    const retry = container.querySelector('button[aria-label="Reconectar sessão"]') as HTMLButtonElement;
+    const retry = container.querySelector('button[aria-label="Reconnect session"]') as HTMLButtonElement;
     await act(async () => retry.click());
     expect(refresh).toHaveBeenCalledTimes(1);
   } finally {
     await act(async () => root.unmount());
     browser.happyDOM.abort();
   }
+});
+
+it('never renders private upstream error text and keeps a reconnect in progress visible', async () => {
+  const { acpFailureHint } = await import('@/client/lilka/features/chat/components/AcpOptionsBar/AcpOptionsBar');
+  expect(acpFailureHint('ENOENT /private/secret --token=private-token')).toBe('Configure an available ACP in Profile.');
+  expect(acpFailureHint('auth error private-token')).toBe('Authenticate the ACP in Profile and reconnect.');
+  expect(acpFailureHint('unexpected private-token')).not.toContain('private-token');
 });

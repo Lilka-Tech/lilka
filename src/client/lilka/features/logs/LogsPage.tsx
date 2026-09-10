@@ -8,6 +8,7 @@ import { StatusChip, type StatusKind } from '@/client/lilka/components/molecules
 import { TopBar } from '@/client/lilka/components/molecules/TopBar';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 import { trpc } from '@/client/lilka/service';
 
@@ -156,11 +157,11 @@ const logsResponsiveCss = `
 `;
 
 const filterOptions: Array<{ id: LogFilter; label: string; icon: 'List' | 'Play' | 'Flag' | 'Check' | 'Chat' }> = [
-  { id: 'all', label: 'Tudo', icon: 'List' },
-  { id: 'running', label: 'Em execução', icon: 'Play' },
-  { id: 'error', label: 'Erros', icon: 'Flag' },
-  { id: 'done', label: 'Concluído', icon: 'Check' },
-  { id: 'chat', label: 'Conversas', icon: 'Chat' },
+  { id: 'all', label: uiText('components.all.b3bafc'), icon: 'List' },
+  { id: 'running', label: uiText('chat.running.5e1461'), icon: 'Play' },
+  { id: 'error', label: uiText('components.errors.009530'), icon: 'Flag' },
+  { id: 'done', label: uiText('console.completed.dbeb4d'), icon: 'Check' },
+  { id: 'chat', label: uiText('components.conversations.86d0e6'), icon: 'Chat' },
 ];
 
 export function LogsPage() {
@@ -184,7 +185,8 @@ export function LogsPage() {
           id: `task:${task.id}`,
           title: taskAgentName ? `${taskAgentName}: ${formatTaskTitle(task.input, task.type)}` : formatTaskTitle(task.input, task.type),
           subtitle: `${task.type}${taskAgentName ? ` · ${taskAgentName}` : ''} · ${shortId(task.id)}`,
-          detail: task.output || task.stepExecutions?.at(-1)?.output || task.stepExecutions?.at(-1)?.input || 'Task sem payload registrado.',
+          detail:
+            task.output || task.stepExecutions?.at(-1)?.output || task.stepExecutions?.at(-1)?.input || uiText('logs.no.payload.recorded.for.this.task.888dbf'),
           timestamp: toDate(task.updatedAt ?? task.createdAt),
           status: taskStatus,
           filter: filterForStatus(taskStatus),
@@ -193,12 +195,12 @@ export function LogsPage() {
       ];
       for (const [index, step] of (task.stepExecutions ?? []).entries()) {
         const stepStatus = mapStepStatus(step.status);
-        const stepAgentName = step.agentName ?? (step.agentId ? agentNames.get(step.agentId) : null) ?? 'Sem agente';
+        const stepAgentName = step.agentName ?? (step.agentId ? agentNames.get(step.agentId) : null) ?? uiText('chat.no.agent.8262a9');
         events.push({
           id: `step:${task.id}:${step.stepId}:${step.attempt ?? index}`,
-          title: step.stepName || 'Passo sem nome',
+          title: step.stepName || uiText('logs.unnamed.step.24a9bf'),
           subtitle: `${stepAgentName} · ${shortId(task.id)}`,
-          detail: step.output || step.input || 'Passo sem payload registrado.',
+          detail: step.output || step.input || uiText('logs.no.payload.recorded.for.this.step.34576e'),
           timestamp: toDate(step.completedAt ?? step.startedAt ?? task.updatedAt ?? task.createdAt),
           status: stepStatus,
           filter: filterForStatus(stepStatus),
@@ -213,7 +215,7 @@ export function LogsPage() {
         id: `conversation:${conversation.id}`,
         title: conversation.title,
         subtitle: `${conversation.surface} · ${conversation.kind}`,
-        detail: conversation.targetName || conversation.projectId || 'Conversa sem destino associado.',
+        detail: conversation.targetName || conversation.projectId || uiText('logs.conversation.has.no.associated.target.63040f'),
         timestamp: toDate(conversation.updatedAt ?? conversation.createdAt),
         status: 'queued',
         filter: 'chat',
@@ -255,8 +257,8 @@ export function LogsPage() {
   return (
     <div style={rootStyle}>
       <style>{logsResponsiveCss}</style>
-      <WorkspaceSidebar title="Logs" icon="File" ariaLabel="Navegação Logs">
-        <aside style={sidebarStyle} aria-label="Filtros de logs">
+      <WorkspaceSidebar title="Logs" icon="File" ariaLabel={uiText('logs.logs.navigation.c634bc')}>
+        <aside style={sidebarStyle} aria-label={uiText('components.log.filters.f77247')}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {filterOptions.map((option) => {
               const active = filter === option.id;
@@ -278,21 +280,21 @@ export function LogsPage() {
         </aside>
       </WorkspaceSidebar>
 
-      <main className="lk-logs-main" style={mainStyle} aria-label="Logs operacionais">
-        <h1 className="lk-sr-only">Logs operacionais</h1>
+      <main className="lk-logs-main" style={mainStyle} aria-label={uiText('components.operational.logs.b1cde8')}>
+        <h1 className="lk-sr-only">{uiText('components.operational.logs.b1cde8')}</h1>
         <TopBar
           icon="File"
-          title="Atividade operacional"
-          subtitle="Tasks, steps de agências e conversas recentes"
-          ariaLabel="Cabeçalho de logs operacionais"
+          title={uiText('components.operational.activity.7126ac')}
+          subtitle={uiText('logs.recent.tasks.agency.steps.and.conversations.f6b048')}
+          ariaLabel={uiText('logs.operational.logs.header.6f7f04')}
           right={
             <div className="lk-logs-search" style={{ position: 'relative', minWidth: 220, width: 'min(360px, 34vw)' }}>
               <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Buscar task, agente ou conversa"
-                aria-label="Buscar logs"
+                placeholder={uiText('logs.search.tasks.agents.or.conversations.cf8426')}
+                aria-label={uiText('logs.search.logs.4afcbb')}
                 style={{ ...searchInputStyle, paddingLeft: 28 }}
               />
             </div>
@@ -302,14 +304,14 @@ export function LogsPage() {
         <div className="lk-logs-body" style={bodyStyle}>
           <div style={statsGridStyle}>
             <LogStat label="Tasks" value={stats.tasks} />
-            <LogStat label="Ativas" value={stats.running} />
-            <LogStat label="Erros" value={stats.errors} tone={stats.errors > 0 ? 'error' : undefined} />
-            <LogStat label="Conversas" value={stats.conversations} />
+            <LogStat label={uiText('components.active.5aa11a')} value={stats.running} />
+            <LogStat label={uiText('components.errors.009530')} value={stats.errors} tone={stats.errors > 0 ? 'error' : undefined} />
+            <LogStat label={uiText('components.conversations.86d0e6')} value={stats.conversations} />
           </div>
 
-          <section style={timelineStyle} aria-label="Linha do tempo de eventos">
+          <section style={timelineStyle} aria-label={uiText('components.event.timeline.47ba3e')}>
             <div className="lk-logs-timeline-header" style={timelineHeaderStyle}>
-              <h2 style={{ margin: 0, color: 'var(--lk-fg)', fontSize: 13, fontWeight: 650 }}>Atividade recente</h2>
+              <h2 style={{ margin: 0, color: 'var(--lk-fg)', fontSize: 13, fontWeight: 650 }}>{uiText('components.recent.activity.0b7b17')}</h2>
               <Button
                 variant="ghost"
                 size="sm"
@@ -318,28 +320,35 @@ export function LogsPage() {
                 disabled={isLoading}
                 onClick={refetchAll}
               >
-                Atualizar
+                {uiText('console.refresh.7ed81f')}
               </Button>
             </div>
 
             {hasPartialError && (
               <RecoveryBanner
-                title="Parte da atividade não carregou"
+                title={uiText('logs.some.activity.could.not.be.loaded.f5c1f0')}
                 description={recovery.partial}
                 onRetry={refetchAll}
                 onOpenConfig={() => navigate('/agents')}
                 onShowErrors={() => setFilter('error')}
               />
             )}
-            {isLoading && <EmptyState icon="Refresh" title="Carregando atividade" description="Buscando tasks, steps e conversas recentes." role="status" />}
+            {isLoading && (
+              <EmptyState
+                icon="Refresh"
+                title={uiText('logs.loading.activity.a92833')}
+                description={uiText('components.fetching.recent.tasks.steps.and.conversations.6c83ba')}
+                role="status"
+              />
+            )}
             {hasBlockingError && !isLoading && (
-              <EmptyState icon="Flag" title="Não foi possível carregar a atividade" description={recovery.blocking} tone="error" role="alert">
+              <EmptyState icon="Flag" title={uiText('logs.could.not.load.activity.ad9b03')} description={recovery.blocking} tone="error" role="alert">
                 <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 6 }}>
                   <Button variant="default" size="sm" style={actionButtonStyle} leftIcon={<Icon name="Refresh" size="sm" />} onClick={refetchAll}>
-                    Tentar novamente
+                    {uiText('components.try.again.04fc24')}
                   </Button>
                   <Button variant="ghost" size="sm" style={actionButtonStyle} leftIcon={<Icon name="Settings" size="sm" />} onClick={() => navigate('/agents')}>
-                    Abrir configuração
+                    {uiText('components.open.settings.a6fc79')}
                   </Button>
                 </div>
               </EmptyState>
@@ -347,16 +356,16 @@ export function LogsPage() {
             {!isLoading && !hasBlockingError && visibleTimeline.length === 0 && (
               <EmptyState
                 icon={timeline.length === 0 ? 'File' : 'Search'}
-                title={timeline.length === 0 ? 'Sem atividade registrada' : 'Nenhum evento corresponde aos filtros'}
+                title={timeline.length === 0 ? uiText('logs.no.recorded.activity.8d4b3f') : uiText('logs.no.events.match.the.filters.58a9f6')}
                 description={
                   timeline.length === 0
-                    ? 'Execute uma task, rode uma agência ou continue uma conversa para preencher esta timeline.'
-                    : 'Ajuste a busca ou volte para todos os eventos recentes.'
+                    ? uiText('logs.execute.a.task.run.an.agency.or.continue.a.ec888c')
+                    : uiText('logs.adjust.your.search.or.return.to.all.recent.events.a47e16')
                 }
               >
                 {timeline.length === 0 ? (
                   <Button variant="default" size="sm" style={actionButtonStyle} leftIcon={<Icon name="Refresh" size="sm" />} onClick={refetchAll}>
-                    Atualizar timeline
+                    {uiText('logs.refresh.timeline.1a9a52')}
                   </Button>
                 ) : (
                   <Button
@@ -369,7 +378,7 @@ export function LogsPage() {
                       setQuery('');
                     }}
                   >
-                    Ver todos os eventos
+                    {uiText('logs.view.all.events.a38007')}
                   </Button>
                 )}
               </EmptyState>
@@ -410,13 +419,13 @@ function RecoveryBanner({
       <span style={{ color: 'var(--lk-fg-2)' }}>{description}</span>
       <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6, paddingTop: 6 }}>
         <Button variant="default" size="sm" style={actionButtonStyle} leftIcon={<Icon name="Refresh" size="sm" />} onClick={onRetry}>
-          Tentar novamente
+          {uiText('components.try.again.04fc24')}
         </Button>
         <Button variant="ghost" size="sm" style={actionButtonStyle} leftIcon={<Icon name="Flag" size="sm" />} onClick={onShowErrors}>
-          Ver erros
+          {uiText('components.view.errors.2e62eb')}
         </Button>
         <Button variant="ghost" size="sm" style={actionButtonStyle} leftIcon={<Icon name="Settings" size="sm" />} onClick={onOpenConfig}>
-          Abrir configuração
+          {uiText('components.open.settings.a6fc79')}
         </Button>
       </span>
     </InlineStatus>
@@ -479,10 +488,10 @@ function TimelineRow({ event, last, onOpenConfig, onShowErrors }: { event: Timel
             <div>{recovery.next}</div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, paddingTop: 2 }}>
               <Button variant="default" size="sm" style={actionButtonStyle} leftIcon={<Icon name="Flag" size="sm" />} onClick={onShowErrors}>
-                Ver erros
+                {uiText('components.view.errors.2e62eb')}
               </Button>
               <Button variant="ghost" size="sm" style={actionButtonStyle} leftIcon={<Icon name="Settings" size="sm" />} onClick={onOpenConfig}>
-                Abrir configuração
+                {uiText('components.open.settings.a6fc79')}
               </Button>
             </div>
           </div>
@@ -511,14 +520,14 @@ function LogStat({ label, value, tone }: { label: string; value: number; tone?: 
 function buildLogsRecovery(taskError: unknown, conversationError: unknown): { partial: string; blocking: string } {
   const failedSources = [
     taskError ? `tasks (${extractErrorMessage(taskError)})` : null,
-    conversationError ? `conversas (${extractErrorMessage(conversationError)})` : null,
+    conversationError ? uiText('logs.conversations.a7e3cf', { value0: extractErrorMessage(conversationError) }) : null,
   ].filter(Boolean);
-  const sourceText = failedSources.join('; ') || 'fontes de atividade';
-  const why = 'Provável causa: API local indisponível, sessão tRPC expirada ou consulta de logs retornando erro.';
-  const next = 'Próximo passo: tente novamente; se persistir, abra a configuração para revisar agente, agência, provider ou ferramenta.';
+  const sourceText = failedSources.join('; ') || uiText('components.activity.sources.74962d');
+  const why = uiText('logs.likely.cause.the.local.api.is.unavailable.the.trpc.c2a9ef');
+  const next = uiText('logs.next.step.try.again.if.the.problem.persists.open.f98be0');
   return {
-    partial: `O que aconteceu: ${sourceText} não carregou. ${why} ${next}`,
-    blocking: `O que aconteceu: tasks e conversas não carregaram. ${why} ${next}`,
+    partial: uiText('logs.what.happened.did.not.load.885767', { value0: sourceText, value1: why, value2: next }),
+    blocking: uiText('logs.what.happened.tasks.and.conversations.did.not.load.34363a', { value0: why, value1: next }),
   };
 }
 
@@ -526,16 +535,18 @@ function describeTimelineFailure(event: TimelineEvent): { what: string; why: str
   const detail = event.detail.toLowerCase();
   const why =
     detail.includes('permission') || detail.includes('denied') || detail.includes('unauthorized')
-      ? 'Provável causa: permissão, credencial ou policy de ferramenta bloqueou a execução.'
+      ? uiText('logs.likely.cause.a.permission.credential.or.tool.policy.blocked.756a38')
       : detail.includes('timeout') || detail.includes('timed out')
-        ? 'Provável causa: timeout no provider, ferramenta local ou serviço externo.'
+        ? uiText('logs.likely.cause.a.provider.local.tool.or.external.service.2b4ab8')
         : detail.includes('model') || detail.includes('provider') || detail.includes('api key')
-          ? 'Provável causa: modelo ou provider incompleto na configuração.'
-          : 'Provável causa: falha no step, ferramenta ou configuração da agência.';
+          ? uiText('logs.likely.cause.incomplete.model.or.provider.configuration.eaf4d3')
+          : uiText('logs.likely.cause.a.step.tool.or.agency.configuration.failure.b98f32');
   return {
-    what: `O que aconteceu: ${event.source === 'step' ? 'um step falhou' : 'a task falhou'}.`,
+    what: uiText('logs.what.happened.167f26', {
+      value0: event.source === 'step' ? uiText('components.a.step.failed.28f3d8') : uiText('components.the.task.failed.ee6c91'),
+    }),
     why,
-    next: 'Próximo passo: abra a configuração relacionada, corrija o recurso e reexecute a conversa ou task.',
+    next: uiText('logs.next.step.open.the.related.settings.fix.the.resource.820a65'),
   };
 }
 
@@ -544,9 +555,9 @@ function extractErrorMessage(error: unknown): string {
   if (typeof error === 'string') return error;
   if (error && typeof error === 'object') {
     const record = error as { message?: string; data?: { error?: { message?: string } }; shape?: { message?: string } };
-    return record.shape?.message ?? record.data?.error?.message ?? record.message ?? 'erro desconhecido';
+    return record.shape?.message ?? record.data?.error?.message ?? record.message ?? uiText('logs.unknown.error.d7cff8');
   }
-  return 'erro desconhecido';
+  return uiText('logs.unknown.error.d7cff8');
 }
 
 function mapTaskStatus(status: string): StatusKind {
@@ -599,8 +610,8 @@ function dateTimeAttribute(date: Date): string | undefined {
 }
 
 function formatDate(date: Date): string {
-  if (date.getTime() <= 0) return 'data indisponível';
-  return new Intl.DateTimeFormat('pt-BR', {
+  if (date.getTime() <= 0) return uiText('logs.date.unavailable.81f86d');
+  return new Intl.DateTimeFormat(UI_LOCALE, {
     day: '2-digit',
     month: '2-digit',
     hour: '2-digit',

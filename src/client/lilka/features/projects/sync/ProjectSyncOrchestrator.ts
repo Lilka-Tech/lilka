@@ -1,3 +1,4 @@
+import { t as uiText } from '@/client/lilka/i18n';
 import { apiTrpcClient, trpcClient } from '@/client/lilka/service';
 import type { ProjectSyncStateResponse } from '@/server/lilka/projects/inbound/dtos/project.dto';
 import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
@@ -148,7 +149,7 @@ class ProjectSyncOrchestrator {
     try {
       syncState = await trpcClient.projectRouter.getProjectSyncState.query({ projectId });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Não foi possível ler o estado de sync';
+      const message = error instanceof Error ? error.message : uiText('projects.could.not.read.sync.status.151e44');
       this.patchState(projectId, { phase: 'error', lastError: message });
       return { status: 'error', message };
     }
@@ -233,7 +234,7 @@ class ProjectSyncOrchestrator {
 
       return { status: 'conflict', conflicts: mergeResult.conflicts, pendingMerge };
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Erro ao enviar alterações';
+      const message = error instanceof Error ? error.message : uiText('projects.failed.to.push.changes.9cf34b');
       this.patchState(projectId, { phase: 'error', lastError: message });
       return { status: 'error', message };
     } finally {
@@ -309,7 +310,7 @@ class ProjectSyncOrchestrator {
         lastSyncedAt: new Date().toISOString(),
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Erro ao buscar alterações remotas';
+      const message = error instanceof Error ? error.message : uiText('projects.failed.to.fetch.remote.changes.b49d7d');
       this.patchState(projectId, { phase: 'error', lastError: message });
     }
   }
@@ -318,7 +319,7 @@ class ProjectSyncOrchestrator {
   async enableSharing(projectId: string): Promise<{ remoteId: string; inviteToken: string }> {
     const project = await trpcClient.projectRouter.queryProjectById.query({ id: projectId });
     if (!project) {
-      throw new Error('Projeto local não encontrado');
+      throw new Error(uiText('projects.local.project.not.found.219a47'));
     }
 
     const localSnapshot = await trpcClient.projectRouter.buildProjectSnapshot.query({ projectId });

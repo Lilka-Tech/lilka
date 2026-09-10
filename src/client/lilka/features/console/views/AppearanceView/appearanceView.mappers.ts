@@ -1,3 +1,4 @@
+import { t as uiText } from '@/client/lilka/i18n';
 import type {
   AppearanceFileIconName,
   AppearanceIconThemeArtifact,
@@ -142,8 +143,8 @@ export function sourceLabel(sourceExtensionId: string): string {
 export function createThemeDraft(): ThemeDraft {
   return {
     id: null,
-    name: 'Tema custom',
-    description: 'Tema local criado no Console.',
+    name: uiText('components.custom.theme.6c4ae4'),
+    description: uiText('components.local.theme.created.in.console.c45693'),
     semver: '1.0.0',
     modeHint: 'dark',
     background: '#282a36',
@@ -274,17 +275,17 @@ export function themeDraftToArtifact(draft: ThemeDraft): AppearanceThemeDraftArt
 }
 
 export function validateThemeArtifact(artifact: AppearanceThemeArtifact): string | null {
-  if (!artifact.name) return 'Nome do tema é obrigatório.';
-  if (!artifact.description) return 'Descrição do tema é obrigatória.';
-  if (!SEMVER_REGEX.test(artifact.semver)) return 'Semver inválido (ex.: 1.0.0).';
+  if (!artifact.name) return uiText('console.theme.name.is.required.298bd3');
+  if (!artifact.description) return uiText('console.theme.description.is.required.281578');
+  if (!SEMVER_REGEX.test(artifact.semver)) return uiText('console.invalid.semver.e.g.1.0.0.9be1ac');
   return null;
 }
 
 export function createIconDraft(): IconDraft {
   return {
     id: null,
-    name: 'Ícones custom',
-    description: 'Tema de ícones local criado no Console.',
+    name: uiText('console.custom.icons.621893'),
+    description: uiText('console.local.icon.theme.created.in.console.ad387b'),
     semver: '1.0.0',
     fileImage: toSvgDataUri(DEFAULT_FILE_SVG),
     folderImage: toSvgDataUri(DEFAULT_FOLDER_SVG),
@@ -358,10 +359,10 @@ export function iconDraftToArtifact(draft: IconDraft): AppearanceIconThemeArtifa
 }
 
 export function validateIconArtifact(artifact: AppearanceIconThemeArtifact): string | null {
-  if (!artifact.name) return 'Nome do tema de ícones é obrigatório.';
-  if (!artifact.description) return 'Descrição do tema de ícones é obrigatória.';
-  if (!SEMVER_REGEX.test(artifact.semver)) return 'Semver inválido (ex.: 1.0.0).';
-  if (!artifact.definition?.file || !artifact.definition.folder) return 'Ícones padrão de arquivo e pasta são obrigatórios.';
+  if (!artifact.name) return uiText('console.icon.theme.name.is.required.62c92a');
+  if (!artifact.description) return uiText('console.icon.theme.description.is.required.ab8aed');
+  if (!SEMVER_REGEX.test(artifact.semver)) return uiText('console.invalid.semver.e.g.1.0.0.9be1ac');
+  if (!artifact.definition?.file || !artifact.definition.folder) return uiText('console.default.file.and.folder.icons.are.required.0cf4c2');
   return null;
 }
 

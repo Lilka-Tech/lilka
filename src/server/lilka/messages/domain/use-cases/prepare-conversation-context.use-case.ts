@@ -4,6 +4,7 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
 import type { ContextCheckpointEntity } from '@/server/lilka/execution-traces/domain/entities/context-checkpoint.entity';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
 import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
@@ -28,6 +29,7 @@ export class PrepareConversationContextUseCase {
     @InjectPinoLogger(PrepareConversationContextUseCase.name)
     private readonly logger: PinoLogger,
     @Optional() private readonly systemBehaviors?: SystemBehaviorService,
+    @Optional() private readonly modelsRepository?: ModelsRepository,
   ) {}
 
   async compactNow(input: {
@@ -192,11 +194,34 @@ export class PrepareConversationContextUseCase {
       }
     }
 
+    // Context-compression is agent-less: its system/task prompt and optional model override live in
+    // the project's behavior settings. When a behavior model is configured, it takes precedence over
+    // the conversation's agent model; otherwise we fall back to the agent model.
+    let behaviorModel: LanguageModel | null = null;
+    let behaviorSystemPrompt: string | undefined;
+    let behaviorTaskPrompt: string | undefined;
+    try {
+      const behavior = await this.systemBehaviors?.resolve('context-compression', projectId);
+      if (behavior) {
+        behaviorSystemPrompt = behavior.prompts.systemPrompt ?? behavior.prompts.conversation;
+        behaviorTaskPrompt = behavior.prompts.taskPrompt;
+        const behaviorModelId = behavior.prompts.modelId;
+        if (behaviorModelId && this.modelsRepository) {
+          const configured = await this.modelsRepository.findById(behaviorModelId);
+          if (configured) behaviorModel = await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(configured));
+        }
+      }
+    } catch (error) {
+      this.logger.warn(`Failed to resolve context-compression behavior model, using agent model: ${error}`);
+    }
+
     return this.compactionService.compact({
       conversationId,
       existingCheckpoint: activeCheckpoint,
       messages: excluded,
-      agentModel,
+      agentModel: behaviorModel ?? agentModel,
+      compressionSystemPrompt: behaviorSystemPrompt,
+      compressionTaskPrompt: behaviorTaskPrompt,
       modelMetadata: {
         backend,
         modelId: model?.id ?? null,

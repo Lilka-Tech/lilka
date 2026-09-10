@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import { t as uiText } from '@/client/lilka/i18n';
 import styles from './HarnessEditorial.module.css';
 import { HARNESS_CATEGORIES, type HarnessCategory, type HarnessSectionDef } from './harness.types';
 
@@ -151,7 +152,7 @@ export function HarnessContentShell({
                 const target = sectionOptions.find((option) => option.id === event.target.value);
                 if (target) onSectionSelect(target);
               }}
-              aria-label={`Selecionar seção de ${categoryConfig?.label ?? category}`}
+              aria-label={uiText('projects.select.section.of.eae7b8', { value0: categoryConfig?.label ?? category })}
             >
               {sectionOptions.map((option) => (
                 <option key={option.id} value={option.id}>
@@ -166,11 +167,15 @@ export function HarnessContentShell({
 
       {/* Content */}
       {flush ? (
-        <main style={contentFlushStyle} aria-label={`Conteúdo: ${section.label}`}>
+        <main style={contentFlushStyle} aria-label={uiText('projects.content.8d8208', { value0: section.label })}>
           {children}
         </main>
       ) : (
-        <main style={{ ...contentStyle, padding: undefined }} className={styles.content} aria-label={`Conteúdo: ${section.label}`}>
+        <main
+          style={{ ...contentStyle, padding: undefined }}
+          className={styles.content}
+          aria-label={uiText('projects.content.8d8208', { value0: section.label })}
+        >
           <div style={{ ...contentInnerStyle, maxWidth: undefined }} className={styles.contentInner}>
             {children}
           </div>

@@ -7,18 +7,19 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { projectAgenciesPath, projectHarnessPath, readLastActiveProjectId } from '@/client/lilka/features/projects/projectWorkspaceStorage';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import styles from './InboxPage.module.css';
 import { INBOX_NOTIFICATIONS_QUERY } from './inboxQuery';
 import { notificationMeta, notificationMetadataChips, notificationMetadataLine, relativeTime } from './utils';
 
 const PREF_TOGGLES = [
-  { key: 'taskCompleted', label: 'Task concluída' },
-  { key: 'taskFailed', label: 'Task falhou' },
-  { key: 'triggerFailed', label: 'Trigger falhou' },
-  { key: 'agentMessage', label: 'Mensagem do agente' },
-  { key: 'improvementProposal', label: 'Proposta de melhoria' },
-  { key: 'agencyCompleted', label: 'Agência concluída' },
+  { key: 'taskCompleted', label: uiText('inbox.task.completed.99cb53') },
+  { key: 'taskFailed', label: uiText('components.task.failed.d1e46a') },
+  { key: 'triggerFailed', label: uiText('components.trigger.failed.d8214a') },
+  { key: 'agentMessage', label: uiText('inbox.agent.message.e5adc9') },
+  { key: 'improvementProposal', label: uiText('components.improvement.proposal.27fd6a') },
+  { key: 'agencyCompleted', label: uiText('inbox.agency.completed.1a7d81') },
 ] as const;
 
 function NotificationListSkeleton({ rows = 4 }: { rows?: number }) {
@@ -58,6 +59,25 @@ export interface InboxPanelProps {
   layout?: 'page' | 'modal';
   onClose?: () => void;
   titleId?: string;
+}
+
+type DateGroupId = 'today' | 'lastWeek' | 'lastMonth' | 'older';
+
+const DATE_GROUP_ORDER: { id: DateGroupId; label: string }[] = [
+  { id: 'today', label: uiText('inbox.group.today') },
+  { id: 'lastWeek', label: uiText('inbox.group.lastWeek') },
+  { id: 'lastMonth', label: uiText('inbox.group.lastMonth') },
+  { id: 'older', label: uiText('inbox.group.older') },
+];
+
+const DAY_MS = 86_400_000;
+
+function dateGroupFor(createdAt: string): DateGroupId {
+  const ageDays = (Date.now() - new Date(createdAt).getTime()) / DAY_MS;
+  if (ageDays < 1) return 'today';
+  if (ageDays < 7) return 'lastWeek';
+  if (ageDays < 30) return 'lastMonth';
+  return 'older';
 }
 
 export function InboxPanel({ layout = 'page', onClose, titleId }: InboxPanelProps) {
@@ -141,29 +161,35 @@ export function InboxPanel({ layout = 'page', onClose, titleId }: InboxPanelProp
       <header className={isModal ? styles.modalHeader : styles.header}>
         <div className={styles.headerMain}>
           <h1 id={titleId} className={styles.title}>
-            {isModal ? 'Notificações' : 'Inbox'}
+            {isModal ? uiText('inbox.notifications.e9c967') : 'Inbox'}
           </h1>
-          {unreadCount > 0 ? <span className={styles.unreadSummary}>{unreadCount} não lidas</span> : null}
+          {unreadCount > 0 ? (
+            <span className={styles.unreadSummary}>
+              {unreadCount} {uiText('inbox.unread.064644')}
+            </span>
+          ) : null}
         </div>
         <div className={styles.headerActions}>
-          <Button
-            variant={showPrefs ? 'default' : 'ghost'}
-            size="sm"
-            iconOnly
-            aria-label="Configurações de notificação"
-            title="Configurações"
-            aria-pressed={showPrefs}
-            onClick={() => setShowPrefs((value) => !value)}
-          >
-            <Icon name="Settings" size="sm" />
-          </Button>
+          {isModal ? (
+            <Button
+              variant={showPrefs ? 'default' : 'ghost'}
+              size="sm"
+              iconOnly
+              aria-label={uiText('inbox.notification.settings.d8b3a2')}
+              title={uiText('inbox.settings.871f24')}
+              aria-pressed={showPrefs}
+              onClick={() => setShowPrefs((value) => !value)}
+            >
+              <Icon name="Settings" size="sm" />
+            </Button>
+          ) : null}
           {isModal && onClose ? (
-            <Button variant="ghost" size="sm" iconOnly aria-label="Fechar notificações" onClick={onClose}>
+            <Button variant="ghost" size="sm" iconOnly aria-label={uiText('inbox.close.notifications.c99068')} onClick={onClose}>
               <Icon name="X" size="sm" />
             </Button>
           ) : (
             <Button variant="ghost" size="sm" onClick={() => markAllAsRead.mutate()} disabled={markAllAsRead.isPending || unreadCount === 0}>
-              Marcar tudo como lido
+              {uiText('components.mark.all.as.read.84ebe0')}
             </Button>
           )}
         </div>
@@ -173,11 +199,11 @@ export function InboxPanel({ layout = 'page', onClose, titleId }: InboxPanelProp
         <div className={isModal ? styles.modalPrefsWrap : styles.pagePrefsWrap}>
           {prefsLoading || !prefs ? (
             <InlineStatus compact icon="Refresh">
-              Carregando preferências...
+              {uiText('inbox.loading.preferences.f50345')}
             </InlineStatus>
           ) : (
             <div className={styles.prefsCard}>
-              <p className={styles.prefsHeading}>Alertas</p>
+              <p className={styles.prefsHeading}>{uiText('components.alerts.14dce4')}</p>
               {PREF_TOGGLES.map(({ key, label }) => (
                 <div key={key} className={styles.prefRow}>
                   <span className={styles.prefLabel}>{label}</span>
@@ -200,13 +226,13 @@ export function InboxPanel({ layout = 'page', onClose, titleId }: InboxPanelProp
         ) : notifications.length === 0 ? (
           <EmptyState
             icon="Bell"
-            title="Nenhuma notificação"
-            description="Agentes, agências e triggers enviarão avisos importantes para cá."
+            title={uiText('inbox.no.notifications.18a928')}
+            description={uiText('inbox.agents.agencies.and.triggers.will.send.important.updates.here.8b633d')}
             density={isModal ? 'panel' : 'fill'}
           />
         ) : (
-          <div className={styles.listContainer}>
-            {notifications.map((n) => {
+          (() => {
+            const renderCard = (n: (typeof notifications)[number]) => {
               const meta = notificationMeta(n.type);
               const metadataLine = notificationMetadataLine(notificationMetadataChips(n.type, n.metadata));
               return (
@@ -227,15 +253,38 @@ export function InboxPanel({ layout = 'page', onClose, titleId }: InboxPanelProp
                   <span className={styles.metaInfo}>{relativeTime(n.createdAt)}</span>
                 </button>
               );
-            })}
-          </div>
+            };
+
+            if (isModal) {
+              return <div className={styles.listContainer}>{notifications.map(renderCard)}</div>;
+            }
+
+            const grouped = new Map<DateGroupId, typeof notifications>();
+            for (const n of notifications) {
+              const group = dateGroupFor(n.createdAt);
+              const bucket = grouped.get(group);
+              if (bucket) bucket.push(n);
+              else grouped.set(group, [n]);
+            }
+
+            return (
+              <div className={styles.listContainer}>
+                {DATE_GROUP_ORDER.filter((group) => grouped.has(group.id)).map((group) => (
+                  <div key={group.id}>
+                    <div className={styles.groupHeading}>{group.label}</div>
+                    <div className={styles.groupItems}>{(grouped.get(group.id) ?? []).map(renderCard)}</div>
+                  </div>
+                ))}
+              </div>
+            );
+          })()
         )}
       </div>
 
       {isModal && unreadCount > 0 ? (
         <footer className={styles.modalFooter}>
           <button type="button" className={styles.markAllButton} disabled={markAllAsRead.isPending} onClick={() => markAllAsRead.mutate()}>
-            Marcar todas como lidas
+            {uiText('components.mark.all.as.read.5dacc5')}
           </button>
         </footer>
       ) : null}

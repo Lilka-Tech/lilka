@@ -1,69 +1,50 @@
 import { describe, expect, it } from 'bun:test';
-import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
+import {
+  behaviorAgentId,
+  behaviorSettingsRevision,
+  migrateCompressionPrompt,
+  promptRevision,
+  resolveAgentlessConfig,
+} from '@/server/lilka/system-behaviors/application/services/behavior-prompt';
+import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
 
-function createService(rows: any[] = []) {
-  const repository = {
-    findOne: async ({ where }: any) =>
-      rows.find((row) => row.behaviorKey === where.behaviorKey && (row.projectId ?? null) === (where.projectId?._type === 'isNull' ? null : where.projectId)) ??
-      null,
-    create: (value: any) => ({ id: crypto.randomUUID(), ...value }),
-    save: async (value: any) => {
-      rows.push(value);
-      return value;
-    },
-    update: async (id: string, value: any) =>
-      Object.assign(
-        rows.find((row) => row.id === id),
-        value,
-      ),
-    delete: async (id: string) => {
-      const index = rows.findIndex((row) => row.id === id);
-      if (index >= 0) rows.splice(index, 1);
-    },
-  };
-  return { service: new SystemBehaviorService(repository as never), rows };
-}
-
-describe('SystemBehaviorService', () => {
-  it('exposes customizable activity phrases by default', async () => {
-    const { service } = createService();
-    const behaviors = await service.list();
-    const behavior = behaviors.find((item) => item.key === 'streaming-status');
-    expect(behavior?.enabled).toBe(true);
-    expect(behavior?.prompts.connecting).toContain('Preparando o contexto');
-    expect(behavior?.prompts.compacting).toContain('Compactando o contexto');
-    expect(behavior?.prompts.toolCalling).toContain('{tool}');
+describe('project behavior prompt migration', () => {
+  it('keeps a single customized variant rather than selecting unchanged factory text', () => {
+    expect(migrateCompressionPrompt({ conversation: CODEX_COMPACTION_PROMPT, preflight: 'custom' }).prompt).toBe('custom');
   });
-
-  it('applies project override over the global setting', async () => {
-    const { service } = createService([
-      { id: 'g', behaviorKey: 'conversation-title', projectId: null, enabled: false, prompts: { title: 'global' }, customized: true },
-      { id: 'p', behaviorKey: 'conversation-title', projectId: 'project-1', enabled: true, prompts: { title: 'project' }, customized: true },
-    ]);
-    const behavior = await service.resolve('conversation-title', 'project-1');
-    expect(behavior.enabled).toBe(true);
-    expect(behavior.prompts.title).toBe('project');
-    expect(behavior.hasOverride).toBe(true);
+  it('keeps factory when legacy variants are absent and honors the explicit new prompt', () => {
+    expect(migrateCompressionPrompt({}).prompt).toBe(CODEX_COMPACTION_PROMPT);
+    expect(migrateCompressionPrompt({ prompt: 'new', conversation: 'legacy' }).prompt).toBe('new');
   });
-
-  it('makes global context-compression off a hard gate over project overrides', async () => {
-    const { service } = createService([
-      { id: 'g', behaviorKey: 'context-compression', projectId: null, enabled: false, prompts: {}, customized: true },
-      { id: 'p', behaviorKey: 'context-compression', projectId: 'project-1', enabled: true, prompts: {}, customized: true },
-    ]);
-    const behavior = await service.resolve('context-compression', 'project-1');
-    expect(behavior.globalEnabled).toBe(false);
-    expect(behavior.enabled).toBe(false);
+  it('derives a stable id for the legacy title agency by project and role', () => {
+    expect(behaviorAgentId('a', 'title-agency')).toBe(behaviorAgentId('a', 'title-agency'));
+    expect(behaviorAgentId('a', 'title-agency')).not.toBe(behaviorAgentId('b', 'title-agency'));
+    expect(behaviorAgentId('a', 'title-agency')).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(promptRevision('changed')).not.toBe(promptRevision('original'));
   });
+});
 
-  it('restores a project to inherited global configuration', async () => {
-    const { service, rows } = createService([
-      { id: 'g', behaviorKey: 'conversation-title', projectId: null, enabled: true, prompts: { title: 'global' }, customized: true },
-      { id: 'p', behaviorKey: 'conversation-title', projectId: 'project-1', enabled: false, prompts: { title: 'local' }, customized: true },
-    ]);
-    const behavior = await service.restore('conversation-title', 'project-1');
-    expect(behavior.enabled).toBe(true);
-    expect(behavior.prompts.title).toBe('global');
-    expect(rows.some((row) => row.id === 'p')).toBe(false);
+describe('agent-less behavior configuration', () => {
+  it('resolves compression defaults and honors overrides without any agent', () => {
+    const defaults = resolveAgentlessConfig('context-compression', {});
+    expect(defaults.systemPrompt).toBe(CODEX_COMPACTION_PROMPT);
+    expect(defaults.taskPrompt.length).toBeGreaterThan(0);
+    expect(defaults.modelId).toBeNull();
+
+    const overridden = resolveAgentlessConfig('context-compression', { systemPrompt: 'custom', taskPrompt: 'task', modelId: 'm1' });
+    expect(overridden.systemPrompt).toBe('custom');
+    expect(overridden.taskPrompt).toBe('task');
+    expect(overridden.modelId).toBe('m1');
+  });
+  it('resolves streaming-status defaults and treats blank model as no override', () => {
+    const config = resolveAgentlessConfig('streaming-status', { modelId: '   ' });
+    expect(config.systemPrompt.length).toBeGreaterThan(0);
+    expect(config.modelId).toBeNull();
+  });
+  it('produces an order-independent settings revision that changes when prompts change', () => {
+    const a = behaviorSettingsRevision({ systemPrompt: 'x', taskPrompt: 'y' });
+    const b = behaviorSettingsRevision({ taskPrompt: 'y', systemPrompt: 'x' });
+    expect(a).toBe(b);
+    expect(behaviorSettingsRevision({ systemPrompt: 'z' })).not.toBe(a);
   });
 });

@@ -9,24 +9,31 @@ import { ContextNav, type ContextNavItem } from '@/client/lilka/components/shell
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { ConsoleBackButton, ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { AcpConnectionChip, providerConnectStatus } from './AcpConnectionChip';
 import { AcpEditorPanel, type AcpProvider, type PanelMode } from './AcpEditorPanel';
+import { AcpRegistryBindingsManager } from './AcpRegistryBindingsManager';
 
 type AcpCategory = 'installed' | 'registry';
 
 const ACP_CATEGORIES: ContextNavItem[] = [
-  { id: 'installed', label: 'Configurados', icon: 'Check' },
+  { id: 'installed', label: uiText('components.configured.949a53'), icon: 'Check' },
   { id: 'registry', label: 'Registry', icon: 'Web' },
 ];
 
 function commandPreview(provider: AcpProvider): string {
-  return [provider.command, ...(provider.args ?? [])].filter(Boolean).join(' ') || 'Comando não configurado';
+  return [provider.command, ...(provider.args ?? [])].filter(Boolean).join(' ') || uiText('console.command.not.configured.d173b8');
 }
 
 function toInstalledGridItem(provider: AcpProvider): ConsoleCatalogGridItem {
   const status = providerConnectStatus(provider);
-  const statusLabel = status === 'connected' ? 'Teste validado' : status === 'error' ? 'Erro no teste' : 'Não testado';
+  const statusLabel =
+    status === 'connected'
+      ? uiText('components.test.passed.736ca0')
+      : status === 'error'
+        ? uiText('console.test.error.560065')
+        : uiText('console.not.tested.1d9cf3');
 
   return {
     id: provider.id,
@@ -114,11 +121,11 @@ export function AcpLayout() {
   if (panelMode === 'catalog' || category === 'registry') {
     return (
       <WorkspaceShell>
-        <ContextNav items={categoriesWithCounts} activeId={category} onSelect={handleCategorySelect} ariaLabel="Categorias ACP" />
+        <ContextNav items={categoriesWithCounts} activeId={category} onSelect={handleCategorySelect} ariaLabel={uiText('components.acp.categories.2c4c5b')} />
         <ContentShell
-          breadcrumbs={['Console', 'ACP', 'Catálogo']}
-          title="Catálogo ACP"
-          description="Instale agentes ACP do registry oficial ou configure um provedor personalizado."
+          breadcrumbs={['Console', 'ACP', uiText('console.catalog.d92b81')]}
+          title={uiText('console.acp.catalog.12389a')}
+          description={uiText('console.install.acp.agents.from.the.official.registry.or.configure.b4ac68')}
           icon="Model"
         >
           <AcpEditorPanel provider={null} panelMode="catalog" onCreated={handleCreated} onDeleted={() => setSelectedId(null)} onOpenCatalog={openCatalog} />
@@ -130,11 +137,11 @@ export function AcpLayout() {
   if (panelMode === 'create') {
     return (
       <WorkspaceShell>
-        <ContextNav items={categoriesWithCounts} activeId={category} onSelect={handleCategorySelect} ariaLabel="Categorias ACP" />
+        <ContextNav items={categoriesWithCounts} activeId={category} onSelect={handleCategorySelect} ariaLabel={uiText('components.acp.categories.2c4c5b')} />
         <ContentShell
-          breadcrumbs={['Console', 'ACP', 'Novo provedor']}
-          title="Novo provedor ACP"
-          description="Configure nome, comando e argumentos do processo."
+          breadcrumbs={['Console', 'ACP', uiText('console.new.provider.ea5c07')]}
+          title={uiText('console.new.acp.provider.76edad')}
+          description={uiText('console.configure.the.process.name.command.and.arguments.6034e3')}
           icon="Model"
           headerActions={
             <ConsoleBackButton
@@ -154,7 +161,7 @@ export function AcpLayout() {
   if (selected) {
     return (
       <WorkspaceShell>
-        <ContextNav items={categoriesWithCounts} activeId={category} onSelect={handleCategorySelect} ariaLabel="Categorias ACP" />
+        <ContextNav items={categoriesWithCounts} activeId={category} onSelect={handleCategorySelect} ariaLabel={uiText('components.acp.categories.2c4c5b')} />
         <ContentShell
           breadcrumbs={['Console', 'ACP', selected.name]}
           title={selected.name}
@@ -175,46 +182,49 @@ export function AcpLayout() {
 
   return (
     <WorkspaceShell>
-      <ContextNav items={categoriesWithCounts} activeId={category} onSelect={handleCategorySelect} ariaLabel="Categorias ACP" />
+      <ContextNav items={categoriesWithCounts} activeId={category} onSelect={handleCategorySelect} ariaLabel={uiText('components.acp.categories.2c4c5b')} />
       <ContentShell
-        breadcrumbs={['Console', 'ACP', 'Configurados']}
-        title="Provedores configurados"
-        description="Gerencie provedores Agent Communication Protocol."
+        breadcrumbs={['Console', 'ACP', uiText('components.configured.949a53')]}
+        title={uiText('components.configured.providers.4eee73')}
+        description={uiText('components.manage.agent.communication.protocol.providers.6f3770')}
         icon="Model"
       >
         {installedProviders.length === 0 && !providersQuery.isLoading && !providersQuery.isError ? (
           <EmptyState
             icon={Cpu}
-            title="Configure um provedor ACP"
-            description="Escolha um agente do registry oficial (Claude, Codex, Kiro, Cursor...) ou configure um provedor personalizado."
+            title={uiText('components.configure.an.acp.provider.0dfc8b')}
+            description={uiText('console.choose.an.agent.from.the.official.registry.claude.codex.0f91d2')}
             density="fill"
             actions={[
-              { label: 'Abrir catálogo', variant: 'primary', onClick: openCatalog },
-              { label: 'Agente personalizado', variant: 'secondary', onClick: openCreate },
+              { label: uiText('console.open.catalog.6ea157'), variant: 'primary', onClick: openCatalog },
+              { label: uiText('console.custom.agent.8cff71'), variant: 'secondary', onClick: openCreate },
             ]}
           />
         ) : (
           <ConsoleCatalogGrid
             items={installedGridItems}
             isLoading={providersQuery.isLoading}
-            errorMessage={providersQuery.isError ? 'Falha ao carregar provedores ACP.' : null}
-            emptyTitle="Nenhum provedor"
-            emptyDescription="Instale um agente do catálogo ou crie um provedor personalizado."
-            searchPlaceholder="Buscar ACP..."
+            errorMessage={providersQuery.isError ? uiText('console.could.not.load.acp.providers.5697e7') : null}
+            emptyTitle={uiText('console.no.providers.7637dc')}
+            emptyDescription={uiText('console.install.an.agent.from.the.catalog.or.create.a.310861')}
+            searchPlaceholder={uiText('console.search.acp.1fdc77')}
             onItemClick={setSelectedId}
-            ariaLabel="Provedores ACP configurados"
+            ariaLabel={uiText('components.configured.acp.providers.86ea57')}
             toolbar={
               <>
                 <Button variant="ghost" size="sm" onClick={openCatalog} leftIcon={<Icon name="Web" size="sm" />}>
-                  Catálogo
+                  {uiText('console.catalog.d92b81')}
                 </Button>
                 <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={openCreate}>
-                  Novo provedor
+                  {uiText('console.new.provider.ea5c07')}
                 </Button>
               </>
             }
           />
         )}
+        <div style={{ marginTop: 20, borderTop: '1px solid var(--lk-border)', paddingTop: 16 }}>
+          <AcpRegistryBindingsManager />
+        </div>
       </ContentShell>
     </WorkspaceShell>
   );

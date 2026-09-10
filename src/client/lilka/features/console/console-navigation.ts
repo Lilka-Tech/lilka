@@ -1,11 +1,10 @@
 import type { IconName } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export type ConsoleCategoryId = 'intelligence' | 'capabilities' | 'integrations' | 'system';
 export type ConsoleSectionId =
   | 'catalog'
   | 'knowledge'
-  | 'memory'
-  | 'behaviors'
   | 'skills'
   | 'plugins'
   | 'mcp'
@@ -35,18 +34,16 @@ export interface ConsoleCategoryDefinition {
 export const CONSOLE_CATEGORIES: readonly ConsoleCategoryDefinition[] = [
   {
     id: 'intelligence',
-    label: 'Inteligência',
+    label: uiText('console.intelligence.b8e0b1'),
     icon: 'Agents',
     sections: [
       { id: 'catalog', label: 'Intelligence', icon: 'Agents', owner: 'runtime' },
       { id: 'knowledge', label: 'Knowledge', icon: 'Sparkles', owner: 'runtime' },
-      { id: 'memory', label: 'Memory', icon: 'Brain', owner: 'runtime' },
-      { id: 'behaviors', label: 'Comportamentos', icon: 'Bolt', owner: 'runtime' },
     ],
   },
   {
     id: 'capabilities',
-    label: 'Capacidades',
+    label: uiText('components.capabilities.a4a9d4'),
     icon: 'Sparkles',
     sections: [
       { id: 'skills', label: 'Skills', icon: 'Sparkles', owner: 'runtime' },
@@ -55,7 +52,7 @@ export const CONSOLE_CATEGORIES: readonly ConsoleCategoryDefinition[] = [
   },
   {
     id: 'integrations',
-    label: 'Integrações',
+    label: uiText('console.integrations.935a73'),
     icon: 'Web',
     sections: [
       { id: 'mcp', label: 'MCP', icon: 'Web', owner: 'runtime' },
@@ -66,14 +63,14 @@ export const CONSOLE_CATEGORIES: readonly ConsoleCategoryDefinition[] = [
   },
   {
     id: 'system',
-    label: 'Sistema',
+    label: uiText('components.system.c00416'),
     icon: 'Settings',
     sections: [
-      { id: 'usage', label: 'Uso e custos', icon: 'Activity', owner: 'runtime' },
+      { id: 'usage', label: uiText('components.usage.and.costs.5fc88f'), icon: 'Activity', owner: 'runtime' },
       { id: 'computer-use', label: 'Computer Use', icon: 'Lock', owner: 'device' },
-      { id: 'transcription', label: 'Transcrição', icon: 'Mic', owner: 'device' },
-      { id: 'execution', label: 'Execução', icon: 'Activity', owner: 'device' },
-      { id: 'updates', label: 'Atualizações', icon: 'Download', owner: 'device' },
+      { id: 'transcription', label: uiText('console.transcription.cd57aa'), icon: 'Mic', owner: 'device' },
+      { id: 'execution', label: uiText('console.execution.52a6ac'), icon: 'Activity', owner: 'device' },
+      { id: 'updates', label: uiText('console.updates.cfeb11'), icon: 'Download', owner: 'device' },
     ],
   },
 ];
@@ -95,9 +92,10 @@ export function consolePath(category: ConsoleCategoryId, section?: ConsoleSectio
 
 export function legacyConsolePath(nav: string | null): string {
   const destinations: Record<string, string> = {
+    behaviors: '/projects',
     knowledge: consolePath('intelligence', 'knowledge'),
-    memory: consolePath('intelligence', 'memory'),
-    memories: consolePath('intelligence', 'memory'),
+    memory: '/settings/memory',
+    memories: '/settings/memory',
     skills: consolePath('capabilities', 'skills'),
     plugins: consolePath('capabilities', 'plugins'),
     mcp: consolePath('integrations', 'mcp'),
@@ -107,4 +105,10 @@ export function legacyConsolePath(nav: string | null): string {
     settings: '/settings/appearance',
   };
   return (nav && destinations[nav]) || consolePath(DEFAULT_CONSOLE_LOCATION.category, DEFAULT_CONSOLE_LOCATION.section);
+}
+
+export function retiredConsoleDestination(path: string): string {
+  if (/^\/console\/intelligence\/memor(?:y|ies)(?:[/?#]|$)/.test(path)) return '/settings/memory';
+  if (/^\/console\/intelligence\/behaviors(?:[/?#]|$)/.test(path)) return '/projects';
+  return path;
 }

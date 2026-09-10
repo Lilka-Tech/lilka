@@ -114,6 +114,8 @@ export const ModelResponseSchema = ModelSchemas.full.extend({
 
 export const ModelListResponseSchema = z.array(ModelResponseSchema);
 
+export const SyncAccountModelsResultSchema = z.object({ success: z.boolean() });
+
 export type CreateModelInput = z.infer<typeof CreateModelSchema>;
 export type UpdateModelInput = z.infer<typeof UpdateModelSchema>;
 export type QueryModelByIdInput = z.infer<typeof QueryModelByIdSchema>;

@@ -48,6 +48,8 @@ export class ConversationCompactionService {
     existingCheckpoint: ContextCheckpointEntity | null;
     messages: MessageEntity[];
     agentModel?: LanguageModel | null;
+    compressionSystemPrompt?: string;
+    compressionTaskPrompt?: string;
     modelMetadata?: Record<string, unknown> | null;
     projectId?: UUID | null;
     traceId?: string | null;
@@ -65,13 +67,16 @@ export class ConversationCompactionService {
 
     const behavior = await this.systemBehaviors?.resolve('context-compression', input.projectId);
     if (behavior?.enabled === false) return input.existingCheckpoint;
+    const systemPrompt = input.compressionSystemPrompt ?? behavior?.prompts.systemPrompt ?? behavior?.prompts.conversation;
+    const taskPrompt = input.compressionTaskPrompt ?? behavior?.prompts.taskPrompt;
     const sourceReferences = input.messages.map((message) => `message:${message.id}`);
     const rangeKey = createHash('sha256').update(JSON.stringify(sourceReferences)).digest('hex');
     const summaryResult = await this.generateSummary(
       input.existingCheckpoint?.summary ?? null,
       input.messages,
       input.agentModel ?? null,
-      behavior?.prompts.conversation,
+      systemPrompt,
+      taskPrompt,
       { traceId: input.traceId ?? null, idempotencyKey: rangeKey, modelMetadata: input.modelMetadata ?? null },
     );
     const summary = summaryResult.summary;
@@ -91,6 +96,7 @@ export class ConversationCompactionService {
           ...(input.modelMetadata ?? {}),
           summaryProvider: failure.provider,
           compressionPromptVersion: behavior?.defaultVersion ?? 'conversation-compaction/v1',
+          compressionPromptRevision: behavior?.promptRevision,
           compressionPromptVariant: 'conversation',
         },
         policyVersion: 'conversation-compaction/v1',
@@ -114,6 +120,7 @@ export class ConversationCompactionService {
       modelMetadata: {
         ...(input.modelMetadata ?? {}),
         compressionPromptVersion: behavior?.defaultVersion ?? 'conversation-compaction/v1',
+        compressionPromptRevision: behavior?.promptRevision,
         compressionPromptVariant: 'conversation',
       },
       policyVersion: 'conversation-compaction/v1',
@@ -149,9 +156,10 @@ export class ConversationCompactionService {
     messages: MessageEntity[],
     agentModel: LanguageModel | null,
     configuredPrompt: string | undefined,
+    taskPrompt: string | undefined,
     audit: { traceId: string | null; idempotencyKey: string; modelMetadata: Record<string, unknown> | null },
   ): Promise<SummaryResult> {
-    const userPrompt = this.buildPrompt(existingSummary, messages, configuredPrompt);
+    const userPrompt = this.buildPrompt(existingSummary, messages, configuredPrompt, taskPrompt);
     const failures: SummaryAttemptFailure[] = [];
 
     if (agentModel) {
@@ -216,9 +224,10 @@ export class ConversationCompactionService {
     await this.executionJournal.closeModelCall(modelCallId, 'completed', payload);
   }
 
-  private buildPrompt(existingSummary: string | null, messages: MessageEntity[], configuredPrompt?: string): string {
+  private buildPrompt(existingSummary: string | null, messages: MessageEntity[], configuredPrompt?: string, taskPrompt?: string): string {
     return [
       configuredPrompt ?? CODEX_COMPACTION_PROMPT,
+      taskPrompt?.trim() ? taskPrompt.trim() : '',
       existingSummary ? `## Previous compaction summary (integrate still-relevant parts)\n${existingSummary}` : '',
       `## Messages to incorporate into the new summary\n${this.formatMessages(messages)}`,
     ]

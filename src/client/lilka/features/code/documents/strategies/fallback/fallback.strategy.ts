@@ -1,4 +1,5 @@
 import { lazy } from 'react';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { DocumentViewerStrategy } from '../../types';
 
 /**
@@ -7,7 +8,7 @@ import type { DocumentViewerStrategy } from '../../types';
  */
 export const fallbackStrategy: DocumentViewerStrategy = {
   id: 'fallback',
-  title: 'Arquivo',
+  title: uiText('components.file.aaf389'),
   priority: -1,
   matches: () => true,
   loadMode: 'none',

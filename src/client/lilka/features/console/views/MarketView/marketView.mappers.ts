@@ -1,3 +1,4 @@
+import { t as uiText } from '@/client/lilka/i18n';
 import type { MarketFilterId, MarketItem, MarketSortId } from './types';
 
 type AgencyCatalogEntry = {
@@ -58,6 +59,7 @@ export type GitMarketplaceCatalogEntry = {
   tags: string[];
   publishedAt: string;
   digest?: string;
+  source?: { kind: string; owner: string; repo: string; ref: string; path: string };
 };
 
 export function marketplaceArtifactKey(catalog: 'public' | 'paid', listingId: string, version: string, digest?: string): string {
@@ -65,57 +67,60 @@ export function marketplaceArtifactKey(catalog: 'public' | 'paid', listingId: st
 }
 
 export function toGitMarketplaceItems(entries: GitMarketplaceCatalogEntry[], local: LocalInstallState): MarketItem[] {
-  return entries.map((entry) => ({
-    id: `git-marketplace:${entry.id}@${entry.version}`,
-    sellerId: 'lilka',
-    sellerName: 'Lilka',
-    sellerAvatarUrl: null,
-    type: entry.type,
-    title: entry.name,
-    description: entry.description,
-    tags: entry.tags.slice(0, 10),
-    price: 0,
-    currency: 'usd',
-    status: 'published',
-    downloadCount: entry.downloads,
-    createdAt: entry.publishedAt,
-    publishedAt: entry.publishedAt,
-    marketplaceCatalogId: entry.id,
-    marketplaceCatalogVersion: entry.version,
-    paidDigest: entry.digest?.replace(/^sha256:/, ''),
-    appearanceMarketplaceId: entry.type === 'theme' || entry.type === 'iconTheme' ? entry.id : undefined,
-    skillCatalogRef: entry.type === 'skill' ? `marketplace:${entry.id}@${entry.version}` : undefined,
-    sourceLabel: 'Lilka Marketplace',
-    themePreviewTokens: entry.type === 'theme' ? local.themePreviewTokens?.get(entry.id) : undefined,
-    installed:
-      local.installedArtifacts?.has(marketplaceArtifactKey('public', entry.id, entry.version, entry.digest)) === true ||
-      (entry.type === 'theme'
-        ? local.installedThemeMarketplaceIds.has(entry.id)
-        : entry.type === 'iconTheme'
-          ? local.installedIconMarketplaceIds.has(entry.id)
-          : entry.type === 'skill'
-            ? local.installedSkillRefs.has(`marketplace:${entry.id}@${entry.version}`)
+  return entries.map((entry) => {
+    const key = marketplaceArtifactKey('public', entry.id, entry.version, entry.digest);
+    const records = [...(local.installedArtifacts ?? [])].filter((value) => value.startsWith(`public:${entry.id}@`));
+    const exact = records.includes(key);
+    const hasRecord = records.length > 0;
+    const appearanceInstalled = entry.type === 'theme' ? local.installedThemeMarketplaceIds.has(entry.id) : local.installedIconMarketplaceIds.has(entry.id);
+    const appearanceActive = entry.type === 'theme' ? local.activeThemeMarketplaceId === entry.id : local.activeIconMarketplaceId === entry.id;
+    return {
+      id: `git-marketplace:${entry.id}@${entry.version}`,
+      sellerId: entry.source?.owner ?? 'lilka',
+      sellerName: entry.source?.owner ?? 'Lilka',
+      sellerAvatarUrl: null,
+      type: entry.type,
+      title: entry.name,
+      description: entry.description,
+      tags: entry.tags.slice(0, 10),
+      price: 0,
+      currency: 'usd',
+      status: 'published',
+      downloadCount: entry.downloads,
+      createdAt: entry.publishedAt,
+      publishedAt: entry.publishedAt,
+      marketplaceCatalogId: entry.id,
+      marketplaceCatalogVersion: entry.version,
+      paidDigest: entry.digest?.replace(/^sha256:/, ''),
+      appearanceMarketplaceId: entry.type === 'theme' || entry.type === 'iconTheme' ? entry.id : undefined,
+      skillCatalogRef: entry.type === 'skill' ? `marketplace:${entry.id}@${entry.version}` : undefined,
+      sourceLabel: 'Lilka Marketplace',
+      themePreviewTokens: entry.type === 'theme' ? local.themePreviewTokens?.get(entry.id) : undefined,
+      installed:
+        entry.type === 'plugin'
+          ? local.installedPluginCatalogRefs?.has(`${entry.id}@${entry.version}`) === true
+          : hasRecord
+            ? exact
+            : entry.type === 'theme' || entry.type === 'iconTheme'
+              ? appearanceInstalled
+              : entry.type === 'skill'
+                ? local.installedSkillRefs.has(`marketplace:${entry.id}@${entry.version}`)
+                : entry.type === 'tool' || entry.type === 'toolPack'
+                  ? local.installedToolArtifacts?.has(marketplaceArtifactKey('public', entry.id, entry.version, entry.digest)) === true
+                  : false,
+      removalTarget:
+        entry.type === 'theme' || entry.type === 'iconTheme'
+          ? local.removalTargets?.get(`${entry.type}:${entry.id}`)
+          : entry.type === 'plugin'
+            ? local.removalTargets?.get(`plugin:${entry.id}@${entry.version}`)
             : entry.type === 'tool' || entry.type === 'toolPack'
-              ? local.installedToolArtifacts?.has(marketplaceArtifactKey('public', entry.id, entry.version, entry.digest)) === true
-              : entry.type === 'plugin'
-                ? local.installedPluginCatalogRefs?.has(`${entry.id}@${entry.version}`) === true
-                : false),
-    removalTarget:
-      entry.type === 'plugin'
-        ? local.removalTargets?.get(`plugin:${entry.id}@${entry.version}`)
-        : entry.type === 'tool' || entry.type === 'toolPack'
-          ? local.removalTargets?.get(marketplaceArtifactKey('public', entry.id, entry.version, entry.digest))
-          : undefined,
-    active:
-      entry.type === 'theme' ? local.activeThemeMarketplaceId === entry.id : entry.type === 'iconTheme' ? local.activeIconMarketplaceId === entry.id : false,
-    installable: true,
-    versionChangeAvailable:
-      entry.type !== 'agency' &&
-      local.installedArtifacts !== undefined &&
-      [...local.installedArtifacts].some(
-        (key) => key.startsWith(`public:${entry.id}@`) && key !== marketplaceArtifactKey('public', entry.id, entry.version, entry.digest),
-      ),
-  }));
+              ? local.removalTargets?.get(marketplaceArtifactKey('public', entry.id, entry.version, entry.digest))
+              : undefined,
+      active: (entry.type === 'theme' || entry.type === 'iconTheme') && appearanceActive && (!hasRecord || exact),
+      installable: true,
+      versionChangeAvailable: hasRecord && !exact,
+    };
+  });
 }
 
 export type BuildMarketItemsInput = {
@@ -240,8 +245,8 @@ export function toAppearanceThemeCatalogMarketItems(themes: AppearanceCatalogEnt
     sellerAvatarUrl: null,
     type: 'theme',
     title: theme.name,
-    description: theme.description || `Tema de cores publicado por ${sourceLabel(theme.source)}.`,
-    tags: ['Catálogo', sourceLabel(theme.source), 'aplicável'].slice(0, 10),
+    description: theme.description || uiText('console.color.theme.published.by.7ea967', { value0: sourceLabel(theme.source) }),
+    tags: [uiText('console.catalog.d92b81'), sourceLabel(theme.source), uiText('console.applicable.bf1944')].slice(0, 10),
     price: 0,
     currency: 'usd',
     status: theme.status,
@@ -249,6 +254,7 @@ export function toAppearanceThemeCatalogMarketItems(themes: AppearanceCatalogEnt
     createdAt: listingIso(theme.publishedAt),
     publishedAt: listingIso(theme.publishedAt),
     appearanceMarketplaceId: theme.marketplaceId,
+    removalTarget: local.removalTargets?.get(`theme:${theme.marketplaceId}`),
     sourceLabel: sourceLabel(theme.source),
     installed: local.installedThemeMarketplaceIds.has(theme.marketplaceId),
     installable: true,
@@ -264,8 +270,8 @@ export function toAppearanceIconCatalogMarketItems(icons: AppearanceCatalogEntry
     sellerAvatarUrl: null,
     type: 'iconTheme',
     title: icon.name,
-    description: icon.description || `Tema de ícones publicado por ${sourceLabel(icon.source)}.`,
-    tags: ['Catálogo', sourceLabel(icon.source), 'Code', 'Cowork'].slice(0, 10),
+    description: icon.description || uiText('console.icon.theme.published.by.c457e2', { value0: sourceLabel(icon.source) }),
+    tags: [uiText('console.catalog.d92b81'), sourceLabel(icon.source), 'Code', 'Cowork'].slice(0, 10),
     price: 0,
     currency: 'usd',
     status: icon.status,
@@ -273,6 +279,7 @@ export function toAppearanceIconCatalogMarketItems(icons: AppearanceCatalogEntry
     createdAt: listingIso(icon.publishedAt),
     publishedAt: listingIso(icon.publishedAt),
     appearanceMarketplaceId: icon.marketplaceId,
+    removalTarget: local.removalTargets?.get(`iconTheme:${icon.marketplaceId}`),
     sourceLabel: sourceLabel(icon.source),
     installed: local.installedIconMarketplaceIds.has(icon.marketplaceId),
     installable: true,

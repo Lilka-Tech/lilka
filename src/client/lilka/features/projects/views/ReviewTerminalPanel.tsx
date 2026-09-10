@@ -4,6 +4,7 @@ import { EDITOR_TAB_WIDTH } from '@/client/lilka/features/code/components/organi
 import { TerminalView } from '@/client/lilka/features/code/components/organisms/TerminalView/TerminalView';
 import { useEditor } from '@/client/lilka/features/code/contexts/EditorContext';
 import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpcClient } from '@/client/lilka/service';
 
 const panelStyle: CSSProperties = {
@@ -126,7 +127,7 @@ export function ReviewTerminalPanel({
 
   return (
     <div style={rootStyle} data-work-surface="terminal" aria-hidden={!visible}>
-      <div style={tabsBarStyle} role="tablist" aria-label="Terminais abertos">
+      <div style={tabsBarStyle} role="tablist" aria-label={uiText('components.open.terminals.74889a')}>
         <div style={tabsBarScrollStyle}>
           {openTerminals.map((terminal) => {
             const key = `__terminal__/${terminal.id}`;
@@ -167,7 +168,7 @@ export function ReviewTerminalPanel({
                 <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{terminal.label}</span>
                 <button
                   type="button"
-                  aria-label={`Fechar ${terminal.label}`}
+                  aria-label={uiText('projects.close.030ba4', { value0: terminal.label })}
                   onClick={(event) => void handleCloseTerminal(event, terminal.id, terminal.sessionId)}
                   style={{
                     marginLeft: 2,

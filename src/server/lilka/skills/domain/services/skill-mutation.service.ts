@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, type EntityManager } from 'typeorm';
+import { MarketplaceInstallationEntity } from '@/server/lilka/marketplace-catalog/domain/marketplace-installation.entity';
 import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { UUID } from '@/server/shared/types/uuid';
 import { SkillFilesystemContract } from '../contracts/skill-filesystem.contract';
@@ -18,7 +19,7 @@ export class SkillMutationService {
   ) {}
 
   private async change<T>(
-    id: string | null,
+    id: string | null | ((manager: EntityManager) => Promise<string | null>),
     operation: (manager: EntityManager, previous: SkillWithFiles | null) => Promise<{ result: T; next: SkillWithFiles | null }>,
   ): Promise<T> {
     return serializeDataSourceWrite(this.dataSource, async () => {
@@ -26,7 +27,10 @@ export class SkillMutationService {
       await runner.connect();
       await runner.startTransaction();
       try {
-        const previous = id ? ((await runner.manager.findOne(SkillEntity, { where: { id }, relations: ['files', 'group'] })) as SkillWithFiles | null) : null;
+        const resolvedId = typeof id === 'function' ? await id(runner.manager) : id;
+        const previous = resolvedId
+          ? ((await runner.manager.findOne(SkillEntity, { where: { id: resolvedId }, relations: ['files', 'group'] })) as SkillWithFiles | null)
+          : null;
         if (previous?.originCapabilityId) throw new BadRequestException('Plugin-projected skills are read-only; update or remove the source plugin instead');
         const { result, next } = await operation(runner.manager, previous);
         if (!previous && !next) {
@@ -61,6 +65,7 @@ export class SkillMutationService {
           description: data.description,
           promptTemplate: data.content ?? data.promptTemplate ?? `# ${name}\n\n${data.description}\n`,
           groupId: data.groupId,
+          installationOrigin: data.installationOrigin ?? 'local',
           originProjectId: data.originProjectId ?? null,
           originCapabilityId: data.originCapabilityId ?? null,
         }),
@@ -107,8 +112,77 @@ export class SkillMutationService {
     });
   }
 
+  async importFiles(input: {
+    name: string;
+    description: string;
+    files: Array<{ path: string; content: string }>;
+    source?: { catalogId: string; version: string; digest: string };
+  }): Promise<{ skillId: string }> {
+    let installation: MarketplaceInstallationEntity | null = null;
+    const source = input.source;
+    return this.change(
+      async (manager) => {
+        installation = source
+          ? await manager.findOneBy(MarketplaceInstallationEntity, {
+              catalog: 'public',
+              artifactType: 'skill',
+              catalogId: source.catalogId,
+              projectScope: 'personal',
+            })
+          : null;
+        if (installation && installation.version === source?.version && installation.digest.replace(/^sha256:/, '') !== source.digest.replace(/^sha256:/, ''))
+          throw new BadRequestException('Published skill version changed its digest');
+        return typeof installation?.target?.skillId === 'string' ? installation.target.skillId : null;
+      },
+      async (manager, previous) => {
+        if (previous && previous.installationOrigin !== 'downloaded') throw new BadRequestException('Marketplace skill target is not a downloaded skill');
+        if (previous && installation?.version === source?.version) return { result: { skillId: previous.id }, next: previous };
+        let name = previous?.name ?? input.name.trim();
+        if (!previous) {
+          let suffix = 1;
+          while (await manager.exists(SkillEntity, { where: { name } })) name = `${input.name.trim()} (downloaded${suffix++ === 1 ? '' : ` ${suffix - 1}`})`;
+        }
+        const skill = await manager.save(
+          SkillEntity,
+          manager.create(SkillEntity, {
+            ...(previous ? { id: previous.id } : {}),
+            name,
+            description: input.description,
+            installationOrigin: 'downloaded',
+            promptTemplate: input.files.find((file) => file.path === 'SKILL.md')?.content ?? '',
+          }),
+        );
+        if (previous) await manager.delete(SkillFileEntity, { skill: { id: skill.id } });
+        for (const file of input.files) {
+          SkillFilePathPolicy.assertSkillFilePath(file.path);
+          await manager.save(SkillFileEntity, manager.create(SkillFileEntity, { ...file, skill: { id: skill.id } }));
+        }
+        if (source)
+          await manager.save(
+            MarketplaceInstallationEntity,
+            manager.create(MarketplaceInstallationEntity, {
+              ...(installation ? { id: installation.id } : {}),
+              catalog: 'public',
+              artifactType: 'skill',
+              catalogId: source.catalogId,
+              projectScope: 'personal',
+              version: source.version,
+              digest: source.digest.replace(/^sha256:/, ''),
+              target: { skillId: skill.id },
+            }),
+          );
+        const next = (await manager.findOneOrFail(SkillEntity, { where: { id: skill.id }, relations: ['files', 'group'] })) as SkillWithFiles;
+        return { result: { skillId: skill.id }, next };
+      },
+    );
+  }
+
   async remove(id: string) {
-    return this.change(id, async (manager, previous) => ({ result: previous ? await manager.delete(SkillEntity, id) : { affected: 0, raw: [] }, next: null }));
+    return this.change(id, async (manager, previous) => {
+      const installations = await manager.findBy(MarketplaceInstallationEntity, { artifactType: 'skill', projectScope: 'personal' });
+      for (const installation of installations) if (installation.target?.skillId === id) await manager.delete(MarketplaceInstallationEntity, installation.id);
+      return { result: previous ? await manager.delete(SkillEntity, id) : { affected: 0, raw: [] }, next: null };
+    });
   }
 
   async changeFile(input: { skillId?: string; fileId?: string; path?: string; content?: string; remove?: boolean }): Promise<SkillFileEntity | null> {

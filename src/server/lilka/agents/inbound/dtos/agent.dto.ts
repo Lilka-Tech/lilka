@@ -43,6 +43,7 @@ export const CreateAgentSchema = AgentSchemas.create.extend({
   scopeProjectId: UuidSchema.nullable().optional(),
   toolCallPermissions: z.array(AgentToolCallPermissionInputSchema).optional(),
   knowledgeLabIds: z.array(UuidSchema).optional(),
+  advisorAgentIds: z.array(UuidSchema).optional(),
 });
 
 export const UpdateAgentSchema = z
@@ -71,6 +72,7 @@ export const UpdateAgentSchema = z
         scopeProjectId: UuidSchema.nullable().optional(),
         toolCallPermissions: z.array(AgentToolCallPermissionInputSchema).optional(),
         knowledgeLabIds: z.array(UuidSchema).optional(),
+        advisorAgentIds: z.array(UuidSchema).optional(),
       }),
   );
 
@@ -121,7 +123,6 @@ export const AgentResponseSchema = z.object({
   name: z.string().min(1),
   displayName: z.string().min(1).optional(),
   description: z.string().min(1),
-  emoji: z.string().nullable().optional(),
   systemPrompt: z.string().nullable().optional(),
   acpCommand: z.string().nullable().optional(),
   acpArgs: z.string().nullable().optional(),
@@ -159,6 +160,7 @@ export const AgentResponseSchema = z.object({
   toolCallPermissions: AgentToolCallPermissionResponseSchema.array().optional(),
   knowledgeLabIds: z.array(UuidSchema),
   knowledgeLabs: z.array(z.object({ id: UuidSchema, name: z.string(), projectId: UuidSchema })),
+  advisorAgentIds: z.array(UuidSchema),
   copyReport: z
     .object({
       copiedPermissionCount: z.number().int().nonnegative(),
@@ -218,7 +220,6 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
     type: entity.type,
     name: entity.name,
     description: entity.description,
-    emoji: entity.emoji ?? null,
     systemPrompt: entity.systemPrompt ?? null,
     acpCommand: entity.acpCommand ?? null,
     acpArgs: entity.acpArgs ?? null,
@@ -243,6 +244,7 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
     presencePenalty: entity.presencePenalty ?? null,
     frequencyPenalty: entity.frequencyPenalty ?? null,
     reasoningEffort: entity.reasoningEffort ?? null,
+    advisorAgentIds: entity.advisorAgentIds ?? [],
     knowledgeLabIds: entity.knowledgeLabBindings?.map((binding) => binding.labId) ?? entity.knowledgeLabIds ?? [],
     knowledgeLabs:
       entity.knowledgeLabBindings

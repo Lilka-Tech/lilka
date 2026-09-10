@@ -1,6 +1,7 @@
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 type DebugEvent = {
@@ -52,15 +53,15 @@ function categoryFor(type: string): string {
 
 function formatTime(value: string | Date): string {
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'indisponível';
-  return date.toLocaleTimeString('pt-BR', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3 });
+  if (Number.isNaN(date.getTime())) return uiText('console.unavailable.e451e5');
+  return date.toLocaleTimeString(UI_LOCALE, { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3 });
 }
 
 function summaryOf(event: DebugEvent): string {
   const payload = event.payload ?? {};
   const candidate = payload.summary ?? payload.toolName ?? payload.message ?? payload.text ?? payload.error;
   if (typeof candidate === 'string') return candidate;
-  return event.toolCallId ? `tool ${event.toolCallId}` : (event.source ?? event.actorId ?? 'evento persistido');
+  return event.toolCallId ? `tool ${event.toolCallId}` : (event.source ?? event.actorId ?? uiText('components.persisted.event.1dfc46'));
 }
 
 function download(filename: string, content: string, contentType: string) {
@@ -203,8 +204,8 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
       setSelectedId(null);
       setRecoveryNotice(
         recoverySequence === null
-          ? 'Não foi possível reconciliar o journal; recarregue a execução.'
-          : `Gap reconciliado a partir do evento #${recoverySequence}. Eventos anteriores não estão mais retidos.`,
+          ? uiText('conversation-debugger.could.not.reconcile.the.journal.reload.the.run.c49d0c')
+          : uiText('conversation-debugger.gap.reconciled.from.event.earlier.events.are.no.395ec8', { value0: recoverySequence }),
       );
       if (recoverySequence !== null) setRequest({ mode: 'recovery', sequence: Math.max(0, recoverySequence - 1) });
       return;
@@ -256,10 +257,10 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
     >
       <header style={{ display: 'flex', gap: 7, alignItems: 'center', padding: 8, borderBottom: '1px solid var(--lk-border)', flexWrap: 'wrap' }}>
         <Icon name="Console" size="sm" />
-        <strong style={{ fontSize: 12 }}>Inspector da conversa</strong>
+        <strong style={{ fontSize: 12 }}>{uiText('conversation-debugger.conversation.inspector.21d51c')}</strong>
         {!executionId && discoveredRuns.length > 0 && (
           <select
-            aria-label="Execução inspecionada"
+            aria-label={uiText('conversation-debugger.inspected.run.b1e21d')}
             value={activeExecutionId ?? ''}
             onChange={(event) => {
               setActiveExecutionId(event.target.value);
@@ -282,21 +283,22 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
           >
             {discoveredRuns.map((run, index) => (
               <option key={run.id} value={run.id}>
-                {index === 0 ? 'Mais recente' : `Execução ${index + 1}`} · {run.status}
+                {index === 0 ? uiText('components.latest.6848d4') : uiText('conversation-debugger.run.19c432', { value0: index + 1 })} · {run.status}
               </option>
             ))}
           </select>
         )}
         {!executionId && runs.data?.nextCursor && (
           <Button variant="ghost" size="sm" onClick={() => setRunsCursor(runs.data?.nextCursor ?? undefined)} disabled={runs.isFetching}>
-            Mais execuções ({discoveredRuns.length}/{runs.data.totalCount})
+            {uiText('conversation-debugger.more.runs.47ac7f')}
+            {discoveredRuns.length}/{runs.data.totalCount})
           </Button>
         )}
         <input
-          aria-label="Pesquisar eventos"
+          aria-label={uiText('components.search.events.3155d7')}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Pesquisar tipo, tool, ID ou JSON…"
+          placeholder={uiText('conversation-debugger.search.type.tool.id.or.json.e5ef5c')}
           style={{
             flex: '1 1 210px',
             minWidth: 140,
@@ -310,37 +312,38 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
           }}
         />
         <select
-          aria-label="Filtrar categoria"
+          aria-label={uiText('components.filter.category.e12a4a')}
           value={category}
           onChange={(event) => setCategory(event.target.value)}
           style={{ height: 28, border: '1px solid var(--lk-border)', borderRadius: 6, background: 'var(--lk-bg-2)', color: 'var(--lk-fg)', fontSize: 11 }}
         >
-          <option value="all">Tudo</option>
-          <option value="message">Mensagens</option>
-          <option value="model">Modelo</option>
-          <option value="reasoning">Raciocínio</option>
+          <option value="all">{uiText('components.all.b3bafc')}</option>
+          <option value="message">{uiText('conversation-debugger.messages.d3b297')}</option>
+          <option value="model">{uiText('console.model.b3a01b')}</option>
+          <option value="reasoning">{uiText('components.reasoning.b25905')}</option>
           <option value="tool">Tools</option>
-          <option value="compaction">Compressão</option>
+          <option value="compaction">{uiText('conversation-debugger.compression.c17feb')}</option>
           <option value="workflow">Workflow</option>
-          <option value="error">Erros</option>
-          <option value="system">Sistema</option>
+          <option value="error">{uiText('components.errors.009530')}</option>
+          <option value="system">{uiText('components.system.c00416')}</option>
         </select>
         <Button variant={follow ? 'default' : 'ghost'} size="sm" onClick={() => setFollow((value) => !value)}>
-          {follow ? 'Seguindo' : 'Pausado'}
+          {follow ? uiText('components.following.4762ff') : uiText('components.paused.7f7e6f')}
         </Button>
         <Button variant="ghost" size="sm" onClick={() => void handleExport()} disabled={exportQuery.isFetching}>
-          Exportar
+          {uiText('conversation-debugger.export.9a8523')}
         </Button>
         {onClose && (
-          <Button variant="ghost" size="sm" iconOnly aria-label="Fechar inspector" onClick={onClose}>
+          <Button variant="ghost" size="sm" iconOnly aria-label={uiText('conversation-debugger.close.inspector.ce9bab')} onClick={onClose}>
             <Icon name="X" size="sm" />
           </Button>
         )}
       </header>
       <div role="status" aria-live="polite" style={{ padding: '5px 9px', borderBottom: '1px solid var(--lk-divider)', color: 'var(--lk-fg-3)', ...mono }}>
-        {visible.length} / {page.data?.totalCount ?? events.length} eventos do filtro ·{' '}
-        {page.data?.execution.status ?? (page.isLoading ? 'carregando' : 'indisponível')} · watermark #{page.data?.latestSequence ?? 0}
-        {request.mode === 'recovery' ? ' · reconciliando gap…' : ''}
+        {visible.length} / {page.data?.totalCount ?? events.length} {uiText('components.filtered.events.e971e9')}{' '}
+        {page.data?.execution.status ?? (page.isLoading ? uiText('conversation-debugger.loading.5821e6') : uiText('console.unavailable.e451e5'))} · watermark #
+        {page.data?.latestSequence ?? 0}
+        {request.mode === 'recovery' ? uiText('components.reconciling.gap.776006') : ''}
       </div>
       {recoveryNotice && (
         <div role="alert" style={{ padding: '6px 9px', color: 'var(--lk-warn)', fontSize: 11 }}>
@@ -353,7 +356,9 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
         </div>
       )}
       {!page.isLoading && !page.data && (
-        <div style={{ padding: 16, color: 'var(--lk-fg-3)', fontSize: 12 }}>Nenhum journal persistido foi encontrado para esta execução.</div>
+        <div style={{ padding: 16, color: 'var(--lk-fg-3)', fontSize: 12 }}>
+          {uiText('conversation-debugger.no.persisted.journal.was.found.for.this.run.c2f369')}
+        </div>
       )}
       <div
         style={{
@@ -377,7 +382,7 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
             display: compact && selected ? 'none' : 'block',
           }}
           role="listbox"
-          aria-label="Eventos da execução"
+          aria-label={uiText('conversation-debugger.execution.events.84e208')}
           aria-activedescendant={selectedId ? `debug-event-${selectedId}` : undefined}
           tabIndex={0}
           onKeyDown={(keyboardEvent) => {
@@ -403,7 +408,7 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
               onClick={() => setRequest({ mode: 'history', sequence: events[0]?.sequence ?? Number.MAX_SAFE_INTEGER })}
               disabled={page.isFetching}
             >
-              Carregar eventos anteriores
+              {uiText('components.load.earlier.events.027648')}
             </Button>
           )}
           <div style={{ height: visible.length * ROW_HEIGHT, position: 'relative' }}>
@@ -452,13 +457,15 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
         </div>
         <div style={{ minWidth: 0, height: viewportHeight, overflow: 'auto', padding: 12 }}>
           {!selected && (
-            <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Selecione um evento para inspecionar request, response, reasoning, tools e metadados.</div>
+            <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>
+              {uiText('conversation-debugger.select.an.event.to.inspect.its.request.response.reasoning.69fbf6')}
+            </div>
           )}
           {selected && (
             <>
               {compact && (
                 <Button variant="ghost" size="sm" onClick={() => setSelectedId(null)}>
-                  Voltar para eventos
+                  {uiText('conversation-debugger.back.to.events.444c97')}
                 </Button>
               )}
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -467,28 +474,30 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
                 {selected.status && <span style={{ fontSize: 10, color: 'var(--lk-accent)' }}>{selected.status}</span>}
               </div>
               <dl style={{ display: 'grid', gridTemplateColumns: '110px 1fr', gap: '5px 10px', margin: '12px 0', fontSize: 11 }}>
-                <dt>Ocorrido</dt>
+                <dt>{uiText('components.occurred.d3918e')}</dt>
                 <dd style={{ margin: 0 }}>{formatTime(selected.occurredAt)}</dd>
-                <dt>Persistido</dt>
-                <dd style={{ margin: 0 }}>{selected.ingestedAt ? formatTime(selected.ingestedAt) : 'indisponível/legado'}</dd>
+                <dt>{uiText('components.persisted.048ac5')}</dt>
+                <dd style={{ margin: 0 }}>
+                  {selected.ingestedAt ? formatTime(selected.ingestedAt) : uiText('conversation-debugger.unavailable.legacy.907d1c')}
+                </dd>
                 <dt>Model call</dt>
                 <dd style={{ margin: 0, ...mono }}>{selected.modelCallId ?? '—'}</dd>
                 <dt>Tool call</dt>
                 <dd style={{ margin: 0, ...mono }}>{selected.toolCallId ?? '—'}</dd>
                 <dt>Step</dt>
                 <dd style={{ margin: 0, ...mono }}>{selected.stepId ?? '—'}</dd>
-                <dt>Span pai</dt>
+                <dt>{uiText('components.parent.span.05200b')}</dt>
                 <dd style={{ margin: 0, ...mono }}>{selected.parentSpanId ?? '—'}</dd>
               </dl>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <strong style={{ fontSize: 11 }}>Raw JSON redigido</strong>
+                <strong style={{ fontSize: 11 }}>{uiText('components.redacted.raw.json.ea2bdb')}</strong>
                 <Button variant="ghost" size="sm" onClick={() => void navigator.clipboard.writeText(JSON.stringify(selected, null, 2))}>
-                  Copiar
+                  {uiText('components.copy.885410')}
                 </Button>
               </div>
               {detail.isLoading && (
                 <div role="status" style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
-                  Carregando body e causalidade…
+                  {uiText('conversation-debugger.loading.body.and.causality.68c97e')}
                 </div>
               )}
               <section aria-label="Request" style={{ marginBottom: 12 }}>
@@ -498,16 +507,19 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
                 </pre>
               </section>
               {detail.data?.responseBatch && (
-                <section aria-label="Resposta concreta" style={{ marginBottom: 12 }}>
+                <section aria-label={uiText('components.concrete.response.d291bf')} style={{ marginBottom: 12 }}>
                   <strong style={{ fontSize: 11 }}>Response parts · {detail.data.responseBatch.bodyState}</strong>
                   <div style={{ ...mono, color: 'var(--lk-fg-3)', margin: '5px 0' }}>
-                    índices {detail.data.responseBatch.partIndexStart}–{detail.data.responseBatch.partIndexEnd} · {detail.data.responseBatch.byteLength} bytes ·
-                    digest {detail.data.responseBatch.digest.slice(0, 12)}…
+                    {uiText('conversation-debugger.indexes.4a343a')} {detail.data.responseBatch.partIndexStart}–{detail.data.responseBatch.partIndexEnd} ·{' '}
+                    {detail.data.responseBatch.byteLength} bytes · digest {detail.data.responseBatch.digest.slice(0, 12)}…
                   </div>
                   {detail.data.responseBatch.bodyState !== 'available' ? (
                     <div role="note" style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
-                      Body {detail.data.responseBatch.bodyState === 'purged' ? 'expurgado pela política de retenção' : 'indisponível'}; digest e metadados
-                      permanecem auditáveis.
+                      Body{' '}
+                      {detail.data.responseBatch.bodyState === 'purged'
+                        ? uiText('conversation-debugger.removed.by.retention.policy.a089d1')
+                        : uiText('console.unavailable.e451e5')}
+                      {uiText('conversation-debugger.digest.and.metadata.remain.auditable.f77760')}
                     </div>
                   ) : (
                     <pre
@@ -529,18 +541,18 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
                   )}
                 </section>
               )}
-              <section aria-label="Contexto" style={{ marginBottom: 12 }}>
-                <strong style={{ fontSize: 11 }}>Contexto e compressão</strong>
+              <section aria-label={uiText('components.context.007861')} style={{ marginBottom: 12 }}>
+                <strong style={{ fontSize: 11 }}>{uiText('conversation-debugger.context.and.compression.b67e93')}</strong>
                 <pre style={{ ...mono, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
                   {JSON.stringify({ checkpoint: detail.data?.checkpoint, snapshot: detail.data?.snapshot }, null, 2)}
                 </pre>
               </section>
-              <section aria-label="Causalidade" style={{ marginBottom: 12 }}>
-                <strong style={{ fontSize: 11 }}>Causalidade</strong>
+              <section aria-label={uiText('components.causality.fc5c18')} style={{ marginBottom: 12 }}>
+                <strong style={{ fontSize: 11 }}>{uiText('components.causality.fc5c18')}</strong>
                 <dl style={{ display: 'grid', gridTemplateColumns: '90px 1fr', gap: 4, fontSize: 11 }}>
                   <dt>Span</dt>
                   <dd style={{ margin: 0, ...mono }}>{selected.spanId ?? '—'}</dd>
-                  <dt>Span pai</dt>
+                  <dt>{uiText('components.parent.span.05200b')}</dt>
                   <dd style={{ margin: 0, ...mono }}>{selected.parentSpanId ?? '—'}</dd>
                   <dt>Model call</dt>
                   <dd style={{ margin: 0, ...mono }}>{selected.modelCallId ?? '—'}</dd>
@@ -549,7 +561,9 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
                 </dl>
               </section>
               <details>
-                <summary style={{ fontSize: 11, cursor: 'pointer', marginBottom: 6 }}>Envelope, model call, checkpoint e snapshot</summary>
+                <summary style={{ fontSize: 11, cursor: 'pointer', marginBottom: 6 }}>
+                  {uiText('components.envelope.model.call.checkpoint.and.snapshot.30b542')}
+                </summary>
                 <pre
                   style={{
                     margin: 0,

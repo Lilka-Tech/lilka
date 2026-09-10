@@ -2,6 +2,7 @@ import { type CSSProperties, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Button } from '@/client/lilka/components/ui/button';
+import { t as uiText } from '@/client/lilka/i18n';
 import { isElectron } from '@/client/lilka/lib/electron';
 import { useMediaDevices } from '../hooks/useMediaDevices';
 import { useRecordingSession } from '../hooks/useRecordingSession';
@@ -78,7 +79,13 @@ export function RecordingPanel({
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {(isRecording || isPaused) && <span style={pulseStyle} />}
           <span style={{ fontSize: 13, fontWeight: 600, color: isRecording || isPaused ? '#ef4444' : 'var(--lk-fg)' }}>
-            {isRecording ? 'Gravando' : isPaused ? 'Pausada' : isSaving ? 'Salvando…' : 'Nova sessão'}
+            {isRecording
+              ? uiText('components.recording.afb1c4')
+              : isPaused
+                ? uiText('components.paused.144ffd')
+                : isSaving
+                  ? uiText('components.saving.87ef46')
+                  : uiText('projects.new.session.e3910c')}
           </span>
           {(isRecording || isPaused) && <span style={timerStyle}>{formatDuration(elapsedMs)}</span>}
         </div>
@@ -86,7 +93,7 @@ export function RecordingPanel({
           type="button"
           onClick={isRecording || isPaused ? undefined : onRemove}
           disabled={isBusy}
-          title={isBusy ? 'Pare a gravação antes de fechar' : 'Fechar'}
+          title={isBusy ? uiText('projects.stop.recording.before.closing.088532') : uiText('components.close.7b2006')}
           style={{ background: 'none', border: 'none', cursor: isBusy ? 'not-allowed' : 'pointer', color: 'var(--lk-fg-3)', opacity: isBusy ? 0.4 : 1 }}
         >
           <Icon name="X" size="sm" />
@@ -96,15 +103,16 @@ export function RecordingPanel({
       {!isBusy && (
         <>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span style={sectionLabelStyle}>Telas / Janelas</span>
+            <span style={sectionLabelStyle}>{uiText('components.screens.windows.be9355')}</span>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {electron ? (
                 <>
                   <div style={rowStyle}>
                     <Button variant="outline" size="sm" onClick={() => setPickerOpen(true)}>
-                      <Icon name="Plus" size="sm" /> {displaySources.length > 0 ? 'Adicionar janela' : 'Selecionar tela/janela'}
+                      <Icon name="Plus" size="sm" />{' '}
+                      {displaySources.length > 0 ? uiText('projects.add.window.9ad674') : uiText('projects.select.screen.window.d890cc')}
                     </Button>
-                    {displaySources.length > 1 ? <span style={hintStyle}>As janelas serão compostas lado a lado no vídeo final.</span> : null}
+                    {displaySources.length > 1 ? <span style={hintStyle}>{uiText('projects.windows.will.be.composed.side.by.side.in.the.fd8017')}</span> : null}
                   </div>
                   {displaySources.length > 0 ? (
                     <div style={chipsStyle}>
@@ -114,7 +122,7 @@ export function RecordingPanel({
                           <button
                             type="button"
                             onClick={() => removeDisplaySource(source.id)}
-                            aria-label={`Remover ${source.name}`}
+                            aria-label={uiText('projects.remove.4e5e5e', { value0: source.name })}
                             style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--lk-fg-3)', padding: 0, display: 'inline-flex' }}
                           >
                             <Icon name="X" size="sm" />
@@ -123,24 +131,24 @@ export function RecordingPanel({
                       ))}
                     </div>
                   ) : (
-                    <span style={hintStyle}>Selecione uma ou mais janelas para incluir na gravação.</span>
+                    <span style={hintStyle}>{uiText('projects.select.one.or.more.windows.to.include.in.the.65d32d')}</span>
                   )}
                 </>
               ) : (
-                <span style={hintStyle}>A tela será escolhida ao iniciar. Você pode adicionar microfones abaixo.</span>
+                <span style={hintStyle}>{uiText('projects.you.will.select.the.screen.when.recording.starts.you.3b8ea3')}</span>
               )}
             </div>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span style={sectionLabelStyle}>Microfones</span>
-            <span style={hintStyle}>Selecione uma ou mais entradas de áudio.</span>
+            <span style={sectionLabelStyle}>{uiText('components.microphones.2096c4')}</span>
+            <span style={hintStyle}>{uiText('projects.select.one.or.more.audio.inputs.9a52e1')}</span>
             {permission !== 'granted' ? (
               <Button variant="outline" size="sm" onClick={() => void requestPermission()}>
-                <Icon name="Music" size="sm" /> Permitir microfones
+                <Icon name="Music" size="sm" /> {uiText('components.allow.microphones.f822d9')}
               </Button>
             ) : audioDevices.length === 0 ? (
-              <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>Nenhum microfone encontrado.</span>
+              <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('projects.no.microphone.found.dd8734')}</span>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 {audioDevices.map((device) => (
@@ -148,9 +156,14 @@ export function RecordingPanel({
                     <input
                       type="checkbox"
                       checked={selectedAudioIds.has(device.deviceId)}
-                      onChange={() => toggleAudioInput({ deviceId: device.deviceId, label: device.label || `Microfone ${device.deviceId.slice(0, 6)}` })}
+                      onChange={() =>
+                        toggleAudioInput({
+                          deviceId: device.deviceId,
+                          label: device.label || uiText('projects.microphone.147eac', { value0: device.deviceId.slice(0, 6) }),
+                        })
+                      }
                     />
-                    {device.label || `Microfone ${device.deviceId.slice(0, 6)}`}
+                    {device.label || uiText('projects.microphone.147eac', { value0: device.deviceId.slice(0, 6) })}
                   </label>
                 ))}
               </div>
@@ -179,14 +192,14 @@ export function RecordingPanel({
       <div style={rowStyle}>
         {!isBusy ? (
           <Button variant="destructive" size="sm" onClick={() => void startRecording()} disabled={!canRecord}>
-            <span style={{ width: 10, height: 10, borderRadius: '50%', background: 'currentColor', marginRight: 6 }} /> Gravar
+            <span style={{ width: 10, height: 10, borderRadius: '50%', background: 'currentColor', marginRight: 6 }} /> {uiText('components.record.802a5e')}
           </Button>
         ) : isRecording || isPaused ? (
           <>
             <Button variant="outline" size="sm" onClick={() => (isPaused ? void resumeRecording() : pauseRecording())}>
               {isPaused ? (
                 <>
-                  <Icon name="PlayO" size="sm" /> Retomar
+                  <Icon name="PlayO" size="sm" /> {uiText('components.resume.daaa72')}
                 </>
               ) : (
                 <>
@@ -194,16 +207,17 @@ export function RecordingPanel({
                     <span style={{ width: 2, height: 10, background: 'currentColor', borderRadius: 1 }} />
                     <span style={{ width: 2, height: 10, background: 'currentColor', borderRadius: 1 }} />
                   </span>
-                  Pausar
+
+                  {uiText('projects.pause.8e0f5e')}
                 </>
               )}
             </Button>
             <Button variant="outline" size="sm" onClick={() => void stopRecording()}>
-              <Icon name="Square" size="sm" /> Finalizar
+              <Icon name="Square" size="sm" /> {uiText('components.finish.e9de33')}
             </Button>
           </>
         ) : (
-          <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>Processando o vídeo…</span>
+          <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('projects.processing.video.64015e')}</span>
         )}
       </div>
 

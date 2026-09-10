@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export interface Attachment {
   id: string;
@@ -130,15 +131,19 @@ function deduplicateDropResult(dropResult: AttachmentDropResult): AttachmentDrop
 
 function describeAttachmentRejection(rejectedPaths: string[], duplicateCount = 0): string | null {
   if (rejectedPaths.length === 0 && duplicateCount === 0) return null;
-  const rejectedPathLabel = rejectedPaths[0]?.trim() ? rejectedPaths[0] : 'vazio';
+  const rejectedPathLabel = rejectedPaths[0]?.trim() ? rejectedPaths[0] : uiText('components.empty.8af2cc');
   const invalidMessage =
     rejectedPaths.length === 0
       ? null
       : rejectedPaths.length === 1
-        ? `Anexo ignorado: caminho invalido (${rejectedPathLabel}).`
-        : `${rejectedPaths.length} anexos ignorados por caminho invalido.`;
+        ? uiText('hooks.attachment.ignored.invalid.path.09cf6c', { value0: rejectedPathLabel })
+        : uiText('hooks.attachments.ignored.due.to.invalid.paths.271ad5', { value0: rejectedPaths.length });
   const duplicateMessage =
-    duplicateCount === 0 ? null : duplicateCount === 1 ? '1 anexo duplicado foi ignorado.' : `${duplicateCount} anexos duplicados foram ignorados.`;
+    duplicateCount === 0
+      ? null
+      : duplicateCount === 1
+        ? '1 anexo duplicado foi ignorado.'
+        : uiText('hooks.duplicate.attachments.ignored.6d53b6', { value0: duplicateCount });
   return [invalidMessage, duplicateMessage].filter(Boolean).join(' ');
 }
 

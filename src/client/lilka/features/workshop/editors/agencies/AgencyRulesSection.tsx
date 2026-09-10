@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 
 const rootStyle: CSSProperties = {
@@ -26,9 +27,9 @@ export function AgencyRulesSection({ agency: _agency, onNavigate }: AgencyRulesS
     <div style={rootStyle}>
       <EmptyState
         icon="Flag"
-        title="Regras globais indisponíveis"
-        description="Não há um editor de regras globais da agência nesta versão. Abra o Fluxo para configurar os passos e suas condições de execução."
-        actions={onNavigate ? [{ label: 'Abrir Fluxo', onClick: () => onNavigate('flow') }] : undefined}
+        title={uiText('workshop.global.rules.unavailable.4019b6')}
+        description={uiText('workshop.this.version.has.no.agency.global.rules.editor.open.baa33f')}
+        actions={onNavigate ? [{ label: uiText('workshop.open.workflow.4f229d'), onClick: () => onNavigate('flow') }] : undefined}
         density="panel"
       />
     </div>

@@ -1,4 +1,5 @@
 import { lazy } from 'react';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { DocumentViewerStrategy } from '../../types';
 
 const CODE_EXTENSIONS = new Set<string>([
@@ -79,7 +80,7 @@ const CODE_EXTENSIONS = new Set<string>([
  */
 export const codeStrategy: DocumentViewerStrategy = {
   id: 'code',
-  title: 'Código',
+  title: uiText('components.code.c35510'),
   priority: 10,
   matches: (d) => d.extension === '' || CODE_EXTENSIONS.has(d.extension),
   loadMode: 'monaco-text',

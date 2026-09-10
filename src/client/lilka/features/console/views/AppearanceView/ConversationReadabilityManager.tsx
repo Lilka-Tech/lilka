@@ -10,13 +10,14 @@ import {
   useReducedDecorativeMotion,
 } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { BackgroundCanvas } from '@/client/lilka/features/appearance/backgrounds/BackgroundCanvas';
+import { t as uiText } from '@/client/lilka/i18n';
 
 function ReadingPreview() {
   const { preference } = useConversationReadability();
   const reduced = useReducedDecorativeMotion();
   return (
     <section
-      aria-label="Prévia de leitura da conversa"
+      aria-label={uiText('console.conversation.readability.preview.f6b758')}
       onClickCapture={(event) => {
         if ((event.target as HTMLElement).closest('a')) event.preventDefault();
       }}
@@ -47,18 +48,18 @@ function ReadingPreview() {
       <div style={{ position: 'relative', display: 'grid', gap: 'var(--lk-chat-message-gap)', minWidth: 0, color: 'var(--lk-fg)' }}>
         <span role="status">
           {preference.motion === 'off'
-            ? 'Efeitos decorativos desativados na prévia.'
+            ? uiText('console.decorative.effects.disabled.in.the.preview.a2f697')
             : reduced
-              ? 'Movimento reduzido na prévia.'
-              : 'Movimento completo na prévia.'}
+              ? uiText('console.reduced.motion.in.the.preview.1b6df7')
+              : uiText('console.full.motion.in.the.preview.7c4cba')}
         </span>
-        <UserMsg text="Como ficou o resultado?" />
+        <UserMsg text={uiText('components.how.does.the.result.look.5cbc20')} />
         <AgentMsgPartsList
           compact={false}
           parts={[
             {
               type: 'text',
-              text: 'A resposta continua legível com **destaques**, listas, `código` e [um link de exemplo](https://example.invalid/preview). As ações permanecem disponíveis.',
+              text: uiText('console.the.response.remains.readable.with.emphasis.lists.code.and.dd34ff'),
             },
             {
               type: 'tool-call',
@@ -66,7 +67,7 @@ function ReadingPreview() {
                 id: 'readability-preview',
                 name: 'file_read',
                 input: '{"path":"exemplo.txt"}',
-                out: 'Conteúdo de exemplo; nenhuma ferramenta foi executada.',
+                out: uiText('console.sample.content.no.tool.was.executed.18f9ae'),
                 status: 'done',
               },
             },
@@ -83,7 +84,7 @@ function ReadingPreview() {
             overflowWrap: 'anywhere',
           }}
         >
-          <strong>Erro de exemplo:</strong> não foi possível abrir o arquivo. Confira o caminho e tente novamente.
+          <strong>{uiText('console.example.error.888fd9')}</strong> {uiText('console.could.not.open.the.file.check.the.path.and.8a4012')}
         </div>
       </div>
     </section>
@@ -98,45 +99,45 @@ export function ConversationReadabilityManager() {
   const changed = JSON.stringify(draft) !== JSON.stringify(preference);
   return (
     <div style={{ display: 'grid', gap: 16, minWidth: 0, color: 'var(--lk-fg)' }}>
-      <p>Preferências pessoais de leitura. A prévia só é aplicada à conversa quando você confirmar abaixo.</p>
+      <p>{uiText('console.personal.reading.preferences.the.preview.applies.to.the.conversation.4aa6f0')}</p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
         <label style={{ display: 'grid', gap: 6, minWidth: 0 }}>
-          Tamanho do texto do chat
+          {uiText('components.chat.text.size.3b5426')}
           <select
             className="lk-select"
             value={draft.fontSize}
             onChange={(event) => setDraft({ ...draft, fontSize: Number(event.target.value) as ConversationReadability['fontSize'] })}
             style={{ minHeight: 44, maxWidth: '100%' }}
           >
-            <option value={13.5}>Padrão (13,5 px)</option>
-            <option value={16}>Maior (16 px)</option>
-            <option value={18}>Grande (18 px)</option>
+            <option value={13.5}>{uiText('console.default.13.5.px.c3bfb5')}</option>
+            <option value={16}>{uiText('components.larger.16.px.8a67ec')}</option>
+            <option value={18}>{uiText('components.large.18.px.270426')}</option>
           </select>
         </label>
         <label style={{ display: 'grid', gap: 6, minWidth: 0 }}>
-          Densidade de mensagens e atividade
+          {uiText('console.message.and.activity.density.e752d9')}
           <select
             className="lk-select"
             value={draft.density}
             onChange={(event) => setDraft({ ...draft, density: event.target.value as ConversationReadability['density'] })}
             style={{ minHeight: 44, maxWidth: '100%' }}
           >
-            <option value="comfortable">Confortável</option>
-            <option value="compact">Compacta</option>
+            <option value="comfortable">{uiText('appearance.comfortable.6dd2cd')}</option>
+            <option value="compact">{uiText('components.compact.cd024e')}</option>
           </select>
         </label>
         <label style={{ display: 'grid', gap: 6, minWidth: 0 }}>
-          Movimento decorativo
+          {uiText('components.decorative.motion.3570d9')}
           <select
             className="lk-select"
             value={draft.motion}
             onChange={(event) => setDraft({ ...draft, motion: event.target.value as ConversationReadability['motion'] })}
             style={{ minHeight: 44, maxWidth: '100%' }}
           >
-            <option value="system">Seguir o sistema</option>
-            <option value="reduce">Reduzir movimento</option>
-            <option value="full">Movimento completo</option>
-            <option value="off">Desativar efeitos decorativos</option>
+            <option value="system">{uiText('components.follow.system.50b45f')}</option>
+            <option value="reduce">{uiText('components.reduce.motion.e3bcca')}</option>
+            <option value="full">{uiText('components.full.motion.cb4727')}</option>
+            <option value="off">{uiText('console.disable.decorative.effects.564011')}</option>
           </select>
         </label>
       </div>
@@ -151,10 +152,10 @@ export function ConversationReadabilityManager() {
           disabled={!changed}
           onClick={() => {
             apply(draft);
-            setFeedback('Preferências pessoais aplicadas.');
+            setFeedback(uiText('console.personal.preferences.applied.4594fa'));
           }}
         >
-          Aplicar preferências
+          {uiText('console.apply.preferences.5a1fe3')}
         </button>
         <button
           type="button"
@@ -162,10 +163,10 @@ export function ConversationReadabilityManager() {
           style={{ minHeight: 44 }}
           onClick={() => {
             setDraft(DEFAULT_CONVERSATION_READABILITY);
-            setFeedback('Padrão restaurado na prévia. Aplique para salvar.');
+            setFeedback(uiText('console.defaults.restored.in.the.preview.apply.to.save.8300d7'));
           }}
         >
-          Restaurar padrão na prévia
+          {uiText('console.restore.defaults.in.preview.798024')}
         </button>
         <button
           type="button"
@@ -174,10 +175,10 @@ export function ConversationReadabilityManager() {
           disabled={!changed}
           onClick={() => {
             setDraft(preference);
-            setFeedback('Prévia descartada.');
+            setFeedback(uiText('console.preview.discarded.3227e1'));
           }}
         >
-          Descartar prévia
+          {uiText('console.discard.preview.ceb78f')}
         </button>
       </div>
       {feedback && <p role="status">{feedback}</p>}

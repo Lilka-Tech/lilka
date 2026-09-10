@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Button } from '@/client/lilka/components/ui/button';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { DesktopSource } from '@/client/lilka/types/electron';
 import { useDesktopSources } from '../hooks/useDesktopSources';
 
@@ -105,12 +106,12 @@ export function DesktopSourcePicker({ selectedSourceIds, onToggle, onClose }: De
       <div style={dialogStyle}>
         <div style={headerStyle}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--lk-fg)' }}>Escolha o que gravar</span>
-            <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>Selecione uma ou mais telas/janelas.</span>
+            <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--lk-fg)' }}>{uiText('components.choose.what.to.record.d435a9')}</span>
+            <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('projects.select.one.or.more.screens.windows.389253')}</span>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             <Button variant="ghost" size="sm" onClick={() => void refresh()} disabled={loading}>
-              <Icon name="Refresh" size="sm" /> Atualizar
+              <Icon name="Refresh" size="sm" /> {uiText('console.refresh.7ed81f')}
             </Button>
             <Button variant="ghost" size="sm" onClick={onClose}>
               <Icon name="X" size="sm" />
@@ -119,16 +120,13 @@ export function DesktopSourcePicker({ selectedSourceIds, onToggle, onClose }: De
         </div>
 
         {!hasAccess ? (
-          <div style={messageStyle}>
-            O Lilka não tem permissão de Gravação de Tela. Conceda o acesso em Ajustes do Sistema › Privacidade e Segurança › Gravação de Tela, reabra o app e
-            clique em Atualizar.
-          </div>
+          <div style={messageStyle}>{uiText('projects.lilka.does.not.have.screen.recording.permission.grant.access.0172ad')}</div>
         ) : error ? (
           <div style={messageStyle}>{error}</div>
         ) : loading ? (
-          <div style={messageStyle}>Carregando fontes…</div>
+          <div style={messageStyle}>{uiText('projects.loading.sources.cbfd06')}</div>
         ) : sources.length === 0 ? (
-          <div style={messageStyle}>Nenhuma tela ou janela disponível.</div>
+          <div style={messageStyle}>{uiText('projects.no.screens.or.windows.available.023769')}</div>
         ) : (
           <div style={gridStyle}>
             {[...screens, ...windows].map((source) => {
@@ -148,12 +146,10 @@ export function DesktopSourcePicker({ selectedSourceIds, onToggle, onClose }: De
 
         <div style={footerStyle}>
           <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>
-            {selectedCount === 0
-              ? 'Nenhuma fonte selecionada'
-              : `${selectedCount} fonte${selectedCount === 1 ? '' : 's'} selecionada${selectedCount === 1 ? '' : 's'}`}
+            {selectedCount === 0 ? uiText('projects.no.source.selected.10664f') : uiText('projects.source.selected.8e504a', { count: selectedCount })}
           </span>
           <Button variant="default" size="sm" onClick={onClose}>
-            Concluir
+            {uiText('components.finish.13e7b0')}
           </Button>
         </div>
       </div>

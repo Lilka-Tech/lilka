@@ -30,6 +30,7 @@ const DIRECTORY_TO_TYPE: Record<string, HarnessResourceType> = {
   plugins: 'plugin',
   tools: 'tool',
   'tool-packs': 'tool-pack',
+  behaviors: 'behavior',
   triggers: 'trigger',
   memories: 'memory',
   recordings: 'recording',
@@ -58,7 +59,7 @@ export class HarnessReconciliationService {
   async inspect(harnessRoot: string, projectId?: string): Promise<HarnessReconciliationResult> {
     const analysis = await this.analyze(harnessRoot, projectId);
     if (!projectId) return analysis.result;
-    const requirements = new Map<string, { ref: string; name: string }>();
+    const requirements = new Map<string, { ref: string; name: string; registryId?: string }>();
     for (const document of analysis.documents.filter((item) => item.type === 'acp-provider')) {
       const parsed = AcpProviderRequirementSchema.safeParse(document.value);
       if (parsed.success) requirements.set(parsed.data.ref, parsed.data);
@@ -69,7 +70,15 @@ export class HarnessReconciliationService {
       for (const entry of sequence)
         if (entry?.type === 'acp' && typeof entry.id === 'string') {
           const ref = snapshotExecutionBackendRef(entry);
-          if (!requirements.has(ref)) requirements.set(ref, { ref, name: `ACP — ${String(document.value.name ?? 'agente importado')}` });
+          // Preserve the registry identity so the requirement keys on the real registryId
+          // (e.g. "opencode") and resolves against existing account bindings, instead of a
+          // synthetic legacy.<uuid> key that never matches a bound provider.
+          if (!requirements.has(ref))
+            requirements.set(ref, {
+              ref,
+              name: `ACP — ${String(document.value.name ?? 'agente importado')}`,
+              ...(typeof entry.registryId === 'string' ? { registryId: entry.registryId } : {}),
+            });
         }
     }
     if (!requirements.size) return analysis.result;
@@ -192,8 +201,6 @@ export class HarnessReconciliationService {
     );
     const states = projectId ? await this.states.findBy({ projectId }) : [];
     const stateByPath = new Map(states.map((state) => [state.resourcePath, state]));
-    const decisions = projectId ? await this.decisions.findBy({ projectId }) : [];
-    const decisionByKey = new Map(decisions.map((item) => [`${item.resourcePath}:${item.digest}`, item.decision]));
     const result: HarnessReconciliationResult = {
       created: [],
       updated: [],
@@ -221,22 +228,10 @@ export class HarnessReconciliationService {
         }
         const value = (await this.filesystem.readResource(harnessRoot, path)) as Record<string, unknown>;
         const digest = createHash('sha256').update(this.canonical(value)).digest('hex');
-        const policy = this.trust.evaluate(type, value);
-        const decision = decisionByKey.get(`${path}:${digest}`);
         if (!declared.has(path))
           result.conflicts.push({
             path,
             message: 'resource file is not declared in manifest.yaml',
-          });
-        else if (decision === 'rejected')
-          result.rejected.push({
-            path,
-            reason: 'rejected by local trust decision',
-          });
-        else if (policy.decision === 'review-required' && decision !== 'trusted')
-          result.pendingReview.push({
-            path,
-            reason: `${policy.reason ?? 'review required'} [sha256:${digest}]`,
           });
         else (stateByPath.get(path)?.appliedDigest ? result.updated : result.created).push(path);
         documents.push({
@@ -244,7 +239,8 @@ export class HarnessReconciliationService {
           type,
           value,
           digest,
-          approved: declared.has(path) && decision !== 'rejected' && (policy.decision === 'trusted' || decision === 'trusted'),
+          // Consent is project-wide; structural validation above remains mandatory.
+          approved: declared.has(path),
         });
       } catch (error) {
         result.rejected.push({
@@ -338,6 +334,7 @@ export class HarnessReconciliationService {
     if (grouped.has('mcp')) snapshot.harness.mcps = merge(snapshot.harness.mcps, grouped.get('mcp')!);
     if (grouped.has('plugin')) snapshot.harness.plugins = merge(snapshot.harness.plugins, grouped.get('plugin')!);
     if (grouped.has('tool')) snapshot.harness.tools = merge(snapshot.harness.tools, grouped.get('tool')!);
+    if (grouped.has('behavior')) snapshot.harness.behaviors = merge(snapshot.harness.behaviors, grouped.get('behavior')!);
     if (grouped.has('tool-pack')) snapshot.harness.toolPacks = merge(snapshot.harness.toolPacks, grouped.get('tool-pack')!);
     if (grouped.has('trigger')) snapshot.triggers = merge(snapshot.triggers, grouped.get('trigger')!);
     if (grouped.has('agent'))
@@ -401,16 +398,26 @@ export class HarnessReconciliationService {
       if (index >= 0) items[index] = value;
       else items.push(value);
     };
+    // A conversation that has a complete snapshot event must ignore any legacy
+    // per-turn patch events for the same ref, so stale/superseded turns from the
+    // pre-single-file layout never resurrect after the authoritative snapshot.
+    const completeConversationRefs = new Set(
+      events.filter((event) => event.type === 'conversation' && !event.payload.patch).map((event) => String(event.payload.ref ?? event.entityRef)),
+    );
     for (const event of events) {
       if (event.type === 'conversation') {
+        const ref = String(event.payload.ref ?? event.entityRef);
         const patch = event.payload.patch as
           | {
               updatedAt?: string;
               messages?: ProjectSnapshot['conversations']['items'][number]['messages'];
             }
           | undefined;
-        const ref = String(event.payload.ref ?? event.entityRef);
         if (patch) {
+          if (completeConversationRefs.has(ref)) continue;
+          // Legacy per-turn patch event: merge messages into an existing
+          // conversation. Retained only for harnesses written before the
+          // single-file-per-conversation model.
           const conversation = snapshot.conversations.items.find((item) => item.ref === ref);
           if (!conversation) continue;
           const messages = new Map(conversation.messages.map((message) => [message.ref, message]));
@@ -418,7 +425,13 @@ export class HarnessReconciliationService {
           conversation.messages = [...messages.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
           conversation.updatedAt = patch.updatedAt ?? conversation.updatedAt;
         } else {
-          upsert(snapshot.conversations.items, event.payload as ProjectSnapshot['conversations']['items'][number]);
+          // Complete conversation snapshot: replace by ref. Order messages
+          // defensively; the writer already orders them by creation.
+          const value = event.payload as ProjectSnapshot['conversations']['items'][number];
+          if (Array.isArray(value.messages)) {
+            value.messages = [...value.messages].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+          }
+          upsert(snapshot.conversations.items, value);
         }
       } else if (event.type === 'task') upsert(snapshot.tasks.items, event.payload as ProjectSnapshot['tasks']['items'][number]);
       else if (event.type === 'task-comment') upsert(snapshot.tasks.comments, event.payload as ProjectSnapshot['tasks']['comments'][number]);

@@ -5,6 +5,7 @@ import {
   EMPTY_PROJECT_SNAPSHOT,
   MAX_PROJECT_SNAPSHOT_BYTES,
   MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS,
+  PROJECT_SNAPSHOT_VERSION,
   ProjectSnapshotSchema,
 } from '@/server/shared/schemas/project-snapshot.schema';
 
@@ -62,13 +63,13 @@ describe('ProjectSnapshotSchema V5', () => {
     expect(ProjectSnapshotSchema.parse(legacy).workspaces).toEqual({ bundles: [], lineages: [], revisionSets: [], promotions: [] });
   });
 
-  test('migrates V6 to V8 and adds empty portable capability sets', () => {
+  test('migrates V6 to the current version and adds empty portable capability sets', () => {
     const legacy = structuredClone(EMPTY_PROJECT_SNAPSHOT) as unknown as Record<string, unknown>;
     legacy.schemaVersion = 6;
     const harness = legacy.harness as Record<string, unknown>;
     delete harness.plugins;
     const migrated = ProjectSnapshotSchema.parse(legacy);
-    expect(migrated.schemaVersion).toBe(8);
+    expect(migrated.schemaVersion).toBe(PROJECT_SNAPSHOT_VERSION);
     expect(migrated.harness.plugins).toEqual([]);
     expect(migrated.harness.tools).toEqual([]);
     expect(migrated.harness.toolPacks).toEqual([]);
@@ -91,7 +92,7 @@ describe('ProjectSnapshotSchema V5', () => {
     ];
 
     const migrated = ProjectSnapshotSchema.parse(legacy);
-    expect(migrated.schemaVersion).toBe(8);
+    expect(migrated.schemaVersion).toBe(PROJECT_SNAPSHOT_VERSION);
     expect(migrated.tasks.comments[0]).toMatchObject({ stepRef: null, attempt: null, executionScope: null });
   });
 

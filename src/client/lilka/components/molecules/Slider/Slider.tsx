@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export interface SliderProps {
   label: string;
@@ -21,7 +22,7 @@ export interface SliderProps {
  */
 export function Slider({ label, value, min = 0, max = 1, step = 0.05, help, format, onChange }: SliderProps) {
   const generatedId = useId();
-  const labelText = label.trim() || 'Controle deslizante';
+  const labelText = label.trim() || uiText('components.slider.9258fd');
   const helpId = help ? `${generatedId}-help` : undefined;
   const range = max - min;
   const safeValue = Number.isFinite(value) ? value : min;

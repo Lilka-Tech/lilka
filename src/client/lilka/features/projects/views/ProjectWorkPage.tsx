@@ -3,9 +3,9 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 import { ContextNav, type ContextNavItem } from '@/client/lilka/components/shells/ContextNav';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { ChatPage } from '@/client/lilka/features/chat/ChatPage';
+import { t as uiText } from '@/client/lilka/i18n';
 import { type BrokerArchiveType, BrokerArchiveTypeSwitch } from '../components/BrokerArchiveTypeSwitch';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
-import { useCompactConversationPanels } from '../hooks/useCompactConversationPanels';
 import { useWorkCtrlTShortcut } from '../hooks/useWorkCtrlTShortcut';
 import { ProjectAgenciesPage } from './ProjectAgenciesPage';
 import { ResizableWorkSidePanel } from './ResizableWorkSidePanel';
@@ -15,17 +15,17 @@ import { WorkspaceFilesPanel } from './WorkspaceFilesPanel';
 export type WorkSection = 'conversations' | 'agencies' | 'archived';
 
 const WORK_SECTIONS: ContextNavItem[] = [
-  { id: 'conversations', label: 'Conversas', icon: 'Chat' },
-  { id: 'agencies', label: 'Agências', icon: 'Agency' },
+  { id: 'conversations', label: uiText('components.conversations.86d0e6'), icon: 'Chat' },
+  { id: 'agencies', label: uiText('components.agencies.24a882'), icon: 'Agency' },
 ];
 
-const WORK_FOOTER_SECTIONS: ContextNavItem[] = [{ id: 'archived', label: 'Arquivados', icon: 'Archive' }];
+const WORK_FOOTER_SECTIONS: ContextNavItem[] = [{ id: 'archived', label: uiText('components.archived.40f199'), icon: 'Archive' }];
 const CHANGES_PANEL_WIDTH_KEY = 'lilka:work:changesPanelWidth';
 const FILES_PANEL_WIDTH_KEY = 'lilka:work:filesPanelWidth';
 
 function ResizableChangesPanel({ projectId, showChangesOption }: { projectId: string; showChangesOption: boolean }) {
   return (
-    <ResizableWorkSidePanel resizeAriaLabel="Redimensionar painel de alterações" storageKey={CHANGES_PANEL_WIDTH_KEY}>
+    <ResizableWorkSidePanel resizeAriaLabel={uiText('projects.resize.changes.panel.370dd6')} storageKey={CHANGES_PANEL_WIDTH_KEY}>
       <WorkspaceChangesView projectId={projectId} showChangesOption={showChangesOption} />
     </ResizableWorkSidePanel>
   );
@@ -41,28 +41,16 @@ export function ProjectWorkPage() {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { scope } = useActiveProject();
-  const { codeSidebarHidden, codeSidebarTab, setCodeSidebarHidden, setCodeSidebarTab, workConversationFocus, setWorkConversationFocus } = useWorkspaceChrome();
+  const { codeSidebarHidden, setWorkConversationFocus } = useWorkspaceChrome();
   const activeSection = workSectionFromLocation(location.pathname, searchParams.get('view'));
   const archiveType: BrokerArchiveType = searchParams.get('archive') === 'tasks' ? 'tasks' : 'conversations';
   const hasGitRepositories = (scope?.project.gitRepositories.length ?? 0) > 0;
   const isHomeProject = scope?.project.workspaceKind === 'home';
-  const conversationSurface = activeSection !== 'agencies' && !(activeSection === 'archived' && archiveType === 'tasks');
-  const compactPanels = useCompactConversationPanels();
-  const focus = conversationSurface && (compactPanels.compact ? !compactPanels.panelsVisible : workConversationFocus);
-  const showGitReviewPanel = hasGitRepositories;
-  const showHomeFilesPanel = isHomeProject && Boolean(scope?.project.localFolderPath);
-  const changesVisible = showGitReviewPanel && !codeSidebarHidden && (!isHomeProject || codeSidebarTab === 'changes');
-  const filesVisible = showHomeFilesPanel && !codeSidebarHidden && codeSidebarTab === 'files';
+  const changesVisible = !codeSidebarHidden && !isHomeProject && hasGitRepositories;
+  const filesVisible = !codeSidebarHidden && !changesVisible;
 
-  useEffect(() => {
-    if (!scope || isHomeProject || !hasGitRepositories) return;
-    if (codeSidebarTab === 'files') setCodeSidebarTab('changes');
-  }, [codeSidebarTab, hasGitRepositories, isHomeProject, scope, setCodeSidebarTab]);
-
-  useEffect(() => {
-    if (!scope) return;
-    if (!hasGitRepositories && !isHomeProject) setCodeSidebarHidden(true);
-  }, [hasGitRepositories, isHomeProject, scope, setCodeSidebarHidden]);
+  // The removed focus mode must not keep legacy installs trapped with hidden panels.
+  useEffect(() => setWorkConversationFocus(false), [setWorkConversationFocus]);
 
   const sectionItems = useMemo(
     () =>
@@ -111,7 +99,7 @@ export function ProjectWorkPage() {
   return (
     <div
       className="lk-work-layout"
-      data-conversation-focus={focus}
+      data-conversation-focus={false}
       data-side-panel={changesVisible || filesVisible}
       style={{
         flex: 1,
@@ -121,21 +109,23 @@ export function ProjectWorkPage() {
       }}
     >
       <div className="lk-work-layout__navigation">
-        <ContextNav items={sectionItems} footerItems={WORK_FOOTER_SECTIONS} activeId={activeSection} onSelect={handleSectionChange} ariaLabel="Áreas do Work" />
+        <ContextNav
+          items={sectionItems}
+          footerItems={WORK_FOOTER_SECTIONS}
+          activeId={activeSection}
+          onSelect={handleSectionChange}
+          ariaLabel={uiText('projects.work.areas.e91863')}
+        />
       </div>
-      <div className="lk-work-layout__workspace" style={{ minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-        {conversationSurface && (
-          <div className="lk-work-layout__focus-bar">
-            <button
-              type="button"
-              aria-pressed={focus}
-              onClick={() => (compactPanels.compact ? compactPanels.togglePanels() : setWorkConversationFocus(!focus))}
-              title="Recolhe os painéis secundários. Ao sair, restaura o layout anterior."
-            >
-              {focus ? (compactPanels.compact ? 'Mostrar painéis' : 'Sair do foco') : 'Foco na conversa'}
-            </button>
-          </div>
-        )}
+      <div
+        className="lk-work-layout__workspace"
+        style={{
+          minWidth: 0,
+          minHeight: 0,
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
         {activeSection === 'agencies' || (activeSection === 'archived' && archiveType === 'tasks') ? (
           <ProjectAgenciesPage
             hideContextNav
@@ -152,10 +142,21 @@ export function ProjectWorkPage() {
           />
         )}
       </div>
-      {changesVisible ? <ResizableChangesPanel projectId={scope.projectId} showChangesOption={!isHomeProject} /> : null}
-      {filesVisible && scope.project.localFolderPath ? (
-        <ResizableWorkSidePanel resizeAriaLabel="Redimensionar painel de arquivos" storageKey={FILES_PANEL_WIDTH_KEY}>
-          <WorkspaceFilesPanel projectId={scope.projectId} localFolderPath={scope.project.localFolderPath} />
+      {changesVisible ? <ResizableChangesPanel key={scope.projectId} projectId={scope.projectId} showChangesOption={!isHomeProject} /> : null}
+      {filesVisible ? (
+        <ResizableWorkSidePanel resizeAriaLabel={uiText('projects.resize.files.panel.9bae71')} storageKey={FILES_PANEL_WIDTH_KEY}>
+          {scope.project.localFolderPath ? (
+            <WorkspaceFilesPanel
+              key={scope.projectId}
+              projectId={scope.projectId}
+              localFolderPath={scope.project.localFolderPath}
+              showChangesOption={!isHomeProject}
+            />
+          ) : (
+            <p role="status" style={{ padding: 16 }}>
+              {uiText('projects.configure.the.local.folder.in.the.project.s.harness.ab989a')}
+            </p>
+          )}
         </ResizableWorkSidePanel>
       ) : null}
     </div>

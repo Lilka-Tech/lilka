@@ -80,3 +80,50 @@ describe('CreateConversationUseCase', () => {
     expect(calls).toEqual(['provision', 'persist', 'rollback']);
   });
 });
+
+it('creates a normal conversation in a configured non-Git folder without requesting a Git selection', async () => {
+  const calls: string[] = [];
+  const repository = { createConversation: async (data: Record<string, unknown>) => ({ id: crypto.randomUUID(), ...data }) } as never;
+  const worktrees = {
+    listProjectWorktrees: async () => ({ repositories: [], selection: null, workspacePath: '/plain' }),
+    currentSelection: async () => {
+      throw new Error('must not resolve Git for plain folder');
+    },
+    resolveRequest: async () => {
+      throw new Error('must not resolve Git for plain folder');
+    },
+  } as never;
+  const useCase = new CreateConversationUseCase(logger, repository, worktrees, {
+    assertTarget: async () => {
+      calls.push('validated');
+    },
+  } as never);
+  const projectId = crypto.randomUUID() as UUID;
+  for (const workspace of [undefined, { mode: 'current' as const }]) {
+    const result = await useCase.execute({ title: 'Plain chat', kind: 'agent' as never, projectId, workspace });
+    expect(result.projectId).toBe(projectId);
+    expect(result.workspaceSelection).toBeNull();
+  }
+  expect(calls).toEqual(['validated', 'validated']);
+});
+it('does not downgrade an isolated request into a normal non-Git chat', async () => {
+  let persisted = false;
+  const useCase = new CreateConversationUseCase(
+    logger,
+    {
+      createConversation: async () => {
+        persisted = true;
+      },
+    } as never,
+    {
+      resolveRequest: async () => {
+        throw new Error('No Git repository');
+      },
+    } as never,
+    { assertTarget: async () => {} } as never,
+  );
+  await expect(
+    useCase.execute({ title: 'Isolated', kind: 'agent' as never, projectId: crypto.randomUUID() as UUID, workspace: { mode: 'isolated', baseBranches: {} } }),
+  ).rejects.toThrow('No Git repository');
+  expect(persisted).toBeFalse();
+});

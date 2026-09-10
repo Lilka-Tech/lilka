@@ -27,6 +27,7 @@ import {
   QueryModelByIdSchema,
   type QueryModelsByProviderInput,
   QueryModelsByProviderSchema,
+  SyncAccountModelsResultSchema,
   type UpdateModelInput,
   UpdateModelSchema,
 } from '../dtos/model.dto';
@@ -60,6 +61,13 @@ export class ModelRouter {
   @Query({ output: AiUsageReportSchema })
   queryAiUsage() {
     return this.queryAiUsageUseCase.execute();
+  }
+
+  @Mutation({ output: SyncAccountModelsResultSchema })
+  async syncAccountModels(): Promise<{ success: boolean }> {
+    this.logger.info('Forcing re-discovery of connected OAuth account models');
+    await this.queryModelsUseCase.syncAccountModels(true);
+    return { success: true };
   }
 
   @Query({

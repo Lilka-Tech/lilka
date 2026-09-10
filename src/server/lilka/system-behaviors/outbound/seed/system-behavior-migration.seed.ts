@@ -1,8 +1,14 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
+import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { SystemBehaviorSettingEntity } from '@/server/lilka/system-behaviors/domain/entities/system-behavior-setting.entity';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { SYSTEM_BEHAVIOR_DEFINITIONS, type SystemBehaviorKey } from '@/server/shared/types/system-behavior';
+import { behaviorAgentId } from '../../application/services/behavior-prompt';
 
 @Injectable()
 export class SystemBehaviorMigrationSeed implements OnModuleInit {
@@ -55,6 +61,127 @@ export class SystemBehaviorMigrationSeed implements OnModuleInit {
         migrationId,
         JSON.stringify({ kind: 'data-fix', owner: 'explicit-system-automation' }),
       ]);
+    });
+    await runSerializedTransaction(this.dataSource, async (manager) => {
+      const migrationId = '20260908-project-owned-behaviors-v1';
+      if ((await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [migrationId])).length) return;
+      const projects: Array<{ id: string }> = await manager.query('SELECT id FROM project_entity');
+      const rows: Array<{ behaviorKey: SystemBehaviorKey; projectId: string | null; enabled: number; prompts: string; customized: number }> =
+        await manager.query('SELECT * FROM system_behavior_setting_entity ORDER BY updatedAt ASC, id ASC');
+      await manager.query('CREATE TABLE IF NOT EXISTS behavior_legacy_backup (migrationId TEXT PRIMARY KEY, data TEXT NOT NULL)');
+      await manager.query('INSERT INTO behavior_legacy_backup(migrationId,data) VALUES (?,?)', [migrationId, JSON.stringify(rows)]);
+      for (const project of projects)
+        for (const [key, definition] of Object.entries(SYSTEM_BEHAVIOR_DEFINITIONS)) {
+          const global = rows.filter((row) => row.behaviorKey === key && !row.projectId).at(-1);
+          const local = rows.find((row) => row.behaviorKey === key && row.projectId === project.id);
+          const enabled =
+            key === 'context-compression' && global?.enabled === 0 ? false : Boolean(local?.enabled ?? global?.enabled ?? definition.defaultEnabled);
+          const prompts = { ...definition.defaultPrompts, ...JSON.parse(global?.prompts ?? '{}'), ...JSON.parse(local?.prompts ?? '{}') };
+          await manager.query('DELETE FROM system_behavior_setting_entity WHERE behaviorKey = ? AND projectId = ?', [key, project.id]);
+          await manager.query(
+            'INSERT INTO system_behavior_setting_entity(id,behaviorKey,projectId,enabled,prompts,defaultVersion,customized) VALUES (?,?,?,?,?,?,?)',
+            [randomUUID(), key, project.id, enabled ? 1 : 0, JSON.stringify(prompts), definition.defaultVersion, local?.customized ?? global?.customized ?? 0],
+          );
+        }
+      await manager.query('DELETE FROM system_behavior_setting_entity WHERE projectId IS NULL');
+      await manager.query('INSERT INTO lilka_schema_migration(id,appliedAt,metadata) VALUES (?,CURRENT_TIMESTAMP,?)', [
+        migrationId,
+        JSON.stringify({ projectCount: projects.length }),
+      ]);
+    });
+    await this.migrateAgentlessBehaviors();
+    await this.localizeOwnedDisplayDefaults();
+  }
+
+  /**
+   * Compression and activity-message behaviors are no longer backed by conversable agents.
+   * For each project, copy the backing agent's systemPrompt into the settings row, remove the
+   * agent from the project's linkedAgentIds, then delete the orphaned agent row. Idempotent.
+   */
+  async migrateAgentlessBehaviors() {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
+      const migrationId = '20260910-agentless-behaviors-v1';
+      if ((await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [migrationId])).length) return;
+      const projects: Array<{ id: string }> = await manager.query('SELECT id FROM project_entity');
+      const agents = manager.getRepository(AgentEntity);
+      const settings = manager.getRepository(SystemBehaviorSettingEntity);
+      const projectsRepo = manager.getRepository(ProjectEntity);
+      for (const project of projects) {
+        for (const key of ['context-compression', 'streaming-status'] as const) {
+          const agentId = behaviorAgentId(project.id, key);
+          const agent = await agents.findOne({ where: { id: agentId as never } });
+          const agentPrompt = (agent?.systemPrompt ?? '').trim();
+          const row = await settings.findOne({ where: { projectId: project.id as never, behaviorKey: key } });
+          if (!row && !agent) continue;
+          const prompts = { ...(row?.prompts ?? {}) } as Record<string, string>;
+          // Promote the effective prompt to the authoritative `systemPrompt` field. The backing
+          // agent (if any) wins; otherwise preserve a real customization. A stored systemPrompt that
+          // merely equals the shipped default must not mask a legacy `conversation` customization
+          // (older migrations spread the default into the row).
+          const defaultSystem = (SYSTEM_BEHAVIOR_DEFINITIONS[key].defaultPrompts.systemPrompt ?? '').trim();
+          const storedSystem = (prompts.systemPrompt ?? '').trim();
+          const customSystem = storedSystem && storedSystem !== defaultSystem ? storedSystem : '';
+          const legacy = key === 'context-compression' ? (prompts.conversation ?? '').trim() : '';
+          const customLegacy = legacy && legacy !== defaultSystem ? legacy : '';
+          const effective = agentPrompt || customSystem || (prompts.prompt ?? '').trim() || customLegacy || storedSystem || legacy;
+          if (effective) prompts.systemPrompt = effective;
+          // Drop the legacy mirror keys now owned by the settings row.
+          delete prompts.prompt;
+          for (const legacyKey of ['conversation', 'preflight', 'toolCalls', '__agentId']) delete prompts[legacyKey];
+          if (row) {
+            await settings.update(row.id, { prompts });
+          } else {
+            await settings.save(
+              settings.create({
+                projectId: project.id,
+                behaviorKey: key,
+                enabled: SYSTEM_BEHAVIOR_DEFINITIONS[key].defaultEnabled,
+                prompts,
+                defaultVersion: SYSTEM_BEHAVIOR_DEFINITIONS[key].defaultVersion,
+                customized: Boolean(effective),
+              }),
+            );
+          }
+          if (agent) {
+            const projectRow = await projectsRepo.findOneBy({ id: project.id as never });
+            if (projectRow) {
+              const linkedAgentIds = (projectRow.linkedAgentIds ?? []).filter((id) => id !== agentId);
+              if (linkedAgentIds.length !== (projectRow.linkedAgentIds ?? []).length) await projectsRepo.update(project.id, { linkedAgentIds });
+            }
+            await agents.delete({ id: agentId as never });
+            this.logger.warn(`removed backing behavior agent projectId=${project.id} key=${key} agentId=${agentId}`);
+          }
+        }
+      }
+      await manager.query('INSERT INTO lilka_schema_migration(id,appliedAt,metadata) VALUES (?,CURRENT_TIMESTAMP,?)', [
+        migrationId,
+        JSON.stringify({ projectCount: projects.length }),
+      ]);
+    });
+  }
+
+  async localizeOwnedDisplayDefaults() {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
+      const legacy: Record<string, string> = {
+        connecting: 'Preparando o contexto\nConectando ao modelo\nOrganizando a conversa',
+        compacting: 'Compactando o contexto\nResumindo o histórico\nLiberando espaço para continuar',
+        reasoning: 'Analisando a solicitação\nConectando os pontos\nPensando nos detalhes',
+        toolCalling: 'Executando {tool}\nConsultando {tool}\nTrabalhando com {tool}',
+        generating: 'Construindo a resposta\nOrganizando as ideias\nFinalizando a resposta',
+      };
+      const rows: Array<{ id: string; prompts: string }> = await manager.query(
+        "SELECT id, prompts FROM system_behavior_setting_entity WHERE behaviorKey = 'streaming-status'",
+      );
+      for (const row of rows) {
+        const prompts = JSON.parse(row.prompts);
+        let changed = false;
+        for (const [key, value] of Object.entries(legacy))
+          if (prompts[key] === value) {
+            prompts[key] = SYSTEM_BEHAVIOR_DEFINITIONS['streaming-status'].defaultPrompts[key];
+            changed = true;
+          }
+        if (changed) await manager.query('UPDATE system_behavior_setting_entity SET prompts = ? WHERE id = ?', [JSON.stringify(prompts), row.id]);
+      }
     });
   }
 }

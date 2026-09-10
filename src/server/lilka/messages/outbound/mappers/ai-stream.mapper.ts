@@ -191,6 +191,7 @@ export class AiStreamMapper {
     compactionService: MidGenerationCompactionService;
     userPrompt: string;
     taskId?: string;
+    projectId?: string | null;
     stepId?: string | null;
     modelMetadata?: Record<string, unknown> | null;
   }): AsyncGenerator<TextStreamPart<ToolSet> | ContextCompactionActivityEvent> {
@@ -302,6 +303,7 @@ export class AiStreamMapper {
           steps: accumulatedSteps,
           contextWindow,
           taskId: input.taskId,
+          projectId: input.projectId,
           stepId: input.stepId,
           modelMetadata: input.modelMetadata,
           compactionIteration: iteration,

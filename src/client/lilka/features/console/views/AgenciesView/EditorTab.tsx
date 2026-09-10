@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { useState } from 'react';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
@@ -87,8 +88,8 @@ export function EditorTab({ agencyId }: { agencyId: string }) {
         onAddStep={() =>
           createStep.mutate({
             agencyId,
-            name: 'Novo passo',
-            description: 'Descreva o objetivo desta etapa.',
+            name: uiText('console.new.step.db32d2'),
+            description: uiText('components.describe.the.goal.of.this.step.08cc42'),
             agentId: agents[0]?.id,
             allowedNextStepIds: [],
             maxRetries: 3,
@@ -102,7 +103,7 @@ export function EditorTab({ agencyId }: { agencyId: string }) {
           if (!source) return;
           const aggregator = Boolean(source.subAgencyId) || parallelParentIds.has(source.id);
           if (aggregator && (source.allowedNextStepIds?.length ?? 0) >= 1 && !source.allowedNextStepIds?.includes(targetId)) {
-            setConnectionError(`O passo "${source.name}" aceita apenas uma saída. Remova a ligação atual antes de criar outra.`);
+            setConnectionError(uiText('console.step.accepts.only.one.output.remove.the.current.80b8b4', { value0: source.name }));
             return;
           }
           setConnectionError(null);

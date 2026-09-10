@@ -5,6 +5,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { MemoryBackendKind, MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runtime.types';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
@@ -78,7 +79,7 @@ export function MemoryScopeSelector({ scope, locked = false }: { scope: MemorySc
       {!locked && (
         <>
           <label style={{ ...fieldStyle, flex: '0 1 180px' }}>
-            <span style={memoryLabelStyle}>Escopo</span>
+            <span style={memoryLabelStyle}>{uiText('components.scope.baad90')}</span>
             <select value={scope.scopeType} onChange={(event) => scope.setScopeType(event.target.value as ScopeType)} style={inputStyle}>
               {scopeTypes.map((type) => (
                 <option key={type} value={type}>
@@ -89,9 +90,9 @@ export function MemoryScopeSelector({ scope, locked = false }: { scope: MemorySc
           </label>
           {scope.needsScopeId && (
             <label style={{ ...fieldStyle, flex: '1 1 280px' }}>
-              <span style={memoryLabelStyle}>Alvo</span>
+              <span style={memoryLabelStyle}>{uiText('components.target.58a82d')}</span>
               <select value={scope.scopeId} onChange={(event) => scope.setScopeId(event.target.value)} style={inputStyle}>
-                <option value="">Selecione</option>
+                <option value="">{uiText('components.select.ba8aed')}</option>
                 {scope.options.map((option) => (
                   <option key={option.id} value={option.id}>
                     {option.name}
@@ -104,7 +105,7 @@ export function MemoryScopeSelector({ scope, locked = false }: { scope: MemorySc
       )}
       {locked && (
         <div style={{ ...fieldStyle, flex: '1 1 240px' }}>
-          <span style={memoryLabelStyle}>Escopo fixo</span>
+          <span style={memoryLabelStyle}>{uiText('components.fixed.scope.a1e7ca')}</span>
           <div style={{ fontSize: 13, fontWeight: 650 }}>{label}</div>
         </div>
       )}
@@ -130,7 +131,15 @@ export function MemoryScopeDetail({
   projectIdForPreview?: string | null;
   editable?: boolean;
 }) {
-  if (!ready) return <EmptyState icon={Brain} title="Escopo incompleto" description="Selecione um alvo para ver as memórias deste escopo." density="inline" />;
+  if (!ready)
+    return (
+      <EmptyState
+        icon={Brain}
+        title={uiText('components.incomplete.scope.f038c7')}
+        description={uiText('memories.select.a.target.to.view.memories.in.this.scope.7b4557')}
+        density="inline"
+      />
+    );
   const target = {
     scopeType: scopeType === MemoryScopeType.USER ? MemoryStoreScopeType.USER : MemoryStoreScopeType.PROJECT,
     projectId: scopeType === MemoryScopeType.PROJECT ? scopeId : null,
@@ -142,15 +151,15 @@ export function MemoryScopeDetail({
       <div style={{ display: 'grid', gap: 10 }}>
         <RuntimeCard
           backend={MemoryBackendKind.OPERATIONAL}
-          title="ai-memory · memória operacional primária"
-          detail="Briefing e recuperação contextual injetados nas execuções. Escrita somente por agentes autorizados."
+          title={uiText('memories.ai.memory.primary.operational.memory.88a5d3')}
+          detail={uiText('memories.briefings.and.contextual.retrieval.injected.into.executions.only.authorized.e5e983')}
           target={target}
           editable={editable}
         />
         <RuntimeCard
           backend={MemoryBackendKind.INVESTIGATIVE}
-          title="MemPalace · memória investigativa"
-          detail="Evidência detalhada e recuperação profunda, consultada sob demanda."
+          title={uiText('memories.mempalace.investigative.memory.0dbee2')}
+          detail={uiText('memories.detailed.evidence.and.deep.retrieval.queried.on.demand.83baba')}
           target={target}
           editable={editable}
         />
@@ -189,24 +198,26 @@ function RuntimeCard({
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <strong style={{ fontSize: 13 }}>{title}</strong>
         <InlineStatus compact style={{ marginLeft: 'auto' }}>
-          {status.data?.status === 'ready' ? 'Processo conectado' : (status.data?.status ?? (status.isLoading ? 'verificando' : 'indisponível'))}
+          {status.data?.status === 'ready'
+            ? uiText('components.connected.process.178d72')
+            : (status.data?.status ?? (status.isLoading ? uiText('components.checking.139bcf') : uiText('console.unavailable.e451e5')))}
         </InlineStatus>
       </div>
       <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 6 }}>{detail}</div>
       {status.data && (
         <div style={{ fontSize: 10.5, color: 'var(--lk-fg-4)', marginTop: 8, overflowWrap: 'anywhere' }}>
-          v{status.data.runtimeVersion || 'não instalada'} · {status.data.dataDir}
+          v{status.data.runtimeVersion || uiText('memories.not.installed.3c75a0')} · {status.data.dataDir}
         </div>
       )}
       {overview.data?.initialization?.state === 'new' && (
-        <InlineStatus style={{ marginTop: 8 }}>
-          Store ainda não inicializado. Nenhuma escrita de memória foi registrada pelo Lilka; consultar esta tela não cria dados.
-        </InlineStatus>
+        <InlineStatus style={{ marginTop: 8 }}>{uiText('memories.store.not.initialized.yet.lilka.has.recorded.no.memory.460761')}</InlineStatus>
       )}
       {overview.data?.content && (
         <details style={{ marginTop: 10 }}>
           <summary style={{ cursor: 'pointer', fontSize: 12, color: 'var(--lk-fg-2)' }}>
-            {backend === MemoryBackendKind.OPERATIONAL ? 'Ver briefing atual' : 'Ver estado investigativo'}
+            {backend === MemoryBackendKind.OPERATIONAL
+              ? uiText('components.view.current.briefing.5dd436')
+              : uiText('components.view.investigative.state.a90395')}
           </summary>
           <pre style={{ margin: '8px 0 0', maxHeight: 260, overflow: 'auto', whiteSpace: 'pre-wrap', fontSize: 11, color: 'var(--lk-fg-3)' }}>
             {overview.data.content}
@@ -215,13 +226,15 @@ function RuntimeCard({
       )}
       {editable && ['missing', 'degraded'].includes(status.data?.status ?? '') && (
         <Button size="sm" variant="ghost" disabled={install.isPending} onClick={() => install.mutate({ backend })} style={{ marginTop: 10 }}>
-          {install.isPending ? 'Preparando…' : status.data?.status === 'degraded' ? 'Preparar runtime local' : 'Instalar runtime local'}
+          {install.isPending
+            ? uiText('components.preparing.744d1b')
+            : status.data?.status === 'degraded'
+              ? uiText('components.prepare.local.runtime.512bb5')
+              : uiText('components.install.local.runtime.c05948')}
         </Button>
       )}
       {status.data?.status === 'degraded' && (
-        <InlineStatus style={{ marginTop: 8 }}>
-          O runtime precisa de preparação antes do uso. A preparação pode baixar arquivos públicos do modelo; não envia suas memórias.
-        </InlineStatus>
+        <InlineStatus style={{ marginTop: 8 }}>{uiText('memories.the.runtime.needs.preparation.before.use.preparation.may.download.5c246b')}</InlineStatus>
       )}
       {(status.isError || install.isError || overview.isError) && (
         <InlineStatus tone="error" style={{ marginTop: 8 }}>

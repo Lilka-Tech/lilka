@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { z } from 'zod';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { getActiveIconThemeId, mapIconThemeManifests, mapLocalAppearanceIconThemes } from './appearanceView.mappers';
 
@@ -49,7 +50,7 @@ export function useAppearanceIcons() {
     onSuccess: (theme) => {
       syncActiveIconThemeCache(theme as unknown as { id: string; name: string; isActive?: boolean });
       setPendingIconThemeId(null);
-      setMessage(`Tema de ícones "${(theme as unknown as { name: string }).name}" selecionado.`);
+      setMessage(uiText('console.icon.theme.selected.211da8', { value0: (theme as unknown as { name: string }).name }));
     },
     onError: () => {
       setPendingIconThemeId(null);
@@ -60,7 +61,7 @@ export function useAppearanceIcons() {
       void utils.appearanceIconRouter.queryAppearanceIcons.invalidate();
       void utils.appearanceIconRouter.queryActiveAppearanceIcon.invalidate();
       void utils.appearanceIconRouter.resolveAppearanceIcons.invalidate();
-      setMessage('Tema de ícones deletado.');
+      setMessage(uiText('console.icon.theme.deleted.8563ce'));
     },
   });
 
@@ -81,7 +82,7 @@ export function useAppearanceIcons() {
     try {
       await activateIconTheme.mutateAsync({ id });
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Falha ao selecionar tema de ícones.');
+      setErrorMessage(err instanceof Error ? err.message : uiText('console.could.not.select.the.icon.theme.25a328'));
     }
   };
 
@@ -92,7 +93,7 @@ export function useAppearanceIcons() {
       await deleteIconTheme.mutateAsync({ id });
       return true;
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Falha ao deletar tema de ícones.');
+      setErrorMessage(err instanceof Error ? err.message : uiText('console.could.not.delete.the.icon.theme.3e6f76'));
       return false;
     }
   };
@@ -105,7 +106,7 @@ export function useAppearanceIcons() {
     setMessage(null);
     try {
       const current = (await utils.appearanceIconRouter.queryAppearanceIcons.fetch()).find((theme) => theme.id === id);
-      if (!current) throw new Error('Pacote de ícones não encontrado.');
+      if (!current) throw new Error(uiText('console.icon.pack.not.found.e892bf'));
       await saveIconTheme.mutateAsync({
         ...IconRenameContentSchema.parse(current),
         id: current.id,
@@ -117,10 +118,10 @@ export function useAppearanceIcons() {
         utils.appearanceIconRouter.queryActiveAppearanceIcon.invalidate(),
         utils.appearanceIconRouter.resolveAppearanceIcons.invalidate(),
       ]);
-      setMessage('Pacote de ícones renomeado.');
+      setMessage(uiText('console.icon.pack.renamed.a849c7'));
       return true;
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Falha ao renomear pacote de ícones.');
+      setErrorMessage(err instanceof Error ? err.message : uiText('console.could.not.rename.the.icon.pack.1bfc99'));
       return false;
     } finally {
       renameInFlight.current = false;

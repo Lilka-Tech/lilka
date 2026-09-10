@@ -241,6 +241,9 @@ describe('Git-native harness core', () => {
       meta: { ...EMPTY_PROJECT_SNAPSHOT.meta, name: 'Portable project' },
       harness: {
         ...EMPTY_PROJECT_SNAPSHOT.harness,
+        behaviors: [
+          { ref: 'behavior:streaming-status', key: 'streaming-status', enabled: true, prompts: { mode: 'fixed', connecting: 'Working' }, agentRef: null },
+        ],
         providers: [
           {
             ref: 'provider:portable',
@@ -266,6 +269,9 @@ describe('Git-native harness core', () => {
     expect(manifest.project).toMatchObject({ name: 'Portable project', originId: 'origin-project' });
     expect(resourceFiles).toEqual(expect.arrayContaining(['resources/commands/portable-command.yaml', 'resources/providers/portable-provider.yaml']));
     expect(serialized).toContain('https://models.example.test/v1');
+    expect(manifest.resources.behavior).toHaveLength(1);
+    expect(serialized).toContain('streaming-status');
+    expect(serialized).toContain('Working');
     expect(serialized).toContain('Authorization');
     expect(serialized).toContain('Bearer');
     expect(serialized).not.toMatch(/apiKey|secret-value|PRIVATE_USER_MEMORY/);
@@ -525,6 +531,14 @@ trust:
       await rm(dedicated, { recursive: true, force: true });
     }
   });
+  it('distinguishes an unavailable Git repository from incompatible portable content', async () => {
+    await filesystem.initialize(harnessRoot, manifestFor(), emptyWorkspace);
+    const status = await new HarnessGitStatusService(filesystem).inspect(harnessRoot, 'dedicated');
+    expect(status.state).toBe('error');
+    expect(status.error).toBeTruthy();
+    expect(status.changedPaths).toEqual([]);
+  });
+
   it('does not disclose Git status from a root replaced after document validation', async () => {
     await filesystem.initialize(harnessRoot, manifestFor(), emptyWorkspace);
     await exec('git', ['init', '-b', 'main'], { cwd: harnessRoot });
@@ -540,7 +554,7 @@ trust:
       return result;
     };
     const status = await new HarnessGitStatusService(filesystem).inspect(harnessRoot, 'dedicated');
-    expect(status.state).toBe('incompatible');
+    expect(status.state).toBe('error');
     expect(status.changedPaths).toEqual([]);
     expect(await readFile(join(outside, 'outside-sentinel.txt'), 'utf8')).toBe('private');
   });

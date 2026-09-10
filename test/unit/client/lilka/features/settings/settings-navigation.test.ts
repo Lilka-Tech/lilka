@@ -7,16 +7,13 @@ describe('personal settings navigation', () => {
   });
 
   it('contains account, private memory and personal preferences', () => {
-    expect(PERSONAL_SETTINGS_SECTIONS.map((section) => section.id)).toEqual([
-      'account',
-      'connections',
-      'appearance',
-      'notifications',
-      'agents',
-      'voice',
-      'memory',
-    ]);
+    expect(PERSONAL_SETTINGS_SECTIONS.map((section) => section.id)).toEqual(['account', 'appearance', 'notifications', 'agents', 'voice', 'memory']);
     expect(isPersonalSettingsSection('memory')).toBe(true);
     expect(isPersonalSettingsSection('updates')).toBe(false);
+  });
+
+  it('no longer exposes connected accounts in the personal profile (moved to Console)', () => {
+    expect(PERSONAL_SETTINGS_SECTIONS.map((section) => section.id)).not.toContain('connections');
+    expect(isPersonalSettingsSection('connections')).toBe(false);
   });
 });

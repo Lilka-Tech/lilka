@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 const summaryStyle: CSSProperties = {
@@ -36,14 +37,19 @@ const cellStyle: CSSProperties = {
 export function UsageTab() {
   const usage = trpc.modelRouter.queryAiUsage.useQuery(undefined, { refetchInterval: 30_000 });
 
-  if (usage.isLoading) return <InlineStatus compact>Carregando uso registrado.</InlineStatus>;
-  if (usage.isError) return <InlineStatus tone="error">Não foi possível carregar o uso. {usage.error?.message}</InlineStatus>;
+  if (usage.isLoading) return <InlineStatus compact>{uiText('console.loading.recorded.usage.cb8e33')}</InlineStatus>;
+  if (usage.isError)
+    return (
+      <InlineStatus tone="error">
+        {uiText('console.could.not.load.usage.652e8c')} {usage.error?.message}
+      </InlineStatus>
+    );
   if (!usage.data || usage.data.calls === 0) {
     return (
       <EmptyState
         icon="Activity"
-        title="Nenhum uso registrado"
-        description="As chamadas concluídas aparecerão aqui agrupadas por provider e modelo."
+        title={uiText('console.no.recorded.usage.1d1560')}
+        description={uiText('console.completed.calls.will.appear.here.grouped.by.provider.and.8dd81a')}
         density="inline"
       />
     );
@@ -51,35 +57,35 @@ export function UsageTab() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <section style={summaryStyle} aria-label="Resumo de uso de AI">
-        <Metric label="Chamadas" value={formatNumber(usage.data.calls)} />
-        <Metric label="Tokens de entrada" value={formatCompactNumber(usage.data.inputTokens)} />
-        <Metric label="Tokens de saída" value={formatCompactNumber(usage.data.outputTokens)} />
-        <Metric label="Tokens totais" value={formatCompactNumber(usage.data.totalTokens)} />
-        <Metric label="Custo registrado" value={formatCost(usage.data)} />
-        <Metric label="Chamadas locais" value={formatNumber(usage.data.localCalls)} />
-        <Metric label="Sem preço" value={formatNumber(usage.data.unpricedCalls)} />
+      <section style={summaryStyle} aria-label={uiText('console.ai.usage.summary.33f38c')}>
+        <Metric label={uiText('components.calls.c85faf')} value={formatNumber(usage.data.calls)} />
+        <Metric label={uiText('console.input.tokens.c4cc97')} value={formatCompactNumber(usage.data.inputTokens)} />
+        <Metric label={uiText('console.output.tokens.ba01b3')} value={formatCompactNumber(usage.data.outputTokens)} />
+        <Metric label={uiText('components.total.tokens.466f2e')} value={formatCompactNumber(usage.data.totalTokens)} />
+        <Metric label={uiText('components.recorded.cost.8cad95')} value={formatCost(usage.data)} />
+        <Metric label={uiText('components.local.calls.7005a2')} value={formatNumber(usage.data.localCalls)} />
+        <Metric label={uiText('console.no.price.6a7668')} value={formatNumber(usage.data.unpricedCalls)} />
       </section>
 
       {usage.data.providers.map((provider) => (
         <Card
           key={provider.providerId ?? provider.providerName}
           title={provider.providerName}
-          subtitle={`${formatNumber(provider.calls)} chamadas · ${formatCompactNumber(provider.totalTokens)} tokens`}
+          subtitle={uiText('console.calls.tokens.13abaf', { value0: formatNumber(provider.calls), value1: formatCompactNumber(provider.totalTokens) })}
           pad={false}
         >
           <div style={{ overflowX: 'auto' }}>
             <table style={tableStyle}>
               <thead>
                 <tr style={{ color: 'var(--lk-fg-3)', fontSize: 11 }}>
-                  <th style={{ ...cellStyle, borderTop: 0, textAlign: 'left' }}>Modelo</th>
-                  <th style={{ ...cellStyle, borderTop: 0 }}>Chamadas</th>
-                  <th style={{ ...cellStyle, borderTop: 0 }}>Entrada</th>
-                  <th style={{ ...cellStyle, borderTop: 0 }}>Saída</th>
+                  <th style={{ ...cellStyle, borderTop: 0, textAlign: 'left' }}>{uiText('console.model.b3a01b')}</th>
+                  <th style={{ ...cellStyle, borderTop: 0 }}>{uiText('components.calls.c85faf')}</th>
+                  <th style={{ ...cellStyle, borderTop: 0 }}>{uiText('components.input.73f831')}</th>
+                  <th style={{ ...cellStyle, borderTop: 0 }}>{uiText('components.output.70db5e')}</th>
                   <th style={{ ...cellStyle, borderTop: 0 }}>Cache</th>
-                  <th style={{ ...cellStyle, borderTop: 0 }}>Raciocínio</th>
+                  <th style={{ ...cellStyle, borderTop: 0 }}>{uiText('components.reasoning.b25905')}</th>
                   <th style={{ ...cellStyle, borderTop: 0 }}>Total</th>
-                  <th style={{ ...cellStyle, borderTop: 0 }}>Custo</th>
+                  <th style={{ ...cellStyle, borderTop: 0 }}>{uiText('components.cost.3f2c8b')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -118,11 +124,11 @@ function Metric({ label, value }: { label: string; value: string }) {
 }
 
 function formatNumber(value: number): string {
-  return new Intl.NumberFormat('pt-BR').format(value);
+  return new Intl.NumberFormat(UI_LOCALE).format(value);
 }
 
 function formatCompactNumber(value: number): string {
-  return new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
+  return new Intl.NumberFormat(UI_LOCALE, { notation: 'compact', maximumFractionDigits: 1 }).format(value);
 }
 
 function formatUsd(value: number): string {
@@ -132,7 +138,7 @@ function formatUsd(value: number): string {
 }
 
 function formatCost(value: { costUsd: number | null; localCalls: number; pricedCalls: number; unpricedCalls: number }): string {
-  if (value.unpricedCalls > 0 || value.costUsd == null) return 'Indisponível';
+  if (value.unpricedCalls > 0 || value.costUsd == null) return uiText('console.unavailable.3599af');
   if (value.pricedCalls > 0) return formatUsd(value.costUsd);
   if (value.localCalls > 0) return 'Local';
   return '—';

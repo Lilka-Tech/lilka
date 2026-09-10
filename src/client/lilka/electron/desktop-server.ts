@@ -34,11 +34,11 @@ async function waitUntilReady(child: ChildProcess, logPath: string): Promise<voi
   while (Date.now() < deadline) {
     if (await canConnect()) return;
     if (child.exitCode !== null) {
-      throw new Error(`O servidor local do Lilka encerrou com código ${child.exitCode}. Log: ${logPath}`);
+      throw new Error(`The local Lilka server exited with code ${child.exitCode}. Log: ${logPath}`);
     }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  throw new Error(`O servidor local do Lilka não ficou pronto em ${STARTUP_TIMEOUT_MS / 1000}s. Log: ${logPath}`);
+  throw new Error(`The local Lilka server was not ready after ${STARTUP_TIMEOUT_MS / 1000}s. Log: ${logPath}`);
 }
 
 export async function startDesktopServer(input: {

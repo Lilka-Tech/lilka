@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { useMemo } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { SYNTHETIC_END_ID, SYNTHETIC_START_ID } from '../../utils/agency-ui.helpers';
@@ -93,13 +94,13 @@ export function TeamRosterList({ agencyId, selectedStepId, onSelectStep, onAddSt
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
       <div style={headerStyle}>
         <div style={titleStyle}>Team Roster</div>
-        <div style={subtitleStyle}>Defina a sequência padrão e os membros da equipe.</div>
+        <div style={subtitleStyle}>{uiText('console.define.the.default.sequence.and.team.members.f02c6f')}</div>
       </div>
       <div style={listStyle}>
         <TeamMemberRow
           id={SYNTHETIC_START_ID}
-          name="Entrada"
-          description="Início do fluxo de trabalho"
+          name={uiText('common.input')}
+          description={uiText('console.workflow.start.5e415d')}
           kind="agent"
           active={selectedStepId === SYNTHETIC_START_ID}
           onClick={() => onSelectStep(SYNTHETIC_START_ID)}
@@ -120,8 +121,8 @@ export function TeamRosterList({ agencyId, selectedStepId, onSelectStep, onAddSt
 
         <TeamMemberRow
           id={SYNTHETIC_END_ID}
-          name="Saída"
-          description="Resultado final do processo"
+          name={uiText('common.output')}
+          description={uiText('components.final.process.result.515d9e')}
           kind="agent"
           active={selectedStepId === SYNTHETIC_END_ID}
           onClick={() => onSelectStep(SYNTHETIC_END_ID)}
@@ -148,7 +149,8 @@ export function TeamRosterList({ agencyId, selectedStepId, onSelectStep, onAddSt
           className="hover:border-accent hover:text-accent hover:bg-accent-soft"
         >
           <Icon name="Plus" size="sm" />
-          Adicionar novo membro
+
+          {uiText('console.add.new.member.a51bb0')}
         </button>
       </div>
     </div>

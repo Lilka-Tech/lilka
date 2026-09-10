@@ -1,6 +1,7 @@
 import { type CSSProperties, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 import { DIFF_COMMENT_POPOVER_WIDTH } from './diffSelectionModel';
 
 const popoverStyle: CSSProperties = {
@@ -77,7 +78,7 @@ export function DiffSelectionCommentPopover({
         >
           <Icon name="Chat" size="sm" />
         </span>
-        {editing ? 'Editar comentário' : 'Comentar seleção'}
+        {editing ? uiText('chat.edit.comment.bc6a0d') : uiText('chat.comment.on.selection.8af6f4')}
       </div>
       <div
         style={{
@@ -112,8 +113,8 @@ export function DiffSelectionCommentPopover({
             onCancel();
           }
         }}
-        placeholder="Comente o trecho selecionado…"
-        aria-label={`Comentário em ${filePath}:${line}`}
+        placeholder={uiText('components.comment.on.the.selected.text.23c41e')}
+        aria-label={uiText('chat.comment.on.a03f21', { value0: filePath, value1: line })}
         style={{
           width: '100%',
           minHeight: 68,
@@ -128,16 +129,16 @@ export function DiffSelectionCommentPopover({
         <div>
           {editing && onDelete ? (
             <button type="button" className="lk-btn lk-ghost lk-sm" onClick={onDelete}>
-              Excluir
+              {uiText('chat.delete.8e7c13')}
             </button>
           ) : null}
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button type="button" className="lk-btn lk-ghost lk-sm" onClick={onCancel}>
-            Cancelar
+            {uiText('components.cancel.c111e0')}
           </button>
           <button type="button" className="lk-btn lk-primary lk-sm" disabled={!comment.trim()} onClick={onSubmit}>
-            {editing ? 'Salvar' : 'Adicionar ao chat'}
+            {editing ? uiText('chat.save.93bf2d') : uiText('chat.add.to.chat.a253ae')}
           </button>
         </div>
       </div>

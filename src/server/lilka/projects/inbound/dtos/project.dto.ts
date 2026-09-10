@@ -177,7 +177,7 @@ export const CloneProjectGitOriginsResultSchema = z.object({
 });
 export const ProjectGitOriginsResponseSchema = z.array(ProjectGitOriginSchema);
 
-export const HarnessGitStateSchema = z.enum(['unconfigured', 'valid', 'dirty', 'conflicted', 'incompatible', 'pending-review']);
+export const HarnessGitStateSchema = z.enum(['unconfigured', 'valid', 'dirty', 'conflicted', 'incompatible', 'pending-review', 'error']);
 export const HarnessStatusResponseSchema = z.object({
   state: HarnessGitStateSchema,
   configured: z.boolean(),

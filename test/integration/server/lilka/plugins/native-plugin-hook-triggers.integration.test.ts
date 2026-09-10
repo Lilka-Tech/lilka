@@ -168,6 +168,17 @@ describe('Native plugin hook trigger projections', () => {
       expect(
         (await dataSource.getRepository(PluginComponentEntity).findBy({ pluginId: imported.id })).every((component) => component.projectionId === null),
       ).toBe(true);
+      const reimported = await plugins.import(root, 'project', projectId, 'claude');
+      expect(reimported.id).toBe(imported.id);
+      expect(reimported.status).toBe('review-required');
+      expect(reimported.trusted).toBe(false);
+      expect(reimported.pendingVersionId).toBe(update.pendingVersionId);
+      expect(reimported.components.every((component) => component.projectionId === null)).toBe(true);
+      expect(existsSync(skillPath)).toBe(false);
+      expect((await plugins.list()).some((item) => item.id === imported.id)).toBe(true);
+      const reactivated = await plugins.setTrust(imported.id, true);
+      expect(reactivated.status).toBe('active');
+      expect(readFileSync(path.join(skillPath, 'SKILL.md'), 'utf8')).toContain('Updated skill content');
     } finally {
       createTrigger.execute = original;
       rmSync(root, { recursive: true, force: true });

@@ -1,6 +1,7 @@
 import { type CSSProperties, type ReactNode, useEffect, useId, useRef } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export interface DrawerShellProps {
   title: string;
@@ -77,7 +78,14 @@ export function DrawerShell({ title, icon, ariaLabel, closeBackdropLabel, onClos
           </div>
           <div style={{ flex: 1 }} />
           {actions}
-          <Button variant="ghost" size="sm" iconOnly leftIcon={<Icon name="X" size="sm" />} onClick={onClose} aria-label={`Fechar ${title.toLowerCase()}`} />
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            leftIcon={<Icon name="X" size="sm" />}
+            onClick={onClose}
+            aria-label={uiText('chat.close.030ba4', { value0: title.toLowerCase() })}
+          />
         </div>
         {children}
       </div>

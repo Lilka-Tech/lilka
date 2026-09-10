@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { ContextNav, type ContextNavItem } from '@/client/lilka/components/shells/ContextNav';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
+import { t as uiText } from '@/client/lilka/i18n';
 import { IconThemeManager, ThemeManager } from './AppearanceView';
 import { BackgroundManager } from './BackgroundManager';
 
@@ -10,8 +11,8 @@ import { BackgroundManager } from './BackgroundManager';
 type AppearanceCategoryId = 'themes' | 'icons' | 'backgrounds';
 
 const APPEARANCE_CATEGORIES: ContextNavItem[] = [
-  { id: 'themes', label: 'Temas', icon: 'Settings' },
-  { id: 'icons', label: 'Ícones', icon: 'Image' },
+  { id: 'themes', label: uiText('components.themes.e0ea95'), icon: 'Settings' },
+  { id: 'icons', label: uiText('console.icons.3cd9b3'), icon: 'Image' },
   { id: 'backgrounds', label: 'Backgrounds', icon: 'Layers' },
 ];
 
@@ -26,7 +27,7 @@ export function AppearanceLayout() {
         items={APPEARANCE_CATEGORIES}
         activeId={category}
         onSelect={(id) => setCategory(id as AppearanceCategoryId)}
-        ariaLabel="Categorias de aparência"
+        ariaLabel={uiText('console.appearance.categories.ebdccf')}
       />
       <AppearanceContentArea category={category} />
     </WorkspaceShell>
@@ -39,9 +40,9 @@ function AppearanceContentArea({ category }: { category: AppearanceCategoryId })
   if (category === 'themes') {
     return (
       <ContentShell
-        breadcrumbs={['Console', 'Appearance', 'Temas']}
-        title="Temas"
-        description="Gerencie temas de cor e crie novos temas personalizados."
+        breadcrumbs={['Console', 'Appearance', uiText('components.themes.e0ea95')]}
+        title={uiText('components.themes.e0ea95')}
+        description={uiText('components.manage.color.themes.and.create.your.own.themes.ca9c7e')}
         icon="Settings"
       >
         <ThemeManager />
@@ -51,7 +52,12 @@ function AppearanceContentArea({ category }: { category: AppearanceCategoryId })
 
   if (category === 'icons') {
     return (
-      <ContentShell breadcrumbs={['Console', 'Appearance', 'Ícones']} title="Ícones" description="Gerencie pacotes de ícones para Code e Cowork." icon="Image">
+      <ContentShell
+        breadcrumbs={['Console', 'Appearance', uiText('console.icons.3cd9b3')]}
+        title={uiText('console.icons.3cd9b3')}
+        description={uiText('console.manage.icon.packs.for.code.and.cowork.336c63')}
+        icon="Image"
+      >
         <IconThemeManager />
       </ContentShell>
     );
@@ -62,7 +68,7 @@ function AppearanceContentArea({ category }: { category: AppearanceCategoryId })
       <ContentShell
         breadcrumbs={['Console', 'Appearance', 'Backgrounds']}
         title="Backgrounds"
-        description="Escolha ou crie padrões, ambientes animados e efeitos reativos para a área de trabalho."
+        description={uiText('console.choose.or.create.patterns.animated.backgrounds.and.reactive.effects.959977')}
         icon="Layers"
       >
         <BackgroundManager />

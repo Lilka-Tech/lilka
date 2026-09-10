@@ -67,6 +67,17 @@ describe('conversation target project boundary', () => {
     });
   }
 
+  it('allows owned draft prewarm but requires persistence for acquisition and rejects foreign drafts', async () => {
+    const scope = new ConversationTargetScopeService(
+      { findOne: async () => ({ id: 'owned', scopeType: 'project', scopeProjectId: 'project-a' }) } as never,
+      {} as never,
+      { findOne: async () => null } as never,
+    );
+    await scope.assertAgentPrewarm({ agentId: 'owned', conversationId: 'draft', projectId: 'project-a' });
+    await expect(scope.assertAgentPrewarm({ agentId: 'owned', conversationId: 'draft', projectId: 'project-b' })).rejects.toThrow('outro projeto');
+    await expect(scope.assertAgentExecution({ agentId: 'owned', conversationId: 'draft', projectId: 'project-a' })).rejects.toThrow('Conversa não encontrada');
+  });
+
   it('validates agency ownership and target/project changes before update', async () => {
     const { scope, conversation } = fixture();
     await scope.assertTarget({ kind: 'agency', targetId: 'agency', projectId: 'project-a' });

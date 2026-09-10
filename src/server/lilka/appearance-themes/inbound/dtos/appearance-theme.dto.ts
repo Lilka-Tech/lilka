@@ -12,6 +12,7 @@ export const AppearanceThemeResponseSchema = AppearanceThemeSchemas.full;
 export const AppearanceThemeListResponseSchema = z.array(AppearanceThemeResponseSchema);
 
 export const AppearanceThemeIdInputSchema = z.object({
+  expectedMarketplaceId: z.string().min(1).optional(),
   id: UuidSchema,
 });
 

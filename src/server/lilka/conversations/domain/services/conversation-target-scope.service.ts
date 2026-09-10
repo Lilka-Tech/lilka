@@ -27,6 +27,13 @@ export class ConversationTargetScopeService {
     assertAgentProjectScope(agent, input.projectId);
   }
 
+  /** Draft prewarming prepares a backend connection but never authorizes a prompt. */
+  async assertAgentPrewarm(input: { agentId: string; conversationId: string; projectId: string }): Promise<void> {
+    const conversation = await this.conversations.findOne({ where: { id: input.conversationId as never }, select: { id: true, projectId: true } });
+    if (conversation && input.projectId !== conversation.projectId) throw new BadRequestException('A conversa pertence a outro projeto.');
+    await this.assertTarget({ kind: 'agent', targetId: input.agentId, projectId: conversation ? conversation.projectId : input.projectId });
+  }
+
   async assertAgentExecution(input: { agentId: string; conversationId: string; projectId?: string | null }): Promise<void> {
     const conversation = await this.conversations.findOne({ where: { id: input.conversationId as never }, select: { id: true, projectId: true } });
     if (!conversation) throw new NotFoundException('Conversa não encontrada.');

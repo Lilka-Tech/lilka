@@ -6,7 +6,7 @@ import { HarnessFilesystemStore } from './harness-filesystem.store';
 import { harnessGit } from './harness-native-filesystem';
 
 export type HarnessGitStatus = {
-  state: 'unconfigured' | 'valid' | 'dirty' | 'conflicted' | 'incompatible' | 'pending-review';
+  state: 'unconfigured' | 'valid' | 'dirty' | 'conflicted' | 'incompatible' | 'pending-review' | 'error';
   configured: boolean;
   /**
    * How the harness is versioned in Git:
@@ -74,7 +74,7 @@ export class HarnessGitStatusService {
       // symlinked ancestors (e.g. macOS /var -> /private/var).
       toplevel = await realpath(stdout.trim());
     } catch (error) {
-      return this.result('incompatible', true, 'project', mode, root, join(root, '..'), [], error instanceof Error ? error.message : String(error));
+      return this.result('error', true, 'project', mode, root, join(root, '..'), [], error instanceof Error ? error.message : String(error));
     }
     const canonicalRoot = await realpath(root).catch(() => root);
     const pathspec = relative(toplevel, canonicalRoot).replaceAll('\\', '/') || '.';
@@ -108,16 +108,7 @@ export class HarnessGitStatusService {
         null,
       );
     } catch (error) {
-      return this.result(
-        'incompatible',
-        true,
-        repositoryMode,
-        harnessMode,
-        harnessPath,
-        repositoryPath,
-        [],
-        error instanceof Error ? error.message : String(error),
-      );
+      return this.result('error', true, repositoryMode, harnessMode, harnessPath, repositoryPath, [], error instanceof Error ? error.message : String(error));
     }
   }
 

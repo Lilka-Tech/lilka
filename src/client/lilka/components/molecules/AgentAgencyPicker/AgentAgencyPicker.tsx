@@ -1,5 +1,6 @@
 import { type CSSProperties, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { Icon } from '../../atoms/Icon';
 import { EntityIdentityBadge } from '../EntityIdentityBadge';
@@ -8,8 +9,8 @@ import { buildEntry, type PickerEntry, type PickerKind } from './AgentAgencyPick
 
 export type { PickerKind } from './AgentAgencyPicker.helpers';
 
-type PickerAgent = { id: string; name: string; description?: string | null; emoji?: string | null };
-type PickerAgency = { id: string; name: string; emoji?: string | null; steps?: unknown[] | null };
+type PickerAgent = { id: string; name: string; description?: string | null };
+type PickerAgency = { id: string; name: string; steps?: unknown[] | null };
 
 const PICKER_BACKDROP_Z_INDEX = 129;
 const PICKER_PANEL_Z_INDEX = 130;
@@ -53,7 +54,7 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
   const entries = useMemo<PickerEntry[]>(() => {
     const agents = ((agentsQuery.data ?? []) as PickerAgent[])
       .filter((agent) => (agentAllowlist ? agentAllowlist.has(agent.id) : true))
-      .map((a) => buildEntry({ id: a.id, name: a.name, role: a.description || 'Agente', kind: 'agent', emoji: a.emoji }));
+      .map((a) => buildEntry({ id: a.id, name: a.name, role: a.description || uiText('components.agent.354b2d'), kind: 'agent' }));
     const agencies = ((agenciesQuery.data ?? []) as PickerAgency[])
       .filter((agency) => (agencyAllowlist ? agencyAllowlist.has(agency.id) : true))
       .map((a) =>
@@ -62,7 +63,6 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
           name: a.name,
           role: `${a.steps?.length ?? 0} steps`,
           kind: 'agency',
-          emoji: a.emoji,
         }),
       );
     return [...agents, ...agencies];
@@ -143,7 +143,7 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
       >
         {selected ? (
           <>
-            <EntityIdentityBadge kind={selected.kind} name={selected.name} emoji={selected.emoji} size="sm" style={{ width: 24, height: 24, fontSize: 10 }} />
+            <EntityIdentityBadge kind={selected.kind} name={selected.name} size="sm" style={{ width: 24, height: 24, fontSize: 10 }} />
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0, flex: 1, lineHeight: 1.15 }}>
               <span style={{ fontWeight: 650, minWidth: 0, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {selected.name}
@@ -153,7 +153,7 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
           </>
         ) : (
           <span style={{ color: 'var(--lk-fg-3)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {isLoading ? 'Carregando…' : 'Escolher agente ou agência'}
+            {isLoading ? uiText('components.loading.bca482') : uiText('components.choose.an.agent.or.agency.da064b')}
           </span>
         )}
         <Icon name="Chev" size="sm" style={{ color: 'var(--lk-fg-3)', marginLeft: 'auto' }} />
@@ -165,7 +165,7 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
             <button
               type="button"
               onClick={() => setOpen(false)}
-              aria-label="Fechar seletor"
+              aria-label={uiText('components.close.picker.de9489')}
               style={{ position: 'fixed', inset: 0, zIndex: PICKER_BACKDROP_Z_INDEX, background: 'transparent', border: 0, padding: 0, cursor: 'default' }}
             />
             <div
@@ -197,7 +197,7 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
                   autoFocus
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Buscar agente ou agência…"
+                  placeholder={uiText('components.search.agents.or.agencies.cbcc86')}
                   style={{ ...inputStyle, paddingLeft: 28, background: 'var(--lk-bg-2)', width: '100%' }}
                 />
               </div>
@@ -205,7 +205,7 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
               <div style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 1, minHeight: 0 }}>
                 {filtered.length === 0 && (
                   <div style={{ padding: 12, fontSize: 11.5, color: 'var(--lk-fg-3)', textAlign: 'center' }}>
-                    {isLoading ? 'Carregando…' : 'Nenhum resultado.'}
+                    {isLoading ? uiText('components.loading.bca482') : uiText('components.no.results.0a46d4')}
                   </div>
                 )}
                 {filtered.map((x) => {
@@ -220,7 +220,7 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
                       }}
                       style={pickerRowStyle(active)}
                     >
-                      <EntityIdentityBadge kind={x.kind} name={x.name} emoji={x.emoji} size="sm" />
+                      <EntityIdentityBadge kind={x.kind} name={x.name} size="sm" />
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div
                           style={{
@@ -260,7 +260,7 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
 }
 
 function kindLabel(kind: PickerKind): string {
-  return kind === 'agency' ? 'Agência' : 'Agente';
+  return kind === 'agency' ? uiText('components.agency.0a20ba') : uiText('components.agent.354b2d');
 }
 
 function pickerRowStyle(active: boolean): CSSProperties {

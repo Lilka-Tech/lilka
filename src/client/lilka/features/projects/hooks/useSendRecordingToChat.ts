@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { ChatComposerAttachment } from '@/client/lilka/features/chat/components/ChatComposer';
 import { useChatShellState } from '@/client/lilka/features/chat/hooks/useChatShellState';
+import { t as uiText } from '@/client/lilka/i18n';
 import { getRecordingFramesUrl } from '../recordingUrls';
 
 export interface SendableRecording {
@@ -45,7 +46,7 @@ async function extractRecordingContext(recording: SendableRecording): Promise<Re
   const response = await fetch(getRecordingFramesUrl(recording.projectId, recording.filename), { method: 'POST' });
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
-    throw new Error(body.error || `Falha ao extrair contexto da gravação (${response.status})`);
+    throw new Error(body.error || uiText('projects.could.not.extract.recording.context.5d1de9', { value0: response.status }));
   }
   return (await response.json()) as RecordingContextPayload;
 }
@@ -93,7 +94,9 @@ export function useSendRecordingToChat() {
                 'Áudio extraído: audio.mp3',
                 context.audio.transcriptStatus === 'no-openai-provider'
                   ? 'Transcrição automática indisponível: configure um provedor OpenAI para transcrever áudio.'
-                  : `Transcrição automática falhou${context.audio.transcriptError ? `: ${context.audio.transcriptError}` : '.'}`,
+                  : uiText('projects.automatic.transcription.failed.8c4d7e', {
+                      value0: context.audio.transcriptError ? `: ${context.audio.transcriptError}` : '.',
+                    }),
               ]
             : ['Áudio: nenhum track de áudio foi encontrado nesta gravação.'];
       const text =

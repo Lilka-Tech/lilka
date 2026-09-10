@@ -5,6 +5,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 export function OAuthTab() {
@@ -55,19 +56,23 @@ export function OAuthTab() {
       name: provider.displayName,
       description:
         connected && (connection?.userEmail || connection?.userName)
-          ? `Conectado como ${connection.userEmail ?? connection.userName}`
+          ? uiText('console.connected.as.ee32cf', { value0: connection.userEmail ?? connection.userName ?? '' })
           : requiresReauth
-            ? 'Autenticação necessária'
+            ? uiText('console.authentication.required.4b3b93')
             : unavailable
-              ? 'Assinatura Copilot indisponível'
+              ? uiText('console.copilot.subscription.unavailable.89e07a')
               : runtimeError
-                ? 'Runtime oficial indisponível'
-                : 'Nenhuma conta conectada',
+                ? uiText('console.official.runtime.unavailable.01048e')
+                : uiText('console.no.connected.accounts.e2670a'),
       icon: 'User',
-      badges: connected ? <Chip tone="ok">conectado</Chip> : requiresReauth || unavailable || runtimeError ? <Chip tone="default">atenção</Chip> : undefined,
+      badges: connected ? (
+        <Chip tone="ok">{uiText('components.connected.f66a28')}</Chip>
+      ) : requiresReauth || unavailable || runtimeError ? (
+        <Chip tone="default">{uiText('console.attention.df97e7')}</Chip>
+      ) : undefined,
       footer: connected ? (
         <Button variant="ghost" size="sm" disabled={disconnectOAuth.isPending} onClick={() => disconnectOAuth.mutate(connection.id)}>
-          Desconectar
+          {uiText('console.disconnect.f2bfd8')}
         </Button>
       ) : (
         <Button
@@ -77,22 +82,30 @@ export function OAuthTab() {
           onClick={() => void handleConnect(provider.name)}
           leftIcon={<Icon name="LogIn" size="sm" />}
         >
-          {isConnecting ? 'Conectando...' : requiresReauth ? 'Reconectar' : 'Conectar conta'}
+          {isConnecting
+            ? uiText('components.connecting.4c5412')
+            : requiresReauth
+              ? uiText('components.reconnect.64d04a')
+              : uiText('console.connect.account.613cce')}
         </Button>
       ),
     };
   });
 
-  if (providers.isLoading || connections.isLoading) return <InlineStatus compact>Carregando conexões OAuth.</InlineStatus>;
+  if (providers.isLoading || connections.isLoading) return <InlineStatus compact>{uiText('console.loading.oauth.connections.d6ddf7')}</InlineStatus>;
   if (providers.isError || connections.isError) {
-    return <InlineStatus tone="error">Não foi possível carregar as conexões OAuth. {providers.error?.message ?? connections.error?.message}</InlineStatus>;
+    return (
+      <InlineStatus tone="error">
+        {uiText('console.could.not.load.oauth.connections.8bd210')} {providers.error?.message ?? connections.error?.message}
+      </InlineStatus>
+    );
   }
   if (!providers.data?.length) {
     return (
       <EmptyState
         icon="Lock"
-        title="Nenhum provider OAuth disponível"
-        description="Providers compatíveis aparecerão aqui quando forem habilitados."
+        title={uiText('console.no.oauth.providers.available.fd0e60')}
+        description={uiText('console.compatible.providers.will.appear.here.when.enabled.3907d8')}
         density="inline"
       />
     );
@@ -101,16 +114,24 @@ export function OAuthTab() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div>
-        <div style={{ fontSize: 13, fontWeight: 600 }}>Conectar via assinatura</div>
+        <div style={{ fontSize: 13, fontWeight: 600 }}>{uiText('console.connect.with.subscription.858670')}</div>
         <div style={{ fontSize: 11.5, lineHeight: 1.45, color: 'var(--lk-fg-3)' }}>
-          Use os modelos incluídos na sua assinatura. As conexões e renovações ficam centralizadas nesta seção.
+          {uiText('console.use.the.models.included.in.your.subscription.connections.and.7d02c9')}
         </div>
       </div>
 
-      <ConsoleCatalogGrid items={gridItems} searchPlaceholder="Buscar providers OAuth..." ariaLabel="Providers OAuth" />
+      <ConsoleCatalogGrid
+        items={gridItems}
+        searchPlaceholder={uiText('console.search.oauth.providers.5fd047')}
+        ariaLabel={uiText('components.oauth.providers.e38ffb')}
+      />
 
-      {completeOAuth.isError ? <InlineStatus tone="error">{completeOAuth.error?.message ?? 'Falha ao conectar conta.'}</InlineStatus> : null}
-      {disconnectOAuth.isError ? <InlineStatus tone="error">{disconnectOAuth.error?.message ?? 'Falha ao desconectar conta.'}</InlineStatus> : null}
+      {completeOAuth.isError ? (
+        <InlineStatus tone="error">{completeOAuth.error?.message ?? uiText('console.could.not.connect.the.account.b7e283')}</InlineStatus>
+      ) : null}
+      {disconnectOAuth.isError ? (
+        <InlineStatus tone="error">{disconnectOAuth.error?.message ?? uiText('console.could.not.disconnect.the.account.469399')}</InlineStatus>
+      ) : null}
     </div>
   );
 }

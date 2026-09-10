@@ -2,11 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { WORKSPACE_TOOL_GROUP } from '@server/lilka/tools/domain/types/tool.types';
 import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import { CreateImprovementProposalUseCase } from '@/server/lilka/improvements/domain/use-cases/create-improvement-proposal.use-case';
+import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
 import { registerTools } from '../register-tool';
 import { WorkspaceToolResultHelper } from '../tool-result';
 
-export const IMPROVEMENT_WORKSPACE_TOOL_NAMES = ['propose_improvement'] as const;
+export const IMPROVEMENT_WORKSPACE_TOOL_NAMES = ['propose_improvement', 'read_compression_prompt', 'update_compression_prompt'] as const;
 
 const TARGET_TYPES = Object.values(ImprovementTargetType);
 
@@ -15,10 +16,51 @@ export class ImprovementTools {
   constructor(
     private readonly toolRegistry: ToolRegistry,
     private readonly createImprovementProposalUseCase: CreateImprovementProposalUseCase,
+    private readonly behaviors: SystemBehaviorService,
   ) {}
 
   registerAll(): void {
     registerTools(this.toolRegistry, [
+      {
+        name: 'read_compression_prompt',
+        group: WORKSPACE_TOOL_GROUP,
+        readOnly: true,
+        description: 'Read the context-compression system prompt and revision of the current execution project.',
+        parametersSchema: { type: 'object', properties: {}, additionalProperties: false },
+        execute: async (_input, _signal, scope) => {
+          if (!scope?.projectId || !scope.agentId) throw new Error('Permission denied: execution project and agent required');
+          const value = await this.behaviors.resolve('context-compression', scope.projectId);
+          return { prompt: value.prompts.systemPrompt ?? value.prompts.prompt, revision: value.promptRevision };
+        },
+      },
+      {
+        name: 'update_compression_prompt',
+        group: WORKSPACE_TOOL_GROUP,
+        readOnly: false,
+        description:
+          'Update the compression prompt in the current project after authorized evidence-based improvement. Requires the revision returned by read_compression_prompt. Never call recursively from this update.',
+        parametersSchema: {
+          type: 'object',
+          properties: {
+            prompt: { type: 'string', minLength: 1, maxLength: 100000 },
+            expectedRevision: { type: 'string' },
+            reason: { type: 'string', minLength: 1, maxLength: 2000 },
+          },
+          required: ['prompt', 'expectedRevision', 'reason'],
+          additionalProperties: false,
+        },
+        execute: async (input: { prompt: string; expectedRevision: string; reason: string }, _signal, scope) => {
+          if (!scope?.projectId || !scope.agentId) throw new Error('Permission denied: execution project and agent required');
+          const value = await this.behaviors.update({
+            behaviorKey: 'context-compression',
+            projectId: scope.projectId,
+            prompts: { systemPrompt: input.prompt },
+            expectedRevision: input.expectedRevision,
+            reason: `agent:${scope.agentId}: ${input.reason}`,
+          });
+          return { revision: value.promptRevision, updated: true };
+        },
+      },
       {
         name: 'propose_improvement',
         group: WORKSPACE_TOOL_GROUP,

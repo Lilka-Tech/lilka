@@ -47,6 +47,8 @@ export class MarketplacePackageDeliveryService {
       throw new BadRequestException('Custom tool publication is disabled by feature flag');
     if (!input.actorId?.trim()) throw new BadRequestException('An authenticated publication actor is required');
     if (input.pluginMetadata?.redistributionAttested !== true) throw new BadRequestException('Explicit redistribution attestation is required');
+    if (input.priceMinor === 0)
+      throw new BadRequestException('Free packages must be published from the app with Publish to GitHub, using your own payload repository.');
     if (!input.idempotencyKey.trim()) throw new BadRequestException('Idempotency-Key is required');
     if (!/^[a-f0-9]{64}$/i.test(input.digest)) throw new BadRequestException('A SHA-256 digest is required');
     if (!/^[A-Za-z0-9-.+]{1,64}$/.test(input.licenseCode)) throw new BadRequestException('A valid SPDX-style license code is required');
@@ -151,6 +153,8 @@ export class MarketplacePackageDeliveryService {
     const submission = await repo.findOneBy({ id });
     if (!submission) throw new NotFoundException('Submission not found');
     if (submission.status === 'published') return submission;
+    if ((submission.commercial.priceMinor ?? 0) === 0)
+      throw new BadRequestException('Free packages must be published from the app with Publish to GitHub, using your own payload repository.');
     if (submission.status !== 'awaiting_moderation' && submission.status !== 'publication_failed')
       throw new ConflictException('Submission is not ready for publication');
     submission.status = 'publishing';

@@ -1,3 +1,4 @@
+import { t as uiText } from '@/client/lilka/i18n';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 
 export type AgentCapabilityModeOption = {
@@ -9,13 +10,13 @@ export type AgentCapabilityModeOption = {
 export const AGENT_CAPABILITY_MODE_OPTIONS: AgentCapabilityModeOption[] = [
   {
     value: AgentCapabilityMode.DIRECT,
-    label: 'Direto',
-    help: 'Expõe todas as capabilities permitidas ao LLM com schema completo.',
+    label: uiText('components.direct.ed31c7'),
+    help: uiText('components.exposes.all.permitted.capabilities.to.the.llm.with.their.a8e70f'),
   },
   {
     value: AgentCapabilityMode.DISCOVERY,
     label: 'Discovery',
-    help: 'Usa meta-tools (search_tools, execute_tool, etc.) para descobrir e executar sob demanda.',
+    help: uiText('components.uses.meta.tools.search.tools.execute.tool.etc.to.d88035'),
   },
 ];
 

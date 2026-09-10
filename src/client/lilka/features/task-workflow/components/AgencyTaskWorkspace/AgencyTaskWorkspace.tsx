@@ -17,6 +17,7 @@ import { TaskRelationChain } from '@/client/lilka/features/task-workflow/compone
 import { TaskWorkflowSteps } from '@/client/lilka/features/task-workflow/components/TaskWorkflowSteps';
 import { useLiveTaskProgress } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 export interface AgencyTaskWorkspaceProps {
@@ -86,7 +87,7 @@ export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspace
   const selectedStep = useMemo(() => steps.find((step) => step.id === selectedStepId) ?? null, [selectedStepId, steps]);
 
   return (
-    <section style={rootStyle} aria-label="Tarefas da agência">
+    <section style={rootStyle} aria-label={uiText('task-workflow.agency.tasks.4892f3')}>
       <div style={{ display: 'flex', flex: 1, minHeight: 0, minWidth: 0 }}>
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
           <div style={formStyle}>
@@ -103,8 +104,8 @@ export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspace
           </div>
 
           <div style={ticketListStyle}>
-            {isLoading && tasks.length === 0 && <EmptyBlock text="Carregando tarefas da agência..." />}
-            {!isLoading && tasks.length === 0 && <EmptyBlock text="Nenhuma tarefa criada para esta agência. Crie a primeira tarefa acima." />}
+            {isLoading && tasks.length === 0 && <EmptyBlock text={uiText('task-workflow.loading.agency.tasks.b03cbe')} />}
+            {!isLoading && tasks.length === 0 && <EmptyBlock text={uiText('task-workflow.no.tasks.created.for.this.agency.create.the.first.c4a6fd')} />}
             {tasks.slice(0, 5).map((task) => (
               <AgencyTaskTicketCard
                 key={task.id}
@@ -138,7 +139,9 @@ export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspace
                 }}
               >
                 <Icon name="Git" size="sm" />
-                <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Fluxo da tarefa</span>
+                <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {uiText('components.task.workflow.1315b9')}
+                </span>
                 <span style={{ marginLeft: 'auto', fontFamily: 'var(--lk-ff-mono)', color: 'var(--lk-fg-4)', overflowWrap: 'anywhere' }}>
                   {toShortId(activeTask.id)}
                 </span>
@@ -158,7 +161,9 @@ export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspace
                     overflowWrap: 'anywhere',
                   }}
                 >
-                  {errorMessage ?? activeTask.stepExecutions?.find((record) => record.status === 'failed')?.output ?? 'A task falhou durante a execução.'}
+                  {errorMessage ??
+                    activeTask.stepExecutions?.find((record) => record.status === 'failed')?.output ??
+                    uiText('console.the.task.failed.during.execution.6db32a')}
                 </div>
               )}
               {(activeTask.status === 'running' ||
@@ -174,7 +179,7 @@ export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspace
                   }))}
                 />
               )}
-              {progressLines.length === 0 && activeTask.status === 'running' && <EmptyBlock text="Aguardando atividade dos agentes..." />}
+              {progressLines.length === 0 && activeTask.status === 'running' && <EmptyBlock text={uiText('task-workflow.waiting.for.agent.activity.853953')} />}
               {progressStatus === 'error' && activeTask.status !== 'failed' && errorMessage && <EmptyBlock text={errorMessage} />}
               <TaskRelationChain
                 task={activeTask}
@@ -186,7 +191,7 @@ export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspace
                 }}
               />
               {steps.length === 0 ? (
-                <EmptyBlock text="Esta agência ainda não tem etapas no fluxo." />
+                <EmptyBlock text={uiText('task-workflow.this.agency.has.no.workflow.steps.yet.aef718')} />
               ) : (
                 <TaskWorkflowSteps
                   task={activeTask}
@@ -251,7 +256,7 @@ function AgencyTaskTicketCard({
         type="button"
         onClick={onSelect}
         aria-pressed={active}
-        aria-label={`Selecionar tarefa ${taskLabel(task, agencyName || 'Tarefa')}`}
+        aria-label={uiText('task-workflow.select.task.5dc2c5', { value0: taskLabel(task, agencyName || uiText('components.task.839905')) })}
         style={{
           width: '100%',
           minHeight: 44,
@@ -267,7 +272,7 @@ function AgencyTaskTicketCard({
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--lk-fg)', lineHeight: 1.35, overflowWrap: 'anywhere' }}>
-              {taskLabel(task, agencyName || 'Tarefa')}
+              {taskLabel(task, agencyName || uiText('components.task.839905'))}
             </div>
             <div style={{ marginTop: 5, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
               <span style={{ fontFamily: 'var(--lk-ff-mono)' }}>{toShortId(task.id)}</span>
@@ -283,8 +288,14 @@ function AgencyTaskTicketCard({
       {(canCancel || canRetry) && (
         <div style={{ display: 'flex', gap: 6, padding: '0 10px 10px', flexWrap: 'wrap' }}>
           {canCancel && (
-            <Button variant="ghost" size="sm" disabled={isActionPending} onClick={() => onCancel(task.id)} aria-label={`Cancelar tarefa ${toShortId(task.id)}`}>
-              <Icon name="X" size="sm" /> Cancelar
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={isActionPending}
+              onClick={() => onCancel(task.id)}
+              aria-label={uiText('task-workflow.cancel.task.596247', { value0: toShortId(task.id) })}
+            >
+              <Icon name="X" size="sm" /> {uiText('components.cancel.c111e0')}
             </Button>
           )}
           {canRetry && (
@@ -293,9 +304,9 @@ function AgencyTaskTicketCard({
               size="sm"
               disabled={isActionPending}
               onClick={() => onRetry(task.id)}
-              aria-label={`Executar tarefa novamente ${toShortId(task.id)}`}
+              aria-label={uiText('task-workflow.rerun.task.d098b3', { value0: toShortId(task.id) })}
             >
-              <Icon name="Refresh" size="sm" /> Executar novamente
+              <Icon name="Refresh" size="sm" /> {uiText('chat.run.again.d22162')}
             </Button>
           )}
         </div>

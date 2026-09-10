@@ -12,7 +12,8 @@ describe('Console private memory offline access', () => {
   });
 
   it('explains local private memory instead of claiming sign-in is required', () => {
-    expect(source).toContain('Perfil local · memória privada disponível neste dispositivo');
+    // The offline/local case surfaces a reassuring message via i18n (no hardcoded sign-in requirement).
+    expect(source).toContain("uiText('console.local.profile.private.memory.available.on.this.device.connect.a530a9')");
     expect(source).not.toContain('Entre com uma conta Lilka para ler');
   });
 });

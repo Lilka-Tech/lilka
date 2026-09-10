@@ -5,7 +5,7 @@ import { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/servic
 import { lazyModule } from '@/server/shared/helpers/lazy-module.helper';
 import { summarizeToolArgs } from '@/server/shared/helpers/log-redaction.helper';
 import type { AttachedSkillMetadata, SubagentDiscoveryContext } from '@/server/shared/types/message-generation.type';
-import { SUBAGENT_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
+import { ADVISOR_STYLE_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
 import { McpToolClientContract, type McpToolDescriptor } from '../contracts/mcp-tool-client.contract';
 import { ToolRegistryContract } from '../contracts/tool-registry.contract';
 import type { ToolSearchResult as SearchResult, ToolDefinition, ToolParametersSchema } from '../types/tool.types';
@@ -17,6 +17,7 @@ type AjvConstructor = new (options?: import('ajv').Options) => Ajv;
 const loadAjv = lazyModule(async () => (await import('ajv')).default as unknown as AjvConstructor);
 
 export type ToolDiscoveryExecuteContext = {
+  executionScope?: { projectId?: string | null; agentId?: string | null };
   attachedSkills?: AttachedSkillMetadata[];
   subagentDiscovery?: SubagentDiscoveryContext;
   customTools?: Map<string, ToolDefinition>;
@@ -78,7 +79,7 @@ export class ToolDiscoveryService {
     context?: ToolDiscoveryExecuteContext,
   ): Promise<unknown> {
     this.logger.debug(`input=name="${name}", args=${summarizeToolArgs(args)}, permissions=${permissions.length}`);
-    if ((SUBAGENT_TOOL_NAMES as readonly string[]).includes(name)) {
+    if ((ADVISOR_STYLE_TOOL_NAMES as readonly string[]).includes(name)) {
       if (!permissions.includes(name)) {
         this.logger.debug(`completed`);
         return { error: `Permission denied for tool "${name}"` };
@@ -161,7 +162,7 @@ export class ToolDiscoveryService {
     try {
       let result: unknown;
       if (this.workspaceDispatcher.has(name)) {
-        result = await this.workspaceDispatcher.execute(name, args, abortSignal);
+        result = await this.workspaceDispatcher.execute(name, args, abortSignal, context?.executionScope);
       } else if (tool.execute) {
         result = await tool.execute(args, abortSignal);
       } else {

@@ -5,6 +5,7 @@ import { EntityListItem } from '@/client/lilka/components/molecules/EntityListIt
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { ProjectForm, type ProjectFormValues } from '@/client/lilka/components/molecules/ProjectForm';
 import { ProjectActionsMenu } from '@/client/lilka/features/projects/components/ProjectActionsMenu';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { ProjectListItemResponse } from '@/server/lilka/projects/inbound/dtos/project.dto';
 
 export interface ProjectsSidebarProps {
@@ -55,7 +56,7 @@ export function ProjectsSidebar({ projects, activeProjectId, onSelectProject, on
       {/* New project button */}
       <div style={{ padding: 10, display: 'flex', gap: 6, alignItems: 'center' }}>
         <Button variant="primary" size="sm" onClick={handleNewProject} style={{ width: '100%', justifyContent: 'center' }}>
-          <Icon name="Plus" size="sm" /> Novo projeto
+          <Icon name="Plus" size="sm" /> {uiText('chat.new.project.77aee6')}
         </Button>
       </div>
 
@@ -66,9 +67,9 @@ export function ProjectsSidebar({ projects, activeProjectId, onSelectProject, on
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar projetos…"
+            placeholder={uiText('chat.search.projects.d6ee1b')}
             style={{ ...inputStyle, paddingLeft: 28 }}
-            aria-label="Buscar projetos"
+            aria-label={uiText('chat.search.projects.6edafa')}
           />
         </div>
       </div>
@@ -95,8 +96,6 @@ export function ProjectsSidebar({ projects, activeProjectId, onSelectProject, on
           <div key={project.id} style={{ position: 'relative', display: 'flex', alignItems: 'center', minWidth: 0 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <EntityListItem
-                emoji={project.emoji}
-                fallbackEmoji="📁"
                 fallbackIcon="FolderOpen"
                 showAvatar={false}
                 name={project.name}
@@ -121,7 +120,7 @@ export function ProjectsSidebar({ projects, activeProjectId, onSelectProject, on
 
         {filtered.length === 0 && (
           <div style={{ padding: 16, fontSize: 11.5, lineHeight: 1.45, color: 'var(--lk-fg-3)', textAlign: 'center' }}>
-            {query ? 'Nenhum projeto corresponde à busca.' : 'Use Novo projeto para criar o primeiro.'}
+            {query ? uiText('chat.no.projects.match.your.search.969bcf') : uiText('chat.use.new.project.to.create.your.first.project.a56c07')}
           </div>
         )}
       </div>

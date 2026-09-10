@@ -16,7 +16,7 @@ import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-m
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import type { AttachedSkillMetadata, DomainToolSet, ToolSetBuildOptions } from '@/server/shared/types/message-generation.type';
-import { SUBAGENT_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
+import { ADVISOR_STYLE_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import { validateSendTaskRoute } from '../../domain/services/send-task-route-validation';
@@ -306,6 +306,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       Object.assign(
         tools,
         (await this.discoveryBuilder.build(progressiveNames, includeDiscoveryMcp ? permittedMcpNames : [], {
+          executionScope: { projectId: options?.projectId, agentId: options?.agentId },
           abortSignal: options?.abortSignal,
           permittedSkillRefs: options?.skillRefs ?? [],
           attachedSkills: options?.attachedSkills,
@@ -362,7 +363,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
         : (this.workspaceDispatcher.getSchema(name) ?? this.toolRegistry.get(name));
       if (!definition) continue;
 
-      const isSubagentTool = (SUBAGENT_TOOL_NAMES as readonly string[]).includes(definition.name);
+      const isSubagentTool = (ADVISOR_STYLE_TOOL_NAMES as readonly string[]).includes(definition.name);
       const isWorkspaceTool = this.workspaceDispatcher.has(definition.name);
       const definitionExecute = definition.execute;
       const rawExecute: ((input: unknown, signal?: AbortSignal) => Promise<unknown>) | undefined = isSubagentTool
@@ -399,7 +400,14 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                   args.conversationId = options.conversationId;
                 }
 
-                return this.executeTool(() => this.workspaceDispatcher.execute(definition.name, args, signal ?? abortSignal), options?.generationRunId);
+                return this.executeTool(
+                  () =>
+                    this.workspaceDispatcher.execute(definition.name, args, signal ?? abortSignal, {
+                      projectId: options?.projectId,
+                      agentId: options?.agentId,
+                    }),
+                  options?.generationRunId,
+                );
               }
             : definitionExecute
               ? async (input: unknown, signal?: AbortSignal) => {

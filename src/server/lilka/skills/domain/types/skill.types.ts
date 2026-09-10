@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { serverMessage } from '@/server/shared/i18n/server-messages';
 
 export namespace SkillDto {
   /**
@@ -13,14 +14,14 @@ export namespace SkillDto {
     .trim()
     .min(3, 'Nome precisa ter pelo menos 3 caracteres')
     .refine((name) => !InvalidSkillNamePatterns.some((re) => re.test(name.trim())), {
-      message: 'Nome de skill inválido (use algo mais descritivo)',
+      message: serverMessage('errors.skills.invalidSkillNameUseAMoreDescriptive'),
     });
 
   const SkillDescription = z
     .string()
     .min(5, 'Descrição precisa ter pelo menos 5 caracteres')
     .refine((desc) => desc.trim() !== '>' && desc.trim() !== '=>', {
-      message: 'Descrição inválida',
+      message: serverMessage('errors.skills.invalidDescription'),
     });
 
   export const CreateInput = z.object({
@@ -110,11 +111,12 @@ export const InstallSkillMutationInput = SkillDto.InstallSkillMutationInput;
 export const DeleteSkillFileMutationInput = SkillDto.DeleteSkillFileMutationInput;
 
 export type SkillCreateData = z.infer<typeof SkillDto.CreateInput> & {
+  installationOrigin?: 'system' | 'downloaded' | 'local';
   promptTemplate?: string;
   originProjectId?: string | null;
   originCapabilityId?: string | null;
 };
-export type SkillUpdateData = z.infer<typeof SkillDto.UpdateInput> & { promptTemplate?: string };
+export type SkillUpdateData = z.infer<typeof SkillDto.UpdateInput> & { promptTemplate?: string; installationOrigin?: 'system' | 'downloaded' | 'local' };
 export type SkillFileCreateData = z.infer<typeof SkillDto.CreateSkillFileInput>;
 export type SkillFileUpdateData = z.infer<typeof SkillDto.UpdateSkillFileInput>;
 

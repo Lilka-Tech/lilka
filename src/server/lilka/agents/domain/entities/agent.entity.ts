@@ -38,9 +38,6 @@ export class AgentEntity {
   @ZodColumn({ type: 'text' }, z.string().min(1))
   description!: string;
 
-  @ZodColumn({ nullable: true }, NullableStringSchema)
-  emoji?: string | null;
-
   @ZodColumn({ type: 'text', nullable: true }, z.string().nullable().optional())
   systemPrompt?: string | null;
 
@@ -131,6 +128,14 @@ export class AgentEntity {
     (permission) => permission.agent,
   )
   toolCallPermissions!: Relation<ToolCallPermissionEntity>[];
+
+  /**
+   * Advisor allow-list: agent IDs this agent is permitted to consult via the `ask_advisor` tool.
+   * An empty list means "no restriction" — any existing agent in the same scope/project may be
+   * consulted (subject to the executor guards: advisor exists, is not self, and is not ACP-only).
+   */
+  @ZodColumn({ type: 'simple-json', default: '[]' }, z.array(UuidSchema).default([]))
+  advisorAgentIds!: UUID[];
 
   /** Knowledge Labs bound to this agent — used as primary knowledge context during execution. */
   @ZodColumn({ type: 'simple-json', default: '[]' }, z.array(UuidSchema).default([]))

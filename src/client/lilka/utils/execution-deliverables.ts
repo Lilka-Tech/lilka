@@ -1,4 +1,5 @@
 import type { AgentMsgToolCall } from '@/client/lilka/components/molecules/AgentMsg/AgentMsg.helpers';
+import { t as uiText } from '@/client/lilka/i18n';
 import { inferToolOutputStatus } from './infer-tool-output-status';
 
 export interface ExecutionDeliverable {
@@ -19,14 +20,14 @@ function object(text?: string): Record<string, unknown> {
 }
 
 const fileActions: Record<string, string> = {
-  file_write: 'Gravação',
-  file_create: 'Criação ou truncamento',
-  file_append: 'Acréscimo',
-  file_replace_text: 'Substituição',
-  file_edit_range: 'Edição',
-  file_copy: 'Cópia',
-  file_move: 'Movimentação',
-  file_delete: 'Exclusão',
+  file_write: uiText('utils.write.2520bc'),
+  file_create: uiText('utils.creation.or.truncation.1a64f9'),
+  file_append: uiText('utils.append.041665'),
+  file_replace_text: uiText('utils.replacement.4361c5'),
+  file_edit_range: uiText('utils.edit.0c4a8a'),
+  file_copy: uiText('utils.copy.91bee3'),
+  file_move: uiText('utils.move.912692'),
+  file_delete: uiText('utils.delete.85e468'),
 };
 
 /** Only this message's recorded calls are evidence. Never inspect Git or infer effects from prose. */
@@ -43,7 +44,7 @@ export function executionDeliverables(calls: AgentMsgToolCall[]): ExecutionDeliv
         {
           call,
           kind: 'validation',
-          label: typeof input.label === 'string' ? input.label : typeof input.command === 'string' ? input.command : 'Validação',
+          label: typeof input.label === 'string' ? input.label : typeof input.command === 'string' ? input.command : uiText('chat.validation.a5089c'),
           passed,
         },
       ];
@@ -51,11 +52,15 @@ export function executionDeliverables(calls: AgentMsgToolCall[]): ExecutionDeliv
     const action = Object.hasOwn(fileActions, call.name) ? fileActions[call.name] : undefined;
     if (action) {
       const path = input.to ?? input.path;
-      if (typeof path !== 'string' || !path.trim()) return [{ call, kind: 'pending', label: `${action}: caminho não registrado` }];
+      if (typeof path !== 'string' || !path.trim()) return [{ call, kind: 'pending', label: uiText('utils.path.not.recorded.1c9777', { value0: action }) }];
       return [{ call, kind: finished && !failed ? 'file' : 'pending', label: `${action}: ${path}`, path }];
     }
     if (finished && !failed && Array.isArray(output.files)) {
-      const changes: Record<string, string> = { created: 'Criação informada', modified: 'Alteração informada', deleted: 'Exclusão informada' };
+      const changes: Record<string, string> = {
+        created: uiText('utils.reported.creation.35e426'),
+        modified: uiText('utils.reported.change.b84f90'),
+        deleted: uiText('utils.reported.deletion.b30da9'),
+      };
       return output.files.flatMap((file): ExecutionDeliverable[] => {
         if (!file || typeof file !== 'object' || typeof file.path !== 'string' || !Object.hasOwn(changes, file.change)) return [];
         return [{ call, kind: 'file', label: `${changes[file.change]}: ${file.path}`, path: file.change === 'deleted' ? undefined : file.path }];

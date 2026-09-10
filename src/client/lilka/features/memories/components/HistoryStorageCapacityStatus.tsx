@@ -1,10 +1,10 @@
+import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 export function HistoryStorageCapacityStatus({ bytes, maxBytes }: { bytes?: number; maxBytes: number }) {
   if (bytes === undefined || bytes <= maxBytes) return null;
   return (
     <p role="status" style={{ fontSize: 12 }}>
-      Uso observado acima do limite em {(bytes - maxBytes).toLocaleString()} bytes. Novas gravações do servidor tentam liberar fontes antigas; se não houver
-      espaço suficiente, a entrega fica pendente. Arquivos não indexados e filas locais também ocupam espaço. Reduzir a fila ou expirar fontes não exclui
-      memórias derivadas.
+      {uiText('components.observed.usage.exceeds.the.limit.by.d1f933')} {(bytes - maxBytes).toLocaleString(UI_LOCALE)}{' '}
+      {uiText('memories.bytes.new.server.writes.attempt.to.free.old.sources.713f3d')}
     </p>
   );
 }

@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpcClient } from '@/client/lilka/service';
 
 const CODE_PROJECT_ROOT_KEY = 'lilka:code:projectRoot';
@@ -99,7 +100,7 @@ export function ProjectProvider({
         if (!stat.isDirectory) {
           setResolvedProjectRoot('');
           setProjectRootStatus('error');
-          setProjectRootError(`"${trimmed}" não é uma pasta acessível.`);
+          setProjectRootError(uiText('code.is.not.an.accessible.folder.bb3273', { value0: trimmed }));
           return;
         }
         const canonicalPath = stat.path || trimmed;
@@ -111,7 +112,7 @@ export function ProjectProvider({
         if (cancelled) return;
         setResolvedProjectRoot('');
         setProjectRootStatus('error');
-        setProjectRootError(err instanceof Error ? err.message : 'Não foi possível acessar a pasta do projeto.');
+        setProjectRootError(err instanceof Error ? err.message : uiText('code.could.not.access.the.project.folder.267116'));
       });
 
     return () => {

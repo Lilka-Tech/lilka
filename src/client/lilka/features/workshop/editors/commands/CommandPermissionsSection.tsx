@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { t as uiText } from '@/client/lilka/i18n';
 
 const rootStyle: CSSProperties = {
   padding: 24,
@@ -27,10 +28,10 @@ export function CommandPermissionsSection({ command: _command, onNavigate }: Com
     <div style={rootStyle}>
       <EmptyState
         icon="Settings"
-        title="Permissões específicas indisponíveis"
-        description="Não há configuração de permissões por comando nesta versão. Esta tela não adiciona regras de acesso à execução ou edição."
+        title={uiText('workshop.specific.permissions.unavailable.7fc5ab')}
+        description={uiText('workshop.this.version.has.no.per.command.permission.settings.this.545a32')}
         density="panel"
-        actions={onNavigate ? [{ label: 'Abrir Implementação', onClick: () => onNavigate('implementation') }] : undefined}
+        actions={onNavigate ? [{ label: uiText('workshop.open.implementation.1a28de'), onClick: () => onNavigate('implementation') }] : undefined}
       />
     </div>
   );

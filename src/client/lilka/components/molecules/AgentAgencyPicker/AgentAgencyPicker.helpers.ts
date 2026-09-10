@@ -6,7 +6,6 @@ export interface PickerEntry {
   name: string;
   /** Single-line description (e.g. "Pesquisador" or "4 steps"). */
   role: string;
-  emoji?: string | null;
   color: string;
   avatar: string;
 }
@@ -35,15 +34,14 @@ export function deriveAvatar(id: string, kind: PickerKind): string {
   return AGENT_GLYPHS[hash(id) % AGENT_GLYPHS.length] ?? 'AI';
 }
 
-export function buildEntry(args: { id: string; name: string; role: string; kind: PickerKind; emoji?: string | null }): PickerEntry {
+export function buildEntry(args: { id: string; name: string; role: string; kind: PickerKind }): PickerEntry {
   return {
     kind: args.kind,
     id: args.id,
     name: args.name,
     role: args.role,
-    emoji: args.emoji ?? null,
     color: deriveColor(args.id, args.kind),
-    avatar: args.emoji?.trim() || deriveAvatar(args.id, args.kind),
+    avatar: deriveAvatar(args.id, args.kind),
   };
 }
 

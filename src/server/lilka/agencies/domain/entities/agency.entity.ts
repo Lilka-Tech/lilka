@@ -10,7 +10,6 @@ import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableStringSchema, NullableUuidSchema } from '@/server/shared/zod/zod.schema';
 
-// TODO: CHANGE EMOJI TO ICON AND ADD AGENCY IMAGE - AS NOTION HAS COVER FOR EACH PAGE
 @Entity()
 export class AgencyEntity {
   @PrimaryGeneratedColumn('uuid')
@@ -22,9 +21,6 @@ export class AgencyEntity {
 
   @ZodColumn({ type: 'text' }, z.string().min(1))
   description!: string;
-
-  @ZodColumn({ nullable: true }, NullableStringSchema)
-  emoji?: string | null;
 
   @ZodColumn({ nullable: true }, NullableStringSchema)
   outputPath?: string | null;
