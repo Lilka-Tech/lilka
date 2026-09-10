@@ -55,4 +55,6 @@ export const en: Record<string, Message> = {
   'inbox.group.older': 'Older',
   'projects.activity.messages.model.a1b2c3': 'Activity messages model',
   'projects.select.a.model.a1b2c4': 'Select a model',
+  'projects.task.prompt.a1b2c6': 'Task prompt (the input this behavior receives)',
+  'conversation-debugger.schedule.a1b2c5': 'Schedule (cron)',
 };

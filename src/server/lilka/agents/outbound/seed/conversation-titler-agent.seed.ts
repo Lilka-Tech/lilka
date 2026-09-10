@@ -21,18 +21,24 @@ export class ConversationTitlerAgentSeed implements OnApplicationBootstrap {
     const agents = await this.queryAgents.execute();
     const existing = agents.find((agent) => agent.name === CONVERSATION_TITLER_AGENT_NAME);
     if (existing) {
-      if (!existing.systemPrompt?.trim()) await this.updateAgent.execute(existing.id, { systemPrompt: CONVERSATION_TITLE_PROMPT });
+      const patch: { systemPrompt?: string; type?: AgentType } = {};
+      if (!existing.systemPrompt?.trim()) patch.systemPrompt = CONVERSATION_TITLE_PROMPT;
+      if (existing.type !== AgentType.SYSTEM) patch.type = AgentType.SYSTEM;
+      if (Object.keys(patch).length) await this.updateAgent.execute(existing.id, patch, { nativeIdentityMigration: true });
       return;
     }
     const modelId = resolveUniqueConfiguredModelId(agents);
-    await this.createAgent.execute({
-      name: CONVERSATION_TITLER_AGENT_NAME,
-      description: 'Creates concise conversation titles only when invoked by a visible project trigger.',
-      type: AgentType.INTERNAL,
-      systemPrompt: CONVERSATION_TITLE_PROMPT,
-      toolUseMode: AgentCapabilityMode.DIRECT,
-      temperature: 0.2,
-      ...(modelId ? { modelId } : {}),
-    });
+    await this.createAgent.execute(
+      {
+        name: CONVERSATION_TITLER_AGENT_NAME,
+        description: 'Creates concise conversation titles only when invoked by a visible project trigger.',
+        type: AgentType.SYSTEM,
+        systemPrompt: CONVERSATION_TITLE_PROMPT,
+        toolUseMode: AgentCapabilityMode.DIRECT,
+        temperature: 0.2,
+        ...(modelId ? { modelId } : {}),
+      },
+      { nativeIdentityMigration: true },
+    );
   }
 }

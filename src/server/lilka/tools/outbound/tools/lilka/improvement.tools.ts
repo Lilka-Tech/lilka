@@ -25,12 +25,12 @@ export class ImprovementTools {
         name: 'read_compression_prompt',
         group: WORKSPACE_TOOL_GROUP,
         readOnly: true,
-        description: 'Read the fixed compression agent prompt and revision of the current execution project.',
+        description: 'Read the context-compression system prompt and revision of the current execution project.',
         parametersSchema: { type: 'object', properties: {}, additionalProperties: false },
         execute: async (_input, _signal, scope) => {
           if (!scope?.projectId || !scope.agentId) throw new Error('Permission denied: execution project and agent required');
           const value = await this.behaviors.resolve('context-compression', scope.projectId);
-          return { agentId: value.agentId, prompt: value.prompts.prompt, revision: value.promptRevision };
+          return { prompt: value.prompts.systemPrompt ?? value.prompts.prompt, revision: value.promptRevision };
         },
       },
       {
@@ -38,7 +38,7 @@ export class ImprovementTools {
         group: WORKSPACE_TOOL_GROUP,
         readOnly: false,
         description:
-          'Update the compression prompt in the current project after authorized evidence-based improvement. Requires the revision returned by read_compression_prompt. Never call from compression itself or recursively from this update.',
+          'Update the compression prompt in the current project after authorized evidence-based improvement. Requires the revision returned by read_compression_prompt. Never call recursively from this update.',
         parametersSchema: {
           type: 'object',
           properties: {
@@ -51,16 +51,14 @@ export class ImprovementTools {
         },
         execute: async (input: { prompt: string; expectedRevision: string; reason: string }, _signal, scope) => {
           if (!scope?.projectId || !scope.agentId) throw new Error('Permission denied: execution project and agent required');
-          const current = await this.behaviors.resolve('context-compression', scope.projectId);
-          if (current.agentId === scope.agentId) throw new Error('Permission denied: recursive compression update');
           const value = await this.behaviors.update({
             behaviorKey: 'context-compression',
             projectId: scope.projectId,
-            prompts: { prompt: input.prompt },
+            prompts: { systemPrompt: input.prompt },
             expectedRevision: input.expectedRevision,
             reason: `agent:${scope.agentId}: ${input.reason}`,
           });
-          return { agentId: value.agentId, revision: value.promptRevision, updated: true };
+          return { revision: value.promptRevision, updated: true };
         },
       },
       {

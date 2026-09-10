@@ -31,7 +31,8 @@ export class ActivityMessageService {
     if (!behavior.enabled || behavior.mode !== 'agent') return { text: null, runId };
     const modelId = behavior.prompts.modelId;
     if (!modelId) return { text: null, runId };
-    const prompt = behavior.prompts.prompt?.trim() || STATUS_AGENT_PROMPT;
+    const systemPrompt = behavior.prompts.systemPrompt?.trim() || behavior.prompts.prompt?.trim() || STATUS_AGENT_PROMPT;
+    const taskPrompt = behavior.prompts.taskPrompt?.trim() || undefined;
 
     const old = this.entries.get(runId);
     if (old && Date.now() - old.at < 15_000) {
@@ -43,7 +44,7 @@ export class ActivityMessageService {
     if (this.entries.size >= 200) this.entries.delete(this.entries.keys().next().value!);
     const entry: { at: number; text: string | null; pending?: Promise<string | null> } = { at: Date.now(), text: null };
     this.entries.set(runId, entry);
-    entry.pending = this.call(modelId, prompt, runId, run.conversationId).catch(() => null);
+    entry.pending = this.call(modelId, systemPrompt, runId, run.conversationId, taskPrompt).catch(() => null);
     entry.text = await entry.pending;
     delete entry.pending;
     const current = await this.db.getRepository(ConversationGenerationRunEntity).findOneBy({ id: runId as never });
@@ -96,7 +97,7 @@ export class ActivityMessageService {
     return signals.slice(-MAX_ACTIVITY_SIGNALS);
   }
 
-  private async call(modelId: string, prompt: string, runId: string, conversationId: string | null): Promise<string | null> {
+  private async call(modelId: string, prompt: string, runId: string, conversationId: string | null, taskPrompt?: string): Promise<string | null> {
     const model = await this.db.getRepository(ModelEntity).findOne({ where: { id: modelId as never }, relations: { provider: true } });
     if (!model?.provider) return null;
     const instance = await this.ai.getModelInstanceAsync({
@@ -113,7 +114,10 @@ export class ActivityMessageService {
     const activity = signals.length
       ? `Recent activity signals (most recent last):\n${signals.join('\n')}`
       : 'The execution is active but no detailed tool calls or reasoning have been observed yet.';
-    const userPrompt = `${activity}\n\nWrite one short present-tense message describing what is happening right now, based only on the signals above. Language: Portuguese.`;
+    const task =
+      taskPrompt?.trim() ||
+      'Write one short present-tense message describing what is happening right now, based only on the signals above. Language: Portuguese.';
+    const userPrompt = `${activity}\n\n${task}`;
 
     const { generateText } = await loadAiRuntime();
     // Deliberately no tools, memories, triggers, conversation creation or recursive compaction.

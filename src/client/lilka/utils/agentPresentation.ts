@@ -1,7 +1,15 @@
 import { t as uiText } from '@/client/lilka/i18n';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 
-const LILKA_ASSISTANT_NAMES = new Set(['Assistente Geral', 'Orch', 'Improvement Manager', 'Operational Memory Curator', 'Investigative Memory Archivist']);
+// These agents are grouped as system by name in case a legacy row predates the SYSTEM type migration.
+const LILKA_ASSISTANT_NAMES = new Set([
+  'Assistente Geral',
+  'Orch',
+  'Improvement Manager',
+  'Operational Memory Curator',
+  'Investigative Memory Archivist',
+  'Conversation Titler',
+]);
 const SYSTEM_AGENT_NAMES = new Set<string>();
 
 export type AgentSidebarGroupId = 'user' | 'acp' | 'system';

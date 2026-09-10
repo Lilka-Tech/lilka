@@ -3,7 +3,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { assertUniqueProjectName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import type { Result } from '@/server/shared/types/result-helper.type';
-
+import { ProjectSystemSeedContract } from '../contracts/project-system-seed.contract';
 import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
 import { ProjectHarnessCreationDetectorService } from '../services/project-harness-creation-detector.service';
@@ -26,6 +26,7 @@ export class CreateProjectUseCase {
     private readonly projectRepository: ProjectRepository,
     private readonly workspacePolicy?: ProjectWorkspacePolicyService,
     @Optional() private readonly harnessDetector?: ProjectHarnessCreationDetectorService,
+    @Optional() private readonly systemSeed?: ProjectSystemSeedContract,
   ) {}
 
   async execute(data: CreateProjectInput): Promise<Result<ProjectEntity>> {
@@ -53,6 +54,15 @@ export class CreateProjectUseCase {
         harnessAdoptionStatus: harnessDiscovery?.status ?? 'not_checked',
       });
       project.harnessDiscovery = harnessDiscovery;
+      if (this.systemSeed) {
+        try {
+          await this.systemSeed.seedForProject(project.id);
+        } catch (error) {
+          // Non-fatal: the project is usable and the idempotent bootstrap seed reconciles the
+          // mandatory system agencies on the next app start. Logged at error level for visibility.
+          this.logger.error(`Failed to seed system agencies for project ${project.id}; will be reconciled on next bootstrap: ${error}`);
+        }
+      }
       return project;
     });
     this.logger.debug('completed');

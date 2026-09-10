@@ -21,7 +21,7 @@ const entities = [
   ProjectWorkspacePromotionEntity,
 ];
 const workspaces = ProjectSnapshotSchema.parse({
-  schemaVersion: 8,
+  schemaVersion: 9,
   meta: { name: 'Workspace fixture', visibility: 'private', linkedAgentRefs: [], linkedAgencyRefs: [], gitOrigins: [] },
   harness: { providers: [], models: [], agents: [], agencies: [], commands: [], mcps: [], skills: [], plugins: [], tools: [], toolPacks: [] },
   memories: { profile: null, entries: [], scopeSetting: null },

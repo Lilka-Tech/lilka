@@ -4,6 +4,7 @@ import { AgencyVersionsModule } from '../agency-versions/agency-versions.module'
 import { AgentsModule } from '../agents/agents.module';
 import { MarketplaceInstallationEntity } from '../marketplace-catalog/domain/marketplace-installation.entity';
 import { ModelsModule } from '../models/models.module';
+import { ProjectSystemSeedContract } from '../projects/domain/contracts/project-system-seed.contract';
 import { ProjectsModule } from '../projects/projects.module';
 import { StepEntity } from '../steps/domain/entities/step.entity';
 import { StepsModule } from '../steps/steps.module';
@@ -23,6 +24,7 @@ import { QueryAgencyByIdUseCase } from './domain/use-cases/query-agency-by-id.us
 import { UpdateAgencyUseCase } from './domain/use-cases/update-agency.use-case';
 import { AgencyRouter } from './inbound/routers/agency.router';
 import { AgencyVersionAdapter } from './outbound/adapters/agency-version.adapter';
+import { ProjectSystemSeedAdapter } from './outbound/adapters/project-system-seed.adapter';
 import { SystemAgenciesSeed } from './outbound/seed/system-agencies.seed';
 import { VideoEditingAgencySeed } from './outbound/seed/video-editing-agency.seed';
 
@@ -53,6 +55,10 @@ import { VideoEditingAgencySeed } from './outbound/seed/video-editing-agency.see
       provide: AgencyVersionContract,
       useClass: AgencyVersionAdapter,
     },
+    {
+      provide: ProjectSystemSeedContract,
+      useClass: ProjectSystemSeedAdapter,
+    },
   ],
   exports: [
     AgencyCoreModule,
@@ -64,6 +70,7 @@ import { VideoEditingAgencySeed } from './outbound/seed/video-editing-agency.see
     DeleteAgencyUseCase,
     CopyAgencyToProjectUseCase,
     SystemAgenciesSeed,
+    ProjectSystemSeedContract,
   ],
 })
 export class AgencyModule {}

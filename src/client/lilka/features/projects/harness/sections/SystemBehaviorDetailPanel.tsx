@@ -7,8 +7,8 @@ import { projectHarnessWorkshopPath } from '@/client/lilka/features/projects/pro
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
-type BehaviorKey = 'context-compression' | 'conversation-title' | 'memory-extraction' | 'self-improvement' | 'streaming-status';
-const agencyNames = { 'conversation-title': 'Conversation Titles', 'memory-extraction': 'Memory Extraction', 'self-improvement': 'Self Improvement' };
+type BehaviorKey = 'context-compression' | 'conversation-title' | 'memory-extraction' | 'self-improvement' | 'streaming-status' | 'chronicle';
+
 export function SystemBehaviorDetailPanel({ behaviorKey, fixedProjectId }: { behaviorKey: BehaviorKey; fixedProjectId?: string | null }) {
   const navigate = useNavigate();
   const utils = trpc.useUtils();
@@ -18,46 +18,95 @@ export function SystemBehaviorDetailPanel({ behaviorKey, fixedProjectId }: { beh
     { projectId },
     { enabled: Boolean(projectId) && behaviorKey === 'context-compression' },
   );
-  const modelsQuery = trpc.modelRouter.queryModels.useQuery(undefined, { enabled: Boolean(projectId) && behaviorKey === 'streaming-status' });
+  const modelsQuery = trpc.modelRouter.queryModels.useQuery(undefined, { enabled: Boolean(projectId) });
   const behavior = query.data?.find((item) => item.key === behaviorKey);
   const [enabled, setEnabled] = useState(false);
   const [prompts, setPrompts] = useState<Record<string, string>>({});
+  const [triggerCron, setTriggerCron] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const update = trpc.systemBehaviorRouter.updateSystemBehavior.useMutation();
   const restore = trpc.systemBehaviorRouter.restoreSystemBehavior.useMutation();
+  const updateTrigger = trpc.systemBehaviorRouter.updateBehaviorTrigger.useMutation();
   // biome-ignore lint/correctness/useExhaustiveDependencies: changing scope must clear drafts and messages even before new query data arrives.
   useEffect(() => {
     setMessage(null);
     setEnabled(behavior?.enabled ?? false);
     setPrompts(behavior?.prompts ?? {});
+    setTriggerCron(behavior?.triggerCron ?? '');
   }, [behavior, projectId, behaviorKey]);
   if (!projectId) return <InlineStatus compact>{uiText('projects.select.a.project.in.harness.94a288')}</InlineStatus>;
   if (!behavior)
     return (
       <InlineStatus compact>{query.isError ? uiText('projects.failed.to.load.behavior.743617') : uiText('projects.loading.behavior.de2822')}</InlineStatus>
     );
-  if (behaviorKey in agencyNames)
+
+  // Agency-backed behaviors (title, memory, self-improvement, chronicle) are executed by a real
+  // seeded agency. The Behaviors hub only configures the trigger; structural edits happen in the
+  // Workshop.
+  if (behavior.kind === 'agency-backed') {
+    const saveTrigger = async () => {
+      try {
+        await updateTrigger.mutateAsync({ behaviorKey, projectId, isActive: enabled, cronExpression: triggerCron.trim() ? triggerCron.trim() : null });
+        await utils.systemBehaviorRouter.querySystemBehaviors.invalidate({ projectId });
+        setMessage(uiText('projects.settings.saved.in.this.project.d2e134'));
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : uiText('projects.failed.to.save.reload.before.trying.again.346870'));
+      }
+    };
+    const hasTrigger = behavior.configuredTriggerCount > 0;
     return (
       <section style={{ display: 'grid', gap: 12, maxWidth: 760 }}>
         <strong>{behavior.name}</strong>
         <p>{uiText('projects.this.behavior.is.managed.by.its.agency.configure.steps.bd3f68')}</p>
-        <p>
-          {uiText('projects.we.recommend.the.default.lilka.agency.cbe100')} {agencyNames[behaviorKey as keyof typeof agencyNames]}
-          {uiText('projects.if.it.is.not.in.the.project.yet.install.d35a56')}
-        </p>
-        <Button size="sm" onClick={() => navigate(projectHarnessWorkshopPath(projectId, 'agencies'))}>
-          {uiText('projects.manage.this.project.s.agencies.133338')}
-        </Button>
+        {hasTrigger ? (
+          <>
+            <label>
+              <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />{' '}
+              {uiText('projects.enabled.in.this.project.fed7de')}
+            </label>
+            {behavior.triggerCron !== null && (
+              <label>
+                {uiText('conversation-debugger.schedule.a1b2c5')}
+                <input
+                  style={inputStyle}
+                  placeholder="0 12 * * *"
+                  value={triggerCron}
+                  onChange={(event) => setTriggerCron(event.target.value)}
+                  aria-label={uiText('conversation-debugger.schedule.a1b2c5')}
+                />
+              </label>
+            )}
+            {message && <InlineStatus compact>{message}</InlineStatus>}
+            <div style={{ display: 'flex', gap: 8 }}>
+              <Button size="sm" disabled={updateTrigger.isPending} onClick={() => void saveTrigger()}>
+                {uiText('chat.save.93bf2d')}
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => navigate(projectHarnessWorkshopPath(projectId, 'agencies'))}>
+                {uiText('projects.manage.this.project.s.agencies.133338')}
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p>{uiText('projects.if.it.is.not.in.the.project.yet.install.d35a56')}</p>
+            <Button size="sm" onClick={() => navigate(projectHarnessWorkshopPath(projectId, 'agencies'))}>
+              {uiText('projects.manage.this.project.s.agencies.133338')}
+            </Button>
+          </>
+        )}
       </section>
     );
+  }
+
+  // Agent-less behaviors (context-compression, streaming-status) are configured as a "fake agent":
+  // a system prompt, the task/input prompt they receive, and an optional model.
   const status = behaviorKey === 'streaming-status';
   const generated = prompts.mode === 'agent';
   const save = async (reset = false) => {
-    const targetProject = projectId;
     try {
-      if (reset) await restore.mutateAsync({ behaviorKey, projectId: targetProject, expectedRevision: behavior.promptRevision ?? undefined });
-      else await update.mutateAsync({ behaviorKey, projectId: targetProject, enabled, prompts, expectedRevision: behavior.promptRevision ?? undefined });
-      await utils.systemBehaviorRouter.querySystemBehaviors.invalidate({ projectId: targetProject });
+      if (reset) await restore.mutateAsync({ behaviorKey, projectId, expectedRevision: behavior.promptRevision ?? undefined });
+      else await update.mutateAsync({ behaviorKey, projectId, enabled, prompts, expectedRevision: behavior.promptRevision ?? undefined });
+      await utils.systemBehaviorRouter.querySystemBehaviors.invalidate({ projectId });
       setMessage(uiText('projects.settings.saved.in.this.project.d2e134'));
     } catch (error) {
       setMessage(error instanceof Error ? error.message : uiText('projects.failed.to.save.reload.before.trying.again.346870'));
@@ -65,7 +114,9 @@ export function SystemBehaviorDetailPanel({ behaviorKey, fixedProjectId }: { beh
   };
   return (
     <section style={{ display: 'grid', gap: 16, maxWidth: 920 }}>
-      <strong>{behavior.name}</strong>
+      <strong>
+        {behavior.name} — {uiText('components.system.c00416')}
+      </strong>
       <p>
         {status
           ? uiText('projects.choose.fixed.phrases.or.messages.written.by.an.auxiliary.9ee107')
@@ -94,8 +145,16 @@ export function SystemBehaviorDetailPanel({ behaviorKey, fixedProjectId }: { beh
             {uiText('projects.fixed.agent.prompt.f985c6')}
             <textarea
               style={{ ...inputStyle, minHeight: 220, fontFamily: 'var(--lk-ff-mono)' }}
-              value={prompts.prompt ?? ''}
-              onChange={(event) => setPrompts((current) => ({ ...current, prompt: event.target.value }))}
+              value={prompts.systemPrompt ?? prompts.prompt ?? ''}
+              onChange={(event) => setPrompts((current) => ({ ...current, systemPrompt: event.target.value }))}
+            />
+          </label>
+          <label>
+            {uiText('projects.task.prompt.a1b2c6')}
+            <textarea
+              style={{ ...inputStyle, minHeight: 120, fontFamily: 'var(--lk-ff-mono)' }}
+              value={prompts.taskPrompt ?? ''}
+              onChange={(event) => setPrompts((current) => ({ ...current, taskPrompt: event.target.value }))}
             />
           </label>
           {!status && Boolean(legacy.data?.alternatives.length) && (
@@ -112,7 +171,7 @@ export function SystemBehaviorDetailPanel({ behaviorKey, fixedProjectId }: { beh
                   value=""
                   onChange={(event) => {
                     const alternative = legacy.data?.alternatives.find((item) => item.key === event.target.value);
-                    if (alternative) setPrompts((current) => ({ ...current, prompt: alternative.prompt }));
+                    if (alternative) setPrompts((current) => ({ ...current, systemPrompt: alternative.prompt }));
                   }}
                 >
                   <option value="">{uiText('projects.select.a.variant.4e6749')}</option>
@@ -125,25 +184,23 @@ export function SystemBehaviorDetailPanel({ behaviorKey, fixedProjectId }: { beh
               </label>
             </div>
           )}
+          <label>
+            {uiText('projects.activity.messages.model.a1b2c3')}
+            <select
+              aria-label={uiText('projects.activity.messages.model.a1b2c3')}
+              style={inputStyle}
+              value={prompts.modelId ?? ''}
+              onChange={(event) => setPrompts((current) => ({ ...current, modelId: event.target.value }))}
+            >
+              <option value="">{uiText('projects.select.a.model.a1b2c4')}</option>
+              {((modelsQuery.data ?? []) as Array<{ id: string; name: string }>).map((model) => (
+                <option key={model.id} value={model.id}>
+                  {model.name}
+                </option>
+              ))}
+            </select>
+          </label>
           <small>{uiText('projects.execution.context.is.attached.automatically.changes.take.effect.on.2c3d51')}</small>
-          {status && (
-            <label>
-              {uiText('projects.activity.messages.model.a1b2c3')}
-              <select
-                aria-label={uiText('projects.activity.messages.model.a1b2c3')}
-                style={inputStyle}
-                value={prompts.modelId ?? ''}
-                onChange={(event) => setPrompts((current) => ({ ...current, modelId: event.target.value }))}
-              >
-                <option value="">{uiText('projects.select.a.model.a1b2c4')}</option>
-                {((modelsQuery.data ?? []) as Array<{ id: string; name: string }>).map((model) => (
-                  <option key={model.id} value={model.id}>
-                    {model.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
         </>
       ) : (
         ['connecting', 'compacting', 'reasoning', 'toolCalling', 'generating'].map((key) => (

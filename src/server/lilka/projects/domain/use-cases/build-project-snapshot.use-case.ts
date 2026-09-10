@@ -338,6 +338,9 @@ export class BuildProjectSnapshotUseCase {
                 promptKey !== '__agentId' &&
                 promptKey !== 'prompt' &&
                 promptKey !== 'modelId' &&
+                // systemPrompt/taskPrompt are emitted as dedicated top-level fields; do not duplicate.
+                promptKey !== 'systemPrompt' &&
+                promptKey !== 'taskPrompt' &&
                 (key !== 'context-compression' || !['conversation', 'preflight', 'toolCalls'].includes(promptKey)),
             ),
           );
