@@ -14,8 +14,6 @@ const BehaviorSchema = z.object({
   disabledEffect: z.string(),
   defaultEnabled: z.boolean(),
   defaultVersion: z.string(),
-  kind: z.enum(['agent-less', 'agency-backed']),
-  agencyName: z.string().optional(),
   projectId: z.string().nullable(),
   enabled: z.boolean(),
   globalEnabled: z.boolean(),
@@ -27,8 +25,6 @@ const BehaviorSchema = z.object({
   mode: z.enum(['fixed', 'agent']),
   configuredTriggerCount: z.number().int(),
   activeTriggerCount: z.number().int(),
-  triggerCron: z.string().nullable(),
-  triggerActive: z.boolean(),
   blockedReason: z.string().nullable(),
 });
 const UpdateInput = z.object({
@@ -40,12 +36,6 @@ const UpdateInput = z.object({
   prompts: z.record(z.string(), z.string()).optional(),
 });
 const RestoreInput = z.object({ behaviorKey: SystemBehaviorKeySchema, projectId: z.string().uuid(), expectedRevision: z.string().optional() });
-const TriggerInput = z.object({
-  behaviorKey: SystemBehaviorKeySchema,
-  projectId: z.string().uuid(),
-  isActive: z.boolean().optional(),
-  cronExpression: z.string().max(200).nullable().optional(),
-});
 
 @Router()
 export class SystemBehaviorRouter {
@@ -78,8 +68,5 @@ export class SystemBehaviorRouter {
       if (error instanceof ConflictException) throw new TRPCError({ code: 'CONFLICT', message: error.message, cause: error });
       throw error;
     });
-  }
-  @Mutation({ input: TriggerInput, output: BehaviorSchema }) updateBehaviorTrigger(@Input() input: z.infer<typeof TriggerInput>) {
-    return this.service.updateTrigger(input);
   }
 }

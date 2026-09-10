@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "ee9f3478-3155-5bd7-b03b-7d9b10dd04fa",
+  "type": "trace",
+  "projectRef": "lilka",
+  "entityRef": "trace:0bd7d43a-3e6f-46f3-a170-a8be237b6e36",
+  "occurredAt": "2026-09-10T00:56:43.000Z",
+  "checkpoint": "manual",
+  "payload": {
+    "ref": "trace:0bd7d43a-3e6f-46f3-a170-a8be237b6e36",
+    "taskRef": null,
+    "conversationRef": "conversation:6196ace4-7487-4aaf-ad5a-0e3d8c526525",
+    "status": "running",
+    "createdAt": "2026-09-10T00:56:43.000Z",
+    "completedAt": null
+  }
+}

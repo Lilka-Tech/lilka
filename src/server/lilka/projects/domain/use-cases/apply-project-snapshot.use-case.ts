@@ -23,6 +23,7 @@ import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity'
 import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
 import { StepRepository } from '@/server/lilka/steps/domain/repositories/step.repository';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
+import { behaviorAgentId } from '@/server/lilka/system-behaviors/application/services/behavior-prompt';
 import { SystemBehaviorSettingEntity } from '@/server/lilka/system-behaviors/domain/entities/system-behavior-setting.entity';
 import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
@@ -415,21 +416,15 @@ export class ApplyProjectSnapshotUseCase {
     if (snapshot.harness.behaviors.length && !this.behaviorSettings) throw new BadRequestException('Behavior repository unavailable');
     for (const item of snapshot.harness.behaviors) {
       const current = await this.behaviorSettings!.findOne({ where: { projectId, behaviorKey: item.key } });
-      const modelId = item.modelRef ? ids.get(item.modelRef) : undefined;
-      if (item.modelRef && !modelId) throw new BadRequestException('Behavior model reference unresolved');
-      const prompts: Record<string, string> = {
-        ...item.prompts,
-        ...(item.systemPrompt ? { systemPrompt: item.systemPrompt } : {}),
-        ...(item.taskPrompt ? { taskPrompt: item.taskPrompt } : {}),
-        ...(modelId ? { modelId } : {}),
-      };
+      const agentId = item.agentRef ? ids.get(item.agentRef) : undefined;
+      if (item.agentRef && !agentId) throw new BadRequestException('Behavior agent reference unresolved');
       await this.behaviorSettings!.save(
         this.behaviorSettings!.create({
           ...current,
           projectId,
           behaviorKey: item.key,
           enabled: item.enabled,
-          prompts,
+          prompts: { ...item.prompts, ...(agentId ? { __agentId: agentId } : {}) },
           customized: true,
           defaultVersion: 'project-behavior/v1',
         }),
@@ -769,7 +764,6 @@ export class ApplyProjectSnapshotUseCase {
           content: message.content as string | MessageContentPart[],
           input: message.input ?? null,
           output: message.output ?? null,
-          streamParts: message.streamParts ?? existing?.streamParts ?? null,
           createdAt: new Date(message.createdAt),
         }),
       );
@@ -901,10 +895,8 @@ export class ApplyProjectSnapshotUseCase {
       }
     const agencies = new Set(snapshot.harness.agencies.map((item) => item.ref));
     const agents = new Set(snapshot.harness.agents.map((item) => item.ref));
-    const behaviorModels = new Set(snapshot.harness.models.map((item) => item.ref));
     for (const behavior of snapshot.harness.behaviors) {
       if (behavior.agentRef && !agents.has(behavior.agentRef)) throw new BadRequestException('Behavior references a missing agent');
-      if (behavior.modelRef && !behaviorModels.has(behavior.modelRef)) throw new BadRequestException('Behavior references a missing model');
       if ('__agentId' in behavior.prompts || 'prompt' in behavior.prompts)
         throw new BadRequestException('Behavior snapshot contains local or duplicate agent prompt data');
     }

@@ -42,28 +42,27 @@ describe('auxiliary execution boundaries', () => {
     };
     expect((await service.generate('run')).text).toBeNull();
   });
-  it('compression tool requires server execution scope and updates the agent-less setting', async () => {
+  it('compression tool requires server execution scope and refuses self mutation', async () => {
     const tools = new Map<string, any>();
     const mutations: any[] = [];
     new ImprovementTools(
       { register: (name: string, tool: any) => tools.set(name, tool) } as never,
       {} as never,
       {
-        resolve: async () => ({ prompts: { systemPrompt: 'old' }, promptRevision: 'r1' }),
+        resolve: async () => ({ agentId: 'compression', prompts: { prompt: 'old' }, promptRevision: 'r1' }),
         update: async (value: any) => {
           mutations.push(value);
-          return { promptRevision: 'r2' };
+          return { agentId: 'compression', promptRevision: 'r2' };
         },
       } as never,
     ).registerAll();
     const tool = tools.get('update_compression_prompt');
     const input = { prompt: 'new', expectedRevision: 'r1', reason: 'verified continuity failure' };
     await expect(tool.execute(input)).rejects.toThrow('Permission denied');
-    const result = await tool.execute(input, undefined, { projectId: 'p', agentId: 'reviewer' });
-    expect(result.updated).toBe(true);
+    await expect(tool.execute(input, undefined, { projectId: 'p', agentId: 'compression' })).rejects.toThrow('recursive');
+    await tool.execute(input, undefined, { projectId: 'p', agentId: 'reviewer' });
     expect(mutations).toHaveLength(1);
     expect(mutations[0].projectId).toBe('p');
-    expect(mutations[0].prompts.systemPrompt).toBe('new');
     expect(mutations[0].expectedRevision).toBe('r1');
     expect(tool.parametersSchema.properties.projectId).toBeUndefined();
   });

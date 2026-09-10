@@ -6,11 +6,10 @@ import { useActiveProject } from '../../contexts/ActiveProjectContext';
 
 const BEHAVIORS = [
   ['context-compression', 'Context Compression'],
-  ['streaming-status', uiText('projects.activity.messages.41c9b8')],
   ['conversation-title', uiText('projects.title.generation.e45d55')],
   ['memory-extraction', 'Memory Extraction'],
   ['self-improvement', 'Self Improvement'],
-  ['chronicle', 'Chronicles'],
+  ['streaming-status', uiText('projects.activity.messages.41c9b8')],
 ] as const;
 
 export function HarnessBehaviorsContent() {
