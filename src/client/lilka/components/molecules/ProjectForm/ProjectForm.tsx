@@ -1,6 +1,7 @@
 import { type FormEvent, useCallback, useId, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 import { FolderPickerDialog } from '../FolderPickerDialog';
 import { FormField } from '../FormField/FormField';
 
@@ -50,6 +51,25 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
   const [folderPickerOpen, setFolderPickerOpen] = useState(false);
   const [errors, setErrors] = useState<ProjectFormErrors>({});
 
+  const chooseFolder = useCallback(async () => {
+    const selectFolder = window.electronAPI?.selectFolder;
+    if (selectFolder) {
+      const path = await selectFolder(localFolderPath || undefined);
+      if (path) {
+        setLocalFolderPath(path);
+        setErrors((current) => {
+          if (!current.localFolderPath) return current;
+          const next = { ...current };
+          delete next.localFolderPath;
+          return next;
+        });
+      }
+      return;
+    }
+    // Fallback for non-Electron contexts: the in-app folder browser.
+    setFolderPickerOpen(true);
+  }, [localFolderPath]);
+
   const clearError = useCallback((field: keyof ProjectFormErrors) => {
     setErrors((current) => {
       if (!current[field]) return current;
@@ -65,20 +85,20 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
     const trimmedDescription = description.trim();
 
     if (!trimmed) {
-      next.name = 'Informe um nome para salvar o projeto.';
+      next.name = uiText('components.enter.a.name.to.save.the.project.b8b36c');
     } else if (trimmed.length > NAME_MAX) {
-      next.name = `Use no máximo ${NAME_MAX} caracteres no nome do projeto.`;
+      next.name = uiText('components.use.no.more.than.characters.for.the.project.9245d1', { value0: NAME_MAX });
     }
 
     if (trimmedDescription.length > DESCRIPTION_MAX) {
-      next.description = `Use no máximo ${DESCRIPTION_MAX} caracteres na descrição.`;
+      next.description = uiText('components.use.no.more.than.characters.for.the.description.a166e6', { value0: DESCRIPTION_MAX });
     }
 
     const trimmedTtl = recordingsTtlDays.trim();
     if (trimmedTtl) {
       const val = Number(trimmedTtl);
       if (!Number.isInteger(val) || val <= 0) {
-        next.recordingsTtlDays = 'O TTL de gravações deve ser um número inteiro de dias (maior que 0).';
+        next.recordingsTtlDays = uiText('components.recording.ttl.must.be.a.whole.number.of.days.28fd7a');
       }
     }
 
@@ -121,7 +141,7 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
     <form onSubmit={handleSubmit} className="flex min-w-0 flex-col gap-3" noValidate>
       <FormField
         id={nameId}
-        label="Nome do projeto"
+        label={uiText('components.project.name.2d2fe8')}
         value={name}
         onChange={(e) => {
           setName(e.target.value);
@@ -134,7 +154,7 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
 
       <div className={fieldGroupClassName}>
         <label htmlFor={`${fieldPrefix}-localFolderPath`} className="min-w-0">
-          <span className={labelClassName}>Pasta local</span>
+          <span className={labelClassName}>{uiText('components.local.folder.d596fa')}</span>
         </label>
         <div className="flex min-w-0 items-center gap-2">
           <input
@@ -156,8 +176,8 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
             iconOnly
             className="shrink-0"
             style={{ ...compactButtonStyle, width: 34 }}
-            onClick={() => setFolderPickerOpen(true)}
-            aria-label="Escolher pasta"
+            onClick={() => void chooseFolder()}
+            aria-label={uiText('components.choose.folder.7753c1')}
           >
             <Icon name="FolderOpen" size="sm" />
           </Button>
@@ -169,7 +189,7 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
         )}
         {!errors.localFolderPath && (
           <p id={`${fieldPrefix}-localFolderPath-help`} className="m-0 max-w-[65ch] text-[11.5px] leading-5 text-[var(--lk-fg-3)] [overflow-wrap:anywhere]">
-            Selecione a raiz de um repositório Git ou uma pasta cujos repositórios estejam em filhos diretos.
+            {uiText('components.select.a.git.repository.root.or.a.folder.whose.57d779')}
           </p>
         )}
       </div>
@@ -187,7 +207,7 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
 
       <FormField
         id={`${fieldPrefix}-recordingsTtlDays`}
-        label="TTL de gravações (dias)"
+        label={uiText('components.recording.ttl.days.5d7fa1')}
         type="number"
         value={recordingsTtlDays}
         onChange={(e) => {
@@ -199,7 +219,7 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
 
       <div className={fieldGroupClassName}>
         <label htmlFor={descriptionId} className="min-w-0">
-          <span className={labelClassName}>Descrição</span>
+          <span className={labelClassName}>{uiText('components.description.469768')}</span>
         </label>
         <textarea
           id={descriptionId}
@@ -223,10 +243,10 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
 
       <div className="mt-1 flex flex-col-reverse gap-2 border-t border-[var(--lk-divider)] pt-3 sm:flex-row sm:flex-wrap sm:justify-end">
         <Button type="button" variant="ghost" size="sm" onClick={onCancel} style={compactButtonStyle}>
-          Cancelar
+          {uiText('components.cancel.c111e0')}
         </Button>
         <Button type="submit" variant="accent" size="sm" style={compactButtonStyle}>
-          Salvar projeto
+          {uiText('components.save.project.e78686')}
         </Button>
       </div>
     </form>

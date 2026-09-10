@@ -1,4 +1,5 @@
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export type ConvItemKind = 'agent' | 'agency';
 
@@ -24,10 +25,10 @@ export interface ConvItemProps {
  * worktree, a leading Git-branch icon with the branch name in the tooltip.
  */
 export function ConvItem({ id, title, active = false, muted = false, worktreeBranch = null, onClick }: ConvItemProps) {
-  const safeTitle = title.trim() || 'Conversa sem título';
+  const safeTitle = title.trim() || uiText('components.untitled.conversation.2c1f01');
   const inWorktree = Boolean(worktreeBranch);
   const worktreeLabel = inWorktree ? `worktree: ${worktreeBranch}` : '';
-  const stateLabel = active ? ', conversa atual' : '';
+  const stateLabel = active ? uiText('components.current.conversation.7eaae3') : '';
   const ariaLabel = `${safeTitle}${inWorktree ? `, ${worktreeLabel}` : ''}${stateLabel}`;
 
   return (

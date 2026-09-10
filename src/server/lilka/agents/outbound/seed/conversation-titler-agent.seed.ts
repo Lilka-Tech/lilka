@@ -19,7 +19,7 @@ export class ConversationTitlerAgentSeed implements OnApplicationBootstrap {
 
   async onApplicationBootstrap() {
     const agents = await this.queryAgents.execute();
-    const existing = agents.find((agent) => agent.name === CONVERSATION_TITLER_AGENT_NAME && !agent.scopeProjectId);
+    const existing = agents.find((agent) => agent.name === CONVERSATION_TITLER_AGENT_NAME);
     if (existing) {
       if (!existing.systemPrompt?.trim()) await this.updateAgent.execute(existing.id, { systemPrompt: CONVERSATION_TITLE_PROMPT });
       return;

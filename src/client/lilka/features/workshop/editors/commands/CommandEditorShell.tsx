@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ResourceEditorShell } from '../../ResourceEditorShell';
 import { COMMAND_SECTIONS } from '../../workshop.types';
@@ -28,7 +29,7 @@ export function CommandEditorShell({ commandId, section, onSectionChange, projec
   if (commandsQuery.isLoading && !command) {
     return (
       <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--lk-bg-2)' }}>
-        <InlineStatus icon="Refresh">Carregando comando...</InlineStatus>
+        <InlineStatus icon="Refresh">{uiText('workshop.loading.command.21626c')}</InlineStatus>
       </div>
     );
   }
@@ -38,11 +39,11 @@ export function CommandEditorShell({ commandId, section, onSectionChange, projec
       <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--lk-bg-2)' }}>
         <EmptyState
           icon="X"
-          title="Erro ao carregar comando"
-          description={commandsQuery.error?.message ?? 'Tente novamente.'}
+          title={uiText('workshop.failed.to.load.command.12b964')}
+          description={commandsQuery.error?.message ?? uiText('components.try.again.7f7abc')}
           tone="error"
           density="fill"
-          actions={[{ label: 'Tentar novamente', onClick: () => void commandsQuery.refetch() }]}
+          actions={[{ label: uiText('components.try.again.04fc24'), onClick: () => void commandsQuery.refetch() }]}
         />
       </div>
     );
@@ -51,7 +52,12 @@ export function CommandEditorShell({ commandId, section, onSectionChange, projec
   if (!command) {
     return (
       <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--lk-bg-2)' }}>
-        <EmptyState icon="Terminal" title="Comando não encontrado" description="O comando pode ter sido removido." density="fill" />
+        <EmptyState
+          icon="Terminal"
+          title={uiText('workshop.command.not.found.02b28a')}
+          description={uiText('components.the.command.may.have.been.removed.8ef494')}
+          density="fill"
+        />
       </div>
     );
   }

@@ -57,7 +57,8 @@ describe('AcpWarmSessionService', () => {
 
     const agent = {
       id: agentId,
-      acpProvider: { id: 'prov-1', name: 'OpenCode', command: 'opencode', args: [], envData: {} },
+      acpProvider: { id: 'prov-1', name: 'Configured backend', command: 'opencode', args: [], envData: {} },
+      resolvedExecutionSequence: [{ type: 'acp', id: 'prov-1', entity: { id: 'prov-1', name: 'Mapped OpenCode', command: 'opencode', args: [], envData: {} } }],
       acpOptions: { model: 'gpt-4' },
       toolCallPermissions: [],
     } as unknown as AgentEntity;
@@ -71,7 +72,7 @@ describe('AcpWarmSessionService', () => {
         resolveExecutionPath: mock(async () => '/conversation-worktree'),
       } as never,
       createPinoLoggerMock() as never,
-      { assertAgentExecution: async () => {} } as never,
+      { assertAgentPrewarm: async () => {}, assertAgentExecution: async () => {} } as never,
     );
 
     const first = await service.ensure({ projectId, conversationId, agentId, workspaceCwd: '/shared-project-checkout' });
@@ -79,6 +80,11 @@ describe('AcpWarmSessionService', () => {
 
     expect(first.ok).toBe(true);
     expect(first.status).toBe('ready');
+    expect(first.providerName).toBe('Mapped OpenCode');
+    expect(agent.acpProvider?.name).toBe('Configured backend');
+    expect(first.providerId).toBe('prov-1');
+    expect(first).not.toHaveProperty('command');
+    expect(first).not.toHaveProperty('envData');
     expect(first.availableCommands).toEqual([{ name: 'review', description: 'Review changes' }]);
     expect(first.warmSessionId).toBe(second.warmSessionId);
     expect(openConnection).toHaveBeenCalledTimes(1);
@@ -134,7 +140,7 @@ describe('AcpWarmSessionService', () => {
       } as never,
       { getOwnerSelection: async () => null } as never,
       createPinoLoggerMock() as never,
-      { assertAgentExecution: async () => {} } as never,
+      { assertAgentPrewarm: async () => {}, assertAgentExecution: async () => {} } as never,
     );
     const scope = { projectId, conversationId, agentId };
     try {
@@ -183,7 +189,7 @@ describe('AcpWarmSessionService', () => {
       { resolve: mock(async () => ({ skills: [] })) } as never,
       { getOwnerSelection: mock(async () => null) } as never,
       createPinoLoggerMock() as never,
-      { assertAgentExecution: async () => {} } as never,
+      { assertAgentPrewarm: async () => {}, assertAgentExecution: async () => {} } as never,
     );
     const session = await service.ensure({ projectId, conversationId, agentId });
 
@@ -214,7 +220,7 @@ describe('AcpWarmSessionService', () => {
       { resolve: mock(async () => ({ skills: [] })) } as never,
       { getOwnerSelection: mock(async () => null) } as never,
       createPinoLoggerMock() as never,
-      { assertAgentExecution: async () => {} } as never,
+      { assertAgentPrewarm: async () => {}, assertAgentExecution: async () => {} } as never,
     );
 
     const first = await service.ensure({ projectId, conversationId, agentId });
@@ -257,7 +263,7 @@ describe('AcpWarmSessionService', () => {
       { resolve: mock(async () => ({ skills: [] })) } as never,
       { getOwnerSelection: mock(async () => null) } as never,
       createPinoLoggerMock() as never,
-      { assertAgentExecution: async () => {} } as never,
+      { assertAgentPrewarm: async () => {}, assertAgentExecution: async () => {} } as never,
     );
 
     const first = await service.ensure({ projectId, conversationId, agentId });
@@ -290,7 +296,7 @@ describe('AcpWarmSessionService', () => {
       { resolve: mock(async () => ({ skills: [] })) } as never,
       { getOwnerSelection: mock(async () => null) } as never,
       createPinoLoggerMock() as never,
-      { assertAgentExecution: async () => {} } as never,
+      { assertAgentPrewarm: async () => {}, assertAgentExecution: async () => {} } as never,
     );
 
     const session = await service.ensure({ projectId, conversationId, agentId });
@@ -310,7 +316,7 @@ it('injects the real module context and invalidates warm approval changes', asyn
   const module = await Test.createTestingModule({
     providers: [
       AcpWarmSessionService,
-      { provide: ConversationTargetScopeService, useValue: { assertAgentExecution: async () => {} } },
+      { provide: ConversationTargetScopeService, useValue: { assertAgentPrewarm: async () => {}, assertAgentExecution: async () => {} } },
       { provide: AcpStreamPort, useValue: { openConnection, closeConnection, toDiscoveryResult: (conn: AcpLiveConnection) => conn.discovery } },
       {
         provide: AgentContract,

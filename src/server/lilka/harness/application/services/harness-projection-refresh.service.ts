@@ -3,12 +3,11 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { DataSource, EntitySubscriberInterface, InsertEvent, QueryRunner, RemoveEvent, UpdateEvent } from 'typeorm';
 import { HarnessLocationResolver } from '@/server/lilka/harness/application/services/harness-location-resolver.service';
-import { HarnessTrustDecisionEntity } from '@/server/lilka/harness/domain/entities/harness-trust-decision.entity';
 import { HarnessFilesystemStore } from '@/server/lilka/harness/domain/services/harness-filesystem.store';
 import { HarnessMigrationService } from '@/server/lilka/harness/domain/services/harness-migration.service';
-import { harnessOriginReviewDigest } from '@/server/lilka/harness/domain/services/harness-origin-review-digest';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/build-project-snapshot.use-case';
+import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 
 const INVALIDATION_DEBOUNCE_MS = 300;
 const PROJECTED_TABLES = new Set([
@@ -162,6 +161,8 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
       for (const project of projects) {
         if (this.stopped) return;
         if (projectIds && !projectIds.has(project.id)) continue;
+        // The home/Default project is not Git-backed and has no repository to project into.
+        if (isHomeProjectPath(project.localFolderPath)) continue;
         if (!project.localFolderPath?.trim() && !project.harnessRepositoryPath?.trim()) continue;
         if (!project.harnessSharingEnabled || project.harnessAdoptionStatus !== 'adopted') continue;
         let harnessRoot: string;
@@ -174,20 +175,7 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
         try {
           const current = await this.projects.findById(project.id);
           if (!current?.harnessSharingEnabled || current.harnessAdoptionStatus !== 'adopted') continue;
-          const manifest = await this.filesystem.readManifest(harnessRoot);
-          if (manifest.project.originId && manifest.project.originId !== project.id) {
-            const digest = harnessOriginReviewDigest(this.filesystem.root(harnessRoot), manifest);
-            const decision = await this.dataSource.getRepository(HarnessTrustDecisionEntity).findOneBy({
-              projectId: project.id,
-              resourcePath: 'manifest.yaml',
-              resourceType: 'origin',
-              digest,
-            });
-            if (decision?.decision !== 'trusted') {
-              await this.projects.update(project.id, { harnessAdoptionStatus: 'pending_review' });
-              continue;
-            }
-          }
+          await this.filesystem.readManifest(harnessRoot);
           const snapshot = await this.snapshots.execute(project.id);
           if (this.stopped) return;
           if (this.activeTransactions.size > 0 || this.transactionEpoch !== epoch) {

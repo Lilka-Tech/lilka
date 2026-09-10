@@ -6,6 +6,7 @@ import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSys
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { WorkspaceGitStatusBadge } from '@/client/lilka/features/workspace-files';
 import { LILKA_FILE_CONTEXT_MIME } from '@/client/lilka/hooks/useAttachments';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
 
 const gridBodyStyle: CSSProperties = {
@@ -135,9 +136,9 @@ export function CodeExplorerGridView({
 
   return (
     <>
-      <div role="group" style={{ ...breadcrumbBarStyle, fontSize: gridFontSize }} aria-label="Localização atual">
+      <div role="group" style={{ ...breadcrumbBarStyle, fontSize: gridFontSize }} aria-label={uiText('code.current.location.61f6f9')}>
         {canGoUp ? (
-          <button type="button" aria-label="Voltar para pasta anterior" onClick={onGoUp} style={{ ...breadcrumbButtonStyle, flexShrink: 0 }}>
+          <button type="button" aria-label={uiText('code.back.to.previous.folder.6557b7')} onClick={onGoUp} style={{ ...breadcrumbButtonStyle, flexShrink: 0 }}>
             <Icon name="ChevL" size="sm" style={{ width: 12, height: 12 }} />
           </button>
         ) : null}
@@ -161,8 +162,8 @@ export function CodeExplorerGridView({
           ))}
         </div>
       </div>
-      <div style={gridBodyStyle} role="grid" aria-label="Arquivos e pastas" onContextMenu={onRootContextMenu}>
-        {isLoading && sortedItems.length === 0 ? <InlineStatus compact>Carregando arquivos.</InlineStatus> : null}
+      <div style={gridBodyStyle} role="grid" aria-label={uiText('code.files.and.folders.1d130c')} onContextMenu={onRootContextMenu}>
+        {isLoading && sortedItems.length === 0 ? <InlineStatus compact>{uiText('code.loading.files.5b6171')}</InlineStatus> : null}
         <div style={gridStyle}>
           {sortedItems.map((node) => {
             const gitStatus = statusForPath(node.path, node.isDirectory);
@@ -176,7 +177,13 @@ export function CodeExplorerGridView({
                 type="button"
                 role="gridcell"
                 title={deleted ? `${node.name} (${gitStatus?.title})` : node.name}
-                aria-label={node.isDirectory ? `Pasta ${node.name}` : deleted ? `${node.name}, arquivo removido` : `Abrir arquivo ${node.name}`}
+                aria-label={
+                  node.isDirectory
+                    ? uiText('code.folder.604e96', { value0: node.name })
+                    : deleted
+                      ? uiText('code.deleted.file.96ee0a', { value0: node.name })
+                      : uiText('code.open.file.bb1160', { value0: node.name })
+                }
                 disabled={deleted}
                 draggable={!node.isDirectory && !deleted}
                 onDragStart={(event) => startFileDrag(event, node)}

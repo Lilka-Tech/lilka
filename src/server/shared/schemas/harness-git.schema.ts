@@ -73,6 +73,7 @@ export const HarnessResourceTypeSchema = z.enum([
   'plugin',
   'tool',
   'tool-pack',
+  'behavior',
   'workspace',
 ]);
 export type HarnessResourceType = z.infer<typeof HarnessResourceTypeSchema>;
@@ -106,10 +107,10 @@ export const HarnessManifestV1Schema = z
     resources: z.partialRecord(HarnessResourceTypeSchema, z.array(HarnessResourceReferenceSchema).max(10_000)).default({}),
     trust: z
       .object({
-        executableChanges: z.literal('review-required').default('review-required'),
-        externalLinks: z.literal('review-required').default('review-required'),
+        executableChanges: z.enum(['project-consent', 'review-required']).default('project-consent'),
+        externalLinks: z.enum(['project-consent', 'review-required']).default('project-consent'),
       })
-      .default({ executableChanges: 'review-required', externalLinks: 'review-required' }),
+      .default({ executableChanges: 'project-consent', externalLinks: 'project-consent' }),
   })
   .strict();
 

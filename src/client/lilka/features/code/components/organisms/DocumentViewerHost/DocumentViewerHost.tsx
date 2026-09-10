@@ -3,6 +3,7 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useEditor } from '@/client/lilka/features/code/contexts/EditorContext';
 import { buildWorkspaceAssetUrl } from '@/client/lilka/features/code/documents/useWorkspaceAssetUrl';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpcClient } from '@/client/lilka/service';
 import { uint8ToBase64 } from '../../../documents/binary';
 import { filesystemContent } from '../../../documents/filesystemContent';
@@ -96,11 +97,11 @@ export function DocumentViewerHost({ path, descriptor, strategy, boundaryRoot, i
 
         // array-buffer
         const response = await fetch(assetUrl);
-        if (!response.ok) throw new Error(`Falha ao carregar o arquivo (HTTP ${response.status}).`);
+        if (!response.ok) throw new Error(uiText('code.could.not.load.the.file.http.84a095', { value0: response.status }));
         const buffer = await response.arrayBuffer();
         if (!cancelled) setState({ status: 'ready', data: buffer });
       } catch (error) {
-        if (!cancelled) setState({ status: 'error', message: error instanceof Error ? error.message : 'Não foi possível abrir o arquivo.' });
+        if (!cancelled) setState({ status: 'error', message: error instanceof Error ? error.message : uiText('components.could.not.open.the.file.63f1dc') });
       }
     }
 
@@ -178,7 +179,7 @@ export function DocumentViewerHost({ path, descriptor, strategy, boundaryRoot, i
       <div style={containerStyle}>
         <div style={centerStyle}>
           <InlineStatus compact role="status" icon="Refresh">
-            Carregando {descriptor.name}.
+            {uiText('code.loading.b41988')} {descriptor.name}.
           </InlineStatus>
         </div>
       </div>
@@ -192,12 +193,16 @@ export function DocumentViewerHost({ path, descriptor, strategy, boundaryRoot, i
           <EmptyState
             icon="Flag"
             tone="error"
-            title="Não foi possível abrir o arquivo"
+            title={uiText('code.could.not.open.the.file.0d9aa3')}
             description={state.message}
             density="panel"
             actions={[
-              { label: 'Abrir como texto', onClick: onOpenAsText },
-              { label: 'Baixar', variant: 'primary', onClick: () => window.open(buildWorkspaceAssetUrl(path, boundaryRoot, { download: true }), '_blank') },
+              { label: uiText('code.open.as.text.8222e3'), onClick: onOpenAsText },
+              {
+                label: uiText('components.download.aaf7c7'),
+                variant: 'primary',
+                onClick: () => window.open(buildWorkspaceAssetUrl(path, boundaryRoot, { download: true }), '_blank'),
+              },
             ]}
           />
         </div>
@@ -213,12 +218,15 @@ export function DocumentViewerHost({ path, descriptor, strategy, boundaryRoot, i
           <EmptyState
             icon="HardDrive"
             tone="warning"
-            title="Arquivo grande"
-            description={`Este arquivo tem ${mb} MB e pode deixar a visualização lenta. Deseja carregar mesmo assim?`}
+            title={uiText('code.large.file.eecde1')}
+            description={uiText('code.this.file.is.mb.and.may.slow.down.52f053', { value0: mb })}
             density="panel"
             actions={[
-              { label: 'Carregar mesmo assim', variant: 'primary', onClick: () => setOverride(true) },
-              { label: 'Baixar', onClick: () => window.open(buildWorkspaceAssetUrl(path, boundaryRoot, { download: true }), '_blank') },
+              { label: uiText('components.load.anyway.e921d7'), variant: 'primary', onClick: () => setOverride(true) },
+              {
+                label: uiText('components.download.aaf7c7'),
+                onClick: () => window.open(buildWorkspaceAssetUrl(path, boundaryRoot, { download: true }), '_blank'),
+              },
             ]}
           />
         </div>
@@ -233,7 +241,7 @@ export function DocumentViewerHost({ path, descriptor, strategy, boundaryRoot, i
         fallback={
           <div style={centerStyle}>
             <InlineStatus compact role="status" icon="Refresh">
-              Carregando visualizador.
+              {uiText('code.loading.viewer.b3c82c')}
             </InlineStatus>
           </div>
         }

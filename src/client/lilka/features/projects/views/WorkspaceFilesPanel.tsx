@@ -7,6 +7,7 @@ import { EditorProvider, useEditor } from '@/client/lilka/features/code/contexts
 import { ProjectProvider, useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
 import { resolveCodeExplorerRoot } from '@/client/lilka/features/code/utils/resolveTerminalWorktreePath';
 import { resolveWorkSurfaceFromFocus } from '@/client/lilka/features/projects/hooks/useWorkCtrlTShortcut';
+import { t as uiText } from '@/client/lilka/i18n';
 import { WORK_NEW_BLANK_EDITOR_EVENT, WORK_NEW_TERMINAL_EVENT } from '@/client/lilka/lib/events';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import { type ReviewAuxiliaryView, ReviewPanelViewToggle } from './ReviewPanelViewToggle';
@@ -33,11 +34,14 @@ const panelBarStyle: CSSProperties = {
   minWidth: 0,
 };
 
-function WorkspaceFilesPanelContent() {
+function WorkspaceFilesPanelContent({ showChangesOption }: { showChangesOption: boolean }) {
   const { projectRoot, projectRootStatus, workspaceBoundaryRoot, projectId } = useProject();
   const { openFile, openTerminal, setActiveTab, openScratchDocument } = useEditor();
   const [workspaceChange, setWorkspaceChange] = useState<CodeWorkspaceChange | null>(null);
   const [auxiliaryView, setAuxiliaryView] = useState<ReviewAuxiliaryView>('files');
+  useEffect(() => {
+    if (!showChangesOption && auxiliaryView === 'changes') setAuxiliaryView('files');
+  }, [showChangesOption, auxiliaryView]);
   const [explorerResetKey, setExplorerResetKey] = useState(0);
   const terminalCounter = useRef(0);
   const worktrees = trpc.worktreeRouter.listProjectWorktrees.useQuery({ projectId: projectId ?? '' }, { enabled: Boolean(projectId) });
@@ -59,7 +63,10 @@ function WorkspaceFilesPanelContent() {
       onData: (event: unknown) => {
         const changedPaths = (event as { changedPaths?: unknown } | null)?.changedPaths;
         const paths = Array.isArray(changedPaths) ? changedPaths.filter((path): path is string => typeof path === 'string') : [];
-        setWorkspaceChange((current) => ({ version: (current?.version ?? 0) + 1, changedPaths: paths }));
+        setWorkspaceChange((current) => ({
+          version: (current?.version ?? 0) + 1,
+          changedPaths: paths,
+        }));
       },
     },
   );
@@ -90,11 +97,13 @@ function WorkspaceFilesPanelContent() {
         worktreePath: terminalWorktreePath,
       });
       terminalCounter.current += 1;
-      openTerminal(session.id, `Terminal ${terminalCounter.current}`, { activate: false });
+      openTerminal(session.id, `Terminal ${terminalCounter.current}`, {
+        activate: false,
+      });
       setAuxiliaryView('terminal');
     } catch (terminalError) {
       console.warn('[workspace-files] failed to create terminal:', terminalError instanceof Error ? terminalError.message : String(terminalError));
-      window.alert('Não foi possível abrir o terminal deste workspace.');
+      window.alert(uiText('projects.could.not.open.this.workspace.s.terminal.3ba885'));
     }
   }, [openTerminal, projectId, terminalWorktreePath]);
 
@@ -106,7 +115,7 @@ function WorkspaceFilesPanelContent() {
     const onNewBlankEditor = () => {
       if (resolveWorkSurfaceFromFocus() !== 'files') return;
       if (auxiliaryView === 'terminal') return;
-      openScratchDocument('Sem título', '', 'plaintext');
+      openScratchDocument(uiText('chat.untitled.224273'), '', 'plaintext');
       setAuxiliaryView('files');
     };
     window.addEventListener(WORK_NEW_TERMINAL_EVENT, onNewTerminal);
@@ -130,8 +139,23 @@ function WorkspaceFilesPanelContent() {
 
   return (
     <>
-      <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-        <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: auxiliaryView === 'terminal' ? 'none' : 'flex' }}>
+      <div
+        style={{
+          flex: 1,
+          minWidth: 0,
+          minHeight: 0,
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
+        <div
+          style={{
+            flex: 1,
+            minHeight: 0,
+            minWidth: 0,
+            display: auxiliaryView === 'files' ? 'flex' : 'none',
+          }}
+        >
           <CodeEditorArea
             workspaceChange={workspaceChange}
             auxiliaryActive={false}
@@ -144,15 +168,27 @@ function WorkspaceFilesPanelContent() {
             onTerminalShortcut={() => void handleNewTerminal()}
           />
         </div>
-        <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: auxiliaryView === 'terminal' ? 'flex' : 'none' }}>
+        <div
+          style={{
+            flex: 1,
+            minHeight: 0,
+            minWidth: 0,
+            display: auxiliaryView === 'terminal' ? 'flex' : 'none',
+          }}
+        >
           <ReviewTerminalPanel visible={auxiliaryView === 'terminal'} onRequestCreateTerminal={handleNewTerminal} />
         </div>
       </div>
-      <div style={panelBarStyle} role="group" aria-label="Visualização do painel lateral">
+      {auxiliaryView === 'changes' && (
+        <p role="status" style={{ padding: 16 }}>
+          {uiText('projects.no.git.repository.configured.for.this.project.files.and.304ad9')}
+        </p>
+      )}
+      <div style={panelBarStyle} role="group" aria-label={uiText('projects.side.panel.view.f35076')}>
         <ReviewPanelViewToggle
           view={auxiliaryView}
           onViewChange={setAuxiliaryView}
-          showChangesOption={false}
+          showChangesOption={showChangesOption}
           filesToolbarContent={<CodeExplorerToolbarControls onOpenFile={handleExplorerOpenFile} compact />}
           onNavigateToFilesRoot={navigateToFilesRoot}
           expandToFill
@@ -162,7 +198,15 @@ function WorkspaceFilesPanelContent() {
   );
 }
 
-export function WorkspaceFilesPanel({ projectId, localFolderPath }: { projectId: string; localFolderPath: string }) {
+export function WorkspaceFilesPanel({
+  projectId,
+  localFolderPath,
+  showChangesOption = false,
+}: {
+  projectId: string;
+  localFolderPath: string;
+  showChangesOption?: boolean;
+}) {
   const worktrees = trpc.worktreeRouter.listProjectWorktrees.useQuery({ projectId }, { enabled: Boolean(projectId) });
   const explorerRoot = useMemo(
     () =>
@@ -189,9 +233,9 @@ export function WorkspaceFilesPanel({ projectId, localFolderPath }: { projectId:
             minHeight: 0,
             background: 'var(--lk-bg-2)',
           }}
-          aria-label="Arquivos do workspace"
+          aria-label={uiText('projects.workspace.files.705374')}
         >
-          <WorkspaceFilesPanelContent />
+          <WorkspaceFilesPanelContent showChangesOption={showChangesOption} />
         </aside>
       </EditorProvider>
     </ProjectProvider>

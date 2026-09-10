@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { matchesGitIgnorePatterns, normalizeGitIgnorePath, toGitIgnoreRelativePath } from '@/client/lilka/features/workspace-files/gitIgnorePathMatcher';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpcClient } from '@/client/lilka/service';
 
 export interface FileNode {
@@ -199,7 +200,7 @@ export function applyTargetedDirectoryRefresh(nodes: FileNode[], dirsToRefresh: 
 function formatFileTreeLoadError(err: unknown): Error {
   if (err instanceof Error) {
     if (/Unexpected end of JSON input/i.test(err.message)) {
-      return new Error('A resposta do servidor veio vazia ao listar arquivos. Verifique se o Lilka está em execução e tente recarregar.');
+      return new Error(uiText('code.the.server.returned.an.empty.response.when.listing.files.dafd56'));
     }
     return err;
   }

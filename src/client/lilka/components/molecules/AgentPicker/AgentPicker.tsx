@@ -1,5 +1,6 @@
 import { type CSSProperties, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { t as uiText } from '@/client/lilka/i18n';
 import { isAcpAgent } from '@/client/lilka/utils/agentPresentation';
 import { Icon } from '../../atoms/Icon';
 import { buildEntry, type PickerEntry } from '../AgentAgencyPicker/AgentAgencyPicker.helpers';
@@ -10,7 +11,6 @@ export type AgentPickerItem = {
   id: string;
   name: string;
   description?: string | null;
-  emoji?: string | null;
   type?: string;
   acpCommand?: string | null;
   acpProvider?: { id: string } | null;
@@ -39,9 +39,10 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
       buildEntry({
         id: agent.id,
         name: agent.name,
-        role: isAcpAgent(agent) ? `ACP · ${agent.description || 'Agente externo'}` : agent.description || 'Agente',
+        role: isAcpAgent(agent)
+          ? `ACP · ${agent.description || uiText('components.external.agent.f0e5e0')}`
+          : agent.description || uiText('components.agent.354b2d'),
         kind: 'agent',
-        emoji: agent.emoji,
       }),
     );
   }, [agents]);
@@ -103,7 +104,7 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
             onChange(event.target.value);
           }}
           disabled={disabled || agents.length === 0}
-          aria-label={selected ? `Agente: ${selected.name}` : 'Selecionar agente'}
+          aria-label={selected ? uiText('components.agent.4393ae', { value0: selected.name }) : uiText('components.select.agent.9aa742')}
           style={{
             ...inputStyle,
             width: 'auto',
@@ -123,11 +124,11 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
           }}
         >
           <option value="" disabled hidden>
-            Selecionar agente
+            {uiText('components.select.agent.9aa742')}
           </option>
           {value && !selected && (
             <option value={value} disabled>
-              Agente indisponível
+              {uiText('components.agent.unavailable.0f7897')}
             </option>
           )}
           {agents.map((agent) => (
@@ -168,11 +169,11 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
         }}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={selected ? `Agente: ${selected.name}` : 'Selecionar agente'}
+        aria-label={selected ? uiText('components.agent.4393ae', { value0: selected.name }) : uiText('components.select.agent.9aa742')}
       >
         {selected ? (
           <>
-            {!compact && <EntityIdentityBadge kind="agent" name={selected.name} emoji={selected.emoji} size="sm" />}
+            {!compact && <EntityIdentityBadge kind="agent" name={selected.name} size="sm" />}
             <span
               style={{
                 fontWeight: compact ? 550 : 600,
@@ -187,7 +188,7 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
             </span>
           </>
         ) : (
-          <span style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Agente</span>
+          <span style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>{uiText('components.agent.354b2d')}</span>
         )}
         <Icon
           name="Chev"
@@ -209,7 +210,7 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
             <button
               type="button"
               onClick={() => setOpen(false)}
-              aria-label="Fechar seletor de agente"
+              aria-label={uiText('components.close.agent.picker.37aff8')}
               style={{ position: 'fixed', inset: 0, zIndex: PICKER_BACKDROP_Z_INDEX, background: 'transparent', border: 0, padding: 0, cursor: 'default' }}
             />
             <div
@@ -241,14 +242,14 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
                   autoFocus
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Buscar agente…"
+                  placeholder={uiText('components.search.agents.f7e4b0')}
                   style={{ ...inputStyle, paddingLeft: 28, background: 'var(--lk-bg-2)', width: '100%' }}
                 />
               </div>
 
               <div style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 1, minHeight: 0 }}>
                 {filtered.length === 0 && (
-                  <div style={{ padding: 12, fontSize: 11.5, color: 'var(--lk-fg-3)', textAlign: 'center' }}>Nenhum agente encontrado.</div>
+                  <div style={{ padding: 12, fontSize: 11.5, color: 'var(--lk-fg-3)', textAlign: 'center' }}>{uiText('components.no.agents.found.56460b')}</div>
                 )}
                 {filtered.map((entry) => {
                   const active = value === entry.id;
@@ -262,7 +263,7 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
                       }}
                       style={pickerRowStyle(active)}
                     >
-                      <EntityIdentityBadge kind="agent" name={entry.name} emoji={entry.emoji} size="sm" />
+                      <EntityIdentityBadge kind="agent" name={entry.name} size="sm" />
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div
                           style={{

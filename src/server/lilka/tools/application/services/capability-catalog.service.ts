@@ -14,6 +14,7 @@ import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capabili
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { serverMessage } from '@/server/shared/i18n/server-messages';
 import { isSubagentToolAvailable, type SubagentRole } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 
@@ -193,7 +194,7 @@ export class CapabilityCatalogService {
             availability: 'dynamic',
             effective: false,
             reasonCode: 'MCP_METADATA_CACHED_NOT_PROBED',
-            reason: `Metadata persistida do MCP anexado ${mcp.name}; conexão e eficácia não foram verificadas nesta consulta.`,
+            reason: serverMessage('errors.tools.persistedMetadataForAttachedMcpConnectionAnd', [mcp.name]),
             permission: { kind: 'mcp', id: mcp.id },
             dynamicState: 'cached',
             protocolEffect: isAcp ? 'ignored' : 'native-tool',

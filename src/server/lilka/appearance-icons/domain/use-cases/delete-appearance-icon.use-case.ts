@@ -13,9 +13,9 @@ export class DeleteAppearanceIconUseCase {
     private readonly logger: PinoLogger,
   ) {}
 
-  async execute(id: UUID): Promise<void> {
+  async execute(id: UUID, expectedMarketplaceId?: string): Promise<void> {
     this.logger.info(`Deleting appearance icon ${id}`);
 
-    await this.iconRepository.deleteManagedAppearanceIcon(id);
+    await this.iconRepository.deleteManagedAppearanceIcon(id, expectedMarketplaceId);
   }
 }

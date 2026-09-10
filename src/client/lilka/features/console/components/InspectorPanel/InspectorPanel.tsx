@@ -4,6 +4,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Field } from '@/client/lilka/components/molecules/Field';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
@@ -154,9 +155,9 @@ function getBranchKind(step: StepResponse): BranchKind {
 }
 
 function stepKindLabel(kind: StepKind): string {
-  if (kind === 'parallel') return 'Paralelo';
-  if (kind === 'subagency') return 'Subagência';
-  return 'Agente';
+  if (kind === 'parallel') return uiText('components.parallel.d4e975');
+  if (kind === 'subagency') return uiText('console.subagency.d2f342');
+  return uiText('components.agent.354b2d');
 }
 
 function defaultAddDraft(agents: AgentResponse[], agencies: AgencyResponse[], currentAgencyId: string, allowedNextStepIds: string[] = []): AddStepDraft {
@@ -195,7 +196,7 @@ function AllowedNextStepCheckboxes({
   hint?: string;
 }) {
   return (
-    <Field label="Caminhos Permitidos (Opcional)">
+    <Field label={uiText('components.allowed.paths.optional.e71c31')}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {options.map((candidate) => {
           const checked = selectedIds.includes(candidate.id);
@@ -212,7 +213,7 @@ function AllowedNextStepCheckboxes({
             </label>
           );
         })}
-        {options.length === 0 && <span style={{ fontSize: 11, color: 'var(--lk-fg-4)' }}>Nenhum passo disponível.</span>}
+        {options.length === 0 && <span style={{ fontSize: 11, color: 'var(--lk-fg-4)' }}>{uiText('console.no.steps.available.377279')}</span>}
         {hint ? <div style={hintStyle}>{hint}</div> : null}
       </div>
     </Field>
@@ -291,12 +292,12 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
 
   const createStep = trpc.stepRouter.createStep.useMutation({
     onSuccess: invalidateFlow,
-    onError: (error) => setErrorMessage(error.message || 'Erro ao criar passo.'),
+    onError: (error) => setErrorMessage(error.message || uiText('console.could.not.create.the.step.27d31b')),
   });
 
   const updateStep = trpc.stepRouter.updateStep.useMutation({
     onSuccess: invalidateFlow,
-    onError: (error) => setErrorMessage(error.message || 'Erro ao atualizar passo.'),
+    onError: (error) => setErrorMessage(error.message || uiText('console.could.not.update.the.step.18286b')),
   });
 
   const deleteStep = trpc.stepRouter.deleteStep.useMutation({
@@ -304,7 +305,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
       invalidateFlow();
       onStepDeleted?.();
     },
-    onError: (error) => setErrorMessage(error.message || 'Erro ao remover passo.'),
+    onError: (error) => setErrorMessage(error.message || uiText('console.could.not.remove.the.step.82522a')),
   });
 
   const applyModelConfig = trpc.stepRouter.applyModelConfigToAgencyAgents.useMutation({
@@ -312,9 +313,9 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
       invalidateFlow();
       if (projectId) void utils.agentRouter.queryAgentsByProject.invalidate({ projectId });
       setErrorMessage(null);
-      setSavedMessage(`Modelo e fallbacks aplicados a ${result.updatedAgentIds.length} agente(s).`);
+      setSavedMessage(uiText('console.model.and.fallbacks.applied.to.agent.s.c033ed', { value0: result.updatedAgentIds.length }));
     },
-    onError: (error) => setErrorMessage(error.message || 'Erro ao aplicar modelo e fallbacks.'),
+    onError: (error) => setErrorMessage(error.message || uiText('console.could.not.apply.the.model.and.fallbacks.abd077')),
   });
 
   const assignedAgent = step?.agentId ? agentMap.get(step.agentId) : undefined;
@@ -325,15 +326,15 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
   const canCreate = createStep.isPending || updateStep.isPending || deleteStep.isPending || applyModelConfig.isPending;
 
   const buildStepName = (kind: StepKind, draft: AddStepDraft): string => {
-    if (kind === 'agent') return agentMap.get(draft.agentId)?.name ?? 'Agente';
-    if (kind === 'subagency') return agencyMap.get(draft.subAgencyId)?.name ?? 'Subagência';
-    return 'Paralelo';
+    if (kind === 'agent') return agentMap.get(draft.agentId)?.name ?? uiText('components.agent.354b2d');
+    if (kind === 'subagency') return agencyMap.get(draft.subAgencyId)?.name ?? uiText('console.subagency.d2f342');
+    return uiText('components.parallel.d4e975');
   };
 
   const createRootStep = async (draft: AddStepDraft) => {
     const base = { agencyId };
     if (draft.kind === 'agent') {
-      if (!draft.agentId) return setErrorMessage('Selecione o agente do novo passo.');
+      if (!draft.agentId) return setErrorMessage(uiText('console.select.the.agent.for.the.new.step.df2978'));
       const created = await createStep.mutateAsync({
         ...base,
         name: buildStepName('agent', draft),
@@ -345,7 +346,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
       return;
     }
     if (draft.kind === 'subagency') {
-      if (!draft.subAgencyId) return setErrorMessage('Selecione a subagência do novo passo.');
+      if (!draft.subAgencyId) return setErrorMessage(uiText('console.select.the.subagency.for.the.new.step.63e6fb'));
       const created = await createStep.mutateAsync({
         ...base,
         name: buildStepName('subagency', draft),
@@ -356,21 +357,22 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
       onStepCreated?.(created.id);
       return;
     }
-    if (draft.branchKind === 'agent' && !draft.branchAgentId) return setErrorMessage('Selecione o agente do primeiro branch.');
-    if (draft.branchKind === 'subagency' && !draft.branchSubAgencyId) return setErrorMessage('Selecione a subagência do primeiro branch.');
+    if (draft.branchKind === 'agent' && !draft.branchAgentId) return setErrorMessage(uiText('console.select.the.agent.for.the.first.branch.63d37d'));
+    if (draft.branchKind === 'subagency' && !draft.branchSubAgencyId)
+      return setErrorMessage(uiText('console.select.the.subagency.for.the.first.branch.0c295d'));
     const parent = await createStep.mutateAsync({
       ...base,
-      name: 'Paralelo',
+      name: uiText('components.parallel.d4e975'),
       allowedNextStepIds: draft.allowedNextStepIds,
     });
     const branchPayload =
       draft.branchKind === 'subagency'
         ? {
-            name: agencyMap.get(draft.branchSubAgencyId)?.name ?? 'Subagência paralela',
+            name: agencyMap.get(draft.branchSubAgencyId)?.name ?? uiText('console.parallel.subagency.cce329'),
             subAgencyId: draft.branchSubAgencyId,
           }
         : {
-            name: agentMap.get(draft.branchAgentId)?.name ?? 'Agente paralelo',
+            name: agentMap.get(draft.branchAgentId)?.name ?? uiText('console.parallel.agent.a21cf4'),
             agentId: draft.branchAgentId,
           };
     await createStep.mutateAsync({
@@ -394,9 +396,11 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
   if (!selectedStepId) {
     return (
       <PipelineEntryPanel
-        title={rootSteps.length === 0 ? 'Primeiro passo' : 'Novo passo'}
-        message={rootSteps.length === 0 ? 'Defina quem executa a primeira etapa.' : 'Adicione uma etapa ao fim da sequência.'}
-        actionLabel={rootSteps.length === 0 ? 'Criar primeiro passo' : 'Adicionar passo'}
+        title={rootSteps.length === 0 ? uiText('components.first.step.912e4e') : uiText('console.new.step.db32d2')}
+        message={
+          rootSteps.length === 0 ? uiText('components.define.who.runs.the.first.step.006377') : uiText('console.add.a.step.at.the.end.of.the.sequence.b0fe05')
+        }
+        actionLabel={rootSteps.length === 0 ? uiText('console.create.first.step.401b6f') : uiText('console.add.step.7047dc')}
         draft={addDraft}
         setDraft={setAddDraft}
         agents={agents}
@@ -413,9 +417,9 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
     const isStart = selectedStepId === SYNTHETIC_START_ID;
     return (
       <PipelineEntryPanel
-        title={isStart ? 'Entrada' : 'Saída'}
-        message={isStart ? 'Ponto de início da execução.' : 'Resultado final da sequência.'}
-        actionLabel={isStart && rootSteps.length === 0 ? 'Criar primeiro passo' : 'Adicionar passo'}
+        title={isStart ? uiText('components.input.73f831') : uiText('components.output.70db5e')}
+        message={isStart ? uiText('console.execution.starting.point.47a2be') : uiText('console.final.result.of.the.sequence.ff9754')}
+        actionLabel={isStart && rootSteps.length === 0 ? uiText('console.create.first.step.401b6f') : uiText('console.add.step.7047dc')}
         draft={addDraft}
         setDraft={setAddDraft}
         agents={agents}
@@ -429,7 +433,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
   }
 
   if (!step || !stepKind) {
-    return <EmptyState message="Etapa não encontrada nesta agência." />;
+    return <EmptyState message={uiText('console.step.not.found.in.this.agency.b6583e')} />;
   }
 
   const commitTextFields = () => {
@@ -444,31 +448,31 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
   const changeKind = (nextKind: StepKind) => {
     if (nextKind === stepKind) return;
     if (parallelChildren.length > 0 && nextKind !== 'parallel') {
-      setErrorMessage('Remova os branches paralelos antes de trocar o tipo deste step.');
+      setErrorMessage(uiText('console.remove.the.parallel.branches.before.changing.this.step.s.5ca1af'));
       return;
     }
     setErrorMessage(null);
     if (nextKind === 'agent') {
-      if (!agents[0]?.id) return setErrorMessage('Crie um agente antes de transformar este step em agente.');
-      updateStep.mutate({ id: step.id, name: name.trim() || 'Agente', agentId: agents[0].id, subAgencyId: null });
+      if (!agents[0]?.id) return setErrorMessage(uiText('console.create.an.agent.before.changing.this.step.to.an.7132e4'));
+      updateStep.mutate({ id: step.id, name: name.trim() || uiText('components.agent.354b2d'), agentId: agents[0].id, subAgencyId: null });
       return;
     }
     if (nextKind === 'subagency') {
-      if (!availableSubAgencies[0]?.id) return setErrorMessage('Crie outra agência antes de transformar este step em subagência.');
+      if (!availableSubAgencies[0]?.id) return setErrorMessage(uiText('console.create.another.agency.before.changing.this.step.to.a.787c04'));
       updateStep.mutate({
         id: step.id,
-        name: name.trim() || 'Subagência',
+        name: name.trim() || uiText('console.subagency.d2f342'),
         agentId: null,
         subAgencyId: availableSubAgencies[0].id,
       });
       return;
     }
-    updateStep.mutate({ id: step.id, name: name.trim() || 'Paralelo', agentId: null, subAgencyId: null });
+    updateStep.mutate({ id: step.id, name: name.trim() || uiText('components.parallel.d4e975'), agentId: null, subAgencyId: null });
   };
 
   const updateAgentStep = (agentId: string) => {
     const agent = agentMap.get(agentId);
-    updateStep.mutate({ id: step.id, agentId, subAgencyId: null, name: name.trim() || agent?.name || 'Agente' });
+    updateStep.mutate({ id: step.id, agentId, subAgencyId: null, name: name.trim() || agent?.name || uiText('components.agent.354b2d') });
   };
 
   const updateSubAgencyStep = (subAgencyId: string) => {
@@ -477,7 +481,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
       id: step.id,
       agentId: null,
       subAgencyId,
-      name: name.trim() || subAgency?.name || 'Subagência',
+      name: name.trim() || subAgency?.name || uiText('console.subagency.d2f342'),
     });
   };
 
@@ -507,7 +511,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
     const base = { agencyId };
     try {
       if (addDraft.kind === 'agent') {
-        if (!addDraft.agentId) return setErrorMessage('Selecione o agente do próximo step.');
+        if (!addDraft.agentId) return setErrorMessage(uiText('console.select.the.agent.for.the.next.step.82622b'));
         const created = await createStep.mutateAsync({
           ...base,
           name: buildStepName('agent', addDraft),
@@ -519,7 +523,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
         return;
       }
       if (addDraft.kind === 'subagency') {
-        if (!addDraft.subAgencyId) return setErrorMessage('Selecione a subagência do próximo step.');
+        if (!addDraft.subAgencyId) return setErrorMessage(uiText('console.select.the.subagency.for.the.next.step.127707'));
         const created = await createStep.mutateAsync({
           ...base,
           name: buildStepName('subagency', addDraft),
@@ -530,17 +534,18 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
         onStepCreated?.(created.id);
         return;
       }
-      if (addDraft.branchKind === 'agent' && !addDraft.branchAgentId) return setErrorMessage('Selecione o agente do primeiro branch.');
-      if (addDraft.branchKind === 'subagency' && !addDraft.branchSubAgencyId) return setErrorMessage('Selecione a subagência do primeiro branch.');
+      if (addDraft.branchKind === 'agent' && !addDraft.branchAgentId) return setErrorMessage(uiText('console.select.the.agent.for.the.first.branch.63d37d'));
+      if (addDraft.branchKind === 'subagency' && !addDraft.branchSubAgencyId)
+        return setErrorMessage(uiText('console.select.the.subagency.for.the.first.branch.0c295d'));
       const parent = getParallelParent();
       const branchPayload =
         addDraft.branchKind === 'subagency'
           ? {
-              name: agencyMap.get(addDraft.branchSubAgencyId)?.name ?? 'Subagência paralela',
+              name: agencyMap.get(addDraft.branchSubAgencyId)?.name ?? uiText('console.parallel.subagency.cce329'),
               subAgencyId: addDraft.branchSubAgencyId,
             }
           : {
-              name: agentMap.get(addDraft.branchAgentId)?.name ?? 'Agente paralelo',
+              name: agentMap.get(addDraft.branchAgentId)?.name ?? uiText('console.parallel.agent.a21cf4'),
               agentId: addDraft.branchAgentId,
             };
       await createStep.mutateAsync({
@@ -561,15 +566,15 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
     const payload =
       branchDraft.kind === 'subagency'
         ? {
-            name: agencyMap.get(branchDraft.subAgencyId)?.name ?? 'Subagência paralela',
+            name: agencyMap.get(branchDraft.subAgencyId)?.name ?? uiText('console.parallel.subagency.cce329'),
             subAgencyId: branchDraft.subAgencyId,
           }
         : {
-            name: agentMap.get(branchDraft.agentId)?.name ?? 'Agente paralelo',
+            name: agentMap.get(branchDraft.agentId)?.name ?? uiText('console.parallel.agent.a21cf4'),
             agentId: branchDraft.agentId,
           };
-    if (branchDraft.kind === 'agent' && !branchDraft.agentId) return setErrorMessage('Selecione o agente do branch.');
-    if (branchDraft.kind === 'subagency' && !branchDraft.subAgencyId) return setErrorMessage('Selecione a subagência do branch.');
+    if (branchDraft.kind === 'agent' && !branchDraft.agentId) return setErrorMessage(uiText('console.select.the.branch.agent.ccd35c'));
+    if (branchDraft.kind === 'subagency' && !branchDraft.subAgencyId) return setErrorMessage(uiText('console.select.the.branch.subagency.6307d6'));
     try {
       const branch = await createStep.mutateAsync({
         agencyId,
@@ -617,8 +622,8 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
         {savedMessage && <div style={{ fontSize: 12, color: 'var(--lk-ok)', lineHeight: 1.5 }}>{savedMessage}</div>}
 
         <div style={sectionStyle}>
-          <div style={sectionLabel}>Configuração</div>
-          <Field label="Tipo do Passo">
+          <div style={sectionLabel}>{uiText('chat.settings.cfe85a')}</div>
+          <Field label={uiText('console.step.type.e36f0a')}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
               {(['agent', 'parallel', 'subagency'] as StepKind[]).map((kind) => (
                 <button
@@ -638,19 +643,30 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
             </div>
           </Field>
 
-          <Field label="Identificação (Nome)">
-            <input aria-label="Nome do step" value={name} onChange={(event) => setName(event.target.value)} onBlur={commitTextFields} style={inputStyle} />
+          <Field label={uiText('console.identity.name.7737ea')}>
+            <input
+              aria-label={uiText('console.step.name.b9fe22')}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              onBlur={commitTextFields}
+              style={inputStyle}
+            />
           </Field>
         </div>
 
         <div style={sectionStyle}>
-          <div style={sectionLabel}>Execução</div>
+          <div style={sectionLabel}>{uiText('console.execution.52a6ac')}</div>
           {stepKind === 'agent' && (
             <>
-              <Field label="Agente Responsável">
+              <Field label={uiText('console.responsible.agent.06aeaf')}>
                 <SelectWrap>
-                  <select aria-label="Agente do step" value={step.agentId ?? ''} onChange={(event) => updateAgentStep(event.target.value)} style={selectStyle}>
-                    <option value="">Selecione um agente</option>
+                  <select
+                    aria-label={uiText('console.step.agent.e190e8')}
+                    value={step.agentId ?? ''}
+                    onChange={(event) => updateAgentStep(event.target.value)}
+                    style={selectStyle}
+                  >
+                    <option value="">{uiText('console.select.an.agent.203cc6')}</option>
                     {agents.map((agent) => (
                       <option key={agent.id} value={agent.id}>
                         {agent.name}
@@ -671,17 +687,17 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
                     })
                   }
                 >
-                  {applyModelConfig.isPending ? 'Aplicando...' : 'Aplicar modelo e fallbacks a todos os agentes'}
+                  {applyModelConfig.isPending ? uiText('components.applying.4a4306') : uiText('console.apply.model.and.fallbacks.to.all.agents.98aa54')}
                 </Button>
               ) : null}
-              <Field label="Instruções / Tarefa">
+              <Field label={uiText('console.instructions.task.9851f8')}>
                 <textarea
-                  aria-label="Tarefa do agente"
+                  aria-label={uiText('console.agent.task.5e88c3')}
                   value={task}
                   onChange={(event) => setTask(event.target.value)}
                   onBlur={commitTextFields}
                   style={textareaStyle}
-                  placeholder="Descreva o que este agente deve fazer nesta etapa..."
+                  placeholder={uiText('console.describe.what.this.agent.should.do.in.this.step.526009')}
                 />
               </Field>
             </>
@@ -689,15 +705,15 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
 
           {stepKind === 'subagency' && (
             <>
-              <Field label="Subagência Destino">
+              <Field label={uiText('console.target.subagency.d753e6')}>
                 <SelectWrap>
                   <select
-                    aria-label="Subagência do step"
+                    aria-label={uiText('console.step.subagency.d5832d')}
                     value={step.subAgencyId ?? ''}
                     onChange={(event) => updateSubAgencyStep(event.target.value)}
                     style={selectStyle}
                   >
-                    <option value="">Selecione uma subagência</option>
+                    <option value="">{uiText('console.select.a.subagency.d7c2cd')}</option>
                     {availableSubAgencies.map((agency) => (
                       <option key={agency.id} value={agency.id}>
                         {agency.name}
@@ -706,14 +722,14 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
                   </select>
                 </SelectWrap>
               </Field>
-              <Field label="Objetivo para a Subagência">
+              <Field label={uiText('console.subagency.goal.298379')}>
                 <textarea
-                  aria-label="Tarefa da subagência"
+                  aria-label={uiText('console.subagency.task.2e9fc0')}
                   value={task}
                   onChange={(event) => setTask(event.target.value)}
                   onBlur={commitTextFields}
                   style={textareaStyle}
-                  placeholder="Descreva o que este time deve entregar..."
+                  placeholder={uiText('console.describe.what.this.team.should.deliver.093800')}
                 />
               </Field>
             </>
@@ -721,8 +737,10 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
 
           {stepKind === 'parallel' && (
             <div style={{ display: 'grid', gap: 16 }}>
-              <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.5 }}>Estes membros executarão suas tarefas simultaneamente.</div>
-              {parallelChildren.length === 0 ? <div style={hintStyle}>Nenhum membro paralelo adicionado.</div> : null}
+              <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.5 }}>
+                {uiText('console.these.members.will.execute.their.tasks.simultaneously.6c0032')}
+              </div>
+              {parallelChildren.length === 0 ? <div style={hintStyle}>{uiText('console.no.parallel.members.added.256392')}</div> : null}
               {parallelChildren.map((branch) => (
                 <ParallelBranchEditor
                   key={branch.id}
@@ -739,30 +757,32 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
               ))}
 
               <div style={{ padding: 12, background: 'var(--lk-bg-2)', borderRadius: 8, border: '1px dashed var(--lk-border)', display: 'grid', gap: 12 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--lk-fg-4)' }}>Novo Membro Paralelo</div>
-                <Field label="Tipo">
+                <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--lk-fg-4)' }}>
+                  {uiText('console.new.parallel.member.446a72')}
+                </div>
+                <Field label={uiText('console.type.6cc619')}>
                   <SelectWrap>
                     <select
-                      aria-label="Tipo do branch a adicionar"
+                      aria-label={uiText('console.type.of.branch.to.add.c78984')}
                       value={branchDraft.kind}
                       onChange={(event) => setBranchDraft((current) => ({ ...current, kind: event.target.value as BranchKind }))}
                       style={selectStyle}
                     >
-                      <option value="agent">Agente</option>
-                      <option value="subagency">Subagência</option>
+                      <option value="agent">{uiText('components.agent.354b2d')}</option>
+                      <option value="subagency">{uiText('console.subagency.d2f342')}</option>
                     </select>
                   </SelectWrap>
                 </Field>
                 {branchDraft.kind === 'agent' ? (
-                  <Field label="Agente">
+                  <Field label={uiText('components.agent.354b2d')}>
                     <SelectWrap>
                       <select
-                        aria-label="Agente do branch a adicionar"
+                        aria-label={uiText('console.agent.for.the.new.branch.420301')}
                         value={branchDraft.agentId}
                         onChange={(event) => setBranchDraft((current) => ({ ...current, agentId: event.target.value }))}
                         style={selectStyle}
                       >
-                        <option value="">Selecione um agente</option>
+                        <option value="">{uiText('console.select.an.agent.203cc6')}</option>
                         {agents.map((agent) => (
                           <option key={agent.id} value={agent.id}>
                             {agent.name}
@@ -772,15 +792,15 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
                     </SelectWrap>
                   </Field>
                 ) : (
-                  <Field label="Subagência">
+                  <Field label={uiText('console.subagency.d2f342')}>
                     <SelectWrap>
                       <select
-                        aria-label="Subagência do branch a adicionar"
+                        aria-label={uiText('console.subagency.for.the.new.branch.675546')}
                         value={branchDraft.subAgencyId}
                         onChange={(event) => setBranchDraft((current) => ({ ...current, subAgencyId: event.target.value }))}
                         style={selectStyle}
                       >
-                        <option value="">Selecione uma subagência</option>
+                        <option value="">{uiText('console.select.a.subagency.d7c2cd')}</option>
                         {availableSubAgencies.map((agency) => (
                           <option key={agency.id} value={agency.id}>
                             {agency.name}
@@ -790,16 +810,16 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
                     </SelectWrap>
                   </Field>
                 )}
-                <Field label="Tarefa">
+                <Field label={uiText('components.task.839905')}>
                   <textarea
-                    aria-label="Tarefa do branch a adicionar"
+                    aria-label={uiText('console.branch.task.to.add.ecf863')}
                     value={branchDraft.task}
                     onChange={(event) => setBranchDraft((current) => ({ ...current, task: event.target.value }))}
                     style={{ ...textareaStyle, minHeight: 60 }}
                   />
                 </Field>
                 <Button size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => void addParallelBranch()} disabled={canCreate}>
-                  Adicionar ao Paralelo
+                  {uiText('console.add.to.parallel.75b9ad')}
                 </Button>
               </div>
             </div>
@@ -810,36 +830,36 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
               options={rootSteps.filter((candidate) => candidate.id !== step.id)}
               selectedIds={step.allowedNextStepIds ?? []}
               onChange={(newIds) => updateStep.mutate({ id: step.id, allowedNextStepIds: newIds })}
-              hint="Se nenhum for selecionado, o fluxo seguirá sequencialmente (se não houver instrução contrária no agente)."
+              hint={uiText('console.if.none.is.selected.the.flow.continues.sequentially.unless.928fa6')}
             />
           ) : (
             <AllowedNextStepCheckboxes
               options={rootSteps.filter((candidate) => candidate.id !== step.id)}
               selectedIds={step.allowedNextStepIds ?? []}
               onChange={(newIds) => updateStep.mutate({ id: step.id, allowedNextStepIds: newIds })}
-              hint="Destinos permitidos após a conclusão deste grupo paralelo."
+              hint={uiText('console.allowed.destinations.after.this.parallel.group.completes.1c1a52')}
             />
           )}
         </div>
 
         <div style={sectionStyle}>
-          <div style={sectionLabel}>Estrutura</div>
+          <div style={sectionLabel}>{uiText('components.structure.c582a1')}</div>
           <div style={{ padding: 12, background: 'var(--lk-bg-2)', borderRadius: 8, border: '1px solid var(--lk-border)', display: 'grid', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Icon name="Plus" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
-              <div style={{ fontSize: 13, fontWeight: 700 }}>Inserir Próximo Passo</div>
+              <div style={{ fontSize: 13, fontWeight: 700 }}>{uiText('console.insert.next.step.03cd55')}</div>
             </div>
-            <Field label="Tipo">
+            <Field label={uiText('console.type.6cc619')}>
               <SelectWrap>
                 <select
-                  aria-label="Tipo do novo step"
+                  aria-label={uiText('console.new.step.type.bbf9b5')}
                   value={addDraft.kind}
                   onChange={(event) => setAddDraft((current) => ({ ...current, kind: event.target.value as StepKind }))}
                   style={selectStyle}
                 >
-                  <option value="agent">Agente</option>
-                  <option value="parallel">Paralelo</option>
-                  <option value="subagency">Subagência</option>
+                  <option value="agent">{uiText('components.agent.354b2d')}</option>
+                  <option value="parallel">{uiText('components.parallel.d4e975')}</option>
+                  <option value="subagency">{uiText('console.subagency.d2f342')}</option>
                 </select>
               </SelectWrap>
             </Field>
@@ -852,7 +872,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
               disabled={canCreate}
               style={{ width: '100%' }}
             >
-              Adicionar Passo
+              {uiText('console.add.step.a16098')}
             </Button>
           </div>
 
@@ -864,9 +884,9 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
             onClick={() => deleteStep.mutate(step.id)}
             style={{ color: 'var(--lk-err)', justifyContent: 'center', marginTop: 8 }}
           >
-            Remover Este Passo
+            {uiText('console.remove.this.step.5508ca')}
           </Button>
-          {!canDeleteStep ? <div style={hintStyle}>Remova os membros internos antes de apagar este grupo paralelo.</div> : null}
+          {!canDeleteStep ? <div style={hintStyle}>{uiText('console.remove.the.internal.members.before.deleting.this.parallel.group.75003f')}</div> : null}
         </div>
       </div>
     </div>
@@ -886,20 +906,20 @@ function AddStepFields({
   subAgencies: AgencyResponse[];
   allowedNextOptions: StepResponse[];
 }) {
-  const allowedPathsHint = 'Se nenhum for selecionado, o fluxo seguirá sequencialmente.';
+  const allowedPathsHint = uiText('console.if.none.is.selected.the.flow.continues.sequentially.ba9459');
 
   if (draft.kind === 'agent') {
     return (
       <>
-        <Field label="Agente">
+        <Field label={uiText('components.agent.354b2d')}>
           <SelectWrap>
             <select
-              aria-label="Agente do novo step"
+              aria-label={uiText('console.new.step.agent.d7de4b')}
               value={draft.agentId}
               onChange={(event) => setDraft((current) => ({ ...current, agentId: event.target.value }))}
               style={selectStyle}
             >
-              <option value="">Selecione um agente</option>
+              <option value="">{uiText('console.select.an.agent.203cc6')}</option>
               {agents.map((agent) => (
                 <option key={agent.id} value={agent.id}>
                   {agent.name}
@@ -908,9 +928,9 @@ function AddStepFields({
             </select>
           </SelectWrap>
         </Field>
-        <Field label="Tarefa">
+        <Field label={uiText('components.task.839905')}>
           <textarea
-            aria-label="Tarefa do novo step"
+            aria-label={uiText('console.new.step.task.4a8bb5')}
             value={draft.task}
             onChange={(event) => setDraft((current) => ({ ...current, task: event.target.value }))}
             style={textareaStyle}
@@ -928,15 +948,15 @@ function AddStepFields({
   if (draft.kind === 'subagency') {
     return (
       <>
-        <Field label="Subagência">
+        <Field label={uiText('console.subagency.d2f342')}>
           <SelectWrap>
             <select
-              aria-label="Subagência do novo step"
+              aria-label={uiText('console.new.step.subagency.e749b7')}
               value={draft.subAgencyId}
               onChange={(event) => setDraft((current) => ({ ...current, subAgencyId: event.target.value }))}
               style={selectStyle}
             >
-              <option value="">Selecione uma subagência</option>
+              <option value="">{uiText('console.select.a.subagency.d7c2cd')}</option>
               {subAgencies.map((agency) => (
                 <option key={agency.id} value={agency.id}>
                   {agency.name}
@@ -945,9 +965,9 @@ function AddStepFields({
             </select>
           </SelectWrap>
         </Field>
-        <Field label="Tarefa">
+        <Field label={uiText('components.task.839905')}>
           <textarea
-            aria-label="Tarefa do novo step"
+            aria-label={uiText('console.new.step.task.4a8bb5')}
             value={draft.task}
             onChange={(event) => setDraft((current) => ({ ...current, task: event.target.value }))}
             style={textareaStyle}
@@ -964,29 +984,29 @@ function AddStepFields({
   }
   return (
     <>
-      <Field label="Primeiro branch">
+      <Field label={uiText('components.first.branch.03df54')}>
         <SelectWrap>
           <select
-            aria-label="Tipo do primeiro branch"
+            aria-label={uiText('console.first.branch.type.abacf5')}
             value={draft.branchKind}
             onChange={(event) => setDraft((current) => ({ ...current, branchKind: event.target.value as BranchKind }))}
             style={selectStyle}
           >
-            <option value="agent">Agente</option>
-            <option value="subagency">Subagência</option>
+            <option value="agent">{uiText('components.agent.354b2d')}</option>
+            <option value="subagency">{uiText('console.subagency.d2f342')}</option>
           </select>
         </SelectWrap>
       </Field>
       {draft.branchKind === 'agent' ? (
-        <Field label="Agente">
+        <Field label={uiText('components.agent.354b2d')}>
           <SelectWrap>
             <select
-              aria-label="Agente do primeiro branch"
+              aria-label={uiText('console.first.branch.agent.8014ca')}
               value={draft.branchAgentId}
               onChange={(event) => setDraft((current) => ({ ...current, branchAgentId: event.target.value }))}
               style={selectStyle}
             >
-              <option value="">Selecione um agente</option>
+              <option value="">{uiText('console.select.an.agent.203cc6')}</option>
               {agents.map((agent) => (
                 <option key={agent.id} value={agent.id}>
                   {agent.name}
@@ -996,15 +1016,15 @@ function AddStepFields({
           </SelectWrap>
         </Field>
       ) : (
-        <Field label="Subagência">
+        <Field label={uiText('console.subagency.d2f342')}>
           <SelectWrap>
             <select
-              aria-label="Subagência do primeiro branch"
+              aria-label={uiText('console.first.branch.subagency.dfecaf')}
               value={draft.branchSubAgencyId}
               onChange={(event) => setDraft((current) => ({ ...current, branchSubAgencyId: event.target.value }))}
               style={selectStyle}
             >
-              <option value="">Selecione uma subagência</option>
+              <option value="">{uiText('console.select.a.subagency.d7c2cd')}</option>
               {subAgencies.map((agency) => (
                 <option key={agency.id} value={agency.id}>
                   {agency.name}
@@ -1014,9 +1034,9 @@ function AddStepFields({
           </SelectWrap>
         </Field>
       )}
-      <Field label="Tarefa do branch">
+      <Field label={uiText('components.branch.task.870c72')}>
         <textarea
-          aria-label="Tarefa do primeiro branch"
+          aria-label={uiText('components.first.branch.task.ef5496')}
           value={draft.branchTask}
           onChange={(event) => setDraft((current) => ({ ...current, branchTask: event.target.value }))}
           style={textareaStyle}
@@ -1071,22 +1091,27 @@ function ParallelBranchEditor({
           size="sm"
           iconOnly
           leftIcon={<Icon name="Trash" size="sm" />}
-          aria-label="Remover branch"
+          aria-label={uiText('console.remove.branch.8891f7')}
           onClick={onRemove}
           disabled={disabled}
         />
       </div>
       <Field label="Executor">
         <SelectWrap>
-          <select aria-label="Executor do branch" value={value} onChange={(event) => onExecutorChange(event.target.value)} style={selectStyle}>
-            <optgroup label="Agentes">
+          <select
+            aria-label={uiText('components.branch.executor.3d76ec')}
+            value={value}
+            onChange={(event) => onExecutorChange(event.target.value)}
+            style={selectStyle}
+          >
+            <optgroup label={uiText('components.agents.9930c6')}>
               {agents.map((agent) => (
                 <option key={agent.id} value={`agent:${agent.id}`}>
                   {agent.name}
                 </option>
               ))}
             </optgroup>
-            <optgroup label="Subagências">
+            <optgroup label={uiText('console.subagencies.b5122f')}>
               {agencies.map((agency) => (
                 <option key={agency.id} value={`agency:${agency.id}`}>
                   {agency.name}
@@ -1096,9 +1121,9 @@ function ParallelBranchEditor({
           </select>
         </SelectWrap>
       </Field>
-      <Field label="Tarefa">
+      <Field label={uiText('components.task.839905')}>
         <textarea
-          aria-label="Tarefa do branch"
+          aria-label={uiText('components.branch.task.870c72')}
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           onBlur={() => onTaskBlur(description)}
@@ -1113,7 +1138,7 @@ function EmptyState({ message }: { message?: string }) {
   return (
     <div style={{ padding: 20, color: 'var(--lk-fg-3)', fontSize: 12.5 }}>
       <div style={sectionLabel}>Step</div>
-      {message ?? 'Selecione um step no fluxo para editar as opções daquele item.'}
+      {message ?? uiText('console.select.a.step.in.the.flow.to.edit.its.455ca5')}
     </div>
   );
 }
@@ -1164,7 +1189,7 @@ function PipelineEntryPanel({
           </div>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontWeight: 700, fontSize: 14 }}>{title}</div>
-            <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>{'Entrada -> passos -> saída'}</div>
+            <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>{uiText('console.input.steps.output.e96395')}</div>
           </div>
         </div>
         <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>{message}</div>
@@ -1177,17 +1202,17 @@ function PipelineEntryPanel({
           <Icon name="Plus" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
           <div style={{ fontSize: 12.5, fontWeight: 700 }}>{actionLabel}</div>
         </div>
-        <Field label="Tipo do passo">
+        <Field label={uiText('console.step.type.866c69')}>
           <SelectWrap>
             <select
-              aria-label="Tipo do novo step"
+              aria-label={uiText('console.new.step.type.bbf9b5')}
               value={draft.kind}
               onChange={(event) => setDraft((current) => ({ ...current, kind: event.target.value as StepKind }))}
               style={selectStyle}
             >
-              <option value="agent">Agente</option>
-              <option value="parallel">Paralelo</option>
-              <option value="subagency">Subagência</option>
+              <option value="agent">{uiText('components.agent.354b2d')}</option>
+              <option value="parallel">{uiText('components.parallel.d4e975')}</option>
+              <option value="subagency">{uiText('console.subagency.d2f342')}</option>
             </select>
           </SelectWrap>
         </Field>

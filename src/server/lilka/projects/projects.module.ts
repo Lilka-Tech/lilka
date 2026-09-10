@@ -1,5 +1,7 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AcpBindingsModule } from '@/server/lilka/acps/acp-bindings.module';
+import { SystemBehaviorSettingEntity } from '@/server/lilka/system-behaviors/domain/entities/system-behavior-setting.entity';
 import { AcpProviderEntity } from '../acps/domain/entities/acp-provider.entity';
 import { AgencyCoreModule } from '../agencies/agencies-core.module';
 import { ProjectAgencyLinkContract } from '../agencies/domain/contracts/project-agency-link.contract';
@@ -85,7 +87,9 @@ import { SyncProjectAgencyLinksSeed } from './outbound/seed/sync-project-agency-
 
 @Module({
   imports: [
+    AcpBindingsModule,
     TypeOrmModule.forFeature([
+      SystemBehaviorSettingEntity,
       AcpProviderEntity,
       ProjectEntity,
       ProjectSyncMappingEntity,

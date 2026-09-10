@@ -1,4 +1,5 @@
 import { VersionsTab } from '@/client/lilka/features/console/views/AgenciesView/VersionsTab';
+import { t as uiText } from '@/client/lilka/i18n';
 import { DrawerShell } from '../DrawerShell';
 
 /* ------------------------------------------------------------------ */
@@ -19,10 +20,10 @@ export interface AgencyVersionsDrawerProps {
 export function AgencyVersionsDrawer({ agencyId, onClose }: AgencyVersionsDrawerProps) {
   return (
     <DrawerShell
-      title="Histórico de versões"
+      title={uiText('chat.version.history.c24e85')}
       icon="Git"
-      ariaLabel="Histórico de versões da agência"
-      closeBackdropLabel="Fechar histórico de versões"
+      ariaLabel={uiText('chat.agency.version.history.5100ad')}
+      closeBackdropLabel={uiText('chat.close.version.history.5ebfc9')}
       onClose={onClose}
     >
       <div style={{ flex: 1, overflow: 'auto' }}>

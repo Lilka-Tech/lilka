@@ -1,6 +1,7 @@
 import { type CSSProperties, useCallback } from 'react';
 import { Dot, type DotStatus } from '@/client/lilka/components/atoms/Dot';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 import { ProviderIcon } from './ProviderIcon';
 
 export type ConnectorStatus = 'connected' | 'expired' | 'error' | 'disconnected';
@@ -25,16 +26,16 @@ const STATUS_DOT: Record<ConnectorStatus, DotStatus> = {
 };
 
 const STATUS_LABEL: Record<ConnectorStatus, string> = {
-  connected: 'Conectado',
-  expired: 'Expirado',
-  error: 'Erro',
-  disconnected: 'Desconectado',
+  connected: uiText('components.connected.ef40db'),
+  expired: uiText('components.expired.dac357'),
+  error: uiText('connectors.error.8dba36'),
+  disconnected: uiText('components.disconnected.c688ba'),
 };
 
 function timeAgo(iso: string): string {
   const ms = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(ms / 60_000);
-  if (mins < 1) return 'agora';
+  if (mins < 1) return uiText('components.now.39a44d');
   if (mins < 60) return `${mins}min`;
   const hrs = Math.floor(mins / 60);
   if (hrs < 24) return `${hrs}h`;
@@ -131,11 +132,12 @@ export function ConnectorCard({ id, providerSlug, displayName, status, accountLa
       </div>
 
       <div style={actionsStyle}>
-        <button type="button" style={btnStyle} onClick={handleTest} aria-label={`Testar ${displayName}`}>
+        <button type="button" style={btnStyle} onClick={handleTest} aria-label={uiText('connectors.test.d82ac3', { value0: displayName })}>
           <Icon name="Refresh" size="sm" />
-          Testar
+
+          {uiText('components.test.25b9d5')}
         </button>
-        <button type="button" style={btnDangerStyle} onClick={handleDisconnect} aria-label={`Desconectar ${displayName}`}>
+        <button type="button" style={btnDangerStyle} onClick={handleDisconnect} aria-label={uiText('connectors.disconnect.68bfd8', { value0: displayName })}>
           <Icon name="Trash" size="sm" />
         </button>
       </div>

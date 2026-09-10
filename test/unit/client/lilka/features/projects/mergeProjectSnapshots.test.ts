@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { mergeProjectSnapshots } from '@/client/lilka/features/projects/sync/mergeProjectSnapshots';
+import { applyConflictResolutions, mergeProjectSnapshots } from '@/client/lilka/features/projects/sync/mergeProjectSnapshots';
 import { EMPTY_PROJECT_SNAPSHOT } from '@/server/shared/schemas/project-snapshot.schema';
 
 describe('mergeProjectSnapshots', () => {
@@ -89,4 +89,18 @@ describe('mergeProjectSnapshots', () => {
     expect(merged.meta.gitOrigins).toHaveLength(2);
     expect(merged.meta.gitOrigins.find((origin) => origin.ref === 'git-origin:shared')?.name).toBe('remote-name');
   });
+});
+
+it('preserves ACP registry requirements and resolves behavior conflicts by role', () => {
+  const local = structuredClone(EMPTY_PROJECT_SNAPSHOT);
+  const remote = structuredClone(EMPTY_PROJECT_SNAPSHOT);
+  local.harness.behaviors = [{ ref: 'behavior:status', key: 'streaming-status', enabled: true, prompts: { mode: 'fixed' }, agentRef: null }];
+  remote.harness.behaviors = [{ ...local.harness.behaviors[0]!, prompts: { mode: 'agent' } }];
+  remote.harness.acpProviders = [{ ref: 'acp:cursor', name: 'Cursor', registryId: 'cursor' }];
+  const { merged, conflicts } = mergeProjectSnapshots(local, remote);
+  expect(merged.harness.acpProviders?.[0]?.registryId).toBe('cursor');
+  expect(conflicts.map((entry) => entry.key)).toEqual(['Behavior:streaming-status']);
+  const resolved = applyConflictResolutions(local, remote, conflicts, { 'Behavior:streaming-status': 'local' });
+  expect(resolved.harness.behaviors).toEqual(local.harness.behaviors);
+  expect(resolved.harness.agencies).toHaveLength(0);
 });

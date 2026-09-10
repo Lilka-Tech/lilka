@@ -5,6 +5,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useAgentSaveController } from '@/client/lilka/hooks/useDebouncedAgentUpdate';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
@@ -37,7 +38,7 @@ export function AgentEditorShell({ agentId, section, onSectionChange, projectId,
   if (agentsQuery.isLoading && !agent) {
     return (
       <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--lk-bg-2)' }}>
-        <InlineStatus icon="Refresh">Carregando agente...</InlineStatus>
+        <InlineStatus icon="Refresh">{uiText('workshop.loading.agent.405a28')}</InlineStatus>
       </div>
     );
   }
@@ -47,11 +48,11 @@ export function AgentEditorShell({ agentId, section, onSectionChange, projectId,
       <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--lk-bg-2)' }}>
         <EmptyState
           icon="X"
-          title="Erro ao carregar agente"
-          description={agentsQuery.error?.message ?? 'Tente novamente.'}
+          title={uiText('workshop.failed.to.load.agent.c31140')}
+          description={agentsQuery.error?.message ?? uiText('components.try.again.7f7abc')}
           tone="error"
           density="fill"
-          actions={[{ label: 'Tentar novamente', onClick: () => void agentsQuery.refetch() }]}
+          actions={[{ label: uiText('components.try.again.04fc24'), onClick: () => void agentsQuery.refetch() }]}
         />
       </div>
     );
@@ -60,7 +61,12 @@ export function AgentEditorShell({ agentId, section, onSectionChange, projectId,
   if (!agent) {
     return (
       <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--lk-bg-2)' }}>
-        <EmptyState icon="Agents" title="Agente não encontrado" description="O agente pode ter sido removido." density="fill" />
+        <EmptyState
+          icon="Agents"
+          title={uiText('console.agent.not.found.3f5bdb')}
+          description={uiText('workshop.the.agent.may.have.been.removed.77f334')}
+          density="fill"
+        />
       </div>
     );
   }
@@ -77,10 +83,14 @@ export function AgentEditorShell({ agentId, section, onSectionChange, projectId,
           variant="default"
           size="sm"
           disabled={saveController.status === 'dirty' || saveController.status === 'saving' || saveController.status === 'error'}
-          title={saveStatus === 'saved' ? 'Abrir uma nova conversa com este agente no projeto' : 'Salve as alterações antes de conversar'}
+          title={
+            saveStatus === 'saved'
+              ? uiText('workshop.start.a.new.conversation.with.this.agent.in.the.229a06')
+              : uiText('workshop.save.changes.before.chatting.b24fd0')
+          }
           onClick={() => navigate(`/projects/${projectId}/work?agent=${encodeURIComponent(agentId)}`)}
         >
-          Conversar
+          {uiText('components.chat.ac3b38')}
         </Button>
       )}
       <Button
@@ -91,7 +101,8 @@ export function AgentEditorShell({ agentId, section, onSectionChange, projectId,
         style={{ height: 28, fontSize: 11 }}
       >
         <Icon name="Check" size="sm" />
-        Salvar
+
+        {uiText('chat.save.93bf2d')}
       </Button>
     </>
   );
@@ -101,14 +112,13 @@ export function AgentEditorShell({ agentId, section, onSectionChange, projectId,
       resourceType="agents"
       resourceName={agent.name}
       resourceDescription={agent.description}
-      resourceEmoji={agent.emoji}
       sections={AGENT_SECTIONS}
       activeSection={validSection}
       onSectionChange={onSectionChange}
       saveStatus={saveStatus}
       headerActions={headerActions}
       readOnly={isProtected}
-      readOnlyLabel="Identidade nativa protegida"
+      readOnlyLabel={uiText('components.protected.native.identity.8d1216')}
     >
       <AgentSectionContent agent={agent} section={validSection} onSectionChange={onSectionChange} projectId={projectId} />
     </ResourceEditorShell>

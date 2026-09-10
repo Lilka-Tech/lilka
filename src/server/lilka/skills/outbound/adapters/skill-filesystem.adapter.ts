@@ -1,15 +1,15 @@
 import * as fs from 'node:fs';
-import * as os from 'node:os';
 import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { type SkillDirectoryChange, SkillFilesystemContract } from '../../domain/contracts/skill-filesystem.contract';
 import { SkillFilePathPolicy } from '../../domain/services/skill-file-path.policy';
+import { resolveSkillStorageRoot } from '../../domain/services/skill-storage-root';
 
 @Injectable()
 export class SkillFilesystemAdapter implements SkillFilesystemContract {
   private static readonly pendingChanges = new Map<string, Promise<unknown>>();
-  private readonly skillsDir = path.join(os.homedir(), '.agents', 'skills');
+  private readonly skillsDir = resolveSkillStorageRoot();
 
   constructor(
     @InjectPinoLogger(SkillFilesystemAdapter.name)

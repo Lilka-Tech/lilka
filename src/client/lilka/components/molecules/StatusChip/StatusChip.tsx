@@ -1,4 +1,5 @@
 import { Chip, Dot } from '@/client/lilka/components/atoms';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export type StatusKind = 'done' | 'running' | 'queued' | 'error' | 'skipped';
 
@@ -14,11 +15,11 @@ interface StatusMeta {
 }
 
 const STATUS_MAP: Record<StatusKind, StatusMeta> = {
-  done: { chip: 'lk-ok', dot: 'lk-ok', label: 'concluído', ariaLabel: 'Status: concluído' },
-  running: { chip: 'lk-run', dot: 'lk-run', label: 'em execução', ariaLabel: 'Status: em execução' },
-  queued: { chip: '', dot: 'lk-idle', label: 'aguardando', ariaLabel: 'Status: aguardando início' },
-  error: { chip: 'lk-err', dot: 'lk-err', label: 'com erro', ariaLabel: 'Status: com erro' },
-  skipped: { chip: '', dot: 'lk-idle', label: 'ignorado', ariaLabel: 'Status: ignorado' },
+  done: { chip: 'lk-ok', dot: 'lk-ok', label: uiText('components.completed.d2390e'), ariaLabel: uiText('components.status.completed.8bf867') },
+  running: { chip: 'lk-run', dot: 'lk-run', label: uiText('components.running.bb3647'), ariaLabel: uiText('components.status.running.ace231') },
+  queued: { chip: '', dot: 'lk-idle', label: uiText('components.waiting.74ed7e'), ariaLabel: uiText('components.status.waiting.to.start.39eb3c') },
+  error: { chip: 'lk-err', dot: 'lk-err', label: uiText('components.failed.b7f7d6'), ariaLabel: uiText('components.status.failed.a04ba3') },
+  skipped: { chip: '', dot: 'lk-idle', label: uiText('components.skipped.d7609b'), ariaLabel: uiText('components.status.ignored.d72c94') },
 };
 
 /**

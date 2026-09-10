@@ -15,6 +15,7 @@ import { INBOX_NOTIFICATIONS_QUERY } from '@/client/lilka/features/inbox/inboxQu
 import { RecordingNavigationGuard } from '@/client/lilka/features/projects/components/RecordingNavigationGuard';
 import { RecordingSetupModal } from '@/client/lilka/features/projects/components/RecordingSetupModal';
 import { GlobalRecordingProvider } from '@/client/lilka/features/projects/contexts/GlobalRecordingProvider';
+import { t as uiText } from '@/client/lilka/i18n';
 import { AppModeRail, appModeFromPathSegment } from '@/client/lilka/layouts/AppModeRail/AppModeRail';
 import { AutoUpdateNotice } from '@/client/lilka/layouts/AutoUpdateNotice/AutoUpdateNotice';
 import { OPEN_INBOX_MODAL_EVENT, OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
@@ -64,7 +65,7 @@ const fallbackStyle: CSSProperties = {
   fontSize: 12,
 };
 
-function RouteFallback({ title, message = 'Preparando a tela solicitada.' }: { title: string; message?: string }) {
+function RouteFallback({ title, message = uiText('components.preparing.the.requested.page.9baf31') }: { title: string; message?: string }) {
   return (
     <div style={fallbackStyle} aria-live="polite" aria-busy="true">
       <div style={{ width: 'min(420px, 100%)', display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -160,7 +161,7 @@ function AppShellRoutes() {
               path="/projects"
               element={
                 <FeatureErrorBoundary feature="Projects">
-                  <Suspense fallback={<RouteFallback title="Abrindo Projects" />}>
+                  <Suspense fallback={<RouteFallback title={uiText('components.opening.projects.186996')} />}>
                     <ProjectsPage />
                   </Suspense>
                 </FeatureErrorBoundary>
@@ -170,7 +171,7 @@ function AppShellRoutes() {
               path="/projects/:projectId/*"
               element={
                 <FeatureErrorBoundary feature="Project Workspace">
-                  <Suspense fallback={<RouteFallback title="Abrindo workspace do projeto" />}>
+                  <Suspense fallback={<RouteFallback title={uiText('layouts.opening.project.workspace.204e49')} />}>
                     <ProjectWorkspaceLayout />
                   </Suspense>
                 </FeatureErrorBoundary>
@@ -182,7 +183,7 @@ function AppShellRoutes() {
               path="/console/:category/:section"
               element={
                 <FeatureErrorBoundary feature="Console">
-                  <Suspense fallback={<RouteFallback title="Abrindo Console" />}>
+                  <Suspense fallback={<RouteFallback title={uiText('components.opening.console.50fbfb')} />}>
                     <ConsolePage />
                   </Suspense>
                 </FeatureErrorBoundary>
@@ -192,7 +193,7 @@ function AppShellRoutes() {
               path="/console/*"
               element={
                 <FeatureErrorBoundary feature="Console">
-                  <Suspense fallback={<RouteFallback title="Abrindo Console" />}>
+                  <Suspense fallback={<RouteFallback title={uiText('components.opening.console.50fbfb')} />}>
                     <ConsolePage />
                   </Suspense>
                 </FeatureErrorBoundary>
@@ -201,8 +202,8 @@ function AppShellRoutes() {
             <Route
               path="/settings/:section"
               element={
-                <FeatureErrorBoundary feature="Configurações pessoais">
-                  <Suspense fallback={<RouteFallback title="Abrindo configurações pessoais" />}>
+                <FeatureErrorBoundary feature={uiText('settings.personal.settings.50603a')}>
+                  <Suspense fallback={<RouteFallback title={uiText('layouts.opening.personal.settings.d5826c')} />}>
                     <SettingsPage />
                   </Suspense>
                 </FeatureErrorBoundary>
@@ -213,7 +214,7 @@ function AppShellRoutes() {
               path="/marketplace/*"
               element={
                 <FeatureErrorBoundary feature="Marketplace">
-                  <Suspense fallback={<RouteFallback title="Abrindo Marketplace" />}>
+                  <Suspense fallback={<RouteFallback title={uiText('components.opening.marketplace.3afd23')} />}>
                     <MarketPage />
                   </Suspense>
                 </FeatureErrorBoundary>
@@ -223,7 +224,7 @@ function AppShellRoutes() {
               path="/logs/*"
               element={
                 <FeatureErrorBoundary feature="Logs">
-                  <Suspense fallback={<RouteFallback title="Abrindo Logs" />}>
+                  <Suspense fallback={<RouteFallback title={uiText('components.opening.logs.f6b764')} />}>
                     <LogsPage />
                   </Suspense>
                 </FeatureErrorBoundary>
@@ -242,7 +243,7 @@ function AppShellRoutes() {
               path="/connectors/*"
               element={
                 <FeatureErrorBoundary feature="Connectors">
-                  <Suspense fallback={<RouteFallback title="Abrindo Conectores" />}>
+                  <Suspense fallback={<RouteFallback title={uiText('components.opening.connectors.ae07cf')} />}>
                     <ConnectorsPage />
                   </Suspense>
                 </FeatureErrorBoundary>
@@ -252,7 +253,7 @@ function AppShellRoutes() {
               path="/cloud"
               element={
                 <FeatureErrorBoundary feature="Lilka Cloud">
-                  <Suspense fallback={<RouteFallback title="Abrindo Lilka Cloud" />}>
+                  <Suspense fallback={<RouteFallback title={uiText('components.opening.lilka.cloud.62ac68')} />}>
                     <CloudPage />
                   </Suspense>
                 </FeatureErrorBoundary>
@@ -271,7 +272,7 @@ function AppShellRoutes() {
             <Route
               path="/share/:token"
               element={
-                <Suspense fallback={<RouteFallback title="Abrindo conversa compartilhada" />}>
+                <Suspense fallback={<RouteFallback title={uiText('layouts.opening.shared.conversation.2d419f')} />}>
                   <SharedConversationPage />
                 </Suspense>
               }

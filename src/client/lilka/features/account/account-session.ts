@@ -1,3 +1,4 @@
+import { t as uiText } from '@/client/lilka/i18n';
 export const MOCK_USER_STORAGE_KEY = 'lilka:mock-user';
 
 export type MockAuthProvider = 'email' | 'google' | 'facebook';
@@ -43,20 +44,20 @@ export function saveMockUser(user: MockUser | null) {
 export function mockUserForProvider(provider: MockAuthProvider): MockUser {
   if (provider === 'google') {
     return {
-      name: 'Usuário Google',
-      email: 'usuario@gmail.com',
+      name: uiText('account.google.user.5825fc'),
+      email: uiText('account.user.gmail.com.2b3e23'),
       provider: 'google',
     };
   }
   if (provider === 'facebook') {
     return {
-      name: 'Usuário Facebook',
-      email: 'usuario@facebook.com',
+      name: uiText('account.facebook.user.8802a1'),
+      email: uiText('account.user.facebook.com.cf0f92'),
       provider: 'facebook',
     };
   }
   return {
-    name: 'Usuário Lilka',
+    name: uiText('account.lilka.user.d04ea0'),
     email: 'usuario@lilka.local',
     provider: 'email',
   };

@@ -23,6 +23,8 @@ export type EnsureAcpWarmSessionInput = {
 };
 
 export type AcpWarmSessionSnapshot = {
+  providerId?: string;
+  providerName?: string;
   warmSessionId: UUID;
   status: AcpWarmSessionStatus;
   ok: boolean;
@@ -35,6 +37,7 @@ export type AcpWarmSessionSnapshot = {
 type WarmSessionEntry = {
   warmSessionId: UUID;
   providerId?: string;
+  providerName?: string;
   conversationId: UUID;
   key: string;
   status: AcpWarmSessionStatus;
@@ -76,7 +79,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
   }
 
   async ensure(input: EnsureAcpWarmSessionInput): Promise<AcpWarmSessionSnapshot> {
-    await this.targetScope.assertAgentExecution(input);
+    await this.targetScope.assertAgentPrewarm(input);
     const key = this.buildKey(input);
     const agent = await this.agentService.queryAgentById(input.agentId);
     const useRtk = await this.resolveProjectRtkPreference(input.projectId);
@@ -101,6 +104,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     const entry: WarmSessionEntry = {
       warmSessionId,
       providerId: this.resolvePrimaryProvider(agent)?.id,
+      providerName: this.resolvePrimaryProvider(agent)?.name,
       conversationId: input.conversationId,
       key,
       status: 'warming',
@@ -302,7 +306,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
               files: (skill.files ?? []).map((file) => ({ path: file.path, content: file.content })).sort((a, b) => a.path.localeCompare(b.path)),
             }))
             .sort((a, b) => a.id.localeCompare(b.id)),
-          provider: provider ? { command: provider.command, args: provider.args, envData: provider.envData } : null,
+          provider: provider ? { id: provider.id, command: provider.command, args: provider.args, envData: provider.envData } : null,
           acpOptions: agent.acpOptions ?? {},
           pluginDigests,
           customToolConfiguration,
@@ -403,12 +407,20 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     }
   }
 
-  private resolvePrimaryProvider(agent: AgentEntity): { id?: string; command: string; args?: string[]; envData?: Record<string, string> } | null {
+  private resolvePrimaryProvider(
+    agent: AgentEntity,
+  ): { id?: string; name?: string; command: string; args?: string[]; envData?: Record<string, string> } | null {
     const sequenceProvider = agent.resolvedExecutionSequence?.find((entry) => entry.type === 'acp')?.entity as
-      | { id?: string; command?: string; args?: string[]; envData?: Record<string, string> }
+      | { id?: string; name?: string; command?: string; args?: string[]; envData?: Record<string, string> }
       | undefined;
     if (sequenceProvider?.command) {
-      return { id: sequenceProvider.id, command: sequenceProvider.command, args: sequenceProvider.args, envData: sequenceProvider.envData };
+      return {
+        id: sequenceProvider.id,
+        name: sequenceProvider.name,
+        command: sequenceProvider.command,
+        args: sequenceProvider.args,
+        envData: sequenceProvider.envData,
+      };
     }
     if (agent.acpProvider) return agent.acpProvider;
     if (agent.acpCommand) {
@@ -438,6 +450,8 @@ export class AcpWarmSessionService implements OnModuleDestroy {
   private toSnapshot(entry: WarmSessionEntry): AcpWarmSessionSnapshot {
     return {
       warmSessionId: entry.warmSessionId,
+      providerId: entry.providerId,
+      providerName: entry.providerName,
       status: entry.status,
       ok: entry.discovery.ok,
       error: entry.discovery.error ?? entry.error ?? null,

@@ -51,5 +51,7 @@ export type MarketItem = ListingSummary & {
   removalTarget?:
     | { kind: 'tool'; projectId: string; ref: string }
     | { kind: 'toolPack'; projectId: string; ref: string }
-    | { kind: 'plugin'; pluginId: string };
+    | { kind: 'plugin'; pluginId: string }
+    | { kind: 'theme'; id: string; marketplaceId: string }
+    | { kind: 'iconTheme'; id: string; marketplaceId: string };
 };

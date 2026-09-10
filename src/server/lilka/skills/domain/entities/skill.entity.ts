@@ -13,6 +13,9 @@ export class SkillEntity {
   @Column('text')
   description!: string;
 
+  @Column({ type: 'varchar', default: 'local' })
+  installationOrigin!: 'system' | 'downloaded' | 'local';
+
   @Column({ nullable: true })
   groupId!: string | null;
 

@@ -2,6 +2,7 @@ import { type CSSProperties, useCallback, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 import { isElectron } from '@/client/lilka/lib/electron';
 import { trpc } from '@/client/lilka/service';
 import { useDesktopSources } from '../hooks/useDesktopSources';
@@ -234,14 +235,15 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
         onKeyDown={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label="Configurar gravação"
+        aria-label={uiText('projects.configure.recording.f99d3d')}
       >
         <div style={headerStyle}>
           <div style={titleStyle}>
             <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#ef4444' }} />
-            Nova Gravação
+
+            {uiText('projects.new.recording.8ae8cd')}
           </div>
-          <Button variant="ghost" size="sm" iconOnly aria-label="Fechar" onClick={onClose}>
+          <Button variant="ghost" size="sm" iconOnly aria-label={uiText('components.close.7b2006')} onClick={onClose}>
             <Icon name="X" size="sm" />
           </Button>
         </div>
@@ -249,9 +251,14 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
         <div style={bodyStyle}>
           {/* Project selector */}
           <section>
-            <div style={sectionLabelStyle}>Projeto</div>
-            <select value={selectedProjectId} onChange={(e) => setSelectedProjectId(e.target.value)} style={selectStyle} aria-label="Selecionar projeto">
-              <option value="">Selecione um projeto</option>
+            <div style={sectionLabelStyle}>{uiText('console.project.a29580')}</div>
+            <select
+              value={selectedProjectId}
+              onChange={(e) => setSelectedProjectId(e.target.value)}
+              style={selectStyle}
+              aria-label={uiText('components.select.project.3d8174')}
+            >
+              <option value="">{uiText('projects.select.a.project.6cf95c')}</option>
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -263,11 +270,11 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
           {/* Desktop Sources */}
           {electron ? (
             <section>
-              <div style={sectionLabelStyle}>Telas e Janelas</div>
+              <div style={sectionLabelStyle}>{uiText('components.screens.and.windows.4a343a')}</div>
               {sources.loading ? (
-                <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', padding: 8 }}>Carregando fontes disponíveis…</div>
+                <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', padding: 8 }}>{uiText('projects.loading.available.sources.fc0b6f')}</div>
               ) : sources.sources.length === 0 ? (
-                <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', padding: 8 }}>Nenhuma fonte encontrada.</div>
+                <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', padding: 8 }}>{uiText('projects.no.sources.found.dd228b')}</div>
               ) : (
                 <div style={gridStyle}>
                   {sources.sources.map((source) => {
@@ -295,20 +302,22 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
             </section>
           ) : (
             <section>
-              <div style={sectionLabelStyle}>Tela</div>
-              <div style={{ fontSize: 12, color: 'var(--lk-fg-2)', padding: '8px 0' }}>O navegador irá solicitar a seleção de tela ao iniciar a gravação.</div>
+              <div style={sectionLabelStyle}>{uiText('components.screen.dd2f48')}</div>
+              <div style={{ fontSize: 12, color: 'var(--lk-fg-2)', padding: '8px 0' }}>
+                {uiText('projects.the.browser.will.ask.you.to.select.a.screen.f62f92')}
+              </div>
             </section>
           )}
 
           {/* Microphones */}
           <section>
-            <div style={sectionLabelStyle}>Microfones</div>
+            <div style={sectionLabelStyle}>{uiText('components.microphones.2096c4')}</div>
             {permission !== 'granted' ? (
               <Button variant="default" size="sm" onClick={() => void requestPermission()}>
-                <Icon name="Music" size="sm" /> Permitir acesso aos microfones
+                <Icon name="Music" size="sm" /> {uiText('components.allow.microphone.access.09a134')}
               </Button>
             ) : audioDevices.length === 0 ? (
-              <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', padding: 8 }}>Nenhum microfone encontrado.</div>
+              <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', padding: 8 }}>{uiText('projects.no.microphone.found.dd8734')}</div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {audioDevices.map((device) => {
@@ -317,7 +326,7 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
                     <button key={device.deviceId} type="button" onClick={() => toggleMic(device.deviceId)} style={selected ? micRowSelectedStyle : micRowStyle}>
                       <Icon name="Music" size="sm" style={{ color: selected ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
                       <span style={{ flex: 1, fontSize: 12.5, fontWeight: 500, color: 'var(--lk-fg)', textAlign: 'left' }}>
-                        {device.label || `Microfone ${device.deviceId.slice(0, 6)}`}
+                        {device.label || uiText('projects.microphone.147eac', { value0: device.deviceId.slice(0, 6) })}
                       </span>
                       {selected ? <Icon name="Check" size="sm" style={{ color: 'var(--lk-accent)' }} /> : null}
                     </button>
@@ -330,7 +339,7 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
 
         <div style={footerStyle}>
           <Button variant="ghost" size="sm" onClick={onClose}>
-            Cancelar
+            {uiText('components.cancel.c111e0')}
           </Button>
           <button
             type="button"
@@ -339,7 +348,8 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
             onClick={handleStart}
           >
             <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#fff' }} />
-            Iniciar Gravação
+
+            {uiText('projects.start.recording.550bef')}
           </button>
         </div>
       </div>

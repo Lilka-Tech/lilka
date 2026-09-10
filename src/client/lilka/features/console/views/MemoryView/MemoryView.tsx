@@ -6,13 +6,14 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { MemoryScopeDetail, MemoryScopeSelector, useMemoryScopeSelection } from '@/client/lilka/features/memories/components/MemoryScopePanel';
 import { useProjectMembership } from '@/client/lilka/features/projects/hooks/useProjectMembership';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 
 type MemoryCategory = 'user' | 'projects';
 const CATEGORIES: ContextNavItem[] = [
-  { id: 'user', label: 'Minha memória', icon: 'Lock' },
-  { id: 'projects', label: 'Memória dos projetos', icon: 'Projects' },
+  { id: 'user', label: uiText('console.my.memory.c4baca'), icon: 'Lock' },
+  { id: 'projects', label: uiText('console.project.memory.8e85df'), icon: 'Projects' },
 ];
 
 export function MemoryView() {
@@ -30,26 +31,31 @@ export function MemoryView() {
 
   return (
     <WorkspaceShell>
-      <ContextNav items={CATEGORIES} activeId={category} onSelect={(id) => setCategory(id as MemoryCategory)} ariaLabel="Escopos de memória" />
+      <ContextNav
+        items={CATEGORIES}
+        activeId={category}
+        onSelect={(id) => setCategory(id as MemoryCategory)}
+        ariaLabel={uiText('console.memory.scopes.1e9def')}
+      />
       {category === 'user' ? (
         <ContentShell
-          breadcrumbs={['Console', 'Memory', 'Minha memória']}
-          title="Minha memória"
-          description="Perfil e lembranças privadas da sua conta Lilka, combinadas entre todos os seus projetos."
+          breadcrumbs={['Console', 'Memory', uiText('console.my.memory.c4baca')]}
+          title={uiText('console.my.memory.c4baca')}
+          description={uiText('console.your.lilka.account.s.private.profile.and.memories.across.b4a7ab')}
           icon="Lock"
         >
           <InlineStatus compact tone={hasConnectedAccount ? 'success' : 'info'}>
             {hasConnectedAccount
-              ? 'Conta conectada · cache privado particionado por conta'
-              : 'Perfil local · memória privada disponível neste dispositivo. Conecte uma conta Lilka para sincronizá-la.'}
+              ? uiText('components.connected.account.private.cache.partitioned.by.account.2defd8')
+              : uiText('console.local.profile.private.memory.available.on.this.device.connect.a530a9')}
           </InlineStatus>
           <MemoryScopeDetail scopeType={MemoryScopeType.USER} scopeId={null} ready showExplainer showInjectionPreview />
         </ContentShell>
       ) : (
         <ContentShell
-          breadcrumbs={['Console', 'Memory', 'Memória dos projetos']}
-          title="Memória dos projetos"
-          description="Contexto compartilhado com todas as pessoas autorizadas no projeto selecionado."
+          breadcrumbs={['Console', 'Memory', uiText('console.project.memory.8e85df')]}
+          title={uiText('console.project.memory.8e85df')}
+          description={uiText('console.context.shared.with.everyone.authorized.in.the.selected.project.35e33d')}
           icon="Projects"
         >
           <MemoryScopeSelector scope={projectScope} />

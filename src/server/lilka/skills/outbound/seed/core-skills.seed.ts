@@ -315,6 +315,7 @@ export class CoreSkillsSeed implements OnApplicationBootstrap {
     if (!existing) {
       this.logger.info(`Seeding skill: ${definition.name}`);
       const [, error] = await this.createSkillUseCase.execute({
+        installationOrigin: 'system',
         name: definition.name,
         description: definition.description,
         content: definition.content,
@@ -323,9 +324,10 @@ export class CoreSkillsSeed implements OnApplicationBootstrap {
       return;
     }
 
-    if (existing.description !== definition.description || existing.promptTemplate !== definition.content) {
+    if (existing.installationOrigin !== 'system' || existing.description !== definition.description || existing.promptTemplate !== definition.content) {
       const [, error] = await this.updateSkillUseCase.execute({
         id: existing.id,
+        installationOrigin: 'system',
         description: definition.description,
         promptTemplate: definition.content,
       });

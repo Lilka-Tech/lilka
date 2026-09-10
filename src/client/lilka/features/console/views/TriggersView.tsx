@@ -32,6 +32,7 @@ import {
   triggerTypeSectionLabel,
 } from '@/client/lilka/features/console/triggerPresentation';
 import { useOptionalActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { TriggerResponse } from '@/server/lilka/triggers/inbound/dtos/trigger.dto';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
@@ -221,9 +222,9 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
       setSelectedId(trigger.id);
       setIsCreating(false);
       setFormError(null);
-      setStatusMessage('Trigger criado.');
+      setStatusMessage(uiText('components.trigger.created.bfa145'));
     },
-    onError: (err) => setFormError(err.message || 'Falha ao criar trigger.'),
+    onError: (err) => setFormError(err.message || uiText('console.failed.to.create.the.trigger.fc19d7')),
   });
   const updateTrigger = trpc.triggerRouter.updateTrigger.useMutation({
     onSuccess: (trigger) => {
@@ -232,9 +233,9 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
       if (trigger) setSelectedId(trigger.id);
       setIsCreating(false);
       setFormError(null);
-      setStatusMessage('Trigger salvo.');
+      setStatusMessage(uiText('components.trigger.saved.24c87f'));
     },
-    onError: (err) => setFormError(err.message || 'Falha ao atualizar trigger.'),
+    onError: (err) => setFormError(err.message || uiText('console.failed.to.update.the.trigger.3b7b31')),
   });
   const deleteTrigger = trpc.triggerRouter.deleteTrigger.useMutation({
     onSuccess: () => {
@@ -244,9 +245,9 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
       setDeleteError(null);
       setSelectedId(null);
       setIsCreating(false);
-      setStatusMessage('Trigger excluído.');
+      setStatusMessage(uiText('console.trigger.deleted.9d5628'));
     },
-    onError: (err) => setDeleteError(err.message || 'Falha ao excluir trigger.'),
+    onError: (err) => setDeleteError(err.message || uiText('console.failed.to.delete.the.trigger.d46901')),
   });
 
   const triggers = triggersQuery.data ?? [];
@@ -378,7 +379,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
 
   const handleSubmit = useCallback(() => {
     if (!isCreating && !form.name.trim()) {
-      setFormError('Nome do trigger não pode ser vazio.');
+      setFormError(uiText('console.the.trigger.name.cannot.be.empty.2cd840'));
       return;
     }
     const payload = buildPayload(form);
@@ -387,7 +388,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
       return;
     }
     if (cronInvalid) {
-      setFormError('Corrija a expressão cron antes de salvar o trigger.');
+      setFormError(uiText('console.fix.the.cron.expression.before.saving.the.trigger.0157db'));
       return;
     }
     setFormError(null);
@@ -407,14 +408,14 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
     () => (
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <Button size="sm" leftIcon={<Icon name="Refresh" size="sm" />} onClick={refreshTriggers}>
-          Atualizar
+          {uiText('console.refresh.7ed81f')}
         </Button>
         <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={guardedStartCreate}>
-          Novo trigger
+          {uiText('console.new.trigger.caa770')}
         </Button>
         {(isCreating || selected) && (
           <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} onClick={handleSubmit} disabled={isSaving || cronInvalid}>
-            {isSaving ? 'Salvando...' : 'Salvar'}
+            {isSaving ? uiText('common.saving') : uiText('chat.save.93bf2d')}
           </Button>
         )}
       </div>
@@ -423,7 +424,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
   );
 
   return (
-    <section style={embedded ? embeddedRootStyle : rootStyle} aria-label="Triggers do Agent Stack">
+    <section style={embedded ? embeddedRootStyle : rootStyle} aria-label={uiText('components.agent.stack.triggers.f91d33')}>
       <style>{`
         @media (max-width: 760px) {
           .lk-triggers-split {
@@ -447,12 +448,14 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
           }
         }
       `}</style>
-      {!embedded ? <TopBar icon="Bolt" title="Triggers" subtitle="Disparos por arquivo, cron e eventos do sistema." right={headerActions} /> : null}
+      {!embedded ? (
+        <TopBar icon="Bolt" title="Triggers" subtitle={uiText('console.triggers.for.files.schedules.and.system.events.882ad2')} right={headerActions} />
+      ) : null}
       {embedded && headerActionsTarget ? createPortal(headerActions, headerActionsTarget) : null}
 
       <div className="lk-triggers-split" style={splitStyle}>
         {/* ─── Left rail: trigger list ─── */}
-        <aside className="lk-triggers-rail" style={railStyle} aria-label="Lista de triggers">
+        <aside className="lk-triggers-rail" style={railStyle} aria-label={uiText('components.trigger.list.84ef3e')}>
           <div style={railListStyle}>
             <button
               type="button"
@@ -462,14 +465,16 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                 borderColor: 'var(--lk-border)',
                 background: 'var(--lk-bg-2)',
               }}
-              aria-label="Configurar trigger webhook Pro"
+              aria-label={uiText('components.configure.pro.webhook.trigger.0d005e')}
             >
               <Icon name="Web" size="sm" style={{ marginTop: 2, color: 'var(--lk-accent)' }} />
               <span style={{ display: 'grid', gap: 4, minWidth: 0, flex: 1 }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600 }}>
                   Webhook <Chip tone="info">Pro</Chip>
                 </span>
-                <span style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', lineHeight: 1.35 }}>Dispare uma agência por uma URL autenticada.</span>
+                <span style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', lineHeight: 1.35 }}>
+                  {uiText('console.run.an.agency.through.an.authenticated.url.80862e')}
+                </span>
               </span>
             </button>
             {statusMessage && (
@@ -477,23 +482,23 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                 {statusMessage}
               </InlineStatus>
             )}
-            {triggersQuery.isLoading && <InlineStatus compact>Carregando triggers...</InlineStatus>}
+            {triggersQuery.isLoading && <InlineStatus compact>{uiText('console.loading.triggers.e9975e')}</InlineStatus>}
             {triggersQuery.isError && (
               <InlineStatus tone="error" compact>
-                Não foi possível carregar triggers.
+                {uiText('console.could.not.load.triggers.36b72d')}
               </InlineStatus>
             )}
             {activeProject?.isError && !triggersQuery.isLoading && (
               <InlineStatus tone="warning" compact>
-                Lista de agências indisponível.
+                {uiText('console.agency.list.unavailable.5302f4')}
               </InlineStatus>
             )}
             {triggers.length === 0 && !isCreating && !triggersQuery.isLoading && !triggersQuery.isError ? (
               <EmptyState
                 icon={Bolt}
-                title="Nenhum trigger"
-                description="Crie um trigger para iniciar agências quando arquivos mudarem ou em horário definido."
-                actions={[{ label: 'Novo trigger', variant: 'primary', onClick: guardedStartCreate }]}
+                title={uiText('console.no.triggers.94ae70')}
+                description={uiText('console.create.a.trigger.to.start.agencies.when.files.change.613b68')}
+                actions={[{ label: uiText('console.new.trigger.caa770'), variant: 'primary', onClick: guardedStartCreate }]}
               />
             ) : (
               triggerGroups.map((group) => (
@@ -530,7 +535,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                           borderColor: active ? 'var(--lk-border)' : incomplete ? 'color-mix(in srgb, var(--lk-err) 35%, var(--lk-border))' : 'transparent',
                         }}
                         aria-current={active ? 'true' : undefined}
-                        aria-label={`Editar trigger ${triggerDisplayName(trigger)}`}
+                        aria-label={uiText('console.edit.trigger.449f48', { value0: triggerDisplayName(trigger) })}
                         title={triggerDisplayName(trigger)}
                       >
                         <Icon
@@ -545,13 +550,15 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                             {triggerDisplayName(trigger)}
                           </span>
                           <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                            <Chip tone={trigger.isActive ? 'ok' : 'default'}>{trigger.isActive ? 'Ativo' : 'Pausado'}</Chip>
-                            {incomplete ? <Chip tone="err">Incompleto</Chip> : null}
+                            <Chip tone={trigger.isActive ? 'ok' : 'default'}>
+                              {trigger.isActive ? uiText('components.active.8263fd') : uiText('components.paused.7f7e6f')}
+                            </Chip>
+                            {incomplete ? <Chip tone="err">{uiText('components.incomplete.94e6fb')}</Chip> : null}
                           </span>
                           <span
                             style={{
                               fontSize: 10.5,
-                              color: targetLabel === 'Não vinculado' ? 'var(--lk-err)' : 'var(--lk-fg-3)',
+                              color: targetLabel === uiText('console.not.linked.300ece') ? 'var(--lk-err)' : 'var(--lk-fg-3)',
                               overflow: 'hidden',
                               textOverflow: 'ellipsis',
                               whiteSpace: 'nowrap',
@@ -578,49 +585,53 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
 
         {/* ─── Right side: editor ─── */}
         {isCreating || selected ? (
-          <section className="lk-triggers-editor" style={editorScrollStyle} aria-label="Editor de trigger">
+          <section className="lk-triggers-editor" style={editorScrollStyle} aria-label={uiText('components.trigger.editor.e6ce8c')}>
             <div className="lk-console-tab-sections" style={editorContentStyle}>
               <style>{tabSectionsCss}</style>
 
               {/* Configuration card */}
               <CollapsibleCard
                 defaultExpanded
-                title={isCreating ? 'Novo trigger' : selectedName || 'Trigger'}
-                subtitle="Nome, tipo, agência e condição de disparo"
+                title={isCreating ? uiText('console.new.trigger.caa770') : selectedName || 'Trigger'}
+                subtitle={uiText('console.name.type.agency.and.trigger.condition.934507')}
               >
                 <div style={sectionBodyStyle}>
                   <div className="lk-triggers-field-grid" style={twoColumnFieldGridStyle}>
-                    <Field label="Nome">
+                    <Field label={uiText('account.name.13030d')}>
                       <input
                         value={form.name}
                         onChange={(event) => setFormValue(setForm, 'name', event.target.value)}
                         style={triggerInputStyle}
-                        placeholder="Nome do trigger"
-                        aria-label="Nome do trigger"
+                        placeholder={uiText('console.trigger.name.fec265')}
+                        aria-label={uiText('console.trigger.name.fec265')}
                         aria-required={!isCreating}
                         aria-invalid={!isCreating && !form.name.trim()}
                       />
-                      {isCreating ? <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>Se ficar vazio, será usado o nome padrão do tipo.</span> : null}
+                      {isCreating ? (
+                        <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>{uiText('console.if.left.blank.the.default.name.for.this.type.e2e583')}</span>
+                      ) : null}
                     </Field>
-                    <Field label="Tipo">
+                    <Field label={uiText('console.type.6cc619')}>
                       {isCreating || (selected && isEditableTriggerType(form.type)) ? (
                         <select
                           value={form.type}
                           onChange={(event) => setFormValue(setForm, 'type', event.target.value)}
                           style={triggerInputStyle}
-                          aria-label="Tipo de trigger"
+                          aria-label={uiText('console.trigger.type.e3a1db')}
                         >
-                          <option value={TriggerType.FILE_WATCH}>Arquivo/Pasta</option>
+                          <option value={TriggerType.FILE_WATCH}>{uiText('console.file.folder.b7a2a7')}</option>
                           <option value={TriggerType.CRON}>Cron</option>
-                          <option value={TriggerType.IDLE}>Inatividade</option>
-                          <option value={TriggerType.AGENCY_TASK_COMPLETE}>Task de agência</option>
-                          <option value={TriggerType.RECORDING_COMPLETE}>Gravação finalizada</option>
-                          <option value={TriggerType.AGENT_RESPONSE_COMPLETE}>Resposta do agente</option>
+                          <option value={TriggerType.IDLE}>{uiText('components.inactivity.924603')}</option>
+                          <option value={TriggerType.AGENCY_TASK_COMPLETE}>{uiText('console.agency.task.de5a61')}</option>
+                          <option value={TriggerType.RECORDING_COMPLETE}>{uiText('console.recording.finished.2968d0')}</option>
+                          <option value={TriggerType.AGENT_RESPONSE_COMPLETE}>{uiText('console.agent.response.13f446')}</option>
                         </select>
                       ) : (
                         <div style={{ ...triggerInputStyle, display: 'flex', alignItems: 'center', gap: 8 }}>
                           <Chip tone="info">{triggerTypeLabel(form.type)}</Chip>
-                          {isSystemEventTriggerType(form.type) ? <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>Gerenciado pelo sistema</span> : null}
+                          {isSystemEventTriggerType(form.type) ? (
+                            <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>{uiText('components.managed.by.system.55bfd9')}</span>
+                          ) : null}
                         </div>
                       )}
                     </Field>
@@ -628,13 +639,21 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
 
                   <div className="lk-triggers-field-grid" style={twoColumnFieldGridStyle}>
                     <Field
-                      label={`Agência${form.type === TriggerType.FILE_WATCH || form.type === TriggerType.RECORDING_COMPLETE || form.type === TriggerType.IDLE || form.type === TriggerType.AGENCY_TASK_COMPLETE ? ' (obrigatório)' : ''}`}
+                      label={uiText('console.agency.af7982', {
+                        value0:
+                          form.type === TriggerType.FILE_WATCH ||
+                          form.type === TriggerType.RECORDING_COMPLETE ||
+                          form.type === TriggerType.IDLE ||
+                          form.type === TriggerType.AGENCY_TASK_COMPLETE
+                            ? uiText('console.required.5d54e4')
+                            : '',
+                      })}
                     >
                       <select
                         value={form.agencyId}
                         onChange={(event) => setFormValue(setForm, 'agencyId', event.target.value)}
                         style={triggerInputStyle}
-                        aria-label="Agência que será executada"
+                        aria-label={uiText('console.agency.to.run.6ac74b')}
                         aria-required={
                           form.type === TriggerType.FILE_WATCH ||
                           form.type === TriggerType.RECORDING_COMPLETE ||
@@ -643,7 +662,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                         }
                         disabled={activeProject?.isEntitiesLoading || agencies.length === 0}
                       >
-                        <option value="">Selecione...</option>
+                        <option value="">{uiText('components.select.bbca6d')}</option>
                         {agencies.map((agency) => (
                           <option key={agency.id} value={agency.id}>
                             {agency.name}
@@ -659,8 +678,8 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                         <Toggle
                           on={form.isActive}
                           onChange={(checked) => setFormValue(setForm, 'isActive', checked)}
-                          label={form.isActive ? 'Ativo' : 'Pausado'}
-                          ariaLabel={form.isActive ? 'Pausar trigger' : 'Ativar trigger'}
+                          label={form.isActive ? uiText('components.active.8263fd') : uiText('components.paused.7f7e6f')}
+                          ariaLabel={form.isActive ? uiText('console.pause.trigger.133572') : uiText('console.activate.trigger.7b13bf')}
                         />
                       </div>
                     </Field>
@@ -668,33 +687,41 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
 
                   {form.type === TriggerType.FILE_WATCH && (
                     <>
-                      <Field label="Modo">
+                      <Field label={uiText('components.mode.0efb19')}>
                         <select
                           value={form.watchMode}
                           onChange={(event) => setFormValue(setForm, 'watchMode', event.target.value as WatchMode)}
                           style={triggerInputStyle}
-                          aria-label="Modo de monitoramento"
+                          aria-label={uiText('components.watch.mode.fe80ed')}
                         >
-                          <option value="file-edit">Edição de arquivo</option>
-                          <option value="folder-add-edit">Adição ou edição em pasta</option>
+                          <option value="file-edit">{uiText('console.file.edit.e7d111')}</option>
+                          <option value="folder-add-edit">{uiText('console.folder.addition.or.edit.c61c3e')}</option>
                         </select>
                       </Field>
-                      <Field label={form.watchMode === 'file-edit' ? 'Arquivo ou pasta monitorada (obrigatório)' : 'Pasta monitorada (obrigatório)'}>
+                      <Field
+                        label={
+                          form.watchMode === 'file-edit'
+                            ? uiText('console.monitored.file.or.folder.required.b79469')
+                            : uiText('console.monitored.folder.required.809f4d')
+                        }
+                      >
                         <input
                           value={form.folderPath}
                           onChange={(event) => setFormValue(setForm, 'folderPath', event.target.value)}
                           style={triggerInputStyle}
-                          placeholder="/caminho/para/pasta"
-                          aria-label={form.watchMode === 'file-edit' ? 'Arquivo ou pasta monitorada' : 'Pasta monitorada'}
+                          placeholder={uiText('console.path.to.folder.82215c')}
+                          aria-label={
+                            form.watchMode === 'file-edit' ? uiText('console.monitored.file.or.folder.b0dbf0') : uiText('components.watched.folder.cf1a41')
+                          }
                         />
                       </Field>
-                      <Field label="Filtro regex">
+                      <Field label={uiText('components.regex.filter.84014a')}>
                         <input
                           value={form.filePattern}
                           onChange={(event) => setFormValue(setForm, 'filePattern', event.target.value)}
                           style={triggerInputStyle}
                           placeholder=".*\\.ts"
-                          aria-label="Filtro regex de arquivos"
+                          aria-label={uiText('console.file.regex.filter.86c679')}
                         />
                       </Field>
                     </>
@@ -703,13 +730,13 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                   {form.type === TriggerType.CRON && (
                     <>
                       <div className="lk-triggers-field-grid" style={twoColumnFieldGridStyle}>
-                        <Field label="Expressão cron (obrigatório)">
+                        <Field label={uiText('console.cron.expression.required.88f0fd')}>
                           <input
                             value={form.cronExpression}
                             onChange={(event) => setFormValue(setForm, 'cronExpression', event.target.value)}
                             style={triggerInputStyle}
                             placeholder="0 9 * * 1-5"
-                            aria-label="Expressão cron"
+                            aria-label={uiText('console.cron.expression.a5b9e2')}
                             aria-invalid={cronInvalid}
                           />
                         </Field>
@@ -719,55 +746,61 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                             onChange={(event) => setFormValue(setForm, 'timezone', event.target.value)}
                             style={triggerInputStyle}
                             placeholder="America/Sao_Paulo"
-                            aria-label="Timezone do trigger"
+                            aria-label={uiText('components.trigger.timezone.7abfda')}
                           />
                         </Field>
                       </div>
                       {form.cronExpression.trim() && (
                         <Chip tone={cronValidation.isLoading ? 'default' : cronValidation.data?.valid ? 'ok' : 'err'}>
-                          {cronValidation.isLoading ? 'Validando cron' : cronValidation.data?.valid ? 'Cron válido' : 'Cron inválido'}
+                          {cronValidation.isLoading
+                            ? uiText('components.validating.cron.a7ff25')
+                            : cronValidation.data?.valid
+                              ? uiText('console.valid.cron.8e1034')
+                              : uiText('console.invalid.cron.8223b6')}
                         </Chip>
                       )}
                     </>
                   )}
 
                   {form.type === TriggerType.IDLE && (
-                    <Field label="Tempo de inatividade (obrigatório)">
+                    <Field label={uiText('console.idle.time.required.336516')}>
                       <input
                         value={form.idleDuration}
                         onChange={(event) => setFormValue(setForm, 'idleDuration', event.target.value)}
                         style={triggerInputStyle}
                         placeholder="30m"
-                        aria-label="Tempo de inatividade"
+                        aria-label={uiText('components.idle.time.3b6ec7')}
                       />
-                      <span style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>Formato: 30m (minutos), 2h (horas), 1d (dias)</span>
+                      <span style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>{uiText('components.format.30m.minutes.2h.hours.1d.days.a6c1bc')}</span>
                     </Field>
                   )}
 
                   {form.type === TriggerType.AGENCY_TASK_COMPLETE && (
-                    <Field label="Agência monitorada (obrigatório)">
+                    <Field label={uiText('console.monitored.agency.required.146768')}>
                       <select
                         value={form.sourceAgencyId}
                         onChange={(event) => setFormValue(setForm, 'sourceAgencyId', event.target.value)}
                         style={triggerInputStyle}
-                        aria-label="Agência cuja task será monitorada"
+                        aria-label={uiText('console.agency.whose.task.will.be.monitored.e49c00')}
                         aria-required
                         disabled={activeProject?.isEntitiesLoading || agencies.length === 0}
                       >
-                        <option value="">Selecione...</option>
+                        <option value="">{uiText('components.select.bbca6d')}</option>
                         {agencies.map((agency) => (
                           <option key={agency.id} value={agency.id}>
                             {agency.name}
                           </option>
                         ))}
                       </select>
-                      <span style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>Quando qualquer task desta agência finalizar, o trigger dispara.</span>
+                      <span style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
+                        {uiText('console.the.trigger.fires.whenever.any.task.of.this.agency.d76a22')}
+                      </span>
                     </Field>
                   )}
 
                   {isEventTriggerType(form.type) && isSystemEventTriggerType(form.type) ? (
                     <InlineStatus tone="info" compact>
-                      Este trigger dispara automaticamente em eventos do sistema. Você pode pausá-lo ou vincular uma agência.
+                      {uiText('console.this.trigger.fires.automatically.on.system.events.you.can.a76f72')}
                     </InlineStatus>
                   ) : null}
 
@@ -786,22 +819,29 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
               </CollapsibleCard>
 
               {/* Summary card */}
-              <CollapsibleCard defaultExpanded title="Resumo" subtitle="Destino, disparo e status de execução">
+              <CollapsibleCard
+                defaultExpanded
+                title={uiText('console.summary.ef8d51')}
+                subtitle={uiText('console.target.condition.and.execution.status.90735e')}
+              >
                 <div style={{ ...panelStyle, display: 'grid', gap: 12, border: 0, padding: 0, background: 'transparent' }}>
-                  <SummaryLine label="Tipo" value={triggerTypeLabel(form.type)} />
+                  <SummaryLine label={uiText('console.type.6cc619')} value={triggerTypeLabel(form.type)} />
                   <SummaryLine
-                    label="Destino"
+                    label={uiText('components.destination.bd2fd9')}
                     value={
                       selected
                         ? triggerTargetLabel(selected, triggerLookup)
                         : form.agencyId
-                          ? (agencyNameById.get(form.agencyId) ?? 'Agência não encontrada')
-                          : 'Não vinculado'
+                          ? (agencyNameById.get(form.agencyId) ?? uiText('console.agency.not.found.e924a6'))
+                          : uiText('console.not.linked.300ece')
                     }
                   />
-                  <SummaryLine label="Disparo" value={selected ? triggerDescription(selected) : triggerDescriptionFromForm(form)} />
-                  <SummaryLine label="Status" value={form.isActive ? 'Ativo' : 'Pausado'} />
-                  {selectedPauseReason ? <SummaryLine label="Execução" value={selectedPauseReason} /> : null}
+                  <SummaryLine
+                    label={uiText('components.triggering.dd2324')}
+                    value={selected ? triggerDescription(selected) : triggerDescriptionFromForm(form)}
+                  />
+                  <SummaryLine label="Status" value={form.isActive ? uiText('components.active.8263fd') : uiText('components.paused.7f7e6f')} />
+                  {selectedPauseReason ? <SummaryLine label={uiText('console.execution.52a6ac')} value={selectedPauseReason} /> : null}
                 </div>
               </CollapsibleCard>
 
@@ -809,14 +849,14 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
               {!isCreating && selected && (
                 <div style={dangerZoneStyle}>
                   <div style={{ display: 'grid', gap: 2 }}>
-                    <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg)' }}>Excluir trigger</span>
-                    <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>Esta ação é irreversível. O trigger será removido permanentemente.</span>
+                    <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg)' }}>{uiText('console.delete.trigger.6ad03c')}</span>
+                    <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>{uiText('console.this.action.cannot.be.undone.the.trigger.will.be.a585a2')}</span>
                   </div>
                   <Button
                     size="sm"
                     leftIcon={<Icon name="Trash" size="sm" />}
                     disabled={deleteTrigger.isPending}
-                    aria-label={`Excluir trigger ${selectedName}`}
+                    aria-label={uiText('console.delete.trigger.618528', { value0: selectedName })}
                     onClick={() => {
                       setDeleteError(null);
                       setStatusMessage(null);
@@ -824,7 +864,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                     }}
                     style={{ color: '#fff', background: 'var(--lk-err)', borderColor: 'var(--lk-err)', flexShrink: 0 }}
                   >
-                    {deleteTrigger.isPending ? 'Excluindo...' : 'Excluir'}
+                    {deleteTrigger.isPending ? uiText('components.deleting.8cd49b') : uiText('chat.delete.8e7c13')}
                   </Button>
                 </div>
               )}
@@ -834,9 +874,9 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1, background: 'var(--lk-bg-2)' }}>
             <EmptyState
               icon={Bolt}
-              title="Escolha ou crie um trigger"
-              description="O editor mostra agência, status e condição de disparo."
-              actions={[{ label: 'Novo trigger', variant: 'primary', onClick: guardedStartCreate }]}
+              title={uiText('components.choose.or.create.a.trigger.140de9')}
+              description={uiText('console.the.editor.shows.the.agency.status.and.trigger.condition.e1a99f')}
+              actions={[{ label: uiText('console.new.trigger.caa770'), variant: 'primary', onClick: guardedStartCreate }]}
             />
           </div>
         )}
@@ -846,9 +886,9 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
       {pendingDelete && (
         <ConfirmDialog
           isOpen={true}
-          title="Excluir trigger?"
-          message={`Isso remove "${triggerDisplayName(pendingDelete)}" e interrompe novos disparos desse trigger.`}
-          confirmLabel={`Excluir ${triggerDisplayName(pendingDelete)}`}
+          title={uiText('console.delete.trigger.226eea')}
+          message={uiText('console.this.removes.and.stops.new.firings.of.this.6589e3', { value0: triggerDisplayName(pendingDelete) })}
+          confirmLabel={uiText('console.delete.ac552f', { value0: triggerDisplayName(pendingDelete) })}
           variant="danger"
           isPending={deleteTrigger.isPending}
           errorMessage={deleteError}
@@ -865,10 +905,10 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
       {showUnsavedDialog && (
         <ConfirmDialog
           isOpen={true}
-          title="Alterações não salvas"
-          message="Você tem alterações que não foram salvas. Deseja sair sem salvar?"
-          confirmLabel="Sair sem salvar"
-          cancelLabel="Continuar editando"
+          title={uiText('console.unsaved.changes.2dc981')}
+          message={uiText('console.you.have.unsaved.changes.leave.without.saving.cdbcef')}
+          confirmLabel={uiText('console.leave.without.saving.989ee4')}
+          cancelLabel={uiText('components.continue.editing.802b93')}
           variant="danger"
           onCancel={() => {
             setShowUnsavedDialog(false);
@@ -1022,31 +1062,32 @@ function setFormValue<TKey extends keyof TriggerFormState>(
 
 function requiredFieldMessage(form: TriggerFormState): string {
   if (form.type === TriggerType.FILE_WATCH || form.type === TriggerType.RECORDING_COMPLETE) {
-    if (!form.agencyId.trim()) return 'Selecione a agência que será executada pelo trigger.';
+    if (!form.agencyId.trim()) return uiText('console.select.the.agency.this.trigger.will.run.95bf38');
   } else if (form.type === TriggerType.CRON) {
-    if (!form.agencyId.trim()) return 'Selecione a agência vinculada ao cron.';
+    if (!form.agencyId.trim()) return uiText('console.select.the.agency.linked.to.the.cron.schedule.657a70');
   } else if (form.type === TriggerType.IDLE) {
-    if (!form.idleDuration.trim()) return 'Informe o tempo de inatividade (ex: 30m, 2h, 1d).';
-    if (!form.agencyId.trim()) return 'Selecione a agência que será executada após inatividade.';
+    if (!form.idleDuration.trim()) return uiText('components.enter.the.idle.time.e.g.30m.2h.1d.c02177');
+    if (!form.agencyId.trim()) return uiText('console.select.the.agency.to.run.after.an.idle.period.a2b040');
   } else if (form.type === TriggerType.AGENCY_TASK_COMPLETE) {
-    if (!form.sourceAgencyId.trim()) return 'Selecione a agência monitorada.';
-    if (!form.agencyId.trim()) return 'Selecione a agência que será executada.';
+    if (!form.sourceAgencyId.trim()) return uiText('console.select.the.monitored.agency.c8cfa8');
+    if (!form.agencyId.trim()) return uiText('console.select.the.agency.to.run.66fb5e');
   } else if (isEventTriggerType(form.type) && !form.agencyId.trim()) {
-    return 'Vincule uma agência ou agente para que o trigger possa executar.';
+    return uiText('console.link.an.agency.or.agent.so.the.trigger.can.e4d30e');
   }
 
   if (form.type === TriggerType.FILE_WATCH && !form.folderPath.trim()) {
-    return 'Informe o caminho que será monitorado pelo trigger.';
+    return uiText('console.enter.the.path.this.trigger.will.monitor.f31762');
   }
   if (form.type === TriggerType.CRON && !form.cronExpression.trim()) {
-    return 'Informe a expressão cron antes de salvar o trigger.';
+    return uiText('console.enter.the.cron.expression.before.saving.the.trigger.2f2b01');
   }
-  return 'Preencha os campos obrigatórios antes de salvar o trigger.';
+  return uiText('console.complete.the.required.fields.before.saving.the.trigger.416070');
 }
 
 function triggerDescriptionFromForm(form: TriggerFormState): string {
-  if (form.type === TriggerType.IDLE) return `Sem mensagens por ${form.idleDuration.trim() || 'tempo não definido'}`;
-  if (form.type === TriggerType.AGENCY_TASK_COMPLETE) return 'Quando task da agência monitorada finalizar';
+  if (form.type === TriggerType.IDLE)
+    return uiText('console.no.messages.for.6074d7', { value0: form.idleDuration.trim() || uiText('console.duration.not.set.f70b53') });
+  if (form.type === TriggerType.AGENCY_TASK_COMPLETE) return uiText('console.when.the.monitored.agency.s.task.finishes.85db1f');
   return triggerDescription({
     type: form.type as TriggerType,
     cronExpression: form.cronExpression,

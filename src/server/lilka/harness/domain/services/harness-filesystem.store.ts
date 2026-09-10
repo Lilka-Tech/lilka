@@ -21,6 +21,7 @@ export const HARNESS_RESOURCE_DIRECTORIES = [
   'recordings',
   'tools',
   'tool-packs',
+  'behaviors',
   'workspaces',
 ] as const;
 export const HARNESS_EVENT_DIRECTORIES = ['conversations', 'tasks', 'task-comments', 'traces', 'improvements'] as const;

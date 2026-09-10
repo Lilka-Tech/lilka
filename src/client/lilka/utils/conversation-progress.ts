@@ -11,6 +11,8 @@ export type ConversationProgressPhase =
   | 'compacting'
   | 'finalizing';
 export interface ConversationProgress {
+  runId?: string;
+  conversationId?: string;
   startedAt?: string;
   lastEventAt?: string;
   phase: ConversationProgressPhase;

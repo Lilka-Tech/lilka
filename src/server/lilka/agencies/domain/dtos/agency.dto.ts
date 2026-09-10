@@ -7,7 +7,6 @@ export const AgencyBaseSchema = z
     id: UuidSchema,
     name: z.string().min(1),
     description: z.string().min(1),
-    emoji: z.string().nullable().optional(),
     outputPath: z.string().nullable().optional(),
     outputFormat: z.enum(OutputFormat).optional(),
     parentAgencyId: UuidSchema.nullable().optional(),
@@ -22,7 +21,7 @@ export const CreateAgencySchema = AgencyBaseSchema.omit({ id: true })
     outputFormat: z.enum(OutputFormat).optional(),
     projectId: UuidSchema.nullable().optional(),
   })
-  .strict();
+  .strip();
 
 // Persisted legacy snapshots include entity identity and relations. Only configuration fields belong in a version.
 export const AgencySnapshotSchema = CreateAgencySchema.strip();

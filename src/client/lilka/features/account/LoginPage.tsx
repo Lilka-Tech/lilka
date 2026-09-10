@@ -5,6 +5,7 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
+import { t as uiText } from '@/client/lilka/i18n';
 
 const pageStyle: CSSProperties = {
   flex: 1,
@@ -84,12 +85,12 @@ export function LoginPage() {
     setError(null);
 
     if (!name.trim() || !email.trim()) {
-      setError('Informe nome e e-mail para continuar.');
+      setError(uiText('account.enter.your.name.and.email.to.continue.d52462'));
       return;
     }
 
     if (password.trim().length < 4) {
-      setError('Use uma senha mock com pelo menos 4 caracteres.');
+      setError(uiText('account.use.a.mock.password.with.at.least.4.characters.b0839c'));
       return;
     }
 
@@ -104,12 +105,12 @@ export function LoginPage() {
           <Icon name="User" size="md" style={{ width: 20, height: 20, color: 'var(--lk-accent)' }} />
           <div>
             <h1 id="login-title" style={{ margin: 0, fontSize: 18, fontWeight: 650, color: 'var(--lk-fg)' }}>
-              Entrar no Lilka
+              {uiText('components.sign.in.to.lilka.375b93')}
             </h1>
             <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--lk-fg-3)' }}>
               {isAuthEnabled
-                ? 'Use sua conta Google para acessar a API remota e compartilhar projetos.'
-                : 'Autenticação mock local — configure VITE_GOOGLE_CLIENT_ID para login real.'}
+                ? uiText('account.use.your.google.account.to.access.the.remote.api.c8384d')
+                : uiText('account.local.mock.authentication.configure.vite.google.client.id.for.97a907')}
             </p>
           </div>
         </div>
@@ -120,18 +121,18 @@ export function LoginPage() {
               onSuccess={async (response) => {
                 setError(null);
                 if (!response.credential) {
-                  setError('Não foi possível obter credencial do Google.');
+                  setError(uiText('account.could.not.obtain.google.credentials.107a25'));
                   return;
                 }
                 try {
                   await completeGoogleLogin(response.credential);
                   navigate('/chat');
                 } catch (err) {
-                  setError(err instanceof Error ? err.message : 'Falha ao concluir login com Google.');
+                  setError(err instanceof Error ? err.message : uiText('account.could.not.complete.google.sign.in.9441db'));
                 }
               }}
               onError={() => {
-                setError('Login com Google cancelado ou indisponível.');
+                setError(uiText('account.google.sign.in.was.cancelled.or.is.unavailable.e9d43f'));
               }}
               useOneTap={false}
               theme="outline"
@@ -145,21 +146,21 @@ export function LoginPage() {
           <>
             <div style={fieldStyle}>
               <label htmlFor="login-name" style={labelStyle}>
-                Nome
+                {uiText('account.name.13030d')}
               </label>
               <input id="login-name" style={inputStyle} value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" />
             </div>
 
             <div style={fieldStyle}>
               <label htmlFor="login-email" style={labelStyle}>
-                E-mail
+                {uiText('components.email.0d01e2')}
               </label>
               <input id="login-email" style={inputStyle} type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" />
             </div>
 
             <div style={fieldStyle}>
               <label htmlFor="login-password" style={labelStyle}>
-                Senha (mock)
+                {uiText('account.password.mock.5248f3')}
               </label>
               <input
                 id="login-password"
@@ -172,7 +173,7 @@ export function LoginPage() {
             </div>
 
             <Button type="submit" variant="primary" style={{ width: '100%' }}>
-              Entrar com e-mail
+              {uiText('account.sign.in.with.email.7889d4')}
             </Button>
           </>
         )}
@@ -180,7 +181,7 @@ export function LoginPage() {
         {!isAuthEnabled && (
           <div style={dividerStyle} aria-hidden="true">
             <span style={dividerLineStyle} />
-            <span>dev local</span>
+            <span>{uiText('components.local.development.1b8b92')}</span>
             <span style={dividerLineStyle} />
           </div>
         )}

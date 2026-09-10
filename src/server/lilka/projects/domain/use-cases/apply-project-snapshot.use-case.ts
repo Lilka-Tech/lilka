@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
+import { AcpRegistryBindingsService } from '@/server/lilka/acps/domain/services/acp-registry-bindings.service';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
 import { AgencyVersionRepository } from '@/server/lilka/agency-versions/application/repositories/agency-version.repository';
 import { CreateVersionUseCase } from '@/server/lilka/agency-versions/domain/use-cases/create-version.use-case';
@@ -22,6 +23,8 @@ import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity'
 import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
 import { StepRepository } from '@/server/lilka/steps/domain/repositories/step.repository';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
+import { behaviorAgentId } from '@/server/lilka/system-behaviors/application/services/behavior-prompt';
+import { SystemBehaviorSettingEntity } from '@/server/lilka/system-behaviors/domain/entities/system-behavior-setting.entity';
 import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { CustomToolApprovalEntity, CustomToolPackEntity, CustomToolRevisionEntity } from '@/server/lilka/tools/domain/entities/custom-tool-support.entities';
@@ -85,6 +88,8 @@ export class ApplyProjectSnapshotUseCase {
     @Optional() @InjectRepository(CustomToolApprovalEntity) private readonly customToolApprovals?: Repository<CustomToolApprovalEntity>,
     @Optional() private readonly workspaceSnapshots?: ProjectWorkspaceSnapshotRepository,
     @Optional() @InjectRepository(AcpProviderEntity) private readonly acpProviders?: Repository<AcpProviderEntity>,
+    @Optional() private readonly registryBindings?: AcpRegistryBindingsService,
+    @Optional() @InjectRepository(SystemBehaviorSettingEntity) private readonly behaviorSettings?: Repository<SystemBehaviorSettingEntity>,
   ) {}
 
   async execute(projectId: string, input: ProjectSnapshot, options: ProjectSnapshotApplyOptions = {}): Promise<ProjectEntity> {
@@ -192,7 +197,8 @@ export class ApplyProjectSnapshotUseCase {
         }),
       );
       ids.set(ref, saved.id);
-      if (saved.status === 'ready') resolvedToolRefs.add(ref);
+      // Keep declared grants; runtime still enforces configuration and entitlement readiness.
+      if (saved.status === 'ready' || options.reviewedHarness) resolvedToolRefs.add(ref);
       if (artifact) {
         await customToolRevisions!.upsert({ projectId, toolRef: ref, version: artifact.version, digest, artifact: artifact as never }, [
           'projectId',
@@ -201,7 +207,7 @@ export class ApplyProjectSnapshotUseCase {
           'digest',
         ]);
       }
-      if (saved.status === 'ready' && options.reviewedHarness && this.customToolApprovals) {
+      if (artifact && options.reviewedHarness && this.customToolApprovals) {
         await this.customToolApprovals.upsert({ projectId, toolRef: ref, version, digest, permissions: permissions as never, approvedAt: new Date() }, [
           'projectId',
           'toolRef',
@@ -311,7 +317,6 @@ export class ApplyProjectSnapshotUseCase {
       const payload = {
         name: uniqueName,
         description: item.description,
-        emoji: item.emoji ?? null,
         type: item.type,
         systemPrompt: item.systemPrompt ?? null,
         toolUseMode: item.toolUseMode,
@@ -328,7 +333,14 @@ export class ApplyProjectSnapshotUseCase {
         executionSequence: (item.executionSequence ?? []).map((entry) =>
           entry.type === 'model'
             ? { type: entry.type, id: this.requiredMapping(ids, snapshotExecutionBackendRef(entry), 'execution model') as UUID }
-            : { type: entry.type, id: this.requiredMapping(ids, snapshotExecutionBackendRef(entry), 'execution ACP') as UUID },
+            : {
+                type: entry.type,
+                id: this.requiredMapping(ids, snapshotExecutionBackendRef(entry), 'execution ACP') as UUID,
+                registryId:
+                  entry.registryId ??
+                  snapshot.harness.acpProviders?.find((item) => item.ref === snapshotExecutionBackendRef(entry))?.registryId ??
+                  `legacy.${snapshotExecutionBackendRef(entry).slice('acp-provider:'.length)}`,
+              },
         ),
         model: item.modelRef ? ({ id: this.requiredMapping(ids, item.modelRef, 'agent model') } as never) : null,
       };
@@ -367,9 +379,15 @@ export class ApplyProjectSnapshotUseCase {
     }
     for (const item of snapshot.harness.skills) {
       const existingId = await this.refs.resolveMappedLocalId(projectId, item.ref);
-      const existing = existingId ? await this.skills.findOne({ where: { id: existingId, originProjectId: projectId } }) : null;
+      const existing = existingId ? await this.skills.findOne({ where: { id: existingId } }) : null;
       const skill = await this.skills.save(
-        this.skills.create({ ...(existing ?? {}), name: item.name, description: item.description, originProjectId: projectId }),
+        this.skills.create({
+          ...(existing ?? {}),
+          name: item.name,
+          description: item.description,
+          originProjectId: existing?.originProjectId ?? projectId,
+          installationOrigin: existing?.installationOrigin ?? 'downloaded',
+        }),
       );
       if (existing) await this.skillFiles.delete({ skill: { id: skill.id } });
       await this.skillFiles.save(item.files.map((file) => this.skillFiles.create({ skill, path: file.path, content: file.content })));
@@ -395,6 +413,23 @@ export class ApplyProjectSnapshotUseCase {
       ];
       await this.agents.updateAgent(agentId as UUID, { toolCallPermissions: toolCallPermissions as never });
     }
+    if (snapshot.harness.behaviors.length && !this.behaviorSettings) throw new BadRequestException('Behavior repository unavailable');
+    for (const item of snapshot.harness.behaviors) {
+      const current = await this.behaviorSettings!.findOne({ where: { projectId, behaviorKey: item.key } });
+      const agentId = item.agentRef ? ids.get(item.agentRef) : undefined;
+      if (item.agentRef && !agentId) throw new BadRequestException('Behavior agent reference unresolved');
+      await this.behaviorSettings!.save(
+        this.behaviorSettings!.create({
+          ...current,
+          projectId,
+          behaviorKey: item.key,
+          enabled: item.enabled,
+          prompts: { ...item.prompts, ...(agentId ? { __agentId: agentId } : {}) },
+          customized: true,
+          defaultVersion: 'project-behavior/v1',
+        }),
+      );
+    }
     if (this.plugins) await this.plugins.applyPortableRequirements(projectId, snapshot.harness.plugins, ids);
     const agencyIds: string[] = [];
     for (const item of snapshot.harness.agencies) {
@@ -404,7 +439,6 @@ export class ApplyProjectSnapshotUseCase {
       const payload = {
         name: uniqueName,
         description: item.description,
-        emoji: item.emoji ?? null,
         outputFormat: item.outputFormat ? (item.outputFormat as OutputFormat) : undefined,
         projectId: projectId as UUID,
         originProjectId: projectId as UUID,
@@ -780,11 +814,13 @@ export class ApplyProjectSnapshotUseCase {
     return id;
   }
 
-  async describeAcpBindings(projectId: string, requirements: Array<{ ref: string; name: string }>) {
+  async describeAcpBindings(projectId: string, requirements: Array<{ ref: string; name: string; registryId?: string }>) {
+    const profile = await this.registryBindings?.captureResolver();
     return Promise.all(
       requirements.map(async (requirement) => {
         const id = await this.refs.resolveMappedLocalId(projectId, requirement.ref);
-        const local = id ? await this.acpProviders?.findOneBy({ id: id as UUID }) : null;
+        const registryId = profile ? await profile.registerRequirement(requirement.ref, requirement.name, requirement.registryId) : requirement.registryId;
+        const local = profile ? await profile.resolve(registryId, id) : id ? await this.acpProviders?.findOneBy({ id: id as UUID }) : null;
         return { ...requirement, localId: local?.id ?? null };
       }),
     );
@@ -796,12 +832,21 @@ export class ApplyProjectSnapshotUseCase {
       ...snapshot.harness.agents.flatMap((agent) => (agent.executionSequence ?? []).filter((entry) => entry.type === 'acp').map(snapshotExecutionBackendRef)),
     ]);
     for (const ref of Object.keys(selected)) if (!refs.has(ref)) throw new BadRequestException(`ACP local binding is not referenced by this import: ${ref}`);
+    const profile = await this.registryBindings?.captureResolver();
     const bindings = new Map<string, string>();
     for (const ref of refs) {
       const id = selected[ref] ?? (await this.refs.resolveMappedLocalId(projectId, ref));
-      const local = id ? await this.acpProviders?.findOneBy({ id: id as UUID }) : null;
+      const requirement = snapshot.harness.acpProviders?.find((item) => item.ref === ref);
+      const sourceRegistry =
+        snapshot.harness.agents
+          .flatMap((agent) => agent.executionSequence ?? [])
+          .find((entry) => entry.type === 'acp' && snapshotExecutionBackendRef(entry) === ref)?.registryId ?? requirement?.registryId;
+      const registryId = profile ? await profile.registerRequirement(ref, requirement?.name ?? 'ACP importado', sourceRegistry) : sourceRegistry;
+      const local = profile ? await profile.resolve(registryId, id) : id ? await this.acpProviders?.findOneBy({ id: id as UUID }) : null;
       if (!local)
-        throw new BadRequestException(`Selecione um ACP local para importar: ${snapshot.harness.acpProviders?.find((item) => item.ref === ref)?.name ?? ref}`);
+        throw new BadRequestException(
+          `Configure no Perfil o mapeamento ACP para: ${snapshot.harness.acpProviders?.find((item) => item.ref === ref)?.name ?? ref}`,
+        );
       bindings.set(ref, local.id);
     }
     return bindings;
@@ -850,6 +895,11 @@ export class ApplyProjectSnapshotUseCase {
       }
     const agencies = new Set(snapshot.harness.agencies.map((item) => item.ref));
     const agents = new Set(snapshot.harness.agents.map((item) => item.ref));
+    for (const behavior of snapshot.harness.behaviors) {
+      if (behavior.agentRef && !agents.has(behavior.agentRef)) throw new BadRequestException('Behavior references a missing agent');
+      if ('__agentId' in behavior.prompts || 'prompt' in behavior.prompts)
+        throw new BadRequestException('Behavior snapshot contains local or duplicate agent prompt data');
+    }
     const mcps = new Set(snapshot.harness.mcps.map((item) => item.ref));
     const skills = new Set(snapshot.harness.skills.map((item) => item.ref));
     const conversations = new Set(snapshot.conversations.items.map((item) => item.ref));

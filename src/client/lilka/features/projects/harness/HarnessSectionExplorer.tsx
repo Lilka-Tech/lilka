@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { useProjectConversations } from '@/client/lilka/hooks/useProjectConversations';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
 import styles from './HarnessEditorial.module.css';
@@ -177,7 +178,7 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
     <aside
       style={{ ...explorerStyle, display: undefined, width: undefined, minWidth: undefined, background: undefined }}
       className={styles.explorer}
-      aria-label={`Seções de ${categoryConfig.label}`}
+      aria-label={uiText('projects.sections.of.01ac1a', { value0: categoryConfig.label })}
       data-harness-explorer
     >
       <div style={{ ...headerStyle, padding: undefined }} className={styles.explorerHeader}>
@@ -194,17 +195,17 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
           </span>
           <input
             type="text"
-            placeholder="Buscar seção..."
+            placeholder={uiText('projects.search.sections.0c3fb1')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             style={{ ...searchInputStyle, height: undefined, background: undefined }}
             className={styles.explorerSearch}
-            aria-label="Buscar seção"
+            aria-label={uiText('projects.search.sections.27412b')}
           />
         </div>
       </div>
 
-      <div style={listStyle} role="listbox" aria-label={`Lista de seções: ${categoryConfig.label}`}>
+      <div style={listStyle} role="listbox" aria-label={uiText('projects.section.list.7b817a', { value0: categoryConfig.label })}>
         {sections.map((section) => (
           <SectionListItem
             key={section.id}
@@ -214,7 +215,9 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
             onSelect={() => onSelectSection(section)}
           />
         ))}
-        {sections.length === 0 && <div style={{ padding: 12, fontSize: 12, color: 'var(--lk-fg-3)', textAlign: 'center' }}>Nenhuma seção encontrada.</div>}
+        {sections.length === 0 && (
+          <div style={{ padding: 12, fontSize: 12, color: 'var(--lk-fg-3)', textAlign: 'center' }}>{uiText('projects.no.sections.found.410ac6')}</div>
+        )}
       </div>
     </aside>
   );

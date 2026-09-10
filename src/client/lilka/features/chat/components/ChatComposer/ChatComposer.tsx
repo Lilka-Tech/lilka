@@ -11,6 +11,7 @@ import { AcpOptionsBar } from '@/client/lilka/features/chat/components/AcpOption
 import type { AcpWarmSessionStatus } from '@/client/lilka/hooks/useAcpWarmSession';
 import { TEXTAREA_MIN_HEIGHT_PX, useAutoResizeTextarea } from '@/client/lilka/hooks/useAutoResizeTextarea';
 import type { QueuedConversationMessage } from '@/client/lilka/hooks/useConversationStream';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { AcpDiscoveryResultResponse } from '@/server/lilka/acps/inbound/dtos/acp-provider.dto';
 import { ContextWindowControl } from '../ContextWindowControl';
 
@@ -46,7 +47,11 @@ export type ReviewLineCommentPayload = {
 };
 
 export type ChatComposerAttachment = FileComposerAttachment | ReviewCommentAttachment;
-export type CommandInvocation = { commandId?: string; commandOrigin: 'harness' | 'acp-native'; commandName: string };
+export type CommandInvocation = {
+  commandId?: string;
+  commandOrigin: 'harness' | 'acp-native';
+  commandName: string;
+};
 
 export function isReviewCommentAttachment(attachment: ChatComposerAttachment): attachment is ReviewCommentAttachment {
   return attachment.kind === 'review-comment';
@@ -55,7 +60,11 @@ export function isReviewCommentAttachment(attachment: ChatComposerAttachment): a
 export function buildComposerSubmission(text: string, attachments: ChatComposerAttachment[]) {
   const reviewContext = attachments
     .filter(isReviewCommentAttachment)
-    .map((attachment) => [`Comentário em ${attachment.filePath}:${attachment.line}`, `> ${attachment.selectedText}`, '', attachment.comment].join('\n'))
+    .map((attachment) =>
+      [uiText('chat.comment.on.a03f21', { value0: attachment.filePath, value1: attachment.line }), `> ${attachment.selectedText}`, '', attachment.comment].join(
+        '\n',
+      ),
+    )
     .join('\n\n');
   return {
     text: [text.trim(), reviewContext].filter(Boolean).join('\n\n'),
@@ -71,7 +80,7 @@ export function ReviewCommentAttachmentCard({ attachment, onRemove }: { attachme
       subtitle={`${attachment.selectedText} — ${attachment.comment}`}
       monoTitle
       onRemove={onRemove}
-      removeAriaLabel={`Remover comentário em ${attachment.filePath}, linha ${attachment.line}`}
+      removeAriaLabel={uiText('chat.remove.comment.on.line.c135fc', { value0: attachment.filePath, value1: attachment.line })}
     />
   );
 }
@@ -103,10 +112,17 @@ function QueuedMessageRow({
   };
 
   return (
-    <div style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: '7px 8px', background: 'var(--lk-bg)' }}>
+    <div
+      style={{
+        border: '1px solid var(--lk-border)',
+        borderRadius: 8,
+        padding: '7px 8px',
+        background: 'var(--lk-bg)',
+      }}
+    >
       {editing ? (
         <textarea
-          aria-label={`Editar mensagem ${index + 1} da fila`}
+          aria-label={uiText('chat.edit.queued.message.bbe96b', { value0: index + 1 })}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           rows={2}
@@ -122,12 +138,31 @@ function QueuedMessageRow({
           }}
         />
       ) : (
-        <div style={{ fontSize: 12, lineHeight: 1.4, color: 'var(--lk-fg)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-          {message.userPrompt || `${attachmentCount} anexo(s)`}
+        <div
+          style={{
+            fontSize: 12,
+            lineHeight: 1.4,
+            color: 'var(--lk-fg)',
+            whiteSpace: 'pre-wrap',
+            overflowWrap: 'anywhere',
+          }}
+        >
+          {message.userPrompt || uiText('chat.attachment.s.8f6131', { value0: attachmentCount })}
         </div>
       )}
-      {attachmentCount > 0 && <div style={{ marginTop: 3, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>{attachmentCount} anexo(s)</div>}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 4, marginTop: 5 }}>
+      {attachmentCount > 0 && (
+        <div style={{ marginTop: 3, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
+          {attachmentCount} {uiText('components.attachments.5881c5')}
+        </div>
+      )}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'flex-end',
+          gap: 4,
+          marginTop: 5,
+        }}
+      >
         {editing ? (
           <>
             <Button
@@ -138,23 +173,28 @@ function QueuedMessageRow({
                 setEditing(false);
               }}
             >
-              Cancelar
+              {uiText('components.cancel.c111e0')}
             </Button>
             <Button variant="default" size="sm" onClick={save}>
-              Salvar
+              {uiText('chat.save.93bf2d')}
             </Button>
           </>
         ) : (
           <>
             <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-              Editar
+              {uiText('chat.edit.2b5f23')}
             </Button>
             <Button variant="ghost" size="sm" onClick={() => onRemove?.(message.id)}>
-              Remover
+              {uiText('chat.remove.4bd4ea')}
             </Button>
             {canSteer && onSteer && (
-              <Button variant="default" size="sm" onClick={() => void onSteer(message.id)} title="Interromper a resposta atual e processar esta mensagem">
-                Direcionar
+              <Button
+                variant="default"
+                size="sm"
+                onClick={() => void onSteer(message.id)}
+                title={uiText('chat.stop.the.current.response.and.process.this.message.4fdae2')}
+              >
+                {uiText('components.steer.f56865')}
               </Button>
             )}
           </>
@@ -179,8 +219,7 @@ export interface ChatComposerProps {
   agents?: AgentPickerItem[];
   selectedAgentId?: string | null;
   onAgentChange?: (agentId: string) => void;
-  /** When true, the agent picker stays hidden (e.g. conversation already has messages). */
-  hideAgentPicker?: boolean;
+  agentSelectionDisabled?: boolean;
   /** Opens the create-agent flow when no agents are available. */
   onCreateAgent?: () => void;
   /** Opens the import-agent flow when no agents are available (project scope). */
@@ -201,7 +240,12 @@ export interface ChatComposerProps {
   nativeAudioInput?: boolean;
   contextWindow?: {
     conversationId: string;
-    usage?: { inputTokens?: number; totalTokens?: number; contextWindow?: number; effectiveContextWindow?: number } | null;
+    usage?: {
+      inputTokens?: number;
+      totalTokens?: number;
+      contextWindow?: number;
+      effectiveContextWindow?: number;
+    } | null;
     fallbackContextWindow?: number | null;
   };
 }
@@ -222,12 +266,12 @@ export function ChatComposer({
   onSteerQueuedMessage,
   generating = false,
   disabled = false,
-  placeholder = 'Pergunte algo… · Enter para enviar',
+  placeholder = uiText('chat.ask.anything.enter.to.send.e7db68'),
   fileCandidates = [],
   agents = [],
   selectedAgentId = null,
   onAgentChange,
-  hideAgentPicker = false,
+  agentSelectionDisabled = false,
   onCreateAgent,
   onImportAgent,
   value,
@@ -248,7 +292,11 @@ export function ChatComposer({
   const [internalAttachments, setInternalAttachments] = useState<ChatComposerAttachment[]>([]);
   const [selectedCommand, setSelectedCommand] = useState<CommandInvocation | undefined>();
   const draftRevision = useRef(0);
-  const [submissionError, setSubmissionError] = useState<{ message: string; text: string; attachmentNames: string[] } | null>(null);
+  const [submissionError, setSubmissionError] = useState<{
+    message: string;
+    text: string;
+    attachmentNames: string[];
+  } | null>(null);
 
   const text = value !== undefined ? value : internalText;
   const attachments = controlledAttachments !== undefined ? controlledAttachments : internalAttachments;
@@ -273,11 +321,15 @@ export function ChatComposer({
 
   const [assistIndex, setAssistIndex] = useState(0);
   const { textareaRef, resizeTextarea } = useAutoResizeTextarea(text);
-  const assist = usePromptAssist({ value: text, projectId: projectId ?? undefined, fileCandidates, nativeCommands: acpDiscovery?.availableCommands ?? [] });
+  const assist = usePromptAssist({
+    value: text,
+    projectId: projectId ?? undefined,
+    fileCandidates,
+    nativeCommands: acpDiscovery?.availableCommands ?? [],
+  });
   const assistOpen = assist.isOpen && assistIndex < assist.options.length;
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [agentPickerLocked, setAgentPickerLocked] = useState(hideAgentPicker);
   const [voiceState, setVoiceState] = useState<'idle' | 'requesting' | 'recording' | 'processing' | 'error'>('idle');
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [voiceModel, setVoiceModel] = useState<string | null>(null);
@@ -285,10 +337,6 @@ export function ChatComposer({
   const voiceStreamRef = useRef<MediaStream | null>(null);
   const voiceChunksRef = useRef<Blob[]>([]);
   const retryBlobRef = useRef<Blob | null>(null);
-
-  useEffect(() => {
-    if (hideAgentPicker) setAgentPickerLocked(true);
-  }, [hideAgentPicker]);
 
   useEffect(
     () => () =>
@@ -319,7 +367,7 @@ export function ChatComposer({
         model?: string | null;
         previewUrl?: string;
       };
-      if (!response.ok || !result.path) throw new Error(result.error || 'Não foi possível processar a gravação.');
+      if (!response.ok || !result.path) throw new Error(result.error || uiText('chat.could.not.process.the.recording.8bab71'));
       if (nativeAudioInput) {
         handleAttachmentsChange([
           ...attachments,
@@ -335,7 +383,7 @@ export function ChatComposer({
         ]);
       } else {
         const transcript = result.transcript?.trim();
-        if (!transcript) throw new Error('O Whisper não encontrou fala na gravação.');
+        if (!transcript) throw new Error(uiText('chat.whisper.found.no.speech.in.the.recording.5a2fbd'));
         handleTextChange([text.trim(), transcript].filter(Boolean).join(text.trim() ? '\n\n' : ''));
         setVoiceModel(result.model ?? 'base');
       }
@@ -343,7 +391,7 @@ export function ChatComposer({
       setVoiceState('idle');
       window.requestAnimationFrame(() => textareaRef.current?.focus());
     } catch (error) {
-      setVoiceError(error instanceof Error ? error.message : 'Não foi possível processar a gravação.');
+      setVoiceError(error instanceof Error ? error.message : uiText('chat.could.not.process.the.recording.8bab71'));
       setVoiceState('error');
     }
   };
@@ -367,18 +415,20 @@ export function ChatComposer({
           track.stop();
         });
         voiceStreamRef.current = null;
-        const blob = new Blob(voiceChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        const blob = new Blob(voiceChunksRef.current, {
+          type: recorder.mimeType || 'audio/webm',
+        });
         voiceChunksRef.current = [];
         if (blob.size > 0) void processVoiceBlob(blob);
         else {
-          setVoiceError('A gravação está vazia.');
+          setVoiceError(uiText('chat.the.recording.is.empty.a97fec'));
           setVoiceState('error');
         }
       };
       recorder.start(250);
       setVoiceState('recording');
     } catch (error) {
-      setVoiceError(error instanceof Error ? error.message : 'Não foi possível acessar o microfone.');
+      setVoiceError(error instanceof Error ? error.message : uiText('chat.could.not.access.the.microphone.7f2bb2'));
       setVoiceState('error');
     }
   };
@@ -414,11 +464,10 @@ export function ChatComposer({
       const submission = buildComposerSubmission(trimmed, submittedAttachments);
       const action = mode === 'queue' ? onQueue : onSend;
       await action?.(submission.text, submission.attachments, submittedCommand);
-      setAgentPickerLocked(true);
     } catch (error) {
       console.error('Failed to send message:', error);
       setSubmissionError({
-        message: error instanceof Error ? error.message : 'Não foi possível enviar a mensagem.',
+        message: error instanceof Error ? error.message : uiText('chat.could.not.send.the.message.68d402'),
         text: submittedText,
         attachmentNames: submittedAttachments.map((item) => item.name ?? item.id),
       });
@@ -466,7 +515,11 @@ export function ChatComposer({
   const selectAssistOption = (option: (typeof assist.options)[number]) => {
     handleTextChange(assist.apply(option));
     if (option.commandOrigin) {
-      setSelectedCommand({ commandId: option.commandId, commandOrigin: option.commandOrigin, commandName: option.label });
+      setSelectedCommand({
+        commandId: option.commandId,
+        commandOrigin: option.commandOrigin,
+        commandName: option.label,
+      });
     }
     window.requestAnimationFrame(() => textareaRef.current?.focus());
   };
@@ -485,7 +538,7 @@ export function ChatComposer({
     !isSubmitting &&
     (text.trim().length > 0 || attachments.length > 0) &&
     (!requiresAgentSelection || (agents.length > 0 && Boolean(selectedAgentId)));
-  const showAgentPicker = Boolean(onAgentChange) && agents.length > 0 && (!agentPickerLocked || !selectedAgentId);
+  const showAgentPicker = Boolean(onAgentChange) && agents.length > 0;
   const showAgentSetupActions = Boolean(onAgentChange) && agents.length === 0 && (onCreateAgent || onImportAgent);
 
   const borderedIconButtonStyle = {
@@ -499,15 +552,39 @@ export function ChatComposer({
   } as const;
 
   return (
-    <div style={{ width: '100%', padding: '12px 20px 20px', display: 'flex', justifyContent: 'center' }}>
-      <div style={{ width: '100%', maxWidth: CHAT_CONTENT_MAX_WIDTH, position: 'relative' }}>
+    <div
+      style={{
+        width: '100%',
+        padding: '12px 20px 20px',
+        display: 'flex',
+        justifyContent: 'center',
+      }}
+    >
+      <div
+        style={{
+          width: '100%',
+          maxWidth: CHAT_CONTENT_MAX_WIDTH,
+          position: 'relative',
+        }}
+      >
         {submissionError && (
-          <div role="alert" style={{ marginBottom: 8, color: 'var(--lk-danger)', overflowWrap: 'anywhere' }}>
-            Falha ao enviar: {submissionError.message}
+          <div
+            role="alert"
+            style={{
+              marginBottom: 8,
+              color: 'var(--lk-danger)',
+              overflowWrap: 'anywhere',
+            }}
+          >
+            {uiText('chat.send.failed.4dabed')} {submissionError.message}
             <details>
-              <summary>Mensagem não enviada</summary>
+              <summary>{uiText('chat.message.not.sent.4cce61')}</summary>
               <pre style={{ whiteSpace: 'pre-wrap' }}>{submissionError.text}</pre>
-              {submissionError.attachmentNames.length > 0 && <p>Anexos: {submissionError.attachmentNames.join(', ')}</p>}
+              {submissionError.attachmentNames.length > 0 && (
+                <p>
+                  {uiText('components.attachments.3234f6')} {submissionError.attachmentNames.join(', ')}
+                </p>
+              )}
             </details>
           </div>
         )}
@@ -523,8 +600,26 @@ export function ChatComposer({
           }}
         >
           {queuedMessages.length > 0 && (
-            <div role="region" aria-label="Fila de mensagens" style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
-              <div style={{ fontSize: 11, fontWeight: 650, color: 'var(--lk-fg-2)' }}>Fila ({queuedMessages.length})</div>
+            <div
+              role="region"
+              aria-label={uiText('chat.message.queue.edd63d')}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+                marginBottom: 10,
+              }}
+            >
+              <div
+                style={{
+                  fontSize: 11,
+                  fontWeight: 650,
+                  color: 'var(--lk-fg-2)',
+                }}
+              >
+                {uiText('components.queue.6c08b6')}
+                {queuedMessages.length})
+              </div>
               {queuedMessages.map((message, index) => (
                 <QueuedMessageRow
                   key={message.id}
@@ -539,14 +634,28 @@ export function ChatComposer({
             </div>
           )}
           {attachments.length > 0 && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 8,
+                marginBottom: 10,
+              }}
+            >
               {attachments.map((attachment) =>
                 isReviewCommentAttachment(attachment) ? (
                   <ReviewCommentAttachmentCard key={attachment.id} attachment={attachment} onRemove={() => removeAttachment(attachment.id)} />
                 ) : attachment.mimeType?.startsWith('audio/') && attachment.previewUrl ? (
                   <div
                     key={attachment.id}
-                    style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 6px', border: '1px solid var(--lk-border)', borderRadius: 6 }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '4px 6px',
+                      border: '1px solid var(--lk-border)',
+                      borderRadius: 6,
+                    }}
                   >
                     {/* biome-ignore lint/a11y/useMediaCaption: this is the user's unsubmitted raw prompt; a transcript does not exist on the native-audio path. */}
                     <audio
@@ -554,9 +663,15 @@ export function ChatComposer({
                       preload="metadata"
                       src={attachment.previewUrl}
                       style={{ height: 28, maxWidth: 260 }}
-                      aria-label={`Reproduzir ${attachment.name}`}
+                      aria-label={uiText('chat.play.8063b3', { value0: attachment.name })}
                     />
-                    <Button variant="ghost" size="sm" iconOnly onClick={() => removeAttachment(attachment.id)} aria-label={`Remover ${attachment.name}`}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      iconOnly
+                      onClick={() => removeAttachment(attachment.id)}
+                      aria-label={uiText('chat.remove.4e5e5e', { value0: attachment.name })}
+                    >
                       <Icon name="X" size="sm" />
                     </Button>
                   </div>
@@ -581,7 +696,9 @@ export function ChatComposer({
               resizeTextarea(e.target);
             }}
             onKeyDown={handleKeyDown}
-            placeholder={requiresAgentSelection && (!selectedAgentId || agents.length === 0) ? 'Escolha um agente para começar' : placeholder}
+            placeholder={
+              requiresAgentSelection && (!selectedAgentId || agents.length === 0) ? uiText('chat.choose.an.agent.to.get.started.a3a41e') : placeholder
+            }
             disabled={disabled || (requiresAgentSelection && (!selectedAgentId || agents.length === 0))}
             style={{
               width: '100%',
@@ -597,51 +714,75 @@ export function ChatComposer({
               color: 'var(--lk-fg)',
               fontFamily: 'inherit',
             }}
-            aria-label="Mensagem"
+            aria-label={uiText('components.message.eaffb6')}
           />
           {workspaceControl && <div style={{ marginTop: 4, marginBottom: 6 }}>{workspaceControl}</div>}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, position: 'relative', flexWrap: 'wrap' }}>
-            <AttachmentPicker disabled={disabled} onAttachmentsSelected={handleAttachmentsSelected} projectId={projectId} />
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              marginTop: 4,
+              position: 'relative',
+              flexWrap: 'wrap',
+            }}
+          >
+            <AttachmentPicker filesOnly disabled={disabled} onAttachmentsSelected={handleAttachmentsSelected} projectId={projectId} />
             {showAgentSetupActions && onImportAgent ? (
               <Button
                 variant="ghost"
                 size="sm"
                 iconOnly
                 onClick={onImportAgent}
-                aria-label="Importar agente"
-                title="Importar agente"
+                aria-label={uiText('chat.import.agent.c10db7')}
+                title={uiText('chat.import.agent.c10db7')}
                 style={borderedIconButtonStyle}
               >
                 <Icon name="FolderImport" size="sm" />
               </Button>
             ) : null}
             {showAgentSetupActions && onCreateAgent ? (
-              <Button variant="ghost" size="sm" iconOnly onClick={onCreateAgent} aria-label="Criar agente" title="Criar agente" style={borderedIconButtonStyle}>
+              <Button
+                variant="ghost"
+                size="sm"
+                iconOnly
+                onClick={onCreateAgent}
+                aria-label={uiText('agents.create.agent.ba3b25')}
+                title={uiText('agents.create.agent.ba3b25')}
+                style={borderedIconButtonStyle}
+              >
                 <Icon name="Plus" size="sm" />
               </Button>
             ) : null}
             {voiceState === 'requesting' && (
               <span role="status" style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
-                Solicitando microfone…
+                {uiText('components.requesting.microphone.265d27')}
               </span>
             )}
             {voiceState === 'processing' && (
               <span role="status" style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
-                {nativeAudioInput ? 'Preparando áudio…' : 'Transcrevendo…'}
+                {nativeAudioInput ? uiText('chat.preparing.audio.735f76') : uiText('components.transcribing.491522')}
               </span>
             )}
             {voiceState === 'error' && (
               <span
                 role="alert"
                 title={voiceError ?? undefined}
-                style={{ maxWidth: 240, fontSize: 11, color: 'var(--lk-err)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                style={{
+                  maxWidth: 240,
+                  fontSize: 11,
+                  color: 'var(--lk-err)',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
               >
                 {voiceError}
               </span>
             )}
             {voiceModel && (
               <span role="status" style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
-                Transcrito com Whisper {voiceModel}
+                {uiText('chat.transcribed.with.whisper.0153f8')} {voiceModel}
               </span>
             )}
             {acpProvider && acpAgentId && (
@@ -657,8 +798,21 @@ export function ChatComposer({
             <div style={{ flex: 1 }} />
             {contextWindow && <ContextWindowControl {...contextWindow} disabled={disabled || generating} />}
             {showAgentPicker && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                <AgentPicker agents={agents} value={selectedAgentId} onChange={(agentId) => onAgentChange?.(agentId)} disabled={false} compact />
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  minWidth: 0,
+                }}
+              >
+                <AgentPicker
+                  agents={agents}
+                  value={selectedAgentId}
+                  onChange={(agentId) => onAgentChange?.(agentId)}
+                  disabled={agentSelectionDisabled}
+                  compact
+                />
               </div>
             )}
             {voiceState === 'recording' ? (
@@ -668,8 +822,8 @@ export function ChatComposer({
                   size="sm"
                   iconOnly
                   onClick={cancelVoiceRecording}
-                  aria-label="Cancelar gravação"
-                  title="Cancelar gravação"
+                  aria-label={uiText('chat.cancel.recording.d2b396')}
+                  title={uiText('chat.cancel.recording.d2b396')}
                   style={borderedIconButtonStyle}
                 >
                   <Icon name="X" size="sm" />
@@ -679,8 +833,8 @@ export function ChatComposer({
                   size="sm"
                   iconOnly
                   onClick={stopVoiceRecording}
-                  aria-label="Parar gravação"
-                  title="Parar gravação"
+                  aria-label={uiText('chat.stop.recording.422858')}
+                  title={uiText('chat.stop.recording.422858')}
                   style={{ ...borderedIconButtonStyle, color: 'var(--lk-err)' }}
                 >
                   <Icon name="Stop" size="sm" />
@@ -693,8 +847,8 @@ export function ChatComposer({
                 iconOnly
                 disabled={disabled || voiceState === 'requesting' || voiceState === 'processing'}
                 onClick={() => (voiceState === 'error' && retryBlobRef.current ? void processVoiceBlob(retryBlobRef.current) : void startVoiceRecording())}
-                aria-label={voiceState === 'error' ? 'Tentar processar gravação novamente' : 'Gravar prompt de voz'}
-                title={nativeAudioInput ? 'Gravar áudio para enviar ao modelo' : 'Gravar e transcrever com Whisper'}
+                aria-label={voiceState === 'error' ? uiText('chat.retry.processing.the.recording.501bcb') : uiText('components.record.voice.prompt.dae815')}
+                title={nativeAudioInput ? uiText('chat.record.audio.to.send.to.the.model.fd1dc6') : uiText('chat.record.and.transcribe.with.whisper.5ab3a6')}
                 style={borderedIconButtonStyle}
               >
                 <Icon name="Mic" size="sm" />
@@ -706,8 +860,8 @@ export function ChatComposer({
                 size="sm"
                 iconOnly
                 onClick={() => void onStop()}
-                aria-label="Interromper geração"
-                title="Interromper geração"
+                aria-label={uiText('chat.stop.generation.8390f7')}
+                title={uiText('chat.stop.generation.8390f7')}
                 style={{ ...borderedIconButtonStyle, color: 'var(--lk-err)' }}
               >
                 <Icon name="Stop" size="sm" />
@@ -719,8 +873,8 @@ export function ChatComposer({
                 iconOnly
                 onClick={() => void handleSubmit('send')}
                 disabled={!canSend}
-                aria-label="Enviar"
-                title="Enviar"
+                aria-label={uiText('chat.send.a91a95')}
+                title={uiText('chat.send.a91a95')}
                 style={borderedIconButtonStyle}
               >
                 <Icon name="Send" size="sm" />

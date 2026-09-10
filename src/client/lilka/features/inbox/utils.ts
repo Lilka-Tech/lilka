@@ -1,3 +1,4 @@
+import { t as uiText } from '@/client/lilka/i18n';
 /**
  * @module InboxUtils
  * @description Funções puras e utilitários para o domínio de Notificações.
@@ -7,14 +8,14 @@ import { type IconName } from '@/client/lilka/components/atoms/Icon';
 
 // O tipo de metadados corresponde ao tipo do servidor (snake_case).
 export const NOTIFICATION_TYPE_META = new Map<string, { icon: IconName; label: string }>([
-  ['task_completed', { icon: 'Check', label: 'Task concluída' }],
-  ['task_failed', { icon: 'X', label: 'Task falhou' }],
-  ['trigger_failed', { icon: 'Zap', label: 'Trigger falhou' }],
-  ['agent_message', { icon: 'Prompt', label: 'Mensagem do agente' }],
-  ['improvement_proposal', { icon: 'Sparkles', label: 'Proposta de melhoria' }],
-  ['improvement_awaiting_approval', { icon: 'Sparkles', label: 'Melhoria aguarda aprovação' }],
-  ['agency_completed', { icon: 'Agency', label: 'Agência concluída' }],
-  ['task_report_ready', { icon: 'File', label: 'Relatório pronto' }],
+  ['task_completed', { icon: 'CircleCheck', label: uiText('inbox.task.completed.99cb53') }],
+  ['task_failed', { icon: 'CircleX', label: uiText('components.task.failed.d1e46a') }],
+  ['trigger_failed', { icon: 'TriangleAlert', label: uiText('components.trigger.failed.d8214a') }],
+  ['agent_message', { icon: 'Prompt', label: uiText('inbox.agent.message.e5adc9') }],
+  ['improvement_proposal', { icon: 'Sparkles', label: uiText('components.improvement.proposal.27fd6a') }],
+  ['improvement_awaiting_approval', { icon: 'Sparkles', label: uiText('inbox.improvement.awaiting.approval.54cb6e') }],
+  ['agency_completed', { icon: 'Agency', label: uiText('inbox.agency.completed.1a7d81') }],
+  ['task_report_ready', { icon: 'File', label: uiText('inbox.report.ready.906fe4') }],
 ]);
 
 export type NotificationMetadata = { icon: IconName; label: string };
@@ -25,7 +26,7 @@ export type NotificationMetadata = { icon: IconName; label: string };
  * @returns {NotificationMetadata} Os metadados ou um padrão.
  */
 export function notificationMeta(type: string): NotificationMetadata {
-  return NOTIFICATION_TYPE_META.get(type) ?? { icon: 'Bell', label: 'Notificação' };
+  return NOTIFICATION_TYPE_META.get(type) ?? { icon: 'Bell', label: uiText('inbox.notification.530aa5') };
 }
 
 /**
@@ -37,7 +38,7 @@ export function relativeTime(dateString: string): string {
   const diff = Date.now() - new Date(dateString).getTime();
   const mins = Math.floor(diff / 60000);
 
-  if (mins < 1) return 'agora';
+  if (mins < 1) return uiText('components.now.39a44d');
   if (mins < 60) return `${mins}min`;
 
   const hrs = Math.floor(mins / 60);
@@ -80,17 +81,17 @@ export function notificationMetadataChips(type: string, metadata: Record<string,
   const proposalId = readMetadataString(metadata, 'proposalId');
   const spawnedTaskIds = readMetadataStringArray(metadata, 'spawnedTaskIds');
 
-  if (agencyName) chips.push({ key: 'agencyName', label: 'Agência', value: agencyName });
+  if (agencyName) chips.push({ key: 'agencyName', label: uiText('components.agency.0a20ba'), value: agencyName });
   if (taskId) chips.push({ key: 'taskId', label: 'Task', value: shortId(taskId) });
-  if (agencyId && !agencyName) chips.push({ key: 'agencyId', label: 'Agência ID', value: shortId(agencyId) });
+  if (agencyId && !agencyName) chips.push({ key: 'agencyId', label: uiText('inbox.agency.id.667136'), value: shortId(agencyId) });
   if (spawnedTaskIds.length > 0) {
     chips.push({
       key: 'spawnedTaskIds',
-      label: spawnedTaskIds.length === 1 ? 'Task criada' : 'Tasks criadas',
+      label: spawnedTaskIds.length === 1 ? uiText('components.task.created.0b161f') : uiText('components.tasks.created.1d3dc1'),
       value: spawnedTaskIds.map(shortId).join(', '),
     });
   }
-  if (proposalId) chips.push({ key: 'proposalId', label: 'Proposta', value: shortId(proposalId) });
+  if (proposalId) chips.push({ key: 'proposalId', label: uiText('components.proposal.654e1e'), value: shortId(proposalId) });
 
   if (type === 'task_report_ready' && chips.length === 0 && taskId) {
     chips.push({ key: 'taskId', label: 'Task', value: shortId(taskId) });

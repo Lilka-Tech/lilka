@@ -82,7 +82,7 @@ export class CopyAgentToProjectUseCase {
       .filter((permission) => {
         if (permission.kind === 'tool') return Boolean(permission.tool) && !permission.tool?.projectId && permission.tool?.kind !== 'custom';
         if (permission.kind === 'mcp') return Boolean(permission.mcp) && !permission.mcp?.originProjectId;
-        if (permission.kind === 'skill') return Boolean(permission.skill) && !permission.skill?.originProjectId;
+        if (permission.kind === 'skill') return Boolean(permission.skill);
         return false;
       })
       .map((permission) => ({
@@ -94,7 +94,7 @@ export class CopyAgentToProjectUseCase {
     const remappedPermissions: Array<{ kind: string; sourceId: UUID; targetId: UUID }> = [];
     let copy: AgentEntity;
     const resetFields = ['acpEnv', 'knowledgeLabIds'];
-    const portableText = (field: 'name' | 'description' | 'emoji' | 'systemPrompt') => {
+    const portableText = (field: 'name' | 'description' | 'systemPrompt') => {
       const value = source[field];
       if (typeof value !== 'string') return value;
       const sanitized = redactProjectSnapshotText(value);
@@ -122,11 +122,7 @@ export class CopyAgentToProjectUseCase {
         for (const permission of source.toolCallPermissions ?? []) {
           const sourceId = permission.kind === 'tool' ? permission.toolId : permission.kind === 'mcp' ? permission.mcpId : permission.skillId;
           const owned =
-            permission.kind === 'tool'
-              ? Boolean(permission.tool?.projectId)
-              : permission.kind === 'mcp'
-                ? Boolean(permission.mcp?.originProjectId)
-                : Boolean(permission.skill?.originProjectId);
+            permission.kind === 'tool' ? Boolean(permission.tool?.projectId) : permission.kind === 'mcp' ? Boolean(permission.mcp?.originProjectId) : false;
           if (!owned || !sourceId) continue;
           const ref = permission.kind === 'tool' ? permission.tool?.ref : buildHarnessRef(permission.kind, sourceId);
           if (!ref) continue;
@@ -155,7 +151,6 @@ export class CopyAgentToProjectUseCase {
         type: source.type,
         name: uniqueName,
         description: portableText('description') as string,
-        emoji: portableText('emoji'),
         systemPrompt: portableText('systemPrompt'),
         acpCommand: portableLaunchField('acpCommand'),
         acpArgs: portableLaunchField('acpArgs'),

@@ -5,6 +5,7 @@ import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
 import { useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
+import { t as uiText } from '@/client/lilka/i18n';
 
 const sidebarStyle: CSSProperties = {
   flexShrink: 0,
@@ -108,7 +109,7 @@ export function WorkspaceSidebar({
   minWidth = 224,
   maxWidth = 520,
   headerAccessory,
-  ariaLabel = 'Menu principal',
+  ariaLabel = uiText('components.main.menu.e86ef4'),
   hideHeader = false,
   hideCollapseToggle = false,
 }: WorkspaceSidebarProps) {
@@ -184,12 +185,12 @@ export function WorkspaceSidebar({
       {!hideHeader && (
         <div style={sidebarCollapsed ? collapsedHeaderStyle : headerStyle}>
           {!hideCollapseToggle ? (
-            <Tooltip label={sidebarCollapsed ? 'Expandir menu' : 'Recolher menu'}>
+            <Tooltip label={sidebarCollapsed ? uiText('components.expand.menu.69d363') : uiText('components.collapse.menu.a6ade9')}>
               <Button
                 variant="ghost"
                 size="sm"
                 iconOnly
-                aria-label={sidebarCollapsed ? 'Expandir menu lateral' : 'Recolher menu lateral'}
+                aria-label={sidebarCollapsed ? uiText('components.expand.sidebar.9d8b65') : uiText('components.collapse.sidebar.bad673')}
                 aria-expanded={!sidebarCollapsed}
                 onClick={toggleSidebarCollapsed}
               >
@@ -215,12 +216,12 @@ export function WorkspaceSidebar({
           role="separator"
           tabIndex={0}
           className="lk-sidebar-resize-handle"
-          aria-label="Redimensionar menu lateral"
+          aria-label={uiText('components.resize.sidebar.5f3ee5')}
           aria-orientation="vertical"
           aria-valuemin={minWidth}
           aria-valuemax={maxWidth}
           aria-valuenow={expandedSidebarWidth}
-          aria-valuetext={`${expandedSidebarWidth} pixels de largura`}
+          aria-valuetext={uiText('layouts.pixels.wide.cf25c7', { value0: expandedSidebarWidth })}
           onPointerDown={startResize}
           onKeyDown={handleResizeKeyDown}
           style={resizeHandleStyle}

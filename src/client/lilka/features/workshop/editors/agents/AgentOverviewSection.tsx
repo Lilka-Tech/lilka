@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 
 const rootStyle: CSSProperties = {
@@ -101,19 +102,19 @@ export function AgentOverviewSection({ agent, onNavigate }: AgentOverviewSection
       {/* Identity card */}
       <div style={cardStyle}>
         <div style={cardHeaderStyle}>
-          <span style={cardTitleStyle}>Identidade</span>
+          <span style={cardTitleStyle}>{uiText('components.identity.75d067')}</span>
           <Button variant="ghost" size="sm" onClick={() => onNavigate('identity')} style={{ height: 24, fontSize: 11 }}>
-            Editar
+            {uiText('chat.edit.2b5f23')}
           </Button>
         </div>
         <div style={cardBodyStyle}>
           <div style={metricRowStyle}>
             <span style={metricPillStyle}>
-              <Icon name="User" size="sm" /> {agent.type === 'system' ? 'Sistema' : 'Usuário'}
+              <Icon name="User" size="sm" /> {agent.type === 'system' ? uiText('components.system.c00416') : uiText('chat.user.f32c13')}
             </span>
             {agent.type !== 'acp' && agent.model && (
               <span style={metricPillStyle}>
-                <Icon name="Model" size="sm" /> {typeof agent.model.name === 'string' ? agent.model.name : 'Modelo não identificado'}
+                <Icon name="Model" size="sm" /> {typeof agent.model.name === 'string' ? agent.model.name : uiText('workshop.model.not.identified.a13ef2')}
               </span>
             )}
             {agent.acpProvider && (
@@ -130,21 +131,21 @@ export function AgentOverviewSection({ agent, onNavigate }: AgentOverviewSection
       {/* Capabilities card */}
       <div style={cardStyle}>
         <div style={cardHeaderStyle}>
-          <span style={cardTitleStyle}>Capacidades</span>
+          <span style={cardTitleStyle}>{uiText('components.capabilities.a4a9d4')}</span>
           <Button variant="ghost" size="sm" onClick={() => onNavigate('capabilities')} style={{ height: 24, fontSize: 11 }}>
-            Gerenciar
+            {uiText('components.manage.e6c8ac')}
           </Button>
         </div>
         <div style={cardBodyStyle}>
           <div style={metricRowStyle}>
             <span style={metricPillStyle}>
-              <Icon name="Sparkles" size="sm" /> {skills.size} skills selecionadas
+              <Icon name="Sparkles" size="sm" /> {skills.size} {uiText('components.selected.skills.3b919e')}
             </span>
             <span style={metricPillStyle}>
-              <Icon name="Tool" size="sm" /> {tools.size} tools selecionadas
+              <Icon name="Tool" size="sm" /> {tools.size} {uiText('components.selected.tools.3e859e')}
             </span>
             <span style={metricPillStyle}>
-              <Icon name="Web" size="sm" /> {mcps.size} MCPs selecionados
+              <Icon name="Web" size="sm" /> {mcps.size} {uiText('components.selected.mcps.700130')}
             </span>
           </div>
         </div>
@@ -155,12 +156,14 @@ export function AgentOverviewSection({ agent, onNavigate }: AgentOverviewSection
         <div style={cardHeaderStyle}>
           <span style={cardTitleStyle}>Prompt</span>
           <Button variant="ghost" size="sm" onClick={() => onNavigate('prompt')} style={{ height: 24, fontSize: 11 }}>
-            Editar
+            {uiText('chat.edit.2b5f23')}
           </Button>
         </div>
         <div style={cardBodyStyle}>
           <p style={{ fontSize: 12, color: 'var(--lk-fg-3)', margin: 0, lineHeight: 1.5 }}>
-            {agent.systemPrompt ? `${agent.systemPrompt.slice(0, 200)}${agent.systemPrompt.length > 200 ? '...' : ''}` : 'Nenhum prompt configurado.'}
+            {agent.systemPrompt
+              ? `${agent.systemPrompt.slice(0, 200)}${agent.systemPrompt.length > 200 ? '...' : ''}`
+              : uiText('workshop.no.prompt.configured.d2c519')}
           </p>
         </div>
       </div>
@@ -168,21 +171,21 @@ export function AgentOverviewSection({ agent, onNavigate }: AgentOverviewSection
       {/* Quick links */}
       <div style={cardStyle}>
         <div style={cardHeaderStyle}>
-          <span style={cardTitleStyle}>Atalhos</span>
+          <span style={cardTitleStyle}>{uiText('workshop.shortcuts.c7f81c')}</span>
         </div>
         <div style={cardBodyStyle}>
           <div style={quickLinksStyle}>
             <button type="button" style={quickLinkStyle} onClick={() => onNavigate('prompt')}>
-              <Icon name="Prompt" size="sm" /> Editar prompt
+              <Icon name="Prompt" size="sm" /> {uiText('workshop.edit.prompt.6db8d0')}
             </button>
             <button type="button" style={quickLinkStyle} onClick={() => onNavigate('capabilities')}>
-              <Icon name="Tool" size="sm" /> Gerenciar capacidades
+              <Icon name="Tool" size="sm" /> {uiText('components.manage.capabilities.900372')}
             </button>
             <button type="button" style={quickLinkStyle} onClick={() => onNavigate('executions')}>
-              <Icon name="Play" size="sm" /> Ver execuções
+              <Icon name="Play" size="sm" /> {uiText('workshop.view.executions.22e7b8')}
             </button>
             <button type="button" style={quickLinkStyle} onClick={() => onNavigate('identity')}>
-              <Icon name="Settings" size="sm" /> Configurar identidade
+              <Icon name="Settings" size="sm" /> {uiText('components.configure.identity.dc2623')}
             </button>
           </div>
         </div>

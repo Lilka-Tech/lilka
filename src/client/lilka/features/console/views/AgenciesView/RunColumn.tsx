@@ -7,6 +7,7 @@ import { StatusChip, type StatusKind } from '@/client/lilka/components/molecules
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { pickAgentAvatar, pickAgentColor } from '@/client/lilka/features/console/utils/agency-ui.helpers';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export interface StepExecutionCardData {
   key: string;
@@ -150,14 +151,14 @@ const previewCodeStyle: CSSProperties = {
 };
 
 function executionCountLabel(count: number): string {
-  return count === 1 ? '1 execução' : `${count} execuções`;
+  return count === 1 ? uiText('console.1.run.c8c6ae') : uiText('console.runs.bb6ba1', { value0: count });
 }
 
 function buildAgentStepTooltip(agentName: string | null, agentDescription: string | null): string {
   const description = agentDescription?.trim();
   if (description) return agentName ? `${agentName} — ${description}` : description;
-  if (agentName) return `${agentName} — Sem descrição cadastrada.`;
-  return 'Nenhum agente atribuído a este passo.';
+  if (agentName) return uiText('console.no.description.provided.dadaa2', { value0: agentName });
+  return uiText('console.no.agent.assigned.to.this.step.639839');
 }
 
 const infoButtonStyle: CSSProperties = {
@@ -181,7 +182,9 @@ function AgentStepInfoButton({ agentName, agentDescription }: { agentName: strin
     <Tooltip label={buildAgentStepTooltip(agentName, agentDescription)}>
       <button
         type="button"
-        aria-label={agentName ? `Descrição do agente ${agentName}` : 'Descrição do agente deste passo'}
+        aria-label={
+          agentName ? uiText('console.description.of.agent.0b4618', { value0: agentName }) : uiText('console.description.of.this.step.s.agent.938897')
+        }
         style={infoButtonStyle}
         onClick={(event) => event.stopPropagation()}
       >
@@ -253,7 +256,7 @@ export function RunColumn({ data, variant = 'full', columnRef, onOpenExecution, 
                 <AgentStepInfoButton agentName={data.agentName} agentDescription={data.agentDescription} />
               </div>
               <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {data.agentName ?? 'Sem agente'}
+                {data.agentName ?? uiText('chat.no.agent.8262a9')}
               </div>
             </div>
           </div>
@@ -268,8 +271,8 @@ export function RunColumn({ data, variant = 'full', columnRef, onOpenExecution, 
           isMonitor ? null : (
             <EmptyState
               icon="List"
-              title="Sem execuções neste passo"
-              description="Rode uma tarefa da agência para acompanhar entradas, saída e falhas aqui."
+              title={uiText('console.no.runs.for.this.step.f25d91')}
+              description={uiText('console.run.an.agency.task.to.see.inputs.output.and.a74243')}
               density="inline"
               role="status"
             />
@@ -332,7 +335,8 @@ function GroupMembersSection({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: 0.3, textTransform: 'uppercase', color: 'var(--lk-fg-3)' }}>
-        Tasks do mesmo workspace ({members.length})
+        {uiText('components.tasks.in.the.same.workspace.42ce91')}
+        {members.length})
       </div>
       {members.map((member) => (
         <button
@@ -340,7 +344,7 @@ function GroupMembersSection({
           type="button"
           style={groupMemberRowStyle}
           disabled={!onOpenMember}
-          aria-label={`Abrir task ${member.taskLabel}`}
+          aria-label={uiText('console.open.task.63b931', { value0: member.taskLabel })}
           onClick={(event) => {
             event.stopPropagation();
             onOpenMember?.({
@@ -374,15 +378,27 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
   const isMonitor = variant === 'monitor';
   const canCancel = !isMonitor && (data.status === 'running' || data.status === 'queued');
   const canRetry = !isMonitor && (data.status === 'error' || data.status === 'skipped');
-  const validationLabel = data.validationStatus === 'approved' ? 'validado' : data.validationStatus === 'changes_requested' ? 'ajustes' : 'pendente';
+  const validationLabel =
+    data.validationStatus === 'approved'
+      ? uiText('components.validated.b154a7')
+      : data.validationStatus === 'changes_requested'
+        ? uiText('components.changes.4854f7')
+        : uiText('console.pending.76603d');
   const preview = !isMonitor && (data.output?.trim() ? data.output : data.input?.trim() ? data.input : null);
-  const previewLabel = data.output?.trim() ? 'Saída' : 'Entrada';
-  const statusLabel = data.status === 'running' ? 'em execução' : data.status === 'done' ? 'concluída' : data.status === 'error' ? 'com erro' : data.status;
+  const previewLabel = data.output?.trim() ? uiText('components.output.70db5e') : uiText('components.input.73f831');
+  const statusLabel =
+    data.status === 'running'
+      ? uiText('components.running.bb3647')
+      : data.status === 'done'
+        ? uiText('components.completed.8fb556')
+        : data.status === 'error'
+          ? uiText('components.failed.b7f7d6')
+          : data.status;
   const openLabel = onOpen
     ? isMonitor
-      ? `Abrir histórico da task ${data.taskLabel}, passo ${data.stepName}, ${statusLabel}`
-      : `Abrir execução ${data.taskLabel}`
-    : `Execução ${data.taskLabel}`;
+      ? uiText('console.open.history.for.task.step.7498d3', { value0: data.taskLabel, value1: data.stepName, value2: statusLabel })
+      : uiText('console.open.run.8feb20', { value0: data.taskLabel })
+    : uiText('console.run.19c432', { value0: data.taskLabel });
 
   if (isMonitor) {
     return (
@@ -473,7 +489,7 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
             </div>
             <div className="lk-mono" style={{ fontSize: 10.5, color: 'var(--lk-fg-4)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {data.shortId} · {data.startedLabel}
-              {data.attempt && data.attempt > 1 ? ` · tentativa ${data.attempt}` : ''}
+              {data.attempt && data.attempt > 1 ? uiText('console.attempt.2863a4', { value0: data.attempt }) : ''}
             </div>
           </div>
           <StatusChip status={data.status} />
@@ -540,9 +556,9 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
                     onCancel(data.taskId);
                   }}
                   disabled={isActionPending}
-                  aria-label={`Cancelar execução ${data.taskLabel}`}
+                  aria-label={uiText('console.cancel.run.05213a', { value0: data.taskLabel })}
                 >
-                  Cancelar execução
+                  {uiText('console.cancel.run.ddadf8')}
                 </Button>
               )}
               {canRetry && onRetry && (
@@ -556,9 +572,9 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
                     onRetry(data.taskId);
                   }}
                   disabled={isActionPending}
-                  aria-label={`Reexecutar tarefa ${data.taskLabel}`}
+                  aria-label={uiText('console.rerun.task.e20f8e', { value0: data.taskLabel })}
                 >
-                  Reexecutar tarefa
+                  {uiText('components.rerun.task.42c61b')}
                 </Button>
               )}
             </div>

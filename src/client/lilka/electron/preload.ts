@@ -17,6 +17,7 @@ function initPreload() {
     isElectron: true,
     openPath: (path: string) => ipcRenderer.invoke('open-path', path),
     selectFiles: () => ipcRenderer.invoke('select-files'),
+    selectFolder: (defaultPath?: string) => ipcRenderer.invoke('select-folder', defaultPath),
     selectPluginSource: () => ipcRenderer.invoke('select-plugin-source'),
     getDesktopSources: () => ipcRenderer.invoke('get-desktop-sources'),
     selectHistorySurface: (id: string | null) => ipcRenderer.invoke('history-select-surface', id),

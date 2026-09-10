@@ -134,7 +134,6 @@ export class CopyAgencyToProjectUseCase {
       copy = await this.agencyRepository.create({
         name: uniqueName,
         description: source.description,
-        emoji: source.emoji,
         outputPath: source.outputPath,
         outputFormat: source.outputFormat,
         projectId: targetProjectId,

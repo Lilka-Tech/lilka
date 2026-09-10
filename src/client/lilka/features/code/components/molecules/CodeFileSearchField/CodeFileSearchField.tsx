@@ -3,6 +3,7 @@ import { type CSSProperties, type KeyboardEvent, useCallback, useEffect, useMemo
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle as sharedInputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { useDebouncedCallback } from '@/client/lilka/hooks';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 type SearchHit = {
@@ -155,8 +156,8 @@ export function CodeFileSearchField({ onOpenFile, compact = false }: CodeFileSea
         onChange={(event) => handleChange(event.target.value)}
         onFocus={() => setOpen(true)}
         onKeyDown={handleKeyDown}
-        placeholder="Buscar arquivos"
-        aria-label="Buscar arquivos no projeto"
+        placeholder={uiText('code.search.files.dfcbfa')}
+        aria-label={uiText('code.search.project.files.498e05')}
         aria-haspopup="listbox"
         style={{
           ...inputStyle,
@@ -172,10 +173,10 @@ export function CodeFileSearchField({ onOpenFile, compact = false }: CodeFileSea
         spellCheck={false}
       />
       {showDropdown && (
-        <div role="listbox" aria-label="Arquivos encontrados" style={dropdownStyle}>
-          {searchQuery.isLoading && <div style={{ padding: '8px 10px', fontSize: 11, color: 'var(--lk-fg-3)' }}>Buscando...</div>}
+        <div role="listbox" aria-label={uiText('code.files.found.946db2')} style={dropdownStyle}>
+          {searchQuery.isLoading && <div style={{ padding: '8px 10px', fontSize: 11, color: 'var(--lk-fg-3)' }}>{uiText('components.searching.cc798c')}</div>}
           {!searchQuery.isLoading && fileResults.length === 0 && (
-            <div style={{ padding: '8px 10px', fontSize: 11, color: 'var(--lk-fg-3)' }}>Nenhum arquivo encontrado</div>
+            <div style={{ padding: '8px 10px', fontSize: 11, color: 'var(--lk-fg-3)' }}>{uiText('code.no.files.found.1a3dd6')}</div>
           )}
           {fileResults.map(({ filePath, hits }) => (
             <button key={filePath} type="button" role="option" onClick={() => selectFile(filePath)} style={resultButtonStyle} title={filePath}>

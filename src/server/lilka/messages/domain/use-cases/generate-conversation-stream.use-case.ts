@@ -154,9 +154,15 @@ export class GenerateConversationStreamUseCase {
     const conversation = await this.conversationService.touch(conversationId);
     const projectId = conversation.projectId ?? input.projectId;
     const generationRunId: UUID = input.generationRunId ?? (randomUUID() as UUID);
-    const workspacePath = conversation.workspaceSelection
+    let workspacePath = conversation.workspaceSelection
       ? await this.worktrees?.resolveExecutionPath('conversation', conversationId, conversation.workspaceSelection)
       : null;
+    if (projectId && !workspacePath && this.worktrees) {
+      const workspace = await this.worktrees.listProjectWorktrees(projectId);
+      // An unversioned project still has a server-owned execution root. Do not
+      // accept currentPath from the client or silently pick a Git checkout.
+      if (!workspace.repositories.length) workspacePath = workspace.workspacePath;
+    }
     if (projectId && conversation.kind !== ConversationKind.AGENCY && !workspacePath) {
       throw new Error('Escolha um checkout ou worktree para esta conversa antes de executar o agente.');
     }
@@ -561,6 +567,7 @@ export class GenerateConversationStreamUseCase {
       if (!generation) {
         throw lastError instanceof Error ? lastError : new Error(`All execution backends failed for agent ${agent.id}`);
       }
+      generation.providerMetadata = { ...(generation.providerMetadata ?? {}), agent: { id: agent.id, name: agent.name } };
       yield { type: 'generation-progress', phase: 'finalizing' };
       const citationValidation = this.knowledgeContext?.validateResponse?.(preparedKnowledge, generation.text);
       if (citationValidation && (citationValidation.valid.length || citationValidation.invalid.length)) {

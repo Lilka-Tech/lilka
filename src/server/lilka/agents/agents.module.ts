@@ -21,6 +21,7 @@ import { AgentRouter } from './inbound/routers/agent.router';
 import { AgentRepositoryAdapter } from './outbound/adapters/agent.repository.adapter';
 import { AgentSeed } from './outbound/seed/agents.seed';
 import { ConversationTitlerAgentSeed } from './outbound/seed/conversation-titler-agent.seed';
+import { EntityEmojiRemovalSeed } from './outbound/seed/entity-emoji-removal.seed';
 import { ExecutionSequenceMigrationSeed } from './outbound/seed/execution-sequence-migration.seed';
 import { ImprovementManagerAgentSeed } from './outbound/seed/improvement-manager-agent.seed';
 import { MemoryManagerAgentSeed } from './outbound/seed/memory-manager-agent.seed';
@@ -44,6 +45,7 @@ import { VideoEditorAgentSeed } from './outbound/seed/video-editor-agent.seed';
     DeleteAgentUseCase,
     CopyAgentToProjectUseCase,
     AgentSeed,
+    EntityEmojiRemovalSeed,
     ExecutionSequenceMigrationSeed,
     ConversationTitlerAgentSeed,
     MemoryManagerAgentSeed,

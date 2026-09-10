@@ -18,7 +18,13 @@ mock.module('@/client/lilka/service', () => ({
   },
 }));
 mock.module('@/client/lilka/components/molecules/AttachmentPicker', () => ({ AttachmentPicker: () => null }));
-mock.module('@/client/lilka/components/molecules/AgentPicker', () => ({ AgentPicker: () => null }));
+mock.module('@/client/lilka/components/molecules/AgentPicker', () => ({
+  AgentPicker: ({ value, onChange, disabled }: any) => (
+    <button type="button" aria-label="Trocar agente" disabled={disabled} onClick={() => onChange('agent-b')}>
+      {value}
+    </button>
+  ),
+}));
 mock.module('@/client/lilka/features/chat/components/AcpOptionsBar', () => ({ AcpOptionsBar: () => null }));
 mock.module('@/client/lilka/features/chat/components/ContextWindowControl', () => ({ ContextWindowControl: () => null }));
 let root: Root;
@@ -60,14 +66,13 @@ async function choose(text: string) {
   await act(async () => button!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })));
 }
 async function send() {
-  await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Enviar"]')!.click());
+  await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.click());
 }
 it('preserves a selected Harness command when a file suggestion is inserted', async () => {
   const calls: any[] = [];
   await act(async () =>
     root.render(
       <ChatComposer
-        hideAgentPicker
         projectId="project-a"
         fileCandidates={[{ path: 'README.md', name: 'README.md' }]}
         onSend={async (...args) => {
@@ -94,7 +99,6 @@ for (const reject of [false, true])
     await act(async () =>
       root.render(
         <ChatComposer
-          hideAgentPicker
           projectId="project-a"
           onSend={async (...args) => {
             calls.push(args);
@@ -125,7 +129,6 @@ it('restores the submitted command after an error when no next draft was started
   await act(async () =>
     root.render(
       <ChatComposer
-        hideAgentPicker
         projectId="project-a"
         onSend={async (...args) => {
           calls.push(args);
@@ -141,4 +144,26 @@ it('restores the submitted command after an error when no next draft was started
   expect(container.querySelector('[role=alert]')?.textContent).toContain('retry fixture');
   await send();
   expect(calls[1][2]).toEqual({ commandId: 'deploy-id', commandOrigin: 'harness', commandName: 'deploy' });
+});
+
+it('keeps the agent visible and selectable after sending and with an unavailable current agent', async () => {
+  const changed: string[] = [];
+  const agents: any[] = [
+    { id: 'agent-a', name: 'A' },
+    { id: 'agent-b', name: 'B' },
+  ];
+  await act(async () =>
+    root.render(<ChatComposer agents={agents} selectedAgentId="agent-a" onAgentChange={(id) => changed.push(id)} onSend={async () => {}} />),
+  );
+  await fill('Hello');
+  await send();
+  expect(container.querySelector('[aria-label="Trocar agente"]')?.textContent).toBe('agent-a');
+  await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Trocar agente"]')!.click());
+  expect(changed).toEqual(['agent-b']);
+  await act(async () => root.render(<ChatComposer agents={agents} selectedAgentId="missing" disabled onAgentChange={(id) => changed.push(id)} />));
+  expect(container.querySelector<HTMLButtonElement>('[aria-label="Trocar agente"]')!.disabled).toBe(false);
+  await act(async () =>
+    root.render(<ChatComposer agents={agents} selectedAgentId="agent-a" agentSelectionDisabled onAgentChange={(id) => changed.push(id)} />),
+  );
+  expect(container.querySelector<HTMLButtonElement>('[aria-label="Trocar agente"]')!.disabled).toBe(true);
 });

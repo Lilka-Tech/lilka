@@ -1,3 +1,4 @@
+import { t as uiText } from '@/client/lilka/i18n';
 export type ProgressKind =
   | 'text-delta'
   | 'reasoning'
@@ -177,7 +178,7 @@ export function buildLiveProgressLanes(
   records: LiveProgressRecord[],
 ): { mainLane: LiveProgressLane; parallelLanes: LiveProgressLane[] } {
   const parallelStepNames = new Set(records.filter((record) => record.parentStepId).map((record) => record.stepName));
-  const mainLane: LiveProgressLane = { key: 'main', title: 'Fluxo principal', lines: [] };
+  const mainLane: LiveProgressLane = { key: 'main', title: uiText('components.main.flow.15541c'), lines: [] };
   const parallelLaneMap = new Map<string, LiveProgressLane>();
   const currentAttemptByStepName = new Map<string, number>();
 
@@ -202,8 +203,8 @@ export function buildLiveProgressLanes(
 
     parallelLaneMap.set(key, {
       key,
-      title: line.stepName ?? 'Step paralelo',
-      subtitle: inferredAttempt ? `tentativa ${inferredAttempt}` : undefined,
+      title: line.stepName ?? uiText('components.parallel.step.aec3e8'),
+      subtitle: inferredAttempt ? uiText('console.attempt.46eb3f', { value0: inferredAttempt }) : undefined,
       lines: [line],
     });
   }

@@ -40,8 +40,17 @@ export class CreateConversationUseCase {
     const workspaceRequest = data.workspace ?? (data.newWorktreeBaseBranches ? { mode: 'isolated', baseBranches: data.newWorktreeBaseBranches } : undefined);
     const conversationId = data.projectId && workspaceRequest ? randomUUID() : undefined;
     const requestedSelection = data.workspaceSelection as WorkspaceSelection | null | undefined;
-    const workspaceSelection =
-      workspaceRequest && data.projectId && conversationId
+    // Plain folders and Default can host chats without inventing a Git selection.
+    // Explicit selections and isolated requests retain the strict Git validation.
+    const usesPlainFolder = Boolean(
+      data.projectId &&
+        !requestedSelection &&
+        (!workspaceRequest || workspaceRequest.mode === 'current') &&
+        !(await this.worktrees.listProjectWorktrees(data.projectId as string)).repositories.length,
+    );
+    const workspaceSelection = usesPlainFolder
+      ? null
+      : workspaceRequest && data.projectId && conversationId
         ? await this.worktrees.resolveRequest({
             projectId: data.projectId as string,
             ownerKind: 'conversation',

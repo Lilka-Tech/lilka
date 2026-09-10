@@ -1,6 +1,7 @@
 import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 export interface AgentUsageCardProps {
@@ -19,9 +20,9 @@ export function AgentUsageCard({ agentId }: AgentUsageCardProps) {
   const runs = data?.executions ?? 0;
   const tokens = data?.tokensTotal ?? 0;
   const empty = !usageQuery.isLoading && runs === 0;
-  const formatter = new Intl.NumberFormat('pt-BR');
+  const formatter = new Intl.NumberFormat(UI_LOCALE);
   const costLabel = data?.unpricedExecutions
-    ? 'Custo indisponível'
+    ? uiText('console.cost.unavailable.3316d2')
     : data?.pricedExecutions
       ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 4 }).format(data.costUsdTotal ?? 0)
       : data?.localExecutions
@@ -29,22 +30,22 @@ export function AgentUsageCard({ agentId }: AgentUsageCardProps) {
         : null;
 
   return (
-    <CollapsibleCard defaultExpanded={false} title="Uso (últimos 7 dias)" pad={false}>
+    <CollapsibleCard defaultExpanded={false} title={uiText('console.usage.last.7.days.b3dec0')} pad={false}>
       {usageQuery.isLoading ? (
         <div style={{ padding: 12 }}>
-          <InlineStatus compact>Carregando uso dos últimos 7 dias.</InlineStatus>
+          <InlineStatus compact>{uiText('console.loading.usage.for.the.last.7.days.9124ed')}</InlineStatus>
         </div>
       ) : usageQuery.isError ? (
         <div style={{ padding: 12 }}>
           <InlineStatus tone="error" compact>
-            Não foi possível carregar o uso deste agente. {usageQuery.error?.message ?? 'Tente atualizar a Console.'}
+            {uiText('console.could.not.load.this.agent.s.usage.ef4aae')} {usageQuery.error?.message ?? uiText('console.try.refreshing.the.console.aef4ff')}
           </InlineStatus>
         </div>
       ) : empty ? (
         <EmptyState
           icon="Clock"
-          title="Sem execuções recentes"
-          description="Quando este agente executar tasks, o total de execuções e tokens dos últimos 7 dias aparece aqui."
+          title={uiText('console.no.recent.runs.4d9c6c')}
+          description={uiText('console.when.this.agent.runs.tasks.the.run.and.token.3e569c')}
           density="inline"
           role="status"
         />
@@ -52,7 +53,7 @@ export function AgentUsageCard({ agentId }: AgentUsageCardProps) {
         <>
           <div style={{ padding: '14px 16px 10px' }}>
             <div style={{ fontSize: 24, fontWeight: 600, letterSpacing: 0 }}>{formatter.format(runs)}</div>
-            <div style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>execuções</div>
+            <div style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>{uiText('console.runs.848e94')}</div>
           </div>
           <div style={{ display: 'flex', gap: 12, padding: '0 16px 14px', fontSize: 11, color: 'var(--lk-fg-3)', flexWrap: 'wrap' }}>
             <span>

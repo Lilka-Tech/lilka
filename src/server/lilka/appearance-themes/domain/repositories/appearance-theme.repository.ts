@@ -25,8 +25,8 @@ export class AppearanceThemeRepository {
     return saveManagedAppearance(this.dataSource, AppearanceThemeEntity, NATIVE_THEME_NAMES, input, payload);
   }
 
-  deleteManagedAppearanceTheme(id: UUID): Promise<AppearanceThemeEntity> {
-    return deleteManagedAppearance(this.dataSource, AppearanceThemeEntity, NATIVE_THEME_NAMES, id);
+  deleteManagedAppearanceTheme(id: UUID, expectedMarketplaceId?: string): Promise<AppearanceThemeEntity> {
+    return deleteManagedAppearance(this.dataSource, AppearanceThemeEntity, NATIVE_THEME_NAMES, id, { expectedMarketplaceId, artifactType: 'theme' });
   }
 
   async listAppearanceThemes(): Promise<AppearanceThemeEntity[]> {

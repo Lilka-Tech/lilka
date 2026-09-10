@@ -7,6 +7,7 @@ import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { consoleLabelStyle, consoleSectionBodyStyle } from '@/client/lilka/features/console/consoleViewLayout';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 type McpServer = {
@@ -102,7 +103,7 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
       void utils.mcpRouter.queryMcps.invalidate();
     },
     onError: (err, variables) => {
-      setStatuses((prev) => ({ ...prev, [variables.id as string]: { status: 'error', lastError: err.message || 'Falha ao conectar' } }));
+      setStatuses((prev) => ({ ...prev, [variables.id as string]: { status: 'error', lastError: err.message || uiText('console.failed.to.connect.b4f2fd') } }));
     },
   });
   const disconnectMutation = trpc.mcpRouter.disconnectMcp.useMutation({
@@ -119,7 +120,7 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
       setDeleteError(null);
       onDeleted();
     },
-    onError: (err) => setDeleteError(err.message || 'Falha ao excluir servidor MCP.'),
+    onError: (err) => setDeleteError(err.message || uiText('console.failed.to.delete.the.mcp.server.78b312')),
   });
 
   const isSaving = createMutation.isPending || updateMutation.isPending;
@@ -139,7 +140,7 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
         ? await createMutation.mutateAsync(payload)
         : await updateMutation.mutateAsync({ id: server.id, ...payload })) as unknown as McpServer;
       onCreated(result.id);
-      setStatusMessage('Servidor MCP salvo.');
+      setStatusMessage(uiText('components.mcp.server.saved.acb50c'));
     } catch (err) {
       setFormError(err instanceof Error ? err.message : String(err));
     }
@@ -151,7 +152,7 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
     setStatusMessage(null);
     try {
       await connectMutation.mutateAsync({ id: server.id });
-      setStatusMessage('Servidor MCP conectado.');
+      setStatusMessage(uiText('components.mcp.server.connected.c71385'));
     } catch (err) {
       setFormError(err instanceof Error ? err.message : String(err));
     }
@@ -163,7 +164,7 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
     setStatusMessage(null);
     try {
       await disconnectMutation.mutateAsync({ id: server.id });
-      setStatusMessage('Servidor MCP desconectado.');
+      setStatusMessage(uiText('components.mcp.server.disconnected.2aa2ef'));
     } catch (err) {
       setFormError(err instanceof Error ? err.message : String(err));
     }
@@ -187,22 +188,22 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
 
       <CollapsibleCard
         defaultExpanded
-        title={isCreating ? 'Novo servidor MCP' : 'Configuração'}
-        subtitle="Nome, comando e argumentos do processo stdio"
+        title={isCreating ? uiText('console.new.mcp.server.66b601') : uiText('chat.settings.cfe85a')}
+        subtitle={uiText('console.name.command.and.arguments.of.the.stdio.process.a9ab3a')}
         right={server ? <ConnectionChip status={serverStatus} /> : undefined}
       >
         <div style={sectionBodyStyle}>
           <label style={labelStyle}>
-            <span style={labelTextStyle}>Nome</span>
+            <span style={labelTextStyle}>{uiText('account.name.13030d')}</span>
             <input value={draft.name} onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} placeholder="github" style={inputStyle} />
           </label>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr', gap: 10 }}>
             <label style={labelStyle}>
-              <span style={labelTextStyle}>Comando</span>
+              <span style={labelTextStyle}>{uiText('components.command.b03980')}</span>
               <input value={draft.command} onChange={(e) => setDraft((d) => ({ ...d, command: e.target.value }))} placeholder="npx" style={inputStyle} />
             </label>
             <label style={labelStyle}>
-              <span style={labelTextStyle}>Argumentos</span>
+              <span style={labelTextStyle}>{uiText('components.arguments.ed343d')}</span>
               <input
                 value={draft.args}
                 onChange={(e) => setDraft((d) => ({ ...d, args: e.target.value }))}
@@ -214,10 +215,14 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
         </div>
       </CollapsibleCard>
 
-      <CollapsibleCard defaultExpanded={false} title="Variáveis de ambiente" subtitle="Credenciais e configuração passada ao processo">
+      <CollapsibleCard
+        defaultExpanded={false}
+        title={uiText('console.environment.variables.a42a00')}
+        subtitle={uiText('console.credentials.and.configuration.passed.to.the.process.e4025b')}
+      >
         <div style={sectionBodyStyle}>
           <label style={labelStyle}>
-            <span style={labelTextStyle}>Variáveis de ambiente</span>
+            <span style={labelTextStyle}>{uiText('console.environment.variables.a42a00')}</span>
             <textarea
               value={draft.env}
               onChange={(e) => setDraft((d) => ({ ...d, env: e.target.value }))}
@@ -246,7 +251,7 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
                 }}
               >
                 <Icon name="ChevR" size="sm" style={{ transform: expanded === server.id ? 'rotate(90deg)' : undefined }} />
-                {expanded === server.id ? 'Esconder log' : 'Falha ao conectar - ver log'}
+                {expanded === server.id ? uiText('components.hide.log.22820b') : uiText('console.connection.failed.view.log.adadc6')}
               </button>
               {expanded === server.id && (
                 <pre
@@ -268,7 +273,7 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
       </CollapsibleCard>
 
       {server?.tools && server.tools.length > 0 && (
-        <CollapsibleCard defaultExpanded title="Tools" subtitle={`${server.tools.length} ferramentas descobertas`}>
+        <CollapsibleCard defaultExpanded title="Tools" subtitle={uiText('console.tools.discovered.8412ae', { value0: server.tools.length })}>
           <div style={sectionBodyStyle}>
             {server.tools.map((tool) => (
               <div key={tool.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '6px 0', borderBottom: '1px solid var(--lk-border)' }}>
@@ -283,7 +288,7 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
         </CollapsibleCard>
       )}
 
-      <CollapsibleCard defaultExpanded title="Ações" subtitle="Salvar, conectar e excluir">
+      <CollapsibleCard defaultExpanded title={uiText('console.actions.66c341')} subtitle={uiText('console.save.connect.and.delete.515786')}>
         <div style={sectionBodyStyle}>
           {formError && (
             <InlineStatus tone="error" compact>
@@ -302,7 +307,7 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
                   setDeleteError(null);
                 }}
               >
-                Excluir
+                {uiText('chat.delete.8e7c13')}
               </Button>
             ) : (
               <div />
@@ -311,11 +316,11 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
               {server &&
                 (isMcpConnected(server) ? (
                   <Button variant="ghost" size="sm" disabled={isConnecting || isSaving} onClick={disconnect}>
-                    {disconnectMutation.isPending ? 'Desconectando...' : 'Desconectar'}
+                    {disconnectMutation.isPending ? uiText('components.disconnecting.f3d9d7') : uiText('console.disconnect.f2bfd8')}
                   </Button>
                 ) : (
                   <Button variant="ghost" size="sm" disabled={isConnecting || isSaving} onClick={connect}>
-                    {connectMutation.isPending ? 'Conectando...' : 'Conectar'}
+                    {connectMutation.isPending ? uiText('components.connecting.4c5412') : uiText('connectors.connect.7765ef')}
                   </Button>
                 ))}
               <Button
@@ -327,10 +332,10 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
                   else setDraft(emptyDraft());
                 }}
               >
-                Descartar
+                {uiText('components.discard.63a77c')}
               </Button>
               <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} disabled={!canSave} onClick={save}>
-                {isSaving ? 'Salvando...' : 'Salvar'}
+                {isSaving ? uiText('common.saving') : uiText('chat.save.93bf2d')}
               </Button>
             </div>
           </div>
@@ -339,9 +344,9 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
 
       <ConfirmDialog
         isOpen={pendingDelete !== null}
-        title="Excluir servidor MCP?"
-        message={pendingDelete ? `Isso remove "${pendingDelete.name}" das configurações do workspace.` : ''}
-        confirmLabel="Excluir"
+        title={uiText('console.delete.mcp.server.613086')}
+        message={pendingDelete ? uiText('console.this.removes.from.workspace.settings.e8ac59', { value0: pendingDelete.name }) : ''}
+        confirmLabel={uiText('chat.delete.8e7c13')}
         variant="danger"
         isPending={deleteMutation.isPending}
         errorMessage={deleteError}
@@ -361,6 +366,6 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
 
 function ConnectionChip({ status }: { status: ConnectStatus }) {
   const tone = status === 'connected' ? 'ok' : status === 'error' ? 'err' : status === 'connecting' ? 'run' : 'default';
-  const label = status === 'idle' ? 'não testado' : status;
+  const label = status === 'idle' ? uiText('console.not.tested.2fc65b') : status;
   return <Chip tone={tone}>{label}</Chip>;
 }

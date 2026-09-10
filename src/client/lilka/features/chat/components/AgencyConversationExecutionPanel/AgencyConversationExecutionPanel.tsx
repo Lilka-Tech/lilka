@@ -20,6 +20,7 @@ import { projectAgenciesPath } from '@/client/lilka/features/projects/projectWor
 import { TaskExecutionHistory } from '@/client/lilka/features/task-workflow/components/TaskExecutionHistory';
 import { useLiveTaskProgress } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 export interface AgencyConversationExecutionPanelProps {
@@ -83,7 +84,7 @@ export function AgencyConversationExecutionPanel({
   } = useAgencyKanban(agencyId, {
     subscribeToVisibleTasks: true,
   });
-  const resolvedAgencyName = agencyName ?? kanbanAgencyName ?? 'Agência';
+  const resolvedAgencyName = agencyName ?? kanbanAgencyName ?? uiText('components.agency.0a20ba');
 
   const activeTask = useMemo(() => {
     return resolveLinkedTaskForConversation({ linkedTaskId, title: conversationTitle, createdAt: conversationCreatedAt }, tasks, resolvedAgencyName);
@@ -136,7 +137,7 @@ export function AgencyConversationExecutionPanel({
   }, [hydratedTask?.stepExecutions, timelineQuery.data]);
 
   if ((isLoading || isTaskLoading) && !hydratedTask?.input && !hydratedTask?.stepExecutions?.length) {
-    return <ExecutionPlaceholder text="Carregando execução da agência..." />;
+    return <ExecutionPlaceholder text={uiText('chat.loading.agency.execution.97b2b7')} />;
   }
 
   if (!hydratedTask || !resolvedTaskId) {
@@ -144,8 +145,8 @@ export function AgencyConversationExecutionPanel({
       <ExecutionPlaceholder
         text={
           linkedTaskId
-            ? 'Não foi possível carregar os dados desta task. Tente recarregar a página ou crie uma nova task na aba Agências.'
-            : 'Task não encontrada para esta conversa. Crie uma nova task na aba Agências.'
+            ? uiText('chat.could.not.load.this.task.try.reloading.the.page.e8cbc0')
+            : uiText('chat.no.task.found.for.this.conversation.create.a.new.41b2b0')
         }
       />
     );
@@ -155,7 +156,7 @@ export function AgencyConversationExecutionPanel({
   const canRetry = taskStatus === 'error' || taskStatus === 'skipped';
 
   return (
-    <section style={panelRootStyle} aria-live="polite" aria-label="Execução da task da agência">
+    <section style={panelRootStyle} aria-live="polite" aria-label={uiText('chat.agency.task.execution.0bfd31')}>
       {!hideHeader && (
         <div style={panelHeaderStyle}>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap' }}>
@@ -172,17 +173,17 @@ export function AgencyConversationExecutionPanel({
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
               {projectId && !hideKanbanLink && (
                 <Button variant="ghost" size="sm" leftIcon={<Icon name="Grid" size="sm" />} onClick={() => navigate(projectAgenciesPath(projectId, agencyId))}>
-                  Ver no kanban
+                  {uiText('components.view.in.kanban.f5c5bc')}
                 </Button>
               )}
               {canCancel && (
                 <Button variant="ghost" size="sm" disabled={isActionPending} onClick={() => cancelTask(hydratedTask.id)}>
-                  <Icon name="X" size="sm" /> Cancelar
+                  <Icon name="X" size="sm" /> {uiText('components.cancel.c111e0')}
                 </Button>
               )}
               {canRetry && (
                 <Button variant="ghost" size="sm" disabled={isActionPending} onClick={() => retryTask(hydratedTask.id)}>
-                  <Icon name="Refresh" size="sm" /> Executar novamente
+                  <Icon name="Refresh" size="sm" /> {uiText('chat.run.again.d22162')}
                 </Button>
               )}
               <Button
@@ -190,7 +191,7 @@ export function AgencyConversationExecutionPanel({
                 size="sm"
                 disabled={isActionPending || canCancel}
                 onClick={async () => {
-                  if (window.confirm('Tem certeza que deseja excluir esta task?')) {
+                  if (window.confirm(uiText('chat.are.you.sure.you.want.to.delete.this.task.0a920a'))) {
                     try {
                       await deleteTask(hydratedTask.id);
                       if (projectId) {
@@ -204,14 +205,14 @@ export function AgencyConversationExecutionPanel({
                   }
                 }}
               >
-                <Icon name="Trash" size="sm" /> Excluir
+                <Icon name="Trash" size="sm" /> {uiText('chat.delete.8e7c13')}
               </Button>
             </div>
           </div>
 
           {resolvedErrorMessage && (
             <div role="alert" style={alertStyle}>
-              <div style={{ fontWeight: 700, marginBottom: 4 }}>Execução interrompida</div>
+              <div style={{ fontWeight: 700, marginBottom: 4 }}>{uiText('chat.execution.interrupted.464034')}</div>
               {resolvedErrorMessage}
             </div>
           )}
@@ -236,10 +237,10 @@ export function AgencyConversationExecutionPanel({
           }
           emptyText={
             hydratedTask.status === 'failed'
-              ? 'Nenhum passo chegou a ser registrado antes da falha.'
+              ? uiText('chat.no.steps.were.recorded.before.the.failure.34baf1')
               : hydratedTask.status === 'running' || hydratedTask.status === 'pending'
-                ? 'Aguardando o primeiro passo ser registrado…'
-                : 'Nenhum passo registrado para esta execução.'
+                ? uiText('components.waiting.for.the.first.step.to.be.recorded.063433')
+                : uiText('chat.no.steps.recorded.for.this.run.ea44fa')
           }
         />
       </div>

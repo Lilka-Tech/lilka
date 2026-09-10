@@ -1,4 +1,5 @@
 import type { TextStreamPart, ToolSet } from 'ai';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpcClient } from '@/client/lilka/service';
 import type { ConversationStreamInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
 import type { SubagentStreamEvent } from '@/server/shared/types/message-generation.type';
@@ -49,7 +50,7 @@ function extractZodMessage(raw: string): string | null {
       const first = parsed[0] as { message?: unknown; path?: unknown };
       if (typeof first?.message === 'string' && first.message.length > 0) {
         const path = Array.isArray(first.path) && first.path.length > 0 ? ` (${first.path.join('.')})` : '';
-        return `Validação: ${first.message}${path}`;
+        return uiText('utils.validation.304d95', { value0: first.message, value1: path });
       }
     }
   } catch {
@@ -87,9 +88,9 @@ function extractErrorMessage(error: unknown): string {
     if (typeof message === 'string') {
       return extractZodMessage(message) ?? message;
     }
-    return 'Erro na geração';
+    return uiText('hooks.generation.error.6eef24');
   }
-  return 'Erro na geração';
+  return uiText('hooks.generation.error.6eef24');
 }
 
 export function executeStream({ input, onChunk, onError, onSubagentEvent, onStreamEvent }: ExecuteStreamOptions): StreamController {
@@ -131,7 +132,7 @@ export function executeStream({ input, onChunk, onError, onSubagentEvent, onStre
     settle(() => {
       const msg = extractErrorMessage(err);
       const isTimeout = /timeout|aborted|network.*(closed|reset|disconnected)/i.test(msg);
-      const error = new Error(isTimeout ? 'Timeout: a conexão foi encerrada.' : msg);
+      const error = new Error(isTimeout ? uiText('utils.timeout.the.connection.was.closed.6cb65f') : msg);
       onError?.(error);
     });
   };
@@ -149,7 +150,7 @@ export function executeStream({ input, onChunk, onError, onSubagentEvent, onStre
   };
 
   if (!input.userPrompt || !input.userPrompt.trim()) {
-    queueMicrotask(() => fail(new Error('Prompt vazio: digite uma mensagem antes de enviar.')));
+    queueMicrotask(() => fail(new Error(uiText('hooks.empty.prompt.enter.a.message.before.sending.39aec4'))));
     (controller as unknown as { promise: Promise<void> }).promise = promise;
     return controller;
   }
@@ -189,7 +190,7 @@ export function executeStream({ input, onChunk, onError, onSubagentEvent, onStre
             } else if (typeof part.type === 'string' && part.type.startsWith('subagent-')) {
               onSubagentEvent?.(part as unknown as SubagentStreamEvent);
             } else if (part.type === 'error') {
-              fail((part as { error?: unknown }).error ?? new Error('Erro na geração'));
+              fail((part as { error?: unknown }).error ?? new Error(uiText('hooks.generation.error.6eef24')));
             }
           },
           onError: (err) => {

@@ -1,5 +1,6 @@
 import { type CSSProperties, useCallback, useMemo, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { AddConnectorModal, type ProviderInfo } from './AddConnectorModal';
 import { ConnectorCard, type ConnectorStatus } from './ConnectorCard';
@@ -90,16 +91,16 @@ const emptyTitleStyle: CSSProperties = {
 /* ── Default provider list (fallback when query not yet wired) ── */
 
 const DEFAULT_PROVIDERS: ProviderInfo[] = [
-  { slug: 'notion', category: 'Produtividade', authMethod: 'OAuth' },
-  { slug: 'gmail', category: 'E-mail', authMethod: 'OAuth' },
-  { slug: 'slack', category: 'Comunicação', authMethod: 'OAuth' },
-  { slug: 'jira', category: 'Projetos', authMethod: 'OAuth' },
-  { slug: 'asana', category: 'Projetos', authMethod: 'OAuth' },
-  { slug: 'teams', category: 'Comunicação', authMethod: 'OAuth' },
-  { slug: 'outlook', category: 'E-mail', authMethod: 'OAuth' },
-  { slug: 'github', category: 'Código', authMethod: 'OAuth' },
-  { slug: 'linear', category: 'Projetos', authMethod: 'OAuth' },
-  { slug: 'discord', category: 'Comunicação', authMethod: 'OAuth' },
+  { slug: 'notion', category: uiText('components.productivity.b129ae'), authMethod: 'OAuth' },
+  { slug: 'gmail', category: uiText('components.email.0d01e2'), authMethod: 'OAuth' },
+  { slug: 'slack', category: uiText('connectors.communication.9ff61d'), authMethod: 'OAuth' },
+  { slug: 'jira', category: uiText('components.projects.2ae76d'), authMethod: 'OAuth' },
+  { slug: 'asana', category: uiText('components.projects.2ae76d'), authMethod: 'OAuth' },
+  { slug: 'teams', category: uiText('connectors.communication.9ff61d'), authMethod: 'OAuth' },
+  { slug: 'outlook', category: uiText('components.email.0d01e2'), authMethod: 'OAuth' },
+  { slug: 'github', category: uiText('components.code.c35510'), authMethod: 'OAuth' },
+  { slug: 'linear', category: uiText('components.projects.2ae76d'), authMethod: 'OAuth' },
+  { slug: 'discord', category: uiText('connectors.communication.9ff61d'), authMethod: 'OAuth' },
 ];
 
 type ProviderMeta = {
@@ -167,7 +168,7 @@ export function ConnectorsPage() {
       setModalOpen(false);
       const authMethod = slug === 'trello' ? 'api_key' : 'oauth';
       const capitalized = slug.charAt(0).toUpperCase() + slug.slice(1);
-      const displayName = `Conexão ${capitalized}`;
+      const displayName = uiText('connectors.connection.5e2ec0', { value0: capitalized });
       createMutation.mutate({ providerSlug: slug, displayName, authMethod }, { onSuccess: () => void refetch() });
     },
     [createMutation, refetch],
@@ -178,8 +179,8 @@ export function ConnectorsPage() {
   return (
     <div style={rootStyle}>
       <header style={headerStyle}>
-        <span style={titleStyle}>Conectores de Serviço</span>
-        <button type="button" style={addBtnStyle} onClick={() => setModalOpen(true)} aria-label="Adicionar conector">
+        <span style={titleStyle}>{uiText('connectors.service.connectors.1efce8')}</span>
+        <button type="button" style={addBtnStyle} onClick={() => setModalOpen(true)} aria-label={uiText('connectors.add.connector.48d78b')}>
           <Icon name="Plus" size="sm" />
         </button>
       </header>
@@ -203,8 +204,8 @@ export function ConnectorsPage() {
         ) : (
           <div style={emptyStyle}>
             <Icon name="Web" size="lg" />
-            <span style={emptyTitleStyle}>Nenhum conector ativo</span>
-            <span>Conecte serviços externos para que agentes acessem suas ferramentas.</span>
+            <span style={emptyTitleStyle}>{uiText('connectors.no.active.connectors.2e70e5')}</span>
+            <span>{uiText('connectors.connect.external.services.so.agents.can.access.their.tools.ab0fc6')}</span>
           </div>
         )}
       </div>

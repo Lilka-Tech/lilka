@@ -47,7 +47,7 @@ export class AppearanceThemeRouter {
 
   @Mutation({ input: AppearanceThemeIdInputSchema, output: DeleteAppearanceThemeResponseSchema })
   async deleteAppearanceTheme(@Input() input: AppearanceThemeIdInput) {
-    await this.deleteAppearanceThemeUseCase.execute(input.id).catch(throwAppearanceError);
+    await this.deleteAppearanceThemeUseCase.execute(input.id, input.expectedMarketplaceId).catch(throwAppearanceError);
     return { success: true };
   }
 }

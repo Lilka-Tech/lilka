@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 type Usage = {
@@ -11,7 +12,7 @@ type Usage = {
 function compactNumber(value: number): string {
   if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(value >= 10_000_000 ? 0 : 1).replace('.0', '')}m`;
   if (value >= 1_000) return `${Math.round(value / 1_000)}k`;
-  return value.toLocaleString('pt-BR');
+  return value.toLocaleString(UI_LOCALE);
 }
 
 export function ContextWindowControl({
@@ -66,9 +67,9 @@ export function ContextWindowControl({
     <div ref={rootRef} style={{ position: 'relative', display: 'flex' }}>
       <button
         type="button"
-        aria-label={`Janela de contexto: ${percentage}% usada`}
+        aria-label={uiText('chat.context.window.used.4ae6b4', { value0: percentage })}
         aria-expanded={open}
-        title={`Contexto ${compactNumber(usedTokens)} / ${compactNumber(totalWindow)}`}
+        title={uiText('chat.context.4d89fa', { value0: compactNumber(usedTokens), value1: compactNumber(totalWindow) })}
         onClick={() => setOpen((value) => !value)}
         style={{ width: 28, height: 28, border: 0, background: 'transparent', padding: 4, cursor: 'pointer', color: 'var(--lk-fg-2)' }}
       >
@@ -90,7 +91,7 @@ export function ContextWindowControl({
       {open && (
         <div
           role="dialog"
-          aria-label="Janela de contexto"
+          aria-label={uiText('components.context.window.ec209a')}
           style={{
             position: 'absolute',
             right: 0,
@@ -105,10 +106,10 @@ export function ContextWindowControl({
           }}
         >
           <div style={{ padding: '14px 16px 12px' }}>
-            <div style={{ fontSize: 13, fontWeight: 650, color: 'var(--lk-fg)', marginBottom: 12 }}>Janela de contexto</div>
+            <div style={{ fontSize: 13, fontWeight: 650, color: 'var(--lk-fg)', marginBottom: 12 }}>{uiText('components.context.window.ec209a')}</div>
             {sliderBounds && (
               <input
-                aria-label="Ponto da compactação automática"
+                aria-label={uiText('chat.automatic.compaction.threshold.6fc2a7')}
                 type="range"
                 min={sliderBounds.min}
                 max={sliderBounds.max}
@@ -134,7 +135,9 @@ export function ContextWindowControl({
               <span>
                 {compactNumber(usedTokens)} / {compactNumber(totalWindow)}
               </span>
-              <span>Compactar em {draftThreshold ? compactNumber(draftThreshold) : '—'}</span>
+              <span>
+                {uiText('components.compact.at.7f0d6e')} {draftThreshold ? compactNumber(draftThreshold) : '—'}
+              </span>
             </div>
           </div>
           <div style={{ borderTop: '1px solid var(--lk-border)', padding: 6 }}>
@@ -154,11 +157,11 @@ export function ContextWindowControl({
                 fontSize: 13,
               }}
             >
-              {compactNow.isPending ? 'Compactando…' : 'Compactar agora'}
+              {compactNow.isPending ? uiText('components.compressing.f9453e') : uiText('components.compress.now.f09886')}
             </button>
             <div style={{ padding: '5px 10px 7px', display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--lk-fg-2)' }}>
-              <span>Compactação automática</span>
-              <span title="Ativada" style={{ color: 'var(--lk-accent)' }}>
+              <span>{uiText('chat.automatic.compaction.8b9d9f')}</span>
+              <span title={uiText('components.enabled.be2cbb')} style={{ color: 'var(--lk-accent)' }}>
                 ✓
               </span>
             </div>

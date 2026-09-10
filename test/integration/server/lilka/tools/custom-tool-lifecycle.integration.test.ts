@@ -51,10 +51,19 @@ describe('custom tool persisted lifecycle', () => {
       CustomToolExecutionTraceEntity,
       FixtureToolPermission,
     ];
-    dataSource = await new DataSource({ type: 'sqlite', database, entities, synchronize: true }).initialize();
+    dataSource = await new DataSource({
+      type: 'sqlite',
+      database,
+      entities,
+      synchronize: true,
+    }).initialize();
     fixtureServer = createServer((request, response) => {
       response.setHeader('content-type', 'application/json');
-      response.end(JSON.stringify({ echoed: new URL(request.url ?? '/', 'http://fixture').searchParams.get('value') }));
+      response.end(
+        JSON.stringify({
+          echoed: new URL(request.url ?? '/', 'http://fixture').searchParams.get('value'),
+        }),
+      );
     });
     await new Promise<void>((resolve) => fixtureServer?.listen(0, '127.0.0.1', () => resolve()));
     const address = fixtureServer.address();
@@ -87,10 +96,18 @@ describe('custom tool persisted lifecycle', () => {
       runtimeName: 'echo_local',
       description: 'Echoes one value through a controlled HTTP fixture.',
       version: '1.0.0',
-      inputSchema: { type: 'object', properties: { value: { type: 'string' } }, required: ['value'] },
+      inputSchema: {
+        type: 'object',
+        properties: { value: { type: 'string' } },
+        required: ['value'],
+      },
       outputSchema: {
         type: 'object',
-        properties: { status: { type: 'number' }, headers: { type: 'object' }, body: { type: 'object' } },
+        properties: {
+          status: { type: 'number' },
+          headers: { type: 'object' },
+          body: { type: 'object' },
+        },
         required: ['status', 'headers', 'body'],
       },
       executor: {
@@ -104,22 +121,89 @@ describe('custom tool persisted lifecycle', () => {
         maxRedirects: 0,
       },
       permissions: {
-        network: { hosts: ['127.0.0.1'], protocols: ['http'], methods: ['GET'], allowRedirects: false, allowPrivate: true },
+        network: {
+          hosts: ['127.0.0.1'],
+          protocols: ['http'],
+          methods: ['GET'],
+          allowRedirects: false,
+          allowPrivate: true,
+        },
         filesystem: 'none',
         subprocess: false,
         secrets: [],
-        limits: { timeoutMs: 2000, memoryMiB: 64, maxInputBytes: 4096, maxOutputBytes: 4096, maxConcurrency: 1 },
+        limits: {
+          timeoutMs: 2000,
+          memoryMiB: 64,
+          maxInputBytes: 4096,
+          maxOutputBytes: 4096,
+          maxConcurrency: 1,
+        },
       },
-      compatibility: { platforms: ['darwin', 'linux', 'win32'], minLilkaVersion: null, enforcement: {} },
+      compatibility: {
+        platforms: ['darwin', 'linux', 'win32'],
+        minLilkaVersion: null,
+        enforcement: {},
+      },
       publisher: null,
       source: { type: 'local' },
     } as const;
 
     const created = await catalog.saveTool(projectId, artifact, false);
+    const incomingSource = {
+      type: 'marketplace',
+      catalog: 'public',
+      listingId: 'other-listing',
+      digest: 'b'.repeat(64),
+    };
+    await expect(
+      catalog.saveTool(projectId, {
+        ...artifact,
+        version: '9.0.0',
+        source: incomingSource,
+      }),
+    ).rejects.toThrow('another source');
+    const sameContent = await catalog.saveTool(projectId, {
+      ...artifact,
+      source: incomingSource,
+    });
+    expect(sameContent.id).toBe(created.id);
+    expect(sameContent.origin).toEqual(created.origin);
+    expect((await tools.findOneByOrFail({ id: created.id })).version).toBe(artifact.version);
+
     expect(created.status).toBe('review-required');
     await catalog.saveTool(projectId, artifact, false);
     expect(await revisions.countBy({ projectId, toolRef: artifact.ref })).toBe(1);
     const approved = await catalog.approve(projectId, artifact.ref);
+    const sharedTool = {
+      ...artifact,
+      ref: 'shared/member',
+      runtimeName: 'shared_member',
+      source: { type: 'marketplace', catalog: 'public', listingId: 'standalone', digest: 'c'.repeat(64) },
+    };
+    await catalog.saveTool(projectId, sharedTool, true);
+    const sharedPack = {
+      schemaVersion: 1,
+      type: 'toolPack',
+      ref: 'shared/pack',
+      name: 'Shared pack',
+      description: 'Shared fixture',
+      version: '1.0.0',
+      permissions: artifact.permissions,
+      tools: [{ ...sharedTool, source: { ...sharedTool.source, listingId: 'pack', digest: 'd'.repeat(64) } }],
+    };
+    expect((await catalog.savePack(projectId, sharedPack)).status).toBe('ready');
+    expect((await tools.findOneByOrFail({ projectId, ref: sharedTool.ref })).packRef).toBeNull();
+    // Reproduce the previous installer incorrectly assigning an existing standalone tool to this pack.
+    await tools.update({ projectId, ref: sharedTool.ref }, { packRef: sharedPack.ref });
+    await catalog.removePack(projectId, sharedPack.ref);
+    expect((await tools.findOneByOrFail({ projectId, ref: sharedTool.ref })).origin?.listingId).toBe('standalone');
+    const reverseTool = { ...sharedTool, ref: 'reverse/member', runtimeName: 'reverse_member' };
+    const reversePack = { ...sharedPack, ref: 'reverse/pack', tools: [{ ...reverseTool, source: { ...reverseTool.source, listingId: 'reverse-pack' } }] };
+    await catalog.savePack(projectId, reversePack);
+    await catalog.saveTool(projectId, reverseTool);
+    await catalog.removePack(projectId, reversePack.ref);
+    expect((await tools.findOneByOrFail({ projectId, ref: reverseTool.ref })).packRef).toBeNull();
+
     expect(approved.status).toBe('ready');
     await catalog.setEnabled(projectId, artifact.ref, false);
     expect((await catalog.approve(projectId, artifact.ref)).status).toBe('disabled');
@@ -135,7 +219,14 @@ describe('custom tool persisted lifecycle', () => {
       permissions: { ...artifact.permissions, secrets: ['QA_CONFIG'] },
     };
     expect((await catalog.saveTool(projectId, configuredArtifact, true)).status).toBe('configuration-required');
-    await secrets.save(secrets.create({ projectId, toolRef: configuredArtifact.ref, name: 'QA_CONFIG', encryptedValue: 'configuration-presence-fixture' }));
+    await secrets.save(
+      secrets.create({
+        projectId,
+        toolRef: configuredArtifact.ref,
+        name: 'QA_CONFIG',
+        encryptedValue: 'configuration-presence-fixture',
+      }),
+    );
     const configuredRevision = await catalog.saveTool(projectId, { ...configuredArtifact, version: '1.0.1' }, true);
     expect(configuredRevision.status).toBe('ready');
     expect((await tools.findOneBy({ id: configuredRevision.id }))?.status).toBe('ready');
@@ -144,7 +235,14 @@ describe('custom tool persisted lifecycle', () => {
       (
         await catalog.saveTool(
           projectId,
-          { ...configuredArtifact, version: '1.0.3', permissions: { ...configuredArtifact.permissions, secrets: ['QA_CONFIG', 'QA_NEW'] } },
+          {
+            ...configuredArtifact,
+            version: '1.0.3',
+            permissions: {
+              ...configuredArtifact.permissions,
+              secrets: ['QA_CONFIG', 'QA_NEW'],
+            },
+          },
           true,
         )
       ).status,
@@ -156,11 +254,22 @@ describe('custom tool persisted lifecycle', () => {
       ...artifact,
       ref: 'revoked.echo',
       runtimeName: 'revoked_echo',
-      source: { type: 'marketplace', catalog: 'public', listingId: 'owned-test', digest: 'a'.repeat(64) },
+      source: {
+        type: 'marketplace',
+        catalog: 'public',
+        listingId: 'owned-test',
+        digest: 'a'.repeat(64),
+      },
     };
     const revoked = await catalog.saveTool(projectId, revokedArtifact, true);
     await catalog.applyRevocations([
-      { listingVersionId: 'owned-version', artifactRef: revoked.ref!, version: revoked.version!, digest: revoked.digest!, reason: 'test' },
+      {
+        listingVersionId: 'owned-version',
+        artifactRef: revoked.ref!,
+        version: revoked.version!,
+        digest: revoked.digest!,
+        reason: 'test',
+      },
     ]);
     for (const status of ['suspended', 'incompatible', 'entitlement-required', 'update-available'] as const) {
       await tools.update(revoked.id, { status });
@@ -187,11 +296,15 @@ describe('custom tool persisted lifecycle', () => {
       permissions: artifact.permissions,
       tools: [artifact],
     });
-    await expect(catalog.removePack(projectId, protectedPack.ref, false)).rejects.toThrow('associadas');
     await expect(catalog.remove(projectId, artifact.ref, false)).rejects.toThrow('pack');
+    await catalog.removePack(projectId, protectedPack.ref, false);
+    expect(await tools.findOneBy({ id: approved.id })).not.toBeNull();
+    await expect(catalog.remove(projectId, artifact.ref, false)).rejects.toThrow('associada');
 
     const runtime = new CustomToolRuntimeService(
-      { findOneBy: async () => ({ id: projectId, localFolderPath: tempDir }) } as never,
+      {
+        findOneBy: async () => ({ id: projectId, localFolderPath: tempDir }),
+      } as never,
       tools,
       secrets,
       bindings,
@@ -202,16 +315,32 @@ describe('custom tool persisted lifecycle', () => {
       approvals,
     );
     const executed = await runtime.executeByRefDetailed(projectId, artifact.ref, { value: 'persisted' });
-    expect(executed.output).toMatchObject({ status: 200, body: { echoed: 'persisted' } });
-    expect(executed.trace).toMatchObject({ source: 'workshop', status: 'succeeded', version: '1.0.0', digest: approved.digest });
+    expect(executed.output).toMatchObject({
+      status: 200,
+      body: { echoed: 'persisted' },
+    });
+    expect(executed.trace).toMatchObject({
+      source: 'workshop',
+      status: 'succeeded',
+      version: '1.0.0',
+      digest: approved.digest,
+    });
 
-    const leafArtifact = { ...artifact, ref: 'internal.leaf', runtimeName: 'internal_leaf', name: 'Internal leaf' };
+    const leafArtifact = {
+      ...artifact,
+      ref: 'internal.leaf',
+      runtimeName: 'internal_leaf',
+      name: 'Internal leaf',
+    };
     const parentArtifact = {
       ...artifact,
       ref: 'internal.parent',
       runtimeName: 'internal_parent',
       name: 'Internal parent',
-      executor: { type: 'composition', nodes: [{ id: 'leaf', toolRef: leafArtifact.ref }] },
+      executor: {
+        type: 'composition',
+        nodes: [{ id: 'leaf', toolRef: leafArtifact.ref }],
+      },
     };
     const internalPack = {
       schemaVersion: 1,
@@ -226,7 +355,12 @@ describe('custom tool persisted lifecycle', () => {
     await catalog.savePack(projectId, internalPack);
     const outside = await catalog.saveTool(
       projectId,
-      { ...parentArtifact, ref: 'outside.consumer', runtimeName: 'outside_consumer', name: 'Outside consumer' },
+      {
+        ...parentArtifact,
+        ref: 'outside.consumer',
+        runtimeName: 'outside_consumer',
+        name: 'Outside consumer',
+      },
       true,
     );
     const leaf = (await tools.findOneBy({ projectId, ref: leafArtifact.ref }))!;
@@ -240,7 +374,13 @@ describe('custom tool persisted lifecycle', () => {
     await expect(catalog.packDependencies('other-project', internalPack.ref)).rejects.toThrow('not found');
     await expect(catalog.removePack(projectId, internalPack.ref, false)).rejects.toThrow('associadas');
     const existingTrace = (await traces.findOneBy({ id: executed.trace.id }))!;
-    await traces.save(traces.create({ ...existingTrace, id: crypto.randomUUID(), toolRef: leafArtifact.ref }));
+    await traces.save(
+      traces.create({
+        ...existingTrace,
+        id: crypto.randomUUID(),
+        toolRef: leafArtifact.ref,
+      }),
+    );
     const revisionCount = await revisions.count();
     const traceCount = await traces.count();
     await dataSource.query(
@@ -265,7 +405,12 @@ describe('custom tool persisted lifecycle', () => {
     expect(await tools.findOneBy({ id: approved.id })).not.toBeNull();
 
     await dataSource.destroy();
-    dataSource = await new DataSource({ type: 'sqlite', database, entities, synchronize: false }).initialize();
+    dataSource = await new DataSource({
+      type: 'sqlite',
+      database,
+      entities,
+      synchronize: false,
+    }).initialize();
     expect(await dataSource.getRepository(ToolEntity).findOneBy({ projectId, ref: artifact.ref })).toMatchObject({
       status: 'ready',
       runtimeName: 'echo_local',

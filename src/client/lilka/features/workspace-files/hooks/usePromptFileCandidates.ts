@@ -3,15 +3,16 @@ import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import type { PromptFileCandidate } from '@/client/lilka/components/molecules/PromptAssist';
 import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
 import { createGitIgnoredPathMatcher, type GitIgnoreStatusEntry } from '@/client/lilka/features/workspace-files/gitIgnorePathMatcher';
+import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AppearanceSpace, ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
 
 const ROOT_PROMPT_FILE_CANDIDATES_STALE_TIME_MS = 30_000;
 const ROOT_PROMPT_FILE_CANDIDATES_LIMIT = 100;
-const ROOT_PROMPT_FILE_CANDIDATES_EMPTY_MESSAGE = 'Nenhum arquivo raiz disponível para anexar ao prompt.';
-const ROOT_PROMPT_FILE_CANDIDATES_ERROR_MESSAGE = 'Não foi possível carregar arquivos do workspace para o PromptAssist.';
-const ROOT_PROMPT_FILE_CANDIDATES_LOADING_MESSAGE = 'Carregando arquivos do workspace para o PromptAssist.';
-const ROOT_PROMPT_FILE_CANDIDATES_RECOVERY_LABEL = 'Tente recarregar os arquivos do workspace.';
+const ROOT_PROMPT_FILE_CANDIDATES_EMPTY_MESSAGE = uiText('workspace-files.no.root.files.available.to.attach.to.the.prompt.c56c42');
+const ROOT_PROMPT_FILE_CANDIDATES_ERROR_MESSAGE = uiText('workspace-files.could.not.load.workspace.files.for.promptassist.950e28');
+const ROOT_PROMPT_FILE_CANDIDATES_LOADING_MESSAGE = uiText('workspace-files.loading.workspace.files.for.promptassist.d9c494');
+const ROOT_PROMPT_FILE_CANDIDATES_RECOVERY_LABEL = uiText('workspace-files.try.reloading.workspace.files.ae8cb4');
 
 export interface RootPromptFileCandidatesOptions {
   includeGitIgnoredFilter?: boolean;
@@ -77,7 +78,7 @@ export function createPromptFileCandidate(
 }
 
 function comparePromptDirectoryEntries(a: PromptDirectoryEntry, b: PromptDirectoryEntry): number {
-  return normalizePromptFileCandidateName(a.name).localeCompare(normalizePromptFileCandidateName(b.name), 'pt-BR', { sensitivity: 'base' });
+  return normalizePromptFileCandidateName(a.name).localeCompare(normalizePromptFileCandidateName(b.name), UI_LOCALE, { sensitivity: 'base' });
 }
 
 export function useRootPromptFileCandidatesState(

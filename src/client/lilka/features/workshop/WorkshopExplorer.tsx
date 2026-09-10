@@ -7,6 +7,7 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView/NewAgentDialog';
 import harnessStyles from '@/client/lilka/features/projects/harness/HarnessEditorial.module.css';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { describeAgentCopy } from '@/client/lilka/utils/agentPresentation';
 import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
@@ -253,28 +254,28 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
       void utils.agencyRouter.queryAgenciesByProject.invalidate({ projectId });
       void utils.projectRouter.queryProjectById.invalidate({ id: projectId });
       onSelectResource(agency.id);
-      toast.showSuccess('Agência criada. Complete o fluxo.');
+      toast.showSuccess(uiText('workshop.agency.created.complete.the.workflow.ab9d48'));
     },
   });
   const createCommand = trpc.commandRouter.createCommand.useMutation({
     onSuccess: (command) => {
       void utils.commandRouter.queryCommands.invalidate({ projectId });
       onSelectResource((command as { id: string }).id);
-      toast.showSuccess('Comando criado. Complete a configuração.');
+      toast.showSuccess(uiText('workshop.command.created.complete.the.configuration.c9c635'));
     },
   });
   const saveTool = trpc.customToolRouter.saveTool.useMutation({
     onSuccess: (tool) => {
       void utils.customToolRouter.list.invalidate({ projectId });
       onSelectResource((tool as { ref: string }).ref);
-      toast.showSuccess('Tool criada. Configure e teste antes de concedê-la a um agente.');
+      toast.showSuccess(uiText('workshop.tool.created.configure.and.test.it.before.granting.access.e969d3'));
     },
   });
   const saveToolPack = trpc.customToolRouter.savePack.useMutation({
     onSuccess: (pack) => {
       void utils.customToolRouter.list.invalidate({ projectId });
       onSelectResource(`pack:${(pack as { ref: string }).ref}`);
-      toast.showSuccess('Tool pack criado com uma tool inicial.');
+      toast.showSuccess(uiText('workshop.tool.pack.created.with.an.initial.tool.2e9d4d'));
     },
   });
 
@@ -284,7 +285,7 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
       void utils.agentRouter.queryAgents.invalidate();
       void utils.agentRouter.queryAgentsByProject.invalidate({ projectId });
       if (activeResourceId === variables.id) onSelectResource('');
-      toast.showInfo('Agente deletado.');
+      toast.showInfo(uiText('workshop.agent.deleted.44a628'));
     },
   });
   const deleteAgency = trpc.agencyRouter.deleteAgency.useMutation({
@@ -295,7 +296,7 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
       void utils.agencyRouter.queryAgenciesByProject.invalidate({ projectId });
       void utils.projectRouter.queryProjectById.invalidate({ id: projectId });
       if (activeResourceId === variables.id) onSelectResource('');
-      toast.showInfo('Agência deletada.');
+      toast.showInfo(uiText('workshop.agency.deleted.6ac835'));
     },
   });
   const deleteCommand = trpc.commandRouter.deleteCommand.useMutation({
@@ -303,7 +304,7 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
       setDeleteConfirm(null);
       void utils.commandRouter.queryCommands.invalidate({ projectId });
       if (activeResourceId === variables.id) onSelectResource('');
-      toast.showInfo('Comando deletado.');
+      toast.showInfo(uiText('components.command.deleted.716ad5'));
     },
   });
   const deleteTool = trpc.customToolRouter.remove.useMutation({
@@ -311,7 +312,7 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
       setDeleteConfirm(null);
       void utils.customToolRouter.list.invalidate({ projectId });
       onSelectResource('');
-      toast.showInfo('Tool removida.');
+      toast.showInfo(uiText('components.tool.removed.79dbc6'));
     },
   });
   const deleteToolPack = trpc.customToolRouter.removePack.useMutation({
@@ -319,7 +320,7 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
       setDeleteConfirm(null);
       void utils.customToolRouter.list.invalidate({ projectId });
       onSelectResource('');
-      toast.showInfo('Tool pack removido.');
+      toast.showInfo(uiText('components.tool.pack.removed.e299ee'));
     },
   });
 
@@ -374,16 +375,16 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
     }
     if (resourceType === 'agencies') {
       createAgency.mutate({
-        name: 'Nova agência',
-        description: 'Descreva o objetivo deste workflow.',
+        name: uiText('agencies.new.agency.e28757'),
+        description: uiText('components.describe.this.workflow.s.purpose.9b2197'),
         projectId,
       });
       return;
     }
     if (resourceType === 'commands') {
       createCommand.mutate({
-        name: 'Novo comando',
-        description: 'Descreva o que este comando executa.',
+        name: uiText('projects.new.command.cd4c7d'),
+        description: uiText('workshop.describe.what.this.command.does.f58b2e'),
         projectId,
       });
       return;
@@ -396,9 +397,9 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
         schemaVersion: 1,
         type: 'tool',
         ref: `local.tool.${suffix}`,
-        name: 'Nova tool HTTP',
+        name: uiText('workshop.new.http.tool.02f0da'),
         runtimeName: `custom_tool_${suffix}`,
-        description: 'Descreva o que esta tool executa.',
+        description: uiText('workshop.describe.what.this.tool.does.84908c'),
         version: '0.1.0',
         inputSchema: { type: 'object', properties: {} },
         outputSchema: null,
@@ -437,9 +438,9 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
       schemaVersion: 1 as const,
       type: 'tool' as const,
       ref: `local.pack.${suffix}.tool`,
-      name: 'Tool inicial',
+      name: uiText('components.initial.tool.156645'),
       runtimeName: `pack_tool_${suffix}`,
-      description: 'Configure a primeira tool deste pack.',
+      description: uiText('components.configure.this.pack.s.first.tool.b250bc'),
       version: '0.1.0',
       inputSchema: { type: 'object', properties: {} },
       outputSchema: null,
@@ -475,8 +476,8 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
         schemaVersion: 1,
         type: 'toolPack',
         ref: `local.pack.${suffix}`,
-        name: 'Novo tool pack',
-        description: 'Descreva o objetivo deste pack.',
+        name: uiText('workshop.new.tool.pack.9fe3eb'),
+        description: uiText('components.describe.this.pack.s.purpose.713e38'),
         version: '0.1.0',
         tools: [tool],
         permissions: tool.permissions,
@@ -499,11 +500,11 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
         background: undefined,
       }}
       className={harnessStyles.workshopExplorer}
-      aria-label={`Explorer de ${typeConfig.label}`}
+      aria-label={uiText('workshop.explorer.175ffa', { value0: typeConfig.label })}
       data-workshop-explorer
     >
       {onResourceTypeChange ? (
-        <nav className={harnessStyles.workshopTypes} aria-label="Tipos de recurso do Workshop">
+        <nav className={harnessStyles.workshopTypes} aria-label={uiText('components.workshop.resource.types.dde1fc')}>
           {WORKSHOP_RESOURCE_TYPES.map((type) => {
             const active = type.id === resourceType;
             return (
@@ -531,7 +532,7 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
           </span>
           <input
             type="text"
-            placeholder={`Buscar ${typeConfig.label.toLowerCase()}...`}
+            placeholder={uiText('workshop.search.cedadf', { value0: typeConfig.label.toLowerCase() })}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             style={{
@@ -540,7 +541,7 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
               background: undefined,
             }}
             className={harnessStyles.workshopSearch}
-            aria-label={`Buscar ${typeConfig.label.toLowerCase()}`}
+            aria-label={uiText('workshop.search.8a4181', { value0: typeConfig.label.toLowerCase() })}
           />
         </div>
       </div>
@@ -561,7 +562,7 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
             size="sm"
             iconOnly
             onClick={() => setShowImportDialog(true)}
-            aria-label={`Importar ${typeConfig.labelSingular.toLowerCase()}`}
+            aria-label={uiText('workshop.import.57eba6', { value0: typeConfig.labelSingular.toLowerCase() })}
             style={{ height: 28, width: 28 }}
           >
             <Icon name="FolderImport" size="sm" />
@@ -573,7 +574,7 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
             size="sm"
             iconOnly
             onClick={handleCreatePack}
-            aria-label="Criar tool pack"
+            aria-label={uiText('workshop.create.tool.pack.85fdd4')}
             disabled={saveToolPack.isPending}
             style={{ height: 28, width: 28 }}
           >
@@ -585,7 +586,7 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
           size="sm"
           iconOnly
           onClick={handleCreate}
-          aria-label={`Criar ${typeConfig.labelSingular}`}
+          aria-label={uiText('workshop.create.65fcd4', { value0: typeConfig.labelSingular })}
           disabled={createAgency.isPending || createCommand.isPending}
           style={{ height: 28, width: 28 }}
         >
@@ -610,7 +611,7 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
           projectId={projectId}
           onImported={(resourceId, copyReport) => {
             onSelectResource(resourceId);
-            toast.showSuccess(resourceType === 'agents' ? describeAgentCopy(copyReport) : 'Agência importada com sucesso.');
+            toast.showSuccess(resourceType === 'agents' ? describeAgentCopy(copyReport) : uiText('workshop.agency.imported.successfully.b31df3'));
           }}
           onClose={() => setShowImportDialog(false)}
         />
@@ -728,12 +729,20 @@ function ToolExplorerList({
   if (query.isLoading)
     return (
       <InlineStatus icon="Refresh" compact>
-        Carregando...
+        {uiText('components.loading.9e0a40')}
       </InlineStatus>
     );
-  if (!tools.length && !packs.length) return <EmptyState icon="Tool" title="Nenhuma tool" description="Crie a primeira tool deste projeto." density="panel" />;
+  if (!tools.length && !packs.length)
+    return (
+      <EmptyState
+        icon="Tool"
+        title={uiText('workshop.no.tools.1b1707')}
+        description={uiText('workshop.create.this.project.s.first.tool.f52781')}
+        density="panel"
+      />
+    );
   return (
-    <div style={{ ...listStyle, padding: undefined }} className={harnessStyles.workshopList} role="listbox" aria-label="Lista de tools">
+    <div style={{ ...listStyle, padding: undefined }} className={harnessStyles.workshopList} role="listbox" aria-label={uiText('components.tool.list.f4358c')}>
       {packs.map((pack) => (
         <ResourceListItem
           key={`pack:${pack.ref}`}
@@ -790,7 +799,7 @@ function AgentExplorerList({
     return (
       <div style={{ padding: 20, textAlign: 'center' }}>
         <InlineStatus icon="Refresh" compact>
-          Carregando...
+          {uiText('components.loading.9e0a40')}
         </InlineStatus>
       </div>
     );
@@ -799,7 +808,13 @@ function AgentExplorerList({
   if (agentsQuery.isError) {
     return (
       <div style={{ padding: 12 }}>
-        <EmptyState icon="X" title="Erro" description="Falha ao carregar agentes." density="panel" tone="error" />
+        <EmptyState
+          icon="X"
+          title={uiText('connectors.error.8dba36')}
+          description={uiText('workshop.failed.to.load.agents.1d089b')}
+          density="panel"
+          tone="error"
+        />
       </div>
     );
   }
@@ -809,8 +824,8 @@ function AgentExplorerList({
       <div style={{ padding: 12 }}>
         <EmptyState
           icon="Agents"
-          title={search ? 'Nenhum resultado' : 'Nenhum agente'}
-          description={search ? 'Ajuste a busca.' : 'Crie um agente para começar.'}
+          title={search ? uiText('code.no.results.44deb7') : uiText('components.no.agents.437fc6')}
+          description={search ? uiText('components.adjust.your.search.70fbbd') : uiText('workshop.create.an.agent.to.get.started.c47ded')}
           density="panel"
         />
       </div>
@@ -818,7 +833,7 @@ function AgentExplorerList({
   }
 
   return (
-    <div style={{ ...listStyle, padding: undefined }} className={harnessStyles.workshopList} role="listbox" aria-label="Lista de agentes">
+    <div style={{ ...listStyle, padding: undefined }} className={harnessStyles.workshopList} role="listbox" aria-label={uiText('workshop.agent.list.a50f8c')}>
       {agents.map((agent) => {
         const isProtected = isNativeAgentIdentity(agent);
         return (
@@ -829,8 +844,7 @@ function AgentExplorerList({
             description={agent.description}
             isActive={agent.id === activeResourceId}
             onSelect={onSelectResource}
-            badges={[agent.type === 'system' ? 'Sistema' : null, agent.acpProvider ? 'ACP' : null].filter(Boolean) as string[]}
-            emoji={agent.emoji}
+            badges={[agent.type === 'system' ? uiText('components.system.c00416') : null, agent.acpProvider ? 'ACP' : null].filter(Boolean) as string[]}
             onContextMenu={(e) => onContextMenu(e, agent.id, agent.name, isProtected)}
           />
         );
@@ -864,7 +878,7 @@ function AgencyExplorerList({
     return (
       <div style={{ padding: 20, textAlign: 'center' }}>
         <InlineStatus icon="Refresh" compact>
-          Carregando...
+          {uiText('components.loading.9e0a40')}
         </InlineStatus>
       </div>
     );
@@ -873,7 +887,13 @@ function AgencyExplorerList({
   if (agenciesQuery.isError) {
     return (
       <div style={{ padding: 12 }}>
-        <EmptyState icon="X" title="Erro" description="Falha ao carregar agências." density="panel" tone="error" />
+        <EmptyState
+          icon="X"
+          title={uiText('connectors.error.8dba36')}
+          description={uiText('workshop.failed.to.load.agencies.adc912')}
+          density="panel"
+          tone="error"
+        />
       </div>
     );
   }
@@ -883,8 +903,8 @@ function AgencyExplorerList({
       <div style={{ padding: 12 }}>
         <EmptyState
           icon="Agency"
-          title={search ? 'Nenhum resultado' : 'Nenhuma agência'}
-          description={search ? 'Ajuste a busca.' : 'Crie uma agência para começar.'}
+          title={search ? uiText('code.no.results.44deb7') : uiText('components.no.agencies.0cc9ab')}
+          description={search ? uiText('components.adjust.your.search.70fbbd') : uiText('workshop.create.an.agency.to.get.started.01ec5e')}
           density="panel"
         />
       </div>
@@ -892,7 +912,7 @@ function AgencyExplorerList({
   }
 
   return (
-    <div style={{ ...listStyle, padding: undefined }} className={harnessStyles.workshopList} role="listbox" aria-label="Lista de agências">
+    <div style={{ ...listStyle, padding: undefined }} className={harnessStyles.workshopList} role="listbox" aria-label={uiText('workshop.agency.list.6321aa')}>
       {agencies.map((agency) => (
         <ResourceListItem
           key={agency.id}
@@ -939,7 +959,7 @@ function CommandExplorerList({
     return (
       <div style={{ padding: 20, textAlign: 'center' }}>
         <InlineStatus icon="Refresh" compact>
-          Carregando...
+          {uiText('components.loading.9e0a40')}
         </InlineStatus>
       </div>
     );
@@ -948,7 +968,13 @@ function CommandExplorerList({
   if (commandsQuery.isError) {
     return (
       <div style={{ padding: 12 }}>
-        <EmptyState icon="X" title="Erro" description="Falha ao carregar comandos." density="panel" tone="error" />
+        <EmptyState
+          icon="X"
+          title={uiText('connectors.error.8dba36')}
+          description={uiText('workshop.failed.to.load.commands.d789f5')}
+          density="panel"
+          tone="error"
+        />
       </div>
     );
   }
@@ -958,8 +984,8 @@ function CommandExplorerList({
       <div style={{ padding: 12 }}>
         <EmptyState
           icon="Terminal"
-          title={search ? 'Nenhum resultado' : 'Nenhum comando'}
-          description={search ? 'Ajuste a busca.' : 'Crie um comando para começar.'}
+          title={search ? uiText('code.no.results.44deb7') : uiText('workshop.no.commands.72d3a6')}
+          description={search ? uiText('components.adjust.your.search.70fbbd') : uiText('workshop.create.a.command.to.get.started.d256fa')}
           density="panel"
         />
       </div>
@@ -967,7 +993,12 @@ function CommandExplorerList({
   }
 
   return (
-    <div style={{ ...listStyle, padding: undefined }} className={harnessStyles.workshopList} role="listbox" aria-label="Lista de comandos">
+    <div
+      style={{ ...listStyle, padding: undefined }}
+      className={harnessStyles.workshopList}
+      role="listbox"
+      aria-label={uiText('components.command.list.45a1e7')}
+    >
       {commands.map((cmd) => (
         <ResourceListItem
           key={cmd.id}
@@ -991,11 +1022,10 @@ interface ResourceListItemProps {
   isActive: boolean;
   onSelect: (id: string) => void;
   badges: string[];
-  emoji?: string | null;
   onContextMenu?: (e: React.MouseEvent) => void;
 }
 
-function ResourceListItem({ id, name, description, isActive, onSelect, badges, emoji, onContextMenu }: ResourceListItemProps) {
+function ResourceListItem({ id, name, description, isActive, onSelect, badges, onContextMenu }: ResourceListItemProps) {
   return (
     <button
       type="button"
@@ -1012,10 +1042,7 @@ function ResourceListItem({ id, name, description, isActive, onSelect, badges, e
       }}
       className={`${harnessStyles.workshopItem} ${isActive ? harnessStyles.workshopItemActive : ''}`}
     >
-      <span style={itemNameStyle}>
-        {emoji ? `${emoji} ` : ''}
-        {name || 'Sem nome'}
-      </span>
+      <span style={itemNameStyle}>{name || uiText('components.unnamed.54e5aa')}</span>
       {description && <span style={itemMetaStyle}>{description}</span>}
       {badges.length > 0 && (
         <span style={itemBadgeRowStyle}>
@@ -1083,7 +1110,8 @@ function ExplorerContextMenu({
         }}
       >
         <Icon name="Trash" size="sm" />
-        Deletar
+
+        {uiText('components.delete.ee4f5a')}
       </button>
     </div>
   );
@@ -1141,30 +1169,36 @@ function DeleteConfirmDialog({
       }}
     >
       <div role="dialog" style={dialogStyle} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-        <span style={dialogTitleStyle}>Tem certeza que deseja deletar &apos;{name}&apos;?</span>
+        <span style={dialogTitleStyle}>
+          {uiText('components.are.you.sure.you.want.to.delete.aaa0cb')}
+          {name}
+          {uiText('components.message.2986cc')}
+        </span>
         <span style={dialogDescStyle}>
           {type === 'tools'
-            ? 'A identidade, versão e digest são imutáveis. A remoção sem força será bloqueada se houver agentes, packs ou permissões dependentes.'
-            : 'A remoção será bloqueada se houver workflows, tasks ou triggers dependentes. Nenhuma cascata forçada será executada.'}
+            ? uiText('workshop.identity.version.and.digest.are.immutable.removal.without.force.8931d2')
+            : uiText('workshop.removal.is.blocked.when.workflows.tasks.or.triggers.depend.236a07')}
         </span>
-        {checkingDependencies ? <span role="status">Consultando dependências…</span> : null}
+        {checkingDependencies ? <span role="status">{uiText('workshop.checking.dependencies.46001b')}</span> : null}
         {dependencyError ? (
           <div role="alert">
             {dependencyError.message}
             <button type="button" onClick={() => void dependencyQuery.refetch()}>
-              Tentar novamente
+              {uiText('components.try.again.04fc24')}
             </button>
           </div>
         ) : null}
         {isTool && !checkingDependencies && !dependencyError ? (
-          <div role="group" aria-label="Dependências da remoção" style={{ maxHeight: 240, overflowY: 'auto', overflowWrap: 'anywhere' }}>
+          <div role="group" aria-label={uiText('workshop.removal.dependencies.e1f421')} style={{ maxHeight: 240, overflowY: 'auto', overflowWrap: 'anywhere' }}>
             {dependencyRows.map((row) => (
               <div key={row.ref}>
                 <strong>{row.name}</strong>
                 {row.grantedAgents.length || row.dependentTools.length || row.dependentPacks.length ? (
                   <ul>
                     {row.grantedAgents.map((id) => (
-                      <li key={`agent:${id}`}>Agente: {id}</li>
+                      <li key={`agent:${id}`}>
+                        {uiText('projects.agent.3a0889')} {id}
+                      </li>
                     ))}
                     {row.dependentTools.map((tool) => (
                       <li key={`tool:${tool.ref}`}>
@@ -1178,7 +1212,7 @@ function DeleteConfirmDialog({
                     ))}
                   </ul>
                 ) : (
-                  <p>Sem dependentes externos.</p>
+                  <p>{uiText('workshop.no.external.dependents.6f66c5')}</p>
                 )}
               </div>
             ))}
@@ -1187,10 +1221,10 @@ function DeleteConfirmDialog({
         {errorMessage ? <span style={{ ...dialogDescStyle, color: 'var(--lk-err)' }}>{errorMessage}</span> : null}
         <div style={dialogActionsStyle}>
           <button type="button" style={dialogCancelBtnStyle} onClick={onCancel} disabled={isPending}>
-            Cancelar
+            {uiText('components.cancel.c111e0')}
           </button>
           <button type="button" style={dialogDeleteBtnStyle} onClick={onConfirm} disabled={isPending || checkingDependencies || Boolean(dependencyError)}>
-            {isPending ? 'Validando dependências…' : 'Deletar'}
+            {isPending ? uiText('workshop.validating.dependencies.d96398') : uiText('components.delete.ee4f5a')}
           </button>
         </div>
       </div>

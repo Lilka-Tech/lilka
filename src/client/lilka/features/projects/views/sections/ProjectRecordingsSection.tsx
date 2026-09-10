@@ -3,6 +3,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { Button } from '@/client/lilka/components/ui/button';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { getElectronAPI, isElectron } from '@/client/lilka/lib/electron';
 import { trpc } from '@/client/lilka/service';
 import { HarnessSection } from '../../components/HarnessSection';
@@ -116,7 +117,7 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
       {embedded && (recordings.length > 0 || sessions.length > 0) ? (
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <Button variant="outline" size="sm" onClick={addSession}>
-            <Icon name="Plus" size="sm" /> Nova gravação
+            <Icon name="Plus" size="sm" /> {uiText('projects.new.recording.7353bb')}
           </Button>
         </div>
       ) : null}
@@ -140,16 +141,16 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
                       {rec.name}
                     </div>
                     <div style={{ ...harnessScopeChipsStyle, marginTop: 6 }}>
-                      <span style={harnessScopeChipStyle} title={project?.name ?? 'Projeto atual'}>
-                        Este projeto
+                      <span style={harnessScopeChipStyle} title={project?.name ?? uiText('projects.current.project.dae5e5')}>
+                        {uiText('console.this.project.1bdb3a')}
                       </span>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => setPendingDelete({ id: rec.id, name: rec.name })}
-                    title="Excluir"
-                    aria-label={`Excluir gravação ${rec.name}`}
+                    title={uiText('chat.delete.8e7c13')}
+                    aria-label={uiText('projects.delete.recording.6753e8', { value0: rec.name })}
                     style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--lk-err)', flexShrink: 0 }}
                   >
                     <Icon name="Trash" size="sm" />
@@ -158,7 +159,7 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
 
                 {originText ? (
                   <div title={originText}>
-                    <div style={originLabelStyle}>Origem</div>
+                    <div style={originLabelStyle}>{uiText('components.source.8adfd7')}</div>
                     <div style={originStyle}>{originText}</div>
                   </div>
                 ) : null}
@@ -170,7 +171,7 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
                   <span>
                     <Icon name="HardDrive" size="sm" /> {formatSize(rec.fileSize)}
                   </span>
-                  <span>{new Date(rec.createdAt).toLocaleString()}</span>
+                  <span>{new Date(rec.createdAt).toLocaleString(UI_LOCALE)}</span>
                 </div>
 
                 {audioSources.length > 0 && (
@@ -199,20 +200,21 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
 
                 <div style={harnessRecordingActionsStyle}>
                   <Button variant={playingId === rec.id ? 'secondary' : 'default'} size="sm" onClick={() => setPlayingId(playingId === rec.id ? null : rec.id)}>
-                    <Icon name={playingId === rec.id ? 'Stop' : 'PlayO'} size="sm" /> {playingId === rec.id ? 'Fechar' : 'Assistir'}
+                    <Icon name={playingId === rec.id ? 'Stop' : 'PlayO'} size="sm" />{' '}
+                    {playingId === rec.id ? uiText('components.close.7b2006') : uiText('components.watch.3c8d6f')}
                   </Button>
                   <div style={harnessRecordingSecondaryActionsStyle}>
-                    <Button variant="ghost" size="sm" onClick={() => void sendToChat(rec)} title="Enviar ao chat">
+                    <Button variant="ghost" size="sm" onClick={() => void sendToChat(rec)} title={uiText('projects.send.to.chat.6313a8')}>
                       <Icon name="Chat" size="sm" /> Chat
                     </Button>
-                    <Button variant="ghost" size="sm" asChild title="Baixar vídeo">
+                    <Button variant="ghost" size="sm" asChild title={uiText('projects.download.video.802919')}>
                       <a href={playbackUrl} download={`${rec.name}.webm`}>
-                        <Icon name="Download" size="sm" /> Baixar
+                        <Icon name="Download" size="sm" /> {uiText('components.download.aaf7c7')}
                       </a>
                     </Button>
                     {isElectron() && (
-                      <Button variant="ghost" size="sm" onClick={() => openFolder(rec.filePath)} title="Abrir pasta no Finder">
-                        <Icon name="FolderOpen" size="sm" /> Pasta
+                      <Button variant="ghost" size="sm" onClick={() => openFolder(rec.filePath)} title={uiText('projects.open.folder.in.finder.2918ee')}>
+                        <Icon name="FolderOpen" size="sm" /> {uiText('components.folder.ea6752')}
                       </Button>
                     )}
                   </div>
@@ -224,18 +226,18 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
       ) : sessions.length === 0 ? (
         <EmptyState
           icon="PlayO"
-          title="Nenhuma gravação"
-          description="Inicie uma nova sessão para capturar sua tela e microfones."
-          actions={[{ label: 'Nova gravação', variant: 'primary', onClick: addSession }]}
+          title={uiText('projects.no.recordings.45168b')}
+          description={uiText('projects.start.a.new.session.to.capture.your.screen.and.91ce44')}
+          actions={[{ label: uiText('projects.new.recording.7353bb'), variant: 'primary', onClick: addSession }]}
           density="inline"
         />
       ) : null}
       <ConfirmDialog
         isOpen={Boolean(pendingDelete)}
-        title="Excluir gravação"
-        message={pendingDelete ? `Excluir "${pendingDelete.name}"? O arquivo de mídia e seus metadados serão removidos permanentemente.` : ''}
-        confirmLabel="Excluir gravação"
-        cancelLabel="Cancelar"
+        title={uiText('projects.delete.recording.d2f480')}
+        message={pendingDelete ? uiText('projects.delete.the.media.file.and.its.metadata.will.238737', { value0: pendingDelete.name }) : ''}
+        confirmLabel={uiText('projects.delete.recording.d2f480')}
+        cancelLabel={uiText('components.cancel.c111e0')}
         variant="danger"
         isPending={deleteMutation.isPending}
         errorMessage={deleteMutation.error?.message ?? null}
@@ -253,11 +255,11 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
     <HarnessSection
       id="harness-recordings"
       icon="PlayO"
-      title="Gravações"
-      description={`Vídeos salvos neste projeto${project?.name ? ` (${project.name})` : ''}. Gravações de outros projetos não aparecem aqui.`}
+      title={uiText('components.recordings.af7ab8')}
+      description={uiText('projects.videos.saved.in.this.project.recordings.from.other.bac771', { value0: project?.name ? ` (${project.name})` : '' })}
       actions={
         <Button variant="outline" size="sm" onClick={addSession}>
-          <Icon name="Plus" size="sm" /> Nova gravação
+          <Icon name="Plus" size="sm" /> {uiText('projects.new.recording.7353bb')}
         </Button>
       }
     >

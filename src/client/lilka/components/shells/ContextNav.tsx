@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import { t as uiText } from '@/client/lilka/i18n';
 import styles from './editorialShells.module.css';
 
 // --- Styles ---
@@ -47,7 +48,7 @@ const itemLabelStyle: CSSProperties = {
   color: 'var(--lk-fg-3)',
   whiteSpace: 'normal',
   maxWidth: '100%',
-  overflowWrap: 'anywhere',
+  overflowWrap: 'normal',
 };
 
 const itemLabelActiveStyle: CSSProperties = {
@@ -84,7 +85,15 @@ export interface ContextNavProps {
 
 // --- Component ---
 
-export function ContextNav({ items, footerItems = [], activeId, onSelect, ariaLabel = 'Navegação contextual', footer, variant = 'default' }: ContextNavProps) {
+export function ContextNav({
+  items,
+  footerItems = [],
+  activeId,
+  onSelect,
+  ariaLabel = uiText('components.context.navigation.aec058'),
+  footer,
+  variant = 'default',
+}: ContextNavProps) {
   const editorial = variant === 'editorial';
 
   const renderItem = (item: ContextNavItem) => {
@@ -111,15 +120,20 @@ export function ContextNav({ items, footerItems = [], activeId, onSelect, ariaLa
           </span>
         )}
         {item.status === 'running' && (
-          <span role="img" aria-label="Em andamento" title="Em andamento" style={{ display: 'inline-flex', color: 'var(--lk-run)' }}>
+          <span
+            role="img"
+            aria-label={uiText('components.in.progress.5ca373')}
+            title={uiText('components.in.progress.5ca373')}
+            style={{ display: 'inline-flex', color: 'var(--lk-run)' }}
+          >
             <Icon name="Refresh" size="sm" style={{ width: 11, height: 11, animation: 'lk-context-nav-spin 0.9s linear infinite' }} />
           </span>
         )}
         {item.status === 'unread' && (
           <span
             role="img"
-            aria-label="Atualização não visualizada"
-            title="Atualização não visualizada"
+            aria-label={uiText('components.unseen.update.d89fdc')}
+            title={uiText('components.unseen.update.d89fdc')}
             style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--lk-info)', flexShrink: 0 }}
           />
         )}

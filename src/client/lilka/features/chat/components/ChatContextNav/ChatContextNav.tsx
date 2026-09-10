@@ -1,12 +1,13 @@
 import { type CSSProperties, useMemo } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ContextNav, type ContextNavItem } from '@/client/lilka/components/shells/ContextNav';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export type ChatCategory = 'all' | 'archived' | 'by-agent';
 
 const CHAT_CATEGORIES: ContextNavItem[] = [
-  { id: 'all', label: 'Todas', icon: 'Chat' },
-  { id: 'by-agent', label: 'Por agente', icon: 'Agents' },
+  { id: 'all', label: uiText('components.all.8a3c34'), icon: 'Chat' },
+  { id: 'by-agent', label: uiText('chat.by.agent.17de87'), icon: 'Agents' },
 ];
 
 const archivedButtonStyle: CSSProperties = {
@@ -48,7 +49,7 @@ export function ChatContextNav({ activeCategory, onCategoryChange, counts }: Cha
       items={categoriesWithCounts}
       activeId={activeCategory}
       onSelect={(id) => onCategoryChange(id as ChatCategory)}
-      ariaLabel="Filtros de conversas"
+      ariaLabel={uiText('components.conversation.filters.3ee526')}
       footer={
         <button
           type="button"
@@ -66,7 +67,9 @@ export function ChatContextNav({ activeCategory, onCategoryChange, counts }: Cha
           }}
         >
           <Icon name="Archive" size="sm" aria-hidden="true" />
-          Arquivadas{counts?.archived ? ` (${counts.archived})` : ''}
+
+          {uiText('components.archived.5b73be')}
+          {counts?.archived ? ` (${counts.archived})` : ''}
         </button>
       }
     />

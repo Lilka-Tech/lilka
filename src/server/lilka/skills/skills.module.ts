@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { MarketplaceInstallationEntity } from '@/server/lilka/marketplace-catalog/domain/marketplace-installation.entity';
 import { SkillExecutionContract } from './domain/contracts/skill-execution.contract';
 import { SkillFilesystemContract } from './domain/contracts/skill-filesystem.contract';
 import { SkillEntity } from './domain/entities/skill.entity';
@@ -44,7 +45,6 @@ import { LilkaMarketplaceCatalogSourceAdapter } from './outbound/adapters/catalo
 import { LilkaMarketplaceMetadataVerifier } from './outbound/adapters/catalog/lilka-marketplace-metadata.verifier';
 import { SkillRegistryCatalogSourceAdapter } from './outbound/adapters/catalog/skill-registry-catalog-source.adapter';
 import { SkillsShCatalogSourceAdapter } from './outbound/adapters/catalog/skills-sh-catalog-source.adapter';
-
 import { SkillsRegistry } from './outbound/adapters/skill.registry';
 import { SkillRepositoryAdapter } from './outbound/adapters/skill.repository.adapter';
 import { SkillBashAdapter } from './outbound/adapters/skill-bash.adapter';
@@ -53,9 +53,10 @@ import { SkillFilesystemAdapter } from './outbound/adapters/skill-filesystem.ada
 import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.parser';
 import { SkillGroupRepositoryAdapter } from './outbound/adapters/skill-group.repository.adapter';
 import { CoreSkillsSeed } from './outbound/seed/core-skills.seed';
+import { SkillInstallationOriginMigration } from './outbound/seed/skill-installation-origin.migration';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([SkillEntity, SkillFileEntity, SkillGroupEntity])],
+  imports: [TypeOrmModule.forFeature([MarketplaceInstallationEntity, SkillEntity, SkillFileEntity, SkillGroupEntity])],
   providers: [
     SkillMutationService,
     SkillGroupService,
@@ -101,6 +102,7 @@ import { CoreSkillsSeed } from './outbound/seed/core-skills.seed';
     SkillsShCatalogSourceAdapter,
     HuggingFaceSkillCatalogSourceAdapter,
     CoreSkillsSeed,
+    SkillInstallationOriginMigration,
     {
       provide: SKILL_CATALOG_SOURCE,
       useFactory: (installed: InstalledSkillCatalogSourceAdapter, marketplace: LilkaMarketplaceCatalogSourceAdapter) => [installed, marketplace],

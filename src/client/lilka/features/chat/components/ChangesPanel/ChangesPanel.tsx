@@ -3,6 +3,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import type { ReviewLineCommentPayload } from '@/client/lilka/features/chat/components/ChatComposer/ChatComposer';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { DiffLine, FileChangeEntry, FileChangeStatus } from '@/server/lilka/worktrees/domain/file-change.types';
 import { DiffSelectionCommentPopover } from './DiffSelectionCommentPopover';
 import {
@@ -325,7 +326,7 @@ function DiffLineRow({
         zIndex: isSelected ? 2 : pinnedHighlight ? 1 : undefined,
       }}
       className="lk-diff-line-row"
-      title="Selecione um trecho para comentar"
+      title={uiText('chat.select.a.passage.to.comment.f12803')}
     >
       <div style={lineNumberStyle}>
         <span>{lineNum ?? ''}</span>
@@ -625,7 +626,7 @@ function PinnedCommentMarker({ id, comment, onClick }: { id: string; comment: st
       type="button"
       data-diff-selection-ui="marker"
       data-pinned-comment-id={id}
-      aria-label="Abrir comentário"
+      aria-label={uiText('chat.open.comment.77358d')}
       title={comment}
       onClick={(event) => {
         event.stopPropagation();
@@ -763,8 +764,12 @@ function FileChangeCard({
           <button
             type="button"
             className="lk-btn lk-ghost lk-sm lk-icon"
-            aria-label={entry.status === 'deleted' ? `Arquivo removido: ${displayPath}` : `Abrir arquivo ${displayPath}`}
-            title={entry.status === 'deleted' ? 'O arquivo foi removido desta worktree' : 'Abrir arquivo'}
+            aria-label={
+              entry.status === 'deleted'
+                ? uiText('chat.deleted.file.fbea66', { value0: displayPath })
+                : uiText('chat.open.file.bb1160', { value0: displayPath })
+            }
+            title={entry.status === 'deleted' ? uiText('chat.the.file.was.removed.from.this.worktree.3e0911') : uiText('components.open.file.3779cd')}
             disabled={entry.status === 'deleted'}
             onClick={() => onOpenFile(entry)}
             style={{ width: 30, height: 30, marginRight: 8, flexShrink: 0, opacity: entry.status === 'deleted' ? 0.4 : 1 }}
@@ -790,9 +795,9 @@ function FileChangeCard({
             type="button"
             className="lk-btn lk-ghost lk-sm"
             onClick={() => setVisibleLineLimit((current) => Math.min(totalLineCount, current + DIFF_LINE_PAGE_SIZE))}
-            aria-label={`Carregar mais linhas de ${entry.path}`}
+            aria-label={uiText('chat.load.more.lines.from.f89ef9', { value0: entry.path })}
           >
-            Mostrar mais {Math.min(DIFF_LINE_PAGE_SIZE, totalLineCount - visibleLineCount)} linhas
+            {uiText('components.show.more.d30954')} {Math.min(DIFF_LINE_PAGE_SIZE, totalLineCount - visibleLineCount)} {uiText('components.rows.2e043f')}
           </button>
         </div>
       ) : null}
@@ -808,8 +813,8 @@ export function ChangesPanel({
   error,
   focusedFilePath = null,
   showHeader = true,
-  emptyTitle = 'Nenhuma alteração nesta conversa',
-  emptyDescription = 'Quando o agente editar arquivos, o diff aparecerá aqui para você revisar.',
+  emptyTitle = uiText('chat.no.changes.in.this.conversation.54d7f2'),
+  emptyDescription = uiText('chat.when.the.agent.edits.files.the.diff.will.appear.33ae3c'),
   freshness = null,
   repositoryIssues = [],
   showRepositoryGroups: showRepositoryGroupsProp,
@@ -821,7 +826,7 @@ export function ChangesPanel({
     const id = change.repositoryId ?? '__legacy__';
     const existing = groups.find((group) => group.id === id);
     if (existing) existing.changes.push(change);
-    else groups.push({ id, label: change.repositoryRelativePath || 'Repositório', changes: [change] });
+    else groups.push({ id, label: change.repositoryRelativePath || uiText('chat.repository.074421'), changes: [change] });
     return groups;
   }, []);
   const showRepositoryGroups = showRepositoryGroupsProp ?? (repositoryGroups.length > 1 || repositoryGroups.some((group) => group.id !== '__legacy__'));
@@ -838,11 +843,11 @@ export function ChangesPanel({
       <div style={panelRootStyle} aria-busy="true">
         {showHeader && (
           <div style={panelHeaderStyle}>
-            <span style={panelTitleStyle}>Alterações</span>
+            <span style={panelTitleStyle}>{uiText('chat.changes.bf529a')}</span>
           </div>
         )}
         <div style={{ ...loadingStyle, display: 'grid', gap: 9 }}>
-          <span>Carregando alterações...</span>
+          <span>{uiText('chat.loading.changes.66533d')}</span>
           {[0, 1, 2].map((item) => (
             <span
               key={item}
@@ -861,14 +866,14 @@ export function ChangesPanel({
       <div style={panelRootStyle}>
         {showHeader && (
           <div style={panelHeaderStyle}>
-            <span style={panelTitleStyle}>Alterações</span>
+            <span style={panelTitleStyle}>{uiText('chat.changes.bf529a')}</span>
           </div>
         )}
         <div style={emptyWrapStyle}>
           <EmptyState
             icon="Git"
-            title={isGitError ? 'Repositório git não disponível' : 'Erro ao carregar alterações'}
-            description={isGitError ? 'O painel de alterações requer um projeto com repositório git inicializado.' : error.message}
+            title={isGitError ? uiText('chat.git.repository.unavailable.fc9940') : uiText('chat.could.not.load.changes.7107f0')}
+            description={isGitError ? uiText('chat.the.changes.panel.requires.a.project.with.an.initialized.b7c5b9') : error.message}
             tone="error"
             density="inline"
           />
@@ -881,7 +886,7 @@ export function ChangesPanel({
     <div style={panelRootStyle}>
       {showHeader && (
         <div style={panelHeaderStyle}>
-          <span style={panelTitleStyle}>Alterações</span>
+          <span style={panelTitleStyle}>{uiText('chat.changes.bf529a')}</span>
           {changes.length > 0 && <span style={badgeStyle}>{changes.length}</span>}
         </div>
       )}
@@ -890,8 +895,10 @@ export function ChangesPanel({
         <div role="alert" style={repositoryWarningStyle}>
           {repositoryIssues.map((repository) => (
             <div key={`${repository.repositoryRelativePath}:${repository.freshness}`}>
-              <strong>{repository.repositoryRelativePath || 'Repositório'}:</strong>{' '}
-              {repository.freshness === 'failed' ? repository.statusReason || 'não foi possível atualizar o diff' : 'o diff pode estar desatualizado'}
+              <strong>{repository.repositoryRelativePath || uiText('chat.repository.074421')}:</strong>{' '}
+              {repository.freshness === 'failed'
+                ? repository.statusReason || uiText('chat.could.not.refresh.the.diff.6cd14f')
+                : uiText('components.the.diff.may.be.outdated.d8f8b7')}
             </div>
           ))}
         </div>
@@ -904,19 +911,23 @@ export function ChangesPanel({
               <Icon name="Git" size="sm" />
             </div>
             <h3 style={cleanStateTitleStyle}>
-              {freshness === 'reconciling' ? 'Atualizando alterações…' : freshness === 'stale' ? 'Alterações desatualizadas' : emptyTitle}
+              {freshness === 'reconciling'
+                ? uiText('chat.refreshing.changes.7d227c')
+                : freshness === 'stale'
+                  ? uiText('chat.changes.are.out.of.date.5d32b0')
+                  : emptyTitle}
             </h3>
             <p style={cleanStateDescriptionStyle}>
               {freshness === 'reconciling'
-                ? 'O workspace mudou e um novo snapshot está sendo preparado.'
+                ? uiText('chat.the.workspace.changed.and.a.new.snapshot.is.being.33464a')
                 : freshness === 'stale'
-                  ? 'Ainda não foi possível confirmar o estado mais recente dos repositórios.'
+                  ? uiText('chat.could.not.confirm.the.latest.repository.state.yet.1093d1')
                   : emptyDescription}
             </p>
           </div>
         </div>
       ) : (
-        <section ref={containerRef} style={scrollerStyle} aria-label="Lista de alterações">
+        <section ref={containerRef} style={scrollerStyle} aria-label={uiText('chat.changes.list.8e6ed9')}>
           {repositoryGroups.map((group) => (
             <div key={group.id}>
               {showRepositoryGroups && (

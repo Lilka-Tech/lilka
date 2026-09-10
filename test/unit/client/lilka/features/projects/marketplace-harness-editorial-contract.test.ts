@@ -23,7 +23,7 @@ describe('Marketplace and Harness editorial UI contract', () => {
     const marketplaceStyles = read('src/client/lilka/features/console/views/MarketView/MarketplaceEditorial.module.css');
 
     expect(layout).toContain('variant="editorial"');
-    expect(layout).toContain('badge={item.active');
+    expect(layout).toMatch(/badge=\{\s*item\.active/);
     expect(layout).toContain('selectedItem.active');
     expect(detail).toContain('onPreview: (item: MarketItem) => void');
     expect(detail).not.toContain('onInstall: (item: MarketItem) => void');
@@ -67,7 +67,7 @@ describe('Marketplace and Harness editorial UI contract', () => {
     expect(layout).toContain('onResourceTypeChange={handleResourceTypeChange}');
     expect(shell).toContain('mobileSectionSelect');
     expect(shell).toContain('sectionOptions.find');
-    expect(workshop).toContain('Tipos de recurso do Workshop');
+    expect(workshop).toContain("aria-label={uiText('components.workshop.resource.types.dde1fc')}");
     expect(workshop).toContain('WORKSHOP_RESOURCE_TYPES.map');
   });
 });

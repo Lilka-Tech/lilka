@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 export interface AgentUsedByCardProps {
@@ -23,19 +24,20 @@ export function AgentUsedByCard({ agentId }: AgentUsedByCardProps) {
   }, [agencies, agentId]);
 
   return (
-    <CollapsibleCard defaultExpanded={false} title="Usado por" subtitle="Agências que invocam este agente">
+    <CollapsibleCard defaultExpanded={false} title={uiText('components.used.by.69186b')} subtitle={uiText('console.agencies.that.invoke.this.agent.b2e397')}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {agenciesQuery.isLoading ? <InlineStatus compact>Carregando agências vinculadas a este agente.</InlineStatus> : null}
+        {agenciesQuery.isLoading ? <InlineStatus compact>{uiText('console.loading.agencies.linked.to.this.agent.c9ec2e')}</InlineStatus> : null}
         {agenciesQuery.isError ? (
           <InlineStatus tone="error" compact>
-            Não foi possível carregar as agências. {agenciesQuery.error?.message ?? 'Atualize a Console depois de verificar o servidor local.'}
+            {uiText('console.could.not.load.agencies.3ec037')}{' '}
+            {agenciesQuery.error?.message ?? uiText('components.refresh.the.console.after.checking.the.local.server.c14b79')}
           </InlineStatus>
         ) : null}
         {!agenciesQuery.isLoading && !agenciesQuery.isError && matches.length === 0 ? (
           <EmptyState
             icon="Agents"
-            title="Nenhuma agência usa este agente"
-            description="Quando uma etapa de agência apontar para este agente, o vínculo aparece aqui."
+            title={uiText('console.no.agency.uses.this.agent.04ece9')}
+            description={uiText('console.when.an.agency.step.references.this.agent.the.link.9dc7dc')}
             density="inline"
             role="status"
           />

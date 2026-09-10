@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { useCallback, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 import { CONSOLE_NAV_ITEMS, type ConsoleNavId, readStoredConsoleNav, writeStoredConsoleNav } from './ConsoleSidebar.helpers';
 
@@ -58,8 +59,8 @@ export function ConsoleSidebar({ value, onChange }: ConsoleSidebarProps = {}) {
   );
 
   return (
-    <WorkspaceSidebar title="Agent Stack" icon="Console" ariaLabel="Navegação do Agent Stack">
-      <nav style={navListStyle} aria-label="Navegação do Agent Stack">
+    <WorkspaceSidebar title="Agent Stack" icon="Console" ariaLabel={uiText('layouts.agent.stack.navigation.8d04e1')}>
+      <nav style={navListStyle} aria-label={uiText('layouts.agent.stack.navigation.8d04e1')}>
         {CONSOLE_NAV_ITEMS.map((item) => {
           const isActive = item.id === activeNav;
           return (

@@ -1,9 +1,10 @@
+import { t as uiText } from '@/client/lilka/i18n';
 import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 
 type ConversationTitleInput = Pick<ConversationListItemResponse, 'title'>;
 type ConversationPickInput = ConversationTitleInput & Pick<ConversationListItemResponse, 'id'>;
 
-const PLACEHOLDER_TITLES = new Set(['nova conversa', 'sem título', 'conversa sem título']);
+const PLACEHOLDER_TITLES = new Set(['nova conversa', uiText('components.untitled.a36854'), uiText('components.untitled.conversation.ec33ae')]);
 
 /** Titles created before the first message or by harness shortcuts. */
 export function isPlaceholderConversation(conversation: ConversationTitleInput): boolean {
@@ -16,7 +17,7 @@ export function isPlaceholderConversation(conversation: ConversationTitleInput):
 
 export function placeholderStatusLabel(conversation: ConversationTitleInput): string | null {
   if (!isPlaceholderConversation(conversation)) return null;
-  return 'Vazia';
+  return uiText('components.empty.fd307e');
 }
 
 export function pickPreferredConversation<T extends ConversationPickInput>(conversations: T[]): T | null {
@@ -25,5 +26,5 @@ export function pickPreferredConversation<T extends ConversationPickInput>(conve
 }
 
 export function executorKindLabel(kind: ConversationListItemResponse['kind']): string {
-  return kind === 'agency' ? 'Agência' : 'Agente';
+  return kind === 'agency' ? uiText('components.agency.0a20ba') : uiText('components.agent.354b2d');
 }

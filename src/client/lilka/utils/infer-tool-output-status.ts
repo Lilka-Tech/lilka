@@ -1,3 +1,4 @@
+import { t as uiText } from '@/client/lilka/i18n';
 export type ToolOutputStatus = 'running' | 'done' | 'error' | 'denied';
 
 export function inferToolOutputStatus(output: string | undefined): ToolOutputStatus | undefined {
@@ -43,7 +44,7 @@ export function extractStructuredToolErrorMessage(output: string | undefined): s
     const record = parsed as Record<string, unknown>;
 
     if (record.type === 'tool-output-denied') {
-      return typeof record.error === 'string' && record.error.trim() ? record.error.trim() : 'A saída da ferramenta foi negada.';
+      return typeof record.error === 'string' && record.error.trim() ? record.error.trim() : uiText('chat.tool.output.was.denied.fdae10');
     }
 
     const explicit = pickExplicitErrorMessage(record);
@@ -51,7 +52,7 @@ export function extractStructuredToolErrorMessage(output: string | undefined): s
 
     if (typeof record.exitCode === 'number' && record.exitCode !== 0) {
       const shellOutput = typeof record.output === 'string' ? record.output.trim() : undefined;
-      return shellOutput || `Comando terminou com exit code ${record.exitCode}`;
+      return shellOutput || uiText('utils.command.ended.with.exit.code.4027bf', { value0: record.exitCode });
     }
 
     return undefined;

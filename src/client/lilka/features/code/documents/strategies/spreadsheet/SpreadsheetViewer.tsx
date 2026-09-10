@@ -1,5 +1,6 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { bookTypeForExtension, buildWorkbookBytes, columnLetter, type EditableSheet, formatCell, parseWorkbook } from '../../spreadsheet';
 import type { DocumentViewerProps } from '../../types';
 import { buildWorkspaceAssetUrl } from '../../useWorkspaceAssetUrl';
@@ -81,7 +82,7 @@ export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
     if (!(ctx.data instanceof ArrayBuffer)) {
       setLoading(ctx.data === null);
       setSheets(null);
-      setError(ctx.data === null ? null : 'Formato de dados inesperado para a planilha.');
+      setError(ctx.data === null ? null : uiText('code.unexpected.spreadsheet.data.format.a596b6'));
       return;
     }
     try {
@@ -89,7 +90,7 @@ export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
       setError(null);
     } catch (err) {
       setSheets(null);
-      setError(err instanceof Error ? err.message : 'Não foi possível ler a planilha.');
+      setError(err instanceof Error ? err.message : uiText('code.could.not.read.the.spreadsheet.9482f9'));
     } finally {
       setLoading(false);
     }
@@ -155,7 +156,7 @@ export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
       const bytes = buildWorkbookBytes(sheets, bookType);
       await ctx.saveBinary(bytes);
     } catch {
-      window.alert('Não foi possível salvar a planilha.');
+      window.alert(uiText('code.could.not.save.the.spreadsheet.57ab09'));
     }
   }, [bookType, ctx, sheets]);
 
@@ -173,7 +174,7 @@ export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
 
   return (
     <div style={rootStyle}>
-      <div style={toolbarStyle} role="toolbar" aria-label="Ferramentas da planilha">
+      <div style={toolbarStyle} role="toolbar" aria-label={uiText('code.spreadsheet.tools.02b911')}>
         <span style={{ display: 'inline-flex', color: 'var(--lk-accent)' }}>
           <Icon name="Grid" size="sm" />
         </span>
@@ -191,7 +192,7 @@ export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
             onClick={() => setEditing(false)}
             aria-pressed={!editing}
           >
-            <Icon name="Eye" size="sm" /> Ler
+            <Icon name="Eye" size="sm" /> {uiText('components.read.a8af6d')}
           </button>
           {ctx.editable && (
             <button
@@ -201,20 +202,20 @@ export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
               onClick={() => setEditing(true)}
               aria-pressed={editing}
             >
-              <Icon name="Pencil" size="sm" /> Editar
+              <Icon name="Pencil" size="sm" /> {uiText('chat.edit.2b5f23')}
             </button>
           )}
         </div>
         {editing && (
           <>
             <button type="button" className="lk-btn lk-ghost lk-sm" onClick={addRow}>
-              <Icon name="Plus" size="sm" /> Linha
+              <Icon name="Plus" size="sm" /> {uiText('components.row.85466c')}
             </button>
             <button type="button" className="lk-btn lk-ghost lk-sm" onClick={addColumn}>
-              <Icon name="Plus" size="sm" /> Coluna
+              <Icon name="Plus" size="sm" /> {uiText('components.column.2ab10c')}
             </button>
             <button type="button" className="lk-btn lk-sm" disabled={!ctx.isDirty} onClick={() => void handleSave()}>
-              <Icon name="Check" size="sm" /> Salvar
+              <Icon name="Check" size="sm" /> {uiText('chat.save.93bf2d')}
             </button>
           </>
         )}
@@ -224,15 +225,15 @@ export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
           className="lk-btn lk-ghost lk-sm"
           onClick={() => ctx.ai.compose('Analise esta planilha e resuma os principais números e tendências.', { attachmentPath: ctx.descriptor.path })}
         >
-          <Icon name="Sparkles" size="sm" /> Perguntar à IA
+          <Icon name="Sparkles" size="sm" /> {uiText('components.ask.ai.5d7b75')}
         </button>
         <a className="lk-btn lk-ghost lk-sm" href={downloadUrl} download={ctx.descriptor.name} style={{ textDecoration: 'none' }}>
-          <Icon name="Download" size="sm" /> Baixar
+          <Icon name="Download" size="sm" /> {uiText('components.download.aaf7c7')}
         </a>
       </div>
 
       {sheets && sheets.length > 0 && !error ? (
-        <div style={tabsBarStyle} role="tablist" aria-label="Planilhas">
+        <div style={tabsBarStyle} role="tablist" aria-label={uiText('components.spreadsheets.20bd38')}>
           {sheets.map((sheet, index) => {
             const active = index === activeSheet;
             return (
@@ -258,7 +259,7 @@ export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
                   whiteSpace: 'nowrap',
                 }}
               >
-                {sheet.name || `Planilha ${index + 1}`}
+                {sheet.name || uiText('code.sheet.1e8665', { value0: index + 1 })}
               </button>
             );
           })}
@@ -266,11 +267,11 @@ export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
       ) : null}
 
       {loading ? (
-        <div style={messageStyle}>Carregando planilha…</div>
+        <div style={messageStyle}>{uiText('code.loading.spreadsheet.1cd2a5')}</div>
       ) : error ? (
         <div style={{ ...messageStyle, color: 'var(--lk-err)' }}>{error}</div>
       ) : !sheets || sheets.length === 0 ? (
-        <div style={messageStyle}>Esta planilha está vazia.</div>
+        <div style={messageStyle}>{uiText('code.this.spreadsheet.is.empty.58bbb8')}</div>
       ) : (
         <div style={tableWrapStyle}>
           <table style={tableStyle}>
@@ -302,7 +303,7 @@ export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
                             style={inputStyle}
                             value={formatCell(row[col] ?? '')}
                             onChange={(event) => updateCell(rowIndex, col, event.target.value)}
-                            aria-label={`Célula ${columnLetter(col)}${rowIndex + 1}`}
+                            aria-label={uiText('code.cell.7565cb', { value0: columnLetter(col), value1: rowIndex + 1 })}
                           />
                         ) : (
                           <div style={cellTextStyle}>{formatCell(row[col] ?? '')}</div>
@@ -319,7 +320,10 @@ export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
             <div style={{ display: 'flex', justifyContent: 'center', padding: 12 }}>
               <button type="button" className="lk-btn lk-ghost lk-sm" onClick={() => setRowLimit((current) => current + ROW_LIMIT_STEP)}>
                 <Icon name="Plus" size="sm" />
-                <span>Mostrar mais ({remainingRows.toLocaleString('pt-BR')} restantes)</span>
+                <span>
+                  {uiText('components.show.more.59ca00')}
+                  {remainingRows.toLocaleString(UI_LOCALE)} {uiText('components.remaining.3a4301')}
+                </span>
               </button>
             </div>
           ) : null}

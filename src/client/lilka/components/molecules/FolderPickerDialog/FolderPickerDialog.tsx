@@ -2,6 +2,7 @@ import { type CSSProperties, type KeyboardEvent, useCallback, useEffect, useId, 
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Button } from '@/client/lilka/components/ui/button';
 import { Typography } from '@/client/lilka/components/ui/typography';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 export interface FolderPickerDialogProps {
@@ -253,7 +254,7 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
       <button
         type="button"
         style={{ position: 'absolute', inset: 0, cursor: 'default', border: 'none', background: 'transparent' }}
-        aria-label="Cancelar"
+        aria-label={uiText('components.cancel.c111e0')}
         tabIndex={-1}
         onClick={onCancel}
       />
@@ -262,10 +263,10 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
         <div style={headerStyle}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <Typography variant="title" id={titleId}>
-              Escolher pasta
+              {uiText('components.choose.folder.7753c1')}
             </Typography>
           </div>
-          <Button variant="ghost" size="icon" className="min-h-9 min-w-9 shrink-0" aria-label="Fechar" onClick={onCancel}>
+          <Button variant="ghost" size="icon" className="min-h-9 min-w-9 shrink-0" aria-label={uiText('components.close.7b2006')} onClick={onCancel}>
             <Icon name="X" size="sm" aria-hidden="true" />
           </Button>
         </div>
@@ -276,7 +277,7 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
             type="button"
             onClick={handleGoUp}
             style={{ ...breadcrumbSegmentStyle, display: 'inline-flex', alignItems: 'center', gap: 2 }}
-            aria-label="Voltar"
+            aria-label={uiText('components.back.6da1db')}
           >
             <Icon name="ChevL" size="sm" />
           </button>
@@ -296,13 +297,15 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
 
         {/* Entries */}
         {/* biome-ignore lint/a11y/useSemanticElements: styled scroll container of button rows, not a semantic <ul>/<li> list */}
-        <div style={listContainerStyle} role="list" aria-label="Pastas">
+        <div style={listContainerStyle} role="list" aria-label={uiText('components.folders.7ee0f4')}>
           {isLoading ? (
-            <div style={{ padding: 24, textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 13 }}>Carregando…</div>
+            <div style={{ padding: 24, textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 13 }}>{uiText('components.loading.bca482')}</div>
           ) : error ? (
-            <div style={{ padding: 24, textAlign: 'center', color: 'var(--lk-err)', fontSize: 13 }}>{error?.message ?? 'Não foi possível listar a pasta.'}</div>
+            <div style={{ padding: 24, textAlign: 'center', color: 'var(--lk-err)', fontSize: 13 }}>
+              {error?.message ?? uiText('components.could.not.list.the.folder.9b861e')}
+            </div>
           ) : entries.length === 0 ? (
-            <div style={{ padding: 24, textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 13 }}>Nenhuma sub-pasta encontrada.</div>
+            <div style={{ padding: 24, textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 13 }}>{uiText('components.no.subfolders.found.542881')}</div>
           ) : (
             entries.map((entry) => (
               <button
@@ -339,7 +342,7 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
                 value={manualInput}
                 onChange={(e) => setManualInput(e.target.value)}
                 onKeyDown={handleManualKeyDown}
-                placeholder="~/projetos/meu-app ou /caminho/absoluto"
+                placeholder={uiText('components.projects.my.app.or.absolute.path.a9ae7e')}
                 style={{
                   flex: 1,
                   minWidth: 0,
@@ -351,13 +354,13 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
                   color: 'var(--lk-fg)',
                   outline: 'none',
                 }}
-                aria-label="Caminho manual"
+                aria-label={uiText('components.manual.path.a00be2')}
               />
               <Button variant="ghost" size="sm" className="min-h-9 shrink-0" onClick={handleManualGo}>
-                Ir
+                {uiText('components.go.96e58e')}
               </Button>
               <Button variant="ghost" size="sm" className="min-h-9 shrink-0" onClick={() => setShowInput(false)}>
-                Cancelar
+                {uiText('components.cancel.c111e0')}
               </Button>
             </>
           ) : (
@@ -380,7 +383,8 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
               }}
             >
               <Icon name="Pencil" size="sm" />
-              Digitar caminho (aceita ~/)
+
+              {uiText('components.enter.path.supports.d225ce')}
             </button>
           )}
         </div>
@@ -396,14 +400,14 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
             whiteSpace: 'nowrap',
           }}
         >
-          Selecionado: {currentPath}
+          {uiText('components.selected.e2ecc2')} {currentPath}
         </div>
         <div style={footerStyle}>
           <Button variant="ghost" size="sm" className="min-h-11 px-4" onClick={onCancel}>
-            Cancelar
+            {uiText('components.cancel.c111e0')}
           </Button>
           <Button variant="primary" size="sm" className="min-h-11 px-4" onClick={handleSelectCurrent}>
-            Selecionar esta pasta
+            {uiText('components.select.this.folder.2227ca')}
           </Button>
         </div>
       </section>

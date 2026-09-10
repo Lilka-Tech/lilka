@@ -21,6 +21,7 @@ import { useAcpWarmSession } from '@/client/lilka/hooks/useAcpWarmSession';
 import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
 import { useConversations } from '@/client/lilka/hooks/useConversations';
 import { useProjectConversations } from '@/client/lilka/hooks/useProjectConversations';
+import { t as uiText } from '@/client/lilka/i18n';
 import { WORK_NEW_CHAT_EVENT } from '@/client/lilka/lib/events';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import { getPrimaryAcpProvider, isAcpAgent } from '@/client/lilka/utils/agentPresentation';
@@ -53,7 +54,6 @@ type ChatAgent = {
   id: string;
   name: string;
   description?: string | null;
-  emoji?: string | null;
   acpProvider?: {
     id: string;
     name: string;
@@ -61,7 +61,10 @@ type ChatAgent = {
     args?: string[];
     envData?: Record<string, string> | null;
   } | null;
-  model?: { inputModalities?: string[] | null; contextWindow?: number | null } | null;
+  model?: {
+    inputModalities?: string[] | null;
+    contextWindow?: number | null;
+  } | null;
   executionSequence?: Array<{
     type: string;
     id: string;
@@ -74,7 +77,6 @@ type ChatAgency = {
   id: string;
   name: string;
   description?: string | null;
-  emoji?: string | null;
   steps?: { name: string; agent?: { name?: string | null } | null }[];
 };
 
@@ -98,7 +100,7 @@ function titleFromPrompt(text: string, attachments: ChatComposerAttachment[]): s
     ?.trim();
   const firstAttachment = attachments[0];
   const attachmentLabel = firstAttachment?.name;
-  const title = firstLine || attachmentLabel || 'Nova conversa';
+  const title = firstLine || attachmentLabel || uiText('chat.new.conversation.09adc6');
   return title.length > 64 ? `${title.slice(0, 61)}...` : title;
 }
 
@@ -126,7 +128,7 @@ function exportConversationAsJson(conversation: ConversationResponse) {
     updatedAt: conversation.updatedAt,
     messages: conversation.messages,
   };
-  const filename = `${redactPresentationText(conversation.title, collectPresentationSecrets(conversation)).replace(/[^\w-]+/g, '_') || 'conversa'}.json`;
+  const filename = `${redactPresentationText(conversation.title, collectPresentationSecrets(conversation)).replace(/[^\w-]+/g, '_') || uiText('chat.conversation.64ad60')}.json`;
   downloadBlob(filename, JSON.stringify(redactPresentationValue(payload), null, 2), 'application/json');
 }
 
@@ -135,12 +137,12 @@ function exportConversationAsMarkdown(conversation: ConversationResponse) {
   const lines: string[] = [];
   lines.push(`# ${redactPresentationText(conversation.title, secrets)}`);
   lines.push('');
-  lines.push(`- **Tipo:** ${conversation.kind}`);
-  if (conversation.targetName) lines.push(`- **Agente/Agência:** ${redactPresentationText(conversation.targetName, secrets)}`);
-  lines.push(`- **Criada em:** ${conversation.createdAt}`);
+  lines.push(uiText('chat.type.a94ec2', { value0: conversation.kind }));
+  if (conversation.targetName) lines.push(uiText('chat.agent.agency.8c429b', { value0: redactPresentationText(conversation.targetName, secrets) }));
+  lines.push(uiText('chat.created.at.4a9b62', { value0: new Date(conversation.createdAt).toISOString() }));
   lines.push('');
   for (const msg of conversation.messages) {
-    const label = msg.role === 'user' ? 'Usuário' : msg.role === 'assistant' ? 'Assistente' : msg.role;
+    const label = msg.role === 'user' ? uiText('chat.user.f32c13') : msg.role === 'assistant' ? uiText('components.assistant.4bd9b3') : msg.role;
     lines.push(`## ${label}`);
     lines.push('');
     lines.push(redactPresentationText(messageContentToText(msg.content), secrets));
@@ -149,10 +151,10 @@ function exportConversationAsMarkdown(conversation: ConversationResponse) {
     if (toolParts.length) {
       const content = JSON.stringify(redactPresentationValue(toolParts, secrets), null, 2);
       const fence = '`'.repeat([...content.matchAll(/`+/g)].reduce((length, match) => Math.max(length, match[0].length + 1), 3));
-      lines.push('### Ferramentas — eventos registrados, com proteção de credenciais', '', `${fence}json`, content, fence, '');
+      lines.push(uiText('chat.tools.recorded.events.with.credentials.protected.de38ca'), '', `${fence}json`, content, fence, '');
     }
   }
-  const filename = `${redactPresentationText(conversation.title, secrets).replace(/[^\w-]+/g, '_') || 'conversa'}.md`;
+  const filename = `${redactPresentationText(conversation.title, secrets).replace(/[^\w-]+/g, '_') || uiText('chat.conversation.64ad60')}.md`;
   downloadBlob(filename, lines.join('\n'), 'text/markdown');
 }
 
@@ -220,7 +222,15 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     const resolveDraftId = () => (isDraftOpen || !activeConversationId ? 'new' : activeConversationId);
 
     const handleReviewComment = (event: Event) => {
-      const detail = (event as CustomEvent<{ id?: string; filePath?: string; line?: number; content?: string; comment?: string }>).detail;
+      const detail = (
+        event as CustomEvent<{
+          id?: string;
+          filePath?: string;
+          line?: number;
+          content?: string;
+          comment?: string;
+        }>
+      ).detail;
       if (!detail?.filePath || !detail.comment) return;
       const draftId = resolveDraftId();
       const current = getDraft(draftId);
@@ -239,7 +249,15 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     };
 
     const handleReviewCommentUpdate = (event: Event) => {
-      const detail = (event as CustomEvent<{ id?: string; filePath?: string; line?: number; content?: string; comment?: string }>).detail;
+      const detail = (
+        event as CustomEvent<{
+          id?: string;
+          filePath?: string;
+          line?: number;
+          content?: string;
+          comment?: string;
+        }>
+      ).detail;
       if (!detail?.id || !detail.filePath || !detail.comment) return;
       const filePath = detail.filePath;
       const comment = detail.comment;
@@ -328,7 +346,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     (agentId: string) => {
       setSelectedAgentId(agentId);
       setNewAgentOpen(false);
-      showSuccess('Agente criado');
+      showSuccess(uiText('agents.agent.created.1fabf1'));
       void utils.agentRouter.queryAgents.invalidate();
     },
     [setSelectedAgentId, showSuccess, utils.agentRouter.queryAgents],
@@ -337,7 +355,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     (agentId: string) => {
       setSelectedAgentId(agentId);
       setImportAgentOpen(false);
-      showSuccess('Agente importado');
+      showSuccess(uiText('chat.agent.imported.29443c'));
       void utils.agentRouter.queryAgents.invalidate();
     },
     [setSelectedAgentId, showSuccess, utils.agentRouter.queryAgents],
@@ -426,8 +444,8 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
       : (globalConversations as unknown as ClientConversationListItem[]).filter((conversation) => conversation.kind !== ConversationKind.AGENCY)
   ) as ClientConversationListItem[];
   const targetIdentity = useMemo(() => {
-    const map = new Map<string, { name: string; emoji?: string | null }>();
-    for (const agent of agents) map.set(`agent:${agent.id}`, { name: agent.name, emoji: agent.emoji });
+    const map = new Map<string, { name: string }>();
+    for (const agent of agents) map.set(`agent:${agent.id}`, { name: agent.name });
     for (const agency of agencies) map.set(`agency:${agency.id}`, { name: agency.name });
     return map;
   }, [agencies, agents]);
@@ -461,9 +479,19 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
 
   useEffect(() => {
     let disposed = false;
+    let refreshing = false;
     const refresh = async () => {
-      const active = await trpcClient.messageRouter.queryActiveConversationGenerations.query({ conversationIds }).catch(() => null);
-      if (!disposed) setGeneratingConversationIds(new Set(active?.conversationIds.map(String) ?? []));
+      if (refreshing) return;
+      refreshing = true;
+      try {
+        const active = await trpcClient.messageRouter.queryActiveConversationGenerations.query({ conversationIds });
+        if (!disposed) setGeneratingConversationIds(new Set(active.conversationIds.map(String)));
+      } catch {
+        // A failed status read is not a terminal run event. Preserve the last
+        // confirmed state and reconcile on the next successful request.
+      } finally {
+        refreshing = false;
+      }
     };
     void refresh();
     const timer = window.setInterval(() => void refresh(), 1_500);
@@ -580,14 +608,14 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     async (agentId: string, text: string, attachments: ChatComposerAttachment[], command?: CommandInvocation) => {
       const selectedAgent = agents.find((agent) => agent.id === agentId) ?? null;
       if (!selectedAgent) {
-        showError('Agente selecionado não está disponível');
+        showError(uiText('chat.the.selected.agent.is.unavailable.c765fe'));
         return;
       }
 
       const uploaded = await uploadAttachments(attachments, showError);
       if (attachments.length > 0 && uploaded.length === 0 && text.trim().length === 0) return;
       if (uploaded.length < attachments.length) {
-        showInfo(`${attachments.length - uploaded.length} anexo(s) com falha no upload`);
+        showInfo(uiText('chat.attachment.s.failed.to.upload.a10a5e', { value0: attachments.length - uploaded.length }));
       }
 
       const baseBranches = buildNewWorktreeBaseBranches(chatUseWorkspace, chatWorktrees.data?.repositories ?? [], chatWorkspacePaths);
@@ -599,9 +627,15 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
         targetName: selectedAgent.name,
         title: titleFromPrompt(text, attachments),
         ...(projectScope ? { projectId: projectScope.projectId } : {}),
-        ...(projectScope
+        ...(projectScope && (chatWorktrees.data?.repositories.length ?? 0) > 0
           ? {
-              workspace: chatUseWorkspace ? { mode: 'isolated' as const, baseBranches, ...(branchNames ? { branchNames } : {}) } : { mode: 'current' as const },
+              workspace: chatUseWorkspace
+                ? {
+                    mode: 'isolated' as const,
+                    baseBranches,
+                    ...(branchNames ? { branchNames } : {}),
+                  }
+                : { mode: 'current' as const },
             }
           : {}),
       });
@@ -636,7 +670,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
   const handleStartDraftSend = useCallback(
     async (text: string, attachments: ChatComposerAttachment[], target?: AgentAgencyPickerValue | null, command?: CommandInvocation) => {
       if (!target || target.kind !== 'agent') {
-        showError('Escolha um agente para iniciar a conversa');
+        showError(uiText('chat.choose.an.agent.to.start.the.conversation.9842d3'));
         return;
       }
       await startAgentConversation(target.id, text, attachments, command);
@@ -651,10 +685,11 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
   }, [handleStartDraft, resetChatWorktreeBranchState]);
 
   const handleStartAgentDraftInWorktree = useCallback(() => {
+    // The picker already contains the user-selected bases and branch names.
+    // Preserve them when confirming; reset only when opening a fresh draft.
     setChatUseWorkspace(true);
-    resetChatWorktreeBranchState();
     handleStartDraft();
-  }, [handleStartDraft, resetChatWorktreeBranchState]);
+  }, [handleStartDraft]);
 
   useEffect(() => {
     const onNewChat = () => {
@@ -702,29 +737,24 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
           {
             onSuccess: () => {
               if (action === 'archive' && activeConversationId === conversationId) setActiveConversationId(null);
-              showInfo(action === 'archive' ? 'Conversa arquivada' : 'Conversa desarquivada');
+              showInfo(action === 'archive' ? uiText('chat.conversation.archived.d67db6') : uiText('chat.conversation.unarchived.3dcaba'));
             },
-            onError: (err) => showError(err.message ?? 'Erro ao atualizar conversa'),
+            onError: (err) => showError(err.message ?? uiText('chat.could.not.update.the.conversation.08171f')),
           },
         );
         return;
       }
       const target = typedAllConversations.find((conversation) => conversation.id === conversationId);
       const title = target?.title?.trim() || conversationId;
-      if (
-        !window.confirm(
-          `Deletar a conversa "${title}"? O histórico será apagado permanentemente e qualquer execução desta conversa será interrompida. Worktrees gerenciados limpos podem ser removidos; alterações locais serão preservadas.`,
-        )
-      )
-        return;
+      if (!window.confirm(uiText('chat.delete.conversation.its.history.will.be.permanently.deleted.957ffb', { value0: title }))) return;
       remove.mutate(
         { id: conversationId },
         {
           onSuccess: () => {
             if (activeConversationId === conversationId) setActiveConversationId(null);
-            showInfo('Conversa deletada');
+            showInfo(uiText('chat.conversation.deleted.057296'));
           },
-          onError: (err) => showError(err.message ?? 'Erro ao deletar conversa'),
+          onError: (err) => showError(err.message ?? uiText('chat.could.not.delete.the.conversation.466186')),
         },
       );
     },
@@ -739,9 +769,9 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
       {
         onSuccess: () => {
           setRenameTarget(null);
-          showSuccess('Conversa renomeada');
+          showSuccess(uiText('chat.conversation.renamed.937495'));
         },
-        onError: (err) => setRenameError(err.message ?? 'Erro ao renomear'),
+        onError: (err) => setRenameError(err.message ?? uiText('chat.could.not.rename.371508')),
       },
     );
   };
@@ -766,7 +796,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     const invalidBranchRepos = invalidWorktreeBranchRepos(worktreeRepositories, chatWorktreeBranchNames);
     const worktreeDisabledReason =
       invalidBranchRepos.length > 0
-        ? `Nome de branch inválido em: ${invalidBranchRepos.map((repository) => repository.repositoryRelativePath).join(', ')}.`
+        ? uiText('chat.invalid.branch.name.in.429ed0', { value0: invalidBranchRepos.map((repository) => repository.repositoryRelativePath).join(', ') })
         : undefined;
     return (
       <ChatSidebar
@@ -863,7 +893,10 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
         {renderSidebar()}
         <div className={mainColumnClassName}>
           {!projectScope && <GlobalWorkspaceNotice surface="chat" />}
-          <main className={`${mainClassName} flex-1 min-h-0`} aria-label={projectScope ? `Chat do projeto ${projectScope.project.name}` : 'Conversa'}>
+          <main
+            className={`${mainClassName} flex-1 min-h-0`}
+            aria-label={projectScope ? uiText('chat.project.chat.8d9d87', { value0: projectScope.project.name }) : uiText('chat.conversation.b70a33')}
+          >
             <h1 className="lk-sr-only">{projectScope ? `Chat · ${projectScope.project.name}` : 'Chat'}</h1>
             {renderMainPane()}
           </main>
@@ -933,31 +966,65 @@ export function NewChatWorktreeBasePicker({
   return (
     <div style={{ display: 'grid', gap: 8, minWidth: 0 }}>
       {repositories.length > 1 ? (
-        <label style={{ display: 'grid', gap: 4, minWidth: 0, color: 'var(--lk-fg-3)', fontSize: 10.5 }}>
-          Repositório
+        <label
+          style={{
+            display: 'grid',
+            gap: 4,
+            minWidth: 0,
+            color: 'var(--lk-fg-3)',
+            fontSize: 10.5,
+          }}
+        >
+          {uiText('chat.repository.074421')}
           <select
             className="lk-input"
-            aria-label="Repositório da nova worktree"
+            aria-label={uiText('chat.repository.for.the.new.worktree.2798fa')}
             value={selectedRepository.repositoryPath}
             onChange={(event) => setSelectedRepositoryPath(event.target.value)}
-            style={{ width: '100%', height: 30, padding: '2px 26px 2px 8px', fontSize: 11.5 }}
+            style={{
+              width: '100%',
+              height: 30,
+              padding: '2px 26px 2px 8px',
+              fontSize: 11.5,
+            }}
           >
             {repositories.map((repository) => (
               <option key={repository.repositoryPath} value={repository.repositoryPath}>
-                {isRepositoryNameInvalid(repository) ? `⚠ ${repository.repositoryRelativePath}` : repository.repositoryRelativePath}
+                {isRepositoryNameInvalid(repository)
+                  ? uiText('chat..a6256e', { value0: repository.repositoryRelativePath })
+                  : repository.repositoryRelativePath}
               </option>
             ))}
           </select>
         </label>
       ) : null}
-      <label style={{ display: 'grid', gap: 4, minWidth: 0, color: 'var(--lk-fg-3)', fontSize: 10.5 }}>
-        Branch base{repositories.length === 1 ? ` · ${selectedRepository.repositoryRelativePath}` : ''}
+      <label
+        style={{
+          display: 'grid',
+          gap: 4,
+          minWidth: 0,
+          color: 'var(--lk-fg-3)',
+          fontSize: 10.5,
+        }}
+      >
+        {uiText('components.base.branch.1a0c3c')}
+        {repositories.length === 1 ? ` · ${selectedRepository.repositoryRelativePath}` : ''}
         <select
           className="lk-input"
-          aria-label={`Branch base de ${selectedRepository.repositoryRelativePath}`}
+          aria-label={uiText('chat.base.branch.for.9d246a', { value0: selectedRepository.repositoryRelativePath })}
           value={selectedBranch}
-          onChange={(event) => onValuesChange({ ...values, [selectedRepository.repositoryPath]: `__new__:${event.target.value}` })}
-          style={{ width: '100%', height: 30, padding: '2px 26px 2px 8px', fontSize: 11.5 }}
+          onChange={(event) =>
+            onValuesChange({
+              ...values,
+              [selectedRepository.repositoryPath]: `__new__:${event.target.value}`,
+            })
+          }
+          style={{
+            width: '100%',
+            height: 30,
+            padding: '2px 26px 2px 8px',
+            fontSize: 11.5,
+          }}
         >
           {selectedRepository.branches.map((branch) => (
             <option key={branch} value={branch}>
@@ -966,17 +1033,30 @@ export function NewChatWorktreeBasePicker({
           ))}
         </select>
       </label>
-      <label style={{ display: 'grid', gap: 4, minWidth: 0, color: 'var(--lk-fg-3)', fontSize: 10.5 }}>
-        Nome da branch
+      <label
+        style={{
+          display: 'grid',
+          gap: 4,
+          minWidth: 0,
+          color: 'var(--lk-fg-3)',
+          fontSize: 10.5,
+        }}
+      >
+        {uiText('chat.branch.name.5528c2')}
         <input
           className="lk-input"
-          aria-label={`Nome da branch de ${selectedRepository.repositoryRelativePath}`}
+          aria-label={uiText('chat.branch.name.for.163c65', { value0: selectedRepository.repositoryRelativePath })}
           aria-invalid={branchNameInvalid}
           aria-describedby="lk-worktree-branch-hint"
           value={rawBranchName}
           placeholder="ex.: minha-feature"
           maxLength={100}
-          onChange={(event) => onBranchNamesChange({ ...branchNames, [selectedRepository.repositoryPath]: event.target.value })}
+          onChange={(event) =>
+            onBranchNamesChange({
+              ...branchNames,
+              [selectedRepository.repositoryPath]: event.target.value,
+            })
+          }
           style={{
             width: '100%',
             height: 30,
@@ -988,15 +1068,16 @@ export function NewChatWorktreeBasePicker({
         />
         {branchNameInvalid ? (
           <span id="lk-worktree-branch-hint" role="alert" style={{ color: 'var(--lk-err)', fontSize: 10, lineHeight: 1.35 }}>
-            Nome inválido para uma branch Git. Use letras, números, hífen ou barra.
+            {uiText('chat.invalid.git.branch.name.use.letters.numbers.hyphens.or.f129af')}
           </span>
         ) : branchNameNormalized ? (
           <span id="lk-worktree-branch-hint" style={{ color: 'var(--lk-fg-3)', fontSize: 10, lineHeight: 1.35 }}>
-            Será criada como “{sanitizedBranchName}”.
+            {uiText('chat.will.be.created.as.3513f8')}
+            {sanitizedBranchName}”.
           </span>
         ) : rawBranchName.trim().length === 0 ? (
           <span id="lk-worktree-branch-hint" style={{ color: 'var(--lk-fg-3)', fontSize: 10, lineHeight: 1.35 }}>
-            Em branco: um nome gerenciado será gerado automaticamente.
+            {uiText('chat.leave.blank.to.generate.a.managed.name.automatically.d613be')}
           </span>
         ) : (
           <span id="lk-worktree-branch-hint" />
@@ -1004,12 +1085,12 @@ export function NewChatWorktreeBasePicker({
       </label>
       {repositories.length > 1 ? (
         <span style={{ color: 'var(--lk-fg-3)', fontSize: 10, lineHeight: 1.35 }}>
-          {repositories.length} repositórios serão isolados. Selecione outro repositório acima para ajustar sua base e o nome da branch.
+          {repositories.length} {uiText('chat.repositories.will.be.isolated.select.another.repository.above.to.781c19')}
         </span>
       ) : null}
       {invalidOtherRepos.length > 0 ? (
         <span role="alert" style={{ color: 'var(--lk-err)', fontSize: 10, lineHeight: 1.35 }}>
-          Nome de branch inválido em: {invalidOtherRepos.map((repository) => repository.repositoryRelativePath).join(', ')}.
+          {uiText('chat.invalid.branch.name.in.62c2ee')} {invalidOtherRepos.map((repository) => repository.repositoryRelativePath).join(', ')}.
         </span>
       ) : null}
     </div>
@@ -1263,26 +1344,33 @@ function ActiveChatPane({
   const resolvedLinkedTaskId =
     (conversationDetailQuery.data as { linkedTaskId?: string | null } | undefined)?.linkedTaskId ?? conversation.linkedTaskId ?? null;
 
+  const agentSwitchPending = useRef(false);
   const handleComposerAgentChange = useCallback(
     async (agentId: string) => {
-      onSelectedAgentChange(agentId);
-      if (conversation.kind !== ConversationKind.AGENT || conversationTargetId === agentId) return;
+      if (agentSwitchPending.current || conversation.kind !== ConversationKind.AGENT || activeAgentId === agentId) return;
 
       const nextAgent = agents.find((item) => item.id === agentId);
       if (!nextAgent) {
-        onToastError('Agente selecionado não está disponível');
+        onToastError(uiText('chat.the.selected.agent.is.unavailable.c765fe'));
         return;
       }
 
-      await updateConversation.mutateAsync({
-        id: conversation.id,
-        targetId: nextAgent.id,
-        targetName: nextAgent.name,
-      });
-      onSelectedAgentChange(agentId);
-      onToastSuccess('Agente da conversa atualizado');
+      agentSwitchPending.current = true;
+      try {
+        await updateConversation.mutateAsync({
+          id: conversation.id,
+          targetId: nextAgent.id,
+          targetName: nextAgent.name,
+        });
+        onSelectedAgentChange(agentId);
+        onToastSuccess(uiText('chat.agent.selected.for.subsequent.messages.93c735'));
+      } catch (error) {
+        onToastError(error instanceof Error ? error.message : uiText('chat.could.not.change.the.agent.7ade35'));
+      } finally {
+        agentSwitchPending.current = false;
+      }
     },
-    [agents, conversation.id, conversation.kind, conversationTargetId, onSelectedAgentChange, onToastError, onToastSuccess, updateConversation],
+    [activeAgentId, agents, conversation.id, conversation.kind, onSelectedAgentChange, onToastError, onToastSuccess, updateConversation],
   );
 
   useEffect(() => {
@@ -1317,7 +1405,7 @@ function ActiveChatPane({
         };
         if (action === 'export-json') exportConversationAsJson(snapshot as unknown as ConversationResponse);
         else exportConversationAsMarkdown(snapshot as unknown as ConversationResponse);
-        onToastSuccess('Exportação iniciada');
+        onToastSuccess(uiText('chat.export.started.54f35b'));
       }
     },
     [
@@ -1419,7 +1507,7 @@ function ActiveChatPane({
       selectedAgentId={activeAgentId}
       agentStatus={agentStatus}
       handleComposerAgentChange={handleComposerAgentChange}
-      acpProvider={acpProvider}
+      acpProvider={acpProvider && acpWarm.providerName ? { ...acpProvider, name: acpWarm.providerName } : acpProvider}
       warmAgentId={warmAgentId}
       acpWarm={acpWarm}
       availableAcpCommands={availableAcpCommands}
@@ -1518,7 +1606,11 @@ function ActiveChatPaneWithChanges({
   warmAgentId: string | null;
   // biome-ignore lint/suspicious/noExplicitAny: internal passthrough — ACP warm session shape
   acpWarm: any;
-  availableAcpCommands: Array<{ name: string; description: string; inputHint?: string | null }>;
+  availableAcpCommands: Array<{
+    name: string;
+    description: string;
+    inputHint?: string | null;
+  }>;
   respondToAcpUserPrompt: (input: {
     outcome: import('@/client/lilka/components/molecules/AcpUserPromptCard/index').AcpUserPromptOutcome;
     answers?: import('@/client/lilka/components/molecules/AcpUserPromptCard/index').AcpUserPromptAnswer[];
@@ -1568,7 +1660,7 @@ function ActiveChatPaneWithChanges({
             <span>{error.message}</span>
             {resend && (
               <button type="button" className="ml-2 underline font-semibold" onClick={() => void resend()}>
-                Reenviar
+                {uiText('components.resend.7ab7bf')}
               </button>
             )}
           </div>
@@ -1576,7 +1668,9 @@ function ActiveChatPaneWithChanges({
 
         {agentStatus !== 'ready' && (
           <p role={agentStatus === 'loading' ? 'status' : 'alert'} className="px-5 py-1.5 text-[11.5px] text-center">
-            {agentStatus === 'loading' ? 'Carregando agente da conversa…' : 'Agente da conversa indisponível. Selecione um agente disponível para continuar.'}
+            {agentStatus === 'loading'
+              ? uiText('chat.loading.the.conversation.s.agent.d95b2e')
+              : uiText('chat.the.conversation.s.agent.is.unavailable.select.an.available.60177e')}
           </p>
         )}
         <ChatComposer
@@ -1591,7 +1685,7 @@ function ActiveChatPaneWithChanges({
               return;
             }
             if (uploaded.length < attachments.length) {
-              onToastInfo(`${attachments.length - uploaded.length} anexo(s) com falha no upload`);
+              onToastInfo(uiText('chat.attachment.s.failed.to.upload.a10a5e', { value0: attachments.length - uploaded.length }));
             }
             await send(text, uploaded.length > 0 ? uploaded : undefined, command);
             onClearDraft();
@@ -1615,14 +1709,17 @@ function ActiveChatPaneWithChanges({
           agents={agents}
           selectedAgentId={selectedAgentId}
           onAgentChange={(agentId) => void handleComposerAgentChange(agentId)}
-          hideAgentPicker={messages.length > 0}
+          agentSelectionDisabled={isLoading || updateConversation.isPending}
           onCreateAgent={agentSetupActions?.onCreateAgent}
           onImportAgent={agentSetupActions?.onImportAgent}
-          acpProvider={acpProvider}
+          acpProvider={acpProvider && acpWarm.providerName ? { ...acpProvider, name: acpWarm.providerName } : acpProvider}
           acpAgentId={warmAgentId}
           acpDiscovery={
             acpWarm.discovery
-              ? { ...acpWarm.discovery, availableCommands: availableAcpCommands.length ? availableAcpCommands : acpWarm.discovery.availableCommands }
+              ? {
+                  ...acpWarm.discovery,
+                  availableCommands: availableAcpCommands.length ? availableAcpCommands : acpWarm.discovery.availableCommands,
+                }
               : null
           }
           acpWarmStatus={isGenerating ? 'busy' : acpWarm.status}
@@ -1765,7 +1862,7 @@ function EmptyState({
         onAgentChange={onSelectedAgentChange}
         onCreateAgent={agentSetupActions?.onCreateAgent}
         onImportAgent={agentSetupActions?.onImportAgent}
-        acpProvider={acpProvider}
+        acpProvider={acpProvider && acpWarm.providerName ? { ...acpProvider, name: acpWarm.providerName } : acpProvider}
         acpAgentId={selectedAgent}
         acpDiscovery={acpWarm.discovery}
         acpWarmStatus={acpWarm.status}

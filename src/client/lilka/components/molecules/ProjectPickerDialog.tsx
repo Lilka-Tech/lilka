@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export interface ProjectPickerDialogProps {
   title?: string;
@@ -94,7 +95,13 @@ const footerStyle: CSSProperties = {
   justifyContent: 'flex-end',
 };
 
-export function ProjectPickerDialog({ title = 'Selecionar projeto', description, onSelect, onClose, isPending = false }: ProjectPickerDialogProps) {
+export function ProjectPickerDialog({
+  title = uiText('components.select.project.3d8174'),
+  description,
+  onSelect,
+  onClose,
+  isPending = false,
+}: ProjectPickerDialogProps) {
   const { projects, isLoading } = useProjects();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -120,7 +127,7 @@ export function ProjectPickerDialog({ title = 'Selecionar projeto', description,
 
   return (
     <div style={backdropStyle}>
-      <button type="button" aria-label="Fechar" onClick={onClose} disabled={isPending} tabIndex={-1} style={backdropButtonStyle} />
+      <button type="button" aria-label={uiText('components.close.7b2006')} onClick={onClose} disabled={isPending} tabIndex={-1} style={backdropButtonStyle} />
       <div ref={dialogRef} style={modalStyle} role="dialog" aria-modal="true" aria-labelledby="project-picker-title" tabIndex={-1}>
         <div style={headerStyle}>
           <Icon name="Folder" size="sm" aria-hidden="true" />
@@ -130,15 +137,17 @@ export function ProjectPickerDialog({ title = 'Selecionar projeto', description,
             </div>
             {description && <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginTop: 2 }}>{description}</div>}
           </div>
-          <Button variant="ghost" size="sm" iconOnly aria-label="Fechar" onClick={onClose} disabled={isPending}>
+          <Button variant="ghost" size="sm" iconOnly aria-label={uiText('components.close.7b2006')} onClick={onClose} disabled={isPending}>
             <Icon name="X" size="sm" aria-hidden="true" />
           </Button>
         </div>
 
         <div style={listStyle}>
-          {isLoading && <div style={{ padding: 16, color: 'var(--lk-fg-3)', fontSize: 12, textAlign: 'center' }}>Carregando projetos…</div>}
+          {isLoading && (
+            <div style={{ padding: 16, color: 'var(--lk-fg-3)', fontSize: 12, textAlign: 'center' }}>{uiText('components.loading.projects.38fcd6')}</div>
+          )}
           {!isLoading && projects.length === 0 && (
-            <div style={{ padding: 16, color: 'var(--lk-fg-3)', fontSize: 12, textAlign: 'center' }}>Nenhum projeto encontrado.</div>
+            <div style={{ padding: 16, color: 'var(--lk-fg-3)', fontSize: 12, textAlign: 'center' }}>{uiText('components.no.projects.found.4156e4')}</div>
           )}
           {projects.map((project) => (
             <button
@@ -148,7 +157,9 @@ export function ProjectPickerDialog({ title = 'Selecionar projeto', description,
               style={itemStyle(selectedId === project.id)}
               aria-pressed={selectedId === project.id}
             >
-              <span style={{ fontSize: 16 }}>{project.emoji || '📁'}</span>
+              <span style={{ fontSize: 16 }}>
+                <Icon name="Folder" size="sm" />
+              </span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{project.name}</div>
                 {project.description && (
@@ -163,10 +174,10 @@ export function ProjectPickerDialog({ title = 'Selecionar projeto', description,
 
         <div style={footerStyle}>
           <Button size="sm" onClick={onClose} disabled={isPending}>
-            Cancelar
+            {uiText('components.cancel.c111e0')}
           </Button>
           <Button variant="primary" size="sm" onClick={handleConfirm} disabled={!selectedId || isPending}>
-            {isPending ? 'Processando…' : 'Confirmar'}
+            {isPending ? uiText('components.processing.53acce') : uiText('components.confirm.81b4b6')}
           </Button>
         </div>
       </div>

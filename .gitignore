@@ -6,6 +6,8 @@ node_modules/
 .*
 !.github/
 !.github/**
+!.lilka/
+!.lilka/**
 !src/infrastructure/env/.env.example
 !src/client/lilka/.env.example
 !src/client/lilka/.env.production

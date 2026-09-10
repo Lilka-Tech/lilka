@@ -1,3 +1,4 @@
+import { t as uiText } from '@/client/lilka/i18n';
 import { stripInlineReasoningTags } from '@/client/lilka/utils/reasoningText';
 import { hasMeaningfulToolPayload, mergeToolCallInput, serializeToolPayload } from '@/client/lilka/utils/tool-payload';
 import { appendNarrativeText } from '@/shared/helpers/narrative-text.helper';
@@ -395,7 +396,7 @@ function extractStreamEventErrorMessage(error: unknown): string {
   if (typeof error === 'string') return error;
   if (error && typeof error === 'object') {
     const e = error as { message?: string; error?: string; data?: { error?: { message?: string } }; shape?: { message?: string } };
-    return e.shape?.message || e.data?.error?.message || e.message || e.error || 'Erro na geração';
+    return e.shape?.message || e.data?.error?.message || e.message || e.error || uiText('hooks.generation.error.6eef24');
   }
-  return 'Erro na geração';
+  return uiText('hooks.generation.error.6eef24');
 }

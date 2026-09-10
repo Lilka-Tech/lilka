@@ -6,6 +6,7 @@ import { MemoryExplainerCard } from '@/client/lilka/features/memories/components
 import { MemoryInjectionPreview } from '@/client/lilka/features/memories/components/MemoryInjectionPreview';
 import { MemoryScopeDetail } from '@/client/lilka/features/memories/components/MemoryScopePanel';
 import { MemoryTriggerInfoCard } from '@/client/lilka/features/memories/components/MemoryTriggerInfoCard';
+import { t as uiText } from '@/client/lilka/i18n';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import { harnessSyncBarStyle } from '../../harnessUiShared';
@@ -55,23 +56,23 @@ type SyncVisual = {
 function getSyncVisual(phase: string, isDirty: boolean, isSyncing: boolean): SyncVisual {
   if (isSyncing || phase === 'pushing' || phase === 'pulling') {
     return {
-      label: 'Sincronizando cópia local…',
-      detail: 'Enviando ou recebendo alterações do harness com o servidor da equipe.',
+      label: uiText('projects.syncing.local.copy.08bd59'),
+      detail: uiText('projects.sending.or.receiving.harness.changes.from.the.team.server.fb8d12'),
       color: 'var(--lk-accent)',
       bgColor: 'color-mix(in oklab, var(--lk-accent) 12%, transparent)',
     };
   }
   if (isDirty) {
     return {
-      label: 'Alterações locais pendentes',
-      detail: 'Há mudanças do harness ainda não enviadas para a equipe. Os stores de memória têm ciclo próprio.',
+      label: uiText('projects.pending.local.changes.9577e7'),
+      detail: uiText('projects.some.harness.changes.have.not.been.sent.to.the.3cb5c5'),
       color: 'var(--lk-warn)',
       bgColor: 'color-mix(in oklab, var(--lk-warn) 12%, transparent)',
     };
   }
   return {
-    label: 'Sincronização em dia',
-    detail: 'A cópia local do harness está alinhada. Os stores de memória não fazem parte deste snapshot.',
+    label: uiText('projects.sync.is.up.to.date.78e99c'),
+    detail: uiText('projects.the.local.harness.copy.is.up.to.date.memory.e0685a'),
     color: 'var(--lk-ok)',
     bgColor: 'color-mix(in oklab, var(--lk-ok) 12%, transparent)',
   };
@@ -101,8 +102,13 @@ export function HarnessMemoriesContent() {
             <span style={syncDetailStyle}>{syncVisual.detail}</span>
           </div>
           {showSyncButton && (
-            <Button variant="ghost" size="sm" onClick={() => projectSyncOrchestrator.schedulePush(projectId)} aria-label="Sincronizar harness agora">
-              Sincronizar agora
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => projectSyncOrchestrator.schedulePush(projectId)}
+              aria-label={uiText('components.sync.harness.now.261918')}
+            >
+              {uiText('components.sync.now.751d61')}
             </Button>
           )}
         </div>
@@ -110,7 +116,7 @@ export function HarnessMemoriesContent() {
 
       <MemoryTriggerInfoCard />
       <MemoryExplainerCard compact focus="project" />
-      <MemoryInjectionPreview projectId={projectId} title="O que os agentes recebem neste projeto" />
+      <MemoryInjectionPreview projectId={projectId} title={uiText('projects.what.agents.receive.in.this.project.60f59e')} />
       <MemoryScopeDetail scopeType={MemoryScopeType.PROJECT} scopeId={projectId} ready={Boolean(projectId)} showInjectionPreview={false} />
     </>
   );

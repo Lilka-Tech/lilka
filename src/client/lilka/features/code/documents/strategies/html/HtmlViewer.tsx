@@ -1,5 +1,6 @@
 import { type CSSProperties, useCallback, useEffect, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 import { PlainTextMonacoEditor } from '../../components/PlainTextMonacoEditor';
 import type { DocumentViewerProps } from '../../types';
 
@@ -74,7 +75,7 @@ export function HtmlViewer({ ctx }: DocumentViewerProps) {
       await ctx.save(draftContent);
       setPreviewContent(draftContent);
     } catch {
-      window.alert('Não foi possível salvar o arquivo.');
+      window.alert(uiText('code.could.not.save.the.file.96021d'));
     }
   }, [ctx, draftContent]);
 
@@ -97,7 +98,7 @@ export function HtmlViewer({ ctx }: DocumentViewerProps) {
 
   return (
     <div style={wrapStyle}>
-      <div style={toolbarStyle} role="toolbar" aria-label="Ferramentas do documento">
+      <div style={toolbarStyle} role="toolbar" aria-label={uiText('code.document.tools.e17b14')}>
         <div style={modeToggleStyle}>
           <button
             type="button"
@@ -105,8 +106,8 @@ export function HtmlViewer({ ctx }: DocumentViewerProps) {
             style={modeButtonStyle(mode === 'read')}
             onClick={enterRead}
             aria-pressed={mode === 'read'}
-            aria-label="Ler"
-            title="Ler"
+            aria-label={uiText('components.read.a8af6d')}
+            title={uiText('components.read.a8af6d')}
           >
             <Icon name="Eye" size="sm" />
           </button>
@@ -117,8 +118,8 @@ export function HtmlViewer({ ctx }: DocumentViewerProps) {
               style={modeButtonStyle(mode === 'edit')}
               onClick={() => setMode('edit')}
               aria-pressed={mode === 'edit'}
-              aria-label="Editar"
-              title="Editar"
+              aria-label={uiText('chat.edit.2b5f23')}
+              title={uiText('chat.edit.2b5f23')}
             >
               <Icon name="Pencil" size="sm" />
             </button>
@@ -130,13 +131,13 @@ export function HtmlViewer({ ctx }: DocumentViewerProps) {
         {mode === 'read' ? (
           previewContent.trim() ? (
             <iframe
-              title={`Visualização: ${ctx.descriptor.name}`}
+              title={uiText('code.preview.6e2251', { value0: ctx.descriptor.name })}
               {...(useAssetPreview ? { src: ctx.assetUrl } : { srcDoc: previewContent })}
               sandbox="allow-forms allow-popups allow-scripts"
               style={{ flex: 1, minHeight: 0, width: '100%', border: 0, background: '#fff' }}
             />
           ) : (
-            <div style={emptyStyle}>Documento vazio. Clique em Editar para começar.</div>
+            <div style={emptyStyle}>{uiText('code.empty.document.click.edit.to.get.started.d98ac5')}</div>
           )
         ) : (
           <PlainTextMonacoEditor path={ctx.descriptor.path} value={draftContent} language="html" onChange={handleDraftChange} />

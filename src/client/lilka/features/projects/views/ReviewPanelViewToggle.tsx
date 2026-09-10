@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode, Ref } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export type ReviewAuxiliaryView = 'changes' | 'files' | 'terminal';
 
@@ -54,7 +55,7 @@ export function ReviewPanelViewToggle({
         ...(expandToFill ? viewToggleFillStyle : null),
       }}
       role="toolbar"
-      aria-label="Visualização do painel lateral"
+      aria-label={uiText('projects.side.panel.view.f35076')}
     >
       <div style={viewToggleRowStyle}>
         <div style={modeGroupStyle}>
@@ -65,8 +66,8 @@ export function ReviewPanelViewToggle({
               style={modeButtonStyle(view === 'changes', true)}
               onClick={handleChangesClick}
               aria-pressed={view === 'changes'}
-              aria-label="Alterações"
-              title="Alterações"
+              aria-label={uiText('chat.changes.bf529a')}
+              title={uiText('chat.changes.bf529a')}
             >
               <Icon name="Git" size="sm" />
             </button>
@@ -90,12 +91,12 @@ export function ReviewPanelViewToggle({
             style={modeButtonStyle(view === 'files', true)}
             onClick={handleFilesClick}
             aria-pressed={view === 'files'}
-            aria-label="Arquivos"
-            title="Arquivos"
+            aria-label={uiText('components.files.be74c5')}
+            title={uiText('components.files.be74c5')}
           >
             <Icon name="Folder" size="sm" />
           </button>
-          <div role="group" ref={filesToolbarSlotRef} style={filesToolbarSlotStyle} aria-label="Ferramentas do explorador">
+          <div role="group" ref={filesToolbarSlotRef} style={filesToolbarSlotStyle} aria-label={uiText('code.explorer.tools.fd0247')}>
             {!filesToolbarSlotRef ? filesToolbarContent : null}
           </div>
         </div>

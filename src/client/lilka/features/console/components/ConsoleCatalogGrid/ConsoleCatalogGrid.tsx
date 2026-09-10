@@ -17,6 +17,7 @@ import {
   consoleCatalogSectionTitleStyle,
   consoleCatalogToolbarStyle,
 } from '@/client/lilka/features/console/consoleViewLayout';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export type ConsoleCatalogGridItem = {
   id: string;
@@ -123,15 +124,15 @@ export function ConsoleCatalogGrid({
   sections,
   isLoading = false,
   errorMessage = null,
-  emptyTitle = 'Nenhum item encontrado',
-  emptyDescription = 'Ajuste os filtros ou crie um novo item.',
-  searchPlaceholder = 'Buscar...',
+  emptyTitle = uiText('console.no.items.found.ea7cf0'),
+  emptyDescription = uiText('console.adjust.the.filters.or.create.a.new.item.feb959'),
+  searchPlaceholder = uiText('components.search.f4b864'),
   searchValue,
   onSearchChange,
   toolbar,
   onItemClick,
   selectedId = null,
-  ariaLabel = 'Catálogo',
+  ariaLabel = uiText('console.catalog.d92b81'),
 }: ConsoleCatalogGridProps) {
   const [localSearch, setLocalSearch] = useState('');
   const search = searchValue ?? localSearch;
@@ -169,7 +170,7 @@ export function ConsoleCatalogGrid({
           {errorMessage}
         </InlineStatus>
       ) : null}
-      {isLoading ? <InlineStatus compact>Carregando...</InlineStatus> : null}
+      {isLoading ? <InlineStatus compact>{uiText('components.loading.9e0a40')}</InlineStatus> : null}
 
       {!isLoading &&
         filteredSections.map((section) => (
@@ -184,13 +185,18 @@ export function ConsoleCatalogGrid({
         ))}
 
       {!isLoading && !errorMessage && totalCount === 0 ? (
-        <EmptyState icon="Grid" title={search ? 'Nenhum resultado' : emptyTitle} description={search ? 'Ajuste a busca.' : emptyDescription} density="panel" />
+        <EmptyState
+          icon="Grid"
+          title={search ? uiText('code.no.results.44deb7') : emptyTitle}
+          description={search ? uiText('components.adjust.your.search.70fbbd') : emptyDescription}
+          density="panel"
+        />
       ) : null}
     </div>
   );
 }
 
-export function ConsoleBackButton({ onClick, label = 'Voltar' }: { onClick: () => void; label?: string }) {
+export function ConsoleBackButton({ onClick, label = uiText('components.back.6da1db') }: { onClick: () => void; label?: string }) {
   return (
     <Button variant="ghost" size="sm" leftIcon={<Icon name="ChevL" size="sm" />} onClick={onClick}>
       {label}

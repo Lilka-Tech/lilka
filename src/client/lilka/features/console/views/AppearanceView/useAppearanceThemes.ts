@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import {
   getActiveThemeId,
@@ -45,7 +46,7 @@ export function useAppearanceThemes() {
     onSuccess: (theme) => {
       syncActiveThemeCache(theme as unknown as { id: string; name: string; isActive?: boolean });
       setPendingThemeId(null);
-      setMessage(`Tema "${(theme as unknown as { name: string }).name}" selecionado.`);
+      setMessage(uiText('console.theme.selected.f51330', { value0: (theme as unknown as { name: string }).name }));
     },
     onError: () => {
       setPendingThemeId(null);
@@ -55,14 +56,14 @@ export function useAppearanceThemes() {
     onSuccess: () => {
       void utils.appearanceThemeRouter.queryAppearanceThemes.invalidate();
       void utils.appearanceThemeRouter.queryActiveAppearanceTheme.invalidate();
-      setMessage('Tema deletado.');
+      setMessage(uiText('components.theme.deleted.355e4a'));
     },
   });
   const saveThemeMutation = trpc.appearanceThemeRouter.saveAppearanceTheme.useMutation({
     onSuccess: (theme) => {
       void utils.appearanceThemeRouter.queryAppearanceThemes.invalidate();
       void utils.appearanceThemeRouter.queryActiveAppearanceTheme.invalidate();
-      setMessage(`Tema "${theme.name}" salvo.`);
+      setMessage(uiText('console.theme.saved.725c57', { value0: String(theme.name ?? '') }));
     },
   });
 
@@ -83,7 +84,7 @@ export function useAppearanceThemes() {
     try {
       await activateTheme.mutateAsync({ id });
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Falha ao selecionar tema.');
+      setErrorMessage(err instanceof Error ? err.message : uiText('console.could.not.select.the.theme.df124c'));
     }
   };
 
@@ -94,7 +95,7 @@ export function useAppearanceThemes() {
       await deleteTheme.mutateAsync({ id });
       return true;
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Falha ao deletar tema.');
+      setErrorMessage(err instanceof Error ? err.message : uiText('console.could.not.delete.the.theme.685376'));
       return false;
     }
   };
@@ -113,7 +114,7 @@ export function useAppearanceThemes() {
       const savedTheme = await saveThemeMutation.mutateAsync({ ...artifact, id: draft.id });
       return mapLocalAppearanceThemes([savedTheme])[0] ?? null;
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Falha ao salvar tema.');
+      setErrorMessage(err instanceof Error ? err.message : uiText('console.could.not.save.the.theme.16dde5'));
       return null;
     }
   };

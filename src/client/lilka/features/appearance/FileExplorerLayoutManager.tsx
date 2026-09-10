@@ -3,6 +3,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
 import { useWorkspacePreferences } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { resolveCodeExplorerTreeMetrics } from '@/client/lilka/features/code/utils/codeExplorerTreeMetrics';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { CodeExplorerTreeDensity } from '@/server/shared/schemas/appearance-schemas';
 
 type CodeExplorerViewMode = 'tree' | 'grid';
@@ -10,20 +11,20 @@ type CodeExplorerViewMode = 'tree' | 'grid';
 const VIEW_OPTIONS: { id: CodeExplorerViewMode; label: string; description: string }[] = [
   {
     id: 'tree',
-    label: 'Árvore',
-    description: 'Lista hierárquica no estilo IDE, com pastas expansíveis.',
+    label: uiText('appearance.tree.7b03d3'),
+    description: uiText('appearance.an.ide.style.hierarchical.list.with.expandable.folders.98e099'),
   },
   {
     id: 'grid',
     label: 'Explorer',
-    description: 'Ícones em grade, no estilo Finder, usando o tema de ícones ativo.',
+    description: uiText('appearance.a.finder.style.icon.grid.using.the.active.icon.53492b'),
   },
 ];
 
 const DENSITY_OPTIONS: { id: CodeExplorerTreeDensity; label: string; description: string }[] = [
-  { id: 'compact', label: 'Compacto', description: 'Mais itens visíveis na árvore.' },
-  { id: 'default', label: 'Padrão', description: 'Equilíbrio entre legibilidade e densidade.' },
-  { id: 'comfortable', label: 'Confortável', description: 'Texto e ícones maiores para leitura prolongada.' },
+  { id: 'compact', label: uiText('components.compact.a299f9'), description: uiText('appearance.more.items.visible.in.the.tree.c4c7e1') },
+  { id: 'default', label: uiText('appearance.default.d8e007'), description: uiText('appearance.a.balance.of.readability.and.density.cc6a43') },
+  { id: 'comfortable', label: uiText('appearance.comfortable.6dd2cd'), description: uiText('appearance.larger.text.and.icons.for.extended.reading.20a382') },
 ];
 
 const optionGridStyle: CSSProperties = {
@@ -120,7 +121,11 @@ export function FileExplorerLayoutManager() {
   const activeDensity = preferences.codeExplorerTreeDensity ?? 'default';
 
   return (
-    <CollapsibleCard defaultExpanded title="Explorador de arquivos" subtitle="Escolha como os arquivos do projeto aparecem na aba Work e no Code">
+    <CollapsibleCard
+      defaultExpanded
+      title={uiText('appearance.file.explorer.566e36')}
+      subtitle={uiText('appearance.choose.how.project.files.appear.in.work.and.code.831f2b')}
+    >
       <div style={{ display: 'grid', gap: 16 }}>
         <div style={optionGridStyle}>
           {VIEW_OPTIONS.map((option) => {
@@ -150,9 +155,9 @@ export function FileExplorerLayoutManager() {
 
         <div style={{ display: 'grid', gap: 8 }}>
           <div style={{ display: 'grid', gap: 2 }}>
-            <strong style={{ fontSize: 12, color: 'var(--lk-fg)' }}>Tamanho da árvore</strong>
+            <strong style={{ fontSize: 12, color: 'var(--lk-fg)' }}>{uiText('appearance.tree.size.2c3db5')}</strong>
             <span style={{ fontSize: 11.5, lineHeight: 1.45, color: 'var(--lk-fg-3)' }}>
-              Ajusta fonte, ícones e altura das linhas na visualização em árvore.
+              {uiText('appearance.adjusts.font.icons.and.row.height.in.the.tree.111738')}
             </span>
           </div>
           <div style={{ ...optionGridStyle, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))' }}>

@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react';
 import { useEffect, useId, useRef } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 
 interface ConfirmDialogProps {
   isOpen: boolean;
@@ -21,8 +22,8 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   isOpen,
   title,
   message,
-  confirmLabel = 'Confirmar',
-  cancelLabel = 'Cancelar',
+  confirmLabel = uiText('components.confirm.81b4b6'),
+  cancelLabel = uiText('components.cancel.c111e0'),
   variant = 'danger',
   isPending = false,
   errorMessage = null,
@@ -37,7 +38,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   const descriptionId = `${idBase}-description`;
   const errorId = errorMessage ? `${idBase}-error` : undefined;
   const ariaDescribedBy = errorId ? `${descriptionId} ${errorId}` : descriptionId;
-  const pendingLabel = variant === 'danger' ? 'Excluindo...' : 'Confirmando...';
+  const pendingLabel = variant === 'danger' ? uiText('components.deleting.8cd49b') : uiText('components.confirming.a36b5a');
   const iconName = variant === 'danger' ? 'Trash' : 'Check';
   const iconColor = variant === 'danger' ? 'var(--lk-err)' : 'var(--lk-accent)';
   const iconBackground = variant === 'danger' ? 'var(--lk-err-soft)' : 'var(--lk-accent-soft)';
@@ -161,7 +162,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       <button
         type="button"
         style={{ position: 'absolute', inset: 0, cursor: 'default', border: 0, background: 'transparent' }}
-        aria-label="Cancelar diálogo"
+        aria-label={uiText('components.cancel.dialog.68a38b')}
         tabIndex={-1}
         onClick={handleCancel}
         disabled={isPending}
@@ -202,7 +203,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             variant="ghost"
             size="sm"
             iconOnly
-            aria-label="Fechar diálogo"
+            aria-label={uiText('components.close.dialog.ae0b45')}
             onClick={handleCancel}
             disabled={isPending}
             style={{ width: 30, minWidth: 30, height: 30, minHeight: 30, flexShrink: 0 }}

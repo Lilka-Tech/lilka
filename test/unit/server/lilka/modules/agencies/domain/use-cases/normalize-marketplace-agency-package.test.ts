@@ -18,7 +18,7 @@ describe('published linear agency migration', () => {
     const input = fixture(),
       before = structuredClone(input);
     const result = normalizeMarketplaceAgencyPackage(input);
-    expect(result.migration).toContain('convertido');
+    expect(result.migration).toContain('converted');
     expect(result.packageJson.agency).toEqual({
       name: 'Content Pipeline',
       entryStepRef: 'Research',
@@ -45,7 +45,7 @@ describe('published linear agency migration', () => {
   ])('rejects ambiguous legacy step %j', (patch) => {
     const input = fixture();
     Object.assign(input.agency.steps[0], patch);
-    expect(() => normalizeMarketplaceAgencyPackage(input)).toThrow('ambíguo');
+    expect(() => normalizeMarketplaceAgencyPackage(input)).toThrow('Ambiguous legacy package');
   });
   it('does not infer migration for an unknown manifest', () => {
     const input = { ...fixture(), manifestVersion: '2.0' };

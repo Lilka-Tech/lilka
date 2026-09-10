@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { t as uiText } from '@/client/lilka/i18n';
 import { getDesktopSources, hasScreenAccess, isElectron } from '@/client/lilka/lib/electron';
 import type { DesktopSource } from '@/client/lilka/types/electron';
 
@@ -31,7 +32,7 @@ export function useDesktopSources(): UseDesktopSourcesResult {
       setHasAccess(access);
       setSources(access ? await getDesktopSources() : []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Não foi possível listar as telas.');
+      setError(err instanceof Error ? err.message : uiText('projects.could.not.list.screens.54b8dc'));
     } finally {
       setLoading(false);
     }

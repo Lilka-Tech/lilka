@@ -1,3 +1,4 @@
+import { t as uiText } from '@/client/lilka/i18n';
 export interface ToggleProps {
   on: boolean;
   onChange?: (next: boolean) => void;
@@ -17,7 +18,7 @@ export function Toggle({ on, onChange, disabled, label, helpText, ariaLabel }: T
       type="button"
       role="switch"
       aria-checked={on}
-      aria-label={ariaLabel ?? label ?? 'Alternar opção'}
+      aria-label={ariaLabel ?? label ?? uiText('components.toggle.option.4a075d')}
       disabled={disabled}
       onClick={() => !disabled && onChange?.(!on)}
       style={{

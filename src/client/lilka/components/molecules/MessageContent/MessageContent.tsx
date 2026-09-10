@@ -1,3 +1,4 @@
+import { t as uiText } from '@/client/lilka/i18n';
 import type { ConversationMessageContentPart } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import { Icon } from '../../atoms/Icon';
 
@@ -10,7 +11,7 @@ function mediaName(part: MediaPart): string {
   const source = part.path ?? part.url ?? '';
   const cleaned = source.split(/[?#]/)[0] ?? '';
   const base = cleaned.split('/').filter(Boolean).pop();
-  return base || 'arquivo';
+  return base || uiText('components.file.df562e');
 }
 
 function mediaType(part: MediaPart): string | undefined {
@@ -27,7 +28,7 @@ export function messageContentToText(content: RenderableMessageContent | null | 
   return content
     .map((part) => {
       if (part.type === 'text') return part.text;
-      if (part.type === 'file' || part.type === 'image') return `[arquivo: ${mediaName(part)}]`;
+      if (part.type === 'file' || part.type === 'image') return uiText('components.file.f61e15', { value0: mediaName(part) });
       return '';
     })
     .filter(Boolean)
@@ -40,7 +41,7 @@ export function MessageContent({ content }: { content: RenderableMessageContent 
   if (visibleParts.length === 0) {
     return (
       <span style={{ color: 'var(--lk-fg-3)' }} role="note">
-        Mensagem sem conteúdo visível.
+        {uiText('components.message.has.no.visible.content.fde112')}
       </span>
     );
   }

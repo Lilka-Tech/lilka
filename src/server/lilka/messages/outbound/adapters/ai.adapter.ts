@@ -530,6 +530,7 @@ export class AiAdapter implements AiContract {
         fullStream: this.aiStreamMapper.streamWithCompaction({
           buildInput,
           compactionService: this.midGenerationCompaction,
+          projectId: options.projectId,
           userPrompt: options.userPrompt,
           taskId: options.taskId,
           stepId: options.stepId,

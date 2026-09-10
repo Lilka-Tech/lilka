@@ -2,6 +2,7 @@ import { type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboard
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export interface RenameDialogProps {
   isOpen: boolean;
@@ -102,11 +103,11 @@ export function RenameDialog({
   initialValue,
   isPending = false,
   errorMessage = null,
-  title = 'Renomear conversa',
-  description = 'Escolha um título curto para encontrar esta conversa na lista.',
-  inputLabel = 'Novo título da conversa',
-  cancelLabel = 'Manter título atual',
-  confirmLabel = 'Salvar título',
+  title = uiText('chat.rename.conversation.4fd6e2'),
+  description = uiText('chat.choose.a.short.title.to.find.this.conversation.in.769bc2'),
+  inputLabel = uiText('chat.new.conversation.title.e518a7'),
+  cancelLabel = uiText('chat.keep.current.title.ea1fb7'),
+  confirmLabel = uiText('chat.save.title.2fb017'),
   onCancel,
   onConfirm,
 }: RenameDialogProps) {
@@ -157,7 +158,7 @@ export function RenameDialog({
     <div style={overlayStyle}>
       <button
         type="button"
-        aria-label="Cancelar renomeação da conversa"
+        aria-label={uiText('chat.cancel.renaming.the.conversation.5b76be')}
         onClick={() => {
           if (!isPending) onCancel();
         }}
@@ -186,7 +187,7 @@ export function RenameDialog({
             variant="ghost"
             size="sm"
             iconOnly
-            aria-label="Cancelar renomeação da conversa"
+            aria-label={uiText('chat.cancel.renaming.the.conversation.5b76be')}
             onClick={onCancel}
             disabled={isPending}
             type="button"
@@ -218,7 +219,7 @@ export function RenameDialog({
             {cancelLabel}
           </Button>
           <Button variant="primary" size="sm" disabled={!canConfirm} type="submit" style={dialogButtonStyle}>
-            {isPending ? 'Salvando...' : confirmLabel}
+            {isPending ? uiText('common.saving') : confirmLabel}
           </Button>
         </div>
       </form>

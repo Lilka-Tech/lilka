@@ -1,5 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import { TRPCError } from '@trpc/server';
+import { serverMessage } from '@/server/shared/i18n/server-messages';
 
 /** Preserve the domain's dependency diagnosis at the tRPC deletion boundary. */
 export function throwResourceDeletionError(error: unknown): never {
@@ -20,7 +21,10 @@ export function throwResourceDeletionError(error: unknown): never {
       const remaining = response.references.length - references.length;
       throw new TRPCError({
         code: 'CONFLICT',
-        message: `Não é possível excluir: usado por ${references.join('; ')}${remaining > 0 ? `; e mais ${remaining} dependências` : ''}. Remova os vínculos antes de tentar novamente.`,
+        message: serverMessage('errors.trpc.cannotDeleteUsedByRemoveTheLinks', [
+          references.join('; '),
+          remaining > 0 ? `; e mais ${remaining} dependências` : '',
+        ]),
         cause: error,
       });
     }

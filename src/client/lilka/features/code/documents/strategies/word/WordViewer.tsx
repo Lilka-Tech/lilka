@@ -1,5 +1,6 @@
 import { renderAsync } from 'docx-preview';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { t as uiText } from '@/client/lilka/i18n';
 import { MarkdownRichEditor } from '../../components/MarkdownRichEditor';
 import { OfficeEditorToolbar } from '../../components/OfficeEditorToolbar';
 import type { DocumentViewerProps } from '../../types';
@@ -58,8 +59,8 @@ export function WordViewer({ ctx }: DocumentViewerProps) {
         const detail = error instanceof Error ? error.message : String(error);
         setErrorMessage(
           ctx.descriptor.extension === '.doc'
-            ? 'Arquivos .doc (formato binário legado) não podem ser exibidos. Converta para .docx.'
-            : `Falha ao renderizar. ${detail}`.trim(),
+            ? uiText('code.legacy.binary.doc.files.cannot.be.displayed.convert.the.118d82')
+            : uiText('code.could.not.render.984381', { value0: detail }).trim(),
         );
         setStatus('error');
       });
@@ -92,15 +93,15 @@ export function WordViewer({ ctx }: DocumentViewerProps) {
               {status === 'error' && <div style={{ ...noticeStyle, color: 'var(--lk-err)' }}>{errorMessage}</div>}
             </>
           ) : (
-            <div style={noticeStyle}>Sem conteúdo para pré-visualizar. Use “Baixar”.</div>
+            <div style={noticeStyle}>{uiText('code.no.content.to.preview.use.download.b93a48')}</div>
           )
         ) : editor.loadingMarkdown ? (
-          <div style={noticeStyle}>Preparando documento para edição…</div>
+          <div style={noticeStyle}>{uiText('code.preparing.document.for.editing.f18256')}</div>
         ) : editor.markdownError ? (
           <div style={{ ...noticeStyle, color: 'var(--lk-err)' }}>{editor.markdownError}</div>
         ) : editor.markdown !== null ? (
           <div style={pageStyle}>
-            <MarkdownRichEditor initialMarkdown={editor.markdown} placeholder="Edite o documento…" onChange={editor.onDraftChange} />
+            <MarkdownRichEditor initialMarkdown={editor.markdown} placeholder={uiText('components.edit.the.document.15ab2d')} onChange={editor.onDraftChange} />
           </div>
         ) : null}
       </div>

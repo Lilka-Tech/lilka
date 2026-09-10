@@ -1,3 +1,4 @@
+import { serverMessage } from '@/server/shared/i18n/server-messages';
 import type { AgencyCompletionMode } from '@/server/shared/types/agency-completion-mode';
 import type { ToolDefinition } from '../types/tool.types';
 
@@ -127,13 +128,13 @@ export function agencyRuntimeCatalogCopy(capability: AgencyRuntimeCapability): {
   if (capability.name === 'send_task') {
     return {
       reasonCode: 'REQUIRES_AGENCY_ROUTING_STEP',
-      reason: 'Adicionada automaticamente em steps que precisam rotear a task para o próximo passo ou para Finalizado/Falha.',
+      reason: serverMessage('errors.tools.automaticallyAddedToStepsThatNeedTo'),
       effectiveWhen: 'Durante handoff, no step final de trabalho, ou ao concluir o último passo de uma agência aninhada.',
     };
   }
   return {
     reasonCode: 'REQUIRES_AGENCY_TASK_CONTEXT',
-    reason: 'Adicionada automaticamente durante a execução de uma task de agência compatível.',
+    reason: serverMessage('errors.tools.automaticallyAddedWhileRunningACompatibleAgency'),
     effectiveWhen: 'Durante qualquer execução de task de agência.',
   };
 }

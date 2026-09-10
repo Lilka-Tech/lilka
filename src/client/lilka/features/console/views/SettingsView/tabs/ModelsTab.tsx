@@ -15,6 +15,7 @@ import {
   modelMetadataBadge,
   modelMetadataStatus,
 } from '@/client/lilka/features/console/modelPresentation';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 type ModelGroup = {
@@ -49,8 +50,8 @@ const fieldLabelTextStyle: CSSProperties = {
 };
 
 const providerDisplayName = (providerName?: string | null) => {
-  if (!providerName) return 'Sem provider';
-  if (providerName === 'openai-account') return 'OpenAI (assinatura ChatGPT)';
+  if (!providerName) return uiText('console.no.provider.906591');
+  if (providerName === 'openai-account') return uiText('components.openai.chatgpt.subscription.2790d5');
   return providerName;
 };
 
@@ -199,7 +200,7 @@ export function ModelsTab() {
   const savePricing = async () => {
     if (!selectedPricingModel || !pricingValid) return;
     if (!editName.trim()) {
-      setEditError('O nome do modelo não pode ficar vazio.');
+      setEditError(uiText('console.the.model.name.cannot.be.empty.3a87a7'));
       return;
     }
     setEditError(null);
@@ -226,14 +227,10 @@ export function ModelsTab() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <ConfirmDialog
         isOpen={Boolean(pendingDelete)}
-        title="Excluir modelo"
-        message={
-          pendingDelete
-            ? `Excluir "${pendingDelete.name}" deste catálogo local? Referências de agentes, preferências, Harness ou execuções ativas bloqueiam a exclusão. O provider e suas credenciais permanecem. Uma sincronização pode adicionar novamente um modelo oferecido pelo provider.`
-            : ''
-        }
-        confirmLabel="Excluir modelo"
-        cancelLabel="Cancelar"
+        title={uiText('console.delete.model.fb0d01')}
+        message={pendingDelete ? uiText('console.delete.from.this.local.catalog.references.from.agents.daadbf', { value0: pendingDelete.name }) : ''}
+        confirmLabel={uiText('console.delete.model.fb0d01')}
+        cancelLabel={uiText('components.cancel.c111e0')}
         variant="danger"
         isPending={deleteModel.isPending}
         errorMessage={deleteModel.error?.message ?? null}
@@ -244,9 +241,9 @@ export function ModelsTab() {
       />
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <div style={{ flex: 1 }}>
-          <div style={{ fontWeight: 600, fontSize: 13 }}>Modelos disponíveis</div>
+          <div style={{ fontWeight: 600, fontSize: 13 }}>{uiText('console.available.models.2751d3')}</div>
           <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
-            Sincroniza providers configurados e contas OAuth conectadas, incluindo ChatGPT.
+            {uiText('components.syncs.configured.providers.and.connected.oauth.accounts.including.chatgpt.3c7161')}
             {lastSyncAt ? (
               <>
                 {' '}
@@ -257,7 +254,7 @@ export function ModelsTab() {
           </div>
         </div>
         <Button variant="default" size="sm" onClick={() => syncAll.mutate()} disabled={syncAll.isPending} leftIcon={<Icon name="Refresh" size="sm" />}>
-          {syncAll.isPending ? 'Sincronizando...' : 'Sincronizar'}
+          {syncAll.isPending ? uiText('components.syncing.b2c304') : uiText('components.sync.e32f49')}
         </Button>
       </div>
 
@@ -265,7 +262,7 @@ export function ModelsTab() {
         <label style={fieldLabelStyle}>
           <span style={fieldLabelTextStyle}>Provider</span>
           <select value={selectedProviderId} onChange={(e) => setProviderId(e.target.value)} disabled={availableProviders.length === 0} style={inputStyle}>
-            {availableProviders.length === 0 ? <option value="">Nenhum provider configurado</option> : null}
+            {availableProviders.length === 0 ? <option value="">{uiText('console.no.configured.providers.adfe54')}</option> : null}
             {availableProviders.map((provider) => (
               <option key={provider.id} value={provider.id}>
                 {providerDisplayName(provider.name)}
@@ -274,8 +271,13 @@ export function ModelsTab() {
           </select>
         </label>
         <label style={fieldLabelStyle}>
-          <span style={fieldLabelTextStyle}>Modelo</span>
-          <input placeholder="modelo: gpt-4o, llama3.2, meu-modelo" value={modelName} onChange={(e) => setModelName(e.target.value)} style={inputStyle} />
+          <span style={fieldLabelTextStyle}>{uiText('console.model.b3a01b')}</span>
+          <input
+            placeholder={uiText('console.model.gpt.4o.llama3.2.my.model.1a2501')}
+            value={modelName}
+            onChange={(e) => setModelName(e.target.value)}
+            style={inputStyle}
+          />
         </label>
         <Button
           variant="primary"
@@ -285,49 +287,52 @@ export function ModelsTab() {
           leftIcon={<Icon name="Plus" size="sm" />}
           style={{ justifySelf: 'stretch', minWidth: 0, width: '100%' }}
         >
-          {createModel.isPending ? 'Adicionando...' : 'Adicionar modelo'}
+          {createModel.isPending ? uiText('components.adding.b32472') : uiText('console.add.model.069e90')}
         </Button>
       </div>
 
-      {models.isLoading || providers.isLoading ? <InlineStatus compact>Carregando modelos e providers configurados.</InlineStatus> : null}
+      {models.isLoading || providers.isLoading ? <InlineStatus compact>{uiText('console.loading.configured.models.and.providers.15aaf8')}</InlineStatus> : null}
       {hasModelQueryError ? (
         <InlineStatus tone="error" compact>
-          Não foi possível carregar modelos ou providers. Atualize a Console depois de verificar o servidor local.
+          {uiText('console.could.not.load.models.or.providers.refresh.the.console.5d3eb7')}
         </InlineStatus>
       ) : null}
       {syncAll.isError ? (
         <InlineStatus tone="error" compact>
-          Não foi possível sincronizar os modelos. {syncAll.error?.message ?? 'Tente novamente depois de revisar o provider.'}
+          {uiText('console.could.not.sync.models.562a74')} {syncAll.error?.message ?? uiText('components.try.again.after.reviewing.the.provider.651205')}
         </InlineStatus>
       ) : syncAll.isSuccess ? (
         <InlineStatus tone="success" compact>
-          Sincronização concluída. {lastSyncSynced != null ? formatSyncSummary(lastSyncSynced, lastSyncFailedCount ?? 0) : 'A lista de modelos foi atualizada.'}
+          {uiText('console.sync.complete.497a61')}{' '}
+          {lastSyncSynced != null ? formatSyncSummary(lastSyncSynced, lastSyncFailedCount ?? 0) : uiText('components.the.model.list.was.updated.eb4ead')}
         </InlineStatus>
       ) : null}
       {createModel.isError ? (
         <InlineStatus tone="error" compact>
-          Não foi possível adicionar o modelo. {createModel.error?.message ?? 'Revise o provider selecionado e o nome informado.'}
+          {uiText('console.could.not.add.the.model.e99e6e')} {createModel.error?.message ?? uiText('console.check.the.selected.provider.and.model.name.42f599')}
         </InlineStatus>
       ) : createModel.isSuccess ? (
         <InlineStatus tone="success" compact>
-          Modelo adicionado. A lista será atualizada com o provider vinculado.
+          {uiText('console.model.added.the.list.will.refresh.with.the.linked.61e108')}
         </InlineStatus>
       ) : null}
 
       <ConsoleCatalogGrid
         sections={modelSections}
-        emptyTitle="Nenhum modelo configurado"
-        emptyDescription="Configure um provider e sincronize os modelos disponíveis, ou adicione um modelo manualmente pelo formulário acima."
-        searchPlaceholder="Buscar modelos..."
-        ariaLabel="Modelos disponíveis"
+        emptyTitle={uiText('console.no.configured.models.bfb8d7')}
+        emptyDescription={uiText('console.configure.a.provider.and.sync.available.models.or.add.c62baf')}
+        searchPlaceholder={uiText('console.search.models.6297a8')}
+        ariaLabel={uiText('console.available.models.2751d3')}
         onItemClick={selectPricingModel}
         selectedId={pricingModelId}
       />
       {selectedPricingModel ? (
         <div style={addModelGridStyle}>
-          <div style={{ gridColumn: '1 / -1', fontSize: 12, fontWeight: 600 }}>Editar modelo · {selectedPricingModel.name}</div>
+          <div style={{ gridColumn: '1 / -1', fontSize: 12, fontWeight: 600 }}>
+            {uiText('console.edit.model.f12ef3')} {selectedPricingModel.name}
+          </div>
           <label style={{ ...fieldLabelStyle, gridColumn: '1 / -1' }}>
-            <span style={fieldLabelTextStyle}>Nome do modelo</span>
+            <span style={fieldLabelTextStyle}>{uiText('console.model.name.077fcb')}</span>
             <input
               value={editName}
               onChange={(event) => setEditName(event.target.value)}
@@ -335,18 +340,17 @@ export function ModelsTab() {
               aria-invalid={Boolean(editError)}
               style={inputStyle}
             />
-            <span style={fieldLabelTextStyle}>
-              Nome enviado ao provider nas próximas execuções. As referências por ID são preservadas. A sincronização pode adicionar novamente o nome original
-              do catálogo.
-            </span>
+            <span style={fieldLabelTextStyle}>{uiText('console.name.sent.to.the.provider.on.future.runs.id.511995')}</span>
           </label>
-          {selectedPricingModel.provider?.billingMode === 'metered' ? <div style={{ gridColumn: '1 / -1' }}>Preço por milhão de tokens</div> : null}
+          {selectedPricingModel.provider?.billingMode === 'metered' ? (
+            <div style={{ gridColumn: '1 / -1' }}>{uiText('console.price.per.million.tokens.123728')}</div>
+          ) : null}
           {selectedPricingModel.provider?.billingMode === 'metered'
             ? (
                 [
-                  ['Entrada', 'input'],
-                  ['Saída', 'output'],
-                  ['Entrada em cache', 'cachedInput'],
+                  [uiText('components.input.73f831'), 'input'],
+                  [uiText('components.output.70db5e'), 'output'],
+                  [uiText('console.cached.input.1ca218'), 'cachedInput'],
                 ] as const
               ).map(([label, field]) => (
                 <label key={field} style={fieldLabelStyle}>
@@ -357,17 +361,17 @@ export function ModelsTab() {
                     step="any"
                     value={pricingDraft[field]}
                     onChange={(event) => setPricingDraft((current) => ({ ...current, [field]: event.target.value }))}
-                    placeholder="Desconhecido"
+                    placeholder={uiText('console.unknown.11ab62')}
                     style={inputStyle}
                   />
                 </label>
               ))
             : null}
           <Button variant="primary" size="sm" disabled={!pricingValid || updateModel.isPending} onClick={() => void savePricing()}>
-            {updateModel.isPending ? 'Salvando modelo' : 'Salvar modelo'}
+            {updateModel.isPending ? uiText('console.saving.model.38427c') : uiText('console.save.model.0f5f23')}
           </Button>
           <Button variant="ghost" size="sm" disabled={updateModel.isPending || deleteModel.isPending} onClick={() => setPricingModelId(null)}>
-            Cancelar edição
+            {uiText('console.cancel.editing.f62a5f')}
           </Button>
           <Button
             variant="ghost"
@@ -378,7 +382,7 @@ export function ModelsTab() {
               setPendingDelete(selectedPricingModel);
             }}
           >
-            Excluir modelo
+            {uiText('console.delete.model.fb0d01')}
           </Button>
           {editError ? <InlineStatus tone="error">{editError}</InlineStatus> : null}
           {updateModel.isError ? <InlineStatus tone="error">{updateModel.error.message}</InlineStatus> : null}

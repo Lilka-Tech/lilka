@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 
 const rootStyle: CSSProperties = {
   padding: 24,
@@ -68,7 +69,7 @@ export function CommandOverviewSection({ command, onNavigate }: CommandOverviewS
     <div style={rootStyle}>
       {/* Info card */}
       <div style={cardStyle}>
-        <div style={cardHeaderStyle}>Resumo</div>
+        <div style={cardHeaderStyle}>{uiText('console.summary.ef8d51')}</div>
         <div style={cardBodyStyle}>
           {command.description && <p style={{ fontSize: 12, color: 'var(--lk-fg-3)', margin: 0, lineHeight: 1.5 }}>{command.description}</p>}
           {command.inputTemplate && (
@@ -95,20 +96,20 @@ export function CommandOverviewSection({ command, onNavigate }: CommandOverviewS
 
       {/* Quick links */}
       <div style={cardStyle}>
-        <div style={cardHeaderStyle}>Atalhos</div>
+        <div style={cardHeaderStyle}>{uiText('workshop.shortcuts.c7f81c')}</div>
         <div style={cardBodyStyle}>
           <div style={quickLinksStyle}>
             <button type="button" style={quickLinkStyle} onClick={() => onNavigate('implementation')}>
-              <Icon name="Code" size="sm" /> Editar implementação
+              <Icon name="Code" size="sm" /> {uiText('workshop.edit.implementation.f433be')}
             </button>
             <button type="button" style={quickLinkStyle} onClick={() => onNavigate('trigger')}>
-              <Icon name="Zap" size="sm" /> Configurar trigger
+              <Icon name="Zap" size="sm" /> {uiText('components.configure.trigger.70e65a')}
             </button>
             <button type="button" style={quickLinkStyle} onClick={() => onNavigate('parameters')}>
-              <Icon name="Settings" size="sm" /> Ver parâmetros
+              <Icon name="Settings" size="sm" /> {uiText('workshop.view.parameters.80d13f')}
             </button>
             <button type="button" style={quickLinkStyle} onClick={() => onNavigate('history')}>
-              <Icon name="Clock" size="sm" /> Ver histórico
+              <Icon name="Clock" size="sm" /> {uiText('workshop.view.history.07a6c2')}
             </button>
           </div>
         </div>

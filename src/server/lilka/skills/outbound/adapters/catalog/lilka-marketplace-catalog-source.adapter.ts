@@ -11,6 +11,7 @@ import { RemoteSkillImportService } from '../../../domain/services/remote-skill-
 import { SkillCatalogRefService } from '../../../domain/services/skill-catalog-ref.service';
 import type { SkillCatalogResult } from '../../../domain/types/skill-catalog.types';
 import { LilkaMarketplaceMetadataVerifier } from './lilka-marketplace-metadata.verifier';
+import { resolveMarketplaceCatalogRevision } from './marketplace-catalog-revision';
 
 const EntryV1Schema = z.object({
   id: z.string().min(1),
@@ -73,6 +74,7 @@ export class LilkaMarketplaceCatalogSourceAdapter implements SkillCatalogSourceC
     const entry = (await this.loadIndex()).find((candidate) => `${candidate.id}@${candidate.version}` === parsed.id);
     if (!entry) throw new Error(`Marketplace skill not found: ${parsed.id}`);
     const result = await this.importer.importFromGitHub({
+      source: { catalogId: entry.id, version: entry.version, digest: entry.digest },
       repo: entry.repository,
       commit: entry.commit,
       directory: entry.path,
@@ -105,13 +107,17 @@ export class LilkaMarketplaceCatalogSourceAdapter implements SkillCatalogSourceC
     await fs.promises.mkdir(path.dirname(this.cachePath), { recursive: true });
     const cached = await this.readCache();
     try {
-      const response = await fetch(this.indexUrl, { headers: cached?.etag ? { 'if-none-match': cached.etag } : undefined });
+      const resolvedUrl = await resolveMarketplaceCatalogRevision(this.indexUrl);
+      const response = await fetch(resolvedUrl, {
+        signal: AbortSignal.timeout(15_000),
+        headers: resolvedUrl === this.indexUrl && cached?.etag ? { 'if-none-match': cached.etag } : undefined,
+      });
       if (response.status === 304 && cached) return cached.entries;
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const body = await response.text();
       if (body.length > 2 * 1024 * 1024) throw new Error('catalog exceeds 2 MiB');
       const index = IndexSchema.parse(JSON.parse(body));
-      const metadataVersion = await this.metadata.verifyCatalog(this.indexUrl, body, cached?.metadataVersion ?? 0);
+      const metadataVersion = await this.metadata.verifyCatalog(resolvedUrl, body, cached?.metadataVersion ?? 0);
       const envelope = {
         etag: response.headers.get('etag') ?? undefined,
         sha256: createHash('sha256').update(body).digest('hex'),

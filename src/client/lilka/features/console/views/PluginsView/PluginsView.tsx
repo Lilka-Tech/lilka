@@ -3,6 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 export function PluginsView() {
@@ -100,15 +101,15 @@ export function PluginsView() {
     <ContentShell
       breadcrumbs={['Console', 'Plugins']}
       title="Plugins"
-      description="Importe pacotes nativos do Codex e Claude por pasta, zip ou repositório GitHub."
+      description={uiText('console.import.native.codex.and.claude.packages.from.a.folder.d08b6e')}
       icon="Box"
     >
       <section style={{ display: 'grid', gap: 16, maxWidth: 1040 }}>
         <article style={panelStyle}>
-          <strong>Importar plugin</strong>
+          <strong>{uiText('console.import.plugin.f99a11')}</strong>
           <div style={{ display: 'grid', gap: 8 }}>
             <label htmlFor="plugin-git-repo" style={labelStyle}>
-              Repositório GitHub
+              {uiText('console.github.repository.e1cf8f')}
             </label>
             <input
               id="plugin-git-repo"
@@ -125,7 +126,7 @@ export function PluginsView() {
           </div>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'end' }}>
             <label style={{ ...labelStyle, display: 'grid', gap: 6, flex: '1 1 320px' }}>
-              <span>Pasta ou arquivo ZIP</span>
+              <span>{uiText('console.folder.or.zip.archive.b02906')}</span>
               <input
                 aria-label="Plugin path"
                 value={sourcePath}
@@ -134,15 +135,15 @@ export function PluginsView() {
                   inspect.reset();
                   inspectGit.reset();
                 }}
-                placeholder="Pasta local ou arquivo .zip"
+                placeholder={uiText('console.local.folder.or.zip.archive.664abd')}
                 style={inputStyle}
               />
             </label>
             <Button type="button" onClick={chooseSource} disabled={!window.electronAPI?.selectPluginSource}>
-              Selecionar…
+              {uiText('components.select.0f0431')}
             </Button>
             <label style={{ ...labelStyle, display: 'grid', gap: 6, minWidth: 160 }}>
-              <span>Formato do plugin</span>
+              <span>{uiText('components.plugin.format.801543')}</span>
               <select
                 style={inputStyle}
                 aria-label="Plugin format"
@@ -153,13 +154,13 @@ export function PluginsView() {
                   inspectGit.reset();
                 }}
               >
-                <option value="">Detectar formato</option>
+                <option value="">{uiText('components.detect.format.e48d30')}</option>
                 <option value="codex">Codex</option>
                 <option value="claude">Claude</option>
               </select>
             </label>
             <Button type="button" onClick={inspectSource} disabled={(!sourcePath.trim() && !gitRepo.trim()) || inspect.isPending || inspectGit.isPending}>
-              Inspecionar
+              {uiText('components.inspect.2c1091')}
             </Button>
           </div>
           {inspect.error || inspectGit.error || importPlugin.error || importGitPlugin.error ? (
@@ -169,7 +170,7 @@ export function PluginsView() {
             <div style={{ display: 'grid', gap: 8 }}>
               <div>
                 <strong>{activeInspection.name}</strong> · {activeInspection.format} · {activeInspection.version} ·{' '}
-                {activeInspection.license ?? 'sem licença declarada'}
+                {activeInspection.license ?? uiText('console.no.license.declared.15c9ce')}
                 {'repository' in (gitInspection ?? {}) && gitInspection ? (
                   <div style={mutedStyle}>
                     {gitInspection.repository}@{gitInspection.resolvedRef}
@@ -178,7 +179,7 @@ export function PluginsView() {
               </div>
               {gitInspection?.marketplace ? (
                 <div style={{ display: 'grid', gap: 6 }}>
-                  <span>Marketplace detectado — escolha o plugin:</span>
+                  <span>{uiText('components.marketplace.detected.choose.the.plugin.9c3daf')}</span>
                   <select
                     style={inputStyle}
                     aria-label="Marketplace plugin"
@@ -188,7 +189,7 @@ export function PluginsView() {
                       inspectGit.reset();
                     }}
                   >
-                    <option value="">Selecione…</option>
+                    <option value="">{uiText('components.select.eafa95')}</option>
                     {gitInspection.marketplace.plugins.map((plugin) => (
                       <option key={plugin.name} value={plugin.name}>
                         {plugin.name}
@@ -210,13 +211,18 @@ export function PluginsView() {
                 </div>
               ))}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <select style={inputStyle} aria-label="Escopo de instalação" value={scope} onChange={(event) => setScope(event.target.value as typeof scope)}>
-                  <option value="personal">Pessoal</option>
-                  <option value="project">Projeto</option>
+                <select
+                  style={inputStyle}
+                  aria-label={uiText('console.installation.scope.802827')}
+                  value={scope}
+                  onChange={(event) => setScope(event.target.value as typeof scope)}
+                >
+                  <option value="personal">{uiText('components.personal.ac82b6')}</option>
+                  <option value="project">{uiText('console.project.a29580')}</option>
                 </select>
                 {scope === 'project' ? (
                   <select style={inputStyle} aria-label="Project" value={projectId} onChange={(event) => setProjectId(event.target.value)}>
-                    <option value="">Selecione o projeto</option>
+                    <option value="">{uiText('console.select.a.project.4e671f')}</option>
                     {projects.data?.map((project) => (
                       <option key={project.id} value={project.id}>
                         {project.name}
@@ -235,14 +241,14 @@ export function PluginsView() {
                     (Boolean('marketplace' in activeInspection && activeInspection.marketplace) && !selectedMarketplacePlugin)
                   }
                 >
-                  Importar para revisão
+                  {uiText('console.import.for.review.71a220')}
                 </Button>
               </div>
             </div>
           ) : null}
         </article>
-        {plugins.isLoading ? <p>Carregando plugins…</p> : null}
-        {plugins.data?.length === 0 ? <p>Nenhum plugin importado.</p> : null}
+        {plugins.isLoading ? <p>{uiText('console.loading.plugins.f84c13')}</p> : null}
+        {plugins.data?.length === 0 ? <p>{uiText('console.no.imported.plugins.1035a5')}</p> : null}
         {plugins.data?.map((plugin) => (
           <article key={plugin.id} style={panelStyle}>
             <header style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'start' }}>
@@ -254,11 +260,11 @@ export function PluginsView() {
               </div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 <Button type="button" onClick={() => setExpandedPluginId(expandedPluginId === plugin.id ? null : plugin.id)}>
-                  {expandedPluginId === plugin.id ? 'Fechar versões' : 'Versões'}
+                  {expandedPluginId === plugin.id ? uiText('console.close.versions.9871a5') : uiText('chat.versions.0529ad')}
                 </Button>
                 {plugin.trusted ? (
                   <Button type="button" disabled={isPluginPending(plugin.id)} onClick={() => trust.mutate({ pluginId: plugin.id, trusted: false })}>
-                    Desativar
+                    {uiText('console.disable.79db9f')}
                   </Button>
                 ) : (
                   <Button
@@ -266,7 +272,7 @@ export function PluginsView() {
                     onClick={() => trust.mutate({ pluginId: plugin.id, trusted: true })}
                     disabled={isPluginPending(plugin.id) || plugin.secrets.some((secret) => !secret.configured)}
                   >
-                    Revisado — ativar
+                    {uiText('console.reviewed.activate.d433e8')}
                   </Button>
                 )}
                 <Button
@@ -274,14 +280,14 @@ export function PluginsView() {
                   disabled={isPluginPending(plugin.id)}
                   onClick={() => setPendingRemoval({ id: plugin.id, name: plugin.name, components: plugin.components.length })}
                 >
-                  Retirar plugin
+                  {uiText('components.remove.plugin.460001')}
                 </Button>
               </div>
             </header>
-            {isPluginPending(plugin.id) ? <p role="status">Aplicando alteração…</p> : null}
+            {isPluginPending(plugin.id) ? <p role="status">{uiText('console.applying.change.14899e')}</p> : null}
             {actionErrors[plugin.id] ? <p role="alert">{actionErrors[plugin.id]}</p> : null}
             {plugin.degradedReason ? <p role="alert">{plugin.degradedReason}</p> : null}
-            {plugin.pendingVersionId ? <p>Uma versão importada aguarda revisão. Veja-a em “Versões”.</p> : null}
+            {plugin.pendingVersionId ? <p>{uiText('console.an.imported.version.awaits.review.open.versions.to.inspect.96534b')}</p> : null}
             <div>
               {plugin.components.map((component) => (
                 <div key={component.id} style={{ fontSize: 13 }}>
@@ -295,25 +301,25 @@ export function PluginsView() {
               return (
                 <div key={secret.name} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                   <code>{secret.name}</code>
-                  <span style={mutedStyle}>{secret.configured ? 'configurado' : 'pendente'}</span>
+                  <span style={mutedStyle}>{secret.configured ? uiText('components.configured.c94bb0') : uiText('console.pending.76603d')}</span>
                   <input
                     style={inputStyle}
                     type="password"
                     aria-label={`Secret ${secret.name}`}
                     value={secretValues[key] ?? ''}
                     onChange={(event) => setSecretValues((current) => ({ ...current, [key]: event.target.value }))}
-                    placeholder="valor local"
+                    placeholder={uiText('components.local.value.a717c6')}
                   />
                   <Button
                     type="button"
                     disabled={isPluginPending(plugin.id) || !secretValues[key]}
                     onClick={() => secretValues[key] && setSecret.mutate({ pluginId: plugin.id, name: secret.name, value: secretValues[key] })}
                   >
-                    Salvar
+                    {uiText('chat.save.93bf2d')}
                   </Button>
                   {secret.configured ? (
                     <Button type="button" disabled={isPluginPending(plugin.id)} onClick={() => deleteSecret.mutate({ pluginId: plugin.id, name: secret.name })}>
-                      Remover
+                      {uiText('chat.remove.4bd4ea')}
                     </Button>
                   ) : null}
                 </div>
@@ -321,7 +327,7 @@ export function PluginsView() {
             })}
             {expandedPluginId === plugin.id ? (
               <div style={{ display: 'grid', gap: 6 }}>
-                <strong>Versões</strong>
+                <strong>{uiText('chat.versions.0529ad')}</strong>
                 {versions.data?.map((version) => (
                   <div key={version.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                     <span>
@@ -333,10 +339,10 @@ export function PluginsView() {
                         disabled={isPluginPending(plugin.id)}
                         onClick={() => activate.mutate({ pluginId: plugin.id, versionId: version.id })}
                       >
-                        Revisar e ativar
+                        {uiText('console.review.and.activate.e29034')}
                       </Button>
                     ) : (
-                      <span>ativa</span>
+                      <span>{uiText('components.active.1b9e54')}</span>
                     )}
                   </div>
                 ))}
@@ -352,14 +358,14 @@ export function PluginsView() {
       </section>
       <ConfirmDialog
         isOpen={Boolean(pendingRemoval)}
-        title="Retirar plugin"
+        title={uiText('components.remove.plugin.460001')}
         message={
           pendingRemoval
-            ? `Retirar "${pendingRemoval.name}"? ${pendingRemoval.components} componente(s) projetado(s) serão aposentados, bindings e permissões serão desativados. O histórico de versões permanece administrado pelo plugin.`
+            ? uiText('console.remove.projected.component.s.will.be.retired.and.e42228', { value0: pendingRemoval.name, value1: pendingRemoval.components })
             : ''
         }
-        confirmLabel="Retirar plugin"
-        cancelLabel="Cancelar"
+        confirmLabel={uiText('components.remove.plugin.460001')}
+        cancelLabel={uiText('components.cancel.c111e0')}
         variant="danger"
         isPending={remove.isPending}
         errorMessage={remove.error?.message ?? null}

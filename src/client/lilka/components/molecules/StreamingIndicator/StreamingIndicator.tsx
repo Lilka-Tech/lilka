@@ -1,10 +1,13 @@
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { ConversationProgressContext } from '@/client/lilka/contexts/ConversationProgressContext';
 import { useReducedDecorativeMotion } from '@/client/lilka/contexts/ConversationReadabilityContext';
+import { useOptionalActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { redactPresentationText } from '@/shared/helpers/presentation-redaction.helper';
 import type { StreamingPhase } from './streaming-phase';
 import { resolveStreamingStatusPhrases } from './streaming-status-phrases';
+import { useActivityPhrase } from './useActivityPhrase';
 
 export type { StreamingPhase } from './streaming-phase';
 
@@ -14,16 +17,19 @@ export interface StreamingIndicatorProps {
 }
 
 const accessibleLabels: Record<StreamingPhase, string> = {
-  connecting: 'Agente conectando',
-  compacting: 'Lilka compactando o contexto',
-  reasoning: 'Agente raciocinando',
-  'tool-calling': 'Agente executando uma ferramenta',
-  generating: 'Agente gerando a resposta',
-  'awaiting-user': 'Agente aguardando sua resposta',
+  connecting: uiText('components.agent.connecting.4e8988'),
+  compacting: uiText('components.lilka.is.compressing.the.context.f6c7a6'),
+  reasoning: uiText('components.agent.reasoning.22f027'),
+  'tool-calling': uiText('components.agent.running.a.tool.db1451'),
+  generating: uiText('components.agent.generating.a.response.362141'),
+  'awaiting-user': uiText('components.agent.awaiting.your.response.59c9dd'),
 };
 
 export function StreamingIndicator({ phase: fallbackPhase = 'generating', toolName: fallbackToolName }: StreamingIndicatorProps) {
   const reducedMotion = useReducedDecorativeMotion();
+  const projectId = useOptionalActiveProject()?.projectId;
+  const generate = trpc.systemBehaviorRouter.generateActivityMessage.useMutation();
+  const [generatedPhrase, setGeneratedPhrase] = useState<string | null>(null);
   const progress = useContext(ConversationProgressContext);
   const factualPhase = progress?.phase ?? fallbackPhase;
   const phase: StreamingPhase =
@@ -46,16 +52,16 @@ export function StreamingIndicator({ phase: fallbackPhase = 'generating', toolNa
   const quiet = quietSeconds !== undefined && quietSeconds >= 15;
   const factualLabel =
     factualPhase === 'submitting'
-      ? 'Enviando solicitação'
+      ? uiText('components.sending.request.1d69ed')
       : factualPhase === 'preparing'
-        ? 'Preparando a execução'
+        ? uiText('components.preparing.execution.8a8ad3')
         : factualPhase === 'waiting-provider'
-          ? 'Aguardando eventos do provedor'
+          ? uiText('components.waiting.for.provider.events.4ce03d')
           : factualPhase === 'finalizing'
-            ? 'Finalizando o registro da execução'
+            ? uiText('components.finalizing.the.execution.record.bbf3ba')
             : accessibleLabels[phase];
   const phaseLabel = factualPhase === 'tool-calling' && toolName ? `${factualLabel}: ${redactPresentationText(toolName)}` : factualLabel;
-  const behaviors = trpc.systemBehaviorRouter.querySystemBehaviors.useQuery(undefined, {
+  const behaviors = trpc.systemBehaviorRouter.querySystemBehaviors.useQuery(projectId ? { projectId } : undefined, {
     staleTime: 60_000,
   });
   const behavior = behaviors.data?.find((item) => item.key === 'streaming-status');
@@ -63,26 +69,44 @@ export function StreamingIndicator({ phase: fallbackPhase = 'generating', toolNa
     () => resolveStreamingStatusPhrases(phase, behavior?.enabled === false ? undefined : behavior?.prompts, toolName),
     [behavior?.enabled, behavior?.prompts, phase, toolName],
   );
-  const [phraseIndex, setPhraseIndex] = useState(0);
-
+  const generateAsync = generate.mutateAsync;
   useEffect(() => {
-    setPhraseIndex(0);
-    if (phrases.length < 2 || reducedMotion) return;
-    const interval = globalThis.setInterval(() => setPhraseIndex((current) => (current + 1) % phrases.length), 8_000);
-    return () => globalThis.clearInterval(interval);
-  }, [phrases, reducedMotion]);
-
-  const phrase = phrases[phraseIndex] ?? phrases[0];
+    setGeneratedPhrase(null);
+    if (behavior?.mode !== 'agent' || !behavior.enabled || !progress?.runId) return;
+    let stopped = false;
+    let busy = false;
+    const refresh = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        const value = await generateAsync({ runId: progress.runId! });
+        if (!stopped) setGeneratedPhrase(value.text);
+      } catch {
+        if (!stopped) setGeneratedPhrase(null);
+      } finally {
+        busy = false;
+      }
+    };
+    void refresh();
+    const timer = setInterval(() => void refresh(), 15_000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [behavior?.mode, behavior?.enabled, progress?.runId, generateAsync]);
+  const phrase = useActivityPhrase(generatedPhrase ? [generatedPhrase] : phrases, progress?.runId ?? progress?.startedAt, reducedMotion);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4, padding: '8px 12px', fontSize: 12, overflowWrap: 'anywhere' }}>
       <div role="status" aria-live="polite" aria-atomic="true">
         <strong>{phaseLabel}</strong>
-        {quiet && <span> · Sem eventos recentes; a execução continua ativa.</span>}
+        {quiet && <span> {uiText('components.no.recent.events.execution.is.still.active.a3290c')}</span>}
       </div>
       <div aria-live="off" style={{ color: 'var(--lk-fg-2)' }}>
-        {Number.isFinite(started) ? `Tempo em execução: ${Math.max(0, Math.floor((now - started) / 1000))} s.` : 'Tempo de início não disponível.'}
-        {quiet && ` Sem novos eventos há ${quietSeconds} s.`}
+        {Number.isFinite(started)
+          ? uiText('components.running.time.s.0494b0', { value0: Math.max(0, Math.floor((now - started) / 1000)) })
+          : uiText('components.start.time.unavailable.d148a3')}
+        {quiet && uiText('components.no.new.events.for.s.311e5f', { value0: quietSeconds })}
       </div>
       {behavior?.enabled !== false && (
         <span
@@ -91,9 +115,9 @@ export function StreamingIndicator({ phase: fallbackPhase = 'generating', toolNa
           data-motion={reducedMotion ? 'reduce' : 'full'}
           aria-hidden="true"
           style={{ color: 'var(--lk-fg-3)' }}
-          title="Frase de apresentação. O estado observado aparece acima."
+          title={uiText('components.presentation.phrase.the.observed.state.appears.above.70bd84')}
         >
-          Frase de apresentação: {phrase}
+          {uiText('components.presentation.phrase.003768')} {phrase}
         </span>
       )}
     </div>

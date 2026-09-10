@@ -4,6 +4,7 @@ import { type CSSProperties, useCallback, useMemo, useRef } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { useWorkspacePreferences } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { resolveCodeExplorerRoot } from '@/client/lilka/features/code/utils/resolveTerminalWorktreePath';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import { CodeFileSearchField } from '../CodeFileSearchField';
 
@@ -48,8 +49,8 @@ export function CodeExplorerToolbarControls({ onOpenFile, compact = false }: Cod
       <button
         type="button"
         aria-pressed={!showProtectedFiles}
-        aria-label={showProtectedFiles ? 'Ocultar arquivos protegidos' : 'Mostrar arquivos protegidos'}
-        title={showProtectedFiles ? 'Ocultar arquivos protegidos' : 'Mostrar arquivos protegidos'}
+        aria-label={showProtectedFiles ? uiText('code.hide.protected.files.0f902d') : uiText('code.show.protected.files.5a4295')}
+        title={showProtectedFiles ? uiText('code.hide.protected.files.0f902d') : uiText('code.show.protected.files.5a4295')}
         onClick={() => updatePreferences({ codeHideConfiguredFiles: showProtectedFiles })}
         style={{
           ...iconButtonStyle,
@@ -136,13 +137,13 @@ export function CodeExplorerToolbar({ placement = 'bottom', showTerminalButton =
   }, [openTerminal, projectId, projectRoot, terminalWorktreePath]);
 
   return (
-    <div role="toolbar" style={toolbarStyle(placement)} aria-label="Ferramentas do explorador">
+    <div role="toolbar" style={toolbarStyle(placement)} aria-label={uiText('code.explorer.tools.fd0247')}>
       <CodeExplorerToolbarControls onOpenFile={onOpenFile} />
       {showTerminalButton ? (
         <button
           type="button"
-          aria-label="Novo terminal"
-          title="Novo terminal"
+          aria-label={uiText('code.new.terminal.ca1e38')}
+          title={uiText('code.new.terminal.ca1e38')}
           disabled={!projectRoot || !projectId}
           onClick={() => void handleNewTerminal()}
           style={{

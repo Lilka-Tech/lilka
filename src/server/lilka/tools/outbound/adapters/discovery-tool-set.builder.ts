@@ -10,6 +10,7 @@ import type { ToolDefinition } from '../../domain/types/tool.types';
 import { DiscoveryTools, EXECUTE_MCP_SCHEMA, EXECUTE_TOOL_SCHEMA, FIND_MCP_SCHEMA, SEARCH_TOOLS_SCHEMA } from '../tools/runtime';
 
 export type DiscoveryToolSetBuildOptions = {
+  executionScope?: { projectId?: string | null; agentId?: string | null };
   abortSignal?: AbortSignal;
   permittedSkillRefs?: string[];
   attachedSkills?: AttachedSkillMetadata[];
@@ -35,7 +36,7 @@ export class DiscoveryToolSetBuilder {
     const { abortSignal, permittedSkillRefs = [], attachedSkills, subagentDiscovery } = options;
     const toolExecutionMode = options.toolExecutionMode ?? ToolExecutionMode.SYNC;
     const isAsync = toolExecutionMode === ToolExecutionMode.ASYNC;
-    const discoveryContext = { attachedSkills, subagentDiscovery, customTools: options.customTools };
+    const discoveryContext = { executionScope: options.executionScope, attachedSkills, subagentDiscovery, customTools: options.customTools };
 
     if (permittedNames.length > 0) {
       tools.search_tools = tool({

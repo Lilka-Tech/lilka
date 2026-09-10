@@ -2,9 +2,11 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import { TRPCError } from '@trpc/server';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { z } from 'zod';
 import { AcpWarmSessionService } from '@/server/lilka/messages/domain/services/acp-warm-session.service';
 import { AcpStreamAdapter } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
 import type { AcpProviderEntity } from '../../domain/entities/acp-provider.entity';
+import { AcpRegistryBindingsService } from '../../domain/services/acp-registry-bindings.service';
 import { CreateAcpProviderUseCase } from '../../domain/use-cases/create-acp-provider.use-case';
 import { DeleteAcpProviderUseCase } from '../../domain/use-cases/delete-acp-provider.use-case';
 import { InstallFromRegistryUseCase } from '../../domain/use-cases/install-from-registry.use-case';
@@ -67,7 +69,19 @@ export class AcpRouter {
     private readonly testAcpProviderUseCase: TestAcpProviderUseCase,
     private readonly acpStream: AcpStreamAdapter,
     private readonly acpWarmSession: AcpWarmSessionService,
+    private readonly registryBindings: AcpRegistryBindingsService,
   ) {}
+
+  @Query({ output: z.array(z.object({ registryId: z.string(), providerId: z.string().nullable(), name: z.string().optional() })) })
+  async queryRegistryBindings(): Promise<Array<{ registryId: string; providerId: string | null; name?: string }>> {
+    return this.registryBindings.list();
+  }
+
+  @Mutation({ input: z.object({ registryId: z.string(), providerId: z.uuid().nullable() }), output: z.object({ ok: z.boolean() }) })
+  async setRegistryBinding(@Input() data: { registryId: string; providerId: string | null }): Promise<{ ok: boolean }> {
+    await this.registryBindings.set(data.registryId, data.providerId);
+    return { ok: true };
+  }
 
   @Query({
     output: AcpProviderListResponseSchema,

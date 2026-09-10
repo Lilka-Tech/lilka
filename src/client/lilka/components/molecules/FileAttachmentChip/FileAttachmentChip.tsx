@@ -1,6 +1,7 @@
 import type React from 'react';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { ComposerAttachmentChip } from '@/client/lilka/components/molecules/ComposerAttachmentChip';
+import { t as uiText } from '@/client/lilka/i18n';
 
 interface FileAttachmentChipProps {
   name: string;
@@ -46,7 +47,7 @@ function iconForExtension(extension?: string): IconName {
 }
 
 export const FileAttachmentChip: React.FC<FileAttachmentChipProps> = ({ name, extension, onRemove }) => {
-  const displayName = name.trim() || 'Arquivo sem nome';
+  const displayName = name.trim() || uiText('components.unnamed.file.959d4a');
   const displayExtension = extension?.trim().replace(/^\./u, '').toLowerCase();
 
   return (
@@ -55,7 +56,7 @@ export const FileAttachmentChip: React.FC<FileAttachmentChipProps> = ({ name, ex
       title={displayName}
       subtitle={displayExtension ? `.${displayExtension}` : undefined}
       onRemove={onRemove}
-      removeAriaLabel={`Remover anexo ${displayName}`}
+      removeAriaLabel={uiText('components.remove.attachment.e97f15', { value0: displayName })}
     />
   );
 };

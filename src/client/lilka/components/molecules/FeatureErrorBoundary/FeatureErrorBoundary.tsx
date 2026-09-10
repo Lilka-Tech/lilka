@@ -1,6 +1,7 @@
 import React, { type ReactNode } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 import { logger } from '@/client/lilka/lib/logger';
 
 interface Props {
@@ -32,7 +33,7 @@ export class FeatureErrorBoundary extends React.Component<Props, State> {
     return (
       <div
         role="alert"
-        aria-label={`Erro em ${this.props.feature}`}
+        aria-label={uiText('components.error.in.f74d01', { value0: this.props.feature })}
         style={{
           flex: 1,
           display: 'flex',
@@ -57,7 +58,9 @@ export class FeatureErrorBoundary extends React.Component<Props, State> {
           >
             <Icon name="Flag" size="sm" />
           </div>
-          <p style={{ margin: 0, fontSize: 13, fontWeight: 600 }}>{this.props.feature} encontrou um erro</p>
+          <p style={{ margin: 0, fontSize: 13, fontWeight: 600 }}>
+            {this.props.feature} {uiText('components.encountered.an.error.27d249')}
+          </p>
           <pre
             style={{
               width: '100%',
@@ -79,7 +82,7 @@ export class FeatureErrorBoundary extends React.Component<Props, State> {
             {this.state.error?.message}
           </pre>
           <Button variant="default" size="sm" leftIcon={<Icon name="Refresh" size="sm" />} onClick={this.reset}>
-            Tentar novamente
+            {uiText('components.try.again.04fc24')}
           </Button>
         </div>
       </div>

@@ -1,4 +1,5 @@
 import { config } from '@/client/lilka/config';
+import { t as uiText } from '@/client/lilka/i18n';
 import { isElectron } from '@/client/lilka/lib/electron';
 import type { DesktopSource } from '@/client/lilka/types/electron';
 import {
@@ -66,7 +67,13 @@ function pad(n: number) {
 
 function buildRecordingName() {
   const now = new Date();
-  return `Gravação ${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  return uiText('projects.recording.3661df', {
+    value0: now.getFullYear(),
+    value1: pad(now.getMonth() + 1),
+    value2: pad(now.getDate()),
+    value3: pad(now.getHours()),
+    value4: pad(now.getMinutes()),
+  });
 }
 
 class GlobalRecordingSessionManager {
@@ -159,7 +166,7 @@ class GlobalRecordingSessionManager {
         projectId,
         state: 'idle',
         elapsedMs: 0,
-        label: 'Nova gravação',
+        label: uiText('projects.new.recording.7353bb'),
         error: null,
         displaySources: [],
         audioInputs: [],
@@ -246,7 +253,7 @@ class GlobalRecordingSessionManager {
     const { displaySources, audioInputs } = runtime.snapshot;
 
     if (displaySources.length === 0 && electron) {
-      this.updateSnapshot(sessionId, { state: 'error', error: 'Selecione ao menos uma tela ou janela para gravar.' });
+      this.updateSnapshot(sessionId, { state: 'error', error: uiText('projects.select.at.least.one.screen.or.window.to.record.5dc61f') });
       return;
     }
 
@@ -256,7 +263,7 @@ class GlobalRecordingSessionManager {
       const displayStreams = await captureDisplayStreams(electron, displaySources);
       const primaryStream = displayStreams[0];
       const videoTrack = primaryStream?.getVideoTracks()[0];
-      if (!videoTrack) throw new Error('A fonte selecionada não retornou vídeo.');
+      if (!videoTrack) throw new Error(uiText('projects.the.selected.source.did.not.return.video.c56cb3'));
 
       let nextDisplaySources = displaySources;
       if (!electron && displaySources.length === 0) {
@@ -276,14 +283,16 @@ class GlobalRecordingSessionManager {
         ...displayStreams.flatMap((stream) =>
           stream.getAudioTracks().map((track) => ({
             type: 'audio' as const,
-            label: `Áudio da tela: ${formatRecordingSourceLabel(track.label, 'sistema/aba')}`,
+            label: uiText('projects.screen.audio.a5d9c9', { value0: formatRecordingSourceLabel(track.label, 'sistema/aba') }),
           })),
         ),
         ...audioInputs.map((input) => ({ type: 'audio' as const, label: input.label })),
       ];
 
       const label =
-        nextDisplaySources.length === 1 ? (nextDisplaySources[0]?.name ?? outputVideoTrack.label ?? 'Tela') : `${nextDisplaySources.length} janelas`;
+        nextDisplaySources.length === 1
+          ? (nextDisplaySources[0]?.name ?? outputVideoTrack.label ?? uiText('components.screen.dd2f48'))
+          : uiText('projects.windows.cf5992', { value0: nextDisplaySources.length });
 
       outputVideoTrack.onended = () => {
         void this.stopRecording(sessionId);
@@ -314,7 +323,11 @@ class GlobalRecordingSessionManager {
       const isAbort = err instanceof DOMException && (err.name === 'NotAllowedError' || err.name === 'AbortError');
       this.updateSnapshot(sessionId, {
         state: 'error',
-        error: isAbort ? 'Captura cancelada.' : err instanceof Error ? err.message : 'Falha ao iniciar a gravação.',
+        error: isAbort
+          ? uiText('components.capture.canceled.36de02')
+          : err instanceof Error
+            ? err.message
+            : uiText('projects.failed.to.start.recording.ef002f'),
       });
     }
   }
@@ -395,7 +408,7 @@ class GlobalRecordingSessionManager {
     } catch (err) {
       this.updateSnapshot(sessionId, {
         state: 'error',
-        error: err instanceof Error ? err.message : 'Falha ao salvar a gravação.',
+        error: err instanceof Error ? err.message : uiText('projects.failed.to.save.recording.ccdce5'),
       });
     }
   }

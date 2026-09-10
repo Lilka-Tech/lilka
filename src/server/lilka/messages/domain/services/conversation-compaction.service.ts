@@ -91,6 +91,8 @@ export class ConversationCompactionService {
           ...(input.modelMetadata ?? {}),
           summaryProvider: failure.provider,
           compressionPromptVersion: behavior?.defaultVersion ?? 'conversation-compaction/v1',
+          compressionPromptRevision: behavior?.promptRevision,
+          compressionAgentId: behavior?.agentId,
           compressionPromptVariant: 'conversation',
         },
         policyVersion: 'conversation-compaction/v1',
@@ -114,6 +116,8 @@ export class ConversationCompactionService {
       modelMetadata: {
         ...(input.modelMetadata ?? {}),
         compressionPromptVersion: behavior?.defaultVersion ?? 'conversation-compaction/v1',
+        compressionPromptRevision: behavior?.promptRevision,
+        compressionAgentId: behavior?.agentId,
         compressionPromptVariant: 'conversation',
       },
       policyVersion: 'conversation-compaction/v1',

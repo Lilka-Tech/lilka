@@ -1,3 +1,5 @@
+import { t as uiText } from '@/client/lilka/i18n';
+
 interface AgentSource {
   id: string;
   name: string;
@@ -47,7 +49,7 @@ interface AgentDuplicateInput {
 
 export function buildAgentDuplicateInput(agent: AgentSource): AgentDuplicateInput {
   return {
-    name: `${agent.name} (cópia)`,
+    name: uiText('console.copy.4b4cec', { value0: agent.name }),
     description: agent.description,
     systemPrompt: agent.systemPrompt,
     toolUseMode: agent.toolUseMode,

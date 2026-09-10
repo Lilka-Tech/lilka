@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import { t as uiText } from '@/client/lilka/i18n';
 import styles from './editorialShells.module.css';
 
 // --- Styles ---
@@ -166,12 +167,13 @@ export interface ContentShellProps {
   title: string;
   /** Parent surface already owns the title and breadcrumb. */
   hideHeader?: boolean;
+  /** Hide only the breadcrumb nav while keeping the header. */
+  hideBreadcrumb?: boolean;
   /** Optional description below title. */
   description?: string | null;
   /** Icon displayed before the title. */
   icon?: string;
   /** Emoji displayed before the title. */
-  emoji?: string | null;
   /** Actions rendered on the right side of the header. */
   headerActions?: ReactNode;
   /** Section nav items. If provided, renders a sub-navigation sidebar within the content area. */
@@ -194,7 +196,6 @@ export function ContentShell({
   title,
   description,
   icon,
-  emoji,
   headerActions,
   sections,
   activeSection,
@@ -202,6 +203,7 @@ export function ContentShell({
   constrainWidth = true,
   variant = 'default',
   hideHeader = false,
+  hideBreadcrumb = false,
   children,
 }: ContentShellProps) {
   const hasSectionNav = sections && sections.length > 0;
@@ -210,7 +212,7 @@ export function ContentShell({
   return (
     <div style={shellStyle} className={editorial ? styles.contentShell : undefined}>
       {/* Breadcrumb */}
-      {!hideHeader && !editorial && (
+      {!hideHeader && !hideBreadcrumb && !editorial && (
         <nav style={breadcrumbStyle} aria-label="Breadcrumb">
           {breadcrumbs.map((segment, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: breadcrumb segments may repeat, index ensures uniqueness
@@ -243,7 +245,6 @@ export function ContentShell({
             <div style={headerLeftStyle}>
               {icon && <Icon name={icon as IconName} size="md" style={{ flexShrink: 0, color: 'var(--lk-fg-2)' }} />}
               <h1 style={editorial ? { ...headerNameStyle, fontSize: undefined } : headerNameStyle} className={editorial ? styles.contentTitle : undefined}>
-                {emoji ? `${emoji} ` : ''}
                 {title}
               </h1>
             </div>
@@ -261,7 +262,7 @@ export function ContentShell({
       {hasSectionNav ? (
         <div style={bodyStyle}>
           <SectionNav sections={sections} activeSection={activeSection ?? ''} onSectionChange={onSectionChange} />
-          <main style={contentStyle} className={editorial ? styles.contentMain : undefined} aria-label="Conteúdo">
+          <main style={contentStyle} className={editorial ? styles.contentMain : undefined} aria-label={uiText('components.content.bdc1d8')}>
             {constrainWidth ? (
               <div
                 style={editorial ? { ...contentInnerStyle, maxWidth: undefined, padding: undefined } : contentInnerStyle}
@@ -275,7 +276,7 @@ export function ContentShell({
           </main>
         </div>
       ) : (
-        <main style={contentStyle} className={editorial ? styles.contentMain : undefined} aria-label="Conteúdo">
+        <main style={contentStyle} className={editorial ? styles.contentMain : undefined} aria-label={uiText('components.content.bdc1d8')}>
           {constrainWidth ? (
             <div
               style={editorial ? { ...contentInnerStyle, maxWidth: undefined, padding: undefined } : contentInnerStyle}
@@ -306,7 +307,7 @@ function SectionNav({
   const groups = groupSections(sections);
 
   return (
-    <nav style={sectionNavStyle} aria-label="Seções">
+    <nav style={sectionNavStyle} aria-label={uiText('components.sections.cec5a3')}>
       {groups.map(({ group, items }) => (
         <div key={group}>
           {group !== '_ungrouped' && <div style={sectionGroupLabelStyle}>{group}</div>}

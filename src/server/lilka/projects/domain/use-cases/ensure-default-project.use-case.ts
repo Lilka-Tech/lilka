@@ -24,14 +24,20 @@ export class EnsureDefaultProjectUseCase {
     const projects = await this.projectRepository.findAll();
     const homeProject = projects.find((p) => p.localFolderPath === homePath);
 
-    if (homeProject) return homeProject;
+    if (homeProject) {
+      if (homeProject.description === `Projeto padrão — ${homePath}`) {
+        homeProject.description = `Default project — ${homePath}`;
+        await this.projectRepository.update(homeProject.id, { description: homeProject.description });
+      }
+      return homeProject;
+    }
 
     const username = os.userInfo().username || 'Home';
     this.logger.info(`No home project found — creating default for "${username}" at ${homePath}`);
 
     const created = await this.projectRepository.create({
       name: username,
-      description: `Projeto padrão — ${homePath}`,
+      description: `Default project — ${homePath}`,
       localFolderPath: homePath,
     });
 

@@ -5,6 +5,7 @@ import remarkGfm from 'remark-gfm';
 import { AcpUserPromptCard } from '@/client/lilka/components/molecules/AcpUserPromptCard/index';
 import { ConversationProgressContext } from '@/client/lilka/contexts/ConversationProgressContext';
 import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { ConversationProgress } from '@/client/lilka/utils/conversation-progress';
 import { collectPresentationSecrets, formatProtectedToolPayload, redactPresentationText } from '@/shared/helpers/presentation-redaction.helper';
 import { extractStructuredToolErrorMessage } from '../../../utils/infer-tool-output-status';
@@ -124,7 +125,7 @@ export const AgentMsg = memo(function AgentMsg({
         : part,
     );
   }, [parts, displayBody, tools, awaitingUserPrompt, awaitingToolCallId]);
-  const displayAgentName = agentName.trim() || 'Agente';
+  const displayAgentName = agentName.trim() || uiText('components.agent.354b2d');
 
   const toolInputKey = JSON.stringify(renderParts.flatMap((part) => (part.type === 'tool-call' ? [part.toolCall.input] : [])));
   const presentationSecrets = useMemo(() => collectPresentationSecrets(toolInputKey), [toolInputKey]);
@@ -201,14 +202,17 @@ export const AgentMsg = memo(function AgentMsg({
 
   if (hideIdentity) {
     return (
-      <article aria-label="Resposta do assistente" style={{ ...readability, minWidth: 0, maxWidth: '100%' }}>
+      <article aria-label={uiText('components.assistant.response.bb6c47')} style={{ ...readability, minWidth: 0, maxWidth: '100%' }}>
         <div style={{ minWidth: 0, maxWidth: '100%' }}>{content}</div>
       </article>
     );
   }
 
   return (
-    <article aria-label={`Resposta de ${displayAgentName}`} style={{ ...readability, display: 'flex', gap: 12, minWidth: 0, maxWidth: '100%' }}>
+    <article
+      aria-label={uiText('components.response.from.ba1989', { value0: displayAgentName })}
+      style={{ ...readability, display: 'flex', gap: 12, minWidth: 0, maxWidth: '100%' }}
+    >
       <div
         style={{
           width: 26,
@@ -237,7 +241,7 @@ export const AgentMsg = memo(function AgentMsg({
           >
             {displayAgentName}
           </span>
-          <Chip style={{ fontSize: 10, height: 16, flexShrink: 0 }}>agente</Chip>
+          <Chip style={{ fontSize: 10, height: 16, flexShrink: 0 }}>{uiText('components.agent.168fed')}</Chip>
         </div>
         {content}
       </div>
@@ -389,11 +393,19 @@ function PartView({
   if (part.type === 'activity') return <ActivityPart activity={part.activity} />;
   if (part.type === 'acp-user-prompt') {
     if (part.resolved) {
-      const labels = { answered: 'Respondido', skipped: 'Ignorado', cancelled: 'Cancelado', declined: 'Recusado' };
+      const labels = {
+        answered: uiText('components.answered.236393'),
+        skipped: uiText('components.ignored.488f1c'),
+        cancelled: uiText('components.cancelled.519684'),
+        declined: uiText('components.declined.1ffbc6'),
+      };
       return (
-        <section aria-label="Resposta ao pedido" style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: 10, fontSize: 12 }}>
+        <section
+          aria-label={uiText('components.response.to.request.6672d8')}
+          style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: 10, fontSize: 12 }}
+        >
           <strong>
-            {part.prompt.title ?? 'Pedido ao usuário'} · {labels[part.resolved.outcome]}
+            {part.prompt.title ?? uiText('components.user.input.requested.1d4d9c')} · {labels[part.resolved.outcome]}
           </strong>
           {part.prompt.questions.map((question) => {
             const selected = part.resolved?.answers?.find((answer) => answer.questionId === question.id)?.selectedOptionIds ?? [];
@@ -414,25 +426,30 @@ function PartView({
 }
 
 function ActivityPart({ activity }: { activity: Extract<AgentMsgPart, { type: 'activity' }>['activity'] }) {
-  const statusLabel = activity.status === 'running' ? 'em andamento' : activity.status === 'done' ? 'concluída' : 'falhou';
+  const statusLabel =
+    activity.status === 'running'
+      ? uiText('components.in.progress.83fcae')
+      : activity.status === 'done'
+        ? uiText('components.completed.8fb556')
+        : uiText('components.failed.5599c7');
   const detail =
     activity.status === 'running'
-      ? 'O Lilka está resumindo o histórico para liberar espaço na janela do modelo.'
+      ? uiText('components.lilka.is.summarizing.the.history.to.free.up.space.c291a0')
       : activity.status === 'done'
-        ? 'O contexto foi reduzido e a execução continuará automaticamente.'
-        : activity.error || 'A compactação não produziu um contexto utilizável.';
+        ? uiText('components.the.context.has.been.reduced.and.execution.will.continue.78d8c6')
+        : activity.error || uiText('components.compaction.did.not.produce.usable.context.d406a2');
   return (
     <div style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: '9px 10px', background: 'var(--lk-bg-2)', fontSize: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 650 }}>
         <Icon name="Minimize" size="sm" />
-        <span>Compressão de contexto</span>
+        <span>{uiText('components.context.compression.22aec2')}</span>
         <span style={{ color: activity.status === 'error' ? 'var(--lk-err)' : 'var(--lk-fg-3)', fontWeight: 400 }}>· {statusLabel}</span>
       </div>
       <div style={{ marginTop: 4, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>{detail}</div>
       {activity.status === 'done' && activity.summary && (
         <details style={{ marginTop: 8 }}>
           <summary style={{ cursor: 'pointer', color: 'var(--lk-fg-2)', fontWeight: 600 }}>
-            {activity.fallbackUsed ? 'Contexto de fallback usado' : 'Contexto resumido pelo modelo'}
+            {activity.fallbackUsed ? uiText('components.fallback.context.used.174808') : uiText('components.context.summarized.by.the.model.88a33c')}
           </summary>
           <pre style={{ margin: '8px 0 0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: 'var(--lk-fg-2)', font: 'inherit' }}>
             {activity.summary}
@@ -494,7 +511,8 @@ function ResponsePart({
         }}
       >
         <Icon name="Prompt" size="sm" />
-        Resposta
+
+        {uiText('components.response.40f5bf')}
       </div>
       <div
         style={{
@@ -522,7 +540,7 @@ function ResponsePart({
             <MemoizedMarkdown content={displayText} components={markdownComponents} />
           )
         ) : (
-          <span style={{ color: 'var(--lk-fg-3)' }}>Resposta sem texto visível.</span>
+          <span style={{ color: 'var(--lk-fg-3)' }}>{uiText('components.response.has.no.visible.text.b15d0b')}</span>
         )}
       </div>
     </div>
@@ -546,10 +564,12 @@ function ToolCallPart({ toolCall: rawToolCall }: { toolCall: AgentMsgToolCall })
   const [htmlOpen, setHtmlOpen] = useState(false);
   const durationMs = toolCall.startedAt && toolCall.completedAt ? Date.parse(toolCall.completedAt) - Date.parse(toolCall.startedAt) : undefined;
   const durationLabel =
-    durationMs !== undefined && Number.isFinite(durationMs) && durationMs >= 0 ? `${(durationMs / 1000).toFixed(2)} s` : 'Tempo não disponível';
+    durationMs !== undefined && Number.isFinite(durationMs) && durationMs >= 0
+      ? `${(durationMs / 1000).toFixed(2)} s`
+      : uiText('components.time.unavailable.3a9201');
   const failure = describeToolFailure(toolCall);
   const status = describeToolStatus(toolCall, failure);
-  const toolName = toolCall.name.trim() || 'ferramenta';
+  const toolName = toolCall.name.trim() || uiText('components.tool.5918c9');
   const tone = failure ? 'var(--lk-err)' : toolCall.status === 'done' || toolCall.out ? 'var(--lk-ok)' : 'var(--lk-info)';
   const htmlRender = useMemo(() => parseHtmlRenderMarker(toolCall.out), [toolCall.out]);
   const hasInput = hasMeaningfulToolPayload(toolCall.input);
@@ -607,7 +627,10 @@ function ToolCallPart({ toolCall: rawToolCall }: { toolCall: AgentMsgToolCall })
         aria-controls={detailsId}
         data-tool-error={Boolean(failure)}
         data-tool-call-id={toolCall.id}
-        aria-label={`${open ? 'Ocultar' : 'Mostrar'} detalhes da ferramenta ${toolName}`}
+        aria-label={uiText('components.details.for.tool.18d80c', {
+          value0: open ? uiText('components.hide.4f5841') : uiText('components.show.906dc6'),
+          value1: toolName,
+        })}
       >
         <span
           style={{
@@ -628,19 +651,23 @@ function ToolCallPart({ toolCall: rawToolCall }: { toolCall: AgentMsgToolCall })
         <Icon name="Chev" size="sm" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.12s', flexShrink: 0 }} />
       </button>
       <div style={{ padding: '0 8px 6px', display: 'flex', flexWrap: 'wrap', gap: 8, color: 'var(--lk-fg-3)' }}>
-        <span title="Intervalo entre eventos registrados de início e conclusão da chamada.">{durationLabel}</span>
-        {toolCall.id && <span title={toolCall.id}>Chamada {toolCall.id.slice(0, 8)}</span>}
+        <span title={uiText('components.interval.between.the.recorded.start.and.completion.events.of.d2fc0b')}>{durationLabel}</span>
+        {toolCall.id && (
+          <span title={toolCall.id}>
+            {uiText('components.call.3d035d')} {toolCall.id.slice(0, 8)}
+          </span>
+        )}
       </div>
       {metadata.target && (
         <div style={{ padding: '0 8px 6px', overflowWrap: 'anywhere', color: 'var(--lk-fg-2)' }}>
-          Alvo: {metadata.target.slice(0, 180)}
+          {uiText('components.target.3b2028')} {metadata.target.slice(0, 180)}
           {metadata.target.length > 180 ? '…' : ''}
         </div>
       )}
       {metadata.files.length > 0 && (
         <div style={{ padding: '0 8px 6px', overflowWrap: 'anywhere', color: 'var(--lk-fg-2)' }}>
-          Arquivos informados: {metadata.files.slice(0, 2).join(', ')}
-          {metadata.files.length > 2 ? ` e mais ${metadata.files.length - 2}` : ''}
+          {uiText('components.reported.files.2c73b6')} {metadata.files.slice(0, 2).join(', ')}
+          {metadata.files.length > 2 ? uiText('components.and.more.4e774f', { value0: metadata.files.length - 2 }) : ''}
         </div>
       )}
       {open && htmlRender && (
@@ -664,8 +691,8 @@ function ToolCallPart({ toolCall: rawToolCall }: { toolCall: AgentMsgToolCall })
         <div id={detailsId} style={{ borderTop: '1px solid var(--lk-border)', padding: 8, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
           {failure && <ToolRecoveryPanel failure={failure} />}
           {metadata.files.length > 0 && (
-            <section aria-label="Arquivos envolvidos">
-              <strong>Arquivos envolvidos, informados pela ferramenta</strong>
+            <section aria-label={uiText('components.files.involved.072d6f')}>
+              <strong>{uiText('components.files.involved.as.reported.by.the.tool.12b520')}</strong>
               <ul>
                 {metadata.files.slice(0, 20).map((file, index) => (
                   <li key={`${index}:${file}`} style={{ overflowWrap: 'anywhere' }}>
@@ -673,11 +700,11 @@ function ToolCallPart({ toolCall: rawToolCall }: { toolCall: AgentMsgToolCall })
                   </li>
                 ))}
               </ul>
-              {metadata.files.length > 20 && <span>Lista limitada a 20 arquivos; consulte a saída disponível.</span>}
+              {metadata.files.length > 20 && <span>{uiText('components.limited.to.20.files.see.the.available.output.4c581a')}</span>}
             </section>
           )}
-          {hasInput ? <ToolPayloadInspector label="Entrada" value={toolCall.input} /> : <AcpToolMetadata toolCall={toolCall} />}
-          {toolCall.out && <ToolPayloadInspector label="Saída" value={toolCall.out} />}
+          {hasInput ? <ToolPayloadInspector label={uiText('components.input.73f831')} value={toolCall.input} /> : <AcpToolMetadata toolCall={toolCall} />}
+          {toolCall.out && <ToolPayloadInspector label={uiText('components.output.70db5e')} value={toolCall.out} />}
         </div>
       )}
     </div>
@@ -700,15 +727,15 @@ function ToolRecoveryPanel({ failure }: { failure: ToolFailure }) {
       }}
       role="status"
     >
-      <div style={{ color: 'var(--lk-fg)', fontWeight: 650, marginBottom: 4 }}>A ferramenta falhou</div>
+      <div style={{ color: 'var(--lk-fg)', fontWeight: 650, marginBottom: 4 }}>{uiText('components.the.tool.failed.30bb17')}</div>
       <div style={{ overflowWrap: 'anywhere' }}>{failure.what}</div>
       <div style={{ marginTop: 4, overflowWrap: 'anywhere' }}>{failure.why}</div>
       <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
         <button type="button" className="lk-btn lk-sm" onClick={() => navigateWorkspace('/logs')} style={{ minHeight: 44 }}>
-          <Icon name="File" size="sm" /> Abrir logs
+          <Icon name="File" size="sm" /> {uiText('components.open.logs.338dca')}
         </button>
         <button type="button" className="lk-btn lk-ghost lk-sm" onClick={() => navigateWorkspace('/agents')} style={{ minHeight: 44 }}>
-          <Icon name="Settings" size="sm" /> Abrir configuração
+          <Icon name="Settings" size="sm" /> {uiText('components.open.settings.a6fc79')}
         </button>
       </div>
       <div style={{ marginTop: 6, color: 'var(--lk-fg-3)', overflowWrap: 'anywhere' }}>{failure.next}</div>
@@ -727,18 +754,19 @@ function AcpToolMetadata({ toolCall }: { toolCall: AgentMsgToolCall }) {
     <div style={{ color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff)', fontSize: 11.5, lineHeight: 1.45 }}>
       {mcpServer ? (
         <div>
-          MCP <b style={{ color: 'var(--lk-fg-2)' }}>{mcpServer}</b> · ferramenta <b style={{ color: 'var(--lk-fg-2)' }}>{mcpTool}</b>
+          MCP <b style={{ color: 'var(--lk-fg-2)' }}>{mcpServer}</b> {uiText('components.tool.788048')} <b style={{ color: 'var(--lk-fg-2)' }}>{mcpTool}</b>
         </div>
       ) : (
         <div>
-          Ferramenta <b style={{ color: 'var(--lk-fg-2)' }}>{toolCall.name}</b>
+          {uiText('components.tool.d4dfd0')} <b style={{ color: 'var(--lk-fg-2)' }}>{toolCall.name}</b>
         </div>
       )}
-      {toolCall.acpKind ? <div style={{ marginTop: 4 }}>Tipo ACP: {toolCall.acpKind}</div> : null}
-      <div style={{ marginTop: 6 }}>
-        O provedor ACP não enviou os argumentos desta chamada. Quando a Lilka executa a ferramenta localmente (arquivos, terminal ou MCP observado), os args
-        aparecem aqui.
-      </div>
+      {toolCall.acpKind ? (
+        <div style={{ marginTop: 4 }}>
+          {uiText('components.acp.type.f4ac3b')} {toolCall.acpKind}
+        </div>
+      ) : null}
+      <div style={{ marginTop: 6 }}>{uiText('components.the.acp.provider.did.not.send.arguments.for.this.811088')}</div>
     </div>
   );
 }
@@ -755,10 +783,15 @@ function ReasoningPart({ text, isActive }: { text: string; isActive?: boolean })
         style={{ width: '100%', justifyContent: 'flex-start', fontSize: 11, color: 'var(--lk-fg-3)', minHeight: 44 }}
         aria-expanded={open}
         aria-controls={detailsId}
-        aria-label={`${open ? 'Ocultar' : 'Mostrar'} raciocínio${isActive ? ' em andamento' : ''}`}
+        aria-label={uiText('components.reasoning.block.b2406d', {
+          value0: open ? uiText('components.hide.4f5841') : uiText('components.show.906dc6'),
+          value1: isActive ? uiText('components.in.progress.83fcae') : '',
+        })}
       >
         <Icon name="Sparkles" size="sm" />
-        Raciocínio{isActive ? ' em andamento' : ''}
+
+        {uiText('components.reasoning.b25905')}
+        {isActive ? uiText('components.in.progress.83fcae') : ''}
         <span style={{ flex: 1 }} />
         <Icon name="Chev" size="sm" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.12s' }} />
       </button>
@@ -779,7 +812,7 @@ function ReasoningPart({ text, isActive }: { text: string; isActive?: boolean })
           dir="auto"
           aria-live={isActive ? 'polite' : undefined}
         >
-          {text || 'Sem detalhes de raciocínio.'}
+          {text || uiText('components.no.reasoning.details.632ad2')}
         </pre>
       )}
     </div>
@@ -790,7 +823,7 @@ function groupPartsByAgent(parts: AgentMsgPart[]): Array<{ name: string; parts: 
   const groups: Array<{ name: string; parts: AgentMsgPart[] }> = [];
   const byName = new Map<string, AgentMsgPart[]>();
   for (const part of parts) {
-    const name = getPartAgentName(part) ?? 'Agente';
+    const name = getPartAgentName(part) ?? uiText('components.agent.354b2d');
     const existing = byName.get(name);
     if (existing) {
       existing.push(part);
@@ -817,12 +850,12 @@ interface ToolFailure {
 }
 
 function describeToolStatus(toolCall: AgentMsgToolCall, failure: ToolFailure | null): string {
-  if (toolCall.awaitingConfirmation) return 'aguardando confirmação';
+  if (toolCall.awaitingConfirmation) return uiText('components.awaiting.confirmation.d1ce0a');
   if (failure) return failure.label;
-  if (toolCall.status === 'done') return 'concluída';
-  if (toolCall.status === 'running') return 'executando';
-  if (toolCall.out) return 'concluída';
-  return 'executando';
+  if (toolCall.status === 'done') return uiText('components.completed.8fb556');
+  if (toolCall.status === 'running') return uiText('components.running.c0947f');
+  if (toolCall.out) return uiText('components.completed.8fb556');
+  return uiText('components.running.c0947f');
 }
 
 function describeToolFailure(toolCall: AgentMsgToolCall): ToolFailure | null {
@@ -830,20 +863,25 @@ function describeToolFailure(toolCall: AgentMsgToolCall): ToolFailure | null {
   if (toolCall.status !== 'error' && toolCall.status !== 'denied' && !message) return null;
   if (!message && toolCall.status !== 'denied') return null;
   const normalized = `${toolCall.status ?? ''} ${message ?? ''}`.toLowerCase();
-  const label = toolCall.status === 'denied' || normalized.includes('denied') || normalized.includes('permission') ? 'bloqueada' : 'falhou';
+  const label =
+    toolCall.status === 'denied' || normalized.includes('denied') || normalized.includes('permission')
+      ? uiText('components.blocked.068f78')
+      : uiText('components.failed.5599c7');
   const why =
-    label === 'bloqueada'
-      ? 'Provável causa: permissão de ferramenta negada, credencial ausente ou política do agente bloqueando a chamada.'
+    label === uiText('components.blocked.068f78')
+      ? uiText('components.likely.cause.tool.permission.denied.missing.credentials.or.agent.45df5c')
       : normalized.includes('timeout') || normalized.includes('timed out')
-        ? 'Provável causa: timeout, serviço externo lento ou processo local sem resposta.'
+        ? uiText('components.likely.cause.timeout.slow.external.service.or.unresponsive.local.0dd53b')
         : normalized.includes('not found') || normalized.includes('enoent')
-          ? 'Provável causa: caminho, recurso ou comando não encontrado no workspace.'
-          : 'Provável causa: erro da ferramenta, configuração incompleta ou resposta inválida do recurso chamado.';
+          ? uiText('components.likely.cause.path.resource.or.command.not.found.in.d5449e')
+          : uiText('components.likely.cause.tool.error.incomplete.configuration.or.invalid.response.db50ed');
   return {
     label,
-    what: message ? `O que aconteceu: ${message}` : 'O que aconteceu: a chamada terminou sem resultado utilizável.',
+    what: message
+      ? uiText('components.what.happened.ae9124', { value0: message })
+      : uiText('components.what.happened.the.call.ended.without.a.usable.result.f64794'),
     why,
-    next: 'Próximo passo: confira o log completo, ajuste a configuração do agente ou da ferramenta e reenvie a última mensagem pelo composer.',
+    next: uiText('components.next.step.check.the.full.log.adjust.the.agent.5ec820'),
   };
 }
 

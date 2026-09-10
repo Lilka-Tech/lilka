@@ -1,5 +1,5 @@
 import lilkaLogo from '@brand/logo-mark.jpeg';
-import { type CSSProperties, Fragment, type ReactNode, useMemo } from 'react';
+import { type CSSProperties, Fragment, type ReactNode, useMemo, useRef } from 'react';
 import { type AcpUserPromptAnswer, AcpUserPromptCard, type AcpUserPromptOutcome } from '@/client/lilka/components/molecules/AcpUserPromptCard/index';
 import { AgencyFlowInline } from '@/client/lilka/components/molecules/AgencyFlowInline';
 import { buildEntry } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
@@ -10,6 +10,7 @@ import { conversationReadabilityStyle, useConversationReadability } from '@/clie
 import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import type { ConversationStreamingState } from '@/client/lilka/hooks/useConversationStream';
+import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { extractStructuredToolErrorMessage, inferToolOutputStatus } from '@/client/lilka/utils/infer-tool-output-status';
 import { mergeToolCallInput } from '@/client/lilka/utils/tool-payload';
 import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
@@ -28,22 +29,22 @@ const fallbackBadgeStyle: CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
   gap: 4,
-  padding: '2px 8px',
+  padding: '10px 12px',
   borderRadius: 6,
-  background: 'color-mix(in oklab, var(--lk-warning) 12%, transparent)',
-  border: '1px solid color-mix(in oklab, var(--lk-warning) 25%, var(--lk-border))',
+  background: 'var(--lk-bg-2)',
+  border: '1px solid var(--lk-border)',
   color: 'var(--lk-fg-2)',
   fontSize: 11,
   fontWeight: 500,
   fontFamily: 'var(--lk-ff)',
 };
 
-function FallbackBadge({ from, to, reason }: { from: string; to: string; providerType: 'model' | 'acp'; reason?: string }) {
+function FallbackBadge({ from, to }: { from: string; to: string; providerType: 'model' | 'acp'; reason?: string }) {
   return (
-    <div style={fallbackBadgeStyle} title={reason}>
+    <div style={fallbackBadgeStyle} role="note" aria-label={uiText('components.fallback.used.d3596c')}>
       <span style={{ opacity: 0.7 }}>⚡</span>
       <span>
-        {from} com erro, utilizando provider fallback {to}
+        {uiText('components.fallback.used.4e39bc')} {from || uiText('chat.source.unavailable.f95147')} → {to || uiText('chat.destination.unavailable.ab6c48')}
       </span>
     </div>
   );
@@ -154,9 +155,24 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
   );
 
   const assistantEntry = useMemo(
-    () => buildEntry({ id: conversation.targetId ?? conversation.id, name: conversation.targetName ?? 'Assistente', role: '', kind: conversation.kind }),
+    () =>
+      buildEntry({
+        id: conversation.targetId ?? conversation.id,
+        name: conversation.targetName ?? uiText('components.assistant.4bd9b3'),
+        role: '',
+        kind: conversation.kind,
+      }),
     [conversation.id, conversation.targetId, conversation.targetName, conversation.kind],
   );
+
+  const streamingIdentity = useRef<{
+    key: string;
+    entry: typeof assistantEntry;
+  } | null>(null);
+  const streamingKey = streaming ? `${conversation.id}:${streaming.runId ?? 'active'}` : null;
+  if (!streamingKey) streamingIdentity.current = null;
+  else if (streamingIdentity.current?.key !== streamingKey) streamingIdentity.current = { key: streamingKey, entry: assistantEntry };
+  const runningAssistantEntry = streamingIdentity.current?.entry ?? assistantEntry;
 
   const assistantCount = useMemo(() => conversation.messages.filter((m) => m.role === 'assistant').length, [conversation.messages]);
 
@@ -168,7 +184,14 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
       const parts = resolveAgentMsgParts(msg);
       const toolsFromParts = parts?.filter((p): p is AgentMsgPart & { type: 'tool-call' } => p.type === 'tool-call').map((p) => p.toolCall) ?? [];
       const tools: AgentMsgToolCall[] =
-        toolsFromParts.length > 0 ? toolsFromParts : (msg.toolCalls ?? []).map((t) => ({ id: t.id, name: t.name, input: t.input, out: t.output }));
+        toolsFromParts.length > 0
+          ? toolsFromParts
+          : (msg.toolCalls ?? []).map((t) => ({
+              id: t.id,
+              name: t.name,
+              input: t.input,
+              out: t.output,
+            }));
       cache.set(i, { parts, tools });
     });
     return cache;
@@ -188,7 +211,10 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
   const contextCheckpoints = useMemo(() => {
     const merged = new Map<string, ConversationContextCheckpoint>();
     for (const checkpoint of conversation.contextCheckpoints ?? []) {
-      merged.set(checkpoint.id, { ...checkpoint, createdAt: new Date(checkpoint.createdAt).toISOString() });
+      merged.set(checkpoint.id, {
+        ...checkpoint,
+        createdAt: new Date(checkpoint.createdAt).toISOString(),
+      });
     }
     for (const checkpoint of streaming?.contextCheckpoints ?? []) merged.set(checkpoint.id, checkpoint);
     return [...merged.values()].sort((left, right) => left.version - right.version);
@@ -223,11 +249,11 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
 
   return (
     <div className="lk-conversation-reading">
-      <section ref={containerRef} style={{ ...scrollerStyle, ...readability }} aria-label="Mensagens da conversa">
+      <section ref={containerRef} style={{ ...scrollerStyle, ...readability }} aria-label={uiText('chat.conversation.messages.0c3607')}>
         <div style={{ ...listStyle, gap: 'var(--lk-chat-message-gap, 22px)' }} role="log" aria-live="polite" aria-relevant="additions text">
           {showAgencyFlow && (
             <AgencyFlowInline
-              agencyName={conversation.targetName ?? 'Agência'}
+              agencyName={conversation.targetName ?? uiText('components.agency.0a20ba')}
               agents={liveAgencySteps}
               activeIdx={streaming ? activeIdx : Math.min(assistantCount - 1, liveAgencySteps.length)}
             />
@@ -245,12 +271,37 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
                 <div key={`u-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {hasVisibleBody && <UserMsg text={visibleContent} />}
                   {msg.attachments && msg.attachments.length > 0 && (
-                    <fieldset style={{ ...attachmentListStyle, marginBlock: 0, padding: 0, border: 0 }}>
-                      <legend style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Anexos da mensagem</legend>
+                    <fieldset
+                      style={{
+                        ...attachmentListStyle,
+                        marginBlock: 0,
+                        padding: 0,
+                        border: 0,
+                      }}
+                    >
+                      <legend
+                        style={{
+                          position: 'absolute',
+                          width: 1,
+                          height: 1,
+                          overflow: 'hidden',
+                          clip: 'rect(0 0 0 0)',
+                        }}
+                      >
+                        {uiText('components.message.attachments.5385c4')}
+                      </legend>
                       {msg.attachments.map((att) => (
                         <span key={att.id} title={`${att.name} · ${att.mimeType} · ${(att.size / 1024).toFixed(1)} KB`} style={attachmentChipStyle}>
                           <span aria-hidden="true">📎</span>
-                          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{att.name}</span>
+                          <span
+                            style={{
+                              minWidth: 0,
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                            }}
+                          >
+                            {att.name}
+                          </span>
                         </span>
                       ))}
                     </fieldset>
@@ -264,11 +315,23 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
               // overlap, while keeping partial streaming and prior history visible.
               const hideDuplicate = Boolean(streaming && i === lastAssistantIndex && shouldHideDuplicatePersistedAssistant(msg, streaming));
               if (!hideDuplicate) {
+                const origin = msg.providerMetadata?.agent as { id?: unknown; name?: unknown } | undefined;
+                const messageAgent = buildEntry({
+                  id: typeof origin?.id === 'string' ? origin.id : msg.id,
+                  name: typeof origin?.name === 'string' ? origin.name : uiText('components.assistant.4bd9b3'),
+                  role: '',
+                  kind: conversation.kind,
+                });
                 const cached = resolvedPartsCache.get(i);
                 const parts = cached?.parts;
                 const tools = cached?.tools ?? [];
                 const persistedFallbacks = msg.providerMetadata?.fallbackEvents as
-                  | Array<{ from: string; to: string; providerType: 'model' | 'acp'; reason?: string }>
+                  | Array<{
+                      from: string;
+                      to: string;
+                      providerType: 'model' | 'acp';
+                      reason?: string;
+                    }>
                   | undefined;
                 messageNode = (
                   // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
@@ -295,9 +358,9 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
                                 ? undefined
                                 : msg.lifecycleStatus
                       }
-                      agentName={assistantEntry.name}
-                      agentColor={assistantEntry.color}
-                      agentAvatar={assistantEntry.avatar}
+                      agentName={messageAgent.name}
+                      agentColor={messageAgent.color}
+                      agentAvatar={messageAgent.avatar}
                       body={msg.content}
                       tools={tools}
                       parts={parts}
@@ -351,9 +414,9 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
                 executionKey={streaming.runId ? `${conversation.projectId ?? 'global'}:${conversation.id}:${streaming.runId}` : undefined}
                 executionStatus="running"
                 progress={streaming.progress}
-                agentName={assistantEntry.name}
-                agentColor={assistantEntry.color}
-                agentAvatar={assistantEntry.avatar}
+                agentName={runningAssistantEntry.name}
+                agentColor={runningAssistantEntry.color}
+                agentAvatar={runningAssistantEntry.avatar}
                 body={streaming.text}
                 tools={streaming.toolCalls}
                 parts={streaming.parts}
@@ -377,7 +440,7 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
       </section>
       {isUserAtTop && (
         <button type="button" className="lk-conversation-reading__end" onClick={scrollToBottom}>
-          {hasNewContent ? 'Novas mensagens · Ir para o fim' : 'Ir para o fim'}
+          {hasNewContent ? uiText('chat.new.messages.jump.to.bottom.18069d') : uiText('chat.jump.to.bottom.4f4ae8')}
         </button>
       )}
     </div>
@@ -387,25 +450,25 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
 function ContextCheckpointDivider({ checkpoint, degraded = false }: { checkpoint: ConversationContextCheckpoint; degraded?: boolean }) {
   const reduction = checkpoint.tokensBefore > 0 ? Math.max(0, checkpoint.tokensBefore - checkpoint.tokensAfter) : null;
   return (
-    <section role="status" aria-label={`Contexto resumido, versão ${checkpoint.version}`} style={checkpointStyle}>
+    <section role="status" aria-label={uiText('chat.summarized.context.version.246b2a', { value0: checkpoint.version })} style={checkpointStyle}>
       <div aria-hidden="true" style={checkpointRuleStyle} />
       <details open style={{ width: '100%' }}>
         <summary style={checkpointSummaryStyle}>
-          <span>Contexto resumido</span>
+          <span>{uiText('components.summarized.context.ce3ed2')}</span>
           <span style={checkpointMetaStyle}>
-            {checkpoint.sourceMessageCount} mensagem(ns)
-            {reduction !== null ? ` · ~${reduction.toLocaleString('pt-BR')} tokens liberados` : ''}
+            {checkpoint.sourceMessageCount} {uiText('components.messages.725711')}
+            {reduction !== null ? uiText('chat.tokens.freed.2eaadb', { value0: reduction.toLocaleString(UI_LOCALE) }) : ''}
           </span>
         </summary>
         <div style={checkpointBodyStyle}>
           <pre style={checkpointTextStyle}>{checkpoint.summary}</pre>
-          {checkpoint.fallbackUsed && <p style={checkpointWarningStyle}>O resumo automático falhou; este é o fallback que foi usado.</p>}
-          {checkpoint.continuity === 'not_retransmitted' && (
-            <p style={checkpointWarningStyle}>
-              As mensagens anteriores não foram reenviadas pela Lilka. A sessão ACP permaneceu ativa e ainda pode conservá-las internamente.
-            </p>
+          {checkpoint.fallbackUsed && (
+            <p style={checkpointWarningStyle}>{uiText('chat.automatic.summarization.failed.this.is.the.fallback.that.was.84cc13')}</p>
           )}
-          {degraded && <p style={checkpointWarningStyle}>A mensagem de referência não está disponível; a posição deste evento é aproximada.</p>}
+          {checkpoint.continuity === 'not_retransmitted' && (
+            <p style={checkpointWarningStyle}>{uiText('chat.lilka.did.not.resend.the.previous.messages.the.acp.7b1ba0')}</p>
+          )}
+          {degraded && <p style={checkpointWarningStyle}>{uiText('chat.the.reference.message.is.unavailable.this.event.s.position.9832de')}</p>}
         </div>
       </details>
     </section>
@@ -419,9 +482,23 @@ const checkpointStyle: CSSProperties = {
   fontSize: 12,
 };
 
-const checkpointRuleStyle: CSSProperties = { height: 1, background: 'var(--lk-border)', marginBottom: 8 };
-const checkpointSummaryStyle: CSSProperties = { cursor: 'pointer', display: 'flex', justifyContent: 'space-between', gap: 12, fontWeight: 650 };
-const checkpointMetaStyle: CSSProperties = { fontWeight: 400, color: 'var(--lk-fg-3)', textAlign: 'right' };
+const checkpointRuleStyle: CSSProperties = {
+  height: 1,
+  background: 'var(--lk-border)',
+  marginBottom: 8,
+};
+const checkpointSummaryStyle: CSSProperties = {
+  cursor: 'pointer',
+  display: 'flex',
+  justifyContent: 'space-between',
+  gap: 12,
+  fontWeight: 650,
+};
+const checkpointMetaStyle: CSSProperties = {
+  fontWeight: 400,
+  color: 'var(--lk-fg-3)',
+  textAlign: 'right',
+};
 const checkpointBodyStyle: CSSProperties = {
   marginTop: 8,
   padding: '10px 12px',
@@ -436,7 +513,11 @@ const checkpointTextStyle: CSSProperties = {
   lineHeight: 1.5,
   color: 'var(--lk-fg)',
 };
-const checkpointWarningStyle: CSSProperties = { margin: '8px 0 0', color: 'var(--lk-warning)', lineHeight: 1.4 };
+const checkpointWarningStyle: CSSProperties = {
+  margin: '8px 0 0',
+  color: 'var(--lk-warning)',
+  lineHeight: 1.4,
+};
 
 export function shouldHideDuplicatePersistedAssistant(msg: ConversationResponse['messages'][number], streaming: ConversationStreamingState): boolean {
   if (messageContentToText(msg.content) !== streaming.text) return false;
@@ -523,7 +604,10 @@ function hydrateAgentMsgPartsFromStreamParts(streamParts: NonNullable<Conversati
       const existing = activityPartById.get(id);
       if (existing) existing.activity = activity;
       else {
-        const next: AgentMsgPart & { type: 'activity' } = { type: 'activity', activity };
+        const next: AgentMsgPart & { type: 'activity' } = {
+          type: 'activity',
+          activity,
+        };
         activityPartById.set(id, next);
         parts.push(next);
       }
@@ -607,7 +691,7 @@ function hydrateAgentMsgPartsFromStreamParts(streamParts: NonNullable<Conversati
         toolCall.status = inferToolOutputStatus(toolCall.out) ?? 'done';
       }
       if (type === 'tool-error' || type === 'tool-output-error' || type === 'tool-output-denied') {
-        const fallback = type === 'tool-output-denied' ? 'A saída da ferramenta foi negada.' : 'A execução da ferramenta falhou.';
+        const fallback = type === 'tool-output-denied' ? uiText('chat.tool.output.was.denied.fdae10') : uiText('chat.tool.execution.failed.b01d67');
         const message = errorTextValue(part.error) ?? errorTextValue(part.errorText) ?? errorTextValue(part.output) ?? fallback;
         toolCall.out = stringifyPayload({ error: message });
         toolCall.status = type === 'tool-output-denied' ? 'denied' : 'error';
@@ -617,7 +701,10 @@ function hydrateAgentMsgPartsFromStreamParts(streamParts: NonNullable<Conversati
       if (existing) {
         existing.toolCall = toolCall;
       } else {
-        const next: AgentMsgPart & { type: 'tool-call' } = { type: 'tool-call', toolCall };
+        const next: AgentMsgPart & { type: 'tool-call' } = {
+          type: 'tool-call',
+          toolCall,
+        };
         toolPartByKey.set(key, next);
         parts.push(next);
       }
@@ -642,12 +729,28 @@ function toAgentMsgPart(part: NonNullable<ConversationResponse['messages'][numbe
       agentName: part.agentName,
       stepName: part.stepName,
     };
-    return { type: 'tool-call', toolCall, agentName: part.agentName, stepName: part.stepName };
+    return {
+      type: 'tool-call',
+      toolCall,
+      agentName: part.agentName,
+      stepName: part.stepName,
+    };
   }
   if (part.type === 'reasoning') {
-    return { type: 'reasoning', text: part.text, isActive: part.isActive, agentName: part.agentName, stepName: part.stepName };
+    return {
+      type: 'reasoning',
+      text: part.text,
+      isActive: part.isActive,
+      agentName: part.agentName,
+      stepName: part.stepName,
+    };
   }
-  return { type: 'text', text: part.text, agentName: part.agentName, stepName: part.stepName };
+  return {
+    type: 'text',
+    text: part.text,
+    agentName: part.agentName,
+    stepName: part.stepName,
+  };
 }
 
 function textValue(value: unknown): string | undefined {
