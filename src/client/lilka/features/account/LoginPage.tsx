@@ -5,6 +5,7 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
+import { consumeLoginReturnPath } from '@/client/lilka/features/account/login-return-path';
 import { t as uiText } from '@/client/lilka/i18n';
 
 const pageStyle: CSSProperties = {
@@ -75,9 +76,12 @@ export function LoginPage() {
   const [email, setEmail] = useState('caleul@lilka.local');
   const [password, setPassword] = useState('demo1234');
   const [error, setError] = useState<string | null>(null);
+  // Resolve the post-login destination once (e.g. a marketplace purchase that
+  // deferred login). Falls back to the default landing route.
+  const [postLoginPath] = useState(() => consumeLoginReturnPath() ?? '/chat');
 
   if (isAuthenticated) {
-    return <Navigate to="/chat" replace />;
+    return <Navigate to={postLoginPath} replace />;
   }
 
   const onSubmit = (event: FormEvent) => {
@@ -95,7 +99,7 @@ export function LoginPage() {
     }
 
     mockLogin({ name: name.trim(), email: email.trim() });
-    navigate('/chat');
+    navigate(postLoginPath);
   };
 
   return (
@@ -126,7 +130,7 @@ export function LoginPage() {
                 }
                 try {
                   await completeGoogleLogin(response.credential);
-                  navigate('/chat');
+                  navigate(postLoginPath);
                 } catch (err) {
                   setError(err instanceof Error ? err.message : uiText('account.could.not.complete.google.sign.in.9441db'));
                 }

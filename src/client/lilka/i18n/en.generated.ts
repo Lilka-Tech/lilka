@@ -337,10 +337,10 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'chat.session.busy.e71554': 'Session busy',
   'chat.session.unavailable.d8ab16': 'Session unavailable',
   'chat.waiting.for.session.70c416': 'Waiting for session…',
-  'chat.authenticate.the.acp.in.profile.and.reconnect.515270': 'Authenticate the ACP in Profile and reconnect.',
-  'chat.configure.an.available.acp.in.profile.d3d377': 'Configure an available ACP in Profile.',
+  'chat.authenticate.the.acp.in.profile.and.reconnect.515270': 'The ACP rejected the credentials. Try reconnecting.',
+  'chat.configure.an.available.acp.in.profile.d3d377': 'The ACP is not available. Try reconnecting.',
   'chat.the.acp.connection.was.interrupted.try.reconnecting.1cad27': 'The ACP connection was interrupted. Try reconnecting.',
-  'chat.the.acp.did.not.complete.the.connection.check.its.023e83': 'The ACP did not complete the connection. Check its installation in Profile.',
+  'chat.the.acp.did.not.complete.the.connection.check.its.023e83': 'The ACP did not complete the connection. Try reconnecting.',
   'chat.could.not.start.the.acp.session.try.reconnecting.c742c6': 'Could not start the ACP session. Try reconnecting.',
   'chat.configure.acp.in.profile.62b636': 'Configure ACP in Profile',
   'chat.configure.agent.11fa44': 'Configure agent',
@@ -2129,7 +2129,7 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'projects.the.default.home.project.is.protected.you.can.rename.c5a468':
     'The Default/Home project is protected. You can rename and configure it, but not delete it.',
   'projects.linked.resources.block.deletion.remove.them.through.their.own.35598f':
-    'Linked resources block deletion. Remove them through their own workflows first.',
+    'Deleting the project also removes its agents, agencies, MCPs, triggers and recordings. This cannot be undone.',
   'projects.syncing.local.copy.08bd59': 'Syncing local copy…',
   'projects.sending.or.receiving.harness.changes.from.the.team.server.fb8d12': 'Sending or receiving Harness changes from the team server.',
   'projects.pending.local.changes.9577e7': 'Pending local changes',

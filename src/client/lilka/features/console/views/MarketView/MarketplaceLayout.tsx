@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
@@ -21,7 +22,13 @@ import { MarketplacePublishDialog } from './MarketplacePublishDialog';
 import { dispatchMarketInstall } from './marketInstall.handler';
 import { countMarketplaceTypes, marketplaceTypeIcon as kindIcon, marketplaceTypeLabel as kindLabel, MARKETPLACE_TYPES } from './marketplaceTypes';
 import { filterMarketItemsBySearch, filterMarketItemsByTab, marketplaceArtifactKey, sortMarketItems, toGitMarketplaceItems } from './marketView.mappers';
-import { consumeCancelledMarketplaceCheckout, installPaidMarketplaceTool } from './paidMarketplace.handler';
+import {
+  beginLoginGatedPurchase,
+  clearPendingMarketplaceInstall,
+  consumeCancelledMarketplaceCheckout,
+  installPaidMarketplaceTool,
+  readPendingMarketplaceInstall,
+} from './paidMarketplace.handler';
 import { downloadPublishedMarketplacePackage, toPublishedMarketplaceItems } from './publishedMarketplace';
 import type { ListingSummary, MarketFilterId, MarketItem, MarketSortId } from './types';
 
@@ -79,7 +86,8 @@ function categoryLabel(category: MarketCategory): string {
 // --- Main layout component ---
 
 export function MarketplaceLayout() {
-  const { getAccessToken } = useAuth();
+  const { getAccessToken, isAuthenticated, isMockAuth } = useAuth();
+  const navigate = useNavigate();
   const workspaceRef = useRef<HTMLDivElement>(null);
   const [category, setCategory] = useState<MarketCategory>('discover');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -590,6 +598,16 @@ export function MarketplaceLayout() {
         setInstallingItemId(null);
         return;
       }
+      // Paid items stay visible while signed out; the login check is deferred to
+      // the moment of purchase. Persist the intent, then redirect to /login and
+      // resume automatically once authenticated (see the resume effect below).
+      if (!isAuthenticated && !isMockAuth) {
+        beginLoginGatedPurchase({ listingId: marketItem.paidListingVersionId, projectId });
+        setInstallingItemId(null);
+        setInstallationNotice(uiText('console.sign.in.to.buy.or.install.paid.packages.d43c0a'));
+        navigate('/login');
+        return;
+      }
       void installPaidMarketplaceTool({
         item: marketItem,
         projectId,
@@ -730,30 +748,36 @@ export function MarketplaceLayout() {
     }
   };
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: checkout resume is intentionally one-shot for the returned listing.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: checkout/login resume is intentionally one-shot for the returned listing.
   useEffect(() => {
     if (consumeCancelledMarketplaceCheckout()) {
       setInstallationNotice(uiText('components.checkout.canceled.select.the.resource.again.to.continue.aff9af'));
       return;
     }
-    if (new URL(window.location.href).searchParams.get('marketplaceCheckout') !== 'success') return;
-    const raw = localStorage.getItem('lilka:pending-marketplace-install');
-    if (!raw) return;
-    try {
-      const pending = JSON.parse(raw) as {
-        listingId: string;
-        projectId: string;
-      };
-      const item = paidItems.find((candidate) => candidate.paidListingVersionId === pending.listingId);
-      if (!item || installingItemId) return;
+    const pending = readPendingMarketplaceInstall();
+    if (!pending || installingItemId) return;
+
+    const isCheckoutSuccess = new URL(window.location.href).searchParams.get('marketplaceCheckout') === 'success';
+    // Two resume triggers share the same pending intent:
+    //  - returning from Stripe checkout (marketplaceCheckout=success), and
+    //  - returning authenticated after a login-gated purchase.
+    if (!isCheckoutSuccess && !isAuthenticated && !isMockAuth) return;
+
+    const item = paidItems.find((candidate) => candidate.paidListingVersionId === pending.listingId);
+    if (!item) return;
+
+    if (isCheckoutSuccess) {
       const cleanUrl = new URL(window.location.href);
       cleanUrl.searchParams.delete('marketplaceCheckout');
       window.history.replaceState({}, '', cleanUrl);
-      executeInstall(item, pending.projectId);
-    } catch {
-      localStorage.removeItem('lilka:pending-marketplace-install');
+    } else {
+      // Login-gated resume: the pending intent is re-persisted by the paid flow
+      // if another purchase step (checkout) is still needed, so clear it now to
+      // avoid a loop and let executeInstall re-drive the flow.
+      clearPendingMarketplaceInstall();
     }
-  }, [paidItems, installingItemId]);
+    executeInstall(item, pending.projectId);
+  }, [paidItems, installingItemId, isAuthenticated, isMockAuth]);
 
   const isInstalling =
     installingItemId !== null ||

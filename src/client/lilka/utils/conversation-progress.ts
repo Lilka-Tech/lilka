@@ -13,6 +13,7 @@ export type ConversationProgressPhase =
 export interface ConversationProgress {
   runId?: string;
   conversationId?: string;
+  projectId?: string | null;
   startedAt?: string;
   lastEventAt?: string;
   phase: ConversationProgressPhase;

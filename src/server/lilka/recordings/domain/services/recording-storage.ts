@@ -19,6 +19,22 @@ export async function assertRecordingPath(projectId: string, filename?: string):
   return filename === undefined ? directory : path.join(directory, filename);
 }
 
+/**
+ * Best-effort removal of a recording file whose database row was already
+ * deleted (e.g. cascaded with its project). Never throws: the row is gone, so a
+ * leftover file is a cleanup concern, not a correctness one.
+ */
+export async function removeRecordingFileBestEffort(projectId: string, filename: string): Promise<void> {
+  try {
+    const file = await assertRecordingPath(projectId, filename);
+    const stat = await fs.lstat(file);
+    if (stat.isFile() && !stat.isSymbolicLink()) await fs.rm(file, { force: true });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+    console.warn(`Pending recording file cleanup for ${projectId}/${filename}: ${String(error)}`);
+  }
+}
+
 export async function removeRecordingFileAtomically<T>(projectId: string, filename: string, commit: () => Promise<T>): Promise<T> {
   const file = await assertRecordingPath(projectId, filename);
   try {

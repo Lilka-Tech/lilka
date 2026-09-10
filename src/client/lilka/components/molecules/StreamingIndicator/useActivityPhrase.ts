@@ -1,16 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 
 export const ACTIVITY_ROTATION_MS = 12_000;
-/** Decorative candidates coalesce. Observed state is rendered separately without delay. */
-export function useActivityPhrase(phrases: string[], runKey: string | undefined, reducedMotion: boolean): string {
+/**
+ * Rotates through activity phrases on a fixed timer. Rotation is independent of
+ * motion preference: reduced motion only removes the visual shimmer/crossfade
+ * (handled in CSS), never the timed phrase change. The visible phrase resets
+ * whenever the run changes or the phrase set itself changes (e.g. a new phase),
+ * so a phase transition is reflected immediately rather than on the next tick.
+ */
+export function useActivityPhrase(phrases: string[], runKey: string | undefined): string {
   const latest = useRef(phrases);
   latest.current = phrases;
   const [phrase, setPhrase] = useState(phrases[0] ?? '');
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new run restarts its phrase timer even when phrases are identical.
+  const resetKey = `${runKey ?? ''}\u0000${phrases.join('\u0000')}`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: resetKey encodes runKey and the phrase set; a new run or new phrases restart the timer and reset the visible phrase.
   useEffect(() => {
     let index = 0;
     setPhrase(latest.current[0] ?? '');
-    if (reducedMotion) return;
     const timer = setInterval(() => {
       const values = latest.current;
       if (!values.length) return;
@@ -18,6 +24,6 @@ export function useActivityPhrase(phrases: string[], runKey: string | undefined,
       setPhrase(values[index]);
     }, ACTIVITY_ROTATION_MS);
     return () => clearInterval(timer);
-  }, [runKey, reducedMotion]);
+  }, [resetKey]);
   return phrase;
 }

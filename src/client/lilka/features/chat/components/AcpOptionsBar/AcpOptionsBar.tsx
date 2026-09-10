@@ -1,6 +1,5 @@
 import type { CSSProperties } from 'react';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
@@ -54,22 +53,12 @@ function warmStatusLabel(status: AcpWarmSessionStatus): string {
   return uiText('chat.waiting.for.session.70c416');
 }
 
-/** Deliberately return fixed copy: upstream errors can contain command arguments or secrets. */
-export function acpFailureHint(error?: string | null): string {
-  if (/auth|login|credential|unauthorized|401|403/i.test(error ?? '')) return uiText('chat.authenticate.the.acp.in.profile.and.reconnect.515270');
-  if (/ENOENT|not found|não encontrado|no ACP provider|mapeamento|not configured/i.test(error ?? ''))
-    return uiText('chat.configure.an.available.acp.in.profile.d3d377');
-  if (/timeout|timed out|network|ECONN|closed|exited/i.test(error ?? '')) return uiText('chat.the.acp.connection.was.interrupted.try.reconnecting.1cad27');
-  if (/protocol|handshake|initialize|json.?rpc/i.test(error ?? '')) return uiText('chat.the.acp.did.not.complete.the.connection.check.its.023e83');
-  return uiText('chat.could.not.start.the.acp.session.try.reconnecting.c742c6');
-}
-
 /**
  * Chat surface for a ready ACP session. When ready, it exposes the ACP-native options
  * (model, effort/reasoning mode, and any other discovered config) inline and persists the
  * choice on the Lilka agent's `acpOptions`. On error it shows a fixed hint + reconnect.
  */
-export function AcpOptionsBar({ agentId, projectId, acpProvider, discovery, warmStatus, onRefresh }: AcpOptionsBarProps) {
+export function AcpOptionsBar({ agentId, acpProvider, discovery, warmStatus, onRefresh }: AcpOptionsBarProps) {
   const status = warmStatus === 'warming' ? 'warming' : discovery?.ok === false ? 'error' : warmStatus;
   const utils = trpc.useUtils();
   const agentQuery = trpc.agentRouter.queryAgentById.useQuery({ id: agentId }, { enabled: Boolean(agentId) });
@@ -103,8 +92,22 @@ export function AcpOptionsBar({ agentId, projectId, acpProvider, discovery, warm
   return (
     <div style={barStyle}>
       {!showOptions && (
-        <span role="status" style={{ color: status === 'error' ? 'var(--lk-err)' : 'var(--lk-fg-3)' }}>
-          {acpProvider.name} · {warmStatusLabel(status)}
+        <span role="status" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: status === 'error' ? 'var(--lk-err)' : 'var(--lk-fg-3)' }}>
+          {acpProvider.name} ·{' '}
+          {status === 'warming' ? (
+            <span
+              className="lk-acp-warming-dots"
+              role="img"
+              aria-label={uiText('chat.warming.up.session.531ea7')}
+              title={uiText('chat.warming.up.session.531ea7')}
+            >
+              <span />
+              <span />
+              <span />
+            </span>
+          ) : (
+            warmStatusLabel(status)
+          )}
         </span>
       )}
 
@@ -156,12 +159,6 @@ export function AcpOptionsBar({ agentId, projectId, acpProvider, discovery, warm
         </>
       ) : null}
 
-      {status === 'error' && <span role="alert">{acpFailureHint(discovery?.error)}</span>}
-      {status === 'error' && projectId && (
-        <Link to="/settings" style={{ color: 'var(--lk-accent)' }}>
-          {uiText('chat.configure.acp.in.profile.62b636')}
-        </Link>
-      )}
       {status === 'error' && (
         <Button
           variant="ghost"

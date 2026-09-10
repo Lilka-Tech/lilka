@@ -17,6 +17,7 @@ import { SettingsContent } from '@/client/lilka/features/settings/SettingsPage';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
 import { t as uiText } from '@/client/lilka/i18n';
 import { appModePath } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
+import { prefetchRouteChunk } from '@/client/lilka/lib/routePrefetch';
 import { trpc } from '@/client/lilka/service';
 import { NewProjectDialog } from './components/NewProjectDialog';
 import { projectWorkspacePath, writeLastActiveProjectId } from './projectWorkspaceStorage';
@@ -263,12 +264,27 @@ export function ProjectsListLayout() {
     });
   }, [query, sortedProjects]);
 
+  // Warm the workspace chunk + the project's own data on hover/focus so that by
+  // the time the user clicks, the JS is parsed and the server request is already
+  // in flight (instead of only firing after the chunk finishes loading).
+  const prefetchProject = useCallback(
+    (projectId: string) => {
+      prefetchRouteChunk('projectWorkspace');
+      prefetchRouteChunk('projectWork');
+      void utils.projectRouter.queryProjectById.prefetch({ id: projectId });
+      void utils.projectRouter.getProjectSyncState.prefetch({ projectId });
+    },
+    [utils],
+  );
+
   const openProject = useCallback(
     (projectId: string) => {
       writeLastActiveProjectId(projectId);
+      // Cover keyboard/touch clicks that never fire hover/focus prefetch.
+      prefetchProject(projectId);
       navigate(projectWorkspacePath(projectId, 'work'));
     },
-    [navigate],
+    [navigate, prefetchProject],
   );
 
   const goTo = useCallback((mode: AppMode) => navigate(appModePath(mode)), [navigate]);
@@ -361,7 +377,13 @@ export function ProjectsListLayout() {
                       const isDefaultProject = (project.description ?? '').startsWith('Default project');
                       return (
                         <li key={project.id}>
-                          <button type="button" style={itemStyle} onClick={() => openProject(project.id)}>
+                          <button
+                            type="button"
+                            style={itemStyle}
+                            onClick={() => openProject(project.id)}
+                            onMouseEnter={() => prefetchProject(project.id)}
+                            onFocus={() => prefetchProject(project.id)}
+                          >
                             <span style={{ minWidth: 0, width: '100%' }}>
                               <span
                                 style={{

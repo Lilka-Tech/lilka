@@ -70,9 +70,9 @@ export class HarnessReconciliationService {
       for (const entry of sequence)
         if (entry?.type === 'acp' && typeof entry.id === 'string') {
           const ref = snapshotExecutionBackendRef(entry);
-          // Preserve the registry identity so the requirement keys on the real registryId
-          // (e.g. "opencode") and resolves against existing account bindings, instead of a
-          // synthetic legacy.<uuid> key that never matches a bound provider.
+          // Carry the real registry identity (e.g. "opencode") so it resolves against
+          // existing account bindings. When absent, the binding falls back to the mapped
+          // local provider id.
           if (!requirements.has(ref))
             requirements.set(ref, {
               ref,

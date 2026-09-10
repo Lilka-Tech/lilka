@@ -135,10 +135,20 @@ export function ConsoleCatalogGrid({
   ariaLabel = uiText('console.catalog.d92b81'),
 }: ConsoleCatalogGridProps) {
   const [localSearch, setLocalSearch] = useState('');
+  const [collapsedSections, setCollapsedSections] = useState<Set<string>>(() => new Set());
   const search = searchValue ?? localSearch;
   const setSearch = onSearchChange ?? setLocalSearch;
   const term = search.trim().toLowerCase();
   const interactive = Boolean(onItemClick);
+
+  const toggleSection = (title: string) => {
+    setCollapsedSections((current) => {
+      const next = new Set(current);
+      if (next.has(title)) next.delete(title);
+      else next.add(title);
+      return next;
+    });
+  };
 
   const filteredSections = useMemo(() => {
     if (sections?.length) {
@@ -173,16 +183,55 @@ export function ConsoleCatalogGrid({
       {isLoading ? <InlineStatus compact>{uiText('components.loading.9e0a40')}</InlineStatus> : null}
 
       {!isLoading &&
-        filteredSections.map((section) => (
-          <section key={section.title || 'default'} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {section.title ? <h3 style={consoleCatalogSectionTitleStyle}>{section.title}</h3> : null}
-            <div style={consoleCatalogGridStyle}>
-              {section.items.map((item) => (
-                <CatalogCard key={item.id} item={item} interactive={interactive} selected={selectedId === item.id} onItemClick={onItemClick} />
-              ))}
-            </div>
-          </section>
-        ))}
+        filteredSections.map((section) => {
+          // Collapsing only applies to titled provider groups. While searching,
+          // sections stay expanded so matches are never hidden behind a
+          // collapsed header.
+          const collapsible = Boolean(section.title) && !term;
+          const collapsed = collapsible && collapsedSections.has(section.title);
+          const panelId = `console-catalog-section-${section.title}`;
+          return (
+            <section key={section.title || 'default'} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {section.title ? (
+                collapsible ? (
+                  <button
+                    type="button"
+                    onClick={() => toggleSection(section.title)}
+                    aria-expanded={!collapsed}
+                    aria-controls={panelId}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      background: 'none',
+                      border: 'none',
+                      padding: 0,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      fontFamily: 'var(--lk-ff)',
+                    }}
+                  >
+                    <Icon
+                      name="ChevR"
+                      size="sm"
+                      style={{ color: 'var(--lk-fg-3)', flexShrink: 0, transform: collapsed ? 'none' : 'rotate(90deg)', transition: 'transform 0.12s' }}
+                    />
+                    <h3 style={{ ...consoleCatalogSectionTitleStyle, margin: 0 }}>{section.title}</h3>
+                  </button>
+                ) : (
+                  <h3 style={consoleCatalogSectionTitleStyle}>{section.title}</h3>
+                )
+              ) : null}
+              {collapsed ? null : (
+                <div id={panelId} style={consoleCatalogGridStyle}>
+                  {section.items.map((item) => (
+                    <CatalogCard key={item.id} item={item} interactive={interactive} selected={selectedId === item.id} onItemClick={onItemClick} />
+                  ))}
+                </div>
+              )}
+            </section>
+          );
+        })}
 
       {!isLoading && !errorMessage && totalCount === 0 ? (
         <EmptyState

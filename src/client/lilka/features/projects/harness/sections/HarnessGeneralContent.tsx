@@ -180,7 +180,12 @@ export function HarnessGeneralContent() {
   });
 
   const deleteMutation = trpc.projectRouter.deleteProject.useMutation({
-    onSuccess: () => navigate('/projects'),
+    onSuccess: async () => {
+      // Drop the deleted project from the shared projects cache before leaving,
+      // otherwise the list page renders it again from stale React Query data.
+      await utils.projectRouter.queryProjects.invalidate();
+      navigate('/projects');
+    },
   });
 
   const harnessStatus = trpc.harnessRouter.status.useQuery(

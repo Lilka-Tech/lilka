@@ -18,13 +18,9 @@ export function AcpRegistryBindingsManager() {
       ? [{ id: item.id, name: item.name, registryId: typeof item.registryId === 'string' ? item.registryId : null }]
       : [],
   );
-  // Only real registry backends are shown. Legacy requirement rows (keyed `legacy.<uuid>` and
-  // labeled "ACP — …") are duplicates of an already-bound registry ACP, so they are excluded.
-  const isRegistryId = (id: string) => !id.startsWith('legacy.');
   const entries = new Map<string, string>((registry.data?.agents ?? []).map((item) => [item.id, item.name]));
-  for (const item of bindings.data ?? [])
-    if (isRegistryId(item.registryId) && !entries.has(item.registryId)) entries.set(item.registryId, item.name ?? item.registryId);
-  for (const item of localProviders) if (item.registryId && isRegistryId(item.registryId)) entries.set(item.registryId, item.name);
+  for (const item of bindings.data ?? []) if (!entries.has(item.registryId)) entries.set(item.registryId, item.name ?? item.registryId);
+  for (const item of localProviders) if (item.registryId) entries.set(item.registryId, item.name);
   return (
     <section style={{ display: 'grid', gap: 12 }} aria-label={uiText('console.profile.acp.mapping.ad7bca')}>
       <h3>{uiText('console.acps.for.this.profile.29795b')}</h3>

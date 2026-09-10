@@ -797,6 +797,15 @@ export class ExecutionTraceService {
       const existing = await eventRepository.findOne({ where: { traceId, idempotencyKey } });
       if (existing) return existing;
     }
+    // A single logical stream part (e.g. an ACP tool call replayed across
+    // `tool_call`/`tool_call_update`) can arrive multiple times under distinct
+    // idempotency keys but the same sourceReference. Treat a repeated
+    // (traceId, sourceReference) as idempotent to honor the UNIQUE constraint
+    // instead of surfacing a SQLITE_CONSTRAINT failure to the caller.
+    if (input.sourceReference && input.sourceReference !== idempotencyKey) {
+      const existingBySource = await eventRepository.findOne({ where: { traceId, sourceReference: input.sourceReference } });
+      if (existingBySource) return existingBySource;
+    }
     const sequence = (trace.lastEventSequence ?? 0) + 1;
     const modelCallSequence = input.modelCallId
       ? ((await eventRepository.findOne({ where: { modelCallId: input.modelCallId }, order: { modelCallSequence: 'DESC' } }))?.modelCallSequence ?? 0) + 1
@@ -883,6 +892,12 @@ export class ExecutionTraceService {
   private async appendEventWithRepositories(traceId: string, input: AppendTraceEventInput, idempotencyKey: string | null): Promise<TraceEventEntity> {
     const trace = await this.traces.findOne({ where: { id: traceId } });
     if (!trace) throw new Error(`Execution trace not found: ${traceId}`);
+    // Mirror the transactional path: honor the UNIQUE(traceId, sourceReference)
+    // constraint by treating a repeated sourceReference as idempotent.
+    if (input.sourceReference && input.sourceReference !== idempotencyKey) {
+      const existingBySource = await this.events.findOne({ where: { traceId, sourceReference: input.sourceReference } });
+      if (existingBySource) return existingBySource;
+    }
     const sequence = (trace.lastEventSequence ?? 0) + 1;
     const redactedPayload = this.redaction.sanitizeWithMetadata(input.payload ?? {});
     const event = await runSerializedRepositoryWrite(this.events, () =>

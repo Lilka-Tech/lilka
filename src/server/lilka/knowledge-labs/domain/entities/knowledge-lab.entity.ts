@@ -35,6 +35,22 @@ export class KnowledgeLabEntity {
   @ZodColumn({ type: 'varchar', default: 'active' }, z.enum(['active', 'archived']).default('active'))
   status!: 'active' | 'archived';
 
+  /**
+   * Marks the single per-project default Knowledge Lab that ingests the project's own memories,
+   * chronicles and conversations. Exactly one default lab exists per project. Default labs cannot
+   * be renamed or deleted through ordinary lab operations; they are managed by the system.
+   */
+  @ZodColumn({ type: 'boolean', default: false }, z.boolean().default(false))
+  isDefault!: boolean;
+
+  /**
+   * Per-project opt-in (stored on the default lab): when true, finished conversations are
+   * automatically ingested into this default lab after post-chat memory extraction. Off by
+   * default to avoid unbounded growth; manual ingestion is always available.
+   */
+  @ZodColumn({ type: 'boolean', default: false }, z.boolean().default(false))
+  autoIngestConversations!: boolean;
+
   @OneToMany(
     () => KnowledgeSourceEntity,
     (source) => source.lab,

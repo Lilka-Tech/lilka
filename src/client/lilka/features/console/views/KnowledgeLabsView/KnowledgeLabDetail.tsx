@@ -15,6 +15,7 @@ import {
   consoleSectionTitleStyle,
 } from '../../consoleViewLayout';
 import { KnowledgeDerivedActions } from './KnowledgeDerivedActions';
+import { KnowledgeGraphPanel } from './KnowledgeGraphPanel';
 import styles from './KnowledgeLayout.module.css';
 
 interface KnowledgeLabDetailProps {
@@ -106,7 +107,7 @@ const badgeStyle = (status: string): CSSProperties => ({
   color: status === 'indexed' ? 'var(--lk-fg-success, #2e7d32)' : status === 'failed' ? 'var(--lk-fg-danger, #c62828)' : 'var(--lk-fg-3)',
 });
 
-type Tab = 'sources' | 'notes' | 'artifacts' | 'search';
+type Tab = 'sources' | 'notes' | 'artifacts' | 'search' | 'graph';
 
 function InlineJob({ status, stage, progress, error }: { status: string; stage: string; progress: number; error: string | null }) {
   return (
@@ -175,6 +176,14 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
     onSuccess: () => void labQuery.refetch(),
   });
   const updateArtifactMutation = trpc.knowledgeLabsRouter.updateArtifact.useMutation({ onSuccess: () => void labQuery.refetch() });
+  const pendingIngestionQuery = trpc.knowledgeLabsRouter.queryPendingIngestion.useQuery(
+    { projectId: projectId as never },
+    { enabled: Boolean(labQuery.data?.isDefault) },
+  );
+  const ingestHistoryMutation = trpc.knowledgeLabsRouter.ingestProjectHistory.useMutation({
+    onSuccess: () => Promise.all([labQuery.refetch(), jobsQuery.refetch(), pendingIngestionQuery.refetch()]),
+  });
+  const autoIngestMutation = trpc.knowledgeLabsRouter.updateLab.useMutation({ onSuccess: () => void labQuery.refetch() });
   const uploadFile = async (file: File) => {
     setUploading(true);
     setUploadError(null);
@@ -375,6 +384,58 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
         </div>
       </div>
 
+      {lab.isDefault ? (
+        <div style={{ padding: '12px 20px', borderBottom: '1px solid var(--lk-border)', background: 'var(--lk-bg-2)' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--lk-fg)' }}>{uiText('console.project.memory.ingestion.aa11bb')}</div>
+              <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: 2 }}>
+                {uiText('console.pending.conversations.chronicles.memories.cc22dd', {
+                  value0: pendingIngestionQuery.data?.conversation ?? 0,
+                  value1: pendingIngestionQuery.data?.chronicle ?? 0,
+                  value2: pendingIngestionQuery.data?.memory ?? 0,
+                })}
+              </div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--lk-fg-2)' }}>
+                <input
+                  type="checkbox"
+                  checked={lab.autoIngestConversations}
+                  disabled={autoIngestMutation.isPending}
+                  onChange={(event) =>
+                    autoIngestMutation.mutate({ id: labId as never, projectId: projectId as never, autoIngestConversations: event.target.checked })
+                  }
+                />
+                {uiText('console.auto.ingest.conversations.after.chat.dd33ee')}
+              </label>
+              <button
+                type="button"
+                style={{ ...deleteBtnStyle, color: 'var(--lk-accent)', borderColor: 'var(--lk-accent)' }}
+                disabled={ingestHistoryMutation.isPending}
+                onClick={() => ingestHistoryMutation.mutate({ projectId: projectId as never })}
+              >
+                {ingestHistoryMutation.isPending ? uiText('components.processing.53acce') : uiText('console.ingest.pending.now.ee44ff')}
+              </button>
+            </div>
+          </div>
+          {ingestHistoryMutation.data ? (
+            <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginTop: 6 }}>
+              {uiText('console.ingestion.result.created.updated.skipped.ff5500', {
+                value0: ingestHistoryMutation.data.created,
+                value1: ingestHistoryMutation.data.updated,
+                value2: ingestHistoryMutation.data.skipped,
+              })}
+            </div>
+          ) : null}
+          {ingestHistoryMutation.error ? (
+            <div role="alert" style={{ fontSize: 11, color: 'var(--lk-fg-danger)', marginTop: 6 }}>
+              {ingestHistoryMutation.error.message}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
       {/* Tab bar */}
       <div style={tabBarStyle}>
         <button type="button" style={tabStyle(tab === 'sources')} onClick={() => setTab('sources')}>
@@ -388,6 +449,9 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
         </button>
         <button type="button" style={tabStyle(tab === 'search')} onClick={() => setTab('search')}>
           Search
+        </button>
+        <button type="button" style={tabStyle(tab === 'graph')} onClick={() => setTab('graph')}>
+          Graph
         </button>
       </div>
 
@@ -740,6 +804,18 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                 {searchMutation.data?.citations.length === 0 && searchQuery.length > 1 && (
                   <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', padding: 8 }}>No results found.</div>
                 )}
+              </div>
+            </div>
+          )}
+
+          {tab === 'graph' && (
+            <div style={consoleSectionCardStyle}>
+              <div style={consoleSectionHeaderStyle}>
+                <h3 style={consoleSectionTitleStyle}>{uiText('console.entity.relationship.graph.gg3344')}</h3>
+                <p style={consoleSectionDescStyle}>{uiText('console.entities.linked.by.co.occurrence.across.indexed.chunks.gg5566')}</p>
+              </div>
+              <div style={consoleSectionBodyStyle}>
+                <KnowledgeGraphPanel labId={labId} projectId={projectId} />
               </div>
             </div>
           )}

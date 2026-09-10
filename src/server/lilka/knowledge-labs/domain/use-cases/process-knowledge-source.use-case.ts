@@ -12,6 +12,8 @@ import type { KnowledgeSourceEntity } from '../entities/knowledge-source.entity'
 import { KnowledgeSourceVersionEntity } from '../entities/knowledge-source-version.entity';
 import { KnowledgeChunkRepository } from '../repositories/knowledge-chunk.repository';
 import { KnowledgeSourceRepository } from '../repositories/knowledge-source.repository';
+import { EntityExtractorService } from '../services/entity-extractor.service';
+import { KnowledgeGraphService } from '../services/knowledge-graph.service';
 import { KnowledgeSourceExtractorService } from '../services/knowledge-source-extractor.service';
 import { LocalEmbeddingProviderService } from '../services/local-embedding-provider.service';
 
@@ -25,6 +27,8 @@ export class ProcessKnowledgeSourceUseCase {
     private readonly chunkRepository: KnowledgeChunkRepository,
     private readonly extractor: KnowledgeSourceExtractorService,
     private readonly embeddings: LocalEmbeddingProviderService,
+    private readonly entityExtractor: EntityExtractorService,
+    private readonly graphService: KnowledgeGraphService,
     @InjectRepository(KnowledgeSourceVersionEntity)
     private readonly versionRepository: Repository<KnowledgeSourceVersionEntity>,
     @InjectRepository(KnowledgeIngestionJobEntity)
@@ -117,7 +121,7 @@ export class ProcessKnowledgeSourceUseCase {
           content: chunk.content,
           position: index,
           heading: chunk.heading ?? null,
-          entities: chunk.entities ?? [],
+          entities: chunk.entities?.length ? chunk.entities : this.entityExtractor.extract(chunk.content),
           sourceVersionId: version.id,
           embedding: vectors?.[index] ?? null,
           metadata: { ...(chunk.metadata ?? {}), embeddingModel: vectors ? this.embeddings.model : null },
@@ -125,6 +129,12 @@ export class ProcessKnowledgeSourceUseCase {
       });
 
       this.logger.info(`Source ${source.id} processed: ${savedChunks.length} chunks created`);
+      try {
+        await this.graphService.rebuildForLab(source.labId);
+      } catch (error) {
+        // Non-fatal: the graph is a derived projection; a rebuild failure must not fail ingestion.
+        this.logger.warn(`Graph rebuild for lab ${source.labId} failed (non-fatal): ${error instanceof Error ? error.message : String(error)}`);
+      }
     } catch (error) {
       const currentJob = await this.jobRepository.findOne({ where: { id: job.id } });
       if (currentJob?.status === 'cancelled') {

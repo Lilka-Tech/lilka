@@ -25,7 +25,7 @@ import { ConnectorsModule } from './connectors/connectors.module';
 import { ConversationTemplatesModule } from './conversation-templates/conversation-templates.module';
 import { ConversationsModule } from './conversations/conversations.module';
 import { DapModule } from './dap/dap.module';
-import { SqliteIntegrityService } from './database/sqlite-integrity.service';
+import { DatabaseModule } from './database/database.module';
 import { DesktopHealthController } from './desktop-health.controller';
 import { ExecutionTracesModule } from './execution-traces/execution-traces.module';
 import { FilesystemModule } from './filesystem/filesystem.module';
@@ -179,9 +179,10 @@ function toPromptDirectiveError(cause: unknown): PromptDirectiveFileMentionError
     EnvModule,
     LogModule,
     OrmModule,
+    DatabaseModule,
     ...DomainModules,
   ],
   controllers: [DesktopHealthController],
-  providers: [LilkaBootstrapOrchestrator, SqliteIntegrityService],
+  providers: [LilkaBootstrapOrchestrator],
 })
 export class AppModule {}

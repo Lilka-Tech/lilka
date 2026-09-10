@@ -19,21 +19,22 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { AppModeRail, appModeFromPathSegment } from '@/client/lilka/layouts/AppModeRail/AppModeRail';
 import { AutoUpdateNotice } from '@/client/lilka/layouts/AutoUpdateNotice/AutoUpdateNotice';
 import { OPEN_INBOX_MODAL_EVENT, OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
+import { prefetchRouteChunksIdle, type RouteChunkKey, routeChunkLoaders } from '@/client/lilka/lib/routePrefetch';
 import { trpc } from '@/client/lilka/service';
 
-const ConsolePage = lazy(() => import('@/client/lilka/features/console/ConsolePage.js').then((m) => ({ default: m.ConsolePage })));
-const SettingsPage = lazy(() => import('@/client/lilka/features/settings/SettingsPage.js').then((m) => ({ default: m.SettingsPage })));
-const SharedConversationPage = lazy(() =>
-  import('@/client/lilka/features/chat/SharedConversationPage.js').then((m) => ({ default: m.SharedConversationPage })),
-);
-const ProjectsPage = lazy(() => import('@/client/lilka/features/projects/ProjectsPage.js').then((m) => ({ default: m.ProjectsPage })));
-const ProjectWorkspaceLayout = lazy(() =>
-  import('@/client/lilka/features/projects/ProjectWorkspaceLayout.js').then((m) => ({ default: m.ProjectWorkspaceLayout })),
-);
-const LogsPage = lazy(() => import('@/client/lilka/features/logs/LogsPage.js').then((m) => ({ default: m.LogsPage })));
-const MarketPage = lazy(() => import('@/client/lilka/features/console/views/MarketView/index.js').then((m) => ({ default: m.MarketView })));
-const ConnectorsPage = lazy(() => import('@/client/lilka/features/connectors/ConnectorsPage.js').then((m) => ({ default: m.ConnectorsPage })));
-const CloudPage = lazy(() => import('@/client/lilka/features/cloud/CloudPage.js').then((m) => ({ default: m.CloudPage })));
+// Lazy factories are shared with the prefetch utility so an eager prefetch
+// (on hover/focus/idle) and the routed `lazy()` resolve the exact same module
+// request — the bundler dedupes them, so prefetch warms the cache and the
+// routed load becomes instant. See lib/routePrefetch.ts.
+const ConsolePage = lazy(routeChunkLoaders.console);
+const SettingsPage = lazy(routeChunkLoaders.settings);
+const SharedConversationPage = lazy(routeChunkLoaders.sharedConversation);
+const ProjectsPage = lazy(routeChunkLoaders.projects);
+const ProjectWorkspaceLayout = lazy(routeChunkLoaders.projectWorkspace);
+const LogsPage = lazy(routeChunkLoaders.logs);
+const MarketPage = lazy(routeChunkLoaders.marketplace);
+const ConnectorsPage = lazy(routeChunkLoaders.connectors);
+const CloudPage = lazy(routeChunkLoaders.cloud);
 // LoginPage é um formulário puro e pequeno (sem fetch); importar estático evita o
 // atraso do chunk lazy + Suspense fallback ("Abrindo login") no primeiro acesso.
 
@@ -115,10 +116,26 @@ function AppShellRoutes() {
   const [recordingModalOpen, setRecordingModalOpen] = useState(false);
   const [inboxModalOpen, setInboxModalOpen] = useState(false);
   const utils = trpc.useUtils();
+  const location = useLocation();
 
   useEffect(() => {
     void utils.notificationRouter.queryNotifications.prefetch(INBOX_NOTIFICATIONS_QUERY);
   }, [utils]);
+
+  // Warm up the chunks of the destinations the user is most likely to hit next,
+  // during idle time, so navigation does not pay the download+parse cost on
+  // click. The current top-level section informs the priority order.
+  useEffect(() => {
+    const segment = pathnameMode(location.pathname);
+    const priority: RouteChunkKey[] =
+      segment === 'projects'
+        ? // On the projects list/workspace, the workspace surfaces dominate.
+          ['projectWorkspace', 'projectWork', 'harness', 'console']
+        : // Elsewhere, returning to projects is the most common next move.
+          ['projects', 'projectWorkspace', 'console'];
+    const handle = prefetchRouteChunksIdle(priority);
+    return () => handle.cancel();
+  }, [location.pathname]);
 
   // Lilka runs as a single unified chrome (the titlebar). Mark the body so the
   // titlebar styles apply in every runtime (Electron and browser/tests alike).

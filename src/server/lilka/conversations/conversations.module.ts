@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ExecutionTracesModule } from '@/server/lilka/execution-traces/execution-traces.module';
+import { KnowledgeLabsModule } from '@/server/lilka/knowledge-labs/knowledge-labs.module';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
@@ -26,6 +27,7 @@ import { ConversationMemoryExtractionMigrationSeed } from './outbound/seed/conve
     ToolsModule,
     WorktreesModule,
     ExecutionTracesModule,
+    KnowledgeLabsModule,
   ],
   providers: [
     ConversationRouter,

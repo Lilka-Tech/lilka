@@ -3,6 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import type { UUID } from '@/server/shared/types/uuid';
 import { validateKnowledgeReferences } from './knowledge-citation-validation';
+import { KnowledgeGraphService } from './knowledge-graph.service';
 import { LocalEmbeddingProviderService } from './local-embedding-provider.service';
 
 export interface KnowledgeCitation {
@@ -35,6 +36,7 @@ export class KnowledgeRetrievalService {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly embeddings: LocalEmbeddingProviderService,
+    private readonly graph?: KnowledgeGraphService,
   ) {}
 
   async retrieveForAgent(input: { agentId: UUID; projectId: UUID; query: string; limit?: number }): Promise<KnowledgeRetrievalResult> {
@@ -46,6 +48,24 @@ export class KnowledgeRetrievalService {
     )) as Array<{ labId: UUID }>;
     const labIds = bindings.map((binding) => binding.labId);
     return this.retrieveLabs(labIds, input.query, input.limit);
+  }
+
+  /**
+   * Reads the per-agent `injectKnowledgeContext` toggle. Defaults to false when the agent row or
+   * column is missing so that a partial/legacy database never leaks knowledge context. Automatic
+   * retrieval must respect this flag even when active bindings exist.
+   */
+  async isKnowledgeInjectionEnabled(agentId: UUID): Promise<boolean> {
+    try {
+      const rows = (await this.dataSource.query('SELECT injectKnowledgeContext AS enabled FROM agent_entity WHERE id = ? LIMIT 1', [agentId])) as Array<{
+        enabled: unknown;
+      }>;
+      if (rows.length === 0) return false;
+      const value = rows[0].enabled;
+      return value === true || value === 1 || value === '1';
+    } catch {
+      return false;
+    }
   }
 
   async retrieveForLab(input: { projectId: UUID; labId: UUID; query: string; limit?: number }): Promise<KnowledgeRetrievalResult> {
@@ -128,6 +148,8 @@ export class KnowledgeRetrievalService {
         score: (existing?.score ?? 0) + 1 / (60 + index + 1),
       });
     });
+    await this.expandByGraph(labIds, merged, limit);
+
     const seenSources = new Map<string, number>();
     const citations = [...merged.values()]
       .sort((left, right) => right.score - left.score)
@@ -138,6 +160,80 @@ export class KnowledgeRetrievalService {
       })
       .slice(0, limit);
     return { policyVersion: 'knowledge-v2', query, labIds, degradedMode: queryVector ? 'hybrid' : 'lexical', lexicalMode, citations };
+  }
+
+  /**
+   * Graph-assisted expansion: from the entities of the current top chunks, walk one hop in the lab's
+   * entity co-occurrence graph and pull in chunks that mention the neighboring entities. New chunks
+   * enter `merged` with a discounted score so they can surface connected material without displacing
+   * direct matches. Bounded and fully non-fatal — a graph outage degrades to plain retrieval.
+   */
+  private async expandByGraph(labIds: UUID[], merged: Map<string, KnowledgeCitation>, limit: number): Promise<void> {
+    const graph = this.graph;
+    if (!graph || labIds.length === 0 || merged.size === 0) return;
+    try {
+      const top = [...merged.values()].sort((left, right) => right.score - left.score).slice(0, 5);
+      const topIds = top.map((citation) => citation.chunkId);
+      if (topIds.length === 0) return;
+      const idPlaceholders = topIds.map(() => '?').join(',');
+      const entityRows = (await this.dataSource.query(`SELECT entities FROM knowledge_chunk_entity WHERE id IN (${idPlaceholders})`, topIds)) as Array<{
+        entities: unknown;
+      }>;
+      const seedEntities = [...new Set(entityRows.flatMap((row) => this.parseEntities(row.entities)))].slice(0, 12);
+      if (seedEntities.length === 0) return;
+
+      const neighborsByLab = await Promise.all(labIds.map((labId) => graph.neighbors(labId, seedEntities, 12)));
+      const neighborEntities = [...new Set(neighborsByLab.flat().map((n) => n.entity))].slice(0, 24);
+      if (neighborEntities.length === 0) return;
+
+      const placeholders = labIds.map(() => '?').join(',');
+      // Match chunks whose entities JSON contains any neighbor entity. LIKE on the JSON array text is
+      // a cheap, index-free filter appropriate for the bounded candidate set.
+      const likeClauses = neighborEntities.map(() => 'c.entities LIKE ?').join(' OR ');
+      const likeParams = neighborEntities.map((entity) => `%${JSON.stringify(entity).slice(1, -1)}%`);
+      const rows = (await this.dataSource.query(
+        `SELECT c.id AS chunkId, c.labId, c.sourceId, c.sourceVersionId, c.content, c.metadata AS location, s.name AS sourceTitle
+         FROM knowledge_chunk_entity c JOIN knowledge_source_entity s ON s.id = c.sourceId
+         JOIN knowledge_source_version_entity v ON v.id = c.sourceVersionId
+         WHERE c.labId IN (${placeholders}) AND s.status = 'ready'
+           AND s.publishedVersionId = c.sourceVersionId AND v.status = 'ready'
+           AND (${likeClauses}) LIMIT ?`,
+        [...labIds, ...likeParams, limit * 2],
+      )) as Array<Record<string, unknown>>;
+
+      rows.forEach((row, index) => {
+        const chunkId = row.chunkId as UUID;
+        if (merged.has(chunkId)) return;
+        merged.set(chunkId, {
+          labId: row.labId as UUID,
+          sourceId: row.sourceId as UUID,
+          sourceVersionId: (row.sourceVersionId as UUID | null) ?? null,
+          chunkId,
+          sourceTitle: String(row.sourceTitle ?? 'Source'),
+          location: this.parseJson(row.location),
+          lexicalScore: 0,
+          semanticScore: null,
+          // Discounted so graph-expanded chunks rank below direct lexical/semantic matches.
+          score: 0.5 / (60 + index + 1),
+          content: String(row.content ?? ''),
+        });
+      });
+    } catch {
+      // Non-fatal: expansion is best-effort. Ignore and return the base results.
+    }
+  }
+
+  private parseEntities(value: unknown): string[] {
+    let parsed: unknown = value;
+    if (typeof value === 'string') {
+      try {
+        parsed = JSON.parse(value);
+      } catch {
+        return [];
+      }
+    }
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((item) => String(item ?? '').trim()).filter((entity) => entity.length > 0);
   }
 
   formatContext(result: KnowledgeRetrievalResult, maxChars = 12_000): string {

@@ -316,7 +316,10 @@ export class ExecutionJournalService {
               messageId: input.messageId,
               toolCallId: part.toolCallId,
               source: 'tool',
-              sourceReference: `${input.modelCallId}:${traceSourceReference(part.payload, part.partIndex)}`,
+              // partIndex keeps the reference unique even when an ACP backend
+              // replays the same toolCallId across tool_call/tool_call_update,
+              // which would otherwise collide on UNIQUE(traceId, sourceReference).
+              sourceReference: `${input.modelCallId}:${part.partIndex}:${traceSourceReference(part.payload, part.partIndex)}`,
               occurredAt: part.occurredAt,
               idempotencyKey: `part:${input.modelCallId}:${part.partIndex}:tool`,
               payload: part.payload,
@@ -338,7 +341,7 @@ export class ExecutionJournalService {
               stepVisitId: call.stepVisitId,
               messageId: input.messageId,
               source: 'system',
-              sourceReference: `${input.modelCallId}:${traceSourceReference(part.payload, part.partIndex)}`,
+              sourceReference: `${input.modelCallId}:${part.partIndex}:${traceSourceReference(part.payload, part.partIndex)}`,
               occurredAt: part.occurredAt,
               idempotencyKey: `part:${input.modelCallId}:${part.partIndex}:context-compaction`,
               payload: part.payload,

@@ -169,7 +169,10 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
     const systemInstructions = await this.buildSystemPrompt(advisor);
     const skillBlocks: InstructionBlock[] =
       advisor.skillUseMode === AgentCapabilityMode.DIRECT
-        ? buildDirectSkillInstructionBlocks(resolvedCapabilities.skills, { includeSkillMarkdown: advisor.injectSkillMarkdown ?? false }).map((block) => ({ ...block, source: block.source as InstructionBlock['source'] }))
+        ? buildDirectSkillInstructionBlocks(resolvedCapabilities.skills, { includeSkillMarkdown: advisor.injectSkillMarkdown ?? false }).map((block) => ({
+            ...block,
+            source: block.source as InstructionBlock['source'],
+          }))
         : [];
     const instructionBlocks = [...skillBlocks];
 

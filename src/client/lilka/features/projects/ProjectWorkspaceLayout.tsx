@@ -4,6 +4,7 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { AppBottomBarContainer } from '@/client/lilka/layouts/AppBottomBar/AppBottomBarContainer';
+import { onIdle, routeChunkLoaders } from '@/client/lilka/lib/routePrefetch';
 import { normalizeProjectWorkspaceTab, projectWorkspacePath } from '@/client/lilka/lib/routes';
 import { ActiveProjectProvider, useActiveProject } from './contexts/ActiveProjectContext';
 import { ActiveProjectWorkProvider } from './contexts/ActiveProjectWorkContext';
@@ -12,8 +13,10 @@ import { writeLastActiveProjectId, writeProjectLastTab } from './projectWorkspac
 import type { ProjectWorkspaceTab } from './types';
 import { useWorkspaceNavigationPerformance } from './workspaceNavigationPerformance';
 
-const ProjectWorkPage = lazy(() => import('./views/ProjectWorkPage.js').then((module) => ({ default: module.ProjectWorkPage })));
-const HarnessLayout = lazy(() => import('./harness/HarnessLayout.js').then((module) => ({ default: module.HarnessLayout })));
+// Shared with lib/routePrefetch so hover/idle prefetch and these lazy loads
+// resolve the same module request (bundler dedupes → prefetch warms the cache).
+const ProjectWorkPage = lazy(routeChunkLoaders.projectWork);
+const HarnessLayout = lazy(routeChunkLoaders.harness);
 
 const shellStyle: CSSProperties = {
   flex: 1,
@@ -106,7 +109,7 @@ function ProjectWorkspaceBodyFlag() {
 
 function ProjectWorkspaceShell() {
   const location = useLocation();
-  const { projectId, project, scope, isLoading, isError, error } = useActiveProject();
+  const { projectId, project, scope, isProjectLoading, isError, error } = useActiveProject();
   const activeTab = activeTabFromPath(location.pathname);
   useWorkspaceNavigationPerformance(activeTab);
   const isWorkTab = activeTab === 'work';
@@ -116,7 +119,21 @@ function ProjectWorkspaceShell() {
     writeLastActiveProjectId(projectId);
   }, [projectId, activeTab]);
 
-  if (isLoading) {
+  // The Harness is the most likely next destination inside a workspace. Warm its
+  // chunk during idle time so the first open (and the return to Work) is instant.
+  useEffect(() => {
+    const handle = onIdle(() => {
+      void routeChunkLoaders.harness().catch(() => {});
+    });
+    return () => handle.cancel();
+  }, []);
+
+  // Block only on the essential project data (project + sync state). Linked
+  // agents/agencies load without gating the whole surface, so the workspace
+  // paints as soon as the project resolves and entity-derived UI (counts, agent
+  // pickers) fills in progressively. This breaks the previous serial waterfall
+  // that kept a full-screen spinner up until every dependent query returned.
+  if (isProjectLoading) {
     return (
       <div style={{ ...shellStyle, alignItems: 'center', justifyContent: 'center' }}>
         <InlineStatus icon="Refresh">{uiText('projects.loading.project.and.shared.harness.f4d531')}</InlineStatus>

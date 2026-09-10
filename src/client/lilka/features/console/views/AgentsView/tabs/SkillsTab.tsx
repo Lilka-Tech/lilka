@@ -296,10 +296,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     [catalogTools],
   );
   // Advisor items are governed by advisor-kind permissions keyed by advisorAgentId.
-  const advisorCatalogIds = useMemo(
-    () => new Set(catalogTools.filter((tool) => tool.permissionKind === 'advisor').map((tool) => tool.id)),
-    [catalogTools],
-  );
+  const advisorCatalogIds = useMemo(() => new Set(catalogTools.filter((tool) => tool.permissionKind === 'advisor').map((tool) => tool.id)), [catalogTools]);
   const selectedCatalogToolCount = useMemo(() => [...selectedToolIds].filter((toolId) => catalogToolIds.has(toolId)).length, [catalogToolIds, selectedToolIds]);
 
   const skillSections = useMemo(

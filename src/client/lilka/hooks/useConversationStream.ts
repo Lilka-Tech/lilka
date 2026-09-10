@@ -419,6 +419,7 @@ export function useConversationStream({
         runId: activeRun.runId,
         startedAt: activeRun.startedAt,
         conversationId,
+        projectId: projectIdRef.current,
         streamState,
         agencySteps,
         fallbackEvents,
@@ -627,6 +628,7 @@ export function useConversationStream({
               runId: run.runId,
               startedAt: run.startedAt,
               conversationId,
+              projectId: projectIdRef.current,
               streamState,
               agencySteps,
               fallbackEvents,
@@ -802,6 +804,7 @@ function subscribeConversationGeneration(input: {
   progress?: ConversationProgress;
   runId: string;
   conversationId: string;
+  projectId?: string | null;
   streamState: ReturnType<typeof createStreamUiState>;
   agencySteps: ConversationAgencyStep[];
   fallbackEvents: ProviderFallbackEvent[];
@@ -824,7 +827,7 @@ function subscribeConversationGeneration(input: {
     input.progress = advanceConversationProgress(input.progress ?? { phase: 'preparing', startedAt: input.startedAt }, event, input.streamState.toolCalls);
     input.setStreaming({
       runId: input.runId,
-      progress: { ...input.progress, runId: input.runId, conversationId: input.conversationId },
+      progress: { ...input.progress, runId: input.runId, conversationId: input.conversationId, projectId: input.projectId ?? null },
       text: input.streamState.text,
       toolCalls: input.streamState.toolCalls.map(toAgentToolCall),
       parts: input.streamState.parts.map(toAgentPart),

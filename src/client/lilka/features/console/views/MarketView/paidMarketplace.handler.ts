@@ -1,13 +1,51 @@
 import JSZip from 'jszip';
+import { saveLoginReturnPath } from '@/client/lilka/features/account/login-return-path';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { MarketItem } from './types';
 
 type ApiRequest = (path: string, init?: RequestInit) => Promise<unknown>;
 
+/** Persisted intent to resume a paid install after a Stripe checkout or a login redirect. */
+export const PENDING_MARKETPLACE_INSTALL_KEY = 'lilka:pending-marketplace-install';
+
+export interface PendingMarketplaceInstall {
+  listingId: string;
+  projectId: string;
+}
+
+export function readPendingMarketplaceInstall(): PendingMarketplaceInstall | null {
+  const raw = window.localStorage.getItem(PENDING_MARKETPLACE_INSTALL_KEY);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<PendingMarketplaceInstall>;
+    if (typeof parsed.listingId === 'string' && typeof parsed.projectId === 'string') {
+      return { listingId: parsed.listingId, projectId: parsed.projectId };
+    }
+  } catch {
+    // fall through to cleanup below
+  }
+  window.localStorage.removeItem(PENDING_MARKETPLACE_INSTALL_KEY);
+  return null;
+}
+
+export function clearPendingMarketplaceInstall(): void {
+  window.localStorage.removeItem(PENDING_MARKETPLACE_INSTALL_KEY);
+}
+
+/**
+ * Save a pending paid install and the current location so the purchase can be
+ * resumed after the user signs in. Display of paid items stays unauthenticated;
+ * only the buy action gates on login.
+ */
+export function beginLoginGatedPurchase(pending: PendingMarketplaceInstall): void {
+  window.localStorage.setItem(PENDING_MARKETPLACE_INSTALL_KEY, JSON.stringify(pending));
+  saveLoginReturnPath();
+}
+
 export function consumeCancelledMarketplaceCheckout(): boolean {
   const url = new URL(window.location.href);
   if (url.searchParams.get('marketplaceCheckout') !== 'cancelled') return false;
-  window.localStorage.removeItem('lilka:pending-marketplace-install');
+  window.localStorage.removeItem(PENDING_MARKETPLACE_INSTALL_KEY);
   url.searchParams.delete('marketplaceCheckout');
   window.history.replaceState(window.history.state, '', url);
   return true;
@@ -40,7 +78,7 @@ export async function installPaidMarketplaceTool(input: {
     const cancelUrl = new URL(window.location.href);
     cancelUrl.searchParams.set('marketplaceCheckout', 'cancelled');
     const pending = JSON.stringify({ listingId, projectId: input.projectId });
-    localStorage.setItem('lilka:pending-marketplace-install', pending);
+    localStorage.setItem(PENDING_MARKETPLACE_INSTALL_KEY, pending);
     try {
       const checkout = (await input.request(`/v1/marketplace/orders/${order.id}/checkout`, {
         method: 'POST',
@@ -52,8 +90,8 @@ export async function installPaidMarketplaceTool(input: {
       window.location.assign(checkout.url);
       return 'checkout';
     } catch (error) {
-      if (localStorage.getItem('lilka:pending-marketplace-install') === pending) {
-        localStorage.removeItem('lilka:pending-marketplace-install');
+      if (localStorage.getItem(PENDING_MARKETPLACE_INSTALL_KEY) === pending) {
+        localStorage.removeItem(PENDING_MARKETPLACE_INSTALL_KEY);
       }
       throw error;
     }
@@ -100,6 +138,6 @@ export async function installPaidMarketplaceTool(input: {
     method: 'POST',
     body: JSON.stringify({}),
   });
-  localStorage.removeItem('lilka:pending-marketplace-install');
+  localStorage.removeItem(PENDING_MARKETPLACE_INSTALL_KEY);
   return 'installed';
 }

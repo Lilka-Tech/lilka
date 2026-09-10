@@ -14,6 +14,7 @@ import { ConversationsModule } from '../conversations/conversations.module';
 import { ExecutionTraceEntity } from '../execution-traces/domain/entities/execution-trace.entity';
 import { TraceEventEntity } from '../execution-traces/domain/entities/trace-event.entity';
 import { ImprovementProposalEntity } from '../improvements/domain/entities/improvement-proposal.entity';
+import { KnowledgeLabsModule } from '../knowledge-labs/knowledge-labs.module';
 import { McpsModule } from '../mcps/mcps.module';
 import { MessageEntity } from '../messages/domain/entities/message.entity';
 import { ModelsModule } from '../models/models.module';
@@ -123,6 +124,7 @@ import { SyncProjectAgencyLinksSeed } from './outbound/seed/sync-project-agency-
     ConversationsModule,
     CommandsModule,
     McpsModule,
+    KnowledgeLabsModule,
     ModelsModule,
     ProvidersModule,
     forwardRef(() => PluginsModule),

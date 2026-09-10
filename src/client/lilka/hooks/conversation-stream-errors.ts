@@ -1,4 +1,26 @@
 import { t as uiText } from '@/client/lilka/i18n';
+
+/** Persistence/DB failures are internal, never a provider exhaustion. */
+function isPersistenceErrorMessage(message?: string): boolean {
+  if (!message) return false;
+  const lower = message.toLowerCase();
+  return (
+    lower.includes('sqlite_constraint') ||
+    lower.includes('sqlite_busy') ||
+    lower.includes('sqlite_locked') ||
+    lower.includes('unique constraint failed') ||
+    lower.includes('database is locked') ||
+    lower.includes('trace_event_entity') ||
+    lower.includes('queryfailederror')
+  );
+}
+
+function formatInternalError(message?: string): string {
+  const summary = uiText('hooks.generation.internal.error');
+  const reason = message?.trim();
+  return reason && reason !== '[object Object]' && reason !== summary ? `${summary} ${reason}` : summary;
+}
+
 export function extractStreamErrorMessage(err: unknown): string {
   if (err instanceof Error) return err.message;
   if (typeof err === 'string') return err;
@@ -32,6 +54,9 @@ export function formatStreamRecoveryMessage(rawMessage: string): string {
 }
 
 export function formatStructuredInterruptionMessage(code?: string, message?: string, backend?: string, timeoutMs?: number): string {
+  // A persisted run may carry a legacy errorCode (e.g. fallback_exhausted) while
+  // its message is actually an internal persistence failure. Trust the message.
+  if (code === 'internal_error' || isPersistenceErrorMessage(message)) return formatInternalError(message);
   if (code === 'runtime_restart') return uiText('hooks.generation.was.interrupted.because.the.local.service.restarted.f73fb9');
   if (code === 'stream_idle_timeout') {
     const seconds = timeoutMs && timeoutMs > 0 ? Math.round(timeoutMs / 1000) : 120;

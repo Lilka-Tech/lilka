@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
+import { prefetchRouteChunk } from '@/client/lilka/lib/routePrefetch';
 import { trpc } from '@/client/lilka/service';
 import { projectWorkspacePath, writeLastActiveProjectId } from '../projectWorkspaceStorage';
 
@@ -107,6 +108,19 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
   const navigate = useNavigate();
 
   const projectsQuery = trpc.projectRouter.queryProjects.useQuery(undefined, { staleTime: 30_000 });
+  const utils = trpc.useUtils();
+
+  // Same warm-up as the projects list: prefetch the target project's data so the
+  // switch does not wait for the request to start only after the shell mounts.
+  const prefetchProject = useCallback(
+    (projectId: string) => {
+      if (projectId === currentProjectId) return;
+      prefetchRouteChunk('projectWork');
+      void utils.projectRouter.queryProjectById.prefetch({ id: projectId });
+      void utils.projectRouter.getProjectSyncState.prefetch({ projectId });
+    },
+    [currentProjectId, utils],
+  );
 
   const openMenu = useCallback(() => {
     setOpen((prev) => {
@@ -184,6 +198,7 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
                     style={isCurrent ? activeItemStyle : itemStyle}
                     onClick={() => handleSelect(project.id)}
                     onMouseEnter={(e) => {
+                      prefetchProject(project.id);
                       (e.currentTarget as HTMLElement).style.background = 'var(--lk-accent-soft)';
                     }}
                     onMouseLeave={(e) => {

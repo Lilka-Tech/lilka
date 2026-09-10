@@ -6,6 +6,61 @@ Knowledge Labs is a persistent knowledge environment integrated into the Lilka C
 
 ## Design Decisions
 
+### 0. Per-Agent Context Injection Toggles
+
+Automatic context injection is opt-in per agent, controlled by two `AgentEntity` flags (both default `false`):
+
+- **`injectSkillMarkdown`** — when off, directly-attached skills contribute only their name and
+  description; the full `SKILL.md` body is omitted from the assembled system context. Gated in
+  `buildDirectSkillInstructionBlocks` and applied by every executor (internal AI, ACP, advisor,
+  subagent).
+- **`injectKnowledgeContext`** — when off, bound Knowledge Labs are not retrieved automatically for
+  the agent even when active bindings exist. Workspace knowledge tools remain independently
+  permissioned and unaffected. Gated in `KnowledgeContextAdapter.prepareContext` before retrieval;
+  the global `LILKA_KNOWLEDGE_V2=false` kill-switch still takes precedence.
+
+Both toggles are edited on the agent Config tab ("Context injection" card) and carried over on
+cross-project agent copy (they are behavior, not project-owned data).
+
+### 0b. Project Default Knowledge Lab ("Project Memory")
+
+Every project owns exactly one **default Knowledge Lab** (`KnowledgeLabEntity.isDefault = true`),
+created on project creation and backfilled for existing projects by an idempotent migration. The
+default lab is system-managed: it cannot be renamed, archived, or deleted through ordinary lab
+operations (description, tags and ingestion settings remain editable).
+
+It is the ingestion target for the project's own history — conversations, chronicles and memories —
+turned into derived `TEXT` sources marked by `metadata.origin` (`conversation` | `chronicle` |
+`memory`) and `metadata.sourceRefId`. Ingestion is idempotent: sources are deduplicated by
+origin+refId and reprocessed only when their content hash changes, bounding growth.
+
+- **Manual ingestion**: the default lab's "Project memory" panel shows pending counts and an
+  "Ingest pending now" button (`ingestProjectHistory`).
+- **Automatic ingestion**: a per-project opt-in (`autoIngestConversations` on the default lab)
+  ingests each conversation after its post-chat memory extraction completes. Failures are
+  non-fatal and never block the conversation.
+
+Boundary: chronicles are local-only derived artifacts; only their summary/entries are ingested,
+never Harness snapshots. Memory ingestion reads completed, unsuperseded project-scoped curation
+writes.
+
+### 0c. Entity Co-occurrence Graph
+
+Chunk `entities` are populated during processing by a deterministic, dependency-free
+`EntityExtractorService` (proper-noun phrases, quoted terms, identifier tokens). After each source
+is published, `KnowledgeGraphService.rebuildForLab` derives an undirected co-occurrence graph:
+entities appearing in the same chunk form an edge whose weight is the number of co-occurring chunks
+(`KnowledgeEntityEdgeEntity`, one canonical row per pair).
+
+- **Visualization**: `queryKnowledgeGraph` returns degree-ranked nodes and weighted edges, rendered
+  as a dependency-free SVG in the lab's "Graph" tab.
+- **Retrieval assistance**: `KnowledgeRetrievalService` expands the query by one graph hop — from
+  the entities of the top matched chunks it pulls in chunks mentioning neighboring entities, added
+  with a discounted score so they rank below direct lexical/semantic matches and stay within the
+  12,000-character budget. Graph outages degrade gracefully to plain retrieval.
+
+## Design Decisions (original)
+
 ### 1. Decoupled from Agents
 
 Knowledge Labs and Agents are two separate concepts:

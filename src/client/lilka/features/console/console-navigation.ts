@@ -11,6 +11,7 @@ export type ConsoleSectionId =
   | 'acp'
   | 'models'
   | 'providers'
+  | 'oauth'
   | 'usage'
   | 'computer-use'
   | 'transcription'
@@ -59,6 +60,7 @@ export const CONSOLE_CATEGORIES: readonly ConsoleCategoryDefinition[] = [
       { id: 'acp', label: 'ACP', icon: 'Model', owner: 'runtime' },
       { id: 'models', label: 'Models', icon: 'Model', owner: 'runtime' },
       { id: 'providers', label: 'Providers', icon: 'Tool', owner: 'runtime' },
+      { id: 'oauth', label: 'OAuth', icon: 'Lock', owner: 'runtime' },
     ],
   },
   {

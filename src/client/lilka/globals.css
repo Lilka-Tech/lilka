@@ -432,11 +432,13 @@ body {
   display: inline-block;
   max-width: 100%;
   color: var(--lk-fg-2);
+  /* The base sits at a muted foreground; the moving highlight uses the theme
+     accent so the shimmer follows the user's selected theme colors. */
   background: linear-gradient(
     100deg,
     var(--lk-fg-3) 0%,
     var(--lk-fg-3) 35%,
-    var(--lk-fg) 50%,
+    var(--lk-accent) 50%,
     var(--lk-fg-3) 65%,
     var(--lk-fg-3) 100%
   );
@@ -1229,3 +1231,48 @@ body[data-electron="true"] [contenteditable="true"] {
 .lk-new-chat-control[data-picker-open="true"] .lk-new-chat-control__worktree { width: 44px; opacity: 1; pointer-events: auto; }
 @media (hover: none) { .lk-new-chat-control__worktree { width: 44px; opacity: 1; pointer-events: auto; } }
 @media (prefers-reduced-motion: reduce) { .lk-new-chat-control__worktree { transition: none; } }
+
+/* ACP warm-session loading indicator: three small bouncing dots shown while a
+   session is warming up, replacing the raw "Warming up session…" text. */
+.lk-acp-warming-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.lk-acp-warming-dots span {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.4;
+  animation: lk-acp-dot-bounce 1s infinite ease-in-out both;
+}
+
+.lk-acp-warming-dots span:nth-child(1) {
+  animation-delay: -0.32s;
+}
+
+.lk-acp-warming-dots span:nth-child(2) {
+  animation-delay: -0.16s;
+}
+
+@keyframes lk-acp-dot-bounce {
+  0%,
+  80%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  40% {
+    transform: translateY(-3px);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lk-acp-warming-dots span {
+    animation: none;
+    opacity: 0.6;
+  }
+}

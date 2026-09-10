@@ -5,8 +5,10 @@ import { ContextNav } from '@/client/lilka/components/shells/ContextNav';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
+import { onIdle } from '@/client/lilka/lib/routePrefetch';
 import { OwnershipChip } from './components/OwnershipChip';
 import { type ConsoleSectionId, consolePath, findConsoleLocation, legacyConsolePath, retiredConsoleDestination } from './console-navigation';
+import { OAuthTab } from './views/AiView/OAuthTab';
 import { UsageTab } from './views/AiView/UsageTab';
 import { ComputerUseTab } from './views/SettingsView/tabs/ComputerUseTab';
 import { ExecutionRecoveryTab } from './views/SettingsView/tabs/ExecutionRecoveryTab';
@@ -15,12 +17,24 @@ import { ProvidersTab } from './views/SettingsView/tabs/ProvidersTab';
 import { TranscriptionTab } from './views/SettingsView/tabs/TranscriptionTab';
 import { UpdatesTab } from './views/SettingsView/tabs/UpdatesTab';
 
-const AcpView = lazy(() => import('./views/AcpView/AcpView.js').then((module) => ({ default: module.AcpView })));
-const IntelligenceCatalogView = lazy(() => import('./views/IntelligenceCatalogView/index.js').then((module) => ({ default: module.IntelligenceCatalogView })));
-const KnowledgeLabsView = lazy(() => import('./views/KnowledgeLabsView/index.js').then((module) => ({ default: module.KnowledgeLabsView })));
-const McpView = lazy(() => import('./views/McpView/McpView.js').then((module) => ({ default: module.McpView })));
-const SkillsView = lazy(() => import('./views/SkillsView/index.js').then((module) => ({ default: module.SkillsView })));
-const PluginsView = lazy(() => import('./views/PluginsView/PluginsView.js').then((module) => ({ default: module.PluginsView })));
+// Named import factories shared between lazy() and the idle prefetch below, so
+// the two resolve the same module request (bundler dedupes). Warming these on
+// idle removes the per-tab chunk download when switching Console sections.
+const loadAcpView = () => import('./views/AcpView/AcpView.js').then((module) => ({ default: module.AcpView }));
+const loadIntelligenceCatalogView = () => import('./views/IntelligenceCatalogView/index.js').then((module) => ({ default: module.IntelligenceCatalogView }));
+const loadKnowledgeLabsView = () => import('./views/KnowledgeLabsView/index.js').then((module) => ({ default: module.KnowledgeLabsView }));
+const loadMcpView = () => import('./views/McpView/McpView.js').then((module) => ({ default: module.McpView }));
+const loadSkillsView = () => import('./views/SkillsView/index.js').then((module) => ({ default: module.SkillsView }));
+const loadPluginsView = () => import('./views/PluginsView/PluginsView.js').then((module) => ({ default: module.PluginsView }));
+
+const CONSOLE_VIEW_LOADERS = [loadAcpView, loadIntelligenceCatalogView, loadKnowledgeLabsView, loadMcpView, loadSkillsView, loadPluginsView];
+
+const AcpView = lazy(loadAcpView);
+const IntelligenceCatalogView = lazy(loadIntelligenceCatalogView);
+const KnowledgeLabsView = lazy(loadKnowledgeLabsView);
+const McpView = lazy(loadMcpView);
+const SkillsView = lazy(loadSkillsView);
+const PluginsView = lazy(loadPluginsView);
 
 const STORAGE_KEY = 'lilka:consoleLocation:v2';
 
@@ -52,6 +66,15 @@ export function ConsolePage() {
       // Storage is optional.
     }
   }, [resolved]);
+
+  // Warm sibling Console view chunks during idle so switching sections does not
+  // pay a per-tab chunk download. Idempotent and failure-tolerant.
+  useEffect(() => {
+    const handle = onIdle(() => {
+      for (const load of CONSOLE_VIEW_LOADERS) void load().catch(() => {});
+    });
+    return () => handle.cancel();
+  }, []);
 
   if (!category && !section) return null;
   const retired = retiredConsoleDestination(location.pathname);
@@ -110,6 +133,17 @@ function ConsoleSection({ section, owner }: { section: ConsoleSectionId; owner: 
           owner={owner}
         >
           <ProvidersTab />
+        </TechnicalContent>
+      );
+    case 'oauth':
+      return (
+        <TechnicalContent
+          title="OAuth"
+          description={uiText('console.account.connections.for.using.models.included.in.subscriptions.2bd33a')}
+          icon="Lock"
+          owner={owner}
+        >
+          <OAuthTab />
         </TechnicalContent>
       );
     case 'usage':

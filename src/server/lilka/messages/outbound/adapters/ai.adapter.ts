@@ -13,11 +13,13 @@ import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.en
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
+import { advisorToolNamesFor } from '@/server/lilka/tools/domain/services/advisor-tool-name';
 import type { CustomToolResolution } from '@/server/lilka/tools/domain/types/tool.types';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { applyAiCallSettingsPolicy } from '@/server/shared/modules/ai/ai-call-settings-policy';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
@@ -30,14 +32,12 @@ import {
   isStreamInterceptedToolName,
   type MessageStreamChunk,
   type ParsedUserPrompt,
+  SUBAGENT_TOOL_NAMES,
   type SubagentDiscoveryContext,
   type SubagentGenerationResult,
-  SUBAGENT_TOOL_NAMES,
   type WorkspaceContext,
 } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
-import { advisorToolNamesFor } from '@/server/lilka/tools/domain/services/advisor-tool-name';
-import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { AdvisorExecutorContract } from '../../domain/contracts/advisor-executor.contract';
 import { AiContract } from '../../domain/contracts/ai.contract';
 import { ProgressiveInstructionContract } from '../../domain/contracts/progressive-instruction.contract';
@@ -436,9 +436,7 @@ export class AiAdapter implements AiContract {
   }
 
   /** Builds the tool-name -> advisor binding from the agent's granted advisor permissions. */
-  private buildAdvisorBindings(
-    permissions: ResolvedAgentCapabilities['toolPermissions'],
-  ): Record<string, { advisorAgentId: string; advisorName: string }> {
+  private buildAdvisorBindings(permissions: ResolvedAgentCapabilities['toolPermissions']): Record<string, { advisorAgentId: string; advisorName: string }> {
     const advisors = permissions
       .filter((permission) => permission.kind === ToolCallPermissionKind.ADVISOR && permission.advisorAgentId)
       .map((permission) => ({
