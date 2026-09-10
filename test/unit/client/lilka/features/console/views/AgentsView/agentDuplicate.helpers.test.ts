@@ -36,7 +36,7 @@ describe('buildAgentDuplicateInput', () => {
       frequencyPenalty: 0.2,
     } as any);
 
-    expect(input.name).toBe('Planner (cópia)');
+    expect(input.name).toBe('Planner (copy)');
     expect(input.toolUseMode).toBe(AgentCapabilityMode.DISCOVERY);
     expect(input.skillUseMode).toBe(AgentCapabilityMode.DISCOVERY);
     expect(input.mcpUseMode).toBe(AgentCapabilityMode.DIRECT);

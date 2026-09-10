@@ -159,7 +159,7 @@ describe('appearanceView.mappers', () => {
     expect(artifact.background.texture).toEqual({ type: 'grid', opacity: 0.24, color: '#f0f0f0' });
     expect(artifact.editor.colors['editor.selectionBackground']).toBe('#303030');
     expect(validateThemeArtifact(artifact)).toBeNull();
-    expect(validateThemeArtifact({ ...artifact, semver: 'latest' })).toBe('Semver inválido (ex.: 1.0.0).');
+    expect(validateThemeArtifact({ ...artifact, semver: 'latest' })).toBe('Invalid semver (e.g., 1.0.0).');
   });
 
   it('normalizes icon draft rules into a VS Code icon definition', () => {
@@ -196,6 +196,6 @@ describe('appearanceView.mappers', () => {
 
     expect(artifact.name).toBe('Icons');
     expect(validateIconArtifact(artifact)).toBeNull();
-    expect(validateIconArtifact({ ...artifact, description: '' })).toBe('Descrição do tema de ícones é obrigatória.');
+    expect(validateIconArtifact({ ...artifact, description: '' })).toBe('Icon theme description is required.');
   });
 });
