@@ -2,11 +2,12 @@ import { Injectable, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
-import type { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
+import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
+import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import { IMPROVEMENT_MANAGER_AGENT_NAME } from '@/server/lilka/agents/outbound/seed/improvement-manager-agent.seed';
-import { INVESTIGATIVE_MEMORY_CURATOR_AGENT_NAME, MEMORY_MANAGER_AGENT_NAME } from '@/server/lilka/agents/outbound/seed/memory-manager-agent.seed';
+import { MEMORY_MANAGER_AGENT_NAME } from '@/server/lilka/agents/outbound/seed/memory-manager-agent.seed';
 import { recordCurationSeedReview } from '@/server/lilka/memories/domain/services/curation-seed-review';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { EnsureDefaultProjectUseCase } from '@/server/lilka/projects/domain/use-cases/ensure-default-project.use-case';
@@ -19,6 +20,7 @@ import { QueryTriggersUseCase } from '@/server/lilka/triggers/domain/use-cases/q
 import { isTerminalStepKind } from '@/server/shared/constants/step-kind.constants';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
+import type { SystemBehaviorKey } from '@/server/shared/types/system-behavior';
 import { CreateAgencyUseCase } from '../../domain/use-cases/create-agency.use-case';
 import { QueryAgenciesUseCase } from '../../domain/use-cases/query-agencies.use-case';
 
@@ -77,6 +79,8 @@ type SystemAgencyDefinition = {
   description: string;
   agentName: string;
   cronExpression: string;
+  /** Rename-proof behavior this agency owns. Stamped on the agency, its agent(s), and its trigger. */
+  behaviorKey: SystemBehaviorKey;
   steps: Array<{ name: string; description: string; maxRetries?: number; curationStage?: CurationStage }>;
 };
 
@@ -87,6 +91,7 @@ const SYSTEM_AGENCIES: SystemAgencyDefinition[] = [
     description: 'Default title generation agency. Configure its trigger in the Behaviors hub.',
     agentName: 'Conversation Titler',
     cronExpression: '0 * * * *',
+    behaviorKey: 'conversation-title',
     steps: [
       {
         name: 'Generate title',
@@ -102,6 +107,7 @@ const SYSTEM_AGENCIES: SystemAgencyDefinition[] = [
     description: 'Creates source-grounded daily Chronicles from user-authorized evidence batches.',
     agentName: 'Chronicle Curator',
     cronExpression: '*/30 * * * *',
+    behaviorKey: 'chronicle',
     steps: [
       {
         name: 'Publicar Chronicles',
@@ -118,6 +124,7 @@ const SYSTEM_AGENCIES: SystemAgencyDefinition[] = [
     description: 'User-triggered curation into complementary operational and investigative memory stores.',
     agentName: MEMORY_MANAGER_AGENT_NAME,
     cronExpression: '0 12 * * *',
+    behaviorKey: 'memory-extraction',
     steps: [
       { name: 'Classificar evidência selecionada', curationStage: 'classify', description: MEMORY_REVIEW_STEP_DESCRIPTION, maxRetries: 1 },
       { name: 'Atualizar memória operacional', curationStage: 'operational', description: MEMORY_EXTRACT_STEP_DESCRIPTION, maxRetries: 2 },
@@ -131,6 +138,7 @@ const SYSTEM_AGENCIES: SystemAgencyDefinition[] = [
     description: 'Daily self-improvement review of recent conversations for skill, prompt, and agency upgrades.',
     agentName: IMPROVEMENT_MANAGER_AGENT_NAME,
     cronExpression: '0 13 * * *',
+    behaviorKey: 'self-improvement',
     steps: [
       { name: 'Coletar evidências de melhoria', description: SELF_IMPROVEMENT_EVIDENCE_STEP_DESCRIPTION, maxRetries: 1 },
       { name: 'Classificar no workspace', description: SELF_IMPROVEMENT_WORKSPACE_STEP_DESCRIPTION, maxRetries: 2 },
@@ -210,6 +218,8 @@ export class SystemAgenciesSeed {
       const existing =
         (isDefaultProject ? agencies.find((agency) => agency.id === definition.id) : undefined) ?? agencies.find((agency) => agency.name === definition.name);
       if (existing) {
+        // Existing installs must gain the marker so hiding + resolution work without a reseed.
+        await this.stampBehaviorMarker(projectId, existing.id, agent.id, definition.behaviorKey);
         if (
           isDefaultProject &&
           (definition.name === 'Chronicle Curation' || definition.name === MEMORY_EXTRACTION_AGENCY_NAME || definition.name === SELF_IMPROVEMENT_AGENCY_NAME)
@@ -247,8 +257,20 @@ export class SystemAgenciesSeed {
       if (definition.name === SELF_IMPROVEMENT_AGENCY_NAME) {
         await this.reconcileLegacyImprovementCronTriggers(seededAgency.id);
       }
-      if (definition.name === MEMORY_EXTRACTION_AGENCY_NAME) await this.assignInvestigativeStep(seededAgency.id, agents);
+      await this.stampBehaviorMarker(projectId, seededAgency.id, agent.id, definition.behaviorKey);
     }
+  }
+
+  /**
+   * Stamp the rename-proof `behaviorKey` marker on the agency, its owning SYSTEM agent, and any
+   * cron trigger bound to the agency. Idempotent and best-effort (requires a DataSource). This is
+   * what hides the resources from Workshop/Triggers and lets BehaviorBindingService resolve them.
+   */
+  private async stampBehaviorMarker(projectId: string, agencyId: string, agentId: string, behaviorKey: SystemBehaviorKey): Promise<void> {
+    if (!this.db) return;
+    await this.db.getRepository(AgencyEntity).update({ id: agencyId as never }, { behaviorKey } as never);
+    await this.db.getRepository(AgentEntity).update({ id: agentId as never }, { behaviorKey } as never);
+    await this.db.query('UPDATE trigger_entity SET behaviorKey = ? WHERE agencyId = ? AND projectId = ?', [behaviorKey, agencyId, projectId]);
   }
 
   /**
@@ -335,9 +357,6 @@ export class SystemAgenciesSeed {
         });
       }
       await this.wireSeedSteps(agency.id, definition);
-      if (definition.name === MEMORY_EXTRACTION_AGENCY_NAME) {
-        await this.assignInvestigativeStep(agency.id, await this.queryAgentsUseCase.execute());
-      }
       this.logger.info(`Rebuilt steps for system agency "${definition.name}"`);
       return;
     }
@@ -369,17 +388,7 @@ export class SystemAgenciesSeed {
     // their own named steps, but must never erase a custom step or a parallel
     // container during application startup.
     await this.wireSeedSteps(agency.id, definition);
-    if (definition.name === MEMORY_EXTRACTION_AGENCY_NAME) {
-      await this.assignInvestigativeStep(agency.id, await this.queryAgentsUseCase.execute());
-    }
     this.logger.info(`Reconciled ${definition.steps.length} steps for system agency "${definition.name}"`);
-  }
-
-  private async assignInvestigativeStep(agencyId: string, agents: Awaited<ReturnType<QueryAgentsUseCase['execute']>>): Promise<void> {
-    const investigator = agents.find((agent) => agent.type === AgentType.SYSTEM && agent.name === INVESTIGATIVE_MEMORY_CURATOR_AGENT_NAME);
-    if (!investigator) return;
-    const step = (await this.stepRepository.findSequenceByAgency(agencyId)).find((candidate) => candidate.name === 'Arquivar memória investigativa');
-    if (step && step.agentId !== investigator.id) await this.stepRepository.update({ id: step.id, agentId: investigator.id });
   }
 
   private async removeSeededMemoryTriggers(projectId: string, agencyId: string): Promise<void> {

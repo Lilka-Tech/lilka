@@ -11,7 +11,7 @@ function buildUseCase(
     trigger?: Record<string, unknown> | null;
     conversation?: Record<string, unknown> | null;
     resumeResult?: [Record<string, unknown> | null, Error | null];
-    agencyName?: string;
+    behaviorKey?: string;
     behaviorEnabled?: boolean;
   } = {},
 ) {
@@ -56,7 +56,7 @@ function buildUseCase(
     } as any,
     { assertRunnable: async () => {} } as any,
     undefined,
-    { findOne: async () => (overrides.agencyName ? { name: overrides.agencyName } : null) } as any,
+    { findOne: async () => (overrides.behaviorKey ? { behaviorKey: overrides.behaviorKey } : null) } as any,
     { resolve: async () => ({ enabled: overrides.behaviorEnabled ?? true }) } as any,
   );
 
@@ -95,7 +95,7 @@ describe('FireCronTriggerUseCase', () => {
   });
 
   it('does not run a disabled Memory Extraction behavior', async () => {
-    const { useCase, createAgencyTask } = buildUseCase({ agencyName: 'Memory Extraction', behaviorEnabled: false });
+    const { useCase, createAgencyTask } = buildUseCase({ behaviorKey: 'memory-extraction', behaviorEnabled: false });
     await useCase.handle({ subscriberId: 'trigger-1', cronExpression: '0 9 * * *' });
     expect(createAgencyTask).not.toHaveBeenCalled();
   });

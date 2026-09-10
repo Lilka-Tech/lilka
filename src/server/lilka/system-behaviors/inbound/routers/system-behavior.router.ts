@@ -7,6 +7,13 @@ import { SystemBehaviorKeySchema } from '@/server/shared/types/system-behavior';
 import { ActivityMessageService } from '../../application/services/activity-message.service';
 
 const ScopeInput = z.object({ projectId: z.string().uuid().nullable().optional() }).optional();
+const BehaviorStepSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  maxRetries: z.number().int(),
+  curationStage: z.string().nullable(),
+});
 const BehaviorSchema = z.object({
   key: SystemBehaviorKeySchema,
   name: z.string(),
@@ -14,6 +21,8 @@ const BehaviorSchema = z.object({
   disabledEffect: z.string(),
   defaultEnabled: z.boolean(),
   defaultVersion: z.string(),
+  kind: z.enum(['agent-less', 'agency-backed']),
+  agencyName: z.string().optional(),
   projectId: z.string().nullable(),
   enabled: z.boolean(),
   globalEnabled: z.boolean(),
@@ -21,10 +30,16 @@ const BehaviorSchema = z.object({
   prompts: z.record(z.string(), z.string()),
   customized: z.boolean(),
   agentId: z.string().nullable(),
+  ownedAgencyId: z.string().nullable(),
+  sharedPrompt: z.string().nullable(),
+  steps: z.array(BehaviorStepSchema),
   promptRevision: z.string().nullable(),
   mode: z.enum(['fixed', 'agent']),
   configuredTriggerCount: z.number().int(),
   activeTriggerCount: z.number().int(),
+  triggerCron: z.string().nullable(),
+  triggerTimezone: z.string().nullable(),
+  triggerActive: z.boolean(),
   blockedReason: z.string().nullable(),
 });
 const UpdateInput = z.object({
@@ -36,6 +51,34 @@ const UpdateInput = z.object({
   prompts: z.record(z.string(), z.string()).optional(),
 });
 const RestoreInput = z.object({ behaviorKey: SystemBehaviorKeySchema, projectId: z.string().uuid(), expectedRevision: z.string().optional() });
+const TriggerInput = z.object({
+  behaviorKey: SystemBehaviorKeySchema,
+  projectId: z.string().uuid(),
+  isActive: z.boolean().optional(),
+  cronExpression: z.string().max(200).nullable().optional(),
+  timezone: z.string().max(200).nullable().optional(),
+});
+const SharedPromptInput = z.object({
+  behaviorKey: SystemBehaviorKeySchema,
+  projectId: z.string().uuid(),
+  prompt: z.string().max(100_000),
+  expectedRevision: z.string().optional(),
+});
+const StepsInput = z.object({
+  behaviorKey: SystemBehaviorKeySchema,
+  projectId: z.string().uuid(),
+  steps: z
+    .array(
+      z.object({
+        id: z.string().optional(),
+        name: z.string().max(200),
+        description: z.string().max(20_000),
+        maxRetries: z.number().int().min(0).max(10).optional(),
+      }),
+    )
+    .min(1)
+    .max(20),
+});
 
 @Router()
 export class SystemBehaviorRouter {
@@ -68,5 +111,17 @@ export class SystemBehaviorRouter {
       if (error instanceof ConflictException) throw new TRPCError({ code: 'CONFLICT', message: error.message, cause: error });
       throw error;
     });
+  }
+  @Mutation({ input: TriggerInput, output: BehaviorSchema }) updateBehaviorTrigger(@Input() input: z.infer<typeof TriggerInput>) {
+    return this.service.updateTrigger(input);
+  }
+  @Mutation({ input: SharedPromptInput, output: BehaviorSchema }) updateBehaviorSharedPrompt(@Input() input: z.infer<typeof SharedPromptInput>) {
+    return this.service.updateSharedPrompt(input).catch((error: unknown) => {
+      if (error instanceof ConflictException) throw new TRPCError({ code: 'CONFLICT', message: error.message, cause: error });
+      throw error;
+    });
+  }
+  @Mutation({ input: StepsInput, output: BehaviorSchema }) updateBehaviorSteps(@Input() input: z.infer<typeof StepsInput>) {
+    return this.service.updateSteps(input);
   }
 }

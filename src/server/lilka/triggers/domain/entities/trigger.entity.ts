@@ -10,6 +10,14 @@ export class TriggerEntity {
   @Column({ type: 'varchar', nullable: true, unique: true })
   historySettingId?: string | null;
 
+  /**
+   * Rename-proof marker binding this trigger to a system behavior (e.g. `memory-extraction`,
+   * `chronicle`). When set, the trigger is owned by the Behaviors hub: it is hidden from the
+   * Triggers page and blocked from ordinary edit/delete. Null for user-owned triggers.
+   */
+  @Column({ type: 'varchar', nullable: true })
+  behaviorKey?: string | null;
+
   @Column({ type: 'varchar', default: TriggerType.FILE_WATCH })
   type!: TriggerType;
 

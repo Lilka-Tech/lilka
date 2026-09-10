@@ -9,6 +9,7 @@ import { HistoryTriggerContract } from '@/server/lilka/memories/domain/contracts
 import { CreateNotificationUseCase } from '@/server/lilka/notifications/domain/use-cases/create-notification.use-case';
 import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
+import type { SystemBehaviorKey } from '@/server/shared/types/system-behavior';
 import { NotificationType } from '@/server/shared/enums/notifications/notification-type.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -113,7 +114,8 @@ export class FireCronTriggerUseCase {
     if (!trigger.agencyId) return;
 
     const agency = await this.agencies?.findOne({ where: { id: trigger.agencyId as never } });
-    const behaviorKey = agency?.name === 'Memory Extraction' ? 'memory-extraction' : agency?.name === 'Self Improvement' ? 'self-improvement' : null;
+    // Rename-proof: resolve the owning behavior by marker, not by agency name.
+    const behaviorKey = (agency?.behaviorKey as SystemBehaviorKey | null | undefined) ?? null;
     if (behaviorKey && this.systemBehaviors) {
       const behavior = await this.systemBehaviors.resolve(behaviorKey, trigger.projectId);
       if (!behavior.enabled) {

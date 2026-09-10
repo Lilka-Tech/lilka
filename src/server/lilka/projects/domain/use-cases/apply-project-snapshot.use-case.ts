@@ -23,7 +23,7 @@ import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity'
 import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
 import { StepRepository } from '@/server/lilka/steps/domain/repositories/step.repository';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
-import { behaviorAgentId } from '@/server/lilka/system-behaviors/application/services/behavior-prompt';
+import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
 import { SystemBehaviorSettingEntity } from '@/server/lilka/system-behaviors/domain/entities/system-behavior-setting.entity';
 import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
@@ -90,6 +90,7 @@ export class ApplyProjectSnapshotUseCase {
     @Optional() @InjectRepository(AcpProviderEntity) private readonly acpProviders?: Repository<AcpProviderEntity>,
     @Optional() private readonly registryBindings?: AcpRegistryBindingsService,
     @Optional() @InjectRepository(SystemBehaviorSettingEntity) private readonly behaviorSettings?: Repository<SystemBehaviorSettingEntity>,
+    @Optional() private readonly systemBehaviors?: SystemBehaviorService,
   ) {}
 
   async execute(projectId: string, input: ProjectSnapshot, options: ProjectSnapshotApplyOptions = {}): Promise<ProjectEntity> {
@@ -336,10 +337,7 @@ export class ApplyProjectSnapshotUseCase {
             : {
                 type: entry.type,
                 id: this.requiredMapping(ids, snapshotExecutionBackendRef(entry), 'execution ACP') as UUID,
-                registryId:
-                  entry.registryId ??
-                  snapshot.harness.acpProviders?.find((item) => item.ref === snapshotExecutionBackendRef(entry))?.registryId ??
-                  `legacy.${snapshotExecutionBackendRef(entry).slice('acp-provider:'.length)}`,
+                registryId: entry.registryId ?? snapshot.harness.acpProviders?.find((item) => item.ref === snapshotExecutionBackendRef(entry))?.registryId,
               },
         ),
         model: item.modelRef ? ({ id: this.requiredMapping(ids, item.modelRef, 'agent model') } as never) : null,
@@ -416,19 +414,55 @@ export class ApplyProjectSnapshotUseCase {
     if (snapshot.harness.behaviors.length && !this.behaviorSettings) throw new BadRequestException('Behavior repository unavailable');
     for (const item of snapshot.harness.behaviors) {
       const current = await this.behaviorSettings!.findOne({ where: { projectId, behaviorKey: item.key } });
-      const agentId = item.agentRef ? ids.get(item.agentRef) : undefined;
-      if (item.agentRef && !agentId) throw new BadRequestException('Behavior agent reference unresolved');
+      const modelId = item.modelRef ? ids.get(item.modelRef) : undefined;
+      if (item.modelRef && !modelId) throw new BadRequestException('Behavior model reference unresolved');
+      const prompts: Record<string, string> = {
+        ...item.prompts,
+        ...(item.systemPrompt ? { systemPrompt: item.systemPrompt } : {}),
+        ...(item.taskPrompt ? { taskPrompt: item.taskPrompt } : {}),
+        ...(modelId ? { modelId } : {}),
+      };
       await this.behaviorSettings!.save(
         this.behaviorSettings!.create({
           ...current,
           projectId,
           behaviorKey: item.key,
           enabled: item.enabled,
-          prompts: { ...item.prompts, ...(agentId ? { __agentId: agentId } : {}) },
+          prompts,
           customized: true,
           defaultVersion: 'project-behavior/v1',
         }),
       );
+      // Reconstruct the portable agency-backed structure onto the recipient's seeded behavior
+      // agency (already created + marked by the system-agencies seed). Best-effort: a recipient
+      // that has not seeded the agency yet simply keeps the imported settings row.
+      if (this.systemBehaviors && (item.steps?.length || item.sharedPrompt || item.triggerCron !== undefined)) {
+        try {
+          if (item.sharedPrompt) await this.systemBehaviors.updateSharedPrompt({ behaviorKey: item.key, projectId, prompt: item.sharedPrompt });
+          if (item.steps?.length) {
+            await this.systemBehaviors.updateSteps({
+              behaviorKey: item.key,
+              projectId,
+              steps: item.steps.map((step) => ({ name: step.name, description: step.description, maxRetries: step.maxRetries })),
+            });
+          }
+          if (item.triggerCron !== undefined || item.triggerTimezone !== undefined) {
+            await this.systemBehaviors.updateTrigger({
+              behaviorKey: item.key,
+              projectId,
+              // Imported triggers stay inert unless the harness was explicitly reviewed.
+              isActive: Boolean(options.reviewedHarness) && item.triggerActive,
+              cronExpression: item.triggerCron ?? undefined,
+              timezone: item.triggerTimezone ?? undefined,
+            });
+          }
+        } catch (error) {
+          this._logger.warn(
+            { behaviorKey: item.key, error: error instanceof Error ? error.message : String(error) },
+            'Could not reconstruct behavior structure on import; settings preserved',
+          );
+        }
+      }
     }
     if (this.plugins) await this.plugins.applyPortableRequirements(projectId, snapshot.harness.plugins, ids);
     const agencyIds: string[] = [];
@@ -764,6 +798,7 @@ export class ApplyProjectSnapshotUseCase {
           content: message.content as string | MessageContentPart[],
           input: message.input ?? null,
           output: message.output ?? null,
+          streamParts: message.streamParts ?? existing?.streamParts ?? null,
           createdAt: new Date(message.createdAt),
         }),
       );
@@ -819,8 +854,7 @@ export class ApplyProjectSnapshotUseCase {
     return Promise.all(
       requirements.map(async (requirement) => {
         const id = await this.refs.resolveMappedLocalId(projectId, requirement.ref);
-        const registryId = profile ? await profile.registerRequirement(requirement.ref, requirement.name, requirement.registryId) : requirement.registryId;
-        const local = profile ? await profile.resolve(registryId, id) : id ? await this.acpProviders?.findOneBy({ id: id as UUID }) : null;
+        const local = profile ? await profile.resolve(requirement.registryId, id) : id ? await this.acpProviders?.findOneBy({ id: id as UUID }) : null;
         return { ...requirement, localId: local?.id ?? null };
       }),
     );
@@ -841,8 +875,7 @@ export class ApplyProjectSnapshotUseCase {
         snapshot.harness.agents
           .flatMap((agent) => agent.executionSequence ?? [])
           .find((entry) => entry.type === 'acp' && snapshotExecutionBackendRef(entry) === ref)?.registryId ?? requirement?.registryId;
-      const registryId = profile ? await profile.registerRequirement(ref, requirement?.name ?? 'ACP importado', sourceRegistry) : sourceRegistry;
-      const local = profile ? await profile.resolve(registryId, id) : id ? await this.acpProviders?.findOneBy({ id: id as UUID }) : null;
+      const local = profile ? await profile.resolve(sourceRegistry, id) : id ? await this.acpProviders?.findOneBy({ id: id as UUID }) : null;
       if (!local)
         throw new BadRequestException(
           `Configure no Perfil o mapeamento ACP para: ${snapshot.harness.acpProviders?.find((item) => item.ref === ref)?.name ?? ref}`,
@@ -895,8 +928,10 @@ export class ApplyProjectSnapshotUseCase {
       }
     const agencies = new Set(snapshot.harness.agencies.map((item) => item.ref));
     const agents = new Set(snapshot.harness.agents.map((item) => item.ref));
+    const behaviorModels = new Set(snapshot.harness.models.map((item) => item.ref));
     for (const behavior of snapshot.harness.behaviors) {
       if (behavior.agentRef && !agents.has(behavior.agentRef)) throw new BadRequestException('Behavior references a missing agent');
+      if (behavior.modelRef && !behaviorModels.has(behavior.modelRef)) throw new BadRequestException('Behavior references a missing model');
       if ('__agentId' in behavior.prompts || 'prompt' in behavior.prompts)
         throw new BadRequestException('Behavior snapshot contains local or duplicate agent prompt data');
     }

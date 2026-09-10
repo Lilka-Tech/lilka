@@ -2,6 +2,37 @@ import { productEnglish } from './en.generated';
 export type Message = string | { one: string; other: string; zero?: string };
 export const en: Record<string, Message> = {
   ...productEnglish,
+  'console.context.injection.a1b2c3': 'Context injection',
+  'console.control.what.this.agent.injects.into.its.context.d4e5f6': 'Choose what this agent injects into its context. Both are off by default.',
+  'console.inject.skill.markdown.111aaa': 'Inject skill instructions (SKILL.md)',
+  'console.inject.skill.markdown.help.222bbb':
+    "When off, only each directly-attached skill's name and description are shown; the full SKILL.md body is omitted from the system context.",
+  'console.inject.knowledge.context.333ccc': 'Inject knowledge context',
+  'console.inject.knowledge.context.help.444ddd':
+    'When off, bound Knowledge Labs are not retrieved automatically for this agent. Workspace knowledge tools are unaffected.',
+  'console.project.memory.ingestion.aa11bb': 'Project memory ingestion',
+  'console.pending.conversations.chronicles.memories.cc22dd': 'Pending — {value0} conversations, {value1} chronicles, {value2} memories',
+  'console.auto.ingest.conversations.after.chat.dd33ee': 'Auto-ingest conversations after chat',
+  'console.ingest.pending.now.ee44ff': 'Ingest pending now',
+  'console.ingestion.result.created.updated.skipped.ff5500': 'Ingested — {value0} created, {value1} updated, {value2} skipped',
+  'console.entity.relationship.graph.gg3344': 'Entity relationship graph',
+  'console.entities.linked.by.co.occurrence.across.indexed.chunks.gg5566': 'Entities linked by co-occurrence across indexed chunks.',
+  'console.no.graph.yet.process.sources.to.build.entity.links.gg1122': 'No graph yet. Process sources to build entity links.',
+  'projects.this.behavior.runs.as.an.agency.edit.its.steps.a1b2c7':
+    'This behavior runs as an agency. Edit its steps and the shared system prompt applied to every step, then set its schedule — all here.',
+  'projects.shared.system.prompt.a1b2c8': 'Shared system prompt (applied to every step)',
+  'components.step.name.a1b2c9': 'Step name',
+  'components.step.description.a1b2cc': 'Step description',
+  'components.move.up.a1b2ca': 'Move up',
+  'components.move.down.a1b2cb': 'Move down',
+  'projects.new.step.a1b2cd': 'New step',
+  'projects.add.step.a1b2ce': 'Add step',
+  'projects.timezone.a1b2cf': 'Timezone',
+  'projects.computer.history.ingestion.a1b2d0': 'Computer History ingestion',
+  'projects.computer.history.ingestion.help.a1b2d1':
+    'Configure how captured computer history is ingested: the capture policy above and the Chronicles + Memory Extraction behavior agencies that process it.',
+  'hooks.generation.internal.error':
+    'Generation finished but Lilka could not save it due to an internal error. Try resending the message; if it persists, check the server logs.',
   'marketplace.remove.appearance':
     'Remove "{value0}" from this device? If it is active, the built-in default will be selected. You can reinstall it from the catalog.',
   'console.choose.the.resource.and.version.to.publish.on.the.51d72e':

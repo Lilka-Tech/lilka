@@ -3,6 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
+import { SystemBehaviorDetailPanel } from '@/client/lilka/features/projects/harness/sections/SystemBehaviorDetailPanel';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { HistoryCaptureCapabilities } from '@/server/shared/schemas/history-capture-capabilities';
@@ -52,6 +53,12 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
     {},
     { enabled: !projectId && !authLoading, staleTime: 0, gcTime: 0, queryKeyHashFn: historyPersonalCacheHash(user), refetchOnWindowFocus: false },
   );
+  // In personal scope, the ingestion agencies live on the home (profile) project. Resolve its id so
+  // the Chronicles + Memory Extraction behavior agencies can be edited inline here.
+  const projectsQuery = trpc.projectRouter.queryProjects.useQuery(undefined, { enabled: !projectId && !authLoading, staleTime: 30_000 });
+  const homeProjectId = !projectId
+    ? ((projectsQuery.data as Array<{ id: string; workspaceKind?: string }> | undefined)?.find((item) => item.workspaceKind === 'home')?.id ?? null)
+    : null;
   const configure = trpc.historyRouter.configure.useMutation({
     onSuccess: () => {
       void query.refetch();
@@ -295,6 +302,16 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
               {query.data.automation.reassessmentPending && (
                 <p style={{ fontSize: 12 }}>{uiText('memories.pending.reevaluation.with.authorized.resumption.through.this.trigger.this.be447d')}</p>
               )}
+            </details>
+          )}
+          {!projectId && homeProjectId && (
+            <details style={{ marginTop: 12 }}>
+              <summary>{uiText('projects.computer.history.ingestion.a1b2d0')}</summary>
+              <p style={{ fontSize: 12 }}>{uiText('projects.computer.history.ingestion.help.a1b2d1')}</p>
+              <div style={{ display: 'grid', gap: 24, marginTop: 12 }}>
+                <SystemBehaviorDetailPanel behaviorKey="chronicle" fixedProjectId={homeProjectId} />
+                <SystemBehaviorDetailPanel behaviorKey="memory-extraction" fixedProjectId={homeProjectId} />
+              </div>
             </details>
           )}
           {!projectId && (

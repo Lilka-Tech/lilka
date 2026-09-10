@@ -8,6 +8,7 @@ import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent
 import { CommandRepository } from '@/server/lilka/commands/domain/repositories/command.repository';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
+import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
 import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repository';
 import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
@@ -15,7 +16,6 @@ import { NativePluginService } from '@/server/lilka/plugins/application/services
 import { ProvidersRepository } from '@/server/lilka/providers/domain/repositories/providers.repository';
 import { RecordingEntity } from '@/server/lilka/recordings/domain/entities/recording.entity';
 import { SkillRepository } from '@/server/lilka/skills/domain/repositories/skill.repository';
-import { behaviorAgentId } from '@/server/lilka/system-behaviors/application/services/behavior-prompt';
 import { SystemBehaviorSettingEntity } from '@/server/lilka/system-behaviors/domain/entities/system-behavior-setting.entity';
 import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
@@ -25,7 +25,12 @@ import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.e
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { buildHarnessRef, type HarnessRefType } from '@/server/shared/helpers/harness-ref.helper';
-import { redactProjectSnapshotText } from '@/server/shared/helpers/project-snapshot-security.helper';
+import {
+  portableMessageContent,
+  portableStreamParts,
+  redactProjectSnapshotText,
+  sanitizeHarnessPortableValue,
+} from '@/server/shared/helpers/project-snapshot-security.helper';
 import type { ToolArtifactV1 } from '@/server/shared/schemas/custom-tool.schema';
 import { PROJECT_SNAPSHOT_VERSION, type ProjectSnapshot, ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -60,6 +65,7 @@ export class BuildProjectSnapshotUseCase {
     @InjectRepository(TaskEntity) private readonly tasks: Repository<TaskEntity>,
     @InjectRepository(TaskCommentEntity) private readonly comments: Repository<TaskCommentEntity>,
     @InjectRepository(ExecutionTraceEntity) private readonly traces: Repository<ExecutionTraceEntity>,
+    @InjectRepository(TraceEventEntity) private readonly traceEvents: Repository<TraceEventEntity>,
     @InjectRepository(RecordingEntity) private readonly recordings: Repository<RecordingEntity>,
     @InjectRepository(TriggerEntity) private readonly triggers: Repository<TriggerEntity>,
     @InjectRepository(ImprovementProposalEntity) private readonly improvements: Repository<ImprovementProposalEntity>,
@@ -81,7 +87,9 @@ export class BuildProjectSnapshotUseCase {
       await this.syncProjectGitOriginsUseCase.execute(projectId);
     }
     const refreshedProject = (await this.projectRepository.findById(projectId)) ?? project;
-    const agents = await this.agentRepository.findAgentsByIds((project.linkedAgentIds ?? []) as UUID[]);
+    const linkedAgents = await this.agentRepository.findAgentsByIds((project.linkedAgentIds ?? []) as UUID[]);
+    // Behavior-owned agents (marker set) travel inside harness.behaviors, never as generic agents.
+    const agents = linkedAgents.filter((agent) => !agent.behaviorKey);
     const acpRefs = new Map<string, string>();
     const acpProviders: Array<{ ref: string; name: string; registryId?: string }> = [];
     for (const agent of agents)
@@ -114,9 +122,12 @@ export class BuildProjectSnapshotUseCase {
     const modelRefs = new Map(
       await Promise.all(models.map(async (model) => [model.id, await this.harnessRefs.getOrCreateHarnessRef(projectId, 'model', model.id)] as const)),
     );
-    const agencies = await this.agencyRepository.findAgenciesByIds(
+    const linkedAgencies = await this.agencyRepository.findAgenciesByIds(
       (project.linkedAgencyIds ?? (project.linkedAgencyId ? [project.linkedAgencyId] : [])) as UUID[],
     );
+    // Behavior-owned agencies (marker set) travel inside harness.behaviors, never as generic agencies.
+    const agencies = linkedAgencies.filter((agency) => !agency.behaviorKey);
+    const behaviorAgencies = linkedAgencies.filter((agency) => agency.behaviorKey);
     const projectTools = this.customTools ? await this.customTools.find({ where: { projectId, kind: 'custom' } }) : [];
     const projectToolPacks = this.customToolPacks ? await this.customToolPacks.find({ where: { projectId } }) : [];
     const toolRefs = new Map(projectTools.flatMap((tool) => (tool.ref ? [[tool.id, tool.ref] as const] : [])));
@@ -276,9 +287,10 @@ export class BuildProjectSnapshotUseCase {
               .map(async (m) => ({
                 ref: await this.harnessRefs.getOrCreateHarnessRef(projectId, 'message', m.id),
                 role: m.role,
-                content: m.content,
+                content: portableMessageContent(m.content),
                 input: m.input ?? null,
                 output: m.output ?? null,
+                streamParts: portableStreamParts(m.streamParts),
                 createdAt: m.createdAt.toISOString(),
               })),
           ),
@@ -293,6 +305,7 @@ export class BuildProjectSnapshotUseCase {
     const taskRefs = await this.portableRefs(projectId, 'task', tasks);
     const traces = (await this.traces.find({ where: { projectId } })).filter((trace) => !trace.taskId || taskRefs.has(trace.taskId));
     const traceRefs = await this.portableRefs(projectId, 'trace', traces);
+    const traceContentById = await this.buildTraceContent(traces.map((t) => t.id));
     const taskIds = tasks.map((t) => t.id);
     const comments = taskIds.length ? await this.comments.createQueryBuilder('comment').where('comment.taskId IN (:...taskIds)', { taskIds }).getMany() : [];
     const commentRefs = await this.portableRefs(projectId, 'task-comment', comments);
@@ -318,20 +331,47 @@ export class BuildProjectSnapshotUseCase {
         gitOrigins: snapshotGitOrigins(refreshedProject.gitOrigins),
       },
       harness: {
-        behaviors: ((await this.behaviorSettings?.find({ where: { projectId } })) ?? []).map((value) => ({
-          ref: `behavior:${value.behaviorKey}`,
-          key: value.behaviorKey as ProjectSnapshot['harness']['behaviors'][number]['key'],
-          enabled: value.enabled,
-          prompts: Object.fromEntries(
-            Object.entries(value.prompts).filter(
-              ([key]) =>
-                key !== '__agentId' &&
-                key !== 'prompt' &&
-                (value.behaviorKey !== 'context-compression' || !['conversation', 'preflight', 'toolCalls'].includes(key)),
-            ),
-          ),
-          agentRef: agentRefs.get(value.prompts.__agentId ?? behaviorAgentId(projectId, value.behaviorKey)) ?? null,
-        })),
+        behaviors: await Promise.all(
+          ((await this.behaviorSettings?.find({ where: { projectId } })) ?? []).map(async (value) => {
+            const key = value.behaviorKey as ProjectSnapshot['harness']['behaviors'][number]['key'];
+            const modelId = value.prompts.modelId;
+            // The behavior model is only portable when it is already carried by the snapshot (an agent
+            // references it). Otherwise the import falls back to no model override.
+            const modelRef = modelId && modelRefs.has(modelId as never) ? (modelRefs.get(modelId as never) ?? null) : null;
+            const prompts = Object.fromEntries(
+              Object.entries(value.prompts).filter(
+                ([promptKey]) =>
+                  promptKey !== '__agentId' &&
+                  promptKey !== 'prompt' &&
+                  promptKey !== 'modelId' &&
+                  // systemPrompt/taskPrompt are emitted as dedicated top-level fields; do not duplicate.
+                  promptKey !== 'systemPrompt' &&
+                  promptKey !== 'taskPrompt' &&
+                  (key !== 'context-compression' || !['conversation', 'preflight', 'toolCalls'].includes(promptKey)),
+              ),
+            );
+            // Agency-backed behaviors carry their full portable structure (shared prompt, ordered
+            // steps, trigger schedule) resolved from the behavior-owned agency/agent/trigger.
+            const ownedAgency = behaviorAgencies.find((agency) => agency.behaviorKey === key);
+            const structure = ownedAgency ? await this.serializeBehaviorStructure(ownedAgency.id, projectId, key) : null;
+            return {
+              ref: `behavior:${key}`,
+              key,
+              enabled: value.enabled,
+              prompts,
+              systemPrompt: value.prompts.systemPrompt ?? null,
+              taskPrompt: value.prompts.taskPrompt ?? null,
+              modelRef,
+              // Behaviors are never backed by a conversable agent anymore.
+              agentRef: null,
+              sharedPrompt: structure?.sharedPrompt ?? null,
+              steps: structure?.steps ?? [],
+              triggerCron: structure?.triggerCron ?? null,
+              triggerTimezone: structure?.triggerTimezone ?? null,
+              triggerActive: structure?.triggerActive ?? false,
+            };
+          }),
+        ),
         acpProviders,
         plugins: this.plugins ? await this.plugins.portableRequirements(projectId, agentRefs) : [],
         providers: providers.map((provider) => ({
@@ -495,6 +535,7 @@ export class BuildProjectSnapshotUseCase {
           status: t.status,
           createdAt: t.createdAt.toISOString(),
           completedAt: t.completedAt?.toISOString() ?? null,
+          content: traceContentById.get(t.id),
         })),
       },
       recordings: recordings.map((r) => ({
@@ -545,8 +586,83 @@ export class BuildProjectSnapshotUseCase {
     return ProjectSnapshotSchema.parse(snapshot);
   }
 
+  /**
+   * Serializes the portable structure of a behavior-owned agency: ordered steps, the shared agent
+   * prompt applied to all steps, and the cron trigger schedule. Excluded from the generic agency list.
+   */
+  private async serializeBehaviorStructure(
+    agencyId: string,
+    projectId: string,
+    behaviorKey: string,
+  ): Promise<{
+    sharedPrompt: string | null;
+    steps: Array<{
+      name: string;
+      description: string;
+      maxRetries: number;
+      curationStage: 'classify' | 'operational' | 'investigative' | 'summary' | 'chronicle' | null;
+    }>;
+    triggerCron: string | null;
+    triggerTimezone: string | null;
+    triggerActive: boolean;
+  }> {
+    const detailed = await this.agencyRepository.findById(agencyId as UUID);
+    const ordered = (detailed.steps ?? []).filter((step) => !step.parentId && step.stepKind !== 'final' && step.stepKind !== 'fail');
+    const sharedAgentId = ordered.find((step) => step.agentId)?.agentId ?? null;
+    const sharedAgent = sharedAgentId ? (await this.agentRepository.findAgentsByIds([sharedAgentId as UUID]))[0] : null;
+    const trigger = (await this.triggers.find({ where: { behaviorKey, projectId } as never })).find((item) => item.cronExpression != null) ?? null;
+    return {
+      sharedPrompt: sharedAgent?.systemPrompt ?? null,
+      steps: ordered.map((step) => ({
+        name: step.name,
+        description: step.description ?? '',
+        maxRetries: step.maxRetries ?? 1,
+        curationStage: (step.curationStage ?? null) as 'classify' | 'operational' | 'investigative' | 'summary' | 'chronicle' | null,
+      })),
+      triggerCron: trigger?.cronExpression ?? null,
+      triggerTimezone: trigger?.timezone ?? null,
+      triggerActive: trigger?.isActive ?? false,
+    };
+  }
+
   private async portableRefs(projectId: string, type: HarnessRefType, items: readonly { id: string }[]): Promise<Map<string, string>> {
     return new Map(await Promise.all(items.map(async (item) => [item.id, await this.harnessRefs.getOrCreateHarnessRef(projectId, type, item.id)] as const)));
+  }
+
+  /**
+   * Load the ordered execution activity for each trace and return a
+   * secret-safe, size-bounded portable form. Historical only: the recipient
+   * reads this to understand what happened, never to resume execution.
+   */
+  private async buildTraceContent(traceIds: string[]): Promise<Map<string, ProjectSnapshot['tasks']['traces'][number]['content']>> {
+    const result = new Map<string, ProjectSnapshot['tasks']['traces'][number]['content']>();
+    if (traceIds.length === 0) return result;
+    const events = await this.traceEvents
+      .createQueryBuilder('event')
+      .where('event.traceId IN (:...traceIds)', { traceIds })
+      .orderBy('event.traceId', 'ASC')
+      .addOrderBy('event.sequence', 'ASC')
+      .getMany();
+    const byTrace = new Map<string, TraceEventEntity[]>();
+    for (const event of events) {
+      const list = byTrace.get(event.traceId) ?? [];
+      list.push(event);
+      byTrace.set(event.traceId, list);
+    }
+    for (const [traceId, traceEvents] of byTrace) {
+      const content = traceEvents.map((event) => ({
+        sequence: event.sequence,
+        type: event.type,
+        status: event.status ?? null,
+        toolCallId: event.toolCallId ?? null,
+        occurredAt: (event.occurredAt instanceof Date ? event.occurredAt : new Date(event.occurredAt)).toISOString(),
+        payload: (event.payload ? sanitizeHarnessPortableValue(event.payload) : null) as Record<string, unknown> | null,
+      }));
+      // Drop the whole trace content when oversized rather than emit a partial,
+      // misleading transcript; the trace reference itself is still exported.
+      if (new TextEncoder().encode(JSON.stringify(content)).byteLength <= MAX_PORTABLE_TRACE_CONTENT_BYTES) result.set(traceId, content);
+    }
+    return result;
   }
 }
 
@@ -564,3 +680,6 @@ function relativePattern(pattern: string | null): string | null {
 function localFilename(value: string): string {
   return value.split(/[\\/]/).filter(Boolean).at(-1) ?? 'recording';
 }
+
+/** Per-trace ceiling for exported execution content to keep packages bounded. */
+const MAX_PORTABLE_TRACE_CONTENT_BYTES = 256 * 1024;

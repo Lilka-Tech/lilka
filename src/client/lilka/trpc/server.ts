@@ -32,7 +32,7 @@ import { AppendHarnessEventInputSchema, AppendHarnessEventResponseSchema, ApplyP
 import { HarnessReconciliationResultSchema } from "@/server/shared/schemas/harness-git.schema";
 import { ImprovementProposalStatus } from "@/server/shared/enums/improvements/improvement-proposal-status.enum";
 import { ImprovementTargetType } from "@/server/shared/enums/improvements/improvement-target-type.enum";
-import { AddSourceSchema, ArtifactListResponseSchema, ArtifactResponseSchema, ChunkListResponseSchema, CreateArtifactSchema, CreateLabSchema, CreateNoteSchema, DeleteArtifactSchema, DeleteLabSchema, DeleteNoteSchema, IncorporateDerivedResponseSchema, IncorporateDerivedSchema, IngestionJobPageResponseSchema, KnowledgePageInputSchema, LabDetailResponseSchema, LabListResponseSchema, LabResponseSchema, NoteListResponseSchema, NoteResponseSchema, ProcessSourceSchema, QueryArtifactsSchema, QueryLabByIdSchema, QueryLabsSchema, QueryNotesSchema, QuerySourcesSchema, RemoveSourceSchema, RetrieveKnowledgeResponseSchema, RetrieveKnowledgeSchema, SearchKnowledgeSchema, SourceListResponseSchema, SourceResponseSchema, SourceVersionPageResponseSchema, UpdateArtifactSchema, UpdateLabSchema, UpdateNoteSchema } from "../../../server/lilka/knowledge-labs/inbound/routers/../dtos/knowledge-labs.dto";
+import { AddSourceSchema, ArtifactListResponseSchema, ArtifactResponseSchema, ChunkListResponseSchema, CreateArtifactSchema, CreateLabSchema, CreateNoteSchema, DeleteArtifactSchema, DeleteLabSchema, DeleteNoteSchema, IncorporateDerivedResponseSchema, IncorporateDerivedSchema, IngestionJobPageResponseSchema, IngestProjectHistoryResponseSchema, IngestProjectHistorySchema, KnowledgeGraphResponseSchema, KnowledgePageInputSchema, LabDetailResponseSchema, LabListResponseSchema, LabResponseSchema, NoteListResponseSchema, NoteResponseSchema, PendingIngestionResponseSchema, ProcessSourceSchema, QueryArtifactsSchema, QueryKnowledgeGraphSchema, QueryLabByIdSchema, QueryLabsSchema, QueryNotesSchema, QueryPendingIngestionSchema, QuerySourcesSchema, RemoveSourceSchema, RetrieveKnowledgeResponseSchema, RetrieveKnowledgeSchema, SearchKnowledgeSchema, SourceListResponseSchema, SourceResponseSchema, SourceVersionPageResponseSchema, UpdateArtifactSchema, UpdateLabSchema, UpdateNoteSchema } from "../../../server/lilka/knowledge-labs/inbound/routers/../dtos/knowledge-labs.dto";
 import { LspMessageResponseSchema, SubscribeLspSchema } from "../../../server/lilka/lsp/inbound/routers/../dtos/lsp.dto";
 import { PublicationRepositoriesOutputSchema, PublishFreePackageInputSchema, PublishFreePackageOutputSchema } from "../../../server/lilka/marketplace-catalog/inbound/../domain/free-publication.schema";
 import { BrowseMarketplaceCatalogInputSchema, DownloadMarketplacePackageInputSchema, DownloadMarketplacePackageOutputSchema, InstallGitPluginInputSchema, MarketplaceCatalogEntriesSchema } from "../../../server/lilka/marketplace-catalog/inbound/../domain/marketplace-catalog.schema";
@@ -809,7 +809,19 @@ const appRouter = t.router({
     incorporateDerived: publicProcedure
       .input(IncorporateDerivedSchema)
       .output(IncorporateDerivedResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryPendingIngestion: publicProcedure
+      .input(QueryPendingIngestionSchema)
+      .output(PendingIngestionResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    ingestProjectHistory: publicProcedure
+      .input(IngestProjectHistorySchema)
+      .output(IngestProjectHistoryResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryKnowledgeGraph: publicProcedure
+      .input(QueryKnowledgeGraphSchema)
+      .output(KnowledgeGraphResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   lspRouter: t.router({
     subscribeLsp: publicProcedure
@@ -1466,6 +1478,8 @@ const appRouter = t.router({
   disabledEffect: z.string(),
   defaultEnabled: z.boolean(),
   defaultVersion: z.string(),
+  kind: z.enum(['agent-less', 'agency-backed']),
+  agencyName: z.string().optional(),
   projectId: z.string().nullable(),
   enabled: z.boolean(),
   globalEnabled: z.boolean(),
@@ -1473,10 +1487,22 @@ const appRouter = t.router({
   prompts: z.record(z.string(), z.string()),
   customized: z.boolean(),
   agentId: z.string().nullable(),
+  ownedAgencyId: z.string().nullable(),
+  sharedPrompt: z.string().nullable(),
+  steps: z.array(z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  maxRetries: z.number().int(),
+  curationStage: z.string().nullable(),
+})),
   promptRevision: z.string().nullable(),
   mode: z.enum(['fixed', 'agent']),
   configuredTriggerCount: z.number().int(),
   activeTriggerCount: z.number().int(),
+  triggerCron: z.string().nullable(),
+  triggerTimezone: z.string().nullable(),
+  triggerActive: z.boolean(),
   blockedReason: z.string().nullable(),
 })))
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
@@ -1500,6 +1526,8 @@ const appRouter = t.router({
   disabledEffect: z.string(),
   defaultEnabled: z.boolean(),
   defaultVersion: z.string(),
+  kind: z.enum(['agent-less', 'agency-backed']),
+  agencyName: z.string().optional(),
   projectId: z.string().nullable(),
   enabled: z.boolean(),
   globalEnabled: z.boolean(),
@@ -1507,10 +1535,22 @@ const appRouter = t.router({
   prompts: z.record(z.string(), z.string()),
   customized: z.boolean(),
   agentId: z.string().nullable(),
+  ownedAgencyId: z.string().nullable(),
+  sharedPrompt: z.string().nullable(),
+  steps: z.array(z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  maxRetries: z.number().int(),
+  curationStage: z.string().nullable(),
+})),
   promptRevision: z.string().nullable(),
   mode: z.enum(['fixed', 'agent']),
   configuredTriggerCount: z.number().int(),
   activeTriggerCount: z.number().int(),
+  triggerCron: z.string().nullable(),
+  triggerTimezone: z.string().nullable(),
+  triggerActive: z.boolean(),
   blockedReason: z.string().nullable(),
 }))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
@@ -1523,6 +1563,8 @@ const appRouter = t.router({
   disabledEffect: z.string(),
   defaultEnabled: z.boolean(),
   defaultVersion: z.string(),
+  kind: z.enum(['agent-less', 'agency-backed']),
+  agencyName: z.string().optional(),
   projectId: z.string().nullable(),
   enabled: z.boolean(),
   globalEnabled: z.boolean(),
@@ -1530,10 +1572,158 @@ const appRouter = t.router({
   prompts: z.record(z.string(), z.string()),
   customized: z.boolean(),
   agentId: z.string().nullable(),
+  ownedAgencyId: z.string().nullable(),
+  sharedPrompt: z.string().nullable(),
+  steps: z.array(z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  maxRetries: z.number().int(),
+  curationStage: z.string().nullable(),
+})),
   promptRevision: z.string().nullable(),
   mode: z.enum(['fixed', 'agent']),
   configuredTriggerCount: z.number().int(),
   activeTriggerCount: z.number().int(),
+  triggerCron: z.string().nullable(),
+  triggerTimezone: z.string().nullable(),
+  triggerActive: z.boolean(),
+  blockedReason: z.string().nullable(),
+}))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    updateBehaviorTrigger: publicProcedure
+      .input(z.object({
+  behaviorKey: SystemBehaviorKeySchema,
+  projectId: z.string().uuid(),
+  isActive: z.boolean().optional(),
+  cronExpression: z.string().max(200).nullable().optional(),
+  timezone: z.string().max(200).nullable().optional(),
+}))
+      .output(z.object({
+  key: SystemBehaviorKeySchema,
+  name: z.string(),
+  description: z.string(),
+  disabledEffect: z.string(),
+  defaultEnabled: z.boolean(),
+  defaultVersion: z.string(),
+  kind: z.enum(['agent-less', 'agency-backed']),
+  agencyName: z.string().optional(),
+  projectId: z.string().nullable(),
+  enabled: z.boolean(),
+  globalEnabled: z.boolean(),
+  hasOverride: z.boolean(),
+  prompts: z.record(z.string(), z.string()),
+  customized: z.boolean(),
+  agentId: z.string().nullable(),
+  ownedAgencyId: z.string().nullable(),
+  sharedPrompt: z.string().nullable(),
+  steps: z.array(z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  maxRetries: z.number().int(),
+  curationStage: z.string().nullable(),
+})),
+  promptRevision: z.string().nullable(),
+  mode: z.enum(['fixed', 'agent']),
+  configuredTriggerCount: z.number().int(),
+  activeTriggerCount: z.number().int(),
+  triggerCron: z.string().nullable(),
+  triggerTimezone: z.string().nullable(),
+  triggerActive: z.boolean(),
+  blockedReason: z.string().nullable(),
+}))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    updateBehaviorSharedPrompt: publicProcedure
+      .input(z.object({
+  behaviorKey: SystemBehaviorKeySchema,
+  projectId: z.string().uuid(),
+  prompt: z.string().max(100_000),
+  expectedRevision: z.string().optional(),
+}))
+      .output(z.object({
+  key: SystemBehaviorKeySchema,
+  name: z.string(),
+  description: z.string(),
+  disabledEffect: z.string(),
+  defaultEnabled: z.boolean(),
+  defaultVersion: z.string(),
+  kind: z.enum(['agent-less', 'agency-backed']),
+  agencyName: z.string().optional(),
+  projectId: z.string().nullable(),
+  enabled: z.boolean(),
+  globalEnabled: z.boolean(),
+  hasOverride: z.boolean(),
+  prompts: z.record(z.string(), z.string()),
+  customized: z.boolean(),
+  agentId: z.string().nullable(),
+  ownedAgencyId: z.string().nullable(),
+  sharedPrompt: z.string().nullable(),
+  steps: z.array(z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  maxRetries: z.number().int(),
+  curationStage: z.string().nullable(),
+})),
+  promptRevision: z.string().nullable(),
+  mode: z.enum(['fixed', 'agent']),
+  configuredTriggerCount: z.number().int(),
+  activeTriggerCount: z.number().int(),
+  triggerCron: z.string().nullable(),
+  triggerTimezone: z.string().nullable(),
+  triggerActive: z.boolean(),
+  blockedReason: z.string().nullable(),
+}))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    updateBehaviorSteps: publicProcedure
+      .input(z.object({
+  behaviorKey: SystemBehaviorKeySchema,
+  projectId: z.string().uuid(),
+  steps: z
+    .array(
+      z.object({
+        id: z.string().optional(),
+        name: z.string().max(200),
+        description: z.string().max(20_000),
+        maxRetries: z.number().int().min(0).max(10).optional(),
+      }),
+    )
+    .min(1)
+    .max(20),
+}))
+      .output(z.object({
+  key: SystemBehaviorKeySchema,
+  name: z.string(),
+  description: z.string(),
+  disabledEffect: z.string(),
+  defaultEnabled: z.boolean(),
+  defaultVersion: z.string(),
+  kind: z.enum(['agent-less', 'agency-backed']),
+  agencyName: z.string().optional(),
+  projectId: z.string().nullable(),
+  enabled: z.boolean(),
+  globalEnabled: z.boolean(),
+  hasOverride: z.boolean(),
+  prompts: z.record(z.string(), z.string()),
+  customized: z.boolean(),
+  agentId: z.string().nullable(),
+  ownedAgencyId: z.string().nullable(),
+  sharedPrompt: z.string().nullable(),
+  steps: z.array(z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  maxRetries: z.number().int(),
+  curationStage: z.string().nullable(),
+})),
+  promptRevision: z.string().nullable(),
+  mode: z.enum(['fixed', 'agent']),
+  configuredTriggerCount: z.number().int(),
+  activeTriggerCount: z.number().int(),
+  triggerCron: z.string().nullable(),
+  triggerTimezone: z.string().nullable(),
+  triggerActive: z.boolean(),
   blockedReason: z.string().nullable(),
 }))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
