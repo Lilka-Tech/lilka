@@ -11,6 +11,6 @@ describe('resolveStreamingStatusPhrases', () => {
   });
 
   it('keeps at least one readable fallback per phase', () => {
-    expect(resolveStreamingStatusPhrases('connecting', { connecting: '\n  \n' })).toEqual(['Preparando o contexto']);
+    expect(resolveStreamingStatusPhrases('connecting', { connecting: '\n  \n' })).toEqual(['Preparing context']);
   });
 });

@@ -424,6 +424,55 @@ body {
   }
 }
 
+/* Single-line generation status phrase: a sweeping shimmer (Claude Code / Codex
+   style) with a gentle crossfade when the phrase changes. Motion is disabled in
+   reduced-motion mode via the data-motion attribute and the global media guard,
+   leaving a solid, readable colour. */
+.lk-streaming-phrase {
+  display: inline-block;
+  max-width: 100%;
+  color: var(--lk-fg-2);
+  background: linear-gradient(
+    100deg,
+    var(--lk-fg-3) 0%,
+    var(--lk-fg-3) 35%,
+    var(--lk-fg) 50%,
+    var(--lk-fg-3) 65%,
+    var(--lk-fg-3) 100%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: lk-streaming-shimmer 2.4s linear infinite, lk-streaming-fade-in 0.28s ease-out;
+}
+
+@keyframes lk-streaming-shimmer {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -20% 0;
+  }
+}
+
+@keyframes lk-streaming-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.lk-streaming-phrase[data-motion='reduce'] {
+  animation: none;
+  background: none;
+  -webkit-text-fill-color: var(--lk-fg-2);
+  color: var(--lk-fg-2);
+}
+
 .lk-hr {
   height: 1px;
   background: var(--lk-divider);
