@@ -43,7 +43,7 @@ import { ConfigureHistorySchema, HistoryJournalInputSchema, HistoryJournalOutput
 import { BuildMemoryContextResponseSchema, BuildMemoryContextSchema, ExportProjectMemoryResponseSchema, ExportProjectMemorySchema, MemoryRuntimeBindingSchema, MemoryRuntimeInstallResponseSchema, MemoryRuntimeInstallSchema, MemoryRuntimeOverviewSchema, MemoryRuntimeTargetSchema, MemoryRuntimeToolsSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/memory.dto";
 import { ActiveConversationGenerationsInputSchema, ActiveConversationGenerationsResponseSchema, CancelConversationGenerationInputSchema, ConversationGenerationConversationIdSchema, ConversationGenerationRunHistorySchema, ConversationGenerationRunIdSchema, ConversationGenerationRunSchema, QueryConversationGenerationRunsByAgentInputSchema, QueryHasGithubPrCapabilityInputSchema, QueryHasGithubPrCapabilityOutputSchema, RespondAcpUserPromptInputSchema, RespondAcpUserPromptResponseSchema, StartConversationGenerationResponseSchema, SubscriptionConversationGenerationInput, SubscriptionConversationStreamInput, SubscriptionTaskMessageStreamInput, UpdateMessageInputSchema } from "../../../server/lilka/messages/inbound/routers/../dtos/message.dto";
 import { ConversationContextCheckpointSchema } from "@/server/lilka/conversations/inbound/dtos/conversation.dto";
-import { AiUsageReportSchema, CostResultSchema, CreateModelSchema, DeleteModelSchema, EstimateCostSchema, ModelListResponseSchema, ModelResponseSchema, QueryModelByIdSchema, QueryModelsByProviderSchema, UpdateModelSchema } from "../../../server/lilka/models/inbound/routers/../dtos/model.dto";
+import { AiUsageReportSchema, CostResultSchema, CreateModelSchema, DeleteModelSchema, EstimateCostSchema, ModelListResponseSchema, ModelResponseSchema, QueryModelByIdSchema, QueryModelsByProviderSchema, SyncAccountModelsResultSchema, UpdateModelSchema } from "../../../server/lilka/models/inbound/routers/../dtos/model.dto";
 import { CompleteOAuthFlowResponseSchema, CompleteOAuthFlowSchema, DisconnectOAuthSchema, InitOAuthFlowResponseSchema, InitOAuthFlowSchema, OAuthConnectionListSchema, OAuthSupportedProvidersSchema } from "../../../server/lilka/oauth-connections/inbound/routers/../dtos/oauth-connection.dto";
 import { ActivatePluginVersionInputSchema, AgentPluginBindingResponseSchema, AgentPluginBindingsInputSchema, BindPluginComponentInputSchema, DeletePluginSecretInputSchema, GitPluginInspectionResponseSchema, ImportPluginFromGitInputSchema, ImportPluginInputSchema, InspectPluginFromGitInputSchema, InspectPluginInputSchema, PluginBindingResponseSchema, PluginIdInputSchema, PluginInspectionResponseSchema, PluginListResponseSchema, PluginResponseSchema, PluginSecretStatusSchema, PluginVersionDiffSchema, PluginVersionResponseSchema, RollbackPluginInputSchema, SetPluginSecretInputSchema, SetPluginTrustInputSchema, UnbindPluginComponentInputSchema } from "../../../server/lilka/plugins/inbound/plugin.dto";
 import { ProjectSnapshotSchema } from "@/server/shared/schemas/project-snapshot.schema";
@@ -1031,7 +1031,7 @@ const appRouter = t.router({
       .output(AiUsageReportSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     syncAccountModels: publicProcedure
-      .output(z.object({ success: z.boolean() }))
+      .output(SyncAccountModelsResultSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryModelById: publicProcedure
       .input(QueryModelByIdSchema)
