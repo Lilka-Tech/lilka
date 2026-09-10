@@ -31,11 +31,11 @@ import { VideoEditingAgencySeed } from './outbound/seed/video-editing-agency.see
 @Module({
   imports: [
     TypeOrmModule.forFeature([StepEntity, TaskEntity, TriggerEntity, ToolEntity, MarketplaceInstallationEntity]),
-    AgencyCoreModule,
+    forwardRef(() => AgencyCoreModule),
     AgencyVersionsModule,
-    AgentsModule,
+    forwardRef(() => AgentsModule),
     ModelsModule,
-    StepsModule,
+    forwardRef(() => StepsModule),
     TriggersModule,
     forwardRef(() => ProjectsModule),
   ],
