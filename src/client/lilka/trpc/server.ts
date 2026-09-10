@@ -1030,6 +1030,9 @@ const appRouter = t.router({
     queryAiUsage: publicProcedure
       .output(AiUsageReportSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    syncAccountModels: publicProcedure
+      .output(z.object({ success: z.boolean() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryModelById: publicProcedure
       .input(QueryModelByIdSchema)
       .output(ModelResponseSchema.nullable())

@@ -13,6 +13,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { AcpConnectionChip, providerConnectStatus } from './AcpConnectionChip';
 import { AcpEditorPanel, type AcpProvider, type PanelMode } from './AcpEditorPanel';
+import { AcpRegistryBindingsManager } from './AcpRegistryBindingsManager';
 
 type AcpCategory = 'installed' | 'registry';
 
@@ -221,6 +222,9 @@ export function AcpLayout() {
             }
           />
         )}
+        <div style={{ marginTop: 20, borderTop: '1px solid var(--lk-border)', paddingTop: 16 }}>
+          <AcpRegistryBindingsManager />
+        </div>
       </ContentShell>
     </WorkspaceShell>
   );

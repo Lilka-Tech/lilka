@@ -9,7 +9,7 @@ export type ModelListItem = {
   pricePerMTokensIn?: number | null;
   pricePerMTokensOut?: number | null;
   pricePerMTokensCachedIn?: number | null;
-  provider?: { id: string; name: string; billingMode: 'local' | 'metered' | 'unknown' } | null;
+  provider?: { id: string; name: string; billingMode: 'local' | 'metered' | 'subscription' | 'unknown' } | null;
 };
 
 export type ModelMetadataStatus = 'enriched' | 'partial' | 'pending';

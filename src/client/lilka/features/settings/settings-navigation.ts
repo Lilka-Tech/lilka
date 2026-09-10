@@ -1,11 +1,10 @@
 import type { IconName } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 
-export type PersonalSettingsSection = 'account' | 'connections' | 'appearance' | 'notifications' | 'agents' | 'voice' | 'memory';
+export type PersonalSettingsSection = 'account' | 'appearance' | 'notifications' | 'agents' | 'voice' | 'memory';
 
 export const PERSONAL_SETTINGS_SECTIONS: readonly { id: PersonalSettingsSection; label: string; icon: IconName }[] = [
   { id: 'account', label: uiText('components.account.4d0751'), icon: 'User' },
-  { id: 'connections', label: uiText('components.connected.accounts.77f3c4'), icon: 'Lock' },
   { id: 'appearance', label: uiText('settings.appearance.8ecb9f'), icon: 'Settings' },
   { id: 'notifications', label: uiText('inbox.notifications.e9c967'), icon: 'Bell' },
   { id: 'agents', label: uiText('components.agents.9930c6'), icon: 'Agents' },

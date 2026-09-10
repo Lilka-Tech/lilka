@@ -52,6 +52,7 @@ const fieldLabelTextStyle: CSSProperties = {
 const providerDisplayName = (providerName?: string | null) => {
   if (!providerName) return uiText('console.no.provider.906591');
   if (providerName === 'openai-account') return uiText('components.openai.chatgpt.subscription.2790d5');
+  if (providerName === 'github-copilot-account') return 'GitHub Copilot (subscription)';
   return providerName;
 };
 
@@ -59,13 +60,19 @@ function modelToGridItem(m: ModelListItem): ConsoleCatalogGridItem {
   const metadataStatus = modelMetadataStatus(m);
   const metadata = modelMetadataBadge(metadataStatus);
   const contextLabel = formatContextWindow(m.contextWindow);
+  const isSubscription = m.provider?.billingMode === 'subscription';
 
   return {
     id: m.id,
     name: m.name,
     meta: contextLabel ?? undefined,
     icon: 'Model',
-    badges: <Chip tone={metadata.tone}>{metadata.label}</Chip>,
+    badges: (
+      <>
+        {isSubscription ? <Chip tone="info">OAuth subscription</Chip> : null}
+        <Chip tone={metadata.tone}>{metadata.label}</Chip>
+      </>
+    ),
   };
 }
 
@@ -74,11 +81,19 @@ export function ModelsTab() {
   const models = trpc.modelRouter.queryModels.useQuery();
   const providers = trpc.providerRouter.queryProviders.useQuery();
   const userSettings = trpc.userSettingsRouter.queryUserSettings.useQuery();
+  const syncAccountModels = trpc.modelRouter.syncAccountModels.useMutation();
   const syncAll = trpc.providerRouter.syncAllModels.useMutation({
-    onSuccess: (result) => {
+    onSuccess: async (result) => {
       setLastSyncAt(result.syncedAt ? new Date(result.syncedAt) : new Date());
       setLastSyncSynced(result.synced);
       setLastSyncFailedCount(result.failed.length);
+      // Force re-discovery of connected OAuth subscription accounts (Copilot/OpenAI),
+      // bypassing the query-time TTL, so the Sync button always refreshes their models.
+      try {
+        await syncAccountModels.mutateAsync();
+      } catch {
+        // Account re-discovery failures are surfaced via the connection status; keep the sync flow going.
+      }
       void utils.modelRouter.queryModels.invalidate();
       void utils.userSettingsRouter.queryUserSettings.invalidate();
     },

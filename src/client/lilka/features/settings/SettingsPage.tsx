@@ -10,8 +10,6 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { FileExplorerLayoutManager } from '@/client/lilka/features/appearance/FileExplorerLayoutManager';
 import { OwnershipChip } from '@/client/lilka/features/console/components/OwnershipChip';
-import { AcpRegistryBindingsManager } from '@/client/lilka/features/console/views/AcpView/AcpRegistryBindingsManager';
-import { OAuthTab } from '@/client/lilka/features/console/views/AiView/OAuthTab';
 import { IconThemeManager, ThemeManager } from '@/client/lilka/features/console/views/AppearanceView/AppearanceView';
 import { BackgroundManager } from '@/client/lilka/features/console/views/AppearanceView/BackgroundManager';
 import { MemoryScopeDetail } from '@/client/lilka/features/memories/components/MemoryScopePanel';
@@ -74,17 +72,6 @@ function PersonalSection({ section }: { section: PersonalSettingsSection }): Rea
   switch (section) {
     case 'account':
       return <AccountSettings />;
-    case 'connections':
-      return (
-        <PersonalContent
-          title={uiText('components.connected.accounts.77f3c4')}
-          description={uiText('settings.oauth.connections.belong.to.your.profile.but.tokens.remain.babe1f')}
-          icon="Lock"
-        >
-          <OAuthTab />
-          <AcpRegistryBindingsManager />
-        </PersonalContent>
-      );
     case 'appearance':
       return <AppearanceSettings />;
     case 'notifications':
