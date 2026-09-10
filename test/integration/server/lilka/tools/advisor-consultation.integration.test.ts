@@ -7,7 +7,7 @@ import type { AdvisorStreamEvent } from '@/server/shared/types/message-generatio
  * Nest module (blocked by a pre-existing agencies↔projects circular import unrelated to this
  * feature) and instead wire the real AdvisorExecutorAdapter against an in-memory agent repo and
  * a stubbed LLM stream, validating: caller → resolve advisor → one-shot answer with the advisor's
- * own model/tools, project-context inheritance, allow-list enforcement, and the guard paths.
+ * own model/tools, project-context inheritance, and the guard paths.
  */
 
 const llmModel = { id: 'model-adv', name: 'gpt', provider: { name: 'openai', apiKey: 'k', billingMode: 'byok' } };
@@ -90,7 +90,7 @@ describe('ask_advisor consultation (integration)', () => {
 
     const { events, result } = await collect(
       adapter.consultAdvisorStream({
-        callerAgent: { id: 'caller', advisorAgentIds: [] } as any,
+        callerAgent: { id: 'caller' } as any,
         advisorRef: { id: 'advisor-1' },
         question: 'Is this login query safe?',
         depth: 1,
@@ -111,25 +111,11 @@ describe('ask_advisor consultation (integration)', () => {
     expect(result.usage.costStatus).toBeDefined();
   });
 
-  it('enforces the caller allow-list', async () => {
+  it('consults a same-project advisor without any allow-list', async () => {
     const adapter = buildAdapter();
     const { result } = await collect(
       adapter.consultAdvisorStream({
-        callerAgent: { id: 'caller', advisorAgentIds: ['some-other-advisor'] } as any,
-        advisorRef: { id: 'advisor-1' },
-        question: 'q',
-        depth: 1,
-        userSettings,
-      }),
-    );
-    expect(result.errorCode).toBe('ADVISOR_NOT_ALLOWED');
-  });
-
-  it('allows a whitelisted advisor', async () => {
-    const adapter = buildAdapter();
-    const { result } = await collect(
-      adapter.consultAdvisorStream({
-        callerAgent: { id: 'caller', advisorAgentIds: ['advisor-1'] } as any,
+        callerAgent: { id: 'caller' } as any,
         advisorRef: { id: 'advisor-1' },
         question: 'q',
         depth: 1,
@@ -144,7 +130,7 @@ describe('ask_advisor consultation (integration)', () => {
     const adapter = buildAdapter({ advisor: advisorAgent({ model: null, resolvedExecutionSequence: [{ type: 'acp', id: 'acp-1', entity: {} }] }) });
     const { result } = await collect(
       adapter.consultAdvisorStream({
-        callerAgent: { id: 'caller', advisorAgentIds: [] } as any,
+        callerAgent: { id: 'caller' } as any,
         advisorRef: { id: 'advisor-1' },
         question: 'q',
         depth: 1,
@@ -158,7 +144,7 @@ describe('ask_advisor consultation (integration)', () => {
     const adapter = buildAdapter();
     const { result } = await collect(
       adapter.consultAdvisorStream({
-        callerAgent: { id: 'caller', advisorAgentIds: [] } as any,
+        callerAgent: { id: 'caller' } as any,
         advisorRef: { id: 'advisor-1' },
         question: 'q',
         depth: AdvisorExecutorAdapter.MAX_DEPTH,
@@ -172,7 +158,7 @@ describe('ask_advisor consultation (integration)', () => {
     const adapter = buildAdapter({ advisor: advisorAgent({ scopeProjectId: 'project-B' }) });
     const { result } = await collect(
       adapter.consultAdvisorStream({
-        callerAgent: { id: 'caller', advisorAgentIds: [], scopeProjectId: 'project-A' } as any,
+        callerAgent: { id: 'caller', scopeProjectId: 'project-A' } as any,
         advisorRef: { id: 'advisor-1' },
         question: 'q',
         depth: 1,
@@ -186,7 +172,7 @@ describe('ask_advisor consultation (integration)', () => {
     const adapter = buildAdapter();
     const { result } = await collect(
       adapter.consultAdvisorStream({
-        callerAgent: { id: 'caller', advisorAgentIds: [] } as any,
+        callerAgent: { id: 'caller' } as any,
         advisorRef: { id: 'advisor-1' },
         question: '  ',
         depth: 1,
