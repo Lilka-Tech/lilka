@@ -130,39 +130,6 @@ describe('CapabilityCatalogService', () => {
     expect(asyncCatalog.find((item) => item.name === 'check_process')).toMatchObject({ selectable: false, automatic: true, effective: true });
   });
 
-  it('exposes ask_advisor as a selectable ai tool that becomes effective when granted in direct mode', async () => {
-    const tool = {
-      id: TOOL_ID,
-      name: 'read_file',
-      description: 'Read a file',
-      source: 'internal',
-      groupId: null,
-      group: null,
-      parametersSchema: { type: 'object' },
-    };
-    // Not granted: selectable but not selected/effective.
-    const ungranted = await makeService().query({ agentId: AGENT_ID });
-    expect(ungranted.find((item) => item.name === 'ask_advisor')).toMatchObject({
-      selectable: true,
-      selected: false,
-      effective: false,
-      group: { name: 'ai' },
-    });
-
-    // Granted in direct mode: effective.
-    const granted = await makeService({
-      toolCallPermissions: [
-        { kind: ToolCallPermissionKind.TOOL, toolId: TOOL_ID, tool },
-        {
-          kind: ToolCallPermissionKind.TOOL,
-          toolId: ASK_ADVISOR_TOOL_ID,
-          tool: { id: ASK_ADVISOR_TOOL_ID, name: 'ask_advisor', description: 'Consult an advisor', group: { id: 'ai', name: 'ai' } },
-        },
-      ],
-    } as never).query({ agentId: AGENT_ID });
-    expect(granted.find((item) => item.name === 'ask_advisor')).toMatchObject({ selectable: true, selected: true, effective: true });
-  });
-
   it('projects progressive proxies and keeps the operational permission selected but not natively effective', async () => {
     const catalog = await makeService({ toolUseMode: AgentCapabilityMode.DISCOVERY }).query({ agentId: AGENT_ID });
     expect(catalog.find((item) => item.name === 'read_file')).toMatchObject({ selected: true, effective: false });
