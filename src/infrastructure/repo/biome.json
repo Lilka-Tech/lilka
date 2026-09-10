@@ -76,7 +76,10 @@
       "!src/client/website/contribution-agreement.ts",
       "!.agents",
       "!test-results",
-      "!graphify-out"
+      "!graphify-out",
+      "!src/infrastructure/native/**/target",
+      "!.stryker-tmp",
+      "!.playwright-cli"
     ]
   },
   "overrides": [
