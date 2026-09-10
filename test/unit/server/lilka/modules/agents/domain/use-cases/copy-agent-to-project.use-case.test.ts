@@ -186,7 +186,10 @@ describe('CopyAgentToProjectUseCase', () => {
     let created: Record<string, unknown> | undefined;
     const sourceWithAdvisors = {
       ...source,
-      advisorAgentIds: ['advisor-1', 'advisor-2'],
+      toolCallPermissions: [
+        { kind: 'advisor', advisorAgentId: 'advisor-1' },
+        { kind: 'advisor', advisorAgentId: 'advisor-2' },
+      ],
     };
     const advisorsById: Record<string, { id: string; name: string }> = {
       'advisor-1': { id: 'advisor-1', name: 'Researcher' },
@@ -209,13 +212,14 @@ describe('CopyAgentToProjectUseCase', () => {
 
     const copy = await useCase.execute('agent-a' as never, 'project-b' as never);
 
-    expect(created?.advisorAgentIds).toEqual(['target-researcher']);
-    expect(copy.copyReport?.resetFields).toEqual(expect.arrayContaining(['advisorAgentIds']));
+    const advisorPerms = ((created?.toolCallPermissions ?? []) as Array<{ kind: string; advisorAgentId?: string }>).filter((p) => p.kind === 'advisor');
+    expect(advisorPerms).toEqual([{ kind: 'advisor', advisorAgentId: 'target-researcher' }]);
+    expect(copy.copyReport?.resetFields).toEqual(expect.arrayContaining(['advisorPermissions']));
   });
 
   it('drops an advisor whose target name is ambiguous (duplicate agents in target project)', async () => {
     let created: Record<string, unknown> | undefined;
-    const sourceWithAdvisors = { ...source, advisorAgentIds: ['advisor-1'] };
+    const sourceWithAdvisors = { ...source, toolCallPermissions: [{ kind: 'advisor', advisorAgentId: 'advisor-1' }] };
     const useCase = new CopyAgentToProjectUseCase(
       { info: () => undefined } as never,
       {
@@ -236,11 +240,12 @@ describe('CopyAgentToProjectUseCase', () => {
 
     const copy = await useCase.execute('agent-a' as never, 'project-b' as never);
 
-    expect(created?.advisorAgentIds).toEqual([]);
-    expect(copy.copyReport?.resetFields).toEqual(expect.arrayContaining(['advisorAgentIds']));
+    const advisorPerms = ((created?.toolCallPermissions ?? []) as Array<{ kind: string }>).filter((p) => p.kind === 'advisor');
+    expect(advisorPerms).toEqual([]);
+    expect(copy.copyReport?.resetFields).toEqual(expect.arrayContaining(['advisorPermissions']));
   });
 
-  it('does not reset advisorAgentIds when the source has no advisors', async () => {
+  it('does not reset advisor permissions when the source has no advisors', async () => {
     let created: Record<string, unknown> | undefined;
     const useCase = new CopyAgentToProjectUseCase(
       { info: () => undefined } as never,
@@ -255,8 +260,9 @@ describe('CopyAgentToProjectUseCase', () => {
 
     const copy = await useCase.execute('agent-a' as never, 'project-b' as never);
 
-    expect(created?.advisorAgentIds).toEqual([]);
-    expect(copy.copyReport?.resetFields).not.toContain('advisorAgentIds');
+    const advisorPerms = ((created?.toolCallPermissions ?? []) as Array<{ kind: string }>).filter((p) => p.kind === 'advisor');
+    expect(advisorPerms).toEqual([]);
+    expect(copy.copyReport?.resetFields).not.toContain('advisorPermissions');
   });
 
   it('reuses persistent lineage for retries and coalesces concurrent requests', async () => {
@@ -413,6 +419,7 @@ it('requires an explicit copy policy when an AgentEntity column or relation is a
     type: 'normalize',
     name: 'unique-redacted',
     description: 'redacted',
+    behaviorKey: 'null',
     systemPrompt: 'redacted',
     acpCommand: 'portable-or-null',
     acpArgs: 'portable-or-null',
@@ -435,8 +442,9 @@ it('requires an explicit copy policy when an AgentEntity column or relation is a
     frequencyPenalty: 'copy',
     reasoningEffort: 'copy',
     contextStrategy: 'copy',
+    injectSkillMarkdown: 'copy',
+    injectKnowledgeContext: 'copy',
     toolCallPermissions: 'new-owned-mapped-rows',
-    advisorAgentIds: 'portable-by-name',
     knowledgeLabIds: 'empty',
     knowledgeLabBindings: 'empty',
   };
