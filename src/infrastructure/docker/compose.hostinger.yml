@@ -1,6 +1,6 @@
 services:
   lilka-api:
-    image: ghcr.io/caleul/lilka-api:latest
+    image: ${LILKA_API_IMAGE:-ghcr.io/caleul/lilka-api:latest}
     restart: unless-stopped
     ports:
       - "127.0.0.1:3001:3001"

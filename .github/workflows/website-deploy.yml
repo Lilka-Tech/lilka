@@ -1,4 +1,4 @@
-name: website-deploy
+name: production-deploy
 
 on:
   push:
@@ -6,11 +6,11 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: website-production
+  group: lilka-production
   cancel-in-progress: false
 
 jobs:
-  build-and-deploy:
+  website:
     runs-on: [self-hosted, linux, x64, lilka-vps]
     permissions:
       contents: read
@@ -62,3 +62,78 @@ jobs:
           curl --fail --silent --show-error --retry 5 --retry-delay 3 https://lilka.tech/contribute > /dev/null
           curl --fail --silent --show-error --retry 5 --retry-delay 3 https://lilka.tech/contributors > /dev/null
           curl --fail --silent --show-error --range 0-31 https://lilka.tech/assets/motion/section-01-hero.mp4 > /dev/null
+
+  remote-api:
+    runs-on: [self-hosted, linux, x64, lilka-vps]
+    permissions:
+      contents: read
+    env:
+      API_ENV_FILE: /opt/lilka-api/.env
+      API_IMAGE: lilka-api:${{ github.sha }}
+      API_COMPOSE_PROJECT: lilka-api
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate API deployment prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s "$API_ENV_FILE"
+          docker version
+          docker compose version
+          docker compose \
+            --project-name "$API_COMPOSE_PROJECT" \
+            --env-file "$API_ENV_FILE" \
+            -f src/infrastructure/docker/compose.hostinger.yml \
+            config --quiet
+      - name: Build immutable API image
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker build \
+            --file src/infrastructure/docker/api.Dockerfile \
+            --tag "$API_IMAGE" \
+            .
+      - name: Deploy and verify remote API
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          compose=(
+            docker compose
+            --project-name "$API_COMPOSE_PROJECT"
+            --env-file "$API_ENV_FILE"
+            -f src/infrastructure/docker/compose.hostinger.yml
+          )
+          previous_container="$("${compose[@]}" ps --quiet lilka-api || true)"
+          previous_image=""
+          if test -n "$previous_container"; then
+            previous_image="$(docker inspect --format '{{.Config.Image}}' "$previous_container")"
+          fi
+
+          rollback() {
+            if test -z "$previous_image"; then
+              echo 'API deployment failed and no previous image was available for rollback.' >&2
+              return
+            fi
+            echo "Rolling API back to $previous_image"
+            LILKA_API_IMAGE="$previous_image" "${compose[@]}" up --detach --no-deps lilka-api
+          }
+          trap rollback ERR
+
+          LILKA_API_IMAGE="$API_IMAGE" "${compose[@]}" up --detach --no-deps lilka-api
+
+          ready=false
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --show-error http://127.0.0.1:3001/ready | grep --quiet '"status":"ready"'; then
+              ready=true
+              break
+            fi
+            echo "Waiting for the API to become ready ($attempt/30)..."
+            sleep 2
+          done
+          test "$ready" = true
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 https://api.lilka.tech/health | grep --quiet '"service":"lilka-api"'
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 https://api.lilka.tech/ready | grep --quiet '"status":"ready"'
+
+          trap - ERR
+          echo "API deployment completed with image $API_IMAGE"
