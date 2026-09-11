@@ -4,7 +4,11 @@ export default {
   ignorePatterns: ['/output', '/dist', '/dist-*', '/test-results', '/.playwright-cli', '/.fallow', '/.18d0f9*.bun-build'],
   testRunner: 'command',
   commandRunner: {
-    command: 'bun --config=src/infrastructure/repo/bunfig.toml test --concurrency=1 test/unit test/integration',
+    // Use the per-file bounded runner (each test file in its own process) instead of a single
+    // `bun test` invocation: this suite requires process isolation (ACP/native/X11/subprocess
+    // handles pollute a shared process). LILKA_SKIP_MUTATION=true prevents recursing into the
+    // mutation stage that run-full-suite now appends.
+    command: 'LILKA_SKIP_MUTATION=true bun test/scripts/run-full-suite.mjs',
   },
   coverageAnalysis: 'off',
   disableTypeChecks: 'src/**/*.{ts,tsx}',

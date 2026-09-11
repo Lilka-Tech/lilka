@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
-import { ApfelAvailabilityGuard } from '@/server/lilka/apple-intelligence/domain/services/apfel-availability-guard.service';
+import { ApfelAvailabilityService } from '@/server/lilka/apple-intelligence/domain/services/apfel-availability.service';
 
 const mockLogger = { info: mock(() => {}), warn: mock(() => {}), debug: mock(() => {}) } as any;
 
-describe('ApfelAvailabilityGuard', () => {
+describe('ApfelAvailabilityService', () => {
   const mockInstaller = { ensureInstalled: mock(() => Promise.resolve({ installed: true })) } as any;
   const mockProcessManager = { start: mock(() => Promise.resolve(true)) } as any;
 
@@ -16,7 +16,7 @@ describe('ApfelAvailabilityGuard', () => {
     const originalPlatform = Object.getOwnPropertyDescriptor(process, 'platform');
     Object.defineProperty(process, 'platform', { value: 'linux', configurable: true });
 
-    const guard = new ApfelAvailabilityGuard(mockLogger, mockInstaller, mockProcessManager);
+    const guard = new ApfelAvailabilityService(mockLogger, mockInstaller, mockProcessManager);
     const result = await guard.isAvailable();
 
     expect(result).toBe(false);
@@ -32,7 +32,7 @@ describe('ApfelAvailabilityGuard', () => {
     Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true });
     mockInstaller.ensureInstalled.mockResolvedValueOnce({ installed: false, error: 'brew not found' });
 
-    const guard = new ApfelAvailabilityGuard(mockLogger, mockInstaller, mockProcessManager);
+    const guard = new ApfelAvailabilityService(mockLogger, mockInstaller, mockProcessManager);
     const result = await guard.isAvailable();
 
     expect(result).toBe(false);
@@ -49,7 +49,7 @@ describe('ApfelAvailabilityGuard', () => {
     mockInstaller.ensureInstalled.mockResolvedValueOnce({ installed: true });
     mockProcessManager.start.mockResolvedValueOnce(false);
 
-    const guard = new ApfelAvailabilityGuard(mockLogger, mockInstaller, mockProcessManager);
+    const guard = new ApfelAvailabilityService(mockLogger, mockInstaller, mockProcessManager);
     const result = await guard.isAvailable();
 
     expect(result).toBe(false);
@@ -65,7 +65,7 @@ describe('ApfelAvailabilityGuard', () => {
     mockInstaller.ensureInstalled.mockResolvedValueOnce({ installed: true });
     mockProcessManager.start.mockResolvedValueOnce(true);
 
-    const guard = new ApfelAvailabilityGuard(mockLogger, mockInstaller, mockProcessManager);
+    const guard = new ApfelAvailabilityService(mockLogger, mockInstaller, mockProcessManager);
     const result = await guard.isAvailable();
 
     expect(result).toBe(true);

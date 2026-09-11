@@ -38,6 +38,8 @@ export class CustomToolCatalogService {
   }
 
   private scoped(manager: EntityManager): CustomToolCatalogService {
+    // Transaction-scoped copy built from the transactional EntityManager's repositories; not DI-resolvable.
+    // nestjs-doctor-ignore-next-line architecture/no-manual-instantiation
     return new CustomToolCatalogService(
       manager.getRepository(this.tools.target),
       manager.getRepository(this.groups.target),

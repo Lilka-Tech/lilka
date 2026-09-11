@@ -10,6 +10,7 @@ import { localHttpLogRedaction } from '@/server/shared/helpers/local-http-log-re
 import { publicRpcErrorData } from '@/server/shared/helpers/public-rpc-error-data';
 import { localizeServerError } from '@/server/shared/i18n/server-messages';
 import { EnvModule } from '@/server/shared/modules/env/env.port';
+import { DatabaseReadinessService } from '@/server/shared/modules/runtime/database-readiness.service';
 import { GlobalModule } from '../shared/modules/global.module';
 import { AcpsModule } from './acps/acps.module';
 import { AgencyModule } from './agencies/agencies.module';
@@ -183,6 +184,6 @@ function toPromptDirectiveError(cause: unknown): PromptDirectiveFileMentionError
     ...DomainModules,
   ],
   controllers: [DesktopHealthController],
-  providers: [LilkaBootstrapOrchestrator],
+  providers: [LilkaBootstrapOrchestrator, DatabaseReadinessService],
 })
 export class AppModule {}

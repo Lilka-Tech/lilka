@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
-import { ApfelAvailabilityGuard } from '@/server/lilka/apple-intelligence/domain/services/apfel-availability-guard.service';
+import { ApfelAvailabilityService } from '@/server/lilka/apple-intelligence/domain/services/apfel-availability.service';
 
 const mockLogger = { info: mock(() => {}), warn: mock(() => {}), debug: mock(() => {}) } as any;
 
-describe('ApfelAvailabilityGuard - platform variations', () => {
+describe('ApfelAvailabilityService - platform variations', () => {
   const mockInstaller = { ensureInstalled: mock(() => Promise.resolve({ installed: true })) } as any;
   const mockProcessManager = { start: mock(() => Promise.resolve(true)) } as any;
 
@@ -31,7 +31,7 @@ describe('ApfelAvailabilityGuard - platform variations', () => {
   it(
     'returns false on Windows',
     withPlatform('win32', async () => {
-      const guard = new ApfelAvailabilityGuard(mockLogger, mockInstaller, mockProcessManager);
+      const guard = new ApfelAvailabilityService(mockLogger, mockInstaller, mockProcessManager);
       expect(await guard.isAvailable()).toBe(false);
       expect(mockInstaller.ensureInstalled).not.toHaveBeenCalled();
     }),
@@ -40,7 +40,7 @@ describe('ApfelAvailabilityGuard - platform variations', () => {
   it(
     'returns false on Linux',
     withPlatform('linux', async () => {
-      const guard = new ApfelAvailabilityGuard(mockLogger, mockInstaller, mockProcessManager);
+      const guard = new ApfelAvailabilityService(mockLogger, mockInstaller, mockProcessManager);
       expect(await guard.isAvailable()).toBe(false);
     }),
   );
@@ -48,7 +48,7 @@ describe('ApfelAvailabilityGuard - platform variations', () => {
   it(
     'returns false on FreeBSD',
     withPlatform('freebsd', async () => {
-      const guard = new ApfelAvailabilityGuard(mockLogger, mockInstaller, mockProcessManager);
+      const guard = new ApfelAvailabilityService(mockLogger, mockInstaller, mockProcessManager);
       expect(await guard.isAvailable()).toBe(false);
     }),
   );
@@ -56,7 +56,7 @@ describe('ApfelAvailabilityGuard - platform variations', () => {
   it(
     'proceeds with installer on darwin',
     withPlatform('darwin', async () => {
-      const guard = new ApfelAvailabilityGuard(mockLogger, mockInstaller, mockProcessManager);
+      const guard = new ApfelAvailabilityService(mockLogger, mockInstaller, mockProcessManager);
       await guard.isAvailable();
       expect(mockInstaller.ensureInstalled).toHaveBeenCalledTimes(1);
     }),
@@ -65,7 +65,7 @@ describe('ApfelAvailabilityGuard - platform variations', () => {
   it(
     'calls processManager.start only after successful install on darwin',
     withPlatform('darwin', async () => {
-      const guard = new ApfelAvailabilityGuard(mockLogger, mockInstaller, mockProcessManager);
+      const guard = new ApfelAvailabilityService(mockLogger, mockInstaller, mockProcessManager);
       await guard.isAvailable();
       expect(mockProcessManager.start).toHaveBeenCalledTimes(1);
     }),
@@ -75,7 +75,7 @@ describe('ApfelAvailabilityGuard - platform variations', () => {
     'does not call processManager.start when install fails on darwin',
     withPlatform('darwin', async () => {
       mockInstaller.ensureInstalled.mockResolvedValue({ installed: false, error: 'permission denied' });
-      const guard = new ApfelAvailabilityGuard(mockLogger, mockInstaller, mockProcessManager);
+      const guard = new ApfelAvailabilityService(mockLogger, mockInstaller, mockProcessManager);
       const result = await guard.isAvailable();
       expect(result).toBe(false);
       expect(mockProcessManager.start).not.toHaveBeenCalled();

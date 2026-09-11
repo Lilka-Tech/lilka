@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import type { AppleIntelligenceStatus } from '../dtos/apple-intelligence-status';
-import { ApfelAvailabilityGuard } from '../services/apfel-availability-guard.service';
+import { ApfelAvailabilityService } from '../services/apfel-availability.service';
 import { ApfelProcessManager } from '../services/apfel-process-manager.service';
 
 @Injectable()
 export class QueryAppleIntelligenceStatusUseCase {
   constructor(
-    private readonly availabilityGuard: ApfelAvailabilityGuard,
+    private readonly availabilityGuard: ApfelAvailabilityService,
     private readonly processManager: ApfelProcessManager,
   ) {}
 

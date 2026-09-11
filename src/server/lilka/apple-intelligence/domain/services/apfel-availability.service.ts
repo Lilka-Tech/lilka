@@ -4,9 +4,9 @@ import { ApfelInstaller } from './apfel-installer.service';
 import { ApfelProcessManager } from './apfel-process-manager.service';
 
 @Injectable()
-export class ApfelAvailabilityGuard {
+export class ApfelAvailabilityService {
   constructor(
-    @InjectPinoLogger(ApfelAvailabilityGuard.name)
+    @InjectPinoLogger(ApfelAvailabilityService.name)
     private readonly logger: PinoLogger,
     private readonly installer: ApfelInstaller,
     private readonly processManager: ApfelProcessManager,

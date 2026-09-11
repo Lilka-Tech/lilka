@@ -80,3 +80,19 @@ for (const [index, file] of files.entries()) {
 }
 
 console.log(`\n[full-suite] ${passed} test files passed.`);
+
+// Mutation testing as the final stage. It is the slowest gate (re-runs the suite per mutant), so it
+// can be skipped for fast iterations with LILKA_SKIP_MUTATION=true; it runs by default otherwise.
+if (process.env.LILKA_SKIP_MUTATION === 'true') {
+  console.log('[full-suite] Mutation testing skipped (LILKA_SKIP_MUTATION=true).');
+} else {
+  console.log('[full-suite] Running mutation tests (Stryker)…');
+  const mutation = spawnSync(process.execPath, ['test/scripts/run-bounded-command.mjs', 'bunx', 'stryker', 'run', 'test/stryker.config.mjs'], {
+    cwd: process.cwd(),
+    env: { ...process.env, LILKA_TEST_MAX_RSS_MIB: process.env.LILKA_TEST_MAX_RSS_MIB ?? '4096' },
+    stdio: 'inherit',
+  });
+  if (mutation.error) throw mutation.error;
+  if (mutation.status !== 0) process.exit(mutation.status ?? 1);
+  console.log('[full-suite] Mutation tests passed.');
+}

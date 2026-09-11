@@ -5,6 +5,7 @@ import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
 import { compactLogMethod } from '@/server/shared/helpers/compact-log-method.helper';
 import { localizeServerError } from '@/server/shared/i18n/server-messages';
+import { DatabaseReadinessService } from '@/server/shared/modules/runtime/database-readiness.service';
 import { AgencyCatalogModule } from './agency-catalog/agency-catalog.module';
 import { AppearanceModule } from './appearance/appearance.module';
 import { AuthModule } from './auth/auth.module';
@@ -68,6 +69,6 @@ const trpcLogger = process.env.LILKA_COMPACT_LOGS === 'true' ? new ConsoleLogger
     MarketplaceModule,
   ],
   controllers: [ApiHealthController],
-  providers: [MarketplaceTrpcContext, { provide: APP_FILTER, useClass: PublicApiExceptionFilter }],
+  providers: [DatabaseReadinessService, MarketplaceTrpcContext, { provide: APP_FILTER, useClass: PublicApiExceptionFilter }],
 })
 export class AppModule {}

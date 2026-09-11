@@ -29,6 +29,7 @@ import { ScopedMemoryMcpGateway } from './scoped-memory-mcp-gateway.service';
 export class HistoryReassessmentService {
   constructor(
     @InjectDataSource() private readonly db: DataSource,
+    private readonly curationBatch: CurationBatchService,
     private readonly history: HistoryService,
     @Optional() private readonly gateway?: ScopedMemoryMcpGateway,
   ) {}
@@ -262,7 +263,7 @@ export class HistoryReassessmentService {
         )
           throw new Error('Reassessment source changed');
       }
-      const batch = await new CurationBatchService(this.db).enqueue(
+      const batch = await this.curationBatch.enqueue(
         {
           purpose: 'memory',
           sources: references,

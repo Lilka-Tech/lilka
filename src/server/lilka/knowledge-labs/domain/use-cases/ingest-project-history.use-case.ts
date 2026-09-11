@@ -70,48 +70,7 @@ export class IngestProjectHistoryUseCase {
     if (origins.includes('chronicle')) items.push(...(await this.collectChronicles(input.projectId, input.onlyRefId)));
     if (origins.includes('memory')) items.push(...(await this.collectMemories(input.projectId, input.onlyRefId)));
 
-    // Existing derived sources in this lab, keyed by origin:refId for dedup.
-    const existing = await this.sourceRepository.findByLabId(labId);
-    const byKey = new Map<string, { id: UUID; contentHash: string | null }>();
-    for (const source of existing) {
-      const origin = source.metadata?.origin;
-      const refId = source.metadata?.sourceRefId;
-      if (typeof origin === 'string' && typeof refId === 'string') {
-        byKey.set(`${origin}:${refId}`, { id: source.id, contentHash: source.contentHash ?? null });
-      }
-    }
-
-    let created = 0;
-    let updated = 0;
-    let skipped = 0;
-    const toProcess: UUID[] = [];
-
-    for (const item of items) {
-      const content = item.content.slice(0, MAX_DERIVED_CHARS);
-      const hash = this.computeHash(content);
-      const key = `${item.origin}:${item.refId}`;
-      const current = byKey.get(key);
-      if (!current) {
-        const source = await this.addSource.execute({
-          labId,
-          sourceType: KnowledgeSourceType.TEXT,
-          name: item.name,
-          content,
-          metadata: { origin: item.origin, sourceRefId: item.refId, derived: true },
-        });
-        created++;
-        toProcess.push(source.id as UUID);
-        continue;
-      }
-      if (current.contentHash === hash) {
-        skipped++;
-        continue;
-      }
-      // Content changed: refresh the source so processing publishes a new version.
-      await this.sourceRepository.update(current.id, { content, status: KnowledgeSourceStatus.PENDING });
-      updated++;
-      toProcess.push(current.id);
-    }
+    const { created, updated, skipped, toProcess } = await this.reconcileDerivedSources(labId, items);
 
     let processed = 0;
     for (const sourceId of toProcess) {
@@ -127,6 +86,52 @@ export class IngestProjectHistoryUseCase {
 
     this.logger.info(`Ingested project ${input.projectId} history into lab ${labId}: +${created} ~${updated} =${skipped} (processed ${processed})`);
     return { labId, created, updated, skipped, processed };
+  }
+
+  /**
+   * Reconciles the collected history items against the lab's existing derived sources: creates new
+   * TEXT sources, refreshes changed ones (by content hash), and skips unchanged ones. Returns the
+   * counts and the source ids that need (re)processing.
+   */
+  private async reconcileDerivedSources(labId: UUID, items: DerivedItem[]): Promise<{ created: number; updated: number; skipped: number; toProcess: UUID[] }> {
+    const existing = await this.sourceRepository.findByLabId(labId);
+    const byKey = new Map<string, { id: UUID; contentHash: string | null }>();
+    for (const source of existing) {
+      const origin = source.metadata?.origin;
+      const refId = source.metadata?.sourceRefId;
+      if (typeof origin === 'string' && typeof refId === 'string') {
+        byKey.set(`${origin}:${refId}`, { id: source.id, contentHash: source.contentHash ?? null });
+      }
+    }
+
+    let created = 0;
+    let updated = 0;
+    let skipped = 0;
+    const toProcess: UUID[] = [];
+    for (const item of items) {
+      const content = item.content.slice(0, MAX_DERIVED_CHARS);
+      const hash = this.computeHash(content);
+      const current = byKey.get(`${item.origin}:${item.refId}`);
+      if (!current) {
+        const source = await this.addSource.execute({
+          labId,
+          sourceType: KnowledgeSourceType.TEXT,
+          name: item.name,
+          content,
+          metadata: { origin: item.origin, sourceRefId: item.refId, derived: true },
+        });
+        created++;
+        toProcess.push(source.id as UUID);
+      } else if (current.contentHash === hash) {
+        skipped++;
+      } else {
+        // Content changed: refresh the source so processing publishes a new version.
+        await this.sourceRepository.update(current.id, { content, status: KnowledgeSourceStatus.PENDING });
+        updated++;
+        toProcess.push(current.id);
+      }
+    }
+    return { created, updated, skipped, toProcess };
   }
 
   /**

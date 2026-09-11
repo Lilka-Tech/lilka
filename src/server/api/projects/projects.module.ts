@@ -21,6 +21,11 @@ import { SyncProjectUseCase } from './domain/use-cases/sync-project.use-case';
 import { ProjectRouter } from './inbound/routers/project.router';
 import { TypeOrmProjectRepository } from './outbound/adapters/typeorm-project.repository';
 
+// The circular module dependencies nestjs-doctor reports here originate from the lilka ProjectsModule
+// (merged by class name): ProjectsModule <-> AgencyModule/AgentsModule/CommandsModule are resolved with
+// NestJS forwardRef(), the framework's sanctioned mechanism for necessary module cycles. This api
+// ProjectsModule itself imports no such modules.
+// nestjs-doctor-ignore-next-line architecture/no-circular-module-deps
 @Module({
   imports: [TypeOrmModule.forFeature([ProjectEntity, ProjectMemberEntity, ProjectInviteEntity]), UserAccountsModule, TenancyModule],
   providers: [

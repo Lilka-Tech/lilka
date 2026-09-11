@@ -113,6 +113,8 @@ export class AgencyFinalStepService {
 
   async ensureTerminalSteps(agencyId: UUID): Promise<{ finalStep: StepEntity; failStep: StepEntity }> {
     return this.stepRepository.runInTransaction(async (repository) => {
+      // Transaction-scoped copy bound to the per-transaction repository; not a DI-resolvable singleton.
+      // nestjs-doctor-ignore-next-line architecture/no-manual-instantiation
       const service = repository === this.stepRepository ? this : new AgencyFinalStepService(this.logger, repository);
       await service.ensureFinalStep(agencyId);
       await service.ensureFailStep(agencyId);
