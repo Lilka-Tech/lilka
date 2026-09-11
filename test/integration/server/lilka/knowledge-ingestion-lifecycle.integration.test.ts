@@ -8,6 +8,8 @@ import { KnowledgeIngestionJobEntity } from '@/server/lilka/knowledge-labs/domai
 import { KnowledgeLabEntity } from '@/server/lilka/knowledge-labs/domain/entities/knowledge-lab.entity';
 import { KnowledgeSourceEntity } from '@/server/lilka/knowledge-labs/domain/entities/knowledge-source.entity';
 import { KnowledgeSourceVersionEntity } from '@/server/lilka/knowledge-labs/domain/entities/knowledge-source-version.entity';
+import { EntityExtractorService } from '@/server/lilka/knowledge-labs/domain/services/entity-extractor.service';
+import { KnowledgeGraphService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-graph.service';
 import { KnowledgeSourceExtractorService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-source-extractor.service';
 import { ProcessKnowledgeSourceUseCase } from '@/server/lilka/knowledge-labs/domain/use-cases/process-knowledge-source.use-case';
 import { RemoveKnowledgeSourceUseCase } from '@/server/lilka/knowledge-labs/domain/use-cases/remove-knowledge-source.use-case';
@@ -45,6 +47,9 @@ function processor(
     chunks,
     { extract } as never,
     { embedMany, model: 'none' } as never,
+    new EntityExtractorService(),
+    new KnowledgeGraphService(db),
+    { ensureConfigured: async () => ({ rebuilt: false }), upsert: async () => undefined, deleteChunks: async () => undefined } as never,
     db.getRepository(KnowledgeSourceVersionEntity),
     db.getRepository(KnowledgeIngestionJobEntity),
   );

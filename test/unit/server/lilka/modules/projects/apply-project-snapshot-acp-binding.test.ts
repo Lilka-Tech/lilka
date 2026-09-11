@@ -71,7 +71,7 @@ it('rejects an unbound ACP before creating any imported resource', async () => {
 it('binds only an explicitly selected local ACP and preserves it on reapply', async () => {
   const f = fixture();
   await f.useCase.execute(projectId, f.snapshot, { acpBindings: { [ref]: localId } });
-  expect(f.agents.get('owned-agent').executionSequence).toEqual([{ type: 'acp', id: localId, registryId: `legacy.${sourceId}` }]);
+  expect(f.agents.get('owned-agent').executionSequence).toEqual([{ type: 'acp', id: localId, registryId: undefined }]);
   expect(f.mappings.get(ref)).toBe(localId);
   await f.useCase.execute(projectId, f.snapshot);
   expect(f.agents.size).toBe(1);
@@ -108,7 +108,6 @@ it('uses the profile registry choice on import and retains the required registry
   f.snapshot.harness.acpProviders[0].registryId = 'cursor';
   f.useCase.registryBindings = {
     captureResolver: async () => ({
-      registerRequirement: async (_ref: string, _name: string, registry: string) => registry,
       resolve: async (registry: string) => (registry === 'cursor' ? { id: localId } : null),
     }),
   };
@@ -126,7 +125,6 @@ it('captures one profile resolver for every ACP requirement in an import', async
     captureResolver: async () => {
       captures++;
       return {
-        registerRequirement: async (_ref: string, _name: string, registry: string) => registry,
         resolve: async () => {
           resolves++;
           return { id: localId };

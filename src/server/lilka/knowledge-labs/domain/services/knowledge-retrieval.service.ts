@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import type { UUID } from '@/server/shared/types/uuid';
 import { validateKnowledgeReferences } from './knowledge-citation-validation';
 import { KnowledgeGraphService } from './knowledge-graph.service';
+import { KnowledgeVectorStoreService } from './knowledge-vector-store.service';
 import { LocalEmbeddingProviderService } from './local-embedding-provider.service';
 
 export interface KnowledgeCitation {
@@ -36,6 +37,7 @@ export class KnowledgeRetrievalService {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly embeddings: LocalEmbeddingProviderService,
+    private readonly vectorStore: KnowledgeVectorStoreService,
     private readonly graph?: KnowledgeGraphService,
   ) {}
 
@@ -277,61 +279,44 @@ export class KnowledgeRetrievalService {
     return { policyVersion: 'knowledge-v2', query, labIds, degradedMode: 'lexical', lexicalMode: 'none', citations: [] };
   }
 
+  /**
+   * Native KNN over the sqlite-vec store. Replaces the previous brute-force scan (which parsed every
+   * chunk embedding in JS and capped at 5000 rows, risking missed candidates). The vec table returns
+   * the true nearest neighbors; we then hydrate content/metadata/title for the matched chunk ids and
+   * convert distance to a bounded similarity for RRF fusion downstream.
+   */
   private async semanticCandidates(labIds: UUID[], query: number[], limit: number): Promise<KnowledgeCitation[]> {
-    const placeholders = labIds.map(() => '?').join(',');
+    const hits = await this.vectorStore.knn(labIds, query, limit);
+    if (hits.length === 0) return [];
+    const byId = new Map(hits.map((hit) => [hit.chunkId, hit.distance]));
+    const idPlaceholders = hits.map(() => '?').join(',');
     const rows = (await this.dataSource.query(
-      `SELECT c.id AS chunkId, c.labId, c.sourceId, c.sourceVersionId, c.content, c.embedding, c.metadata AS location, s.name AS sourceTitle
+      `SELECT c.id AS chunkId, c.labId, c.sourceId, c.sourceVersionId, c.content, c.metadata AS location, s.name AS sourceTitle
        FROM knowledge_chunk_entity c JOIN knowledge_source_entity s ON s.id = c.sourceId
-       JOIN knowledge_source_version_entity v ON v.id = c.sourceVersionId
-       WHERE c.labId IN (${placeholders}) AND s.status = 'ready'
-         AND s.publishedVersionId = c.sourceVersionId AND v.status = 'ready'
-         AND c.embedding IS NOT NULL LIMIT 5000`,
-      labIds,
+       WHERE c.id IN (${idPlaceholders})`,
+      hits.map((hit) => hit.chunkId),
     )) as Array<Record<string, unknown>>;
     return rows
       .map((row) => {
-        const vector = this.parseVector(row.embedding);
-        const metadata = this.parseJson(row.location);
-        const embeddingModel = typeof metadata?.embeddingModel === 'string' ? metadata.embeddingModel : null;
-        const similarity = vector && vector.length === query.length && embeddingModel === this.embeddings.model ? this.cosine(query, vector) : -1;
+        const chunkId = row.chunkId as UUID;
+        const distance = byId.get(chunkId) ?? Number.POSITIVE_INFINITY;
+        // sqlite-vec default metric is L2; map distance to a bounded (0,1] similarity for fusion.
+        const similarity = 1 / (1 + distance);
         return {
           labId: row.labId as UUID,
           sourceId: row.sourceId as UUID,
           sourceVersionId: (row.sourceVersionId as UUID | null) ?? null,
-          chunkId: row.chunkId as UUID,
+          chunkId,
           sourceTitle: String(row.sourceTitle ?? 'Source'),
-          location: metadata,
+          location: this.parseJson(row.location),
           lexicalScore: 0,
           semanticScore: similarity,
           score: 0,
           content: String(row.content ?? ''),
         } satisfies KnowledgeCitation;
       })
-      .filter((citation) => (citation.semanticScore ?? -1) >= 0.25)
       .sort((left, right) => (right.semanticScore ?? -1) - (left.semanticScore ?? -1))
       .slice(0, limit);
-  }
-
-  private parseVector(value: unknown): number[] | null {
-    if (Array.isArray(value)) return value.map(Number);
-    try {
-      const parsed = JSON.parse(String(value));
-      return Array.isArray(parsed) ? parsed.map(Number) : null;
-    } catch {
-      return null;
-    }
-  }
-
-  private cosine(left: number[], right: number[]): number {
-    let dot = 0;
-    let leftNorm = 0;
-    let rightNorm = 0;
-    for (let index = 0; index < left.length; index++) {
-      dot += left[index] * right[index];
-      leftNorm += left[index] ** 2;
-      rightNorm += right[index] ** 2;
-    }
-    return dot / (Math.sqrt(leftNorm) * Math.sqrt(rightNorm) || 1);
   }
 
   private parseJson(value: unknown): Record<string, unknown> | null {

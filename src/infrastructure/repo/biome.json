@@ -79,7 +79,16 @@
       "!graphify-out",
       "!src/infrastructure/native/**/target",
       "!.stryker-tmp",
-      "!.playwright-cli"
+      "!.playwright-cli",
+      "!reports",
+      "!scratch",
+      "!.playwright-mcp",
+      "!qa",
+      "!docs/superpowers",
+      "!.superpowers",
+      "!dist-bundle-report.json",
+      "!test/e2e/lilka/chat/.server-url",
+      "!test/e2e/lilka/agency/.server-url"
     ]
   },
   "overrides": [
@@ -104,7 +113,11 @@
       }
     },
     {
-      "includes": ["src/server/lilka/connectors/**", "src/server/lilka/dap/**"],
+      "includes": [
+        "src/server/lilka/connectors/**",
+        "src/server/lilka/dap/**",
+        "src/server/lilka/projects/domain/use-cases/apply-project-snapshot.use-case.ts"
+      ],
       "linter": {
         "rules": {
           "suspicious": {
@@ -218,6 +231,16 @@
       "includes": ["src/client/website/public/legal/contributor-agreement.json"],
       "formatter": {
         "enabled": false
+      }
+    },
+    {
+      "includes": ["scripts/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useNamingConvention": "off"
+          }
+        }
       }
     }
   ]

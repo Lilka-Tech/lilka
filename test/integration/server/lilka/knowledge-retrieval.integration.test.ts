@@ -3,7 +3,9 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
+import { SqliteVecExtensionService } from '@/server/lilka/database/sqlite-vec.service';
 import { KnowledgeRetrievalService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-retrieval.service';
+import { KnowledgeVectorStoreService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-vector-store.service';
 import { KnowledgeContextAdapter } from '@/server/lilka/messages/outbound/adapters/knowledge-context.adapter';
 
 const dirs: string[] = [];
@@ -27,8 +29,10 @@ async function seed(db: DataSource): Promise<void> {
   );
   await db.query('CREATE TABLE knowledge_source_version_entity (id varchar PRIMARY KEY, sourceId varchar NOT NULL, status varchar NOT NULL)');
   await db.query(
-    'CREATE TABLE knowledge_chunk_entity (id varchar PRIMARY KEY, sourceId varchar NOT NULL, labId varchar NOT NULL, sourceVersionId varchar, content text, embedding text, metadata text)',
+    'CREATE TABLE knowledge_chunk_entity (id varchar PRIMARY KEY, sourceId varchar NOT NULL, labId varchar NOT NULL, sourceVersionId varchar, content text, metadata text)',
   );
+  await db.query('CREATE TABLE agent_entity (id varchar PRIMARY KEY, injectKnowledgeContext boolean NOT NULL DEFAULT 0)');
+  await db.query("INSERT INTO agent_entity VALUES ('agent-a', 1), ('agent-b', 1)");
   await db.query(
     'CREATE VIRTUAL TABLE knowledge_chunk_fts USING fts5(chunkId UNINDEXED, labId UNINDEXED, sourceId UNINDEXED, sourceVersionId UNINDEXED, content, heading)',
   );
@@ -53,7 +57,7 @@ async function seed(db: DataSource): Promise<void> {
     ['chunk-other', 'source-other', 'lab-other', 'version-other', 'orquídea de outro projeto', '{}'],
   ];
   for (const row of rows) {
-    await db.query('INSERT INTO knowledge_chunk_entity VALUES (?, ?, ?, ?, ?, NULL, ?)', row);
+    await db.query('INSERT INTO knowledge_chunk_entity VALUES (?, ?, ?, ?, ?, ?)', row);
     await db.query('INSERT INTO knowledge_chunk_fts VALUES (?, ?, ?, ?, ?, ?)', [row[0], row[2], row[1], row[3], row[4], 'heading']);
   }
 }
@@ -71,7 +75,10 @@ describe('Knowledge retrieval SQLite integration', () => {
       (await opened.db.query(`SELECT chunkId FROM knowledge_chunk_fts WHERE knowledge_chunk_fts MATCH '"orquídea"'`)).map((row: any) => row.chunkId),
     ).toEqual(['chunk-hit', 'chunk-old', 'chunk-pending', 'chunk-unbound', 'chunk-other']);
     const embeddings = { embedMany: mock(async () => null), model: 'test-local' } as never;
-    let retrieval = new KnowledgeRetrievalService(opened.db, embeddings);
+    const vec1 = new SqliteVecExtensionService(opened.db, { info() {}, warn() {}, error() {} } as never);
+    await vec1.ensureLoaded();
+    const store1 = new KnowledgeVectorStoreService(opened.db, vec1, { info() {}, warn() {}, error() {} } as never);
+    let retrieval = new KnowledgeRetrievalService(opened.db, embeddings, store1);
 
     const first = await retrieval.retrieveForAgent({ agentId: 'agent-a' as never, projectId: 'project-a' as never, query: 'ação, orquídea!' });
     expect(first.lexicalMode).toBe('fts5');
@@ -92,7 +99,10 @@ describe('Knowledge retrieval SQLite integration', () => {
 
     await opened.db.destroy();
     const reopened = await openDatabase(opened.path);
-    retrieval = new KnowledgeRetrievalService(reopened.db, embeddings);
+    const vec2 = new SqliteVecExtensionService(reopened.db, { info() {}, warn() {}, error() {} } as never);
+    await vec2.ensureLoaded();
+    const store2 = new KnowledgeVectorStoreService(reopened.db, vec2, { info() {}, warn() {}, error() {} } as never);
+    retrieval = new KnowledgeRetrievalService(reopened.db, embeddings, store2);
     const afterRestart = await retrieval.retrieveForAgent({ agentId: 'agent-a' as never, projectId: 'project-a' as never, query: 'orquídea' });
     expect(afterRestart.citations.map((item) => item.chunkId)).toEqual(['chunk-hit']);
     await reopened.db.destroy();
@@ -102,7 +112,10 @@ describe('Knowledge retrieval SQLite integration', () => {
     const opened = await openDatabase();
     await seed(opened.db);
     await opened.db.query('DROP TABLE knowledge_chunk_fts');
-    const retrieval = new KnowledgeRetrievalService(opened.db, { embedMany: mock(async () => null), model: 'test-local' } as never);
+    const vec = new SqliteVecExtensionService(opened.db, { info() {}, warn() {}, error() {} } as never);
+    await vec.ensureLoaded();
+    const store = new KnowledgeVectorStoreService(opened.db, vec, { info() {}, warn() {}, error() {} } as never);
+    const retrieval = new KnowledgeRetrievalService(opened.db, { embedMany: mock(async () => null), model: 'test-local' } as never, store);
 
     const fallback = await retrieval.retrieveForAgent({ agentId: 'agent-a' as never, projectId: 'project-a' as never, query: 'orquídea' });
     expect(fallback.lexicalMode).toBe('like');

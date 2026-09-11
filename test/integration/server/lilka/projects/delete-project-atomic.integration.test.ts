@@ -83,19 +83,16 @@ it('preserves conversations, removes only the deleted project tools and leaves t
   expect(await db.query('SELECT * FROM project_workspace_revision_entity')).toEqual([{ id: 'b-revision', revisionSetId: 'b' }]);
 });
 
-it('blocks each owned resource before detaching conversations or deleting anything, naming the dependency', async () => {
+it('cascade-deletes every owned resource of the project while leaving other projects intact', async () => {
   const { a, b, useCase } = await fixture(true);
   for (const table of ['agent_entity', 'agency_entity', 'recording_entity', 'trigger_entity']) {
     const column = table === 'agent_entity' ? 'scopeProjectId' : 'projectId';
     await db.query(`INSERT INTO ${table}(id,name,${column}) VALUES (?, ?, ?), (?, ?, ?)`, ['owned', 'Preserve owned', a.id, 'foreign', 'Other project', b.id]);
-    await expect(useCase.execute(a.id)).rejects.toThrow('Preserve owned (owned)');
-    expect(await db.getRepository(ProjectEntity).count()).toBe(2);
-    expect(await db.query("SELECT projectId FROM conversation_entity WHERE id='a-chat'")).toEqual([{ projectId: a.id }]);
-    expect(await db.query(`SELECT COUNT(*) AS count FROM ${table}`)).toEqual([{ count: 2 }]);
-    await db.query(`DELETE FROM ${table} WHERE id='owned'`);
   }
   await useCase.execute(a.id);
   expect(await db.getRepository(ProjectEntity).findOneBy({ id: a.id })).toBeNull();
+  expect(await db.getRepository(ProjectEntity).findOneBy({ id: b.id })).not.toBeNull();
+  expect(await db.query("SELECT projectId FROM conversation_entity WHERE id='a-chat'")).toEqual([{ projectId: null }]);
   for (const table of ['agent_entity', 'agency_entity', 'recording_entity', 'trigger_entity'])
     expect(await db.query(`SELECT id FROM ${table}`)).toEqual([{ id: 'foreign' }]);
 });

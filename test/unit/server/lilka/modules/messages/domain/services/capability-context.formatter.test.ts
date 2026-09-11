@@ -1,23 +1,26 @@
 import { describe, expect, it } from 'bun:test';
-import { formatDirectSkillInstructions } from '@/server/lilka/messages/domain/services/capability-context.formatter';
+import { buildDirectSkillInstructionBlocks, formatDirectSkillInstructions } from '@/server/lilka/messages/domain/services/capability-context.formatter';
 
 describe('formatDirectSkillInstructions', () => {
-  it('includes complete SKILL.md files in attachment order and excludes supporting files', () => {
-    const result = formatDirectSkillInstructions([
-      {
-        name: 'First',
-        description: 'First workflow',
-        files: [
-          { path: 'references/example.md', content: 'MUST NOT BE INJECTED' },
-          { path: 'SKILL.md', content: '---\nname: first\n---\n\nFollow every step.\n' },
-        ],
-      },
-      {
-        name: 'Second',
-        description: 'Second workflow',
-        files: [{ path: 'nested/SKILL.md', content: '# Second instructions' }],
-      },
-    ]);
+  it('includes complete SKILL.md files in attachment order and excludes supporting files when injection is enabled', () => {
+    const result = formatDirectSkillInstructions(
+      [
+        {
+          name: 'First',
+          description: 'First workflow',
+          files: [
+            { path: 'references/example.md', content: 'MUST NOT BE INJECTED' },
+            { path: 'SKILL.md', content: '---\nname: first\n---\n\nFollow every step.\n' },
+          ],
+        },
+        {
+          name: 'Second',
+          description: 'Second workflow',
+          files: [{ path: 'nested/SKILL.md', content: '# Second instructions' }],
+        },
+      ],
+      { includeSkillMarkdown: true },
+    );
 
     expect(result).toContain('As seguintes skills foram dadas diretamente a este agente: First, Second.');
     expect(result).toContain('### SKILL.md\n---\nname: first\n---\n\nFollow every step.\n');
@@ -27,10 +30,13 @@ describe('formatDirectSkillInstructions', () => {
   });
 
   it('falls back to name and description when SKILL.md is missing or empty', () => {
-    const result = formatDirectSkillInstructions([
-      { name: 'Legacy', description: 'Legacy workflow', files: [{ path: 'README.md', content: 'supporting content' }] },
-      { name: 'Empty', description: 'Empty workflow', files: [{ path: 'SKILL.md', content: '   ' }] },
-    ]);
+    const result = formatDirectSkillInstructions(
+      [
+        { name: 'Legacy', description: 'Legacy workflow', files: [{ path: 'README.md', content: 'supporting content' }] },
+        { name: 'Empty', description: 'Empty workflow', files: [{ path: 'SKILL.md', content: '   ' }] },
+      ],
+      { includeSkillMarkdown: true },
+    );
 
     expect(result).toContain('## Legacy\n\nLegacy workflow');
     expect(result).toContain('## Empty\n\nEmpty workflow');
@@ -38,25 +44,62 @@ describe('formatDirectSkillInstructions', () => {
     expect(result).not.toContain('### SKILL.md');
   });
 
-  it('prefers the root SKILL.md deterministically over legacy nested entrypoints', () => {
-    const result = formatDirectSkillInstructions([
-      {
-        name: 'Deterministic',
-        description: 'Stable entrypoint',
-        files: [
-          { path: 'legacy/SKILL.md', content: 'LEGACY CONTENT' },
-          { path: 'SKILL.md', content: 'ROOT CONTENT' },
-        ],
-      },
-    ]);
+  it('prefers the root SKILL.md deterministically over legacy nested entrypoints when injection is enabled', () => {
+    const result = formatDirectSkillInstructions(
+      [
+        {
+          name: 'Deterministic',
+          description: 'Stable entrypoint',
+          files: [
+            { path: 'legacy/SKILL.md', content: 'LEGACY CONTENT' },
+            { path: 'SKILL.md', content: 'ROOT CONTENT' },
+          ],
+        },
+      ],
+      { includeSkillMarkdown: true },
+    );
 
     expect(result).toContain('ROOT CONTENT');
     expect(result).not.toContain('LEGACY CONTENT');
   });
 
-  it('rejects multiple legacy entrypoints when no root SKILL.md exists', () => {
+  it('rejects multiple legacy entrypoints when no root SKILL.md exists and injection is enabled', () => {
     expect(() =>
-      formatDirectSkillInstructions([
+      formatDirectSkillInstructions(
+        [
+          {
+            name: 'Ambiguous',
+            description: 'Ambiguous legacy layout',
+            files: [
+              { path: 'one/SKILL.md', content: 'ONE' },
+              { path: 'two/SKILL.md', content: 'TWO' },
+            ],
+          },
+        ],
+        { includeSkillMarkdown: true },
+      ),
+    ).toThrow('SKILL_ENTRYPOINT_AMBIGUOUS: Ambiguous');
+  });
+
+  it('omits the SKILL.md body by default (opt-in gate off), keeping name and description', () => {
+    const result = formatDirectSkillInstructions([
+      {
+        name: 'Gated',
+        description: 'Gated workflow',
+        files: [{ path: 'SKILL.md', content: 'SECRET INSTRUCTIONS' }],
+      },
+    ]);
+
+    expect(result).toContain('## Gated');
+    expect(result).toContain('Gated workflow');
+    expect(result).not.toContain('### SKILL.md');
+    expect(result).not.toContain('SECRET INSTRUCTIONS');
+  });
+
+  it('never inspects skill files for ambiguity when the gate is off (no throw)', () => {
+    // With the gate off the entrypoint is never selected, so an otherwise-ambiguous layout is inert.
+    expect(() =>
+      buildDirectSkillInstructionBlocks([
         {
           name: 'Ambiguous',
           description: 'Ambiguous legacy layout',
@@ -66,6 +109,6 @@ describe('formatDirectSkillInstructions', () => {
           ],
         },
       ]),
-    ).toThrow('SKILL_ENTRYPOINT_AMBIGUOUS: Ambiguous');
+    ).not.toThrow();
   });
 });

@@ -9,9 +9,9 @@ import { HistoryTriggerContract } from '@/server/lilka/memories/domain/contracts
 import { CreateNotificationUseCase } from '@/server/lilka/notifications/domain/use-cases/create-notification.use-case';
 import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
-import type { SystemBehaviorKey } from '@/server/shared/types/system-behavior';
 import { NotificationType } from '@/server/shared/enums/notifications/notification-type.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
+import type { SystemBehaviorKey } from '@/server/shared/types/system-behavior';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ConversationResumeContract } from '../contracts/conversation-resume.contract';
 import { TaskExecutionContract } from '../contracts/task-execution.contract';

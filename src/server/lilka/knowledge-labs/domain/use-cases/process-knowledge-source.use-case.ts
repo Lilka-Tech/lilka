@@ -15,6 +15,7 @@ import { KnowledgeSourceRepository } from '../repositories/knowledge-source.repo
 import { EntityExtractorService } from '../services/entity-extractor.service';
 import { KnowledgeGraphService } from '../services/knowledge-graph.service';
 import { KnowledgeSourceExtractorService } from '../services/knowledge-source-extractor.service';
+import { KnowledgeVectorStoreService } from '../services/knowledge-vector-store.service';
 import { LocalEmbeddingProviderService } from '../services/local-embedding-provider.service';
 
 @Injectable()
@@ -29,6 +30,7 @@ export class ProcessKnowledgeSourceUseCase {
     private readonly embeddings: LocalEmbeddingProviderService,
     private readonly entityExtractor: EntityExtractorService,
     private readonly graphService: KnowledgeGraphService,
+    private readonly vectorStore: KnowledgeVectorStoreService,
     @InjectRepository(KnowledgeSourceVersionEntity)
     private readonly versionRepository: Repository<KnowledgeSourceVersionEntity>,
     @InjectRepository(KnowledgeIngestionJobEntity)
@@ -123,10 +125,14 @@ export class ProcessKnowledgeSourceUseCase {
           heading: chunk.heading ?? null,
           entities: chunk.entities?.length ? chunk.entities : this.entityExtractor.extract(chunk.content),
           sourceVersionId: version.id,
-          embedding: vectors?.[index] ?? null,
-          metadata: { ...(chunk.metadata ?? {}), embeddingModel: vectors ? this.embeddings.model : null },
+          metadata: chunk.metadata ?? null,
         })),
       });
+
+      // Native vector store: persist embeddings into the sqlite-vec table keyed by chunk id. Kept
+      // outside publishSource so a vector outage degrades to lexical-only retrieval instead of
+      // failing ingestion. ensureConfigured rebuilds the vec table when the model/dimension changes.
+      await this.syncVectors(savedChunks, vectors);
 
       this.logger.info(`Source ${source.id} processed: ${savedChunks.length} chunks created`);
       try {
@@ -165,6 +171,26 @@ export class ProcessKnowledgeSourceUseCase {
         leaseExpiresAt: null,
         nextAttemptAt: new Date(Date.now() + Math.min(60_000 * 2 ** job.attempt, 60 * 60_000)),
       });
+    }
+  }
+
+  /**
+   * Persists chunk embeddings into the native sqlite-vec store. Configures the store to the model's
+   * dimension (rebuilding the vec table if the model/dimension changed) and upserts one vector per
+   * saved chunk. Non-fatal: a vector-store failure leaves lexical (FTS) retrieval fully functional.
+   */
+  private async syncVectors(savedChunks: { id: UUID }[], vectors: number[][] | null): Promise<void> {
+    if (!vectors || vectors.length === 0 || savedChunks.length === 0) return;
+    const dimension = vectors[0]?.length ?? 0;
+    if (dimension === 0) return;
+    try {
+      await this.vectorStore.ensureConfigured({ dimension, model: this.embeddings.model });
+      for (let index = 0; index < savedChunks.length; index++) {
+        const vector = vectors[index];
+        if (vector && vector.length === dimension) await this.vectorStore.upsert(savedChunks[index].id, vector);
+      }
+    } catch (error) {
+      this.logger.warn(`sqlite-vec sync failed (retrieval degrades to lexical): ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 

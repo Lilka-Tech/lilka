@@ -66,16 +66,6 @@ it('resolves two project agents without mutating identity, prompt, permissions o
   }
 });
 
-it('surfaces legacy requirements once in the profile and resolves their stable choice globally', async () => {
-  const key = await service.registerRequirement(`acp-provider:${cursorId}`, 'Legacy backend');
-  expect(key).toBe(`legacy.${cursorId}`);
-  expect(await service.list()).toContainEqual({ registryId: key, providerId: null, name: 'Legacy backend' });
-  await service.set(key, codexId);
-  expect((await service.resolve(key))?.id).toBe(codexId);
-  account = 'another-account';
-  expect(await service.list()).toEqual([]);
-});
-
 it('captures the account mapping once while resolving multiple backends', async () => {
   await service.set('cursor', codexId);
   const source = await db.getRepository(AcpProviderEntity).findOneByOrFail({ id: cursorId });
@@ -99,14 +89,12 @@ it('captures the account mapping once while resolving multiple backends', async 
   expect(resolved.resolvedExecutionSequence?.map((entry) => entry.id)).toEqual([codexId, codexId]);
 });
 
-it('keeps all import mappings and pending requirements in the captured profile after account switching', async () => {
+it('keeps the captured choice stable after account switching', async () => {
   await service.set('cursor', codexId);
   const captured = await service.captureResolver();
   account = 'other-account';
   await service.set('cursor', cursorId);
   expect((await captured.resolve('cursor'))?.id).toBe(codexId);
-  await captured.registerRequirement(`acp-provider:${codexId}`, 'Pending legacy');
-  expect(await service.list()).not.toContainEqual(expect.objectContaining({ name: 'Pending legacy' }));
   account = 'account-one';
-  expect(await service.list()).toContainEqual({ registryId: `legacy.${codexId}`, providerId: null, name: 'Pending legacy' });
+  expect((await service.resolve('cursor'))?.id).toBe(codexId);
 });

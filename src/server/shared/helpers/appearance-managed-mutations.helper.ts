@@ -1,7 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { DataSource, DeepPartial, EntityTarget, FindOptionsWhere } from 'typeorm';
-import { MarketplaceInstallationEntity } from '@/server/lilka/marketplace-catalog/domain/marketplace-installation.entity';
 import type { UUID } from '@/server/shared/types/uuid';
 import { runSerializedTransaction } from './sqlite-write-coordinator.helper';
 
@@ -66,7 +65,13 @@ export function deleteManagedAppearance<T extends AppearanceIdentity>(
   entity: EntityTarget<T>,
   nativeNames: readonly string[],
   id: UUID,
-  options?: { expectedMarketplaceId?: string; artifactType?: 'theme' | 'iconTheme' },
+  options?: {
+    expectedMarketplaceId?: string;
+    artifactType?: 'theme' | 'iconTheme';
+    // Injected by the caller so shared/ never imports a domain module's entity. When provided with
+    // artifactType, the matching marketplace installation row is cleaned up in the same transaction.
+    marketplaceInstallationEntity?: EntityTarget<{ id: UUID; catalogId: string | null; artifactType: string; projectScope: string }>;
+  },
 ): Promise<T> {
   return runSerializedTransaction(dataSource, async (manager) => {
     const repository = manager.getRepository(entity);
@@ -78,10 +83,10 @@ export function deleteManagedAppearance<T extends AppearanceIdentity>(
     const fallback = current.isActive ? await repository.findOneBy({ name: nativeNames[0] } as FindOptionsWhere<T>) : null;
     if (current.isActive && !fallback) throw new ConflictException('A aparência padrão não está disponível. A seleção atual foi preservada.');
     await repository.delete(id);
-    if (current.marketplaceId && options?.artifactType)
+    if (current.marketplaceId && options?.artifactType && options.marketplaceInstallationEntity)
       await manager
-        .getRepository(MarketplaceInstallationEntity)
-        .delete({ catalogId: current.marketplaceId, artifactType: options.artifactType, projectScope: 'personal' });
+        .getRepository(options.marketplaceInstallationEntity)
+        .delete({ catalogId: current.marketplaceId, artifactType: options.artifactType, projectScope: 'personal' } as FindOptionsWhere<{ id: UUID }>);
     if (fallback) await repository.update(fallback.id, { isActive: true } as never);
     return current;
   });

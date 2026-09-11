@@ -114,9 +114,13 @@ describe('CapabilityCatalogService', () => {
         throw new Error('find should not be called for a global agent');
       },
     } as unknown as Repository<AgentEntity>;
-    const service = new CapabilityCatalogService(agents, { findAll: async () => [] } as unknown as ToolRepository, {
-      values: () => [],
-    } as unknown as ToolRegistryContract);
+    const service = new CapabilityCatalogService(
+      agents,
+      { findAll: async () => [] } as unknown as ToolRepository,
+      {
+        values: () => [],
+      } as unknown as ToolRegistryContract,
+    );
     const result = await service.query({ agentId: AGENT_ID });
     expect(result.filter((item) => item.origin === 'advisor')).toEqual([]);
   });

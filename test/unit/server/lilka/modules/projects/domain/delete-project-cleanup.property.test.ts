@@ -148,8 +148,10 @@ describe('Feature: chat-projects-agency-view, Property 5: Exclusão de projeto l
 
         // Delete the project
         const manager = {
+          connection: { entityMetadatas: [] },
           query: async (sql: string, args: string[]) => {
             if (sql.startsWith('UPDATE conversation_entity')) await contract.clearProjectIdByProject(args[0]);
+            return [];
           },
           getRepository: () => ({ delete: (id: string) => repo.delete(id) }),
         };

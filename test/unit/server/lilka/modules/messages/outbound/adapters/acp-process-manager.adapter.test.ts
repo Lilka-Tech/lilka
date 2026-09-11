@@ -16,4 +16,9 @@ describe('AcpProcessManager', () => {
     await new Promise<void>((resolve) => acpProcess.child.once('exit', () => resolve()));
     expect(acpProcess.child.exitCode !== null || acpProcess.child.signalCode === 'SIGTERM').toBe(true);
   });
+
+  it('throws synchronously when the ACP binary cannot be launched, so callers can retry', () => {
+    const manager = new AcpProcessManager(createPinoLoggerMock() as any);
+    expect(() => manager.spawn({ id: 'agent-2', acpCommand: '/nonexistent/acp-binary-xyz', acpArgs: null, acpEnv: null } as any)).toThrow(/failed to spawn/i);
+  });
 });

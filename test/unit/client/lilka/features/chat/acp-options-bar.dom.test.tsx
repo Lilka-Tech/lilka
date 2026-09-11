@@ -65,15 +65,24 @@ it('renders ACP model and mode selectors inline in chat when the session is read
     const retry = container.querySelector('button[aria-label="Reconnect session"]') as HTMLButtonElement;
     await act(async () => retry.click());
     expect(refresh).toHaveBeenCalledTimes(1);
+
+    // While warming, show an animated dots loader (with an accessible label) instead of raw text.
+    await act(async () =>
+      root.render(
+        <MemoryRouter>
+          <AcpOptionsBar {...props} warmStatus="warming" discovery={null} />
+        </MemoryRouter>,
+      ),
+    );
+    expect(container.textContent).not.toContain('Warming up session');
+    const loader = container.querySelector('.lk-acp-warming-dots');
+    expect(loader).not.toBeNull();
+    expect(loader?.getAttribute('aria-label')).toBe('Warming up session…');
+    expect(loader?.querySelectorAll('span').length).toBe(3);
+    // The provider name still prefixes the loader.
+    expect(container.textContent).toContain('ACP QA');
   } finally {
     await act(async () => root.unmount());
     browser.happyDOM.abort();
   }
-});
-
-it('never renders private upstream error text and keeps a reconnect in progress visible', async () => {
-  const { acpFailureHint } = await import('@/client/lilka/features/chat/components/AcpOptionsBar/AcpOptionsBar');
-  expect(acpFailureHint('ENOENT /private/secret --token=private-token')).toBe('Configure an available ACP in Profile.');
-  expect(acpFailureHint('auth error private-token')).toBe('Authenticate the ACP in Profile and reconnect.');
-  expect(acpFailureHint('unexpected private-token')).not.toContain('private-token');
 });

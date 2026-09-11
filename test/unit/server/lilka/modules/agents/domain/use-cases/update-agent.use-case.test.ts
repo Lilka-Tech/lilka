@@ -94,9 +94,9 @@ describe('UpdateAgentUseCase', () => {
       id === 'foreign-advisor' ? { id: 'foreign-advisor', name: 'Foreign', scopeProjectId: 'project-b' } : current;
     repository.updateAgent = mock(async () => current);
     const useCase = new UpdateAgentUseCase(createPinoLoggerMock() as any, repository);
-    await expect(
-      useCase.execute('agent-1' as any, { toolCallPermissions: [{ kind: 'advisor', advisorAgentId: 'foreign-advisor' }] } as any),
-    ).rejects.toThrow('project');
+    await expect(useCase.execute('agent-1' as any, { toolCallPermissions: [{ kind: 'advisor', advisorAgentId: 'foreign-advisor' }] } as any)).rejects.toThrow(
+      'project',
+    );
     expect(repository.updateAgent).not.toHaveBeenCalled();
   });
 
@@ -115,9 +115,9 @@ describe('UpdateAgentUseCase', () => {
     repository.findAgentById = async (id: string) => (id === 'global-advisor' ? { id: 'global-advisor', name: 'Global', scopeProjectId: null } : current);
     repository.updateAgent = mock(async (_id: string, data: any) => ({ ...current, ...data }));
     const useCase = new UpdateAgentUseCase(createPinoLoggerMock() as any, repository);
-    await expect(
-      useCase.execute('agent-1' as any, { toolCallPermissions: [{ kind: 'advisor', advisorAgentId: 'global-advisor' }] } as any),
-    ).rejects.toThrow('project');
+    await expect(useCase.execute('agent-1' as any, { toolCallPermissions: [{ kind: 'advisor', advisorAgentId: 'global-advisor' }] } as any)).rejects.toThrow(
+      'project',
+    );
     expect(repository.updateAgent).not.toHaveBeenCalled();
   });
 

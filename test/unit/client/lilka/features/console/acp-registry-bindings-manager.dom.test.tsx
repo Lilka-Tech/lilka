@@ -4,8 +4,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
 const save = mock();
-// Registry catalog exposes the real backends. Bindings include a stale legacy.<uuid> requirement
-// row (the "ACP — …" duplicate) that must NOT be surfaced. Local providers carry real registryIds.
+// Registry catalog exposes the real backends. Local providers carry real registryIds.
 mock.module('@/client/lilka/service', () => ({
   trpc: {
     useUtils: () => ({ invalidate: mock(async () => {}) }),
@@ -15,7 +14,6 @@ mock.module('@/client/lilka/service', () => ({
           data: [
             { registryId: 'opencode', providerId: 'prov-opencode', name: 'OpenCode' },
             { registryId: 'cursor', providerId: 'prov-cursor', name: 'Cursor' },
-            { registryId: 'legacy.11111111-1111-4111-8111-111111111111', providerId: null, name: 'ACP — Cursor Agent' },
           ],
         }),
       },
@@ -44,7 +42,7 @@ mock.module('@/client/lilka/service', () => ({
 
 const { AcpRegistryBindingsManager } = await import('@/client/lilka/features/console/views/AcpView/AcpRegistryBindingsManager');
 
-it('shows only registry ACPs and excludes legacy requirement rows', async () => {
+it('shows one select per registry ACP', async () => {
   const browser = new Window();
   Object.assign(globalThis, {
     window: browser,
@@ -61,9 +59,7 @@ it('shows only registry ACPs and excludes legacy requirement rows', async () => 
     // Real registry entries are shown.
     expect(text).toContain('OpenCode');
     expect(text).toContain('Cursor');
-    // The legacy duplicate ("ACP — …") must not appear.
-    expect(text).not.toContain('ACP — ');
-    // Exactly one select per real registry entry (opencode, cursor) — the legacy row is dropped.
+    // Exactly one select per registry entry (opencode, cursor).
     expect(container.querySelectorAll('select').length).toBe(2);
   } finally {
     await act(async () => root.unmount());

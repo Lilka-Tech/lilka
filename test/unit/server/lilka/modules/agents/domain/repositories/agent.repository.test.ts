@@ -53,8 +53,8 @@ describe('AgentRepositoryAdapter', () => {
     expect(agentRepository.save).not.toHaveBeenCalled();
     expect(agentTransactionRepository.save).toHaveBeenCalledWith({ name: 'Agent', description: 'Agent description' });
     expect(permissionTransactionRepository.save).toHaveBeenCalledWith([
-      { agentId: 'agent-1', kind: ToolCallPermissionKind.TOOL, toolId: 'tool-1', mcpId: null, skillId: null },
-      { agentId: 'agent-1', kind: ToolCallPermissionKind.MCP, toolId: null, mcpId: 'mcp-1', skillId: null },
+      { agentId: 'agent-1', kind: ToolCallPermissionKind.TOOL, toolId: 'tool-1', mcpId: null, skillId: null, advisorAgentId: null },
+      { agentId: 'agent-1', kind: ToolCallPermissionKind.MCP, toolId: null, mcpId: 'mcp-1', skillId: null, advisorAgentId: null },
     ]);
   });
 
@@ -108,8 +108,8 @@ describe('AgentRepositoryAdapter', () => {
     expect(agentTransactionRepository.update).toHaveBeenCalledWith('agent-1', { name: 'Updated' });
     expect(permissionTransactionRepository.delete).toHaveBeenCalledWith({ agentId: 'agent-1' });
     expect(permissionTransactionRepository.save).toHaveBeenCalledWith([
-      { agentId: 'agent-1', kind: ToolCallPermissionKind.TOOL, toolId: 'tool-1', mcpId: null, skillId: null },
-      { agentId: 'agent-1', kind: ToolCallPermissionKind.MCP, toolId: null, mcpId: 'mcp-1', skillId: null },
+      { agentId: 'agent-1', kind: ToolCallPermissionKind.TOOL, toolId: 'tool-1', mcpId: null, skillId: null, advisorAgentId: null },
+      { agentId: 'agent-1', kind: ToolCallPermissionKind.MCP, toolId: null, mcpId: 'mcp-1', skillId: null, advisorAgentId: null },
     ]);
   });
 });

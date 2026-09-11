@@ -53,6 +53,7 @@ describe('agent identity mutation boundary', () => {
     ] as const) {
       const router = Object.create(AgentRouter.prototype);
       router.logger = { info() {} };
+      router.queryAgentByIdUseCase = { execute: async () => ({ id: 'fixture', behaviorKey: null }) };
       router.createAgentUseCase = router.updateAgentUseCase = {
         execute: async () => {
           throw failure;
@@ -111,6 +112,9 @@ describe('resource CRUD domain error boundaries', () => {
       const router = Object.create(Router.prototype);
       router.logger = { info() {}, debug() {} };
       router.accessPolicy = { assertLabInProject: async () => {} };
+      // Behavior-hub guards look up the existing resource before updating; provide a non-behavior stub.
+      router.queryAgencyByIdUseCase = { execute: async () => ({ id: 'fixture', behaviorKey: null }) };
+      router.queryAgentByIdUseCase = { execute: async () => ({ id: 'fixture', behaviorKey: null }) };
       for (const [method, useCase] of methods) {
         for (const [failure, code] of [
           [new ForbiddenException('ownership'), 'FORBIDDEN'],

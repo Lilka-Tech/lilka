@@ -50,6 +50,12 @@ module.exports = {
           '^src/server/lilka/providers/domain/',
           '^src/server/lilka/models/domain/',
           '^src/server/api/auth/domain/',
+          // Managed appearances and skills clean up their marketplace installation row when the
+          // owning artifact is removed. This one-way cleanup coupling to marketplace-catalog is
+          // intentional and keeps shared/ free of module entities (see appearance-managed-mutations).
+          '^src/server/lilka/appearance-icons/domain/',
+          '^src/server/lilka/appearance-themes/domain/',
+          '^src/server/lilka/skills/domain/',
         ],
       },
       to: {
@@ -90,12 +96,27 @@ module.exports = {
     {
       name: 'no-circular',
       severity: 'error',
-      comment: 'Entity↔entity cycles and NestJS module-level forwardRef cycles are allowed; other cycles remain forbidden.',
+      comment:
+        'Entity↔entity cycles and NestJS module-level forwardRef cycles are allowed; other cycles remain forbidden. ' +
+        'Cycles that only exist through dynamic import() (code-split lazy routes, e.g. routePrefetch) or through ' +
+        'type-only imports are not real runtime cycles and are excluded.',
       from: {
         pathNot: [
           '^src/server/[^/]+/[^/]+/domain/entities/',
           // NestJS module files use forwardRef for circular dependencies — this is expected.
           '\\.module\\.ts$',
+          // Generated i18n: codegen splits values (en.generated.ts) from the Message type (en.ts),
+          // forming a type-only cycle with no runtime coupling.
+          '^src/client/lilka/i18n/en\\.generated\\.ts$',
+          '^src/client/lilka/i18n/en\\.ts$',
+          // Lazy route-chunk registry: pages statically import it for hover-prefetch while it
+          // dynamic-import()s the same pages for code-splitting. The cycle is broken at runtime by
+          // the dynamic import and is the intended lazy-loading pattern.
+          '^src/client/lilka/lib/routePrefetch\\.ts$',
+          '^src/client/lilka/features/projects/ProjectWorkspaceLayout\\.tsx$',
+          '^src/client/lilka/features/projects/ProjectsListLayout\\.tsx$',
+          '^src/client/lilka/features/projects/ProjectsPage\\.tsx$',
+          '^src/client/lilka/features/console/ConsolePage\\.tsx$',
         ],
       },
       to: { circular: true },

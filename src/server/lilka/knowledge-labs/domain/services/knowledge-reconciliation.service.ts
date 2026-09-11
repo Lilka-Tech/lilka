@@ -3,16 +3,50 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { KnowledgeVectorStoreService } from './knowledge-vector-store.service';
+import { LocalEmbeddingProviderService } from './local-embedding-provider.service';
 
 @Injectable()
 export class KnowledgeReconciliationService implements OnModuleInit {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly vectorStore: KnowledgeVectorStoreService,
+    private readonly embeddings: LocalEmbeddingProviderService,
     @InjectPinoLogger(KnowledgeReconciliationService.name) private readonly logger: PinoLogger,
   ) {}
 
   async onModuleInit(): Promise<void> {
     await this.recoverAbandonedJobs();
+    await this.reconcileVectorStore();
+  }
+
+  /**
+   * Detects an embedding model change since the vec store was last configured. Because embeddings
+   * from different models are not comparable, a change invalidates every stored vector: the vec
+   * table is cleared (or rebuilt on a dimension change during the next publish) and all published
+   * sources are marked `stale` so the user reprocesses them to repopulate embeddings. Retrieval
+   * degrades to lexical-only until then. Non-fatal: a failure here never blocks startup.
+   */
+  private async reconcileVectorStore(): Promise<void> {
+    try {
+      const config = await this.vectorStore.getConfig();
+      if (!config) return; // Store never initialized yet; nothing to reconcile.
+      if (config.model === this.embeddings.model) return;
+      await this.vectorStore.clearAll();
+      await runSerializedTransaction(this.dataSource, async (manager) => {
+        await manager.query("UPDATE knowledge_source_entity SET status = 'stale' WHERE status = 'ready' AND publishedVersionId IS NOT NULL");
+        await manager.query(
+          `INSERT INTO knowledge_vector_config (id, dimension, model, updatedAt) VALUES (1, ?, ?, CURRENT_TIMESTAMP)
+           ON CONFLICT(id) DO UPDATE SET model = excluded.model, updatedAt = CURRENT_TIMESTAMP`,
+          [config.dimension, this.embeddings.model],
+        );
+      });
+      this.logger.warn(
+        `Embedding model changed (${config.model} -> ${this.embeddings.model}); cleared vector store and marked published sources stale for reprocessing.`,
+      );
+    } catch (error) {
+      this.logger.warn(`Vector store reconciliation skipped: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
 
   private async recoverAbandonedJobs(): Promise<void> {

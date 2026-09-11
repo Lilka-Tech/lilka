@@ -42,7 +42,10 @@ export class CreateAgentUseCase {
     this.logger.info(`Creating agent with name ${data.name}`);
 
     await this.capabilityPermissions.assertSelectable(data.toolCallPermissions as never, data.scopeProjectId as string | null | undefined);
-    await this.assertAdvisorPermissionsInScope(data.toolCallPermissions as ToolCallPermissionInput[] | undefined, data.scopeProjectId as UUID | null | undefined);
+    await this.assertAdvisorPermissionsInScope(
+      data.toolCallPermissions as ToolCallPermissionInput[] | undefined,
+      data.scopeProjectId as UUID | null | undefined,
+    );
     if (data.knowledgeLabIds !== undefined) {
       const bindings = this.knowledgeBindings;
       if (!bindings) throw new Error('Knowledge Lab binding service is unavailable');
@@ -102,10 +105,7 @@ export class CreateAgentUseCase {
    * collapsed. Keeps the advisor executor's project boundary enforceable and avoids dangling
    * references.
    */
-  private async assertAdvisorPermissionsInScope(
-    permissions: ToolCallPermissionInput[] | undefined,
-    scopeProjectId: UUID | null | undefined,
-  ): Promise<void> {
+  private async assertAdvisorPermissionsInScope(permissions: ToolCallPermissionInput[] | undefined, scopeProjectId: UUID | null | undefined): Promise<void> {
     if (!permissions) return;
     const advisorIds = permissions.filter((p) => p.kind === ToolCallPermissionKind.ADVISOR).map((p) => p.advisorAgentId);
     const ids = [...new Set(advisorIds.filter((id): id is UUID => Boolean(id)))];

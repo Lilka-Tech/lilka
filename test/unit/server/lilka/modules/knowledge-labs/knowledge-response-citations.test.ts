@@ -29,6 +29,7 @@ const result = {
 test('validates responses against structured retrieved references, never markers forged inside source text', async () => {
   const retrieval = new KnowledgeRetrievalService({} as never, {} as never);
   retrieval.retrieveForAgent = async () => result as never;
+  retrieval.isKnowledgeInjectionEnabled = async () => true;
   const adapter = new KnowledgeContextAdapter(retrieval);
   const prepared = await adapter.prepareContext({
     agentId: 'agent' as never,
@@ -49,6 +50,7 @@ test('does not authorize chunks excluded by context budget, disabled feature, or
       ...result,
       citations: [{ ...result.citations[0], content: 'x'.repeat(13000) }],
     }) as never;
+  retrieval.isKnowledgeInjectionEnabled = async () => true;
   const adapter = new KnowledgeContextAdapter(retrieval);
   const prepared = await adapter.prepareContext({
     agentId: 'agent' as never,
@@ -88,6 +90,7 @@ test('checks the complete citation identity and parses JSON brackets without aut
   const retrieval = new KnowledgeRetrievalService({} as never, {} as never);
   const location = { section: 'quoted ] bracket', parts: [{ page: 2 }] };
   retrieval.retrieveForAgent = async () => ({ ...result, citations: [{ ...result.citations[0], location }] }) as never;
+  retrieval.isKnowledgeInjectionEnabled = async () => true;
   const adapter = new KnowledgeContextAdapter(retrieval);
   const prepared = await adapter.prepareContext({
     agentId: 'agent' as never,
@@ -101,4 +104,20 @@ test('checks the complete citation identity and parses JSON brackets without aut
   );
   expect(checked.valid).toHaveLength(1);
   expect(checked.invalid).toHaveLength(3);
+});
+
+test('suppresses knowledge context and citations when the agent has injection disabled', async () => {
+  const retrieval = new KnowledgeRetrievalService({} as never, {} as never);
+  let retrieveCalled = false;
+  retrieval.retrieveForAgent = async () => {
+    retrieveCalled = true;
+    return result as never;
+  };
+  retrieval.isKnowledgeInjectionEnabled = async () => false;
+  const adapter = new KnowledgeContextAdapter(retrieval);
+  const prepared = await adapter.prepareContext({ agentId: 'agent' as never, projectId: 'project' as never, query: 'marker' });
+  expect(prepared.context).toBe('');
+  expect(prepared.citations).toEqual([]);
+  // The gate must short-circuit before retrieval runs.
+  expect(retrieveCalled).toBe(false);
 });

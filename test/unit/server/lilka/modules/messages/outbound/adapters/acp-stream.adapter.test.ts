@@ -97,6 +97,7 @@ function createAgent(overrides: Record<string, any> = {}) {
     acpArgs: null,
     acpEnv: null,
     skillUseMode: AgentCapabilityMode.DIRECT,
+    injectSkillMarkdown: true,
     toolCallPermissions: [],
     ...overrides,
   } as any;
@@ -274,6 +275,29 @@ describe('AcpStreamAdapter', () => {
     expect(sessionRequest.params.mcpServers.some((server: { name?: string }) => server.name === 'lilka-workspace')).toBe(true);
     expect(promptRequest.params.prompt[0].text).toContain('Never use the ACP native terminal capability');
     expect(promptRequest.params.prompt[0].text).toContain('run_shell from the lilka-workspace MCP server');
+  });
+
+  it('authenticates before session/new when initialize advertises authMethods', async () => {
+    const { process, received } = createScriptedAgent([
+      // initialize → advertise an auth method (e.g. Cursor's cursor_login).
+      (msg, write) => write({ jsonrpc: '2.0', id: msg.id, result: { authMethods: [{ id: 'cursor_login', name: 'Cursor Login' }] } }),
+      // authenticate → success.
+      respondOk(),
+      // session/new → only answered because the client authenticated first.
+      respondSessionNew(),
+      // session/prompt → finish.
+      respondOk(),
+    ]);
+    const adapter = createAcpStreamAdapter({ processManager: createProcessManager(process) });
+    await drain(adapter.generateStream({ agent: createAgent(), history: [], userPrompt: 'hi' }));
+
+    const methods = received.map((message) => message.method);
+    expect(methods).toContain('authenticate');
+    const authIndex = methods.indexOf('authenticate');
+    const sessionIndex = methods.indexOf('session/new');
+    expect(authIndex).toBeGreaterThanOrEqual(0);
+    expect(authIndex).toBeLessThan(sessionIndex);
+    expect(received[authIndex].params.methodId).toBe('cursor_login');
   });
 
   it('does not advertise unavailable or foreign-project tools in the execution context', async () => {

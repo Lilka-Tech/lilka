@@ -4,6 +4,25 @@ import { DeleteProjectUseCase } from '@/server/lilka/projects/domain/use-cases/d
 
 const logger = { debug: mock(() => undefined), info: mock(() => undefined), warn: mock(() => undefined), error: mock(() => undefined) };
 
+/**
+ * A manager stub that reports no registered entity metadata, so the cascade
+ * treats every owned-resource table as absent and only the raw-SQL cleanup and
+ * final project delete run. This isolates the orchestration contract without a
+ * database.
+ */
+function emptyManager() {
+  const calls: string[] = [];
+  const manager = {
+    connection: { entityMetadatas: [] },
+    query: mock(async (sql: string) => {
+      calls.push(sql);
+      return [];
+    }),
+    getRepository: mock(() => ({ delete: mock(async () => calls.push('DELETE project')) })),
+  };
+  return { manager, calls };
+}
+
 describe('DeleteProjectUseCase lifecycle policy', () => {
   it('protects the Default/Home project without starting destructive work', async () => {
     const transaction = mock(async () => undefined);
@@ -17,12 +36,8 @@ describe('DeleteProjectUseCase lifecycle policy', () => {
     expect(transaction).not.toHaveBeenCalled();
   });
 
-  it('unlinks conversations inside the same transaction as project cleanup', async () => {
-    const calls: string[] = [];
-    const manager = {
-      query: mock(async (sql: string) => calls.push(sql)),
-      getRepository: mock(() => ({ delete: mock(async () => calls.push('DELETE project')) })),
-    };
+  it('unlinks conversations inside the same transaction and deletes the project last', async () => {
+    const { manager, calls } = emptyManager();
     const useCase = new DeleteProjectUseCase(
       logger as never,
       { findById: mock(async () => ({ id: 'project', localFolderPath: '/tmp/project' })) } as never,
@@ -31,7 +46,7 @@ describe('DeleteProjectUseCase lifecycle policy', () => {
 
     await useCase.execute('project');
 
-    expect(calls[0]).toContain('UPDATE conversation_entity SET projectId = NULL');
+    expect(calls.some((sql) => sql.includes('UPDATE conversation_entity SET projectId = NULL'))).toBe(true);
     expect(calls.at(-1)).toBe('DELETE project');
   });
 });

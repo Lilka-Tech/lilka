@@ -5,8 +5,6 @@ const noop = async () => ({});
 const registryBindings = [
   { registryId: 'opencode', providerId: 'prov-opencode', name: 'OpenCode' },
   { registryId: 'cursor', providerId: 'prov-cursor', name: 'Cursor' },
-  // Stale legacy requirement row (the "ACP — …" duplicate) that must be hidden.
-  { registryId: 'legacy.11111111-1111-4111-8111-111111111111', providerId: null, name: 'ACP — Cursor Agent' },
 ];
 const acpProviders = [
   { id: 'prov-opencode', name: 'OpenCode', registryId: 'opencode' },

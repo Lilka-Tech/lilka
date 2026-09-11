@@ -15,7 +15,7 @@
     "start:remote-api": "bun run build:harness-fs && LILKA_COMPACT_LOGS=true bun run generate && bun run dev:optimize && concurrently --kill-others-on-fail \"LILKA_COMPACT_LOGS=true LILKA_DEV_COMPACT_MEMORY=true bun test/scripts/supervise-lilka-server.mjs -- bun --env-file=src/infrastructure/env/.env run --watch src/server/lilka/main.ts\" \"LILKA_DEV_WAIT_FOR_API=false bun run test/scripts/wait-for-dev-server.ts && ELECTRON=true bunx vite --mode production --config src/client/lilka/vite.config.ts\"",
     "start:prd": "bun run build:harness-fs && LILKA_COMPACT_LOGS=true bun run generate && bun run dev:optimize && concurrently --kill-others-on-fail \"LILKA_COMPACT_LOGS=true LILKA_DEV_COMPACT_MEMORY=true bun test/scripts/supervise-lilka-server.mjs -- bun --env-file=src/infrastructure/env/.env run src/server/lilka/main.ts\" \"LILKA_DEV_WAIT_FOR_API=false bun run test/scripts/wait-for-dev-server.ts && ELECTRON=true bunx vite --mode production --config src/client/lilka/vite.config.ts\"",
     "start:website": "bunx vite --config src/client/website/vite.config.ts",
-    "build": "bunx vite build --config src/client/lilka/vite.config.ts && bunx vite build --config src/client/website/vite.config.ts && bun build --target=bun --outdir=./dist-runner --external sqlite3 --external @nestjs/websockets --external @nestjs/microservices --external @fastify/view --external @nestjs/platform-express --external class-transformer --external class-validator ./src/server/runner/main.ts",
+    "build": "bunx vite build --config src/client/lilka/vite.config.ts && bunx vite build --config src/client/website/vite.config.ts && bun build --target=bun --outdir=./dist-runner --external sqlite3 --external sqlite-vec --external @nestjs/websockets --external @nestjs/microservices --external @fastify/view --external @nestjs/platform-express --external class-transformer --external class-validator ./src/server/runner/main.ts",
     "build:desktop-runtime": "bun run src/infrastructure/tooling/build-desktop-runtime.ts",
     "build:electron": "bun run build:desktop-runtime && ELECTRON=true bunx vite build --config src/client/lilka/vite.config.ts && electron-builder --config src/infrastructure/repo/electron-builder.yml",
     "report:desktop-bundle": "bun run src/infrastructure/tooling/report-desktop-bundle.ts",
@@ -23,7 +23,7 @@
     "test:e2e": "bun run test:bounded -- playwright test --config src/infrastructure/repo/playwright.config.ts",
     "test:e2e:acp-ui": "bun run test:bounded -- playwright test --config src/infrastructure/repo/playwright.acp-ui.config.ts",
     "test:desktop-runtime": "bun run test:bounded -- bun test/scripts/desktop-runtime-smoke.mjs",
-    "test:mutation": "LILKA_TEST_MAX_RSS_MIB=4096 bun run test:bounded -- bunx stryker run",
+    "test:mutation": "LILKA_TEST_MAX_RSS_MIB=4096 bun run test:bounded -- bunx stryker run test/stryker.config.mjs",
     "test:soak": "LILKA_PERFORMANCE_SMOKE_CDP_PORT=9222 LILKA_TEST_TIMEOUT_MS=3900000 LILKA_TEST_MAX_RSS_MIB=3072 LILKA_TEST_MAX_PROCESSES=24 bun run test:bounded -- bun test/scripts/workspace-electron-soak.mjs",
     "test:bounded": "bun test/scripts/run-bounded-command.mjs",
     "lint": "biome check --config-path src/infrastructure/repo/biome.json .",
@@ -124,6 +124,7 @@
     "reflect-metadata": "^0.2.2",
     "remark-gfm": "^4.0.1",
     "rxjs": "^7.8.1",
+    "sqlite-vec": "0.1.7-alpha.2",
     "sqlite3": "^6.0.1",
     "tailwind-merge": "^3.5.0",
     "typeorm": "^0.3.31",
@@ -171,6 +172,7 @@
   },
   "trustedDependencies": [
     "@jitsi/robotjs",
+    "sqlite-vec",
     "sqlite3"
   ],
   "overrides": {

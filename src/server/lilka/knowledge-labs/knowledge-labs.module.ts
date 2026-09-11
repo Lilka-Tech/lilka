@@ -4,6 +4,7 @@ import { ConnectorsModule } from '@/server/lilka/connectors/connectors.module';
 import { ConversationAutoIngestContract } from '@/server/lilka/conversations/domain/contracts/conversation-auto-ingest.contract';
 import { ProjectDefaultKnowledgeLabContract } from '@/server/lilka/projects/domain/contracts/project-default-knowledge-lab.contract';
 import { KnowledgeConnectorReader } from './domain/contracts/knowledge-connector-reader.contract';
+import { VectorExtensionContract } from './domain/contracts/vector-extension.contract';
 import { AgentKnowledgeLabBindingEntity } from './domain/entities/agent-knowledge-lab-binding.entity';
 import { KnowledgeArtifactEntity } from './domain/entities/knowledge-artifact.entity';
 import { KnowledgeChunkEntity } from './domain/entities/knowledge-chunk.entity';
@@ -26,6 +27,7 @@ import { KnowledgeGraphService } from './domain/services/knowledge-graph.service
 import { KnowledgeReconciliationService } from './domain/services/knowledge-reconciliation.service';
 import { KnowledgeRetrievalService } from './domain/services/knowledge-retrieval.service';
 import { KnowledgeSourceExtractorService } from './domain/services/knowledge-source-extractor.service';
+import { KnowledgeVectorStoreService } from './domain/services/knowledge-vector-store.service';
 import { LocalEmbeddingProviderService } from './domain/services/local-embedding-provider.service';
 import { AddKnowledgeSourceUseCase } from './domain/use-cases/add-knowledge-source.use-case';
 import { CreateKnowledgeArtifactUseCase } from './domain/use-cases/create-knowledge-artifact.use-case';
@@ -51,6 +53,7 @@ import { KnowledgeLabRepositoryAdapter } from './outbound/adapters/knowledge-lab
 import { KnowledgeNoteRepositoryAdapter } from './outbound/adapters/knowledge-note.repository.adapter';
 import { KnowledgeSourceRepositoryAdapter } from './outbound/adapters/knowledge-source.repository.adapter';
 import { ProjectDefaultKnowledgeLabAdapter } from './outbound/adapters/project-default-knowledge-lab.adapter';
+import { VectorExtensionAdapter } from './outbound/adapters/vector-extension.adapter';
 import { KnowledgeLabProjectOwnershipMigrationSeed } from './outbound/seed/knowledge-lab-project-ownership-migration.seed';
 import { KnowledgeV2MigrationSeed } from './outbound/seed/knowledge-v2-migration.seed';
 import { ProjectDefaultKnowledgeLabMigrationSeed } from './outbound/seed/project-default-knowledge-lab-migration.seed';
@@ -99,6 +102,8 @@ import { ProjectDefaultKnowledgeLabMigrationSeed } from './outbound/seed/project
     EnsureProjectDefaultKnowledgeLabService,
     EntityExtractorService,
     KnowledgeGraphService,
+    KnowledgeVectorStoreService,
+    { provide: VectorExtensionContract, useClass: VectorExtensionAdapter },
     { provide: ProjectDefaultKnowledgeLabContract, useClass: ProjectDefaultKnowledgeLabAdapter },
     { provide: ConversationAutoIngestContract, useClass: ConversationAutoIngestAdapter },
     IngestProjectHistoryUseCase,
@@ -137,6 +142,7 @@ import { ProjectDefaultKnowledgeLabMigrationSeed } from './outbound/seed/project
     IngestProjectHistoryUseCase,
     ConversationAutoIngestContract,
     KnowledgeGraphService,
+    KnowledgeVectorStoreService,
   ],
 })
 export class KnowledgeLabsModule {}
