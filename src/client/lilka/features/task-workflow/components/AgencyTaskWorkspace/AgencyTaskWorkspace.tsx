@@ -15,6 +15,7 @@ import { AgencyTaskCreateForm } from '@/client/lilka/features/task-workflow/comp
 import { StepInspectorPanel } from '@/client/lilka/features/task-workflow/components/StepInspector';
 import { TaskRelationChain } from '@/client/lilka/features/task-workflow/components/TaskRelationChain';
 import { TaskWorkflowSteps } from '@/client/lilka/features/task-workflow/components/TaskWorkflowSteps';
+import { isCloudExecutionTask } from '@/client/lilka/features/task-workflow/hooks/cloud-task-kanban.helpers';
 import { useLiveTaskProgress } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -73,6 +74,7 @@ export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspace
     if (activeTaskId) return tasks.find((task) => task.id === activeTaskId) ?? null;
     return tasks[0] ?? null;
   }, [activeTaskId, tasks]);
+  const isCloudTask = isCloudExecutionTask(activeTask);
   const {
     lines: progressLines,
     reset: resetProgress,
@@ -80,8 +82,9 @@ export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspace
     errorMessage,
   } = useLiveTaskProgress({
     taskId: activeTask?.id,
-    subscribe: Boolean(activeTask),
-    enabled: Boolean(activeTask?.id),
+    subscribe: Boolean(activeTask) && !isCloudTask,
+    enabled: Boolean(activeTask?.id) && !isCloudTask,
+    executionVenue: activeTask?.executionVenue,
   });
 
   const selectedStep = useMemo(() => steps.find((step) => step.id === selectedStepId) ?? null, [selectedStepId, steps]);
@@ -166,21 +169,24 @@ export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspace
                     uiText('console.the.task.failed.during.execution.6db32a')}
                 </div>
               )}
-              {(activeTask.status === 'running' ||
-                activeTask.status === 'completed' ||
-                activeTask.status === 'failed' ||
-                activeTask.status === 'cancelled') && (
-                <LiveProgress
-                  lines={progressLines}
-                  status={activeTask.status}
-                  records={(activeTask.stepExecutions ?? []).map((record) => ({
-                    stepName: record.stepName,
-                    parentStepId: record.parentStepId,
-                  }))}
-                />
+              {!isCloudTask &&
+                (activeTask.status === 'running' ||
+                  activeTask.status === 'completed' ||
+                  activeTask.status === 'failed' ||
+                  activeTask.status === 'cancelled') && (
+                  <LiveProgress
+                    lines={progressLines}
+                    status={activeTask.status}
+                    records={(activeTask.stepExecutions ?? []).map((record) => ({
+                      stepName: record.stepName,
+                      parentStepId: record.parentStepId,
+                    }))}
+                  />
+                )}
+              {!isCloudTask && progressLines.length === 0 && activeTask.status === 'running' && (
+                <EmptyBlock text={uiText('task-workflow.waiting.for.agent.activity.853953')} />
               )}
-              {progressLines.length === 0 && activeTask.status === 'running' && <EmptyBlock text={uiText('task-workflow.waiting.for.agent.activity.853953')} />}
-              {progressStatus === 'error' && activeTask.status !== 'failed' && errorMessage && <EmptyBlock text={errorMessage} />}
+              {!isCloudTask && progressStatus === 'error' && activeTask.status !== 'failed' && errorMessage && <EmptyBlock text={errorMessage} />}
               <TaskRelationChain
                 task={activeTask}
                 relatedTasks={tasks}
@@ -190,30 +196,31 @@ export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspace
                   resetProgress();
                 }}
               />
-              {steps.length === 0 ? (
-                <EmptyBlock text={uiText('task-workflow.this.agency.has.no.workflow.steps.yet.aef718')} />
-              ) : (
-                <TaskWorkflowSteps
-                  task={activeTask}
-                  steps={columns
-                    .filter((column) => {
-                      const step = steps.find((item) => item.id === column.stepId);
-                      return step?.stepKind !== 'final' && step?.name !== 'Finalizado';
-                    })
-                    .map((column) => ({
-                      stepId: column.stepId,
-                      stepName: column.stepName,
-                      agentName: column.agentName,
-                    }))}
-                  activeStepId={selectedStepId}
-                  onSelectStep={setSelectedStepId}
-                />
-              )}
+              {!isCloudTask &&
+                (steps.length === 0 ? (
+                  <EmptyBlock text={uiText('task-workflow.this.agency.has.no.workflow.steps.yet.aef718')} />
+                ) : (
+                  <TaskWorkflowSteps
+                    task={activeTask}
+                    steps={columns
+                      .filter((column) => {
+                        const step = steps.find((item) => item.id === column.stepId);
+                        return step?.stepKind !== 'final' && step?.name !== 'Finalizado';
+                      })
+                      .map((column) => ({
+                        stepId: column.stepId,
+                        stepName: column.stepName,
+                        agentName: column.agentName,
+                      }))}
+                    activeStepId={selectedStepId}
+                    onSelectStep={setSelectedStepId}
+                  />
+                ))}
             </div>
           )}
         </div>
 
-        {selectedStep && <StepInspectorPanel step={selectedStep} onClose={() => setSelectedStepId(null)} />}
+        {selectedStep && !isCloudTask && <StepInspectorPanel step={selectedStep} onClose={() => setSelectedStepId(null)} />}
       </div>
     </section>
   );

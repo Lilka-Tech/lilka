@@ -16,10 +16,15 @@ export class PublicRunsController {
     @Headers('authorization') auth: string | undefined,
     @Headers('x-lilka-tenant-id') tenantId: string | undefined,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
-    @Body() body: { deploymentId: string; payload: unknown },
+    @Body() body: { deploymentId: string; projectId: string; payload: unknown },
   ) {
     const tenant = await this.context.require(auth, tenantId, 'resources:write', 'runs:create');
-    return this.cloud.createRun(tenant.tenantId, { deploymentId: body.deploymentId, idempotencyKey: idempotencyKey ?? '', payload: body.payload });
+    return this.cloud.createRun(tenant.tenantId, {
+      deploymentId: body.deploymentId,
+      idempotencyKey: idempotencyKey ?? '',
+      payload: body.payload,
+      projectId: body.projectId,
+    });
   }
   @Get(':id') async get(
     @Headers('authorization') auth: string | undefined,

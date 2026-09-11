@@ -62,6 +62,33 @@ export type AgencyVersionRecord = {
   isCurrent: boolean;
 };
 
+export type TaskExecutionVenue = 'local' | 'cloud';
+
+export type PlatformAuthInput = {
+  accessToken: string;
+  tenantId: string;
+};
+
+export type CloudTaskDispatchPayload = {
+  id: string;
+  tenantId: string;
+  projectId: string;
+  agencyId: string;
+  cloudRunId: string;
+  status: TaskStatus;
+  executionVenue: 'cloud';
+  trigger: Record<string, unknown>;
+  output: string | null;
+  terminalAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CreateTaskResult = {
+  task: import('../entities/task.entity').TaskEntity | null;
+  cloudTask?: CloudTaskDispatchPayload | null;
+};
+
 export type CreateTaskInput = {
   /** Server-resolved initiating principal; public task DTOs never accept this field. */
   userProfileId?: string;
@@ -94,6 +121,8 @@ export type CreateTaskInput = {
   /** @deprecated Compatibility with pre-workspace-request callers. */
   newWorktreeBaseBranches?: Record<string, string>;
   workspaceBaseSha?: string | null;
+  executionVenue?: TaskExecutionVenue;
+  platformAuth?: PlatformAuthInput;
 };
 
 export type UpdateTaskInput = {

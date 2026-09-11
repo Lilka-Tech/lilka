@@ -16,6 +16,7 @@ import { EgressPolicyService } from '@/server/api/cloud/domain/services/egress-p
 import { createConfiguredSecretVault } from '@/server/api/cloud/domain/services/secret-vault.factory';
 import { SecretVaultPort } from '@/server/api/cloud/domain/services/secret-vault.service';
 import { LocalCloudArtifactStore } from '@/server/api/cloud/outbound/local-cloud-artifact.store';
+import { CloudPublishedBundleStore } from '@/server/api/cloud/outbound/cloud-published-bundle.store';
 import { CloudTaskCommentEntity, CloudTaskEntity } from '@/server/api/cloud-tasks/domain/entities/cloud-task.entity';
 import { CloudTaskProjectionService } from '@/server/api/cloud-tasks/domain/services/cloud-task-projection.service';
 import { PortableExecutionContextLoader, PortableTrustedRunnerExecution } from './domain/portable-runner-execution';
@@ -50,6 +51,13 @@ const RUNNER_ENTITIES = [
   providers: [
     RunnerLoopService,
     EgressPolicyService,
+    {
+      provide: CloudPublishedBundleStore,
+      useFactory: () => {
+        const root = process.env.CLOUD_ARTIFACT_PATH;
+        return root ? new CloudPublishedBundleStore(root) : null;
+      },
+    },
     TypeOrmPortableContextLoader,
     { provide: PortableExecutionContextLoader, useExisting: TypeOrmPortableContextLoader },
     { provide: SecretVaultPort, useFactory: createConfiguredSecretVault },

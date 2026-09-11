@@ -1,0 +1,202 @@
+import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import * as tar from 'tar';
+import { parseDocument } from 'yaml';
+import type { CloudRuntimeSnapshot, CloudRuntimeStep } from '@/server/api/cloud/domain/cloud-runtime';
+
+export const CLOUD_LILKA_BUNDLE_FORMAT = 'lilka-harness-v1' as const;
+export const CLOUD_LILKA_BUNDLE_ENCODING = 'tar+gzip' as const;
+export const CLOUD_LILKA_BUNDLE_MIME = 'application/vnd.lilka.harness+tar.gz' as const;
+
+export interface CloudLilkaBundleRef {
+  format: typeof CLOUD_LILKA_BUNDLE_FORMAT;
+  encoding: typeof CLOUD_LILKA_BUNDLE_ENCODING;
+  objectKey: string;
+  checksum: string;
+  size: number;
+}
+
+type HarnessFileMap = Map<string, Buffer>;
+
+const BUNDLE_PATH = /(^|[\s"'])(~\/|file:\/\/|\.\.\/|\/[A-Za-z0-9_.-])/;
+
+export function bundleChecksum(bytes: Uint8Array): string {
+  return `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
+}
+
+async function packToBuffer(options: Parameters<typeof tar.c>[0], paths: string[]): Promise<Buffer> {
+  const workspace = await mkdtemp(join(tmpdir(), 'lilka-bundle-pack-'));
+  const archive = join(workspace, 'bundle.tar.gz');
+  try {
+    await tar.c({ ...options, file: archive }, paths);
+    const bytes = await readFile(archive);
+    if (!bytes.length) throw new Error('Harness bundle archive is empty');
+    return bytes;
+  } finally {
+    await rm(workspace, { recursive: true, force: true });
+  }
+}
+
+export async function packHarnessDirectory(harnessRoot: string): Promise<Buffer> {
+  return packToBuffer(
+    {
+      gzip: true,
+      cwd: harnessRoot,
+      portable: true,
+      filter: (path) => {
+        const normalized = path.replace(/^\.\//, '');
+        return normalized !== '.runtime' && !normalized.startsWith('.runtime/');
+      },
+    },
+    ['.'],
+  );
+}
+
+export async function packHarnessDirectoryFromFileList(harnessRoot: string, relativePaths: string[]): Promise<Buffer> {
+  for (const relativePath of relativePaths) {
+    const normalized = relativePath.replace(/\\/g, '/');
+    if (normalized.includes('..') || normalized.startsWith('/')) throw new Error(`Harness path is not portable: ${relativePath}`);
+    const info = await stat(join(harnessRoot, normalized));
+    if (!info.isFile()) throw new Error(`Harness bundle source is not a file: ${relativePath}`);
+  }
+  return packToBuffer({ gzip: true, cwd: harnessRoot, portable: true }, relativePaths);
+}
+
+async function readHarnessTree(root: string, prefix = ''): Promise<HarnessFileMap> {
+  const files: HarnessFileMap = new Map();
+  const directory = prefix ? join(root, prefix) : root;
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) {
+      for (const [path, body] of await readHarnessTree(root, relative)) files.set(path, body);
+      continue;
+    }
+    if (entry.isFile()) files.set(relative.replace(/\\/g, '/'), await readFile(join(root, relative)));
+  }
+  return files;
+}
+
+export async function unpackHarnessBundle(bytes: Uint8Array): Promise<HarnessFileMap> {
+  const workspace = await mkdtemp(join(tmpdir(), 'lilka-bundle-'));
+  const archive = join(workspace, 'bundle.tar.gz');
+  const root = join(workspace, 'root');
+  try {
+    await writeFile(archive, bytes, { mode: 0o600 });
+    await mkdir(root, { recursive: true });
+    await tar.x({ cwd: root, gzip: true, file: archive });
+    const files = await readHarnessTree(root);
+    if (!files.size) throw new Error('Harness bundle archive contains no files');
+    return files;
+  } finally {
+    await rm(workspace, { recursive: true, force: true });
+  }
+}
+
+export function assertValidHarnessBundle(files: HarnessFileMap): void {
+  if (!files.has('manifest.yaml')) throw new Error('Harness bundle is missing manifest.yaml');
+  for (const [path, body] of files) {
+    if (BUNDLE_PATH.test(path)) throw new Error(`Harness bundle path is not portable: ${path}`);
+    if (body.includes(0)) throw new Error(`Harness bundle contains binary file: ${path}`);
+  }
+}
+
+export function resolveRuntimeFromHarnessBundle(
+  files: HarnessFileMap,
+  target: { kind: 'agent' | 'agency'; id: string },
+): CloudRuntimeSnapshot {
+  assertValidHarnessBundle(files);
+  if (target.kind === 'agent') return resolveAgentRuntime(files, target.id);
+  return resolveAgencyRuntime(files, target.id);
+}
+
+function parseYamlDocument(source: string, label: string): Record<string, unknown> {
+  const document = parseDocument(source, { prettyErrors: true, strict: true });
+  if (document.errors.length) throw new Error(`${label}: ${document.errors.map((error) => error.message).join('; ')}`);
+  const value = document.toJS({ maxAliasCount: 0 });
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(`${label} must be an object`);
+  return value as Record<string, unknown>;
+}
+
+function readYaml(files: HarnessFileMap, path: string): Record<string, unknown> {
+  const body = files.get(path);
+  if (!body) throw new Error(`Harness bundle resource is missing: ${path}`);
+  return parseYamlDocument(body.toString('utf8'), path);
+}
+
+function agencyDocument(files: HarnessFileMap, agencyId: string): Record<string, unknown> {
+  const manifest = readYaml(files, 'manifest.yaml');
+  const agencies = (manifest.resources as { agency?: Array<{ id: string; path: string }> } | undefined)?.agency ?? [];
+  const match = agencies.find((entry) => {
+    const document = readYaml(files, entry.path);
+    return document.ref === agencyId;
+  });
+  if (!match) throw new Error(`Harness bundle does not contain agency target: ${agencyId}`);
+  return readYaml(files, match.path);
+}
+
+function agentDocuments(files: HarnessFileMap): Map<string, Record<string, unknown>> {
+  const manifest = readYaml(files, 'manifest.yaml');
+  const agents = (manifest.resources as { agent?: Array<{ id: string; path: string }> } | undefined)?.agent ?? [];
+  const byRef = new Map<string, Record<string, unknown>>();
+  for (const entry of agents) {
+    const document = readYaml(files, entry.path);
+    if (typeof document.ref === 'string') byRef.set(document.ref, document);
+  }
+  return byRef;
+}
+
+function resolveAgentRuntime(files: HarnessFileMap, agentId: string): CloudRuntimeSnapshot {
+  const agent = agentDocuments(files).get(agentId);
+  if (!agent) throw new Error(`Harness bundle does not contain agent target: ${agentId}`);
+  const systemPrompt = typeof agent.systemPrompt === 'string' ? agent.systemPrompt : typeof agent.description === 'string' ? agent.description : undefined;
+  if (!systemPrompt?.trim()) throw new Error('Harness bundle agent is missing a portable system prompt');
+  const prompt = systemPrompt.trim();
+  return { kind: 'agent', systemPrompt: prompt, steps: [{ id: agentId, prompt }] };
+}
+
+function resolveAgencyRuntime(files: HarnessFileMap, agencyId: string): CloudRuntimeSnapshot {
+  const agency = agencyDocument(files, agencyId);
+  const agents = agentDocuments(files);
+  const systemPrompt = typeof agency.description === 'string' ? agency.description : typeof agency.name === 'string' ? agency.name : undefined;
+  if (!systemPrompt?.trim()) throw new Error('Harness bundle agency is missing a portable description');
+  const rawSteps = Array.isArray(agency.steps) ? agency.steps : [];
+  if (!rawSteps.length) throw new Error('Harness bundle agency does not contain steps');
+  const entryStepRef = typeof agency.entryStepRef === 'string' ? agency.entryStepRef : null;
+  if (!entryStepRef) throw new Error('Harness bundle agency is missing entryStepRef');
+  const steps: CloudRuntimeStep[] = rawSteps.map((raw) => {
+    const step = raw as Record<string, unknown>;
+    const ref = typeof step.ref === 'string' ? step.ref : undefined;
+    if (!ref) throw new Error('Harness bundle agency step is missing ref');
+    const agentRef = typeof step.agentRef === 'string' ? step.agentRef : undefined;
+    const agent = agentRef ? agents.get(agentRef) : undefined;
+    const prompt =
+      typeof step.description === 'string' && step.description.trim()
+        ? step.description.trim()
+        : typeof agent?.systemPrompt === 'string' && agent.systemPrompt.trim()
+          ? agent.systemPrompt.trim()
+          : typeof step.name === 'string'
+            ? step.name
+            : undefined;
+    if (!prompt) throw new Error(`Harness bundle agency step is missing prompt: ${ref}`);
+    const allowedNextStepRefs = Array.isArray(step.allowedNextStepRefs) ? step.allowedNextStepRefs.filter((item): item is string => typeof item === 'string') : [];
+    const stepKind = normalizeStepKind(step.stepKind);
+    const maxRetries = typeof step.maxRetries === 'number' && Number.isFinite(step.maxRetries) ? Math.max(1, step.maxRetries + 1) : 1;
+    return {
+      id: ref,
+      prompt,
+      allowedNextStepIds: [...allowedNextStepRefs].sort(),
+      stepKind,
+      maxAttempts: maxRetries,
+    };
+  });
+  const byId = new Map(steps.map((step) => [step.id, step]));
+  if (!byId.has(entryStepRef)) throw new Error(`Harness bundle agency entry step not found: ${entryStepRef}`);
+  return { kind: 'agency', systemPrompt: systemPrompt.trim(), entryStepId: entryStepRef, steps: [...steps].sort((left, right) => left.id.localeCompare(right.id)) };
+}
+
+function normalizeStepKind(value: unknown): CloudRuntimeStep['stepKind'] {
+  if (value === 'final' || value === 'fail' || value === 'quality_gate') return value;
+  return 'normal';
+}

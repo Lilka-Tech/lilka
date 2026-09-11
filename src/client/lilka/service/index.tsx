@@ -44,18 +44,35 @@ export const trpcClient = createTRPCClient<AppRouter>({
 // --- API tRPC (remote API server, port 3001) ---
 export const apiTrpc = createTRPCReact<ApiRouter>({ context: apiTrpcContext });
 
+async function buildApiHeaders(opPath?: string): Promise<Record<string, string>> {
+  if (opPath && PUBLIC_API_AUTH_OPERATIONS.has(opPath)) {
+    return {};
+  }
+  const token = await _getAccessToken?.();
+  let tenantId: string | null = null;
+  try { tenantId = localStorage.getItem('lilka:active-tenant-id'); } catch { /* server/test */ }
+  return { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(tenantId ? { 'x-lilka-tenant-id': tenantId } : {}) };
+}
+
 const createApiLinks = () => [
-  httpLink({
-    url: config.apiUrl,
-    async headers({ op }) {
-      if (PUBLIC_API_AUTH_OPERATIONS.has(op.path)) {
-        return {};
-      }
-      const token = await _getAccessToken?.();
-      let tenantId: string | null = null;
-      try { tenantId = localStorage.getItem('lilka:active-tenant-id'); } catch { /* server/test */ }
-      return { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(tenantId ? { 'x-lilka-tenant-id': tenantId } : {}) };
-    },
+  splitLink({
+    condition: (op) => op.type === 'subscription',
+    true: httpSubscriptionLink({
+      url: config.apiUrl,
+      connectionParams: async () => {
+        const headers = await buildApiHeaders();
+        return {
+          ...(headers.authorization ? { authorization: headers.authorization } : {}),
+          ...(headers['x-lilka-tenant-id'] ? { 'x-lilka-tenant-id': headers['x-lilka-tenant-id'] } : {}),
+        };
+      },
+    }),
+    false: httpLink({
+      url: config.apiUrl,
+      async headers({ op }) {
+        return buildApiHeaders(op.path);
+      },
+    }),
   }),
 ];
 

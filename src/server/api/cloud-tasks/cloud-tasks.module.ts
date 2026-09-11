@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { CloudArtifactEntity, CloudDeploymentRevisionEntity, CloudRunEntity } from '../cloud/domain/entities/cloud-execution.entity';
+import { CloudArtifactEntity, CloudDeploymentEntity, CloudDeploymentRevisionEntity, CloudRunEntity } from '../cloud/domain/entities/cloud-execution.entity';
 import { TenancyModule } from '../tenancy/tenancy.module';
 import { CloudTaskCommentEntity, CloudTaskEntity } from './domain/entities/cloud-task.entity';
 import { CloudRevisionTargetService } from './domain/services/cloud-revision-target.service';
@@ -14,7 +14,14 @@ import { CloudRunBullmqProducer } from './outbound/cloud-run-bullmq.producer';
 @Module({
   imports: [
     TenancyModule,
-    TypeOrmModule.forFeature([CloudTaskEntity, CloudTaskCommentEntity, CloudRunEntity, CloudDeploymentRevisionEntity, CloudArtifactEntity]),
+    TypeOrmModule.forFeature([
+      CloudTaskEntity,
+      CloudTaskCommentEntity,
+      CloudRunEntity,
+      CloudDeploymentEntity,
+      CloudDeploymentRevisionEntity,
+      CloudArtifactEntity,
+    ]),
   ],
   providers: [
     CloudTaskRouter,

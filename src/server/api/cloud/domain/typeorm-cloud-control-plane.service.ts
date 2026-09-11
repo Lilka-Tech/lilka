@@ -2,6 +2,10 @@ import { createHash, randomUUID } from 'node:crypto';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
+import { CloudTaskEntity } from '@/server/api/cloud-tasks/domain/entities/cloud-task.entity';
+import { CloudRevisionTargetService } from '@/server/api/cloud-tasks/domain/services/cloud-revision-target.service';
+import { CloudTaskService } from '@/server/api/cloud-tasks/domain/services/cloud-task.service';
+import { CloudRunBullmqProducer } from '@/server/api/cloud-tasks/outbound/cloud-run-bullmq.producer';
 import { CLOUD_JOB_SCHEMA_VERSION } from '@/server/shared/cloud/cloud-job.contract';
 import { CloudMarketplaceAccessContract, CloudQuotaReservationContract } from './contracts/cloud-commerce.contract';
 import {
@@ -29,7 +33,11 @@ export class TypeOrmCloudControlPlaneService {
     @InjectRepository(CloudRunAttemptEntity) private readonly attempts: Repository<CloudRunAttemptEntity>,
     @InjectRepository(CloudRunEventEntity) private readonly events: Repository<CloudRunEventEntity>,
     @InjectRepository(CloudRunArtifactEntity) private readonly runArtifacts: Repository<CloudRunArtifactEntity>,
+    @InjectRepository(CloudTaskEntity) private readonly cloudTasksRepo: Repository<CloudTaskEntity>,
     private readonly killSwitches: CloudKillSwitchService,
+    private readonly cloudTasks: CloudTaskService,
+    private readonly revisionTargets: CloudRevisionTargetService,
+    private readonly bullmq: CloudRunBullmqProducer,
   ) {}
 
   listDeployments(tenantId: string) {
@@ -142,10 +150,34 @@ export class TypeOrmCloudControlPlaneService {
     return { run, events, artifacts, attempts, usage, estimatedCostCents: usage.costCents ?? usage.cost_cents ?? 0 };
   }
 
-  async createRun(tenantId: string, input: { deploymentId: string; idempotencyKey: string; payload: unknown }) {
+  async createAgencyRun(
+    tenantId: string,
+    agencyId: string,
+    input: { projectId: string; idempotencyKey: string; payload: unknown },
+  ) {
+    const deploymentId = await this.revisionTargets.resolveActiveDeploymentForAgency(tenantId, agencyId);
+    const run = await this.createRun(tenantId, {
+      deploymentId,
+      idempotencyKey: input.idempotencyKey,
+      payload: input.payload,
+      projectId: input.projectId,
+      trigger: { type: 'desktop', agencyId, payload: input.payload },
+    });
+    const cloudTask = await this.cloudTasksRepo.findOneBy({ cloudRunId: run.id, tenantId });
+    if (!cloudTask) throw new BadRequestException('Cloud task mirror was not created for agency run');
+    return { run, cloudTask: this.cloudTasks.toTaskPayload(cloudTask) };
+  }
+
+  async createRun(
+    tenantId: string,
+    input: { deploymentId: string; idempotencyKey: string; payload: unknown; projectId?: string; trigger?: Record<string, unknown> },
+  ) {
     if (!input.idempotencyKey.trim() || input.idempotencyKey.length > 200) throw new BadRequestException('A valid Idempotency-Key header is required');
     const existing = await this.runs.findOneBy({ tenantId, idempotencyKey: input.idempotencyKey });
-    if (existing) return existing;
+    if (existing) {
+      await this.ensureCloudTaskForRun(tenantId, existing, input.projectId);
+      return existing;
+    }
     const deployment = await this.requireDeployment(tenantId, input.deploymentId);
     if (deployment.status !== 'active' || !deployment.activeRevisionId) throw new BadRequestException('Deployment is not active');
     const revision = await this.revisions.findOneBy({ id: deployment.activeRevisionId, tenantId });
@@ -167,7 +199,7 @@ export class TypeOrmCloudControlPlaneService {
             deploymentRevisionId: revision.id,
             artifactDigest: revision.artifactDigest,
             idempotencyKey: input.idempotencyKey,
-            trigger: { type: 'api', payload: input.payload },
+            trigger: input.trigger ?? { type: 'api', payload: input.payload },
             inputRef: `inline:sha256:${digest}`,
             status: 'queued',
           }),
@@ -183,7 +215,15 @@ export class TypeOrmCloudControlPlaneService {
           }),
         );
       });
-      return this.runs.findOneByOrFail({ tenantId, idempotencyKey: input.idempotencyKey });
+      const persisted = await this.runs.findOneByOrFail({ tenantId, idempotencyKey: input.idempotencyKey });
+      await this.ensureCloudTaskForRun(tenantId, persisted, input.projectId);
+      await this.bullmq.enqueue({
+        runId: persisted.id,
+        tenantId,
+        deploymentRevisionId: revision.id,
+        priority: 0,
+      });
+      return persisted;
     } catch (error) {
       await this.quota.releaseCloudRun(input.idempotencyKey);
       throw error;
@@ -198,11 +238,17 @@ export class TypeOrmCloudControlPlaneService {
     return this.runs.save(run);
   }
 
-  async retryRun(tenantId: string, runId: string, idempotencyKey: string) {
+  async retryRun(tenantId: string, runId: string, idempotencyKey: string, projectId?: string) {
     if (!idempotencyKey.trim() || idempotencyKey.length > 200) throw new BadRequestException('A valid Idempotency-Key header is required');
     const run = await this.getRun(tenantId, runId);
     if (!['failed', 'timed_out', 'cancelled'].includes(run.status)) throw new BadRequestException('Only terminal unsuccessful runs can be retried');
-    return this.createRun(tenantId, { deploymentId: run.deploymentId, idempotencyKey, payload: { retryOfRunId: run.id, inputRef: run.inputRef } });
+    const resolvedProjectId = projectId ?? (await this.cloudTasksRepo.findOneBy({ cloudRunId: runId }))?.projectId;
+    return this.createRun(tenantId, {
+      deploymentId: run.deploymentId,
+      idempotencyKey,
+      payload: { retryOfRunId: run.id, inputRef: run.inputRef },
+      projectId: resolvedProjectId,
+    });
   }
 
   async listEvents(tenantId: string, runId: string, afterSequence = 0, limit = 100) {
@@ -221,6 +267,21 @@ export class TypeOrmCloudControlPlaneService {
   async listArtifacts(tenantId: string, runId: string) {
     await this.getRun(tenantId, runId);
     return this.runArtifacts.find({ where: { tenantId, runId }, order: { name: 'ASC' } });
+  }
+
+  private async ensureCloudTaskForRun(tenantId: string, run: CloudRunEntity, projectId?: string): Promise<void> {
+    const revision = await this.revisions.findOneBy({ id: run.deploymentRevisionId, tenantId });
+    if (!revision || revision.targetKind !== 'agency') return;
+    if (!projectId?.trim()) throw new BadRequestException('projectId is required for agency deployment runs');
+    const agencyId = await this.revisionTargets.resolveAgencyId(tenantId, revision.id);
+    await this.cloudTasks.createForRun({
+      tenantId,
+      projectId,
+      agencyId,
+      cloudRunId: run.id,
+      trigger: run.trigger,
+      status: 'pending',
+    });
   }
 
   private async requireDeployment(tenantId: string, id: string) {

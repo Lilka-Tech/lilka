@@ -6,6 +6,7 @@ import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAtta
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { StatusChip } from '@/client/lilka/components/molecules/StatusChip';
 import { type TaskLike, taskLabel, toShortId, upsertTaskCache } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
+import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { useOptionalAgencyKanban } from '@/client/lilka/hooks/AgencyKanbanContext';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -13,6 +14,18 @@ import { trpc } from '@/client/lilka/service';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 
 type StartMode = 'auto' | 'manual' | 'dependency';
+
+async function resolvePlatformAuth(getAccessToken: () => Promise<string | null>) {
+  const accessToken = await getAccessToken();
+  let tenantId: string | null = null;
+  try {
+    tenantId = localStorage.getItem('lilka:active-tenant-id');
+  } catch {
+    tenantId = null;
+  }
+  if (!accessToken || !tenantId) return undefined;
+  return { accessToken, tenantId };
+}
 
 export interface AgencyTaskCreateFormProps {
   agencyId: string;
@@ -113,7 +126,8 @@ function AgencyTaskCreateFormContent({
   const isInlineDock = chatDock || inline || sidebarDock;
   const formId = useId();
   const utils = trpc.useUtils();
-  const { agencyName, currentVersionLabel, tasks, steps, running, done, errored } = kanban;
+  const { getAccessToken } = useAuth();
+  const { agencyName, cloudEnabled, currentVersionLabel, tasks, steps, running, done, errored } = kanban;
   const [input, setInput] = useState('');
   const [attachments, setAttachments] = useState<AttachmentItem[]>([]);
   const [startMode, setStartMode] = useState<StartMode>('manual');
@@ -190,7 +204,10 @@ function AgencyTaskCreateFormContent({
   const targetStepHelpId = `${formId}-target-step-help`;
   const initialStepHelpId = `${formId}-initial-step-help`;
 
-  const submit = async (autoStart: boolean, options: { stayOnForm?: boolean; openNewConversation?: boolean } = {}) => {
+  const submit = async (
+    autoStart: boolean,
+    options: { stayOnForm?: boolean; openNewConversation?: boolean; executionVenue?: 'local' | 'cloud' } = {},
+  ) => {
     if (!canCreate) return;
     if (autoStart && invalidAggregators.length > 0) {
       setLocalError(
@@ -209,6 +226,8 @@ function AgencyTaskCreateFormContent({
       if (value.startsWith('__new__:')) result[repository.repositoryPath] = value.slice('__new__:'.length);
       return result;
     }, {});
+    const platformAuth =
+      options.executionVenue === 'local' ? undefined : cloudEnabled ? await resolvePlatformAuth(getAccessToken) : undefined;
     createTask.mutate({
       type: TaskType.AGENCY,
       agencyId,
@@ -223,6 +242,8 @@ function AgencyTaskCreateFormContent({
       targetStepId: startMode === 'dependency' && targetStepId ? targetStepId : undefined,
       startStepId: startStepId || undefined,
       workspace: projectId ? (isolatedWorkspace ? { mode: 'isolated' as const, baseBranches } : { mode: 'current' as const }) : undefined,
+      executionVenue: options.executionVenue,
+      platformAuth,
       ...options,
     } as Parameters<typeof createTask.mutate>[0] & {
       stayOnForm?: boolean;
@@ -323,16 +344,30 @@ function AgencyTaskCreateFormContent({
           }}
         />
         {isInlineDock && !sidebarDock && (
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={!canAutoStart}
-            onClick={() => submit(true)}
-            aria-describedby={localError ? errorId : undefined}
-            style={{ alignSelf: 'stretch', minWidth: 132 }}
-          >
-            <Icon name="Play" size="sm" /> {createTask.isPending ? uiText('components.running.46c6dc') : uiText('task-workflow.run.task.7579ac')}
-          </Button>
+          <div style={{ display: 'flex', gap: 8, alignSelf: 'stretch', flexWrap: 'wrap' }}>
+            {cloudEnabled && (
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={!canAutoStart}
+                onClick={() => submit(true, { executionVenue: 'local' })}
+                aria-describedby={localError ? errorId : undefined}
+                style={{ flex: 1, minWidth: 120 }}
+              >
+                Run locally
+              </Button>
+            )}
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={!canAutoStart}
+              onClick={() => submit(true)}
+              aria-describedby={localError ? errorId : undefined}
+              style={{ flex: 1, minWidth: 132 }}
+            >
+              <Icon name="Play" size="sm" /> {createTask.isPending ? uiText('components.running.46c6dc') : uiText('task-workflow.run.task.7579ac')}
+            </Button>
+          </div>
         )}
         {!isInlineDock && (
           <span id={inputHelpId} style={helpTextStyle}>
@@ -543,16 +578,30 @@ function AgencyTaskCreateFormContent({
       ) : null}
 
       {sidebarDock && (
-        <Button
-          variant="primary"
-          size="sm"
-          disabled={!canAutoStart}
-          onClick={() => submit(true)}
-          aria-describedby={localError ? errorId : undefined}
-          style={{ width: '100%', justifyContent: 'center' }}
-        >
-          <Icon name="Play" size="sm" /> {createTask.isPending ? uiText('components.running.46c6dc') : uiText('task-workflow.run.task.7579ac')}
-        </Button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {cloudEnabled && (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={!canAutoStart}
+              onClick={() => submit(true, { executionVenue: 'local' })}
+              aria-describedby={localError ? errorId : undefined}
+              style={{ flex: 1, justifyContent: 'center' }}
+            >
+              Run locally
+            </Button>
+          )}
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={!canAutoStart}
+            onClick={() => submit(true)}
+            aria-describedby={localError ? errorId : undefined}
+            style={{ flex: 1, justifyContent: 'center' }}
+          >
+            <Icon name="Play" size="sm" /> {createTask.isPending ? uiText('components.running.46c6dc') : uiText('task-workflow.run.task.7579ac')}
+          </Button>
+        </div>
       )}
 
       {showPreviewCard && (
@@ -657,6 +706,17 @@ function AgencyTaskCreateFormContent({
             {!isInlineDock && (
               <Button variant="ghost" size="sm" disabled={!canCreate} onClick={() => submit(false)} aria-describedby={localError ? errorId : undefined}>
                 <Icon name="Plus" size="sm" /> {createTask.isPending ? uiText('components.creating.b7fa87') : uiText('projects.create.task.5fdd2e')}
+              </Button>
+            )}
+            {!isInlineDock && cloudEnabled && (
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={!canAutoStart}
+                onClick={() => submit(true, { executionVenue: 'local' })}
+                aria-describedby={localError ? errorId : undefined}
+              >
+                Run locally
               </Button>
             )}
             {!isInlineDock && (

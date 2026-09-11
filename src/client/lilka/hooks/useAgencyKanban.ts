@@ -7,7 +7,7 @@ import {
   upsertTaskCache,
 } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import type { RunColumnData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
-import { useAgencyTaskLiveSync } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
+import { useAgencyCloudTaskLiveSync, useAgencyTaskLiveSync } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
@@ -46,6 +46,7 @@ export interface UseAgencyKanbanReturn {
   isActionPending: boolean;
   currentVersionLabel: string;
   agencyName: string;
+  cloudEnabled: boolean;
   entryStepId: string | null;
   agentOptions: Array<{ id: string; name: string }>;
 }
@@ -93,7 +94,9 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
     return all.filter((task) => isTaskArchived(task) === Boolean(options.archived));
   }, [options.archived, tasksQuery.data]);
 
-  useAgencyTaskLiveSync(agencyId, options.subscribeToVisibleTasks ?? false);
+  const liveSyncEnabled = options.subscribeToVisibleTasks ?? false;
+  useAgencyTaskLiveSync(agencyId, liveSyncEnabled);
+  useAgencyCloudTaskLiveSync(agencyId, liveSyncEnabled);
 
   // --- Derived data ---
   const agentMap = useMemo(() => {
@@ -107,8 +110,9 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
 
   const steps = useMemo(() => [...((stepsQuery.data ?? []) as StepResponse[])].sort(compareAgencySteps), [stepsQuery.data]);
 
-  const agency = (agencyQuery.data ?? null) as { name?: string; entryStepId?: string | null } | null;
+  const agency = (agencyQuery.data ?? null) as { name?: string; entryStepId?: string | null; cloudEnabled?: boolean } | null;
   const agencyName = agency?.name ?? '';
+  const cloudEnabled = agency?.cloudEnabled ?? true;
   const entryStepId = agency?.entryStepId ?? null;
 
   const versions = (versionsQuery.data ?? []) as Array<{ isCurrent?: boolean; versionLabel?: string }>;
@@ -136,6 +140,7 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
     isActionPending: retryMutation.isPending || cancelMutation.isPending || deleteMutation.isPending,
     currentVersionLabel,
     agencyName,
+    cloudEnabled,
     entryStepId,
     agentOptions,
   };

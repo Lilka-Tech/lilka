@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
 import { BillingModule } from '../billing/billing.module';
 import { CloudTasksModule } from '../cloud-tasks/cloud-tasks.module';
+import { CloudTaskEntity } from '../cloud-tasks/domain/entities/cloud-task.entity';
 import { MarketplaceModule } from '../marketplace/marketplace.module';
 import { TenancyModule } from '../tenancy/tenancy.module';
 import { CloudRunDispatcher, DeploymentRevisionReader, TenantLimitReader } from './domain/cloud-ports';
@@ -47,6 +48,7 @@ import { WebhookIngressController } from './inbound/webhook-ingress.controller';
 import { WebhookManagementController } from './inbound/webhook-management.controller';
 import { CloudMarketplaceAccessAdapter, CloudQuotaReservationAdapter } from './outbound/cloud-commerce.adapter';
 import { ConfiguredCloudArtifactDeletionAdapter } from './outbound/configured-cloud-artifact-deletion.adapter';
+import { CloudPublishedBundleStore } from './outbound/cloud-published-bundle.store';
 import { BillingTenantLimitReader, TypeOrmCloudRunDispatcher, TypeOrmDeploymentRevisionReader } from './outbound/typeorm-cloud-control-plane.adapter';
 
 @Module({
@@ -73,6 +75,7 @@ import { BillingTenantLimitReader, TypeOrmCloudRunDispatcher, TypeOrmDeploymentR
       CloudRunOutboxEntity,
       CloudRunEventEntity,
       CloudRunArtifactEntity,
+      CloudTaskEntity,
     ]),
   ],
   controllers: [WebhookIngressController, WebhookManagementController, CloudControlPlaneController, PublicRunsController, CloudOperationsController],
@@ -95,6 +98,13 @@ import { BillingTenantLimitReader, TypeOrmCloudRunDispatcher, TypeOrmDeploymentR
     RestTenantContextService,
     TypeOrmCloudControlPlaneService,
     { provide: CloudArtifactDeletionContract, useClass: ConfiguredCloudArtifactDeletionAdapter },
+    {
+      provide: CloudPublishedBundleStore,
+      useFactory: () => {
+        const root = process.env.CLOUD_ARTIFACT_PATH;
+        return root ? new CloudPublishedBundleStore(root) : null;
+      },
+    },
     { provide: CloudMarketplaceAccessContract, useClass: CloudMarketplaceAccessAdapter },
     { provide: CloudQuotaReservationContract, useClass: CloudQuotaReservationAdapter },
     { provide: SecretVaultPort, useFactory: createConfiguredSecretVault },

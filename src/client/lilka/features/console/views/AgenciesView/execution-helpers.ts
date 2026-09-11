@@ -59,6 +59,7 @@ export interface AgentVersionSnapshot {
 export interface TaskLike {
   id: string;
   status: TaskStatus;
+  executionVenue?: 'cloud' | null;
   input: string | null;
   attachments?: Array<{ path: string; mimeType?: string }> | null;
   output?: string | null;
@@ -364,6 +365,7 @@ export function buildCardForStep(
     agencyVersionLabel: task.agencyVersionLabel ?? 'draft',
     agentVersionLabel: record?.agentVersionLabel ?? agentVersion?.agentVersionLabel ?? null,
     validationStatus,
+    executionVenue: task.executionVenue === 'cloud' ? 'cloud' : null,
   };
 }
 

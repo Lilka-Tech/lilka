@@ -42,7 +42,9 @@ import { TaskExecutionSubscribeGuardService } from './domain/services/task-execu
 import { TaskLiveEventService } from './domain/services/task-live-event.service';
 import { TaskProgressPublisher } from './domain/services/task-progress-publisher.service';
 import { TaskStepTraversalService } from './domain/services/task-step-traversal.service';
+import { TaskExecutionVenueService } from './domain/services/task-execution-venue.service';
 import { TaskTerminalService } from './domain/services/task-terminal.service';
+import { CloudPlatformContract } from './domain/contracts/cloud-platform.contract';
 import { CancelTaskUseCase } from './domain/use-cases/cancel-task.use-case';
 import { CreateTaskUseCase } from './domain/use-cases/create-task.use-case';
 import { CreateTasksUseCase } from './domain/use-cases/create-tasks.use-case';
@@ -56,9 +58,11 @@ import { QueryTasksUseCase } from './domain/use-cases/query-tasks.use-case';
 import { QueryTasksByAgencyUseCase } from './domain/use-cases/query-tasks-by-agency.use-case';
 import { QueryTasksByStatusUseCase } from './domain/use-cases/query-tasks-by-status.use-case';
 import { RetryTaskUseCase } from './domain/use-cases/retry-task.use-case';
+import { StartCloudAgencyTaskUseCase } from './domain/use-cases/start-cloud-agency-task.use-case';
 import { UpdateTaskUseCase } from './domain/use-cases/update-task.use-case';
 import { TaskRouter } from './inbound/routers/task.router';
 import { AgencyAdapter } from './outbound/adapters/agency.adapter';
+import { HttpCloudPlatformAdapter } from './outbound/adapters/http-cloud-platform.adapter';
 import { AgencyVersionQueryAdapter } from './outbound/adapters/agency-version-query.adapter';
 import { MessageAdapter } from './outbound/adapters/message.adapter';
 import { MessageQueryAdapter } from './outbound/adapters/message-query.adapter';
@@ -106,6 +110,8 @@ import { TaskTriggerExecutionMigrationSeed } from './outbound/seed/task-trigger-
     QueryAnalyticsDashboardUseCase,
     CreateTaskUseCase,
     CreateTasksUseCase,
+    StartCloudAgencyTaskUseCase,
+    TaskExecutionVenueService,
     UpdateTaskUseCase,
     DeleteTaskUseCase,
     RetryTaskUseCase,
@@ -130,6 +136,10 @@ import { TaskTriggerExecutionMigrationSeed } from './outbound/seed/task-trigger-
     {
       provide: AgencyContract,
       useClass: AgencyAdapter,
+    },
+    {
+      provide: CloudPlatformContract,
+      useClass: HttpCloudPlatformAdapter,
     },
     {
       provide: MessageContract,

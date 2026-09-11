@@ -27,6 +27,7 @@ export interface StepExecutionCardData {
   agencyVersionLabel: string | null;
   agentVersionLabel: string | null;
   validationStatus: 'pending' | 'approved' | 'changes_requested';
+  executionVenue?: 'cloud' | null;
   groupMembers?: Array<{
     key: string;
     taskId: string;
@@ -174,6 +175,31 @@ const infoButtonStyle: CSSProperties = {
   flexShrink: 0,
   padding: 0,
 };
+
+function CloudExecutionBadge() {
+  return (
+    <span
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 3,
+        fontSize: 9.5,
+        fontWeight: 700,
+        letterSpacing: 0.2,
+        textTransform: 'uppercase',
+        color: 'var(--lk-accent)',
+        border: '1px solid color-mix(in srgb, var(--lk-accent) 40%, var(--lk-border))',
+        borderRadius: 999,
+        padding: '1px 6px',
+        flexShrink: 0,
+      }}
+      title="Lilka Cloud"
+    >
+      <Icon name="Web" size="sm" style={{ width: 10, height: 10 }} />
+      Cloud
+    </span>
+  );
+}
 
 function AgentStepInfoButton({ agentName, agentDescription }: { agentName: string | null; agentDescription: string | null }) {
   if (!agentName && !agentDescription?.trim()) return null;
@@ -443,6 +469,7 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
           >
             {data.taskLabel}
           </span>
+          {data.executionVenue === 'cloud' ? <CloudExecutionBadge /> : null}
         </button>
         {data.groupMembers && data.groupMembers.length > 0 && <GroupMembersSection members={data.groupMembers} onOpenMember={onOpenMember} parent={data} />}
       </div>
@@ -492,6 +519,7 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
               {data.attempt && data.attempt > 1 ? uiText('console.attempt.2863a4', { value0: data.attempt }) : ''}
             </div>
           </div>
+          {data.executionVenue === 'cloud' ? <CloudExecutionBadge /> : null}
           <StatusChip status={data.status} />
         </div>
 

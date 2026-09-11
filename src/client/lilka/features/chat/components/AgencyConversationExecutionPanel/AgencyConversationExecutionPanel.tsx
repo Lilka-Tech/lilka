@@ -18,6 +18,7 @@ import {
 import { LiveProgress } from '@/client/lilka/features/console/views/AgenciesView/LiveProgress';
 import { projectAgenciesPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { TaskExecutionHistory } from '@/client/lilka/features/task-workflow/components/TaskExecutionHistory';
+import { isCloudExecutionTask } from '@/client/lilka/features/task-workflow/hooks/cloud-task-kanban.helpers';
 import { useLiveTaskProgress } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -101,12 +102,17 @@ export function AgencyConversationExecutionPanel({
   );
 
   const queryTask = (taskQuery.data as TaskLike | undefined) ?? activeTask;
+  const isCloudTask = isCloudExecutionTask(queryTask);
   const isTaskLoading = Boolean(resolvedTaskId) && taskQuery.isLoading && !taskQuery.data;
-  const timelineQuery = trpc.taskRouter.queryTaskExecutionTimeline.useQuery({ taskId: queryTask?.id ?? '' }, { enabled: Boolean(queryTask?.id) });
+  const timelineQuery = trpc.taskRouter.queryTaskExecutionTimeline.useQuery(
+    { taskId: queryTask?.id ?? '' },
+    { enabled: Boolean(queryTask?.id) && !isCloudTask },
+  );
   const { lines: liveProgressLines, timelineTask } = useLiveTaskProgress<TaskLike>({
     taskId: resolvedTaskId,
-    enabled: Boolean(resolvedTaskId),
-    subscribe: Boolean(resolvedTaskId),
+    enabled: Boolean(resolvedTaskId) && !isCloudTask,
+    subscribe: Boolean(resolvedTaskId) && !isCloudTask,
+    executionVenue: queryTask?.executionVenue,
   });
   const hydratedTask = timelineTask ?? queryTask;
   const taskStatus = hydratedTask ? mapTaskStatus(hydratedTask.status) : null;
@@ -220,33 +226,62 @@ export function AgencyConversationExecutionPanel({
       )}
 
       <div style={panelBodyStyle}>
-        <TaskExecutionHistory
-          records={historyRecords}
-          messages={timelineMessages}
-          historyError={timelineQuery.error?.message}
-          originalTaskInput={hydratedTask.input}
-          task={hydratedTask}
-          relatedTasks={tasks}
-          agencyName={resolvedAgencyName}
-          liveExecution={
-            <LiveProgress
-              lines={liveProgressLines}
-              records={historyRecords.map((record) => ({ stepName: record.stepName, parentStepId: record.parentStepId }))}
-              status={hydratedTask.status}
-            />
-          }
-          emptyText={
-            hydratedTask.status === 'failed'
-              ? uiText('chat.no.steps.were.recorded.before.the.failure.34baf1')
-              : hydratedTask.status === 'running' || hydratedTask.status === 'pending'
-                ? uiText('components.waiting.for.the.first.step.to.be.recorded.063433')
-                : uiText('chat.no.steps.recorded.for.this.run.ea44fa')
-          }
-        />
+        {isCloudTask ? (
+          <div style={{ display: 'grid', gap: 14 }}>
+            <div>
+              <div style={{ fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0, color: 'var(--lk-fg-4)', fontWeight: 600, marginBottom: 6 }}>Input</div>
+              <div style={codeBlockStyle}>{hydratedTask.input || uiText('chat.no.input.recorded.for.this.step.d61a5e')}</div>
+            </div>
+            <div>
+              <div style={{ fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0, color: 'var(--lk-fg-4)', fontWeight: 600, marginBottom: 6 }}>Output</div>
+              <div style={codeBlockStyle}>{hydratedTask.output || uiText('chat.no.output.recorded.for.this.step.7882f2')}</div>
+            </div>
+          </div>
+        ) : (
+          <TaskExecutionHistory
+            records={historyRecords}
+            messages={timelineMessages}
+            historyError={timelineQuery.error?.message}
+            originalTaskInput={hydratedTask.input}
+            task={hydratedTask}
+            relatedTasks={tasks}
+            agencyName={resolvedAgencyName}
+            liveExecution={
+              <LiveProgress
+                lines={liveProgressLines}
+                records={historyRecords.map((record) => ({ stepName: record.stepName, parentStepId: record.parentStepId }))}
+                status={hydratedTask.status}
+              />
+            }
+            emptyText={
+              hydratedTask.status === 'failed'
+                ? uiText('chat.no.steps.were.recorded.before.the.failure.34baf1')
+                : hydratedTask.status === 'running' || hydratedTask.status === 'pending'
+                  ? uiText('components.waiting.for.the.first.step.to.be.recorded.063433')
+                  : uiText('chat.no.steps.recorded.for.this.run.ea44fa')
+            }
+          />
+        )}
       </div>
     </section>
   );
 }
+
+const codeBlockStyle: CSSProperties = {
+  minWidth: 0,
+  minHeight: 120,
+  maxHeight: 220,
+  overflow: 'auto',
+  whiteSpace: 'pre-wrap',
+  fontFamily: 'var(--lk-ff-mono)',
+  fontSize: 11.5,
+  lineHeight: 1.55,
+  color: 'var(--lk-fg-2)',
+  background: 'var(--lk-bg-2)',
+  border: '1px solid var(--lk-border)',
+  borderRadius: 8,
+  padding: 10,
+};
 
 const alertStyle: CSSProperties = {
   border: '1px solid color-mix(in oklab, var(--lk-err) 35%, var(--lk-border))',

@@ -23,6 +23,7 @@ import { RunColumn, type StepExecutionCardData } from '@/client/lilka/features/c
 import { VersionsTab } from '@/client/lilka/features/console/views/AgenciesView/VersionsTab';
 import { AgencyTaskCreateForm } from '@/client/lilka/features/task-workflow/components/AgencyTaskCreateForm';
 import { TaskExecutionHistory } from '@/client/lilka/features/task-workflow/components/TaskExecutionHistory';
+import { isCloudExecutionTask } from '@/client/lilka/features/task-workflow/hooks/cloud-task-kanban.helpers';
 import { useLiveTaskProgress } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -599,16 +600,18 @@ interface StepExecutionDrawerProps {
 }
 
 function StepExecutionDrawer({ context, relatedTasks, agencyName, isSaving, onSaveValidation, onClose }: StepExecutionDrawerProps) {
+  const isCloudTask = isCloudExecutionTask(context.task);
   const record =
     context.card.attempt != null
       ? context.task.stepExecutions?.find((item) => item.stepId === context.card.stepId && (item.attempt ?? 1) === context.card.attempt)
       : latestRecordForStep(context.task, context.card.stepId);
   const [validationStatus, setValidationStatus] = useState<ValidationStatus>(record?.validation?.status ?? context.card.validationStatus);
   const [feedback, setFeedback] = useState(record?.validation?.feedback ?? '');
-  const timelineQuery = trpc.taskRouter.queryTaskExecutionTimeline.useQuery({ taskId: context.task.id });
+  const timelineQuery = trpc.taskRouter.queryTaskExecutionTimeline.useQuery({ taskId: context.task.id }, { enabled: !isCloudTask });
   const { lines: progressLines, timelineTask } = useLiveTaskProgress({
     taskId: context.task.id,
     subscribe: context.task.status === 'running',
+    executionVenue: context.task.executionVenue,
   });
   const liveTask = (timelineTask as TaskLike | null) ?? context.task;
   const history = useMemo(() => sortStepExecutions(liveTask.stepExecutions ?? []), [liveTask.stepExecutions]);
@@ -651,18 +654,20 @@ function StepExecutionDrawer({ context, relatedTasks, agencyName, isSaving, onSa
             <div style={codeBlockStyle}>{context.card.output || uiText('chat.no.output.recorded.for.this.step.7882f2')}</div>
           </Section>
 
-          <Section title={uiText('chat.step.history.54e29f')}>
-            <TaskExecutionHistory
-              records={history}
-              messages={timelineMessages}
-              historyError={timelineQuery.error?.message}
-              task={liveTask}
-              relatedTasks={relatedTasks}
-              agencyName={agencyName}
-              originalTaskInput={liveTask.input}
-              liveExecution={<LiveProgress lines={progressLines} records={history} status={liveTask.status} />}
-            />
-          </Section>
+          {!isCloudTask && (
+            <Section title={uiText('chat.step.history.54e29f')}>
+              <TaskExecutionHistory
+                records={history}
+                messages={timelineMessages}
+                historyError={timelineQuery.error?.message}
+                task={liveTask}
+                relatedTasks={relatedTasks}
+                agencyName={agencyName}
+                originalTaskInput={liveTask.input}
+                liveExecution={<LiveProgress lines={progressLines} records={history} status={liveTask.status} />}
+              />
+            </Section>
+          )}
 
           <Section title={uiText('chat.validation.a5089c')}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 8, minWidth: 0 }}>

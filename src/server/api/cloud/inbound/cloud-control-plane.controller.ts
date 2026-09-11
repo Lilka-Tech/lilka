@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, Patch, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Headers, Param, Patch, Post, Query } from '@nestjs/common';
 import type { CloudManifest } from '../domain/cloud-manifest';
 import type { SnapshotAgencySource, SnapshotAgentSource } from '../domain/cloud-snapshot.builder';
 import { CloudArtifactPublishingService } from '../domain/services/cloud-artifact-publishing.service';
@@ -21,10 +21,12 @@ export class CloudControlPlaneController {
       manifest: CloudManifest;
       source: { kind: 'agent'; value: SnapshotAgentSource } | { kind: 'agency'; value: SnapshotAgencySource };
       sourceVersion: string;
+      bundle?: { encoding: 'base64'; bytes: string };
     },
   ) {
     const tenant = await this.context.require(auth, tenantId, 'resources:write');
-    return this.artifactPublishing.publish(tenant.tenantId, tenant.userId, body);
+    const bundleBytes = body.bundle ? decodeBundle(body.bundle) : undefined;
+    return this.artifactPublishing.publish(tenant.tenantId, tenant.userId, { ...body, bundleBytes });
   }
 
   @Get('artifacts/:digest')
@@ -127,13 +129,14 @@ export class CloudControlPlaneController {
     @Headers('x-lilka-tenant-id') tenantId: string | undefined,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
     @Param('id') id: string,
-    @Body() body: { input?: unknown },
+    @Body() body: { projectId: string; input?: unknown },
   ) {
     const tenant = await this.context.require(auth, tenantId, 'resources:write');
     return this.cloud.createRun(tenant.tenantId, {
       deploymentId: id,
       idempotencyKey: idempotencyKey ?? `test:${crypto.randomUUID()}`,
       payload: { test: true, input: body.input ?? {} },
+      projectId: body.projectId,
     });
   }
 
@@ -143,15 +146,36 @@ export class CloudControlPlaneController {
     return this.cloud.listRuns(tenant.tenantId);
   }
 
+  @Post('agencies/:agencyId/runs')
+  async createAgencyRun(
+    @Headers('authorization') auth: string | undefined,
+    @Headers('x-lilka-tenant-id') tenantId: string | undefined,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Param('agencyId') agencyId: string,
+    @Body() body: { projectId: string; payload: unknown },
+  ) {
+    const tenant = await this.context.require(auth, tenantId, 'resources:write', 'runs:create');
+    return this.cloud.createAgencyRun(tenant.tenantId, agencyId, {
+      projectId: body.projectId,
+      idempotencyKey: idempotencyKey ?? '',
+      payload: body.payload,
+    });
+  }
+
   @Post('runs')
   async createRun(
     @Headers('authorization') auth: string | undefined,
     @Headers('x-lilka-tenant-id') tenantId: string | undefined,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
-    @Body() body: { deploymentId: string; input: unknown },
+    @Body() body: { deploymentId: string; projectId: string; input: unknown },
   ) {
     const tenant = await this.context.require(auth, tenantId, 'resources:write', 'runs:create');
-    return this.cloud.createRun(tenant.tenantId, { deploymentId: body.deploymentId, idempotencyKey: idempotencyKey ?? '', payload: body.input });
+    return this.cloud.createRun(tenant.tenantId, {
+      deploymentId: body.deploymentId,
+      idempotencyKey: idempotencyKey ?? '',
+      payload: body.input,
+      projectId: body.projectId,
+    });
   }
 
   @Get('runs/:id')
@@ -203,4 +227,11 @@ export class CloudControlPlaneController {
     const tenant = await this.context.require(auth, tenantId, 'resources:read', 'runs:read');
     return this.cloud.listArtifacts(tenant.tenantId, id);
   }
+}
+
+function decodeBundle(bundle: { encoding: 'base64'; bytes: string }): Uint8Array {
+  if (bundle.encoding !== 'base64' || !bundle.bytes.trim()) throw new BadRequestException('Cloud harness bundle must be base64-encoded');
+  const bytes = Buffer.from(bundle.bytes, 'base64');
+  if (!bytes.length) throw new BadRequestException('Cloud harness bundle is empty');
+  return bytes;
 }

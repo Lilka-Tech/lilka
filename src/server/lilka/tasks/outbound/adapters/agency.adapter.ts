@@ -43,6 +43,7 @@ export class AgencyAdapter implements AgencyContract {
       outputFormat: agency.outputFormat,
       parentAgencyId: agency.parentAgencyId,
       entryStepId: agency.entryStepId,
+      cloudEnabled: agency.cloudEnabled,
       steps: (agency.steps ?? []).map((s: SharedStepSource) => this.toSharedStep(s)),
     };
     this.logger.debug(`completed`);

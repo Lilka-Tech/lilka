@@ -19,19 +19,21 @@ export class TaskExecutionAdapter implements TaskExecutionContract {
   async createAgencyTask(agencyId: string, input: string, context?: TriggeredTaskContext): Promise<Result<{ id: string }>> {
     this.logger.info({ agencyId, input }, 'Creating agency task');
     try {
-      const task = await this.createTaskUseCase().execute({
+      const result = await this.createTaskUseCase().execute({
         type: TaskType.AGENCY,
         agencyId,
         input,
         ...(context ? { projectId: context.projectId, triggerExecution: context.triggerExecution } : {}),
         autoStart: false,
+        executionVenue: 'local',
       });
-      if (!task) {
+      const taskId = result.cloudTask?.id ?? result.task?.id ?? null;
+      if (!taskId) {
         this.logger.error({ agencyId, input }, 'Failed to create agency task');
         return [null, new Error('Failed to create task')];
       }
-      this.logger.info({ taskId: task.id }, 'Agency task created');
-      return [{ id: task.id }, null];
+      this.logger.info({ taskId }, 'Agency task created');
+      return [{ id: taskId }, null];
     } catch (error) {
       const taskError = error instanceof Error ? error : new Error(String(error));
       this.logger.error({ agencyId, input, error: taskError.message }, 'Failed to create agency task');
@@ -42,19 +44,19 @@ export class TaskExecutionAdapter implements TaskExecutionContract {
   async createAgentTask(agentId: string, input: string, context?: TriggeredTaskContext): Promise<Result<{ id: string }>> {
     this.logger.info({ agentId, input }, 'Creating agent task');
     try {
-      const task = await this.createTaskUseCase().execute({
+      const result = await this.createTaskUseCase().execute({
         type: TaskType.AGENT,
         agentId,
         input,
         ...(context ? { projectId: context.projectId, triggerExecution: context.triggerExecution } : {}),
         autoStart: false,
       });
-      if (!task) {
+      if (!result.task) {
         this.logger.error({ agentId, input }, 'Failed to create agent task');
         return [null, new Error('Failed to create task')];
       }
-      this.logger.info({ taskId: task.id }, 'Agent task created');
-      return [{ id: task.id }, null];
+      this.logger.info({ taskId: result.task.id }, 'Agent task created');
+      return [{ id: result.task.id }, null];
     } catch (error) {
       const taskError = error instanceof Error ? error : new Error(String(error));
       this.logger.error({ agentId, input, error: taskError.message }, 'Failed to create agent task');

@@ -1,11 +1,41 @@
+import type { CloudTaskDispatchPayload } from '../../domain/types/task.types';
 import type { TaskEntity } from '../../domain/entities/task.entity';
+import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import type { TaskResponse } from '../dtos/task.dto';
+
+function extractCloudTaskInput(trigger: Record<string, unknown>): string | null {
+  const payload = trigger.payload;
+  if (typeof payload === 'string') return payload;
+  if (payload && typeof payload === 'object' && 'input' in payload) {
+    const input = (payload as { input?: unknown }).input;
+    if (typeof input === 'string') return input;
+  }
+  if (typeof trigger.input === 'string') return trigger.input;
+  return null;
+}
+
+export function cloudTaskToTaskResponse(cloudTask: CloudTaskDispatchPayload): TaskResponse {
+  return {
+    id: cloudTask.id,
+    type: TaskType.AGENCY,
+    status: cloudTask.status,
+    executionVenue: 'cloud',
+    input: extractCloudTaskInput(cloudTask.trigger),
+    output: cloudTask.output,
+    agencyId: cloudTask.agencyId,
+    projectId: cloudTask.projectId,
+    createdAt: new Date(cloudTask.createdAt),
+    updatedAt: new Date(cloudTask.updatedAt),
+    archivedAt: cloudTask.terminalAt ? new Date(cloudTask.terminalAt) : null,
+  };
+}
 
 export function toTaskResponse(entity: TaskEntity): TaskResponse {
   return {
     id: entity.id,
     type: entity.type,
     status: entity.status,
+    executionVenue: null,
     input: entity.input ?? null,
     output: entity.output ?? null,
     agencyId: entity.agencyId ?? null,
