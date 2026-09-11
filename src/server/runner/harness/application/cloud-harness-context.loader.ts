@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile, lstat, realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Injectable, Optional } from '@nestjs/common';
@@ -13,8 +13,7 @@ import {
   type CloudLilkaBundleRef,
   resolveRuntimeFromHarnessBundle,
 } from '@/server/shared/cloud/cloud-lilka-bundle';
-import { isSafeHarnessTarEntry } from '@/server/shared/cloud/safe-harness-tar';
-import * as tar from 'tar';
+import { isSafeHarnessTarEntry, extractHarnessTarArchive } from '@/server/shared/cloud/safe-harness-tar';
 import { CloudHarnessToolRegistry } from './cloud-harness-tool-registry';
 
 type ContextRow = {
@@ -31,7 +30,7 @@ export type CloudHarnessExecutionContext = {
   projectId: string;
   agencyId: string;
   manifest: CloudManifest;
-  snapshot: CloudRuntimeSnapshot;
+  snapshot: CloudRuntimeSnapshot | null;
   input: unknown;
   model: CloudModelAdapter;
   tools: Map<string, CloudToolAdapter>;
@@ -85,7 +84,7 @@ export class CloudHarnessContextLoader {
 
     const bundleRef = row.snapshot.bundle as CloudLilkaBundleRef | undefined;
     const snapshot = bundleRef
-      ? await this.resolveBundleSnapshot(bundleRef, manifest, row.publisherId)
+      ? null
       : this.runtimeSnapshot((row.snapshot.target as Record<string, unknown>) ?? {});
 
     const modelPolicy = row.policy.model as { baseUrl?: string; model?: string; secretName?: string } | undefined;
@@ -103,7 +102,7 @@ export class CloudHarnessContextLoader {
       projectId: task.projectId,
       agencyId: task.agencyId,
       manifest,
-      snapshot,
+      snapshot: snapshot as CloudRuntimeSnapshot,
       input: await this.resolveInput(job.tenantId, row.trigger),
       model,
       tools: new Map(),
@@ -123,6 +122,11 @@ export class CloudHarnessContextLoader {
     });
   }
 
+  async resolveSnapshotFromWorkspace(workspaceRef: string, target: CloudManifest['target']): Promise<CloudRuntimeSnapshot> {
+    const files = await this.readHarnessTree(join(workspaceRef, 'root'));
+    return resolveRuntimeFromHarnessBundle(files, target);
+  }
+
   async materializeBundle(bundleRef: CloudLilkaBundleRef, publisherId: string): Promise<string> {
     if (!this.bundles) throw new Error('Published bundle store is unavailable');
     const bytes = await this.bundles.read(bundleRef, publisherId);
@@ -131,7 +135,7 @@ export class CloudHarnessContextLoader {
     const root = join(workspaceRef, 'root');
     await writeFile(archive, bytes, { mode: 0o600 });
     await mkdir(root, { recursive: true });
-    await tar.x({ cwd: root, gzip: true, file: archive, filter: (path) => isSafeHarnessTarEntry(path) });
+    await extractHarnessTarArchive(archive, root);
     return workspaceRef;
   }
 
@@ -149,7 +153,7 @@ export class CloudHarnessContextLoader {
     try {
       await writeFile(archive, bytes, { mode: 0o600 });
       await mkdir(root, { recursive: true });
-      await tar.x({ cwd: root, gzip: true, file: archive, filter: (path) => isSafeHarnessTarEntry(path) });
+      await extractHarnessTarArchive(archive, root);
       return this.readHarnessTree(root);
     } finally {
       await rm(workspace, { recursive: true, force: true });
@@ -159,13 +163,23 @@ export class CloudHarnessContextLoader {
   private async readHarnessTree(root: string, prefix = ''): Promise<Map<string, Buffer>> {
     const files = new Map<string, Buffer>();
     const directory = prefix ? join(root, prefix) : root;
+    const rootReal = await realpath(root);
     for (const entry of await readdir(directory, { withFileTypes: true })) {
       const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
+      const absolute = join(root, relative);
+      const stats = await lstat(absolute);
+      if (stats.isSymbolicLink()) throw new Error(`Harness workspace contains symbolic links: ${relative}`);
       if (entry.isDirectory()) {
         for (const [path, body] of await this.readHarnessTree(root, relative)) files.set(path, body);
         continue;
       }
-      if (entry.isFile()) files.set(relative.replace(/\\/g, '/'), await readFile(join(root, relative)));
+      if (entry.isFile()) {
+        const canonical = await realpath(absolute);
+        if (!canonical.startsWith(`${rootReal}/`) && canonical !== rootReal) {
+          throw new Error(`Harness workspace file escapes root: ${relative}`);
+        }
+        files.set(relative.replace(/\\/g, '/'), await readFile(absolute));
+      }
     }
     return files;
   }

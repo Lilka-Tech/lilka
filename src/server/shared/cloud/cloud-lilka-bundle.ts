@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import * as tar from 'tar';
 import { parseDocument } from 'yaml';
 import type { CloudRuntimeSnapshot, CloudRuntimeStep } from '@/server/api/cloud/domain/cloud-runtime';
+import { extractHarnessTarArchive } from './safe-harness-tar';
 
 export const CLOUD_LILKA_BUNDLE_FORMAT = 'lilka-harness-v1' as const;
 export const CLOUD_LILKA_BUNDLE_ENCODING = 'tar+gzip' as const;
@@ -85,7 +86,7 @@ export async function unpackHarnessBundle(bytes: Uint8Array): Promise<HarnessFil
   try {
     await writeFile(archive, bytes, { mode: 0o600 });
     await mkdir(root, { recursive: true });
-    await tar.x({ cwd: root, gzip: true, file: archive });
+    await extractHarnessTarArchive(archive, root);
     const files = await readHarnessTree(root);
     if (!files.size) throw new Error('Harness bundle archive contains no files');
     return files;
@@ -196,10 +197,17 @@ function resolveAgencyRuntime(files: HarnessFileMap, agencyId: string): CloudRun
       typeof step.numberOfReexecutions === 'number' && Number.isFinite(step.numberOfReexecutions)
         ? Math.max(1, step.numberOfReexecutions)
         : 1;
+    const agentSystemPrompt =
+      typeof agent?.systemPrompt === 'string' && agent.systemPrompt.trim() ? agent.systemPrompt.trim() : undefined;
+    const allowedToolRefs = readStringArray(agent?.toolPermissionRefs);
+    const modelRequirement = resolveAgentModelRequirement(agent);
     return {
       id: ref,
       prompt,
       agentRef,
+      agentSystemPrompt,
+      allowedToolRefs,
+      modelRequirement,
       allowedNextStepIds: [...allowedNextStepRefs].sort(),
       stepKind,
       maxAttempts: maxRetries,
@@ -212,6 +220,26 @@ function resolveAgencyRuntime(files: HarnessFileMap, agencyId: string): CloudRun
 }
 
 function normalizeStepKind(value: unknown): CloudRuntimeStep['stepKind'] {
-  if (value === 'final' || value === 'fail' || value === 'quality_gate') return value;
-  return 'normal';
+  if (value === 'final' || value === 'fail' || value === 'quality_gate' || value === 'normal') return value;
+  if (value === undefined || value === null || value === 'standard') return 'normal';
+  throw new Error(`Harness bundle step kind is not supported: ${String(value)}`);
+}
+
+function readStringArray(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const items = value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
+  return items.length ? [...new Set(items)].sort() : undefined;
+}
+
+function resolveAgentModelRequirement(agent: Record<string, unknown> | undefined): string | undefined {
+  if (!agent) return undefined;
+  const sequence = Array.isArray(agent.executionSequence) ? agent.executionSequence : [];
+  for (const entry of sequence) {
+    if (!entry || typeof entry !== 'object') continue;
+    const record = entry as Record<string, unknown>;
+    if (record.type === 'model' && typeof record.name === 'string' && record.name.trim()) return record.name.trim();
+    if (typeof record.modelRef === 'string' && record.modelRef.trim()) return record.modelRef.trim();
+  }
+  if (typeof agent.modelRef === 'string' && agent.modelRef.trim()) return agent.modelRef.trim();
+  return undefined;
 }

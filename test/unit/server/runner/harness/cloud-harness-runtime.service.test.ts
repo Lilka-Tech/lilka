@@ -3,7 +3,6 @@ import { evaluateQualityGate, parseSendTasksFromModelOutput } from '@/server/sha
 import { executeHarnessAgencySequence } from '@/server/shared/harness-kernel/harness-traversal.engine';
 import { snapshotToExecutableSteps } from '@/server/shared/harness-kernel/snapshot-to-steps';
 import type { HarnessTraversalRuntime } from '@/server/shared/harness-kernel/types';
-import { traverseHarnessSnapshot } from '@/server/runner/harness/domain/services/cloud-harness-runtime.service';
 
 function createTestRuntime(input: string): HarnessTraversalRuntime {
   return {
@@ -75,29 +74,5 @@ describe('harness-kernel agency traversal', () => {
     });
     expect(result.taskOutcome?.label).toBe('concluído');
     expect(result.output).toBe('done');
-  });
-});
-
-describe('traverseHarnessSnapshot (deprecated)', () => {
-  it('executes a single-step agent snapshot with model output', async () => {
-    const comments: string[] = [];
-    const result = await traverseHarnessSnapshot({
-      snapshot: {
-        kind: 'agent',
-        systemPrompt: 'You are a triage agent',
-        steps: [{ id: 'agent:triage', prompt: 'Summarize the alert' }],
-      },
-      input: { alert: 'disk full' },
-      model: {
-        generate: async () => ({ text: 'Disk usage exceeded threshold on host-a', usage: { prompt_tokens: 10, completion_tokens: 5 } }),
-      },
-      tools: new Map(),
-      emit: async (_type, payload) => {
-        if (typeof payload.output === 'string') comments.push(payload.output);
-      },
-    });
-    expect(result.output).toBe('Disk usage exceeded threshold on host-a');
-    expect(result.trace).toHaveLength(1);
-    expect(comments).toEqual(['Disk usage exceeded threshold on host-a']);
   });
 });

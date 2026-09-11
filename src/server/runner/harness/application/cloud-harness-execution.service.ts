@@ -39,6 +39,11 @@ export class CloudHarnessExecutionService extends RunnerExecutionPort {
     let mcpSession: Awaited<ReturnType<CloudHarnessMcpBridge['openSession']>> | null = null;
     try {
       workspaceRef = context.bundleRef ? await this.contextLoader.materializeBundle(context.bundleRef, context.publisherId) : null;
+      const snapshot =
+        context.snapshot ??
+        (workspaceRef ? await this.contextLoader.resolveSnapshotFromWorkspace(workspaceRef, context.manifest.target) : null);
+      if (!snapshot) throw new Error('Cloud harness snapshot is unavailable');
+
       const bundleTools = workspaceRef
         ? await this.contextLoader.buildTools(workspaceRef, { manifest: context.manifest, secrets: context.secrets })
         : context.tools;
@@ -54,7 +59,7 @@ export class CloudHarnessExecutionService extends RunnerExecutionPort {
       const loadedMcpRegistry = workspaceRef ? await this.mcpRegistry.loadFromWorkspace(workspaceRef) : { mcps: new Map(), agentMcpRefs: new Map() };
       const mcpRegistrySnapshot = filterMcpRegistryByAgentRefs(
         loadedMcpRegistry,
-        context.snapshot.steps.map((step) => step.agentRef),
+        snapshot.steps.map((step) => step.agentRef),
       );
       if (mcpRegistrySnapshot.mcps.size) {
         mcpSession = await this.mcpBridge.openSession({
@@ -66,10 +71,11 @@ export class CloudHarnessExecutionService extends RunnerExecutionPort {
       }
 
       const result = await this.traversal.execute({
-        snapshot: context.snapshot,
+        snapshot,
         input: context.input,
         model: context.model,
         tools: bundleTools,
+        knownSecrets: context.knownSecrets,
         resolveTools: mcpSession
           ? (step) =>
               mergeCloudToolAdapters(
@@ -90,10 +96,12 @@ export class CloudHarnessExecutionService extends RunnerExecutionPort {
 
       await this.sessions.updateStatus(session.id, 'completed');
       const usage = this.accumulateUsage(result.trace, startedAt);
-      const bytes = new TextEncoder().encode(JSON.stringify({ output: result.output, trace: result.trace }));
+      const bytes = new TextEncoder().encode(
+        JSON.stringify({ output: result.output, trace: result.trace, taskOutcome: result.taskOutcome, bypasses: result.bypasses }),
+      );
       return {
         status: 'succeeded',
-        outcome: { output: result.output },
+        outcome: { output: result.output, taskOutcome: result.taskOutcome, bypasses: result.bypasses },
         usage,
         artifacts: [{ name: 'result.json', mimeType: 'application/json', bytes }],
       };

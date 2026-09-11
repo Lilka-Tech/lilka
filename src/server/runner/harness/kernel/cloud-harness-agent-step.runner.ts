@@ -1,9 +1,13 @@
 import type { CloudModelAdapter, CloudToolAdapter } from '@/server/api/cloud/domain/cloud-runtime';
+import { redactCloudValue } from '@/server/shared/cloud/cloud-redaction';
 import { parseSendTasksFromModelOutput, type ParsedSendTask } from '@/server/shared/harness-kernel/send-task-parser';
 import { parseToolCallsFromModelOutput } from '@/server/shared/harness-kernel/tool-call-parser';
 import { isAgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
 
 const DEFAULT_MAX_TOOL_ROUNDS = 8;
+const MAX_TOOL_CALLS_PER_ROUND = 8;
+const MAX_TOOL_RESULT_BYTES = 16_384;
+const MAX_CONVERSATION_BYTES = 256_000;
 
 export async function runCloudAgentStepWithTools(input: {
   model: CloudModelAdapter;
@@ -14,6 +18,7 @@ export async function runCloudAgentStepWithTools(input: {
   modelRequirement?: string;
   forceSendTaskHandoff?: boolean;
   maxToolRounds?: number;
+  knownSecrets?: string[];
 }): Promise<{ output: string; sendTasks?: ParsedSendTask[]; usage?: Record<string, number> }> {
   const maxRounds = input.maxToolRounds ?? DEFAULT_MAX_TOOL_ROUNDS;
   const toolNames = [...input.stepTools.keys()].sort();
@@ -33,13 +38,13 @@ export async function runCloudAgentStepWithTools(input: {
         : '';
     const result = await input.model.generate({
       system: input.systemPrompt,
-      prompt: `${conversation}${toolGuide}${routingHint}`,
+      prompt: truncateConversation(`${conversation}${toolGuide}${routingHint}`),
       modelRequirement: input.modelRequirement,
       signal: input.signal,
     });
     lastText = result.text;
     mergeUsage(usage, result.usage);
-    const toolCalls = parseToolCallsFromModelOutput(result.text);
+    const toolCalls = parseToolCallsFromModelOutput(result.text).slice(0, MAX_TOOL_CALLS_PER_ROUND);
     if (toolCalls.length === 0) {
       sendTasks = parseSendTasksFromModelOutput(result.text);
       break;
@@ -47,6 +52,7 @@ export async function runCloudAgentStepWithTools(input: {
 
     const toolResults: Array<{ name: string; result: unknown }> = [];
     for (const call of toolCalls) {
+      if (input.signal?.aborted) throw new Error('Harness runtime execution aborted');
       if (call.name === 'send_task') {
         const parsed = parseSendTaskToolInput(call.input);
         if (parsed) sendTasks = [...(sendTasks ?? []), parsed];
@@ -55,7 +61,11 @@ export async function runCloudAgentStepWithTools(input: {
       }
       const tool = input.stepTools.get(call.name);
       if (!tool) throw new Error(`runtime capability missing: ${call.name}`);
-      toolResults.push({ name: call.name, result: await tool.call(call.name, call.input) });
+      const toolResult = await raceWithAbort(input.signal, () => tool.call(call.name, call.input));
+      toolResults.push({
+        name: call.name,
+        result: truncateToolResult(redactCloudValue(toolResult, input.knownSecrets ?? [])),
+      });
     }
     conversation = `${input.promptInput}\n\nTool results (round ${round + 1}):\n${JSON.stringify(toolResults)}`;
     if (sendTasks?.length) break;
@@ -63,6 +73,29 @@ export async function runCloudAgentStepWithTools(input: {
 
   if (!sendTasks?.length) sendTasks = parseSendTasksFromModelOutput(lastText);
   return { output: lastText, sendTasks, usage };
+}
+
+async function raceWithAbort<T>(signal: AbortSignal | undefined, task: () => Promise<T>): Promise<T> {
+  if (!signal) return task();
+  if (signal.aborted) throw new Error('Harness runtime execution aborted');
+  return Promise.race([
+    task(),
+    new Promise<T>((_, reject) => {
+      signal.addEventListener('abort', () => reject(new Error('Harness runtime execution aborted')), { once: true });
+    }),
+  ]);
+}
+
+function truncateConversation(value: string): string {
+  const bytes = Buffer.byteLength(value);
+  if (bytes <= MAX_CONVERSATION_BYTES) return value;
+  return value.slice(0, MAX_CONVERSATION_BYTES);
+}
+
+function truncateToolResult(value: unknown): unknown {
+  const serialized = JSON.stringify(value);
+  if (Buffer.byteLength(serialized) <= MAX_TOOL_RESULT_BYTES) return value;
+  return { truncated: true, preview: serialized.slice(0, MAX_TOOL_RESULT_BYTES) };
 }
 
 function parseSendTaskToolInput(input: Record<string, unknown>): ParsedSendTask | null {

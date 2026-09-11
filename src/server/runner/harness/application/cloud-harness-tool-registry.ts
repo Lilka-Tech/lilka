@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { readFile, readdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
+import { realpath } from 'node:fs/promises';
 import { Injectable } from '@nestjs/common';
 import { parseDocument } from 'yaml';
 import type { CloudManifest } from '@/server/api/cloud/domain/cloud-manifest';
@@ -160,7 +161,7 @@ export class CloudHarnessToolRegistry {
         const input = this.asRecord(toolInput);
         const command = typeof input.command === 'string' ? input.command.trim() : '';
         if (!command) throw new Error('run_shell requires a non-empty command');
-        const cwd = this.resolveWorkspacePath(workspaceRoot, typeof input.cwd === 'string' ? input.cwd : undefined);
+        const cwd = await this.resolveWorkspacePath(workspaceRoot, typeof input.cwd === 'string' ? input.cwd : undefined);
         const timeoutMs = this.boundTimeout(typeof input.timeoutMs === 'number' ? input.timeoutMs : 30_000);
         return this.runShell(command, cwd, timeoutMs);
       },
@@ -379,13 +380,15 @@ export class CloudHarnessToolRegistry {
     });
   }
 
-  private resolveWorkspacePath(workspaceRoot: string, relative?: string): string {
-    if (!relative?.trim()) return workspaceRoot;
-    const target = resolve(workspaceRoot, relative);
-    if (!target.startsWith(`${resolve(workspaceRoot)}/`) && target !== resolve(workspaceRoot)) {
+  private async resolveWorkspacePath(workspaceRoot: string, relative?: string): Promise<string> {
+    const root = await realpath(workspaceRoot);
+    if (!relative?.trim()) return root;
+    const target = resolve(root, relative);
+    const canonical = await realpath(target);
+    if (!canonical.startsWith(`${root}/`) && canonical !== root) {
       throw new Error('Shell cwd escapes the harness workspace');
     }
-    return target;
+    return canonical;
   }
 
   private resolveHttpHosts(allowedHosts: string[], declaredHosts: string[]): string[] {

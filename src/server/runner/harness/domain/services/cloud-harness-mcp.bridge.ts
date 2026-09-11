@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { EgressPolicyService } from '@/server/api/cloud/domain/services/egress-policy.service';
 import { isRemoteMcpTransport, McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { lazyModule } from '@/server/shared/helpers/lazy-module.helper';
+import { assertPortableMcpArgs } from '@/server/shared/cloud/safe-harness-tar';
 import {
   type CloudHarnessMcpDiscoveredTool,
   type CloudHarnessMcpDocument,
@@ -138,14 +139,16 @@ export class CloudHarnessMcpBridge {
       const allowed = new Set(declared.keys());
       return discoveredTools.filter((tool) => allowed.has(tool.name)).sort((left, right) => left.name.localeCompare(right.name));
     }
-    if (discoveredTools.length) return discoveredTools.sort((left, right) => left.name.localeCompare(right.name));
-    return document.tools.map((tool) => ({
-      mcpRef: document.ref,
-      mcpName: document.name,
-      name: tool.name,
-      description: tool.description,
-      parametersSchema: tool.parametersSchema ?? { type: 'object', properties: {} },
-    }));
+    if (document.tools.length > 0) {
+      return document.tools.map((tool) => ({
+        mcpRef: document.ref,
+        mcpName: document.name,
+        name: tool.name,
+        description: tool.description,
+        parametersSchema: tool.parametersSchema ?? { type: 'object', properties: {} },
+      }));
+    }
+    return [];
   }
 
   private async createTransport(document: CloudHarnessMcpDocument, env: Record<string, string>, allowedHosts: string[]): Promise<McpTransportInstance> {
@@ -153,7 +156,8 @@ export class CloudHarnessMcpBridge {
     if (document.transport === McpTransport.STDIO) {
       if (!document.command) throw new Error(`MCP stdio transport requires a command: ${document.ref}`);
       const command = this.assertAllowedCommand(document.command);
-      return new StdioClientTransport({ command, args: document.args ?? [], env });
+      const args = assertPortableMcpArgs(document.args);
+      return new StdioClientTransport({ command, args, env });
     }
     if (isRemoteMcpTransport(document.transport)) {
       if (!document.url) throw new Error(`MCP remote transport requires a URL: ${document.ref}`);

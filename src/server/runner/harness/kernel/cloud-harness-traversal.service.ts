@@ -25,6 +25,7 @@ export type CloudHarnessTraversalInput = {
   projectId: string;
   agencyId: string;
   sessionId: string;
+  knownSecrets?: string[];
   emit?: (type: string, payload: Record<string, unknown>) => Promise<void>;
 };
 
@@ -101,7 +102,9 @@ export class CloudHarnessTraversalService {
   private createAgentStepExecutor(input: CloudHarnessTraversalInput): HarnessAgentStepExecutor {
     return async ({ step, promptInput, systemPrompt, forceSendTaskHandoff }) => {
       const cloudStep = input.snapshot.steps.find((candidate) => candidate.id === step.id);
-      const stepTools = cloudStep ? mergeCloudToolAdapters(input.tools, input.resolveTools?.(cloudStep) ?? new Map()) : input.tools;
+      const stepTools = cloudStep
+        ? this.filterStepTools(mergeCloudToolAdapters(input.tools, input.resolveTools?.(cloudStep) ?? new Map()), cloudStep)
+        : input.tools;
       if (input.snapshot.kind === 'agency') {
         stepTools.set('send_task', {
           call: async (_name, toolInput) => toolInput,
@@ -119,13 +122,27 @@ export class CloudHarnessTraversalService {
       }
       return runCloudAgentStepWithTools({
         model: input.model,
-        systemPrompt,
+        systemPrompt: cloudStep?.agentSystemPrompt?.trim() || systemPrompt,
         promptInput,
         stepTools,
         signal: input.signal,
         modelRequirement: cloudStep?.modelRequirement,
         forceSendTaskHandoff,
+        knownSecrets: input.knownSecrets,
       });
     };
+  }
+
+  private filterStepTools(tools: Map<string, CloudToolAdapter>, step: CloudRuntimeStep): Map<string, CloudToolAdapter> {
+    const allowed = step.allowedToolRefs;
+    if (!allowed?.length) return tools;
+    const allowedSet = new Set(allowed);
+    const filtered = new Map<string, CloudToolAdapter>();
+    for (const [name, adapter] of tools) {
+      if (allowedSet.has(name) || name === 'send_task' || name === 'execute_mcp' || name === 'find_mcp' || name.startsWith('mcp:')) {
+        filtered.set(name, adapter);
+      }
+    }
+    return filtered;
   }
 }

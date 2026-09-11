@@ -13,6 +13,8 @@ export interface CloudRuntimeStep {
   id: string;
   prompt: string;
   agentRef?: string;
+  agentSystemPrompt?: string;
+  allowedToolRefs?: string[];
   modelRequirement?: string;
   tool?: { name: string; input: unknown };
   qualityGate?: { includes: string };
