@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { CloudModelAdapter, CloudRuntimeSnapshot, CloudToolAdapter } from '@/server/api/cloud/domain/cloud-runtime';
+import type { CloudRuntimeStep } from '@/server/api/cloud/domain/cloud-runtime';
+import type { CloudHarnessTraversalInput, CloudHarnessTraversalResult } from '../../kernel/cloud-harness-traversal.service';
+import { CloudHarnessTraversalService } from '../../kernel/cloud-harness-traversal.service';
 
 export type CloudHarnessRuntimeEventSink = (type: string, payload: Record<string, unknown>) => Promise<void>;
 export type CloudHarnessCheckpointSink = (stepId: string, payload: Record<string, unknown>) => Promise<void>;
@@ -9,24 +12,26 @@ export type CloudHarnessRuntimeInput = {
   input: unknown;
   model: CloudModelAdapter;
   tools: Map<string, CloudToolAdapter>;
+  resolveTools?: (step: CloudRuntimeStep) => Map<string, CloudToolAdapter>;
   signal?: AbortSignal;
   emit?: CloudHarnessRuntimeEventSink;
   checkpoint?: CloudHarnessCheckpointSink;
+  taskId?: string;
+  cloudRunId?: string;
+  projectId?: string;
+  agencyId?: string;
+  sessionId?: string;
 };
 
-export type CloudHarnessRuntimeResult = {
-  output: string;
-  trace: Array<Record<string, unknown>>;
-};
+export type CloudHarnessRuntimeResult = CloudHarnessTraversalResult;
 
 /**
- * Traverses a portable agency graph without using CloudLilkaRuntime.
- * Foundation scaffold: sequential graph walk with model generation and declared tool stubs.
+ * @deprecated Use CloudHarnessTraversalService via CloudHarnessExecutionService. Kept for legacy unit tests only.
  */
 export async function traverseHarnessSnapshot(input: CloudHarnessRuntimeInput): Promise<CloudHarnessRuntimeResult> {
   const emit = input.emit ?? (async () => {});
   const checkpoint = input.checkpoint ?? (async () => {});
-  const trace: Array<Record<string, unknown>> = [];
+  const trace: CloudHarnessRuntimeResult['trace'] = [];
   let context = JSON.stringify(input.input);
   const byId = new Map(input.snapshot.steps.map((step) => [step.id, step]));
   const entryStepId = input.snapshot.kind === 'agent' ? input.snapshot.steps[0]?.id : input.snapshot.entryStepId;
@@ -57,7 +62,7 @@ export async function traverseHarnessSnapshot(input: CloudHarnessRuntimeInput): 
       });
       output = result.text;
       const qualityPassed = !step.qualityGate || output.includes(step.qualityGate.includes);
-      trace.push({ stepId: step.id, attempt, usage: result.usage ?? {}, qualityPassed });
+      trace.push({ stepId: step.id, attempt, usage: result.usage ?? {}, qualityPassed, status: 'completed' });
       await emit('step.attempt.completed', {
         stepId: step.id,
         attempt,
@@ -73,12 +78,17 @@ export async function traverseHarnessSnapshot(input: CloudHarnessRuntimeInput): 
     await checkpoint(step.id, { input: stepInput, output, attempt: trace.at(-1)?.attempt ?? 1, status: 'completed' });
     for (const targetId of [...(step.allowedNextStepIds ?? [])].sort()) pending.push(targetId);
   }
-  return { output: context, trace };
+  return { output: context, trace, bypasses: [] };
 }
 
 @Injectable()
 export class CloudHarnessRuntimeService {
+  constructor(private readonly traversal: CloudHarnessTraversalService) {}
+
   execute(input: CloudHarnessRuntimeInput): Promise<CloudHarnessRuntimeResult> {
-    return traverseHarnessSnapshot(input);
+    if (!input.taskId || !input.cloudRunId || !input.projectId || !input.agencyId || !input.sessionId) {
+      return traverseHarnessSnapshot(input);
+    }
+    return this.traversal.execute(input as CloudHarnessTraversalInput);
   }
 }

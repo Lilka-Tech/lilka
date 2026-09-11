@@ -153,7 +153,7 @@ function resolveAgentRuntime(files: HarnessFileMap, agentId: string): CloudRunti
   const systemPrompt = typeof agent.systemPrompt === 'string' ? agent.systemPrompt : typeof agent.description === 'string' ? agent.description : undefined;
   if (!systemPrompt?.trim()) throw new Error('Harness bundle agent is missing a portable system prompt');
   const prompt = systemPrompt.trim();
-  return { kind: 'agent', systemPrompt: prompt, steps: [{ id: agentId, prompt }] };
+  return { kind: 'agent', systemPrompt: prompt, steps: [{ id: agentId, prompt, agentRef: agentId }] };
 }
 
 function resolveAgencyRuntime(files: HarnessFileMap, agencyId: string): CloudRuntimeSnapshot {
@@ -186,6 +186,7 @@ function resolveAgencyRuntime(files: HarnessFileMap, agencyId: string): CloudRun
     return {
       id: ref,
       prompt,
+      agentRef,
       allowedNextStepIds: [...allowedNextStepRefs].sort(),
       stepKind,
       maxAttempts: maxRetries,

@@ -12,6 +12,7 @@ export interface CloudToolAdapter {
 export interface CloudRuntimeStep {
   id: string;
   prompt: string;
+  agentRef?: string;
   modelRequirement?: string;
   tool?: { name: string; input: unknown };
   qualityGate?: { includes: string };

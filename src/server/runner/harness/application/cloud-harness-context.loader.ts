@@ -14,6 +14,7 @@ import {
   resolveRuntimeFromHarnessBundle,
 } from '@/server/shared/cloud/cloud-lilka-bundle';
 import * as tar from 'tar';
+import { CloudHarnessToolRegistry } from './cloud-harness-tool-registry';
 
 type ContextRow = {
   snapshot: Record<string, unknown>;
@@ -35,6 +36,8 @@ export type CloudHarnessExecutionContext = {
   tools: Map<string, CloudToolAdapter>;
   bundleRef?: CloudLilkaBundleRef;
   publisherId: string;
+  secrets: Record<string, string>;
+  allowedHosts: string[];
   knownSecrets: string[];
 };
 
@@ -44,6 +47,7 @@ export class CloudHarnessContextLoader {
     private readonly database: DataSource,
     private readonly vault: SecretVaultPort,
     private readonly egress: EgressPolicyService,
+    private readonly toolRegistry: CloudHarnessToolRegistry,
     @Optional() private readonly bundles: CloudPublishedBundleStore | null,
   ) {}
 
@@ -101,11 +105,21 @@ export class CloudHarnessContextLoader {
       snapshot,
       input: await this.resolveInput(job.tenantId, row.trigger),
       model,
-      tools: this.createToolStubs(manifest),
+      tools: new Map(),
       bundleRef,
       publisherId: row.publisherId,
+      secrets,
+      allowedHosts,
       knownSecrets: Object.values(secrets),
     };
+  }
+
+  async buildTools(workspaceRef: string, context: Pick<CloudHarnessExecutionContext, 'manifest' | 'secrets'>): Promise<Map<string, CloudToolAdapter>> {
+    return this.toolRegistry.load({
+      workspaceRoot: join(workspaceRef, 'root'),
+      manifest: context.manifest,
+      secrets: context.secrets,
+    });
   }
 
   async materializeBundle(bundleRef: CloudLilkaBundleRef, publisherId: string): Promise<string> {
@@ -160,21 +174,6 @@ export class CloudHarnessContextLoader {
     const steps = Array.isArray(target.steps) ? target.steps : systemPrompt ? [{ id: 'agent', prompt: systemPrompt }] : [];
     if (!systemPrompt || !steps.length) throw new Error('Cloud snapshot does not contain a portable agent or agency runtime');
     return { kind: target.kind === 'agency' ? 'agency' : 'agent', systemPrompt, steps: steps as CloudRuntimeSnapshot['steps'] };
-  }
-
-  private createToolStubs(manifest: CloudManifest): Map<string, CloudToolAdapter> {
-    const tools = new Map<string, CloudToolAdapter>();
-    for (const name of manifest.tools ?? []) {
-      tools.set(name, {
-        call: async (toolName, toolInput) => ({
-          stub: true,
-          tool: toolName,
-          input: toolInput,
-          message: 'Cloud harness tool scaffold; full MCP/tool execution parity pending',
-        }),
-      });
-    }
-    return tools;
   }
 
   private async resolveInput(tenantId: string, trigger: Record<string, unknown>): Promise<unknown> {

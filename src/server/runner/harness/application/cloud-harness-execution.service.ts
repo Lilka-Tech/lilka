@@ -5,18 +5,22 @@ import { redactCloudValue } from '@/server/shared/cloud/cloud-redaction';
 import type { CloudJobEnvelope } from '@/server/shared/cloud/cloud-job.contract';
 import { RunnerExecutionPort, type RunnerExecutionResult } from '@/server/runner/domain/runner-execution.port';
 import { CloudHarnessContextLoader } from './cloud-harness-context.loader';
-import { CloudHarnessCheckpointRepository } from '../domain/repositories/cloud-harness-checkpoint.repository';
 import { CloudHarnessSessionRepository } from '../domain/repositories/cloud-harness-session.repository';
-import { CloudHarnessRuntimeService } from '../domain/services/cloud-harness-runtime.service';
+import { CloudHarnessMcpBridge } from '../domain/services/cloud-harness-mcp.bridge';
+import { CloudHarnessMcpRegistry } from '../domain/services/cloud-harness-mcp.registry';
+import { CloudHarnessMcpToolAdapterRegistry, mergeCloudToolAdapters } from '../domain/services/cloud-harness-tool.registry';
+import { CloudHarnessTraversalService } from '../kernel/cloud-harness-traversal.service';
 
 @Injectable()
 export class CloudHarnessExecutionService extends RunnerExecutionPort {
   constructor(
     private readonly contextLoader: CloudHarnessContextLoader,
     private readonly sessions: CloudHarnessSessionRepository,
-    private readonly checkpoints: CloudHarnessCheckpointRepository,
-    private readonly runtime: CloudHarnessRuntimeService,
+    private readonly traversal: CloudHarnessTraversalService,
     private readonly cloudTasks: CloudTaskProjectionService,
+    private readonly mcpRegistry: CloudHarnessMcpRegistry,
+    private readonly mcpBridge: CloudHarnessMcpBridge,
+    private readonly mcpToolRegistry: CloudHarnessMcpToolAdapterRegistry,
   ) {
     super();
   }
@@ -27,8 +31,12 @@ export class CloudHarnessExecutionService extends RunnerExecutionPort {
     const context = await this.contextLoader.load(job);
     let workspaceRef: string | null = null;
     let sessionId: string | null = null;
+    let mcpSession: Awaited<ReturnType<CloudHarnessMcpBridge['openSession']>> | null = null;
     try {
       workspaceRef = context.bundleRef ? await this.contextLoader.materializeBundle(context.bundleRef, context.publisherId) : null;
+      const bundleTools = workspaceRef
+        ? await this.contextLoader.buildTools(workspaceRef, { manifest: context.manifest, secrets: context.secrets })
+        : context.tools;
       const session = await this.sessions.bootstrap({
         runId: job.runId,
         taskId: context.taskId,
@@ -38,12 +46,30 @@ export class CloudHarnessExecutionService extends RunnerExecutionPort {
       });
       sessionId = session.id;
 
-      const result = await this.runtime.execute({
+      const mcpRegistrySnapshot = workspaceRef ? await this.mcpRegistry.loadFromWorkspace(workspaceRef) : { mcps: new Map(), agentMcpRefs: new Map() };
+      if (mcpRegistrySnapshot.mcps.size) {
+        mcpSession = await this.mcpBridge.openSession({
+          registry: mcpRegistrySnapshot,
+          secrets: context.secrets,
+          allowedHosts: context.allowedHosts,
+          signal,
+        });
+      }
+
+      const result = await this.traversal.execute({
         snapshot: context.snapshot,
         input: context.input,
         model: context.model,
-        tools: context.tools,
+        tools: bundleTools,
+        resolveTools: mcpSession
+          ? (step) => mergeCloudToolAdapters(bundleTools, this.mcpToolRegistry.buildForAgent(mcpSession!, mcpRegistrySnapshot, step.agentRef))
+          : undefined,
         signal,
+        taskId: context.taskId,
+        cloudRunId: job.runId,
+        projectId: context.projectId,
+        agencyId: context.agencyId,
+        sessionId: session.id,
         emit: async (type, payload) => {
           await this.recordRunEvent(job.runId, type, payload, context.knownSecrets);
           if (type === 'step.completed' && typeof payload.output === 'string') {
@@ -53,9 +79,6 @@ export class CloudHarnessExecutionService extends RunnerExecutionPort {
               body: payload.output,
             });
           }
-        },
-        checkpoint: async (stepId, payload) => {
-          await this.checkpoints.save({ sessionId: session.id, stepId, payload });
         },
       });
 
@@ -74,6 +97,7 @@ export class CloudHarnessExecutionService extends RunnerExecutionPort {
       }
       throw error;
     } finally {
+      if (mcpSession) await mcpSession.close().catch(() => undefined);
       if (workspaceRef && workspaceRef !== 'inline-snapshot') {
         await rm(workspaceRef, { recursive: true, force: true }).catch(() => undefined);
       }
@@ -95,8 +119,6 @@ export class CloudHarnessExecutionService extends RunnerExecutionPort {
 
   private async recordRunEvent(runId: string, type: string, payload: Record<string, unknown>, knownSecrets: string[]): Promise<void> {
     const sanitized = redactCloudValue(payload, knownSecrets);
-    // Event persistence stays on cloud_run_event via runner job repository during transitions;
-    // harness runtime emits are best-effort and omitted here to keep the foundation scoped.
     void runId;
     void type;
     void sanitized;

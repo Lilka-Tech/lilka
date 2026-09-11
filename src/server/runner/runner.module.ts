@@ -23,11 +23,17 @@ import { CloudTaskCommentEntity, CloudTaskEntity } from '@/server/api/cloud-task
 import { CloudTaskProjectionService } from '@/server/api/cloud-tasks/domain/services/cloud-task-projection.service';
 import { CloudHarnessExecutionService } from './harness/application/cloud-harness-execution.service';
 import { CloudHarnessContextLoader } from './harness/application/cloud-harness-context.loader';
+import { CloudHarnessToolRegistry as CloudHarnessBundleToolRegistry } from './harness/application/cloud-harness-tool-registry';
 import { CloudHarnessCheckpointEntity } from './harness/domain/entities/cloud-harness-checkpoint.entity';
 import { CloudHarnessSessionEntity } from './harness/domain/entities/cloud-harness-session.entity';
 import { CloudHarnessCheckpointRepository } from './harness/domain/repositories/cloud-harness-checkpoint.repository';
 import { CloudHarnessSessionRepository } from './harness/domain/repositories/cloud-harness-session.repository';
+import { CloudHarnessMcpBridge } from './harness/domain/services/cloud-harness-mcp.bridge';
+import { CloudHarnessMcpRegistry } from './harness/domain/services/cloud-harness-mcp.registry';
+import { CloudHarnessMcpToolAdapterRegistry } from './harness/domain/services/cloud-harness-tool.registry';
 import { CloudHarnessRuntimeService } from './harness/domain/services/cloud-harness-runtime.service';
+import { CloudHarnessProgressPublisher } from './harness/kernel/cloud-harness-progress.publisher';
+import { CloudHarnessTraversalService } from './harness/kernel/cloud-harness-traversal.service';
 import { TypeOrmCloudHarnessCheckpointRepository } from './harness/outbound/typeorm-cloud-harness-checkpoint.repository';
 import { TypeOrmCloudHarnessSessionRepository } from './harness/outbound/typeorm-cloud-harness-session.repository';
 import { FailClosedRunnerArtifactPublisher, RunnerArtifactPublisher } from './domain/runner-artifact.publisher';
@@ -86,7 +92,13 @@ const RUNNER_ENTITIES = [
     },
     CloudTaskProjectionService,
     CloudRunBillingService,
+    CloudHarnessBundleToolRegistry,
     CloudHarnessContextLoader,
+    CloudHarnessMcpRegistry,
+    CloudHarnessMcpBridge,
+    CloudHarnessMcpToolAdapterRegistry,
+    CloudHarnessProgressPublisher,
+    CloudHarnessTraversalService,
     CloudHarnessRuntimeService,
     { provide: CloudHarnessSessionRepository, useClass: TypeOrmCloudHarnessSessionRepository },
     { provide: CloudHarnessCheckpointRepository, useClass: TypeOrmCloudHarnessCheckpointRepository },
