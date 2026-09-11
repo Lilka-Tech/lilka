@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
 import { BillingModule } from '../billing/billing.module';
+import { CloudTasksModule } from '../cloud-tasks/cloud-tasks.module';
 import { MarketplaceModule } from '../marketplace/marketplace.module';
 import { TenancyModule } from '../tenancy/tenancy.module';
 import { CloudRunDispatcher, DeploymentRevisionReader, TenantLimitReader } from './domain/cloud-ports';
@@ -54,6 +55,7 @@ import { BillingTenantLimitReader, TypeOrmCloudRunDispatcher, TypeOrmDeploymentR
     BillingModule,
     TenancyModule,
     MarketplaceModule,
+    CloudTasksModule,
     TypeOrmModule.forFeature([
       WebhookEndpointEntity,
       WebhookDeliveryEntity,

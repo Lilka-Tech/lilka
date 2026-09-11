@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { QueryFailedError, Repository } from 'typeorm';
+import { CloudRevisionTargetService } from '@/server/api/cloud-tasks/domain/services/cloud-revision-target.service';
 import { CloudRunDispatcher, DeploymentRevisionReader, TenantLimitReader } from '../cloud-ports';
 import { WebhookDeliveryEntity } from '../entities/webhook-delivery.entity';
 import { WebhookEndpointEntity } from '../entities/webhook-endpoint.entity';
@@ -11,6 +12,7 @@ import { WebhookSecurityService } from './webhook-security.service';
 export interface CreateWebhookEndpointCommand {
   tenantId: string;
   deploymentRevisionId: string;
+  projectId: string;
   provider?: 'generic' | 'datadog';
   mapping?: Record<string, string>;
 }
@@ -25,6 +27,7 @@ export class WebhookEndpointService {
     private readonly deployments: DeploymentRevisionReader,
     private readonly limits: TenantLimitReader,
     private readonly dispatcher: CloudRunDispatcher,
+    private readonly revisionTargets: CloudRevisionTargetService,
   ) {}
 
   list(tenantId: string): Promise<WebhookEndpointEntity[]> {
@@ -82,12 +85,15 @@ export class WebhookEndpointService {
     await this.limits.assertCanCreateWebhook(command.tenantId);
     if (!(await this.deployments.isActive(command.tenantId, command.deploymentRevisionId)))
       throw new BadRequestException('An active agency deployment revision is required');
+    const agencyId = await this.revisionTargets.resolveAgencyId(command.tenantId, command.deploymentRevisionId);
     const secret = this.security.generateSecret();
     const endpoint = await this.endpoints.save(
       this.endpoints.create({
         tenantId: command.tenantId,
         publicId: randomUUID(),
         deploymentRevisionId: command.deploymentRevisionId,
+        projectId: command.projectId,
+        agencyId,
         provider: command.provider ?? 'generic',
         status: 'active',
         secretHash: this.security.hashSecret(secret),
@@ -112,6 +118,7 @@ export class WebhookEndpointService {
     if (payloadBytes > maxPayloadBytes) throw new BadRequestException(`Webhook payload exceeds ${maxPayloadBytes} bytes`);
     const endpoint = await this.endpoints.findOneBy({ publicId, status: 'active' });
     if (!endpoint || endpoint.deletedAt) throw new NotFoundException('Webhook endpoint not found');
+    if (!endpoint.projectId || !endpoint.agencyId) throw new BadRequestException('Webhook endpoint is missing project binding; recreate the endpoint');
     await this.limits.assertCanUseWebhook(endpoint.tenantId);
     const previousValid = Boolean(
       endpoint.previousSecretHash &&
@@ -151,6 +158,8 @@ export class WebhookEndpointService {
       deliveryId: delivery.id,
       correlationId,
       input: canonicalInput,
+      projectId: endpoint.projectId,
+      agencyId: endpoint.agencyId,
     });
     delivery.runId = runId;
     delivery.status = 'dispatched';

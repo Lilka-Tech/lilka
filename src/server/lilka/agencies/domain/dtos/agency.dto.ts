@@ -12,6 +12,7 @@ export const AgencyBaseSchema = z
     parentAgencyId: UuidSchema.nullable().optional(),
     projectId: UuidSchema.nullable().optional(),
     entryStepId: UuidSchema.nullable().optional(),
+    cloudEnabled: z.boolean().optional(),
   })
   .passthrough();
 

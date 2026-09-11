@@ -22,6 +22,7 @@ const ACTIVE_TENANT_KEY = 'lilka:active-tenant-id';
 export function CloudPage() {
   const { getAccessToken } = useAuth();
   const tenants = apiTrpc.tenants.list.useQuery();
+  const projects = apiTrpc.projectRouter.listMyProjects.useQuery();
   const [tenantId, setTenantId] = useState(() => localStorage.getItem(ACTIVE_TENANT_KEY) ?? '');
   const [section, setSection] = useState<'billing' | 'deployments' | 'endpoints' | 'runs' | 'api-keys'>(() =>
     new URLSearchParams(window.location.search).get('section') === 'endpoints' ? 'endpoints' : 'billing',
@@ -33,6 +34,7 @@ export function CloudPage() {
   const [artifactDigest, setArtifactDigest] = useState('');
   const [deploymentId, setDeploymentId] = useState('');
   const [endpointRevisionId, setEndpointRevisionId] = useState('');
+  const [endpointProjectId, setEndpointProjectId] = useState('');
   const [bindingsJson, setBindingsJson] = useState('{}');
   const [selected, setSelected] = useState<RecordRow | null>(null);
   const [detail, setDetail] = useState<any>(null);
@@ -42,6 +44,9 @@ export function CloudPage() {
   useEffect(() => {
     if (!tenantId && tenants.data?.[0]) setTenantId(tenants.data[0].id);
   }, [tenantId, tenants.data]);
+  useEffect(() => {
+    if (!endpointProjectId && projects.data?.[0]) setEndpointProjectId(projects.data[0].id);
+  }, [endpointProjectId, projects.data]);
   useEffect(() => {
     if (tenantId) localStorage.setItem(ACTIVE_TENANT_KEY, tenantId);
   }, [tenantId]);
@@ -171,7 +176,7 @@ export function CloudPage() {
     try {
       const endpoint = await request('/v1/webhooks', {
         method: 'POST',
-        body: JSON.stringify({ deploymentRevisionId: endpointRevisionId, provider: 'generic', mapping: {} }),
+        body: JSON.stringify({ deploymentRevisionId: endpointRevisionId, projectId: endpointProjectId, provider: 'generic', mapping: {} }),
       });
       const webhookUrl = `${apiOrigin}/v1/hooks/${endpoint.endpoint.publicId}`;
       window.prompt(uiText('cloud.copy.the.url.and.secret.now.the.secret.will.187d8f'), `URL: ${webhookUrl}\nSecret: ${endpoint.secret}`);
@@ -361,6 +366,19 @@ export function CloudPage() {
             ) : null}
           </div>
           <select
+            aria-label="Project"
+            value={endpointProjectId}
+            onChange={(event) => setEndpointProjectId(event.target.value)}
+            disabled={!canUseWebhooks}
+          >
+            <option value="">Select a project</option>
+            {projects.data?.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.name}
+              </option>
+            ))}
+          </select>
+          <select
             aria-label={uiText('cloud.published.agency.af70a4')}
             value={endpointRevisionId}
             onChange={(event) => setEndpointRevisionId(event.target.value)}
@@ -376,7 +394,7 @@ export function CloudPage() {
           {canUseWebhooks && agencyDeployments.length === 0 ? (
             <small style={{ color: 'var(--lk-fg-3)' }}>{uiText('cloud.publish.and.activate.an.agency.before.creating.the.webhook.f056c2')}</small>
           ) : null}
-          <Button disabled={!canUseWebhooks || !endpointRevisionId} onClick={() => void createEndpoint()}>
+          <Button disabled={!canUseWebhooks || !endpointRevisionId || !endpointProjectId} onClick={() => void createEndpoint()}>
             {uiText('cloud.create.webhook.for.the.agency.c7e2e2')}
           </Button>
         </section>

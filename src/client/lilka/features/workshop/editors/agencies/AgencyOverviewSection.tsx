@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
+import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 
 const rootStyle: CSSProperties = {
@@ -91,6 +92,11 @@ interface AgencyOverviewSectionProps {
 
 export function AgencyOverviewSection({ agency, onNavigate }: AgencyOverviewSectionProps) {
   const steps = (agency as AgencyResponse & { steps?: unknown[] }).steps ?? [];
+  const utils = trpc.useUtils();
+  const updateAgency = trpc.agencyRouter.updateAgency.useMutation({
+    onSuccess: () => void utils.agencyRouter.queryAgencyById.invalidate({ id: agency.id }),
+  });
+  const cloudEnabled = (agency as AgencyResponse & { cloudEnabled?: boolean }).cloudEnabled ?? true;
 
   return (
     <div style={rootStyle}>
@@ -109,6 +115,15 @@ export function AgencyOverviewSection({ agency, onNavigate }: AgencyOverviewSect
             </span>
           </div>
           {agency.description && <p style={{ fontSize: 12, color: 'var(--lk-fg-3)', margin: 0, lineHeight: 1.5 }}>{agency.description}</p>}
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--lk-fg-2)' }}>
+            <input
+              type="checkbox"
+              checked={cloudEnabled}
+              disabled={updateAgency.isPending}
+              onChange={(event) => updateAgency.mutate({ id: agency.id, cloudEnabled: event.target.checked })}
+            />
+            Run tasks in Lilka Cloud by default (use &quot;Run locally&quot; in Work to override)
+          </label>
         </div>
       </div>
 

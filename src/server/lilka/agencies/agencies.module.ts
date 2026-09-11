@@ -24,6 +24,7 @@ import { QueryAgencyByIdUseCase } from './domain/use-cases/query-agency-by-id.us
 import { UpdateAgencyUseCase } from './domain/use-cases/update-agency.use-case';
 import { AgencyRouter } from './inbound/routers/agency.router';
 import { AgencyVersionAdapter } from './outbound/adapters/agency-version.adapter';
+import { AgencyCloudEnabledMigrationSeed } from './outbound/seed/agency-cloud-enabled-migration.seed';
 import { ProjectSystemSeedAdapter } from './outbound/adapters/project-system-seed.adapter';
 import { SystemAgenciesSeed } from './outbound/seed/system-agencies.seed';
 import { VideoEditingAgencySeed } from './outbound/seed/video-editing-agency.seed';
@@ -51,6 +52,7 @@ import { VideoEditingAgencySeed } from './outbound/seed/video-editing-agency.see
     CopyAgencyToProjectUseCase,
     SystemAgenciesSeed,
     VideoEditingAgencySeed,
+    AgencyCloudEnabledMigrationSeed,
     {
       provide: AgencyVersionContract,
       useClass: AgencyVersionAdapter,

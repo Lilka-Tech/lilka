@@ -11,6 +11,7 @@ import { UserMemorySchema1730000001800 } from './migrations/1730000001800-UserMe
 import { NativePluginMarketplace1730000001900 } from './migrations/1730000001900-NativePluginMarketplace';
 import { ToolMarketplaceArtifacts1730000002000 } from './migrations/1730000002000-ToolMarketplaceArtifacts';
 import { UserPreferencesRevision1730000002100 } from './migrations/1730000002100-UserPreferencesRevision';
+import { CloudTaskMirror1730000002200 } from './migrations/1730000002200-CloudTaskMirror';
 
 export const API_MIGRATIONS = [
   InitialApiSchema1730000000000,
@@ -26,4 +27,5 @@ export const API_MIGRATIONS = [
   NativePluginMarketplace1730000001900,
   ToolMarketplaceArtifacts1730000002000,
   UserPreferencesRevision1730000002100,
+  CloudTaskMirror1730000002200,
 ];

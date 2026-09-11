@@ -17,6 +17,7 @@ import { AgencyCatalogEntryIdInputSchema, AgencyCatalogEntryOutputSchema, Browse
 import { AppearanceCatalogListingOutputSchema, AppearanceIconPayloadSchema, AppearanceIconResponseSchema, AppearanceThemePayloadSchema, AppearanceThemeResponseSchema, BrowseAppearanceInputSchema } from "../../../server/api/appearance/inbound/routers/../dtos/appearance.dto";
 import { AuthSessionResponseSchema, RefreshAuthSessionInputSchema, SignInWithGoogleInputSchema, SignOutInputSchema, SignOutResponseSchema } from "../../../server/api/auth/inbound/routers/../dtos/auth.dto";
 import { CheckoutInputSchema, EntitlementOutputSchema, PortalInputSchema, QuotaStatusOutputSchema, ReplayBillingEventInputSchema, StripeWebhookInputSchema, StripeWebhookOutputSchema, SuccessOutputSchema, UrlOutputSchema, UsageInputSchema, UsageOutputSchema } from "../../../server/api/billing/inbound/routers/../dtos/billing.dto";
+import { CloudTaskListResponseSchema, CloudTaskLiveEventSchema, QueryCloudTasksByAgencyInput, SubscriptionAgencyCloudTasksInput } from "../../../server/api/cloud-tasks/inbound/routers/../dtos/cloud-task.dto";
 import { CreatedProjectInviteOutputSchema, CreateProjectInputSchema, DeleteProjectInputSchema, JoinByInviteInputSchema, ManageProjectMemberInputSchema, MutationSuccessResponseSchema, ProjectIdInputSchema, ProjectInviteOutputSchema, ProjectMemberOutputSchema, ProjectOutputSchema, QueryProjectByIdInputSchema, RemoveProjectMemberInputSchema, RevokeProjectInviteInputSchema, RotateProjectInviteInputSchema, SyncProjectInputSchema, SyncResultSchema } from "../../../server/api/projects/inbound/routers/../dtos/project.dto";
 import { DownloadSkillInputSchema, PublishSkillInputSchema, SearchSkillsInputSchema, SkillCatalogEntryOutputSchema, SkillCatalogListingOutputSchema } from "../../../server/api/skill-catalog/inbound/routers/../dtos/skill-catalog.dto";
 import { AcceptTenantInviteSchema, ChangeTenantMemberRoleSchema, InviteTenantMemberOutputSchema, InviteTenantMemberSchema, RemoveTenantMemberSchema, SuccessSchema, TenantOutputSchema, TransferTenantOwnershipSchema } from "../../../server/api/tenancy/inbound/routers/../dtos/tenant.dto";
@@ -104,6 +105,16 @@ const appRouter = t.router({
       .input(ReplayBillingEventInputSchema)
       .output(SuccessOutputSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  cloudTasks: t.router({
+    listByAgency: publicProcedure
+      .input(QueryCloudTasksByAgencyInput)
+      .output(CloudTaskListResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    subscribeAgencyCloudTasks: publicProcedure
+      .input(SubscriptionAgencyCloudTasksInput)
+      .output(CloudTaskLiveEventSchema)
+      .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   projectRouter: t.router({
     createProject: publicProcedure

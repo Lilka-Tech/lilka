@@ -8,6 +8,7 @@ import {
   type CloudRunState,
   type CloudTerminalState,
 } from '@/server/shared/cloud/cloud-job.contract';
+import { CloudTaskProjectionService } from '@/server/api/cloud-tasks/domain/services/cloud-task-projection.service';
 import { type ClaimedCloudJob, RunnerJobRepository } from '../domain/runner-job.repository';
 
 type ClaimRow = {
@@ -25,7 +26,10 @@ type ClaimRow = {
 
 @Injectable()
 export class TypeOrmRunnerJobRepository extends RunnerJobRepository {
-  constructor(private readonly dataSource: DataSource) {
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly cloudTasks: CloudTaskProjectionService,
+  ) {
     super();
   }
 
@@ -128,6 +132,7 @@ export class TypeOrmRunnerJobRepository extends RunnerJobRepository {
       await manager.query(`UPDATE cloud_run_attempt SET status = $1 WHERE id = $2`, [next === 'running' ? 'running' : 'leased', attemptId]);
       await this.appendEvent(manager, runId, next, { runnerId, attemptId });
     });
+    await this.cloudTasks.syncFromRunStatus(runId, next);
   }
 
   async complete(
@@ -152,6 +157,7 @@ export class TypeOrmRunnerJobRepository extends RunnerJobRepository {
       await manager.query(`UPDATE cloud_run SET status = $1, outcome = $2, "terminalAt" = now() WHERE id = $3`, [status, JSON.stringify(outcome), runId]);
       await this.appendEvent(manager, runId, status, { runnerId, attemptId, outcome, usage });
     });
+    await this.cloudTasks.syncFromRunStatus(runId, status, outcome);
   }
 
   async recoverStale(now = new Date()): Promise<number> {

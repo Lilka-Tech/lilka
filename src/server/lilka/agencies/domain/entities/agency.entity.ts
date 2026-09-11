@@ -47,6 +47,10 @@ export class AgencyEntity {
   @ZodColumn({ type: 'uuid', nullable: true }, NullableUuidSchema)
   entryStepId?: UUID | null;
 
+  /** When true (default), agency tasks prefer cloud execution unless the user chooses "Run locally". */
+  @ZodColumn({ type: 'boolean', default: true }, z.boolean().default(true))
+  cloudEnabled!: boolean;
+
   @ManyToOne(() => ProjectEntity, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'projectId' })
   project?: Relation<ProjectEntity> | null;

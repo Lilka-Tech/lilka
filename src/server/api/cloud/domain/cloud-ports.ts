@@ -4,6 +4,8 @@ export interface CloudRunRequest {
   deliveryId: string;
   correlationId: string;
   input: Record<string, unknown>;
+  projectId: string;
+  agencyId: string;
 }
 
 export abstract class CloudRunDispatcher {

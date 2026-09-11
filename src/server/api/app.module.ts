@@ -12,6 +12,7 @@ import { AuthModule } from './auth/auth.module';
 import { BillingModule } from './billing/billing.module';
 import { CatalogPublishingModule } from './catalog-publishing/catalog-publishing.module';
 import { CloudModule } from './cloud/cloud.module';
+import { CloudTasksModule } from './cloud-tasks/cloud-tasks.module';
 import { MarketplaceModule } from './marketplace/marketplace.module';
 import { ProjectsModule } from './projects/projects.module';
 import { createApiDatabaseOptions, requireApiAuthSecrets } from './shared/api-database.config';
@@ -59,6 +60,7 @@ const trpcLogger = process.env.LILKA_COMPACT_LOGS === 'true' ? new ConsoleLogger
     AuthModule,
     CatalogPublishingModule,
     CloudModule,
+    CloudTasksModule,
     UsersModule,
     SkillCatalogModule,
     AgencyCatalogModule,

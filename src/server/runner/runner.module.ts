@@ -12,6 +12,8 @@ import {
   CloudRunOutboxEntity,
 } from '@/server/api/cloud/domain/entities/cloud-execution.entity';
 import { SecretBindingEntity, SecretMetadataEntity } from '@/server/api/cloud/domain/entities/secret-metadata.entity';
+import { CloudTaskCommentEntity, CloudTaskEntity } from '@/server/api/cloud-tasks/domain/entities/cloud-task.entity';
+import { CloudTaskProjectionService } from '@/server/api/cloud-tasks/domain/services/cloud-task-projection.service';
 import { EgressPolicyService } from '@/server/api/cloud/domain/services/egress-policy.service';
 import { createConfiguredSecretVault } from '@/server/api/cloud/domain/services/secret-vault.factory';
 import { SecretVaultPort } from '@/server/api/cloud/domain/services/secret-vault.service';
@@ -38,6 +40,8 @@ const RUNNER_ENTITIES = [
   CloudRunArtifactEntity,
   SecretMetadataEntity,
   SecretBindingEntity,
+  CloudTaskEntity,
+  CloudTaskCommentEntity,
 ];
 
 @Module({
@@ -59,7 +63,11 @@ const RUNNER_ENTITIES = [
         return new LocalRunnerArtifactPublisher(database, new LocalCloudArtifactStore(root, Buffer.from(encodedKey, 'base64')));
       },
     },
-    { provide: RunnerJobRepository, useClass: TypeOrmRunnerJobRepository },
+    CloudTaskProjectionService,
+    {
+      provide: RunnerJobRepository,
+      useClass: TypeOrmRunnerJobRepository,
+    },
     {
       provide: RunnerExecutionPort,
       inject: [PortableExecutionContextLoader],
