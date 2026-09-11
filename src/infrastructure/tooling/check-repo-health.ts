@@ -36,7 +36,9 @@ function runJson<T extends object>(binary: string, args: string[]): T {
 const gates = JSON.parse(readFileSync('src/infrastructure/repo/health-gates.json', 'utf8')) as HealthGates;
 const failures: string[] = [];
 
-const react = runJson<ReactDoctorReport & ReactHealthReport>('react-doctor', ['.', '--no-supply-chain', '--no-lint', '--json']);
+// Scope to the React source root. Scanning '.' traverses huge non-source dirs (output/, .stryker-tmp/,
+// dist-runner/, .lilka/) and OOMs; src/client is the only React codebase.
+const react = runJson<ReactDoctorReport & ReactHealthReport>('react-doctor', ['src/client', '--no-supply-chain', '--no-lint', '--json']);
 if (!react.ok && react.error) failures.push(`React Doctor could not scan: ${react.error.message}`);
 if (react.summary.score < gates.reactDoctor.minimumScore) failures.push(`React Doctor score ${react.summary.score} is below ${gates.reactDoctor.minimumScore}`);
 if (react.summary.errorCount > gates.reactDoctor.maximumErrors)
