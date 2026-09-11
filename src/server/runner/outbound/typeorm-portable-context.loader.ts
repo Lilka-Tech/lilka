@@ -82,7 +82,10 @@ export class TypeOrmPortableContextLoader extends PortableExecutionContextLoader
     publisherId: string,
   ): Promise<CloudRuntimeSnapshot> {
     const bundle = snapshot.bundle as CloudLilkaBundleRef | undefined;
-    if (!bundle) return this.runtimeSnapshot((snapshot.target as Record<string, unknown>) ?? {});
+    if (!bundle) {
+      if (manifest.target.kind === 'agency') throw new Error('Agency cloud artifacts require a harness bundle');
+      return this.runtimeSnapshot((snapshot.target as Record<string, unknown>) ?? {});
+    }
     if (!this.bundles) throw new Error('Pinned harness bundle is unavailable');
     const bytes = await this.bundles.read(bundle, publisherId);
     const files = await unpackHarnessBundle(bytes);

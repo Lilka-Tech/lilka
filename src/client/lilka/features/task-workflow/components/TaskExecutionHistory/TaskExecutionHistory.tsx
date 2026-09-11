@@ -1,10 +1,17 @@
-import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { StepExecutionRecord, TaskExecutionMessageLike, TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { TaskRelationChain } from '@/client/lilka/features/task-workflow/components/TaskRelationChain';
 import { extractSendTaskHandoffs, type SendTaskHandoffItem } from '@/client/lilka/features/task-workflow/utils/taskSendTaskHandoffs';
+import {
+  fetchCloudTaskComments,
+  isCloudExecutionTask,
+  type CloudTaskCommentPayload,
+  type CloudTaskLiveEvent,
+} from '@/client/lilka/features/task-workflow/hooks/cloud-task-kanban.helpers';
+import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
-import { trpc } from '@/client/lilka/service';
+import { apiTrpc, trpc } from '@/client/lilka/service';
 import { TaskActivityTimeline } from './TaskActivityTimeline';
 
 type CommentItem = {
@@ -230,21 +237,73 @@ export function TaskExecutionHistory({
   liveExecution,
 }: TaskExecutionHistoryProps) {
   const [activityTab, setActivityTab] = useState<ActivityTab>('comments');
+  const { getAccessToken } = useAuth();
+  const isCloudTask = isCloudExecutionTask(task);
+  const [cloudComments, setCloudComments] = useState<CloudTaskCommentPayload[]>([]);
+  const [cloudCommentsLoading, setCloudCommentsLoading] = useState(false);
+  const [cloudCommentsError, setCloudCommentsError] = useState<string | null>(null);
+
+  const loadCloudComments = useCallback(async () => {
+    if (!task?.id || !isCloudTask) return;
+    setCloudCommentsLoading(true);
+    setCloudCommentsError(null);
+    try {
+      setCloudComments(await fetchCloudTaskComments(task.id, getAccessToken));
+    } catch (error) {
+      setCloudCommentsError(error instanceof Error ? error.message : 'Failed to load cloud task comments');
+    } finally {
+      setCloudCommentsLoading(false);
+    }
+  }, [getAccessToken, isCloudTask, task?.id]);
+
+  useEffect(() => {
+    void loadCloudComments();
+  }, [loadCloudComments]);
+
+  apiTrpc.cloudTasks.subscribeAgencyCloudTasks.useSubscription(
+    { agencyId: task?.agencyId ?? '' },
+    {
+      enabled: isCloudTask && Boolean(task?.agencyId),
+      onData: (raw) => {
+        const event = raw as unknown as CloudTaskLiveEvent;
+        if (event.type === 'task.comment' && event.task.id === task?.id) {
+          void loadCloudComments();
+        }
+      },
+    },
+  );
+
   const commentsQuery = trpc.taskRouter.queryTaskComments.useQuery(
     { taskId: task?.id ?? '', limit: 100 },
     {
-      enabled: Boolean(task?.id),
+      enabled: Boolean(task?.id) && !isCloudTask,
       staleTime: 2_000,
       refetchOnMount: 'always',
     },
   );
 
   const loadedComments = useMemo(() => {
+    if (isCloudTask) {
+      return cloudComments
+        .filter((comment) => comment.authorType === 'agent')
+        .map(
+          (comment) =>
+            ({
+              id: comment.id,
+              kind: 'comment' as const,
+              stepId: comment.stepId,
+              authorType: comment.authorType,
+              authorName: comment.authorName,
+              body: comment.body,
+              createdAt: comment.createdAt,
+            }) satisfies CommentItem,
+        );
+    }
     if (!commentsQuery.data) return [] as CommentItem[];
     return commentsQuery.data.comments
       .filter((comment) => comment.authorType === 'agent')
       .map((comment) => ({ ...comment, kind: 'comment' as const })) as CommentItem[];
-  }, [commentsQuery.data]);
+  }, [cloudComments, commentsQuery.data, isCloudTask]);
 
   const activityItems = useMemo(() => {
     const handoffs = extractSendTaskHandoffs(messages, records, task);
@@ -294,16 +353,22 @@ export function TaskExecutionHistory({
               </div>
             );
           })}
-          {commentsQuery.isLoading && <div style={mutedTextStyle}>{uiText('task-workflow.loading.comments.43cd1d')}</div>}
-          {commentsQuery.error && (
+          {(isCloudTask ? cloudCommentsLoading : commentsQuery.isLoading) && (
+            <div style={mutedTextStyle}>{uiText('task-workflow.loading.comments.43cd1d')}</div>
+          )}
+          {(isCloudTask ? cloudCommentsError : commentsQuery.error?.message) && (
             <div role="alert" style={errorStyle}>
-              {uiText('task-workflow.could.not.load.comments.1774d3')} {commentsQuery.error.message}
+              {uiText('task-workflow.could.not.load.comments.1774d3')}{' '}
+              {isCloudTask ? cloudCommentsError : commentsQuery.error?.message}
             </div>
           )}
-          {commentsQuery.data?.nextCursor && (
+          {!isCloudTask && commentsQuery.data?.nextCursor && (
             <div style={mutedTextStyle}>{uiText('task-workflow.showing.the.100.most.recent.comments.earlier.comments.are.c2c41e')}</div>
           )}
-          {!commentsQuery.isLoading && !commentsQuery.error && (task.attachments?.length ?? 0) === 0 && activityItems.length === 0 && (
+          {!(isCloudTask ? cloudCommentsLoading : commentsQuery.isLoading) &&
+            !(isCloudTask ? cloudCommentsError : commentsQuery.error) &&
+            (task.attachments?.length ?? 0) === 0 &&
+            activityItems.length === 0 && (
             <div style={emptyStateStyle}>{uiText('task-workflow.no.comments.or.agent.routing.yet.a1b047')}</div>
           )}
           {commentTimeline.map((entry) =>

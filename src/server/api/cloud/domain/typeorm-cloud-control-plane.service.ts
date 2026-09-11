@@ -3,6 +3,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { CloudTaskEntity } from '@/server/api/cloud-tasks/domain/entities/cloud-task.entity';
+import { CloudProjectAuthService } from '@/server/api/cloud-tasks/domain/services/cloud-project-auth.service';
 import { CloudRevisionTargetService } from '@/server/api/cloud-tasks/domain/services/cloud-revision-target.service';
 import { CloudTaskService } from '@/server/api/cloud-tasks/domain/services/cloud-task.service';
 import { CloudRunBullmqProducer } from '@/server/api/cloud-tasks/outbound/cloud-run-bullmq.producer';
@@ -38,6 +39,7 @@ export class TypeOrmCloudControlPlaneService {
     private readonly cloudTasks: CloudTaskService,
     private readonly revisionTargets: CloudRevisionTargetService,
     private readonly bullmq: CloudRunBullmqProducer,
+    private readonly projectAuth: CloudProjectAuthService,
   ) {}
 
   listDeployments(tenantId: string) {
@@ -152,11 +154,13 @@ export class TypeOrmCloudControlPlaneService {
 
   async createAgencyRun(
     tenantId: string,
+    userId: string,
     agencyId: string,
     input: { projectId: string; idempotencyKey: string; payload: unknown },
   ) {
+    await this.projectAuth.assertRunProjectAccess(userId, input.projectId, 'editor', tenantId);
     const deploymentId = await this.revisionTargets.resolveActiveDeploymentForAgency(tenantId, agencyId);
-    const run = await this.createRun(tenantId, {
+    const run = await this.createRun(tenantId, userId, {
       deploymentId,
       idempotencyKey: input.idempotencyKey,
       payload: input.payload,
@@ -170,9 +174,11 @@ export class TypeOrmCloudControlPlaneService {
 
   async createRun(
     tenantId: string,
+    userId: string,
     input: { deploymentId: string; idempotencyKey: string; payload: unknown; projectId?: string; trigger?: Record<string, unknown> },
   ) {
     if (!input.idempotencyKey.trim() || input.idempotencyKey.length > 200) throw new BadRequestException('A valid Idempotency-Key header is required');
+    if (input.projectId) await this.projectAuth.assertRunProjectAccess(userId, input.projectId, 'editor', tenantId);
     const existing = await this.runs.findOneBy({ tenantId, idempotencyKey: input.idempotencyKey });
     if (existing) {
       await this.ensureCloudTaskForRun(tenantId, existing, input.projectId);
@@ -235,20 +241,74 @@ export class TypeOrmCloudControlPlaneService {
     if (['succeeded', 'failed', 'cancelled', 'timed_out'].includes(run.status)) return run;
     run.status = 'cancel_requested';
     run.cancelRequestedAt = new Date();
-    return this.runs.save(run);
+    const saved = await this.runs.save(run);
+    await this.cloudTasks.syncFromRunStatus(runId, 'cancel_requested');
+    return saved;
   }
 
-  async retryRun(tenantId: string, runId: string, idempotencyKey: string, projectId?: string) {
-    if (!idempotencyKey.trim() || idempotencyKey.length > 200) throw new BadRequestException('A valid Idempotency-Key header is required');
-    const run = await this.getRun(tenantId, runId);
-    if (!['failed', 'timed_out', 'cancelled'].includes(run.status)) throw new BadRequestException('Only terminal unsuccessful runs can be retried');
-    const resolvedProjectId = projectId ?? (await this.cloudTasksRepo.findOneBy({ cloudRunId: runId }))?.projectId;
-    return this.createRun(tenantId, {
-      deploymentId: run.deploymentId,
-      idempotencyKey,
-      payload: { retryOfRunId: run.id, inputRef: run.inputRef },
-      projectId: resolvedProjectId,
+  async cancelTaskById(tenantId: string, userId: string, taskId: string) {
+    const task = await this.requireCloudTask(tenantId, taskId);
+    await this.projectAuth.assertRunProjectAccess(userId, task.projectId, 'editor', tenantId);
+    const run = await this.getRun(tenantId, task.cloudRunId);
+    if (['succeeded', 'failed', 'cancelled', 'timed_out'].includes(run.status)) {
+      return { task: this.cloudTasks.toTaskPayload(task), run };
+    }
+    run.status = 'cancel_requested';
+    run.cancelRequestedAt = new Date();
+    const savedRun = await this.runs.save(run);
+    const synced = (await this.cloudTasks.syncFromRunStatus(run.id, 'cancel_requested')) ?? task;
+    return { task: this.cloudTasks.toTaskPayload(synced), run: savedRun };
+  }
+
+  async retryTaskById(tenantId: string, userId: string, taskId: string) {
+    const task = await this.requireCloudTask(tenantId, taskId);
+    await this.projectAuth.assertRunProjectAccess(userId, task.projectId, 'editor', tenantId);
+    const run = await this.getRun(tenantId, task.cloudRunId);
+    if (!['failed', 'timed_out', 'cancelled'].includes(run.status)) {
+      throw new BadRequestException('Only terminal unsuccessful runs can be retried');
+    }
+
+    await this.dataSource.transaction(async (manager) => {
+      await manager.update(
+        CloudRunEntity,
+        { id: run.id, tenantId },
+        { status: 'queued', outcome: null, terminalAt: null, cancelRequestedAt: null },
+      );
+      const existingOutbox = await manager.findOneBy(CloudRunOutboxEntity, { runId: run.id });
+      if (existingOutbox) {
+        existingOutbox.availableAt = new Date();
+        existingOutbox.deadLetteredAt = null;
+        await manager.save(existingOutbox);
+      } else {
+        await manager.save(
+          manager.create(CloudRunOutboxEntity, {
+            schemaVersion: CLOUD_JOB_SCHEMA_VERSION,
+            tenantId,
+            runId: run.id,
+            priority: 0,
+            availableAt: new Date(),
+            attempts: 0,
+          }),
+        );
+      }
     });
+
+    await this.bullmq.enqueue({
+      runId: run.id,
+      tenantId,
+      deploymentRevisionId: run.deploymentRevisionId,
+      priority: 0,
+    });
+    const savedTask = await this.cloudTasks.resetTaskForRetry(task.id, tenantId);
+    const savedRun = await this.runs.findOneByOrFail({ id: run.id, tenantId });
+    return { task: this.cloudTasks.toTaskPayload(savedTask), run: savedRun };
+  }
+
+  async retryRun(tenantId: string, userId: string, runId: string, _idempotencyKey: string, _projectId?: string) {
+    const cloudTask = await this.cloudTasksRepo.findOneBy({ cloudRunId: runId, tenantId });
+    if (!cloudTask) throw new BadRequestException('Run retry requires an associated cloud task; use POST /v1/cloud/tasks/:taskId/retry');
+    const result = await this.retryTaskById(tenantId, userId, cloudTask.id);
+    return result.run;
   }
 
   async listEvents(tenantId: string, runId: string, afterSequence = 0, limit = 100) {
@@ -273,6 +333,7 @@ export class TypeOrmCloudControlPlaneService {
     const revision = await this.revisions.findOneBy({ id: run.deploymentRevisionId, tenantId });
     if (!revision || revision.targetKind !== 'agency') return;
     if (!projectId?.trim()) throw new BadRequestException('projectId is required for agency deployment runs');
+    this.projectAuth.assertValidProjectId(projectId);
     const agencyId = await this.revisionTargets.resolveAgencyId(tenantId, revision.id);
     await this.cloudTasks.createForRun({
       tenantId,
@@ -282,6 +343,12 @@ export class TypeOrmCloudControlPlaneService {
       trigger: run.trigger,
       status: 'pending',
     });
+  }
+
+  private async requireCloudTask(tenantId: string, taskId: string) {
+    const task = await this.cloudTasksRepo.findOneBy({ id: taskId, tenantId });
+    if (!task) throw new NotFoundException('Cloud task not found');
+    return task;
   }
 
   private async requireDeployment(tenantId: string, id: string) {

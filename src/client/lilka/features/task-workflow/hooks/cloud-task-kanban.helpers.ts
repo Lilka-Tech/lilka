@@ -1,5 +1,6 @@
 import type { TaskLike, TaskStatus } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { AGENCY_KANBAN_TASK_LIMIT } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
+import { resolveApiRestOrigin } from '@/client/lilka/config';
 
 export type CloudTaskPayload = {
   id: string;
@@ -16,19 +17,101 @@ export type CloudTaskPayload = {
   updatedAt: string;
 };
 
+export type CloudTaskCommentPayload = {
+  id: string;
+  taskId: string;
+  stepId: string | null;
+  authorType: 'agent' | 'user' | 'system';
+  authorName: string | null;
+  body: string;
+  createdAt: string;
+};
+
 export type CloudTaskLiveEvent =
   | {
       type: 'snapshot';
       agencyId: string;
       tasks: CloudTaskPayload[];
-      comments: Array<{ taskId: string }>;
+      comments: CloudTaskCommentPayload[];
     }
   | {
       type: 'task.created' | 'task.status' | 'task.comment' | 'task.completed' | 'task.failed';
       agencyId: string;
       task: CloudTaskPayload;
-      comment?: { taskId: string };
+      comment?: CloudTaskCommentPayload;
     };
+
+export type CloudPlatformAuth = {
+  accessToken: string;
+  tenantId: string;
+};
+
+export async function resolveCloudPlatformAuth(getAccessToken: () => Promise<string | null>): Promise<CloudPlatformAuth | null> {
+  const accessToken = await getAccessToken();
+  let tenantId: string | null = null;
+  try {
+    tenantId = localStorage.getItem('lilka:active-tenant-id');
+  } catch {
+    tenantId = null;
+  }
+  if (!accessToken || !tenantId) return null;
+  return { accessToken, tenantId };
+}
+
+async function cloudTaskApiRequest<T>(path: string, auth: CloudPlatformAuth, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${resolveApiRestOrigin()}${path}`, {
+    ...init,
+    headers: {
+      authorization: `Bearer ${auth.accessToken}`,
+      'x-lilka-tenant-id': auth.tenantId,
+      'content-type': 'application/json',
+      ...init?.headers,
+    },
+  });
+  const body = await response.json();
+  if (!response.ok) {
+    const payload = body?.error ?? body;
+    throw new Error(typeof payload?.message === 'string' ? payload.message : body?.message ?? 'Cloud task request failed');
+  }
+  return body as T;
+}
+
+export async function retryCloudTask(taskId: string, getAccessToken: () => Promise<string | null>): Promise<CloudTaskPayload> {
+  const auth = await resolveCloudPlatformAuth(getAccessToken);
+  if (!auth) throw new Error('Cloud platform auth is unavailable');
+  const result = await cloudTaskApiRequest<{ task: CloudTaskPayload }>(`/v1/cloud/tasks/${taskId}/retry`, auth, { method: 'POST' });
+  return result.task;
+}
+
+export async function cancelCloudTask(taskId: string, getAccessToken: () => Promise<string | null>): Promise<CloudTaskPayload> {
+  const auth = await resolveCloudPlatformAuth(getAccessToken);
+  if (!auth) throw new Error('Cloud platform auth is unavailable');
+  const result = await cloudTaskApiRequest<{ task: CloudTaskPayload }>(`/v1/cloud/tasks/${taskId}/cancel`, auth, { method: 'POST' });
+  return result.task;
+}
+
+export async function fetchCloudTaskComments(
+  taskId: string,
+  getAccessToken: () => Promise<string | null>,
+): Promise<CloudTaskCommentPayload[]> {
+  const auth = await resolveCloudPlatformAuth(getAccessToken);
+  if (!auth) throw new Error('Cloud platform auth is unavailable');
+  const result = await cloudTaskApiRequest<{ comments: CloudTaskCommentPayload[] }>(`/v1/cloud/tasks/${taskId}/comments`, auth);
+  return result.comments ?? [];
+}
+
+export async function postCloudTaskComment(
+  taskId: string,
+  body: string,
+  getAccessToken: () => Promise<string | null>,
+): Promise<CloudTaskCommentPayload> {
+  const auth = await resolveCloudPlatformAuth(getAccessToken);
+  if (!auth) throw new Error('Cloud platform auth is unavailable');
+  return cloudTaskApiRequest<CloudTaskCommentPayload>(`/v1/cloud/tasks/${taskId}/comments`, auth, {
+    method: 'POST',
+    body: JSON.stringify({ body }),
+  });
+}
 
 export function isCloudExecutionTask(task: { executionVenue?: string | null } | null | undefined): boolean {
   return task?.executionVenue === 'cloud';

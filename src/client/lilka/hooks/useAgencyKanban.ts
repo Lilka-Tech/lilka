@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   AGENCY_KANBAN_TASK_LIMIT,
   buildColumns,
@@ -7,7 +7,14 @@ import {
   upsertTaskCache,
 } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import type { RunColumnData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
+import {
+  cancelCloudTask,
+  isCloudExecutionTask,
+  mapCloudTaskPayloadToTaskLike,
+  retryCloudTask,
+} from '@/client/lilka/features/task-workflow/hooks/cloud-task-kanban.helpers';
 import { useAgencyCloudTaskLiveSync, useAgencyTaskLiveSync } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
+import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
@@ -53,6 +60,8 @@ export interface UseAgencyKanbanReturn {
 
 export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOptions = {}): UseAgencyKanbanReturn {
   const utils = trpc.useUtils();
+  const { getAccessToken } = useAuth();
+  const [cloudActionPending, setCloudActionPending] = useState(false);
 
   // --- Queries ---
   const tasksQuery = trpc.taskRouter.queryTasksByAgency.useQuery(
@@ -125,6 +134,46 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
 
   const isLoading = tasksQuery.isLoading || stepsQuery.isLoading || agentsQuery.isLoading || agencyQuery.isLoading;
 
+  const applyCloudTaskUpdate = (cloudTask: TaskLike) => {
+    upsertTaskCache(utils, agencyId, cloudTask);
+    utils.taskRouter.queryTasksByAgency.setData({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT }, (old) => {
+      const current = (old ?? []) as TaskLike[];
+      const index = current.findIndex((task) => task.id === cloudTask.id);
+      if (index === -1) return [cloudTask, ...current].slice(0, AGENCY_KANBAN_TASK_LIMIT) as never;
+      const next = [...current];
+      next[index] = { ...next[index], ...cloudTask, executionVenue: 'cloud' };
+      return next as never;
+    });
+  };
+
+  const handleRetryTask = (taskId: string) => {
+    const task = tasks.find((candidate) => candidate.id === taskId);
+    if (isCloudExecutionTask(task)) {
+      setCloudActionPending(true);
+      void retryCloudTask(taskId, getAccessToken)
+        .then((payload) => {
+          applyCloudTaskUpdate(mapCloudTaskPayloadToTaskLike(payload));
+        })
+        .finally(() => setCloudActionPending(false));
+      return;
+    }
+    retryMutation.mutate({ id: taskId });
+  };
+
+  const handleCancelTask = (taskId: string) => {
+    const task = tasks.find((candidate) => candidate.id === taskId);
+    if (isCloudExecutionTask(task)) {
+      setCloudActionPending(true);
+      void cancelCloudTask(taskId, getAccessToken)
+        .then((payload) => {
+          applyCloudTaskUpdate(mapCloudTaskPayloadToTaskLike(payload));
+        })
+        .finally(() => setCloudActionPending(false));
+      return;
+    }
+    cancelMutation.mutate({ id: taskId });
+  };
+
   return {
     columns,
     tasks,
@@ -134,10 +183,10 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
     errored,
     isLoading,
     refetch: () => tasksQuery.refetch(),
-    retryTask: (taskId: string) => retryMutation.mutate({ id: taskId }),
-    cancelTask: (taskId: string) => cancelMutation.mutate({ id: taskId }),
+    retryTask: handleRetryTask,
+    cancelTask: handleCancelTask,
     deleteTask: (taskId: string) => deleteMutation.mutateAsync({ id: taskId }),
-    isActionPending: retryMutation.isPending || cancelMutation.isPending || deleteMutation.isPending,
+    isActionPending: retryMutation.isPending || cancelMutation.isPending || deleteMutation.isPending || cloudActionPending,
     currentVersionLabel,
     agencyName,
     cloudEnabled,

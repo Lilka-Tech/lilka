@@ -1,5 +1,9 @@
 import type { CSSProperties } from 'react';
+import { useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { useAuth } from '@/client/lilka/contexts/AuthContext';
+import { resolveCloudPlatformAuth } from '@/client/lilka/features/task-workflow/hooks/cloud-task-kanban.helpers';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
@@ -93,10 +97,31 @@ interface AgencyOverviewSectionProps {
 export function AgencyOverviewSection({ agency, onNavigate }: AgencyOverviewSectionProps) {
   const steps = (agency as AgencyResponse & { steps?: unknown[] }).steps ?? [];
   const utils = trpc.useUtils();
+  const { getAccessToken } = useAuth();
+  const [publishError, setPublishError] = useState<string | null>(null);
+  const [publishedDigest, setPublishedDigest] = useState<string | null>(null);
   const updateAgency = trpc.agencyRouter.updateAgency.useMutation({
     onSuccess: () => void utils.agencyRouter.queryAgencyById.invalidate({ id: agency.id }),
   });
+  const publishCloudArtifact = trpc.agencyRouter.publishAgencyCloudArtifact.useMutation({
+    onSuccess: (result) => {
+      setPublishError(null);
+      setPublishedDigest(result.digest);
+    },
+    onError: (error) => setPublishError(error.message),
+  });
   const cloudEnabled = (agency as AgencyResponse & { cloudEnabled?: boolean }).cloudEnabled ?? true;
+
+  const publishToCloud = async () => {
+    setPublishError(null);
+    setPublishedDigest(null);
+    const auth = await resolveCloudPlatformAuth(getAccessToken);
+    if (!auth) {
+      setPublishError('Sign in and select a client before publishing to Lilka Cloud.');
+      return;
+    }
+    publishCloudArtifact.mutate({ agencyId: agency.id, tenantId: auth.tenantId, accessToken: auth.accessToken });
+  };
 
   return (
     <div style={rootStyle}>
@@ -124,6 +149,23 @@ export function AgencyOverviewSection({ agency, onNavigate }: AgencyOverviewSect
             />
             Run tasks in Lilka Cloud by default (use &quot;Run locally&quot; in Work to override)
           </label>
+          {cloudEnabled ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <Button size="sm" disabled={publishCloudArtifact.isPending} onClick={() => void publishToCloud()}>
+                {publishCloudArtifact.isPending ? uiText('components.publishing.ecbf57') : 'Publish harness bundle to Lilka Cloud'}
+              </Button>
+              {publishedDigest ? (
+                <p style={{ margin: 0, fontSize: 11.5, color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff-mono)', overflowWrap: 'anywhere' }}>
+                  Approved artifact digest: {publishedDigest}
+                </p>
+              ) : null}
+              {publishError ? (
+                <p role="alert" style={{ margin: 0, fontSize: 11.5, color: 'var(--lk-err)' }}>
+                  {publishError}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </div>
 

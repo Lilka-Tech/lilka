@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { BillingModule } from '@/server/api/billing/billing.module';
+import { CloudRunBillingService } from '@/server/api/cloud/domain/services/cloud-run-billing.service';
 import {
   CloudArtifactEntity,
   CloudDeploymentEntity,
@@ -19,14 +21,23 @@ import { LocalCloudArtifactStore } from '@/server/api/cloud/outbound/local-cloud
 import { CloudPublishedBundleStore } from '@/server/api/cloud/outbound/cloud-published-bundle.store';
 import { CloudTaskCommentEntity, CloudTaskEntity } from '@/server/api/cloud-tasks/domain/entities/cloud-task.entity';
 import { CloudTaskProjectionService } from '@/server/api/cloud-tasks/domain/services/cloud-task-projection.service';
-import { PortableExecutionContextLoader, PortableTrustedRunnerExecution } from './domain/portable-runner-execution';
+import { CloudHarnessExecutionService } from './harness/application/cloud-harness-execution.service';
+import { CloudHarnessContextLoader } from './harness/application/cloud-harness-context.loader';
+import { CloudHarnessCheckpointEntity } from './harness/domain/entities/cloud-harness-checkpoint.entity';
+import { CloudHarnessSessionEntity } from './harness/domain/entities/cloud-harness-session.entity';
+import { CloudHarnessCheckpointRepository } from './harness/domain/repositories/cloud-harness-checkpoint.repository';
+import { CloudHarnessSessionRepository } from './harness/domain/repositories/cloud-harness-session.repository';
+import { CloudHarnessRuntimeService } from './harness/domain/services/cloud-harness-runtime.service';
+import { TypeOrmCloudHarnessCheckpointRepository } from './harness/outbound/typeorm-cloud-harness-checkpoint.repository';
+import { TypeOrmCloudHarnessSessionRepository } from './harness/outbound/typeorm-cloud-harness-session.repository';
 import { FailClosedRunnerArtifactPublisher, RunnerArtifactPublisher } from './domain/runner-artifact.publisher';
-import { FailClosedRunnerExecution, RunnerExecutionPort, TrustedSmokeRunnerExecution } from './domain/runner-execution.port';
+import { RunnerExecutionPort } from './domain/runner-execution.port';
 import { RunnerJobRepository } from './domain/runner-job.repository';
 import { RunnerLoopService } from './domain/runner-loop.service';
 import { RunnerHealthController } from './inbound/runner-health.controller';
 import { LocalRunnerArtifactPublisher } from './outbound/local-runner-artifact.publisher';
 import { TypeOrmPortableContextLoader } from './outbound/typeorm-portable-context.loader';
+import { CloudRunBullmqConsumer } from './outbound/cloud-run-bullmq.consumer';
 import { TypeOrmRunnerJobRepository } from './outbound/typeorm-runner-job.repository';
 import { createRunnerDatabaseOptions } from './runner-database.config';
 
@@ -43,13 +54,16 @@ const RUNNER_ENTITIES = [
   SecretBindingEntity,
   CloudTaskEntity,
   CloudTaskCommentEntity,
+  CloudHarnessSessionEntity,
+  CloudHarnessCheckpointEntity,
 ];
 
 @Module({
-  imports: [TypeOrmModule.forRoot(createRunnerDatabaseOptions()), TypeOrmModule.forFeature(RUNNER_ENTITIES)],
+  imports: [BillingModule, TypeOrmModule.forRoot(createRunnerDatabaseOptions()), TypeOrmModule.forFeature(RUNNER_ENTITIES)],
   controllers: [RunnerHealthController],
   providers: [
     RunnerLoopService,
+    CloudRunBullmqConsumer,
     EgressPolicyService,
     {
       provide: CloudPublishedBundleStore,
@@ -59,7 +73,6 @@ const RUNNER_ENTITIES = [
       },
     },
     TypeOrmPortableContextLoader,
-    { provide: PortableExecutionContextLoader, useExisting: TypeOrmPortableContextLoader },
     { provide: SecretVaultPort, useFactory: createConfiguredSecretVault },
     {
       provide: RunnerArtifactPublisher,
@@ -72,32 +85,19 @@ const RUNNER_ENTITIES = [
       },
     },
     CloudTaskProjectionService,
+    CloudRunBillingService,
+    CloudHarnessContextLoader,
+    CloudHarnessRuntimeService,
+    { provide: CloudHarnessSessionRepository, useClass: TypeOrmCloudHarnessSessionRepository },
+    { provide: CloudHarnessCheckpointRepository, useClass: TypeOrmCloudHarnessCheckpointRepository },
     {
       provide: RunnerJobRepository,
       useClass: TypeOrmRunnerJobRepository,
     },
     {
       provide: RunnerExecutionPort,
-      inject: [PortableExecutionContextLoader],
-      useFactory: (contexts: PortableExecutionContextLoader) => {
-        if (process.env.RUNNER_EXECUTION_MODE === 'trusted-smoke') return new TrustedSmokeRunnerExecution();
-        if (process.env.RUNNER_EXECUTION_MODE === 'portable-trusted') {
-          return new PortableTrustedRunnerExecution(
-            contexts,
-            parseAllowlist(process.env.RUNNER_TRUSTED_TENANT_IDS),
-            parseAllowlist(process.env.RUNNER_TRUSTED_ARTIFACT_DIGESTS),
-          );
-        }
-        return new FailClosedRunnerExecution();
-      },
+      useClass: CloudHarnessExecutionService,
     },
   ],
 })
 export class RunnerModule {}
-
-function parseAllowlist(value: string | undefined): string[] {
-  return (value ?? '')
-    .split(',')
-    .map((item) => item.trim())
-    .filter(Boolean);
-}

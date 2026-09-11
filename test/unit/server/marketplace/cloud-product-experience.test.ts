@@ -55,7 +55,7 @@ describe('cloud product experience contracts', () => {
         },
       ],
     };
-    const service = new WebhookEndpointService(endpoints as any, deliveries as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+    const service = new WebhookEndpointService(endpoints as any, deliveries as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
     const history = await service.history('tenant-a', 'ep-1');
     expect(history).toEqual([{ id: 'delivery-1', tenantId: 'tenant-a', endpointId: 'ep-1', canonicalInput: { title: 'Alert' }, status: 'dispatched' }]);
     await expect(service.history('tenant-b', 'ep-1')).rejects.toThrow();
@@ -63,7 +63,17 @@ describe('cloud product experience contracts', () => {
   it('checks the paid webhook entitlement before accepting an ingress delivery', async () => {
     let deliveryLookup = false;
     const endpoints = {
-      findOneBy: async () => ({ id: 'ep-1', tenantId: 'tenant-free', status: 'active', deletedAt: null }),
+      findOneBy: async () => ({
+        id: 'ep-1',
+        tenantId: 'tenant-free',
+        status: 'active',
+        deletedAt: null,
+        projectId: '00000000-0000-4000-8000-000000000001',
+        agencyId: '00000000-0000-4000-8000-000000000002',
+        secretHash: 'hash',
+        provider: 'generic',
+        mapping: {},
+      }),
     };
     const deliveries = {
       findOneBy: async () => {
@@ -72,7 +82,19 @@ describe('cloud product experience contracts', () => {
       },
     };
     const limits = { assertCanUseWebhook: async () => Promise.reject(new Error('paid plan required')) };
-    const service = new WebhookEndpointService(endpoints as any, deliveries as any, {} as any, {} as any, {} as any, limits as any, {} as any);
+    const security = { matchesSecret: () => true };
+    const projectAuth = { assertProjectInTenant: async () => {} };
+    const service = new WebhookEndpointService(
+      endpoints as any,
+      deliveries as any,
+      security as any,
+      {} as any,
+      {} as any,
+      limits as any,
+      {} as any,
+      {} as any,
+      projectAuth as any,
+    );
 
     await expect(service.ingest('public-id', 'secret', { event: 'created' })).rejects.toThrow('paid plan required');
     expect(deliveryLookup).toBe(false);
@@ -93,6 +115,9 @@ describe('cloud product experience contracts', () => {
           { number: 2, usage: { input_tokens: 4, costCents: 3 } },
         ],
       } as any,
+      {} as any,
+      {} as any,
+      {} as any,
       {} as any,
       {} as any,
       {} as any,

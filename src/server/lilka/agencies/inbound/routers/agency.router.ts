@@ -13,6 +13,7 @@ import { ImportMarketplacePackageUseCase } from '../../domain/use-cases/import-m
 import { QueryAgenciesUseCase } from '../../domain/use-cases/query-agencies.use-case';
 import { QueryAgenciesByIdsUseCase } from '../../domain/use-cases/query-agencies-by-ids.use-case';
 import { QueryAgencyByIdUseCase } from '../../domain/use-cases/query-agency-by-id.use-case';
+import { PublishAgencyCloudArtifactUseCase } from '../../domain/use-cases/publish-agency-cloud-artifact.use-case';
 import { UpdateAgencyUseCase } from '../../domain/use-cases/update-agency.use-case';
 import type {
   CopyAgencyToProjectInput,
@@ -20,6 +21,8 @@ import type {
   DeleteAgencyInput,
   DeleteAgencyResponse,
   ImportMarketplacePackageInput,
+  PublishAgencyCloudArtifactInput,
+  PublishAgencyCloudArtifactResponse,
   QueryAgenciesByIdsInput,
   QueryAgenciesByProjectInput,
   QueryAgencyByIdInput,
@@ -33,6 +36,8 @@ import {
   DeleteAgencySchema,
   ImportMarketplacePackageInputSchema,
   ImportMarketplacePackageOutputSchema,
+  PublishAgencyCloudArtifactResponseSchema,
+  PublishAgencyCloudArtifactSchema,
   QueryAgenciesByIdsSchema,
   QueryAgenciesByProjectSchema,
   QueryAgencyByIdSchema,
@@ -52,6 +57,7 @@ export class AgencyRouter {
     private readonly deleteAgencyUseCase: DeleteAgencyUseCase,
     private readonly importMarketplacePackageUseCase: ImportMarketplacePackageUseCase,
     private readonly copyAgencyToProjectUseCase: CopyAgencyToProjectUseCase,
+    private readonly publishAgencyCloudArtifactUseCase: PublishAgencyCloudArtifactUseCase,
   ) {}
 
   @Query({
@@ -157,6 +163,26 @@ export class AgencyRouter {
     this.logger.info('Importing marketplace package');
     try {
       return await this.importMarketplacePackageUseCase.execute(data);
+    } catch (error) {
+      if (error instanceof BadRequestException) throw new TRPCError({ code: 'BAD_REQUEST', message: error.message, cause: error });
+      throw error;
+    }
+  }
+
+  @Mutation({
+    input: PublishAgencyCloudArtifactSchema,
+    output: PublishAgencyCloudArtifactResponseSchema,
+  })
+  async publishAgencyCloudArtifact(@Input() data: PublishAgencyCloudArtifactInput): Promise<PublishAgencyCloudArtifactResponse> {
+    this.logger.info(`Publishing agency ${data.agencyId} to Lilka Cloud`);
+    try {
+      return await this.publishAgencyCloudArtifactUseCase.execute({
+        agencyId: data.agencyId,
+        auth: { accessToken: data.accessToken, tenantId: data.tenantId },
+        sourceVersion: data.sourceVersion,
+        secrets: data.secrets,
+        allowHosts: data.allowHosts,
+      });
     } catch (error) {
       if (error instanceof BadRequestException) throw new TRPCError({ code: 'BAD_REQUEST', message: error.message, cause: error });
       throw error;

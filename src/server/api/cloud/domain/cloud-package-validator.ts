@@ -14,6 +14,9 @@ export class CloudPackageValidator {
     const inventory = Object.keys(artifact.snapshot.dependencies).sort();
     const bytes = Buffer.byteLength(artifact.canonicalJson);
     if (bytes > this.maxBytes) errors.push(`snapshot exceeds ${this.maxBytes} bytes`);
+    if (artifact.snapshot.manifest.target.kind === 'agency' && !artifact.snapshot.bundle) {
+      errors.push('agency artifacts must include a harness bundle reference');
+    }
     const serialized = artifact.canonicalJson.toLowerCase();
     if (/\b(postinstall|preinstall|install)\b/.test(serialized)) errors.push('lifecycle scripts are not supported in cloud artifacts');
     if (/\.(exe|dylib|so|dll)"/.test(serialized)) errors.push('native binary is not supported');

@@ -1,5 +1,5 @@
 import type { CloudManifest, SnapshotArtifact } from './cloud-manifest';
-import { createCloudSnapshot } from './cloud-manifest';
+import { assembleCloudSnapshot, createCloudSnapshot } from './cloud-manifest';
 
 export interface SnapshotAgentSource {
   id: string;
@@ -77,7 +77,7 @@ export class CloudSnapshotBuilder {
       if (agentIds.has(step.id)) throw new Error(`Duplicate agency step: ${step.id}`);
       agentIds.add(step.id);
     }
-    return createCloudSnapshot({
+    return assembleCloudSnapshot({
       manifest,
       target: {
         kind: 'agency',

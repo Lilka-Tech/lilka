@@ -110,6 +110,50 @@ describe('TypeOrmPortableContextLoader', () => {
     expect(context.input).toEqual({ alert: 1 });
   });
 
+  it('rejects agency snapshots without a harness bundle', async () => {
+    const loader = new TypeOrmPortableContextLoader(
+      {
+        query: async (sql: string) => {
+          if (sql.includes('cloud_secret_metadata')) return [{ vaultRef: 'vault:1' }];
+          return [
+            {
+              snapshot: {
+                target: {
+                  kind: 'agency',
+                  systemPrompt: 'json fallback',
+                  entryStepId: 'json-step',
+                  steps: [{ id: 'json-step', prompt: 'json prompt' }],
+                },
+              },
+              manifest: { target: { kind: 'agency', id: 'agency:incident' }, secrets: ['MODEL_API_KEY'], tools: [], network: { allowHosts: ['api.openai.com'] } },
+              publisherId: 'tenant-a',
+              policy: { model: { baseUrl: 'https://api.openai.com', model: 'gpt-test', secretName: 'MODEL_API_KEY' } },
+              bindings: { MODEL_API_KEY: 'secret-1' },
+              trigger: { payload: { alert: 1 } },
+            },
+          ];
+        },
+      } as DataSource,
+      { get: async () => 'token-value' },
+      { assertAllowed: async (url: string) => new URL(url) },
+      null,
+    );
+    await expect(
+      loader.load({
+        schemaVersion: 1,
+        runId: 'run-agency-json',
+        tenantId: 'tenant-a',
+        deploymentRevisionId: 'revision-1',
+        artifactDigest: 'sha256:abc',
+        inputRef: 'inline:test',
+        workloadSecretTokenRef: null,
+        limits: { deadline: new Date(Date.now() + 1_000).toISOString(), durationMs: 1_000, memoryMiB: 1, cpuMillis: 1, allowedHosts: [] },
+        priority: 0,
+        correlationId: 'correlation-agency-json',
+      }),
+    ).rejects.toThrow('Agency cloud artifacts require a harness bundle');
+  });
+
   it('falls back to JSON snapshot when no bundle is present', async () => {
     const loader = new TypeOrmPortableContextLoader(
       {

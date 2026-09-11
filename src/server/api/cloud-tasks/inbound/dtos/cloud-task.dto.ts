@@ -51,6 +51,11 @@ export const QueryCloudTasksByAgencyInput = z.object({
   agencyId: UuidSchema,
 });
 
+export const QueryCloudTaskCommentsInput = z.object({
+  taskId: UuidSchema,
+});
+
 export const CloudTaskListResponseSchema = z.array(CloudTaskPayloadSchema);
+export const CloudTaskCommentListResponseSchema = z.array(CloudTaskCommentPayloadSchema);
 
 export type SubscriptionAgencyCloudTasksInput = z.infer<typeof SubscriptionAgencyCloudTasksInput>;

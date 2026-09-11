@@ -22,7 +22,7 @@ export class WebhookManagementController {
     @Body() body: { deploymentRevisionId: string; projectId: string; provider?: 'generic' | 'datadog'; mapping?: Record<string, string> },
   ) {
     const tenant = await this.context.require(auth, tenantId, 'resources:write', 'endpoints:write');
-    return this.webhooks.create({ tenantId: tenant.tenantId, ...body });
+    return this.webhooks.create({ tenantId: tenant.tenantId, userId: tenant.userId, ...body });
   }
 
   @Patch(':id')

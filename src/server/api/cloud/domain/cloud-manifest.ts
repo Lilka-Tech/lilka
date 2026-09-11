@@ -102,7 +102,7 @@ function assertBundleRef(value: unknown): CloudLilkaBundleRef | undefined {
   };
 }
 
-export function createCloudSnapshot(input: Omit<CloudSnapshot, 'manifest'> & { manifest: unknown; bundle?: unknown }): SnapshotArtifact {
+export function assembleCloudSnapshot(input: Omit<CloudSnapshot, 'manifest'> & { manifest: unknown; bundle?: unknown }): SnapshotArtifact {
   const manifest = validateCloudManifest(input.manifest);
   const bundle = assertBundleRef(input.bundle);
   const snapshot: CloudSnapshot = { ...input, manifest, bundle };
@@ -115,4 +115,12 @@ export function createCloudSnapshot(input: Omit<CloudSnapshot, 'manifest'> & { m
   if (missing.length) throw new Error(`missing snapshot dependencies: ${missing.join(', ')}`);
   const canonicalJson = canonicalize(snapshot);
   return { snapshot, canonicalJson, digest: `sha256:${createHash('sha256').update(canonicalJson).digest('hex')}` };
+}
+
+export function createCloudSnapshot(input: Omit<CloudSnapshot, 'manifest'> & { manifest: unknown; bundle?: unknown }): SnapshotArtifact {
+  const artifact = assembleCloudSnapshot(input);
+  if (artifact.snapshot.manifest.target.kind === 'agency' && !artifact.snapshot.bundle) {
+    throw new Error('agency cloud artifacts require a harness bundle');
+  }
+  return artifact;
 }

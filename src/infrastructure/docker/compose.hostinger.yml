@@ -1,19 +1,69 @@
 services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--save', '', '--appendonly', 'no']
+
   lilka-api:
     image: ${LILKA_API_IMAGE:-ghcr.io/caleul/lilka-api:latest}
     restart: unless-stopped
+    depends_on:
+      - redis
     ports:
-      - "127.0.0.1:3001:3001"
+      - '127.0.0.1:3001:3001'
     environment:
       NODE_ENV: PRD
       PORT: 3001
       DATABASE_URL: ${DATABASE_URL}
       DATABASE_SSL: ${DATABASE_SSL:-false}
+      DATABASE_MIGRATE_ON_START: ${DATABASE_MIGRATE_ON_START:-true}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?required}
       API_JWT_SECRET: ${API_JWT_SECRET:?required}
       API_REFRESH_TOKEN_TTL_DAYS: ${API_REFRESH_TOKEN_TTL_DAYS:-7}
       API_ACCESS_TOKEN_TTL: ${API_ACCESS_TOKEN_TTL:-15m}
-      DATABASE_MIGRATE_ON_START: ${DATABASE_MIGRATE_ON_START:-true}
+      CLOUD_ARTIFACT_PATH: ${CLOUD_ARTIFACT_PATH:?required}
+      CLOUD_ARTIFACT_SIGNING_KEY: ${CLOUD_ARTIFACT_SIGNING_KEY:?required}
+      CLOUD_VAULT_PATH: ${CLOUD_VAULT_PATH:?required}
+      CLOUD_VAULT_MASTER_KEY: ${CLOUD_VAULT_MASTER_KEY:?required}
+      CLOUD_BACKGROUND_JOBS_ENABLED: ${CLOUD_BACKGROUND_JOBS_ENABLED:-true}
+      CLOUD_TASK_SYNC_MS: ${CLOUD_TASK_SYNC_MS:-3000}
+
+  lilka-runner:
+    image: ${LILKA_RUNNER_IMAGE:-ghcr.io/caleul/lilka-runner:latest}
+    build:
+      context: ../../..
+      dockerfile: src/infrastructure/docker/runner.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - redis
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 128
+    mem_limit: 1g
+    cpus: 1.0
+    ports:
+      - '127.0.0.1:3002:3002'
+    environment:
+      NODE_ENV: PRD
+      RUNNER_PORT: 3002
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      RUNNER_DATABASE_URL: ${RUNNER_DATABASE_URL:-${DATABASE_URL}}
+      DATABASE_SSL: ${DATABASE_SSL:-false}
+      CLOUD_ARTIFACT_PATH: ${CLOUD_ARTIFACT_PATH:?required}
+      CLOUD_ARTIFACT_SIGNING_KEY: ${CLOUD_ARTIFACT_SIGNING_KEY:?required}
+      CLOUD_VAULT_PATH: ${CLOUD_VAULT_PATH:?required}
+      CLOUD_VAULT_MASTER_KEY: ${CLOUD_VAULT_MASTER_KEY:?required}
+      CLOUD_MULTI_TENANT_EXECUTION_ENABLED: ${CLOUD_MULTI_TENANT_EXECUTION_ENABLED:-false}
+      RUNNER_LEASE_MS: ${RUNNER_LEASE_MS:-30000}
+      RUNNER_POLL_MS: ${RUNNER_POLL_MS:-1000}
+      RUNNER_TRUSTED_TENANT_IDS: ${RUNNER_TRUSTED_TENANT_IDS:-}
+      RUNNER_TRUSTED_ARTIFACT_DIGESTS: ${RUNNER_TRUSTED_ARTIFACT_DIGESTS:-}
 
 networks:
   default:

@@ -654,36 +654,36 @@ function StepExecutionDrawer({ context, relatedTasks, agencyName, isSaving, onSa
             <div style={codeBlockStyle}>{context.card.output || uiText('chat.no.output.recorded.for.this.step.7882f2')}</div>
           </Section>
 
+          <Section title={isCloudTask ? uiText('console.comments.6fe305') : uiText('chat.step.history.54e29f')}>
+            <TaskExecutionHistory
+              records={history}
+              messages={timelineMessages}
+              historyError={timelineQuery.error?.message}
+              task={liveTask}
+              relatedTasks={relatedTasks}
+              agencyName={agencyName}
+              originalTaskInput={liveTask.input}
+              liveExecution={isCloudTask ? undefined : <LiveProgress lines={progressLines} records={history} status={liveTask.status} />}
+            />
+          </Section>
+
           {!isCloudTask && (
-            <Section title={uiText('chat.step.history.54e29f')}>
-              <TaskExecutionHistory
-                records={history}
-                messages={timelineMessages}
-                historyError={timelineQuery.error?.message}
-                task={liveTask}
-                relatedTasks={relatedTasks}
-                agencyName={agencyName}
-                originalTaskInput={liveTask.input}
-                liveExecution={<LiveProgress lines={progressLines} records={history} status={liveTask.status} />}
-              />
+            <Section title={uiText('chat.validation.a5089c')}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 8, minWidth: 0 }}>
+                <select value={validationStatus} onChange={(event) => setValidationStatus(event.target.value as ValidationStatus)} style={inputStyle}>
+                  <option value="pending">{uiText('components.pending.87d9a8')}</option>
+                  <option value="approved">{uiText('components.approved.74eebf')}</option>
+                  <option value="changes_requested">{uiText('components.request.changes.113f94')}</option>
+                </select>
+                <textarea
+                  value={feedback}
+                  onChange={(event) => setFeedback(event.target.value)}
+                  placeholder={uiText('chat.feedback.to.improve.this.item.in.a.future.run.252591')}
+                  style={{ ...inputStyle, minHeight: 86, height: 'auto', padding: '8px 10px', resize: 'vertical', lineHeight: 1.45 }}
+                />
+              </div>
             </Section>
           )}
-
-          <Section title={uiText('chat.validation.a5089c')}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 8, minWidth: 0 }}>
-              <select value={validationStatus} onChange={(event) => setValidationStatus(event.target.value as ValidationStatus)} style={inputStyle}>
-                <option value="pending">{uiText('components.pending.87d9a8')}</option>
-                <option value="approved">{uiText('components.approved.74eebf')}</option>
-                <option value="changes_requested">{uiText('components.request.changes.113f94')}</option>
-              </select>
-              <textarea
-                value={feedback}
-                onChange={(event) => setFeedback(event.target.value)}
-                placeholder={uiText('chat.feedback.to.improve.this.item.in.a.future.run.252591')}
-                style={{ ...inputStyle, minHeight: 86, height: 'auto', padding: '8px 10px', resize: 'vertical', lineHeight: 1.45 }}
-              />
-            </div>
-          </Section>
         </div>
 
         <div style={{ padding: 12, borderTop: '1px solid var(--lk-border)', display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
@@ -694,15 +694,17 @@ function StepExecutionDrawer({ context, relatedTasks, agencyName, isSaving, onSa
           >
             {uiText('components.copy.885410')}
           </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            leftIcon={<Icon name="Check" size="sm" />}
-            disabled={isSaving}
-            onClick={() => onSaveValidation(context.card, context.task, validationStatus, feedback)}
-          >
-            {uiText('chat.save.validation.e243ae')}
-          </Button>
+          {!isCloudTask && (
+            <Button
+              variant="primary"
+              size="sm"
+              leftIcon={<Icon name="Check" size="sm" />}
+              disabled={isSaving}
+              onClick={() => onSaveValidation(context.card, context.task, validationStatus, feedback)}
+            >
+              {uiText('chat.save.validation.e243ae')}
+            </Button>
+          )}
         </div>
       </div>
     </div>

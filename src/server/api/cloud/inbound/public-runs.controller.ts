@@ -19,7 +19,7 @@ export class PublicRunsController {
     @Body() body: { deploymentId: string; projectId: string; payload: unknown },
   ) {
     const tenant = await this.context.require(auth, tenantId, 'resources:write', 'runs:create');
-    return this.cloud.createRun(tenant.tenantId, {
+    return this.cloud.createRun(tenant.tenantId, tenant.userId, {
       deploymentId: body.deploymentId,
       idempotencyKey: idempotencyKey ?? '',
       payload: body.payload,
@@ -49,6 +49,6 @@ export class PublicRunsController {
     @Param('id') id: string,
   ) {
     const tenant = await this.context.require(auth, tenantId, 'resources:write', 'runs:create');
-    return this.cloud.retryRun(tenant.tenantId, id, idempotencyKey ?? '');
+    return this.cloud.retryRun(tenant.tenantId, tenant.userId, id, idempotencyKey ?? '');
   }
 }

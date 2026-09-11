@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import type { Repository } from 'typeorm';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import { AgencyContract } from '../contracts/agency.contract';
 import { CloudPlatformContract, type CloudAgencyTaskPayload } from '../contracts/cloud-platform.contract';
@@ -17,6 +20,7 @@ export class StartCloudAgencyTaskUseCase {
     private readonly stepPrep: StepPreparationService,
     private readonly venueService: TaskExecutionVenueService,
     private readonly cloudPlatform: CloudPlatformContract,
+    @InjectRepository(ProjectEntity) private readonly projects: Repository<ProjectEntity>,
   ) {}
 
   async execute(data: CreateTaskInput): Promise<CloudAgencyTaskPayload> {
@@ -25,6 +29,11 @@ export class StartCloudAgencyTaskUseCase {
     }
     if (!data.projectId?.trim()) {
       throw new BadRequestException('projectId is required for cloud agency tasks');
+    }
+
+    const project = await this.projects.findOne({ where: { id: data.projectId } });
+    if (!project?.remoteId?.trim() || !project.syncEnabled) {
+      throw new BadRequestException('Cloud agency tasks require a synced project with a remote api_project id');
     }
 
     const agency = await this.agencyService.queryAgencyById(data.agencyId);
@@ -49,7 +58,7 @@ export class StartCloudAgencyTaskUseCase {
 
     const cloudTask = await this.cloudPlatform.startAgencyTask({
       agencyId: data.agencyId,
-      projectId: data.projectId,
+      projectId: project.remoteId,
       idempotencyKey: `desktop:${randomUUID()}`,
       payload,
       auth: {

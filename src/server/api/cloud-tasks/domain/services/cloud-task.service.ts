@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import type { CloudRunState } from '@/server/shared/cloud/cloud-job.contract';
 import { CloudTaskCommentEntity, CloudTaskEntity, type CloudTaskStatus } from '../entities/cloud-task.entity';
+import { CloudProjectAuthService } from './cloud-project-auth.service';
 import { CloudTaskLiveEventService } from './cloud-task-live-event.service';
 import { CloudTaskProjectionService } from './cloud-task-projection.service';
 
@@ -23,9 +24,21 @@ export class CloudTaskService {
     @InjectRepository(CloudTaskCommentEntity) private readonly comments: Repository<CloudTaskCommentEntity>,
     private readonly liveEvents: CloudTaskLiveEventService,
     private readonly projection: CloudTaskProjectionService,
+    private readonly projectAuth: CloudProjectAuthService,
   ) {}
 
+  async findById(tenantId: string, taskId: string): Promise<CloudTaskEntity | null> {
+    return this.tasks.findOneBy({ id: taskId, tenantId });
+  }
+
+  async requireById(tenantId: string, taskId: string): Promise<CloudTaskEntity> {
+    const task = await this.findById(tenantId, taskId);
+    if (!task) throw new NotFoundException('Cloud task not found');
+    return task;
+  }
+
   async createForRun(input: CreateCloudTaskInput): Promise<CloudTaskEntity> {
+    await this.projectAuth.assertProjectInTenant(input.tenantId, input.projectId);
     const existing = await this.tasks.findOneBy({ cloudRunId: input.cloudRunId });
     if (existing) return existing;
     const task = await this.tasks.save(
@@ -61,14 +74,57 @@ export class CloudTaskService {
   }): Promise<CloudTaskCommentEntity | null> {
     const task = await this.tasks.findOneBy({ cloudRunId: input.cloudRunId });
     if (!task) return null;
+    return this.saveComment(task, {
+      stepId: input.stepId ?? null,
+      authorType: 'agent',
+      authorName: input.authorName ?? 'Agent',
+      body: input.body,
+    });
+  }
+
+  async appendUserComment(input: {
+    tenantId: string;
+    taskId: string;
+    body: string;
+    authorName?: string | null;
+  }): Promise<CloudTaskCommentEntity> {
+    const task = await this.tasks.findOneBy({ id: input.taskId, tenantId: input.tenantId });
+    if (!task) throw new NotFoundException('Cloud task not found');
+    return this.saveComment(task, {
+      stepId: null,
+      authorType: 'user',
+      authorName: input.authorName ?? 'Human',
+      body: input.body,
+    });
+  }
+
+  async resetTaskForRetry(taskId: string, tenantId: string): Promise<CloudTaskEntity> {
+    const task = await this.tasks.findOneBy({ id: taskId, tenantId });
+    if (!task) throw new NotFoundException('Cloud task not found');
+    task.status = 'pending';
+    task.terminalAt = null;
+    task.output = null;
+    const saved = await this.tasks.save(task);
+    this.liveEvents.publish(saved.agencyId, {
+      type: 'task.status',
+      agencyId: saved.agencyId,
+      task: this.toTaskPayload(saved),
+    });
+    return saved;
+  }
+
+  private async saveComment(
+    task: CloudTaskEntity,
+    input: { stepId: string | null; authorType: 'agent' | 'user' | 'system'; authorName: string; body: string },
+  ): Promise<CloudTaskCommentEntity> {
     const comment = await this.comments.save(
       this.comments.create({
         id: randomUUID(),
         tenantId: task.tenantId,
         taskId: task.id,
-        stepId: input.stepId ?? null,
-        authorType: 'agent',
-        authorName: input.authorName ?? 'Agent',
+        stepId: input.stepId,
+        authorType: input.authorType,
+        authorName: input.authorName,
         body: input.body.trim(),
       }),
     );

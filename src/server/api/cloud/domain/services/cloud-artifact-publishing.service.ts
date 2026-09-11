@@ -27,6 +27,9 @@ export class CloudArtifactPublishingService {
     actorId: string,
     input: { manifest: CloudManifest; source: PublishSource; sourceVersion: string; bundleBytes?: Uint8Array },
   ): Promise<CloudArtifactEntity> {
+    if (input.manifest.target.kind === 'agency' && !input.bundleBytes?.length) {
+      throw new BadRequestException('Agency cloud artifacts require a harness bundle');
+    }
     const provenance = { publisherId: tenantId, sourceVersion: input.sourceVersion, createdAt: new Date().toISOString() };
     const base =
       input.source.kind === 'agent'
@@ -81,7 +84,10 @@ export class CloudArtifactPublishingService {
   }
 
   private async attachBundle(tenantId: string, manifest: CloudManifest, base: SnapshotArtifact, bundleBytes?: Uint8Array) {
-    if (!bundleBytes) return base;
+    if (!bundleBytes) {
+      if (manifest.target.kind === 'agency') throw new BadRequestException('Agency cloud artifacts require a harness bundle');
+      return base;
+    }
     if (!this.bundles) throw new BadRequestException('Cloud harness bundle storage is not configured');
     const files = await unpackHarnessBundle(bundleBytes);
     assertValidHarnessBundle(files);

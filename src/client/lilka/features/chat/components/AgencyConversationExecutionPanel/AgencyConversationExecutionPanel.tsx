@@ -226,7 +226,7 @@ export function AgencyConversationExecutionPanel({
       )}
 
       <div style={panelBodyStyle}>
-        {isCloudTask ? (
+        {isCloudTask && (
           <div style={{ display: 'grid', gap: 14 }}>
             <div>
               <div style={{ fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0, color: 'var(--lk-fg-4)', fontWeight: 600, marginBottom: 6 }}>Input</div>
@@ -237,31 +237,34 @@ export function AgencyConversationExecutionPanel({
               <div style={codeBlockStyle}>{hydratedTask.output || uiText('chat.no.output.recorded.for.this.step.7882f2')}</div>
             </div>
           </div>
-        ) : (
-          <TaskExecutionHistory
-            records={historyRecords}
-            messages={timelineMessages}
-            historyError={timelineQuery.error?.message}
-            originalTaskInput={hydratedTask.input}
-            task={hydratedTask}
-            relatedTasks={tasks}
-            agencyName={resolvedAgencyName}
-            liveExecution={
-              <LiveProgress
-                lines={liveProgressLines}
-                records={historyRecords.map((record) => ({ stepName: record.stepName, parentStepId: record.parentStepId }))}
-                status={hydratedTask.status}
-              />
-            }
-            emptyText={
-              hydratedTask.status === 'failed'
-                ? uiText('chat.no.steps.were.recorded.before.the.failure.34baf1')
-                : hydratedTask.status === 'running' || hydratedTask.status === 'pending'
-                  ? uiText('components.waiting.for.the.first.step.to.be.recorded.063433')
-                  : uiText('chat.no.steps.recorded.for.this.run.ea44fa')
-            }
-          />
         )}
+        <TaskExecutionHistory
+          records={historyRecords}
+          messages={timelineMessages}
+          historyError={timelineQuery.error?.message}
+          originalTaskInput={hydratedTask.input}
+          task={hydratedTask}
+          relatedTasks={tasks}
+          agencyName={resolvedAgencyName}
+          liveExecution={
+            isCloudTask
+              ? undefined
+              : (
+                <LiveProgress
+                  lines={liveProgressLines}
+                  records={historyRecords.map((record) => ({ stepName: record.stepName, parentStepId: record.parentStepId }))}
+                  status={hydratedTask.status}
+                />
+              )
+          }
+          emptyText={
+            hydratedTask.status === 'failed'
+              ? uiText('chat.no.steps.were.recorded.before.the.failure.34baf1')
+              : hydratedTask.status === 'running' || hydratedTask.status === 'pending'
+                ? uiText('components.waiting.for.the.first.step.to.be.recorded.063433')
+                : uiText('chat.no.steps.recorded.for.this.run.ea44fa')
+          }
+        />
       </div>
     </section>
   );

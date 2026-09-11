@@ -14,6 +14,7 @@ import { LiveProgress } from '@/client/lilka/features/console/views/AgenciesView
 import { AgencyTaskCreateForm } from '@/client/lilka/features/task-workflow/components/AgencyTaskCreateForm';
 import { StepInspectorPanel } from '@/client/lilka/features/task-workflow/components/StepInspector';
 import { TaskRelationChain } from '@/client/lilka/features/task-workflow/components/TaskRelationChain';
+import { TaskExecutionHistory } from '@/client/lilka/features/task-workflow/components/TaskExecutionHistory';
 import { TaskWorkflowSteps } from '@/client/lilka/features/task-workflow/components/TaskWorkflowSteps';
 import { isCloudExecutionTask } from '@/client/lilka/features/task-workflow/hooks/cloud-task-kanban.helpers';
 import { useLiveTaskProgress } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
@@ -167,6 +168,17 @@ export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspace
                   {errorMessage ??
                     activeTask.stepExecutions?.find((record) => record.status === 'failed')?.output ??
                     uiText('console.the.task.failed.during.execution.6db32a')}
+                </div>
+              )}
+              {isCloudTask && (
+                <div style={{ display: 'grid', gap: 10 }}>
+                  <div>
+                    <div style={{ fontSize: 10.5, textTransform: 'uppercase', color: 'var(--lk-fg-4)', fontWeight: 600, marginBottom: 6 }}>Output</div>
+                    <div style={{ whiteSpace: 'pre-wrap', fontFamily: 'var(--lk-ff-mono)', fontSize: 11.5, lineHeight: 1.55, color: 'var(--lk-fg-2)' }}>
+                      {activeTask.output || uiText('chat.no.output.recorded.for.this.step.7882f2')}
+                    </div>
+                  </div>
+                  <TaskExecutionHistory records={[]} task={activeTask} agencyName={agencyName} relatedTasks={tasks} />
                 </div>
               )}
               {!isCloudTask &&

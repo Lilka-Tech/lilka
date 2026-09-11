@@ -15,7 +15,17 @@ describe('cloud webhook security', () => {
         throw new Error('must not query');
       },
     };
-    const service = new WebhookEndpointService(endpoints as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
+    const service = new WebhookEndpointService(
+      endpoints as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      { assertProjectInTenant: async () => {} } as never,
+    );
     await expect(service.ingest('public', 'secret', { body: 'payload-too-large' })).rejects.toThrow('exceeds 8 bytes');
     process.env.CLOUD_WEBHOOK_MAX_PAYLOAD_BYTES = previous;
   });

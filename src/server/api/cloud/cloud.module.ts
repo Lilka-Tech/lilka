@@ -31,6 +31,7 @@ import { CloudDataLifecycleService } from './domain/services/cloud-data-lifecycl
 import { CloudKillSwitchService } from './domain/services/cloud-kill-switch.service';
 import { CloudMaintenanceWorkerService } from './domain/services/cloud-maintenance-worker.service';
 import { CloudOperationsService } from './domain/services/cloud-operations.service';
+import { CloudRunBillingService } from './domain/services/cloud-run-billing.service';
 import { EgressPolicyService } from './domain/services/egress-policy.service';
 import { PayloadMapperService } from './domain/services/payload-mapper.service';
 import { CloudRedactionService } from './domain/services/redaction.service';
@@ -41,6 +42,7 @@ import { WebhookEndpointService } from './domain/services/webhook-endpoint.servi
 import { WebhookSecurityService } from './domain/services/webhook-security.service';
 import { TypeOrmCloudControlPlaneService } from './domain/typeorm-cloud-control-plane.service';
 import { CloudControlPlaneController } from './inbound/cloud-control-plane.controller';
+import { CloudTaskController } from './inbound/cloud-task.controller';
 import { CloudOperationsController } from './inbound/cloud-operations.controller';
 import { PublicRunsController } from './inbound/public-runs.controller';
 import { RestTenantContextService } from './inbound/rest-tenant-context.service';
@@ -78,7 +80,7 @@ import { BillingTenantLimitReader, TypeOrmCloudRunDispatcher, TypeOrmDeploymentR
       CloudTaskEntity,
     ]),
   ],
-  controllers: [WebhookIngressController, WebhookManagementController, CloudControlPlaneController, PublicRunsController, CloudOperationsController],
+  controllers: [WebhookIngressController, WebhookManagementController, CloudControlPlaneController, CloudTaskController, PublicRunsController, CloudOperationsController],
   providers: [
     WebhookSecurityService,
     PayloadMapperService,
@@ -90,6 +92,7 @@ import { BillingTenantLimitReader, TypeOrmCloudRunDispatcher, TypeOrmDeploymentR
     CloudKillSwitchService,
     CloudDataLifecycleService,
     CloudOperationsService,
+    CloudRunBillingService,
     CloudRedactionService,
     WorkloadSecretBroker,
     WebhookEndpointService,

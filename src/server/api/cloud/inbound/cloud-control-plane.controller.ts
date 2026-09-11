@@ -25,6 +25,9 @@ export class CloudControlPlaneController {
     },
   ) {
     const tenant = await this.context.require(auth, tenantId, 'resources:write');
+    if (body.manifest.target.kind === 'agency' && !body.bundle) {
+      throw new BadRequestException('Agency cloud artifacts require a harness bundle');
+    }
     const bundleBytes = body.bundle ? decodeBundle(body.bundle) : undefined;
     return this.artifactPublishing.publish(tenant.tenantId, tenant.userId, { ...body, bundleBytes });
   }
@@ -132,7 +135,7 @@ export class CloudControlPlaneController {
     @Body() body: { projectId: string; input?: unknown },
   ) {
     const tenant = await this.context.require(auth, tenantId, 'resources:write');
-    return this.cloud.createRun(tenant.tenantId, {
+    return this.cloud.createRun(tenant.tenantId, tenant.userId, {
       deploymentId: id,
       idempotencyKey: idempotencyKey ?? `test:${crypto.randomUUID()}`,
       payload: { test: true, input: body.input ?? {} },
@@ -155,7 +158,7 @@ export class CloudControlPlaneController {
     @Body() body: { projectId: string; payload: unknown },
   ) {
     const tenant = await this.context.require(auth, tenantId, 'resources:write', 'runs:create');
-    return this.cloud.createAgencyRun(tenant.tenantId, agencyId, {
+    return this.cloud.createAgencyRun(tenant.tenantId, tenant.userId, agencyId, {
       projectId: body.projectId,
       idempotencyKey: idempotencyKey ?? '',
       payload: body.payload,
@@ -170,7 +173,7 @@ export class CloudControlPlaneController {
     @Body() body: { deploymentId: string; projectId: string; input: unknown },
   ) {
     const tenant = await this.context.require(auth, tenantId, 'resources:write', 'runs:create');
-    return this.cloud.createRun(tenant.tenantId, {
+    return this.cloud.createRun(tenant.tenantId, tenant.userId, {
       deploymentId: body.deploymentId,
       idempotencyKey: idempotencyKey ?? '',
       payload: body.input,
@@ -198,7 +201,7 @@ export class CloudControlPlaneController {
     @Param('id') id: string,
   ) {
     const tenant = await this.context.require(auth, tenantId, 'resources:write', 'runs:create');
-    return this.cloud.retryRun(tenant.tenantId, id, idempotencyKey ?? '');
+    return this.cloud.retryRun(tenant.tenantId, tenant.userId, id, idempotencyKey ?? '');
   }
 
   @Get('runs/:id/events')
