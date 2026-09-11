@@ -82,12 +82,7 @@ export class CloudTaskService {
     });
   }
 
-  async appendUserComment(input: {
-    tenantId: string;
-    taskId: string;
-    body: string;
-    authorName?: string | null;
-  }): Promise<CloudTaskCommentEntity> {
+  async appendUserComment(input: { tenantId: string; taskId: string; body: string; authorName?: string | null }): Promise<CloudTaskCommentEntity> {
     const task = await this.tasks.findOneBy({ id: input.taskId, tenantId: input.tenantId });
     if (!task) throw new NotFoundException('Cloud task not found');
     return this.saveComment(task, {

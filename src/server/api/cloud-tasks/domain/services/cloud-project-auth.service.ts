@@ -1,55 +1,29 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { ProjectRepository } from '@/server/api/projects/domain/repositories/project.repository';
-import { UuidSchema } from '@/server/shared/zod/uuid.schema';
+import { Injectable } from '@nestjs/common';
+import { CloudProjectMembershipContract, type CloudProjectMinRole } from '../contracts/cloud-project-membership.contract';
 
-export type CloudProjectMinRole = 'editor' | 'viewer';
-
-const ROLE_RANK: Record<string, number> = {
-  owner: 4,
-  admin: 3,
-  editor: 2,
-  viewer: 1,
-};
+export type { CloudProjectMinRole } from '../contracts/cloud-project-membership.contract';
 
 @Injectable()
 export class CloudProjectAuthService {
-  constructor(private readonly projects: ProjectRepository) {}
+  constructor(private readonly membership: CloudProjectMembershipContract) {}
 
   assertValidProjectId(projectId: string): void {
-    const parsed = UuidSchema.safeParse(projectId);
-    if (!parsed.success) throw new BadRequestException('projectId must be a valid api_project UUID');
+    this.membership.assertValidProjectId(projectId);
   }
 
   async assertProjectInTenant(tenantId: string, projectId: string): Promise<void> {
-    this.assertValidProjectId(projectId);
-    const project = await this.projects.findById(projectId, tenantId);
-    if (!project) throw new BadRequestException('Project not found for tenant');
+    await this.membership.assertProjectInTenant(tenantId, projectId);
   }
 
   async assertProjectMember(userId: string, projectId: string, minRole: CloudProjectMinRole, tenantId?: string): Promise<void> {
-    this.assertValidProjectId(projectId);
-    const project = await this.projects.findById(projectId, tenantId);
-    if (!project) throw new NotFoundException('Project not found');
-
-    const member = await this.projects.findMember(projectId, userId);
-    if (!member) throw new ForbiddenException('Not a member of this project');
-    if (!roleMeetsMinimum(member.role, minRole)) throw new ForbiddenException('Insufficient project role');
+    await this.membership.assertProjectMember(userId, projectId, minRole, tenantId);
   }
 
   async assertRunProjectAccess(userId: string, projectId: string, minRole: CloudProjectMinRole, tenantId: string): Promise<void> {
-    if (userId.startsWith('api-key:')) {
-      await this.assertProjectInTenant(tenantId, projectId);
-      return;
-    }
-    await this.assertProjectMember(userId, projectId, minRole, tenantId);
+    await this.membership.assertRunProjectAccess(userId, projectId, minRole, tenantId);
   }
 
   async listMemberProjectIds(userId: string, tenantId: string): Promise<Set<string>> {
-    const projects = await this.projects.findByMemberId(userId, tenantId);
-    return new Set(projects.map((project) => project.id));
+    return this.membership.listMemberProjectIds(userId, tenantId);
   }
-}
-
-function roleMeetsMinimum(role: string, minRole: CloudProjectMinRole): boolean {
-  return (ROLE_RANK[role] ?? 0) >= ROLE_RANK[minRole];
 }

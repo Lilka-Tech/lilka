@@ -1,5 +1,5 @@
-import type { CloudRuntimeSnapshot } from '@/server/api/cloud/domain/cloud-runtime';
 import type { ExecutableAgencyStep } from '@/server/lilka/tasks/domain/use-cases/types';
+import type { CloudRuntimeSnapshot } from '@/server/shared/cloud/cloud-runtime-snapshot.types';
 import { AGENCY_FAIL_STEP_NAME, AGENCY_FINAL_STEP_NAME } from '@/server/shared/constants/agency-final-step.constants';
 
 export function snapshotToExecutableSteps(snapshot: CloudRuntimeSnapshot, agencyId?: string | null): ExecutableAgencyStep[] {

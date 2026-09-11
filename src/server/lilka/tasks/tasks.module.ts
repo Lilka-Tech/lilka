@@ -21,11 +21,11 @@ import { CustomOpenAiCompatibleProviderFactory } from '@/server/shared/modules/a
 
 import { AgencyContract } from './domain/contracts/agency.contract';
 import { AgencyVersionQueryContract } from './domain/contracts/agency-version-query.contract';
+import { CloudPlatformContract } from './domain/contracts/cloud-platform.contract';
 import { MessageContract } from './domain/contracts/message.contract';
 import { MessageQueryContract } from './domain/contracts/message-query.contract';
 import { TaskLifecycleNotifierContract } from './domain/contracts/task-lifecycle-notifier.contract';
 import { UserProfileQueryContract } from './domain/contracts/user-profile-query.contract';
-
 import { TaskEntity } from './domain/entities/task.entity';
 import { TaskRepository } from './domain/repositories/task.repository';
 import { CommandTaskValidationService } from './domain/services/command-task-validation.service';
@@ -39,12 +39,11 @@ import { TaskDependencyService } from './domain/services/task-dependency.service
 import { TaskExecutionEventMapper } from './domain/services/task-execution-event-mapper.service';
 import { TaskExecutionRecoveryService } from './domain/services/task-execution-recovery.service';
 import { TaskExecutionSubscribeGuardService } from './domain/services/task-execution-subscribe-guard.service';
+import { TaskExecutionVenueService } from './domain/services/task-execution-venue.service';
 import { TaskLiveEventService } from './domain/services/task-live-event.service';
 import { TaskProgressPublisher } from './domain/services/task-progress-publisher.service';
 import { TaskStepTraversalService } from './domain/services/task-step-traversal.service';
-import { TaskExecutionVenueService } from './domain/services/task-execution-venue.service';
 import { TaskTerminalService } from './domain/services/task-terminal.service';
-import { CloudPlatformContract } from './domain/contracts/cloud-platform.contract';
 import { CancelTaskUseCase } from './domain/use-cases/cancel-task.use-case';
 import { CreateTaskUseCase } from './domain/use-cases/create-task.use-case';
 import { CreateTasksUseCase } from './domain/use-cases/create-tasks.use-case';
@@ -62,8 +61,8 @@ import { StartCloudAgencyTaskUseCase } from './domain/use-cases/start-cloud-agen
 import { UpdateTaskUseCase } from './domain/use-cases/update-task.use-case';
 import { TaskRouter } from './inbound/routers/task.router';
 import { AgencyAdapter } from './outbound/adapters/agency.adapter';
-import { HttpCloudPlatformAdapter } from './outbound/adapters/http-cloud-platform.adapter';
 import { AgencyVersionQueryAdapter } from './outbound/adapters/agency-version-query.adapter';
+import { HttpCloudPlatformAdapter } from './outbound/adapters/http-cloud-platform.adapter';
 import { MessageAdapter } from './outbound/adapters/message.adapter';
 import { MessageQueryAdapter } from './outbound/adapters/message-query.adapter';
 import { TaskRepositoryAdapter } from './outbound/adapters/task.repository.adapter';

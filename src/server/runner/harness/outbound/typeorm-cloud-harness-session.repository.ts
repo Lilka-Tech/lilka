@@ -2,10 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CloudHarnessSessionEntity } from '../domain/entities/cloud-harness-session.entity';
-import {
-  type BootstrapCloudHarnessSessionInput,
-  CloudHarnessSessionRepository,
-} from '../domain/repositories/cloud-harness-session.repository';
+import { type BootstrapCloudHarnessSessionInput, CloudHarnessSessionRepository } from '../domain/repositories/cloud-harness-session.repository';
 
 @Injectable()
 export class TypeOrmCloudHarnessSessionRepository extends CloudHarnessSessionRepository {

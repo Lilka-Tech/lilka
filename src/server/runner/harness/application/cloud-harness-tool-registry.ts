@@ -1,7 +1,6 @@
 import { spawn } from 'node:child_process';
-import { readFile, readdir } from 'node:fs/promises';
+import { readdir, readFile, realpath } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { realpath } from 'node:fs/promises';
 import { Injectable } from '@nestjs/common';
 import { parseDocument } from 'yaml';
 import type { CloudManifest } from '@/server/api/cloud/domain/cloud-manifest';
@@ -11,9 +10,9 @@ import { safeHarnessJoin } from '@/server/shared/cloud/safe-harness-tar';
 import {
   type CustomToolExecutor,
   type ToolArtifactV1,
-  type ToolPermissionManifest,
   ToolArtifactV1Schema,
   ToolPackArtifactV1Schema,
+  type ToolPermissionManifest,
 } from '@/server/shared/schemas/custom-tool.schema';
 
 export const CLOUD_HARNESS_BUILTIN_SHELL_TOOL = 'run_shell' as const;
@@ -137,14 +136,7 @@ export class CloudHarnessToolRegistry {
           return this.executeHttpTool(artifact.executor, permissions, context, options.allowedHosts);
         }
         if (artifact.executor.type === 'script') {
-          return this.executeScriptTool(
-            artifact.executor,
-            permissions,
-            definition.toolDirectory,
-            options.workspaceRoot,
-            context,
-            options.workspaceWritable,
-          );
+          return this.executeScriptTool(artifact.executor, permissions, definition.toolDirectory, options.workspaceRoot, context, options.workspaceWritable);
         }
         if (artifact.executor.type === 'mcp') {
           throw new Error(`Harness tool "${artifact.ref}" uses MCP execution, which is not available in cloud harness`);
@@ -204,7 +196,7 @@ export class CloudHarnessToolRegistry {
     const rawUrl = this.renderString(executor.url, context);
     const query = this.render(executor.query, context) as Record<string, string>;
     const headers = this.render(executor.headers, context) as Record<string, string>;
-    let url = new URL(rawUrl);
+    const url = new URL(rawUrl);
     for (const [key, value] of Object.entries(query)) url.searchParams.set(key, String(value));
     const hosts = this.resolveHttpHosts(allowedHosts, permissions.network.hosts);
     const endpoint = await this.egress.assertAllowed(url.toString(), hosts);
@@ -224,11 +216,7 @@ export class CloudHarnessToolRegistry {
     }
     const text = new TextDecoder().decode(bytes);
     const body =
-      executor.responseType === 'binary'
-        ? Buffer.from(bytes).toString('base64')
-        : executor.responseType === 'json'
-          ? this.parseJsonBody(text)
-          : text;
+      executor.responseType === 'binary' ? Buffer.from(bytes).toString('base64') : executor.responseType === 'json' ? this.parseJsonBody(text) : text;
     if (!response.ok) throw new Error(`HTTP tool failed with status ${response.status}`);
     return executor.responseType === 'binary'
       ? { type: 'file-data', data: body, mediaType: response.headers.get('content-type') ?? 'application/octet-stream', status: response.status }
@@ -254,8 +242,7 @@ export class CloudHarnessToolRegistry {
       if (!entrypoint.startsWith(`${resolve(runtimeRoot)}/`)) throw new Error('Script entrypoint escapes the tool package');
       const command = executor.runtime === 'typescript' ? 'bun' : 'python3';
       const args = executor.runtime === 'typescript' ? ['run', entrypoint] : [entrypoint];
-      const cwd =
-        permissions.filesystem === 'none' || (!workspaceWritable && permissions.filesystem !== 'write') ? runtimeRoot : workspaceRoot;
+      const cwd = permissions.filesystem === 'none' || (!workspaceWritable && permissions.filesystem !== 'write') ? runtimeRoot : workspaceRoot;
       const subprocessSecrets = this.resolveSubprocessSecrets(permissions, context.secrets);
       const result = await this.spawnJson(
         command,
@@ -447,10 +434,7 @@ export class CloudHarnessToolRegistry {
     return value as Record<string, unknown>;
   }
 
-  private render(
-    value: unknown,
-    context: ToolExecutionContext,
-  ): unknown {
+  private render(value: unknown, context: ToolExecutionContext): unknown {
     if (typeof value === 'string') return this.renderString(value, context);
     if (Array.isArray(value)) return value.map((item) => this.render(item, context));
     if (value && typeof value === 'object') {

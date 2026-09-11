@@ -1,14 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import type { CloudModelAdapter, CloudRuntimeSnapshot, CloudRuntimeStep, CloudToolAdapter } from '@/server/api/cloud/domain/cloud-runtime';
-import { mergeCloudToolAdapters } from '../domain/services/cloud-harness-tool.registry';
 import {
   executeHarnessAgencySequence,
   executeHarnessAgentSnapshot,
   snapshotEntryStepId,
   snapshotToExecutableSteps,
-} from '@/server/shared/harness-kernel';
-import type { HarnessAgentStepExecutor, HarnessTraversalResult } from '@/server/shared/harness-kernel/types';
+} from '@/server/runner/harness/kernel/engine';
+import type { HarnessAgentStepExecutor, HarnessTraversalResult } from '@/server/runner/harness/kernel/engine/types';
 import { CloudHarnessCheckpointRepository } from '../domain/repositories/cloud-harness-checkpoint.repository';
+import { mergeCloudToolAdapters } from '../domain/services/cloud-harness-tool.registry';
 import { attachHarnessRuntimeCallbacks, createCloudHarnessRuntime } from './cloud-execution-runtime';
 import { runCloudAgentStepWithTools } from './cloud-harness-agent-step.runner';
 import { CloudHarnessProgressPublisher } from './cloud-harness-progress.publisher';

@@ -1,5 +1,7 @@
 import { buildProtocolNudgeUserMessage } from '@/server/lilka/messages/domain/services/agency-orchestration-operational';
 import { resolveSendTaskTargetStepId } from '@/server/lilka/messages/domain/services/send-task-route-validation';
+import type { AgencyCompletionMode } from '@/server/lilka/tasks/domain/types/task.types';
+import type { ExecutableAgencyStep } from '@/server/lilka/tasks/domain/use-cases/types';
 import {
   AGENCY_FAIL_STEP_NAME,
   AGENCY_FINAL_STEP_NAME,
@@ -7,23 +9,10 @@ import {
   isAgencyOutcomeLabel,
 } from '@/server/shared/constants/agency-final-step.constants';
 import { isFailStepKind, isFinalStepKind, isQualityGateStepKind, isTerminalStepKind } from '@/server/shared/constants/step-kind.constants';
-import type { ExecutableAgencyStep } from '@/server/lilka/tasks/domain/use-cases/types';
-import type { AgencyCompletionMode } from '@/server/lilka/tasks/domain/types/task.types';
-import {
-  appendQualityGateBypassSummary,
-  buildQualityGateBypassInput,
-  buildQualityGateRetryInput,
-  evaluateQualityGate,
-} from './quality-gate';
-import { resolveFailStepId, resolveFinalStepId } from './terminal-steps';
+import { appendQualityGateBypassSummary, buildQualityGateBypassInput, buildQualityGateRetryInput, evaluateQualityGate } from './quality-gate';
 import { parseSendTasksFromModelOutput } from './send-task-parser';
-import type {
-  HarnessAgentStepExecutor,
-  HarnessTraversalResult,
-  HarnessTraversalRuntime,
-  HarnessTraversalTraceEntry,
-  PendingStepRoute,
-} from './types';
+import { resolveFailStepId, resolveFinalStepId } from './terminal-steps';
+import type { HarnessAgentStepExecutor, HarnessTraversalResult, HarnessTraversalRuntime, HarnessTraversalTraceEntry, PendingStepRoute } from './types';
 
 const MAX_VISITS_PER_STEP = 5;
 
@@ -316,7 +305,10 @@ async function executeAgentStepWithRepeats(input: {
   return { output: currentInput, attempt: lastAttempt, sendTasks };
 }
 
-function parseSendTasks(result: { output?: string; sendTasks?: Array<{ instruction: string; targetStepId?: string | null; label?: AgencyOutcomeLabel | null }> }) {
+function parseSendTasks(result: {
+  output?: string;
+  sendTasks?: Array<{ instruction: string; targetStepId?: string | null; label?: AgencyOutcomeLabel | null }>;
+}) {
   if (result.sendTasks?.length) return result.sendTasks;
   if (typeof result.output === 'string') return parseSendTasksFromModelOutput(result.output);
   return undefined;
@@ -390,7 +382,8 @@ function isQualityGateFeedbackTarget(steps: ExecutableAgencyStep[], targetId: st
   const pending = [targetId];
   const visited = new Set<string>();
   while (pending.length) {
-    const id = pending.pop()!;
+    const id = pending.pop();
+    if (!id) break;
     if (id === gateId) return true;
     if (visited.has(id)) continue;
     visited.add(id);

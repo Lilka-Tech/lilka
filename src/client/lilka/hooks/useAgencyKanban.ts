@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import {
   AGENCY_KANBAN_TASK_LIMIT,
   buildColumns,
@@ -14,7 +15,6 @@ import {
   retryCloudTask,
 } from '@/client/lilka/features/task-workflow/hooks/cloud-task-kanban.helpers';
 import { useAgencyCloudTaskLiveSync, useAgencyTaskLiveSync } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
-import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';

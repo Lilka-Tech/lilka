@@ -62,12 +62,7 @@ export class CloudHarnessProgressPublisher {
     });
   }
 
-  async publishQualityGateResult(
-    sink: CloudHarnessProgressSink,
-    step: ExecutableAgencyStep,
-    result: QualityGateResult,
-    attempt: number,
-  ): Promise<void> {
+  async publishQualityGateResult(sink: CloudHarnessProgressSink, step: ExecutableAgencyStep, result: QualityGateResult, attempt: number): Promise<void> {
     await sink({
       type: 'quality_gate.result',
       stepId: step.id,

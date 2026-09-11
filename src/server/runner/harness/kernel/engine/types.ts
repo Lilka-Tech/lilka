@@ -1,6 +1,6 @@
-import type { AgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
-import type { ExecutableAgencyStep, QualityGateBypass, QualityGateResult } from '@/server/lilka/tasks/domain/use-cases/types';
 import type { AgencyCompletionMode, StepExecutionRecord } from '@/server/lilka/tasks/domain/types/task.types';
+import type { ExecutableAgencyStep, QualityGateBypass, QualityGateResult } from '@/server/lilka/tasks/domain/use-cases/types';
+import type { AgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
 
 export type HarnessTraversalTraceEntry = {
   stepId: string;

@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
-import { UsageLedgerService } from '@/server/api/billing/domain/services/usage-ledger.service';
 import type { BillingRepository } from '@/server/api/billing/domain/repositories/billing.repository';
+import { UsageLedgerService } from '@/server/api/billing/domain/services/usage-ledger.service';
 import { CloudDataLifecycleService } from '@/server/api/cloud/domain/services/cloud-data-lifecycle.service';
-import { CloudRunBillingService } from '@/server/api/cloud/domain/services/cloud-run-billing.service';
 import { CloudOperationsService } from '@/server/api/cloud/domain/services/cloud-operations.service';
+import { CloudRunBillingService } from '@/server/api/cloud/domain/services/cloud-run-billing.service';
+import { CloudUsageLedgerAdapter } from '@/server/api/cloud/outbound/cloud-usage-ledger.adapter';
 import type { CloudTaskProjectionService } from '@/server/api/cloud-tasks/domain/services/cloud-task-projection.service';
 import { TypeOrmRunnerJobRepository } from '@/server/runner/outbound/typeorm-runner-job.repository';
 
@@ -264,6 +265,6 @@ function createRunnerRepository(dataSource: DataSource) {
     },
     aggregateUsage: async () => ({}),
   } as BillingRepository;
-  const billing = new CloudRunBillingService(new UsageLedgerService(billingRepository));
+  const billing = new CloudRunBillingService(new CloudUsageLedgerAdapter(new UsageLedgerService(billingRepository)));
   return new TypeOrmRunnerJobRepository(dataSource, cloudTasks, billing);
 }

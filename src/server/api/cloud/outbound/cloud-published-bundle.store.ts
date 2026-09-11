@@ -2,10 +2,12 @@ import { createHash, randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { CloudLilkaBundleRef } from '@/server/shared/cloud/cloud-lilka-bundle';
-import { CLOUD_LILKA_BUNDLE_ENCODING, CLOUD_LILKA_BUNDLE_FORMAT, bundleChecksum } from '@/server/shared/cloud/cloud-lilka-bundle';
+import { bundleChecksum, CLOUD_LILKA_BUNDLE_ENCODING, CLOUD_LILKA_BUNDLE_FORMAT } from '@/server/shared/cloud/cloud-lilka-bundle';
+import { CloudPublishedBundlePort } from '../domain/cloud-ports';
 
-export class CloudPublishedBundleStore {
+export class CloudPublishedBundleStore extends CloudPublishedBundlePort {
   constructor(private readonly root: string) {
+    super();
     if (!path.isAbsolute(root)) throw new Error('Published bundle root must be absolute');
   }
 

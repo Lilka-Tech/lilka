@@ -1,20 +1,15 @@
 import { rm } from 'node:fs/promises';
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { CloudTaskProjectionService } from '@/server/api/cloud-tasks/domain/services/cloud-task-projection.service';
-import { redactCloudValue } from '@/server/shared/cloud/cloud-redaction';
-import type { CloudJobEnvelope } from '@/server/shared/cloud/cloud-job.contract';
 import { RunnerExecutionPort, type RunnerExecutionResult } from '@/server/runner/domain/runner-execution.port';
-import { CloudHarnessContextLoader } from './cloud-harness-context.loader';
+import type { CloudJobEnvelope } from '@/server/shared/cloud/cloud-job.contract';
+import { redactCloudValue } from '@/server/shared/cloud/cloud-redaction';
 import { CloudHarnessSessionRepository } from '../domain/repositories/cloud-harness-session.repository';
 import { CloudHarnessMcpBridge } from '../domain/services/cloud-harness-mcp.bridge';
 import { CloudHarnessMcpRegistry } from '../domain/services/cloud-harness-mcp.registry';
-import {
-  CloudHarnessMcpToolAdapterRegistry,
-  filterMcpRegistryByAgentRefs,
-  mergeCloudToolAdapters,
-} from '../domain/services/cloud-harness-tool.registry';
+import { CloudHarnessMcpToolAdapterRegistry, filterMcpRegistryByAgentRefs, mergeCloudToolAdapters } from '../domain/services/cloud-harness-tool.registry';
 import { CloudHarnessTraversalService } from '../kernel/cloud-harness-traversal.service';
+import { CloudHarnessContextLoader } from './cloud-harness-context.loader';
 
 @Injectable()
 export class CloudHarnessExecutionService extends RunnerExecutionPort {
@@ -39,9 +34,7 @@ export class CloudHarnessExecutionService extends RunnerExecutionPort {
     let mcpSession: Awaited<ReturnType<CloudHarnessMcpBridge['openSession']>> | null = null;
     try {
       workspaceRef = context.bundleRef ? await this.contextLoader.materializeBundle(context.bundleRef, context.publisherId) : null;
-      const snapshot =
-        context.snapshot ??
-        (workspaceRef ? await this.contextLoader.resolveSnapshotFromWorkspace(workspaceRef, context.manifest.target) : null);
+      const snapshot = context.snapshot ?? (workspaceRef ? await this.contextLoader.resolveSnapshotFromWorkspace(workspaceRef, context.manifest.target) : null);
       if (!snapshot) throw new Error('Cloud harness snapshot is unavailable');
 
       const bundleTools = workspaceRef
@@ -77,11 +70,11 @@ export class CloudHarnessExecutionService extends RunnerExecutionPort {
         tools: bundleTools,
         knownSecrets: context.knownSecrets,
         resolveTools: mcpSession
-          ? (step) =>
-              mergeCloudToolAdapters(
-                bundleTools,
-                this.mcpToolRegistry.buildForAgent(mcpSession!, mcpRegistrySnapshot, step.agentRef, signal),
-              )
+          ? (step) => {
+              const session = mcpSession;
+              if (!session) throw new Error('MCP session is unavailable');
+              return mergeCloudToolAdapters(bundleTools, this.mcpToolRegistry.buildForAgent(session, mcpRegistrySnapshot, step.agentRef, signal));
+            }
           : undefined,
         signal,
         taskId: context.taskId,

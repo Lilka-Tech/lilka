@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { mkdtemp, rm, writeFile, mkdir } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -94,11 +94,7 @@ describe('cloud lilka bundle', () => {
 
   it('packs explicit file lists for desktop publishing helpers', async () => {
     const root = await fixture();
-    const archive = await packHarnessDirectoryFromFileList(root, [
-      'manifest.yaml',
-      'resources/agencies/incident.yaml',
-      'resources/agents/triage.yaml',
-    ]);
+    const archive = await packHarnessDirectoryFromFileList(root, ['manifest.yaml', 'resources/agencies/incident.yaml', 'resources/agents/triage.yaml']);
     const runtime = resolveRuntimeFromHarnessBundle(await unpackHarnessBundle(archive), { kind: 'agency', id: 'agency:incident' });
     expect(runtime.entryStepId).toBe('step:triage');
   });

@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as tar from 'tar';
 import { parseDocument } from 'yaml';
-import type { CloudRuntimeSnapshot, CloudRuntimeStep } from '@/server/api/cloud/domain/cloud-runtime';
-import { extractHarnessTarArchive, assertManifestResourcePaths, assertSafeHarnessRelativePath } from './safe-harness-tar';
+import type { CloudRuntimeSnapshot, CloudRuntimeStep } from '@/server/shared/cloud/cloud-runtime-snapshot.types';
+import { assertManifestResourcePaths, assertSafeHarnessRelativePath, extractHarnessTarArchive } from './safe-harness-tar';
 
 export const CLOUD_LILKA_BUNDLE_FORMAT = 'lilka-harness-v1' as const;
 export const CLOUD_LILKA_BUNDLE_ENCODING = 'tar+gzip' as const;
@@ -105,10 +105,7 @@ export function assertValidHarnessBundle(files: HarnessFileMap): void {
   assertManifestResourcePaths(readYaml(files, 'manifest.yaml'));
 }
 
-export function resolveRuntimeFromHarnessBundle(
-  files: HarnessFileMap,
-  target: { kind: 'agent' | 'agency'; id: string },
-): CloudRuntimeSnapshot {
+export function resolveRuntimeFromHarnessBundle(files: HarnessFileMap, target: { kind: 'agent' | 'agency'; id: string }): CloudRuntimeSnapshot {
   assertValidHarnessBundle(files);
   if (target.kind === 'agent') return resolveAgentRuntime(files, target.id);
   return resolveAgencyRuntime(files, target.id);
@@ -192,15 +189,14 @@ function resolveAgencyRuntime(files: HarnessFileMap, agencyId: string): CloudRun
             ? step.name
             : undefined;
     if (!prompt) throw new Error(`Harness bundle agency step is missing prompt: ${ref}`);
-    const allowedNextStepRefs = Array.isArray(step.allowedNextStepRefs) ? step.allowedNextStepRefs.filter((item): item is string => typeof item === 'string') : [];
+    const allowedNextStepRefs = Array.isArray(step.allowedNextStepRefs)
+      ? step.allowedNextStepRefs.filter((item): item is string => typeof item === 'string')
+      : [];
     const stepKind = normalizeStepKind(step.stepKind);
     const maxRetries = typeof step.maxRetries === 'number' && Number.isFinite(step.maxRetries) ? Math.max(1, step.maxRetries + 1) : 1;
     const numberOfReexecutions =
-      typeof step.numberOfReexecutions === 'number' && Number.isFinite(step.numberOfReexecutions)
-        ? Math.max(1, step.numberOfReexecutions)
-        : 1;
-    const agentSystemPrompt =
-      typeof agent?.systemPrompt === 'string' && agent.systemPrompt.trim() ? agent.systemPrompt.trim() : undefined;
+      typeof step.numberOfReexecutions === 'number' && Number.isFinite(step.numberOfReexecutions) ? Math.max(1, step.numberOfReexecutions) : 1;
+    const agentSystemPrompt = typeof agent?.systemPrompt === 'string' && agent.systemPrompt.trim() ? agent.systemPrompt.trim() : undefined;
     const allowedToolRefs = readStringArray(agent?.toolPermissionRefs);
     const modelRequirement = resolveAgentModelRequirement(agent);
     return {
@@ -218,7 +214,12 @@ function resolveAgencyRuntime(files: HarnessFileMap, agencyId: string): CloudRun
   });
   const byId = new Map(steps.map((step) => [step.id, step]));
   if (!byId.has(entryStepRef)) throw new Error(`Harness bundle agency entry step not found: ${entryStepRef}`);
-  return { kind: 'agency', systemPrompt: systemPrompt.trim(), entryStepId: entryStepRef, steps: [...steps].sort((left, right) => left.id.localeCompare(right.id)) };
+  return {
+    kind: 'agency',
+    systemPrompt: systemPrompt.trim(),
+    entryStepId: entryStepRef,
+    steps: [...steps].sort((left, right) => left.id.localeCompare(right.id)),
+  };
 }
 
 function normalizeStepKind(value: unknown): CloudRuntimeStep['stepKind'] {

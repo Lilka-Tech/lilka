@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { evaluateQualityGate } from '@/server/shared/harness-kernel/quality-gate';
+import { evaluateQualityGate } from '@/server/runner/harness/kernel/engine/quality-gate';
 
 describe('harness-kernel quality gate heuristics', () => {
   it('rejects outputs that explicitly say not approved', () => {

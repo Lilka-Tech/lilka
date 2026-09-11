@@ -89,7 +89,11 @@ if (process.env.LILKA_SKIP_MUTATION === 'true') {
   console.log('[full-suite] Running mutation tests (Stryker)…');
   const mutation = spawnSync(process.execPath, ['test/scripts/run-bounded-command.mjs', 'bunx', 'stryker', 'run', 'test/stryker.config.mjs'], {
     cwd: process.cwd(),
-    env: { ...process.env, LILKA_TEST_MAX_RSS_MIB: process.env.LILKA_TEST_MAX_RSS_MIB ?? '4096' },
+    env: {
+      ...process.env,
+      LILKA_TEST_MAX_RSS_MIB: process.env.LILKA_TEST_MAX_RSS_MIB ?? '4096',
+      LILKA_TEST_TIMEOUT_MS: process.env.LILKA_TEST_TIMEOUT_MS ?? '1800000',
+    },
     stdio: 'inherit',
   });
   if (mutation.error) throw mutation.error;

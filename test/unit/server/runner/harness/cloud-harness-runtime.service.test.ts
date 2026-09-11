@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test';
-import { evaluateQualityGate, parseSendTasksFromModelOutput } from '@/server/shared/harness-kernel';
-import { executeHarnessAgencySequence } from '@/server/shared/harness-kernel/harness-traversal.engine';
-import { snapshotToExecutableSteps } from '@/server/shared/harness-kernel/snapshot-to-steps';
-import type { HarnessTraversalRuntime } from '@/server/shared/harness-kernel/types';
+import { evaluateQualityGate, parseSendTasksFromModelOutput } from '@/server/runner/harness/kernel/engine';
+import { executeHarnessAgencySequence } from '@/server/runner/harness/kernel/engine/harness-traversal.engine';
+import { snapshotToExecutableSteps } from '@/server/runner/harness/kernel/engine/snapshot-to-steps';
+import type { HarnessTraversalRuntime } from '@/server/runner/harness/kernel/engine/types';
 
 function createTestRuntime(input: string): HarnessTraversalRuntime {
   return {
@@ -31,9 +31,7 @@ describe('harness-kernel quality gate', () => {
 
 describe('harness-kernel send_task parser', () => {
   it('extracts sendTasks from fenced json', () => {
-    const tasks = parseSendTasksFromModelOutput(
-      'Done.\n```json\n{"sendTasks":[{"instruction":"continue","targetStepId":"step-b"}]}\n```',
-    );
+    const tasks = parseSendTasksFromModelOutput('Done.\n```json\n{"sendTasks":[{"instruction":"continue","targetStepId":"step-b"}]}\n```');
     expect(tasks).toEqual([{ instruction: 'continue', targetStepId: 'step-b', label: null }]);
   });
 });

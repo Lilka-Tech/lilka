@@ -6,7 +6,7 @@ import type { Repository } from 'typeorm';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import { AgencyContract } from '../contracts/agency.contract';
-import { CloudPlatformContract, type CloudAgencyTaskPayload } from '../contracts/cloud-platform.contract';
+import { type CloudAgencyTaskPayload, CloudPlatformContract } from '../contracts/cloud-platform.contract';
 import { StepPreparationService } from '../services/step-preparation.service';
 import { TaskExecutionVenueService } from '../services/task-execution-venue.service';
 import type { CreateTaskInput } from '../types/task.types';
@@ -71,7 +71,10 @@ export class StartCloudAgencyTaskUseCase {
     return cloudTask;
   }
 
-  private async assertAgencyHasExecutableSteps(agency: { name: string; steps?: import('@/server/shared/types/agency.type').SharedAgencyStep[] }): Promise<void> {
+  private async assertAgencyHasExecutableSteps(agency: {
+    name: string;
+    steps?: import('@/server/shared/types/agency.type').SharedAgencyStep[];
+  }): Promise<void> {
     const rootSteps = this.stepPrep.rootExecutableSteps(this.stepPrep.prepareExecutableSteps(agency.steps ?? []));
     if (rootSteps.length === 0) {
       throw new BadRequestException(

@@ -2,16 +2,12 @@ import { Injectable, Optional } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import type { CloudManifest } from '@/server/api/cloud/domain/cloud-manifest';
 import type { CloudModelAdapter, CloudRuntimeSnapshot } from '@/server/api/cloud/domain/cloud-runtime';
-import { CloudPublishedBundleStore } from '@/server/api/cloud/outbound/cloud-published-bundle.store';
 import { EgressPolicyService } from '@/server/api/cloud/domain/services/egress-policy.service';
 import { SecretVaultPort } from '@/server/api/cloud/domain/services/secret-vault.service';
+import { CloudPublishedBundleStore } from '@/server/api/cloud/outbound/cloud-published-bundle.store';
 import type { CloudJobEnvelope } from '@/server/shared/cloud/cloud-job.contract';
+import { type CloudLilkaBundleRef, resolveRuntimeFromHarnessBundle, unpackHarnessBundle } from '@/server/shared/cloud/cloud-lilka-bundle';
 import { redactCloudValue } from '@/server/shared/cloud/cloud-redaction';
-import {
-  type CloudLilkaBundleRef,
-  resolveRuntimeFromHarnessBundle,
-  unpackHarnessBundle,
-} from '@/server/shared/cloud/cloud-lilka-bundle';
 import { type PortableExecutionContext, PortableExecutionContextLoader } from '../domain/portable-runner-execution';
 
 type ContextRow = {
@@ -76,11 +72,7 @@ export class TypeOrmPortableContextLoader extends PortableExecutionContextLoader
     };
   }
 
-  private async resolveRuntimeSnapshot(
-    snapshot: Record<string, unknown>,
-    manifest: CloudManifest,
-    publisherId: string,
-  ): Promise<CloudRuntimeSnapshot> {
+  private async resolveRuntimeSnapshot(snapshot: Record<string, unknown>, manifest: CloudManifest, publisherId: string): Promise<CloudRuntimeSnapshot> {
     const bundle = snapshot.bundle as CloudLilkaBundleRef | undefined;
     if (!bundle) {
       if (manifest.target.kind === 'agency') throw new Error('Agency cloud artifacts require a harness bundle');

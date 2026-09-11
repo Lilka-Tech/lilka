@@ -2,13 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { createCloudSnapshot, type CloudManifest, type SnapshotArtifact } from '../cloud-manifest';
+import { assertValidHarnessBundle, resolveRuntimeFromHarnessBundle, unpackHarnessBundle } from '@/server/shared/cloud/cloud-lilka-bundle';
+import { type CloudManifest, createCloudSnapshot, type SnapshotArtifact } from '../cloud-manifest';
 import { CloudPackageValidator } from '../cloud-package-validator';
+import { CloudPublishedBundlePort } from '../cloud-ports';
 import { CloudSnapshotBuilder, type SnapshotAgencySource, type SnapshotAgentSource } from '../cloud-snapshot.builder';
 import { CloudArtifactEntity } from '../entities/cloud-execution.entity';
 import { CloudAuditEventEntity } from '../entities/operations.entity';
-import { CloudPublishedBundleStore } from '../../outbound/cloud-published-bundle.store';
-import { assertValidHarnessBundle, resolveRuntimeFromHarnessBundle, unpackHarnessBundle } from '@/server/shared/cloud/cloud-lilka-bundle';
 
 type PublishSource = { kind: 'agent'; value: SnapshotAgentSource } | { kind: 'agency'; value: SnapshotAgencySource };
 
@@ -19,7 +19,7 @@ export class CloudArtifactPublishingService {
   constructor(
     @InjectRepository(CloudArtifactEntity) private readonly artifacts: Repository<CloudArtifactEntity>,
     @InjectRepository(CloudAuditEventEntity) private readonly audit: Repository<CloudAuditEventEntity>,
-    @Optional() private readonly bundles: CloudPublishedBundleStore | null,
+    @Optional() private readonly bundles: CloudPublishedBundlePort | null,
   ) {}
 
   async publish(

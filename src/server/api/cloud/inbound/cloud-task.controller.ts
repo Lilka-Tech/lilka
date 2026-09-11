@@ -60,11 +60,7 @@ export class CloudTaskController {
   }
 
   @Post(':taskId/retry')
-  async retry(
-    @Headers('authorization') auth: string | undefined,
-    @Headers('x-lilka-tenant-id') tenantId: string | undefined,
-    @Param('taskId') taskId: string,
-  ) {
+  async retry(@Headers('authorization') auth: string | undefined, @Headers('x-lilka-tenant-id') tenantId: string | undefined, @Param('taskId') taskId: string) {
     const tenant = await this.context.require(auth, tenantId, 'resources:write', 'runs:create');
     return this.cloud.retryTaskById(tenant.tenantId, tenant.userId, taskId);
   }

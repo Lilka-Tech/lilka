@@ -1,10 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import {
-  CloudAgencyTaskPayload,
-  CloudPlatformContract,
-  type StartCloudAgencyTaskRequest,
-} from '../../domain/contracts/cloud-platform.contract';
+import { CloudAgencyTaskPayload, CloudPlatformContract, type StartCloudAgencyTaskRequest } from '../../domain/contracts/cloud-platform.contract';
 
 function resolvePlatformApiOrigin(): string {
   const configured = process.env.LILKA_PLATFORM_API_URL?.trim();
@@ -37,16 +33,15 @@ export class HttpCloudPlatformAdapter extends CloudPlatformContract {
       }),
     });
 
-    const body = (await response.json()) as
-      | { cloudTask: CloudAgencyTaskPayload; run?: { id: string } }
-      | { error?: { message?: string }; message?: string };
+    const body = (await response.json()) as { cloudTask: CloudAgencyTaskPayload; run?: { id: string } } | { error?: { message?: string }; message?: string };
 
     if (!response.ok) {
-      const message = body && typeof body === 'object' && 'error' in body
-        ? body.error?.message ?? body.message
-        : body && typeof body === 'object' && 'message' in body
-          ? body.message
-          : undefined;
+      const message =
+        body && typeof body === 'object' && 'error' in body
+          ? (body.error?.message ?? body.message)
+          : body && typeof body === 'object' && 'message' in body
+            ? body.message
+            : undefined;
       this.logger.warn(`cloud start failed status=${response.status} agencyId="${request.agencyId}" message="${message ?? 'unknown'}"`);
       throw new Error(message ?? `Cloud task dispatch failed (${response.status})`);
     }

@@ -2,10 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CloudHarnessCheckpointEntity } from '../domain/entities/cloud-harness-checkpoint.entity';
-import {
-  CloudHarnessCheckpointRepository,
-  type SaveCloudHarnessCheckpointInput,
-} from '../domain/repositories/cloud-harness-checkpoint.repository';
+import { CloudHarnessCheckpointRepository, type SaveCloudHarnessCheckpointInput } from '../domain/repositories/cloud-harness-checkpoint.repository';
 
 @Injectable()
 export class TypeOrmCloudHarnessCheckpointRepository extends CloudHarnessCheckpointRepository {

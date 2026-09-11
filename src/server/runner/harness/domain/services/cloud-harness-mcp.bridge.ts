@@ -1,13 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { EgressPolicyService } from '@/server/api/cloud/domain/services/egress-policy.service';
+import { assertPortableMcpArgs } from '@/server/shared/cloud/safe-harness-tar';
 import { isRemoteMcpTransport, McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { lazyModule } from '@/server/shared/helpers/lazy-module.helper';
-import { assertPortableMcpArgs } from '@/server/shared/cloud/safe-harness-tar';
-import {
-  type CloudHarnessMcpDiscoveredTool,
-  type CloudHarnessMcpDocument,
-  type CloudHarnessMcpRegistrySnapshot,
-} from '../types/cloud-harness-mcp.types';
+import { type CloudHarnessMcpDiscoveredTool, type CloudHarnessMcpDocument, type CloudHarnessMcpRegistrySnapshot } from '../types/cloud-harness-mcp.types';
 
 const MCP_CONNECTION_TIMEOUT_MS = 30_000;
 const ALLOWLIST_ENV = 'LILKA_MCP_STDIO_ALLOWLIST';
@@ -114,7 +110,9 @@ export class CloudHarnessMcpBridge {
         new Promise<never>((_, reject) => {
           timeout = setTimeout(() => reject(new Error(`MCP connection timeout: ${document.ref}`)), MCP_CONNECTION_TIMEOUT_MS);
         }),
-        ...(signal ? [new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(new Error('MCP connection aborted')), { once: true }))] : []),
+        ...(signal
+          ? [new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(new Error('MCP connection aborted')), { once: true }))]
+          : []),
       ]);
     } finally {
       if (timeout) clearTimeout(timeout);

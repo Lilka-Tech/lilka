@@ -12,7 +12,8 @@ import { TaskRepository } from '../repositories/task.repository';
 import { CommandTaskValidationService } from '../services/command-task-validation.service';
 import { StepPreparationService } from '../services/step-preparation.service';
 import { TaskExecutionVenueService } from '../services/task-execution-venue.service';
-import type { CreateTaskInput, CreateTaskResult } from '../types/task.types';
+import type { CreateTaskResult } from '../types/create-task.result';
+import type { CreateTaskInput } from '../types/task.types';
 import { ExecuteTaskUseCase } from './execute-task.use-case';
 import { StartCloudAgencyTaskUseCase } from './start-cloud-agency-task.use-case';
 

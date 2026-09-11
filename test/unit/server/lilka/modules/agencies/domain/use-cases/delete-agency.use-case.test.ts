@@ -5,16 +5,23 @@ import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 const agencyId = '00000000-0000-0000-0000-000000000102' as UUID;
 
+function agencyRepo(overrides: Record<string, unknown> = {}) {
+  return {
+    findById: async () => ({ id: agencyId }),
+    delete: async () => ({ id: agencyId }),
+    ...overrides,
+  } as any;
+}
+
 describe('DeleteAgencyUseCase', () => {
   it('deletes the agency', async () => {
     let deletedId: UUID | undefined;
-
-    const repo = {
+    const repo = agencyRepo({
       delete: async (id: UUID) => {
         deletedId = id;
+        return { id };
       },
-    } as any;
-
+    });
     const emptyReferences = { find: async () => [] };
     const useCase = new DeleteAgencyUseCase(createPinoLoggerMock() as any, repo, emptyReferences as any, emptyReferences as any, emptyReferences as any);
     await useCase.execute(agencyId);
@@ -27,7 +34,7 @@ describe('DeleteAgencyUseCase', () => {
     let unlinks = 0;
     const useCase = new DeleteAgencyUseCase(
       createPinoLoggerMock() as any,
-      { delete: async () => deletes++ } as any,
+      agencyRepo({ delete: async () => deletes++ }),
       { find: async () => [] } as any,
       { find: async () => [{ id: 'task-1', projectId: 'project-1' }] } as any,
       { find: async () => [] } as any,
@@ -43,7 +50,7 @@ describe('DeleteAgencyUseCase', () => {
     let deletes = 0;
     const useCase = new DeleteAgencyUseCase(
       createPinoLoggerMock() as any,
-      { delete: async () => deletes++ } as any,
+      agencyRepo({ delete: async () => deletes++ }),
       { find: async () => [] } as any,
       { find: async () => [] } as any,
       { find: async () => [{ id: 'trigger-1', name: 'after task', projectId: 'project-1', agencyId: null, sourceAgencyId: agencyId }] } as any,

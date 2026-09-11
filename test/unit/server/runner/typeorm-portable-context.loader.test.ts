@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { mkdtemp, rm, writeFile, mkdir } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { DataSource } from 'typeorm';
@@ -80,7 +80,12 @@ describe('TypeOrmPortableContextLoader', () => {
                   steps: [{ id: 'json-step', prompt: 'json prompt' }],
                 },
               },
-              manifest: { target: { kind: 'agency', id: 'agency:incident' }, secrets: ['MODEL_API_KEY'], tools: [], network: { allowHosts: ['api.openai.com'] } },
+              manifest: {
+                target: { kind: 'agency', id: 'agency:incident' },
+                secrets: ['MODEL_API_KEY'],
+                tools: [],
+                network: { allowHosts: ['api.openai.com'] },
+              },
               publisherId: 'tenant-a',
               policy: { model: { baseUrl: 'https://api.openai.com', model: 'gpt-test', secretName: 'MODEL_API_KEY' } },
               bindings: { MODEL_API_KEY: 'secret-1' },
@@ -125,7 +130,12 @@ describe('TypeOrmPortableContextLoader', () => {
                   steps: [{ id: 'json-step', prompt: 'json prompt' }],
                 },
               },
-              manifest: { target: { kind: 'agency', id: 'agency:incident' }, secrets: ['MODEL_API_KEY'], tools: [], network: { allowHosts: ['api.openai.com'] } },
+              manifest: {
+                target: { kind: 'agency', id: 'agency:incident' },
+                secrets: ['MODEL_API_KEY'],
+                tools: [],
+                network: { allowHosts: ['api.openai.com'] },
+              },
               publisherId: 'tenant-a',
               policy: { model: { baseUrl: 'https://api.openai.com', model: 'gpt-test', secretName: 'MODEL_API_KEY' } },
               bindings: { MODEL_API_KEY: 'secret-1' },

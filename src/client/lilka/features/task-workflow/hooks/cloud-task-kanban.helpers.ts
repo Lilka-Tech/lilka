@@ -1,6 +1,6 @@
+import { resolveApiRestOrigin } from '@/client/lilka/config';
 import type { TaskLike, TaskStatus } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { AGENCY_KANBAN_TASK_LIMIT } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
-import { resolveApiRestOrigin } from '@/client/lilka/config';
 
 export type CloudTaskPayload = {
   id: string;
@@ -71,7 +71,7 @@ async function cloudTaskApiRequest<T>(path: string, auth: CloudPlatformAuth, ini
   const body = await response.json();
   if (!response.ok) {
     const payload = body?.error ?? body;
-    throw new Error(typeof payload?.message === 'string' ? payload.message : body?.message ?? 'Cloud task request failed');
+    throw new Error(typeof payload?.message === 'string' ? payload.message : (body?.message ?? 'Cloud task request failed'));
   }
   return body as T;
 }
@@ -90,21 +90,14 @@ export async function cancelCloudTask(taskId: string, getAccessToken: () => Prom
   return result.task;
 }
 
-export async function fetchCloudTaskComments(
-  taskId: string,
-  getAccessToken: () => Promise<string | null>,
-): Promise<CloudTaskCommentPayload[]> {
+export async function fetchCloudTaskComments(taskId: string, getAccessToken: () => Promise<string | null>): Promise<CloudTaskCommentPayload[]> {
   const auth = await resolveCloudPlatformAuth(getAccessToken);
   if (!auth) throw new Error('Cloud platform auth is unavailable');
   const result = await cloudTaskApiRequest<{ comments: CloudTaskCommentPayload[] }>(`/v1/cloud/tasks/${taskId}/comments`, auth);
   return result.comments ?? [];
 }
 
-export async function postCloudTaskComment(
-  taskId: string,
-  body: string,
-  getAccessToken: () => Promise<string | null>,
-): Promise<CloudTaskCommentPayload> {
+export async function postCloudTaskComment(taskId: string, body: string, getAccessToken: () => Promise<string | null>): Promise<CloudTaskCommentPayload> {
   const auth = await resolveCloudPlatformAuth(getAccessToken);
   if (!auth) throw new Error('Cloud platform auth is unavailable');
   return cloudTaskApiRequest<CloudTaskCommentPayload>(`/v1/cloud/tasks/${taskId}/comments`, auth, {

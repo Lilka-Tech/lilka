@@ -6,8 +6,8 @@ import { CloudTaskEntity } from '@/server/api/cloud-tasks/domain/entities/cloud-
 import { CloudProjectAuthService } from '@/server/api/cloud-tasks/domain/services/cloud-project-auth.service';
 import { CloudRevisionTargetService } from '@/server/api/cloud-tasks/domain/services/cloud-revision-target.service';
 import { CloudTaskService } from '@/server/api/cloud-tasks/domain/services/cloud-task.service';
-import { CloudRunBullmqProducer } from '@/server/api/cloud-tasks/outbound/cloud-run-bullmq.producer';
 import { CLOUD_JOB_SCHEMA_VERSION } from '@/server/shared/cloud/cloud-job.contract';
+import { CloudRunQueuePort } from './cloud-ports';
 import { CloudMarketplaceAccessContract, CloudQuotaReservationContract } from './contracts/cloud-commerce.contract';
 import {
   CloudArtifactEntity,
@@ -38,7 +38,7 @@ export class TypeOrmCloudControlPlaneService {
     private readonly killSwitches: CloudKillSwitchService,
     private readonly cloudTasks: CloudTaskService,
     private readonly revisionTargets: CloudRevisionTargetService,
-    private readonly bullmq: CloudRunBullmqProducer,
+    private readonly runQueue: CloudRunQueuePort,
     private readonly projectAuth: CloudProjectAuthService,
   ) {}
 
@@ -152,12 +152,7 @@ export class TypeOrmCloudControlPlaneService {
     return { run, events, artifacts, attempts, usage, estimatedCostCents: usage.costCents ?? usage.cost_cents ?? 0 };
   }
 
-  async createAgencyRun(
-    tenantId: string,
-    userId: string,
-    agencyId: string,
-    input: { projectId: string; idempotencyKey: string; payload: unknown },
-  ) {
+  async createAgencyRun(tenantId: string, userId: string, agencyId: string, input: { projectId: string; idempotencyKey: string; payload: unknown }) {
     await this.projectAuth.assertRunProjectAccess(userId, input.projectId, 'editor', tenantId);
     const deploymentId = await this.revisionTargets.resolveActiveDeploymentForAgency(tenantId, agencyId);
     const run = await this.createRun(tenantId, userId, {
@@ -223,7 +218,7 @@ export class TypeOrmCloudControlPlaneService {
       });
       const persisted = await this.runs.findOneByOrFail({ tenantId, idempotencyKey: input.idempotencyKey });
       await this.ensureCloudTaskForRun(tenantId, persisted, input.projectId);
-      await this.bullmq.enqueue({
+      await this.runQueue.enqueue({
         runId: persisted.id,
         tenantId,
         deploymentRevisionId: revision.id,
@@ -269,11 +264,7 @@ export class TypeOrmCloudControlPlaneService {
     }
 
     await this.dataSource.transaction(async (manager) => {
-      await manager.update(
-        CloudRunEntity,
-        { id: run.id, tenantId },
-        { status: 'queued', outcome: null, terminalAt: null, cancelRequestedAt: null },
-      );
+      await manager.update(CloudRunEntity, { id: run.id, tenantId }, { status: 'queued', outcome: null, terminalAt: null, cancelRequestedAt: null });
       const existingOutbox = await manager.findOneBy(CloudRunOutboxEntity, { runId: run.id });
       if (existingOutbox) {
         existingOutbox.availableAt = new Date();
@@ -293,7 +284,7 @@ export class TypeOrmCloudControlPlaneService {
       }
     });
 
-    await this.bullmq.enqueue({
+    await this.runQueue.enqueue({
       runId: run.id,
       tenantId,
       deploymentRevisionId: run.deploymentRevisionId,

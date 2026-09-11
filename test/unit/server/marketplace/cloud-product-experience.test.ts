@@ -55,7 +55,17 @@ describe('cloud product experience contracts', () => {
         },
       ],
     };
-    const service = new WebhookEndpointService(endpoints as any, deliveries as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+    const service = new WebhookEndpointService(
+      endpoints as any,
+      deliveries as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+    );
     const history = await service.history('tenant-a', 'ep-1');
     expect(history).toEqual([{ id: 'delivery-1', tenantId: 'tenant-a', endpointId: 'ep-1', canonicalInput: { title: 'Alert' }, status: 'dispatched' }]);
     await expect(service.history('tenant-b', 'ep-1')).rejects.toThrow();

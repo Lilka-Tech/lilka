@@ -1,14 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { AGENCY_KANBAN_TASK_LIMIT } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { appendLiveProgressLine, type LiveProgressLine, toLiveProgressLine } from '@/client/lilka/features/console/views/AgenciesView/LiveProgress';
+import { applyCloudTaskLiveEvent, type CloudTaskLiveEvent } from '@/client/lilka/features/task-workflow/hooks/cloud-task-kanban.helpers';
 import { isTerminalExecutionEvent, taskLiveSubscriptionManager } from '@/client/lilka/features/task-workflow/hooks/task-live-subscription.manager';
 import { t as uiText } from '@/client/lilka/i18n';
-import {
-  applyCloudTaskLiveEvent,
-  type CloudTaskLiveEvent,
-} from '@/client/lilka/features/task-workflow/hooks/cloud-task-kanban.helpers';
 import { apiTrpc, trpc } from '@/client/lilka/service';
-import type { TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 
 export const DISABLED_TASK_PROGRESS_ID = '00000000-0000-0000-0000-000000000000';
 

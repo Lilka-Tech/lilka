@@ -13,9 +13,7 @@ export function evaluateQualityGate(output: string): QualityGateResult {
     lowered.includes('changes_required') ||
     lowered.includes('request changes') ||
     lowered.includes('reprovado');
-  const approved =
-    (/\b(?:approved|aprovado)\b/i.test(text) && !/\b(?:not|não)\s+(?:approved|aprovado)\b/i.test(text)) ||
-    (pass && !fail);
+  const approved = (/\b(?:approved|aprovado)\b/i.test(text) && !/\b(?:not|não)\s+(?:approved|aprovado)\b/i.test(text)) || (pass && !fail);
   const passed = (pass || approved) && !fail && !rejected;
   return {
     passed,

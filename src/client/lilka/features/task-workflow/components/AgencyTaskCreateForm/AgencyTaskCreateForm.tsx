@@ -5,8 +5,8 @@ import { type AttachmentItem, AttachmentPicker } from '@/client/lilka/components
 import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAttachmentChip';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { StatusChip } from '@/client/lilka/components/molecules/StatusChip';
-import { type TaskLike, taskLabel, toShortId, upsertTaskCache } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
+import { type TaskLike, taskLabel, toShortId, upsertTaskCache } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { useOptionalAgencyKanban } from '@/client/lilka/hooks/AgencyKanbanContext';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -204,10 +204,7 @@ function AgencyTaskCreateFormContent({
   const targetStepHelpId = `${formId}-target-step-help`;
   const initialStepHelpId = `${formId}-initial-step-help`;
 
-  const submit = async (
-    autoStart: boolean,
-    options: { stayOnForm?: boolean; openNewConversation?: boolean; executionVenue?: 'local' | 'cloud' } = {},
-  ) => {
+  const submit = async (autoStart: boolean, options: { stayOnForm?: boolean; openNewConversation?: boolean; executionVenue?: 'local' | 'cloud' } = {}) => {
     if (!canCreate) return;
     if (autoStart && invalidAggregators.length > 0) {
       setLocalError(
@@ -226,8 +223,7 @@ function AgencyTaskCreateFormContent({
       if (value.startsWith('__new__:')) result[repository.repositoryPath] = value.slice('__new__:'.length);
       return result;
     }, {});
-    const platformAuth =
-      options.executionVenue === 'local' ? undefined : cloudEnabled ? await resolvePlatformAuth(getAccessToken) : undefined;
+    const platformAuth = options.executionVenue === 'local' ? undefined : cloudEnabled ? await resolvePlatformAuth(getAccessToken) : undefined;
     createTask.mutate({
       type: TaskType.AGENCY,
       agencyId,

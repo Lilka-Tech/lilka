@@ -14,7 +14,7 @@ export function parseSendTasksFromModelOutput(output: string): ParsedSendTask[] 
   }
   if (tasks.length > 0) return dedupeSendTasks(tasks);
 
-  const inline = output.match(/send_task\s*[\({][\s\S]*?(?:targetStepId|target_step_id)\s*[:=]\s*["']([^"']+)["']/i);
+  const inline = output.match(/send_task\s*[({][\s\S]*?(?:targetStepId|target_step_id)\s*[:=]\s*["']([^"']+)["']/i);
   if (inline) {
     const instructionMatch = output.match(/instruction\s*[:=]\s*["']([^"']+)["']/i);
     tasks.push({
@@ -77,12 +77,7 @@ function normalizeSendTask(value: unknown): ParsedSendTask | null {
   if (!value || typeof value !== 'object') return null;
   const record = value as Record<string, unknown>;
   const instruction = typeof record.instruction === 'string' ? record.instruction.trim() : '';
-  const targetStepId =
-    typeof record.targetStepId === 'string'
-      ? record.targetStepId
-      : typeof record.target_step_id === 'string'
-        ? record.target_step_id
-        : null;
+  const targetStepId = typeof record.targetStepId === 'string' ? record.targetStepId : typeof record.target_step_id === 'string' ? record.target_step_id : null;
   const label = isAgencyOutcomeLabel(record.label) ? record.label : isAgencyOutcomeLabel(record.outcome) ? record.outcome : null;
   if (!instruction && !targetStepId) return null;
   return { instruction: instruction || 'Continue with routed work.', targetStepId, label };

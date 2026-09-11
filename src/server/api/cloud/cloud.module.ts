@@ -6,9 +6,10 @@ import { CloudTasksModule } from '../cloud-tasks/cloud-tasks.module';
 import { CloudTaskEntity } from '../cloud-tasks/domain/entities/cloud-task.entity';
 import { MarketplaceModule } from '../marketplace/marketplace.module';
 import { TenancyModule } from '../tenancy/tenancy.module';
-import { CloudRunDispatcher, DeploymentRevisionReader, TenantLimitReader } from './domain/cloud-ports';
+import { CloudPublishedBundlePort, CloudRunDispatcher, CloudRunQueuePort, DeploymentRevisionReader, TenantLimitReader } from './domain/cloud-ports';
 import { CloudArtifactDeletionContract } from './domain/contracts/cloud-artifact-deletion.contract';
 import { CloudMarketplaceAccessContract, CloudQuotaReservationContract } from './domain/contracts/cloud-commerce.contract';
+import { CloudUsageLedgerContract } from './domain/contracts/cloud-usage-ledger.contract';
 import {
   CloudArtifactEntity,
   CloudDeploymentEntity,
@@ -42,15 +43,17 @@ import { WebhookEndpointService } from './domain/services/webhook-endpoint.servi
 import { WebhookSecurityService } from './domain/services/webhook-security.service';
 import { TypeOrmCloudControlPlaneService } from './domain/typeorm-cloud-control-plane.service';
 import { CloudControlPlaneController } from './inbound/cloud-control-plane.controller';
-import { CloudTaskController } from './inbound/cloud-task.controller';
 import { CloudOperationsController } from './inbound/cloud-operations.controller';
+import { CloudTaskController } from './inbound/cloud-task.controller';
 import { PublicRunsController } from './inbound/public-runs.controller';
 import { RestTenantContextService } from './inbound/rest-tenant-context.service';
 import { WebhookIngressController } from './inbound/webhook-ingress.controller';
 import { WebhookManagementController } from './inbound/webhook-management.controller';
+import { BullmqCloudRunQueueAdapter } from './outbound/bullmq-cloud-run-queue.adapter';
 import { CloudMarketplaceAccessAdapter, CloudQuotaReservationAdapter } from './outbound/cloud-commerce.adapter';
-import { ConfiguredCloudArtifactDeletionAdapter } from './outbound/configured-cloud-artifact-deletion.adapter';
 import { CloudPublishedBundleStore } from './outbound/cloud-published-bundle.store';
+import { CloudUsageLedgerAdapter } from './outbound/cloud-usage-ledger.adapter';
+import { ConfiguredCloudArtifactDeletionAdapter } from './outbound/configured-cloud-artifact-deletion.adapter';
 import { BillingTenantLimitReader, TypeOrmCloudRunDispatcher, TypeOrmDeploymentRevisionReader } from './outbound/typeorm-cloud-control-plane.adapter';
 
 @Module({
@@ -80,7 +83,14 @@ import { BillingTenantLimitReader, TypeOrmCloudRunDispatcher, TypeOrmDeploymentR
       CloudTaskEntity,
     ]),
   ],
-  controllers: [WebhookIngressController, WebhookManagementController, CloudControlPlaneController, CloudTaskController, PublicRunsController, CloudOperationsController],
+  controllers: [
+    WebhookIngressController,
+    WebhookManagementController,
+    CloudControlPlaneController,
+    CloudTaskController,
+    PublicRunsController,
+    CloudOperationsController,
+  ],
   providers: [
     WebhookSecurityService,
     PayloadMapperService,
@@ -102,12 +112,14 @@ import { BillingTenantLimitReader, TypeOrmCloudRunDispatcher, TypeOrmDeploymentR
     TypeOrmCloudControlPlaneService,
     { provide: CloudArtifactDeletionContract, useClass: ConfiguredCloudArtifactDeletionAdapter },
     {
-      provide: CloudPublishedBundleStore,
+      provide: CloudPublishedBundlePort,
       useFactory: () => {
         const root = process.env.CLOUD_ARTIFACT_PATH;
         return root ? new CloudPublishedBundleStore(root) : null;
       },
     },
+    { provide: CloudUsageLedgerContract, useClass: CloudUsageLedgerAdapter },
+    { provide: CloudRunQueuePort, useClass: BullmqCloudRunQueueAdapter },
     { provide: CloudMarketplaceAccessContract, useClass: CloudMarketplaceAccessAdapter },
     { provide: CloudQuotaReservationContract, useClass: CloudQuotaReservationAdapter },
     { provide: SecretVaultPort, useFactory: createConfiguredSecretVault },
@@ -124,6 +136,8 @@ import { BillingTenantLimitReader, TypeOrmCloudRunDispatcher, TypeOrmDeploymentR
     WorkloadSecretBroker,
     SecretVaultPort,
     CloudRunDispatcher,
+    CloudRunBillingService,
+    CloudUsageLedgerContract,
     DeploymentRevisionReader,
     TenantLimitReader,
     SecretManagementService,

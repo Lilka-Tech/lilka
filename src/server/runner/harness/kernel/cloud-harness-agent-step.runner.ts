@@ -1,7 +1,7 @@
 import type { CloudModelAdapter, CloudToolAdapter } from '@/server/api/cloud/domain/cloud-runtime';
+import { type ParsedSendTask, parseSendTasksFromModelOutput } from '@/server/runner/harness/kernel/engine/send-task-parser';
+import { parseToolCallsFromModelOutput } from '@/server/runner/harness/kernel/engine/tool-call-parser';
 import { redactCloudValue } from '@/server/shared/cloud/cloud-redaction';
-import { parseSendTasksFromModelOutput, type ParsedSendTask } from '@/server/shared/harness-kernel/send-task-parser';
-import { parseToolCallsFromModelOutput } from '@/server/shared/harness-kernel/tool-call-parser';
 import { isAgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
 
 const DEFAULT_MAX_TOOL_ROUNDS = 8;
@@ -33,9 +33,7 @@ export async function runCloudAgentStepWithTools(input: {
   for (let round = 0; round < maxRounds; round += 1) {
     if (input.signal?.aborted) throw new Error('Harness runtime execution aborted');
     const routingHint =
-      input.forceSendTaskHandoff && round === maxRounds - 1
-        ? '\n\nRespond with JSON containing sendTasks: [{ instruction, targetStepId, label? }].'
-        : '';
+      input.forceSendTaskHandoff && round === maxRounds - 1 ? '\n\nRespond with JSON containing sendTasks: [{ instruction, targetStepId, label? }].' : '';
     const result = await input.model.generate({
       system: input.systemPrompt,
       prompt: truncateConversation(`${conversation}${toolGuide}${routingHint}`),
@@ -100,12 +98,7 @@ function truncateToolResult(value: unknown): unknown {
 
 function parseSendTaskToolInput(input: Record<string, unknown>): ParsedSendTask | null {
   const instruction = typeof input.instruction === 'string' ? input.instruction.trim() : '';
-  const targetStepId =
-    typeof input.targetStepId === 'string'
-      ? input.targetStepId
-      : typeof input.target_step_id === 'string'
-        ? input.target_step_id
-        : null;
+  const targetStepId = typeof input.targetStepId === 'string' ? input.targetStepId : typeof input.target_step_id === 'string' ? input.target_step_id : null;
   const label = isAgencyOutcomeLabel(input.label) ? input.label : isAgencyOutcomeLabel(input.outcome) ? input.outcome : null;
   if (!instruction && !targetStepId) return null;
   return { instruction: instruction || 'Continue with routed work.', targetStepId, label };

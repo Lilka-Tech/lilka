@@ -45,23 +45,14 @@ function extractJsonBlocks(text: string): unknown[] {
 function parseToolCallsFromJsonValue(value: unknown): ParsedToolCall[] {
   if (!value || typeof value !== 'object') return [];
   const record = value as Record<string, unknown>;
-  const rawCalls = Array.isArray(record.toolCalls)
-    ? record.toolCalls
-    : Array.isArray(record.tool_calls)
-      ? record.tool_calls
-      : [];
+  const rawCalls = Array.isArray(record.toolCalls) ? record.toolCalls : Array.isArray(record.tool_calls) ? record.tool_calls : [];
   return rawCalls.flatMap((item) => normalizeToolCall(item)).filter(Boolean) as ParsedToolCall[];
 }
 
 function normalizeToolCall(value: unknown): ParsedToolCall | null {
   if (!value || typeof value !== 'object') return null;
   const record = value as Record<string, unknown>;
-  const name =
-    typeof record.name === 'string'
-      ? record.name.trim()
-      : typeof record.tool === 'string'
-        ? record.tool.trim()
-        : '';
+  const name = typeof record.name === 'string' ? record.name.trim() : typeof record.tool === 'string' ? record.tool.trim() : '';
   if (!name) return null;
   const input = asRecord(record.input ?? record.arguments ?? record.args ?? {});
   return { name, input };

@@ -1,3 +1,5 @@
+import { CloudHarnessCheckpointEntity } from '../../runner/harness/domain/entities/cloud-harness-checkpoint.entity';
+import { CloudHarnessSessionEntity } from '../../runner/harness/domain/entities/cloud-harness-session.entity';
 import { AgencyCatalogEntryEntity } from '../agency-catalog/domain/entities/agency-catalog-entry.entity';
 import { MarketplaceAppearanceIconEntity } from '../appearance/domain/entities/marketplace-appearance-icon.entity';
 import { MarketplaceAppearanceThemeEntity } from '../appearance/domain/entities/marketplace-appearance-theme.entity';
@@ -26,8 +28,6 @@ import { SecretBindingEntity, SecretMetadataEntity } from '../cloud/domain/entit
 import { WebhookDeliveryEntity } from '../cloud/domain/entities/webhook-delivery.entity';
 import { WebhookEndpointEntity } from '../cloud/domain/entities/webhook-endpoint.entity';
 import { CloudTaskCommentEntity, CloudTaskEntity } from '../cloud-tasks/domain/entities/cloud-task.entity';
-import { CloudHarnessCheckpointEntity } from '../../runner/harness/domain/entities/cloud-harness-checkpoint.entity';
-import { CloudHarnessSessionEntity } from '../../runner/harness/domain/entities/cloud-harness-session.entity';
 import { TenantApiKeyEntity } from '../marketplace/domain/entities/api-key.entity';
 import { ProjectEntity } from '../projects/domain/entities/project.entity';
 import { ProjectInviteEntity } from '../projects/domain/entities/project-invite.entity';

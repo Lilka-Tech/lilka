@@ -1,15 +1,15 @@
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import type { StepExecutionRecord, TaskExecutionMessageLike, TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { TaskRelationChain } from '@/client/lilka/features/task-workflow/components/TaskRelationChain';
-import { extractSendTaskHandoffs, type SendTaskHandoffItem } from '@/client/lilka/features/task-workflow/utils/taskSendTaskHandoffs';
 import {
-  fetchCloudTaskComments,
-  isCloudExecutionTask,
   type CloudTaskCommentPayload,
   type CloudTaskLiveEvent,
+  fetchCloudTaskComments,
+  isCloudExecutionTask,
 } from '@/client/lilka/features/task-workflow/hooks/cloud-task-kanban.helpers';
-import { useAuth } from '@/client/lilka/contexts/AuthContext';
+import { extractSendTaskHandoffs, type SendTaskHandoffItem } from '@/client/lilka/features/task-workflow/utils/taskSendTaskHandoffs';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { apiTrpc, trpc } from '@/client/lilka/service';
 import { TaskActivityTimeline } from './TaskActivityTimeline';
@@ -358,8 +358,7 @@ export function TaskExecutionHistory({
           )}
           {(isCloudTask ? cloudCommentsError : commentsQuery.error?.message) && (
             <div role="alert" style={errorStyle}>
-              {uiText('task-workflow.could.not.load.comments.1774d3')}{' '}
-              {isCloudTask ? cloudCommentsError : commentsQuery.error?.message}
+              {uiText('task-workflow.could.not.load.comments.1774d3')} {isCloudTask ? cloudCommentsError : commentsQuery.error?.message}
             </div>
           )}
           {!isCloudTask && commentsQuery.data?.nextCursor && (
@@ -368,9 +367,7 @@ export function TaskExecutionHistory({
           {!(isCloudTask ? cloudCommentsLoading : commentsQuery.isLoading) &&
             !(isCloudTask ? cloudCommentsError : commentsQuery.error) &&
             (task.attachments?.length ?? 0) === 0 &&
-            activityItems.length === 0 && (
-            <div style={emptyStateStyle}>{uiText('task-workflow.no.comments.or.agent.routing.yet.a1b047')}</div>
-          )}
+            activityItems.length === 0 && <div style={emptyStateStyle}>{uiText('task-workflow.no.comments.or.agent.routing.yet.a1b047')}</div>}
           {commentTimeline.map((entry) =>
             entry.kind === 'step-group' ? (
               <StepCommentGroupPanel key={entry.group.key} group={entry.group} records={records} />

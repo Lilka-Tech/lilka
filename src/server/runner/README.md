@@ -16,7 +16,7 @@ Worker NestJS (`:3002`) que executa runs cloud via **CloudHarnessExecutionServic
 | `harness/application/` | Orquestração (`CloudHarnessExecutionService`, tools loader) |
 | `harness/domain/` | MCP registry/bridge, entities |
 | `harness/kernel/` | Traversal cloud, progress, agent step runner |
-| `../shared/harness-kernel/` | Engine compartilhado (quality gate, send_task, traversal) |
+| `harness/kernel/engine/` | Engine de traversal (quality gate, send_task, traversal) |
 | `../shared/cloud/` | Bundle `.lilka`, tar safety |
 
 ## Env obrigatório (produção)

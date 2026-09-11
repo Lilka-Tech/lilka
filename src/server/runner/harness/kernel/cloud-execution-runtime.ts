@@ -1,7 +1,7 @@
 import type { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
-import type { ExecutionRuntime } from '@/server/lilka/tasks/domain/use-cases/types';
 import type { StepExecutionRecord } from '@/server/lilka/tasks/domain/types/task.types';
-import type { HarnessTraversalRuntime } from '@/server/shared/harness-kernel/types';
+import type { ExecutionRuntime } from '@/server/lilka/tasks/domain/use-cases/types';
+import type { HarnessTraversalRuntime } from '@/server/runner/harness/kernel/engine/types';
 
 export type CloudHarnessRuntimeContext = {
   taskId: string;
@@ -68,10 +68,7 @@ export function createCloudHarnessRuntime(context: CloudHarnessRuntimeContext): 
 
 export function attachHarnessRuntimeCallbacks(
   runtime: CloudExecutionRuntime,
-  callbacks: Pick<
-    HarnessTraversalRuntime,
-    'onStepStart' | 'onStepComplete' | 'onStepFailed' | 'onQualityGate' | 'checkpoint'
-  >,
+  callbacks: Pick<HarnessTraversalRuntime, 'onStepStart' | 'onStepComplete' | 'onStepFailed' | 'onQualityGate' | 'checkpoint'>,
 ): CloudExecutionRuntime {
   return Object.assign(runtime, callbacks);
 }

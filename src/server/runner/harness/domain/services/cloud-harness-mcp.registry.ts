@@ -1,12 +1,8 @@
-import { readFile, readdir } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { parseDocument } from 'yaml';
-import {
-  CloudHarnessMcpDocumentSchema,
-  type CloudHarnessMcpDocument,
-  type CloudHarnessMcpRegistrySnapshot,
-} from '../types/cloud-harness-mcp.types';
+import { type CloudHarnessMcpDocument, CloudHarnessMcpDocumentSchema, type CloudHarnessMcpRegistrySnapshot } from '../types/cloud-harness-mcp.types';
 
 type HarnessFileMap = Map<string, Buffer>;
 

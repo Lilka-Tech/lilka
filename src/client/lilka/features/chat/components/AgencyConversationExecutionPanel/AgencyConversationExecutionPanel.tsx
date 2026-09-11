@@ -229,11 +229,15 @@ export function AgencyConversationExecutionPanel({
         {isCloudTask && (
           <div style={{ display: 'grid', gap: 14 }}>
             <div>
-              <div style={{ fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0, color: 'var(--lk-fg-4)', fontWeight: 600, marginBottom: 6 }}>Input</div>
+              <div style={{ fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0, color: 'var(--lk-fg-4)', fontWeight: 600, marginBottom: 6 }}>
+                Input
+              </div>
               <div style={codeBlockStyle}>{hydratedTask.input || uiText('chat.no.input.recorded.for.this.step.d61a5e')}</div>
             </div>
             <div>
-              <div style={{ fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0, color: 'var(--lk-fg-4)', fontWeight: 600, marginBottom: 6 }}>Output</div>
+              <div style={{ fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0, color: 'var(--lk-fg-4)', fontWeight: 600, marginBottom: 6 }}>
+                Output
+              </div>
               <div style={codeBlockStyle}>{hydratedTask.output || uiText('chat.no.output.recorded.for.this.step.7882f2')}</div>
             </div>
           </div>
@@ -247,15 +251,13 @@ export function AgencyConversationExecutionPanel({
           relatedTasks={tasks}
           agencyName={resolvedAgencyName}
           liveExecution={
-            isCloudTask
-              ? undefined
-              : (
-                <LiveProgress
-                  lines={liveProgressLines}
-                  records={historyRecords.map((record) => ({ stepName: record.stepName, parentStepId: record.parentStepId }))}
-                  status={hydratedTask.status}
-                />
-              )
+            isCloudTask ? undefined : (
+              <LiveProgress
+                lines={liveProgressLines}
+                records={historyRecords.map((record) => ({ stepName: record.stepName, parentStepId: record.parentStepId }))}
+                status={hydratedTask.status}
+              />
+            )
           }
           emptyText={
             hydratedTask.status === 'failed'

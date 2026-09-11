@@ -1,10 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { CloudToolAdapter } from '@/server/api/cloud/domain/cloud-runtime';
-import {
-  cloudHarnessMcpToolName,
-  type CloudHarnessMcpDiscoveredTool,
-  type CloudHarnessMcpRegistrySnapshot,
-} from '../types/cloud-harness-mcp.types';
+import { type CloudHarnessMcpDiscoveredTool, type CloudHarnessMcpRegistrySnapshot, cloudHarnessMcpToolName } from '../types/cloud-harness-mcp.types';
 import type { CloudHarnessMcpBridgeSession } from './cloud-harness-mcp.bridge';
 
 @Injectable()
@@ -59,9 +55,7 @@ export class CloudHarnessMcpToolAdapterRegistry {
   private resolveMcpRef(registry: CloudHarnessMcpRegistrySnapshot, allowedMcpRefs: string[], mcpName: string): string {
     const allowed = new Set(allowedMcpRefs);
     if (!allowed.size) throw new Error(`MCP is not permitted for agent: ${mcpName}`);
-    const matches = [...registry.mcps.values()].filter(
-      (document) => (document.ref === mcpName || document.name === mcpName) && allowed.has(document.ref),
-    );
+    const matches = [...registry.mcps.values()].filter((document) => (document.ref === mcpName || document.name === mcpName) && allowed.has(document.ref));
     if (matches.length !== 1) throw new Error(`MCP is not permitted or ambiguous: ${mcpName}`);
     return matches[0].ref;
   }

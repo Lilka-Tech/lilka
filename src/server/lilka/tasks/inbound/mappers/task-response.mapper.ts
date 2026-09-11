@@ -1,6 +1,6 @@
-import type { CloudTaskDispatchPayload } from '../../domain/types/task.types';
-import type { TaskEntity } from '../../domain/entities/task.entity';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
+import type { TaskEntity } from '../../domain/entities/task.entity';
+import type { CloudTaskDispatchPayload } from '../../domain/types/task.types';
 import type { TaskResponse } from '../dtos/task.dto';
 
 function extractCloudTaskInput(trigger: Record<string, unknown>): string | null {

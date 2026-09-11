@@ -1,6 +1,5 @@
-import * as tar from 'tar';
-
 import { resolve } from 'node:path';
+import * as tar from 'tar';
 
 export function isSafeHarnessTarEntry(path: string): boolean {
   const normalized = path.replace(/\\/g, '/').replace(/^\/+/, '');
@@ -14,11 +13,7 @@ export type HarnessTarExtractLimits = {
   maxEntries?: number;
 };
 
-export async function extractHarnessTarArchive(
-  archivePath: string,
-  cwd: string,
-  limits: HarnessTarExtractLimits = {},
-): Promise<void> {
+export async function extractHarnessTarArchive(archivePath: string, cwd: string, limits: HarnessTarExtractLimits = {}): Promise<void> {
   const maxTotalBytes = limits.maxTotalBytes ?? 256 * 1024 * 1024;
   const maxEntries = limits.maxEntries ?? 10_000;
   let totalBytes = 0;

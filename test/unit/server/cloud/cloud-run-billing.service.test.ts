@@ -3,24 +3,21 @@ import { CloudRunBillingService } from '@/server/api/cloud/domain/services/cloud
 
 describe('CloudRunBillingService', () => {
   test('records compute_ms for terminal attempts using stable idempotency keys', async () => {
-    const ledger = { record: mock(async () => 'created') };
+    const ledger = { recordAttemptCompute: mock(async () => undefined) };
     const billing = new CloudRunBillingService(ledger as never);
     const occurredAt = new Date('2026-09-10T12:00:00Z');
     await billing.recordAttemptCompute({ attemptId: 'attempt-1', runId: 'run-1', tenantId: 'tenant-a', durationMs: 1_250, occurredAt });
-    expect(ledger.record).toHaveBeenCalledWith({
-      idempotencyKey: 'attempt:attempt-1:compute_ms',
-      tenantId: 'tenant-a',
+    expect(ledger.recordAttemptCompute).toHaveBeenCalledWith({
+      attemptId: 'attempt-1',
       runId: 'run-1',
-      metric: 'compute_ms',
-      quantity: 1_250,
-      costCents: 0,
+      tenantId: 'tenant-a',
+      durationMs: 1_250,
       occurredAt,
-      metadata: { attemptId: 'attempt-1', source: 'runner-complete' },
     });
   });
 
   test('skips zero or negative compute durations', async () => {
-    const ledger = { record: mock(async () => 'created') };
+    const ledger = { recordAttemptCompute: mock(async () => undefined) };
     const billing = new CloudRunBillingService(ledger as never);
     await billing.recordAttemptCompute({
       attemptId: 'attempt-1',
@@ -29,6 +26,6 @@ describe('CloudRunBillingService', () => {
       durationMs: 0,
       occurredAt: new Date(),
     });
-    expect(ledger.record).not.toHaveBeenCalled();
+    expect(ledger.recordAttemptCompute).not.toHaveBeenCalled();
   });
 });

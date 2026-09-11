@@ -83,12 +83,6 @@ export type CloudTaskDispatchPayload = {
   createdAt: string;
   updatedAt: string;
 };
-
-export type CreateTaskResult = {
-  task: import('../entities/task.entity').TaskEntity | null;
-  cloudTask?: CloudTaskDispatchPayload | null;
-};
-
 export type CreateTaskInput = {
   /** Server-resolved initiating principal; public task DTOs never accept this field. */
   userProfileId?: string;

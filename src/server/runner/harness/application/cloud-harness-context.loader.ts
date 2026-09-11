@@ -1,19 +1,16 @@
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile, lstat, realpath } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, readdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Injectable, Optional } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import type { CloudManifest } from '@/server/api/cloud/domain/cloud-manifest';
 import type { CloudModelAdapter, CloudRuntimeSnapshot, CloudToolAdapter } from '@/server/api/cloud/domain/cloud-runtime';
-import { CloudPublishedBundleStore } from '@/server/api/cloud/outbound/cloud-published-bundle.store';
 import { EgressPolicyService } from '@/server/api/cloud/domain/services/egress-policy.service';
 import { SecretVaultPort } from '@/server/api/cloud/domain/services/secret-vault.service';
+import { CloudPublishedBundleStore } from '@/server/api/cloud/outbound/cloud-published-bundle.store';
 import type { CloudJobEnvelope } from '@/server/shared/cloud/cloud-job.contract';
-import {
-  type CloudLilkaBundleRef,
-  resolveRuntimeFromHarnessBundle,
-} from '@/server/shared/cloud/cloud-lilka-bundle';
-import { isSafeHarnessTarEntry, extractHarnessTarArchive } from '@/server/shared/cloud/safe-harness-tar';
+import { type CloudLilkaBundleRef, resolveRuntimeFromHarnessBundle } from '@/server/shared/cloud/cloud-lilka-bundle';
+import { extractHarnessTarArchive } from '@/server/shared/cloud/safe-harness-tar';
 import { CloudHarnessToolRegistry } from './cloud-harness-tool-registry';
 
 type ContextRow = {
@@ -52,9 +49,11 @@ export class CloudHarnessContextLoader {
   ) {}
 
   async load(job: CloudJobEnvelope): Promise<CloudHarnessExecutionContext> {
-    const taskRows = (await this.database.query(`SELECT id, "projectId", "agencyId" FROM cloud_task WHERE "cloudRunId" = $1 LIMIT 1`, [
-      job.runId,
-    ])) as Array<{ id: string; projectId: string; agencyId: string }>;
+    const taskRows = (await this.database.query(`SELECT id, "projectId", "agencyId" FROM cloud_task WHERE "cloudRunId" = $1 LIMIT 1`, [job.runId])) as Array<{
+      id: string;
+      projectId: string;
+      agencyId: string;
+    }>;
     const task = taskRows[0];
     if (!task) throw new Error('Cloud task mirror is unavailable for harness session');
 
@@ -83,9 +82,7 @@ export class CloudHarnessContextLoader {
     }
 
     const bundleRef = row.snapshot.bundle as CloudLilkaBundleRef | undefined;
-    const snapshot = bundleRef
-      ? null
-      : this.runtimeSnapshot((row.snapshot.target as Record<string, unknown>) ?? {});
+    const snapshot = bundleRef ? null : this.runtimeSnapshot((row.snapshot.target as Record<string, unknown>) ?? {});
 
     const modelPolicy = row.policy.model as { baseUrl?: string; model?: string; secretName?: string } | undefined;
     if (!modelPolicy?.baseUrl || !modelPolicy.model || !modelPolicy.secretName) throw new Error('Harness model policy is incomplete');
@@ -93,8 +90,9 @@ export class CloudHarnessContextLoader {
     if (!apiKey) throw new Error('Harness model credential is unavailable');
     const allowedHosts = manifest.network?.allowHosts ?? [];
     const endpoint = await this.egress.assertAllowed(new URL('/v1/chat/completions', modelPolicy.baseUrl).toString(), allowedHosts);
+    const modelName = modelPolicy.model;
     const model: CloudModelAdapter = {
-      generate: (request) => this.generate(endpoint, modelPolicy.model!, apiKey, request.system, request.prompt, request.signal),
+      generate: (request) => this.generate(endpoint, modelName, apiKey, request.system, request.prompt, request.signal),
     };
 
     return {
@@ -137,27 +135,6 @@ export class CloudHarnessContextLoader {
     await mkdir(root, { recursive: true });
     await extractHarnessTarArchive(archive, root);
     return workspaceRef;
-  }
-
-  private async resolveBundleSnapshot(bundleRef: CloudLilkaBundleRef, manifest: CloudManifest, publisherId: string): Promise<CloudRuntimeSnapshot> {
-    if (!this.bundles) throw new Error('Pinned harness bundle is unavailable');
-    const bytes = await this.bundles.read(bundleRef, publisherId);
-    const files = await this.readHarnessBytes(bytes);
-    return resolveRuntimeFromHarnessBundle(files, manifest.target);
-  }
-
-  private async readHarnessBytes(bytes: Uint8Array) {
-    const workspace = await mkdtemp(join(tmpdir(), 'lilka-bundle-read-'));
-    const archive = join(workspace, 'bundle.tar.gz');
-    const root = join(workspace, 'root');
-    try {
-      await writeFile(archive, bytes, { mode: 0o600 });
-      await mkdir(root, { recursive: true });
-      await extractHarnessTarArchive(archive, root);
-      return this.readHarnessTree(root);
-    } finally {
-      await rm(workspace, { recursive: true, force: true });
-    }
   }
 
   private async readHarnessTree(root: string, prefix = ''): Promise<Map<string, Buffer>> {
