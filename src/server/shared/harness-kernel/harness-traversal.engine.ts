@@ -16,6 +16,7 @@ import {
   evaluateQualityGate,
 } from './quality-gate';
 import { resolveFailStepId, resolveFinalStepId } from './terminal-steps';
+import { parseSendTasksFromModelOutput } from './send-task-parser';
 import type {
   HarnessAgentStepExecutor,
   HarnessTraversalResult,
@@ -315,8 +316,10 @@ async function executeAgentStepWithRepeats(input: {
   return { output: currentInput, attempt: lastAttempt, sendTasks };
 }
 
-function parseSendTasks(result: { sendTasks?: Array<{ instruction: string; targetStepId?: string | null; label?: AgencyOutcomeLabel | null }> }) {
-  return result.sendTasks;
+function parseSendTasks(result: { output?: string; sendTasks?: Array<{ instruction: string; targetStepId?: string | null; label?: AgencyOutcomeLabel | null }> }) {
+  if (result.sendTasks?.length) return result.sendTasks;
+  if (typeof result.output === 'string') return parseSendTasksFromModelOutput(result.output);
+  return undefined;
 }
 
 function resolveValidSendTaskRoutes(input: {
@@ -351,7 +354,7 @@ function resolveValidSendTaskRoutes(input: {
       });
       continue;
     }
-    const allowed = input.step.allowedNextStepIds?.length ? input.step.allowedNextStepIds.includes(targetStepId) : true;
+    const allowed = input.step.allowedNextStepIds?.length ? input.step.allowedNextStepIds.includes(targetStepId) : false;
     if (!allowed) continue;
     validRoutes.push({ targetStepId, input: sendTask.instruction });
   }

@@ -124,7 +124,7 @@ export class CloudHarnessMcpBridge {
   private async discoverTools(document: CloudHarnessMcpDocument, client: McpClient): Promise<CloudHarnessMcpDiscoveredTool[]> {
     const discovered = await client.listTools();
     const declared = new Map((document.tools ?? []).map((tool) => [tool.name, tool]));
-    const tools = (discovered.tools ?? []).map((tool) => {
+    const discoveredTools = (discovered.tools ?? []).map((tool) => {
       const metadata = declared.get(tool.name);
       return {
         mcpRef: document.ref,
@@ -134,16 +134,18 @@ export class CloudHarnessMcpBridge {
         parametersSchema: (tool.inputSchema as Record<string, unknown>) ?? metadata?.parametersSchema ?? { type: 'object', properties: {} },
       };
     });
-    if (!tools.length && document.tools.length) {
-      return document.tools.map((tool) => ({
-        mcpRef: document.ref,
-        mcpName: document.name,
-        name: tool.name,
-        description: tool.description,
-        parametersSchema: tool.parametersSchema ?? { type: 'object', properties: {} },
-      }));
+    if (declared.size > 0) {
+      const allowed = new Set(declared.keys());
+      return discoveredTools.filter((tool) => allowed.has(tool.name)).sort((left, right) => left.name.localeCompare(right.name));
     }
-    return tools;
+    if (discoveredTools.length) return discoveredTools.sort((left, right) => left.name.localeCompare(right.name));
+    return document.tools.map((tool) => ({
+      mcpRef: document.ref,
+      mcpName: document.name,
+      name: tool.name,
+      description: tool.description,
+      parametersSchema: tool.parametersSchema ?? { type: 'object', properties: {} },
+    }));
   }
 
   private async createTransport(document: CloudHarnessMcpDocument, env: Record<string, string>, allowedHosts: string[]): Promise<McpTransportInstance> {
@@ -162,7 +164,10 @@ export class CloudHarnessMcpBridge {
   }
 
   private resolveEnv(document: CloudHarnessMcpDocument, secrets: Record<string, string>): Record<string, string> {
-    const env: Record<string, string> = {};
+    const env: Record<string, string> = {
+      PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
+      LANG: process.env.LANG ?? 'en_US.UTF-8',
+    };
     for (const [envKey, secretName] of Object.entries(document.envBindings ?? {})) {
       const value = secrets[secretName];
       if (!value) throw new Error(`Missing MCP secret binding: ${secretName}`);

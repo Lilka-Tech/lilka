@@ -16,7 +16,6 @@ import {
 
 export const CLOUD_HARNESS_BUILTIN_SHELL_TOOL = 'run_shell' as const;
 export const CLOUD_HARNESS_BUILTIN_HTTP_TOOL = 'http_request' as const;
-export const CLOUD_HARNESS_SUPPORTED_TOOL_TYPES = ['shell', 'http', 'script', 'http_request', 'run_shell'] as const;
 
 type HarnessToolDefinition = {
   artifact: ToolArtifactV1;
@@ -68,10 +67,6 @@ export class CloudHarnessToolRegistry {
     }
 
     return tools;
-  }
-
-  resolve(definitions: Map<string, HarnessToolDefinition>, name: string): HarnessToolDefinition | undefined {
-    return definitions.get(name);
   }
 
   private registerTool(tools: Map<string, CloudToolAdapter>, name: string, adapter: CloudToolAdapter): void {
@@ -138,7 +133,14 @@ export class CloudHarnessToolRegistry {
           return this.executeHttpTool(artifact.executor, permissions, context, options.allowedHosts);
         }
         if (artifact.executor.type === 'script') {
-          return this.executeScriptTool(artifact.executor, permissions, definition.toolDirectory, options.workspaceRoot, context);
+          return this.executeScriptTool(
+            artifact.executor,
+            permissions,
+            definition.toolDirectory,
+            options.workspaceRoot,
+            context,
+            options.workspaceWritable,
+          );
         }
         if (artifact.executor.type === 'mcp') {
           throw new Error(`Harness tool "${artifact.ref}" uses MCP execution, which is not available in cloud harness`);
@@ -154,14 +156,12 @@ export class CloudHarnessToolRegistry {
   private shellAdapter(workspaceRoot: string, workspaceWritable: boolean): CloudToolAdapter {
     return {
       call: async (_name, toolInput) => {
+        if (!workspaceWritable) throw new Error('run_shell is disabled because the harness filesystem is read-only');
         const input = this.asRecord(toolInput);
         const command = typeof input.command === 'string' ? input.command.trim() : '';
         if (!command) throw new Error('run_shell requires a non-empty command');
         const cwd = this.resolveWorkspacePath(workspaceRoot, typeof input.cwd === 'string' ? input.cwd : undefined);
         const timeoutMs = this.boundTimeout(typeof input.timeoutMs === 'number' ? input.timeoutMs : 30_000);
-        if (!workspaceWritable && this.looksMutating(command)) {
-          throw new Error('Shell mutations are blocked because the harness filesystem is read-only');
-        }
         return this.runShell(command, cwd, timeoutMs);
       },
     };
@@ -202,7 +202,7 @@ export class CloudHarnessToolRegistry {
     const headers = this.render(executor.headers, context) as Record<string, string>;
     let url = new URL(rawUrl);
     for (const [key, value] of Object.entries(query)) url.searchParams.set(key, String(value));
-    const hosts = [...new Set([...allowedHosts, ...permissions.network.hosts])].sort();
+    const hosts = this.resolveHttpHosts(allowedHosts, permissions.network.hosts);
     const endpoint = await this.egress.assertAllowed(url.toString(), hosts);
     if (!permissions.network.methods.includes(executor.method)) {
       throw new Error(`HTTP method is not declared for harness tool: ${executor.method}`);
@@ -211,7 +211,7 @@ export class CloudHarnessToolRegistry {
       method: executor.method,
       headers,
       body: executor.body === undefined || ['GET', 'HEAD'].includes(executor.method) ? undefined : JSON.stringify(this.render(executor.body, context)),
-      redirect: executor.allowRedirects ? 'follow' : 'error',
+      redirect: 'error',
       signal: AbortSignal.timeout(permissions.limits.timeoutMs),
     });
     const bytes = new Uint8Array(await response.arrayBuffer());
@@ -223,7 +223,7 @@ export class CloudHarnessToolRegistry {
       executor.responseType === 'binary'
         ? Buffer.from(bytes).toString('base64')
         : executor.responseType === 'json'
-          ? JSON.parse(text || 'null')
+          ? this.parseJsonBody(text)
           : text;
     if (!response.ok) throw new Error(`HTTP tool failed with status ${response.status}`);
     return executor.responseType === 'binary'
@@ -237,8 +237,12 @@ export class CloudHarnessToolRegistry {
     toolDirectory: string,
     workspaceRoot: string,
     context: ToolExecutionContext,
+    workspaceWritable: boolean,
   ): Promise<unknown> {
     if (!permissions.subprocess) throw new Error('Script tool subprocess permission is not enabled');
+    if (!workspaceWritable && permissions.filesystem === 'write') {
+      throw new Error('Script write is blocked because the harness filesystem is read-only');
+    }
     const files = await this.loadScriptFiles(join(workspaceRoot, toolDirectory), executor);
     const runtimeRoot = await this.materializeScriptFiles(files);
     try {
@@ -246,8 +250,18 @@ export class CloudHarnessToolRegistry {
       if (!entrypoint.startsWith(`${resolve(runtimeRoot)}/`)) throw new Error('Script entrypoint escapes the tool package');
       const command = executor.runtime === 'typescript' ? 'bun' : 'python3';
       const args = executor.runtime === 'typescript' ? ['run', entrypoint] : [entrypoint];
-      const cwd = permissions.filesystem === 'none' ? runtimeRoot : workspaceRoot;
-      const result = await this.spawnJson(command, args, cwd, context.input, context.secrets, permissions.limits.timeoutMs, permissions.limits.maxOutputBytes);
+      const cwd =
+        permissions.filesystem === 'none' || (!workspaceWritable && permissions.filesystem !== 'write') ? runtimeRoot : workspaceRoot;
+      const subprocessSecrets = this.resolveSubprocessSecrets(permissions, context.secrets);
+      const result = await this.spawnJson(
+        command,
+        args,
+        cwd,
+        context.input,
+        subprocessSecrets,
+        permissions.limits.timeoutMs,
+        permissions.limits.maxOutputBytes,
+      );
       return result.output;
     } finally {
       await import('node:fs/promises').then(({ rm }) => rm(runtimeRoot, { recursive: true, force: true }));
@@ -374,8 +388,30 @@ export class CloudHarnessToolRegistry {
     return target;
   }
 
-  private looksMutating(command: string): boolean {
-    return /\b(rm|mv|cp|touch|mkdir|chmod|chown|tee|sed\s+-i|git\s+(add|commit|push|reset|checkout|merge|rebase))\b/i.test(command);
+  private resolveHttpHosts(allowedHosts: string[], declaredHosts: string[]): string[] {
+    if (!declaredHosts.length) return [...allowedHosts].sort();
+    const allowed = new Set(allowedHosts);
+    const hosts = [...new Set(declaredHosts.filter((host) => allowed.has(host)))].sort();
+    if (!hosts.length) throw new Error('Tool HTTP hosts are not allowed by manifest network policy');
+    return hosts;
+  }
+
+  private resolveSubprocessSecrets(permissions: ToolPermissionManifest, secrets: Record<string, string>): Record<string, string> {
+    const scoped: Record<string, string> = {};
+    for (const name of permissions.secrets ?? []) {
+      const value = secrets[name];
+      if (!value) throw new Error(`Missing declared secret for script tool: ${name}`);
+      scoped[name] = value;
+    }
+    return scoped;
+  }
+
+  private parseJsonBody(text: string): unknown {
+    try {
+      return JSON.parse(text || 'null');
+    } catch {
+      throw new Error('HTTP tool returned invalid JSON');
+    }
   }
 
   private boundTimeout(value: number): number {

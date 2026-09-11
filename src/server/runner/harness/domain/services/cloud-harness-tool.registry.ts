@@ -13,13 +13,16 @@ export class CloudHarnessMcpToolAdapterRegistry {
     session: CloudHarnessMcpBridgeSession,
     registry: CloudHarnessMcpRegistrySnapshot,
     agentRef?: string,
+    signal?: AbortSignal,
   ): Map<string, CloudToolAdapter> {
-    const allowedMcpRefs = agentRef ? registry.agentMcpRefs.get(agentRef) ?? [] : [];
+    const allowedMcpRefs = agentRef ? (registry.agentMcpRefs.get(agentRef) ?? []) : [];
     const tools = new Map<string, CloudToolAdapter>();
+    if (!allowedMcpRefs.length) return tools;
+
     for (const tool of session.listTools(allowedMcpRefs)) {
       const name = cloudHarnessMcpToolName(tool.mcpRef, tool.name);
       tools.set(name, {
-        call: async (_toolName, input) => session.callTool(tool.mcpRef, tool.name, this.asRecord(input), undefined),
+        call: async (_toolName, input) => session.callTool(tool.mcpRef, tool.name, this.asRecord(input), signal),
       });
     }
     tools.set('execute_mcp', {
@@ -30,7 +33,7 @@ export class CloudHarnessMcpToolAdapterRegistry {
         const args = this.asRecord(payload.arguments ?? payload.args ?? {});
         if (!mcpName || !toolName) throw new Error('execute_mcp requires mcp and tool');
         const mcpRef = this.resolveMcpRef(registry, allowedMcpRefs, mcpName);
-        return session.callTool(mcpRef, toolName, args, undefined);
+        return session.callTool(mcpRef, toolName, args, signal);
       },
     });
     tools.set('find_mcp', {
@@ -55,15 +58,16 @@ export class CloudHarnessMcpToolAdapterRegistry {
 
   private resolveMcpRef(registry: CloudHarnessMcpRegistrySnapshot, allowedMcpRefs: string[], mcpName: string): string {
     const allowed = new Set(allowedMcpRefs);
+    if (!allowed.size) throw new Error(`MCP is not permitted for agent: ${mcpName}`);
     const matches = [...registry.mcps.values()].filter(
-      (document) => (document.ref === mcpName || document.name === mcpName) && (!allowed.size || allowed.has(document.ref)),
+      (document) => (document.ref === mcpName || document.name === mcpName) && allowed.has(document.ref),
     );
     if (matches.length !== 1) throw new Error(`MCP is not permitted or ambiguous: ${mcpName}`);
     return matches[0].ref;
   }
 
   private asRecord(value: unknown): Record<string, unknown> {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Tool input must be an object');
     return value as Record<string, unknown>;
   }
 }
@@ -76,4 +80,17 @@ export function mergeCloudToolAdapters(...maps: Array<Map<string, CloudToolAdapt
 
 export function listPermittedMcpTools(tools: CloudHarnessMcpDiscoveredTool[]): string[] {
   return tools.map((tool) => cloudHarnessMcpToolName(tool.mcpRef, tool.name)).sort();
+}
+
+export function filterMcpRegistryByAgentRefs(
+  registry: CloudHarnessMcpRegistrySnapshot,
+  agentRefs: Iterable<string | undefined>,
+): CloudHarnessMcpRegistrySnapshot {
+  const required = new Set<string>();
+  for (const agentRef of agentRefs) {
+    if (!agentRef) continue;
+    for (const mcpRef of registry.agentMcpRefs.get(agentRef) ?? []) required.add(mcpRef);
+  }
+  const mcps = new Map([...registry.mcps.entries()].filter(([ref]) => required.has(ref)));
+  return { mcps, agentMcpRefs: registry.agentMcpRefs };
 }

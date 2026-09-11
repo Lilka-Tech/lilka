@@ -29,6 +29,16 @@ export class CloudAgencyArtifactSourceBuilder {
     if (!input.agency.entryStepId) throw new BadRequestException('Agency entry step is required for cloud publishing');
     const executableSteps = input.steps.filter((step) => step.stepKind !== 'final' && step.stepKind !== 'fail');
     if (!executableSteps.length) throw new BadRequestException('Agency requires at least one executable step');
+    const entryStep = input.steps.find((step) => step.id === input.agency.entryStepId);
+    if (!entryStep || entryStep.stepKind === 'final' || entryStep.stepKind === 'fail') {
+      throw new BadRequestException('Agency entry step must be an executable step');
+    }
+    if (input.steps.some((step) => step.subAgencyId)) {
+      throw new BadRequestException('Sub-agency steps are not supported in cloud publishing yet');
+    }
+    if (input.steps.some((step) => step.parentId)) {
+      throw new BadRequestException('Parallel steps are not supported in cloud publishing yet');
+    }
 
     const agencyRef = await this.harnessRefs.getOrCreateHarnessRef(projectId, 'agency', input.agency.id);
     const agentById = new Map(input.agents.map((agent) => [agent.id, agent]));
@@ -59,7 +69,27 @@ export class CloudAgencyArtifactSourceBuilder {
       name: input.agency.name,
       description: input.agency.description,
       entryStepId: buildHarnessRef('step', input.agency.entryStepId),
-      steps: executableSteps.map((step) => {
+      steps: input.steps.map((step) => {
+        if (step.stepKind === 'final' || step.stepKind === 'fail') {
+          const stepRef = buildHarnessRef('step', step.id);
+          return {
+            id: stepRef,
+            name: step.name,
+            prompt: step.description?.trim() || step.name,
+            agent: {
+              id: stepRef,
+              name: step.name,
+              description: step.description ?? '',
+              systemPrompt: step.description?.trim() || step.name,
+              modelRequirements: ['openai-compatible'],
+              skills: [],
+              tools: [],
+            },
+            allowedNextStepIds: [],
+            stepKind: step.stepKind,
+            maxAttempts: 1,
+          };
+        }
         const agent = agentById.get(step.agentId as UUID)!;
         const snapshotAgent = snapshotAgents.get(agent.id)!;
         const stepRef = buildHarnessRef('step', step.id);
@@ -71,6 +101,7 @@ export class CloudAgencyArtifactSourceBuilder {
           allowedNextStepIds: (step.allowedNextStepIds ?? []).map((id) => buildHarnessRef('step', id)),
           stepKind: step.stepKind,
           maxAttempts: Math.max(1, (step.maxRetries ?? 0) + 1),
+          numberOfReexecutions: step.numberOfReexecutions ?? 1,
         };
       }),
     };

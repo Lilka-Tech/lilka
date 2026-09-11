@@ -11,6 +11,7 @@ export function snapshotToExecutableSteps(snapshot: CloudRuntimeSnapshot, agency
     stepKind: step.stepKind ?? 'normal',
     allowedNextStepIds: step.allowedNextStepIds ?? [],
     maxRetries: Math.max(0, (step.maxAttempts ?? 1) - 1),
+    numberOfReexecutions: step.numberOfReexecutions ?? 1,
     agent: { id: step.id, name: inferStepName(step) },
     parallelChildren: [],
   }));

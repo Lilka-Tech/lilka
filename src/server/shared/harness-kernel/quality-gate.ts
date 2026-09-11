@@ -8,8 +8,14 @@ export function evaluateQualityGate(output: string): QualityGateResult {
 
   const fail = /(?:review_status|status|veredito|resultado)\s*[:=]\s*(?:fail|failed|reprovado|rejected|changes_required|request_changes)/i.test(text);
   const pass = /(?:review_status|status|veredito|resultado)\s*[:=]\s*(?:pass|passed|aprovado|approved|ok)/i.test(text);
-  const rejected = lowered.includes('changes_required') || lowered.includes('request changes') || lowered.includes('reprovado');
-  const approved = lowered.includes('approved') || lowered.includes('aprovado');
+  const rejected =
+    /\b(?:not|não)\s+(?:approved|aprovado)\b/i.test(text) ||
+    lowered.includes('changes_required') ||
+    lowered.includes('request changes') ||
+    lowered.includes('reprovado');
+  const approved =
+    (/\b(?:approved|aprovado)\b/i.test(text) && !/\b(?:not|não)\s+(?:approved|aprovado)\b/i.test(text)) ||
+    (pass && !fail);
   const passed = (pass || approved) && !fail && !rejected;
   return {
     passed,

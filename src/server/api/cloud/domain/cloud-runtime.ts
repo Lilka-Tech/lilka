@@ -17,6 +17,7 @@ export interface CloudRuntimeStep {
   tool?: { name: string; input: unknown };
   qualityGate?: { includes: string };
   maxAttempts?: number;
+  numberOfReexecutions?: number;
   allowedNextStepIds?: string[];
   stepKind?: 'normal' | 'quality_gate' | 'final' | 'fail';
 }

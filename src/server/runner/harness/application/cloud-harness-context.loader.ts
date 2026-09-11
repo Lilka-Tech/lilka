@@ -13,6 +13,7 @@ import {
   type CloudLilkaBundleRef,
   resolveRuntimeFromHarnessBundle,
 } from '@/server/shared/cloud/cloud-lilka-bundle';
+import { isSafeHarnessTarEntry } from '@/server/shared/cloud/safe-harness-tar';
 import * as tar from 'tar';
 import { CloudHarnessToolRegistry } from './cloud-harness-tool-registry';
 
@@ -130,7 +131,7 @@ export class CloudHarnessContextLoader {
     const root = join(workspaceRef, 'root');
     await writeFile(archive, bytes, { mode: 0o600 });
     await mkdir(root, { recursive: true });
-    await tar.x({ cwd: root, gzip: true, file: archive });
+    await tar.x({ cwd: root, gzip: true, file: archive, filter: (path) => isSafeHarnessTarEntry(path) });
     return workspaceRef;
   }
 
@@ -148,7 +149,7 @@ export class CloudHarnessContextLoader {
     try {
       await writeFile(archive, bytes, { mode: 0o600 });
       await mkdir(root, { recursive: true });
-      await tar.x({ cwd: root, gzip: true, file: archive });
+      await tar.x({ cwd: root, gzip: true, file: archive, filter: (path) => isSafeHarnessTarEntry(path) });
       return this.readHarnessTree(root);
     } finally {
       await rm(workspace, { recursive: true, force: true });

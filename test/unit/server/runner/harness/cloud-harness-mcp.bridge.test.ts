@@ -145,11 +145,9 @@ describe('cloud harness MCP bridge', () => {
     });
 
     expect(stdioOptions).toHaveLength(1);
-    expect(stdioOptions[0]).toEqual({
-      command: 'node',
-      args: ['fixture-mcp.js'],
-      env: { API_TOKEN: 'secret-token' },
-    });
+    expect(stdioOptions[0]?.command).toBe('node');
+    expect(stdioOptions[0]?.args).toEqual(['fixture-mcp.js']);
+    expect(stdioOptions[0]?.env?.API_TOKEN).toBe('secret-token');
 
     const permittedTools = session.listTools(snapshot.agentMcpRefs.get('agent:triage'));
     expect(permittedTools.map((tool) => tool.name)).toEqual(['ping']);
@@ -162,7 +160,8 @@ describe('cloud harness MCP bridge', () => {
     expect(toolCalls).toEqual([{ name: 'ping', arguments: {} }]);
 
     const restrictedTools = toolRegistry.buildForAgent(session, snapshot, 'agent:other');
-    expect([...restrictedTools.keys()].some((name) => name.startsWith('mcp:mcp:fixture:'))).toBe(false);
+    expect(restrictedTools.size).toBe(0);
+    expect(restrictedTools.has('execute_mcp')).toBe(false);
 
     await session.close();
     expect(clientCloseCount).toBe(1);

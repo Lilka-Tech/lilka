@@ -163,6 +163,15 @@ function resolveAgencyRuntime(files: HarnessFileMap, agencyId: string): CloudRun
   if (!systemPrompt?.trim()) throw new Error('Harness bundle agency is missing a portable description');
   const rawSteps = Array.isArray(agency.steps) ? agency.steps : [];
   if (!rawSteps.length) throw new Error('Harness bundle agency does not contain steps');
+  for (const raw of rawSteps) {
+    const step = raw as Record<string, unknown>;
+    if (typeof step.subAgencyRef === 'string' && step.subAgencyRef.trim()) {
+      throw new Error('Harness bundle agency contains unsupported sub-agency steps for cloud runtime');
+    }
+    if (typeof step.parentRef === 'string' && step.parentRef.trim()) {
+      throw new Error('Harness bundle agency contains unsupported parallel steps for cloud runtime');
+    }
+  }
   const entryStepRef = typeof agency.entryStepRef === 'string' ? agency.entryStepRef : null;
   if (!entryStepRef) throw new Error('Harness bundle agency is missing entryStepRef');
   const steps: CloudRuntimeStep[] = rawSteps.map((raw) => {
@@ -183,6 +192,10 @@ function resolveAgencyRuntime(files: HarnessFileMap, agencyId: string): CloudRun
     const allowedNextStepRefs = Array.isArray(step.allowedNextStepRefs) ? step.allowedNextStepRefs.filter((item): item is string => typeof item === 'string') : [];
     const stepKind = normalizeStepKind(step.stepKind);
     const maxRetries = typeof step.maxRetries === 'number' && Number.isFinite(step.maxRetries) ? Math.max(1, step.maxRetries + 1) : 1;
+    const numberOfReexecutions =
+      typeof step.numberOfReexecutions === 'number' && Number.isFinite(step.numberOfReexecutions)
+        ? Math.max(1, step.numberOfReexecutions)
+        : 1;
     return {
       id: ref,
       prompt,
@@ -190,6 +203,7 @@ function resolveAgencyRuntime(files: HarnessFileMap, agencyId: string): CloudRun
       allowedNextStepIds: [...allowedNextStepRefs].sort(),
       stepKind,
       maxAttempts: maxRetries,
+      numberOfReexecutions,
     };
   });
   const byId = new Map(steps.map((step) => [step.id, step]));

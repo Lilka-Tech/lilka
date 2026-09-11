@@ -87,7 +87,7 @@ export class CloudHarnessRuntimeService {
 
   execute(input: CloudHarnessRuntimeInput): Promise<CloudHarnessRuntimeResult> {
     if (!input.taskId || !input.cloudRunId || !input.projectId || !input.agencyId || !input.sessionId) {
-      return traverseHarnessSnapshot(input);
+      throw new Error('Cloud harness runtime requires taskId, cloudRunId, projectId, agencyId, and sessionId');
     }
     return this.traversal.execute(input as CloudHarnessTraversalInput);
   }

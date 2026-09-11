@@ -31,7 +31,6 @@ import { CloudHarnessSessionRepository } from './harness/domain/repositories/clo
 import { CloudHarnessMcpBridge } from './harness/domain/services/cloud-harness-mcp.bridge';
 import { CloudHarnessMcpRegistry } from './harness/domain/services/cloud-harness-mcp.registry';
 import { CloudHarnessMcpToolAdapterRegistry } from './harness/domain/services/cloud-harness-tool.registry';
-import { CloudHarnessRuntimeService } from './harness/domain/services/cloud-harness-runtime.service';
 import { CloudHarnessProgressPublisher } from './harness/kernel/cloud-harness-progress.publisher';
 import { CloudHarnessTraversalService } from './harness/kernel/cloud-harness-traversal.service';
 import { TypeOrmCloudHarnessCheckpointRepository } from './harness/outbound/typeorm-cloud-harness-checkpoint.repository';
@@ -99,7 +98,6 @@ const RUNNER_ENTITIES = [
     CloudHarnessMcpToolAdapterRegistry,
     CloudHarnessProgressPublisher,
     CloudHarnessTraversalService,
-    CloudHarnessRuntimeService,
     { provide: CloudHarnessSessionRepository, useClass: TypeOrmCloudHarnessSessionRepository },
     { provide: CloudHarnessCheckpointRepository, useClass: TypeOrmCloudHarnessCheckpointRepository },
     {

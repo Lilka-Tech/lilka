@@ -4,13 +4,13 @@ import { mergeCloudToolAdapters } from '../domain/services/cloud-harness-tool.re
 import {
   executeHarnessAgencySequence,
   executeHarnessAgentSnapshot,
-  parseSendTasksFromModelOutput,
   snapshotEntryStepId,
   snapshotToExecutableSteps,
 } from '@/server/shared/harness-kernel';
 import type { HarnessAgentStepExecutor, HarnessTraversalResult } from '@/server/shared/harness-kernel/types';
 import { CloudHarnessCheckpointRepository } from '../domain/repositories/cloud-harness-checkpoint.repository';
 import { attachHarnessRuntimeCallbacks, createCloudHarnessRuntime } from './cloud-execution-runtime';
+import { runCloudAgentStepWithTools } from './cloud-harness-agent-step.runner';
 import { CloudHarnessProgressPublisher } from './cloud-harness-progress.publisher';
 
 export type CloudHarnessTraversalInput = {
@@ -49,6 +49,11 @@ export class CloudHarnessTraversalService {
         agencyId: input.agencyId,
         input: serializedInput,
         abortSignal: input.signal ?? new AbortController().signal,
+        persistStepExecutions: async (records) => {
+          const latest = records.at(-1);
+          if (!latest) return;
+          await this.checkpoints.save({ sessionId: input.sessionId, stepId: latest.stepId, payload: { stepExecutions: records } });
+        },
       }),
       {
         onStepStart: async (step, attempt) => this.progress.publishStepStart(progressSink, step, attempt),
@@ -63,54 +68,64 @@ export class CloudHarnessTraversalService {
 
     const executeAgentStep = this.createAgentStepExecutor(input);
 
-    if (input.snapshot.kind === 'agent') {
-      const step = steps[0];
-      if (!step) throw new Error('Harness agent snapshot is missing its executable step');
-      return executeHarnessAgentSnapshot({
-        runtime,
-        step,
-        promptInput: `${step.description ?? step.name}\nInput: ${serializedInput}`,
-        systemPrompt: input.snapshot.systemPrompt,
-        executeAgentStep,
-      });
-    }
+    try {
+      if (input.snapshot.kind === 'agent') {
+        const step = steps[0];
+        if (!step) throw new Error('Harness agent snapshot is missing its executable step');
+        return await executeHarnessAgentSnapshot({
+          runtime,
+          step,
+          promptInput: `${step.description ?? step.name}\nInput: ${serializedInput}`,
+          systemPrompt: input.snapshot.systemPrompt,
+          executeAgentStep,
+        });
+      }
 
-    return executeHarnessAgencySequence({
-      runtime,
-      steps,
-      initialInput: serializedInput,
-      systemPrompt: input.snapshot.systemPrompt,
-      entryStepId: snapshotEntryStepId(input.snapshot),
-      executeAgentStep,
-      supportsParallel: false,
-      supportsSubAgency: false,
-    });
+      return await executeHarnessAgencySequence({
+        runtime,
+        steps,
+        initialInput: serializedInput,
+        systemPrompt: input.snapshot.systemPrompt,
+        entryStepId: snapshotEntryStepId(input.snapshot),
+        executeAgentStep,
+        supportsParallel: false,
+        supportsSubAgency: false,
+      });
+    } catch (error) {
+      const activeStep = steps.find((step) => !runtime.completedStepIds.has(step.id)) ?? steps[0];
+      if (activeStep) await this.progress.publishStepFailed(progressSink, activeStep, runtime.attemptsByStep.get(activeStep.id) ?? 1, error);
+      throw error;
+    }
   }
 
   private createAgentStepExecutor(input: CloudHarnessTraversalInput): HarnessAgentStepExecutor {
     return async ({ step, promptInput, systemPrompt, forceSendTaskHandoff }) => {
-      if (input.signal?.aborted) throw new Error('Harness runtime execution aborted');
       const cloudStep = input.snapshot.steps.find((candidate) => candidate.id === step.id);
       const stepTools = cloudStep ? mergeCloudToolAdapters(input.tools, input.resolveTools?.(cloudStep) ?? new Map()) : input.tools;
+      if (input.snapshot.kind === 'agency') {
+        stepTools.set('send_task', {
+          call: async (_name, toolInput) => toolInput,
+        });
+      }
       if (cloudStep?.tool && !stepTools.has(cloudStep.tool.name)) {
         throw new Error(`runtime capability missing: ${cloudStep.tool.name}`);
       }
-      let toolResult: unknown;
       if (cloudStep?.tool) {
         const tool = stepTools.get(cloudStep.tool.name);
-        toolResult = tool ? await tool.call(cloudStep.tool.name, cloudStep.tool.input) : undefined;
+        const toolResult = tool ? await tool.call(cloudStep.tool.name, cloudStep.tool.input) : undefined;
+        if (toolResult !== undefined) {
+          promptInput = `${promptInput}\nTool: ${JSON.stringify(toolResult)}`;
+        }
       }
-      const routingHint = forceSendTaskHandoff
-        ? '\n\nRespond with JSON containing sendTasks: [{ instruction, targetStepId, label? }].'
-        : '\n\nWhen routing forward, include JSON: { "sendTasks": [{ "instruction": "...", "targetStepId": "..." }] }.';
-      const result = await input.model.generate({
-        system: systemPrompt,
-        prompt: `${promptInput}${toolResult === undefined ? '' : `\nTool: ${JSON.stringify(toolResult)}`}${routingHint}`,
-        modelRequirement: cloudStep?.modelRequirement,
+      return runCloudAgentStepWithTools({
+        model: input.model,
+        systemPrompt,
+        promptInput,
+        stepTools,
         signal: input.signal,
+        modelRequirement: cloudStep?.modelRequirement,
+        forceSendTaskHandoff,
       });
-      const sendTasks = parseSendTasksFromModelOutput(result.text);
-      return { output: result.text, sendTasks, usage: result.usage };
     };
   }
 }

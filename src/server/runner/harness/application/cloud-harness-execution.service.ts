@@ -1,5 +1,6 @@
 import { rm } from 'node:fs/promises';
 import { Injectable } from '@nestjs/common';
+import { DataSource } from 'typeorm';
 import { CloudTaskProjectionService } from '@/server/api/cloud-tasks/domain/services/cloud-task-projection.service';
 import { redactCloudValue } from '@/server/shared/cloud/cloud-redaction';
 import type { CloudJobEnvelope } from '@/server/shared/cloud/cloud-job.contract';
@@ -8,16 +9,20 @@ import { CloudHarnessContextLoader } from './cloud-harness-context.loader';
 import { CloudHarnessSessionRepository } from '../domain/repositories/cloud-harness-session.repository';
 import { CloudHarnessMcpBridge } from '../domain/services/cloud-harness-mcp.bridge';
 import { CloudHarnessMcpRegistry } from '../domain/services/cloud-harness-mcp.registry';
-import { CloudHarnessMcpToolAdapterRegistry, mergeCloudToolAdapters } from '../domain/services/cloud-harness-tool.registry';
+import {
+  CloudHarnessMcpToolAdapterRegistry,
+  filterMcpRegistryByAgentRefs,
+  mergeCloudToolAdapters,
+} from '../domain/services/cloud-harness-tool.registry';
 import { CloudHarnessTraversalService } from '../kernel/cloud-harness-traversal.service';
 
 @Injectable()
 export class CloudHarnessExecutionService extends RunnerExecutionPort {
   constructor(
+    private readonly database: DataSource,
     private readonly contextLoader: CloudHarnessContextLoader,
     private readonly sessions: CloudHarnessSessionRepository,
     private readonly traversal: CloudHarnessTraversalService,
-    private readonly cloudTasks: CloudTaskProjectionService,
     private readonly mcpRegistry: CloudHarnessMcpRegistry,
     private readonly mcpBridge: CloudHarnessMcpBridge,
     private readonly mcpToolRegistry: CloudHarnessMcpToolAdapterRegistry,
@@ -46,7 +51,11 @@ export class CloudHarnessExecutionService extends RunnerExecutionPort {
       });
       sessionId = session.id;
 
-      const mcpRegistrySnapshot = workspaceRef ? await this.mcpRegistry.loadFromWorkspace(workspaceRef) : { mcps: new Map(), agentMcpRefs: new Map() };
+      const loadedMcpRegistry = workspaceRef ? await this.mcpRegistry.loadFromWorkspace(workspaceRef) : { mcps: new Map(), agentMcpRefs: new Map() };
+      const mcpRegistrySnapshot = filterMcpRegistryByAgentRefs(
+        loadedMcpRegistry,
+        context.snapshot.steps.map((step) => step.agentRef),
+      );
       if (mcpRegistrySnapshot.mcps.size) {
         mcpSession = await this.mcpBridge.openSession({
           registry: mcpRegistrySnapshot,
@@ -62,7 +71,11 @@ export class CloudHarnessExecutionService extends RunnerExecutionPort {
         model: context.model,
         tools: bundleTools,
         resolveTools: mcpSession
-          ? (step) => mergeCloudToolAdapters(bundleTools, this.mcpToolRegistry.buildForAgent(mcpSession!, mcpRegistrySnapshot, step.agentRef))
+          ? (step) =>
+              mergeCloudToolAdapters(
+                bundleTools,
+                this.mcpToolRegistry.buildForAgent(mcpSession!, mcpRegistrySnapshot, step.agentRef, signal),
+              )
           : undefined,
         signal,
         taskId: context.taskId,
@@ -72,13 +85,6 @@ export class CloudHarnessExecutionService extends RunnerExecutionPort {
         sessionId: session.id,
         emit: async (type, payload) => {
           await this.recordRunEvent(job.runId, type, payload, context.knownSecrets);
-          if (type === 'step.completed' && typeof payload.output === 'string') {
-            await this.cloudTasks.appendAgentComment({
-              cloudRunId: job.runId,
-              stepId: typeof payload.stepId === 'string' ? payload.stepId : null,
-              body: payload.output,
-            });
-          }
         },
       });
 
@@ -119,8 +125,21 @@ export class CloudHarnessExecutionService extends RunnerExecutionPort {
 
   private async recordRunEvent(runId: string, type: string, payload: Record<string, unknown>, knownSecrets: string[]): Promise<void> {
     const sanitized = redactCloudValue(payload, knownSecrets);
-    void runId;
-    void type;
-    void sanitized;
+    const body = JSON.stringify(sanitized);
+    const maxBytes = Number(process.env.CLOUD_RUN_EVENT_MAX_BYTES ?? 16_384);
+    const maxEvents = Number(process.env.CLOUD_RUN_EVENT_LIMIT ?? 10_000);
+    if (Buffer.byteLength(body) > maxBytes) throw new Error('Cloud run event exceeds log size limit');
+    await this.database.transaction(async (manager) => {
+      await manager.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [runId]);
+      const inserted = await manager.query(
+        `INSERT INTO cloud_run_event (id, "runId", sequence, type, payload, "occurredAt")
+         SELECT gen_random_uuid(), $1, COALESCE(MAX(sequence), 0) + 1, $2, $3, now()
+           FROM cloud_run_event WHERE "runId" = $1
+         HAVING COUNT(*) < $4 RETURNING id`,
+        [runId, type, body, maxEvents],
+      );
+      const count = Array.isArray(inserted) ? (Array.isArray(inserted[0]) ? inserted[0].length : inserted.length) : 0;
+      if (!count) throw new Error('Cloud run event limit exceeded');
+    });
   }
 }

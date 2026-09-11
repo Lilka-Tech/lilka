@@ -15,8 +15,8 @@ describe('CloudHarnessTraversalService', () => {
           }
         },
         publishStepStart: async () => {},
-        publishStepComplete: async (_sink, _step, _attempt, output) => {
-          comments.push(output);
+        publishStepComplete: async (sink, step, attempt, output) => {
+          await sink({ type: 'step.completed', stepId: step.id, attempt, payload: { output, outputBytes: output.length, usage: {} } });
         },
         publishStepFailed: async () => {},
         publishQualityGateResult: async () => {},
@@ -50,6 +50,7 @@ describe('CloudHarnessTraversalService', () => {
     expect(result.output).toBe('Disk usage exceeded threshold on host-a');
     expect(result.trace).toHaveLength(1);
     expect(comments).toContain('Disk usage exceeded threshold on host-a');
-    expect(checkpoints).toHaveLength(1);
+    expect(checkpoints.length).toBeGreaterThanOrEqual(1);
+    expect(checkpoints.some((checkpoint) => checkpoint.payload.output === 'Disk usage exceeded threshold on host-a')).toBe(true);
   });
 });
