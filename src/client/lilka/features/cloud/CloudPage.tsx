@@ -365,12 +365,7 @@ export function CloudPage() {
               </Button>
             ) : null}
           </div>
-          <select
-            aria-label="Project"
-            value={endpointProjectId}
-            onChange={(event) => setEndpointProjectId(event.target.value)}
-            disabled={!canUseWebhooks}
-          >
+          <select aria-label="Project" value={endpointProjectId} onChange={(event) => setEndpointProjectId(event.target.value)} disabled={!canUseWebhooks}>
             <option value="">Select a project</option>
             {projects.data?.map((project) => (
               <option key={project.id} value={project.id}>

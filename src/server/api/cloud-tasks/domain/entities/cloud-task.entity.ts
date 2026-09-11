@@ -46,7 +46,10 @@ export class CloudTaskEntity {
   @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt!: Date;
 
-  @OneToMany(() => CloudTaskCommentEntity, (comment) => comment.task)
+  @OneToMany(
+    () => CloudTaskCommentEntity,
+    (comment) => comment.task,
+  )
   comments?: CloudTaskCommentEntity[];
 }
 

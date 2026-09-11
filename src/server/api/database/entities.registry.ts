@@ -24,8 +24,8 @@ import {
 import { CloudAuditEventEntity, CloudCallbackDeliveryEntity, CloudDeadLetterEntity, CloudKillSwitchEntity } from '../cloud/domain/entities/operations.entity';
 import { SecretBindingEntity, SecretMetadataEntity } from '../cloud/domain/entities/secret-metadata.entity';
 import { WebhookDeliveryEntity } from '../cloud/domain/entities/webhook-delivery.entity';
-import { CloudTaskCommentEntity, CloudTaskEntity } from '../cloud-tasks/domain/entities/cloud-task.entity';
 import { WebhookEndpointEntity } from '../cloud/domain/entities/webhook-endpoint.entity';
+import { CloudTaskCommentEntity, CloudTaskEntity } from '../cloud-tasks/domain/entities/cloud-task.entity';
 import { TenantApiKeyEntity } from '../marketplace/domain/entities/api-key.entity';
 import { ProjectEntity } from '../projects/domain/entities/project.entity';
 import { ProjectInviteEntity } from '../projects/domain/entities/project-invite.entity';

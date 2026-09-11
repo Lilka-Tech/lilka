@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { CloudTaskProjectionService } from '@/server/api/cloud-tasks/domain/services/cloud-task-projection.service';
 import {
   assertCloudRunTransition,
   CLOUD_JOB_SCHEMA_VERSION,
@@ -8,7 +9,6 @@ import {
   type CloudRunState,
   type CloudTerminalState,
 } from '@/server/shared/cloud/cloud-job.contract';
-import { CloudTaskProjectionService } from '@/server/api/cloud-tasks/domain/services/cloud-task-projection.service';
 import { type ClaimedCloudJob, RunnerJobRepository } from '../domain/runner-job.repository';
 
 type ClaimRow = {

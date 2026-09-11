@@ -4,12 +4,7 @@ import { CurrentTenantContract } from '@/server/api/tenancy/domain/contracts/cur
 import type { MarketplaceContextData } from '@/server/api/users/inbound/middlewares/marketplace-trpc.context';
 import { CloudTaskService } from '../../domain/services/cloud-task.service';
 import { CloudTaskLiveEventService } from '../../domain/services/cloud-task-live-event.service';
-import {
-  CloudTaskListResponseSchema,
-  CloudTaskLiveEventSchema,
-  QueryCloudTasksByAgencyInput,
-  SubscriptionAgencyCloudTasksInput,
-} from '../dtos/cloud-task.dto';
+import { CloudTaskListResponseSchema, CloudTaskLiveEventSchema, QueryCloudTasksByAgencyInput, SubscriptionAgencyCloudTasksInput } from '../dtos/cloud-task.dto';
 
 @Router({ alias: 'cloudTasks' })
 export class CloudTaskRouter {
@@ -29,11 +24,7 @@ export class CloudTaskRouter {
   }
 
   @Subscription({ input: SubscriptionAgencyCloudTasksInput, output: CloudTaskLiveEventSchema })
-  async *subscribeAgencyCloudTasks(
-    @Ctx() ctx: MarketplaceContextData,
-    @Input() input: { agencyId: string },
-    @Options() options: ProcedureOptions,
-  ) {
+  async *subscribeAgencyCloudTasks(@Ctx() ctx: MarketplaceContextData, @Input() input: { agencyId: string }, @Options() options: ProcedureOptions) {
     this.logger.debug(`agencyId="${input.agencyId}"`);
     const { tenantId } = await this.currentTenant.require(ctx, 'resources:read');
     const snapshot = await this.cloudTasks.listAgencySnapshot(tenantId, input.agencyId);

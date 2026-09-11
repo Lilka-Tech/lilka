@@ -1,8 +1,8 @@
 import { Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import type { CloudRunState } from '@/server/shared/cloud/cloud-job.contract';
 import { CloudRunEntity } from '@/server/api/cloud/domain/entities/cloud-execution.entity';
+import type { CloudRunState } from '@/server/shared/cloud/cloud-job.contract';
 import { CloudTaskEntity } from '../entities/cloud-task.entity';
 import { CloudTaskService } from './cloud-task.service';
 
