@@ -1,0 +1,43 @@
+name: mutation-nightly
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.0'
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install cargo-mutants
+        run: cargo install --locked cargo-mutants
+      - run: bun install --frozen-lockfile
+      - name: Run mutation suite
+        env:
+          LILKA_TEST_TIMEOUT_MS: '1800000'
+          LILKA_TEST_MAX_RSS_MIB: '4096'
+        run: bun test/scripts/run-mutation-suite.mjs
+      - name: Upload mutation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutation-reports
+          path: reports/mutation/
+          if-no-files-found: warn
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: reports/test/
+          if-no-files-found: ignore

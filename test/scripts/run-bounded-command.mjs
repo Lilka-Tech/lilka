@@ -31,7 +31,9 @@ let monitorHandle;
 
 function processGroupResources(processGroupId) {
   try {
-    const output = execFileSync('ps', ['-axo', 'pgid=,rss='], { encoding: 'utf8' });
+    const output = execFileSync('ps', ['-axo', 'pgid=,rss='], {
+      encoding: 'utf8',
+    });
     return output.split('\n').reduce(
       (resources, line) => {
         const [pgid, rss] = line.trim().split(/\s+/).map(Number);

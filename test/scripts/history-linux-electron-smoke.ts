@@ -21,7 +21,12 @@ import type { CapturedHistory } from '@/server/shared/schemas/history-capture.sc
 const run = promisify(execFile);
 const fixtures: ReturnType<typeof spawn>[] = [];
 const token = randomUUID();
-const config = { principalId: randomUUID(), deviceId: randomUUID(), version: 1, policy: HistoryPolicySchema.parse({ enabled: true }) };
+const config = {
+  principalId: randomUUID(),
+  deviceId: randomUUID(),
+  version: 1,
+  policy: HistoryPolicySchema.parse({ enabled: true }),
+};
 const published = new Map<string, string[]>();
 let segmentAttempts = 0;
 const server = createServer(async (request, response) => {
@@ -87,14 +92,25 @@ Gtk.main()
   let id = '';
   for (let i = 0; i < 30 && !id; i++) {
     try {
-      id = (await run('/usr/bin/xdotool', ['search', '--name', `^${title}$`], { timeout: 1000 })).stdout.trim().split('\n')[0]!;
+      id = (
+        await run('/usr/bin/xdotool', ['search', '--name', `^${title}$`], {
+          timeout: 1000,
+        })
+      ).stdout
+        .trim()
+        .split('\n')[0]!;
     } catch {
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
   }
   assert.ok(id, 'GTK window must exist');
-  await run('/usr/bin/xdotool', ['windowactivate', '--sync', id], { timeout: 3000 });
-  const sources = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 1600, height: 1000 } });
+  await run('/usr/bin/xdotool', ['windowactivate', '--sync', id], {
+    timeout: 3000,
+  });
+  const sources = await desktopCapturer.getSources({
+    types: ['window'],
+    thumbnailSize: { width: 1600, height: 1000 },
+  });
   const source = sources.find((item) => item.name === title);
   assert.ok(source, 'Electron must enumerate the actual GTK surface');
   assert.equal(Number(source.id.split(':')[1]), Number(id));

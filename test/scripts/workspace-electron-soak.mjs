@@ -42,7 +42,13 @@ async function connect() {
 const browser = await connect();
 const startedAt = Date.now();
 const samples = [];
-const coverage = { chatGenerations: 0, taskStreams: 0, debuggerCycles: 0, monacoCycles: 0, ptyCycles: 0 };
+const coverage = {
+  chatGenerations: 0,
+  taskStreams: 0,
+  debuggerCycles: 0,
+  monacoCycles: 0,
+  ptyCycles: 0,
+};
 let terminalCreated = false;
 let taskStarted = false;
 
@@ -51,11 +57,17 @@ try {
   const page = context.pages().find((candidate) => candidate.url().includes('localhost:5173')) ?? context.pages()[0];
   if (!page) throw new Error('No Electron renderer page is exposed through CDP');
   if (!page.url().includes('/projects/')) {
-    const preferredProject = page.getByText(process.env.LILKA_SOAK_PROJECT ?? 'LLM Compression', { exact: true }).first();
+    const preferredProject = page
+      .getByText(process.env.LILKA_SOAK_PROJECT ?? 'LLM Compression', {
+        exact: true,
+      })
+      .first();
     await preferredProject.waitFor({ state: 'visible', timeout: 60_000 });
     await preferredProject.click();
   }
-  const projectNav = page.getByRole('navigation', { name: 'Superfícies do projeto' });
+  const projectNav = page.getByRole('navigation', {
+    name: 'Superfícies do projeto',
+  });
   await projectNav.waitFor({ state: 'visible', timeout: 60_000 });
 
   const navigate = async (label) => {
@@ -96,7 +108,10 @@ try {
       .click()
       .catch(() => undefined);
     if (!taskStarted) {
-      const newTask = page.getByRole('button', { name: 'Nova task', exact: true });
+      const newTask = page.getByRole('button', {
+        name: 'Nova task',
+        exact: true,
+      });
       if (await newTask.isVisible().catch(() => false)) {
         await newTask.click();
         const taskInput = page.getByPlaceholder('Contexto, comando ou dados para a tarefa');
@@ -140,7 +155,15 @@ try {
   const rssSlopeMiBPerHour = slopePerHour(samples, 'rssBytes');
   const initialProcesses = new Set(samples[0]?.processIds ?? []);
   const unexpectedProcessIds = (samples.at(-1)?.processIds ?? []).filter((pid) => !initialProcesses.has(pid));
-  const result = { durationMs: Date.now() - startedAt, intervalMs, coverage, heapSlopeMiBPerHour, rssSlopeMiBPerHour, unexpectedProcessIds, samples };
+  const result = {
+    durationMs: Date.now() - startedAt,
+    intervalMs,
+    coverage,
+    heapSlopeMiBPerHour,
+    rssSlopeMiBPerHour,
+    unexpectedProcessIds,
+    samples,
+  };
   console.log(JSON.stringify(result, null, 2));
   if (Object.values(coverage).some((count) => count === 0)) {
     throw new Error(

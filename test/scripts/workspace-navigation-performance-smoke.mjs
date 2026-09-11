@@ -20,7 +20,13 @@ function processRss(processIds) {
       .filter(Boolean)
       .map((line) => {
         const match = line.trim().match(/^(\d+)\s+(\d+)\s+(.+)$/);
-        return match ? { pid: Number(match[1]), rssKiB: Number(match[2]), command: match[3] } : null;
+        return match
+          ? {
+              pid: Number(match[1]),
+              rssKiB: Number(match[2]),
+              command: match[3],
+            }
+          : null;
       })
       .filter(Boolean);
     return { totalKiB: rows.reduce((sum, row) => sum + row.rssKiB, 0), rows };
@@ -59,7 +65,9 @@ try {
     await preferredProject.click();
     console.error('[workspace-perf] selected project');
   }
-  await page.waitForSelector('nav[aria-label="Superfícies do projeto"]', { timeout: 60_000 });
+  await page.waitForSelector('nav[aria-label="Superfícies do projeto"]', {
+    timeout: 60_000,
+  });
   console.error('[workspace-perf] project navigation ready');
   await page.evaluate(() => {
     if (window.__lilkaPerformanceSmoke?.routeListener) {
@@ -74,14 +82,20 @@ try {
     window.addEventListener('lilka:workspace-route-performance', routeListener);
     if ('PerformanceObserver' in window && PerformanceObserver.supportedEntryTypes?.includes('longtask')) {
       const observer = new PerformanceObserver((list) => {
-        for (const entry of list.getEntries()) window.__lilkaPerformanceSmoke.longTasks.push({ startTime: entry.startTime, duration: entry.duration });
+        for (const entry of list.getEntries())
+          window.__lilkaPerformanceSmoke.longTasks.push({
+            startTime: entry.startTime,
+            duration: entry.duration,
+          });
       });
       observer.observe({ type: 'longtask', buffered: true });
       window.__lilkaPerformanceSmoke.observer = observer;
     }
   });
 
-  const titlebar = page.getByRole('navigation', { name: 'Superfícies do projeto' });
+  const titlebar = page.getByRole('navigation', {
+    name: 'Superfícies do projeto',
+  });
   const navigate = async (label) => {
     const link = titlebar.getByRole('link', { name: label, exact: true });
     const startedAt = performance.now();
@@ -103,7 +117,10 @@ try {
     .waitFor({ state: 'visible', timeout: 5_000 })
     .catch(() => undefined);
   const changesPanel = await changesPanelHeading.count();
-  const baseline = await page.evaluate(() => ({ domNodes: document.querySelectorAll('*').length, heapBytes: performance.memory?.usedJSHeapSize ?? null }));
+  const baseline = await page.evaluate(() => ({
+    domNodes: document.querySelectorAll('*').length,
+    heapBytes: performance.memory?.usedJSHeapSize ?? null,
+  }));
 
   await navigate('Cowork');
   const newTerminal = page.getByRole('button', { name: 'Novo terminal' });
@@ -137,10 +154,18 @@ try {
   const driverDurations = [];
   const samples = [];
   for (let cycle = 1; cycle <= cycles; cycle += 1) {
-    for (const label of ['Agências', 'Harness', 'Cowork', 'Chat']) driverDurations.push({ cycle, to: label, durationMs: await navigate(label) });
+    for (const label of ['Agências', 'Harness', 'Cowork', 'Chat'])
+      driverDurations.push({
+        cycle,
+        to: label,
+        durationMs: await navigate(label),
+      });
     samples.push({
       cycle,
-      ...(await page.evaluate(() => ({ domNodes: document.querySelectorAll('*').length, heapBytes: performance.memory?.usedJSHeapSize ?? null }))),
+      ...(await page.evaluate(() => ({
+        domNodes: document.querySelectorAll('*').length,
+        heapBytes: performance.memory?.usedJSHeapSize ?? null,
+      }))),
     });
   }
 

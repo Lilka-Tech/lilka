@@ -1,0 +1,67 @@
+/** @typedef {'pure' | 'sqlite' | 'postgres' | 'native-history' | 'e2e'} TestTier */
+
+/** @type {Record<TestTier, string>} */
+export const TIER_LETTERS = {
+  pure: 'A',
+  sqlite: 'B',
+  postgres: 'C',
+  'native-history': 'D',
+  e2e: 'E',
+};
+
+/** @type {Record<TestTier, number>} */
+export const TIER_CONCURRENCY = {
+  pure: 8,
+  sqlite: 2,
+  postgres: 1,
+  'native-history': 1,
+  e2e: 1,
+};
+
+/**
+ * @param {string} filePath
+ * @returns {boolean}
+ */
+export function isNativeHistoryTest(filePath) {
+  const normalized = filePath.replaceAll('\\', '/');
+
+  if (normalized.startsWith('test/integration/server/lilka/') && /\/history-.*\.test\.ts$/.test(normalized)) {
+    return true;
+  }
+
+  return normalized.startsWith('test/unit/server/lilka/modules/memories/') && /history|chronicle/.test(normalized);
+}
+
+/**
+ * @param {string} filePath
+ * @returns {TestTier}
+ */
+export function classifyTestTier(filePath) {
+  const normalized = filePath.replaceAll('\\', '/');
+
+  if (normalized.startsWith('test/e2e/')) return 'e2e';
+  if (normalized.startsWith('test/integration/server/cloud/')) return 'postgres';
+  if (isNativeHistoryTest(normalized)) return 'native-history';
+
+  if (normalized.startsWith('test/unit/client/') || normalized.startsWith('test/unit/contributions/') || normalized.startsWith('test/unit/architecture/')) {
+    return 'pure';
+  }
+
+  return 'sqlite';
+}
+
+/** @param {string} filePath @returns {TestTier} */
+export const tierForFile = classifyTestTier;
+
+/**
+ * @param {TestTier} tier
+ * @returns {number}
+ */
+export function tierConcurrency(tier) {
+  return TIER_CONCURRENCY[tier] ?? 1;
+}
+
+/** @returns {TestTier[]} */
+export function tierExecutionOrder() {
+  return ['pure', 'sqlite', 'postgres', 'native-history', 'e2e'];
+}

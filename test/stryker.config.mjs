@@ -17,8 +17,8 @@ export default {
   },
   coverageAnalysis: 'off',
   disableTypeChecks: 'src/**/*.{ts,tsx}',
-  concurrency: 1,
-  timeoutMS: 60_000,
+  concurrency: 4,
+  timeoutMS: 120_000,
   reporters: ['clear-text', 'progress', 'html', 'json'],
   htmlReporter: {
     fileName: 'reports/mutation/mutation.html',

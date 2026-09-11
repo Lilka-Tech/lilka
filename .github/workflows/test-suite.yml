@@ -1,0 +1,65 @@
+name: test-suite
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-suite-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      LILKA_TEST_SHARD_INDEX: ${{ matrix.shard }}
+      LILKA_TEST_SHARD_COUNT: 4
+      LILKA_TEST_RUN_MUTATION: false
+      LILKA_TEST_STAGE: sharded-only
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.0'
+
+      - name: Prepare Rust for the Harness filesystem module
+        run: rustup toolchain install stable --profile minimal
+
+      - name: Cache native harness artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            .lilka/cache/native
+            output/native/harness-fs
+          key: lilka-native-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'src/infrastructure/native/harness-fs/**') }}
+          restore-keys: |
+            lilka-native-${{ runner.os }}-
+
+      - name: Cache Cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: lilka-cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            lilka-cargo-${{ runner.os }}-
+
+      - run: bun install --frozen-lockfile
+      - run: bun run build:harness-fs
+      - run: bun run build:test-runner
+      - run: bun run test:manifest
+      - run: bun test/scripts/run-full-suite.mjs

@@ -6,13 +6,12 @@ node_modules/
 .*
 !.github/
 !.github/**
-!.lilka/
-!.lilka/**
 !src/infrastructure/env/.env.example
 !src/client/lilka/.env.example
 !src/client/lilka/.env.production
 /graphify-out/
 /output/
+/.lilka/
 /scratch/
 /test-results/
 /.playwright-cli/
@@ -38,6 +37,7 @@ docs/agent-guides/*
 graphify-out/
 
 /src/infrastructure/native/harness-fs/target/
+/src/infrastructure/native/test-runner/target/
 
 /test/performance/reports/
 

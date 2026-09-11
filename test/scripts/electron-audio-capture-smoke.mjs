@@ -124,7 +124,11 @@ try {
     error: raw.error,
   };
 } catch {
-  meta = { parseError: true, stderr: result.stderr, stdout: result.stdout?.slice(0, 500) };
+  meta = {
+    parseError: true,
+    stderr: result.stderr,
+    stdout: result.stdout?.slice(0, 500),
+  };
 }
 
 const ffprobe = spawnSync('ffprobe', ['-hide_banner', '-show_entries', 'stream=codec_type,codec_name', '-of', 'csv=p=0', outputWebm], { encoding: 'utf8' });
@@ -136,7 +140,19 @@ const streams = ffprobe.stdout
   .filter(Boolean);
 const hasAudio = streams.some((line) => line.endsWith(',audio'));
 
-console.log(JSON.stringify({ meta, streams, hasAudio, exitCode: result.status, stderrTail: result.stderr?.slice(-800) ?? '' }, null, 2));
+console.log(
+  JSON.stringify(
+    {
+      meta,
+      streams,
+      hasAudio,
+      exitCode: result.status,
+      stderrTail: result.stderr?.slice(-800) ?? '',
+    },
+    null,
+    2,
+  ),
+);
 
 rmSync(workDir, { recursive: true, force: true });
 process.exit(meta.error || !hasAudio ? 1 : 0);
