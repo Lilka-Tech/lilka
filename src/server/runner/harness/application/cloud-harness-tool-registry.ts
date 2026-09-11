@@ -7,6 +7,7 @@ import { parseDocument } from 'yaml';
 import type { CloudManifest } from '@/server/api/cloud/domain/cloud-manifest';
 import type { CloudToolAdapter } from '@/server/api/cloud/domain/cloud-runtime';
 import { EgressPolicyService } from '@/server/api/cloud/domain/services/egress-policy.service';
+import { safeHarnessJoin } from '@/server/shared/cloud/safe-harness-tar';
 import {
   type CustomToolExecutor,
   type ToolArtifactV1,
@@ -75,19 +76,21 @@ export class CloudHarnessToolRegistry {
   }
 
   private async loadDefinitions(workspaceRoot: string): Promise<Map<string, HarnessToolDefinition>> {
-    const manifest = await this.readYaml(join(workspaceRoot, 'manifest.yaml'), 'manifest.yaml');
+    const manifest = await this.readYaml(safeHarnessJoin(workspaceRoot, 'manifest.yaml'), 'manifest.yaml');
     const resources = (manifest.resources as Record<string, Array<{ id: string; path: string }>> | undefined) ?? {};
     const definitions = new Map<string, HarnessToolDefinition>();
 
     for (const entry of resources.tool ?? []) {
-      const document = await this.readYaml(join(workspaceRoot, entry.path), entry.path);
+      const entryPath = safeHarnessJoin(workspaceRoot, entry.path);
+      const document = await this.readYaml(entryPath, entry.path);
       const artifact = this.parseEmbeddedArtifact(document, entry.path);
       const toolDirectory = entry.path.slice(0, entry.path.lastIndexOf('/'));
       this.indexDefinition(definitions, { artifact, toolDirectory });
     }
 
     for (const entry of resources['tool-pack'] ?? []) {
-      const document = await this.readYaml(join(workspaceRoot, entry.path), entry.path);
+      const entryPath = safeHarnessJoin(workspaceRoot, entry.path);
+      const document = await this.readYaml(entryPath, entry.path);
       const pack = ToolPackArtifactV1Schema.parse(this.unwrapArtifact(document, entry.path));
       for (const artifact of pack.tools) {
         const toolDirectory = entry.path.slice(0, entry.path.lastIndexOf('/'));

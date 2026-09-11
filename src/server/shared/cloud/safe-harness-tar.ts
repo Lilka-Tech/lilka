@@ -1,5 +1,7 @@
 import * as tar from 'tar';
 
+import { resolve } from 'node:path';
+
 export function isSafeHarnessTarEntry(path: string): boolean {
   const normalized = path.replace(/\\/g, '/').replace(/^\/+/, '');
   if (!normalized || normalized === '.' || normalized === '..') return false;
@@ -34,6 +36,31 @@ export async function extractHarnessTarArchive(
       if (totalBytes > maxTotalBytes) throw new Error('Harness bundle exceeds size limit');
     },
   });
+}
+
+export function assertSafeHarnessRelativePath(path: string): void {
+  const normalized = path.replaceAll('\\', '/');
+  if (!normalized || normalized.startsWith('/') || /^[A-Za-z]:/.test(path) || normalized.split('/').includes('..')) {
+    throw new Error(`Unsafe harness path: ${path}`);
+  }
+}
+
+export function safeHarnessJoin(root: string, path: string): string {
+  assertSafeHarnessRelativePath(path);
+  const target = resolve(root, path);
+  if (target !== root && !target.startsWith(`${root}/`)) throw new Error(`Harness path escapes its root: ${path}`);
+  return target;
+}
+
+export function assertManifestResourcePaths(manifest: Record<string, unknown>): void {
+  const resources = manifest.resources as Record<string, Array<{ path?: string }>> | undefined;
+  if (!resources) return;
+  for (const entries of Object.values(resources)) {
+    if (!Array.isArray(entries)) continue;
+    for (const entry of entries) {
+      if (typeof entry?.path === 'string') assertSafeHarnessRelativePath(entry.path);
+    }
+  }
 }
 
 export function assertPortableMcpArgs(args: string[] | undefined): string[] {

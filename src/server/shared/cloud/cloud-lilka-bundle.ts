@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import * as tar from 'tar';
 import { parseDocument } from 'yaml';
 import type { CloudRuntimeSnapshot, CloudRuntimeStep } from '@/server/api/cloud/domain/cloud-runtime';
-import { extractHarnessTarArchive } from './safe-harness-tar';
+import { extractHarnessTarArchive, assertManifestResourcePaths, assertSafeHarnessRelativePath } from './safe-harness-tar';
 
 export const CLOUD_LILKA_BUNDLE_FORMAT = 'lilka-harness-v1' as const;
 export const CLOUD_LILKA_BUNDLE_ENCODING = 'tar+gzip' as const;
@@ -98,9 +98,11 @@ export async function unpackHarnessBundle(bytes: Uint8Array): Promise<HarnessFil
 export function assertValidHarnessBundle(files: HarnessFileMap): void {
   if (!files.has('manifest.yaml')) throw new Error('Harness bundle is missing manifest.yaml');
   for (const [path, body] of files) {
+    assertSafeHarnessRelativePath(path);
     if (BUNDLE_PATH.test(path)) throw new Error(`Harness bundle path is not portable: ${path}`);
     if (body.includes(0)) throw new Error(`Harness bundle contains binary file: ${path}`);
   }
+  assertManifestResourcePaths(readYaml(files, 'manifest.yaml'));
 }
 
 export function resolveRuntimeFromHarnessBundle(
