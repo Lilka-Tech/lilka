@@ -357,6 +357,7 @@ export class AcpStreamAdapter {
                 memoryContext,
                 conversationContext,
                 knowledgeContext,
+                sessionContext,
                 taskMissionContext,
                 Boolean(connection.orchestrationBridge),
                 useRtk,
