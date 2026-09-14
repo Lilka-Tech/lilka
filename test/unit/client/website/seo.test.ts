@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'bun:test';
+import { Window } from 'happy-dom';
+import { applyPageSeo, getPageSeo, normalizeWebsitePath } from '@/client/website/seo';
+
+function withDom(url: string, run: () => void) {
+  const browser = new Window({ url });
+  const previous = {
+    window: globalThis.window,
+    document: globalThis.document,
+    HTMLElement: globalThis.HTMLElement,
+  };
+  Object.assign(globalThis, {
+    window: browser,
+    document: browser.document,
+    HTMLElement: browser.HTMLElement,
+  });
+  try {
+    run();
+  } finally {
+    Object.assign(globalThis, previous);
+  }
+}
+
+describe('website SEO', () => {
+  it('normalizes trailing slashes and unknown paths', () => {
+    expect(normalizeWebsitePath('/privacy/')).toBe('/privacy');
+    expect(normalizeWebsitePath('/unknown')).toBe('/');
+  });
+
+  it('marks /cla as a noindex alias of /contribute', () => {
+    const contribute = getPageSeo('/contribute');
+    const cla = getPageSeo('/cla');
+
+    expect(contribute.canonicalPath).toBe('/contribute');
+    expect(cla.canonicalPath).toBe('/contribute');
+    expect(cla.noindex).toBe(true);
+  });
+
+  it('updates document metadata for legal pages', () => {
+    withDom('https://lilka.tech/privacy', () => {
+      applyPageSeo('/privacy');
+
+      expect(document.title).toBe('Política de privacidade — Lilka');
+      expect(document.documentElement.lang).toBe('pt-BR');
+      expect(document.querySelector('meta[name="description"]')?.getAttribute('content')).toContain('lilka.tech');
+      expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe('https://lilka.tech/privacy');
+      expect(document.querySelector('meta[property="og:locale"]')?.getAttribute('content')).toBe('pt_BR');
+      expect(document.getElementById('lilka-structured-data')).toBeNull();
+    });
+  });
+
+  it('publishes structured data on the homepage', () => {
+    withDom('https://lilka.tech/', () => {
+      applyPageSeo('/');
+
+      const structuredData = document.getElementById('lilka-structured-data')?.textContent;
+      expect(structuredData).toContain('"@type":"SoftwareApplication"');
+      expect(structuredData).toContain('"@type":"Organization"');
+      expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('index, follow');
+    });
+  });
+});

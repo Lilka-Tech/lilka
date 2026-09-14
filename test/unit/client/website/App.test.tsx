@@ -113,5 +113,18 @@ describe('website App links', () => {
     expect(document).toContain('name="description" content="Lilka lets you design the exact steps your AI takes');
     expect(document).toContain('property="og:title" content="Lilka — Your agent needs a process"');
     expect(document).toContain('property="og:image" content="https://lilka.tech/assets/motion/section-01-hero.png"');
+    expect(document).toContain('rel="canonical" href="https://lilka.tech/"');
+    expect(document).toContain('name="twitter:card" content="summary_large_image"');
+    expect(document).toContain('href="/sitemap.xml"');
+  });
+
+  it('ships crawlable robots.txt and sitemap.xml', async () => {
+    const robots = await Bun.file(new URL('../../../../src/client/website/public/robots.txt', import.meta.url)).text();
+    const sitemap = await Bun.file(new URL('../../../../src/client/website/public/sitemap.xml', import.meta.url)).text();
+
+    expect(robots).toContain('Sitemap: https://lilka.tech/sitemap.xml');
+    expect(sitemap).toContain('<loc>https://lilka.tech/privacy</loc>');
+    expect(sitemap).toContain('<loc>https://lilka.tech/contributors</loc>');
+    expect(sitemap).not.toContain('<loc>https://lilka.tech/cla</loc>');
   });
 });
