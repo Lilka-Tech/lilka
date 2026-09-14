@@ -24,12 +24,13 @@ export interface HarnessSectionDef {
 
 export const HARNESS_SECTIONS: HarnessSectionDef[] = [
   // Resources
-  { id: 'sharing', label: uiText('components.sharing.99df0a'), icon: 'Share', category: 'resources', path: 'resources/sharing' },
   { id: 'agents', label: uiText('projects.linked.agents.1e2a03'), icon: 'Agents', category: 'resources', path: 'resources/agents' },
   { id: 'agencies', label: uiText('projects.linked.agencies.d20415'), icon: 'Agency', category: 'resources', path: 'resources/agencies' },
+  { id: 'tasks', label: uiText('projects.tasks.and.runs.1c0514'), icon: 'Check', category: 'resources', path: 'resources/tasks' },
   { id: 'conversations', label: uiText('components.conversations.86d0e6'), icon: 'Chat', category: 'resources', path: 'resources/conversations' },
   { id: 'commands', label: uiText('components.commands.0c3e00'), icon: 'Terminal', category: 'resources', path: 'resources/commands' },
   { id: 'memories', label: uiText('projects.memories.51bd01'), icon: 'Brain', category: 'resources', path: 'resources/memories' },
+  { id: 'chronicles', label: uiText('projects.harness.chronicles.a1b2dd'), icon: 'Book', category: 'resources', path: 'resources/chronicles' },
   { id: 'knowledge', label: 'Knowledge', icon: 'Sparkles', category: 'resources', path: 'resources/knowledge' },
   { id: 'recordings', label: uiText('components.recordings.af7ab8'), icon: 'PlayO', category: 'resources', path: 'resources/recordings' },
   { id: 'triggers', label: 'Triggers', icon: 'Zap', category: 'resources', path: 'resources/triggers' },

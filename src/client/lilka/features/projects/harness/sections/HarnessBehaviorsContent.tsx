@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { SystemBehaviorDetailPanel } from '@/client/lilka/features/projects/harness/sections/SystemBehaviorDetailPanel';
 import { t as uiText } from '@/client/lilka/i18n';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
@@ -13,12 +12,15 @@ const BEHAVIORS = [
   ['chronicle', 'Chronicles'],
 ] as const;
 
-export function HarnessBehaviorsContent() {
+type HarnessBehaviorsContentProps = {
+  headerActionsTarget?: HTMLElement | null;
+};
+
+export function HarnessBehaviorsContent({ headerActionsTarget = null }: HarnessBehaviorsContentProps) {
   const { projectId } = useActiveProject();
   const [selected, setSelected] = useState<(typeof BEHAVIORS)[number][0]>('context-compression');
   return (
     <div style={{ display: 'grid', gap: 16 }}>
-      <InlineStatus compact>{uiText('projects.these.settings.belong.to.this.project.restoring.defaults.changes.7a7ace')}</InlineStatus>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
         {BEHAVIORS.map(([key, label]) => (
           <button key={key} type="button" className={`lk-btn lk-sm ${selected === key ? 'lk-primary' : 'lk-ghost'}`} onClick={() => setSelected(key)}>
@@ -26,7 +28,7 @@ export function HarnessBehaviorsContent() {
           </button>
         ))}
       </div>
-      <SystemBehaviorDetailPanel behaviorKey={selected} fixedProjectId={projectId} />
+      <SystemBehaviorDetailPanel behaviorKey={selected} fixedProjectId={projectId} headerActionsTarget={headerActionsTarget} />
     </div>
   );
 }

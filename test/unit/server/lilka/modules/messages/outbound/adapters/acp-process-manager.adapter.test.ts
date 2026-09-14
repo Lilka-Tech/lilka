@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'bun:test';
-import { AcpProcessManager } from '@/server/lilka/messages/outbound/adapters/acp-process-manager.adapter';
+import { AcpProcessManager, resolveAcpSpawnCwd } from '@/server/lilka/messages/outbound/adapters/acp-process-manager.adapter';
+import { homedir } from 'node:os';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('AcpProcessManager', () => {
+  it('spawns every ACP provider from a neutral cwd', () => {
+    expect(resolveAcpSpawnCwd('npx')).toBe(homedir());
+    expect(resolveAcpSpawnCwd('/Users/me/.lilka/acp/opencode/opencode')).toBe(homedir());
+    expect(resolveAcpSpawnCwd('kiro-cli')).toBe(homedir());
+  });
+
   it('kills the spawned ACP process when its execution is aborted', async () => {
     const abortController = new AbortController();
     const manager = new AcpProcessManager(createPinoLoggerMock() as any);

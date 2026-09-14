@@ -6,7 +6,9 @@ import { DataSource } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { SystemBehaviorSettingEntity } from '@/server/lilka/system-behaviors/domain/entities/system-behavior-setting.entity';
+import { BehaviorHookBindingEntity } from '@/server/lilka/system-behaviors/domain/entities/behavior-hook-binding.entity';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { HOOKABLE_BEHAVIOR_KEYS, NATIVE_HOOK_CATALOG } from '@/server/shared/types/lifecycle-hook';
 import { SYSTEM_BEHAVIOR_DEFINITIONS, type SystemBehaviorKey } from '@/server/shared/types/system-behavior';
 import { behaviorAgentId } from '../../application/services/behavior-prompt';
 
@@ -92,6 +94,67 @@ export class SystemBehaviorMigrationSeed implements OnModuleInit {
     });
     await this.migrateAgentlessBehaviors();
     await this.localizeOwnedDisplayDefaults();
+    await this.ensureBehaviorHookBindings();
+  }
+
+  async ensureBehaviorHookBindings() {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
+      const migrationId = '20260914-behavior-hook-bindings-v1';
+      await manager.query(
+        `CREATE TABLE IF NOT EXISTS "behavior_hook_binding_entity" (
+          "id" varchar PRIMARY KEY NOT NULL,
+          "projectId" varchar NOT NULL,
+          "behaviorKey" varchar NOT NULL,
+          "event" varchar NOT NULL,
+          "kind" varchar NOT NULL DEFAULT 'native',
+          "nativeKey" varchar,
+          "name" varchar NOT NULL,
+          "description" text NOT NULL DEFAULT '',
+          "enabled" boolean NOT NULL DEFAULT 0,
+          "matcher" varchar,
+          "handlers" text NOT NULL DEFAULT '[]',
+          "cronExpression" varchar,
+          "timezone" varchar,
+          "sortOrder" integer NOT NULL DEFAULT 0,
+          "createdAt" datetime NOT NULL DEFAULT (datetime('now')),
+          "updatedAt" datetime NOT NULL DEFAULT (datetime('now'))
+        )`,
+      );
+      await manager.query(
+        'CREATE UNIQUE INDEX IF NOT EXISTS "UQ_behavior_hook_native" ON "behavior_hook_binding_entity" ("projectId", "behaviorKey", "nativeKey") WHERE "nativeKey" IS NOT NULL',
+      );
+      if ((await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [migrationId])).length) return;
+      const projects: Array<{ id: string }> = await manager.query('SELECT id FROM project_entity');
+      const repo = manager.getRepository(BehaviorHookBindingEntity);
+      for (const project of projects) {
+        for (const behaviorKey of HOOKABLE_BEHAVIOR_KEYS) {
+          for (const [index, native] of NATIVE_HOOK_CATALOG.entries()) {
+            const existing = await repo.findOne({ where: { projectId: project.id, behaviorKey, nativeKey: native.nativeKey } });
+            if (existing) continue;
+            await repo.save(
+              repo.create({
+                id: randomUUID(),
+                projectId: project.id,
+                behaviorKey,
+                event: native.event,
+                kind: 'native',
+                nativeKey: native.nativeKey,
+                name: native.name,
+                description: native.description,
+                enabled: false,
+                matcher: native.defaultMatcher ?? null,
+                handlers: native.uiOnly ? [] : [{ type: 'agency', workflowMode: 'complex', prompt: '' }],
+                sortOrder: index,
+              }),
+            );
+          }
+        }
+      }
+      await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
+        migrationId,
+        JSON.stringify({ projectCount: projects.length }),
+      ]);
+    });
   }
 
   /**

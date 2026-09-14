@@ -23,8 +23,11 @@ import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity'
 import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
 import { StepRepository } from '@/server/lilka/steps/domain/repositories/step.repository';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
+import { BehaviorHookService } from '@/server/lilka/system-behaviors/application/services/behavior-hook.service';
 import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
+import { BehaviorHookBindingEntity } from '@/server/lilka/system-behaviors/domain/entities/behavior-hook-binding.entity';
 import { SystemBehaviorSettingEntity } from '@/server/lilka/system-behaviors/domain/entities/system-behavior-setting.entity';
+import type { BehaviorHookKey } from '@/server/shared/types/lifecycle-hook';
 import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { CustomToolApprovalEntity, CustomToolPackEntity, CustomToolRevisionEntity } from '@/server/lilka/tools/domain/entities/custom-tool-support.entities';
@@ -90,7 +93,9 @@ export class ApplyProjectSnapshotUseCase {
     @Optional() @InjectRepository(AcpProviderEntity) private readonly acpProviders?: Repository<AcpProviderEntity>,
     @Optional() private readonly registryBindings?: AcpRegistryBindingsService,
     @Optional() @InjectRepository(SystemBehaviorSettingEntity) private readonly behaviorSettings?: Repository<SystemBehaviorSettingEntity>,
+    @Optional() @InjectRepository(BehaviorHookBindingEntity) private readonly behaviorHookBindings?: Repository<BehaviorHookBindingEntity>,
     @Optional() private readonly systemBehaviors?: SystemBehaviorService,
+    @Optional() private readonly behaviorHooks?: BehaviorHookService,
   ) {}
 
   async execute(projectId: string, input: ProjectSnapshot, options: ProjectSnapshotApplyOptions = {}): Promise<ProjectEntity> {
@@ -462,6 +467,9 @@ export class ApplyProjectSnapshotUseCase {
             'Could not reconstruct behavior structure on import; settings preserved',
           );
         }
+      }
+      if (item.hooks?.length && (item.key === 'memory-extraction' || item.key === 'self-improvement')) {
+        await this.applyBehaviorHooks(projectId, item.key as BehaviorHookKey, item.hooks);
       }
     }
     if (this.plugins) await this.plugins.applyPortableRequirements(projectId, snapshot.harness.plugins, ids);
@@ -1066,6 +1074,49 @@ export class ApplyProjectSnapshotUseCase {
     };
 
     for (const agencyRef of edges.keys()) visit(agencyRef);
+  }
+
+  private async applyBehaviorHooks(
+    projectId: string,
+    behaviorKey: BehaviorHookKey,
+    hooks: NonNullable<ProjectSnapshot['harness']['behaviors'][number]['hooks']>,
+  ): Promise<void> {
+    if (!this.behaviorHookBindings) return;
+    if (this.behaviorHooks) await this.behaviorHooks.ensureNativeHooks(projectId);
+    for (const hook of hooks) {
+      const existing = hook.nativeKey
+        ? await this.behaviorHookBindings.findOne({ where: { projectId, behaviorKey, nativeKey: hook.nativeKey } })
+        : await this.behaviorHookBindings.findOne({ where: { projectId, behaviorKey, event: hook.event, name: hook.name, kind: 'custom' } });
+      if (existing) {
+        existing.enabled = hook.enabled;
+        existing.matcher = hook.matcher ?? null;
+        existing.handlers = hook.handlers;
+        existing.description = hook.description;
+        existing.cronExpression = hook.cronExpression ?? null;
+        existing.timezone = hook.timezone ?? null;
+        existing.sortOrder = hook.sortOrder;
+        await this.behaviorHookBindings.save(existing);
+        continue;
+      }
+      if (hook.kind === 'native') continue;
+      await this.behaviorHookBindings.save(
+        this.behaviorHookBindings.create({
+          projectId,
+          behaviorKey,
+          event: hook.event,
+          kind: 'custom',
+          nativeKey: null,
+          name: hook.name,
+          description: hook.description,
+          enabled: hook.enabled,
+          matcher: hook.matcher ?? null,
+          handlers: hook.handlers,
+          cronExpression: hook.cronExpression ?? null,
+          timezone: hook.timezone ?? null,
+          sortOrder: hook.sortOrder,
+        }),
+      );
+    }
   }
 
   private warnLegacyNativeMemories(snapshot: ProjectSnapshot): void {

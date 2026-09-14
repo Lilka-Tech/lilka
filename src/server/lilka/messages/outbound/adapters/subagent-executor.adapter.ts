@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { LifecycleHookEmitter } from '@/server/lilka/system-behaviors/application/services/lifecycle-hook-emitter.service';
 import type { FinishReason, LanguageModelUsage, ProviderMetadata, TextStreamPart, ToolSet } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
@@ -59,6 +60,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     private readonly agentCapabilityResolver: AgentCapabilityResolverService,
     private readonly githubCopilotStream: GitHubCopilotStreamAdapter,
     private readonly advisorExecutor: AdvisorExecutorContract,
+    @Optional() private readonly lifecycleHooks?: LifecycleHookEmitter,
   ) {}
 
   async *executeSubagentStream(params: {
@@ -83,43 +85,63 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     }
 
     this.logger.info(`Starting subagent ${subagentId} at depth ${depth}`);
+    this.emitSubagentHook('SubagentStart', params.executionContext, role);
     yield { type: 'subagent-start', subagentId, depth, role: systemPrompt };
 
-    const result = await this.startStream(
-      model,
-      systemPrompt,
-      prompt,
-      parentAgent,
-      userSettings,
-      depth,
-      role,
-      memoryContext,
-      params.abortSignal,
-      params.executionContext,
-    );
-    const generation = yield* this.processStream(result, subagentId, depth, parentAgent, model, userSettings, params.abortSignal, params.executionContext);
+    try {
+      const result = await this.startStream(
+        model,
+        systemPrompt,
+        prompt,
+        parentAgent,
+        userSettings,
+        depth,
+        role,
+        memoryContext,
+        params.abortSignal,
+        params.executionContext,
+      );
+      const generation = yield* this.processStream(result, subagentId, depth, parentAgent, model, userSettings, params.abortSignal, params.executionContext);
 
-    if (generation.usage && model) {
-      const cost = LanguageModelUsageHelper.calculateCost({
-        billingMode: model.provider?.billingMode,
-        inputTokens: generation.usage.inputTokens,
-        outputTokens: generation.usage.outputTokens,
-        totalTokens: generation.usage.totalTokens,
-        promptTokens: generation.usage.promptTokens,
-        completionTokens: generation.usage.completionTokens,
-        cachedInputTokens: generation.usage.cachedInputTokens,
-        pricePerMTokensIn: model.pricePerMTokensIn,
-        pricePerMTokensOut: model.pricePerMTokensOut,
-        pricePerMTokensCachedIn: model.pricePerMTokensCachedIn,
-      });
-      generation.usage.costStatus = cost.status;
-      generation.usage.costUsd = cost.amountUsd ?? undefined;
-      generation.usage.contextWindow = model.contextWindow ?? undefined;
-      generation.usage.effectiveContextWindow = resolveEffectiveContextWindow(model.contextWindow, userSettings.contextWindowCapTokens) ?? undefined;
+      if (generation.usage && model) {
+        const cost = LanguageModelUsageHelper.calculateCost({
+          billingMode: model.provider?.billingMode,
+          inputTokens: generation.usage.inputTokens,
+          outputTokens: generation.usage.outputTokens,
+          totalTokens: generation.usage.totalTokens,
+          promptTokens: generation.usage.promptTokens,
+          completionTokens: generation.usage.completionTokens,
+          cachedInputTokens: generation.usage.cachedInputTokens,
+          pricePerMTokensIn: model.pricePerMTokensIn,
+          pricePerMTokensOut: model.pricePerMTokensOut,
+          pricePerMTokensCachedIn: model.pricePerMTokensCachedIn,
+        });
+        generation.usage.costStatus = cost.status;
+        generation.usage.costUsd = cost.amountUsd ?? undefined;
+        generation.usage.contextWindow = model.contextWindow ?? undefined;
+        generation.usage.effectiveContextWindow = resolveEffectiveContextWindow(model.contextWindow, userSettings.contextWindowCapTokens) ?? undefined;
+      }
+
+      yield { type: 'subagent-done', subagentId, depth, result: generation.text };
+      return generation;
+    } finally {
+      this.emitSubagentHook('SubagentStop', params.executionContext, role);
     }
+  }
 
-    yield { type: 'subagent-done', subagentId, depth, result: generation.text };
-    return generation;
+  private emitSubagentHook(
+    hookEvent: 'SubagentStart' | 'SubagentStop',
+    executionContext?: { projectId?: string | null; conversationId?: string | null },
+    subagentType?: string,
+  ): void {
+    if (!this.lifecycleHooks || !executionContext?.projectId) return;
+    this.lifecycleHooks.emit({
+      hookEvent,
+      projectId: executionContext.projectId,
+      conversationId: executionContext.conversationId ?? undefined,
+      sessionId: executionContext.conversationId ?? undefined,
+      subagentType,
+    });
   }
 
   async *executeTeamStream(params: {

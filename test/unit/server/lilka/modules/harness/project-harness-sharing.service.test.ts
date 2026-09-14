@@ -66,6 +66,30 @@ describe('ProjectHarnessService sharing consent', () => {
     expect(filesystem.isConfigured).toHaveBeenCalledTimes(1);
   });
 
+  it('auto-adopts an existing configured Harness when sharing is still off', async () => {
+    const { service, project, projects } = serviceFixture({ configured: true });
+    service.status = mock(async () => cleanStatus) as never;
+    service.setSharing = mock(async () => ({ enabled: true, preservedHarnessPath: null, status: cleanStatus })) as never;
+
+    const result = await service.ensureSharingFromDisk(project.id);
+
+    expect(result).toMatchObject({ adopted: true, enabled: true });
+    expect(service.setSharing).toHaveBeenCalledWith({ projectId: project.id, enabled: true });
+    expect(projects.update).not.toHaveBeenCalled();
+  });
+
+  it('skips auto-adoption when sharing was explicitly declined', async () => {
+    const { service, project } = serviceFixture({ configured: true });
+    project.harnessAdoptionStatus = 'declined';
+    service.status = mock(async () => cleanStatus) as never;
+    service.setSharing = mock(async () => ({ enabled: true, preservedHarnessPath: null, status: cleanStatus })) as never;
+
+    const result = await service.ensureSharingFromDisk(project.id);
+
+    expect(result).toMatchObject({ adopted: false, enabled: false });
+    expect(service.setSharing).not.toHaveBeenCalled();
+  });
+
   it('reactivates a valid existing Harness after explicit consent', async () => {
     const { service, project, projects } = serviceFixture({ configured: true });
     service.status = mock(async () => cleanStatus) as never;

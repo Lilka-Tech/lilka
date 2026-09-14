@@ -1,5 +1,6 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { LifecycleHookEmitter } from '@/server/lilka/system-behaviors/application/services/lifecycle-hook-emitter.service';
 import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
 import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
@@ -68,6 +69,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     @Optional() private readonly customToolRuntime?: CustomToolRuntimeService,
     @Optional() private readonly streamIdlePauseTracker?: StreamIdlePauseTracker,
     @Optional() private readonly curationPolicy?: CurationTaskToolPolicyService,
+    @Optional() private readonly lifecycleHooks?: LifecycleHookEmitter,
   ) {}
 
   async buildToolSet(initialPermissions: ToolCallPermissionEntity[], initialOptions?: ToolSetBuildOptions): Promise<DomainToolSet> {
@@ -347,7 +349,8 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
         };
       }
     }
-    return toolExecutionMode === ToolExecutionMode.ASYNC ? this.injectBackgroundProcessTools(tools, options?.abortSignal) : tools;
+    const withHooks = this.applyLifecycleHooksToToolSet(tools, options);
+    return toolExecutionMode === ToolExecutionMode.ASYNC ? this.injectBackgroundProcessTools(withHooks, options?.abortSignal) : withHooks;
   }
 
   private buildAdvisorTools(advisorBindings: Record<string, { advisorAgentId: string; advisorName: string }>): DomainToolSet {
@@ -518,6 +521,35 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
   private async executeTool<T>(execute: () => Promise<T>, generationRunId?: string): Promise<T> {
     if (!generationRunId || !this.streamIdlePauseTracker) return execute();
     return this.streamIdlePauseTracker.runPaused(generationRunId as UUID, 'tool-execute', execute);
+  }
+
+  private applyLifecycleHooksToToolSet(tools: DomainToolSet, options?: ToolSetBuildOptions): DomainToolSet {
+    if (!this.lifecycleHooks || !options?.projectId) return tools;
+    for (const [name, definition] of Object.entries(tools)) {
+      const execute = definition.execute;
+      if (!execute) continue;
+      definition.execute = async (input: unknown, signal?: AbortSignal) => {
+        const toolInput = this.toToolInput(input);
+        const basePayload = {
+          projectId: options.projectId!,
+          conversationId: options.conversationId,
+          sessionId: options.conversationId,
+          cwd: options.workspaceCwd,
+          toolName: name,
+          toolInput,
+        };
+        this.lifecycleHooks!.emit({ hookEvent: 'PreToolUse', ...basePayload });
+        try {
+          const result = await execute(input, signal);
+          this.lifecycleHooks!.emit({ hookEvent: 'PostToolUse', ...basePayload });
+          return result;
+        } catch (error) {
+          this.lifecycleHooks!.emit({ hookEvent: 'PostToolUse', ...basePayload });
+          throw error;
+        }
+      };
+    }
+    return tools;
   }
 
   private applyProjectOutputFilters(name: string, args: Record<string, unknown>, options?: ToolSetBuildOptions): Record<string, unknown> {

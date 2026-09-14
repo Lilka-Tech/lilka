@@ -191,7 +191,6 @@
   "src/client/lilka/features/projects/harness/sections/HarnessGeneralContent.tsx|text|.lilka/",
   "src/client/lilka/features/projects/harness/sections/HarnessGeneralContent.tsx|text|.runtime",
   "src/client/lilka/features/projects/harness/sections/HarnessGeneralContent.tsx|text|Harness Git-native",
-  "src/client/lilka/features/projects/harness/sections/HarnessSharingContent.tsx|text|.lilka/",
   "src/client/lilka/features/projects/views/ReviewPanelViewToggle.tsx|aria-label|Terminal",
   "src/client/lilka/features/projects/views/ReviewPanelViewToggle.tsx|title|Terminal",
   "src/client/lilka/features/projects/views/sections/ProjectRecordingsSection.tsx|text|Chat",

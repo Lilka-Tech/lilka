@@ -38,6 +38,8 @@ export type AcpIncomingRequestContext = {
   clientCapabilities: AcpClientCapabilities;
   workspaceCwd?: string;
   sessionId?: string;
+  projectId?: string;
+  conversationId?: string;
   generationRunId?: string;
   terminals: Map<string, AcpTerminalHandle>;
   useRtk?: boolean;

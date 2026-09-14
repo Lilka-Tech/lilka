@@ -21,7 +21,22 @@ import {
   ToolRefSchema,
   ToolRuntimeNameSchema,
 } from './custom-tool.schema';
+import { HookHandlerSchema, LifecycleHookEventSchema } from '@/server/shared/types/lifecycle-hook';
 import { HarnessReferenceAliasesSchema } from './harness-reference-aliases.schema';
+
+const BehaviorHookSnapshotSchema = z.object({
+  event: LifecycleHookEventSchema,
+  kind: z.enum(['native', 'custom']),
+  nativeKey: z.string().max(120).nullable().optional(),
+  name: z.string().max(200),
+  description: z.string().max(2000),
+  enabled: z.boolean(),
+  matcher: z.string().max(500).nullable().optional(),
+  handlers: z.array(HookHandlerSchema).max(20),
+  cronExpression: z.string().max(200).nullable().optional(),
+  timezone: z.string().max(200).nullable().optional(),
+  sortOrder: z.number().int(),
+});
 
 /** The only supported project package format. Local v0 state is deliberately reset on upgrade. */
 export const PROJECT_SNAPSHOT_VERSION = 9 as const;
@@ -229,7 +244,7 @@ export const AgentSnapshotSchema = z.preprocess(
     .object({
       ref: RefSchema,
       name: z.string().min(1).max(200),
-      description: z.string().max(20_000),
+      description: z.string().max(20_000).optional().default(''),
       type: z.enum(AgentType).default(AgentType.INTERNAL),
       systemPrompt: SafeTextSchema.nullable().optional(),
       toolUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT),
@@ -587,6 +602,7 @@ const HarnessV5Schema = HarnessV4Schema.extend({
         triggerCron: z.string().max(200).nullable().optional(),
         triggerTimezone: z.string().max(200).nullable().optional(),
         triggerActive: z.boolean().default(false),
+        hooks: z.array(BehaviorHookSnapshotSchema).max(64).default([]),
       }),
     )
     .max(6)

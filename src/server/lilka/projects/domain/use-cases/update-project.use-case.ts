@@ -84,7 +84,10 @@ export class UpdateProjectUseCase {
               harnessRepositoryPath: fields.harnessRepositoryPath !== undefined ? updateData.harnessRepositoryPath : existing.harnessRepositoryPath,
             })
           : { orphanedHarnessPath: null, locationChanged: false };
-      if (harnessTransition.locationChanged) updateData.harnessAdoptionStatus = 'declined';
+      if (harnessTransition.locationChanged) {
+        updateData.harnessSharingEnabled = false;
+        updateData.harnessAdoptionStatus = 'not_checked';
+      }
       if (Object.keys(updateData).length > 0) {
         await this.projectRepository.update(id, updateData);
       }

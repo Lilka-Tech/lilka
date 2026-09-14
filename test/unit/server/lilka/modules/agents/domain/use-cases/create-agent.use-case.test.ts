@@ -45,6 +45,14 @@ describe('CreateAgentUseCase', () => {
     expect(agent.type).toBeUndefined();
   });
 
+  it('allows creating an agent without description', async () => {
+    const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, createAgentRepositoryMock(), capabilityPermissionsMock);
+
+    const agent = await useCase.execute({ name: 'No description agent' } as any);
+
+    expect(agent.description).toBe('');
+  });
+
   it('keeps systemPrompt for ACP agents instead of zeroing it out', async () => {
     const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, createAgentRepositoryMock(), capabilityPermissionsMock);
 

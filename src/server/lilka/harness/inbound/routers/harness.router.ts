@@ -14,6 +14,7 @@ import {
   SetHarnessRepositoryResponseSchema,
   SetHarnessSharingInputSchema,
   SetHarnessSharingResponseSchema,
+  EnsureHarnessSharingResponseSchema,
 } from '@/server/lilka/projects/inbound/dtos/project.dto';
 import { type HarnessEventV1, HarnessReconciliationResultSchema } from '@/server/shared/schemas/harness-git.schema';
 
@@ -44,6 +45,11 @@ export class HarnessRouter {
   @Mutation({ input: SetHarnessSharingInputSchema, output: SetHarnessSharingResponseSchema })
   setSharing(@Input() input: { projectId: string; enabled: boolean }) {
     return this.harness.setSharing(input);
+  }
+
+  @Mutation({ input: InitializeHarnessInputSchema, output: EnsureHarnessSharingResponseSchema })
+  ensureSharingFromDisk(@Input() input: { projectId: string }) {
+    return this.harness.ensureSharingFromDisk(input.projectId);
   }
 
   @Mutation({ input: AppendHarnessEventInputSchema, output: AppendHarnessEventResponseSchema })

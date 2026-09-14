@@ -311,10 +311,6 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
   const toolsCatalogError = capabilityCatalogQuery.isError;
   const isSavingCapability = updateAgent.isPending || bindPlugin.isPending || unbindPlugin.isPending;
 
-  const automaticCapabilityCount = catalogTools.filter((tool) => tool.automatic).length;
-  const effectiveCapabilityCount = catalogTools.filter((tool) => tool.effective).length;
-  const dynamicCapabilityCount = catalogTools.filter((tool) => tool.availability === 'dynamic' || tool.availability === 'error').length;
-
   const toolExecutionMode = (agent.toolExecutionMode as ToolExecutionMode | null | undefined) ?? ToolExecutionMode.SYNC;
 
   const resetCapabilityDrafts = () => {
@@ -448,118 +444,162 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
         </InlineStatus>
       ) : null}
 
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          gap: 8,
-          padding: '12px 14px',
-          border: '1px solid var(--lk-border)',
-          borderRadius: 8,
-          background: 'var(--lk-bg-2)',
-        }}
+      <CollapsibleCard
+        defaultExpanded={false}
+        title={uiText('console.tools.1edaef')}
+        right={acpAgent ? undefined : <Chip className="lk-mono">{selectedCatalogToolCount}</Chip>}
       >
-        <Icon name="Tool" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
-        <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--lk-fg)' }}>{uiText('console.agent.capabilities.c1047f')}</span>
-        <Chip className="lk-mono">
-          {selectedCatalogToolCount} {uiText('components.selected.d5d222')}
-        </Chip>
-        <Chip className="lk-mono">
-          {automaticCapabilityCount} {uiText('console.automatic.339a10')}
-        </Chip>
-        <Chip className="lk-mono">
-          {effectiveCapabilityCount} {uiText('components.effective.ee2379')}
-        </Chip>
-        {dynamicCapabilityCount ? (
-          <Chip className="lk-mono">
-            {dynamicCapabilityCount} {uiText('console.dynamic.error.67c55d')}
-          </Chip>
-        ) : null}
-        <Chip className="lk-mono">{selectedMcpIds.size} MCPs</Chip>
-        <Chip className="lk-mono">{selectedSkillIds.size} skills</Chip>
-        <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--lk-fg-3)' }}>{uiText('components.expand.the.category.you.want.to.review.cfbb1b')}</span>
-      </div>
+        <div style={cardContentStyle}>
+          <CatalogSearch
+            label={uiText('console.search.tools.24757a')}
+            value={toolSearch}
+            onChange={setToolSearch}
+            placeholder={uiText('console.name.reference.runtime.name.or.group.a57502')}
+            onClear={() => setToolSearch('')}
+          />
+          {capabilityCatalogQuery.isLoading ? (
+            <InlineStatus compact>{uiText('console.loading.tools.and.groups.available.to.agents.17968e')}</InlineStatus>
+          ) : null}
+          {toolsCatalogError ? (
+            <EmptyState
+              icon="Flag"
+              title={uiText('console.could.not.load.tools.c4e9e3')}
+              description={uiText('console.check.the.local.tool.catalog.and.its.groups.then.a440df')}
+              tone="error"
+              density="inline"
+              role="alert"
+            />
+          ) : null}
+          {toolSections.map((section) => (
+            <ToolSection
+              key={section.id}
+              section={section}
+              selected={selectedToolSectionIds}
+              disabled={updateAgent.isPending}
+              collapsed={collapsedToolGroupIds.has(section.id)}
+              onGroupToggle={() => toggleToolGroup(section.id)}
+              onGroupPermissionToggle={toggleToolGroupPermission}
+              onToggle={toggleTool}
+            />
+          ))}
+          {!capabilityCatalogQuery.isLoading && !toolsCatalogError && toolSections.length === 0 ? (
+            <EmptyState
+              icon="Tool"
+              title={toolSearch.trim() ? uiText('console.no.tools.match.your.search.7d0c31') : uiText('console.no.tools.available.b22380')}
+              description={
+                toolSearch.trim()
+                  ? uiText('console.search.by.name.description.group.or.slug.8e83b1')
+                  : uiText('console.registered.native.tools.can.be.enabled.for.this.agent.1f0085')
+              }
+              density="inline"
+              actions={toolSearch.trim() ? [{ label: uiText('console.clear.search.7a08af'), onClick: () => setToolSearch('') }] : undefined}
+            />
+          ) : null}
+        </div>
+      </CollapsibleCard>
 
       <CollapsibleCard
         defaultExpanded={false}
-        title={uiText('console.execution.modes.0c20ce')}
-        subtitle={
-          acpAgent
-            ? uiText('console.how.permitted.skills.and.mcps.reach.the.llm.native.1fec70')
-            : uiText('console.how.permitted.tools.skills.and.mcps.reach.the.llm.344884')
+        title="MCP"
+        subtitle={uiText('console.external.servers.enabled.for.this.agent.e91a40')}
+        right={<Chip className="lk-mono">{selectedMcpIds.size}</Chip>}
+      >
+        <div style={cardContentStyle}>
+          <CatalogSearch
+            label={uiText('console.search.mcp.servers.ca9629')}
+            value={mcpSearch}
+            onChange={setMcpSearch}
+            placeholder={uiText('console.name.transport.command.or.url.e8dd01')}
+            onClear={() => setMcpSearch('')}
+          />
+          {mcpsQuery.isLoading ? <InlineStatus compact>{uiText('console.loading.configured.mcp.servers.cd7d05')}</InlineStatus> : null}
+          {mcpsQuery.isError ? (
+            <EmptyState
+              icon="Flag"
+              title={uiText('console.could.not.load.mcp.servers.420924')}
+              description={uiText('console.check.the.local.mcp.configuration.then.refresh.console.ebdc43')}
+              tone="error"
+              density="inline"
+              role="alert"
+            />
+          ) : null}
+          {mcps.map((mcp) => (
+            <McpItem key={mcp.id} mcp={mcp} selected={selectedMcpIds.has(mcp.id)} disabled={updateAgent.isPending} onToggle={toggleMcp} />
+          ))}
+          {!mcpsQuery.isLoading && !mcpsQuery.isError && mcps.length === 0 ? (
+            <EmptyState
+              icon="Terminal"
+              title={mcpSearch.trim() ? uiText('console.no.mcps.match.your.search.c143b9') : uiText('console.no.mcp.servers.configured.2618e3')}
+              description={
+                mcpSearch.trim()
+                  ? uiText('console.search.by.name.transport.command.or.url.bf1017')
+                  : uiText('console.configure.servers.in.console.mcp.before.attaching.them.to.c1b180')
+              }
+              density="inline"
+              actions={mcpSearch.trim() ? [{ label: uiText('console.clear.search.7a08af'), onClick: () => setMcpSearch('') }] : undefined}
+            />
+          ) : null}
+        </div>
+      </CollapsibleCard>
+
+      <CollapsibleCard
+        defaultExpanded={false}
+        title="Skills"
+        subtitle={uiText('console.behavior.packages.linked.to.this.agent.e6a32b')}
+        right={
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <Chip className="lk-mono">{selectedSkillIds.size}</Chip>
+            <Toggle
+              on={showInvalid}
+              onChange={setShowInvalid}
+              label={uiText('console.invalid.89a34a')}
+              ariaLabel={uiText('console.show.invalid.skills.0b091f')}
+            />
+            {onOpenSkills ? (
+              <Button size="sm" leftIcon={<Icon name="Sparkles" size="sm" />} onClick={onOpenSkills}>
+                {uiText('console.catalog.d92b81')}
+              </Button>
+            ) : null}
+          </div>
         }
       >
-        <div style={{ ...cardContentStyle, gap: 16 }}>
-          {acpAgent ? null : (
-            <ToolExecutionModePicker
-              value={toolExecutionMode}
-              disabled={updateAgent.isPending}
-              onChange={(value) => updateAgent.mutate({ id: agent.id, toolExecutionMode: value })}
-            />
-          )}
-          {acpAgent ? null : toolExecutionMode === ToolExecutionMode.ASYNC ? (
-            <InlineStatus compact>
-              {uiText('console.in.asynchronous.mode.the.tools.a094fc')} <code>check_process</code> e <code>await_process</code>{' '}
-              {uiText('console.are.automatically.added.to.the.agent.s.tool.set.2b5c82')}
-            </InlineStatus>
-          ) : null}
-          {acpAgent ? null : (
-            <AgentCapabilityModePicker
-              label={uiText('console.tool.mode.701290')}
-              description={uiText('console.controls.native.operational.tool.calls.filesystem.git.workspace.etc.f59432')}
-              value={toolUseMode}
-              disabled={updateAgent.isPending}
-              onChange={(value) => updateCapabilityMode('toolUseMode', value)}
-            />
-          )}
-          {acpAgent ? (
-            <>
-              <InlineStatus compact>
-                {uiText('console.acp.agents.receive.mcps.through.cffcac')} <code>session/new</code> {uiText('components.of.the.protocol.including.0afa01')}{' '}
-                <code>lilka-workspace</code> {uiText('console.when.permitted.the.mcp.mode.selector.below.applies.only.0a7b6d')}
-              </InlineStatus>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <span style={{ fontSize: 12, fontWeight: 600 }}>{uiText('console.acp.tool.strategy.cf8363')}</span>
-                <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
-                  {uiText('console.controls.whether.the.agent.uses.native.acp.protocol.capabilities.c13b4e')} <code>lilka-workspace</code>{' '}
-                  {uiText('components.via.mcp.or.both.40bad5')}
-                </span>
-                <select
-                  value={typeof agent.acpOptions?.acpToolStrategy === 'string' ? agent.acpOptions.acpToolStrategy : 'hybrid'}
-                  disabled={updateAgent.isPending}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    if (value !== 'native' && value !== 'mcp' && value !== 'hybrid') return;
-                    updateAgent.mutate({
-                      id: agent.id,
-                      acpOptions: { ...(agent.acpOptions ?? {}), acpToolStrategy: value },
-                    });
-                  }}
-                  style={{ ...inputStyle, maxWidth: 280 }}
-                >
-                  <option value="hybrid">{uiText('console.hybrid.native.lilka.workspace.992daf')}</option>
-                  <option value="native">{uiText('components.native.acp.protocol.only.b18185')}</option>
-                  <option value="mcp">{uiText('components.mcp.lilka.workspace.only.b119a4')}</option>
-                </select>
-              </label>
-            </>
-          ) : (
-            <AgentCapabilityModePicker
-              label={uiText('components.mcp.mode.53c1b5')}
-              description={uiText('console.controls.how.tools.from.attached.mcp.servers.reach.the.87dd59')}
-              value={mcpUseMode}
-              disabled={updateAgent.isPending}
-              onChange={(value) => updateCapabilityMode('mcpUseMode', value)}
-            />
-          )}
-          <AgentCapabilityModePicker
-            label={uiText('components.skills.mode.77b1b1')}
-            description={uiText('console.controls.how.the.agent.discovers.and.executes.catalog.skills.c9f8c0')}
-            value={skillUseMode}
-            disabled={updateAgent.isPending}
-            onChange={(value) => updateCapabilityMode('skillUseMode', value)}
+        <div style={cardContentStyle}>
+          <CatalogSearch
+            label={uiText('console.search.skills.17046b')}
+            value={skillSearch}
+            onChange={setSkillSearch}
+            placeholder={uiText('console.name.description.or.group.61cb92')}
+            onClear={() => setSkillSearch('')}
           />
+          {skillsQuery.isLoading || skillGroupsQuery.isLoading ? (
+            <InlineStatus compact>{uiText('console.loading.skills.and.groups.from.the.local.catalog.5c51c5')}</InlineStatus>
+          ) : null}
+          {skillsCatalogError ? (
+            <EmptyState
+              icon="Flag"
+              title={uiText('console.could.not.load.skills.34f35c')}
+              description={uiText('console.check.the.local.skills.catalog.and.its.groups.then.b0d668')}
+              tone="error"
+              density="inline"
+              role="alert"
+            />
+          ) : null}
+          {skillSections.map((section) => (
+            <SkillSection key={section.id} section={section} selected={selectedSkillIds} disabled={updateAgent.isPending} onToggle={toggleSkill} />
+          ))}
+          {!skillsQuery.isLoading && !skillsCatalogError && skillSections.length === 0 ? (
+            <EmptyState
+              icon="Sparkles"
+              title={skillSearch.trim() ? uiText('console.no.skills.match.your.search.e25db0') : uiText('console.no.skills.available.b6127d')}
+              description={
+                skillSearch.trim()
+                  ? uiText('console.search.by.name.description.or.group.4853c3')
+                  : uiText('console.valid.skills.in.the.local.catalog.can.be.linked.cc49b4')
+              }
+              density="inline"
+              actions={skillSearch.trim() ? [{ label: uiText('console.clear.search.7a08af'), onClick: () => setSkillSearch('') }] : undefined}
+            />
+          ) : null}
         </div>
       </CollapsibleCard>
 
@@ -652,224 +692,52 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
 
       <CollapsibleCard
         defaultExpanded={false}
-        title="Skills"
-        subtitle={uiText('console.behavior.packages.linked.to.this.agent.e6a32b')}
-        right={
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <Chip className="lk-mono">{selectedSkillIds.size}</Chip>
-            <Toggle
-              on={showInvalid}
-              onChange={setShowInvalid}
-              label={uiText('console.invalid.89a34a')}
-              ariaLabel={uiText('console.show.invalid.skills.0b091f')}
-            />
-            {onOpenSkills ? (
-              <Button size="sm" leftIcon={<Icon name="Sparkles" size="sm" />} onClick={onOpenSkills}>
-                {uiText('console.catalog.d92b81')}
-              </Button>
-            ) : null}
-          </div>
+        title={uiText('console.execution.modes.0c20ce')}
+        subtitle={
+          acpAgent
+            ? uiText('console.how.permitted.skills.and.mcps.reach.the.llm.native.1fec70')
+            : uiText('console.how.permitted.tools.skills.and.mcps.reach.the.llm.344884')
         }
       >
-        <div style={cardContentStyle}>
-          <CatalogSearch
-            label={uiText('console.search.skills.17046b')}
-            value={skillSearch}
-            onChange={setSkillSearch}
-            placeholder={uiText('console.name.description.or.group.61cb92')}
-            onClear={() => setSkillSearch('')}
-          />
-          {skillsQuery.isLoading || skillGroupsQuery.isLoading ? (
-            <InlineStatus compact>{uiText('console.loading.skills.and.groups.from.the.local.catalog.5c51c5')}</InlineStatus>
-          ) : null}
-          {skillsCatalogError ? (
-            <EmptyState
-              icon="Flag"
-              title={uiText('console.could.not.load.skills.34f35c')}
-              description={uiText('console.check.the.local.skills.catalog.and.its.groups.then.b0d668')}
-              tone="error"
-              density="inline"
-              role="alert"
+        <div style={{ ...cardContentStyle, gap: 16 }}>
+          {acpAgent ? null : (
+            <ToolExecutionModePicker
+              value={toolExecutionMode}
+              disabled={updateAgent.isPending}
+              onChange={(value) => updateAgent.mutate({ id: agent.id, toolExecutionMode: value })}
             />
-          ) : null}
-          {skillSections.map((section) => (
-            <SkillSection key={section.id} section={section} selected={selectedSkillIds} disabled={updateAgent.isPending} onToggle={toggleSkill} />
-          ))}
-          {!skillsQuery.isLoading && !skillsCatalogError && skillSections.length === 0 ? (
-            <EmptyState
-              icon="Sparkles"
-              title={skillSearch.trim() ? uiText('console.no.skills.match.your.search.e25db0') : uiText('console.no.skills.available.b6127d')}
-              description={
-                skillSearch.trim()
-                  ? uiText('console.search.by.name.description.or.group.4853c3')
-                  : uiText('console.valid.skills.in.the.local.catalog.can.be.linked.cc49b4')
-              }
-              density="inline"
-              actions={skillSearch.trim() ? [{ label: uiText('console.clear.search.7a08af'), onClick: () => setSkillSearch('') }] : undefined}
-            />
-          ) : null}
-        </div>
-      </CollapsibleCard>
-
-      {acpAgent ? null : (
-        <CollapsibleCard
-          defaultExpanded={false}
-          title={uiText('console.tools.1edaef')}
-          subtitle={uiText('console.native.calls.enabled.for.this.agent.518990')}
-          right={<Chip className="lk-mono">{selectedCatalogToolCount}</Chip>}
-        >
-          <div style={cardContentStyle}>
-            <CatalogSearch
-              label={uiText('console.search.tools.24757a')}
-              value={toolSearch}
-              onChange={setToolSearch}
-              placeholder={uiText('console.name.reference.runtime.name.or.group.a57502')}
-              onClear={() => setToolSearch('')}
-            />
-            {capabilityCatalogQuery.isLoading ? (
-              <InlineStatus compact>{uiText('console.loading.tools.and.groups.available.to.agents.17968e')}</InlineStatus>
-            ) : null}
-            {toolsCatalogError ? (
-              <EmptyState
-                icon="Flag"
-                title={uiText('console.could.not.load.tools.c4e9e3')}
-                description={uiText('console.check.the.local.tool.catalog.and.its.groups.then.a440df')}
-                tone="error"
-                density="inline"
-                role="alert"
-              />
-            ) : null}
-            {toolSections.map((section) => (
-              <ToolSection
-                key={section.id}
-                section={section}
-                selected={selectedToolSectionIds}
-                disabled={updateAgent.isPending}
-                collapsed={collapsedToolGroupIds.has(section.id)}
-                onGroupToggle={() => toggleToolGroup(section.id)}
-                onGroupPermissionToggle={toggleToolGroupPermission}
-                onToggle={toggleTool}
-              />
-            ))}
-            {!capabilityCatalogQuery.isLoading && !toolsCatalogError && toolSections.length === 0 ? (
-              <EmptyState
-                icon="Tool"
-                title={toolSearch.trim() ? uiText('console.no.tools.match.your.search.7d0c31') : uiText('console.no.tools.available.b22380')}
-                description={
-                  toolSearch.trim()
-                    ? uiText('console.search.by.name.description.group.or.slug.8e83b1')
-                    : uiText('console.registered.native.tools.can.be.enabled.for.this.agent.1f0085')
-                }
-                density="inline"
-                actions={toolSearch.trim() ? [{ label: uiText('console.clear.search.7a08af'), onClick: () => setToolSearch('') }] : undefined}
-              />
-            ) : null}
-          </div>
-        </CollapsibleCard>
-      )}
-
-      {acpAgent ? (
-        <CollapsibleCard
-          defaultExpanded={false}
-          title={uiText('console.acp.tools.b07d40')}
-          subtitle={uiText('console.permissions.provided.by.the.selected.acp.strategy.07313e')}
-        >
-          <div style={cardContentStyle}>
+          )}
+          {acpAgent ? null : toolExecutionMode === ToolExecutionMode.ASYNC ? (
             <InlineStatus compact>
-              {uiText('components.in.native.mode.e407fc')} <code>file_read</code> {uiText('components.authorizes.reading.640cc3')} <code>file_write</code>{' '}
-              {uiText('components.authorizes.writing.and.e41eb7')} <code>run_shell</code>{' '}
-              {uiText('console.authorizes.terminal.access.in.mcp.mode.the.selected.tools.9c9381')}
+              {uiText('console.in.asynchronous.mode.the.tools.a094fc')} <code>check_process</code> e <code>await_process</code>{' '}
+              {uiText('console.are.automatically.added.to.the.agent.s.tool.set.2b5c82')}
             </InlineStatus>
-            <CatalogSearch
-              label={uiText('console.search.tools.24757a')}
-              value={toolSearch}
-              onChange={setToolSearch}
-              placeholder={uiText('console.name.reference.runtime.name.or.group.a57502')}
-              onClear={() => setToolSearch('')}
+          ) : null}
+          {acpAgent ? null : (
+            <AgentCapabilityModePicker
+              label={uiText('console.tool.mode.701290')}
+              description={uiText('console.controls.native.operational.tool.calls.filesystem.git.workspace.etc.f59432')}
+              value={toolUseMode}
+              disabled={updateAgent.isPending}
+              onChange={(value) => updateCapabilityMode('toolUseMode', value)}
             />
-            {capabilityCatalogQuery.isLoading ? (
-              <InlineStatus compact>{uiText('console.loading.tools.and.groups.available.to.agents.17968e')}</InlineStatus>
-            ) : null}
-            {toolsCatalogError ? (
-              <EmptyState
-                icon="Flag"
-                title={uiText('console.could.not.load.tools.c4e9e3')}
-                description={uiText('console.check.the.local.tool.catalog.and.its.groups.then.a440df')}
-                tone="error"
-                density="inline"
-                role="alert"
-              />
-            ) : null}
-            {toolSections.map((section) => (
-              <ToolSection
-                key={section.id}
-                section={section}
-                selected={selectedToolSectionIds}
-                disabled={updateAgent.isPending}
-                collapsed={collapsedToolGroupIds.has(section.id)}
-                onGroupToggle={() => toggleToolGroup(section.id)}
-                onGroupPermissionToggle={toggleToolGroupPermission}
-                onToggle={toggleTool}
-              />
-            ))}
-            {!capabilityCatalogQuery.isLoading && !toolsCatalogError && toolSections.length === 0 ? (
-              <EmptyState
-                icon="Tool"
-                title={toolSearch.trim() ? uiText('console.no.tools.match.your.search.7d0c31') : uiText('console.no.tools.available.b22380')}
-                description={
-                  toolSearch.trim()
-                    ? uiText('console.search.by.name.description.group.or.slug.8e83b1')
-                    : uiText('console.registered.native.tools.can.be.enabled.for.this.agent.1f0085')
-                }
-                density="inline"
-                actions={toolSearch.trim() ? [{ label: uiText('console.clear.search.7a08af'), onClick: () => setToolSearch('') }] : undefined}
-              />
-            ) : null}
-          </div>
-        </CollapsibleCard>
-      ) : null}
-
-      <CollapsibleCard
-        defaultExpanded={false}
-        title="MCP"
-        subtitle={uiText('console.external.servers.enabled.for.this.agent.e91a40')}
-        right={<Chip className="lk-mono">{selectedMcpIds.size}</Chip>}
-      >
-        <div style={cardContentStyle}>
-          <CatalogSearch
-            label={uiText('console.search.mcp.servers.ca9629')}
-            value={mcpSearch}
-            onChange={setMcpSearch}
-            placeholder={uiText('console.name.transport.command.or.url.e8dd01')}
-            onClear={() => setMcpSearch('')}
+          )}
+          {acpAgent ? null : (
+            <AgentCapabilityModePicker
+              label={uiText('components.mcp.mode.53c1b5')}
+              description={uiText('console.controls.how.tools.from.attached.mcp.servers.reach.the.87dd59')}
+              value={mcpUseMode}
+              disabled={updateAgent.isPending}
+              onChange={(value) => updateCapabilityMode('mcpUseMode', value)}
+            />
+          )}
+          <AgentCapabilityModePicker
+            label={uiText('components.skills.mode.77b1b1')}
+            description={uiText('console.controls.how.the.agent.discovers.and.executes.catalog.skills.c9f8c0')}
+            value={skillUseMode}
+            disabled={updateAgent.isPending}
+            onChange={(value) => updateCapabilityMode('skillUseMode', value)}
           />
-          {mcpsQuery.isLoading ? <InlineStatus compact>{uiText('console.loading.configured.mcp.servers.cd7d05')}</InlineStatus> : null}
-          {mcpsQuery.isError ? (
-            <EmptyState
-              icon="Flag"
-              title={uiText('console.could.not.load.mcp.servers.420924')}
-              description={uiText('console.check.the.local.mcp.configuration.then.refresh.console.ebdc43')}
-              tone="error"
-              density="inline"
-              role="alert"
-            />
-          ) : null}
-          {mcps.map((mcp) => (
-            <McpItem key={mcp.id} mcp={mcp} selected={selectedMcpIds.has(mcp.id)} disabled={updateAgent.isPending} onToggle={toggleMcp} />
-          ))}
-          {!mcpsQuery.isLoading && !mcpsQuery.isError && mcps.length === 0 ? (
-            <EmptyState
-              icon="Terminal"
-              title={mcpSearch.trim() ? uiText('console.no.mcps.match.your.search.c143b9') : uiText('console.no.mcp.servers.configured.2618e3')}
-              description={
-                mcpSearch.trim()
-                  ? uiText('console.search.by.name.transport.command.or.url.bf1017')
-                  : uiText('console.configure.servers.in.console.mcp.before.attaching.them.to.c1b180')
-              }
-              density="inline"
-              actions={mcpSearch.trim() ? [{ label: uiText('console.clear.search.7a08af'), onClick: () => setMcpSearch('') }] : undefined}
-            />
-          ) : null}
         </div>
       </CollapsibleCard>
     </div>

@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException, Optional } from '@n
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { resolveAcpToolStrategy } from '@/server/lilka/messages/outbound/adapters/resolve-acp-tool-strategy';
 import type { AgencyCompletionMode } from '@/server/lilka/tasks/domain/types/task.types';
 import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
 import { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts/tool-registry.contract';
@@ -141,7 +142,7 @@ export class CapabilityCatalogService {
       const readiness = await this.customToolRuntime?.readiness(tool, activeProjectId);
       const selectable = readiness?.available ?? (Boolean(tool.executor && tool.runtimeName && tool.projectId) && tool.status === 'ready');
       const selected = selectedToolIds.has(tool.id);
-      const customTransport = isAcp ? (agent.acpOptions?.acpToolStrategy === 'native' ? 'ignored' : 'mcp') : 'native-tool';
+      const customTransport = isAcp ? (resolveAcpToolStrategy(agent) === 'native' ? 'ignored' : 'mcp') : 'native-tool';
       const effective = selectable && selected && (isAcp ? customTransport !== 'ignored' : toolMode === AgentCapabilityMode.DIRECT);
       const displayName = tool.displayName?.trim() || tool.name;
       result.push({
@@ -293,7 +294,7 @@ export class CapabilityCatalogService {
   }
 
   private protocolEffect(definition: Pick<ToolDefinition, 'name'>, agent: AgentEntity): 'fs' | 'terminal' | 'mcp' | 'ignored' {
-    const strategy = agent.acpOptions?.acpToolStrategy;
+    const strategy = resolveAcpToolStrategy(agent);
     if (strategy === 'mcp') return 'mcp';
     if (definition.name === 'file_read' || definition.name === 'file_write') return 'fs';
     if (definition.name === 'run_shell') return 'terminal';

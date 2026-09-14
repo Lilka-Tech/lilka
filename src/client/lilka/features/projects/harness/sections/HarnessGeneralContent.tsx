@@ -1,4 +1,5 @@
-import { type CSSProperties, useCallback, useEffect, useId, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -63,29 +64,9 @@ const folderRowStyle: CSSProperties = {
   minWidth: 0,
 };
 
-const footerStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: 12,
-  flexWrap: 'wrap',
-  paddingTop: 8,
-  borderTop: '1px solid var(--lk-border)',
-  marginTop: 4,
-};
-
-const footerHintStyle: CSSProperties = {
-  flex: '1 1 180px',
-  minWidth: 0,
-};
-
-const idleHintStyle: CSSProperties = {
-  fontSize: 11.5,
-  color: 'var(--lk-fg-3)',
-  lineHeight: 1.45,
-};
-
 const compactButtonStyle: CSSProperties = { minHeight: 32, height: 32 };
+
+const AUTO_SAVE_DELAY_MS = 800;
 
 const dangerCardStyle: CSSProperties = {
   border: '1px solid color-mix(in oklab, var(--lk-err) 40%, var(--lk-border))',
@@ -121,21 +102,30 @@ const harnessGitCardStyle: CSSProperties = {
   gap: 12,
 };
 
-const harnessStateCopy = {
-  unconfigured: { label: uiText('projects.not.configured.585b0b'), tone: 'info' as const },
-  valid: { label: uiText('projects.synced.with.git.4ab654'), tone: 'success' as const },
-  dirty: { label: uiText('projects.local.git.changes.4a8edb'), tone: 'warning' as const },
-  conflicted: { label: uiText('components.git.conflict.in.harness.bde1eb'), tone: 'error' as const },
-  error: { label: uiText('projects.could.not.verify.harness.6d4170'), tone: 'error' as const },
-  incompatible: { label: uiText('projects.incompatible.harness.3faa4d'), tone: 'error' as const },
-  'pending-review': { label: uiText('projects.harness.awaiting.setup.54046c'), tone: 'warning' as const },
-} as const;
+const advancedSectionStyle: CSSProperties = {
+  borderTop: '1px solid var(--lk-border)',
+  paddingTop: 12,
+  marginTop: 4,
+};
+
+const advancedSummaryStyle: CSSProperties = {
+  cursor: 'pointer',
+  fontSize: 12,
+  fontWeight: 600,
+  color: 'var(--lk-fg-2)',
+  listStyle: 'none',
+  userSelect: 'none',
+};
+
+type HarnessGeneralContentProps = {
+  headerActionsTarget?: HTMLElement | null;
+};
 
 /**
  * Inner content for the General harness section.
  * Combines project config and danger zone — HarnessContentShell provides the outer card/header.
  */
-export function HarnessGeneralContent() {
+export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGeneralContentProps) {
   const utils = trpc.useUtils();
   const navigate = useNavigate();
   const { projectId, project, refetch } = useActiveProject();
@@ -150,20 +140,12 @@ export function HarnessGeneralContent() {
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [orphanedHarnessPath, setOrphanedHarnessPath] = useState<string | null>(null);
-  const [confirmSharingEnable, setConfirmSharingEnable] = useState(false);
   const [preservedHarnessPath, setPreservedHarnessPath] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!project) return;
-    setName(project.name ?? '');
-    setDescription(project.description ?? '');
-    setLocalFolderPath(project.localFolderPath ?? '');
-    setRecordingsTtlDays(project.recordingsTtlDays ? String(project.recordingsTtlDays) : '');
-    setUseRtk(project.useRtk ?? false);
-  }, [project]);
+  const [formHydrated, setFormHydrated] = useState(false);
 
   const isDirty = Boolean(
-    project &&
+    formHydrated &&
+      project &&
       (name.trim() !== (project.name ?? '') ||
         description.trim() !== (project.description ?? '') ||
         localFolderPath.trim() !== (project.localFolderPath ?? '') ||
@@ -178,6 +160,20 @@ export function HarnessGeneralContent() {
       setLastSavedAt(Date.now());
     },
   });
+
+  useEffect(() => {
+    if (!project) {
+      setFormHydrated(false);
+      return;
+    }
+    setName(project.name ?? '');
+    setDescription(project.description ?? '');
+    setLocalFolderPath(project.localFolderPath ?? '');
+    setRecordingsTtlDays(project.recordingsTtlDays ? String(project.recordingsTtlDays) : '');
+    setUseRtk(project.useRtk ?? false);
+    setFormHydrated(true);
+    if (updateMutation.isError) updateMutation.reset();
+  }, [project, updateMutation]);
 
   const deleteMutation = trpc.projectRouter.deleteProject.useMutation({
     onSuccess: async () => {
@@ -196,15 +192,15 @@ export function HarnessGeneralContent() {
   const hasUnboundAcp = requiredAcps.some((item) => !item.localId);
   const setSharing = trpc.harnessRouter.setSharing.useMutation({
     onSuccess: async (result) => {
-      setConfirmSharingEnable(false);
       setPreservedHarnessPath(result.preservedHarnessPath ?? null);
       await harnessStatus.refetch();
       refetch();
     },
   });
-  const reconcileHarness = trpc.harnessRouter.reconcile.useMutation({
+  const ensureSharingFromDisk = trpc.harnessRouter.ensureSharingFromDisk.useMutation({
     onSuccess: async () => {
-      await utils.invalidate();
+      await harnessStatus.refetch();
+      refetch();
     },
   });
   const [harnessRepoPath, setHarnessRepoPath] = useState('');
@@ -221,6 +217,21 @@ export function HarnessGeneralContent() {
     setHarnessRepoPath(project?.harnessRepositoryPath ?? '');
   }, [project?.harnessRepositoryPath]);
 
+  useEffect(() => {
+    if (!projectId || !project || project.workspaceKind === 'home') return;
+    if (!project.localFolderPath?.trim() && !project.harnessRepositoryPath?.trim()) return;
+    if (project.harnessSharingEnabled || project.harnessAdoptionStatus === 'declined') return;
+    ensureSharingFromDisk.mutate({ projectId });
+  }, [
+    projectId,
+    project?.localFolderPath,
+    project?.harnessRepositoryPath,
+    project?.harnessSharingEnabled,
+    project?.harnessAdoptionStatus,
+    project?.workspaceKind,
+    ensureSharingFromDisk.mutate,
+  ]);
+
   const saveStatus: FormSaveStatus = updateMutation.isPending
     ? 'saving'
     : updateMutation.isError
@@ -231,25 +242,68 @@ export function HarnessGeneralContent() {
           ? 'saved'
           : 'idle';
 
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const saveLabel =
-    saveStatus === 'saving' ? uiText('common.saving') : saveStatus === 'saved' ? uiText('components.saved.d569ac') : uiText('console.save.changes.3bbd53');
+    saveStatus === 'saving'
+      ? uiText('common.saving')
+      : saveStatus === 'dirty'
+        ? uiText('console.save.changes.3bbd53')
+        : saveStatus === 'error'
+          ? uiText('console.try.saving.8df12b')
+          : uiText('components.saved.d569ac');
 
-  const canSave = isDirty && saveStatus !== 'saving';
-
-  const handleSave = useCallback(() => {
-    if (!projectId || !canSave) return;
+  const flushSave = useCallback(() => {
+    if (!projectId || !project || !formHydrated || updateMutation.isPending) return;
+    if (
+      name.trim() === (project.name ?? '') &&
+      description.trim() === (project.description ?? '') &&
+      localFolderPath.trim() === (project.localFolderPath ?? '') &&
+      useRtk === (project.useRtk ?? false) &&
+      (recordingsTtlDays.trim() || null) === (project.recordingsTtlDays ? String(project.recordingsTtlDays) : null)
+    ) {
+      return;
+    }
 
     const trimmedTtl = recordingsTtlDays.trim();
+    const trimmedFolderPath = localFolderPath.trim();
+    const folderPathChanged = trimmedFolderPath !== (project.localFolderPath ?? '').trim();
+    // Never autosave clearing the workspace folder — that requires an explicit save after hydration.
+    if (folderPathChanged && !trimmedFolderPath) return;
     updateMutation.mutate({
       id: projectId,
       name: name.trim() || undefined,
       emoji: null,
       description: description.trim() || null,
-      localFolderPath: localFolderPath.trim() || null,
+      ...(folderPathChanged ? { localFolderPath: trimmedFolderPath || null } : {}),
       recordingsTtlDays: trimmedTtl ? Number.parseInt(trimmedTtl, 10) : null,
       useRtk,
     });
-  }, [projectId, canSave, name, description, localFolderPath, recordingsTtlDays, useRtk, updateMutation]);
+  }, [formHydrated, projectId, project, name, description, localFolderPath, recordingsTtlDays, useRtk, updateMutation]);
+
+  useEffect(() => {
+    if (!isDirty) return;
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      saveTimerRef.current = null;
+      flushSave();
+    }, AUTO_SAVE_DELAY_MS);
+    return () => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+    };
+  }, [isDirty, flushSave, name, description, localFolderPath, recordingsTtlDays, useRtk]);
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const handleDelete = useCallback(() => {
     if (!projectId) return;
@@ -260,12 +314,30 @@ export function HarnessGeneralContent() {
     if (updateMutation.isError) updateMutation.reset();
   }, [updateMutation]);
 
+  const headerActions = useMemo(
+    () => (
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={flushSave}
+        disabled={saveStatus !== 'dirty' && saveStatus !== 'error'}
+        style={{ height: 28, fontSize: 11 }}
+      >
+        <Icon name="Check" size="sm" />
+        {saveLabel}
+      </Button>
+    ),
+    [flushSave, saveLabel, saveStatus],
+  );
+
   if (!project) return null;
 
   const isHomeProject = project.workspaceKind === 'home';
 
   return (
     <>
+      {headerActionsTarget ? createPortal(headerActions, headerActionsTarget) : null}
+
       {/* Config section */}
       <FormField
         id={`${fieldPrefix}-name`}
@@ -384,86 +456,24 @@ export function HarnessGeneralContent() {
         <p style={helperStyle}>{uiText('projects.optional.up.to.500.characters.4a8b1e')}</p>
       </div>
 
-      <div style={footerStyle}>
-        <div style={footerHintStyle}>
-          {saveStatus === 'dirty' ? (
-            <InlineStatus tone="warning" compact>
-              {uiText('console.unsaved.changes.2dc981')}
-            </InlineStatus>
-          ) : null}
-          {saveStatus === 'saving' ? <InlineStatus compact>{uiText('projects.saving.settings.6fa267')}</InlineStatus> : null}
-          {saveStatus === 'saved' ? (
-            <InlineStatus tone="success" compact>
-              {uiText('projects.settings.saved.3e77e9')}
-            </InlineStatus>
-          ) : null}
-          {saveStatus === 'error' ? (
-            <InlineStatus tone="error" compact role="alert">
-              {updateMutation.error?.message ?? uiText('projects.could.not.save.changes.f2ac73')}
-            </InlineStatus>
-          ) : null}
-          {saveStatus === 'idle' ? <span style={idleHintStyle}>{uiText('projects.no.pending.changes.94a4e1')}</span> : null}
-        </div>
-        <Button
-          variant={saveStatus === 'dirty' || saveStatus === 'error' ? 'accent' : 'default'}
-          size="sm"
-          onClick={handleSave}
-          disabled={!canSave}
-          leftIcon={saveStatus === 'saved' ? <Icon name="Check" size="sm" /> : undefined}
-          style={compactButtonStyle}
-        >
-          {saveLabel}
-        </Button>
-      </div>
+      {saveStatus === 'error' ? (
+        <InlineStatus tone="error" compact role="alert">
+          {updateMutation.error?.message ?? uiText('projects.could.not.save.changes.f2ac73')}
+        </InlineStatus>
+      ) : null}
 
       {!isHomeProject && (
         <div style={harnessGitCardStyle}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)' }}>Harness Git-native</div>
-              <p style={{ ...helperStyle, marginTop: 4 }}>
-                {uiText('projects.agents.agencies.skills.and.collaboration.history.are.versioned.through.bb9086')} <code>.lilka/</code>{' '}
-                {uiText('projects.inside.the.project.folder.or.in.a.dedicated.harness.ddc379')}
-              </p>
-            </div>
-            {harnessStatus.data ? (
-              <InlineStatus tone={harnessStateCopy[harnessStatus.data.state].tone} compact>
-                {harnessStateCopy[harnessStatus.data.state].label}
-              </InlineStatus>
-            ) : null}
-          </div>
-
           <Toggle
             on={project.harnessSharingEnabled}
-            disabled={setSharing.isPending}
-            onChange={(enabled) => {
-              if (enabled) setConfirmSharingEnable(true);
-              else setSharing.mutate({ projectId, enabled: false });
-            }}
+            disabled={setSharing.isPending || ensureSharingFromDisk.isPending}
+            onChange={(enabled) => setSharing.mutate({ projectId, enabled })}
             label={uiText('projects.share.this.project.s.harness.b0df47')}
             helpText={uiText('projects.yes.keeps.portable.resources.in.git.no.stops.new.46d2bc')}
             ariaLabel={uiText('projects.share.this.project.s.harness.b0df47')}
           />
 
-          {confirmSharingEnable ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 10, border: '1px solid var(--lk-border)', borderRadius: 8 }}>
-              <strong style={{ fontSize: 12.5 }}>{uiText('projects.confirm.sharing.4ab4b3')}</strong>
-              <p style={helperStyle}>
-                {uiText('projects.this.choice.authorizes.all.portable.resources.without.individual.review.3f60ee')}{' '}
-                <code>{harnessStatus.data?.harnessPath}</code>
-                {uiText('projects.the.snapshot.includes.agents.agencies.skills.commands.tools.mcps.1d97d1')} <code>.runtime</code>{' '}
-                {uiText('projects.remain.local.no.commit.or.push.will.be.performed.d42f57')}
-              </p>
-              <div style={{ display: 'flex', gap: 6 }}>
-                <Button size="sm" variant="accent" onClick={() => setSharing.mutate({ projectId, enabled: true })} disabled={setSharing.isPending}>
-                  {uiText('components.yes.share.a1868b')}
-                </Button>
-                <Button size="sm" variant="default" onClick={() => setConfirmSharingEnable(false)} disabled={setSharing.isPending}>
-                  {uiText('projects.no.cancel.170f90')}
-                </Button>
-              </div>
-            </div>
-          ) : null}
+          {ensureSharingFromDisk.isPending ? <InlineStatus compact>{uiText('components.validating.a82d53')}</InlineStatus> : null}
 
           {preservedHarnessPath ? (
             <InlineStatus tone="warning" compact>
@@ -478,89 +488,26 @@ export function HarnessGeneralContent() {
             </InlineStatus>
           ) : null}
 
-          <div style={fieldGroupStyle}>
-            <label style={labelStyle} htmlFor={`${fieldPrefix}-harness-repo`}>
-              {uiText('projects.dedicated.harness.repository.223c2f')}
-            </label>
-            <div style={folderRowStyle}>
-              <input
-                id={`${fieldPrefix}-harness-repo`}
-                style={inputStyle}
-                value={harnessRepoPath}
-                placeholder={uiText('components.empty.harness.embedded.in.lilka.8bc03f')}
-                onChange={(event) => setHarnessRepoPath(event.target.value)}
-              />
-              <Button size="sm" variant="default" style={compactButtonStyle} onClick={() => setHarnessRepoPickerOpen(true)}>
-                {uiText('components.choose.dbbdb9')}
-              </Button>
-            </div>
-            <p style={helperStyle}>
-              {uiText('projects.point.to.a.separate.git.repository.to.share.the.f60048')} <code>.lilka/</code>.
-            </p>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <Button
-                size="sm"
-                variant="accent"
-                style={compactButtonStyle}
-                disabled={project.harnessSharingEnabled || setHarnessRepository.isPending || harnessRepoPath.trim() === (project?.harnessRepositoryPath ?? '')}
-                onClick={() => setHarnessRepository.mutate({ projectId, repositoryPath: harnessRepoPath.trim() || null })}
-              >
-                {harnessRepoPath.trim() ? uiText('projects.link.repository.16018c') : uiText('components.use.embedded.lilka.2e7a1c')}
-              </Button>
-              {project?.harnessRepositoryPath ? (
-                <Button
-                  size="sm"
-                  variant="default"
-                  style={compactButtonStyle}
-                  disabled={project.harnessSharingEnabled || setHarnessRepository.isPending}
-                  onClick={() => {
-                    setHarnessRepoPath('');
-                    setHarnessRepository.mutate({ projectId, repositoryPath: null });
-                  }}
-                >
-                  {uiText('components.unlink.cfb7f1')}
-                </Button>
-              ) : null}
-            </div>
-            {setHarnessRepository.isError ? (
-              <InlineStatus tone="error" compact role="alert">
-                {setHarnessRepository.error?.message ?? uiText('projects.could.not.link.the.harness.repository.b12e5a')}
-              </InlineStatus>
-            ) : null}
-            {orphanedHarnessPath ? (
-              <InlineStatus tone="warning" compact>
-                {uiText('projects.the.previous.harness.remains.on.disk.at.61a186')} <code>{orphanedHarnessPath}</code>{' '}
-                {uiText('projects.and.is.no.longer.linked.to.this.project.remove.2a0da8')}
-              </InlineStatus>
-            ) : null}
-          </div>
+          {ensureSharingFromDisk.isError ? (
+            <InlineStatus tone="error" compact role="alert">
+              {ensureSharingFromDisk.error?.message ?? uiText('projects.could.not.verify.harness.6d4170')}
+            </InlineStatus>
+          ) : null}
 
           {harnessStatus.data?.harnessPath ? (
             <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', overflowWrap: 'anywhere' }}>
               {harnessStatus.data.harnessMode === 'dedicated'
                 ? uiText('components.dedicated.harness.root.920f7f')
                 : uiText('projects.harness.embedded.in.project.9311fe')}
-              : {harnessStatus.data.harnessPath}
+              : <code>{harnessStatus.data.harnessPath}</code>
             </div>
           ) : null}
-          {harnessStatus.data?.manifestVersion ? (
-            <InlineStatus tone="info" compact>
-              {uiText('components.manifest.v.cdee33')}
-              {harnessStatus.data.manifestVersion} · {Object.values(harnessStatus.data.resourceCounts ?? {}).reduce((total, count) => total + count, 0)}{' '}
-              {uiText('components.declared.resources.ab62b9')}
-            </InlineStatus>
-          ) : null}
 
-          {project?.harnessRepositoryPath && harnessStatus.data && !harnessStatus.data.configured ? (
-            <InlineStatus tone="info" compact>
-              {uiText('projects.the.dedicated.repository.does.not.yet.contain.a.harness.5c4e8e')}
+          {orphanedHarnessPath ? (
+            <InlineStatus tone="warning" compact>
+              {uiText('projects.the.previous.harness.remains.on.disk.at.61a186')} <code>{orphanedHarnessPath}</code>{' '}
+              {uiText('projects.and.is.no.longer.linked.to.this.project.remove.2a0da8')}
             </InlineStatus>
-          ) : null}
-
-          {(harnessStatus.data?.changedPaths.length ?? 0) > 0 ? (
-            <div style={{ fontSize: 11.5, color: 'var(--lk-fg-2)' }}>
-              {harnessStatus.data?.changedPaths.length} {uiText('projects.changed.file.s.without.automatic.commit.or.push.56eaed')}
-            </div>
           ) : null}
 
           {hasUnboundAcp ? (
@@ -572,24 +519,75 @@ export function HarnessGeneralContent() {
             </InlineStatus>
           ) : null}
 
-          {harnessStatus.data?.error || reconcileHarness.error ? (
+          {harnessStatus.data?.error ? (
             <InlineStatus tone="error" compact role="alert">
-              {harnessStatus.data?.error ?? reconcileHarness.error?.message}
+              {harnessStatus.data.error}
             </InlineStatus>
           ) : null}
 
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {harnessStatus.data?.configured ? (
-              <Button
-                variant="default"
-                size="sm"
-                disabled={!project.harnessSharingEnabled || reconcileHarness.isPending || hasUnboundAcp}
-                onClick={() => reconcileHarness.mutate({ projectId })}
-              >
-                {reconcileHarness.isPending ? uiText('components.validating.a82d53') : uiText('components.validate.and.reconcile.6d272b')}
-              </Button>
-            ) : null}
-          </div>
+          <details style={advancedSectionStyle}>
+            <summary style={advancedSummaryStyle}>{uiText('projects.dedicated.harness.repository.223c2f')}</summary>
+            <div style={{ ...fieldGroupStyle, marginTop: 12 }}>
+              <div style={folderRowStyle}>
+                <input
+                  id={`${fieldPrefix}-harness-repo`}
+                  style={inputStyle}
+                  value={harnessRepoPath}
+                  placeholder={uiText('components.empty.harness.embedded.in.lilka.8bc03f')}
+                  onChange={(event) => setHarnessRepoPath(event.target.value)}
+                />
+                <Button size="sm" variant="default" style={compactButtonStyle} onClick={() => setHarnessRepoPickerOpen(true)}>
+                  {uiText('components.choose.dbbdb9')}
+                </Button>
+              </div>
+              <p style={helperStyle}>
+                {uiText('projects.point.to.a.separate.git.repository.to.share.the.f60048')} <code>.lilka/</code>.
+              </p>
+              {harnessRepoPath.trim() || project?.harnessRepositoryPath ? (
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {harnessRepoPath.trim() ? (
+                    <Button
+                      size="sm"
+                      variant="accent"
+                      style={compactButtonStyle}
+                      disabled={
+                        project.harnessSharingEnabled ||
+                        setHarnessRepository.isPending ||
+                        harnessRepoPath.trim() === (project?.harnessRepositoryPath ?? '')
+                      }
+                      onClick={() => setHarnessRepository.mutate({ projectId, repositoryPath: harnessRepoPath.trim() })}
+                    >
+                      {uiText('projects.link.repository.16018c')}
+                    </Button>
+                  ) : null}
+                  {project?.harnessRepositoryPath ? (
+                    <Button
+                      size="sm"
+                      variant="default"
+                      style={compactButtonStyle}
+                      disabled={project.harnessSharingEnabled || setHarnessRepository.isPending}
+                      onClick={() => {
+                        setHarnessRepoPath('');
+                        setHarnessRepository.mutate({ projectId, repositoryPath: null });
+                      }}
+                    >
+                      {uiText('components.unlink.cfb7f1')}
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
+              {setHarnessRepository.isError ? (
+                <InlineStatus tone="error" compact role="alert">
+                  {setHarnessRepository.error?.message ?? uiText('projects.could.not.link.the.harness.repository.b12e5a')}
+                </InlineStatus>
+              ) : null}
+              {project?.harnessRepositoryPath && harnessStatus.data && !harnessStatus.data.configured ? (
+                <InlineStatus tone="info" compact>
+                  {uiText('projects.the.dedicated.repository.does.not.yet.contain.a.harness.5c4e8e')}
+                </InlineStatus>
+              ) : null}
+            </div>
+          </details>
         </div>
       )}
 

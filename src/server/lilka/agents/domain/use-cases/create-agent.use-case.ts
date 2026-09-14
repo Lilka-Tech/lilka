@@ -65,7 +65,10 @@ export class CreateAgentUseCase {
       );
       mutationData = { ...data, name: data.name.trim() };
     }
-    const normalizedData = this.normalizeExecutionData(mutationData);
+    const normalizedData = this.normalizeExecutionData({
+      ...mutationData,
+      description: typeof mutationData.description === 'string' ? mutationData.description.trim() : '',
+    });
     const { modelId, acpProviderId, fallbackAcpProviderIds, ...agentData } = normalizedData;
     const agent = await this.agentRepository.createAgent({
       ...agentData,

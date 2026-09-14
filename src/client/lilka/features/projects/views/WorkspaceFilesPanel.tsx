@@ -179,11 +179,6 @@ function WorkspaceFilesPanelContent({ showChangesOption }: { showChangesOption: 
           <ReviewTerminalPanel visible={auxiliaryView === 'terminal'} onRequestCreateTerminal={handleNewTerminal} />
         </div>
       </div>
-      {auxiliaryView === 'changes' && (
-        <p role="status" style={{ padding: 16 }}>
-          {uiText('projects.no.git.repository.configured.for.this.project.files.and.304ad9')}
-        </p>
-      )}
       <div style={panelBarStyle} role="group" aria-label={uiText('projects.side.panel.view.f35076')}>
         <ReviewPanelViewToggle
           view={auxiliaryView}

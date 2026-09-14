@@ -22,12 +22,13 @@ import { getSectionsForCategory, HARNESS_SECTIONS, type HarnessCategory, type Ha
 import { HarnessAgenciesContent } from './sections/HarnessAgenciesContent';
 import { HarnessAgentsContent } from './sections/HarnessAgentsContent';
 import { HarnessBehaviorsContent } from './sections/HarnessBehaviorsContent';
+import { HarnessChroniclesContent } from './sections/HarnessChroniclesContent';
 import { HarnessCommandsContent } from './sections/HarnessCommandsContent';
 import { HarnessConversationsContent } from './sections/HarnessConversationsContent';
 import { HarnessGeneralContent } from './sections/HarnessGeneralContent';
 import { HarnessImprovementsContent } from './sections/HarnessImprovementsContent';
 import { HarnessMemoriesContent } from './sections/HarnessMemoriesContent';
-import { HarnessSharingContent } from './sections/HarnessSharingContent';
+import { HarnessTasksContent } from './sections/HarnessTasksContent';
 import { HarnessTriggersContent } from './sections/HarnessTriggersContent';
 
 const rootStyle: CSSProperties = {
@@ -68,8 +69,10 @@ export function HarnessLayout() {
       {/* biome-ignore lint/security/noDangerouslySetInnerHtml: static responsive CSS, no user input */}
       <style dangerouslySetInnerHTML={{ __html: HARNESS_RESPONSIVE_CSS }} />
       <Routes>
-        <Route index element={<HarnessRedirect to="resources/sharing" />} />
-        <Route path="overview" element={<HarnessRedirect to="resources/sharing" />} />
+        <Route index element={<HarnessRedirect to="resources/agents" />} />
+        <Route path="overview" element={<HarnessRedirect to="resources/agents" />} />
+        <Route path="resources/sharing" element={<HarnessRedirect to="settings/general" />} />
+        <Route path="settings/sharing" element={<HarnessRedirect to="settings/general" />} />
         <Route path="resources/:sectionId" element={<HarnessShell toast={{ showSuccess, showInfo, showError }} />} />
         <Route path="harness-improvements" element={<HarnessRedirect to="resources/improvements" />} />
         <Route path="settings/team" element={<HarnessRedirect to="settings/general" />} />
@@ -78,7 +81,7 @@ export function HarnessLayout() {
         <Route path="workshop/:resourceType" element={<HarnessWorkshopShell toast={{ showSuccess, showInfo, showError }} />} />
         <Route path="workshop/:resourceType/:resourceId" element={<HarnessWorkshopShell toast={{ showSuccess, showInfo, showError }} />} />
         <Route path="workshop/:resourceType/:resourceId/:section" element={<HarnessWorkshopShell toast={{ showSuccess, showInfo, showError }} />} />
-        <Route path="*" element={<HarnessRedirect to="resources/sharing" />} />
+        <Route path="*" element={<HarnessRedirect to="resources/agents" />} />
       </Routes>
       <ToastRenderer toast={toast} hideToast={hideToast} />
     </div>
@@ -298,7 +301,7 @@ export function resolveFromUrl(
   canonicalPath: string | null;
 } {
   // pathname pattern: /projects/:id/harness/resources/:sectionId | /projects/:id/harness/settings/:sectionId
-  const pathAfterHarness = pathname.split('/harness/')[1] ?? 'resources/sharing';
+  const pathAfterHarness = pathname.split('/harness/')[1] ?? 'resources/agents';
 
   // Workshop category is handled by a separate shell
   if (pathAfterHarness.startsWith('workshop')) {
@@ -330,10 +333,18 @@ export function resolveFromUrl(
   }
 
   const resourcesSection = getSectionsForCategory('resources')[0] ?? null;
+  const settingsSection = getSectionsForCategory('settings')[0] ?? null;
+  if (pathAfterHarness.startsWith('settings/')) {
+    return {
+      activeCategory: 'settings',
+      activeSection: settingsSection,
+      canonicalPath: settingsSection?.path ?? 'settings/general',
+    };
+  }
   return {
     activeCategory: 'resources',
     activeSection: resourcesSection,
-    canonicalPath: resourcesSection?.path ?? 'resources/sharing',
+    canonicalPath: resourcesSection?.path ?? 'resources/agents',
   };
 }
 
@@ -350,12 +361,13 @@ interface ContentAreaProps {
 }
 
 const SECTION_DESCRIPTIONS: Record<string, string> = {
-  sharing: uiText('projects.when.you.publish.the.project.the.remote.package.preserves.d10c7d'),
   agents: uiText('projects.available.in.this.project.s.broker.and.cowork.they.df4a9d'),
   agencies: uiText('projects.workflows.executed.in.this.project.create.and.monitor.tasks.fac30e'),
+  tasks: uiText('projects.completed.and.archived.tasks.from.this.project.s.harness.a1b2d4'),
   conversations: uiText('projects.broker.and.cowork.conversation.history.using.this.project.s.860673'),
   commands: uiText('projects.commands.available.to.agents.and.automations.in.this.project.434c79'),
   memories: uiText('projects.persistent.project.memories.and.context.11f0f5'),
+  chronicles: uiText('projects.harness.chronicles.listing.a1b2de'),
   knowledge: uiText('projects.knowledge.labs.owned.by.this.project.312315'),
   recordings: uiText('projects.videos.captured.and.saved.in.this.project.start.recordings.1a262f'),
   triggers: uiText('projects.automations.and.triggers.configured.for.the.project.ed8e61'),
@@ -367,12 +379,44 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
 function HarnessContentArea({ section, category, sections, onSectionSelect, toast }: ContentAreaProps) {
   const { projectId } = useActiveProject();
   const [triggerHeaderActionsTarget, setTriggerHeaderActionsTarget] = useState<HTMLDivElement | null>(null);
+  const [generalHeaderActionsTarget, setGeneralHeaderActionsTarget] = useState<HTMLDivElement | null>(null);
+  const [behaviorsHeaderActionsTarget, setBehaviorsHeaderActionsTarget] = useState<HTMLDivElement | null>(null);
 
   if (!section) {
     return null;
   }
 
   const description = SECTION_DESCRIPTIONS[section.id];
+
+  if (section.id === 'general') {
+    return (
+      <HarnessContentShell
+        section={section}
+        category={category}
+        description={description}
+        sectionOptions={sections}
+        onSectionSelect={onSectionSelect}
+        headerActions={<div ref={setGeneralHeaderActionsTarget} style={{ display: 'contents' }} />}
+      >
+        <HarnessGeneralContent headerActionsTarget={generalHeaderActionsTarget} />
+      </HarnessContentShell>
+    );
+  }
+
+  if (section.id === 'behaviors') {
+    return (
+      <HarnessContentShell
+        section={section}
+        category={category}
+        description={description}
+        sectionOptions={sections}
+        onSectionSelect={onSectionSelect}
+        headerActions={<div ref={setBehaviorsHeaderActionsTarget} style={{ display: 'contents' }} />}
+      >
+        <HarnessBehaviorsContent headerActionsTarget={behaviorsHeaderActionsTarget} />
+      </HarnessContentShell>
+    );
+  }
 
   if (section.id === 'triggers') {
     return (
@@ -399,18 +443,20 @@ function HarnessContentArea({ section, category, sections, onSectionSelect, toas
 
 function renderSectionContent(sectionId: string, toast: ContentAreaProps['toast'], projectId: string) {
   switch (sectionId) {
-    case 'sharing':
-      return <HarnessSharingContent />;
     case 'agents':
       return <HarnessAgentsContent toast={toast} />;
     case 'agencies':
       return <HarnessAgenciesContent toast={toast} />;
+    case 'tasks':
+      return <HarnessTasksContent />;
     case 'conversations':
       return <HarnessConversationsContent />;
     case 'commands':
       return <HarnessCommandsContent />;
     case 'memories':
       return <HarnessMemoriesContent />;
+    case 'chronicles':
+      return <HarnessChroniclesContent />;
     case 'knowledge':
       return <KnowledgeLabsView projectId={projectId} />;
     case 'recordings':
@@ -420,9 +466,9 @@ function renderSectionContent(sectionId: string, toast: ContentAreaProps['toast'
     case 'improvements':
       return <HarnessImprovementsContent />;
     case 'general':
-      return <HarnessGeneralContent />;
+      return null;
     case 'behaviors':
-      return <HarnessBehaviorsContent />;
+      return null;
     default:
       return <div style={{ padding: 20, color: 'var(--lk-fg-3)' }}>{uiText('projects.section.not.found.92b147')}</div>;
   }

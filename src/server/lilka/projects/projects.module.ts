@@ -1,7 +1,9 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AcpBindingsModule } from '@/server/lilka/acps/acp-bindings.module';
+import { BehaviorHookBindingEntity } from '@/server/lilka/system-behaviors/domain/entities/behavior-hook-binding.entity';
 import { SystemBehaviorSettingEntity } from '@/server/lilka/system-behaviors/domain/entities/system-behavior-setting.entity';
+import { SystemBehaviorsModule } from '@/server/lilka/system-behaviors/system-behaviors.module';
 import { AcpProviderEntity } from '../acps/domain/entities/acp-provider.entity';
 import { AgencyModule } from '../agencies/agencies.module';
 import { AgencyCoreModule } from '../agencies/agencies-core.module';
@@ -93,6 +95,7 @@ import { SyncProjectAgencyLinksSeed } from './outbound/seed/sync-project-agency-
     AcpBindingsModule,
     TypeOrmModule.forFeature([
       SystemBehaviorSettingEntity,
+      BehaviorHookBindingEntity,
       AcpProviderEntity,
       ProjectEntity,
       ProjectSyncMappingEntity,
@@ -130,6 +133,7 @@ import { SyncProjectAgencyLinksSeed } from './outbound/seed/sync-project-agency-
     forwardRef(() => PluginsModule),
     SkillsModule,
     StepsModule,
+    SystemBehaviorsModule,
   ],
   providers: [
     ProjectRouter,

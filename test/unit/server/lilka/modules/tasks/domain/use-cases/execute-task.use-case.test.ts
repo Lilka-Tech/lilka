@@ -323,6 +323,71 @@ describe('ExecuteTaskUseCase', () => {
     expect(task.output).toBe('[concluído] output-from-s-2');
   });
 
+  it('restricts agency execution to hook stepIds when workflowMode is simple', async () => {
+    const task = {
+      id: 't-hook',
+      status: 'pending' as any,
+      input: 'hook input',
+      output: null,
+      agencyId: 'a-1',
+      agency: { id: 'a-1' },
+      triggerExecution: {
+        workflowMode: 'simple',
+        stepIds: ['s-2', 's-3'],
+      },
+    } as any;
+
+    const streamCalls: any[] = [];
+    msgService = {
+      generateStepMessage: async (input: any) => {
+        streamCalls.push(input);
+        const output = `output-from-${input.stepId}`;
+        if (input.stepId === 's-2') return routeTo('s-3', output);
+        return routeTo('final', output, 'concluído');
+      },
+    };
+    agencyService = {
+      queryAgencyById: async () => ({
+        id: 'a-1',
+        entryStepId: 's-1',
+        steps: withTerminalSteps([
+          { id: 's-1', name: 'Step 1', order: 0, agent: { id: 'agent-1' }, allowedNextStepIds: ['s-2'] },
+          { id: 's-2', name: 'Step 2', order: 1, agent: { id: 'agent-2' }, allowedNextStepIds: ['s-1', 's-3'] },
+          { id: 's-3', name: 'Step 3', order: 2, agent: { id: 'agent-3' }, allowedNextStepIds: ['s-1'] },
+        ]),
+      }),
+    };
+
+    const useCase = new ExecuteTaskUseCase(
+      createPinoLoggerMock() as any,
+      {
+        findById: async () => ({ ...task }),
+        updateExecutionState: async (_id: string, status: string, output?: string | null) => {
+          task.status = status as any;
+          task.output = output ?? null;
+        },
+        update: async () => {},
+        updateExecutionMetrics: async () => {},
+        resetForRetry: async () => {},
+      } as any,
+      msgService as any,
+      agencyService as any,
+      { notifyUpdated: async () => {}, notifyCompleted: async () => {} } as any,
+      abortRegistry as any,
+      createLiveEvents(),
+      mockAgencyVersionQuery as any,
+      mockQualityGateEvaluator as any,
+      mockStepPrep as any,
+      createTaskStepTraversal(msgService, agencyService, { terminalPublisher: createLiveEvents() }),
+      mockAgencyFinalStepService,
+    );
+
+    await useCase.execute(task.id);
+
+    expect(streamCalls.map((call) => call.stepId)).toEqual(['s-2', 's-3']);
+    expect(task.output).toBe('[concluído] output-from-s-3');
+  });
+
   it('records every loop iteration as a distinct step attempt', async () => {
     const task = {
       id: 't-1',

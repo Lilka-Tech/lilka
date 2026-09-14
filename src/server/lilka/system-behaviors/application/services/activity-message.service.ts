@@ -1,12 +1,15 @@
-import { Injectable } from '@nestjs/common';
+import { forwardRef, Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ConversationGenerationRunEntity } from '@/server/lilka/messages/domain/entities/conversation-generation-run.entity';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
+import { AcpStreamAdapter } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
+import type { UUID } from '@/server/shared/types/uuid';
 import { STATUS_AGENT_PROMPT } from './behavior-prompt';
 import { SystemBehaviorService } from './system-behavior.service';
 
@@ -21,6 +24,7 @@ export class ActivityMessageService {
     @InjectDataSource() private readonly db: DataSource,
     private readonly behaviors: SystemBehaviorService,
     private readonly ai: AiPort,
+    @Optional() @Inject(forwardRef(() => AcpStreamAdapter)) private readonly acpStream?: AcpStreamAdapter,
   ) {}
 
   async generate(runId: string): Promise<{ text: string | null; runId: string }> {
@@ -29,8 +33,10 @@ export class ActivityMessageService {
     const behavior = await this.behaviors.resolve('streaming-status', run.conversation.projectId);
     // Only the generated ("agent") mode produces model-written messages; fixed phrases are handled client-side.
     if (!behavior.enabled || behavior.mode !== 'agent') return { text: null, runId };
+    const executorKind = behavior.prompts.executorKind === 'acp' ? 'acp' : 'model';
     const modelId = behavior.prompts.modelId;
-    if (!modelId) return { text: null, runId };
+    const agentId = behavior.prompts.agentId;
+    if (executorKind === 'acp' ? !agentId : !modelId) return { text: null, runId };
     const systemPrompt = behavior.prompts.systemPrompt?.trim() || behavior.prompts.prompt?.trim() || STATUS_AGENT_PROMPT;
     const taskPrompt = behavior.prompts.taskPrompt?.trim() || undefined;
 
@@ -44,7 +50,11 @@ export class ActivityMessageService {
     if (this.entries.size >= 200) this.entries.delete(this.entries.keys().next().value!);
     const entry: { at: number; text: string | null; pending?: Promise<string | null> } = { at: Date.now(), text: null };
     this.entries.set(runId, entry);
-    entry.pending = this.call(modelId, systemPrompt, runId, run.conversationId, taskPrompt).catch(() => null);
+    entry.pending = (
+      executorKind === 'acp'
+        ? this.callAcp(agentId!, systemPrompt, runId, run.conversationId, run.conversation.projectId, taskPrompt)
+        : this.call(modelId!, systemPrompt, runId, run.conversationId, taskPrompt)
+    ).catch(() => null);
     entry.text = await entry.pending;
     delete entry.pending;
     const current = await this.db.getRepository(ConversationGenerationRunEntity).findOneBy({ id: runId as never });
@@ -97,6 +107,60 @@ export class ActivityMessageService {
     return signals.slice(-MAX_ACTIVITY_SIGNALS);
   }
 
+  private buildActivityUserPrompt(runId: string, conversationId: string | null, taskPrompt?: string): string {
+    const signals = this.collectRecentActivity(runId, conversationId);
+    return signals.then((items) => {
+      const activity = items.length
+        ? `Recent activity signals (most recent last):\n${items.join('\n')}`
+        : 'The execution is active but no detailed tool calls or reasoning have been observed yet.';
+      const task =
+        taskPrompt?.trim() ||
+        'Write one short present-tense message describing what is happening right now, based only on the signals above. Language: Portuguese.';
+      return `${activity}\n\n${task}`;
+    });
+  }
+
+  private normalizeActivityText(text: string): string | null {
+    const normalized = text
+      .replace(/<[^>]*>/g, '')
+      .replace(/[\r\n]+/g, ' ')
+      .trim();
+    return normalized.length > 0 && normalized.length <= 160 ? normalized : null;
+  }
+
+  private async callAcp(
+    agentId: string,
+    prompt: string,
+    runId: string,
+    conversationId: string | null,
+    projectId: string,
+    taskPrompt?: string,
+  ): Promise<string | null> {
+    if (!this.acpStream) return null;
+    const agent = await this.db.getRepository(AgentEntity).findOne({ where: { id: agentId as never } });
+    if (!agent) return null;
+    const userPrompt = await this.buildActivityUserPrompt(runId, conversationId, taskPrompt);
+    let text = '';
+    try {
+      const stream = this.acpStream.generateStream({
+        agent: { ...agent, systemPrompt: prompt },
+        history: [],
+        userPrompt,
+        projectId,
+        abortSignal: AbortSignal.timeout(15_000),
+        generationRunId: runId as UUID,
+        skills: [],
+        permittedMcps: [],
+      });
+      for await (const chunk of stream) {
+        if (chunk.type === 'text-delta') text += chunk.text;
+      }
+    } catch {
+      return null;
+    }
+    return this.normalizeActivityText(text);
+  }
+
   private async call(modelId: string, prompt: string, runId: string, conversationId: string | null, taskPrompt?: string): Promise<string | null> {
     const model = await this.db.getRepository(ModelEntity).findOne({ where: { id: modelId as never }, relations: { provider: true } });
     if (!model?.provider) return null;
@@ -110,14 +174,7 @@ export class ActivityMessageService {
       },
     });
 
-    const signals = await this.collectRecentActivity(runId, conversationId);
-    const activity = signals.length
-      ? `Recent activity signals (most recent last):\n${signals.join('\n')}`
-      : 'The execution is active but no detailed tool calls or reasoning have been observed yet.';
-    const task =
-      taskPrompt?.trim() ||
-      'Write one short present-tense message describing what is happening right now, based only on the signals above. Language: Portuguese.';
-    const userPrompt = `${activity}\n\n${task}`;
+    const userPrompt = await this.buildActivityUserPrompt(runId, conversationId, taskPrompt);
 
     const { generateText } = await loadAiRuntime();
     // Deliberately no tools, memories, triggers, conversation creation or recursive compaction.
@@ -129,10 +186,6 @@ export class ActivityMessageService {
       abortSignal: AbortSignal.timeout(5000),
       maxRetries: 0,
     });
-    const text = result.text
-      .replace(/<[^>]*>/g, '')
-      .replace(/[\r\n]+/g, ' ')
-      .trim();
-    return text.length > 0 && text.length <= 160 ? text : null;
+    return this.normalizeActivityText(result.text);
   }
 }

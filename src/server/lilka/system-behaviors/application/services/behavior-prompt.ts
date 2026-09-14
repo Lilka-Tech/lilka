@@ -18,10 +18,14 @@ export function behaviorAgentId(projectId: string, key: string): string {
  * project-owned overrides stored in the settings row. Only meaningful for behaviors whose
  * `kind` is `agent-less` (context-compression, streaming-status).
  */
+export type AgentlessBehaviorExecutorKind = 'model' | 'acp';
+
 export type AgentlessBehaviorConfig = {
   systemPrompt: string;
   taskPrompt: string;
+  executorKind: AgentlessBehaviorExecutorKind;
   modelId: string | null;
+  agentId: string | null;
 };
 
 export function resolveAgentlessConfig(key: SystemBehaviorKey, prompts: Record<string, string>): AgentlessBehaviorConfig {
@@ -31,8 +35,11 @@ export function resolveAgentlessConfig(key: SystemBehaviorKey, prompts: Record<s
   const legacy = key === 'context-compression' ? prompts.conversation : undefined;
   const systemPrompt = prompts.systemPrompt?.trim() || prompts.prompt?.trim() || legacy?.trim() || (defaults.systemPrompt ?? '');
   const taskPrompt = prompts.taskPrompt ?? defaults.taskPrompt ?? '';
-  const modelId = prompts.modelId?.trim() ? prompts.modelId.trim() : null;
-  return { systemPrompt, taskPrompt, modelId };
+  const executorKind: AgentlessBehaviorExecutorKind =
+    prompts.executorKind === 'acp' || (!prompts.executorKind && prompts.agentId?.trim() && !prompts.modelId?.trim()) ? 'acp' : 'model';
+  const modelId = executorKind === 'model' && prompts.modelId?.trim() ? prompts.modelId.trim() : null;
+  const agentId = executorKind === 'acp' && prompts.agentId?.trim() ? prompts.agentId.trim() : null;
+  return { systemPrompt, taskPrompt, executorKind, modelId, agentId };
 }
 
 /** Deterministic revision for optimistic concurrency on the settings row (no agent needed). */

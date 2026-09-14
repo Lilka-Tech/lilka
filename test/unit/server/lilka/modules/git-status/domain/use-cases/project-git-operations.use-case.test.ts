@@ -26,7 +26,7 @@ describe('isUserFacingGitBranch', () => {
 });
 
 describe('GitServiceAdapter repository operations', () => {
-  it('lists only user-facing branches', async () => {
+  it('lists local and remote-only branches', async () => {
     const workspace = await mkdtemp(join(tmpdir(), 'lilka-git-bar-'));
     try {
       await git(workspace, ['init']);
@@ -40,8 +40,9 @@ describe('GitServiceAdapter repository operations', () => {
       const adapter = new GitServiceAdapter(logger);
       const branches = await adapter.listLocalBranches(workspace);
 
-      expect(branches.some((branch) => branch.includes('feature/test'))).toBe(true);
-      expect(branches.some((branch) => branch.startsWith('lilka/'))).toBe(false);
+      expect(branches).toContain('feature/test');
+      expect(branches).toContain('lilka/conversation-abc12345');
+      expect(branches.some((branch) => branch === 'main' || branch === 'master')).toBe(true);
     } finally {
       await rm(workspace, { recursive: true, force: true });
     }

@@ -28,7 +28,7 @@ import { ExecutionEventDetailInputSchema, ExecutionEventDetailSchema, ExecutionE
 import { CopyPathSchema, CreateDirectorySchema, DeleteDirectorySchema, DeleteFileSchema, DiffFilesSchema, DirectoryListingResponseSchema, FilesystemListResponseSchema, FilesystemResponseSchema, GetFileStatSchema, ListDirectorySchema, MovePathSchema, ReadFileSchema, SearchFilesSchema, WriteFileBinarySchema, WriteFileSchema } from "../../../server/lilka/filesystem/inbound/routers/../dtos/filesystem.dto";
 import { CreateWatcherSchema, DeleteWatcherSchema, FilesystemWatcherListResponseSchema, FilesystemWatcherResponseSchema, QueryWatcherByIdSchema, SubscribeFolderChangesSchema, UpdateWatcherSchema } from "../../../server/lilka/filesystem-watcher/inbound/routers/../dtos/filesystem-watcher.dto";
 import { CurrentBranchInputSchema, CurrentBranchResponseSchema, ProjectGitOverviewInputSchema, ProjectGitOverviewResponseSchema, ProjectGitScopedInputSchema, RepositoryBranchesResponseSchema, StatusInputSchema, StatusResponseSchema } from "../../../server/lilka/git-status/inbound/routers/../dtos/git-status.dto";
-import { AppendHarnessEventInputSchema, AppendHarnessEventResponseSchema, ApplyProjectSnapshotInputSchema, BuildProjectSnapshotInputSchema, CloneProjectGitOriginsInputSchema, CloneProjectGitOriginsResultSchema, DecideHarnessTrustInputSchema, DeleteProjectResponseSchema, GetProjectSyncStateInputSchema, HarnessStatusResponseSchema, ImportRemoteProjectsInputSchema, InitializeHarnessInputSchema, InitializeHarnessResponseSchema, LinkProjectToRemoteInputSchema, MigrateHarnessInputSchema, MutationAddConversationInput, MutationCreateProjectInput, MutationDeleteProjectInput, MutationLinkAgencyInput, MutationLinkAgentInput, MutationRemoveConversationInput, MutationUnlinkAgencyInput, MutationUnlinkAgentInput, MutationUpdateProjectInput, ProjectDetailResponseSchema, ProjectGitOriginsResponseSchema, ProjectListResponseSchema, ProjectSyncStateResponseSchema, QueryProjectByIdInput, ReconcileHarnessInputSchema, SaveRemoteProjectsInputSchema, SetHarnessRepositoryInputSchema, SetHarnessRepositoryResponseSchema, SetHarnessSharingInputSchema, SetHarnessSharingResponseSchema, SyncProjectGitOriginsInputSchema, UpdateProjectGitOriginsInputSchema } from "@/server/lilka/projects/inbound/dtos/project.dto";
+import { AppendHarnessEventInputSchema, AppendHarnessEventResponseSchema, ApplyProjectSnapshotInputSchema, BuildProjectSnapshotInputSchema, CloneProjectGitOriginsInputSchema, CloneProjectGitOriginsResultSchema, DecideHarnessTrustInputSchema, DeleteProjectResponseSchema, EnsureHarnessSharingResponseSchema, GetProjectSyncStateInputSchema, HarnessStatusResponseSchema, ImportRemoteProjectsInputSchema, InitializeHarnessInputSchema, InitializeHarnessResponseSchema, LinkProjectToRemoteInputSchema, MigrateHarnessInputSchema, MutationAddConversationInput, MutationCreateProjectInput, MutationDeleteProjectInput, MutationLinkAgencyInput, MutationLinkAgentInput, MutationRemoveConversationInput, MutationUnlinkAgencyInput, MutationUnlinkAgentInput, MutationUpdateProjectInput, ProjectDetailResponseSchema, ProjectGitOriginsResponseSchema, ProjectListResponseSchema, ProjectSyncStateResponseSchema, QueryProjectByIdInput, ReconcileHarnessInputSchema, SaveRemoteProjectsInputSchema, SetHarnessRepositoryInputSchema, SetHarnessRepositoryResponseSchema, SetHarnessSharingInputSchema, SetHarnessSharingResponseSchema, SyncProjectGitOriginsInputSchema, UpdateProjectGitOriginsInputSchema } from "@/server/lilka/projects/inbound/dtos/project.dto";
 import { HarnessReconciliationResultSchema } from "@/server/shared/schemas/harness-git.schema";
 import { ImprovementProposalStatus } from "@/server/shared/enums/improvements/improvement-proposal-status.enum";
 import { ImprovementTargetType } from "@/server/shared/enums/improvements/improvement-target-type.enum";
@@ -55,6 +55,7 @@ import { CreateSkillFileSchema, DeleteSkillFileByIdInput, DeleteSkillFileMutatio
 import { ExecuteSkillCatalogScriptInputSchema, InstallCatalogSkillInputSchema, ReadSkillCatalogInputSchema, SaveRemoteSkillInputSchema, SearchSkillCatalogInputSchema } from "../../../server/lilka/skills/inbound/routers/../../domain/types/skill-catalog.types";
 import { ApplyModelConfigToAgencyAgentsResponseSchema, ApplyModelConfigToAgencyAgentsSchema, CreateStepSchema, DeleteStepResponseSchema, DeleteStepSchema, QueryStepByIdSchema, QueryStepsByAgencySchema, StepListResponseSchema, StepPagedListResponseSchema, StepResponseSchema, UpdateStepSchema } from "@/server/lilka/steps/inbound/dtos/steps.dto";
 import { SystemBehaviorKeySchema } from "@/server/shared/types/system-behavior";
+import { BehaviorHookBindingSchema, BehaviorHookKeySchema, HookHandlerSchema, LifecycleHookEventSchema } from "@/server/shared/types/lifecycle-hook";
 import { DeleteTaskResponseSchema, MutationCancelTaskInput, MutationCreateTaskInput, MutationCreateTasksInput, MutationDeleteTaskInput, MutationPostTaskCommentInput, MutationRetryTaskInput, MutationStartTaskInput, MutationUpdateTaskInput, QueryAgentUsageInput, QueryAgentUsageOutput, QueryAnalyticsDashboardInput, QueryAnalyticsDashboardOutput, QueryTaskByIdInput, QueryTaskCommentsInput, QueryTaskExecutionTimelineInput, QueryTasksByAgencyInput, QueryTasksByStatusInput, QueryTasksInput, SubscriptionAgencyTaskExecutionEventsInput, SubscriptionTaskExecutionEventsInput, TaskCommentPageResponseSchema, TaskCommentResponseSchema, TaskExecutionTimelineResponseSchema, TaskListResponseSchema, TaskResponseSchema } from "@/server/lilka/tasks/inbound/dtos/task.dto";
 import { CreateTerminalInput, TerminalDestroyInput, TerminalResizeInput, TerminalSessionListResponseSchema, TerminalSessionResponseSchema, TerminalSubscribeInput, TerminalSuccessResponseSchema, TerminalWriteInput } from "../../../server/lilka/terminal/inbound/routers/../dtos/terminal.dto";
 import { GiveToolCallPermissionSchema, RemoveToolCallPermissionSchema, ToolCallPermissionResponseSchema } from "../../../server/lilka/tool-call-permissions/inbound/routers/../dtos/tool-call-permission.dto";
@@ -587,6 +588,10 @@ const appRouter = t.router({
     setSharing: publicProcedure
       .input(SetHarnessSharingInputSchema)
       .output(SetHarnessSharingResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    ensureSharingFromDisk: publicProcedure
+      .input(InitializeHarnessInputSchema)
+      .output(EnsureHarnessSharingResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     appendEvent: publicProcedure
       .input(AppendHarnessEventInputSchema)
@@ -1730,6 +1735,43 @@ const appRouter = t.router({
   triggerActive: z.boolean(),
   blockedReason: z.string().nullable(),
 }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryBehaviorHooks: publicProcedure
+      .input(z.object({ projectId: z.string().uuid(), behaviorKey: BehaviorHookKeySchema }))
+      .output(z.array(BehaviorHookBindingSchema))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    updateBehaviorHook: publicProcedure
+      .input(z.object({
+  id: z.string().uuid(),
+  projectId: z.string().uuid(),
+  behaviorKey: BehaviorHookKeySchema,
+  enabled: z.boolean().optional(),
+  matcher: z.string().max(500).nullable().optional(),
+  handlers: z.array(HookHandlerSchema).max(20).optional(),
+  name: z.string().max(200).optional(),
+  description: z.string().max(2000).optional(),
+  cronExpression: z.string().max(200).nullable().optional(),
+  timezone: z.string().max(200).nullable().optional(),
+}))
+      .output(BehaviorHookBindingSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    createBehaviorHook: publicProcedure
+      .input(z.object({
+  projectId: z.string().uuid(),
+  behaviorKey: BehaviorHookKeySchema,
+  event: LifecycleHookEventSchema,
+  name: z.string().max(200),
+  description: z.string().max(2000).optional(),
+  matcher: z.string().max(500).nullable().optional(),
+  handlers: z.array(HookHandlerSchema).max(20),
+  cronExpression: z.string().max(200).nullable().optional(),
+  timezone: z.string().max(200).nullable().optional(),
+}))
+      .output(BehaviorHookBindingSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    deleteBehaviorHook: publicProcedure
+      .input(z.object({ id: z.string().uuid(), projectId: z.string().uuid(), behaviorKey: BehaviorHookKeySchema }))
+      .output(z.object({ ok: z.literal(true) }))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   taskRouter: t.router({

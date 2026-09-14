@@ -5,7 +5,6 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { MemoryExplainerCard } from '@/client/lilka/features/memories/components/MemoryExplainerCard';
 import { MemoryInjectionPreview } from '@/client/lilka/features/memories/components/MemoryInjectionPreview';
 import { MemoryScopeDetail } from '@/client/lilka/features/memories/components/MemoryScopePanel';
-import { MemoryTriggerInfoCard } from '@/client/lilka/features/memories/components/MemoryTriggerInfoCard';
 import { t as uiText } from '@/client/lilka/i18n';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
@@ -114,7 +113,6 @@ export function HarnessMemoriesContent() {
         </div>
       )}
 
-      <MemoryTriggerInfoCard />
       <MemoryExplainerCard compact focus="project" />
       <MemoryInjectionPreview projectId={projectId} title={uiText('projects.what.agents.receive.in.this.project.60f59e')} />
       <MemoryScopeDetail scopeType={MemoryScopeType.PROJECT} scopeId={projectId} ready={Boolean(projectId)} showInjectionPreview={false} />

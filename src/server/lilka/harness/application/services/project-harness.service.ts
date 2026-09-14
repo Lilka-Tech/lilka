@@ -146,6 +146,28 @@ export class ProjectHarnessService {
     return { enabled: true, preservedHarnessPath: null, status: await this.status(input.projectId) };
   }
 
+  /**
+   * When a configured harness already exists on disk, adopt it without asking the
+   * user to confirm. Skips projects where sharing was explicitly declined.
+   */
+  async ensureSharingFromDisk(projectId: string) {
+    const location = await this.location.resolve(projectId);
+    const status = await this.status(projectId);
+
+    if (location.project.harnessSharingEnabled) {
+      return { adopted: false, enabled: true, preservedHarnessPath: null, status };
+    }
+    if (location.project.harnessAdoptionStatus === 'declined') {
+      return { adopted: false, enabled: false, preservedHarnessPath: null, status };
+    }
+    if (!(await this.filesystem.isConfigured(location.harnessRoot))) {
+      return { adopted: false, enabled: false, preservedHarnessPath: null, status };
+    }
+
+    const result = await this.setSharing({ projectId, enabled: true });
+    return { adopted: true, ...result };
+  }
+
   async decideTrust(projectId: string, input: { path: string; digest: string; decision: 'trusted' | 'rejected'; reason?: string; userId?: string }) {
     await this.assertSharingEnabled(projectId);
     const { harnessRoot } = await this.location.resolve(projectId);

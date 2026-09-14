@@ -66,12 +66,15 @@ export class TaskExecutionAdapter implements TaskExecutionContract {
 
   executeSafely(taskId: string): void {
     this.logger.info({ taskId }, 'Executing task safely');
-    this.executeTaskUseCase()
-      .execute(taskId)
-      .catch((err) => {
-        const stack = err instanceof Error ? err.stack || err.message : String(err);
-        this.logger.error(`Execution error for task ${taskId}: ${stack}`, err);
-      });
+    void this.execute(taskId).catch((err) => {
+      const stack = err instanceof Error ? err.stack || err.message : String(err);
+      this.logger.error(`Execution error for task ${taskId}: ${stack}`, err);
+    });
+  }
+
+  async execute(taskId: string): Promise<void> {
+    this.logger.info({ taskId }, 'Executing task');
+    await this.executeTaskUseCase().execute(taskId);
   }
 
   private createTaskUseCase(): CreateTaskUseCase {

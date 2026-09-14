@@ -18,6 +18,7 @@ const newStatus = { harnessPath: '/owned/new/.lilka', harnessMode: 'project', st
 let updateSucceeded: (project: typeof movedProject) => unknown;
 let refreshProject: () => Promise<void>;
 let refreshStatus: () => Promise<void>;
+let updateMutate: (input: Record<string, unknown>) => void;
 
 mock.module('@/client/lilka/features/projects/contexts/ActiveProjectContext', () => ({
   useActiveProject: () => {
@@ -28,7 +29,15 @@ mock.module('@/client/lilka/features/projects/contexts/ActiveProjectContext', ()
     return { projectId: project.id, project, refetch: () => refreshProject() };
   },
 }));
-const mutation = () => ({ mutate: () => undefined, reset: () => undefined, isPending: false, isError: false });
+const mutation = (options?: { onSuccess?: typeof updateSucceeded }) => ({
+  mutate: (input: Record<string, unknown>) => {
+    updateMutate(input);
+    options?.onSuccess?.(movedProject);
+  },
+  reset: () => undefined,
+  isPending: false,
+  isError: false,
+});
 mock.module('@/client/lilka/service', () => ({
   trpc: {
     useUtils: () => ({ invalidate: () => refreshStatus(), harnessRouter: { status: { invalidate: () => refreshStatus() } } }),
@@ -36,7 +45,7 @@ mock.module('@/client/lilka/service', () => ({
       updateProject: {
         useMutation: (options: { onSuccess: typeof updateSucceeded }) => {
           updateSucceeded = options.onSuccess;
-          return mutation();
+          return mutation(options);
         },
       },
       deleteProject: { useMutation: mutation },
@@ -52,6 +61,7 @@ mock.module('@/client/lilka/service', () => ({
         },
       },
       setSharing: { useMutation: mutation },
+      ensureSharingFromDisk: { useMutation: mutation },
       reconcile: { useMutation: mutation },
       decideTrust: { useMutation: mutation },
       setHarnessRepository: { useMutation: mutation },
@@ -62,6 +72,44 @@ mock.module('@/client/lilka/service', () => ({
 mock.module('@/client/lilka/components/molecules/FolderPickerDialog', () => ({ FolderPickerDialog: () => null }));
 mock.module('@/client/lilka/components/molecules/ConfirmDialog/ConfirmDialog', () => ({ ConfirmDialog: () => null }));
 mock.module('@/client/lilka/layouts/ConsoleSidebar', () => ({ consoleSectionPath: () => '/console' }));
+
+it('does not autosave an empty workspace folder before the form hydrates', async () => {
+  updateMutate = () => {
+    throw new Error('updateProject should not run before hydration');
+  };
+  const browser = new Window();
+  Object.assign(globalThis, {
+    window: browser,
+    document: browser.document,
+    HTMLElement: browser.HTMLElement,
+    Node: browser.Node,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  const { HarnessGeneralContent } = await import('@/client/lilka/features/projects/harness/sections/HarnessGeneralContent');
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const calls: Array<Record<string, unknown>> = [];
+  updateMutate = (input) => {
+    calls.push(input);
+  };
+  try {
+    await act(async () =>
+      root.render(
+        <MemoryRouter>
+          <HarnessGeneralContent />
+        </MemoryRouter>,
+      ),
+    );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 900));
+    });
+    expect(calls.some((input) => input.localFolderPath === null)).toBe(false);
+    await act(async () => root.unmount());
+    expect(calls.some((input) => input.localFolderPath === null)).toBe(false);
+  } finally {
+    browser.happyDOM.abort();
+  }
+});
 
 it('refreshes the effective Harness location and manifest after saving a changed project folder', async () => {
   const browser = new Window();

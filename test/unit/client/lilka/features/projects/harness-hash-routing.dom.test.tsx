@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { HashRouter, Route, Routes, useParams } from 'react-router-dom';
 import { useHarnessRoute } from '@/client/lilka/features/projects/harness/HarnessLayout';
 
-for (const route of ['resources/agents', 'resources/knowledge', 'resources/improvements', 'settings/general']) {
+for (const route of ['resources/agents', 'resources/knowledge', 'resources/improvements', 'resources/triggers', 'settings/general']) {
   it(`resolves packaged file hash route ${route}`, async () => {
     const browser = new Window({ url: `file:///Applications/Lilka.app/Contents/Resources/app.asar/dist/index.html#/projects/a/harness/${route}` });
     Object.assign(globalThis, {

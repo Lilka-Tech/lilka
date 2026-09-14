@@ -11,7 +11,7 @@ import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.e
 import { ProjectWorkspaceSnapshotRepository } from '@/server/lilka/projects/domain/repositories/project-workspace-snapshot.repository';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { ExecHelper } from '@/server/shared/helpers/exec.helper';
-import { sanitizeGitBranchName } from '@/server/shared/helpers/git-branch.helper';
+import { parseGitRepositoryBranchListing, sanitizeGitBranchName } from '@/server/shared/helpers/git-branch.helper';
 import { inspectGitWorkspace, isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import { writeWorkspaceBundleManifest } from '@/server/shared/helpers/workspace-bundle.helper';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -646,19 +646,16 @@ export class WorktreeService {
   }
 
   private async listRepositoryBranches(repositoryPath: string): Promise<string[]> {
-    const result = await ExecHelper.execFile('git', ['for-each-ref', '--format=%(refname:short)', 'refs/heads'], {
-      cwd: repositoryPath,
-      timeout: GIT_TIMEOUT_MS,
-    });
+    const result = await ExecHelper.execFile(
+      'git',
+      ['for-each-ref', '--sort=refname', '--format=%(refname)', 'refs/heads', 'refs/remotes'],
+      {
+        cwd: repositoryPath,
+        timeout: GIT_TIMEOUT_MS,
+      },
+    );
     if (result.exitCode !== 0) throw new Error(result.stderr || 'Não foi possível listar as branches.');
-    return [
-      ...new Set(
-        result.stdout
-          .split('\n')
-          .map((branch) => branch.trim())
-          .filter(Boolean),
-      ),
-    ].sort((left, right) => left.localeCompare(right));
+    return parseGitRepositoryBranchListing(result.stdout);
   }
 
   private async assignments(projectId: string) {

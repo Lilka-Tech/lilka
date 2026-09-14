@@ -204,6 +204,9 @@ export const SetHarnessSharingResponseSchema = z.object({
   preservedHarnessPath: z.string().nullable(),
   status: HarnessStatusResponseSchema,
 });
+export const EnsureHarnessSharingResponseSchema = SetHarnessSharingResponseSchema.extend({
+  adopted: z.boolean(),
+});
 export const InitializeHarnessResponseSchema = z.object({
   projectId: z.uuid(),
   projectRef: z.string(),

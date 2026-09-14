@@ -10,7 +10,6 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { CreateProposalDialog } from '@/client/lilka/features/improvements/components/CreateProposalDialog';
 import { ImprovementProposalReviewDialog } from '@/client/lilka/features/improvements/components/ImprovementProposalReviewDialog';
-import { ImprovementTriggerInfoCard } from '@/client/lilka/features/improvements/components/ImprovementTriggerInfoCard';
 import {
   improvementCardStyle,
   improvementContentStyle,
@@ -202,8 +201,6 @@ function ImprovementsWorkspace({
               {selfImprovementBehavior?.enabled ? uiText('components.available.63117b') : uiText('components.disabled.9f8751')} ·{' '}
               {selfImprovementBehavior?.activeTriggerCount ?? 0} {uiText('components.active.schedules.cece67')}
             </InlineStatus>
-
-            <ImprovementTriggerInfoCard />
 
             {prefs ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 14 }}>

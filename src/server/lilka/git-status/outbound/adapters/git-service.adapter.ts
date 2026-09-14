@@ -3,7 +3,7 @@ import { ExecHelper } from '@server/shared/helpers/exec.helper';
 import { PathHelper } from '@server/shared/helpers/path.helper';
 import { ResultHelper } from '@server/shared/helpers/result.helper';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { isUserFacingGitBranch } from '@/server/shared/helpers/git-branch.helper';
+import { parseGitRepositoryBranchListing } from '@/server/shared/helpers/git-branch.helper';
 import { type GitRepositoryOverview, GitServiceContract } from '../../domain/contracts/git-service.contract';
 import type { GitStatusEntity } from '../../domain/entities/git-status.entity';
 import { GitStatusPorcelainParser } from '../helpers/git.helper';
@@ -108,18 +108,18 @@ export class GitServiceAdapter implements GitServiceContract {
 
   async listLocalBranches(cwd: string): Promise<string[]> {
     const [result, error] = await ResultHelper.execute(async () => {
-      const { stdout, exitCode } = await ExecHelper.execFile('git', ['for-each-ref', '--sort=-committerdate', 'refs/heads/', '--format=%(refname:short)'], {
-        cwd,
-        timeout: 8000,
-      });
+      const { stdout, exitCode } = await ExecHelper.execFile(
+        'git',
+        ['for-each-ref', '--sort=refname', '--format=%(refname)', 'refs/heads', 'refs/remotes'],
+        {
+          cwd,
+          timeout: 8000,
+        },
+      );
       if (exitCode !== null && exitCode !== 0) {
         throw new Error(`Git exited with code ${exitCode}: ${stdout}`);
       }
-      return stdout
-        .split('\n')
-        .map((line) => line.trim())
-        .filter(Boolean)
-        .filter(isUserFacingGitBranch);
+      return parseGitRepositoryBranchListing(stdout);
     });
 
     if (error) {

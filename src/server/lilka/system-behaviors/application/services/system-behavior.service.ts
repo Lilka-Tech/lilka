@@ -47,8 +47,16 @@ export class SystemBehaviorService {
       const config = resolveAgentlessConfig(behaviorKey, prompts);
       prompts.systemPrompt = config.systemPrompt;
       prompts.taskPrompt = config.taskPrompt;
-      if (config.modelId) prompts.modelId = config.modelId;
-      else delete prompts.modelId;
+      prompts.executorKind = config.executorKind;
+      if (config.executorKind === 'acp') {
+        if (config.agentId) prompts.agentId = config.agentId;
+        else delete prompts.agentId;
+        delete prompts.modelId;
+      } else {
+        if (config.modelId) prompts.modelId = config.modelId;
+        else delete prompts.modelId;
+        delete prompts.agentId;
+      }
       // Backwards-compatible mirror for the legacy `prompt` field and the compression variant keys.
       prompts.prompt = config.systemPrompt;
       if (behaviorKey === 'context-compression') {
@@ -75,7 +83,7 @@ export class SystemBehaviorService {
           : structure.sharedPrompt
             ? promptRevision(structure.sharedPrompt)
             : null,
-      mode: prompts.mode === 'agent' ? ('agent' as const) : ('fixed' as const),
+      mode: prompts.mode === 'fixed' ? ('fixed' as const) : ('agent' as const),
       customized: project?.customized ?? false,
       ...operational,
     };
@@ -185,7 +193,7 @@ export class SystemBehaviorService {
       behaviorKey,
       projectId,
       enabled: definition.defaultEnabled,
-      prompts: { ...definition.defaultPrompts, mode: 'fixed' },
+      prompts: { ...definition.defaultPrompts },
       expectedRevision,
     });
   }

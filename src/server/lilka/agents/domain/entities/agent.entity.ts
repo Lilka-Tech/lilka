@@ -43,7 +43,7 @@ export class AgentEntity {
   @ZodColumn({}, z.string().min(1))
   name!: string;
 
-  @ZodColumn({ type: 'text' }, z.string().min(1))
+  @ZodColumn({ type: 'text', default: '' }, z.string().max(20_000).optional().default(''))
   description!: string;
 
   @ZodColumn({ type: 'text', nullable: true }, z.string().nullable().optional())

@@ -117,6 +117,7 @@ export const SYSTEM_BEHAVIOR_DEFINITIONS: Record<SystemBehaviorKey, SystemBehavi
     defaultVersion: 'streaming-status/v1',
     kind: 'agent-less',
     defaultPrompts: {
+      mode: 'agent',
       connecting: ['Preparing context', 'Connecting to the model', 'Organizing the conversation'].join('\n'),
       compacting: ['Compressing context', 'Summarizing history', 'Making room to continue'].join('\n'),
       reasoning: ['Analyzing the request', 'Connecting the dots', 'Considering the details'].join('\n'),

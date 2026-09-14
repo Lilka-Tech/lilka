@@ -1,6 +1,4 @@
 import { type CSSProperties, useEffect, useState } from 'react';
-import { Button } from '@/client/lilka/components/atoms/Button';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useDebouncedAgentUpdate } from '@/client/lilka/hooks';
@@ -13,26 +11,51 @@ export interface PromptTabProps {
 }
 
 const rootStyle: CSSProperties = {
-  padding: '20px clamp(16px, 4vw, 28px)',
+  padding: '16px clamp(16px, 3vw, 24px)',
   minWidth: 0,
-  maxWidth: 820,
-  margin: '0 auto',
   width: '100%',
   boxSizing: 'border-box',
+  flex: 1,
+  minHeight: 0,
+  display: 'flex',
+  flexDirection: 'column',
 };
 
 const promptEditorCss = `
-.lk-agent-prompt-actions {
+.lk-agent-prompt-card-wrap {
+  flex: 1;
+  min-height: calc(100vh - 148px);
   display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  flex-direction: column;
+}
+
+.lk-agent-prompt-card-wrap > div {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.lk-agent-prompt-card-wrap > div > div:last-child {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.lk-agent-prompt-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
 }
 
 .lk-agent-prompt-editor {
+  flex: 1;
   width: 100%;
-  min-height: 360px;
-  max-height: min(68vh, 760px);
+  min-height: calc(100vh - 260px);
   padding: 14px;
   background: var(--lk-bg-2);
   border: 1px solid var(--lk-border);
@@ -70,7 +93,7 @@ const promptEditorCss = `
 
 @media (max-width: 560px) {
   .lk-agent-prompt-editor {
-    min-height: 300px;
+    min-height: 280px;
     font-size: 12px;
   }
 
@@ -82,9 +105,7 @@ const promptEditorCss = `
 
 /**
  * PromptTab — system-prompt textarea wired to `agentRouter.updateAgent` via
- * `useDebouncedAgentUpdate`. "Sugerir" and "Versões" buttons are rendered
- * disabled with explanatory tooltips; they will light up once the suggest
- * endpoint and agent-version history land as separate epics.
+ * `useDebouncedAgentUpdate`.
  */
 export function PromptTab({ agent }: PromptTabProps) {
   const { updateField, status, error, lastSavedAt, flush } = useDebouncedAgentUpdate(agent.id);
@@ -100,49 +121,25 @@ export function PromptTab({ agent }: PromptTabProps) {
   return (
     <div style={rootStyle}>
       <style>{promptEditorCss}</style>
-      <Card
-        title={uiText('components.system.prompt.8269be')}
-        subtitle={uiText('console.base.instructions.that.guide.all.agent.behavior.db84b1')}
-        pad={false}
-        right={
-          <div className="lk-agent-prompt-actions">
-            <Button
-              variant="ghost"
-              size="sm"
-              leftIcon={<Icon name="Sparkles" size="sm" />}
-              disabled
-              title={uiText('console.automatic.suggestions.are.not.yet.available.for.this.agent.db7554')}
-            >
-              {uiText('components.suggest.prompt.4aa879')}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              leftIcon={<Icon name="Git" size="sm" />}
-              disabled
-              title={uiText('console.version.history.is.not.yet.available.for.prompts.ad49a7')}
-            >
-              {uiText('console.view.versions.279493')}
-            </Button>
-          </div>
-        }
-      >
-        <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <InlineStatus compact role="note" icon="Flag" style={{ color: 'var(--lk-fg-2)' }}>
-            {uiText('console.suggestions.and.history.are.not.available.yet.edit.the.aafaa5')}
-          </InlineStatus>
-          <textarea
-            aria-label={uiText('components.system.prompt.8269be')}
-            className="lk-agent-prompt-editor"
-            value={systemPrompt}
-            onChange={(e) => {
-              setSystemPrompt(e.target.value);
-              updateField('systemPrompt', e.target.value);
-            }}
-            onBlur={flush}
-            spellCheck={false}
-            wrap="off"
-          />
+      <div className="lk-agent-prompt-card-wrap">
+        <Card
+          title={uiText('components.system.prompt.8269be')}
+          subtitle={uiText('console.base.instructions.that.guide.all.agent.behavior.db84b1')}
+          pad={false}
+        >
+          <div className="lk-agent-prompt-body">
+            <textarea
+              aria-label={uiText('components.system.prompt.8269be')}
+              className="lk-agent-prompt-editor"
+              value={systemPrompt}
+              onChange={(e) => {
+                setSystemPrompt(e.target.value);
+                updateField('systemPrompt', e.target.value);
+              }}
+              onBlur={flush}
+              spellCheck={false}
+              wrap="off"
+            />
           {status === 'error' && error ? (
             <InlineStatus tone="error" compact>
               {error}
@@ -154,8 +151,9 @@ export function PromptTab({ agent }: PromptTabProps) {
             </span>
             <SaveStatusLabel status={status} error={error} lastSavedAt={lastSavedAt} />
           </div>
-        </div>
-      </Card>
+          </div>
+        </Card>
+      </div>
     </div>
   );
 }

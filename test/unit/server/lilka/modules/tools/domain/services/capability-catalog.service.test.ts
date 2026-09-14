@@ -298,46 +298,44 @@ describe('CapabilityCatalogService', () => {
   });
 });
 
-describe('ACP catalog transport matches the configured execution strategy', () => {
-  for (const strategy of ['native', 'mcp', 'hybrid']) {
-    it(`projects exact native capabilities and workspace tools for ${strategy}`, async () => {
-      const names = ['file_read', 'file_write', 'git_status', 'run_shell', 'read_trigger_source'];
-      const rows = names.map((name) => ({ id: name, name, kind: 'builtin', status: 'ready' }));
-      rows.push({
-        id: 'custom-id',
-        name: 'custom-runtime',
-        kind: 'custom',
-        status: 'ready',
-        projectId: 'project-a',
-        runtimeName: 'custom-runtime',
-        ref: 'custom-ref',
-        description: 'Custom operation',
-        executor: { type: 'script' },
-        version: '1.0.0',
-        digest: 'digest',
-      } as any);
-      const service = makeService({
-        type: AgentType.ACP,
-        scopeProjectId: 'project-a',
-        acpOptions: { acpToolStrategy: strategy },
-        toolCallPermissions: rows.map((tool) => ({ kind: ToolCallPermissionKind.TOOL, toolId: tool.id, tool })) as any,
-      });
-      (service as any).tools.findAll = async () => rows;
-      (service as any).registry.values = () =>
-        names.map((name) => ({ name, group: name.startsWith('git') ? 'git' : 'filesystem', description: name, parametersSchema: {} }));
-      const catalog = CapabilityCatalogResponseSchema.parse(await service.query({ agentId: AGENT_ID }));
-      for (const name of names) {
-        const item = catalog.find((item) => item.name === name)!;
-        const native = name === 'file_read' || name === 'file_write' ? 'fs' : name === 'run_shell' ? 'terminal' : 'ignored';
-        const transport = strategy === 'mcp' ? 'mcp' : strategy === 'hybrid' && native === 'ignored' ? 'mcp' : native;
-        expect(item).toMatchObject({ protocolEffect: transport, effective: transport !== 'ignored' });
-      }
-      expect(catalog.find((item) => item.permission?.id === 'custom-id')).toMatchObject({
-        protocolEffect: strategy === 'native' ? 'ignored' : 'mcp',
-        effective: strategy !== 'native',
-      });
+describe('ACP catalog transport uses hybrid execution', () => {
+  it('projects native fs/terminal capabilities and workspace tools via MCP', async () => {
+    const names = ['file_read', 'file_write', 'git_status', 'run_shell', 'read_trigger_source'];
+    const rows = names.map((name) => ({ id: name, name, kind: 'builtin', status: 'ready' }));
+    rows.push({
+      id: 'custom-id',
+      name: 'custom-runtime',
+      kind: 'custom',
+      status: 'ready',
+      projectId: 'project-a',
+      runtimeName: 'custom-runtime',
+      ref: 'custom-ref',
+      description: 'Custom operation',
+      executor: { type: 'script' },
+      version: '1.0.0',
+      digest: 'digest',
+    } as any);
+    const service = makeService({
+      type: AgentType.ACP,
+      scopeProjectId: 'project-a',
+      acpOptions: { acpToolStrategy: 'native' },
+      toolCallPermissions: rows.map((tool) => ({ kind: ToolCallPermissionKind.TOOL, toolId: tool.id, tool })) as any,
     });
-  }
+    (service as any).tools.findAll = async () => rows;
+    (service as any).registry.values = () =>
+      names.map((name) => ({ name, group: name.startsWith('git') ? 'git' : 'filesystem', description: name, parametersSchema: {} }));
+    const catalog = CapabilityCatalogResponseSchema.parse(await service.query({ agentId: AGENT_ID }));
+    for (const name of names) {
+      const item = catalog.find((item) => item.name === name)!;
+      const native = name === 'file_read' || name === 'file_write' ? 'fs' : name === 'run_shell' ? 'terminal' : 'ignored';
+      const transport = native === 'ignored' ? 'mcp' : native;
+      expect(item).toMatchObject({ protocolEffect: transport, effective: transport !== 'ignored' });
+    }
+    expect(catalog.find((item) => item.permission?.id === 'custom-id')).toMatchObject({
+      protocolEffect: 'mcp',
+      effective: true,
+    });
+  });
 });
 
 describe('custom tool eligibility across all persisted states', () => {

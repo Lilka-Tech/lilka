@@ -171,11 +171,15 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [systemPrompt, setSystemPrompt] = useState('');
+  const [backendKind, setBackendKind] = useState<'none' | 'model' | 'acp'>('none');
   const [selectedModelId, setSelectedModelId] = useState('');
+  const [selectedAcpProviderId, setSelectedAcpProviderId] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const modelsQuery = trpc.modelRouter.queryModels.useQuery();
   const models = (modelsQuery.data ?? []) as Array<{ id: string; name: string; provider?: { name?: string | null } | null }>;
+  const acpProvidersQuery = trpc.acpRouter.queryAcpProviders.useQuery();
+  const acpProviders = (acpProvidersQuery.data ?? []) as Array<{ id: string; name: string; command: string }>;
 
   const createAgent = trpc.agentRouter.createAgent.useMutation({
     onSuccess: (agent) => {
@@ -213,20 +217,22 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
       nameInputRef.current?.focus();
       return;
     }
-    if (!trimmedDescription) {
-      setErrorMessage(uiText('console.describe.when.this.agent.should.be.used.e02e1f'));
-      return;
-    }
+    const executionSequence =
+      backendKind === 'model' && selectedModelId
+        ? [{ type: 'model' as const, id: selectedModelId }]
+        : backendKind === 'acp' && selectedAcpProviderId
+          ? [{ type: 'acp' as const, id: selectedAcpProviderId }]
+          : [];
 
     createAgent.mutate({
       name: trimmedName,
       description: trimmedDescription,
-      executionSequence: selectedModelId ? [{ type: 'model' as const, id: selectedModelId }] : [],
+      executionSequence,
       ...(scopeProjectId ? { scopeProjectId } : {}),
       ...(trimmedSystemPrompt ? { systemPrompt: trimmedSystemPrompt } : {}),
-      temperature: 0.7,
-      topP: 0.95,
-      frequencyPenalty: 0,
+      ...(backendKind === 'model'
+        ? { temperature: 0.7, topP: 0.95, frequencyPenalty: 0 }
+        : {}),
     });
   };
 
@@ -292,14 +298,13 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
             />
           </label>
           <label style={fieldStyle}>
-            <span style={fieldLabelStyle}>{uiText('components.description.469768')}</span>
+            <span style={fieldLabelStyle}>{uiText('components.description.469768')} (optional)</span>
             <textarea
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder={uiText('console.e.g.reviews.prs.writes.documentation.and.suggests.tests.6da4ed')}
               disabled={busy}
-              aria-invalid={errorMessage && !description.trim() ? true : undefined}
               style={textAreaStyle}
               maxLength={1200}
             />
@@ -317,18 +322,65 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
             />
           </label>
 
-          <label style={fieldStyle}>
+          <div style={fieldStyle}>
             <span style={fieldLabelStyle}>{uiText('components.initial.backend.optional.e163b4')}</span>
-            <select value={selectedModelId} onChange={(e) => setSelectedModelId(e.target.value)} disabled={busy} style={controlStyle}>
-              <option value="">{uiText('console.none.configure.later.00abff')}</option>
-              {models.map((model) => (
-                <option key={model.id} value={model.id}>
-                  {model.name}
-                  {model.provider?.name ? ` (${model.provider.name})` : ''}
-                </option>
-              ))}
+            <select
+              value={backendKind}
+              onChange={(event) => {
+                const value = event.target.value;
+                if (value === 'model' || value === 'acp' || value === 'none') {
+                  setBackendKind(value);
+                  setSelectedModelId('');
+                  setSelectedAcpProviderId('');
+                }
+              }}
+              disabled={busy}
+              style={controlStyle}
+              aria-label={uiText('components.initial.backend.optional.e163b4')}
+            >
+              <option value="none">{uiText('console.none.configure.later.00abff')}</option>
+              <option value="model">LLM</option>
+              <option value="acp">ACP</option>
             </select>
-          </label>
+            {backendKind === 'model' ? (
+              <select
+                value={selectedModelId}
+                onChange={(event) => setSelectedModelId(event.target.value)}
+                disabled={busy}
+                style={controlStyle}
+                aria-label={uiText('projects.select.a.model.a1b2c4')}
+              >
+                <option value="">{uiText('projects.select.a.model.a1b2c4')}</option>
+                {models.map((model) => (
+                  <option key={model.id} value={model.id}>
+                    {model.name}
+                    {model.provider?.name ? ` (${model.provider.name})` : ''}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+            {backendKind === 'acp' ? (
+              <select
+                value={selectedAcpProviderId}
+                onChange={(event) => setSelectedAcpProviderId(event.target.value)}
+                disabled={busy}
+                style={controlStyle}
+                aria-label={uiText('console.select.an.acp.provider.to.add.to.the.sequence.785527')}
+              >
+                <option value="">{uiText('console.select.an.acp.provider.to.add.to.the.sequence.785527')}</option>
+                {acpProviders.map((provider) => (
+                  <option key={provider.id} value={provider.id}>
+                    {provider.name} — {provider.command}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+            {backendKind === 'acp' && !acpProvidersQuery.isLoading && acpProviders.length === 0 ? (
+              <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>
+                {uiText('console.no.acp.provider.configured.create.one.on.the.acp.41e373')}
+              </span>
+            ) : null}
+          </div>
 
           {errorMessage && (
             <div

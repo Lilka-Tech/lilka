@@ -21,3 +21,13 @@ export const inputStyle: CSSProperties = {
   color: 'var(--lk-fg)',
   outline: 'none',
 };
+
+/** Multi-line fields need vertical padding; `inputStyle` keeps `paddingBlock: 0` for compact single-line controls. */
+export const textareaStyle: CSSProperties = {
+  ...inputStyle,
+  height: 'auto',
+  minHeight: 90,
+  padding: '8px 10px',
+  resize: 'vertical',
+  lineHeight: 1.45,
+};

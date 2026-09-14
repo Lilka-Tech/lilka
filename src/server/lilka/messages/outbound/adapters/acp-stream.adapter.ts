@@ -59,6 +59,7 @@ import { AcpProcessManager } from './acp-process-manager.adapter';
 import { AcpSessionUpdateMapper } from './acp-session-update.mapper';
 import { AcpToolInputTracker } from './acp-tool-input-tracker';
 import { AcpWorkspaceBridge } from './acp-workspace-bridge';
+import { LifecycleHookEmitter } from '@/server/lilka/system-behaviors/application/services/lifecycle-hook-emitter.service';
 import { resolveAcpToolStrategy } from './resolve-acp-tool-strategy';
 
 type JsonRpcRequest = {
@@ -150,6 +151,7 @@ export type OpenAcpConnectionParams = {
   agent: AgentEntity;
   workspaceCwd?: string;
   projectId?: string;
+  conversationId?: string;
   useRtk?: boolean;
   abortSignal?: AbortSignal;
   skills?: SkillWithFiles[];
@@ -239,6 +241,7 @@ export class AcpStreamAdapter {
         taskId: params.taskId,
         workspaceCwd: params.workspaceCwd,
         projectId: params.projectId,
+        conversationId: params.conversationId,
         useRtk,
         abortSignal,
         skills,
@@ -308,6 +311,7 @@ export class AcpStreamAdapter {
         taskId: params.taskId,
         workspaceCwd: params.workspaceCwd,
         projectId: params.projectId,
+        conversationId: params.conversationId,
         useRtk,
         abortSignal,
         skills,
@@ -791,6 +795,9 @@ export class AcpStreamAdapter {
     const requestContext: AcpIncomingRequestContext = {
       clientCapabilities,
       workspaceCwd,
+      projectId: params.projectId,
+      conversationId: params.conversationId,
+      sessionId: params.conversationId ?? params.taskId,
       terminals,
       useRtk,
       generationRunId: params.generationRunId,
@@ -1161,6 +1168,39 @@ export class AcpStreamAdapter {
     }
   }
 
+  private emitAcpLifecycleHook(
+    context: AcpIncomingRequestContext,
+    hookEvent: 'PreToolUse' | 'PostToolUse' | 'PermissionRequest',
+    method: string,
+    params?: Record<string, unknown>,
+  ): void {
+    if (!context.projectId || !this.moduleRef) return;
+    try {
+      const emitter = this.moduleRef.get(LifecycleHookEmitter, { strict: false });
+      const toolName = this.acpMethodToToolName(method);
+      const toolInput = params && typeof params === 'object' ? (params as Record<string, unknown>) : undefined;
+      emitter.emit({
+        hookEvent,
+        projectId: context.projectId,
+        conversationId: context.conversationId,
+        sessionId: context.sessionId ?? context.conversationId,
+        cwd: context.workspaceCwd,
+        toolName,
+        toolInput,
+      });
+    } catch {
+      // Lifecycle hooks are optional during bootstrap.
+    }
+  }
+
+  private acpMethodToToolName(method: string): string {
+    if (method === 'fs/read_text_file') return 'Read';
+    if (method === 'fs/write_text_file') return 'Write';
+    if (method.startsWith('terminal/')) return 'Bash';
+    if (method === 'session/request_permission') return 'PermissionRequest';
+    return method;
+  }
+
   private observeClientToolInput(context: AcpIncomingRequestContext, method: string, params: Record<string, unknown> | undefined): void {
     const tracker = context.toolInputTracker;
     const enqueue = context.enqueueToolInput;
@@ -1193,10 +1233,13 @@ export class AcpStreamAdapter {
     }
 
     try {
+      this.emitAcpLifecycleHook(context, 'PreToolUse', method, message.params);
       const result = await this.dispatchClientRequest(method, message.params, context);
       this.observeClientToolInput(context, method, message.params);
+      this.emitAcpLifecycleHook(context, 'PostToolUse', method, message.params);
       writeResult(id, result);
     } catch (error) {
+      if (method !== 'session/request_permission') this.emitAcpLifecycleHook(context, 'PostToolUse', method, message.params);
       const errorMessage = error instanceof Error ? error.message : String(error);
       this.logger.warn(`ACP client request "${method}" failed: ${errorMessage}`);
       writeError(id, -32000, errorMessage);
@@ -1228,7 +1271,7 @@ export class AcpStreamAdapter {
       case 'terminal/release':
         return this.handleReleaseTerminal(params, context);
       case 'session/request_permission':
-        return this.handleRequestPermission(params);
+        return this.handleRequestPermission(params, context);
       default:
         throw new Error(`Unhandled ACP client request "${method}"`);
     }
@@ -1408,9 +1451,13 @@ export class AcpStreamAdapter {
     terminals.clear();
   }
 
-  private handleRequestPermission(params: Record<string, unknown> | undefined): {
+  private handleRequestPermission(
+    params: Record<string, unknown> | undefined,
+    context?: AcpIncomingRequestContext,
+  ): {
     outcome: { outcome: 'cancelled' } | { outcome: 'selected'; optionId: string };
   } {
+    if (context) this.emitAcpLifecycleHook(context, 'PermissionRequest', 'session/request_permission', params);
     const options = Array.isArray(params?.options) ? (params.options as Array<{ optionId: string; name: string; kind: string }>) : [];
     const chosen = options.find((option) => option.kind === 'allow_once') ?? options.find((option) => option.kind === 'allow_always');
 
@@ -1646,7 +1693,7 @@ export class AcpStreamAdapter {
   }
 
   /**
-   * Applies the agent's saved `acpOptions` (chosen on the agent edit screen, see
+   * Applies the agent's saved `acpOptions` (chosen in chat via `AcpOptionsBar`, see
    * `discoverOptions` below) to the session that was just created. The ACP protocol's
    * `session/new` request has no field for initial config/mode — options are only known once
    * the response comes back, and are applied afterwards via `session/set_config_option`
@@ -1692,9 +1739,8 @@ export class AcpStreamAdapter {
   /**
    * Discovers the ACP's own dynamic options (mode, model, or anything else it exposes) by
    * performing the `initialize` + `session/new` handshake without sending any real prompt, then
-   * immediately closing the session and killing the process. Used by the agent edit screen (via
-   * `AcpRouter.discoverOptions`) to populate dynamic dropdowns — never called from the
-   * chat/use surface.
+   * immediately closing the session and killing the process. Exposed via `AcpRouter.discoverOptions`
+   * for ACP provider testing/install flows; chat surfaces discover options through the warm session.
    */
   async discoverOptions(params: { acpCommand: string; acpArgs?: string | null; acpEnv?: string | null }): Promise<AcpDiscoveryResult> {
     const pseudoAgent = {

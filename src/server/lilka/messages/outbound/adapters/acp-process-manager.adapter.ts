@@ -1,7 +1,19 @@
 import { type ChildProcess, spawn } from 'node:child_process';
+import { homedir } from 'node:os';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+
+/**
+ * ACP providers are launched from npx/bunx, PATH-resolved CLIs, or absolute
+ * binaries under ~/.lilka/acp. None of them should inherit the Lilka server
+ * checkout as cwd: npm walks upward from cwd and can apply incompatible
+ * package.json overrides before npx-based providers (Kilo, Claude ACP, etc.)
+ * start.
+ */
+export function resolveAcpSpawnCwd(_command: string): string {
+  return homedir();
+}
 
 export interface AcpProcess {
   child: ChildProcess;
@@ -35,6 +47,7 @@ export class AcpProcessManager {
     const child = spawn(command, args, {
       stdio: ['pipe', 'pipe', 'pipe'],
       env,
+      cwd: resolveAcpSpawnCwd(command),
       windowsHide: true,
     });
 

@@ -1,13 +1,13 @@
+import { realpath } from 'node:fs/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ExecHelper } from '@/server/shared/helpers/exec.helper';
 import { isValidGitRemoteUrl, readGitRemoteUrl } from '@/server/shared/helpers/git-origin-url.helper';
-import { GitWorkspaceKind, isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
+import { GitWorkspaceKind, inspectGitWorkspace, isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import type { ProjectGitOrigin } from '@/server/shared/schemas/project-snapshot.schema';
 import { ProjectRepository } from '../repositories/project.repository';
 import { buildAutoGitOrigin, mergeProjectGitOrigins } from '../services/project-git-origins.service';
-import { ProjectWorkspacePolicyService } from '../services/project-workspace-policy.service';
 
 @Injectable()
 export class SyncProjectGitOriginsUseCase {
@@ -15,7 +15,6 @@ export class SyncProjectGitOriginsUseCase {
     @InjectPinoLogger(SyncProjectGitOriginsUseCase.name)
     private readonly logger: PinoLogger,
     private readonly projectRepository: ProjectRepository,
-    private readonly workspacePolicy: ProjectWorkspacePolicyService,
   ) {}
 
   async execute(projectId: string): Promise<ProjectGitOrigin[]> {
@@ -25,7 +24,18 @@ export class SyncProjectGitOriginsUseCase {
       return project.gitOrigins ?? [];
     }
 
-    const inspection = await this.workspacePolicy.validate(project.localFolderPath, { allowHome: isHomeProjectPath(project.localFolderPath), fresh: true });
+    if (isHomeProjectPath(project.localFolderPath)) {
+      return project.gitOrigins ?? [];
+    }
+
+    let projectRoot: string;
+    try {
+      projectRoot = await realpath(project.localFolderPath.trim());
+    } catch {
+      return project.gitOrigins ?? [];
+    }
+
+    const inspection = await inspectGitWorkspace(projectRoot, { fresh: true });
     if (inspection.kind === GitWorkspaceKind.Home || inspection.repositories.length === 0) {
       return project.gitOrigins ?? [];
     }

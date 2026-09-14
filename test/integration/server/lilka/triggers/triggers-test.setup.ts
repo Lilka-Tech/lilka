@@ -31,6 +31,7 @@ import { GlobalModule } from '@/server/shared/modules/global.module';
 export const taskExecutionMock = {
   createAgencyTask: async () => [{ id: 'task-1' }, null] as const,
   executeSafely: () => {},
+  execute: async () => {},
 };
 
 const conversationResumeMock = {

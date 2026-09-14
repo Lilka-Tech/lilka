@@ -18,9 +18,6 @@ import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
-import { AcpNativeOptions } from './AcpNativeOptions';
-import { AgentUsageCard } from './AgentUsageCard';
-import { AgentUsedByCard } from './AgentUsedByCard';
 import { KnowledgeLabBindings } from './KnowledgeLabBindings';
 import { SaveStatusLabel } from './SaveStatusLabel';
 
@@ -304,14 +301,15 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
             style={inputStyle}
           />
         </Row>
-        <Row label={uiText('components.description.469768')}>
+        <Row label={`${uiText('components.description.469768')} (optional)`}>
           <textarea
             rows={2}
             style={{ ...inputStyle, resize: 'vertical', lineHeight: 1.5, minHeight: 78, height: 'auto', padding: '10px 12px' }}
             value={description}
+            placeholder={uiText('console.e.g.reviews.prs.writes.documentation.and.suggests.tests.6da4ed')}
             onChange={(e) => {
               setDescription(e.target.value);
-              if (e.target.value.trim().length > 0) updateField('description', e.target.value);
+              updateField('description', e.target.value);
             }}
           />
         </Row>
@@ -697,59 +695,6 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
         </div>
       </CollapsibleCard>
 
-      {executionSequence
-        .filter((entry) => entry.type === 'acp')
-        .map((entry) => {
-          const provider = acpProviders.find((candidate) => candidate.id === entry.id);
-          return provider ? (
-            <AcpNativeOptions
-              key={`${agent.id}-${provider.id}`}
-              provider={provider}
-              saved={agent.acpOptions}
-              onChange={(options) => updateField('acpOptions', options)}
-            />
-          ) : null;
-        })}
-
-      <CollapsibleCard defaultExpanded title={uiText('console.parameters.405e9a')} subtitle={uiText('console.generation.controls.d7dd53')}>
-        <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4, marginBottom: 8 }}>
-          {uiText('console.applies.only.when.the.active.backend.is.an.llm.f97fbf')}
-        </div>
-        <Slider
-          label={uiText('components.temperature.df1278')}
-          value={temperature}
-          max={1}
-          step={0.05}
-          help={uiText('components.higher.more.creative.fc68cd')}
-          onChange={(v) => {
-            setTemperature(v);
-            updateField('temperature', v);
-          }}
-        />
-        <Slider
-          label="Top P"
-          value={topP}
-          max={1}
-          step={0.01}
-          help="Nucleus sampling."
-          onChange={(v) => {
-            setTopP(v);
-            updateField('topP', v);
-          }}
-        />
-        <Slider
-          label={uiText('console.repetition.penalty.fc2ba2')}
-          value={frequencyPenalty}
-          min={-2}
-          max={2}
-          step={0.05}
-          onChange={(v) => {
-            setFrequencyPenalty(v);
-            updateField('frequencyPenalty', v);
-          }}
-        />
-      </CollapsibleCard>
-
       <CollapsibleCard
         defaultExpanded
         title={uiText('components.context.007861')}
@@ -861,8 +806,45 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
           </div>
         </CollapsibleCard>
       )}
-      <AgentUsageCard agentId={agent.id} />
-      <AgentUsedByCard agentId={agent.id} />
+
+      <CollapsibleCard defaultExpanded={false} title={uiText('console.parameters.405e9a')} subtitle={uiText('console.generation.controls.d7dd53')}>
+        <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4, marginBottom: 8 }}>
+          {uiText('console.applies.only.when.the.active.backend.is.an.llm.f97fbf')}
+        </div>
+        <Slider
+          label={uiText('components.temperature.df1278')}
+          value={temperature}
+          max={1}
+          step={0.05}
+          help={uiText('components.higher.more.creative.fc68cd')}
+          onChange={(v) => {
+            setTemperature(v);
+            updateField('temperature', v);
+          }}
+        />
+        <Slider
+          label="Top P"
+          value={topP}
+          max={1}
+          step={0.01}
+          help="Nucleus sampling."
+          onChange={(v) => {
+            setTopP(v);
+            updateField('topP', v);
+          }}
+        />
+        <Slider
+          label={uiText('console.repetition.penalty.fc2ba2')}
+          value={frequencyPenalty}
+          min={-2}
+          max={2}
+          step={0.05}
+          onChange={(v) => {
+            setFrequencyPenalty(v);
+            updateField('frequencyPenalty', v);
+          }}
+        />
+      </CollapsibleCard>
     </div>
   );
 }

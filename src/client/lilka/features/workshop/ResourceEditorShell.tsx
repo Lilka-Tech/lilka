@@ -179,6 +179,8 @@ export interface ResourceEditorShellProps {
   headerActions?: ReactNode;
   readOnly?: boolean;
   readOnlyLabel?: string;
+  hideBreadcrumb?: boolean;
+  hideProjectContext?: boolean;
   children: ReactNode;
 }
 
@@ -193,6 +195,8 @@ export function ResourceEditorShell({
   headerActions,
   readOnly,
   readOnlyLabel = uiText('components.read.only.355af7'),
+  hideBreadcrumb = false,
+  hideProjectContext = false,
   children,
 }: ResourceEditorShellProps) {
   const typeConfig = WORKSHOP_RESOURCE_TYPES.find((t) => t.id === resourceType) ?? WORKSHOP_RESOURCE_TYPES[0];
@@ -202,14 +206,15 @@ export function ResourceEditorShell({
 
   return (
     <div style={shellStyle}>
-      {/* Breadcrumb */}
-      <nav style={breadcrumbStyle} aria-label="Breadcrumb">
-        <span>Workshop</span>
-        <span style={breadcrumbSepStyle}>›</span>
-        <span>{typeConfig.label}</span>
-        <span style={breadcrumbSepStyle}>›</span>
-        <span style={{ color: 'var(--lk-fg-2)', fontWeight: 600 }}>{resourceName || uiText('components.unnamed.54e5aa')}</span>
-      </nav>
+      {!hideBreadcrumb && (
+        <nav style={breadcrumbStyle} aria-label="Breadcrumb">
+          <span>Workshop</span>
+          <span style={breadcrumbSepStyle}>›</span>
+          <span>{typeConfig.label}</span>
+          <span style={breadcrumbSepStyle}>›</span>
+          <span style={{ color: 'var(--lk-fg-2)', fontWeight: 600 }}>{resourceName || uiText('components.unnamed.54e5aa')}</span>
+        </nav>
+      )}
 
       {/* Header */}
       <header style={headerStyle}>
@@ -223,9 +228,9 @@ export function ResourceEditorShell({
               <Icon name="Lock" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
               {readOnlyLabel}
             </span>
-          ) : (
+          ) : !hideProjectContext ? (
             <span style={readOnlyBadgeStyle}>{uiText('workshop.editing.in.project.493642')}</span>
-          )}
+          ) : null}
           {saveStatus && <SaveStatusIndicator status={saveStatus} />}
           {headerActions}
         </div>

@@ -1,14 +1,80 @@
-import { useEffect, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { inputStyle, textareaStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { BehaviorAgentCard, BehaviorField } from '@/client/lilka/features/projects/harness/sections/BehaviorAgentCard';
+import { BehaviorExecutorPicker, type BehaviorExecutorKind } from '@/client/lilka/features/projects/harness/sections/BehaviorExecutorPicker';
+import { BehaviorHooksSection } from '@/client/lilka/features/projects/harness/sections/BehaviorHooksSection';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 type BehaviorKey = 'context-compression' | 'conversation-title' | 'memory-extraction' | 'self-improvement' | 'streaming-status' | 'chronicle';
 type BehaviorStep = { id: string; name: string; description: string; maxRetries: number; curationStage: string | null };
+type FormSaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
 
-export function SystemBehaviorDetailPanel({ behaviorKey, fixedProjectId }: { behaviorKey: BehaviorKey; fixedProjectId?: string | null }) {
+const AUTO_SAVE_DELAY_MS = 800;
+
+const workflowHintStyle: CSSProperties = {
+  margin: '4px 0 0',
+  fontSize: 11,
+  lineHeight: 1.45,
+  color: 'var(--lk-fg-3)',
+  maxWidth: '65ch',
+};
+
+const stepCardStyle: CSSProperties = {
+  border: '1px solid var(--lk-border)',
+  borderRadius: 8,
+  padding: 12,
+  display: 'flex',
+  gap: 12,
+  alignItems: 'flex-start',
+};
+
+const stepNumberStyle: CSSProperties = {
+  width: 28,
+  height: 28,
+  borderRadius: 999,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  flexShrink: 0,
+  fontSize: 12,
+  fontWeight: 700,
+  color: 'var(--lk-accent)',
+  background: 'color-mix(in oklab, var(--lk-accent) 16%, var(--lk-bg-2))',
+  border: '1px solid color-mix(in oklab, var(--lk-accent) 28%, var(--lk-border))',
+};
+
+const stepBodyStyle: CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  display: 'grid',
+  gap: 6,
+};
+
+function supportsProjectEnable(behaviorKey: BehaviorKey): boolean {
+  return behaviorKey !== 'context-compression' && behaviorKey !== 'streaming-status';
+}
+
+function resolveExecutorKind(prompts: Record<string, string>): BehaviorExecutorKind {
+  if (prompts.executorKind === 'acp') return 'acp';
+  if (prompts.executorKind === 'model') return 'model';
+  if (prompts.agentId?.trim() && !prompts.modelId?.trim()) return 'acp';
+  return 'model';
+}
+
+export function SystemBehaviorDetailPanel({
+  behaviorKey,
+  fixedProjectId,
+  headerActionsTarget = null,
+}: {
+  behaviorKey: BehaviorKey;
+  fixedProjectId?: string | null;
+  headerActionsTarget?: HTMLElement | null;
+}) {
   const utils = trpc.useUtils();
   const projectId = fixedProjectId ?? '';
   const query = trpc.systemBehaviorRouter.querySystemBehaviors.useQuery({ projectId }, { enabled: Boolean(projectId) });
@@ -16,7 +82,6 @@ export function SystemBehaviorDetailPanel({ behaviorKey, fixedProjectId }: { beh
     { projectId },
     { enabled: Boolean(projectId) && behaviorKey === 'context-compression' },
   );
-  const modelsQuery = trpc.modelRouter.queryModels.useQuery(undefined, { enabled: Boolean(projectId) });
   const behavior = query.data?.find((item) => item.key === behaviorKey);
   const [enabled, setEnabled] = useState(false);
   const [prompts, setPrompts] = useState<Record<string, string>>({});
@@ -24,15 +89,20 @@ export function SystemBehaviorDetailPanel({ behaviorKey, fixedProjectId }: { beh
   const [triggerTimezone, setTriggerTimezone] = useState('');
   const [sharedPrompt, setSharedPrompt] = useState('');
   const [steps, setSteps] = useState<BehaviorStep[]>([]);
-  const [message, setMessage] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flushSaveRef = useRef<() => void>(() => undefined);
+
   const update = trpc.systemBehaviorRouter.updateSystemBehavior.useMutation();
   const restore = trpc.systemBehaviorRouter.restoreSystemBehavior.useMutation();
   const updateTrigger = trpc.systemBehaviorRouter.updateBehaviorTrigger.useMutation();
   const updateSharedPrompt = trpc.systemBehaviorRouter.updateBehaviorSharedPrompt.useMutation();
   const updateSteps = trpc.systemBehaviorRouter.updateBehaviorSteps.useMutation();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: changing scope must clear drafts and messages even before new query data arrives.
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: changing scope must clear drafts before new query data arrives.
   useEffect(() => {
-    setMessage(null);
+    setSaveError(null);
     setEnabled(behavior?.enabled ?? false);
     setPrompts(behavior?.prompts ?? {});
     setTriggerCron(behavior?.triggerCron ?? '');
@@ -40,32 +110,80 @@ export function SystemBehaviorDetailPanel({ behaviorKey, fixedProjectId }: { beh
     setSharedPrompt(behavior?.sharedPrompt ?? '');
     setSteps((behavior?.steps ?? []) as BehaviorStep[]);
   }, [behavior, projectId, behaviorKey]);
-  if (!projectId) return <InlineStatus compact>{uiText('projects.select.a.project.in.harness.94a288')}</InlineStatus>;
-  if (!behavior)
-    return (
-      <InlineStatus compact>{query.isError ? uiText('projects.failed.to.load.behavior.743617') : uiText('projects.loading.behavior.de2822')}</InlineStatus>
-    );
 
-  // Agency-backed behaviors (title, memory, self-improvement, chronicle) are edited in place: one
-  // shared system prompt applied to every step, the ordered steps, and the trigger schedule. No
-  // agent picker is shown — the behavior owns a single hidden agent.
-  if (behavior.kind === 'agency-backed') {
-    const invalidate = () => utils.systemBehaviorRouter.querySystemBehaviors.invalidate({ projectId });
-    const saveAll = async () => {
-      setMessage(null);
-      try {
-        if (sharedPrompt.trim()) await updateSharedPrompt.mutateAsync({ behaviorKey, projectId, prompt: sharedPrompt });
-        if (steps.length)
-          await updateSteps.mutateAsync({
-            behaviorKey,
-            projectId,
-            steps: steps.map((step) => ({
-              id: step.id.startsWith('new:') ? undefined : step.id,
-              name: step.name,
-              description: step.description,
-              maxRetries: step.maxRetries,
-            })),
-          });
+  const isAgencyBacked = behavior?.kind === 'agency-backed';
+  const isAgentlessDirty = Boolean(
+    behavior &&
+      !isAgencyBacked &&
+      ((supportsProjectEnable(behaviorKey) && enabled !== behavior.enabled) ||
+        JSON.stringify(prompts) !== JSON.stringify(behavior.prompts ?? {})),
+  );
+  const isAgencyDirty = Boolean(
+    behavior &&
+      isAgencyBacked &&
+      (enabled !== behavior.enabled ||
+        sharedPrompt !== (behavior.sharedPrompt ?? '') ||
+        triggerCron !== (behavior.triggerCron ?? '') ||
+        triggerTimezone !== (behavior.triggerTimezone ?? '') ||
+        JSON.stringify(steps) !== JSON.stringify(behavior.steps ?? [])),
+  );
+  const isDirty = isAgencyBacked ? isAgencyDirty : isAgentlessDirty;
+  const isSaving = update.isPending || restore.isPending || updateTrigger.isPending || updateSharedPrompt.isPending || updateSteps.isPending;
+
+  const saveStatus: FormSaveStatus = isSaving
+    ? 'saving'
+    : saveError
+      ? 'error'
+      : isDirty
+        ? 'dirty'
+        : lastSavedAt != null
+          ? 'saved'
+          : 'idle';
+
+  const saveLabel =
+    saveStatus === 'saving'
+      ? uiText('common.saving')
+      : saveStatus === 'dirty'
+        ? uiText('console.save.changes.3bbd53')
+        : saveStatus === 'error'
+          ? uiText('console.try.saving.8df12b')
+          : uiText('components.saved.d569ac');
+
+  const invalidate = useCallback(() => utils.systemBehaviorRouter.querySystemBehaviors.invalidate({ projectId }), [projectId, utils]);
+
+  const flushAgencySave = useCallback(async () => {
+    if (!behavior || !isAgencyBacked || !projectId) return;
+    if (
+      enabled === behavior.enabled &&
+      sharedPrompt === (behavior.sharedPrompt ?? '') &&
+      triggerCron === (behavior.triggerCron ?? '') &&
+      triggerTimezone === (behavior.triggerTimezone ?? '') &&
+      JSON.stringify(steps) === JSON.stringify(behavior.steps ?? [])
+    ) {
+      return;
+    }
+    setSaveError(null);
+    try {
+      if (sharedPrompt.trim() && sharedPrompt !== (behavior.sharedPrompt ?? '')) {
+        await updateSharedPrompt.mutateAsync({ behaviorKey, projectId, prompt: sharedPrompt });
+      }
+      if (steps.length && JSON.stringify(steps) !== JSON.stringify(behavior.steps ?? [])) {
+        await updateSteps.mutateAsync({
+          behaviorKey,
+          projectId,
+          steps: steps.map((step) => ({
+            id: step.id.startsWith('new:') ? undefined : step.id,
+            name: step.name,
+            description: step.description,
+            maxRetries: step.maxRetries,
+          })),
+        });
+      }
+      if (
+        enabled !== behavior.enabled ||
+        triggerCron !== (behavior.triggerCron ?? '') ||
+        triggerTimezone !== (behavior.triggerTimezone ?? '')
+      ) {
         await updateTrigger.mutateAsync({
           behaviorKey,
           projectId,
@@ -73,12 +191,104 @@ export function SystemBehaviorDetailPanel({ behaviorKey, fixedProjectId }: { beh
           cronExpression: triggerCron.trim() ? triggerCron.trim() : null,
           timezone: triggerTimezone.trim() ? triggerTimezone.trim() : null,
         });
-        await invalidate();
-        setMessage(uiText('projects.settings.saved.in.this.project.d2e134'));
-      } catch (error) {
-        setMessage(error instanceof Error ? error.message : uiText('projects.failed.to.save.reload.before.trying.again.346870'));
+      }
+      await invalidate();
+      setLastSavedAt(Date.now());
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : uiText('projects.failed.to.save.reload.before.trying.again.346870'));
+    }
+  }, [
+    behavior,
+    behaviorKey,
+    enabled,
+    invalidate,
+    isAgencyBacked,
+    projectId,
+    sharedPrompt,
+    steps,
+    triggerCron,
+    triggerTimezone,
+    updateSharedPrompt,
+    updateSteps,
+    updateTrigger,
+  ]);
+
+  const flushAgentlessSave = useCallback(async () => {
+    if (!behavior || isAgencyBacked || !projectId) return;
+    if (enabled === behavior.enabled && JSON.stringify(prompts) === JSON.stringify(behavior.prompts ?? {})) return;
+    setSaveError(null);
+    try {
+      await update.mutateAsync({
+        behaviorKey,
+        projectId,
+        enabled: supportsProjectEnable(behaviorKey) ? enabled : behavior.enabled,
+        prompts,
+        expectedRevision: behavior.promptRevision ?? undefined,
+      });
+      await invalidate();
+      setLastSavedAt(Date.now());
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : uiText('projects.failed.to.save.reload.before.trying.again.346870'));
+    }
+  }, [behavior, behaviorKey, enabled, invalidate, isAgencyBacked, projectId, prompts, update, supportsProjectEnable]);
+
+  const flushSave = useCallback(() => {
+    if (isAgencyBacked) void flushAgencySave();
+    else void flushAgentlessSave();
+  }, [flushAgencySave, flushAgentlessSave, isAgencyBacked]);
+
+  useEffect(() => {
+    flushSaveRef.current = flushSave;
+  }, [flushSave]);
+
+  useEffect(() => {
+    if (!isDirty || isSaving) return;
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      saveTimerRef.current = null;
+      flushSaveRef.current();
+    }, AUTO_SAVE_DELAY_MS);
+    return () => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
       }
     };
+  }, [isDirty, isSaving, enabled, prompts, sharedPrompt, steps, triggerCron, triggerTimezone, flushSave]);
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      flushSaveRef.current();
+    };
+  }, []);
+
+  const headerActions = useMemo(
+    () => (
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={flushSave}
+        disabled={saveStatus !== 'dirty' && saveStatus !== 'error'}
+        style={{ height: 28, fontSize: 11 }}
+      >
+        <Icon name="Check" size="sm" />
+        {saveLabel}
+      </Button>
+    ),
+    [flushSave, saveLabel, saveStatus],
+  );
+
+  if (!projectId) return <InlineStatus compact>{uiText('projects.select.a.project.in.harness.94a288')}</InlineStatus>;
+  if (!behavior)
+    return (
+      <InlineStatus compact>{query.isError ? uiText('projects.failed.to.load.behavior.743617') : uiText('projects.loading.behavior.de2822')}</InlineStatus>
+    );
+
+  if (isAgencyBacked) {
     const move = (index: number, delta: number) => {
       setSteps((current) => {
         const next = [...current];
@@ -88,63 +298,75 @@ export function SystemBehaviorDetailPanel({ behaviorKey, fixedProjectId }: { beh
         return next;
       });
     };
-    const pending = updateSharedPrompt.isPending || updateSteps.isPending || updateTrigger.isPending;
     return (
       <section style={{ display: 'grid', gap: 16, maxWidth: 920 }}>
-        <strong>{behavior.name}</strong>
-        <p>{uiText('projects.this.behavior.runs.as.an.agency.edit.its.steps.a1b2c7')}</p>
-        <label>
-          <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} /> {uiText('projects.enabled.in.this.project.fed7de')}
-        </label>
-        <label>
-          {uiText('projects.shared.system.prompt.a1b2c8')}
-          <textarea
-            aria-label={uiText('projects.shared.system.prompt.a1b2c8')}
-            style={{ ...inputStyle, minHeight: 180, fontFamily: 'var(--lk-ff-mono)' }}
-            value={sharedPrompt}
-            onChange={(event) => setSharedPrompt(event.target.value)}
-          />
-        </label>
-        <div style={{ display: 'grid', gap: 8 }}>
-          <strong>{uiText('components.workflow.f7cf4e')}</strong>
+        {headerActionsTarget ? createPortal(headerActions, headerActionsTarget) : null}
+        <BehaviorAgentCard
+          name={behavior.name}
+          description={behavior.description || uiText('projects.this.behavior.runs.as.an.agency.edit.its.steps.a1b2c7')}
+          showEnable
+          enabled={enabled}
+          onEnabledChange={setEnabled}
+          enableDisabled={isSaving}
+        >
+          <BehaviorField label={uiText('projects.shared.system.prompt.a1b2c8')}>
+            <textarea
+              aria-label={uiText('projects.shared.system.prompt.a1b2c8')}
+              style={{ ...textareaStyle, minHeight: 180, fontFamily: 'var(--lk-ff-mono)' }}
+              value={sharedPrompt}
+              onChange={(event) => setSharedPrompt(event.target.value)}
+            />
+          </BehaviorField>
+          <div style={{ display: 'grid', gap: 8 }}>
+            <div>
+              <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg-2)' }}>{uiText('components.workflow.f7cf4e')}</span>
+              <p style={workflowHintStyle}>{uiText('projects.workflow.steps.run.in.order.a1b2d2')}</p>
+            </div>
           {steps.map((step, index) => (
-            <div key={step.id} style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: 12, display: 'grid', gap: 6 }}>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <input
-                  aria-label={uiText('components.step.name.a1b2c9')}
-                  style={{ ...inputStyle, flex: 1 }}
-                  value={step.name}
-                  onChange={(event) => setSteps((current) => current.map((item, i) => (i === index ? { ...item, name: event.target.value } : item)))}
+            <div
+              key={step.id}
+              style={stepCardStyle}
+              aria-label={uiText('projects.workflow.step.number.a1b2d3', { value0: index + 1 })}
+            >
+              <div style={stepNumberStyle} aria-hidden="true">{index + 1}</div>
+              <div style={stepBodyStyle}>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <input
+                    aria-label={uiText('components.step.name.a1b2c9')}
+                    style={{ ...inputStyle, flex: 1 }}
+                    value={step.name}
+                    onChange={(event) => setSteps((current) => current.map((item, i) => (i === index ? { ...item, name: event.target.value } : item)))}
+                  />
+                  {step.curationStage && <span style={{ fontSize: 10, color: 'var(--lk-fg-3)' }}>{step.curationStage}</span>}
+                  <Button size="sm" variant="ghost" disabled={index === 0} onClick={() => move(index, -1)} aria-label={uiText('components.move.up.a1b2ca')}>
+                    ↑
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={index === steps.length - 1}
+                    onClick={() => move(index, 1)}
+                    aria-label={uiText('components.move.down.a1b2cb')}
+                  >
+                    ↓
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={steps.length <= 1}
+                    onClick={() => setSteps((current) => current.filter((_, i) => i !== index))}
+                    aria-label={uiText('components.delete.ee4f5a')}
+                  >
+                    ✕
+                  </Button>
+                </div>
+                <textarea
+                  aria-label={uiText('components.step.description.a1b2cc')}
+                  style={textareaStyle}
+                  value={step.description}
+                  onChange={(event) => setSteps((current) => current.map((item, i) => (i === index ? { ...item, description: event.target.value } : item)))}
                 />
-                {step.curationStage && <span style={{ fontSize: 10, color: 'var(--lk-fg-3)' }}>{step.curationStage}</span>}
-                <Button size="sm" variant="ghost" disabled={index === 0} onClick={() => move(index, -1)} aria-label={uiText('components.move.up.a1b2ca')}>
-                  ↑
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={index === steps.length - 1}
-                  onClick={() => move(index, 1)}
-                  aria-label={uiText('components.move.down.a1b2cb')}
-                >
-                  ↓
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={steps.length <= 1}
-                  onClick={() => setSteps((current) => current.filter((_, i) => i !== index))}
-                  aria-label={uiText('components.delete.ee4f5a')}
-                >
-                  ✕
-                </Button>
               </div>
-              <textarea
-                aria-label={uiText('components.step.description.a1b2cc')}
-                style={{ ...inputStyle, minHeight: 90 }}
-                value={step.description}
-                onChange={(event) => setSteps((current) => current.map((item, i) => (i === index ? { ...item, description: event.target.value } : item)))}
-              />
             </div>
           ))}
           <Button
@@ -159,96 +381,109 @@ export function SystemBehaviorDetailPanel({ behaviorKey, fixedProjectId }: { beh
           >
             {uiText('projects.add.step.a1b2ce')}
           </Button>
-        </div>
-        <label>
-          {uiText('conversation-debugger.schedule.a1b2c5')}
-          <input
-            style={inputStyle}
-            placeholder="0 12 * * *"
-            value={triggerCron}
-            onChange={(event) => setTriggerCron(event.target.value)}
-            aria-label={uiText('conversation-debugger.schedule.a1b2c5')}
+          </div>
+          <BehaviorField label={uiText('conversation-debugger.schedule.a1b2c5')}>
+            <input
+              style={inputStyle}
+              placeholder="0 12 * * *"
+              value={triggerCron}
+              onChange={(event) => setTriggerCron(event.target.value)}
+              aria-label={uiText('conversation-debugger.schedule.a1b2c5')}
+            />
+          </BehaviorField>
+          <BehaviorField label={uiText('projects.timezone.a1b2cf')}>
+            <input
+              style={inputStyle}
+              placeholder="America/Sao_Paulo"
+              value={triggerTimezone}
+              onChange={(event) => setTriggerTimezone(event.target.value)}
+              aria-label={uiText('projects.timezone.a1b2cf')}
+            />
+          </BehaviorField>
+          {saveError ? (
+            <InlineStatus tone="error" compact role="alert">
+              {saveError}
+            </InlineStatus>
+          ) : null}
+        </BehaviorAgentCard>
+        {behaviorKey === 'memory-extraction' || behaviorKey === 'self-improvement' ? (
+          <BehaviorHooksSection
+            projectId={projectId}
+            behaviorKey={behaviorKey}
+            steps={steps.map((step) => ({ id: step.id, name: step.name }))}
           />
-        </label>
-        <label>
-          {uiText('projects.timezone.a1b2cf')}
-          <input
-            style={inputStyle}
-            placeholder="America/Sao_Paulo"
-            value={triggerTimezone}
-            onChange={(event) => setTriggerTimezone(event.target.value)}
-            aria-label={uiText('projects.timezone.a1b2cf')}
-          />
-        </label>
-        {message && <InlineStatus compact>{message}</InlineStatus>}
-        <div style={{ display: 'flex', gap: 8 }}>
-          <Button size="sm" disabled={pending} onClick={() => void saveAll()}>
-            {uiText('chat.save.93bf2d')}
-          </Button>
-        </div>
+        ) : null}
       </section>
     );
   }
 
-  // Agent-less behaviors (context-compression, streaming-status) are configured as a "fake agent":
-  // a system prompt, the task/input prompt they receive, and an optional model.
   const status = behaviorKey === 'streaming-status';
-  const generated = prompts.mode === 'agent';
-  const save = async (reset = false) => {
+  const generated = prompts.mode !== 'fixed';
+  const executorKind = resolveExecutorKind(prompts);
+
+  const restoreDefaults = async () => {
+    if (!behavior) return;
+    setSaveError(null);
     try {
-      if (reset) await restore.mutateAsync({ behaviorKey, projectId, expectedRevision: behavior.promptRevision ?? undefined });
-      else await update.mutateAsync({ behaviorKey, projectId, enabled, prompts, expectedRevision: behavior.promptRevision ?? undefined });
-      await utils.systemBehaviorRouter.querySystemBehaviors.invalidate({ projectId });
-      setMessage(uiText('projects.settings.saved.in.this.project.d2e134'));
+      await restore.mutateAsync({ behaviorKey, projectId, expectedRevision: behavior.promptRevision ?? undefined });
+      await invalidate();
+      setLastSavedAt(Date.now());
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : uiText('projects.failed.to.save.reload.before.trying.again.346870'));
+      setSaveError(error instanceof Error ? error.message : uiText('projects.failed.to.save.reload.before.trying.again.346870'));
     }
   };
+
+  const agentlessDescription =
+    behavior.description ||
+    (status
+      ? uiText('projects.choose.fixed.phrases.or.messages.written.by.an.auxiliary.9ee107')
+      : uiText('projects.one.prompt.guides.history.compaction.context.preparation.and.tool.3facfb'));
+
   return (
     <section style={{ display: 'grid', gap: 16, maxWidth: 920 }}>
-      <strong>
-        {behavior.name} — {uiText('components.system.c00416')}
-      </strong>
-      <p>
-        {status
-          ? uiText('projects.choose.fixed.phrases.or.messages.written.by.an.auxiliary.9ee107')
-          : uiText('projects.one.prompt.guides.history.compaction.context.preparation.and.tool.3facfb')}
-      </p>
-      <label>
-        <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} /> {uiText('projects.enabled.in.this.project.fed7de')}
-      </label>
-      {status && (
-        <label>
-          {uiText('projects.activity.messages.41c9b8')}
-          <select
-            aria-label={uiText('projects.activity.message.mode.5bd722')}
-            style={inputStyle}
-            value={generated ? 'agent' : 'fixed'}
-            onChange={(event) => setPrompts((current) => ({ ...current, mode: event.target.value }))}
-          >
-            <option value="fixed">{uiText('projects.fixed.messages.6a7800')}</option>
-            <option value="agent">{uiText('projects.agent.generated.messages.8f1e09')}</option>
-          </select>
-        </label>
-      )}
-      {!status || generated ? (
-        <>
-          <label>
-            {uiText('projects.fixed.agent.prompt.f985c6')}
-            <textarea
-              style={{ ...inputStyle, minHeight: 220, fontFamily: 'var(--lk-ff-mono)' }}
-              value={prompts.systemPrompt ?? prompts.prompt ?? ''}
-              onChange={(event) => setPrompts((current) => ({ ...current, systemPrompt: event.target.value }))}
-            />
-          </label>
-          <label>
-            {uiText('projects.task.prompt.a1b2c6')}
-            <textarea
-              style={{ ...inputStyle, minHeight: 120, fontFamily: 'var(--lk-ff-mono)' }}
-              value={prompts.taskPrompt ?? ''}
-              onChange={(event) => setPrompts((current) => ({ ...current, taskPrompt: event.target.value }))}
-            />
-          </label>
+      {headerActionsTarget ? createPortal(headerActions, headerActionsTarget) : null}
+      <BehaviorAgentCard
+        name={behavior.name}
+        description={agentlessDescription}
+        showEnable={supportsProjectEnable(behaviorKey)}
+        enabled={enabled}
+        onEnabledChange={setEnabled}
+        enableDisabled={isSaving}
+        footer={
+          <Button size="sm" variant="ghost" disabled={isSaving} onClick={() => void restoreDefaults()}>
+            {uiText('projects.restore.default.93248f')}
+          </Button>
+        }
+      >
+        {status && (
+          <BehaviorField label={uiText('projects.activity.messages.41c9b8')}>
+            <select
+              aria-label={uiText('projects.activity.message.mode.5bd722')}
+              style={inputStyle}
+              value={generated ? 'agent' : 'fixed'}
+              onChange={(event) => setPrompts((current) => ({ ...current, mode: event.target.value }))}
+            >
+              <option value="agent">{uiText('projects.agent.generated.messages.8f1e09')}</option>
+              <option value="fixed">{uiText('projects.fixed.messages.6a7800')}</option>
+            </select>
+          </BehaviorField>
+        )}
+        {!status || generated ? (
+          <>
+            <BehaviorField label={uiText('projects.fixed.agent.prompt.f985c6')}>
+              <textarea
+                style={{ ...textareaStyle, minHeight: 220, fontFamily: 'var(--lk-ff-mono)' }}
+                value={prompts.systemPrompt ?? prompts.prompt ?? ''}
+                onChange={(event) => setPrompts((current) => ({ ...current, systemPrompt: event.target.value }))}
+              />
+            </BehaviorField>
+            <BehaviorField label={uiText('projects.task.prompt.a1b2c6')}>
+              <textarea
+                style={{ ...textareaStyle, minHeight: 120, fontFamily: 'var(--lk-ff-mono)' }}
+                value={prompts.taskPrompt ?? ''}
+                onChange={(event) => setPrompts((current) => ({ ...current, taskPrompt: event.target.value }))}
+              />
+            </BehaviorField>
           {!status && Boolean(legacy.data?.alternatives.length) && (
             <div style={{ display: 'grid', gap: 8 }}>
               <small>
@@ -276,55 +511,54 @@ export function SystemBehaviorDetailPanel({ behaviorKey, fixedProjectId }: { beh
               </label>
             </div>
           )}
-          <label>
-            {uiText('projects.activity.messages.model.a1b2c3')}
-            <select
-              aria-label={uiText('projects.activity.messages.model.a1b2c3')}
-              style={inputStyle}
-              value={prompts.modelId ?? ''}
-              onChange={(event) => setPrompts((current) => ({ ...current, modelId: event.target.value }))}
+          <BehaviorExecutorPicker
+            projectId={projectId}
+            executorKind={executorKind}
+            modelId={prompts.modelId ?? ''}
+            agentId={prompts.agentId ?? ''}
+            onExecutorKindChange={(kind) =>
+              setPrompts((current) => ({
+                ...current,
+                executorKind: kind,
+                ...(kind === 'model' ? { agentId: '' } : { modelId: '' }),
+              }))
+            }
+            onModelIdChange={(modelId) => setPrompts((current) => ({ ...current, executorKind: 'model', modelId, agentId: '' }))}
+            onAgentIdChange={(agentId) => setPrompts((current) => ({ ...current, executorKind: 'acp', agentId, modelId: '' }))}
+          />
+            <p style={{ margin: 0, fontSize: 11, lineHeight: 1.45, color: 'var(--lk-fg-3)' }}>
+              {uiText('projects.execution.context.is.attached.automatically.changes.take.effect.on.2c3d51')}
+            </p>
+          </>
+        ) : (
+          ['connecting', 'compacting', 'reasoning', 'toolCalling', 'generating'].map((key) => (
+            <BehaviorField
+              key={key}
+              label={`${
+                {
+                  connecting: uiText('projects.connection.ef46fe'),
+                  compacting: uiText('conversation-debugger.compression.c17feb'),
+                  reasoning: uiText('components.reasoning.b25905'),
+                  toolCalling: uiText('projects.tools.tool.5f403b'),
+                  generating: uiText('components.response.40f5bf'),
+                }[key]
+              } — ${uiText('projects.one.phrase.per.line.3c2b08')}`}
             >
-              <option value="">{uiText('projects.select.a.model.a1b2c4')}</option>
-              {((modelsQuery.data ?? []) as Array<{ id: string; name: string }>).map((model) => (
-                <option key={model.id} value={model.id}>
-                  {model.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <small>{uiText('projects.execution.context.is.attached.automatically.changes.take.effect.on.2c3d51')}</small>
-        </>
-      ) : (
-        ['connecting', 'compacting', 'reasoning', 'toolCalling', 'generating'].map((key) => (
-          <label key={key}>
-            {
-              {
-                connecting: uiText('projects.connection.ef46fe'),
-                compacting: uiText('conversation-debugger.compression.c17feb'),
-                reasoning: uiText('components.reasoning.b25905'),
-                toolCalling: uiText('projects.tools.tool.5f403b'),
-                generating: uiText('components.response.40f5bf'),
-              }[key]
-            }{' '}
-            {uiText('projects.one.phrase.per.line.3c2b08')}
-            <textarea
-              rows={3}
-              style={inputStyle}
-              value={prompts[key] ?? ''}
-              onChange={(event) => setPrompts((current) => ({ ...current, [key]: event.target.value }))}
-            />
-          </label>
-        ))
-      )}
-      {message && <InlineStatus compact>{message}</InlineStatus>}
-      <div style={{ display: 'flex', gap: 8 }}>
-        <Button size="sm" disabled={update.isPending || restore.isPending} onClick={() => void save()}>
-          {uiText('chat.save.93bf2d')}
-        </Button>
-        <Button size="sm" variant="ghost" disabled={update.isPending || restore.isPending} onClick={() => void save(true)}>
-          {uiText('projects.restore.default.93248f')}
-        </Button>
-      </div>
+              <textarea
+                rows={3}
+                style={textareaStyle}
+                value={prompts[key] ?? ''}
+                onChange={(event) => setPrompts((current) => ({ ...current, [key]: event.target.value }))}
+              />
+            </BehaviorField>
+          ))
+        )}
+        {saveError ? (
+          <InlineStatus tone="error" compact role="alert">
+            {saveError}
+          </InlineStatus>
+        ) : null}
+      </BehaviorAgentCard>
     </section>
   );
 }

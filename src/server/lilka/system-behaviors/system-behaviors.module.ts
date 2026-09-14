@@ -1,7 +1,10 @@
 import { forwardRef, Global, Module } from '@nestjs/common';
+import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
+import { McpsModule } from '@/server/lilka/mcps/mcps.module';
 import { StepsModule } from '@/server/lilka/steps/steps.module';
 import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
@@ -9,13 +12,24 @@ import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { CustomOpenAiCompatibleProviderFactory } from '@/server/shared/modules/ai/custom-openai.port';
 import { ActivityMessageService } from './application/services/activity-message.service';
 import { BehaviorBindingService } from './application/services/behavior-binding.service';
+import { BehaviorHookService } from './application/services/behavior-hook.service';
+import { LifecycleHookCoalescer } from './application/services/lifecycle-hook-coalescer.service';
+import { LifecycleHookDispatcher } from './application/services/lifecycle-hook-dispatcher.service';
+import { LifecycleHookEmitter } from './application/services/lifecycle-hook-emitter.service';
+import { LifecycleHookExecutorService } from './application/services/lifecycle-hook-executor.service';
+import { BehaviorHookBindingEntity } from './domain/entities/behavior-hook-binding.entity';
 import { SystemBehaviorSettingEntity } from './domain/entities/system-behavior-setting.entity';
 import { SystemBehaviorRouter } from './inbound/routers/system-behavior.router';
 import { SystemBehaviorMigrationSeed } from './outbound/seed/system-behavior-migration.seed';
 
 @Global()
 @Module({
-  imports: [TypeOrmModule.forFeature([SystemBehaviorSettingEntity, TriggerEntity, AgencyEntity, AgentEntity]), forwardRef(() => StepsModule)],
+  imports: [
+    TypeOrmModule.forFeature([SystemBehaviorSettingEntity, BehaviorHookBindingEntity, TriggerEntity, AgencyEntity, AgentEntity, McpEntity]),
+    forwardRef(() => StepsModule),
+    forwardRef(() => MessagesModule),
+    McpsModule,
+  ],
   providers: [
     AiPort,
     CustomOpenAiCompatibleProviderFactory,
@@ -23,8 +37,13 @@ import { SystemBehaviorMigrationSeed } from './outbound/seed/system-behavior-mig
     SystemBehaviorMigrationSeed,
     SystemBehaviorService,
     BehaviorBindingService,
+    BehaviorHookService,
+    LifecycleHookCoalescer,
+    LifecycleHookDispatcher,
+    LifecycleHookEmitter,
+    LifecycleHookExecutorService,
     SystemBehaviorRouter,
   ],
-  exports: [SystemBehaviorService, SystemBehaviorMigrationSeed, BehaviorBindingService],
+  exports: [SystemBehaviorService, SystemBehaviorMigrationSeed, BehaviorBindingService, LifecycleHookDispatcher, LifecycleHookEmitter, BehaviorHookService],
 })
 export class SystemBehaviorsModule {}

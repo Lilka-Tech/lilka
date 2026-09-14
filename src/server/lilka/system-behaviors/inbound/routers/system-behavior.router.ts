@@ -2,7 +2,9 @@ import { ConflictException } from '@nestjs/common';
 import { TRPCError } from '@trpc/server';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
+import { BehaviorHookService } from '@/server/lilka/system-behaviors/application/services/behavior-hook.service';
 import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
+import { BehaviorHookBindingSchema, BehaviorHookKeySchema, HookHandlerSchema, LifecycleHookEventSchema } from '@/server/shared/types/lifecycle-hook';
 import { SystemBehaviorKeySchema } from '@/server/shared/types/system-behavior';
 import { ActivityMessageService } from '../../application/services/activity-message.service';
 
@@ -80,11 +82,38 @@ const StepsInput = z.object({
     .max(20),
 });
 
+const HookQueryInput = z.object({ projectId: z.string().uuid(), behaviorKey: BehaviorHookKeySchema });
+const HookUpdateInput = z.object({
+  id: z.string().uuid(),
+  projectId: z.string().uuid(),
+  behaviorKey: BehaviorHookKeySchema,
+  enabled: z.boolean().optional(),
+  matcher: z.string().max(500).nullable().optional(),
+  handlers: z.array(HookHandlerSchema).max(20).optional(),
+  name: z.string().max(200).optional(),
+  description: z.string().max(2000).optional(),
+  cronExpression: z.string().max(200).nullable().optional(),
+  timezone: z.string().max(200).nullable().optional(),
+});
+const HookCreateInput = z.object({
+  projectId: z.string().uuid(),
+  behaviorKey: BehaviorHookKeySchema,
+  event: LifecycleHookEventSchema,
+  name: z.string().max(200),
+  description: z.string().max(2000).optional(),
+  matcher: z.string().max(500).nullable().optional(),
+  handlers: z.array(HookHandlerSchema).max(20),
+  cronExpression: z.string().max(200).nullable().optional(),
+  timezone: z.string().max(200).nullable().optional(),
+});
+const HookDeleteInput = z.object({ id: z.string().uuid(), projectId: z.string().uuid(), behaviorKey: BehaviorHookKeySchema });
+
 @Router()
 export class SystemBehaviorRouter {
   constructor(
     private readonly service: SystemBehaviorService,
     private readonly activity: ActivityMessageService,
+    private readonly behaviorHooks: BehaviorHookService,
   ) {}
   @Mutation({ input: z.object({ runId: z.string().uuid() }), output: z.object({ runId: z.string(), text: z.string().nullable() }) })
   generateActivityMessage(@Input() input: { runId: string }) {
@@ -123,5 +152,22 @@ export class SystemBehaviorRouter {
   }
   @Mutation({ input: StepsInput, output: BehaviorSchema }) updateBehaviorSteps(@Input() input: z.infer<typeof StepsInput>) {
     return this.service.updateSteps(input);
+  }
+  @Query({ input: HookQueryInput, output: z.array(BehaviorHookBindingSchema) })
+  queryBehaviorHooks(@Input() input: z.infer<typeof HookQueryInput>) {
+    return this.behaviorHooks.list(input.projectId, input.behaviorKey);
+  }
+  @Mutation({ input: HookUpdateInput, output: BehaviorHookBindingSchema })
+  updateBehaviorHook(@Input() input: z.infer<typeof HookUpdateInput>) {
+    return this.behaviorHooks.update(input);
+  }
+  @Mutation({ input: HookCreateInput, output: BehaviorHookBindingSchema })
+  createBehaviorHook(@Input() input: z.infer<typeof HookCreateInput>) {
+    return this.behaviorHooks.create(input);
+  }
+  @Mutation({ input: HookDeleteInput, output: z.object({ ok: z.literal(true) }) })
+  async deleteBehaviorHook(@Input() input: z.infer<typeof HookDeleteInput>) {
+    await this.behaviorHooks.delete(input);
+    return { ok: true as const };
   }
 }

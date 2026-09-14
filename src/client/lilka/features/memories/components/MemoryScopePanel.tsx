@@ -164,7 +164,7 @@ export function MemoryScopeDetail({
           editable={editable}
         />
       </div>
-      <HistoryPanel projectId={target.projectId ?? undefined} editable={editable} />
+      {target.scopeType === MemoryStoreScopeType.USER ? <HistoryPanel editable={editable} /> : null}
     </>
   );
 }

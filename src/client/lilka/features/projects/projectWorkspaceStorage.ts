@@ -67,13 +67,14 @@ export function projectHarnessPath(projectId: string, options?: { section?: stri
   if (options?.trigger) search.set('trigger', options.trigger);
   const query = search.toString();
 
-  let sectionPath = 'resources/sharing';
+  let sectionPath = 'resources/agents';
   if (options?.section) {
     const sectionMap: Record<string, string> = {
-      'harness-overview': 'resources/sharing',
-      'harness-sharing-boundary': 'resources/sharing',
+      'harness-overview': 'resources/agents',
+      'harness-sharing-boundary': 'settings/general',
       'harness-agents': 'resources/agents',
       'harness-agencies': 'resources/agencies',
+      'harness-tasks': 'resources/tasks',
       'harness-conversations': 'resources/conversations',
       'harness-commands': 'resources/commands',
       'harness-memories': 'resources/memories',

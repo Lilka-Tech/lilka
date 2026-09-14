@@ -16,7 +16,9 @@ import { NativePluginService } from '@/server/lilka/plugins/application/services
 import { ProvidersRepository } from '@/server/lilka/providers/domain/repositories/providers.repository';
 import { RecordingEntity } from '@/server/lilka/recordings/domain/entities/recording.entity';
 import { SkillRepository } from '@/server/lilka/skills/domain/repositories/skill.repository';
+import { BehaviorHookBindingEntity } from '@/server/lilka/system-behaviors/domain/entities/behavior-hook-binding.entity';
 import { SystemBehaviorSettingEntity } from '@/server/lilka/system-behaviors/domain/entities/system-behavior-setting.entity';
+import type { BehaviorHookKey } from '@/server/shared/types/lifecycle-hook';
 import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { CustomToolPackEntity } from '@/server/lilka/tools/domain/entities/custom-tool-support.entities';
@@ -78,6 +80,7 @@ export class BuildProjectSnapshotUseCase {
     @Optional() @InjectRepository(CustomToolPackEntity) private readonly customToolPacks?: Repository<CustomToolPackEntity>,
     @Optional() private readonly workspaceSnapshots?: ProjectWorkspaceSnapshotRepository,
     @Optional() @InjectRepository(SystemBehaviorSettingEntity) private readonly behaviorSettings?: Repository<SystemBehaviorSettingEntity>,
+    @Optional() @InjectRepository(BehaviorHookBindingEntity) private readonly behaviorHooks?: Repository<BehaviorHookBindingEntity>,
   ) {}
 
   async execute(projectId: string): Promise<ProjectSnapshot> {
@@ -334,6 +337,10 @@ export class BuildProjectSnapshotUseCase {
         behaviors: await Promise.all(
           ((await this.behaviorSettings?.find({ where: { projectId } })) ?? []).map(async (value) => {
             const key = value.behaviorKey as ProjectSnapshot['harness']['behaviors'][number]['key'];
+            const hookRows =
+              key === 'memory-extraction' || key === 'self-improvement'
+                ? (await this.behaviorHooks?.find({ where: { projectId, behaviorKey: key as BehaviorHookKey }, order: { sortOrder: 'ASC' } })) ?? []
+                : [];
             const modelId = value.prompts.modelId;
             // The behavior model is only portable when it is already carried by the snapshot (an agent
             // references it). Otherwise the import falls back to no model override.
@@ -369,6 +376,19 @@ export class BuildProjectSnapshotUseCase {
               triggerCron: structure?.triggerCron ?? null,
               triggerTimezone: structure?.triggerTimezone ?? null,
               triggerActive: structure?.triggerActive ?? false,
+              hooks: hookRows.map((hook) => ({
+                event: hook.event,
+                kind: hook.kind,
+                nativeKey: hook.nativeKey ?? null,
+                name: hook.name,
+                description: hook.description,
+                enabled: hook.enabled,
+                matcher: hook.matcher ?? null,
+                handlers: hook.handlers ?? [],
+                cronExpression: hook.cronExpression ?? null,
+                timezone: hook.timezone ?? null,
+                sortOrder: hook.sortOrder,
+              })),
             };
           }),
         ),

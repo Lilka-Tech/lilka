@@ -126,7 +126,7 @@ export const AgentResponseSchema = z.object({
   type: z.enum(AgentType),
   name: z.string().min(1),
   displayName: z.string().min(1).optional(),
-  description: z.string().min(1),
+  description: z.string().max(20_000),
   systemPrompt: z.string().nullable().optional(),
   acpCommand: z.string().nullable().optional(),
   acpArgs: z.string().nullable().optional(),

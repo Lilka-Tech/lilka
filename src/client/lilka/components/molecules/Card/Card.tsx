@@ -87,7 +87,7 @@ const titleButtonStyle: CSSProperties = {
 /**
  * CollapsibleCard — Card with a minimal chevron control to expand or collapse the section.
  */
-export function CollapsibleCard({ defaultExpanded = true, right, children, pad, title, subtitle }: CollapsibleCardProps) {
+export function CollapsibleCard({ defaultExpanded = true, right, children, pad = true, title, subtitle }: CollapsibleCardProps) {
   const [expanded, setExpanded] = useState(defaultExpanded);
   const titleText = typeof title === 'string' ? title : uiText('components.this.section.330ad1');
 

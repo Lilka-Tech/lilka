@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import type { LanguageModel } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
 import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
 import type { ContextCheckpointEntity } from '@/server/lilka/execution-traces/domain/entities/context-checkpoint.entity';
+import { LifecycleHookEmitter } from '@/server/lilka/system-behaviors/application/services/lifecycle-hook-emitter.service';
 import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
@@ -41,6 +43,7 @@ export class ConversationCompactionService {
     @Optional() private readonly systemBehaviors?: SystemBehaviorService,
     @Optional() private readonly executionJournal?: ExecutionJournalService,
     @Optional() private readonly executionTraces?: ExecutionTraceService,
+    private readonly moduleRef: ModuleRef,
   ) {}
 
   async compact(input: {
@@ -65,6 +68,16 @@ export class ConversationCompactionService {
       })}`,
     );
 
+    const compactionTrigger = input.existingCheckpoint ? 'auto' : 'manual';
+    if (input.projectId) {
+      this.fireLifecycleHook({
+        hookEvent: 'PreCompact',
+        projectId: input.projectId,
+        conversationId: input.conversationId,
+        sessionId: input.conversationId,
+        compactionTrigger,
+      });
+    }
     const behavior = await this.systemBehaviors?.resolve('context-compression', input.projectId);
     if (behavior?.enabled === false) return input.existingCheckpoint;
     const systemPrompt = input.compressionSystemPrompt ?? behavior?.prompts.systemPrompt ?? behavior?.prompts.conversation;
@@ -146,6 +159,15 @@ export class ConversationCompactionService {
           tokensBefore,
           tokensAfter: summaryTokenEstimate,
         },
+      });
+    }
+    if (input.projectId) {
+      this.fireLifecycleHook({
+        hookEvent: 'PostCompact',
+        projectId: input.projectId,
+        conversationId: input.conversationId,
+        sessionId: input.conversationId,
+        compactionTrigger,
       });
     }
     return checkpoint;
@@ -251,5 +273,19 @@ export class ConversationCompactionService {
         return `### ${message.role} ${message.createdAt.toISOString()}\n${content}`;
       })
       .join('\n\n');
+  }
+
+  private fireLifecycleHook(input: {
+    hookEvent: 'PreCompact' | 'PostCompact';
+    projectId: string;
+    conversationId: string;
+    sessionId: string;
+    compactionTrigger: 'manual' | 'auto';
+  }): void {
+    try {
+      this.moduleRef.get(LifecycleHookEmitter, { strict: false }).emit(input);
+    } catch {
+      // Lifecycle hooks are optional during bootstrap.
+    }
   }
 }
