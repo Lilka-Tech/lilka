@@ -19,7 +19,7 @@ export function ConversationPresentationSettings() {
       <label style={{ display: 'grid', gap: 6, maxWidth: 360 }}>
         {uiText('settings.reasoning.and.tool.calls.ee27ce')}
         <select
-          className="lk-select"
+          className="lk-select lk-control-compact"
           aria-describedby="conversation-presentation-help"
           value={presentation.mode}
           onChange={(event) => presentation.setMode(event.target.value === 'detailed' ? 'detailed' : 'summary')}

@@ -81,6 +81,14 @@ export class ConversationEntity {
   @Column({ type: 'integer', nullable: true })
   memoryExtractionProfileVersion?: number | null;
 
+  /** Static context injected at session start; persists for the conversation lifetime. */
+  @Column({ type: 'text', nullable: true })
+  sessionContext?: string | null;
+
+  /** Workspace path used when sessionContext was last resolved. */
+  @Column({ type: 'text', nullable: true })
+  sessionContextCwd?: string | null;
+
   @CreateDateColumn()
   createdAt!: Date;
 

@@ -2,10 +2,16 @@ import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState }
 import { createPortal } from 'react-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { CronScheduleField } from '@/client/lilka/components/molecules/CronScheduleField';
 import { inputStyle, textareaStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import {
+  ActivityMessagePhrasesField,
+  STREAMING_STATUS_PHRASE_KEYS,
+  STREAMING_STATUS_PHRASE_LABELS,
+} from '@/client/lilka/features/projects/harness/sections/ActivityMessagePhrasesField';
 import { BehaviorAgentCard, BehaviorField } from '@/client/lilka/features/projects/harness/sections/BehaviorAgentCard';
-import { BehaviorExecutorPicker, type BehaviorExecutorKind } from '@/client/lilka/features/projects/harness/sections/BehaviorExecutorPicker';
+import { BehaviorExecutorSection, behaviorExecutorPromptFields } from '@/client/lilka/features/projects/harness/sections/BehaviorExecutorPicker';
 import { BehaviorHooksSection } from '@/client/lilka/features/projects/harness/sections/BehaviorHooksSection';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -15,6 +21,11 @@ type BehaviorStep = { id: string; name: string; description: string; maxRetries:
 type FormSaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
 
 const AUTO_SAVE_DELAY_MS = 800;
+
+/** Agency behaviors that persist schedule through a backing cron trigger in Triggers. */
+function behaviorUsesHarnessSchedule(behaviorKey: BehaviorKey): boolean {
+  return behaviorKey === 'chronicle' || behaviorKey === 'self-improvement';
+}
 
 const workflowHintStyle: CSSProperties = {
   margin: '4px 0 0',
@@ -55,15 +66,18 @@ const stepBodyStyle: CSSProperties = {
   gap: 6,
 };
 
+const activityModeToggleGroupStyle: CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: '1fr 1fr',
+  gap: 8,
+  padding: 4,
+  borderRadius: 8,
+  border: '1px solid var(--lk-border)',
+  background: 'var(--lk-bg-2)',
+};
+
 function supportsProjectEnable(behaviorKey: BehaviorKey): boolean {
   return behaviorKey !== 'context-compression' && behaviorKey !== 'streaming-status';
-}
-
-function resolveExecutorKind(prompts: Record<string, string>): BehaviorExecutorKind {
-  if (prompts.executorKind === 'acp') return 'acp';
-  if (prompts.executorKind === 'model') return 'model';
-  if (prompts.agentId?.trim() && !prompts.modelId?.trim()) return 'acp';
-  return 'model';
 }
 
 export function SystemBehaviorDetailPanel({
@@ -118,13 +132,19 @@ export function SystemBehaviorDetailPanel({
       ((supportsProjectEnable(behaviorKey) && enabled !== behavior.enabled) ||
         JSON.stringify(prompts) !== JSON.stringify(behavior.prompts ?? {})),
   );
+  const scheduleDirty = behaviorUsesHarnessSchedule(behaviorKey)
+    ? triggerCron !== (behavior?.triggerCron ?? '') || triggerTimezone !== (behavior?.triggerTimezone ?? '')
+    : false;
+  const executorDirty = behavior
+    ? JSON.stringify(behaviorExecutorPromptFields(prompts)) !== JSON.stringify(behaviorExecutorPromptFields(behavior.prompts ?? {}))
+    : false;
   const isAgencyDirty = Boolean(
     behavior &&
       isAgencyBacked &&
       (enabled !== behavior.enabled ||
         sharedPrompt !== (behavior.sharedPrompt ?? '') ||
-        triggerCron !== (behavior.triggerCron ?? '') ||
-        triggerTimezone !== (behavior.triggerTimezone ?? '') ||
+        scheduleDirty ||
+        executorDirty ||
         JSON.stringify(steps) !== JSON.stringify(behavior.steps ?? [])),
   );
   const isDirty = isAgencyBacked ? isAgencyDirty : isAgentlessDirty;
@@ -153,17 +173,18 @@ export function SystemBehaviorDetailPanel({
 
   const flushAgencySave = useCallback(async () => {
     if (!behavior || !isAgencyBacked || !projectId) return;
-    if (
-      enabled === behavior.enabled &&
-      sharedPrompt === (behavior.sharedPrompt ?? '') &&
-      triggerCron === (behavior.triggerCron ?? '') &&
-      triggerTimezone === (behavior.triggerTimezone ?? '') &&
-      JSON.stringify(steps) === JSON.stringify(behavior.steps ?? [])
-    ) {
+    const scheduleMatches =
+      !behaviorUsesHarnessSchedule(behaviorKey) ||
+      (triggerCron === (behavior.triggerCron ?? '') && triggerTimezone === (behavior.triggerTimezone ?? ''));
+    const executorMatches = JSON.stringify(behaviorExecutorPromptFields(prompts)) === JSON.stringify(behaviorExecutorPromptFields(behavior.prompts ?? {}));
+    if (enabled === behavior.enabled && sharedPrompt === (behavior.sharedPrompt ?? '') && scheduleMatches && executorMatches && JSON.stringify(steps) === JSON.stringify(behavior.steps ?? [])) {
       return;
     }
     setSaveError(null);
     try {
+      if (!executorMatches) {
+        await update.mutateAsync({ behaviorKey, projectId, prompts: behaviorExecutorPromptFields(prompts) });
+      }
       if (sharedPrompt.trim() && sharedPrompt !== (behavior.sharedPrompt ?? '')) {
         await updateSharedPrompt.mutateAsync({ behaviorKey, projectId, prompt: sharedPrompt });
       }
@@ -179,18 +200,18 @@ export function SystemBehaviorDetailPanel({
           })),
         });
       }
-      if (
-        enabled !== behavior.enabled ||
-        triggerCron !== (behavior.triggerCron ?? '') ||
-        triggerTimezone !== (behavior.triggerTimezone ?? '')
-      ) {
-        await updateTrigger.mutateAsync({
-          behaviorKey,
-          projectId,
-          isActive: enabled,
-          cronExpression: triggerCron.trim() ? triggerCron.trim() : null,
-          timezone: triggerTimezone.trim() ? triggerTimezone.trim() : null,
-        });
+      if (enabled !== behavior.enabled || scheduleDirty) {
+        if (behaviorUsesHarnessSchedule(behaviorKey)) {
+          await updateTrigger.mutateAsync({
+            behaviorKey,
+            projectId,
+            isActive: enabled,
+            cronExpression: triggerCron.trim() ? triggerCron.trim() : null,
+            timezone: triggerTimezone.trim() ? triggerTimezone.trim() : null,
+          });
+        } else if (enabled !== behavior.enabled) {
+          await update.mutateAsync({ behaviorKey, projectId, enabled });
+        }
       }
       await invalidate();
       setLastSavedAt(Date.now());
@@ -204,10 +225,13 @@ export function SystemBehaviorDetailPanel({
     invalidate,
     isAgencyBacked,
     projectId,
+    prompts,
     sharedPrompt,
     steps,
     triggerCron,
     triggerTimezone,
+    scheduleDirty,
+    update,
     updateSharedPrompt,
     updateSteps,
     updateTrigger,
@@ -317,6 +341,8 @@ export function SystemBehaviorDetailPanel({
               onChange={(event) => setSharedPrompt(event.target.value)}
             />
           </BehaviorField>
+          <BehaviorExecutorSection projectId={projectId} prompts={prompts} onChange={setPrompts} />
+          {behaviorKey !== 'conversation-title' && behaviorKey !== 'memory-extraction' && behaviorKey !== 'self-improvement' ? (
           <div style={{ display: 'grid', gap: 8 }}>
             <div>
               <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg-2)' }}>{uiText('components.workflow.f7cf4e')}</span>
@@ -382,24 +408,21 @@ export function SystemBehaviorDetailPanel({
             {uiText('projects.add.step.a1b2ce')}
           </Button>
           </div>
-          <BehaviorField label={uiText('conversation-debugger.schedule.a1b2c5')}>
-            <input
-              style={inputStyle}
-              placeholder="0 12 * * *"
-              value={triggerCron}
-              onChange={(event) => setTriggerCron(event.target.value)}
-              aria-label={uiText('conversation-debugger.schedule.a1b2c5')}
-            />
-          </BehaviorField>
-          <BehaviorField label={uiText('projects.timezone.a1b2cf')}>
-            <input
-              style={inputStyle}
-              placeholder="America/Sao_Paulo"
-              value={triggerTimezone}
-              onChange={(event) => setTriggerTimezone(event.target.value)}
-              aria-label={uiText('projects.timezone.a1b2cf')}
-            />
-          </BehaviorField>
+          ) : behaviorKey === 'memory-extraction' || behaviorKey === 'self-improvement' ? (
+            <p style={workflowHintStyle}>{uiText('projects.behavior.hooks.batch.pipeline.a1c015')}</p>
+          ) : behaviorKey === 'conversation-title' ? (
+            <p style={workflowHintStyle}>{uiText('projects.conversation.title.help.a1c016')}</p>
+          ) : null}
+          {behaviorUsesHarnessSchedule(behaviorKey) ? (
+            <BehaviorField label={uiText('conversation-debugger.schedule.a1b2c5')}>
+              <CronScheduleField
+                expression={triggerCron}
+                timezone={triggerTimezone}
+                onExpressionChange={setTriggerCron}
+                onTimezoneChange={setTriggerTimezone}
+              />
+            </BehaviorField>
+          ) : null}
           {saveError ? (
             <InlineStatus tone="error" compact role="alert">
               {saveError}
@@ -407,11 +430,7 @@ export function SystemBehaviorDetailPanel({
           ) : null}
         </BehaviorAgentCard>
         {behaviorKey === 'memory-extraction' || behaviorKey === 'self-improvement' ? (
-          <BehaviorHooksSection
-            projectId={projectId}
-            behaviorKey={behaviorKey}
-            steps={steps.map((step) => ({ id: step.id, name: step.name }))}
-          />
+          <BehaviorHooksSection projectId={projectId} behaviorKey={behaviorKey} />
         ) : null}
       </section>
     );
@@ -419,7 +438,6 @@ export function SystemBehaviorDetailPanel({
 
   const status = behaviorKey === 'streaming-status';
   const generated = prompts.mode !== 'fixed';
-  const executorKind = resolveExecutorKind(prompts);
 
   const restoreDefaults = async () => {
     if (!behavior) return;
@@ -457,15 +475,36 @@ export function SystemBehaviorDetailPanel({
       >
         {status && (
           <BehaviorField label={uiText('projects.activity.messages.41c9b8')}>
-            <select
-              aria-label={uiText('projects.activity.message.mode.5bd722')}
-              style={inputStyle}
-              value={generated ? 'agent' : 'fixed'}
-              onChange={(event) => setPrompts((current) => ({ ...current, mode: event.target.value }))}
-            >
-              <option value="agent">{uiText('projects.agent.generated.messages.8f1e09')}</option>
-              <option value="fixed">{uiText('projects.fixed.messages.6a7800')}</option>
-            </select>
+            <div role="radiogroup" aria-label={uiText('projects.activity.message.mode.5bd722')} style={activityModeToggleGroupStyle}>
+              {(
+                [
+                  ['agent', uiText('projects.agent.generated.messages.8f1e09')],
+                  ['fixed', uiText('projects.fixed.messages.6a7800')],
+                ] as const
+              ).map(([mode, label]) => {
+                const active = (generated ? 'agent' : 'fixed') === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    className={`lk-btn lk-sm ${active ? 'lk-primary' : 'lk-ghost'}`}
+                    onClick={() => setPrompts((current) => ({ ...current, mode }))}
+                    style={{
+                      minHeight: 36,
+                      justifyContent: 'center',
+                      whiteSpace: 'normal',
+                      textAlign: 'center',
+                      lineHeight: 1.35,
+                      color: active ? undefined : 'var(--lk-fg-3)',
+                    }}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
           </BehaviorField>
         )}
         {!status || generated ? (
@@ -492,9 +531,9 @@ export function SystemBehaviorDetailPanel({
               </small>
               <label>
                 {uiText('projects.recover.previous.variant.7e7992')}
-                <select
+                <select className="lk-select lk-control-compact"
                   aria-label={uiText('projects.restore.compression.variant.41e6df')}
-                  style={inputStyle}
+                 
                   value=""
                   onChange={(event) => {
                     const alternative = legacy.data?.alternatives.find((item) => item.key === event.target.value);
@@ -511,48 +550,18 @@ export function SystemBehaviorDetailPanel({
               </label>
             </div>
           )}
-          <BehaviorExecutorPicker
-            projectId={projectId}
-            executorKind={executorKind}
-            modelId={prompts.modelId ?? ''}
-            agentId={prompts.agentId ?? ''}
-            onExecutorKindChange={(kind) =>
-              setPrompts((current) => ({
-                ...current,
-                executorKind: kind,
-                ...(kind === 'model' ? { agentId: '' } : { modelId: '' }),
-              }))
-            }
-            onModelIdChange={(modelId) => setPrompts((current) => ({ ...current, executorKind: 'model', modelId, agentId: '' }))}
-            onAgentIdChange={(agentId) => setPrompts((current) => ({ ...current, executorKind: 'acp', agentId, modelId: '' }))}
-          />
-            <p style={{ margin: 0, fontSize: 11, lineHeight: 1.45, color: 'var(--lk-fg-3)' }}>
-              {uiText('projects.execution.context.is.attached.automatically.changes.take.effect.on.2c3d51')}
-            </p>
           </>
         ) : (
-          ['connecting', 'compacting', 'reasoning', 'toolCalling', 'generating'].map((key) => (
-            <BehaviorField
+          STREAMING_STATUS_PHRASE_KEYS.map((key) => (
+            <ActivityMessagePhrasesField
               key={key}
-              label={`${
-                {
-                  connecting: uiText('projects.connection.ef46fe'),
-                  compacting: uiText('conversation-debugger.compression.c17feb'),
-                  reasoning: uiText('components.reasoning.b25905'),
-                  toolCalling: uiText('projects.tools.tool.5f403b'),
-                  generating: uiText('components.response.40f5bf'),
-                }[key]
-              } — ${uiText('projects.one.phrase.per.line.3c2b08')}`}
-            >
-              <textarea
-                rows={3}
-                style={textareaStyle}
-                value={prompts[key] ?? ''}
-                onChange={(event) => setPrompts((current) => ({ ...current, [key]: event.target.value }))}
-              />
-            </BehaviorField>
+              label={STREAMING_STATUS_PHRASE_LABELS[key]}
+              value={prompts[key] ?? ''}
+              onChange={(nextValue) => setPrompts((current) => ({ ...current, [key]: nextValue }))}
+            />
           ))
         )}
+        <BehaviorExecutorSection projectId={projectId} prompts={prompts} onChange={setPrompts} />
         {saveError ? (
           <InlineStatus tone="error" compact role="alert">
             {saveError}

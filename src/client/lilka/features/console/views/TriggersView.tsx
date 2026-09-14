@@ -9,6 +9,7 @@ import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
+import { CronScheduleField } from '@/client/lilka/components/molecules/CronScheduleField';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { TopBar } from '@/client/lilka/components/molecules/TopBar';
@@ -613,7 +614,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                     </Field>
                     <Field label={uiText('console.type.6cc619')}>
                       {isCreating || (selected && isEditableTriggerType(form.type)) ? (
-                        <select
+                        <select className="lk-select lk-control-compact"
                           value={form.type}
                           onChange={(event) => setFormValue(setForm, 'type', event.target.value)}
                           style={triggerInputStyle}
@@ -649,7 +650,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                             : '',
                       })}
                     >
-                      <select
+                      <select className="lk-select lk-control-compact"
                         value={form.agencyId}
                         onChange={(event) => setFormValue(setForm, 'agencyId', event.target.value)}
                         style={triggerInputStyle}
@@ -688,7 +689,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                   {form.type === TriggerType.FILE_WATCH && (
                     <>
                       <Field label={uiText('components.mode.0efb19')}>
-                        <select
+                        <select className="lk-select lk-control-compact"
                           value={form.watchMode}
                           onChange={(event) => setFormValue(setForm, 'watchMode', event.target.value as WatchMode)}
                           style={triggerInputStyle}
@@ -729,27 +730,14 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
 
                   {form.type === TriggerType.CRON && (
                     <>
-                      <div className="lk-triggers-field-grid" style={twoColumnFieldGridStyle}>
-                        <Field label={uiText('console.cron.expression.required.88f0fd')}>
-                          <input
-                            value={form.cronExpression}
-                            onChange={(event) => setFormValue(setForm, 'cronExpression', event.target.value)}
-                            style={triggerInputStyle}
-                            placeholder="0 9 * * 1-5"
-                            aria-label={uiText('console.cron.expression.a5b9e2')}
-                            aria-invalid={cronInvalid}
-                          />
-                        </Field>
-                        <Field label="Timezone">
-                          <input
-                            value={form.timezone}
-                            onChange={(event) => setFormValue(setForm, 'timezone', event.target.value)}
-                            style={triggerInputStyle}
-                            placeholder="America/Sao_Paulo"
-                            aria-label={uiText('components.trigger.timezone.7abfda')}
-                          />
-                        </Field>
-                      </div>
+                      <CronScheduleField
+                        expression={form.cronExpression}
+                        timezone={form.timezone}
+                        onExpressionChange={(expression) => setFormValue(setForm, 'cronExpression', expression)}
+                        onTimezoneChange={(timezone) => setFormValue(setForm, 'timezone', timezone)}
+                        fieldStyle={triggerInputStyle}
+                        invalid={cronInvalid}
+                      />
                       {form.cronExpression.trim() && (
                         <Chip tone={cronValidation.isLoading ? 'default' : cronValidation.data?.valid ? 'ok' : 'err'}>
                           {cronValidation.isLoading
@@ -777,7 +765,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
 
                   {form.type === TriggerType.AGENCY_TASK_COMPLETE && (
                     <Field label={uiText('console.monitored.agency.required.146768')}>
-                      <select
+                      <select className="lk-select lk-control-compact"
                         value={form.sourceAgencyId}
                         onChange={(event) => setFormValue(setForm, 'sourceAgencyId', event.target.value)}
                         style={triggerInputStyle}

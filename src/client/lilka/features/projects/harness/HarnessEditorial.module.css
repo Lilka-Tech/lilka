@@ -134,14 +134,11 @@
 .mobileSectionSelect {
   display: none;
   width: 100%;
-  height: 34px;
   margin-top: 12px;
-  border: 1px solid var(--lk-border);
-  border-radius: var(--lk-r-md);
-  padding: 0 10px;
-  background: var(--lk-bg-2);
-  color: var(--lk-fg);
-  font: 500 12px var(--lk-ff);
+}
+
+.sectionPickerVisible {
+  display: block;
 }
 
 .projectHero {

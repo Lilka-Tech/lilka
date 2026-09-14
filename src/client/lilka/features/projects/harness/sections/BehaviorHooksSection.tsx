@@ -1,43 +1,44 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button } from '@/client/lilka/components/atoms/Button';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { BehaviorHookCard, type BehaviorHookView } from '@/client/lilka/features/projects/harness/sections/BehaviorHookCard';
+import { BehaviorHookEventPanel, type BehaviorHookView } from '@/client/lilka/features/projects/harness/sections/BehaviorHookEventPanel';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { NATIVE_HOOK_CATALOG, type LifecycleHookEvent } from '@/server/shared/types/lifecycle-hook';
 
 const AUTO_SAVE_DELAY_MS = 800;
 
-const EVENT_SUPPORTS_MATCHER: Record<string, boolean> = {
-  SessionStart: true,
-  SessionEnd: true,
-  PreToolUse: true,
-  PostToolUse: true,
-  PermissionRequest: true,
-  PreCompact: true,
-  PostCompact: true,
-  SubagentStart: true,
-  SubagentStop: true,
-};
+const HOOK_EVENTS = NATIVE_HOOK_CATALOG.filter((entry) => !entry.uiOnly);
 
 type BehaviorHooksSectionProps = {
   projectId: string;
   behaviorKey: 'memory-extraction' | 'self-improvement';
-  steps: Array<{ id: string; name: string }>;
 };
 
-export function BehaviorHooksSection({ projectId, behaviorKey, steps }: BehaviorHooksSectionProps) {
+export function BehaviorHooksSection({ projectId, behaviorKey }: BehaviorHooksSectionProps) {
   const utils = trpc.useUtils();
   const query = trpc.systemBehaviorRouter.queryBehaviorHooks.useQuery({ projectId, behaviorKey }, { enabled: Boolean(projectId) });
   const updateHook = trpc.systemBehaviorRouter.updateBehaviorHook.useMutation();
-  const createHook = trpc.systemBehaviorRouter.createBehaviorHook.useMutation();
-  const deleteHook = trpc.systemBehaviorRouter.deleteBehaviorHook.useMutation();
+  const restoreHook = trpc.systemBehaviorRouter.restoreBehaviorHook.useMutation();
   const [drafts, setDrafts] = useState<BehaviorHookView[]>([]);
+  const [selectedEvent, setSelectedEvent] = useState<LifecycleHookEvent>('SessionStart');
   const [saveError, setSaveError] = useState<string | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setDrafts((query.data ?? []) as BehaviorHookView[]);
   }, [query.data]);
+
+  const hooksByEvent = useMemo(() => {
+    const map = new Map<string, BehaviorHookView>();
+    for (const hook of drafts) {
+      if (hook.nativeKey === 'lilka.computer-history-batch') continue;
+      map.set(hook.event, hook);
+    }
+    return map;
+  }, [drafts]);
+
+  const selectedHook = hooksByEvent.get(selectedEvent) ?? null;
+  const selectedCatalog = HOOK_EVENTS.find((entry) => entry.event === selectedEvent) ?? HOOK_EVENTS[0];
 
   const dirtyIds = useMemo(() => {
     const server = (query.data ?? []) as BehaviorHookView[];
@@ -64,6 +65,8 @@ export function BehaviorHooksSection({ projectId, behaviorKey, steps }: Behavior
           matcher: hook.matcher ?? null,
           handlers: hook.handlers,
           description: hook.description,
+          cronExpression: hook.cronExpression ?? null,
+          timezone: hook.timezone ?? null,
         });
         await utils.systemBehaviorRouter.queryBehaviorHooks.invalidate({ projectId, behaviorKey });
       } catch (error) {
@@ -89,22 +92,6 @@ export function BehaviorHooksSection({ projectId, behaviorKey, steps }: Behavior
     scheduleSave(next);
   };
 
-  const addCustomHook = async () => {
-    setSaveError(null);
-    try {
-      await createHook.mutateAsync({
-        projectId,
-        behaviorKey,
-        event: 'Cron',
-        name: uiText('projects.hook.custom.new.a1b2f2'),
-        handlers: [{ type: 'agency', workflowMode: 'complex', prompt: '' }],
-      });
-      await utils.systemBehaviorRouter.queryBehaviorHooks.invalidate({ projectId, behaviorKey });
-    } catch (error) {
-      setSaveError(error instanceof Error ? error.message : uiText('projects.failed.to.save.reload.before.trying.again.346870'));
-    }
-  };
-
   if (query.isLoading) return <InlineStatus compact>{uiText('projects.loading.behavior.de2822')}</InlineStatus>;
   if (query.isError) return <InlineStatus tone="error" compact>{uiText('projects.failed.to.load.behavior.743617')}</InlineStatus>;
 
@@ -114,29 +101,48 @@ export function BehaviorHooksSection({ projectId, behaviorKey, steps }: Behavior
         <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg-2)' }}>{uiText('projects.behavior.hooks.a1b2f3')}</div>
         <p style={{ margin: '4px 0 0', fontSize: 11.5, lineHeight: 1.45, color: 'var(--lk-fg-3)' }}>{uiText('projects.behavior.hooks.help.a1b2f4')}</p>
       </div>
-      {drafts.map((hook) => (
-        <BehaviorHookCard
-          key={hook.id}
-          hook={hook}
-          steps={steps}
-          supportsMatcher={EVENT_SUPPORTS_MATCHER[hook.event] ?? false}
-          readOnly={hook.nativeKey === 'lilka.computer-history-batch'}
-          disabled={updateHook.isPending || deleteHook.isPending}
+
+      <label style={{ display: 'grid', gap: 6 }}>
+        <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg-2)' }}>{uiText('projects.hook.event.a1c013')}</span>
+        <select className="lk-select lk-control-compact"
+          style={{ maxWidth: 420 }}
+          value={selectedEvent}
+          onChange={(event) => setSelectedEvent(event.target.value as LifecycleHookEvent)}
+        >
+          {HOOK_EVENTS.map((entry) => (
+            <option key={entry.nativeKey} value={entry.event}>
+              {entry.name}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      {selectedHook ? (
+        <BehaviorHookEventPanel
+          hook={selectedHook}
+          eventDescription={selectedCatalog.description}
+          disabled={updateHook.isPending || restoreHook.isPending}
           onChange={updateDraft}
-          onDelete={
-            hook.kind === 'custom'
+          onRestoreDefault={
+            selectedHook.kind === 'native'
               ? () => {
-                  void deleteHook.mutateAsync({ id: hook.id, projectId, behaviorKey }).then(() =>
-                    utils.systemBehaviorRouter.queryBehaviorHooks.invalidate({ projectId, behaviorKey }),
-                  );
+                  void restoreHook
+                    .mutateAsync({ id: selectedHook.id, projectId, behaviorKey })
+                    .then((restored) => {
+                      setDrafts((current) => current.map((item) => (item.id === restored.id ? (restored as BehaviorHookView) : item)));
+                      return utils.systemBehaviorRouter.queryBehaviorHooks.invalidate({ projectId, behaviorKey });
+                    })
+                    .catch((error) => {
+                      setSaveError(error instanceof Error ? error.message : uiText('projects.failed.to.save.reload.before.trying.again.346870'));
+                    });
                 }
               : undefined
           }
         />
-      ))}
-      <Button size="sm" variant="ghost" onClick={() => void addCustomHook()} disabled={createHook.isPending}>
-        {uiText('projects.hook.add.custom.a1b2f5')}
-      </Button>
+      ) : (
+        <InlineStatus compact>{uiText('projects.hook.event.missing.a1c014')}</InlineStatus>
+      )}
+
       {saveError ? (
         <InlineStatus tone="error" compact role="alert">
           {saveError}

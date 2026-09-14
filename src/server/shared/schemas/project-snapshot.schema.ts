@@ -608,6 +608,7 @@ const HarnessV5Schema = HarnessV4Schema.extend({
     .max(6)
     .refine((items) => new Set(items.map((item) => item.key)).size === items.length, 'Duplicate behavior key')
     .default([]),
+  sessionContextHooks: z.array(BehaviorHookSnapshotSchema).max(8).default([]),
   acpProviders: z
     .array(AcpProviderRequirementSchema)
     .max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS)
@@ -691,7 +692,7 @@ export const EMPTY_PROJECT_SNAPSHOT: ProjectSnapshot = {
     linkedAgencyRefs: [],
     gitOrigins: [],
   },
-  harness: { behaviors: [], providers: [], models: [], agents: [], agencies: [], commands: [], mcps: [], skills: [], plugins: [], tools: [], toolPacks: [] },
+  harness: { behaviors: [], sessionContextHooks: [], providers: [], models: [], agents: [], agencies: [], commands: [], mcps: [], skills: [], plugins: [], tools: [], toolPacks: [] },
   memories: { profile: null, entries: [], scopeSetting: null },
   conversations: { items: [] },
   tasks: { items: [], comments: [], traces: [] },

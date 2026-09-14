@@ -1,5 +1,14 @@
 import type { CSSProperties } from 'react';
 
+/** Native select styling lives in `form-controls.css` (`.lk-select`). */
+export const SELECT_CLASS = 'lk-select lk-control-compact';
+
+export const selectStyle: CSSProperties = {
+  width: '100%',
+  minWidth: 0,
+  boxSizing: 'border-box',
+};
+
 /**
  * Shared base style for inputs/textareas.
  * Compact desktop product input baseline.

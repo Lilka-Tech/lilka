@@ -122,7 +122,6 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const [knowledgeLabIds, setKnowledgeLabIds] = useState<string[]>(agent.knowledgeLabIds ?? []);
   const persistedKnowledgeLabIds = [...(agent.knowledgeLabIds ?? [])].sort().join('\0');
   const [injectSkillMarkdown, setInjectSkillMarkdown] = useState<boolean>(agent.injectSkillMarkdown ?? false);
-  const [injectKnowledgeContext, setInjectKnowledgeContext] = useState<boolean>(agent.injectKnowledgeContext ?? false);
 
   // Resync local state when switching agents (not on every tRPC refetch).
   // Using agent.id as the sole dependency avoids unnecessary resets caused by
@@ -139,7 +138,6 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     setFrequencyPenalty(agent.frequencyPenalty ?? 0);
     setContextStrategy(agent.contextStrategy ?? AgentContextStrategy.SLIDING_WINDOW);
     setInjectSkillMarkdown(agent.injectSkillMarkdown ?? false);
-    setInjectKnowledgeContext(agent.injectKnowledgeContext ?? false);
   }, [agent.id]);
 
   // The selection is optimistic while saving, then converges to the binding
@@ -754,19 +752,10 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
               updateField('injectSkillMarkdown', next as never);
             }}
           />
-          <Toggle
-            on={injectKnowledgeContext}
-            label={uiText('console.inject.knowledge.context.333ccc')}
-            helpText={uiText('console.inject.knowledge.context.help.444ddd')}
-            onChange={(next) => {
-              setInjectKnowledgeContext(next);
-              updateField('injectKnowledgeContext', next as never);
-            }}
-          />
         </div>
       </CollapsibleCard>
 
-      <CollapsibleCard defaultExpanded title="Knowledge Labs" subtitle={uiText('console.sources.automatically.prioritized.in.this.agent.s.context.793a54')}>
+      <CollapsibleCard defaultExpanded title="Knowledge Labs" subtitle={uiText('console.knowledge.labs.tool.access.help.a1c040')}>
         <KnowledgeLabBindings
           projectId={agent.scopeProjectId}
           labs={knowledgeLabsQuery.data ?? []}

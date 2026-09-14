@@ -472,6 +472,9 @@ export class ApplyProjectSnapshotUseCase {
         await this.applyBehaviorHooks(projectId, item.key as BehaviorHookKey, item.hooks);
       }
     }
+    if (snapshot.harness.sessionContextHooks?.length) {
+      await this.applyBehaviorHooks(projectId, 'session-context', snapshot.harness.sessionContextHooks);
+    }
     if (this.plugins) await this.plugins.applyPortableRequirements(projectId, snapshot.harness.plugins, ids);
     const agencyIds: string[] = [];
     for (const item of snapshot.harness.agencies) {

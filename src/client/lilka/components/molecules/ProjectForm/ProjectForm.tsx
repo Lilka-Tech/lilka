@@ -2,8 +2,10 @@ import { type FormEvent, useCallback, useId, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
+import { type RecordingTtlValue, recordingsTtlFromDays, recordingsTtlToDays } from '@/client/lilka/lib/recordingsTtl';
 import { FolderPickerDialog } from '../FolderPickerDialog';
 import { FormField } from '../FormField/FormField';
+import { RecordingsTtlSelect } from '../RecordingsTtlSelect/RecordingsTtlSelect';
 
 export interface ProjectFormValues {
   name: string;
@@ -47,7 +49,7 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
   const [name, setName] = useState(initialValues?.name ?? '');
   const [description, setDescription] = useState(initialValues?.description ?? '');
   const [localFolderPath, setLocalFolderPath] = useState(initialValues?.localFolderPath ?? '');
-  const [recordingsTtlDays, setRecordingsTtlDays] = useState(initialValues?.recordingsTtlDays ? String(initialValues.recordingsTtlDays) : '');
+  const [recordingsTtl, setRecordingsTtl] = useState<RecordingTtlValue>(() => recordingsTtlFromDays(initialValues?.recordingsTtlDays));
   const [folderPickerOpen, setFolderPickerOpen] = useState(false);
   const [errors, setErrors] = useState<ProjectFormErrors>({});
 
@@ -94,17 +96,9 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
       next.description = uiText('components.use.no.more.than.characters.for.the.description.a166e6', { value0: DESCRIPTION_MAX });
     }
 
-    const trimmedTtl = recordingsTtlDays.trim();
-    if (trimmedTtl) {
-      const val = Number(trimmedTtl);
-      if (!Number.isInteger(val) || val <= 0) {
-        next.recordingsTtlDays = uiText('components.recording.ttl.must.be.a.whole.number.of.days.28fd7a');
-      }
-    }
-
     setErrors(next);
     return Object.keys(next).length === 0;
-  }, [name, description, recordingsTtlDays]);
+  }, [name, description]);
 
   const handleSubmit = useCallback(
     (e: FormEvent) => {
@@ -125,16 +119,11 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
         values.localFolderPath = trimmedPath;
       }
 
-      const trimmedTtl = recordingsTtlDays.trim();
-      if (trimmedTtl) {
-        values.recordingsTtlDays = Number.parseInt(trimmedTtl, 10);
-      } else {
-        values.recordingsTtlDays = null;
-      }
+      values.recordingsTtlDays = recordingsTtlToDays(recordingsTtl);
 
       onSubmit(values);
     },
-    [name, description, localFolderPath, recordingsTtlDays, validate, onSubmit],
+    [name, description, localFolderPath, recordingsTtl, validate, onSubmit],
   );
 
   return (
@@ -205,15 +194,11 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
         onCancel={() => setFolderPickerOpen(false)}
       />
 
-      <FormField
+      <RecordingsTtlSelect
         id={`${fieldPrefix}-recordingsTtlDays`}
-        label={uiText('components.recording.ttl.days.5d7fa1')}
-        type="number"
-        value={recordingsTtlDays}
-        onChange={(e) => {
-          setRecordingsTtlDays(e.target.value);
-          clearError('recordingsTtlDays');
-        }}
+        label={uiText('projects.recording.retention.a1b2e0')}
+        value={recordingsTtl}
+        onChange={setRecordingsTtl}
         errorText={errors.recordingsTtlDays}
       />
 

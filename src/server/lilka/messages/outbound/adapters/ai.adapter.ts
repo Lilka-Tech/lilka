@@ -56,6 +56,7 @@ import {
   lilkaExecutionInstructionBlock,
   memoryInstructionBlocks,
   resolveSystemMessageMode,
+  sessionContextInstructionBlock,
   snapshotInstructionBlocks,
   taskMissionInstructionBlock,
 } from '../../domain/services/instruction-context';
@@ -79,6 +80,7 @@ interface GenerateStreamParams {
   knowledgeContext?: string;
   taskMissionContext?: string;
   conversationContext?: string;
+  sessionContext?: string;
   projectId?: string;
   generationRunId?: UUID;
   taskId?: string;
@@ -179,7 +181,7 @@ export class AiAdapter implements AiContract {
     // once so the tool set exposes them and the interception layer can resolve the fixed advisor.
     const advisorBindings = this.buildAdvisorBindings(resolvedCapabilities.toolPermissions);
     const [promptContext, preBuiltTools, activeProject] = await Promise.all([
-      this.buildPromptContext(agent, resolvedCapabilities, params.agencyContext, params.memoryContext, params.conversationContext),
+      this.buildPromptContext(agent, resolvedCapabilities, params.agencyContext, params.memoryContext, params.conversationContext, params.sessionContext),
       this.toolSetBuilderContract.buildToolSet(resolvedCapabilities.toolPermissions, {
         onCustomToolResolution: (resolution) => customToolResolutions.set(resolution.ref ?? resolution.reasonCode, resolution),
         toolUseMode: agent.toolUseMode,
@@ -723,6 +725,7 @@ export class AiAdapter implements AiContract {
     agencyContext?: string,
     memoryContext?: MemoryContextBundle,
     conversationContext?: string,
+    sessionContext?: string,
   ): Promise<{ systemPrompt: string; instructionBlocks: InstructionBlock[] }> {
     const toolInstructions = agent.toolUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.queryToolInstructions() : '';
     const discoverySkillInstructions =
@@ -749,6 +752,10 @@ export class AiAdapter implements AiContract {
       ...(operational ? [{ source: 'operational' as const, content: operational }] : []),
       ...skillBlocks,
       ...memoryInstructionBlocks(memoryContext),
+      ...(() => {
+        const block = sessionContextInstructionBlock(sessionContext ?? '');
+        return block ? [block] : [];
+      })(),
       ...(conversationContext?.trim() ? [{ source: 'conversation' as const, content: this.formatConversationContext(conversationContext) }] : []),
     ];
 

@@ -42,7 +42,7 @@ export function TranscriptionTab({ includeUserLanguage = false }: { includeUserL
             <span style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>
               {uiText('console.used.for.voice.prompts.transcribe.audio.and.recording.transcription.ba8de7')}
             </span>
-            <select
+            <select className="lk-select lk-control-compact"
               aria-label={uiText('console.local.whisper.model.280c8f')}
               value={settings.data.transcriptionWhisperModel}
               disabled={update.isPending}

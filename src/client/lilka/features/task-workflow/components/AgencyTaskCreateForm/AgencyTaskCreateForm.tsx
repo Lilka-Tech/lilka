@@ -553,7 +553,7 @@ function AgencyTaskCreateFormContent({
                       style={{ display: 'grid', gridTemplateColumns: 'minmax(70px, 1fr) minmax(150px, 2fr)', gap: 6, alignItems: 'center', fontSize: 11 }}
                     >
                       <span>{repository.repositoryRelativePath}</span>
-                      <select
+                      <select className="lk-select lk-control-compact"
                         value={(workspacePaths[repository.repositoryPath] ?? '').replace(/^__new__:/, '')}
                         onChange={(event) => setWorkspacePaths((current) => ({ ...current, [repository.repositoryPath]: `__new__:${event.target.value}` }))}
                       >
@@ -805,7 +805,7 @@ function AdvancedTaskOptions({
               help={uiText('task-workflow.the.new.task.starts.only.after.this.reference.825610')}
               helpId={dependencyHelpId}
             >
-              <select
+              <select className="lk-select lk-control-compact"
                 id={`${formId}-dependency`}
                 value={dependsOnTaskId}
                 onChange={(event) => setDependsOnTaskId(event.target.value)}
@@ -829,7 +829,7 @@ function AdvancedTaskOptions({
               help={uiText('task-workflow.without.a.selected.column.the.dependency.waits.for.the.5ca061')}
               helpId={targetStepHelpId}
             >
-              <select
+              <select className="lk-select lk-control-compact"
                 id={`${formId}-target-step`}
                 value={targetStepId}
                 onChange={(event) => setTargetStepId(event.target.value)}
@@ -853,7 +853,7 @@ function AdvancedTaskOptions({
           help={uiText('task-workflow.choose.a.column.to.start.outside.the.first.step.e0ff60')}
           helpId={initialStepHelpId}
         >
-          <select
+          <select className="lk-select lk-control-compact"
             id={`${formId}-initial-step`}
             value={startStepId}
             onChange={(event) => setStartStepId(event.target.value)}

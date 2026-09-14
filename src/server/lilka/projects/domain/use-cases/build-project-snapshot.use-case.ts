@@ -392,6 +392,21 @@ export class BuildProjectSnapshotUseCase {
             };
           }),
         ),
+        sessionContextHooks: (
+          (await this.behaviorHooks?.find({ where: { projectId, behaviorKey: 'session-context' }, order: { sortOrder: 'ASC' } })) ?? []
+        ).map((hook) => ({
+          event: hook.event,
+          kind: hook.kind,
+          nativeKey: hook.nativeKey ?? null,
+          name: hook.name,
+          description: hook.description,
+          enabled: hook.enabled,
+          matcher: hook.matcher ?? null,
+          handlers: hook.handlers ?? [],
+          cronExpression: hook.cronExpression ?? null,
+          timezone: hook.timezone ?? null,
+          sortOrder: hook.sortOrder,
+        })),
         acpProviders,
         plugins: this.plugins ? await this.plugins.portableRequirements(projectId, agentRefs) : [],
         providers: providers.map((provider) => ({

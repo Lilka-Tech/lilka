@@ -28,6 +28,15 @@ export type AgentlessBehaviorConfig = {
   agentId: string | null;
 };
 
+export function pickExecutorPromptFields(prompts: Record<string, string>): Record<string, string> {
+  const executorKind: AgentlessBehaviorExecutorKind =
+    prompts.executorKind === 'acp' || (!prompts.executorKind && prompts.agentId?.trim() && !prompts.modelId?.trim()) ? 'acp' : 'model';
+  const fields: Record<string, string> = { executorKind };
+  if (executorKind === 'acp' && prompts.agentId?.trim()) fields.agentId = prompts.agentId.trim();
+  if (executorKind === 'model' && prompts.modelId?.trim()) fields.modelId = prompts.modelId.trim();
+  return fields;
+}
+
 export function resolveAgentlessConfig(key: SystemBehaviorKey, prompts: Record<string, string>): AgentlessBehaviorConfig {
   const defaults = SYSTEM_BEHAVIOR_DEFINITIONS[key].defaultPrompts;
   // Preserve customizations from earlier schemas: compression historically stored the prompt under

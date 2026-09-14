@@ -14,7 +14,13 @@ import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { SYSTEM_BEHAVIOR_DEFINITIONS, type SystemBehaviorKey } from '@/server/shared/types/system-behavior';
 import { BehaviorBindingService } from './behavior-binding.service';
-import { behaviorSettingsRevision, migrateCompressionPrompt, promptRevision, resolveAgentlessConfig } from './behavior-prompt';
+import {
+  behaviorSettingsRevision,
+  migrateCompressionPrompt,
+  pickExecutorPromptFields,
+  promptRevision,
+  resolveAgentlessConfig,
+} from './behavior-prompt';
 
 export type BehaviorStepInput = { id?: string; name: string; description: string; maxRetries?: number };
 
@@ -47,21 +53,17 @@ export class SystemBehaviorService {
       const config = resolveAgentlessConfig(behaviorKey, prompts);
       prompts.systemPrompt = config.systemPrompt;
       prompts.taskPrompt = config.taskPrompt;
-      prompts.executorKind = config.executorKind;
-      if (config.executorKind === 'acp') {
-        if (config.agentId) prompts.agentId = config.agentId;
-        else delete prompts.agentId;
-        delete prompts.modelId;
-      } else {
-        if (config.modelId) prompts.modelId = config.modelId;
-        else delete prompts.modelId;
-        delete prompts.agentId;
-      }
+      Object.assign(prompts, pickExecutorPromptFields({
+        executorKind: config.executorKind,
+        ...(config.executorKind === 'acp' ? { agentId: config.agentId ?? '' } : { modelId: config.modelId ?? '' }),
+      }));
       // Backwards-compatible mirror for the legacy `prompt` field and the compression variant keys.
       prompts.prompt = config.systemPrompt;
       if (behaviorKey === 'context-compression') {
         prompts.conversation = prompts.preflight = prompts.toolCalls = config.systemPrompt;
       }
+    } else {
+      Object.assign(prompts, pickExecutorPromptFields(await this.resolveAgencyExecutor(behaviorKey, projectId)));
     }
 
     const operational = await this.operationalState(behaviorKey, projectId, enabled);
@@ -182,6 +184,9 @@ export class SystemBehaviorService {
           customized: true,
         }),
       );
+      if (definition.kind === 'agency-backed' && ['executorKind', 'modelId', 'agentId'].some((key) => incoming[key] !== undefined)) {
+        await this.applyAgencyExecutor(input.behaviorKey, projectId, pickExecutorPromptFields({ ...prompts, ...incoming }));
+      }
     });
     return this.resolve(input.behaviorKey, projectId);
   }
@@ -330,6 +335,47 @@ export class SystemBehaviorService {
     const labels: Record<string, string> = { conversation: 'Conversation', preflight: 'Context preparation', toolCalls: 'Tool history' };
     const alternatives = Object.entries(migrated.alternatives).map(([key, prompt]) => ({ key, label: labels[key] ?? key, prompt }));
     return { selectedVariant: alternatives.find((item) => item.prompt === migrated.prompt)?.label ?? null, alternatives };
+  }
+
+  private async resolveAgencyExecutor(
+    behaviorKey: SystemBehaviorKey,
+    projectId: string,
+  ): Promise<{ executorKind: 'model' | 'acp'; modelId?: string; agentId?: string }> {
+    if (!this.binding || !this.agents) return { executorKind: 'model' };
+    const bound = await this.binding.resolve(behaviorKey, projectId);
+    if (!bound.agentId) return { executorKind: 'model' };
+    const ownedAgent = await this.agents.findOne({ where: { id: bound.agentId as never }, relations: { model: true } });
+    if (!ownedAgent) return { executorKind: 'model' };
+    const structure = await this.resolveAgencyStructure(behaviorKey, projectId);
+    const stepAgentId = structure.agentId;
+    if (stepAgentId && stepAgentId !== bound.agentId) {
+      return { executorKind: 'acp', agentId: stepAgentId };
+    }
+    const modelId = ownedAgent.model?.id ?? null;
+    return modelId ? { executorKind: 'model', modelId } : { executorKind: 'model' };
+  }
+
+  private async applyAgencyExecutor(behaviorKey: SystemBehaviorKey, projectId: string, input: Record<string, string>): Promise<void> {
+    if (!this.binding || !this.agents || !this.steps) throw new BadRequestException('BEHAVIOR_EXECUTOR_UNAVAILABLE');
+    const bound = await this.binding.resolve(behaviorKey, projectId);
+    if (!bound.agentId || !bound.agencyId) throw new BadRequestException('BEHAVIOR_AGENT_NOT_FOUND');
+    const executorKind = input.executorKind === 'acp' ? 'acp' : 'model';
+    const executableSteps = (await this.steps.findSequenceByAgency(bound.agencyId)).filter((step) => !step.parentId && !isTerminalStepKind(step.stepKind));
+    if (executorKind === 'acp') {
+      const agentId = input.agentId?.trim();
+      if (!agentId) throw new BadRequestException('BEHAVIOR_ACP_AGENT_REQUIRED');
+      const agent = await this.agents.findOneBy({ id: agentId as never });
+      if (!agent) throw new BadRequestException('BEHAVIOR_AGENT_NOT_FOUND');
+      for (const step of executableSteps) {
+        await this.steps.update({ id: step.id, agentId });
+      }
+      return;
+    }
+    const modelId = input.modelId?.trim() || null;
+    await this.agents.update(bound.agentId, { model: modelId ? { id: modelId } : null } as never);
+    for (const step of executableSteps) {
+      await this.steps.update({ id: step.id, agentId: bound.agentId });
+    }
   }
 
   private async projectScope(projectId?: string | null): Promise<string> {

@@ -47,6 +47,7 @@ import {
   knowledgeInstructionBlock,
   lilkaExecutionInstructionBlock,
   memoryInstructionBlocks,
+  sessionContextInstructionBlock,
   snapshotInstructionBlocks,
   taskMissionInstructionBlock,
 } from '../../domain/services/instruction-context';
@@ -196,6 +197,7 @@ export class AcpStreamAdapter {
     knowledgeContext?: string;
     taskMissionContext?: string;
     conversationContext?: string;
+    sessionContext?: string;
     orchestration?: AcpOrchestrationSession;
     acpCommand?: string | null;
     acpArgs?: string | null;
@@ -220,6 +222,7 @@ export class AcpStreamAdapter {
       knowledgeContext = '',
       taskMissionContext = '',
       conversationContext = '',
+      sessionContext = '',
       orchestration,
       connection: suppliedConnection,
       keepAlive: requestedKeepAlive = false,
@@ -272,6 +275,7 @@ export class AcpStreamAdapter {
         memoryContext,
         currentConversationContext,
         knowledgeContext,
+        sessionContext,
         taskMissionContext,
         Boolean(connection.orchestrationBridge),
         useRtk,
@@ -1618,6 +1622,7 @@ export class AcpStreamAdapter {
     memoryContext: MemoryContextBundle,
     conversationContext: string,
     knowledgeContext = '',
+    sessionContext = '',
     taskMissionContext = '',
     hasOrchestrationMcp = false,
     useRtk = false,
@@ -1651,6 +1656,10 @@ export class AcpStreamAdapter {
       ...(operational ? [{ source: 'operational' as const, content: operational }] : []),
       ...skillBlocks,
       ...memoryInstructionBlocks(memoryContext),
+      ...(() => {
+        const block = sessionContextInstructionBlock(sessionContext);
+        return block ? [block] : [];
+      })(),
       ...(taskMissionBlock ? [taskMissionBlock] : []),
       ...(knowledgeBlock ? [knowledgeBlock] : []),
       ...(conversationContext.trim() ? [{ source: 'conversation' as const, content: conversationContext.trim() }] : []),

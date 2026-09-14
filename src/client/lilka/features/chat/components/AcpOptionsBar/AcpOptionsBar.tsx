@@ -125,7 +125,7 @@ export function AcpOptionsBar({ agentId, acpProvider, discovery, warmStatus, onR
                 {option.name}
               </label>
             ) : (
-              <select
+              <select className="lk-select lk-control-compact"
                 key={option.id}
                 aria-label={option.name}
                 title={option.name}
@@ -142,7 +142,7 @@ export function AcpOptionsBar({ agentId, acpProvider, discovery, warmStatus, onR
             ),
           )}
           {modes && (
-            <select
+            <select className="lk-select lk-control-compact"
               aria-label={uiText('components.acp.mode.4839f9')}
               title={uiText('components.acp.mode.4839f9')}
               style={optionSelectStyle}

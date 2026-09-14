@@ -16,6 +16,7 @@ import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/se
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { IdleTimerRegistryContract } from '@/server/lilka/triggers/domain/contracts/idle-timer-registry.contract';
 import { LifecycleHookEmitter } from '@/server/lilka/system-behaviors/application/services/lifecycle-hook-emitter.service';
+import { SessionContextService } from '@/server/lilka/system-behaviors/application/services/session-context.service';
 import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
 import type { LifecycleHookEvent } from '@/server/shared/types/lifecycle-hook';
 import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
@@ -88,6 +89,7 @@ export class GenerateConversationStreamUseCase {
     @Optional() private readonly executionJournal?: ExecutionJournalService,
     @Optional() private readonly knowledgeContext?: KnowledgeContextContract,
     @Optional() private readonly contextCheckpoints?: ContextCheckpointService,
+    @Optional() private readonly sessionContextService?: SessionContextService,
   ) {}
 
   async *execute(input: {
@@ -166,25 +168,6 @@ export class GenerateConversationStreamUseCase {
       // accept currentPath from the client or silently pick a Git checkout.
       if (!workspace.repositories.length) workspacePath = workspace.workspacePath;
     }
-    if (projectId) {
-      const sessionStartSource = input.conversationId ? 'resume' : 'startup';
-      this.fireLifecycleHook({
-        hookEvent: 'SessionStart',
-        projectId,
-        conversationId,
-        sessionId: conversationId,
-        sessionStartSource,
-        cwd: workspacePath ?? undefined,
-      });
-      this.fireLifecycleHook({
-        hookEvent: 'UserPromptSubmit',
-        projectId,
-        conversationId,
-        sessionId: conversationId,
-        userPrompt: input.userPrompt,
-        cwd: workspacePath ?? undefined,
-      });
-    }
     if (projectId && conversation.kind !== ConversationKind.AGENCY && !workspacePath) {
       throw new Error('Escolha um checkout ou worktree para esta conversa antes de executar o agente.');
     }
@@ -248,6 +231,43 @@ export class GenerateConversationStreamUseCase {
     const history = activeContextHistory;
     let executionContextHistory = activeContextHistory;
     let conversationContext: string | undefined;
+    let sessionContext: string | null = null;
+    if (projectId && conversation.kind !== ConversationKind.AGENCY) {
+      const sessionStartSource = input.conversationId ? 'resume' : 'startup';
+      const isFirstMessage = activeContextHistory.length === 0;
+      sessionContext =
+        (await this.sessionContextService?.resolveForConversation({
+          projectId,
+          conversationId,
+          isFirstMessage,
+          payload: {
+            hookEvent: 'SessionStart',
+            projectId,
+            conversationId,
+            sessionId: conversationId,
+            sessionStartSource,
+            cwd: workspacePath ?? undefined,
+          },
+        })) ?? null;
+      if (isFirstMessage) {
+        this.fireLifecycleHook({
+          hookEvent: 'SessionStart',
+          projectId,
+          conversationId,
+          sessionId: conversationId,
+          sessionStartSource,
+          cwd: workspacePath ?? undefined,
+        });
+      }
+      this.fireLifecycleHook({
+        hookEvent: 'UserPromptSubmit',
+        projectId,
+        conversationId,
+        sessionId: conversationId,
+        userPrompt: input.userPrompt,
+        cwd: workspacePath ?? undefined,
+      });
+    }
 
     // Memory context is built for every agent, regardless of backend type.
     const activeProjectId = conversation.projectId ?? input.projectId ?? null;
@@ -397,6 +417,7 @@ export class GenerateConversationStreamUseCase {
                 memoryContext,
                 knowledgeContext: linkedKnowledgeContext,
                 conversationContext: conversationContextWithHandoff,
+                sessionContext: sessionContext ?? undefined,
                 contextWindowCapTokens: userSettings.contextWindowCapTokens,
                 conversationId,
                 acpCommand: entry.entity.command,
@@ -452,6 +473,7 @@ export class GenerateConversationStreamUseCase {
                 memoryContext,
                 knowledgeContext: linkedKnowledgeContext,
                 conversationContext: conversationContextWithHandoff,
+                sessionContext: sessionContext ?? undefined,
                 projectId: conversation.projectId ?? input.projectId,
                 abortSignal: attemptSignal,
                 modelCallId: journalState.call?.id,
@@ -871,7 +893,6 @@ export class GenerateConversationStreamUseCase {
   private fireAgentResponseCompleteTriggers(conversationId: UUID, projectId?: UUID | null): void {
     if (!projectId) return;
     this.fireLifecycleHook({ hookEvent: 'Stop', projectId, conversationId, sessionId: conversationId });
-    this.fireLifecycleHook({ hookEvent: 'SessionEnd', projectId, conversationId, sessionId: conversationId });
     try {
       const fireEventTrigger = this.moduleRef.get(FireEventTriggerUseCase, { strict: false });
       const context = `Agent response completed for conversation ${conversationId}.`;

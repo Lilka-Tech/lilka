@@ -80,7 +80,7 @@ export function MemoryScopeSelector({ scope, locked = false }: { scope: MemorySc
         <>
           <label style={{ ...fieldStyle, flex: '0 1 180px' }}>
             <span style={memoryLabelStyle}>{uiText('components.scope.baad90')}</span>
-            <select value={scope.scopeType} onChange={(event) => scope.setScopeType(event.target.value as ScopeType)} style={inputStyle}>
+            <select className="lk-select lk-control-compact" value={scope.scopeType} onChange={(event) => scope.setScopeType(event.target.value as ScopeType)}>
               {scopeTypes.map((type) => (
                 <option key={type} value={type}>
                   {scopeTypeLabels[type]}
@@ -91,7 +91,7 @@ export function MemoryScopeSelector({ scope, locked = false }: { scope: MemorySc
           {scope.needsScopeId && (
             <label style={{ ...fieldStyle, flex: '1 1 280px' }}>
               <span style={memoryLabelStyle}>{uiText('components.target.58a82d')}</span>
-              <select value={scope.scopeId} onChange={(event) => scope.setScopeId(event.target.value)} style={inputStyle}>
+              <select className="lk-select lk-control-compact" value={scope.scopeId} onChange={(event) => scope.setScopeId(event.target.value)}>
                 <option value="">{uiText('components.select.ba8aed')}</option>
                 {scope.options.map((option) => (
                   <option key={option.id} value={option.id}>

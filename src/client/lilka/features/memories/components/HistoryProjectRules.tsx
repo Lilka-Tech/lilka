@@ -41,7 +41,7 @@ export function HistoryProjectRules({ rules, disabled, save }: { rules: Rule[]; 
         <fieldset disabled={disabled || projects.isLoading || rules.length >= 200} style={{ border: 0, padding: 0 }}>
           <label>
             {uiText('console.project.a29580')}
-            <select name="project" aria-label={uiText('memories.history.binding.project.edbc05')} required defaultValue="" style={inputStyle}>
+            <select className="lk-select lk-control-compact" name="project" aria-label={uiText('memories.history.binding.project.edbc05')} required defaultValue="">
               <option value="" disabled>
                 {uiText('components.select.ba8aed')}
               </option>
@@ -54,7 +54,7 @@ export function HistoryProjectRules({ rules, disabled, save }: { rules: Rule[]; 
           </label>
           <label>
             {uiText('components.rule.e6ee04')}
-            <select name="kind" aria-label={uiText('memories.history.binding.type.e2a8b8')} style={inputStyle}>
+            <select className="lk-select lk-control-compact" name="kind" aria-label={uiText('memories.history.binding.type.e2a8b8')}>
               <option value="app">{uiText('components.app.window.identifier.ea6f5a')}</option>
               <option value="domain">{uiText('memories.site.domain.6ce95f')}</option>
               <option value="folder">{uiText('memories.project.folder.verified.document.bf5646')}</option>

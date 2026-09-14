@@ -17,7 +17,7 @@ describe('ToolSetBuilderAdapter', () => {
     ).toBe('server-task');
     expect(adapter.applyProjectOutputFilters('publish_reassessment_decision', { __activeTaskId: 'spoofed' }, {}).__activeTaskId).toBeNull();
   });
-  const createAdapter = (curationPolicy?: any) => {
+  const createAdapter = (curationPolicy?: any, lifecycleHooks?: { emit: (payload: { hookEvent: string; toolName?: string }) => void }) => {
     const domainService = new ToolSetBuilderService(createPinoLoggerMock() as any);
     const backgroundProcessRegistry = new BackgroundProcessRegistry(createPinoLoggerMock() as any);
     const discoveryService: any = {
@@ -87,6 +87,7 @@ describe('ToolSetBuilderAdapter', () => {
       { execute: async ({ execute }: { execute: () => Promise<unknown> }) => execute() } as any,
       { resolve: () => null } as any,
       curationPolicy,
+      lifecycleHooks,
     );
   };
 
@@ -675,6 +676,21 @@ describe('ToolSetBuilderAdapter', () => {
       })) as Record<string, any>;
 
       expect(tools.send_task).toBeDefined();
+    });
+
+    it('emits PreToolUse and PostToolUse lifecycle hooks around tool execution', async () => {
+      const emitted: Array<{ hookEvent: string; toolName?: string; projectId?: string }> = [];
+      const lifecycleHooks = { emit: (payload: { hookEvent: string; toolName?: string; projectId?: string }) => emitted.push(payload) };
+      const tools = (await createAdapter(undefined, lifecycleHooks).buildToolSet([{ tool: { name: 'run_shell' } }] as any, {
+        projectId: 'project-1',
+        conversationId: 'conv-1',
+      })) as Record<string, { execute: (input: unknown, signal?: AbortSignal) => Promise<unknown> }>;
+
+      await tools.run_shell.execute({ command: 'echo hi' }, undefined);
+
+      expect(emitted.map((event) => event.hookEvent)).toEqual(['PreToolUse', 'PostToolUse']);
+      expect(emitted[0]?.toolName).toBe('run_shell');
+      expect(emitted[0]?.projectId).toBe('project-1');
     });
   });
 });

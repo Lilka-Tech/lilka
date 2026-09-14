@@ -14,35 +14,16 @@ const binding = {
   handlers: [],
 };
 
-it('runs sync agency hooks with blocking execute', async () => {
-  const executeSafely = mock(() => {});
+it('delegates command hooks to the command executor', async () => {
   const execute = mock(async () => {});
-  const createAgencyTask = mock(async () => [{ id: 'task-1' }, null] as const);
-  const executor = new LifecycleHookExecutorService(
-    createPinoLoggerMock() as any,
-    { createAgencyTask, executeSafely, execute } as any,
-    {
-      resolve: async () => ({ agencyId: 'agency-1' }),
-    } as any,
-  );
-  await executor.execute(binding as any, { type: 'agency', workflowMode: 'simple', stepIds: ['step-a'] }, { hookEvent: 'Stop', projectId: 'project-1' });
-  expect(createAgencyTask).toHaveBeenCalled();
-  expect(execute).toHaveBeenCalledWith('task-1');
-  expect(executeSafely).not.toHaveBeenCalled();
+  const executor = new LifecycleHookExecutorService(createPinoLoggerMock() as any, { execute } as any);
+  await executor.execute(binding as any, { type: 'command', command: '@lilka/behavior-hook run memory-extraction' }, { hookEvent: 'Stop', projectId: 'project-1' });
+  expect(execute).toHaveBeenCalled();
 });
 
-it('runs async agency hooks with executeSafely', async () => {
-  const executeSafely = mock(() => {});
+it('ignores legacy agency handlers', async () => {
   const execute = mock(async () => {});
-  const createAgencyTask = mock(async () => [{ id: 'task-1' }, null] as const);
-  const executor = new LifecycleHookExecutorService(
-    createPinoLoggerMock() as any,
-    { createAgencyTask, executeSafely, execute } as any,
-    {
-      resolve: async () => ({ agencyId: 'agency-1' }),
-    } as any,
-  );
-  await executor.execute(binding as any, { type: 'agency', async: true }, { hookEvent: 'Stop', projectId: 'project-1' });
-  expect(executeSafely).toHaveBeenCalledWith('task-1');
+  const executor = new LifecycleHookExecutorService(createPinoLoggerMock() as any, { execute } as any);
+  await executor.execute(binding as any, { type: 'agency', workflowMode: 'simple', stepIds: ['step-a'] }, { hookEvent: 'Stop', projectId: 'project-1' });
   expect(execute).not.toHaveBeenCalled();
 });

@@ -562,7 +562,7 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
           {(!(type === 'tool' || type === 'toolPack') || priceMinor === 0) && (
             <fieldset style={fieldsetStyle} disabled={busy || Boolean(publication)}>
               <legend style={labelStyle}>{uiText('marketplace.publication.repository')}</legend>
-              <select
+              <select className="lk-select lk-control-compact"
                 aria-label={uiText('marketplace.publication.repository')}
                 value={repository}
                 onChange={(event) => setRepository(event.target.value)}
@@ -650,7 +650,7 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
                 </div>
               )}
               {type === 'theme' && visualMode === 'existing' ? (
-                <select
+                <select className="lk-select lk-control-compact"
                   value={entityId}
                   onChange={(event) => {
                     setEntityId(event.target.value);
@@ -673,7 +673,7 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
                   ))}
                 </select>
               ) : type === 'iconTheme' && visualMode === 'existing' ? (
-                <select
+                <select className="lk-select lk-control-compact"
                   value={entityId}
                   onChange={(event) => {
                     setEntityId(event.target.value);
@@ -727,7 +727,7 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
                 </label>
               ) : type === 'tool' || type === 'toolPack' ? (
                 <div style={{ display: 'grid', gap: 8 }}>
-                  <select
+                  <select className="lk-select lk-control-compact"
                     value={projectId}
                     onChange={(event) => {
                       setProjectId(event.target.value);
@@ -742,7 +742,7 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
                       </option>
                     ))}
                   </select>
-                  <select
+                  <select className="lk-select lk-control-compact"
                     value={entityId}
                     onChange={(event) => setEntityId(event.target.value)}
                     disabled={!projectId || toolCatalog.isLoading}
@@ -852,7 +852,7 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
                 <ColorField label={uiText('components.border.b903e2')} value={themeBorder} onChange={setThemeBorder} disabled={busy} />
                 <label style={fieldStyle}>
                   <span style={labelStyle}>{uiText('components.mode.0efb19')}</span>
-                  <select
+                  <select className="lk-select lk-control-compact"
                     value={themeModeHint}
                     onChange={(event) => setThemeModeHint(event.target.value as typeof themeModeHint)}
                     disabled={busy}
@@ -1044,7 +1044,7 @@ function EntityPicker({
   const artifactName = artifactLabel(type).toLowerCase();
 
   return (
-    <select
+    <select className="lk-select lk-control-compact"
       value={value}
       onChange={(e) => onChange(e.target.value)}
       disabled={disabled || isLoading}

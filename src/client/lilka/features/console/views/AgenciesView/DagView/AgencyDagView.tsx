@@ -715,7 +715,7 @@ function StepCard({
         <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid var(--lk-divider)', display: 'flex', flexDirection: 'column', gap: 13 }}>
           <label style={labelStyle}>
             {uiText('console.step.name.6e2677')}
-            <input value={name} onChange={(event) => setName(event.target.value)} style={inputStyle} />
+            <input value={name} onChange={(event) => setName(event.target.value)} />
           </label>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.2fr', gap: 8 }}>
             <button
@@ -793,19 +793,19 @@ function StepCard({
                             )
                           }
                           placeholder={uiText('components.e.g.check.risks.bd54cb')}
-                          style={inputStyle}
+                         
                         />
                       </label>
                       <label style={labelStyle}>
                         {uiText('console.assignee.b1ce0b')}
-                        <select
+                        <select className="lk-select lk-control-compact"
                           value={task.agentId}
                           onChange={(event) =>
                             setParallelTasks((current) =>
                               current.map((item, itemIndex) => (itemIndex === index ? { ...item, agentId: event.target.value } : item)),
                             )
                           }
-                          style={inputStyle}
+                         
                         >
                           <option value="">{uiText('components.select.ba8aed')}</option>
                           {agents.map((agent) => (
@@ -863,7 +863,7 @@ function StepCard({
           ) : (
             <label style={labelStyle}>
               {uiText('console.assignee.b1ce0b')}
-              <select value={executorId} onChange={(event) => setExecutorId(event.target.value)} style={inputStyle}>
+              <select className="lk-select lk-control-compact" value={executorId} onChange={(event) => setExecutorId(event.target.value)}>
                 <option value="">{uiText('components.select.ba8aed')}</option>
                 {resources.map((resource) => (
                   <option key={resource.id} value={resource.id}>
@@ -883,10 +883,10 @@ function StepCard({
           </label>
           <label style={labelStyle}>
             {uiText('console.memory.curation.role.10b92e')}
-            <select
+            <select className="lk-select lk-control-compact"
               value={curationStage ?? ''}
               onChange={(event) => setCurationStage((event.target.value || null) as StepResponse['curationStage'])}
-              style={inputStyle}
+             
             >
               <option value="">{uiText('console.not.configured.7cc6b8')}</option>
               <option value="classify">{uiText('components.classify.read.only.edb836')}</option>
@@ -900,7 +900,7 @@ function StepCard({
           <div style={{ display: 'grid', gridTemplateColumns: '106px minmax(0, 1fr)', gap: 10 }}>
             <label style={labelStyle}>
               Retries
-              <input type="number" min={1} max={10} value={maxRetries} onChange={(event) => setMaxRetries(Number(event.target.value))} style={inputStyle} />
+              <input type="number" min={1} max={10} value={maxRetries} onChange={(event) => setMaxRetries(Number(event.target.value))} />
             </label>
             <div style={{ ...labelStyle, justifyContent: 'end' }}>
               <span>{uiText('console.next.steps.8fb164')}</span>

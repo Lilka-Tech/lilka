@@ -104,10 +104,10 @@ export function ConversationReadabilityManager() {
         <label style={{ display: 'grid', gap: 6, minWidth: 0 }}>
           {uiText('components.chat.text.size.3b5426')}
           <select
-            className="lk-select"
+            className="lk-select lk-control-compact"
             value={draft.fontSize}
             onChange={(event) => setDraft({ ...draft, fontSize: Number(event.target.value) as ConversationReadability['fontSize'] })}
-            style={{ minHeight: 44, maxWidth: '100%' }}
+            style={{ maxWidth: '100%' }}
           >
             <option value={13.5}>{uiText('console.default.13.5.px.c3bfb5')}</option>
             <option value={16}>{uiText('components.larger.16.px.8a67ec')}</option>
@@ -117,10 +117,10 @@ export function ConversationReadabilityManager() {
         <label style={{ display: 'grid', gap: 6, minWidth: 0 }}>
           {uiText('console.message.and.activity.density.e752d9')}
           <select
-            className="lk-select"
+            className="lk-select lk-control-compact"
             value={draft.density}
             onChange={(event) => setDraft({ ...draft, density: event.target.value as ConversationReadability['density'] })}
-            style={{ minHeight: 44, maxWidth: '100%' }}
+            style={{ maxWidth: '100%' }}
           >
             <option value="comfortable">{uiText('appearance.comfortable.6dd2cd')}</option>
             <option value="compact">{uiText('components.compact.cd024e')}</option>
@@ -129,10 +129,10 @@ export function ConversationReadabilityManager() {
         <label style={{ display: 'grid', gap: 6, minWidth: 0 }}>
           {uiText('components.decorative.motion.3570d9')}
           <select
-            className="lk-select"
+            className="lk-select lk-control-compact"
             value={draft.motion}
             onChange={(event) => setDraft({ ...draft, motion: event.target.value as ConversationReadability['motion'] })}
-            style={{ minHeight: 44, maxWidth: '100%' }}
+            style={{ maxWidth: '100%' }}
           >
             <option value="system">{uiText('components.follow.system.50b45f')}</option>
             <option value="reduce">{uiText('components.reduce.motion.e3bcca')}</option>

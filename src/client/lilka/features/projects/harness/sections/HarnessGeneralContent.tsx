@@ -6,10 +6,13 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog/ConfirmDialog';
 import { FolderPickerDialog } from '@/client/lilka/components/molecules/FolderPickerDialog';
 import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
+import { RecordingsTtlSelect } from '@/client/lilka/components/molecules/RecordingsTtlSelect/RecordingsTtlSelect';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
+import { type RecordingTtlValue, recordingsTtlFromDays, recordingsTtlToDays } from '@/client/lilka/lib/recordingsTtl';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { SessionContextSection } from '@/client/lilka/features/projects/harness/sections/SessionContextSection';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 
 type FormSaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
@@ -134,7 +137,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [localFolderPath, setLocalFolderPath] = useState('');
-  const [recordingsTtlDays, setRecordingsTtlDays] = useState('');
+  const [recordingsTtl, setRecordingsTtl] = useState<RecordingTtlValue>({ kind: 'never' });
   const [useRtk, setUseRtk] = useState(false);
   const [folderPickerOpen, setFolderPickerOpen] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
@@ -150,7 +153,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
         description.trim() !== (project.description ?? '') ||
         localFolderPath.trim() !== (project.localFolderPath ?? '') ||
         useRtk !== (project.useRtk ?? false) ||
-        (recordingsTtlDays.trim() || null) !== (project.recordingsTtlDays ? String(project.recordingsTtlDays) : null)),
+        recordingsTtlToDays(recordingsTtl) !== (project.recordingsTtlDays ?? null)),
   );
 
   const updateMutation = trpc.projectRouter.updateProject.useMutation({
@@ -169,7 +172,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
     setName(project.name ?? '');
     setDescription(project.description ?? '');
     setLocalFolderPath(project.localFolderPath ?? '');
-    setRecordingsTtlDays(project.recordingsTtlDays ? String(project.recordingsTtlDays) : '');
+    setRecordingsTtl(recordingsTtlFromDays(project.recordingsTtlDays));
     setUseRtk(project.useRtk ?? false);
     setFormHydrated(true);
     if (updateMutation.isError) updateMutation.reset();
@@ -260,12 +263,11 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
       description.trim() === (project.description ?? '') &&
       localFolderPath.trim() === (project.localFolderPath ?? '') &&
       useRtk === (project.useRtk ?? false) &&
-      (recordingsTtlDays.trim() || null) === (project.recordingsTtlDays ? String(project.recordingsTtlDays) : null)
+      recordingsTtlToDays(recordingsTtl) === (project.recordingsTtlDays ?? null)
     ) {
       return;
     }
 
-    const trimmedTtl = recordingsTtlDays.trim();
     const trimmedFolderPath = localFolderPath.trim();
     const folderPathChanged = trimmedFolderPath !== (project.localFolderPath ?? '').trim();
     // Never autosave clearing the workspace folder — that requires an explicit save after hydration.
@@ -276,10 +278,10 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
       emoji: null,
       description: description.trim() || null,
       ...(folderPathChanged ? { localFolderPath: trimmedFolderPath || null } : {}),
-      recordingsTtlDays: trimmedTtl ? Number.parseInt(trimmedTtl, 10) : null,
+      recordingsTtlDays: recordingsTtlToDays(recordingsTtl),
       useRtk,
     });
-  }, [formHydrated, projectId, project, name, description, localFolderPath, recordingsTtlDays, useRtk, updateMutation]);
+  }, [formHydrated, projectId, project, name, description, localFolderPath, recordingsTtl, useRtk, updateMutation]);
 
   useEffect(() => {
     if (!isDirty) return;
@@ -294,7 +296,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
         saveTimerRef.current = null;
       }
     };
-  }, [isDirty, flushSave, name, description, localFolderPath, recordingsTtlDays, useRtk]);
+  }, [isDirty, flushSave, name, description, localFolderPath, recordingsTtl, useRtk]);
 
   useEffect(() => {
     return () => {
@@ -406,15 +408,14 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
         onCancel={() => setHarnessRepoPickerOpen(false)}
       />
 
-      <FormField
+      <RecordingsTtlSelect
         id={`${fieldPrefix}-recordingsTtlDays`}
-        label={uiText('components.recording.ttl.days.5d7fa1')}
-        placeholder={uiText('components.e.g.30.a3fe5e')}
-        type="number"
-        value={recordingsTtlDays}
-        onChange={(e) => {
+        label={uiText('projects.recording.retention.a1b2e0')}
+        value={recordingsTtl}
+        disabled={updateMutation.isPending}
+        onChange={(next) => {
           clearSaveError();
-          setRecordingsTtlDays(e.target.value);
+          setRecordingsTtl(next);
         }}
         helperText={uiText('projects.optional.number.of.days.to.keep.recordings.before.automatically.092f95')}
       />
@@ -590,6 +591,12 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
           </details>
         </div>
       )}
+
+      {projectId ? (
+        <div style={harnessGitCardStyle}>
+          <SessionContextSection projectId={projectId} />
+        </div>
+      ) : null}
 
       {/* Danger zone */}
       {!isHomeProject && (

@@ -211,9 +211,9 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
                 {uiText('memories.pause.capture.003497')}
               </Button>
               {surfaces.length > 0 && (
-                <select
+                <select className="lk-select lk-control-compact"
                   aria-label={uiText('memories.capture.surface.0cadb4')}
-                  style={inputStyle}
+                 
                   defaultValue=""
                   onChange={(event) => {
                     void window.electronAPI?.selectHistorySurface?.(event.target.value || null).then((value) => {

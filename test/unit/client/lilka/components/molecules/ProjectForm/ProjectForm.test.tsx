@@ -37,7 +37,8 @@ describe('ProjectForm minimalist copy', () => {
     const code = source();
     expect(code).toContain("uiText('components.project.name.2d2fe8')");
     expect(code).toContain("uiText('components.local.folder.d596fa')");
-    expect(code).toContain("uiText('components.recording.ttl.days.5d7fa1')");
+    expect(code).toContain("uiText('projects.recording.retention.a1b2e0')");
+    expect(code).toContain('<RecordingsTtlSelect');
     expect(code).toContain("uiText('components.description.469768')");
   });
 });

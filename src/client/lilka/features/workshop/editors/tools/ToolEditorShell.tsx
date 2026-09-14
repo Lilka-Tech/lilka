@@ -399,7 +399,7 @@ function GuidedToolEditor({
         <Field label={uiText('console.version.eb428e')} value={String(artifact.version ?? '')} onChange={(version) => patch({ version })} />
         <label style={labelStyle}>
           Executor
-          <select style={inputStyle} value={type} onChange={(event) => setType(event.target.value)}>
+          <select className="lk-select lk-control-compact" value={type} onChange={(event) => setType(event.target.value)}>
             <option value="http">HTTP</option>
             <option value="mcp">MCP</option>
             <option value="composition">{uiText('workshop.composition.894081')}</option>

@@ -8,7 +8,12 @@ import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.e
 import { SystemBehaviorSettingEntity } from '@/server/lilka/system-behaviors/domain/entities/system-behavior-setting.entity';
 import { BehaviorHookBindingEntity } from '@/server/lilka/system-behaviors/domain/entities/behavior-hook-binding.entity';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
-import { HOOKABLE_BEHAVIOR_KEYS, NATIVE_HOOK_CATALOG } from '@/server/shared/types/lifecycle-hook';
+import {
+  applyBehaviorHookDefaults,
+  resolveBehaviorHookSeed,
+  shouldMigrateBehaviorHookHandlers,
+} from '@/server/shared/prompts/behavior-hook-defaults';
+import { BEHAVIOR_HOOK_KEYS, HOOKABLE_BEHAVIOR_KEYS, NATIVE_HOOK_CATALOG } from '@/server/shared/types/lifecycle-hook';
 import { SYSTEM_BEHAVIOR_DEFINITIONS, type SystemBehaviorKey } from '@/server/shared/types/system-behavior';
 import { behaviorAgentId } from '../../application/services/behavior-prompt';
 
@@ -95,6 +100,9 @@ export class SystemBehaviorMigrationSeed implements OnModuleInit {
     await this.migrateAgentlessBehaviors();
     await this.localizeOwnedDisplayDefaults();
     await this.ensureBehaviorHookBindings();
+    await this.migrateBehaviorHookDefaultPrompts();
+    await this.migrateBehaviorHookDefaultsV2();
+    await this.migrateConversationSessionContextColumn();
   }
 
   async ensureBehaviorHookBindings() {
@@ -127,10 +135,17 @@ export class SystemBehaviorMigrationSeed implements OnModuleInit {
       const projects: Array<{ id: string }> = await manager.query('SELECT id FROM project_entity');
       const repo = manager.getRepository(BehaviorHookBindingEntity);
       for (const project of projects) {
-        for (const behaviorKey of HOOKABLE_BEHAVIOR_KEYS) {
+        for (const behaviorKey of BEHAVIOR_HOOK_KEYS) {
           for (const [index, native] of NATIVE_HOOK_CATALOG.entries()) {
+            if (behaviorKey === 'session-context' && native.event !== 'SessionStart') continue;
             const existing = await repo.findOne({ where: { projectId: project.id, behaviorKey, nativeKey: native.nativeKey } });
             if (existing) continue;
+            const seed = resolveBehaviorHookSeed({
+              behaviorKey,
+              nativeKey: native.nativeKey,
+              event: native.event,
+              kind: 'native',
+            });
             await repo.save(
               repo.create({
                 id: randomUUID(),
@@ -141,9 +156,11 @@ export class SystemBehaviorMigrationSeed implements OnModuleInit {
                 nativeKey: native.nativeKey,
                 name: native.name,
                 description: native.description,
-                enabled: false,
-                matcher: native.defaultMatcher ?? null,
-                handlers: native.uiOnly ? [] : [{ type: 'agency', workflowMode: 'complex', prompt: '' }],
+                enabled: seed.enabled,
+                matcher: null,
+                handlers: seed.handlers,
+                cronExpression: seed.cronExpression,
+                timezone: seed.timezone,
                 sortOrder: index,
               }),
             );
@@ -243,6 +260,86 @@ export class SystemBehaviorMigrationSeed implements OnModuleInit {
         }
         await manager.query(`CREATE INDEX IF NOT EXISTS "IDX_${table}_behaviorKey" ON "${table}" ("behaviorKey")`);
       }
+    });
+  }
+
+  async migrateBehaviorHookDefaultPrompts() {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
+      const migrationId = '20260914-behavior-hook-default-prompts-v1';
+      if ((await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [migrationId])).length) return;
+      const repo = manager.getRepository(BehaviorHookBindingEntity);
+      const rows = await repo.find({ where: { kind: 'native' } });
+      let updated = 0;
+      for (const row of rows) {
+        if (!row.nativeKey || !shouldMigrateBehaviorHookHandlers(row.behaviorKey, row.nativeKey, row.handlers)) continue;
+        const seed = resolveBehaviorHookSeed({
+          behaviorKey: row.behaviorKey,
+          nativeKey: row.nativeKey,
+          event: row.event,
+          kind: row.kind,
+        });
+        row.handlers = applyBehaviorHookDefaults(row, { force: true });
+        row.matcher = null;
+        if (!row.cronExpression && seed.cronExpression) row.cronExpression = seed.cronExpression;
+        if (!row.timezone && seed.timezone) row.timezone = seed.timezone;
+        await repo.save(row);
+        updated += 1;
+      }
+      await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
+        migrationId,
+        JSON.stringify({ updated }),
+      ]);
+      if (updated) this.logger.info({ updated }, 'Seeded default behavior hook prompts');
+    });
+  }
+
+  async migrateBehaviorHookDefaultsV2() {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
+      const migrationId = '20260914-behavior-hook-defaults-v2';
+      if ((await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [migrationId])).length) return;
+      const repo = manager.getRepository(BehaviorHookBindingEntity);
+      const rows = await repo.find({ where: { kind: 'native' } });
+      let updated = 0;
+      for (const row of rows) {
+        if (!row.nativeKey) continue;
+        const seed = resolveBehaviorHookSeed({
+          behaviorKey: row.behaviorKey,
+          nativeKey: row.nativeKey,
+          event: row.event,
+          kind: row.kind,
+        });
+        row.handlers = applyBehaviorHookDefaults(row, { force: true });
+        if (seed.enabled) row.enabled = true;
+        if (seed.matcher) row.matcher = seed.matcher;
+        if (!row.cronExpression && seed.cronExpression) row.cronExpression = seed.cronExpression;
+        await repo.save(row);
+        updated += 1;
+      }
+      await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
+        migrationId,
+        JSON.stringify({ updated }),
+      ]);
+      if (updated) this.logger.info({ updated }, 'Migrated behavior hooks to command-only defaults v2');
+    });
+  }
+
+  async migrateConversationSessionContextColumn() {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
+      const migrationId = '20260914-conversation-session-context-v1';
+      if ((await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [migrationId])).length) return;
+      const columns = (await manager.query('PRAGMA table_info("conversation_entity")')) as Array<{ name: string }>;
+      if (columns.length > 0) {
+        if (!columns.some((column) => column.name === 'sessionContext')) {
+          await manager.query('ALTER TABLE "conversation_entity" ADD COLUMN "sessionContext" text');
+        }
+        if (!columns.some((column) => column.name === 'sessionContextCwd')) {
+          await manager.query('ALTER TABLE "conversation_entity" ADD COLUMN "sessionContextCwd" text');
+        }
+      }
+      await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
+        migrationId,
+        JSON.stringify({ column: 'sessionContext' }),
+      ]);
     });
   }
 

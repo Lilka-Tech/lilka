@@ -105,6 +105,7 @@ function HarnessShell({ toast }: HarnessShellProps) {
   // Derive category and section from URL
   const { activeCategory, activeSection, canonicalPath } = useHarnessRoute(params);
   const activeSections = getSectionsForCategory(activeCategory);
+  const showSectionPicker = harnessNavigationHidden && activeSections.length > 1;
 
   if (canonicalPath) return <Navigate to={`/projects/${projectId}/harness/${canonicalPath}`} replace />;
 
@@ -133,7 +134,14 @@ function HarnessShell({ toast }: HarnessShellProps) {
       {activeSections.length > 1 && !harnessNavigationHidden ? (
         <HarnessSectionExplorer activeCategory={activeCategory} activeSectionId={activeSection?.id ?? null} onSelectSection={handleSectionSelect} />
       ) : null}
-      <HarnessContentArea section={activeSection} category={activeCategory} sections={activeSections} onSectionSelect={handleSectionSelect} toast={toast} />
+      <HarnessContentArea
+        section={activeSection}
+        category={activeCategory}
+        sections={activeSections}
+        onSectionSelect={handleSectionSelect}
+        showSectionPicker={showSectionPicker}
+        toast={toast}
+      />
     </>
   );
 }
@@ -353,6 +361,7 @@ interface ContentAreaProps {
   category: HarnessCategory;
   sections: HarnessSectionDef[];
   onSectionSelect: (section: HarnessSectionDef) => void;
+  showSectionPicker?: boolean;
   toast: {
     showSuccess: (msg: string) => void;
     showInfo: (msg: string) => void;
@@ -376,7 +385,7 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
   behaviors: uiText('projects.behavior.settings.owned.by.this.project.711b76'),
 };
 
-function HarnessContentArea({ section, category, sections, onSectionSelect, toast }: ContentAreaProps) {
+function HarnessContentArea({ section, category, sections, onSectionSelect, showSectionPicker = false, toast }: ContentAreaProps) {
   const { projectId } = useActiveProject();
   const [triggerHeaderActionsTarget, setTriggerHeaderActionsTarget] = useState<HTMLDivElement | null>(null);
   const [generalHeaderActionsTarget, setGeneralHeaderActionsTarget] = useState<HTMLDivElement | null>(null);
@@ -396,6 +405,7 @@ function HarnessContentArea({ section, category, sections, onSectionSelect, toas
         description={description}
         sectionOptions={sections}
         onSectionSelect={onSectionSelect}
+        showSectionPicker={showSectionPicker}
         headerActions={<div ref={setGeneralHeaderActionsTarget} style={{ display: 'contents' }} />}
       >
         <HarnessGeneralContent headerActionsTarget={generalHeaderActionsTarget} />
@@ -411,6 +421,7 @@ function HarnessContentArea({ section, category, sections, onSectionSelect, toas
         description={description}
         sectionOptions={sections}
         onSectionSelect={onSectionSelect}
+        showSectionPicker={showSectionPicker}
         headerActions={<div ref={setBehaviorsHeaderActionsTarget} style={{ display: 'contents' }} />}
       >
         <HarnessBehaviorsContent headerActionsTarget={behaviorsHeaderActionsTarget} />
@@ -426,6 +437,7 @@ function HarnessContentArea({ section, category, sections, onSectionSelect, toas
         description={description}
         sectionOptions={sections}
         onSectionSelect={onSectionSelect}
+        showSectionPicker={showSectionPicker}
         headerActions={<div ref={setTriggerHeaderActionsTarget} style={{ display: 'contents' }} />}
         flush
       >
@@ -435,7 +447,14 @@ function HarnessContentArea({ section, category, sections, onSectionSelect, toas
   }
 
   return (
-    <HarnessContentShell section={section} category={category} description={description} sectionOptions={sections} onSectionSelect={onSectionSelect}>
+    <HarnessContentShell
+      section={section}
+      category={category}
+      description={description}
+      sectionOptions={sections}
+      onSectionSelect={onSectionSelect}
+      showSectionPicker={showSectionPicker}
+    >
       {renderSectionContent(section.id, toast, projectId)}
     </HarnessContentShell>
   );

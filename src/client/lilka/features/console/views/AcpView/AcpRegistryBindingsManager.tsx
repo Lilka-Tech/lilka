@@ -28,9 +28,9 @@ export function AcpRegistryBindingsManager() {
       {[...entries].map(([id, name]) => (
         <label key={id} style={{ display: 'grid', gap: 6 }}>
           {name}
-          <select
+          <select className="lk-select lk-control-compact"
             aria-label={uiText('console.local.acp.for.a762fc', { value0: name })}
-            style={inputStyle}
+           
             disabled={save.isPending}
             value={bindings.data?.find((item) => item.registryId === id)?.providerId ?? ''}
             onChange={(event) => save.mutate({ registryId: id, providerId: event.target.value || null })}

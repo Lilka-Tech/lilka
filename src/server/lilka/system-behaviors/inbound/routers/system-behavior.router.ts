@@ -107,6 +107,7 @@ const HookCreateInput = z.object({
   timezone: z.string().max(200).nullable().optional(),
 });
 const HookDeleteInput = z.object({ id: z.string().uuid(), projectId: z.string().uuid(), behaviorKey: BehaviorHookKeySchema });
+const HookRestoreInput = z.object({ id: z.string().uuid(), projectId: z.string().uuid(), behaviorKey: BehaviorHookKeySchema });
 
 @Router()
 export class SystemBehaviorRouter {
@@ -169,5 +170,9 @@ export class SystemBehaviorRouter {
   async deleteBehaviorHook(@Input() input: z.infer<typeof HookDeleteInput>) {
     await this.behaviorHooks.delete(input);
     return { ok: true as const };
+  }
+  @Mutation({ input: HookRestoreInput, output: BehaviorHookBindingSchema })
+  restoreBehaviorHook(@Input() input: z.infer<typeof HookRestoreInput>) {
+    return this.behaviorHooks.restore(input);
   }
 }

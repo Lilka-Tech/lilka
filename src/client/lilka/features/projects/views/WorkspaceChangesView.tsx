@@ -183,7 +183,7 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
       </div>
       {importedLineages.data?.length ? (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: '6px 8px', borderTop: '1px solid var(--lk-border)', alignItems: 'center' }}>
-          <select
+          <select className="lk-select lk-control-compact"
             aria-label={uiText('components.shared.workspace.32abb4')}
             value={importedLineageRef}
             onChange={(event) => setImportedLineageRef(event.target.value)}

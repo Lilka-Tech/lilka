@@ -977,16 +977,11 @@ export function NewChatWorktreeBasePicker({
         >
           {uiText('chat.repository.074421')}
           <select
-            className="lk-input"
+            className="lk-select lk-control-compact"
             aria-label={uiText('chat.repository.for.the.new.worktree.2798fa')}
             value={selectedRepository.repositoryPath}
             onChange={(event) => setSelectedRepositoryPath(event.target.value)}
-            style={{
-              width: '100%',
-              height: 30,
-              padding: '2px 26px 2px 8px',
-              fontSize: 11.5,
-            }}
+            style={{ fontSize: 11.5 }}
           >
             {repositories.map((repository) => (
               <option key={repository.repositoryPath} value={repository.repositoryPath}>
@@ -1010,7 +1005,7 @@ export function NewChatWorktreeBasePicker({
         {uiText('components.base.branch.1a0c3c')}
         {repositories.length === 1 ? ` · ${selectedRepository.repositoryRelativePath}` : ''}
         <select
-          className="lk-input"
+          className="lk-select lk-control-compact"
           aria-label={uiText('chat.base.branch.for.9d246a', { value0: selectedRepository.repositoryRelativePath })}
           value={selectedBranch}
           onChange={(event) =>
@@ -1019,12 +1014,7 @@ export function NewChatWorktreeBasePicker({
               [selectedRepository.repositoryPath]: `__new__:${event.target.value}`,
             })
           }
-          style={{
-            width: '100%',
-            height: 30,
-            padding: '2px 26px 2px 8px',
-            fontSize: 11.5,
-          }}
+          style={{ fontSize: 11.5 }}
         >
           {selectedRepository.branches.map((branch) => (
             <option key={branch} value={branch}>

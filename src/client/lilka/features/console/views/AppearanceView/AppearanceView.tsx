@@ -447,7 +447,7 @@ export function IconThemeRenameForm({
     >
       <label style={{ ...fieldLabelStyle, display: 'grid', gap: 6 }}>
         {uiText('console.new.icon.pack.name.a9aa9b')}
-        <input autoFocus maxLength={120} value={name} disabled={busy} onChange={(event) => setName(event.target.value)} style={inputStyle} />
+        <input autoFocus maxLength={120} value={name} disabled={busy} onChange={(event) => setName(event.target.value)} />
       </label>
       {errorMessage ? (
         <p role="alert" style={{ margin: 0, color: 'var(--lk-err)', overflowWrap: 'anywhere' }}>
@@ -505,15 +505,15 @@ function ThemeSurfaceEditorBody({
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 138px), 1fr))', gap: 10 }}>
         <label style={fieldLabelStyle}>
           {uiText('console.theme.name.d1d3b9')}
-          <input value={draft.name} onChange={(event) => update('name', event.target.value)} placeholder="One Dark Modern" style={inputStyle} />
+          <input value={draft.name} onChange={(event) => update('name', event.target.value)} placeholder="One Dark Modern" />
         </label>
         <label style={fieldLabelStyle}>
           {uiText('console.version.eb428e')}
-          <input value={draft.semver} onChange={(event) => update('semver', event.target.value)} placeholder="1.0.0" style={inputStyle} />
+          <input value={draft.semver} onChange={(event) => update('semver', event.target.value)} placeholder="1.0.0" />
         </label>
         <label style={fieldLabelStyle}>
           {uiText('components.mode.0efb19')}
-          <select value={draft.modeHint} onChange={(event) => update('modeHint', event.target.value as ThemeDraft['modeHint'])} style={inputStyle}>
+          <select className="lk-select lk-control-compact" value={draft.modeHint} onChange={(event) => update('modeHint', event.target.value as ThemeDraft['modeHint'])}>
             <option value="dark">Dark</option>
             <option value="light">Light</option>
           </select>
@@ -526,7 +526,7 @@ function ThemeSurfaceEditorBody({
           value={draft.description}
           onChange={(event) => update('description', event.target.value)}
           placeholder={uiText('components.recommended.use.or.theme.source.095038')}
-          style={inputStyle}
+         
         />
       </label>
 
@@ -538,10 +538,10 @@ function ThemeSurfaceEditorBody({
         <ColorField label={uiText('components.border.b903e2')} value={draft.border} onChange={(value) => update('border', value)} />
         <label style={fieldLabelStyle}>
           {uiText('components.image.fit.b28f16')}
-          <select
+          <select className="lk-select lk-control-compact"
             value={draft.backgroundFit}
             onChange={(event) => update('backgroundFit', event.target.value as ThemeDraft['backgroundFit'])}
-            style={inputStyle}
+           
           >
             <option value="cover">Cover</option>
             <option value="contain">Contain</option>
@@ -556,14 +556,14 @@ function ThemeSurfaceEditorBody({
           value={draft.backgroundImage}
           onChange={(event) => update('backgroundImage', event.target.value)}
           placeholder="https://host/imagem.png"
-          style={inputStyle}
+         
         />
       </label>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 138px), 1fr))', gap: 10 }}>
         <label style={fieldLabelStyle}>
           {uiText('components.texture.fa191d')}
-          <select value={draft.texture} onChange={(event) => update('texture', event.target.value as ThemeDraft['texture'])} style={inputStyle}>
+          <select className="lk-select lk-control-compact" value={draft.texture} onChange={(event) => update('texture', event.target.value as ThemeDraft['texture'])}>
             <option value="none">{uiText('console.none.761716')}</option>
             <option value="grid">Grid</option>
             <option value="dots">Dots</option>

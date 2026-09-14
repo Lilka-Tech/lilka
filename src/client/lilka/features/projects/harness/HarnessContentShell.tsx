@@ -112,6 +112,8 @@ export interface HarnessContentShellProps {
   children: ReactNode;
   sectionOptions?: HarnessSectionDef[];
   onSectionSelect?: (section: HarnessSectionDef) => void;
+  /** Show the header section picker when the side explorer is hidden. */
+  showSectionPicker?: boolean;
 }
 
 export function HarnessContentShell({
@@ -123,6 +125,7 @@ export function HarnessContentShell({
   children,
   sectionOptions = [],
   onSectionSelect,
+  showSectionPicker = false,
 }: HarnessContentShellProps) {
   const categoryConfig = HARNESS_CATEGORIES.find((c) => c.id === category);
 
@@ -146,7 +149,7 @@ export function HarnessContentShell({
           {description && <p style={headerDescStyle}>{description}</p>}
           {sectionOptions.length > 1 && onSectionSelect ? (
             <select
-              className={styles.mobileSectionSelect}
+              className={`${styles.mobileSectionSelect} ${showSectionPicker ? styles.sectionPickerVisible : ''} lk-select lk-control-compact`}
               value={section.id}
               onChange={(event) => {
                 const target = sectionOptions.find((option) => option.id === event.target.value);

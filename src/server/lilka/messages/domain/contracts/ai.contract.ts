@@ -18,6 +18,7 @@ export abstract class AiContract {
     knowledgeContext?: string;
     taskMissionContext?: string;
     conversationContext?: string;
+    sessionContext?: string;
     projectId?: string;
     taskId?: string;
     taskContext?: {

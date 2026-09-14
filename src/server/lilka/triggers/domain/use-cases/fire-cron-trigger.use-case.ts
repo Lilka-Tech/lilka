@@ -7,7 +7,9 @@ import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.ent
 import { QueryConversationByIdUseCase } from '@/server/lilka/conversations/domain/use-cases/query-conversation-by-id.use-case';
 import { HistoryTriggerContract } from '@/server/lilka/memories/domain/contracts/history-trigger.contract';
 import { CreateNotificationUseCase } from '@/server/lilka/notifications/domain/use-cases/create-notification.use-case';
+import { BehaviorHookCronService } from '@/server/lilka/system-behaviors/application/services/behavior-hook-cron.service';
 import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
+import { isBehaviorHookCronSubscriber } from '@/shared/helpers/cron-schedule.helper';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { NotificationType } from '@/server/shared/enums/notifications/notification-type.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
@@ -42,9 +44,15 @@ export class FireCronTriggerUseCase {
     @Optional() private readonly createNotificationUseCase?: CreateNotificationUseCase,
     @InjectRepository(AgencyEntity) private readonly agencies?: Repository<AgencyEntity>,
     @Optional() private readonly systemBehaviors?: SystemBehaviorService,
+    @Optional() private readonly behaviorHookCron?: BehaviorHookCronService,
   ) {}
 
   async handle(event: CronTickEvent): Promise<void> {
+    if (isBehaviorHookCronSubscriber(event.subscriberId)) {
+      await this.behaviorHookCron?.handleTick(event);
+      return;
+    }
+
     this.logger.info({ subscriberId: event.subscriberId, cronExpression: event.cronExpression }, 'Cron trigger fired');
 
     const trigger = await this.triggerRepository.findRunnableById(event.subscriberId);

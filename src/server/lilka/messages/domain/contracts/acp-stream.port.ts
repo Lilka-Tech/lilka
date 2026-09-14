@@ -85,6 +85,7 @@ export type AcpGenerateStreamParams = {
   knowledgeContext?: string;
   taskMissionContext?: string;
   conversationContext?: string;
+  sessionContext?: string;
   conversationId?: string;
   autoApprove?: boolean;
   modeId?: string | null;

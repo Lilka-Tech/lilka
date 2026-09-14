@@ -279,7 +279,7 @@ export function CloudPage() {
           <h1 style={{ fontSize: 20, margin: 0 }}>Lilka Cloud</h1>
           <p style={{ color: 'var(--lk-fg-3)' }}>{uiText('cloud.deployments.webhooks.runs.and.credentials.for.the.active.client.15638d')}</p>
         </div>
-        <select aria-label={uiText('components.active.client.7cde4c')} value={tenantId} onChange={(event) => setTenantId(event.target.value)}>
+        <select className="lk-select lk-control-compact" aria-label={uiText('components.active.client.7cde4c')} value={tenantId} onChange={(event) => setTenantId(event.target.value)}>
           {tenants.data?.map((tenant) => (
             <option key={tenant.id} value={tenant.id}>
               {tenant.name} · {tenant.role}
@@ -365,7 +365,7 @@ export function CloudPage() {
               </Button>
             ) : null}
           </div>
-          <select aria-label="Project" value={endpointProjectId} onChange={(event) => setEndpointProjectId(event.target.value)} disabled={!canUseWebhooks}>
+          <select className="lk-select lk-control-compact" aria-label="Project" value={endpointProjectId} onChange={(event) => setEndpointProjectId(event.target.value)} disabled={!canUseWebhooks}>
             <option value="">Select a project</option>
             {projects.data?.map((project) => (
               <option key={project.id} value={project.id}>
@@ -373,7 +373,7 @@ export function CloudPage() {
               </option>
             ))}
           </select>
-          <select
+          <select className="lk-select lk-control-compact"
             aria-label={uiText('cloud.published.agency.af70a4')}
             value={endpointRevisionId}
             onChange={(event) => setEndpointRevisionId(event.target.value)}

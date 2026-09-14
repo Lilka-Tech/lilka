@@ -293,10 +293,10 @@ export function BackgroundManager() {
               </InlineStatus>
             ) : null}
             <Field label={uiText('account.name.13030d')}>
-              <input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} style={inputStyle} />
+              <input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
             </Field>
             <Field label={uiText('components.effect.2ec2e9')}>
-              <select value={draft.definition.effect} onChange={(event) => changeEffect(event.target.value as AppearanceBackgroundEffect)} style={inputStyle}>
+              <select className="lk-select lk-control-compact" value={draft.definition.effect} onChange={(event) => changeEffect(event.target.value as AppearanceBackgroundEffect)}>
                 {Object.entries(EFFECT_LABELS)
                   .filter(([effect]) => effect !== 'none')
                   .map(([effect, label]) => (
@@ -376,7 +376,7 @@ export function BackgroundManager() {
             <BackgroundPreview definition={draft.definition} activity={simulation} large />
             {draft.definition.effect === 'orb' ? (
               <Field label={uiText('components.simulate.state.45fdfc')}>
-                <select value={simulation} onChange={(event) => setSimulation(event.target.value as AppearanceBackgroundActivity)} style={inputStyle}>
+                <select className="lk-select lk-control-compact" value={simulation} onChange={(event) => setSimulation(event.target.value as AppearanceBackgroundActivity)}>
                   {[
                     'idle',
                     'pending',

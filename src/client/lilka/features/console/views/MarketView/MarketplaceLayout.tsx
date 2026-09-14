@@ -941,10 +941,10 @@ export function MarketplaceExplorer({
   const explorerControls = (
     <div className={styles.explorerControls}>
       <select
+        className={`lk-select lk-control-compact ${styles.sortSelect}`}
         value={sort}
         onChange={(e) => onSortChange(e.target.value as MarketSortId)}
         aria-label={uiText('components.sort.marketplace.98ec4f')}
-        className={styles.sortSelect}
       >
         {sortOptions.map((opt) => (
           <option key={opt.id} value={opt.id}>

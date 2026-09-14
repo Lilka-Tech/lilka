@@ -324,7 +324,7 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
 
           <div style={fieldStyle}>
             <span style={fieldLabelStyle}>{uiText('components.initial.backend.optional.e163b4')}</span>
-            <select
+            <select className="lk-select lk-control-compact"
               value={backendKind}
               onChange={(event) => {
                 const value = event.target.value;
@@ -343,7 +343,7 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
               <option value="acp">ACP</option>
             </select>
             {backendKind === 'model' ? (
-              <select
+              <select className="lk-select lk-control-compact"
                 value={selectedModelId}
                 onChange={(event) => setSelectedModelId(event.target.value)}
                 disabled={busy}
@@ -360,7 +360,7 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
               </select>
             ) : null}
             {backendKind === 'acp' ? (
-              <select
+              <select className="lk-select lk-control-compact"
                 value={selectedAcpProviderId}
                 onChange={(event) => setSelectedAcpProviderId(event.target.value)}
                 disabled={busy}

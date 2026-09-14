@@ -256,7 +256,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
               onChange={(event) => setEditTags(event.target.value)}
               placeholder={uiText('console.comma.separated.tags.1484ed')}
             />
-            <select
+            <select className="lk-select lk-control-compact"
               aria-label={uiText('components.knowledge.lab.status.630ab5')}
               value={editStatus}
               onChange={(event) => setEditStatus(event.target.value as 'active' | 'archived')}
@@ -502,7 +502,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                   </div>
                 ) : null}
                 <div className={styles.sourceFields}>
-                  <select
+                  <select className="lk-select lk-control-compact"
                     aria-label={uiText('console.source.type.d448f7')}
                     value={sourceType}
                     onChange={(event) => setSourceType(event.target.value as typeof sourceType)}

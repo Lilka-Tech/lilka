@@ -1,9 +1,27 @@
-import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import type { CSSProperties } from 'react';
+import { BehaviorField } from '@/client/lilka/features/projects/harness/sections/BehaviorAgentCard';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 
 export type BehaviorExecutorKind = 'model' | 'acp';
+
+const hintStyle: CSSProperties = { margin: 0, fontSize: 11, lineHeight: 1.45, color: 'var(--lk-fg-3)' };
+
+export function resolveBehaviorExecutorKind(prompts: Record<string, string>): BehaviorExecutorKind {
+  if (prompts.executorKind === 'acp') return 'acp';
+  if (prompts.executorKind === 'model') return 'model';
+  if (prompts.agentId?.trim() && !prompts.modelId?.trim()) return 'acp';
+  return 'model';
+}
+
+export function behaviorExecutorPromptFields(prompts: Record<string, string>): Record<string, string> {
+  const executorKind = resolveBehaviorExecutorKind(prompts);
+  const fields: Record<string, string> = { executorKind };
+  if (executorKind === 'acp' && prompts.agentId?.trim()) fields.agentId = prompts.agentId.trim();
+  if (executorKind === 'model' && prompts.modelId?.trim()) fields.modelId = prompts.modelId.trim();
+  return fields;
+}
 
 type BehaviorExecutorPickerProps = {
   projectId: string;
@@ -16,7 +34,7 @@ type BehaviorExecutorPickerProps = {
 };
 
 function isAcpAgent(agent: AgentResponse): boolean {
-  return agent.type === 'acp' || Boolean(agent.acpCommand) || Boolean(agent.acpProviderId);
+  return agent.type === 'acp' || Boolean(agent.acpCommand) || Boolean(agent.acpProvider);
 }
 
 export function BehaviorExecutorPicker({
@@ -33,25 +51,23 @@ export function BehaviorExecutorPicker({
   const acpAgents = (agentsQuery.data ?? []).filter((agent) => isAcpAgent(agent as AgentResponse));
 
   return (
-    <div style={{ display: 'grid', gap: 10 }}>
-      <label>
-        {uiText('projects.activity.messages.model.a1b2c3')}
+    <div style={{ display: 'grid', gap: 12 }}>
+      <BehaviorField label={uiText('projects.behavior.executor.kind.a1c020')}>
         <select
-          aria-label={uiText('projects.activity.messages.model.a1b2c3')}
-          style={inputStyle}
+          className="lk-select lk-control-compact"
+          aria-label={uiText('projects.behavior.executor.kind.a1c020')}
           value={executorKind}
           onChange={(event) => onExecutorKindChange(event.target.value === 'acp' ? 'acp' : 'model')}
         >
-          <option value="model">LLM</option>
-          <option value="acp">ACP</option>
+          <option value="model">{uiText('projects.behavior.executor.llm.a1c021')}</option>
+          <option value="acp">{uiText('projects.behavior.executor.acp.a1c022')}</option>
         </select>
-      </label>
+      </BehaviorField>
       {executorKind === 'model' ? (
-        <label>
-          {uiText('projects.select.a.model.a1b2c4')}
+        <BehaviorField label={uiText('projects.behavior.executor.model.a1c023')}>
           <select
-            aria-label={uiText('projects.select.a.model.a1b2c4')}
-            style={inputStyle}
+            className="lk-select lk-control-compact"
+            aria-label={uiText('projects.behavior.executor.model.a1c023')}
             value={modelId}
             onChange={(event) => onModelIdChange(event.target.value)}
           >
@@ -62,13 +78,12 @@ export function BehaviorExecutorPicker({
               </option>
             ))}
           </select>
-        </label>
+        </BehaviorField>
       ) : (
-        <label>
-          {uiText('components.acp.type.f4ac3b')}
+        <BehaviorField label={uiText('projects.behavior.executor.agent.a1c024')}>
           <select
-            aria-label={uiText('components.acp.type.f4ac3b')}
-            style={inputStyle}
+            className="lk-select lk-control-compact"
+            aria-label={uiText('projects.behavior.executor.agent.a1c024')}
             value={agentId}
             onChange={(event) => onAgentIdChange(event.target.value)}
           >
@@ -79,8 +94,38 @@ export function BehaviorExecutorPicker({
               </option>
             ))}
           </select>
-        </label>
+        </BehaviorField>
       )}
     </div>
+  );
+}
+
+type BehaviorExecutorSectionProps = {
+  projectId: string;
+  prompts: Record<string, string>;
+  onChange: (next: Record<string, string>) => void;
+};
+
+export function BehaviorExecutorSection({ projectId, prompts, onChange }: BehaviorExecutorSectionProps) {
+  const executorKind = resolveBehaviorExecutorKind(prompts);
+  return (
+    <>
+      <BehaviorExecutorPicker
+        projectId={projectId}
+        executorKind={executorKind}
+        modelId={prompts.modelId ?? ''}
+        agentId={prompts.agentId ?? ''}
+        onExecutorKindChange={(kind) =>
+          onChange({
+            ...prompts,
+            executorKind: kind,
+            ...(kind === 'model' ? { agentId: '' } : { modelId: '' }),
+          })
+        }
+        onModelIdChange={(modelId) => onChange({ ...prompts, executorKind: 'model', modelId, agentId: '' })}
+        onAgentIdChange={(agentId) => onChange({ ...prompts, executorKind: 'acp', agentId, modelId: '' })}
+      />
+      <p style={hintStyle}>{uiText('projects.behavior.executor.hint.a1c025')}</p>
+    </>
   );
 }

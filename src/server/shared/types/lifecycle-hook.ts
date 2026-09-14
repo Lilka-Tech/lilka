@@ -20,7 +20,7 @@ export const LifecycleHookEventSchema = z.enum([
 
 export type LifecycleHookEvent = z.infer<typeof LifecycleHookEventSchema>;
 
-export const BehaviorHookKeySchema = z.enum(['memory-extraction', 'self-improvement']);
+export const BehaviorHookKeySchema = z.enum(['memory-extraction', 'self-improvement', 'session-context']);
 export type BehaviorHookKey = z.infer<typeof BehaviorHookKeySchema>;
 
 export const HookHandlerTypeSchema = z.enum(['agency', 'command', 'mcp_tool']);
@@ -78,6 +78,7 @@ export type LifecycleHookPayload = {
   subagentType?: string;
   userPrompt?: string;
   model?: string;
+  cronExpression?: string;
 };
 
 export const NATIVE_HOOK_CATALOG: Array<{
@@ -85,30 +86,31 @@ export const NATIVE_HOOK_CATALOG: Array<{
   event: LifecycleHookEvent;
   name: string;
   description: string;
-  defaultMatcher?: string;
-  supportsMatcher: boolean;
   uiOnly?: boolean;
 }> = [
-  { nativeKey: 'codex.session-start', event: 'SessionStart', name: 'Session start', description: 'Runs when a chat session starts or resumes.', defaultMatcher: 'startup|resume', supportsMatcher: true },
-  { nativeKey: 'codex.session-end', event: 'SessionEnd', name: 'Session end', description: 'Runs when the main conversation thread ends.', supportsMatcher: true },
-  { nativeKey: 'codex.user-prompt-submit', event: 'UserPromptSubmit', name: 'User prompt submit', description: 'Runs when the user submits a message.', supportsMatcher: false },
-  { nativeKey: 'codex.pre-tool-use', event: 'PreToolUse', name: 'Pre tool use', description: 'Runs before a tool call executes.', defaultMatcher: 'Bash', supportsMatcher: true },
-  { nativeKey: 'codex.post-tool-use', event: 'PostToolUse', name: 'Post tool use', description: 'Runs after a tool call completes.', defaultMatcher: 'Bash|Write|Edit', supportsMatcher: true },
-  { nativeKey: 'codex.permission-request', event: 'PermissionRequest', name: 'Permission request', description: 'Runs when a tool requests approval.', defaultMatcher: 'Bash', supportsMatcher: true },
-  { nativeKey: 'codex.pre-compact', event: 'PreCompact', name: 'Pre compact', description: 'Runs before context compaction.', defaultMatcher: 'auto', supportsMatcher: true },
-  { nativeKey: 'codex.post-compact', event: 'PostCompact', name: 'Post compact', description: 'Runs after context compaction.', defaultMatcher: 'auto', supportsMatcher: true },
-  { nativeKey: 'codex.stop', event: 'Stop', name: 'Stop', description: 'Runs when an agent turn completes.', supportsMatcher: false },
-  { nativeKey: 'codex.interrupt', event: 'Interrupt', name: 'Interrupt', description: 'Runs when the user interrupts an active turn.', supportsMatcher: false },
-  { nativeKey: 'codex.subagent-start', event: 'SubagentStart', name: 'Subagent start', description: 'Runs when a subagent session starts.', supportsMatcher: true },
-  { nativeKey: 'codex.subagent-stop', event: 'SubagentStop', name: 'Subagent stop', description: 'Runs when a subagent session stops.', supportsMatcher: true },
+  { nativeKey: 'codex.session-start', event: 'SessionStart', name: 'Session start', description: 'Fires when a Lilka chat session starts or resumes.' },
+  { nativeKey: 'codex.session-end', event: 'SessionEnd', name: 'Session end', description: 'Fires when the main conversation thread ends.' },
+  { nativeKey: 'codex.user-prompt-submit', event: 'UserPromptSubmit', name: 'User prompt submit', description: 'Fires when the user submits a message.' },
+  { nativeKey: 'codex.pre-tool-use', event: 'PreToolUse', name: 'Pre tool use', description: 'Fires before any tool call executes.' },
+  { nativeKey: 'codex.post-tool-use', event: 'PostToolUse', name: 'Post tool use', description: 'Fires after any tool call completes.' },
+  { nativeKey: 'codex.permission-request', event: 'PermissionRequest', name: 'Permission request', description: 'Fires when a tool requests approval.' },
+  { nativeKey: 'codex.pre-compact', event: 'PreCompact', name: 'Pre compact', description: 'Fires before context compaction.' },
+  { nativeKey: 'codex.post-compact', event: 'PostCompact', name: 'Post compact', description: 'Fires after context compaction.' },
+  { nativeKey: 'codex.stop', event: 'Stop', name: 'Stop', description: 'Fires when an agent turn completes.' },
+  { nativeKey: 'codex.interrupt', event: 'Interrupt', name: 'Interrupt', description: 'Fires when the user interrupts an active turn.' },
+  { nativeKey: 'codex.subagent-start', event: 'SubagentStart', name: 'Subagent start', description: 'Fires when a subagent session starts.' },
+  { nativeKey: 'codex.subagent-stop', event: 'SubagentStop', name: 'Subagent stop', description: 'Fires when a subagent session stops.' },
+  { nativeKey: 'codex.cron', event: 'Cron', name: 'Cron', description: 'Fires on the configured schedule.' },
   {
     nativeKey: 'lilka.computer-history-batch',
     event: 'ComputerHistoryBatch',
     name: 'Computer History batch',
     description: 'Managed separately via Computer History settings. This hook is read-only in Behaviors.',
-    supportsMatcher: false,
     uiOnly: true,
   },
 ];
 
+export const BEHAVIOR_HOOK_KEYS: BehaviorHookKey[] = ['memory-extraction', 'self-improvement', 'session-context'];
+
+/** Behaviors whose hooks dispatch async side effects (memory / improvement agencies). */
 export const HOOKABLE_BEHAVIOR_KEYS: BehaviorHookKey[] = ['memory-extraction', 'self-improvement'];

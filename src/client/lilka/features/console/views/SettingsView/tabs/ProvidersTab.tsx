@@ -385,7 +385,7 @@ function ProviderForm({
           />
         </Field>
         <Field label={uiText('console.token.based.billing.052836')}>
-          <select
+          <select className="lk-select lk-control-compact"
             aria-label={uiText('console.token.based.billing.052836')}
             value={draft.billingMode}
             onChange={(e) => setField('billingMode', e.target.value as ProviderDraft['billingMode'])}
@@ -435,7 +435,7 @@ function ProviderForm({
             }}
           >
             <Field label={uiText('components.destination.bd2fd9')}>
-              <select
+              <select className="lk-select lk-control-compact"
                 aria-label={uiText('console.authentication.field.target.72498d')}
                 value={field.target}
                 onChange={(e) => updateAuthField(index, { target: e.target.value as AuthFieldTarget })}

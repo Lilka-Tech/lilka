@@ -238,7 +238,7 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
         <div style={sectionBodyStyle}>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={labelStyle}>{uiText('account.name.13030d')}</span>
-            <input aria-label={uiText('console.skill.name.21942a')} value={name} onChange={(event) => setName(event.target.value)} style={inputStyle} />
+            <input aria-label={uiText('console.skill.name.21942a')} value={name} onChange={(event) => setName(event.target.value)} />
           </label>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={labelStyle}>{uiText('components.description.469768')}</span>
@@ -252,7 +252,7 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
           </label>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={labelStyle}>{uiText('components.optional.group.46093d')}</span>
-            <select value={groupId} onChange={(event) => setGroupId(event.target.value)} style={inputStyle}>
+            <select className="lk-select lk-control-compact" value={groupId} onChange={(event) => setGroupId(event.target.value)}>
               <option value="">{uiText('console.no.group.576edc')}</option>
               {groups.map((group) => (
                 <option key={group.id} value={group.id}>
@@ -348,7 +348,7 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
                   value={newFilePath}
                   onChange={(event) => setNewFilePath(event.target.value)}
                   placeholder="scripts/run.py"
-                  style={inputStyle}
+                 
                 />
                 <textarea
                   rows={5}

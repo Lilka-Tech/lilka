@@ -270,7 +270,7 @@ export function ModelsTab() {
       <div style={addModelGridStyle}>
         <label style={fieldLabelStyle}>
           <span style={fieldLabelTextStyle}>Provider</span>
-          <select value={selectedProviderId} onChange={(e) => setProviderId(e.target.value)} disabled={availableProviders.length === 0} style={inputStyle}>
+          <select className="lk-select lk-control-compact" value={selectedProviderId} onChange={(e) => setProviderId(e.target.value)} disabled={availableProviders.length === 0}>
             {availableProviders.length === 0 ? <option value="">{uiText('console.no.configured.providers.adfe54')}</option> : null}
             {availableProviders.map((provider) => (
               <option key={provider.id} value={provider.id}>
@@ -285,7 +285,7 @@ export function ModelsTab() {
             placeholder={uiText('console.model.gpt.4o.llama3.2.my.model.1a2501')}
             value={modelName}
             onChange={(e) => setModelName(e.target.value)}
-            style={inputStyle}
+           
           />
         </label>
         <Button
@@ -347,7 +347,7 @@ export function ModelsTab() {
               onChange={(event) => setEditName(event.target.value)}
               aria-required="true"
               aria-invalid={Boolean(editError)}
-              style={inputStyle}
+             
             />
             <span style={fieldLabelTextStyle}>{uiText('console.name.sent.to.the.provider.on.future.runs.id.511995')}</span>
           </label>
@@ -371,7 +371,7 @@ export function ModelsTab() {
                     value={pricingDraft[field]}
                     onChange={(event) => setPricingDraft((current) => ({ ...current, [field]: event.target.value }))}
                     placeholder={uiText('console.unknown.11ab62')}
-                    style={inputStyle}
+                   
                   />
                 </label>
               ))

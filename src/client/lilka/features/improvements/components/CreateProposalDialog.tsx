@@ -48,8 +48,6 @@ const bodyStyle: CSSProperties = {
 const fieldStyle: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 4 };
 const labelStyle: CSSProperties = { fontSize: 11.5, fontWeight: 600, color: 'var(--lk-fg-2)' };
 const textareaStyle: CSSProperties = { ...inputStyle, height: 'auto', minHeight: 64, paddingBlock: 8, resize: 'vertical' };
-const selectStyle: CSSProperties = { ...inputStyle, cursor: 'pointer' };
-
 const TARGET_LABELS: Record<ImprovementTargetType, string> = {
   [ImprovementTargetType.AGENT_PROMPT]: uiText('console.agent.prompt.e26643'),
   [ImprovementTargetType.SKILL]: 'Skill',
@@ -210,14 +208,13 @@ export function CreateProposalDialog({ isOpen, projectId, onClose, onSuccess }: 
               <label style={labelStyle} htmlFor={`${idBase}-targetType`}>
                 {uiText('improvements.target.type.732692')}
               </label>
-              <select
+              <select className="lk-select lk-control-compact"
                 id={`${idBase}-targetType`}
                 value={targetType}
                 onChange={(e) => {
                   setTargetType(e.target.value as ImprovementTargetType);
                   setTargetId('');
                 }}
-                style={selectStyle}
               >
                 {Object.entries(TARGET_LABELS).map(([value, label]) => (
                   <option key={value} value={value}>
@@ -231,7 +228,7 @@ export function CreateProposalDialog({ isOpen, projectId, onClose, onSuccess }: 
               <label style={labelStyle} htmlFor={`${idBase}-targetId`}>
                 {uiText('components.target.optional.e89f70')}
               </label>
-              <select id={`${idBase}-targetId`} value={targetId} onChange={(e) => setTargetId(e.target.value)} style={selectStyle}>
+              <select className="lk-select lk-control-compact" id={`${idBase}-targetId`} value={targetId} onChange={(e) => setTargetId(e.target.value)}>
                 <option value="">{uiText('components.select.5b9c7b')}</option>
                 {targetOptions.map((opt) => (
                   <option key={opt.id} value={opt.id}>

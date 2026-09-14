@@ -1,88 +1,178 @@
 /* Shared native controls. Comfortable is the default; compact keeps the same
    keyboard semantics for dense desktop forms. Both the control and its popup
    use Lilka tokens on the Chromium versions shipped with Electron. */
-.lk-select {
+
+.lk-select,
+select:not([data-unstyled]) {
   --lk-control-height: 44px;
+  --lk-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   min-height: var(--lk-control-height);
   min-width: 0;
   max-width: 100%;
-  padding: 8px 12px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 32px 8px 12px;
   border: 1px solid var(--lk-border);
-  border-radius: var(--lk-r-sm, 6px);
-  background: var(--lk-bg-2);
+  border-radius: 8px;
+  background-color: var(--lk-bg-2);
+  background-image: var(--lk-select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 10px center;
   color: var(--lk-fg);
   font: inherit;
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 1.4;
   cursor: pointer;
+  transition:
+    border-color 0.12s ease,
+    box-shadow 0.12s ease,
+    background-color 0.12s ease;
 }
-.lk-select.lk-control-compact {
-  --lk-control-height: 32px;
-  padding-block: 4px;
+
+.lk-select.lk-control-compact,
+select:not([data-unstyled]) {
+  --lk-control-height: 34px;
+  padding-block: 0;
+  padding-inline: 10px 32px;
+  font-size: 12.5px;
 }
-.lk-select:hover:not(:disabled) {
-  border-color: var(--lk-fg-3);
+
+.lk-select:hover:not(:disabled),
+select:not([data-unstyled]):hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--lk-accent) 24%, var(--lk-border));
 }
+
 .lk-select:focus-visible,
+select:not([data-unstyled]):focus-visible,
 .lk-checkbox:focus-visible {
-  outline: 2px solid var(--lk-accent);
-  outline-offset: 3px;
+  outline: none;
+  border-color: var(--lk-accent);
+  box-shadow: 0 0 0 2px var(--lk-accent-ring);
 }
-.lk-select:disabled {
+
+.lk-select:disabled,
+select:not([data-unstyled]):disabled {
   color: var(--lk-fg-3);
-  background: var(--lk-bg);
+  background-color: var(--lk-bg);
   cursor: not-allowed;
+  opacity: 0.72;
 }
+
 @supports (appearance: base-select) {
+  .lk-select {
+    appearance: base-select;
+    display: inline-flex;
+    align-items: center;
+    background-image: none;
+    padding-inline-end: 12px;
+  }
+
   .lk-select,
   .lk-select::picker(select) {
     appearance: base-select;
   }
+
   .lk-select::picker-icon {
     color: var(--lk-fg-2);
     margin-inline-start: auto;
-    padding-inline-start: 12px;
+    padding-inline-start: 8px;
   }
+
   .lk-select::picker(select) {
     background: var(--lk-panel);
     color: var(--lk-fg);
     border: 1px solid var(--lk-border);
-    border-radius: var(--lk-r-sm, 6px);
+    border-radius: 8px;
     padding: 4px;
     box-shadow: var(--lk-sh-1);
     max-height: min(320px, 60vh);
     overflow-y: auto;
   }
+
   .lk-select option {
+    display: flex;
+    align-items: center;
     min-height: var(--lk-control-height);
-    padding: 8px 12px;
-    border-radius: 4px;
+    padding: 0 12px;
+    border-radius: 6px;
     white-space: normal;
     overflow-wrap: anywhere;
+    cursor: pointer;
+    transition:
+      background-color 0.12s ease,
+      color 0.12s ease;
   }
+
+  .lk-select option::checkmark {
+    display: none;
+  }
+
   .lk-select option:checked {
-    background: var(--lk-bg-3);
+    background: color-mix(in oklab, var(--lk-accent) 14%, var(--lk-panel));
+    color: var(--lk-fg);
     font-weight: 600;
   }
-  .lk-select option:hover {
-    background: var(--lk-bg-2);
+
+  .lk-select option:where(:hover, :focus-visible, :active) {
+    background: var(--lk-bg-3);
+    color: var(--lk-fg);
+    outline: none;
   }
-  .lk-select option:focus-visible {
-    background: var(--lk-bg-2);
-    outline: 2px solid var(--lk-accent);
-    outline-offset: -2px;
-  }
-  .lk-select option::checkmark {
+
+  .lk-select option:checked:where(:hover, :focus-visible, :active) {
+    background: color-mix(in oklab, var(--lk-accent) 20%, var(--lk-panel));
     color: var(--lk-fg);
   }
+
   .lk-select option:disabled {
     color: var(--lk-fg-3);
     cursor: not-allowed;
   }
+
+  .lk-select optgroup {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--lk-fg-3);
+    padding: 8px 8px 4px;
+  }
+
   .lk-select optgroup + optgroup {
     border-top: 1px solid var(--lk-border);
+    margin-top: 4px;
+    padding-top: 10px;
   }
 }
+
+@supports not (appearance: base-select) {
+  .lk-select,
+  select:not([data-unstyled]) {
+    appearance: none;
+    -webkit-appearance: none;
+  }
+}
+
+.cron-schedule-button {
+  border: 1px solid var(--lk-border);
+  outline: none;
+  box-shadow: none;
+}
+
+.cron-schedule-button:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.cron-schedule-button:focus-visible {
+  outline: 2px solid var(--lk-accent);
+  outline-offset: 2px;
+}
+
+.cron-schedule-button[data-active='true'] {
+  border-color: color-mix(in oklab, var(--lk-accent) 40%, var(--lk-border));
+}
+
 .lk-checkbox-label {
   display: flex;
   align-items: center;

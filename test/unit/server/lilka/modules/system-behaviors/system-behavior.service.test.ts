@@ -65,9 +65,11 @@ describe('agency-backed behavior step + shared prompt editing', () => {
       findOne: async () => ({ enabled: true, prompts: {} }),
       manager: { getRepository: () => projectRepo },
     };
+    const agentRow = { id: 'agent-1', systemPrompt: overrides.agentPrompt ?? 'shared prompt', model: null };
     const agentsRepo = {
-      findOneBy: async () => ({ id: 'agent-1', systemPrompt: overrides.agentPrompt ?? 'shared prompt' }),
-      findOneByOrFail: async () => ({ id: 'agent-1', systemPrompt: overrides.agentPrompt ?? 'shared prompt' }),
+      findOne: async () => agentRow,
+      findOneBy: async () => agentRow,
+      findOneByOrFail: async () => agentRow,
       update: async (id: string, data: any) => agentUpdates.push({ id, data }),
     };
     const agenciesRepo = { update: async (id: string, data: any) => updates.push({ agencyId: id, ...data }) };
