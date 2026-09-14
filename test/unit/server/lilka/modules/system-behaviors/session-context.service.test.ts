@@ -19,7 +19,7 @@ it('reuses persisted session context after the first message', async () => {
     findOne: mock(async () => ({ sessionContext: 'cached context', sessionContextCwd: '/workspace' })),
     update: mock(async () => {}),
   };
-  const agentsMd = { execute: mock(async () => 'fresh') };
+    const agentsMd = { read: mock(async () => 'fresh') };
   const service = new SessionContextService(
     createPinoLoggerMock() as any,
     conversations as any,
@@ -35,7 +35,7 @@ it('reuses persisted session context after the first message', async () => {
   });
 
   expect(result).toBe('cached context');
-  expect(agentsMd.execute).not.toHaveBeenCalled();
+    expect(agentsMd.read).not.toHaveBeenCalled();
 });
 
 it('persists AGENTS.md content on the first message', async () => {
@@ -43,7 +43,7 @@ it('persists AGENTS.md content on the first message', async () => {
     findOne: mock(async () => ({ sessionContext: null })),
     update: mock(async () => {}),
   };
-  const agentsMd = { execute: mock(async () => 'AGENTS.md rules') };
+    const agentsMd = { read: mock(async () => 'AGENTS.md rules') };
   const service = new SessionContextService(
     createPinoLoggerMock() as any,
     conversations as any,
@@ -66,7 +66,8 @@ it('re-resolves session context when workspace cwd changes', async () => {
     findOne: mock(async () => ({ sessionContext: 'cached context', sessionContextCwd: '/old' })),
     update: mock(async () => {}),
   };
-  const agentsMd = { execute: mock(async () => 'new workspace rules') };
+  const readAgentsMd = mock(async () => 'new workspace rules');
+  const agentsMd = { read: readAgentsMd };
   const service = new SessionContextService(
     createPinoLoggerMock() as any,
     conversations as any,
@@ -82,5 +83,5 @@ it('re-resolves session context when workspace cwd changes', async () => {
   });
 
   expect(result).toBe('new workspace rules');
-  expect(agentsMd.execute).toHaveBeenCalled();
+  expect(readAgentsMd).toHaveBeenCalled();
 });

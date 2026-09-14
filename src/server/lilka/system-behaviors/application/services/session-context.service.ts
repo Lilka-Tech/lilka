@@ -5,7 +5,7 @@ import { Repository } from 'typeorm';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import type { LifecycleHookPayload } from '@/server/shared/types/lifecycle-hook';
 import { BehaviorHookService } from './behavior-hook.service';
-import { SessionContextCommandService } from './session-context-command.service';
+import { AgentsMdReaderService } from './agents-md-reader.service';
 
 @Injectable()
 export class SessionContextService {
@@ -14,7 +14,7 @@ export class SessionContextService {
     private readonly logger: PinoLogger,
     @InjectRepository(ConversationEntity) private readonly conversations: Repository<ConversationEntity>,
     @Optional() private readonly behaviorHooks?: BehaviorHookService,
-    @Optional() private readonly agentsMd?: SessionContextCommandService,
+    @Optional() private readonly agentsMd?: AgentsMdReaderService,
   ) {}
 
   async resolveForConversation(input: {
@@ -48,7 +48,7 @@ export class SessionContextService {
 
     let merged = '';
     try {
-      merged = (await this.agentsMd.execute(input.payload)).trim();
+      merged = (await this.agentsMd.read(input.payload)).trim();
     } catch (error) {
       this.logger.warn(
         { error: error instanceof Error ? error.message : String(error) },

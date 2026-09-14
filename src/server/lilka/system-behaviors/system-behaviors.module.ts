@@ -21,7 +21,7 @@ import { LifecycleHookEmitter } from './application/services/lifecycle-hook-emit
 import { BehaviorAgencyRunnerService } from './application/services/behavior-agency-runner.service';
 import { HookCommandExecutorService } from './application/services/hook-command-executor.service';
 import { LifecycleHookExecutorService } from './application/services/lifecycle-hook-executor.service';
-import { SessionContextCommandService } from './application/services/session-context-command.service';
+import { AgentsMdReaderService } from './application/services/agents-md-reader.service';
 import { SessionContextService } from './application/services/session-context.service';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { BehaviorHookBindingEntity } from './domain/entities/behavior-hook-binding.entity';
@@ -52,7 +52,7 @@ import { SystemBehaviorMigrationSeed } from './outbound/seed/system-behavior-mig
     LifecycleHookEmitter,
     BehaviorAgencyRunnerService,
     HookCommandExecutorService,
-    SessionContextCommandService,
+    AgentsMdReaderService,
     SessionContextService,
     LifecycleHookExecutorService,
     SystemBehaviorRouter,

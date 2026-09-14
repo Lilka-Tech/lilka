@@ -4,8 +4,8 @@ import { Injectable } from '@nestjs/common';
 import type { LifecycleHookPayload } from '@/server/shared/types/lifecycle-hook';
 
 @Injectable()
-export class SessionContextCommandService {
-  async execute(payload: LifecycleHookPayload): Promise<string> {
+export class AgentsMdReaderService {
+  async read(payload: LifecycleHookPayload): Promise<string> {
     const cwd = payload.cwd?.trim();
     if (!cwd) return '';
     const chunks: string[] = [];

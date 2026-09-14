@@ -41,7 +41,7 @@ export const en: Record<string, Message> = {
   'projects.hook.event.a1c013': 'Event',
   'projects.hook.event.missing.a1c014': 'This event is not available yet. Reload the page to initialize hooks.',
   'projects.hook.system.prompt.a1c010': 'System prompt',
-  'projects.hook.command.placeholder.a1c011': 'e.g. python3 .codex/hooks/post_tool_use.py',
+  'projects.hook.command.placeholder.a1c011': 'e.g. python3 .codex/hooks/post_tool_use.py (advanced custom hooks only)',
   'projects.hook.native.a1b2e0': 'Native',
   'projects.hook.custom.a1b2e1': 'Custom',
   'projects.hook.matcher.a1b2e2': 'Matcher',
@@ -57,7 +57,7 @@ export const en: Record<string, Message> = {
   'projects.hook.prompt.placeholder.a1b2ec': 'Tell the agent what to extract and whether to save in ai-memory, MemPalace, or both.',
   'projects.hook.command.a1b2ed': 'Command',
   'projects.hook.command.help.a1c023':
-    'Internal Lilka commands start with @lilka/. Advanced setups may use a shell script that receives hook JSON on stdin.',
+    'Optional shell script for advanced custom hooks (requires LILKA_HOOK_ALLOW_SHELL). Native behaviors and session context do not use commands.',
   'projects.hook.tool.filter.a1c020': 'Tool filter',
   'projects.hook.tool.filter.placeholder.a1c021': 'Bash|Write|Edit',
   'projects.hook.tool.filter.help.a1c022':
@@ -66,7 +66,6 @@ export const en: Record<string, Message> = {
   'projects.session.context.a1c030': 'Session context',
   'projects.hook.agency.dispatch.help.a1c030':
     'When enabled, this event runs the {behavior} agency configured above. Tasks appear in the project task workflow.',
-  'projects.hook.session.context.help.a1c031': 'Reads AGENTS.md from the workspace at session start and injects the output into chat context.',
   'projects.session.context.help.a1c039': 'Reads AGENTS.md from the project workspace once per chat session and injects it into every agent turn.',
   'projects.chat.context.a1c032': 'Chat context',
   'projects.chat.context.help.a1c033': 'Controls what Lilka injects automatically into project chat agents.',
@@ -76,8 +75,6 @@ export const en: Record<string, Message> = {
   'projects.behavior.agency.running.a1c036': '{label} is running.',
   'projects.behavior.agency.running.plural.a1c037': '{label} is running ({count} active tasks).',
   'projects.memory.extraction.running.label.a1c038': 'Memory extraction',
-  'projects.session.context.help.a1c031':
-    'Runs once when a chat session starts. Command output is injected into the agent context for that conversation.',
   'console.knowledge.labs.tool.access.help.a1c040':
     'Bound labs scope the search_knowledge workspace tool. Knowledge is retrieved on demand, not injected automatically.',
   'projects.hook.mcp.server.a1b2ee': 'MCP server',
