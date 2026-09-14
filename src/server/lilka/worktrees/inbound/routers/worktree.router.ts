@@ -6,6 +6,8 @@ import {
   CleanupOrphanInputSchema,
   CreateManagedWorktreeInputSchema,
   CreateProjectWorktreeInputSchema,
+  DeleteProjectWorktreeInputSchema,
+  DeleteProjectWorktreeResultSchema,
   ImportedLineagesResponseSchema,
   LegacyWorkspaceCleanupStatusSchema,
   ListProjectWorktreesInputSchema,
@@ -75,14 +77,17 @@ export class WorktreeRouter {
   }
 
   @Query({ input: QueryWorkspaceChangesInputSchema, output: WorkspaceChangesResponseSchema })
-  queryWorkspaceChanges(
-    @Input() input: { projectId: string; selection: Parameters<WorktreeService['queryChanges']>[1]; repositoryPath?: string; compareBranch?: string },
-  ) {
-    return this.worktrees.queryChanges(input.projectId, input.selection, input.repositoryPath, input.compareBranch);
+  queryWorkspaceChanges(@Input() input: { projectId: string; selection: Parameters<WorktreeService['queryChanges']>[1]; repositoryPath?: string }) {
+    return this.worktrees.queryChanges(input.projectId, input.selection, input.repositoryPath);
   }
 
   @Mutation({ input: CleanupOrphanInputSchema, output: ManagedWorktreeCleanupResultSchema })
   cleanupOrphan(@Input() input: { projectId: string; repositoryPath: string; worktreePath: string }) {
     return this.worktrees.cleanupOrphan(input.projectId, input.repositoryPath, input.worktreePath);
+  }
+
+  @Mutation({ input: DeleteProjectWorktreeInputSchema, output: DeleteProjectWorktreeResultSchema })
+  deleteProjectWorktree(@Input() input: { projectId: string; repositoryPath: string; worktreePath: string; deleteBranch?: boolean }) {
+    return this.worktrees.deleteProjectWorktree(input);
   }
 }

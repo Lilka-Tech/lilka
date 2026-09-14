@@ -28,7 +28,6 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
   const repositories = worktrees.data?.repositories ?? [];
   const [selectedRepositoryPath, setSelectedRepositoryPath] = useState('');
   const [reviewWorktreePaths, setReviewWorktreePaths] = useState<Record<string, string>>({});
-  const [reviewCompareBranches, setReviewCompareBranches] = useState<Record<string, string>>({});
   const [reviewSessions, setReviewSessions] = useState<Array<{ key: string; rootPath: string; repositoryPath: string; selection: WorkspaceSelection }>>([]);
   const [auxiliaryView, setAuxiliaryView] = useState<ReviewAuxiliaryView>(showChangesOption ? 'changes' : 'files');
   const hasMultipleRepositories = repositories.length > 1;
@@ -75,14 +74,8 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
         : selection,
     [activeMember, selection],
   );
-  const activeCompareBranch = activeRepository ? reviewCompareBranches[activeRepository.repositoryPath] ?? null : null;
   const changes = trpc.worktreeRouter.queryWorkspaceChanges.useQuery(
-    {
-      projectId,
-      selection: reviewSelection ?? { version: 1, members: [] },
-      repositoryPath: activeRepository?.repositoryPath,
-      compareBranch: activeCompareBranch ?? undefined,
-    },
+    { projectId, selection: reviewSelection ?? { version: 1, members: [] }, repositoryPath: activeRepository?.repositoryPath },
     { enabled: Boolean(reviewSelection?.members.length && activeRepository), refetchInterval: 10_000 },
   );
   const visibleChanges = (changes.data?.changes ?? []).filter(
@@ -121,18 +114,26 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
 
   const choose = (repositoryPath: string, worktreePath: string) => {
     setReviewWorktreePaths((current) => ({ ...current, [repositoryPath]: worktreePath }));
-    setReviewCompareBranches((current) => {
-      if (!(repositoryPath in current)) return current;
-      const next = { ...current };
-      delete next[repositoryPath];
-      return next;
-    });
   };
   const setProjectWorkspace = trpc.worktreeRouter.setProjectWorkspace.useMutation({
     onSuccess: async () => utils.worktreeRouter.listProjectWorktrees.invalidate({ projectId }),
   });
-  const cleanupOrphan = trpc.worktreeRouter.cleanupOrphan.useMutation({
-    onSuccess: async () => utils.worktreeRouter.listProjectWorktrees.invalidate({ projectId }),
+  const createWorktree = trpc.worktreeRouter.createProjectWorktree.useMutation({
+    onSuccess: async (created) => {
+      setReviewWorktreePaths((current) => ({ ...current, [created.repositoryPath]: created.worktreePath }));
+      await utils.worktreeRouter.listProjectWorktrees.invalidate({ projectId });
+    },
+  });
+  const deleteWorktree = trpc.worktreeRouter.deleteProjectWorktree.useMutation({
+    onSuccess: async (deleted) => {
+      setReviewWorktreePaths((current) => {
+        if (current[deleted.repositoryPath] !== deleted.worktreePath) return current;
+        const next = { ...current };
+        delete next[deleted.repositoryPath];
+        return next;
+      });
+      await utils.worktreeRouter.listProjectWorktrees.invalidate({ projectId });
+    },
   });
   const navigateToFilesRootRef = useRef<(() => void) | null>(null);
   const [filesToolbarPortalTarget, setFilesToolbarPortalTarget] = useState<HTMLDivElement | null>(null);
@@ -175,7 +176,8 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
                   ? ((worktrees.error ??
                       changes.error ??
                       setProjectWorkspace.error ??
-                      cleanupOrphan.error ??
+                      createWorktree.error ??
+                      deleteWorktree.error ??
                       openImportedLineage.error ??
                       importedLineages.error) as Error | null)
                   : null
@@ -233,36 +235,26 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
         activeRepository={activeRepository}
         activeMember={activeMember}
         showRepositoryPicker={hasMultipleRepositories}
-        actionsDisabled={cleanupOrphan.isPending || setProjectWorkspace.isPending}
+        actionsDisabled={setProjectWorkspace.isPending || createWorktree.isPending || deleteWorktree.isPending}
         onSelectRepository={setSelectedRepositoryPath}
         onSelectWorktree={choose}
-        activeCompareBranch={activeCompareBranch}
-        onSelectCompareBranch={(repositoryPath, branch) => {
-          setReviewCompareBranches((current) => ({ ...current, [repositoryPath]: branch }));
-        }}
         onActivateWorkspace={(worktree) => {
           const next = selectProjectWorkspace(selection ?? fallbackSelection, repositories, worktree);
           if (!next) return;
-          if (!window.confirm(uiText('projects.switch.the.project.s.active.workspace.to.this.worktree.dfbd65'))) return;
           setProjectWorkspace.mutate(
             { projectId, selection: next },
             {
               onSuccess: () => {
                 setReviewWorktreePaths((current) => ({ ...current, [worktree.repositoryPath]: worktree.worktreePath }));
-                setReviewCompareBranches((current) => {
-                  if (!(worktree.repositoryPath in current)) return current;
-                  const next = { ...current };
-                  delete next[worktree.repositoryPath];
-                  return next;
-                });
               },
             },
           );
         }}
-        onCopyPath={(worktree) => {
-          navigator.clipboard.writeText(worktree.worktreePath).catch(() => undefined);
+        onCreateWorktree={(repositoryPath, branch) => createWorktree.mutate({ projectId, repositoryPath, baseBranch: branch, branchName: branch })}
+        onDeleteWorktree={(worktree) => {
+          if (!window.confirm(uiText('projects.confirm.delete.worktree.and.branch.d5e2f8', { value0: worktree.branch || worktree.worktreePath }))) return;
+          deleteWorktree.mutate({ projectId, repositoryPath: worktree.repositoryPath, worktreePath: worktree.worktreePath, deleteBranch: true });
         }}
-        onCleanupOrphan={(worktree) => cleanupOrphan.mutate({ projectId, repositoryPath: worktree.repositoryPath, worktreePath: worktree.worktreePath })}
         trailingToolbar={
           <ReviewPanelViewToggle
             view={auxiliaryView}

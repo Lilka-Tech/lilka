@@ -66,7 +66,7 @@ import { QueryToolByIdInput, QueryToolGroupBySlugInput, ToolGroupListResponseSch
 import { CapabilityCatalogResponseSchema, QueryCapabilityCatalogInput } from "@/server/lilka/tools/inbound/dtos/capability-catalog.dto";
 import { DeleteTriggerResponseSchema, MutationCreateTriggerInput, MutationDeleteTriggerInput, MutationUpdateTriggerInput, QueryTriggerByIdInput, QueryTriggersInput, QueryValidateCronInput, TriggerListResponseSchema, TriggerResponseSchema, ValidateCronResponseSchema } from "../../../server/lilka/triggers/inbound/routers/../dtos/trigger.dto";
 import { AddModelPreferenceSchema, ModelPreferenceListResponseSchema, ModelPreferenceResponseSchema, QueryModelPreferencesSchema, QueryUserSettingsSchema, RemoveModelPreferenceResponseSchema, RemoveModelPreferenceSchema, SaveRemotePreferencesSchema, SyncActiveAccountSchema, UpdateUserSettingsSchema, UserSettingsResponseSchema } from "@/server/lilka/user-settings/inbound/dtos/user-settings.dto";
-import { CleanupOrphanInputSchema, CreateManagedWorktreeInputSchema, CreateProjectWorktreeInputSchema, ImportedLineagesResponseSchema, LegacyWorkspaceCleanupStatusSchema, ListProjectWorktreesInputSchema, ManagedWorktreeCleanupResultSchema, OpenImportedLineageInputSchema, OwnerWorkspaceInputSchema, OwnerWorkspaceResponseSchema, ProjectWorktreesResponseSchema, QueryWorkspaceChangesInputSchema, SetOwnerWorkspaceInputSchema, SetProjectWorkspaceSelectionInputSchema, WorkspaceChangesResponseSchema, WorkspaceSelectionMemberSchema, WorkspaceSelectionSchema } from "../../../server/lilka/worktrees/inbound/routers/../dtos/worktree.dto";
+import { CleanupOrphanInputSchema, CreateManagedWorktreeInputSchema, CreateProjectWorktreeInputSchema, DeleteProjectWorktreeInputSchema, DeleteProjectWorktreeResultSchema, ImportedLineagesResponseSchema, LegacyWorkspaceCleanupStatusSchema, ListProjectWorktreesInputSchema, ManagedWorktreeCleanupResultSchema, OpenImportedLineageInputSchema, OwnerWorkspaceInputSchema, OwnerWorkspaceResponseSchema, ProjectWorktreesResponseSchema, QueryWorkspaceChangesInputSchema, SetOwnerWorkspaceInputSchema, SetProjectWorkspaceSelectionInputSchema, WorkspaceChangesResponseSchema, WorkspaceSelectionMemberSchema, WorkspaceSelectionSchema } from "../../../server/lilka/worktrees/inbound/routers/../dtos/worktree.dto";
 
 const appRouter = t.router({
   acpRouter: t.router({
@@ -1772,6 +1772,10 @@ const appRouter = t.router({
     deleteBehaviorHook: publicProcedure
       .input(z.object({ id: z.string().uuid(), projectId: z.string().uuid(), behaviorKey: BehaviorHookKeySchema }))
       .output(z.object({ ok: z.literal(true) }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    restoreBehaviorHook: publicProcedure
+      .input(z.object({ id: z.string().uuid(), projectId: z.string().uuid(), behaviorKey: BehaviorHookKeySchema }))
+      .output(BehaviorHookBindingSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   taskRouter: t.router({
@@ -2079,6 +2083,10 @@ const appRouter = t.router({
     cleanupOrphan: publicProcedure
       .input(CleanupOrphanInputSchema)
       .output(ManagedWorktreeCleanupResultSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    deleteProjectWorktree: publicProcedure
+      .input(DeleteProjectWorktreeInputSchema)
+      .output(DeleteProjectWorktreeResultSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     })
 });

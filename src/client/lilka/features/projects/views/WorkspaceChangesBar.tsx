@@ -301,6 +301,72 @@ export function PopoverRadioItem({
   );
 }
 
+/** Row wrapper that lets a radio item share the line with a trailing icon action. */
+export function PopoverRow({ children }: { children: ReactNode }) {
+  return <div style={{ display: 'flex', alignItems: 'stretch', minWidth: 0 }}>{children}</div>;
+}
+
+/** Compact icon-only action placed at the end of a popover row (create/delete worktree). */
+export function PopoverRowAction({
+  icon,
+  label,
+  onClick,
+  disabled = false,
+  danger = false,
+}: {
+  icon: IconName;
+  label: string;
+  onClick?: () => void;
+  disabled?: boolean;
+  danger?: boolean;
+}) {
+  const color = danger ? 'var(--lk-err)' : 'var(--lk-fg-2)';
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      tabIndex={-1}
+      data-popover-item=""
+      data-popover-row-action=""
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        width: 28,
+        flexShrink: 0,
+        border: 'none',
+        background: 'transparent',
+        color,
+        cursor: disabled ? 'default' : 'pointer',
+        opacity: disabled ? 0.4 : 0.8,
+        outline: 'none',
+        transition: 'background 80ms ease',
+      }}
+      onClick={(event) => {
+        event.stopPropagation();
+        onClick?.();
+      }}
+      onMouseEnter={(e) => {
+        if (!disabled) (e.currentTarget as HTMLElement).style.background = 'var(--lk-accent-soft)';
+      }}
+      onMouseLeave={(e) => {
+        (e.currentTarget as HTMLElement).style.background = 'transparent';
+      }}
+      onFocus={(e) => {
+        if (!disabled) (e.currentTarget as HTMLElement).style.background = 'var(--lk-accent-soft)';
+      }}
+      onBlur={(e) => {
+        (e.currentTarget as HTMLElement).style.background = 'transparent';
+      }}
+    >
+      <Icon name={icon} size="sm" style={{ width: 12, height: 12 }} />
+    </button>
+  );
+}
+
 /** A command item (an action, not a selectable state). Uses `menuitem`. */
 export function PopoverActionItem({ icon, label, onClick, disabled = false }: { icon?: IconName; label: ReactNode; onClick?: () => void; disabled?: boolean }) {
   return (
@@ -478,10 +544,35 @@ export function groupWorktrees(worktrees: WorktreeDescriptor[]): WorktreeGroups 
   return { main, isolated, others };
 }
 
-/** Git branches that are not already represented by a checked-out worktree branch. */
-export function listSelectableGitBranches(branches: string[], worktrees: WorktreeDescriptor[]): string[] {
-  const checkedOut = new Set(worktrees.map((worktree) => worktree.branch).filter(Boolean));
-  return branches.filter((branch) => isUserFacingGitBranch(branch) && !checkedOut.has(branch));
+export interface BranchPickerEntry {
+  branch: string;
+  worktree: WorktreeDescriptor | null;
+}
+
+/** Lists every user-facing branch; only entries with a worktree can be selected for review. */
+export function listBranchPickerEntries(branches: string[], worktrees: WorktreeDescriptor[]): BranchPickerEntry[] {
+  const worktreesByBranch = new Map<string, WorktreeDescriptor[]>();
+  for (const worktree of worktrees) {
+    // A detached HEAD reports its SHA as `branch`; it is not a selectable ref.
+    if (!worktree.branch || worktree.detached) continue;
+    const bucket = worktreesByBranch.get(worktree.branch) ?? [];
+    bucket.push(worktree);
+    worktreesByBranch.set(worktree.branch, bucket);
+  }
+  const names = new Set<string>();
+  for (const branch of branches) {
+    if (isUserFacingGitBranch(branch)) names.add(branch);
+  }
+  for (const branch of worktreesByBranch.keys()) {
+    if (isUserFacingGitBranch(branch)) names.add(branch);
+  }
+  return [...names]
+    .sort((left, right) => left.localeCompare(right))
+    .map((branch) => {
+      const candidates = worktreesByBranch.get(branch) ?? [];
+      const worktree = candidates.find((entry) => entry.isMain) ?? candidates[0] ?? null;
+      return { branch, worktree };
+    });
 }
 
 // ─── WorkspaceChangesBar ─────────────────────────────────────────────────────────
@@ -497,14 +588,12 @@ export interface WorkspaceChangesBarProps {
   onSelectRepository: (repositoryPath: string) => void;
   /** Switch the active worktree for review (local, non-persistent). */
   onSelectWorktree: (repositoryPath: string, worktreePath: string) => void;
-  /** Compare committed changes against this branch (merge-base three-dot diff). */
-  activeCompareBranch?: string | null;
-  onSelectCompareBranch?: (repositoryPath: string, branch: string) => void;
   /** Persist the active worktree as the project workspace (isolation switch). */
   onActivateWorkspace: (worktree: WorktreeDescriptor) => void;
-  /** Contextual actions for a managed worktree. */
-  onCopyPath?: (worktree: WorktreeDescriptor) => void;
-  onCleanupOrphan?: (worktree: WorktreeDescriptor) => void;
+  /** Create a worktree for a branch that has no checkout yet. */
+  onCreateWorktree?: (repositoryPath: string, branch: string) => void;
+  /** Remove a clean, non-primary worktree together with its branch. */
+  onDeleteWorktree?: (worktree: WorktreeDescriptor) => void;
   /** View toggles aligned to the right of the bar (diff / files / terminal). */
   trailingToolbar?: ReactNode;
 }
@@ -517,48 +606,58 @@ export function WorkspaceChangesBar({
   actionsDisabled = false,
   onSelectRepository,
   onSelectWorktree,
-  activeCompareBranch = null,
-  onSelectCompareBranch,
   onActivateWorkspace,
-  onCopyPath,
-  onCleanupOrphan,
+  onCreateWorktree,
+  onDeleteWorktree,
   trailingToolbar,
 }: WorkspaceChangesBarProps) {
   if (!activeRepository) return null;
 
   const showRepoSegment = showRepositoryPicker ?? repositories.length > 1;
   const groups = groupWorktrees(activeRepository.worktrees);
-  const selectableBranches = listSelectableGitBranches(activeRepository.branches ?? [], activeRepository.worktrees);
-  const activeIsMain = Boolean(activeMember?.isMain);
-  const activeIsManaged = Boolean(activeMember?.managed && !activeMember?.isMain);
-  const activeIsOrphan = Boolean(activeMember?.managed && activeMember.assignedTo.length === 0);
-  const branchLabel =
-    activeMember && activeCompareBranch
-      ? `${worktreeDisplayLabel(activeMember)} → ${activeCompareBranch}`
-      : activeMember
-        ? worktreeDisplayLabel(activeMember)
-        : 'detached';
+  const branchEntries = listBranchPickerEntries(activeRepository.branches ?? [], activeRepository.worktrees);
+  const branchLabel = activeMember ? worktreeDisplayLabel(activeMember) : 'detached';
 
-  const renderWorktreeItem = (worktree: WorktreeDescriptor) => {
-    const isActive = worktree.worktreePath === activeMember?.worktreePath;
-    const orphan = worktree.managed && worktree.assignedTo.length === 0;
-    return (
-      <PopoverRadioItem
-        key={worktree.worktreePath}
-        active={isActive}
-        icon={worktree.isMain ? 'Git' : 'Split'}
-        label={worktreeDisplayLabel(worktree)}
-        hint={orphan ? uiText('projects.orphaned.16e78f') : worktree.isMain ? uiText('components.main.35a34c') : undefined}
-        disabled={actionsDisabled}
-        onClick={() => {
-          // Main and managed worktrees persist the project workspace; any other
-          // (non-managed, non-main) worktree only swaps the local review target.
-          if (worktree.isMain || worktree.managed) onActivateWorkspace(worktree);
-          else onSelectWorktree(activeRepository.repositoryPath, worktree.worktreePath);
-        }}
-      />
-    );
+  const activateWorktree = (worktree: WorktreeDescriptor) => {
+    if (worktree.isMain || worktree.managed) onActivateWorkspace(worktree);
+    else onSelectWorktree(activeRepository.repositoryPath, worktree.worktreePath);
   };
+
+  // A worktree can be discarded when Git reports nothing uncommitted or unpushed
+  // and no conversation/task is still working inside it.
+  const isDeletable = (worktree: WorktreeDescriptor) => !worktree.isMain && worktree.clean === true && worktree.assignedTo.length === 0;
+
+  const renderDeleteAction = (worktree: WorktreeDescriptor) =>
+    onDeleteWorktree && !worktree.isMain ? (
+      <PopoverRowAction
+        icon="Trash"
+        danger
+        label={uiText('projects.delete.worktree.and.branch.b3c9d2')}
+        disabled={actionsDisabled || !isDeletable(worktree)}
+        onClick={() => onDeleteWorktree(worktree)}
+      />
+    ) : null;
+
+  const worktreeHint = (worktree: WorktreeDescriptor) => (isDeletable(worktree) ? uiText('projects.worktree.clean.e2a4b8') : undefined);
+
+  // Worktrees already reachable from a branch row are not repeated below; only
+  // refs the branch list does not cover (detached HEADs, internal branches) remain.
+  const worktreesWithBranchRow = new Set(branchEntries.flatMap(({ worktree }) => (worktree ? [worktree.worktreePath] : [])));
+  const extraWorktrees = [...groups.isolated, ...groups.others].filter((worktree) => !worktreesWithBranchRow.has(worktree.worktreePath));
+
+  const renderWorktreeItem = (worktree: WorktreeDescriptor) => (
+    <PopoverRow key={worktree.worktreePath}>
+      <PopoverRadioItem
+        active={worktree.worktreePath === activeMember?.worktreePath}
+        icon="Split"
+        label={worktreeDisplayLabel(worktree)}
+        hint={worktreeHint(worktree)}
+        disabled={actionsDisabled}
+        onClick={() => activateWorktree(worktree)}
+      />
+      {renderDeleteAction(worktree)}
+    </PopoverRow>
+  );
 
   return (
     // biome-ignore lint/a11y/useSemanticElements: role="group" labels this cluster of controls; no native element fits.
@@ -611,38 +710,34 @@ export function WorkspaceChangesBar({
           />
         )}
       >
-        {groups.main.length > 0 ? <PopoverGroup label={uiText('components.main.f3b86b')}>{groups.main.map(renderWorktreeItem)}</PopoverGroup> : null}
-        {groups.isolated.length > 0 ? (
-          <PopoverGroup label={uiText('components.isolated.a5aba5')}>{groups.isolated.map(renderWorktreeItem)}</PopoverGroup>
-        ) : null}
-        {groups.others.length > 0 ? <PopoverGroup label={uiText('components.other.abd538')}>{groups.others.map(renderWorktreeItem)}</PopoverGroup> : null}
-        {selectableBranches.length > 0 ? (
-          <PopoverGroup label={uiText('components.base.branch.1a0c3c')}>
-            {selectableBranches.map((branch) => (
-              <PopoverRadioItem
-                key={branch}
-                active={activeCompareBranch === branch}
-                icon="Git"
-                label={branch}
-                disabled={actionsDisabled || !onSelectCompareBranch}
-                onClick={() => onSelectCompareBranch?.(activeRepository.repositoryPath, branch)}
-              />
-            ))}
-          </PopoverGroup>
-        ) : null}
-
-        {(activeIsManaged || activeIsMain) && activeMember ? (
-          <>
-            <PopoverSeparator />
-            {onCopyPath ? <PopoverActionItem icon="Copy" label={uiText('code.copy.path.7e1428')} onClick={() => onCopyPath(activeMember)} /> : null}
-            {activeIsOrphan && onCleanupOrphan ? (
-              <PopoverActionItem
-                icon="Trash"
-                label={uiText('projects.remove.orphan.2093c2')}
+        {branchEntries.map(({ branch, worktree }) => (
+          <PopoverRow key={branch}>
+            <PopoverRadioItem
+              active={Boolean(worktree) && worktree?.worktreePath === activeMember?.worktreePath}
+              icon="Git"
+              label={branch}
+              hint={worktree ? worktreeHint(worktree) : undefined}
+              disabled={actionsDisabled || !worktree}
+              onClick={() => {
+                if (worktree) activateWorktree(worktree);
+              }}
+            />
+            {worktree ? (
+              renderDeleteAction(worktree)
+            ) : onCreateWorktree ? (
+              <PopoverRowAction
+                icon="FolderPlus"
+                label={uiText('projects.create.worktree.for.branch.c4d1e7')}
                 disabled={actionsDisabled}
-                onClick={() => onCleanupOrphan(activeMember)}
+                onClick={() => onCreateWorktree(activeRepository.repositoryPath, branch)}
               />
             ) : null}
+          </PopoverRow>
+        ))}
+        {extraWorktrees.length > 0 ? (
+          <>
+            <PopoverSeparator />
+            {extraWorktrees.map(renderWorktreeItem)}
           </>
         ) : null}
       </InlinePopover>

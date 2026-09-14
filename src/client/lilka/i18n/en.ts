@@ -197,4 +197,8 @@ export const en: Record<string, Message> = {
   'projects.no.chronicles.recorded.yet.a1b2d9': 'No chronicles recorded yet. Process pending sources to generate the first entries.',
   'projects.every.minutes.a1b2da': 'Every {value0} minutes',
   'projects.last.curation.run.a1b2db': 'Last curation run',
+  'projects.create.worktree.for.branch.c4d1e7': 'Create worktree for this branch',
+  'projects.delete.worktree.and.branch.b3c9d2': 'Delete worktree and branch',
+  'projects.worktree.clean.e2a4b8': 'clean',
+  'projects.confirm.delete.worktree.and.branch.d5e2f8': 'Delete the worktree and the local branch "{value0}"? Uncommitted changes block this action.',
 };

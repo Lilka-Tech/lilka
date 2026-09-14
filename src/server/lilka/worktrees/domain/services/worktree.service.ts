@@ -109,11 +109,16 @@ export class WorktreeService {
             repositoryPath,
             repositoryRelativePath: normalizeRelative(relative(root, repositoryPath)),
             branches,
-            worktrees: worktrees.map((worktree) => ({
-              ...worktree,
-              repositoryRelativePath: normalizeRelative(relative(root, repositoryPath)),
-              assignedTo: assignments.filter((assignment) => assignment.worktreePath === worktree.worktreePath).map(({ worktreePath: _, ...rest }) => rest),
-            })),
+            worktrees: await Promise.all(
+              worktrees.map(async (worktree) => ({
+                ...worktree,
+                repositoryRelativePath: normalizeRelative(relative(root, repositoryPath)),
+                assignedTo: assignments
+                  .filter((assignment) => assignment.worktreePath === worktree.worktreePath)
+                  .map(({ worktreePath: _, ...rest }) => rest),
+                clean: worktree.isMain ? undefined : await this.worktreeState(worktree.worktreePath).then((state) => state.clean, () => undefined),
+              })),
+            ),
           };
         }),
       ),
@@ -381,16 +386,70 @@ export class WorktreeService {
     return this.cleanupManagedMember(member);
   }
 
-  async queryChanges(
-    projectId: string,
-    selection: WorkspaceSelection,
-    repositoryPath?: string,
-    compareBranch?: string,
-  ): Promise<{ changes: FileChangeEntry[] }> {
+  /**
+   * Removes a non-primary worktree of a project repository and, by default, the
+   * local branch it had checked out. Refuses dirty or locked worktrees and any
+   * worktree still assigned to a conversation/task. If the project selection
+   * pointed at the removed worktree, it falls back to the primary checkout.
+   */
+  async deleteProjectWorktree(input: {
+    projectId: string;
+    repositoryPath: string;
+    worktreePath: string;
+    deleteBranch?: boolean;
+  }): Promise<{ repositoryPath: string; worktreePath: string; branch: string; branchDeleted: boolean }> {
+    const listed = await this.listProjectWorktrees(input.projectId);
+    const repository = listed.repositories.find((candidate) => candidate.repositoryPath === canonicalPath(input.repositoryPath));
+    if (!repository) throw new BadRequestException('O repositório não pertence ao projeto.');
+    const member = repository.worktrees.find((candidate) => candidate.worktreePath === canonicalPath(input.worktreePath));
+    if (!member) throw new BadRequestException('O worktree não pertence a este repositório.');
+    if (member.isMain) throw new BadRequestException('O checkout principal não pode ser removido.');
+    if (member.assignedTo.length) {
+      throw new BadRequestException(`O worktree ainda está em uso por ${member.assignedTo.map((owner) => owner.label).join(', ')}.`);
+    }
+
+    const path = await realpath(member.worktreePath).catch(() => resolve(member.worktreePath));
+    const state = await this.worktreeState(path);
+    if (state.conflicted) throw new BadRequestException('O worktree tem conflitos pendentes. Resolva-os antes de remover.');
+    if (state.dirty) throw new BadRequestException('O worktree tem alterações não commitadas. Faça commit ou descarte-as antes de remover.');
+    if (state.unpushed > 0) {
+      throw new BadRequestException(`O worktree tem ${state.unpushed} commit(s) que ainda não existem em nenhum remoto. Faça push antes de remover.`);
+    }
+    const worktrees = await this.runGit(member.repositoryPath, ['worktree', 'list', '--porcelain']);
+    const block = worktrees.split(/\n\n+/).find((entry) => entry.startsWith(`worktree ${path}\n`) || entry.trim() === `worktree ${path}`);
+    if (block && /^locked(?:\s|$)/m.test(block)) throw new BadRequestException('O worktree está travado (locked).');
+
+    const removed = await ExecHelper.execFile('git', ['worktree', 'remove', path], { cwd: member.repositoryPath, timeout: 30_000 });
+    if (removed.exitCode !== 0) throw new BadRequestException(removed.stderr || removed.stdout || 'Não foi possível remover o worktree.');
+
+    let branchDeleted = false;
+    const branch = member.detached ? '' : member.branch;
+    if ((input.deleteBranch ?? true) && branch) {
+      const deleted = await ExecHelper.execFile('git', ['branch', '-D', branch], { cwd: member.repositoryPath, timeout: GIT_TIMEOUT_MS });
+      branchDeleted = deleted.exitCode === 0;
+    }
+
+    const project = await this.projects.findOneBy({ id: input.projectId });
+    const selection = project?.workspaceSelection;
+    if (selection?.members.some((candidate) => canonicalPath(candidate.worktreePath) === member.worktreePath)) {
+      const main = repository.worktrees.find((candidate) => candidate.isMain);
+      if (main) {
+        const { isMain: _isMain, assignedTo: _assignedTo, ...fallback } = main;
+        await this.setProjectSelection(input.projectId, {
+          version: 1,
+          members: selection.members.map((candidate) => (canonicalPath(candidate.worktreePath) === member.worktreePath ? fallback : candidate)),
+        });
+      }
+    }
+
+    return { repositoryPath: member.repositoryPath, worktreePath: member.worktreePath, branch, branchDeleted };
+  }
+
+  async queryChanges(projectId: string, selection: WorkspaceSelection, repositoryPath?: string): Promise<{ changes: FileChangeEntry[] }> {
     await this.validateSelection(projectId, selection);
     const members = repositoryPath ? selection.members.filter((member) => member.repositoryPath === repositoryPath) : selection.members;
     if (repositoryPath && members.length !== 1) throw new BadRequestException('O repositório selecionado não pertence ao workspace.');
-    const changes = (await Promise.all(members.map((member) => this.memberChanges(member, compareBranch)))).flat();
+    const changes = (await Promise.all(members.map((member) => this.memberChanges(member)))).flat();
     return { changes };
   }
 
@@ -500,19 +559,13 @@ export class WorktreeService {
     throw new BadRequestException('O checkout do terminal não é um worktree Git registrado neste projeto.');
   }
 
-  private async memberChanges(member: WorkspaceSelectionMember, compareBranch?: string): Promise<FileChangeEntry[]> {
+  private async memberChanges(member: WorkspaceSelectionMember): Promise<FileChangeEntry[]> {
     const cwd = await realpath(member.worktreePath);
-    const normalizedCompare = compareBranch?.trim();
-    const committedDiff =
-      normalizedCompare && normalizedCompare !== member.branch
-        ? await this.branchCommittedDiff(cwd, member.repositoryPath, normalizedCompare)
-        : '';
     const [stagedDiff, unstagedDiff] = await Promise.all([
       this.runGit(cwd, ['diff', '--cached', '--no-ext-diff', '--unified=3', '--']),
       this.runGit(cwd, ['diff', '--no-ext-diff', '--unified=3', '--']),
     ]);
     const parsed = [
-      ...this.diffParser.parse(committedDiff).map((entry) => this.decorate(entry, member)),
       ...this.diffParser.parse(stagedDiff).map((entry) => this.decorate({ ...entry, changeArea: 'staged' }, member)),
       ...this.diffParser.parse(unstagedDiff).map((entry) => this.decorate({ ...entry, changeArea: 'unstaged' }, member)),
     ];
@@ -542,13 +595,6 @@ export class WorktreeService {
       parsed.push(this.decorate({ path, status: 'added', changeArea: 'untracked', hunks }, member));
     }
     return parsed;
-  }
-
-  private async branchCommittedDiff(cwd: string, repositoryPath: string, compareBranch: string): Promise<string> {
-    await this.assertBranch(repositoryPath, compareBranch);
-    const mergeBase = (await this.runGit(cwd, ['merge-base', compareBranch, 'HEAD'])).trim();
-    if (!mergeBase) throw new BadRequestException(`Não foi possível comparar com a branch ${compareBranch}.`);
-    return this.runGit(cwd, ['diff', '--no-ext-diff', '--unified=3', `${mergeBase}..HEAD`, '--']);
   }
 
   private async cleanupManagedMember(member: WorkspaceSelectionMember): Promise<ManagedWorktreeCleanupResult> {
@@ -631,6 +677,30 @@ export class WorktreeService {
     const inspection = await inspectGitWorkspace(root);
     if (!inspection.repositories.length) throw new BadRequestException('O projeto não possui repositórios Git.');
     return { project, root: inspection.root, repositories: inspection.repositories };
+  }
+
+  /**
+   * Summarises whether a checkout can be discarded without losing work: no
+   * uncommitted changes and every commit on HEAD already exists on a remote
+   * (or, for repositories without remotes, on another local branch).
+   */
+  private async worktreeState(worktreePath: string): Promise<{ dirty: boolean; conflicted: boolean; unpushed: number; clean: boolean }> {
+    const porcelain = await this.runGit(worktreePath, ['status', '--porcelain=v2', '--untracked-files=all']);
+    const conflicted = /^u /m.test(porcelain);
+    const dirty = porcelain.trim().length > 0;
+    const remotes = (await this.runGit(worktreePath, ['remote'])).trim();
+    let unpushed = 0;
+    if (remotes) {
+      unpushed = Number.parseInt((await this.runGit(worktreePath, ['rev-list', '--count', 'HEAD', '--not', '--remotes'])).trim(), 10) || 0;
+    } else {
+      const head = (await this.runGit(worktreePath, ['rev-parse', '--symbolic-full-name', 'HEAD'])).trim();
+      const others = (await this.runGit(worktreePath, ['for-each-ref', '--format=%(refname)', 'refs/heads']))
+        .split('\n')
+        .map((ref) => ref.trim())
+        .filter((ref) => ref && ref !== head);
+      unpushed = Number.parseInt((await this.runGit(worktreePath, ['rev-list', '--count', 'HEAD', '--not', ...others])).trim(), 10) || 0;
+    }
+    return { dirty, conflicted, unpushed, clean: !dirty && !conflicted && unpushed === 0 };
   }
 
   private async listRepositoryWorktrees(repositoryPath: string): Promise<Array<Omit<WorktreeDescriptor, 'repositoryRelativePath' | 'assignedTo'>>> {
