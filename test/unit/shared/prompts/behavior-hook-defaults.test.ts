@@ -36,11 +36,18 @@ it('enables chronicle Cron by default', () => {
   expect(resolveBehaviorHookDefault('chronicle', 'codex.stop')?.enabled).toBe(false);
 });
 
-it('seeds session context SessionStart with the built-in command', () => {
+it('seeds session context SessionStart without shell handlers', () => {
   const handlers = buildDefaultBehaviorHookHandlers('session-context', 'codex.session-start');
-  expect(handlers[0]?.command).toBe('@lilka/session-context');
-  expect(handlers[0]?.async).toBe(false);
+  expect(handlers).toEqual([]);
   expect(resolveBehaviorHookDefault('session-context', 'codex.session-start')?.enabled).toBe(true);
+});
+
+it('migrates legacy session-context command handlers', () => {
+  expect(
+    shouldMigrateBehaviorHookHandlers('session-context', 'codex.session-start', [
+      { type: 'command', command: '@lilka/session-context', async: false },
+    ]),
+  ).toBe(true);
 });
 
 it('migrates legacy agency handlers', () => {

@@ -55,23 +55,11 @@ export function buildAgencyHookHandlers(async: boolean): BehaviorHookView['handl
   return [{ type: 'behavior', async }];
 }
 
-export function parseSessionContextHandlers(handlers: BehaviorHookView['handlers']): { command: string; async: boolean } {
-  const command = handlers.find((handler) => handler.type === 'command');
-  return {
-    command: command?.command ?? '@lilka/session-context',
-    async: Boolean(command?.async),
-  };
-}
-
-export function buildSessionContextHandlers(command: string, async: boolean): BehaviorHookView['handlers'] {
-  return [{ type: 'command', command: command.trim(), async }];
-}
-
 type BehaviorHookEventPanelProps = {
   hook: BehaviorHookView;
   eventDescription: string;
   behaviorLabel?: string;
-  mode: 'agency' | 'session-context';
+  mode: 'agency';
   disabled?: boolean;
   onChange: (next: BehaviorHookView) => void;
   onRestoreDefault?: () => void;
@@ -87,16 +75,10 @@ export function BehaviorHookEventPanel({
   onRestoreDefault,
 }: BehaviorHookEventPanelProps) {
   const agency = parseAgencyHookHandlers(hook.handlers);
-  const session = parseSessionContextHandlers(hook.handlers);
   const showToolFilter = TOOL_FILTER_EVENTS.has(hook.event);
 
   const updateAgencyAsync = (async: boolean) => {
     onChange({ ...hook, handlers: buildAgencyHookHandlers(async) });
-  };
-
-  const updateSessionHandlers = (patch: Partial<{ command: string; async: boolean }>) => {
-    const next = { ...session, ...patch };
-    onChange({ ...hook, handlers: buildSessionContextHandlers(next.command, next.async) });
   };
 
   return (
@@ -135,19 +117,6 @@ export function BehaviorHookEventPanel({
             disabled={disabled}
           />
           <p style={hintStyle}>{uiText('projects.hook.tool.filter.help.a1c022')}</p>
-        </label>
-      ) : null}
-
-      {mode === 'session-context' ? (
-        <label style={{ display: 'grid', gap: 6 }}>
-          <span style={labelStyle}>{uiText('projects.hook.command.a1b2ed')}</span>
-          <input
-            style={inputStyle}
-            value={session.command}
-            readOnly
-            disabled={disabled}
-          />
-          <p style={hintStyle}>{uiText('projects.hook.session.context.help.a1c031')}</p>
         </label>
       ) : null}
 

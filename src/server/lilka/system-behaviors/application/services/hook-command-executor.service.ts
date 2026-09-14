@@ -2,11 +2,9 @@ import { spawn } from 'node:child_process';
 import { platform } from 'node:os';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { isSessionContextCommand } from '@/server/shared/constants/behavior-hook-commands';
 import { parseHookCommandOutput } from '@/server/shared/helpers/hook-command-output.helper';
 import type { BehaviorHookBindingEntity } from '@/server/lilka/system-behaviors/domain/entities/behavior-hook-binding.entity';
 import type { HookHandler, LifecycleHookPayload } from '@/server/shared/types/lifecycle-hook';
-import { SessionContextCommandService } from './session-context-command.service';
 
 export type HookCommandResult = { stdout: string; exitCode: number };
 
@@ -15,7 +13,6 @@ export class HookCommandExecutorService {
   constructor(
     @InjectPinoLogger(HookCommandExecutorService.name)
     private readonly logger: PinoLogger,
-    @Optional() private readonly sessionContextCommand?: SessionContextCommandService,
   ) {}
 
   async executeWithOutput(
@@ -26,14 +23,8 @@ export class HookCommandExecutorService {
     const command = (platform() === 'win32' ? handler.commandWindows : handler.command)?.trim() ?? handler.command?.trim();
     if (!command) return { stdout: '', exitCode: 0 };
 
-    if (isSessionContextCommand(command)) {
-      const stdout = (await this.sessionContextCommand?.execute(payload)) ?? '';
-      const limit = handler.additionalContextLimit ?? 12_000;
-      return { stdout: parseHookCommandOutput(stdout, limit), exitCode: 0 };
-    }
-
     if (process.env.LILKA_HOOK_ALLOW_SHELL !== 'true') {
-      throw new Error('Only internal @lilka/session-context is allowed unless LILKA_HOOK_ALLOW_SHELL=true');
+      throw new Error('Shell hook commands are disabled unless LILKA_HOOK_ALLOW_SHELL=true');
     }
 
     return this.spawnShell(command, handler, payload, binding);

@@ -11,7 +11,7 @@ const binding = {
   name: 'Session start',
   description: '',
   enabled: true,
-  handlers: [{ type: 'command', command: '@lilka/session-context', async: false }],
+  handlers: [],
 };
 
 it('reuses persisted session context after the first message', async () => {
@@ -19,12 +19,12 @@ it('reuses persisted session context after the first message', async () => {
     findOne: mock(async () => ({ sessionContext: 'cached context', sessionContextCwd: '/workspace' })),
     update: mock(async () => {}),
   };
-  const commandExecutor = { executeWithOutput: mock(async () => ({ stdout: 'fresh', exitCode: 0 })) };
+  const agentsMd = { execute: mock(async () => 'fresh') };
   const service = new SessionContextService(
     createPinoLoggerMock() as any,
     conversations as any,
     { findEnabled: async () => [binding] } as any,
-    commandExecutor as any,
+    agentsMd as any,
   );
 
   const result = await service.resolveForConversation({
@@ -35,20 +35,20 @@ it('reuses persisted session context after the first message', async () => {
   });
 
   expect(result).toBe('cached context');
-  expect(commandExecutor.executeWithOutput).not.toHaveBeenCalled();
+  expect(agentsMd.execute).not.toHaveBeenCalled();
 });
 
-it('persists merged hook output on the first message', async () => {
+it('persists AGENTS.md content on the first message', async () => {
   const conversations = {
     findOne: mock(async () => ({ sessionContext: null })),
     update: mock(async () => {}),
   };
-  const commandExecutor = { executeWithOutput: mock(async () => ({ stdout: 'AGENTS.md rules', exitCode: 0 })) };
+  const agentsMd = { execute: mock(async () => 'AGENTS.md rules') };
   const service = new SessionContextService(
     createPinoLoggerMock() as any,
     conversations as any,
     { findEnabled: async () => [binding] } as any,
-    commandExecutor as any,
+    agentsMd as any,
   );
 
   const result = await service.resolveAndPersist({
@@ -66,12 +66,12 @@ it('re-resolves session context when workspace cwd changes', async () => {
     findOne: mock(async () => ({ sessionContext: 'cached context', sessionContextCwd: '/old' })),
     update: mock(async () => {}),
   };
-  const commandExecutor = { executeWithOutput: mock(async () => ({ stdout: 'new workspace rules', exitCode: 0 })) };
+  const agentsMd = { execute: mock(async () => 'new workspace rules') };
   const service = new SessionContextService(
     createPinoLoggerMock() as any,
     conversations as any,
     { findEnabled: async () => [binding] } as any,
-    commandExecutor as any,
+    agentsMd as any,
   );
 
   const result = await service.resolveForConversation({
@@ -82,5 +82,5 @@ it('re-resolves session context when workspace cwd changes', async () => {
   });
 
   expect(result).toBe('new workspace rules');
-  expect(commandExecutor.executeWithOutput).toHaveBeenCalled();
+  expect(agentsMd.execute).toHaveBeenCalled();
 });

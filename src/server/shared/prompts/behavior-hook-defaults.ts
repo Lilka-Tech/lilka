@@ -1,4 +1,3 @@
-import { LILKA_SESSION_CONTEXT_COMMAND } from '@/server/shared/constants/behavior-hook-commands';
 import type { BehaviorHookKey, HookHandler, LifecycleHookEvent } from '@/server/shared/types/lifecycle-hook';
 import { HOOKABLE_BEHAVIOR_KEYS, NATIVE_HOOK_CATALOG } from '@/server/shared/types/lifecycle-hook';
 
@@ -44,9 +43,6 @@ const CHRONICLE_HOOK_DEFAULTS = buildDefaults('chronicle', CHRONICLE_ENABLED_EVE
 const SESSION_CONTEXT_HOOK_DEFAULTS: Record<string, BehaviorHookDefault> = {
   'codex.session-start': {
     enabled: true,
-    command: LILKA_SESSION_CONTEXT_COMMAND,
-    async: false,
-    timeoutSec: 30,
   },
 };
 
@@ -64,15 +60,7 @@ export function resolveBehaviorHookDefault(behaviorKey: BehaviorHookKey, nativeK
 export function buildDefaultBehaviorHookHandlers(behaviorKey: BehaviorHookKey, nativeKey: string): HookHandler[] {
   const defaults = resolveBehaviorHookDefault(behaviorKey, nativeKey);
   if (behaviorKey === 'session-context') {
-    const command = defaults?.command?.trim() || LILKA_SESSION_CONTEXT_COMMAND;
-    return [
-      {
-        type: 'command',
-        command,
-        async: defaults?.async ?? false,
-        ...(defaults?.timeoutSec ? { timeoutSec: defaults.timeoutSec } : {}),
-      },
-    ];
+    return [];
   }
   if (HOOKABLE_BEHAVIOR_KEYS.includes(behaviorKey)) {
     return [{ type: 'behavior', async: defaults?.async ?? true }];
@@ -116,9 +104,7 @@ export function shouldMigrateBehaviorHookHandlers(
   const current = handlers ?? [];
   if (!current.length) return true;
   if (behaviorKey === 'session-context') {
-    const expected = buildDefaultBehaviorHookHandlers(behaviorKey, nativeKey)[0]?.command ?? '';
-    const actual = current.find((handler) => handler.type === 'command')?.command?.trim() ?? '';
-    return !actual || actual !== expected;
+    return current.some((handler) => handler.type === 'command');
   }
   if (!HOOKABLE_BEHAVIOR_KEYS.includes(behaviorKey)) return false;
   if (isLegacyBehaviorHookHandler(current)) return true;

@@ -103,6 +103,7 @@ export class SystemBehaviorMigrationSeed implements OnModuleInit {
     await this.migrateBehaviorHookDefaultPrompts();
     await this.migrateBehaviorHookDefaultsV2();
     await this.migrateBehaviorHookDefaultsV3();
+    await this.migrateSessionContextDirectReadV4();
     await this.migrateConversationSessionContextColumn();
     await this.migrateChronicleHookBindings();
     await this.deactivateLegacyChronicleCronTriggers();
@@ -399,6 +400,27 @@ export class SystemBehaviorMigrationSeed implements OnModuleInit {
         JSON.stringify({ created }),
       ]);
       if (created) this.logger.info({ created }, 'Seeded chronicle behavior hook bindings');
+    });
+  }
+
+  async migrateSessionContextDirectReadV4() {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
+      const migrationId = '20260914-session-context-direct-read-v4';
+      if ((await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [migrationId])).length) return;
+      const repo = manager.getRepository(BehaviorHookBindingEntity);
+      const rows = await repo.find({ where: { behaviorKey: 'session-context', kind: 'native' } });
+      let updated = 0;
+      for (const row of rows) {
+        if (!shouldMigrateBehaviorHookHandlers(row.behaviorKey, row.nativeKey, row.handlers)) continue;
+        row.handlers = applyBehaviorHookDefaults(row, { force: true });
+        await repo.save(row);
+        updated += 1;
+      }
+      await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
+        migrationId,
+        JSON.stringify({ updated }),
+      ]);
+      if (updated) this.logger.info({ updated }, 'Migrated session context hooks to direct AGENTS.md read');
     });
   }
 

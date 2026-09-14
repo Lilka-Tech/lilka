@@ -21,14 +21,10 @@ it('runs behavior handlers through the agency runner', async () => {
   expect(run).toHaveBeenCalled();
 });
 
-it('delegates session-context commands to the command executor', async () => {
+it('delegates shell commands to the command executor', async () => {
   const execute = mock(async () => {});
   const executor = new LifecycleHookExecutorService(createPinoLoggerMock() as any, undefined, { execute } as any);
-  await executor.execute(
-    { ...binding, behaviorKey: 'session-context' } as any,
-    { type: 'command', command: '@lilka/session-context' },
-    { hookEvent: 'SessionStart', projectId: 'project-1' },
-  );
+  await executor.execute(binding as any, { type: 'command', command: 'echo hook' }, { hookEvent: 'Stop', projectId: 'project-1' });
   expect(execute).toHaveBeenCalled();
 });
 

@@ -67,6 +67,7 @@ export const en: Record<string, Message> = {
   'projects.hook.agency.dispatch.help.a1c030':
     'When enabled, this event runs the {behavior} agency configured above. Tasks appear in the project task workflow.',
   'projects.hook.session.context.help.a1c031': 'Reads AGENTS.md from the workspace at session start and injects the output into chat context.',
+  'projects.session.context.help.a1c039': 'Reads AGENTS.md from the project workspace once per chat session and injects it into every agent turn.',
   'projects.chat.context.a1c032': 'Chat context',
   'projects.chat.context.help.a1c033': 'Controls what Lilka injects automatically into project chat agents.',
   'projects.inject.memory.context.a1c034': 'Inject operational memory',
