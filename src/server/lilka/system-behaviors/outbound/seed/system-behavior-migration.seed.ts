@@ -445,21 +445,38 @@ export class SystemBehaviorMigrationSeed implements OnModuleInit {
 
   async migrateConversationSessionContextColumn() {
     await runSerializedTransaction(this.dataSource, async (manager) => {
-      const migrationId = '20260914-conversation-session-context-v1';
-      if ((await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [migrationId])).length) return;
       const columns = (await manager.query('PRAGMA table_info("conversation_entity")')) as Array<{ name: string }>;
-      if (columns.length > 0) {
-        if (!columns.some((column) => column.name === 'sessionContext')) {
-          await manager.query('ALTER TABLE "conversation_entity" ADD COLUMN "sessionContext" text');
-        }
-        if (!columns.some((column) => column.name === 'sessionContextCwd')) {
-          await manager.query('ALTER TABLE "conversation_entity" ADD COLUMN "sessionContextCwd" text');
-        }
+      if (columns.length === 0) return;
+
+      let addedSessionContext = false;
+      let addedSessionContextCwd = false;
+      if (!columns.some((column) => column.name === 'sessionContext')) {
+        await manager.query('ALTER TABLE "conversation_entity" ADD COLUMN "sessionContext" text');
+        addedSessionContext = true;
       }
-      await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
-        migrationId,
-        JSON.stringify({ column: 'sessionContext' }),
-      ]);
+      if (!columns.some((column) => column.name === 'sessionContextCwd')) {
+        await manager.query('ALTER TABLE "conversation_entity" ADD COLUMN "sessionContextCwd" text');
+        addedSessionContextCwd = true;
+      }
+
+      for (const migrationId of ['20260914-conversation-session-context-v1', '20260914-conversation-session-context-cwd-v2']) {
+        if ((await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [migrationId])).length) continue;
+        await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
+          migrationId,
+          JSON.stringify({
+            columns: ['sessionContext', 'sessionContextCwd'],
+            addedSessionContext,
+            addedSessionContextCwd,
+          }),
+        ]);
+      }
+
+      if (addedSessionContext || addedSessionContextCwd) {
+        this.logger.info(
+          { addedSessionContext, addedSessionContextCwd },
+          'Repaired conversation session context columns',
+        );
+      }
     });
   }
 
