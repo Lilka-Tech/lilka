@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { FeatureErrorBoundary } from '@/client/lilka/components/molecules/FeatureErrorBoundary';
 import { APP_MODES, type AppMode, AppModeProvider, useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { ThemeProvider } from '@/client/lilka/contexts/ThemeContext';
@@ -15,6 +15,7 @@ import { INBOX_NOTIFICATIONS_QUERY } from '@/client/lilka/features/inbox/inboxQu
 import { RecordingNavigationGuard } from '@/client/lilka/features/projects/components/RecordingNavigationGuard';
 import { RecordingSetupModal } from '@/client/lilka/features/projects/components/RecordingSetupModal';
 import { GlobalRecordingProvider } from '@/client/lilka/features/projects/contexts/GlobalRecordingProvider';
+import { isPersonalSettingsSection, personalSettingsPath } from '@/client/lilka/features/settings/settings-navigation';
 import { t as uiText } from '@/client/lilka/i18n';
 import { AppModeRail, appModeFromPathSegment } from '@/client/lilka/layouts/AppModeRail/AppModeRail';
 import { AutoUpdateNotice } from '@/client/lilka/layouts/AutoUpdateNotice/AutoUpdateNotice';
@@ -27,7 +28,6 @@ import { trpc } from '@/client/lilka/service';
 // request — the bundler dedupes them, so prefetch warms the cache and the
 // routed load becomes instant. See lib/routePrefetch.ts.
 const ConsolePage = lazy(routeChunkLoaders.console);
-const SettingsPage = lazy(routeChunkLoaders.settings);
 const SharedConversationPage = lazy(routeChunkLoaders.sharedConversation);
 const ProjectsPage = lazy(routeChunkLoaders.projects);
 const ProjectWorkspaceLayout = lazy(routeChunkLoaders.projectWorkspace);
@@ -79,15 +79,34 @@ function RouteFallback({ title, message = uiText('components.preparing.the.reque
   );
 }
 
+function resolveActiveMode(pathname: string, search: string): AppMode | null {
+  const segment = pathnameMode(pathname);
+  if (segment === 'projects') {
+    const view = new URLSearchParams(search).get('view');
+    if (view === 'settings') return 'settings';
+    if (view === 'notifications') return 'inbox';
+    if (view === 'marketplace') return 'marketplace';
+    return 'projects';
+  }
+  const candidate = appModeFromPathSegment(segment);
+  return candidate && isAppMode(candidate) ? candidate : null;
+}
+
+function LegacySettingsRedirect() {
+  const { section } = useParams<{ section?: string }>();
+  const target = isPersonalSettingsSection(section) ? personalSettingsPath(section) : personalSettingsPath('account');
+  return <Navigate to={target} replace />;
+}
+
 function ModeRouteSync() {
   const location = useLocation();
   const { mode, setMode } = useAppMode();
 
   useEffect(() => {
-    const candidate = appModeFromPathSegment(pathnameMode(location.pathname));
-    if (!candidate || !isAppMode(candidate)) return;
+    const candidate = resolveActiveMode(location.pathname, location.search);
+    if (!candidate) return;
     if (candidate !== mode) setMode(candidate);
-  }, [location.pathname, mode, setMode]);
+  }, [location.pathname, location.search, mode, setMode]);
 
   return null;
 }
@@ -216,17 +235,8 @@ function AppShellRoutes() {
                 </FeatureErrorBoundary>
               }
             />
-            <Route
-              path="/settings/:section"
-              element={
-                <FeatureErrorBoundary feature={uiText('settings.personal.settings.50603a')}>
-                  <Suspense fallback={<RouteFallback title={uiText('layouts.opening.personal.settings.d5826c')} />}>
-                    <SettingsPage />
-                  </Suspense>
-                </FeatureErrorBoundary>
-              }
-            />
-            <Route path="/settings" element={<Navigate to="/settings/account" replace />} />
+            <Route path="/settings/:section" element={<LegacySettingsRedirect />} />
+            <Route path="/settings" element={<Navigate to={personalSettingsPath('account')} replace />} />
             <Route
               path="/marketplace/*"
               element={

@@ -200,6 +200,31 @@ describe('WorktreeService', () => {
     expect(renameAndDelete.changes.some((change) => change.status === 'deleted')).toBe(true);
   });
 
+  it('includes committed branch changes when comparing against another branch', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'lilka-compare-branch-'));
+    roots.push(root);
+    await git(root, 'init', '-b', 'main');
+    await git(root, 'config', 'user.email', 'test@lilka.local');
+    await git(root, 'config', 'user.name', 'Lilka Test');
+    await writeFile(join(root, 'README.md'), 'base\n');
+    await git(root, 'add', '.');
+    await git(root, 'commit', '-m', 'initial');
+    await git(root, 'checkout', '-b', 'feature/compare');
+    await writeFile(join(root, 'branch-only.txt'), 'feature\n');
+    await git(root, 'add', 'branch-only.txt');
+    await git(root, 'commit', '-m', 'feature-only');
+
+    const projects = {
+      findOneBy: async () => ({ id: projectId, localFolderPath: root, workspaceSelection: null }),
+      update: async () => ({ affected: 1 }),
+    } as never;
+    const owners = { find: async () => [], findOneBy: async () => null, update: async () => ({ affected: 1 }) } as never;
+    const service = new WorktreeService(projects, owners, owners, new DiffParserService());
+    const selection = await service.defaultSelection(projectId);
+    const compared = await service.queryChanges(projectId, selection, selection.members[0].repositoryPath, 'main');
+    expect(compared.changes.some((change) => change.path === 'branch-only.txt')).toBe(true);
+  });
+
   it('discovers detached worktrees and provisions collision-safe managed worktrees', async () => {
     const root = await mkdtemp(join(tmpdir(), 'lilka-detached-'));
     const managed = await mkdtemp(join(tmpdir(), 'lilka-managed-'));

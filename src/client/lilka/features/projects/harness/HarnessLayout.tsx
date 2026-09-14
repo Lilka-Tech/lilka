@@ -36,9 +36,20 @@ const rootStyle: CSSProperties = {
   minHeight: 0,
   minWidth: 0,
   display: 'flex',
-  flexDirection: 'row',
+  flexDirection: 'column',
   overflow: 'hidden',
   background: 'var(--lk-bg)',
+};
+
+const harnessShellStyle: CSSProperties = {
+  flex: 1,
+  minHeight: 0,
+  minWidth: 0,
+  display: 'flex',
+  flexDirection: 'row',
+  overflow: 'hidden',
+  position: 'relative',
+  isolation: 'isolate',
 };
 
 const HARNESS_RESPONSIVE_CSS = `
@@ -129,7 +140,7 @@ function HarnessShell({ toast }: HarnessShellProps) {
   };
 
   return (
-    <>
+    <div style={harnessShellStyle} data-harness-shell>
       <HarnessCategoryNav activeCategory={activeCategory} onCategoryChange={handleCategoryChange} />
       {activeSections.length > 1 && !harnessNavigationHidden ? (
         <HarnessSectionExplorer activeCategory={activeCategory} activeSectionId={activeSection?.id ?? null} onSelectSection={handleSectionSelect} />
@@ -142,7 +153,7 @@ function HarnessShell({ toast }: HarnessShellProps) {
         showSectionPicker={showSectionPicker}
         toast={toast}
       />
-    </>
+    </div>
   );
 }
 
@@ -213,7 +224,7 @@ function HarnessWorkshopShell({ toast }: HarnessWorkshopShellProps) {
   };
 
   return (
-    <>
+    <div style={harnessShellStyle} data-harness-shell>
       <HarnessCategoryNav activeCategory="workshop" onCategoryChange={handleCategoryChange} />
       <div
         data-workshop-pane
@@ -245,7 +256,7 @@ function HarnessWorkshopShell({ toast }: HarnessWorkshopShellProps) {
           toast={toast}
         />
       </div>
-    </>
+    </div>
   );
 }
 

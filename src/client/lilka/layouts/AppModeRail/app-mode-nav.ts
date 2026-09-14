@@ -1,5 +1,6 @@
 import type { IconName } from '@/client/lilka/components/atoms/Icon';
 import type { AppMode } from '@/client/lilka/contexts/AppModeContext';
+import { personalSettingsPath, projectsHubPath } from '@/client/lilka/features/settings/settings-navigation';
 import { t as uiText } from '@/client/lilka/i18n';
 
 export interface AppModeNavItem {
@@ -13,9 +14,9 @@ export interface AppModeNavItem {
 export const ALL_APP_MODE_NAV_ITEMS: readonly AppModeNavItem[] = [
   { id: 'projects', label: uiText('components.projects.2ae76d'), icon: 'FolderOpen', path: '/projects' },
   { id: 'console', label: 'Console', icon: 'Box', path: '/console' },
-  { id: 'settings', label: uiText('settings.personal.settings.50603a'), icon: 'User', path: '/settings' },
-  { id: 'inbox', label: 'Inbox', icon: 'Bell', path: '/inbox' },
-  { id: 'marketplace', label: 'Marketplace', icon: 'Market', path: '/marketplace' },
+  { id: 'settings', label: uiText('settings.personal.settings.50603a'), icon: 'User', path: personalSettingsPath() },
+  { id: 'inbox', label: 'Inbox', icon: 'Bell', path: projectsHubPath('notifications') },
+  { id: 'marketplace', label: 'Marketplace', icon: 'Market', path: projectsHubPath('marketplace') },
 ];
 
 /** Console and Marketplace — opened from the profile menu in the titlebar. */
@@ -28,6 +29,8 @@ export const PROFILE_MENU_SURFACE_ITEMS: readonly AppModeNavItem[] = [
 export const ELECTRON_TITLEBAR_ACTION_ITEMS = PROFILE_MENU_SURFACE_ITEMS;
 
 export function appModePath(mode: AppMode): string {
+  if (mode === 'settings') return personalSettingsPath();
+  if (mode === 'inbox') return projectsHubPath('notifications');
   return ALL_APP_MODE_NAV_ITEMS.find((item) => item.id === mode)?.path ?? '/projects';
 }
 

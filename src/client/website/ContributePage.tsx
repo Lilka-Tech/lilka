@@ -16,28 +16,28 @@ export function ContributePage() {
       <LegalHeader />
       <main className="legal-main contribution-main">
         <div className="legal-hero">
-          <p className="eyebrow">Contribua com o Lilka</p>
+          <p className="eyebrow">Contribute to Lilka</p>
           <h1>
-            Seu trabalho.
+            Your work.
             <br />
-            Parte do Lilka.
+            Part of Lilka.
           </h1>
-          <p className="legal-intro">Uma permissão clara para incorporar sua contribuição. Autoria preservada, crédito público e aceite verificável.</p>
+          <p className="legal-intro">Clear permission to incorporate your contribution. Authorship preserved, public credit, and verifiable acceptance.</p>
           <p className="legal-date">
-            Versão {agreement.version} · Vigência {agreement.effectiveDate}
+            Version {agreement.version} · Effective {agreement.effectiveDate}
           </p>
         </div>
         <section className="legal-summary">
-          <h2>Antes de contribuir</h2>
+          <h2>Before you contribute</h2>
           <ul>
-            <li>Você mantém a autoria e licencia o uso, a adaptação e a distribuição no Lilka, inclusive em versões comerciais.</li>
-            <li>O aceite deve ser publicado por você no GitHub. A visita a esta página não registra uma assinatura.</li>
+            <li>You keep authorship and license use, adaptation, and distribution in Lilka, including commercial releases.</li>
+            <li>Acceptance must be published by you on GitHub. Visiting this page does not record a signature.</li>
             <li>
-              A integração depende de revisão e testes. <a href="/contributors">Conheça quem participa →</a>
+              Integration still requires review and tests. <a href="/contributors">Meet the contributors →</a>
             </li>
           </ul>
         </section>
-        <nav className="legal-toc" aria-label="Índice do acordo">
+        <nav className="legal-toc" aria-label="Agreement contents">
           <ol>
             {agreement.sections.map((section) => (
               <li key={section.id}>
@@ -55,16 +55,16 @@ export function ContributePage() {
           ))}
         </div>
         <section className="contribution-accept" aria-labelledby="record-agreement">
-          <h2 id="record-agreement">Registre seu aceite no PR</h2>
+          <h2 id="record-agreement">Record your acceptance on the PR</h2>
           <p>
-            Informe seu nome público e o número do PR. Copie a declaração e publique-a como comentário usando sua própria conta GitHub. O check verificará a
-            autoria da conta e a versão do acordo.
+            Enter your public name and PR number. Copy the declaration and publish it as a comment using your own GitHub account. The check verifies account
+            authorship and agreement version.
           </p>
           <p>
-            Se ainda não abriu um PR, <a href="https://github.com/Lilka-Tech/lilka/compare">abra uma proposta no GitHub</a> e volte com o número. O acesso ao
-            repositório depende das permissões da sua conta.
+            If you have not opened a PR yet, <a href="https://github.com/Lilka-Tech/lilka/compare">open a proposal on GitHub</a> and return with the number.
+            Repository access depends on your account permissions.
           </p>
-          <label htmlFor="contributor-name">Nome público</label>
+          <label htmlFor="contributor-name">Public name</label>
           <input
             id="contributor-name"
             autoComplete="name"
@@ -75,7 +75,7 @@ export function ContributePage() {
               setCopied(false);
             }}
           />
-          <label htmlFor="contributor-pr">Número do pull request</label>
+          <label htmlFor="contributor-pr">Pull request number</label>
           <input
             id="contributor-pr"
             inputMode="numeric"
@@ -85,13 +85,13 @@ export function ContributePage() {
               setNumber(e.target.value);
               setCopied(false);
             }}
-            placeholder="Ex.: 42"
+            placeholder="e.g. 42"
           />
           <label className="contribution-checkbox">
             <input type="checkbox" checked={reviewed} onChange={(e) => setReviewed(e.target.checked)} />
-            Li o acordo e quero preparar minha declaração para publicá-la pessoalmente no GitHub.
+            I have read the agreement and want to prepare my declaration to publish it personally on GitHub.
           </label>
-          <label htmlFor="contributor-declaration">Declaração de aceite</label>
+          <label htmlFor="contributor-declaration">Acceptance declaration</label>
           <textarea id="contributor-declaration" readOnly value={declaration} rows={5} />
           <div className="contribution-actions">
             <button
@@ -107,26 +107,26 @@ export function ContributePage() {
                 }
               }}
             >
-              Copiar declaração
+              Copy declaration
             </button>
             {valid && (
               <a className="contribution-open" href={`https://github.com/Lilka-Tech/lilka/pull/${number}#issuecomment-new`} target="_blank" rel="noreferrer">
-                Abrir PR para publicar →
+                Open PR to publish →
               </a>
             )}
           </div>
           <p role="status" aria-live="polite">
             {copyError
-              ? 'Não foi possível copiar. Selecione e copie a declaração acima.'
+              ? 'Could not copy. Select and copy the declaration above.'
               : copied
-                ? 'Declaração copiada. O aceite só será registrado quando você publicar o comentário no GitHub.'
-                : 'Nenhum aceite registrado nesta página.'}
+                ? 'Declaration copied. Acceptance is recorded only when you publish the comment on GitHub.'
+                : 'No acceptance recorded on this page.'}
           </p>
           <details>
-            <summary>Versão e integridade do documento</summary>
+            <summary>Document version and integrity</summary>
             <p className="contribution-hash">SHA-256: {agreementSha256}</p>
             <a href="/legal/CLA.md" download>
-              Baixar acordo
+              Download agreement
             </a>
           </details>
         </section>

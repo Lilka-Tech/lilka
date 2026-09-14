@@ -636,25 +636,6 @@ body[data-electron="true"] .lk-electron-titlebar__icon-wrap {
   justify-content: center;
 }
 
-body[data-electron="true"] .lk-electron-titlebar__profile {
-  width: 26px;
-  padding: 0;
-}
-
-body[data-electron="true"] .lk-electron-titlebar__profile-avatar {
-  width: 22px;
-  height: 22px;
-  border-radius: 999px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: color-mix(in oklab, var(--lk-accent) 16%, var(--lk-bg-2));
-  color: var(--lk-accent);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-
 .lk-auto-update-notice {
   position: fixed;
   top: 48px;

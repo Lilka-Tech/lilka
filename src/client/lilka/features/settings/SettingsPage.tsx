@@ -1,6 +1,6 @@
 import { GoogleLogin } from '@react-oauth/google';
-import { type ReactNode, useEffect, useState } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
+import { Navigate, useParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
@@ -25,47 +25,54 @@ import {
   personalSettingsPath,
 } from './settings-navigation';
 
+/** Legacy `/settings/:section` URLs redirect into the projects hub. */
 export function SettingsPage() {
   const { section } = useParams<{ section?: string }>();
-  const navigate = useNavigate();
-  if (!section) return <Navigate to={personalSettingsPath(DEFAULT_PERSONAL_SETTINGS_SECTION)} replace />;
-  if (!isPersonalSettingsSection(section)) return <Navigate to={personalSettingsPath(DEFAULT_PERSONAL_SETTINGS_SECTION)} replace />;
-
-  return (
-    <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-      <WorkspaceShell>
-        <ContextNav
-          items={PERSONAL_SETTINGS_SECTIONS.map((item) => ({ ...item }))}
-          activeId={section}
-          onSelect={(next) => navigate(personalSettingsPath(next as PersonalSettingsSection))}
-          ariaLabel={uiText('settings.personal.settings.50603a')}
-        />
-        <PersonalSection section={section} />
-      </WorkspaceShell>
-    </div>
-  );
+  const resolved = isPersonalSettingsSection(section) ? section : DEFAULT_PERSONAL_SETTINGS_SECTION;
+  return <Navigate to={personalSettingsPath(resolved)} replace />;
 }
 
 /**
  * Self-contained settings surface with its own section state, for rendering
  * inline (e.g. inside the projects layout) without relying on the route param.
  */
-export function SettingsContent({ initialSection = DEFAULT_PERSONAL_SETTINGS_SECTION }: { initialSection?: PersonalSettingsSection }) {
-  const [section, setSection] = useState<PersonalSettingsSection>(initialSection);
+export function SettingsContent({
+  section: controlledSection,
+  onSectionChange,
+  initialSection = DEFAULT_PERSONAL_SETTINGS_SECTION,
+  embedded = true,
+}: {
+  section?: PersonalSettingsSection;
+  onSectionChange?: (section: PersonalSettingsSection) => void;
+  initialSection?: PersonalSettingsSection;
+  /** When true, skips the nested WorkspaceShell so the projects hub sidebar stays interactive. */
+  embedded?: boolean;
+}) {
+  const [internalSection, setInternalSection] = useState<PersonalSettingsSection>(initialSection);
+  const section = controlledSection ?? internalSection;
 
-  return (
-    <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-      <WorkspaceShell>
-        <ContextNav
-          items={PERSONAL_SETTINGS_SECTIONS.map((item) => ({ ...item }))}
-          activeId={section}
-          onSelect={(next) => setSection(next as PersonalSettingsSection)}
-          ariaLabel={uiText('settings.personal.settings.50603a')}
-        />
-        <PersonalSection section={section} />
-      </WorkspaceShell>
-    </div>
+  const handleSelect = (next: PersonalSettingsSection) => {
+    onSectionChange?.(next);
+    if (!controlledSection) setInternalSection(next);
+  };
+
+  const surface = (
+    <>
+      <ContextNav
+        items={PERSONAL_SETTINGS_SECTIONS.map((item) => ({ ...item }))}
+        activeId={section}
+        onSelect={(next) => handleSelect(next as PersonalSettingsSection)}
+        ariaLabel={uiText('settings.personal.settings.50603a')}
+      />
+      <PersonalSection section={section} />
+    </>
   );
+
+  const containerStyle: CSSProperties = embedded
+    ? { flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'row', overflow: 'hidden' }
+    : { flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' };
+
+  return <div style={containerStyle}>{embedded ? surface : <WorkspaceShell>{surface}</WorkspaceShell>}</div>;
 }
 
 function PersonalSection({ section }: { section: PersonalSettingsSection }): ReactNode {

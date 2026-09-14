@@ -2,49 +2,49 @@
 export const agreement = {
   "version": "1.0",
   "effectiveDate": "2026-09-07",
-  "title": "Acordo de contribuição do Lilka",
+  "title": "Lilka Contributor Agreement",
   "project": "Lilka-Tech/lilka",
   "sections": [
     {
-      "id": "partes",
-      "title": "1. Quem participa e o que é uma contribuição",
-      "text": "Este acordo é celebrado entre você, titular ou representante autorizado dos direitos sobre a contribuição, e os titulares e mantenedores do projeto Lilka, identificado pela organização Lilka-Tech no GitHub e pelo contato contact@lilka.tech. Contribuição é o código, documentação, teste, design ou mídia que você envia intencionalmente em um pull request para integrar o Lilka. Seus projetos privados, prompts, conversas e dados usados no aplicativo não são contribuições por esse simples uso."
+      "id": "parties",
+      "title": "1. Who participates and what counts as a contribution",
+      "text": "This agreement is between you — the rights holder or authorized representative of the contribution — and the owners and maintainers of the Lilka project, identified by the Lilka-Tech organization on GitHub and contact@lilka.tech. A contribution is code, documentation, tests, design, or media that you intentionally submit in a pull request to integrate into Lilka. Your private projects, prompts, conversations, and data used in the app are not contributions merely because you use Lilka."
     },
     {
-      "id": "licenca",
-      "title": "2. Permissão para incorporar e distribuir",
-      "text": "Você mantém a titularidade da sua contribuição e concede aos titulares do Lilka e aos destinatários autorizados do software uma licença mundial, não exclusiva, gratuita, sem royalties, permanente e irrevogável, na extensão permitida por lei, para usar, reproduzir, modificar, integrar, exibir, executar, distribuir e sublicenciar a contribuição e suas adaptações. A autorização inclui o aplicativo, o website, documentação, versões comerciais e serviços do Lilka, sob a licença atual ou outras licenças escolhidas pelos titulares. Não se trata de cessão automática de autoria nem de transferência da propriedade dos seus demais trabalhos. Os direitos morais irrenunciáveis permanecem preservados."
+      "id": "license",
+      "title": "2. Permission to incorporate and distribute",
+      "text": "You retain ownership of your contribution and grant Lilka's owners and authorized recipients of the software a worldwide, non-exclusive, royalty-free, perpetual, and irrevocable license — to the extent permitted by law — to use, reproduce, modify, integrate, display, perform, distribute, and sublicense the contribution and its adaptations. This includes the application, website, documentation, commercial releases, and Lilka services, under the current license or other licenses chosen by the owners. This is not an automatic transfer of authorship or ownership of your other work. Moral rights that cannot be waived remain preserved."
     },
     {
-      "id": "patentes",
-      "title": "3. Patentes e marcas",
-      "text": "Na medida dos direitos que você pode conceder, você licencia gratuitamente as reivindicações de patentes necessariamente utilizadas pela sua contribuição, isoladamente ou em combinação com o projeto ao qual foi submetida, para fabricar, usar, vender, importar e distribuir esse trabalho. Essa licença de patentes termina para quem iniciar uma ação alegando que a contribuição infringe patentes. Nenhuma licença de marca, nome comercial ou endosso pessoal é concedida por este acordo."
+      "id": "patents",
+      "title": "3. Patents and trademarks",
+      "text": "To the extent you can grant them, you license patent claims necessarily used by your contribution, alone or combined with the project it was submitted to, to make, use, sell, import, and distribute that work. This patent license ends for anyone who brings a claim alleging the contribution infringes patents. No trademark, trade name, or personal endorsement license is granted by this agreement."
     },
     {
-      "id": "origem",
-      "title": "4. Origem e autorização",
-      "text": "Você declara que tem capacidade legal e autorização para conceder estes direitos, inclusive de seu empregador ou contratante quando necessária. Informe no PR as licenças e a origem de código, imagens, fontes, áudio e outros materiais de terceiros. Identifique os demais autores humanos. Não envie segredos, dados pessoais de terceiros ou materiais sem autorização. O uso de ferramentas de IA não dispensa a revisão humana, a verificação de origem e o respeito às licenças aplicáveis. Uma ferramenta automatizada não assina por uma pessoa."
+      "id": "provenance",
+      "title": "4. Origin and authorization",
+      "text": "You represent that you have legal capacity and authorization to grant these rights, including from your employer or contractor when required. Disclose licenses and the origin of third-party code, images, fonts, audio, and other materials in the PR. Identify other human authors. Do not submit secrets, third-party personal data, or materials without authorization. Using AI tools does not replace human review, provenance checks, or compliance with applicable licenses. An automated tool cannot sign on behalf of a person."
     },
     {
-      "id": "creditos",
-      "title": "5. Autoria e reconhecimento",
-      "text": "As contribuições incorporadas preservam o histórico Git e os avisos legais aplicáveis. O Lilka pode mostrar seu nome público, usuário GitHub e link de perfil na página de colaboradores e nas notas de versão. O crédito não promete pagamento, emprego, participação societária, endosso ou aceitação do PR. Peça correções ou redução da exposição de seu nome na página pública por contact@lilka.tech; a integridade dos registros históricos e obrigações legais pode exigir a conservação do registro original."
+      "id": "credit",
+      "title": "5. Authorship and recognition",
+      "text": "Incorporated contributions preserve Git history and applicable legal notices. Lilka may display your public name, GitHub username, and profile link on the contributors page and in release notes. Credit does not promise payment, employment, equity, endorsement, or PR acceptance. Request corrections or reduced exposure on the public page at contact@lilka.tech; historical records and legal obligations may require keeping the original record."
     },
     {
-      "id": "aceite",
-      "title": "6. Como registrar o aceite",
-      "text": "Leia a versão indicada e publique pessoalmente a declaração gerada nesta página como comentário no PR, usando sua própria conta GitHub. O registro inclui o identificador público da conta, nome informado, PR, data, versão e resumo criptográfico do documento. O comentário, enquanto disponível, é a evidência verificável. Editar ou apagar a declaração antes da integração exige nova verificação; uma licença já concedida e utilizada não é revogada por essa edição. Não há aceite presumido ao visitar o site nem checkbox local que substitua o comentário. Cada novo PR exige confirmação de seus autores humanos. Alterações no termo exigem aceite da versão correspondente."
+      "id": "acceptance",
+      "title": "6. How to record acceptance",
+      "text": "Read the indicated version and personally publish the declaration generated on this page as a comment on the PR using your own GitHub account. The record includes the public account identifier, name provided, PR number, date, version, and cryptographic summary of the document. The comment, while available, is the verifiable evidence. Editing or deleting the declaration before merge requires re-verification; a license already granted and used is not revoked by that edit. Visiting the site does not imply acceptance, and a local checkbox does not replace the comment. Each new PR requires confirmation from its human authors. Changes to the agreement require acceptance of the corresponding version."
     },
     {
-      "id": "integracao",
-      "title": "7. Revisão e integração",
-      "text": "O aceite autoriza o uso, mas não integra automaticamente a alteração ao produto: os mantenedores ainda revisam o código, os testes, as licenças e o comportamento. PRs podem ser recusados ou modificados. Contribuições dos próprios titulares do projeto não exigem uma licença adicional para si mesmos; a política versionada identifica essas contas expressamente. Contas de bots não recebem crédito de autoria humana e não substituem a responsabilidade do autor humano do PR."
+      "id": "integration",
+      "title": "7. Review and integration",
+      "text": "Acceptance authorizes use but does not automatically merge the change: maintainers still review code, tests, licenses, and behavior. PRs may be declined or modified. Contributions from project owners do not require an additional license to themselves; the versioned policy identifies those accounts explicitly. Bot accounts do not receive human authorship credit and do not replace the human author's responsibility for the PR."
     },
     {
-      "id": "limites",
-      "title": "8. Suporte, garantias e contato",
-      "text": "Não há obrigação de prestar suporte à contribuição, salvo acordo separado. A contribuição é oferecida no estado em que se encontra, respeitadas as garantias e responsabilidades que a lei não permite afastar. Avise contact@lilka.tech se descobrir problemas na autorização, origem ou declarações fornecidas. Este acordo não altera os direitos dos usuários previstos em lei nem a licença já concedida aos destinatários de versões anteriores. Dúvidas sobre direitos de terceiros devem ser resolvidas antes do envio."
+      "id": "limits",
+      "title": "8. Support, warranties, and contact",
+      "text": "There is no obligation to support the contribution unless agreed separately. The contribution is provided as-is, subject to warranties and liabilities that cannot be disclaimed by law. Notify contact@lilka.tech if you discover problems with authorization, provenance, or statements provided. This agreement does not change users' legal rights or licenses already granted to recipients of earlier versions. Resolve third-party rights questions before submitting."
     }
   ]
 } as const;
-export const agreementSha256 = 'f305a8208691bef267b1ef425c9d06aac93f785c3fa782c2fd5f432327f24604';
+export const agreementSha256 = '5fc7e091065d5eb991c41b0dc7e5695a602dd13c8cd2b58ad816da865555eb0a';

@@ -1,15 +1,16 @@
 {
   "slug": "section-03-agencies",
-  "source": "scripted motion illustration",
-  "generator": "scripts/website/render-motion.mjs",
+  "source": "product tour",
+  "generator": "scripts/website/render-product-tour.mjs",
+  "storyboard": "/Users/caleul/Documents/Work/Projects/lilka/scripts/website/storyboards/section-03-agencies.json",
   "width": 2880,
   "height": 1800,
   "fps": 60,
-  "duration": 14,
+  "duration": 12,
   "sha256": {
-    "mp4": "0b725309b21ab90fac37bf72faa45abd2a0f717b3c1dc31db36ec7435069e13e",
-    "webm": "72c2ca4eaaeb1a6ad294dd02c266d985864ed6fd423005a9f124f7a16b329f46",
-    "png": "bd61c0f7b40e44587ace2ea0df4c229e369059771036d63ba9d8dd3626289df0",
-    "webp": "720aadf34bd4d5a99996c4cb5d0a62cbe6e659cf33f1077cd8474bca6ee14dcc"
+    "mp4": "4e8822550aadb52e928527ac0f69cf08897010b97533c657c151412bd13c9582",
+    "webm": "c623355f7fbc7c582c373b80ceac6a5efe5c42ec9ab1ebbd98e57c4fabe9a940",
+    "png": "d0c3f5464871bc3e7e31a7f539b170ed29269b673c496acc43446e4c95c827d7",
+    "webp": "791b5d1ae05db66155f8d65a0dc82e671d2bac77bdb9cfeacebc1533ee1ba7a2"
   }
 }

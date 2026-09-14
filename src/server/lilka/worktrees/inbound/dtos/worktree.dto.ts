@@ -64,6 +64,8 @@ export const QueryWorkspaceChangesInputSchema = z.object({
   projectId: UuidSchema,
   selection: WorkspaceSelectionSchema,
   repositoryPath: z.string().min(1).optional(),
+  /** When set, includes committed changes on the active branch since merge-base with this ref (PR-style three-dot diff). */
+  compareBranch: z.string().min(1).optional(),
 });
 export const LegacyWorkspaceCleanupStatusSchema = z.object({
   complete: z.boolean(),

@@ -381,11 +381,16 @@ export class WorktreeService {
     return this.cleanupManagedMember(member);
   }
 
-  async queryChanges(projectId: string, selection: WorkspaceSelection, repositoryPath?: string): Promise<{ changes: FileChangeEntry[] }> {
+  async queryChanges(
+    projectId: string,
+    selection: WorkspaceSelection,
+    repositoryPath?: string,
+    compareBranch?: string,
+  ): Promise<{ changes: FileChangeEntry[] }> {
     await this.validateSelection(projectId, selection);
     const members = repositoryPath ? selection.members.filter((member) => member.repositoryPath === repositoryPath) : selection.members;
     if (repositoryPath && members.length !== 1) throw new BadRequestException('O repositório selecionado não pertence ao workspace.');
-    const changes = (await Promise.all(members.map((member) => this.memberChanges(member)))).flat();
+    const changes = (await Promise.all(members.map((member) => this.memberChanges(member, compareBranch)))).flat();
     return { changes };
   }
 
@@ -495,13 +500,19 @@ export class WorktreeService {
     throw new BadRequestException('O checkout do terminal não é um worktree Git registrado neste projeto.');
   }
 
-  private async memberChanges(member: WorkspaceSelectionMember): Promise<FileChangeEntry[]> {
+  private async memberChanges(member: WorkspaceSelectionMember, compareBranch?: string): Promise<FileChangeEntry[]> {
     const cwd = await realpath(member.worktreePath);
+    const normalizedCompare = compareBranch?.trim();
+    const committedDiff =
+      normalizedCompare && normalizedCompare !== member.branch
+        ? await this.branchCommittedDiff(cwd, member.repositoryPath, normalizedCompare)
+        : '';
     const [stagedDiff, unstagedDiff] = await Promise.all([
       this.runGit(cwd, ['diff', '--cached', '--no-ext-diff', '--unified=3', '--']),
       this.runGit(cwd, ['diff', '--no-ext-diff', '--unified=3', '--']),
     ]);
     const parsed = [
+      ...this.diffParser.parse(committedDiff).map((entry) => this.decorate(entry, member)),
       ...this.diffParser.parse(stagedDiff).map((entry) => this.decorate({ ...entry, changeArea: 'staged' }, member)),
       ...this.diffParser.parse(unstagedDiff).map((entry) => this.decorate({ ...entry, changeArea: 'unstaged' }, member)),
     ];
@@ -531,6 +542,13 @@ export class WorktreeService {
       parsed.push(this.decorate({ path, status: 'added', changeArea: 'untracked', hunks }, member));
     }
     return parsed;
+  }
+
+  private async branchCommittedDiff(cwd: string, repositoryPath: string, compareBranch: string): Promise<string> {
+    await this.assertBranch(repositoryPath, compareBranch);
+    const mergeBase = (await this.runGit(cwd, ['merge-base', compareBranch, 'HEAD'])).trim();
+    if (!mergeBase) throw new BadRequestException(`Não foi possível comparar com a branch ${compareBranch}.`);
+    return this.runGit(cwd, ['diff', '--no-ext-diff', '--unified=3', `${mergeBase}..HEAD`, '--']);
   }
 
   private async cleanupManagedMember(member: WorkspaceSelectionMember): Promise<ManagedWorktreeCleanupResult> {

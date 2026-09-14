@@ -3,6 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { App } from '@/client/website/App';
+import { landingCopy, landingSectionOrder } from '@/client/website/copy/landing.en';
 
 const ORIGINAL_ENV = {
   app: process.env.VITE_LILKA_APP_URL,
@@ -36,49 +37,61 @@ describe('website App links', () => {
     expect(html).toContain('href="https://downloads.lilka.test/lilka.exe"');
   });
 
-  it('provides process navigation, cloud contact and a direct download CTA', () => {
+  it('follows the narrative section order with product tours and cloud coming soon', () => {
     const html = renderHome();
-    expect(html).toContain('href="#agencies"');
-    expect(html).toContain('href="https://github.com/Lilka-Tech/lilka#readme"');
-    expect(html).toContain('href="mailto:contact@lilka.tech?subject=Lilka%20Cloud"');
-    expect(html).toContain('Download Lilka');
-  });
-
-  it('renders nine sections with explanatory motion and explicit provenance', () => {
-    const html = renderHome();
-    const ids = ['top', 'problem', 'agencies', 'visibility', 'permissions', 'sharing', 'cloud', 'remotion', 'download'];
-    const positions = ids.map((id) => html.indexOf(`id="${id}"`));
+    const positions = landingSectionOrder.map((id) => html.indexOf(`id="${id}"`));
     expect(positions.every((position) => position >= 0)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
-    expect(html).toContain('Motion illustration');
-    expect((html.match(/<video/g) || []).length).toBe(5);
+    expect(html).toContain('Product tour');
+    expect((html.match(/<video/g) || []).length).toBe(4);
     expect(html).toContain('type="video/webm"');
     expect(html).toContain('playsInline=""');
-    expect(html).not.toContain('coming soon');
+    expect(html).toContain(landingCopy.transparency.plugins.emphasis);
+    expect(html).toContain('Your agent doesn');
+    expect(html).toContain('need a group chat');
+    expect(html).toContain(landingCopy.cloud.badge);
     expect(html).not.toContain('window-chrome');
+    expect(html).not.toContain('id="remotion"');
+  });
+
+  it('bundles product tour metadata for landing videos', async () => {
+    const metadata = await Bun.file(
+      new URL('../../../../src/client/website/public/assets/motion/section-01-hero.json', import.meta.url),
+    ).text();
+    expect(metadata).toContain('"source": "product tour"');
+    expect(metadata).toContain('render-product-tour.mjs');
+  });
+
+  it('provides narrative navigation and a cloud notify link', () => {
+    const html = renderHome();
+    expect(html).toContain(`href="#${landingCopy.transparency.id}"`);
+    expect(html).toContain(`href="#${landingCopy.agencies.id}"`);
+    expect(html).toContain('href="https://github.com/Lilka-Tech/lilka#readme"');
+    expect(html).toContain('href="mailto:contact@lilka.tech?subject=Lilka%20Cloud"');
+    expect(html).toContain(landingCopy.download.button);
   });
 
   it('renders expanded legal pages with table of contents and cross-links', () => {
     process.env.VITE_LILKA_APP_URL = 'https://app.lilka.test/workspace';
 
     const privacy = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/privacy'] }, createElement(App)));
-    expect(privacy).toContain('Privacidade no Lilka');
-    expect(privacy).toContain('Em resumo');
-    expect(privacy).toContain('Índice');
-    expect(privacy).toContain('Work e Harness');
+    expect(privacy).toContain('Privacy at Lilka');
+    expect(privacy).toContain('At a glance');
+    expect(privacy).toContain('Contents');
+    expect(privacy).toContain('Work and Harness');
     expect(privacy).toContain('href="/retention"');
     expect(privacy).toContain('href="mailto:contact@lilka.tech"');
 
     const retention = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/retention'] }, createElement(App)));
-    expect(retention).toContain('Retenção e exclusão de dados');
+    expect(retention).toContain('Data retention and deletion');
     expect(retention).toContain('legal-table');
-    expect(retention).toContain('30 dias');
+    expect(retention).toContain('30 days');
     expect(retention).toContain('legal hold');
 
     const terms = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/terms'] }, createElement(App)));
-    expect(terms).toContain('Termos do Lilka');
+    expect(terms).toContain('Lilka Terms');
     expect(terms).toContain('Elastic License 2.0');
-    expect(terms).toContain('Documentos relacionados');
+    expect(terms).toContain('Related documents');
   });
 
   it('renders the contribution agreement and real contributor attribution', () => {
@@ -86,8 +99,8 @@ describe('website App links', () => {
     const render = (path: string) => renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [path] }, createElement(App)));
     for (const path of ['/contribute', '/cla']) {
       const html = render(path);
-      expect(html).toContain('Registre seu aceite no PR');
-      expect(html).toContain('Nenhum aceite registrado nesta página.');
+      expect(html).toContain('Record your acceptance on the PR');
+      expect(html).toContain('No acceptance recorded on this page.');
       expect(html).toContain('SHA-256:');
       expect(html).toContain('disabled');
     }
@@ -109,9 +122,9 @@ describe('website App links', () => {
     const document = await Bun.file(new URL('../../../../src/client/website/index.html', import.meta.url)).text();
 
     expect(document).toContain('<html lang="en">');
-    expect(document).toContain('<title>Lilka — Your agent needs a process</title>');
-    expect(document).toContain('name="description" content="Lilka lets you design the exact steps your AI takes');
-    expect(document).toContain('property="og:title" content="Lilka — Your agent needs a process"');
+    expect(document).toContain('<title>Lilka — See what your agents actually do</title>');
+    expect(document).toContain('name="description" content="Design, run, and improve AI agents with full visibility');
+    expect(document).toContain('property="og:title" content="Lilka — See what your agents actually do"');
     expect(document).toContain('property="og:image" content="https://lilka.tech/assets/motion/section-01-hero.png"');
     expect(document).toContain('rel="canonical" href="https://lilka.tech/"');
     expect(document).toContain('name="twitter:card" content="summary_large_image"');

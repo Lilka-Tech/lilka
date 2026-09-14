@@ -1,0 +1,15 @@
+{
+  "slug": "section-01-hero",
+  "duration": 10,
+  "fps": 60,
+  "frames": {
+    "flow": "flow.png",
+    "step": "step.png"
+  },
+  "beats": [
+    { "at": 0, "frame": "flow", "zoom": { "x": 0, "y": 0, "w": 1, "h": 1 }, "label": "Agency flow" },
+    { "at": 2, "frame": "flow", "zoom": { "x": 0.08, "y": 0.12, "w": 0.55, "h": 0.7 }, "click": [0.28, 0.42], "label": "Active step" },
+    { "at": 5, "frame": "step", "zoom": { "x": 0.12, "y": 0.18, "w": 0.5, "h": 0.62 }, "label": "Context handoff" },
+    { "at": 8, "frame": "flow", "zoom": { "x": 0, "y": 0, "w": 1, "h": 1 }, "label": "Review and re-run" }
+  ]
+}

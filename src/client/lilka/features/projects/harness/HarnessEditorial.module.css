@@ -1,4 +1,6 @@
 .categoryNav {
+  position: relative;
+  z-index: 2;
   background: var(--lk-bg);
   gap: 5px;
 }
@@ -48,6 +50,8 @@
 }
 
 .explorer {
+  position: relative;
+  z-index: 2;
   display: flex;
   width: 268px;
   min-width: 238px;
@@ -100,6 +104,8 @@
 }
 
 .shell {
+  position: relative;
+  z-index: 1;
   background: var(--lk-bg-2);
 }
 

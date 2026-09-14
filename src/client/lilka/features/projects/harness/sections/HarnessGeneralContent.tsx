@@ -10,6 +10,7 @@ import { RecordingsTtlSelect } from '@/client/lilka/components/molecules/Recordi
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { type RecordingTtlValue, recordingsTtlFromDays, recordingsTtlToDays } from '@/client/lilka/lib/recordingsTtl';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { personalSettingsPath } from '@/client/lilka/features/settings/settings-navigation';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { BehaviorAgencyRunningIndicator } from '@/client/lilka/features/projects/harness/sections/BehaviorAgencyRunningIndicator';
@@ -168,6 +169,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
       setLastSavedAt(Date.now());
     },
   });
+  const { mutate: updateProject, isPending: isUpdatePending, isError: isUpdateError, reset: resetUpdateMutation } = updateMutation;
 
   useEffect(() => {
     if (!project) {
@@ -181,8 +183,11 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
     setUseRtk(project.useRtk ?? false);
     setInjectMemoryContext(project.injectMemoryContext ?? true);
     setFormHydrated(true);
-    if (updateMutation.isError) updateMutation.reset();
-  }, [project, updateMutation]);
+  }, [project]);
+
+  useEffect(() => {
+    resetUpdateMutation();
+  }, [project?.id, resetUpdateMutation]);
 
   const deleteMutation = trpc.projectRouter.deleteProject.useMutation({
     onSuccess: async () => {
@@ -212,6 +217,8 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
       refetch();
     },
   });
+  const { mutate: ensureSharingFromDiskMutate, isPending: isEnsureSharingPending } = ensureSharingFromDisk;
+  const ensureSharingAttemptedRef = useRef<string | null>(null);
   const [harnessRepoPath, setHarnessRepoPath] = useState('');
   const [harnessRepoPickerOpen, setHarnessRepoPickerOpen] = useState(false);
   const setHarnessRepository = trpc.harnessRouter.setHarnessRepository.useMutation({
@@ -227,10 +234,16 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
   }, [project?.harnessRepositoryPath]);
 
   useEffect(() => {
+    ensureSharingAttemptedRef.current = null;
+  }, [projectId]);
+
+  useEffect(() => {
     if (!projectId || !project || project.workspaceKind === 'home') return;
     if (!project.localFolderPath?.trim() && !project.harnessRepositoryPath?.trim()) return;
     if (project.harnessSharingEnabled || project.harnessAdoptionStatus === 'declined') return;
-    ensureSharingFromDisk.mutate({ projectId });
+    if (ensureSharingAttemptedRef.current === projectId || isEnsureSharingPending) return;
+    ensureSharingAttemptedRef.current = projectId;
+    ensureSharingFromDiskMutate({ projectId });
   }, [
     projectId,
     project?.localFolderPath,
@@ -238,7 +251,8 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
     project?.harnessSharingEnabled,
     project?.harnessAdoptionStatus,
     project?.workspaceKind,
-    ensureSharingFromDisk.mutate,
+    isEnsureSharingPending,
+    ensureSharingFromDiskMutate,
   ]);
 
   const saveStatus: FormSaveStatus = updateMutation.isPending
@@ -263,7 +277,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
           : uiText('components.saved.d569ac');
 
   const flushSave = useCallback(() => {
-    if (!projectId || !project || !formHydrated || updateMutation.isPending) return;
+    if (!projectId || !project || !formHydrated || isUpdatePending) return;
     if (
       name.trim() === (project.name ?? '') &&
       description.trim() === (project.description ?? '') &&
@@ -279,7 +293,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
     const folderPathChanged = trimmedFolderPath !== (project.localFolderPath ?? '').trim();
     // Never autosave clearing the workspace folder — that requires an explicit save after hydration.
     if (folderPathChanged && !trimmedFolderPath) return;
-    updateMutation.mutate({
+    updateProject({
       id: projectId,
       name: name.trim() || undefined,
       emoji: null,
@@ -289,7 +303,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
       useRtk,
       injectMemoryContext,
     });
-  }, [formHydrated, projectId, project, name, description, localFolderPath, recordingsTtl, useRtk, injectMemoryContext, updateMutation]);
+  }, [formHydrated, projectId, project, name, description, localFolderPath, recordingsTtl, useRtk, injectMemoryContext, isUpdatePending, updateProject]);
 
   useEffect(() => {
     if (!isDirty) return;
@@ -321,8 +335,8 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
   }, [projectId, deleteMutation]);
 
   const clearSaveError = useCallback(() => {
-    if (updateMutation.isError) updateMutation.reset();
-  }, [updateMutation]);
+    if (isUpdateError) resetUpdateMutation();
+  }, [isUpdateError, resetUpdateMutation]);
 
   const headerActions = useMemo(
     () => (
@@ -522,7 +536,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
           {hasUnboundAcp ? (
             <InlineStatus tone="warning" compact>
               {uiText('projects.configure.acp.backends.in.profile.your.selection.applies.across.6fb3f5')}
-              <Button variant="ghost" size="sm" onClick={() => navigate('/settings')}>
+              <Button variant="ghost" size="sm" onClick={() => navigate(personalSettingsPath('account'))}>
                 {uiText('projects.open.profile.51eeda')}
               </Button>
             </InlineStatus>

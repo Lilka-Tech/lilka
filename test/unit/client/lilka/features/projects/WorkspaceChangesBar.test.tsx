@@ -2,7 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { groupWorktrees, WorkspaceChangesBar, worktreeDisplayLabel } from '@/client/lilka/features/projects/views/WorkspaceChangesBar';
+import {
+  groupWorktrees,
+  listSelectableGitBranches,
+  WorkspaceChangesBar,
+  worktreeDisplayLabel,
+} from '@/client/lilka/features/projects/views/WorkspaceChangesBar';
 import type { WorktreeDescriptor } from '@/server/lilka/worktrees/domain/workspace-selection';
 
 function makeWorktree(overrides: Partial<WorktreeDescriptor>): WorktreeDescriptor {
@@ -55,6 +60,10 @@ describe('worktree grouping and labelling', () => {
     // Orphan managed worktree without owner uses a short handle, never a constant "detached".
     expect(worktreeDisplayLabel(orphanWorktree)).toBe('a1b2c3d');
   });
+
+  it('lists git branches that are not already checked out in a worktree', () => {
+    expect(listSelectableGitBranches(['main', 'develop', 'lilka/task-1'], [mainWorktree, isolatedWorktree])).toEqual(['develop']);
+  });
 });
 
 describe('WorkspaceChangesBar', () => {
@@ -86,7 +95,12 @@ describe('WorkspaceChangesBar', () => {
     container.remove();
   });
 
-  const repository = { repositoryPath: '/repo', repositoryRelativePath: 'bfb-ms-bss-customer-subscription', worktrees: [mainWorktree, isolatedWorktree] };
+  const repository = {
+    repositoryPath: '/repo',
+    repositoryRelativePath: 'bfb-ms-bss-customer-subscription',
+    branches: ['main', 'develop'],
+    worktrees: [mainWorktree, isolatedWorktree],
+  };
 
   it('shows the active branch/workspace label on the inline bar', async () => {
     await act(async () =>
@@ -242,6 +256,30 @@ describe('WorkspaceChangesBar', () => {
     expect(copy).not.toBeUndefined();
     await act(async () => copy?.click());
     expect(onCopyPath).toHaveBeenCalledWith(mainWorktree);
+  });
+
+  it('lists unchecked-out git branches for diff comparison', async () => {
+    const onSelectCompareBranch = mock(() => undefined);
+    await act(async () =>
+      root.render(
+        <WorkspaceChangesBar
+          repositories={[repository]}
+          activeRepository={repository}
+          activeMember={mainWorktree}
+          onSelectRepository={() => undefined}
+          onSelectWorktree={() => undefined}
+          onSelectCompareBranch={onSelectCompareBranch}
+          onActivateWorkspace={() => undefined}
+        />,
+      ),
+    );
+    await act(async () => container.querySelector<HTMLButtonElement>(branchSegment)?.click());
+    const menu = document.querySelector<HTMLElement>('[aria-label="Select branch or workspace"]');
+    expect(menu?.querySelector('[role="group"][aria-label="Base branch"]')).not.toBeNull();
+    const develop = [...(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]') ?? [])].find((button) => button.textContent?.includes('develop'));
+    expect(develop).not.toBeUndefined();
+    await act(async () => develop?.click());
+    expect(onSelectCompareBranch).toHaveBeenCalledWith('/repo', 'develop');
   });
 
   it('exposes orphan cleanup only when the active managed worktree has no owner', async () => {

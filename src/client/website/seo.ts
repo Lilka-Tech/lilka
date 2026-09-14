@@ -27,7 +27,8 @@ const HOME_STRUCTURED_DATA: Record<string, unknown>[] = [
     url: SITE_ORIGIN,
     applicationCategory: 'DeveloperApplication',
     operatingSystem: 'macOS, Windows',
-    description: 'Lilka lets you design the exact steps your AI takes — and watch every single one of them happen.',
+    description:
+      'Design, run, and improve AI agents with full visibility — transparent tools and skills, shared harnesses, real context, and deliberate agencies.',
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
   },
   {
@@ -40,47 +41,48 @@ const HOME_STRUCTURED_DATA: Record<string, unknown>[] = [
 
 const pageSeoByPath: Record<string, PageSeo> = {
   '/': {
-    title: 'Lilka — Your agent needs a process',
-    description: 'Lilka lets you design the exact steps your AI takes — and watch every single one of them happen.',
+    title: 'Lilka — See what your agents actually do',
+    description:
+      'Design, run, and improve AI agents with full visibility — transparent tools and skills, shared harnesses, real context, and deliberate agencies.',
     lang: 'en',
     canonicalPath: '/',
     structuredData: HOME_STRUCTURED_DATA,
   },
   '/privacy': {
-    title: 'Política de privacidade — Lilka',
-    description: 'Como o Lilka trata dados pessoais no site lilka.tech, no Lilka Desktop, no Lilka Cloud e no marketplace.',
-    lang: 'pt-BR',
+    title: 'Privacy policy — Lilka',
+    description: 'How Lilka processes personal data on lilka.tech, Lilka Desktop, Lilka Cloud, and the marketplace.',
+    lang: 'en',
     canonicalPath: '/privacy',
   },
   '/retention': {
-    title: 'Retenção de dados — Lilka',
-    description: 'Prazos de retenção, exclusão e políticas de armazenamento de dados no Lilka.',
-    lang: 'pt-BR',
+    title: 'Data retention — Lilka',
+    description: 'Retention periods, deletion, and storage policies for Lilka data.',
+    lang: 'en',
     canonicalPath: '/retention',
   },
   '/terms': {
-    title: 'Termos de uso — Lilka',
-    description: 'Termos de uso do Lilka, licenciamento Elastic License 2.0 e documentos relacionados.',
-    lang: 'pt-BR',
+    title: 'Terms of use — Lilka',
+    description: 'Lilka terms of use, Elastic License 2.0, and related legal documents.',
+    lang: 'en',
     canonicalPath: '/terms',
   },
   '/contribute': {
-    title: 'Acordo de contribuição — Lilka',
-    description: 'Termos para contribuir com código, documentação e mídia ao projeto Lilka.',
-    lang: 'pt-BR',
+    title: 'Contributor agreement — Lilka',
+    description: 'Terms for contributing code, documentation, and media to the Lilka project.',
+    lang: 'en',
     canonicalPath: '/contribute',
   },
   '/cla': {
-    title: 'Acordo de contribuição — Lilka',
-    description: 'Termos para contribuir com código, documentação e mídia ao projeto Lilka.',
-    lang: 'pt-BR',
+    title: 'Contributor agreement — Lilka',
+    description: 'Terms for contributing code, documentation, and media to the Lilka project.',
+    lang: 'en',
     canonicalPath: '/contribute',
     noindex: true,
   },
   '/contributors': {
-    title: 'Colaboradores — Lilka',
-    description: 'Créditos públicos das pessoas que contribuíram com o projeto Lilka.',
-    lang: 'pt-BR',
+    title: 'Contributors — Lilka',
+    description: 'Public credits for people who contributed to the Lilka project.',
+    lang: 'en',
     canonicalPath: '/contributors',
   },
 };

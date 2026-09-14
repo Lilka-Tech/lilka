@@ -1,12 +1,15 @@
 import wordmark from '@brand/logo-wordmark.jpeg';
 import { motion, useInView, useReducedMotion } from 'framer-motion';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { landingCopy } from './copy/landing.en';
 import { getWebsiteConfig } from './config';
 import './landing.css';
 import { landingMedia } from './landing-media';
 
 const docs = 'https://github.com/Lilka-Tech/lilka#readme';
 const ease = [0.16, 1, 0.3, 1] as const;
+const copy = landingCopy;
+
 function Reveal({ children, className = '', id }: { children: ReactNode; className?: string; id?: string }) {
   const ref = useRef<HTMLElement>(null);
   const visible = useInView(ref, { margin: '-15% 0px', once: true });
@@ -27,7 +30,8 @@ function Reveal({ children, className = '', id }: { children: ReactNode; classNa
     </motion.section>
   );
 }
-function Capture({ slug, label, hero = false }: { slug: string; label: string; hero?: boolean }) {
+
+function ProductTour({ slug, label, hero = false }: { slug: string; label: string; hero?: boolean }) {
   const reduced = useReducedMotion();
   const [failed, setFailed] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -40,7 +44,7 @@ function Capture({ slug, label, hero = false }: { slug: string; label: string; h
     if (!visible || paused || reduced) video.pause();
     else void video.play().catch(() => {});
   }, [visible, paused, reduced]);
-  if (!media) throw new Error(`Unknown motion asset: ${slug}`);
+  if (!media) throw new Error(`Unknown product tour asset: ${slug}`);
   return (
     <motion.figure
       className={`landing-capture${hero ? ' landing-capture-hero' : ''}`}
@@ -77,13 +81,15 @@ function Capture({ slug, label, hero = false }: { slug: string; label: string; h
           </button>
         )}
       </div>
-      <figcaption>Motion illustration · {label}</figcaption>
+      <figcaption>{copy.tourCaption} · {label}</figcaption>
     </motion.figure>
   );
 }
+
 function Diagram({ slug, alt }: { slug: string; alt: string }) {
   return <img className="landing-diagram" src={`/assets/diagrams/${slug}.svg`} alt={alt} loading="lazy" />;
 }
+
 function Copy({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="landing-copy">
@@ -92,14 +98,16 @@ function Copy({ title, children }: { title: string; children: ReactNode }) {
     </div>
   );
 }
+
 export function LandingPage() {
   const downloads = getWebsiteConfig();
   const download = typeof navigator !== 'undefined' && /Win/i.test(navigator.platform) ? downloads.lilkaWindowsDownloadUrl : downloads.lilkaDownloadUrl;
   const cta = (
     <a className="landing-button" href={download}>
-      Download Lilka
+      {copy.download.button}
     </a>
   );
+
   return (
     <div className="site-shell landing">
       <header className="site-header">
@@ -108,112 +116,113 @@ export function LandingPage() {
             <img className="brand-wordmark" src={wordmark} alt="Lilka" />
           </a>
           <div>
-            <a href="#agencies">Agencies</a>
-            <a href="#visibility">Visibility</a>
-            <a href="#cloud">Cloud</a>
+            <a href={`#${copy.transparency.id}`}>{copy.nav.transparency}</a>
+            <a href={`#${copy.sharing.id}`}>{copy.nav.sharing}</a>
+            <a href={`#${copy.context.id}`}>{copy.nav.context}</a>
+            <a href={`#${copy.agencies.id}`}>{copy.nav.agencies}</a>
           </div>
           {cta}
         </nav>
       </header>
       <main>
         <section id="top" className="landing-width landing-hero">
-          <h1>
-            Your agent doesn't need a group chat.
-            <br />
-            <em>It needs a process.</em>
-          </h1>
-          <p>Lilka lets you design the exact steps your AI takes — and watch every single one of them happen.</p>
+          <h1>{copy.hero.title}</h1>
+          <p>{copy.hero.subtitle}</p>
           <div className="landing-actions">
             {cta}
-            <a className="landing-link" href="#agencies">
-              Watch it think ↓
+            <a className="landing-link" href={`#${copy.transparency.id}`}>
+              {copy.hero.ctaSecondary}
             </a>
           </div>
-          <Capture slug="section-01-hero" label="Dev Task Agency · Collector → Planner → Executor → Reviewer" hero />
         </section>
-        <Reveal id="problem" className="landing-width landing-row landing-text-first">
-          <Copy title="Right now, your agent is doing whatever it wants.">
-            <p>It's renaming your chats. Compressing your context. Rewriting its own memory. All without asking — and without showing you how.</p>
-            <p>You didn't sign up for a black box. You signed up for a tool.</p>
-          </Copy>
-          <Diagram slug="section-02-problem" alt="Your prompt enters a black box; an unexplained result comes out." />
-        </Reveal>
-        <Reveal id="agencies" className="landing-width landing-row">
-          <Capture slug="section-03-agencies" label="Dev Task Agency · context handoff and step re-run" />
-          <Copy title="Agency: the process, not the prompt.">
-            <p>
-              Break any task into steps. Give each step its own agent and explicit context — with independent review when you need it. Re-run a step. Go back.
-              Rebuild the sequence.
+
+        <Reveal id={copy.transparency.id} className="landing-width landing-row">
+          <Copy title={copy.transparency.title}>
+            {copy.transparency.paragraphs.map((paragraph) => (
+              <p key={paragraph}>{paragraph}</p>
+            ))}
+            <p className="landing-callout">
+              {copy.transparency.plugins.lead} <strong>{copy.transparency.plugins.emphasis}</strong>
             </p>
-            <p>Once the process is defined, execution stops being the hard part.</p>
+            <p>{copy.transparency.plugins.body}</p>
+          </Copy>
+          <ProductTour slug="section-04-visibility" label={copy.transparency.tourLabel} />
+        </Reveal>
+
+        <Reveal id={copy.sharing.id} className="landing-width landing-row landing-text-first">
+          <Copy title={copy.sharing.title}>
+            {copy.sharing.paragraphs.map((paragraph) => (
+              <p key={paragraph}>{paragraph}</p>
+            ))}
+          </Copy>
+          <Diagram slug="section-06-sharing" alt={copy.sharing.diagramAlt} />
+        </Reveal>
+
+        <Reveal id={copy.context.id} className="landing-width landing-row">
+          <ProductTour slug="section-03-agencies" label={copy.context.tourLabel} />
+          <Copy title={copy.context.title}>
+            {copy.context.paragraphs.map((paragraph) => (
+              <p key={paragraph}>{paragraph}</p>
+            ))}
+          </Copy>
+        </Reveal>
+
+        <Reveal id={copy.agencies.id} className="landing-width landing-row landing-text-first">
+          <Copy title={copy.agencies.title}>
+            <p className="landing-punchline">
+              {copy.agencies.punchline}
+              <br />
+              <em>{copy.agencies.punchlineEmphasis}</em>
+            </p>
+            {copy.agencies.paragraphs.map((paragraph) => (
+              <p key={paragraph}>{paragraph}</p>
+            ))}
             <a className="landing-link" href={docs}>
-              See how agencies work →
+              {copy.agencies.docsLink}
             </a>
           </Copy>
+          <ProductTour slug="section-01-hero" label={copy.agencies.tourLabel} hero />
         </Reveal>
-        <Reveal id="visibility" className="landing-width landing-row landing-text-first">
-          <Copy title="No hidden prompts. No hidden calls. Nothing.">
-            <p>Every access to the model is visible — the system prompt, the tools, the MCPs, the skills. If your agent used it, you can see it.</p>
-          </Copy>
-          <Capture slug="section-04-visibility" label="Model context · prompts, tools, MCPs and skills" />
-        </Reveal>
-        <Reveal id="permissions" className="landing-width landing-row">
-          <Capture slug="section-05-permissions" label="Commit Agent · denied file deletion, allowed git commit" />
-          <Copy title="Your commit agent shouldn't be able to delete your database.">
-            <p>Give each agent exactly the tools it needs — nothing more. Fine-grained, per-agent permissions, set once and enforced every time.</p>
+
+        <Reveal id={copy.permissions.id} className="landing-width landing-row">
+          <ProductTour slug="section-05-permissions" label={copy.permissions.tourLabel} />
+          <Copy title={copy.permissions.title}>
+            <p>{copy.permissions.body}</p>
           </Copy>
         </Reveal>
-        <Reveal id="sharing" className="landing-width landing-row landing-text-first">
-          <Copy title="Your best agent shouldn't live on one machine.">
-            <p>
-              Version and share your project harness through git: skills, agents, agencies, tools, MCP configuration, commands, conversations and tasks. Your
-              team builds on what already works, instead of rebuilding it.
-            </p>
-            <p>Project memory and personal memory stay separate. Private memory stores and credentials are excluded from shared project snapshots.</p>
-          </Copy>
-          <Diagram slug="section-06-sharing" alt="Skills, agents, agencies, tools, MCPs, commands, conversations and tasks connected to a git branch." />
-        </Reveal>
-        <Reveal id="cloud" className="landing-width landing-centered">
-          <Copy title="Run it local. Scale it when it matters.">
-            <p>
-              Local, with your own keys or via ACP — same model as Cursor, Claude Code, Codex. When you're ready, move trusted agencies to Lilka Cloud and
-              trigger them from anywhere: a webhook, an alert, a schedule.
-            </p>
-            <p>Example: a monitoring alert fires → your agency analyzes it, filters noise, resolves what it can.</p>
+
+        <Reveal id={copy.cloud.id} className="landing-width landing-centered">
+          <Copy title={copy.cloud.title}>
+            {copy.cloud.paragraphs.map((paragraph) => (
+              <p key={paragraph}>{paragraph}</p>
+            ))}
+            <p className="landing-badge">{copy.cloud.badge}</p>
             <a className="landing-link" href="mailto:contact@lilka.tech?subject=Lilka%20Cloud">
-              Explore Lilka Cloud →
+              {copy.cloud.notifyLink}
             </a>
           </Copy>
-          <Diagram slug="section-07-local-cloud" alt="Local laptop with BYOK and ACP connected to Lilka Cloud: alert to agency to resolved." />
+          <Diagram slug="section-07-local-cloud" alt={copy.cloud.diagramAlt} />
         </Reveal>
-        <Reveal id="remotion" className="landing-width landing-row">
-          <Capture slug="section-08-remotion" label="Video Editing Agency · seven steps and an output preview" />
-          <Copy title="Agencies aren't just for developers.">
-            <p>
-              An editing process can transcribe, analyze, cut, generate assets, mix audio, edit and render — each step handled by a focused agent. This
-              illustration shows how the roles fit together; configure the tools and model for your own production workflow.
-            </p>
-          </Copy>
-        </Reveal>
-        <Reveal id="download" className="landing-width landing-closing">
+
+        <Reveal id={copy.download.id} className="landing-width landing-closing">
           <h2>
-            Stop hoping your agent gets it right.
+            {copy.download.title}
             <br />
-            Start telling it exactly what to do.
+            <em>{copy.download.titleEmphasis}</em>
           </h2>
           {cta}
         </Reveal>
       </main>
       <footer className="landing-width landing-footer">
-        <span>© 2026 Lilka</span>
-        <a href={docs}>Documentation</a>
+        <span>{copy.footer.copyright}</span>
+        <a href={docs}>{copy.footer.documentation}</a>
         <a href={downloads.lilkaDownloadUrl}>macOS</a>
         <a href={downloads.lilkaWindowsDownloadUrl}>Windows</a>
-        <a href="/privacy">Privacy</a>
-        <a href="/retention">Data retention</a>
-        <a href="/terms">Terms of use</a>
-        <a href="/contribute">Contribute</a>
-        <a href="/contributors">Contributors</a>
+        <a href="/privacy">{copy.footer.privacy}</a>
+        <a href="/retention">{copy.footer.retention}</a>
+        <a href="/terms">{copy.footer.terms}</a>
+        <a href="/contribute">{copy.footer.contribute}</a>
+        <a href="/contributors">{copy.footer.contributors}</a>
       </footer>
     </div>
   );

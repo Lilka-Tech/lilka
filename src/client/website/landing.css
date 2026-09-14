@@ -97,6 +97,33 @@
   letter-spacing: -0.02em;
   margin: 0 0 28px;
 }
+.landing-punchline {
+  font-size: 28px;
+  line-height: 1.2;
+  color: var(--lk-text);
+  font-weight: 600;
+}
+.landing-punchline em {
+  color: var(--lk-accent);
+  font-style: normal;
+}
+.landing-callout {
+  color: var(--lk-text);
+}
+.landing-callout strong {
+  color: var(--lk-accent-soft);
+}
+.landing-badge {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 10px 16px;
+  border: 1px solid var(--lk-border);
+  border-radius: 999px;
+  font-family: var(--lk-mono);
+  font-size: 13px;
+  color: var(--lk-accent-soft);
+  background: var(--lk-raised);
+}
 .landing-capture {
   margin: 0;
   width: 100%;

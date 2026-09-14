@@ -1,9 +1,9 @@
-# Lilka motion assets
+# Lilka website motion assets
 
-These are scripted explanatory illustrations, not live Electron recordings. The user authorized this production method on 2026-09-07, replacing the earlier real-capture requirement. No synthetic execution is presented as product evidence.
+The landing page uses four product tours (transparency, context, agencies, permissions) recorded from the real Lilka desktop UI.
 
-All five scenes are checked in as H.264 MP4, VP9 WebM, lossless PNG and WebP posters at 2880×1800. Video is 60fps without audio. Each JSON file records duration, generator and file integrity hashes. Shared colors come from website tokens; Inter and DM Mono are bundled with their OFL licenses.
+Record: `bun run record:website-tours` (needs API :3000, Vite :5173, Electron build).
 
-Reproduce with `bun run render:website-assets` (Node, FFmpeg and the locked `@napi-rs/canvas` dependency). Validate with `bun run check:website-assets`. The generator returns to the first pose at the loop seam; the editing example holds its output before this reset. The SVG sources and raster diagram variants are in `../diagrams`.
+Re-render from frames: `bun run render:website-assets`. Validate: `bun run check:website-assets`.
 
-This production does not depend on local Lilka databases, test accounts, raw recordings, hosted AI, or the temporary demo project from the prior investigation.
+Each scene is checked in as H.264 MP4, VP9 WebM, lossless PNG and WebP posters at 2880×1800 (60fps, no audio). JSON metadata records `source: "product tour"`, generator, storyboard and integrity hashes. Diagram SVGs live in `../diagrams/`.

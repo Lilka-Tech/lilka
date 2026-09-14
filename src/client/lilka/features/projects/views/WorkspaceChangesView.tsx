@@ -28,6 +28,7 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
   const repositories = worktrees.data?.repositories ?? [];
   const [selectedRepositoryPath, setSelectedRepositoryPath] = useState('');
   const [reviewWorktreePaths, setReviewWorktreePaths] = useState<Record<string, string>>({});
+  const [reviewCompareBranches, setReviewCompareBranches] = useState<Record<string, string>>({});
   const [reviewSessions, setReviewSessions] = useState<Array<{ key: string; rootPath: string; repositoryPath: string; selection: WorkspaceSelection }>>([]);
   const [auxiliaryView, setAuxiliaryView] = useState<ReviewAuxiliaryView>(showChangesOption ? 'changes' : 'files');
   const hasMultipleRepositories = repositories.length > 1;
@@ -74,8 +75,14 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
         : selection,
     [activeMember, selection],
   );
+  const activeCompareBranch = activeRepository ? reviewCompareBranches[activeRepository.repositoryPath] ?? null : null;
   const changes = trpc.worktreeRouter.queryWorkspaceChanges.useQuery(
-    { projectId, selection: reviewSelection ?? { version: 1, members: [] }, repositoryPath: activeRepository?.repositoryPath },
+    {
+      projectId,
+      selection: reviewSelection ?? { version: 1, members: [] },
+      repositoryPath: activeRepository?.repositoryPath,
+      compareBranch: activeCompareBranch ?? undefined,
+    },
     { enabled: Boolean(reviewSelection?.members.length && activeRepository), refetchInterval: 10_000 },
   );
   const visibleChanges = (changes.data?.changes ?? []).filter(
@@ -114,6 +121,12 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
 
   const choose = (repositoryPath: string, worktreePath: string) => {
     setReviewWorktreePaths((current) => ({ ...current, [repositoryPath]: worktreePath }));
+    setReviewCompareBranches((current) => {
+      if (!(repositoryPath in current)) return current;
+      const next = { ...current };
+      delete next[repositoryPath];
+      return next;
+    });
   };
   const setProjectWorkspace = trpc.worktreeRouter.setProjectWorkspace.useMutation({
     onSuccess: async () => utils.worktreeRouter.listProjectWorktrees.invalidate({ projectId }),
@@ -223,6 +236,10 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
         actionsDisabled={cleanupOrphan.isPending || setProjectWorkspace.isPending}
         onSelectRepository={setSelectedRepositoryPath}
         onSelectWorktree={choose}
+        activeCompareBranch={activeCompareBranch}
+        onSelectCompareBranch={(repositoryPath, branch) => {
+          setReviewCompareBranches((current) => ({ ...current, [repositoryPath]: branch }));
+        }}
         onActivateWorkspace={(worktree) => {
           const next = selectProjectWorkspace(selection ?? fallbackSelection, repositories, worktree);
           if (!next) return;
@@ -232,6 +249,12 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
             {
               onSuccess: () => {
                 setReviewWorktreePaths((current) => ({ ...current, [worktree.repositoryPath]: worktree.worktreePath }));
+                setReviewCompareBranches((current) => {
+                  if (!(worktree.repositoryPath in current)) return current;
+                  const next = { ...current };
+                  delete next[worktree.repositoryPath];
+                  return next;
+                });
               },
             },
           );

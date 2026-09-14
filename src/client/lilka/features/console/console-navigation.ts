@@ -1,4 +1,5 @@
 import type { IconName } from '@/client/lilka/components/atoms/Icon';
+import { personalSettingsPath } from '@/client/lilka/features/settings/settings-navigation';
 import { t as uiText } from '@/client/lilka/i18n';
 
 export type ConsoleCategoryId = 'intelligence' | 'capabilities' | 'integrations' | 'system';
@@ -96,21 +97,21 @@ export function legacyConsolePath(nav: string | null): string {
   const destinations: Record<string, string> = {
     behaviors: '/projects',
     knowledge: consolePath('intelligence', 'knowledge'),
-    memory: '/settings/memory',
-    memories: '/settings/memory',
+    memory: personalSettingsPath('memory'),
+    memories: personalSettingsPath('memory'),
     skills: consolePath('capabilities', 'skills'),
     plugins: consolePath('capabilities', 'plugins'),
     mcp: consolePath('integrations', 'mcp'),
     acp: consolePath('integrations', 'acp'),
     ai: consolePath('integrations', 'models'),
-    appearance: '/settings/appearance',
-    settings: '/settings/appearance',
+    appearance: personalSettingsPath('appearance'),
+    settings: personalSettingsPath('appearance'),
   };
   return (nav && destinations[nav]) || consolePath(DEFAULT_CONSOLE_LOCATION.category, DEFAULT_CONSOLE_LOCATION.section);
 }
 
 export function retiredConsoleDestination(path: string): string {
-  if (/^\/console\/intelligence\/memor(?:y|ies)(?:[/?#]|$)/.test(path)) return '/settings/memory';
+  if (/^\/console\/intelligence\/memor(?:y|ies)(?:[/?#]|$)/.test(path)) return personalSettingsPath('memory');
   if (/^\/console\/intelligence\/behaviors(?:[/?#]|$)/.test(path)) return '/projects';
   return path;
 }

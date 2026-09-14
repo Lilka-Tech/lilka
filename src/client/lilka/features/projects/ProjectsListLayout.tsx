@@ -1,6 +1,6 @@
 import lilkaWordmark from '@brand/logo-wordmark.jpeg';
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { ProjectFormValues } from '@/client/lilka/components/molecules/ProjectForm';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
@@ -14,6 +14,12 @@ import { MarketView } from '@/client/lilka/features/console/views/MarketView/Mar
 import { InboxBadge } from '@/client/lilka/features/inbox/InboxBadge';
 import { InboxPanel } from '@/client/lilka/features/inbox/InboxPanel';
 import { SettingsContent } from '@/client/lilka/features/settings/SettingsPage';
+import {
+  type PersonalSettingsSection,
+  parsePersonalSettingsSection,
+  parseProjectsHubView,
+  projectsHubPath,
+} from '@/client/lilka/features/settings/settings-navigation';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
 import { t as uiText } from '@/client/lilka/i18n';
 import { appModePath } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
@@ -233,6 +239,7 @@ function ProjectsSidebar({
 
 export function ProjectsListLayout() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { toast, showSuccess, showError, hideToast } = useToast();
   const { isAuthenticated, isLoading: authLoading, isAuthEnabled } = useAuth();
   const utils = trpc.useUtils();
@@ -240,8 +247,9 @@ export function ProjectsListLayout() {
   const { projects, isLoading, isError, error, refetch, create } = useProjects();
   const [query, setQuery] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
-  const [view, setView] = useState<ProjectsView>('projects');
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const view = parseProjectsHubView(searchParams.get('view'));
+  const settingsSection = parsePersonalSettingsSection(searchParams.get('section'));
 
   useEffect(() => {
     if (authLoading || !isAuthenticated || !isAuthEnabled || importStartedRef.current) return;
@@ -289,6 +297,20 @@ export function ProjectsListLayout() {
 
   const goTo = useCallback((mode: AppMode) => navigate(appModePath(mode)), [navigate]);
 
+  const selectView = useCallback(
+    (next: ProjectsView) => {
+      navigate(projectsHubPath(next, settingsSection));
+    },
+    [navigate, settingsSection],
+  );
+
+  const selectSettingsSection = useCallback(
+    (section: PersonalSettingsSection) => {
+      navigate(projectsHubPath('settings', section));
+    },
+    [navigate],
+  );
+
   const handleNewProject = useCallback(
     (values: ProjectFormValues) => {
       create.mutate(values, {
@@ -317,7 +339,7 @@ export function ProjectsListLayout() {
     <WorkspaceShell>
       <ContentShell breadcrumbs={[uiText('components.projects.2ae76d')]} hideHeader title={uiText('components.projects.2ae76d')} constrainWidth={false}>
         <div style={layoutStyle}>
-          <ProjectsSidebar view={view} onSelectView={setView} onNewProject={() => setCreateOpen(true)} goTo={goTo} />
+          <ProjectsSidebar view={view} onSelectView={selectView} onNewProject={() => setCreateOpen(true)} goTo={goTo} />
 
           <div style={contentAreaStyle}>
             {view === 'notifications' ? (
@@ -327,7 +349,7 @@ export function ProjectsListLayout() {
             ) : view === 'marketplace' ? (
               <MarketView />
             ) : view === 'settings' ? (
-              <SettingsContent />
+              <SettingsContent section={settingsSection} onSectionChange={selectSettingsSection} />
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: '20px 24px', width: '100%', boxSizing: 'border-box' }}>
                 <label style={{ position: 'relative', width: 'min(360px, 100%)' }}>

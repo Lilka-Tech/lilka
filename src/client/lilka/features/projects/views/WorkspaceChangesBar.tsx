@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { IconName } from '@/client/lilka/components/atoms/Icon';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
+import { isUserFacingGitBranch } from '@/server/shared/helpers/git-branch.helper';
 import type { WorktreeDescriptor } from '@/server/lilka/worktrees/domain/workspace-selection';
 
 // ─── Repository / worktree shapes (subset consumed by the bar) ───────────────────
@@ -10,6 +11,7 @@ import type { WorktreeDescriptor } from '@/server/lilka/worktrees/domain/workspa
 export interface WorkspaceRepository {
   repositoryPath: string;
   repositoryRelativePath: string;
+  branches: string[];
   worktrees: WorktreeDescriptor[];
 }
 
@@ -476,6 +478,12 @@ export function groupWorktrees(worktrees: WorktreeDescriptor[]): WorktreeGroups 
   return { main, isolated, others };
 }
 
+/** Git branches that are not already represented by a checked-out worktree branch. */
+export function listSelectableGitBranches(branches: string[], worktrees: WorktreeDescriptor[]): string[] {
+  const checkedOut = new Set(worktrees.map((worktree) => worktree.branch).filter(Boolean));
+  return branches.filter((branch) => isUserFacingGitBranch(branch) && !checkedOut.has(branch));
+}
+
 // ─── WorkspaceChangesBar ─────────────────────────────────────────────────────────
 
 export interface WorkspaceChangesBarProps {
@@ -489,6 +497,9 @@ export interface WorkspaceChangesBarProps {
   onSelectRepository: (repositoryPath: string) => void;
   /** Switch the active worktree for review (local, non-persistent). */
   onSelectWorktree: (repositoryPath: string, worktreePath: string) => void;
+  /** Compare committed changes against this branch (merge-base three-dot diff). */
+  activeCompareBranch?: string | null;
+  onSelectCompareBranch?: (repositoryPath: string, branch: string) => void;
   /** Persist the active worktree as the project workspace (isolation switch). */
   onActivateWorkspace: (worktree: WorktreeDescriptor) => void;
   /** Contextual actions for a managed worktree. */
@@ -506,6 +517,8 @@ export function WorkspaceChangesBar({
   actionsDisabled = false,
   onSelectRepository,
   onSelectWorktree,
+  activeCompareBranch = null,
+  onSelectCompareBranch,
   onActivateWorkspace,
   onCopyPath,
   onCleanupOrphan,
@@ -515,10 +528,16 @@ export function WorkspaceChangesBar({
 
   const showRepoSegment = showRepositoryPicker ?? repositories.length > 1;
   const groups = groupWorktrees(activeRepository.worktrees);
+  const selectableBranches = listSelectableGitBranches(activeRepository.branches ?? [], activeRepository.worktrees);
   const activeIsMain = Boolean(activeMember?.isMain);
   const activeIsManaged = Boolean(activeMember?.managed && !activeMember?.isMain);
   const activeIsOrphan = Boolean(activeMember?.managed && activeMember.assignedTo.length === 0);
-  const branchLabel = activeMember ? worktreeDisplayLabel(activeMember) : 'detached';
+  const branchLabel =
+    activeMember && activeCompareBranch
+      ? `${worktreeDisplayLabel(activeMember)} → ${activeCompareBranch}`
+      : activeMember
+        ? worktreeDisplayLabel(activeMember)
+        : 'detached';
 
   const renderWorktreeItem = (worktree: WorktreeDescriptor) => {
     const isActive = worktree.worktreePath === activeMember?.worktreePath;
@@ -597,6 +616,20 @@ export function WorkspaceChangesBar({
           <PopoverGroup label={uiText('components.isolated.a5aba5')}>{groups.isolated.map(renderWorktreeItem)}</PopoverGroup>
         ) : null}
         {groups.others.length > 0 ? <PopoverGroup label={uiText('components.other.abd538')}>{groups.others.map(renderWorktreeItem)}</PopoverGroup> : null}
+        {selectableBranches.length > 0 ? (
+          <PopoverGroup label={uiText('components.base.branch.1a0c3c')}>
+            {selectableBranches.map((branch) => (
+              <PopoverRadioItem
+                key={branch}
+                active={activeCompareBranch === branch}
+                icon="Git"
+                label={branch}
+                disabled={actionsDisabled || !onSelectCompareBranch}
+                onClick={() => onSelectCompareBranch?.(activeRepository.repositoryPath, branch)}
+              />
+            ))}
+          </PopoverGroup>
+        ) : null}
 
         {(activeIsManaged || activeIsMain) && activeMember ? (
           <>

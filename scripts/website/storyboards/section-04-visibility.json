@@ -1,0 +1,18 @@
+{
+  "slug": "section-04-visibility",
+  "duration": 10,
+  "fps": 60,
+  "frames": {
+    "overview": "overview.png",
+    "prompt": "prompt.png",
+    "tools": "tools.png",
+    "inspector": "inspector.png"
+  },
+  "beats": [
+    { "at": 0, "frame": "overview", "zoom": { "x": 0, "y": 0, "w": 1, "h": 1 }, "label": "Capabilities" },
+    { "at": 1.5, "frame": "prompt", "zoom": { "x": 0.1, "y": 0.12, "w": 0.55, "h": 0.7 }, "click": [0.25, 0.35], "label": "System prompt" },
+    { "at": 4, "frame": "tools", "zoom": { "x": 0.15, "y": 0.18, "w": 0.62, "h": 0.68 }, "click": [0.35, 0.45], "label": "Tools and skills" },
+    { "at": 6.5, "frame": "inspector", "zoom": { "x": 0.05, "y": 0.08, "w": 0.9, "h": 0.84 }, "label": "Model context" },
+    { "at": 9, "frame": "overview", "zoom": { "x": 0, "y": 0, "w": 1, "h": 1 } }
+  ]
+}

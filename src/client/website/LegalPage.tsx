@@ -9,7 +9,7 @@ export function LegalHeader() {
         <img className="brand-wordmark legal-brand-wordmark" src={officialWordmark} alt="Lilka" />
       </a>
       <a className="text-link" href="/">
-        Voltar ao site <ArrowRight size={16} />
+        Back to site <ArrowRight size={16} />
       </a>
     </header>
   );
@@ -20,19 +20,19 @@ export function LegalFooter() {
     <footer className="footer legal-footer">
       <div className="page-width footer-inner legal-footer-inner">
         <div className="footer-group">
-          <strong>Documentos legais</strong>
-          <a href="/privacy">Privacidade</a>
-          <a href="/retention">Retenção</a>
-          <a href="/terms">Termos</a>
-          <a href="/contribute">Acordo de contribuição</a>
-          <a href="/contributors">Colaboradores</a>
+          <strong>Legal</strong>
+          <a href="/privacy">Privacy</a>
+          <a href="/retention">Retention</a>
+          <a href="/terms">Terms</a>
+          <a href="/contribute">Contributor agreement</a>
+          <a href="/contributors">Contributors</a>
         </div>
         <div className="footer-group footer-contact">
-          <strong>Contato</strong>
+          <strong>Contact</strong>
           <a href="mailto:contact@lilka.tech">contact@lilka.tech</a>
           <a href="mailto:support@lilka.tech">support@lilka.tech</a>
         </div>
-        <span className="footer-copyright">© 2026 Lilka · Versão {legalVersion}</span>
+        <span className="footer-copyright">© 2026 Lilka · Version {legalVersion}</span>
       </div>
     </footer>
   );
@@ -50,16 +50,16 @@ export function LegalPage({ kind }: { kind: LegalKind }) {
           <p className="eyebrow">{document.eyebrow}</p>
           <h1>{document.title}</h1>
           <p className="legal-intro">{document.intro}</p>
-          <p className="legal-date">Versão {legalVersion}</p>
+          <p className="legal-date">Version {legalVersion}</p>
         </div>
 
         <aside className="legal-notice">
-          Documento público do beta Lilka. Será revisado antes do lançamento comercial e de expansões regionais. Em caso de conflito entre traduções, prevalece
-          a versão em português publicada neste site.
+          Public Lilka developer-preview document. It will be reviewed before commercial launch and regional expansion. If translations conflict, the English
+          version published on this site prevails.
         </aside>
 
-        <section className="legal-summary" aria-label="Resumo">
-          <h2>Em resumo</h2>
+        <section className="legal-summary" aria-label="Summary">
+          <h2>At a glance</h2>
           <ul>
             {document.summary.map((item) => (
               <li key={item}>{item}</li>
@@ -67,8 +67,8 @@ export function LegalPage({ kind }: { kind: LegalKind }) {
           </ul>
         </section>
 
-        <nav className="legal-toc" aria-label="Índice do documento">
-          <h2>Índice</h2>
+        <nav className="legal-toc" aria-label="Table of contents">
+          <h2>Contents</h2>
           <ol>
             {document.sections.map((section) => (
               <li key={section.id}>
@@ -87,8 +87,8 @@ export function LegalPage({ kind }: { kind: LegalKind }) {
           ))}
         </div>
 
-        <nav className="legal-related" aria-label="Documentos relacionados">
-          <h2>Documentos relacionados</h2>
+        <nav className="legal-related" aria-label="Related documents">
+          <h2>Related documents</h2>
           <div className="legal-related-grid">
             {related.map((link) => (
               <a key={link.kind} href={`/${link.kind}`} className="legal-related-card">

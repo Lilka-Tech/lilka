@@ -6,18 +6,18 @@ import { resolve } from 'node:path';
 const root = resolve('src/client/website/public/assets/motion');
 const scenes = [
   ['section-01-hero', 10],
-  ['section-03-agencies', 14],
+  ['section-03-agencies', 12],
   ['section-04-visibility', 10],
   ['section-05-permissions', 8],
-  ['section-08-remotion', 12],
 ];
 const integrityOnly = process.argv.includes('--integrity-only');
 const errors = [];
 for (const [slug, duration] of scenes) {
   try {
     const metadata = JSON.parse(readFileSync(resolve(root, `${slug}.json`), 'utf8'));
-    if (metadata.source !== 'scripted motion illustration' || metadata.generator !== 'scripts/website/render-motion.mjs')
-      throw new Error('incorrect provenance');
+    const allowedSources = ['product tour', 'scripted motion illustration'];
+    const allowedGenerators = ['scripts/website/render-product-tour.mjs', 'scripts/website/render-motion.mjs'];
+    if (!allowedSources.includes(metadata.source) || !allowedGenerators.includes(metadata.generator)) throw new Error('incorrect provenance');
     for (const ext of ['mp4', 'webm', 'png', 'webp']) {
       const file = resolve(root, `${slug}.${ext}`);
       const hash = createHash('sha256').update(readFileSync(file)).digest('hex');

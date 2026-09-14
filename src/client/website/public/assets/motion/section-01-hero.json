@@ -1,15 +1,16 @@
 {
   "slug": "section-01-hero",
-  "source": "scripted motion illustration",
-  "generator": "scripts/website/render-motion.mjs",
+  "source": "product tour",
+  "generator": "scripts/website/render-product-tour.mjs",
+  "storyboard": "/Users/caleul/Documents/Work/Projects/lilka/scripts/website/storyboards/section-01-hero.json",
   "width": 2880,
   "height": 1800,
   "fps": 60,
   "duration": 10,
   "sha256": {
-    "mp4": "aa6b4c3ce6e5f912f4bfaab321ff39ecd95403eea3a91ac60c1a8f6febf63881",
-    "webm": "02f780e765d62ea381ad998816b7aaf58ad8f64412c6eea610069f0ed4afb9f8",
-    "png": "44a786bdd0929066060e60b10eea6628d39a03726b34bcc16cb890147ab4b2d5",
-    "webp": "d5676046ab246c2a5605f7673a67acc97a694243f1c9d33ea409248511a966ca"
+    "mp4": "e12ca2796eb39e747b551f7caf70bf6c7589c0fcc8ff6864ceb48c9313656025",
+    "webm": "635d2ae63f079a14f363cb90ef20379f2546cf3607522cf8ec278ec1449da224",
+    "png": "f3f7ee66f0cd9d65bcab7602a0f8c51ce2e88cd82b39f9a5ab70712c191be3c3",
+    "webp": "e9a9f6b72f7142ac62533d06dae9a2b310ba11af7e24f0f8d32b6830b1f4c871"
   }
 }

@@ -40,11 +40,12 @@ describe('website SEO', () => {
     withDom('https://lilka.tech/privacy', () => {
       applyPageSeo('/privacy');
 
-      expect(document.title).toBe('Política de privacidade — Lilka');
-      expect(document.documentElement.lang).toBe('pt-BR');
+      expect(document.title).toBe('Privacy policy — Lilka');
+      expect(document.querySelector('meta[property="og:site_name"]')?.getAttribute('content')).toBe('Lilka');
+      expect(document.documentElement.lang).toBe('en');
       expect(document.querySelector('meta[name="description"]')?.getAttribute('content')).toContain('lilka.tech');
       expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe('https://lilka.tech/privacy');
-      expect(document.querySelector('meta[property="og:locale"]')?.getAttribute('content')).toBe('pt_BR');
+      expect(document.querySelector('meta[property="og:locale"]')?.getAttribute('content')).toBe('en_US');
       expect(document.getElementById('lilka-structured-data')).toBeNull();
     });
   });
