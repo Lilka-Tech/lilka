@@ -40,26 +40,26 @@ it('previews without applying, requires explicit apply, and restores or discards
       font.dispatchEvent(new window.Event('change', { bubbles: true }));
     });
     expect(active!.preference.fontSize).toBe(13.5);
-    expect(host.querySelector('[aria-label="Prévia de leitura da conversa"]')!.getAttribute('style')).toContain('--lk-chat-font-size: 18px');
+    expect(host.querySelector('[aria-label="Conversation readability preview"]')!.getAttribute('style')).toContain('--lk-chat-font-size: 18px');
     expect(localStorage.length).toBe(0);
-    await act(async () => button('Aplicar preferências').click());
+    await act(async () => button('Apply preferences').click());
     expect(active!.preference.fontSize).toBe(18);
-    await act(async () => button('Restaurar padrão na prévia').click());
+    await act(async () => button('Restore defaults in preview').click());
     expect(active!.preference.fontSize).toBe(18);
     expect(font.value).toBe('13.5');
-    await act(async () => button('Descartar prévia').click());
+    await act(async () => button('Discard preview').click());
     expect(font.value).toBe('18');
-    await act(async () => button('Restaurar padrão na prévia').click());
-    await act(async () => button('Aplicar preferências').click());
+    await act(async () => button('Restore defaults in preview').click());
+    await act(async () => button('Apply preferences').click());
     expect(active!.preference.fontSize).toBe(13.5);
-    expect(host.textContent).toContain('Erro de exemplo');
+    expect(host.textContent).toContain('Example error:');
     expect(host.textContent).toContain('file_read');
     const linkClick = new window.MouseEvent('click', { bubbles: true, cancelable: true });
     await act(async () => {
       host.querySelector('a')!.dispatchEvent(linkClick);
     });
     expect(linkClick.defaultPrevented).toBe(true);
-    expect(host.querySelector('button[aria-label="Mostrar detalhes da ferramenta file_read"]')?.getAttribute('aria-expanded')).toBe('false');
+    expect(host.querySelector('button[aria-label="Show details for tool file_read"]')?.getAttribute('aria-expanded')).toBe('false');
   } finally {
     await act(async () => root.unmount());
     await window.happyDOM.close();

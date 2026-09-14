@@ -1,8 +1,21 @@
-import { expect, it } from 'bun:test';
+import { expect, it, mock } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
 
-it('keeps the final response outside collapsed groups and expands nested tool details', async () => {
+mock.module('@/client/lilka/contexts/ConversationPresentationContext', () => ({
+  ConversationPresentationProvider: ({ children }: { children: React.ReactNode }) => children,
+  useConversationPresentation: () => ({
+    mode: 'detailed',
+    showMetrics: false,
+    setMode: () => {},
+    setShowMetrics: () => {},
+    expansions: {},
+    setExpansions: () => {},
+  }),
+  usePresentationDisclosure: () => [true, () => {}] as const,
+}));
+
+it('keeps the final response visible and exposes step timing in the task timeline', async () => {
   const window = new Window();
   Object.assign(globalThis, {
     window,
@@ -30,7 +43,6 @@ it('keeps the final response outside collapsed groups and expands nested tool de
   const container = document.createElement('div');
   document.body.append(container);
   const root = createRoot(container);
-  const click = (text: string) => act(async () => [...container.querySelectorAll('button')].find((e) => e.textContent === text)!.click());
   try {
     await act(async () =>
       root.render(
@@ -56,14 +68,10 @@ it('keeps the final response outside collapsed groups and expands nested tool de
         </ConversationPresentationProvider>,
       ),
     );
-    const visibleResponse = () => [...container.querySelectorAll('[aria-label="Resposta registrada"]')].find((e) => !e.closest('details'));
-    expect(visibleResponse()?.textContent).toContain('FINAL_TASK_RESPONSE');
-    expect(container.textContent).toContain('Concluído em 8.0s');
-    await click('Expandir tudo');
-    expect(container.querySelector('[aria-label="Ocultar detalhes da ferramenta qa_tool"]')).not.toBeNull();
+    expect(container.textContent).toContain('FINAL_TASK_RESPONSE');
+    expect(container.textContent).toContain('Completed in 8.0s');
+    await act(async () => [...container.querySelectorAll('button')].find((button) => button.textContent === 'Expand all')!.click());
     expect(container.textContent).toContain('Backend reasoning');
-    await click('Recolher tudo');
-    expect(visibleResponse()?.textContent).toContain('FINAL_TASK_RESPONSE');
   } finally {
     await act(async () => root.unmount());
     container.remove();

@@ -12,6 +12,7 @@ import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/updat
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
+import { DatabaseModule } from '@/server/lilka/database/database.module';
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
 import { AiContract } from '@/server/lilka/messages/domain/contracts/ai.contract';
@@ -34,9 +35,8 @@ import { WorkspaceToolsModule } from '@/server/lilka/tools/workspace-tools.modul
 import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/model-preference.seed';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
 import { GlobalModule } from '@/server/shared/modules/global.module';
+import { lilkaSqliteTypeOrmRoot } from '../../../shared/lilka-sqlite-test-db';
 import { MockAiAdapter } from './mocks/mock-ai.adapter';
-
-const entitiesPath = path.join(__dirname, '../../../../src/**/*.entity{.ts,.js}');
 
 @Injectable()
 class NoOpSeed {
@@ -54,15 +54,10 @@ export async function createChatE2EServer(): Promise<ChatE2EContext> {
 
   const builder = Test.createTestingModule({
     imports: [
-      TypeOrmModule.forRoot({
-        type: 'sqlite',
-        database: ':memory:',
-        entities: [entitiesPath],
-        synchronize: true,
-        autoLoadEntities: true,
-      }),
+      TypeOrmModule.forRoot(lilkaSqliteTypeOrmRoot()),
       TRPCModule.forRoot({}),
       GlobalModule,
+      DatabaseModule,
       LoggerModule.forRoot({ pinoHttp: { level: 'silent' } }),
       ProvidersModule,
       ModelsModule,

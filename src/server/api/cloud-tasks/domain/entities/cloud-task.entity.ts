@@ -1,5 +1,9 @@
-import { Column, CreateDateColumn, Entity, Index, JoinColumn, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { Column, type ColumnOptions, CreateDateColumn, Entity, Index, JoinColumn, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { CloudRunEntity } from '@/server/api/cloud/domain/entities/cloud-execution.entity';
+
+const API_USES_POSTGRES = /^postgres(?:ql)?:\/\//.test(process.env.DATABASE_URL ?? '');
+const TIMESTAMP_COLUMN: ColumnOptions = { type: API_USES_POSTGRES ? 'timestamptz' : 'datetime' };
+const NULLABLE_TIMESTAMP_COLUMN: ColumnOptions = { ...TIMESTAMP_COLUMN, nullable: true };
 
 export type CloudTaskStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
 
@@ -25,10 +29,10 @@ export class CloudTaskEntity {
   @JoinColumn({ name: 'cloudRunId' })
   cloudRun?: CloudRunEntity;
 
-  @Column({ default: 'pending' })
+  @Column({ type: 'varchar', default: 'pending' })
   status!: CloudTaskStatus;
 
-  @Column({ default: 'cloud' })
+  @Column({ type: 'varchar', default: 'cloud' })
   executionVenue!: 'cloud';
 
   @Column({ type: 'simple-json' })
@@ -37,13 +41,13 @@ export class CloudTaskEntity {
   @Column({ type: 'text', nullable: true })
   output?: string | null;
 
-  @Column({ type: 'timestamptz', nullable: true })
+  @Column(NULLABLE_TIMESTAMP_COLUMN)
   terminalAt?: Date | null;
 
-  @CreateDateColumn({ type: 'timestamptz' })
+  @CreateDateColumn(TIMESTAMP_COLUMN)
   createdAt!: Date;
 
-  @UpdateDateColumn({ type: 'timestamptz' })
+  @UpdateDateColumn(TIMESTAMP_COLUMN)
   updatedAt!: Date;
 
   @OneToMany(
@@ -71,7 +75,7 @@ export class CloudTaskCommentEntity {
   @Column({ type: 'uuid', nullable: true })
   stepId?: string | null;
 
-  @Column({ default: 'agent' })
+  @Column({ type: 'varchar', default: 'agent' })
   authorType!: 'agent' | 'user' | 'system';
 
   @Column({ nullable: true })
@@ -80,6 +84,6 @@ export class CloudTaskCommentEntity {
   @Column({ type: 'text' })
   body!: string;
 
-  @CreateDateColumn({ type: 'timestamptz' })
+  @CreateDateColumn(TIMESTAMP_COLUMN)
   createdAt!: Date;
 }

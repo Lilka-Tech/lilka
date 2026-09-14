@@ -194,6 +194,7 @@ describe('Electron Preload Script', () => {
         'platform',
         'restartToUpdate',
         'selectFiles',
+        'selectFolder',
         'selectHistorySurface',
         'selectPluginSource',
         'setPendingDesktopCaptureSource',

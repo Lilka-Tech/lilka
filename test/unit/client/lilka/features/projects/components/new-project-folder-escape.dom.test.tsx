@@ -39,7 +39,7 @@ it('Escape closes only the folder picker and preserves the project draft', async
       Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, 'value')!.set!.call(name, 'Rascunho preservado');
       name.dispatchEvent(new browser.Event('input', { bubbles: true }) as unknown as Event);
     });
-    await act(async () => (container.querySelector('button[aria-label="Escolher pasta"]') as HTMLButtonElement).click());
+    await act(async () => (container.querySelector('button[aria-label="Choose folder"]') as HTMLButtonElement).click());
     expect(container.querySelectorAll('[role="dialog"]')).toHaveLength(2);
     await act(async () =>
       container

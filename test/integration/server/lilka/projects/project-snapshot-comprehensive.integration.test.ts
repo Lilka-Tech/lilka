@@ -8,6 +8,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
+import { AcpRegistryBindingsService } from '@/server/lilka/acps/domain/services/acp-registry-bindings.service';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { AgencyVersionRepository } from '@/server/lilka/agency-versions/application/repositories/agency-version.repository';
 import { AgencyVersionEntity } from '@/server/lilka/agency-versions/domain/entities/agency-version.entity';
@@ -65,8 +66,8 @@ import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { GlobalModule } from '@/server/shared/modules/global.module';
 import { ToolArtifactV1Schema, ToolPackArtifactV1Schema } from '@/server/shared/schemas/custom-tool.schema';
 import { EMPTY_PROJECT_SNAPSHOT, type ProjectSnapshot } from '@/server/shared/schemas/project-snapshot.schema';
+import { lilkaSqliteTypeOrmRoot } from '../../../../shared/lilka-sqlite-test-db';
 
-const entitiesPath = path.join(__dirname, '../../../../../src/**/*.entity{.ts,.js}');
 const now = '2026-08-19T12:00:00.000Z';
 
 class LateFailingProjectRepositoryAdapter extends ProjectRepositoryAdapter {
@@ -301,15 +302,11 @@ describe('project snapshot comprehensive integration', () => {
 
   beforeAll(async () => {
     const builder = Test.createTestingModule({
-      imports: [
-        TypeOrmModule.forRoot({ type: 'sqlite', database: ':memory:', entities: [entitiesPath], synchronize: true, autoLoadEntities: true }),
-        LoggerModule.forRoot({ pinoHttp: { level: 'silent' } }),
-        GlobalModule,
-        ProjectsModule,
-      ],
+      imports: [TypeOrmModule.forRoot(lilkaSqliteTypeOrmRoot()), LoggerModule.forRoot({ pinoHttp: { level: 'silent' } }), GlobalModule, ProjectsModule],
     });
     builder.overrideProvider(ProjectRepository).useClass(LateFailingProjectRepositoryAdapter);
     moduleRef = await builder.compile();
+    await moduleRef.get(AcpRegistryBindingsService).onModuleInit();
     dataSource = moduleRef.get(DataSource);
     applySnapshot = moduleRef.get(ApplyProjectSnapshotUseCase);
     buildSnapshot = moduleRef.get(BuildProjectSnapshotUseCase);
@@ -703,7 +700,7 @@ describe('project snapshot comprehensive integration', () => {
       },
     ];
     const before = await counts();
-    await expect(applySnapshot.execute(target.id, input)).rejects.toThrow(/ACP local/);
+    await expect(applySnapshot.execute(target.id, input)).rejects.toThrow(/Portable ACP requirement/);
     expect(await counts()).toEqual(before);
     projects.failAtFinalUpdate = true;
     try {

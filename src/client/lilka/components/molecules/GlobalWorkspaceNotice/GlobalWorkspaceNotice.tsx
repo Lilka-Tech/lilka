@@ -33,7 +33,7 @@ export interface GlobalWorkspaceNoticeProps {
   surface: 'chat' | 'code';
 }
 
-export function GlobalWorkspaceNotice({ surface }: GlobalWorkspaceNoticeProps) {
+export function GlobalWorkspaceNotice({ surface: _surface }: GlobalWorkspaceNoticeProps) {
   const navigate = useNavigate();
   const projectsQuery = trpc.projectRouter.queryProjects.useQuery(undefined, { staleTime: 30_000 });
   const projects = projectsQuery.data ?? [];

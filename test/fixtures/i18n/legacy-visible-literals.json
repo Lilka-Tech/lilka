@@ -230,5 +230,22 @@
   "src/client/lilka/features/workshop/editors/tools/ToolEditorShell.tsx|text|ms",
   "src/client/lilka/layouts/ConsoleSidebar/ConsoleSidebar.tsx|title|Agent Stack",
   "src/client/lilka/layouts/ElectronTitlebar/ElectronProfileMenu.tsx|text|Console",
-  "src/client/lilka/layouts/ElectronTitlebar/ElectronProfileMenu.tsx|text|Marketplace"
+  "src/client/lilka/layouts/ElectronTitlebar/ElectronProfileMenu.tsx|text|Marketplace",
+  "src/client/lilka/features/console/ConsolePage.tsx|title|OAuth",
+  "src/client/lilka/features/console/views/KnowledgeLabsView/KnowledgeLabDetail.tsx|text|Graph",
+  "src/client/lilka/features/console/views/AgenciesView/RunColumn.tsx|title|Lilka Cloud",
+  "src/client/lilka/features/console/views/AgenciesView/RunColumn.tsx|text|Cloud",
+  "src/client/lilka/features/cloud/CloudPage.tsx|aria-label|Project",
+  "src/client/lilka/features/cloud/CloudPage.tsx|text|Select a project",
+  "src/client/lilka/features/projects/ProjectsListLayout.tsx|alt|Lilka",
+  "src/client/lilka/features/projects/ProjectsListLayout.tsx|label|Marketplace",
+  "src/client/lilka/features/projects/ProjectsListLayout.tsx|label|Console",
+  "src/client/lilka/features/projects/ProjectsListLayout.tsx|text|Default Project",
+  "src/client/lilka/features/projects/harness/sections/SystemBehaviorDetailPanel.tsx|placeholder|America/Sao_Paulo",
+  "src/client/lilka/features/chat/components/AgencyConversationExecutionPanel/AgencyConversationExecutionPanel.tsx|text|Input",
+  "src/client/lilka/features/chat/components/AgencyConversationExecutionPanel/AgencyConversationExecutionPanel.tsx|text|Output",
+  "src/client/lilka/features/task-workflow/components/AgencyTaskCreateForm/AgencyTaskCreateForm.tsx|text|Run locally",
+  "src/client/lilka/features/task-workflow/components/AgencyTaskWorkspace/AgencyTaskWorkspace.tsx|text|Output",
+  "src/client/lilka/features/workshop/editors/agencies/AgencyOverviewSection.tsx|text|Run tasks in Lilka Cloud by default (use &quot;Run locally&quot; in Work to override)",
+  "src/client/lilka/features/workshop/editors/agencies/AgencyOverviewSection.tsx|text|Approved artifact digest:"
 ]

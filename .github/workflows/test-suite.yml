@@ -14,9 +14,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.0'
+      - run: bun install --frozen-lockfile
+      - run: bun run generate:check
+      - run: bun run check
+
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -24,6 +38,7 @@ jobs:
     env:
       LILKA_TEST_SHARD_INDEX: ${{ matrix.shard }}
       LILKA_TEST_SHARD_COUNT: 4
+      LILKA_TEST_MAX_WORKERS: 4
       LILKA_TEST_RUN_MUTATION: false
       LILKA_TEST_STAGE: sharded-only
     steps:
@@ -38,13 +53,15 @@ jobs:
       - name: Prepare Rust for the Harness filesystem module
         run: rustup toolchain install stable --profile minimal
 
-      - name: Cache native harness artifacts
+      - name: Cache native harness and test-runner artifacts
         uses: actions/cache@v4
         with:
           path: |
             .lilka/cache/native
+            .lilka/test-cache
             output/native/harness-fs
-          key: lilka-native-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'src/infrastructure/native/harness-fs/**') }}
+            output/native/test-runner
+          key: lilka-native-${{ runner.os }}-${{ hashFiles('src/infrastructure/native/harness-fs/Cargo.lock', 'src/infrastructure/native/harness-fs/**', 'src/infrastructure/native/test-runner/Cargo.lock', 'src/infrastructure/native/test-runner/**') }}
           restore-keys: |
             lilka-native-${{ runner.os }}-
 
@@ -54,7 +71,7 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-          key: lilka-cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          key: lilka-cargo-${{ runner.os }}-${{ hashFiles('src/infrastructure/native/harness-fs/Cargo.lock', 'src/infrastructure/native/test-runner/Cargo.lock', 'src/infrastructure/native/computer-use/Cargo.lock') }}
           restore-keys: |
             lilka-cargo-${{ runner.os }}-
 

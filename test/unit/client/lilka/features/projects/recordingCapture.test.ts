@@ -110,17 +110,17 @@ describe('recordingCapture', () => {
 
     it('falls back to a generic label', () => {
       const track = { id: 'track-2', label: '' } as MediaStreamTrack;
-      expect(displaySourceFromTrack(track).name).toBe('Tela compartilhada');
+      expect(displaySourceFromTrack(track).name).toBe('Shared screen');
     });
   });
 
   describe('emptyRecordingError', () => {
     it('mentions screen-recording permission on Electron', () => {
-      expect(emptyRecordingError(true)).toContain('Gravação de Tela');
+      expect(emptyRecordingError(true)).toContain('Screen Recording');
     });
 
     it('mentions sharing a tab in the browser', () => {
-      expect(emptyRecordingError(false)).toContain('Compartilhe uma tela ou aba');
+      expect(emptyRecordingError(false)).toContain('Share a screen or tab');
     });
   });
 

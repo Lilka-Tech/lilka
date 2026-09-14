@@ -52,9 +52,9 @@ for (const withCache of [false, true]) {
     try {
       await act(async () => root.render(<HarnessCommandsContent />));
       expect(container.textContent).toContain('Query unavailable');
-      expect(container.textContent).not.toContain('Nenhum comando neste projeto');
+      expect(container.textContent).not.toContain('No commands in this project');
       if (withCache) expect(container.textContent).toContain(command.name);
-      const retry = [...container.querySelectorAll('button')].find((button) => button.textContent === 'Tentar novamente');
+      const retry = [...container.querySelectorAll('button')].find((button) => button.textContent === 'Try again');
       expect(retry).toBeDefined();
       await act(async () => retry!.click());
       expect(retries).toBe(1);

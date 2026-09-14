@@ -50,15 +50,15 @@ it('does not mount foreign or global agency editors under a project URL', async 
     );
   try {
     await render('project-b');
-    expect(container.textContent).toContain('Agência não encontrada');
+    expect(container.textContent).toContain('Agency not found');
     expect(container.textContent).not.toContain('Private agency A');
-    expect(container.textContent).not.toContain('Abrir execução');
+    expect(container.textContent).not.toContain('Open execution');
     await render('project-a');
     expect(container.textContent).toContain('Private editor content');
-    expect(container.textContent).toContain('Abrir execução');
+    expect(container.textContent).toContain('Open execution');
     agency = { ...agency, projectId: null };
     await render('project-a');
-    expect(container.textContent).toContain('Agência não encontrada');
+    expect(container.textContent).toContain('Agency not found');
     expect(container.textContent).not.toContain('Private editor content');
   } finally {
     await act(async () => root.unmount());

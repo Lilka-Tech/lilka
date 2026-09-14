@@ -28,7 +28,7 @@ describe('NewProjectDialog', () => {
 
   it('closes when the backdrop button is clicked', () => {
     const code = source();
-    expect(code).toContain('<button type="button" aria-label="Fechar diálogo de novo projeto" aria-hidden="true" tabIndex={-1} onClick={onClose}');
+    expect(code).toContain("uiText('projects.close.new.project.dialog.0c7e32')");
   });
 
   it('traps focus with Tab inside the dialog', () => {

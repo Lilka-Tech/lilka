@@ -61,6 +61,7 @@
       "!dist",
       "!dist-runner",
       "!output",
+      "!test/test-manifest.json",
       "!test/performance/reports",
       "!dist-electron",
       "!dist-electron-out",

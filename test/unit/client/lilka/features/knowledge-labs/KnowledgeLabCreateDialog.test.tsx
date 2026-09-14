@@ -38,6 +38,6 @@ describe('KnowledgeLabCreateDialog', () => {
     expect([...container.querySelectorAll('button')].every((button) => button.disabled)).toBe(true);
     expect(container.textContent).toContain('Creating…');
     expect(container.querySelector('input')?.getAttribute('aria-required')).toBe('true');
-    expect(container.querySelector('#knowledge-lab-create-name-help')?.textContent).toContain('Não use apenas espaços');
+    expect(container.querySelector('#knowledge-lab-create-name-help')?.textContent).toContain('cannot contain only spaces');
   });
 });

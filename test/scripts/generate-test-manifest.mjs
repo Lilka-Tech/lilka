@@ -2,9 +2,24 @@ import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectTestFiles } from './lib/test-scan.mjs';
-import { classifyTestTier, tierConcurrency } from './lib/test-tiers.mjs';
+import { classifyTestTier, requiresFileIsolation, tierConcurrency } from './lib/test-tiers.mjs';
 
 const MANIFEST_PATH = resolve('test/test-manifest.json');
+
+/**
+ * @param {string} file
+ * @param {ReturnType<typeof classifyTestTier>} tier
+ */
+function createFileBatch(file, tier) {
+  return {
+    id: `${tier}:file:${file}`,
+    tier,
+    mode: 'file',
+    paths: [file],
+    concurrency: tierConcurrency(tier),
+    files: [file],
+  };
+}
 
 /**
  * @param {string[]} files
@@ -18,15 +33,8 @@ export function buildManifestBatches(files) {
   for (const file of files) {
     const tier = classifyTestTier(file);
 
-    if (tier === 'native-history') {
-      batches.push({
-        id: `native-history:${file}`,
-        tier,
-        mode: 'file',
-        paths: [file],
-        concurrency: tierConcurrency(tier),
-        files: [file],
-      });
+    if (requiresFileIsolation(file)) {
+      batches.push(createFileBatch(file, tier));
       continue;
     }
 

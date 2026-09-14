@@ -19,10 +19,10 @@ mock.module('@/client/lilka/features/workshop/ResourceEditorShell', () => ({
   ResourceEditorShell: ({ children, headerActions, onSectionChange }: any) => (
     <div>
       <button type="button" onClick={() => onSectionChange('test')}>
-        Testar
+        Test
       </button>
       <button type="button" onClick={() => onSectionChange('traces')}>
-        Execuções
+        Runs
       </button>
       {headerActions}
       {children}
@@ -104,20 +104,20 @@ it('requires saving draft changes before approval or execution and preserves the
   const button = (name: string) => [...container.querySelectorAll('button')].find((b) => b.textContent === name)!;
   try {
     await render('overview');
-    await act(async () => button('JSON avançado').click());
-    const field = container.querySelector('textarea[aria-label="Definição JSON da tool"]') as HTMLTextAreaElement;
+    await act(async () => button('Advanced JSON').click());
+    const field = container.querySelector('textarea[aria-label="Tool JSON definition"]') as HTMLTextAreaElement;
     const draft = JSON.stringify({ ...JSON.parse(field.value), version: '1.0.1', description: 'Unsaved draft' });
     await act(async () => {
       Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')!.set!.call(field, draft);
       field.dispatchEvent(new window.Event('input', { bubbles: true }));
     });
-    expect(button('Aprovar capabilities').disabled).toBe(true);
+    expect(button('Approve capabilities').disabled).toBe(true);
     await render('test');
-    expect(button('Executar com identidade de teste').disabled).toBe(true);
+    expect(button('Run with test identity').disabled).toBe(true);
     tool = { ...tool, status: 'ready' };
     await render('overview');
-    expect((container.querySelector('textarea[aria-label="Definição JSON da tool"]') as HTMLTextAreaElement).value).toBe(draft);
-    expect(container.textContent).toContain('Alterações não salvas');
+    expect((container.querySelector('textarea[aria-label="Tool JSON definition"]') as HTMLTextAreaElement).value).toBe(draft);
+    expect(container.textContent).toContain('Unsaved changes');
   } finally {
     await act(async () => root.unmount());
     cache.clear();

@@ -60,46 +60,49 @@ export function ExecutionDeliverables({
           : uiText('components.the.results.below.do.not.by.themselves.confirm.that.b1c0d3')}
       </span>
       <ul style={{ paddingLeft: 18, margin: 0, display: 'grid', gap: 8 }}>
-        {entries.map((entry, index) => (
-          <li key={`${entry.call.id ?? index}:${index}`} style={{ overflowWrap: 'anywhere', minWidth: 0 }}>
-            <span title={protect(entry.label)}>
-              {entry.kind === 'pending'
-                ? uiText('components.pending.08dea5')
-                : entry.kind === 'validation'
-                  ? entry.passed
-                    ? uiText('components.validation.passed.055452')
-                    : uiText('components.validation.failed.3f3e5d')
-                  : ''}
-              {protect(entry.path ? entry.label.replace(entry.path, entry.path.split('/').filter(Boolean).at(-1) ?? entry.path) : entry.label)}
-            </span>
-            {entry.kind === 'file' && entry.call.name !== 'file_delete' && entry.path?.startsWith('/') && projectId && (
-              <button type="button" className="lk-btn lk-ghost lk-sm" disabled={loading} onClick={() => void openFile(entry.path!)}>
-                {uiText('components.open.file.3779cd')}
-              </button>
-            )}
-            <details>
-              <summary>{uiText('components.view.recorded.result.0b5a40')}</summary>
-              <ToolPayloadInspector
-                label={uiText('components.record.b6965e')}
-                value={JSON.stringify(
-                  redactPresentationValue(
-                    {
-                      toolCallId: entry.call.id,
-                      ferramenta: entry.call.name,
-                      entrada: entry.call.input,
-                      saida: entry.call.out,
-                      erro: entry.call.errorMessage,
-                      estado: entry.call.status,
-                    },
-                    secrets,
-                  ),
-                  null,
-                  2,
-                )}
-              />
-            </details>
-          </li>
-        ))}
+        {entries.map((entry) => {
+          const filePath = entry.path;
+          return (
+            <li key={`${entry.call.id ?? entry.label}:${filePath ?? entry.kind}`} style={{ overflowWrap: 'anywhere', minWidth: 0 }}>
+              <span title={protect(entry.label)}>
+                {entry.kind === 'pending'
+                  ? uiText('components.pending.08dea5')
+                  : entry.kind === 'validation'
+                    ? entry.passed
+                      ? uiText('components.validation.passed.055452')
+                      : uiText('components.validation.failed.3f3e5d')
+                    : ''}
+                {protect(entry.path ? entry.label.replace(entry.path, entry.path.split('/').filter(Boolean).at(-1) ?? entry.path) : entry.label)}
+              </span>
+              {entry.kind === 'file' && entry.call.name !== 'file_delete' && filePath?.startsWith('/') && projectId ? (
+                <button type="button" className="lk-btn lk-ghost lk-sm" disabled={loading} onClick={() => void openFile(filePath)}>
+                  {uiText('components.open.file.3779cd')}
+                </button>
+              ) : null}
+              <details>
+                <summary>{uiText('components.view.recorded.result.0b5a40')}</summary>
+                <ToolPayloadInspector
+                  label={uiText('components.record.b6965e')}
+                  value={JSON.stringify(
+                    redactPresentationValue(
+                      {
+                        toolCallId: entry.call.id,
+                        ferramenta: entry.call.name,
+                        entrada: entry.call.input,
+                        saida: entry.call.out,
+                        erro: entry.call.errorMessage,
+                        estado: entry.call.status,
+                      },
+                      secrets,
+                    ),
+                    null,
+                    2,
+                  )}
+                />
+              </details>
+            </li>
+          );
+        })}
       </ul>
       <button
         type="button"

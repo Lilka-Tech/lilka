@@ -271,6 +271,19 @@ export async function startDesktopRuntime(options: StartDesktopRuntimeOptions): 
   };
 
   const launch = (): ChildProcess => {
+    const childEnv: Record<string, string> = {
+      PATH: resolvedPath,
+      PORT: String(port),
+      LILKA_DESKTOP_RUNTIME: 'true',
+      LILKA_APP_VERSION: options.version,
+      LILKA_DESKTOP_PARENT_PID: String(process.pid),
+      LILKA_DATABASE_PATH: path.join(options.userDataPath, 'lilka.db'),
+      LILKA_DESKTOP_ENDPOINT_FILE: path.join(options.userDataPath, 'runtime-endpoint.json'),
+      LILKA_COMPACT_LOGS: 'true',
+      BUN_PTY_LIB: runtime.ptyLibrary,
+      NODE_PATH: path.join(runtime.root, 'node_modules'),
+      LILKA_COPILOT_CLI_PATH: path.join(runtime.root, 'copilot', process.platform === 'win32' ? 'copilot.exe' : 'copilot'),
+    };
     const next = spawnImpl(runtime.executable, [runtime.serverEntry], {
       cwd: options.userDataPath,
       detached: platform !== 'win32',
@@ -278,20 +291,7 @@ export async function startDesktopRuntime(options: StartDesktopRuntimeOptions): 
       stdio: ['ignore', 'pipe', 'pipe'],
       env: {
         ...process.env,
-        // Override PATH with the login-shell-aware value so MCP stdio children
-        // (which inherit the server's PATH) can resolve node and other CLIs even
-        // when the app was launched from the macOS Dock/Finder.
-        PATH: resolvedPath,
-        PORT: String(port),
-        LILKA_DESKTOP_RUNTIME: 'true',
-        LILKA_APP_VERSION: options.version,
-        LILKA_DESKTOP_PARENT_PID: String(process.pid),
-        LILKA_DATABASE_PATH: path.join(options.userDataPath, 'lilka.db'),
-        LILKA_DESKTOP_ENDPOINT_FILE: path.join(options.userDataPath, 'runtime-endpoint.json'),
-        LILKA_COMPACT_LOGS: 'true',
-        BUN_PTY_LIB: runtime.ptyLibrary,
-        NODE_PATH: path.join(runtime.root, 'node_modules'),
-        LILKA_COPILOT_CLI_PATH: path.join(runtime.root, 'copilot', process.platform === 'win32' ? 'copilot.exe' : 'copilot'),
+        ...childEnv,
       },
     });
     next.stdout?.pipe(serverLog, { end: false });

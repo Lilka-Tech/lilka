@@ -10,6 +10,7 @@ import { SystemBehaviorService } from '@/server/lilka/system-behaviors/applicati
 import { SystemBehaviorSettingEntity } from '@/server/lilka/system-behaviors/domain/entities/system-behavior-setting.entity';
 import { SystemBehaviorMigrationSeed } from '@/server/lilka/system-behaviors/outbound/seed/system-behavior-migration.seed';
 import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
+import { LILKA_SQLITE_ENTITIES } from '../../../../shared/lilka-sqlite-test-db';
 
 let db: DataSource;
 let service: SystemBehaviorService;
@@ -17,7 +18,7 @@ let a: string;
 let b: string;
 let migration: SystemBehaviorMigrationSeed;
 beforeAll(async () => {
-  db = await new DataSource({ type: 'sqlite', database: ':memory:', entities: [resolve('src/**/*.entity.ts')], synchronize: true }).initialize();
+  db = await new DataSource({ type: 'sqlite', database: ':memory:', entities: [LILKA_SQLITE_ENTITIES], synchronize: true }).initialize();
   const projects = db.getRepository(ProjectEntity);
   a = (await projects.save(projects.create({ name: 'A', localFolderPath: homedir() }))).id;
   b = (await projects.save(projects.create({ name: 'B' }))).id;

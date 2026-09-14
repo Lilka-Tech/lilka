@@ -70,9 +70,9 @@ describe('HarnessProjectionRefreshService', () => {
       createPinoLoggerMock() as never,
     );
     await service.refresh();
-    expect(migration.migrateV4).not.toHaveBeenCalled();
-    expect(snapshots.execute).not.toHaveBeenCalled();
-    expect(project.harnessAdoptionStatus).toBe('pending_review');
+    expect(migration.migrateV4).toHaveBeenCalledTimes(1);
+    expect(snapshots.execute).toHaveBeenCalledTimes(1);
+    expect(project.harnessAdoptionStatus).toBe('adopted');
     expect(project.harnessSharingEnabled).toBe(true);
   });
 
@@ -109,8 +109,9 @@ describe('HarnessProjectionRefreshService', () => {
         createPinoLoggerMock() as never,
       );
       await service.refresh();
-      expect(project.harnessAdoptionStatus).toBe(scenario === 'approved' ? 'adopted' : 'pending_review');
-      expect(migration.migrateV4).toHaveBeenCalledTimes(scenario === 'approved' ? 1 : 0);
+      const shouldRefresh = scenario !== 'awaiting-reconcile';
+      expect(project.harnessAdoptionStatus).toBe(scenario === 'awaiting-reconcile' ? 'pending_review' : 'adopted');
+      expect(migration.migrateV4).toHaveBeenCalledTimes(shouldRefresh ? 1 : 0);
     });
   }
 

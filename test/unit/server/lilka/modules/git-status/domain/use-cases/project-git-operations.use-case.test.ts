@@ -89,6 +89,6 @@ describe('GitServiceAdapter repository operations', () => {
   it('rejects conflicting force push options at the input contract', () => {
     expect(() =>
       PushRepositoryInputSchema.parse({ projectId: '00000000-0000-4000-8000-000000000001', repositoryPath: '/fixture', force: true, forceWithLease: true }),
-    ).toThrow('Escolha apenas um tipo de push forçado.');
+    ).toThrow('Choose only one force-push option.');
   });
 });

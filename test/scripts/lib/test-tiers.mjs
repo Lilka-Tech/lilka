@@ -33,6 +33,23 @@ export function isNativeHistoryTest(filePath) {
 }
 
 /**
+ * Bun reuses one process per invocation. These suites mutate module/global state and
+ * must not share a process with other files (matches legacy per-file full suite).
+ * @param {string} filePath
+ * @returns {boolean}
+ */
+export function requiresFileIsolation(filePath) {
+  const normalized = filePath.replaceAll('\\', '/');
+  if (isNativeHistoryTest(normalized)) return true;
+  if (normalized.startsWith('test/integration/')) return true;
+  if (normalized.startsWith('test/e2e/')) return true;
+  if (normalized.startsWith('test/unit/client/')) return true;
+  if (normalized.startsWith('test/unit/scripts/')) return true;
+  if (normalized.startsWith('test/unit/server/lilka/')) return true;
+  return false;
+}
+
+/**
  * @param {string} filePath
  * @returns {TestTier}
  */

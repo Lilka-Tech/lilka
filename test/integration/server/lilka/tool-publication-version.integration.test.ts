@@ -64,7 +64,7 @@ for (const type of ['tool', 'toolPack'] as const)
         digest,
         artifactType: type,
         pluginMetadata: { artifactType: type, redistributionAttested: true },
-        priceMinor: 0,
+        priceMinor: 100,
         currency: 'USD',
         licenseCode: 'MIT',
       });
@@ -92,7 +92,7 @@ for (const type of ['tool', 'toolPack'] as const)
         version: first.version,
         sellerTenantId,
         digest: first.declaredDigest,
-        priceMinor: 0,
+        priceMinor: 100,
         currency: 'USD',
         licenseCode: 'MIT',
         artifactType: type,

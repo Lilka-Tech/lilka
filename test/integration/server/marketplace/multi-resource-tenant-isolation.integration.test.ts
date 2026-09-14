@@ -8,6 +8,8 @@ import { WebhookEndpointEntity } from '@/server/api/cloud/domain/entities/webhoo
 import { SecretManagementService } from '@/server/api/cloud/domain/services/secret-management.service';
 import { WebhookEndpointService } from '@/server/api/cloud/domain/services/webhook-endpoint.service';
 import { TypeOrmCloudControlPlaneService } from '@/server/api/cloud/domain/typeorm-cloud-control-plane.service';
+import { CloudProjectMembershipContract } from '@/server/api/cloud-tasks/domain/contracts/cloud-project-membership.contract';
+import { ProjectRepository } from '@/server/api/projects/domain/repositories/project.repository';
 import { createTestApp } from './setup';
 
 let app: INestApplication | undefined;
@@ -22,7 +24,29 @@ afterEach(async () => {
 
 describe('multi-resource tenant isolation harness', () => {
   test('known foreign IDs do not expose deployments, runs, streams, artifacts, secrets or webhooks', async () => {
-    const testApp = await createTestApp([CloudModule]);
+    const testApp = await createTestApp(
+      [CloudModule],
+      [
+        {
+          provide: ProjectRepository,
+          useValue: {
+            findById: async () => null,
+            findMember: async () => null,
+            findByMemberId: async () => [],
+          },
+        },
+        {
+          provide: CloudProjectMembershipContract,
+          useValue: {
+            assertValidProjectId: () => {},
+            assertProjectInTenant: async () => {},
+            assertProjectMember: async () => {},
+            assertRunProjectAccess: async () => {},
+            listMemberProjectIds: async () => new Set<string>(),
+          },
+        },
+      ],
+    );
     app = testApp.app;
     const db = testApp.moduleRef.get(DataSource);
     const tenantA = crypto.randomUUID();

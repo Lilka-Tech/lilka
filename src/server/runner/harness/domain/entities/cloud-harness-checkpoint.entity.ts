@@ -12,9 +12,9 @@ export class CloudHarnessCheckpointEntity {
   @Column()
   stepId!: string;
 
-  @Column({ type: 'jsonb' })
+  @Column({ type: 'simple-json' })
   payload!: Record<string, unknown>;
 
-  @CreateDateColumn({ type: 'timestamptz' })
+  @CreateDateColumn()
   createdAt!: Date;
 }

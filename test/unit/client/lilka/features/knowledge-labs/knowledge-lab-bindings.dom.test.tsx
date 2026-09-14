@@ -48,7 +48,7 @@ it('keeps an archived binding visible and removable while hiding unbound archive
   const inputs = container.querySelectorAll('input');
   expect(inputs).toHaveLength(2);
   expect(inputs[0].checked).toBe(true);
-  expect(container.textContent).toContain('Arquivado (sem recuperação)');
+  expect(container.textContent).toContain('Archived (no retrieval)');
   expect(container.textContent).not.toContain('Unbound archive');
   await act(async () => inputs[0].click());
   expect(selected).toEqual([[]]);
@@ -58,7 +58,7 @@ it('exposes a retry after load failure instead of reporting an empty catalog', a
   await act(async () =>
     root.render(<KnowledgeLabBindings projectId="a" labs={[]} selectedIds={[]} loading={false} failed retry={() => retried++} onChange={() => {}} />),
   );
-  expect(container.textContent).toContain('Não foi possível carregar');
+  expect(container.textContent).toContain('Could not load');
   expect(container.textContent).not.toContain('Nenhum Knowledge Lab');
   await act(async () => container.querySelector('button')!.click());
   expect(retried).toBe(1);

@@ -144,13 +144,13 @@ describe('ConversationDebugger', () => {
       ),
     );
     expect(queryInputs[0]?.beforeSequence).toBe(Number.MAX_SAFE_INTEGER);
-    expect(container.textContent).toContain('Carregar eventos anteriores');
+    expect(container.textContent).toContain('Load earlier events');
     expect(container.querySelector('[aria-label="Request"]')).not.toBeNull();
-    expect(container.querySelector('[aria-label="Contexto"]')).not.toBeNull();
-    expect(container.querySelector('[aria-label="Causalidade"]')).not.toBeNull();
-    expect(container.textContent).toContain('Voltar para eventos');
+    expect(container.querySelector('[aria-label="Context"]')).not.toBeNull();
+    expect(container.querySelector('[aria-label="Causality"]')).not.toBeNull();
+    expect(container.textContent).toContain('Back to events');
 
-    const back = [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('Voltar para eventos'));
+    const back = [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('Back to events'));
     await act(async () => back?.click());
     const listbox = container.querySelector('[role="listbox"]') as HTMLElement;
     expect(listbox.style.display).toBe('block');
@@ -169,7 +169,7 @@ describe('ConversationDebugger', () => {
       ),
     );
     expect(queryInputs.some((input) => input.afterSequence === 14)).toBe(true);
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain('Gap reconciliado');
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('Gap reconciled');
     expect(container.textContent).toContain('#15');
     expect(container.textContent).not.toContain('#10');
   });

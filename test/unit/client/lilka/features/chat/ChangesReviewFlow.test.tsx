@@ -106,7 +106,7 @@ describe('Changes review flow', () => {
       setValue?.call(textarea, 'Use um nome mais descritivo.');
       textarea.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    const addButton = [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Adicionar ao chat'));
+    const addButton = [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Add to chat'));
     await act(async () => addButton?.click());
 
     expect(onSendLineComment).toHaveBeenCalledWith(
@@ -127,7 +127,7 @@ describe('Changes review flow', () => {
     expect(container.textContent).toContain('src/example.ts:12');
     expect(container.textContent).toContain('const answer = 42');
     expect(container.textContent).toContain('Extraia isso para uma constante compartilhada.');
-    expect(container.querySelector('[aria-label="Remover comentário em src/example.ts, linha 12"]')).not.toBeNull();
+    expect(container.querySelector('[aria-label="Remove comment on src/example.ts, line 12"]')).not.toBeNull();
   });
 
   it('clears the active selection sticks with Escape without touching submitted comments', async () => {
@@ -236,11 +236,9 @@ describe('Changes review flow', () => {
       setValue?.call(textarea, 'Primeiro comentário');
       textarea.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    await act(async () =>
-      [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Adicionar ao chat'))?.click(),
-    );
+    await act(async () => [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Add to chat'))?.click());
 
-    const marker = container.querySelector<HTMLButtonElement>('[aria-label="Abrir comentário"]');
+    const marker = container.querySelector<HTMLButtonElement>('[aria-label="Open comment"]');
     expect(marker).not.toBeNull();
     await act(async () => marker?.click());
     const editArea = document.querySelector<HTMLTextAreaElement>('textarea');
@@ -251,16 +249,16 @@ describe('Changes review flow', () => {
       setValue?.call(editArea, 'Comentário atualizado');
       editArea.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    await act(async () => [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Salvar'))?.click());
-    expect(container.querySelector<HTMLButtonElement>('[aria-label="Abrir comentário"]')?.title).toBe('Comentário atualizado');
+    await act(async () => [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Save'))?.click());
+    expect(container.querySelector<HTMLButtonElement>('[aria-label="Open comment"]')?.title).toBe('Comentário atualizado');
     expect(updateEvents).toHaveLength(1);
     expect(updateEvents[0]?.comment).toBe('Comentário atualizado');
 
     const submittedId = onSendLineComment.mock.calls[0]?.[0]?.id;
     expect(submittedId).toBeTruthy();
 
-    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Abrir comentário"]')?.click());
-    await act(async () => [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Excluir'))?.click());
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Open comment"]')?.click());
+    await act(async () => [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Delete'))?.click());
     expect(container.querySelector('[data-diff-selection-ui="marker"]')).toBeNull();
     expect(removeEvents).toEqual([{ id: submittedId }]);
   });
@@ -285,9 +283,9 @@ describe('Changes review flow', () => {
     await act(async () => openCard?.querySelector<HTMLButtonElement>('[aria-expanded]')?.click());
     expect(onOpenFile).not.toHaveBeenCalled();
 
-    await act(async () => openCard?.querySelector<HTMLButtonElement>('[aria-label="Abrir arquivo src/open.ts"]')?.click());
+    await act(async () => openCard?.querySelector<HTMLButtonElement>('[aria-label="Open file src/open.ts"]')?.click());
     expect(onOpenFile).toHaveBeenCalledWith(expect.objectContaining({ path: 'src/open.ts', status: 'modified' }));
-    expect(container.querySelector<HTMLButtonElement>('[aria-label="Arquivo removido: src/deleted.ts"]')?.disabled).toBe(true);
+    expect(container.querySelector<HTMLButtonElement>('[aria-label="Deleted file: src/deleted.ts"]')?.disabled).toBe(true);
   });
 
   it('mounts large diffs progressively instead of blocking on every line', async () => {
@@ -305,7 +303,7 @@ describe('Changes review flow', () => {
     );
     await act(async () => container.querySelector<HTMLButtonElement>('[data-change-path="package-lock.json"] [aria-expanded]')?.click());
     expect(container.querySelectorAll('.lk-diff-line-row')).toHaveLength(240);
-    expect(container.querySelector('[aria-label="Carregar mais linhas de package-lock.json"]')).not.toBeNull();
+    expect(container.querySelector('[aria-label="Load more lines from package-lock.json"]')).not.toBeNull();
   });
 });
 
@@ -322,7 +320,7 @@ describe('buildComposerSubmission', () => {
     const submission = buildComposerSubmission('Ajuste isso.', [file, review]);
 
     expect(submission.text).toContain('Ajuste isso.');
-    expect(submission.text).toContain('Comentário em src/example.ts:12');
+    expect(submission.text).toContain('Comment on src/example.ts:12');
     expect(submission.text).toContain('> const answer = 42');
     expect(submission.text).toContain(review.comment);
     expect(submission.attachments).toEqual([file]);

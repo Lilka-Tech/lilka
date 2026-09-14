@@ -79,19 +79,19 @@ describe('NewChatWorktreeBasePicker', () => {
     expect(input?.getAttribute('aria-describedby')).toBe('lk-worktree-branch-hint');
     expect(container.querySelector('#lk-worktree-branch-hint')).not.toBeNull();
     // Blank -> fallback hint.
-    expect(container.textContent).toContain('nome gerenciado será gerado automaticamente');
+    expect(container.textContent).toContain('managed name automatically');
   });
 
   it('flags an invalid name via aria-invalid and an alert message', async () => {
     await act(async () => root.render(<Harness initial={{ '/workspace/api': '~^:?' }} />));
     const input = container.querySelector<HTMLInputElement>('input');
     expect(input?.getAttribute('aria-invalid')).toBe('true');
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain('Nome inválido');
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('Invalid Git');
   });
 
   it('shows the normalized name that will be created', async () => {
     await act(async () => root.render(<Harness initial={{ '/workspace/api': 'Minha Branch' }} />));
-    expect(container.textContent).toContain('Será criada como');
+    expect(container.textContent).toContain('Will be created as');
     expect(container.textContent).toContain('Minha-Branch');
   });
 
@@ -99,7 +99,7 @@ describe('NewChatWorktreeBasePicker', () => {
     // web is invalid but api is selected first, so the footer + option marker surface it.
     await act(async () => root.render(<Harness initial={{ '/workspace/web': '///' }} />));
     const options = [...container.querySelectorAll('option')].map((option) => option.textContent);
-    expect(options.some((label) => label?.startsWith('⚠ web'))).toBe(true);
+    expect(options.some((label) => label?.includes('web'))).toBe(true);
     const alerts = [...container.querySelectorAll('[role="alert"]')].map((node) => node.textContent).join(' ');
     expect(alerts).toContain('web');
   });

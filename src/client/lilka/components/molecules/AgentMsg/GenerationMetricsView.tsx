@@ -30,8 +30,8 @@ export function GenerationMetricsView({
   const cost =
     usage?.costStatus === 'local'
       ? uiText('components.local.no.per.token.charge.92b5c8')
-      : usage?.costStatus !== 'unavailable' && number(usage?.costUsd) !== undefined
-        ? uiText('components.estimated.us.9c8a84', { value0: formatCost(usage!.costUsd!) })
+      : usage?.costStatus !== 'unavailable' && usage && number(usage.costUsd) !== undefined
+        ? uiText('components.estimated.us.9c8a84', { value0: formatCost(number(usage.costUsd) ?? 0) })
         : uiText('components.unavailable.92e0e0');
   return (
     <details

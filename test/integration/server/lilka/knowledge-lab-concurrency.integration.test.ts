@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import { KnowledgeLabEntity } from '@/server/lilka/knowledge-labs/domain/entities/knowledge-lab.entity';
 import { KnowledgeLabRepositoryAdapter } from '@/server/lilka/knowledge-labs/outbound/adapters/knowledge-lab.repository.adapter';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { LILKA_SQLITE_ENTITIES } from '../../../shared/lilka-sqlite-test-db';
 
 let db: DataSource;
 let repository: KnowledgeLabRepositoryAdapter;
@@ -12,7 +13,7 @@ beforeAll(async () => {
   db = new DataSource({
     type: 'sqlite',
     database: ':memory:',
-    entities: [resolve('src/**/*.entity.ts')],
+    entities: [LILKA_SQLITE_ENTITIES],
     synchronize: true,
   });
   await db.initialize();

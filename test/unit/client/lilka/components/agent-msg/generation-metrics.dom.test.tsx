@@ -35,7 +35,7 @@ it('defaults off, exposes real final metrics, and never represents missing value
     await render();
     expect(container.textContent).toBe('');
     await act(async () => preference!.setShowMetrics(true));
-    expect(container.textContent).toContain('tokens/s não disponível');
+    expect(container.textContent).toContain('tokens/s unavailable');
     expect(container.textContent).not.toContain('US$ 0');
     props = {
       streaming: false,
@@ -44,21 +44,21 @@ it('defaults off, exposes real final metrics, and never represents missing value
       telemetry: { version: 1, source: 'lilka-observed-ai-stream', timeToFirstDeltaMs: 200, outputTokens: 60, generationIntervalMs: 2000 },
     };
     await render();
-    expect(container.textContent).toContain('30 tokens/s (média final)');
+    expect(container.textContent).toContain('30 tokens/s (final average)');
     expect(container.textContent).toContain('200 ms');
     expect(container.textContent).not.toContain('US$ 0');
     props = { ...props, usage: { costStatus: 'local' } };
     await render();
-    expect(container.textContent).toContain('Local, sem cobrança por token');
+    expect(container.textContent).toContain('Local, no per-token charge');
     props = { ...props, usage: { costStatus: 'calculated', costUsd: 0.25 } };
     await render();
-    expect(container.textContent).toContain('US$ 0,25');
+    expect(container.textContent).toContain('US$ 0.25');
     props = { ...props, usage: { costStatus: 'calculated', costUsd: 0.0004 } };
     await render();
-    expect(container.textContent).toContain('US$ 0,0004');
+    expect(container.textContent).toContain('US$ 0.0004');
     props = { ...props, streaming: true };
     await render();
-    expect(container.textContent).toContain('aguardando conclusão');
+    expect(container.textContent).toContain('awaiting completion');
     expect(container.textContent).not.toContain('30 tokens/s');
     await act(async () => preference!.setShowMetrics(false));
     expect(container.textContent).toBe('');

@@ -139,9 +139,7 @@ describe('ComputerUseToolsProvider — shell-backed tools', () => {
     });
     const tools = newShellProvider(execAsync).build();
     await tools.computer_request_app_permission.execute!({ appName: 'Definitely Not A Real App 12345', grant: 'session' }, undefined);
-    await expect(tools.computer_open_app.execute!({ name: 'Definitely Not A Real App 12345' }, undefined)).rejects.toThrow(
-      'Definitely Not A Real App 12345',
-    );
+    await expect(tools.computer_open_app.execute!({ name: 'Definitely Not A Real App 12345' }, undefined)).rejects.toThrow('Definitely Not A Real App 12345');
     expect(execAsync).toHaveBeenCalledTimes(1);
   });
 

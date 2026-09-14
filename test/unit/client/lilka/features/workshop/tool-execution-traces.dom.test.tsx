@@ -12,10 +12,10 @@ mock.module('@/client/lilka/features/workshop/ResourceEditorShell', () => ({
   ResourceEditorShell: ({ children, onSectionChange }: any) => (
     <div>
       <button type="button" onClick={() => onSectionChange('test')}>
-        Testar
+        Test
       </button>
       <button type="button" onClick={() => onSectionChange('traces')}>
-        Execuções
+        Runs
       </button>
       {children}
     </div>
@@ -112,14 +112,14 @@ it('refreshes the mounted trace query after successful and failed Workshop execu
       ),
     );
     await settle();
-    await click('Executar com identidade de teste');
-    await click('Execuções');
+    await click('Run with test identity');
+    await click('Runs');
     expect(container.textContent).toContain('succeeded');
     expect(container.textContent).toContain('degraded');
-    await click('Testar');
+    await click('Test');
     fail = true;
-    await click('Executar com identidade de teste');
-    await click('Execuções');
+    await click('Run with test identity');
+    await click('Runs');
     expect(container.textContent).toContain('failed');
   } finally {
     await act(async () => root.unmount());

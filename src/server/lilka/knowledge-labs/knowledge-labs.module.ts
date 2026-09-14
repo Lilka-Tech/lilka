@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConnectorsModule } from '@/server/lilka/connectors/connectors.module';
 import { ConversationAutoIngestContract } from '@/server/lilka/conversations/domain/contracts/conversation-auto-ingest.contract';
+import { DatabaseModule } from '@/server/lilka/database/database.module';
 import { ProjectDefaultKnowledgeLabContract } from '@/server/lilka/projects/domain/contracts/project-default-knowledge-lab.contract';
 import { KnowledgeConnectorReader } from './domain/contracts/knowledge-connector-reader.contract';
 import { VectorExtensionContract } from './domain/contracts/vector-extension.contract';
@@ -61,6 +62,7 @@ import { ProjectDefaultKnowledgeLabMigrationSeed } from './outbound/seed/project
 @Module({
   imports: [
     ConnectorsModule,
+    DatabaseModule,
     TypeOrmModule.forFeature([
       KnowledgeLabEntity,
       KnowledgeSourceEntity,

@@ -46,7 +46,7 @@ describe('AgentAgencyPicker helpers', () => {
       );
       const select = container.querySelector('select')!;
       expect(select.value).toBe('missing');
-      expect(select.selectedOptions[0].textContent).toBe('Agente indisponível');
+      expect(select.selectedOptions[0].textContent).toBe('Agent unavailable');
       expect(selected).toBeNull();
       await act(async () => {
         select.value = 'available';

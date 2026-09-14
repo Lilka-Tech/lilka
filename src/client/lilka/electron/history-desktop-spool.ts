@@ -140,8 +140,10 @@ export class HistoryDesktopSpool {
       const match = ackName.exec(entry.name);
       if (!match) continue;
       if ((await this.readArtifact(root, entry.name)) !== '{}') throw new Error('Invalid pending acknowledgment');
-      acked.add(match[1]!);
-      await this.cleanupAcknowledged(root, match[1]!);
+      const ackId = match[1];
+      if (!ackId) continue;
+      acked.add(ackId);
+      await this.cleanupAcknowledged(root, ackId);
       removed++;
     }
     for (const entry of entries) {

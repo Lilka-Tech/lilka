@@ -53,7 +53,9 @@ export function StreamingIndicator({ phase: fallbackPhase = 'generating', toolNa
       if (busy) return;
       busy = true;
       try {
-        const value = await generateAsync({ runId: progress.runId! });
+        const runId = progress.runId;
+        if (!runId) return;
+        const value = await generateAsync({ runId });
         if (!stopped) setGeneratedPhrase(value.text);
       } catch {
         if (!stopped) setGeneratedPhrase(null);

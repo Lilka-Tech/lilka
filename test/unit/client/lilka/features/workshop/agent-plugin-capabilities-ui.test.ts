@@ -9,7 +9,7 @@ describe('Workshop agent plugin capabilities', () => {
     expect(source).toContain('listAgentPluginBindings');
     expect(source).toContain('bindPluginComponent');
     expect(source).toContain('unbindPluginComponent');
-    expect(source).toContain('Secrets pendentes no Console');
+    expect(source).toContain("uiText('components.pending.secrets.in.console.1c1377')");
     expect(source).toContain('component.namespace');
   });
 });

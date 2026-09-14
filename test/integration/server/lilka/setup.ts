@@ -9,6 +9,7 @@ import { AcpsModule } from '@/server/lilka/acps/acps.module';
 import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
+import { DatabaseModule } from '@/server/lilka/database/database.module';
 import { ModelsModule } from '@/server/lilka/models/models.module';
 import { ProvidersSeed } from '@/server/lilka/providers/outbound/seed/provider.seed';
 import { ProvidersModule } from '@/server/lilka/providers/providers.module';
@@ -22,8 +23,7 @@ import { TriggersModule } from '@/server/lilka/triggers/triggers.module';
 import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/model-preference.seed';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
 import { GlobalModule } from '@/server/shared/modules/global.module';
-
-const entitiesPath = path.join(__dirname, '../../../../src/**/*.entity{.ts,.js}');
+import { lilkaSqliteTypeOrmRoot } from '../../../shared/lilka-sqlite-test-db';
 
 @Injectable()
 class NoOpSeed {
@@ -33,15 +33,10 @@ class NoOpSeed {
 export async function createTestApp(modules: any[] = []) {
   const builder = Test.createTestingModule({
     imports: [
-      TypeOrmModule.forRoot({
-        type: 'sqlite',
-        database: ':memory:',
-        entities: [entitiesPath],
-        synchronize: true,
-        autoLoadEntities: true,
-      }),
+      TypeOrmModule.forRoot(lilkaSqliteTypeOrmRoot()),
 
       GlobalModule,
+      DatabaseModule,
       TriggersModule,
       LoggerModule.forRoot({
         pinoHttp: { transport: { target: 'pino-pretty', options: { singleLine: true } } },

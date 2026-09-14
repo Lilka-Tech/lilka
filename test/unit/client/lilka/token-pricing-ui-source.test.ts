@@ -14,9 +14,9 @@ describe('token pricing UI', () => {
   it('exposes provider billing mode and model pricing controls', () => {
     const providers = read('src/client/lilka/features/console/views/SettingsView/tabs/ProvidersTab.tsx');
     const models = read('src/client/lilka/features/console/views/SettingsView/tabs/ModelsTab.tsx');
-    expect(providers).toContain('Cobrança por tokens');
-    expect(providers).toContain('Local, sem cobrança');
-    expect(models).toContain('Preço por milhão de tokens');
-    expect(models).toContain('Entrada em cache');
+    expect(providers).toContain("uiText('console.token.based.billing.052836')");
+    expect(providers).toContain("uiText('console.local.no.billing.7739d4')");
+    expect(models).toContain("uiText('console.price.per.million.tokens.123728')");
+    expect(models).toContain("uiText('console.cached.input.1ca218')");
   });
 });

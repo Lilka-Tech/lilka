@@ -108,7 +108,7 @@ describe('trigger provenance persistence', () => {
       { findOne: async () => ({ localFolderPath: '/owned-project' }) } as any,
       { currentSelection: async () => null } as any,
     );
-    const task = await useCase.execute({
+    const { task } = await useCase.execute({
       type: TaskType.AGENT,
       agentId: 'curator',
       projectId: 'owned-project',

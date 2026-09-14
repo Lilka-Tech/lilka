@@ -54,19 +54,19 @@ it('keeps simple replies empty, shows partial evidence and copies only the recor
         </ToolPresentationSecretsContext.Provider>,
       ),
     );
-    expect(container.textContent).toContain('Resultado parcial');
-    expect(container.textContent).toContain('Validação não passou: bun test');
+    expect(container.textContent).toContain('Partial result');
+    expect(container.textContent).toContain('Validation failed:bun test');
     expect(container.textContent).toContain('/project/alpha.txt');
     expect(container.textContent).not.toContain('QA_SECRET');
     expect(container.querySelectorAll('button').length).toBeGreaterThan(0);
-    const copy = [...container.querySelectorAll('button')].find((button) => button.textContent === 'Copiar resultado')!;
+    const copy = [...container.querySelectorAll('button')].find((button) => button.textContent === 'Copy result')!;
     await act(async () => copy.click());
-    expect(copied).toContain('Não passou: bun test');
+    expect(copied).toContain('Failed: bun test');
     expect(copied).not.toContain('QA_SECRET');
     expect(copied).not.toContain('old.txt');
     await act(async () => root.render(<ExecutionDeliverables parts={[parts[0]]} status="cancelled" />));
-    expect(container.textContent).toContain('Resultado parcial');
-    expect(container.textContent).toContain('Validação não registrada');
+    expect(container.textContent).toContain('Partial result');
+    expect(container.textContent).toContain('No validation recorded');
   } finally {
     await act(async () => root.unmount());
     await window.happyDOM.close();

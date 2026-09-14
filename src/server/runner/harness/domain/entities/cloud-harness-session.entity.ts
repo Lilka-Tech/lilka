@@ -24,12 +24,12 @@ export class CloudHarnessSessionEntity {
   @Column({ type: 'varchar', nullable: true })
   workspaceRef?: string | null;
 
-  @Column({ default: 'bootstrapping' })
+  @Column({ type: 'varchar', default: 'bootstrapping' })
   status!: CloudHarnessSessionStatus;
 
-  @CreateDateColumn({ type: 'timestamptz' })
+  @CreateDateColumn()
   createdAt!: Date;
 
-  @UpdateDateColumn({ type: 'timestamptz' })
+  @UpdateDateColumn()
   updatedAt!: Date;
 }

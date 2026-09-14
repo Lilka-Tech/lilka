@@ -43,8 +43,7 @@ export function AcpUserPromptCard({ prompt, disabled = false, onSubmit }: AcpUse
   };
 
   return (
-    <div
-      role="form"
+    <form
       aria-label={prompt.title ?? uiText('components.agent.question.15dfdd')}
       style={{
         marginTop: 10,
@@ -102,6 +101,6 @@ export function AcpUserPromptCard({ prompt, disabled = false, onSubmit }: AcpUse
           {uiText('components.confirm.81b4b6')}
         </Button>
       </div>
-    </div>
+    </form>
   );
 }

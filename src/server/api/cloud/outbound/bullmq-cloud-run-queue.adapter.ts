@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { CloudRunBullmqProducer } from '@/server/api/cloud-tasks/outbound/cloud-run-bullmq.producer';
+import { CloudRunBullmqProducer } from '@/server/api/cloud-tasks/outbound/cloud-run-bullmq.producer';
 import { CloudRunQueuePort } from '../domain/cloud-ports';
 
 @Injectable()

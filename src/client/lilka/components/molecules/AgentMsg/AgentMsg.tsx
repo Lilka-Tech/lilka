@@ -301,9 +301,8 @@ function OrderedParts({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--lk-chat-activity-gap, 8px)', minWidth: 0 }}>
       {parts.map((part, index) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: ordered stream parts are append-only
         <ExecutionDisclosureContext.Provider
-          key={index}
+          key={partDisclosureId(part, index)}
           value={disclosureKeys?.get(part) ?? (inheritedDisclosureKey ? `${inheritedDisclosureKey}:${partDisclosureId(part, index)}` : undefined)}
         >
           <PartView part={part} compact={compact} markdownComponents={markdownComponents} isStreaming={isStreaming && index === parts.length - 1} />
@@ -694,8 +693,8 @@ function ToolCallPart({ toolCall: rawToolCall }: { toolCall: AgentMsgToolCall })
             <section aria-label={uiText('components.files.involved.072d6f')}>
               <strong>{uiText('components.files.involved.as.reported.by.the.tool.12b520')}</strong>
               <ul>
-                {metadata.files.slice(0, 20).map((file, index) => (
-                  <li key={`${index}:${file}`} style={{ overflowWrap: 'anywhere' }}>
+                {metadata.files.slice(0, 20).map((file) => (
+                  <li key={file} style={{ overflowWrap: 'anywhere' }}>
                     {file}
                   </li>
                 ))}

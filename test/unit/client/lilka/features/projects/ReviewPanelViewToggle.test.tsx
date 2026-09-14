@@ -6,9 +6,9 @@ const source = () => readFileSync('src/client/lilka/features/projects/views/Revi
 describe('ReviewPanelViewToggle', () => {
   it('orders controls as changes, terminal, then files group with explorer tools', () => {
     const code = source();
-    expect(code.indexOf('aria-label="Alterações"')).toBeLessThan(code.indexOf('aria-label="Terminal"'));
-    expect(code.indexOf('aria-label="Terminal"')).toBeLessThan(code.indexOf('aria-label="Arquivos"'));
-    expect(code.indexOf('aria-label="Arquivos"')).toBeLessThan(code.indexOf('aria-label="Ferramentas do explorador"'));
+    expect(code.indexOf("uiText('chat.changes.bf529a')")).toBeLessThan(code.indexOf('aria-label="Terminal"'));
+    expect(code.indexOf('aria-label="Terminal"')).toBeLessThan(code.indexOf("uiText('components.files.be74c5')"));
+    expect(code.indexOf("uiText('components.files.be74c5')")).toBeLessThan(code.indexOf("uiText('code.explorer.tools.fd0247')"));
   });
 
   it('keeps folder, eye, and search inside the files group shell', () => {

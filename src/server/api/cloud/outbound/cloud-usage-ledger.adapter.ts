@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { UsageLedgerService } from '@/server/api/billing/domain/services/usage-ledger.service';
+import { UsageLedgerService } from '@/server/api/billing/domain/services/usage-ledger.service';
 import { CloudUsageLedgerContract } from '../domain/contracts/cloud-usage-ledger.contract';
 
 @Injectable()

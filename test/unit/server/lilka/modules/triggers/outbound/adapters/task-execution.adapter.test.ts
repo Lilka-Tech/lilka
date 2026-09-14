@@ -7,7 +7,7 @@ import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('TaskExecutionAdapter', () => {
   it('creates agent trigger tasks without auto-starting them', async () => {
-    const createTask = mock(async () => ({ id: 'task-1' }));
+    const createTask = mock(async () => ({ task: { id: 'task-1' }, cloudTask: null }));
     const executeTask = mock(async () => {});
     const moduleRef = {
       get: mock((token) => (token === CreateTaskUseCase ? { execute: createTask } : { execute: executeTask })),
@@ -23,7 +23,7 @@ describe('TaskExecutionAdapter', () => {
   });
 
   it('creates agency trigger tasks without auto-starting them', async () => {
-    const createTask = mock(async () => ({ id: 'task-1' }));
+    const createTask = mock(async () => ({ task: { id: 'task-1' }, cloudTask: null }));
     const executeTask = mock(async () => {});
     const moduleRef = {
       get: mock((token) => (token === ExecuteTaskUseCase ? { execute: executeTask } : { execute: createTask })),
@@ -35,6 +35,12 @@ describe('TaskExecutionAdapter', () => {
     expect(error).toBeNull();
     expect(task).toEqual({ id: 'task-1' });
     expect(moduleRef.get).toHaveBeenCalledWith(CreateTaskUseCase, { strict: false });
-    expect(createTask).toHaveBeenCalledWith({ type: TaskType.AGENCY, agencyId: 'agency-1', input: 'input', autoStart: false });
+    expect(createTask).toHaveBeenCalledWith({
+      type: TaskType.AGENCY,
+      agencyId: 'agency-1',
+      input: 'input',
+      autoStart: false,
+      executionVenue: 'local',
+    });
   });
 });

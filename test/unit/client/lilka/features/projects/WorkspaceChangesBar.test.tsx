@@ -139,11 +139,11 @@ describe('WorkspaceChangesBar', () => {
     );
 
     await act(async () => container.querySelector<HTMLButtonElement>(branchSegment)?.click());
-    const menu = document.querySelector<HTMLElement>('[aria-label="Selecionar branch ou workspace"]');
+    const menu = document.querySelector<HTMLElement>('[aria-label="Select branch or workspace"]');
     expect(menu).not.toBeNull();
     // Groups are exposed as ARIA radio groups.
-    expect(menu?.querySelector('[role="group"][aria-label="Principal"]')).not.toBeNull();
-    expect(menu?.querySelector('[role="group"][aria-label="Isolados"]')).not.toBeNull();
+    expect(menu?.querySelector('[role="group"][aria-label="Main"]')).not.toBeNull();
+    expect(menu?.querySelector('[role="group"][aria-label="Isolated"]')).not.toBeNull();
     expect(menu?.textContent).toContain('Refatorar checkout');
 
     const isolatedItem = [...(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]') ?? [])].find((button) =>
@@ -167,9 +167,9 @@ describe('WorkspaceChangesBar', () => {
       ),
     );
     await act(async () => container.querySelector<HTMLButtonElement>(branchSegment)?.click());
-    expect(document.querySelector('[aria-label="Selecionar branch ou workspace"]')).not.toBeNull();
+    expect(document.querySelector('[aria-label="Select branch or workspace"]')).not.toBeNull();
     await act(async () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
-    expect(document.querySelector('[aria-label="Selecionar branch ou workspace"]')).toBeNull();
+    expect(document.querySelector('[aria-label="Select branch or workspace"]')).toBeNull();
   });
 
   it('moves focus to arrow-navigable menu items when opened (menu keyboard contract)', async () => {
@@ -186,7 +186,7 @@ describe('WorkspaceChangesBar', () => {
       ),
     );
     await act(async () => container.querySelector<HTMLButtonElement>(branchSegment)?.click());
-    const menu = document.querySelector<HTMLElement>('[aria-label="Selecionar branch ou workspace"]');
+    const menu = document.querySelector<HTMLElement>('[aria-label="Select branch or workspace"]');
     const items = [...(menu?.querySelectorAll<HTMLElement>('[data-popover-item]') ?? [])];
     expect(items.length).toBeGreaterThan(1);
     // The active item receives focus on open.
@@ -212,8 +212,8 @@ describe('WorkspaceChangesBar', () => {
       ),
     );
     await act(async () => container.querySelector<HTMLButtonElement>(branchSegment)?.click());
-    const menu = document.querySelector<HTMLElement>('[aria-label="Selecionar branch ou workspace"]');
-    const cleanup = [...(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])].find((b) => b.textContent?.includes('Remover órfã'));
+    const menu = document.querySelector<HTMLElement>('[aria-label="Select branch or workspace"]');
+    const cleanup = [...(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])].find((b) => b.textContent?.includes('Remove orphan'));
     // Actions are menuitem (not radio) — no aria-checked.
     expect(cleanup).not.toBeUndefined();
     expect(cleanup?.getAttribute('aria-checked')).toBeNull();
@@ -237,8 +237,8 @@ describe('WorkspaceChangesBar', () => {
       ),
     );
     await act(async () => container.querySelector<HTMLButtonElement>(branchSegment)?.click());
-    const menu = document.querySelector<HTMLElement>('[aria-label="Selecionar branch ou workspace"]');
-    const copy = [...(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])].find((b) => b.textContent?.includes('Copiar caminho'));
+    const menu = document.querySelector<HTMLElement>('[aria-label="Select branch or workspace"]');
+    const copy = [...(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])].find((b) => b.textContent?.includes('Copy path'));
     expect(copy).not.toBeUndefined();
     await act(async () => copy?.click());
     expect(onCopyPath).toHaveBeenCalledWith(mainWorktree);
@@ -260,8 +260,8 @@ describe('WorkspaceChangesBar', () => {
       ),
     );
     await act(async () => container.querySelector<HTMLButtonElement>(branchSegment)?.click());
-    const menu = document.querySelector<HTMLElement>('[aria-label="Selecionar branch ou workspace"]');
-    const cleanupButton = [...(menu?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find((button) => button.textContent?.includes('Remover órfã'));
+    const menu = document.querySelector<HTMLElement>('[aria-label="Select branch or workspace"]');
+    const cleanupButton = [...(menu?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find((button) => button.textContent?.includes('Remove orphan'));
     expect(cleanupButton).not.toBeUndefined();
     await act(async () => cleanupButton?.click());
     expect(onCleanupOrphan).toHaveBeenCalledWith(orphanWorktree);

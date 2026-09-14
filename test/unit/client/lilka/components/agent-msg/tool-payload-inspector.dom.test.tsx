@@ -31,7 +31,7 @@ it('bounds rendered output while searching, copying and downloading the complete
   const value = JSON.stringify({ apiKey: 'sk-QA_SYNTHETIC_SECRET_1234567890', text: 'İ'.repeat(5000) + 'long output '.repeat(60000) + 'INSPECTOR_END_MARKER' });
   const button = (text: string) => [...container.querySelectorAll('button')].find((element) => element.textContent === text)!;
   try {
-    await act(async () => root.render(<ToolPayloadInspector label="Saída" value={value} />));
+    await act(async () => root.render(<ToolPayloadInspector label="Output" value={value} />));
     expect(container.querySelector('pre')!.textContent!.length).toBeLessThanOrEqual(4000);
     expect(container.textContent).not.toContain('INSPECTOR_END_MARKER');
     expect(container.textContent).not.toContain('sk-QA_SYNTHETIC_SECRET_1234567890');
@@ -45,11 +45,11 @@ it('bounds rendered output while searching, copying and downloading the complete
     });
     expect(container.querySelector('pre')!.textContent).toContain('INSPECTOR_END_MARKER');
     expect(container.querySelector('pre')!.textContent!.length).toBeLessThanOrEqual(4000);
-    await act(async () => button('Copiar saída').click());
+    await act(async () => button('Copy output').click());
     expect(copied).toContain('INSPECTOR_END_MARKER');
     expect(copied).not.toContain('sk-QA_SYNTHETIC_SECRET_1234567890');
     expect(copied.length).toBeGreaterThan(700000);
-    await act(async () => button('Baixar saída disponível').click());
+    await act(async () => button('Download output available').click());
     expect(await downloaded!.text()).toBe(copied);
   } finally {
     await act(async () => root.unmount());

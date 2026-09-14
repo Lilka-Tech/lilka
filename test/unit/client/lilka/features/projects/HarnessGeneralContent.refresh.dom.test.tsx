@@ -83,13 +83,15 @@ it('refreshes the effective Harness location and manifest after saving a changed
         </MemoryRouter>,
       ),
     );
-    expect(container.textContent).toContain('Harness embutido no projeto: /owned/a/.lilka');
+    expect(container.textContent).toContain('Harness embedded in project');
     await act(async () => {
       await updateSucceeded(movedProject);
     });
-    expect(container.textContent).toContain('O harness anterior continua no disco em /owned/a/.lilka');
-    expect(container.textContent).toContain('Harness embutido no projeto: /owned/new/.lilka');
-    expect(container.textContent).not.toContain('Manifesto v2');
+    expect(container.textContent).toContain('The previous Harness remains on disk at');
+    expect(container.textContent).toContain('/owned/a/.lilka');
+    expect(container.textContent).toContain('Harness embedded in project');
+    expect(container.textContent).toContain('/owned/new/.lilka');
+    expect(container.textContent).not.toContain('Manifest v2');
   } finally {
     await act(async () => root.unmount());
     browser.happyDOM.abort();

@@ -104,8 +104,8 @@ describe('project workspace storage', () => {
 
 describe('project workspace presentation', () => {
   it('builds stable project headings', () => {
-    expect(projectWorkspaceHeading('harness')).toBe('Harness · Projeto');
-    expect(projectWorkspaceHeading('work')).toBe('Work · Projeto');
+    expect(projectWorkspaceHeading('harness')).toBe('Harness · Project');
+    expect(projectWorkspaceHeading('work')).toBe('Work · Project');
   });
 });
 

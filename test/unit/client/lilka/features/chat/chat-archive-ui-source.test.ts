@@ -7,10 +7,10 @@ const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf-8');
 describe('chat archive navigation', () => {
   it('keeps only Todas and Por agente above the footer archive entry', () => {
     const source = read('src/client/lilka/features/chat/components/ChatContextNav/ChatContextNav.tsx');
-    expect(source).toContain("{ id: 'all', label: 'Todas'");
-    expect(source).toContain("{ id: 'by-agent', label: 'Por agente'");
+    expect(source).toContain("uiText('components.all.8a3c34')");
+    expect(source).toContain("uiText('chat.by.agent.17de87')");
     expect(source).toContain('footer={');
-    expect(source).toContain('Arquivadas');
+    expect(source).toContain("uiText('components.archived.5b73be')");
     expect(source).not.toContain("label: 'Fixadas'");
     expect(source).not.toContain("label: 'Recentes'");
   });

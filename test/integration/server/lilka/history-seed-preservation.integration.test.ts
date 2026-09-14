@@ -13,7 +13,10 @@ import {
 import { OPERATIONAL_MEMORY_CURATOR_SYSTEM_PROMPT } from '@/server/lilka/agents/outbound/seed/memory-manager-agent.prompt';
 import { MemoryManagerAgentSeed } from '@/server/lilka/agents/outbound/seed/memory-manager-agent.seed';
 import { listCurationSeedReviews, recordCurationSeedReview } from '@/server/lilka/memories/domain/services/curation-seed-review';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
+import { createLilkaSqliteDataSource } from '../../../shared/lilka-sqlite-test-db';
 
 it('does not expose an obsolete version warning after the current prompt matches', async () => {
   const db = await new DataSource({ type: 'sqlite', database: ':memory:' }).initialize();
@@ -73,9 +76,10 @@ it('preserves customized curator prompts, metadata and model choices while recor
 });
 
 it('does not flag unchanged agency steps because of terminal nodes or presentation order', async () => {
-  const db = await new DataSource({ type: 'sqlite', database: ':memory:' }).initialize();
+  const projectId = randomUUID();
+  const db = await createLilkaSqliteDataSource().initialize();
   try {
-    const projectId = randomUUID();
+    await db.getRepository(ProjectEntity).save({ id: projectId, name: 'Default', visibility: ProjectVisibility.PRIVATE });
     const steps = [
       { name: 'Classificar evidência selecionada', description: MEMORY_REVIEW_STEP_DESCRIPTION, maxRetries: 1, curationStage: 'classify' },
       { name: 'Atualizar memória operacional', description: MEMORY_EXTRACT_STEP_DESCRIPTION, maxRetries: 2, curationStage: 'operational' },

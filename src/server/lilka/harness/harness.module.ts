@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { HarnessCheckpointService } from '@/server/lilka/harness/application/services/harness-checkpoint.service';
 import { HarnessCloudBundleService } from '@/server/lilka/harness/application/services/harness-cloud-bundle.service';
@@ -20,7 +20,7 @@ import { HarnessRouter } from './inbound/routers/harness.router';
 import { HarnessSchemaMigrationSeed } from './outbound/seed/harness-schema-migration.seed';
 
 @Module({
-  imports: [ProjectsModule, TypeOrmModule.forFeature([HarnessTrustDecisionEntity, HarnessProjectionStateEntity])],
+  imports: [forwardRef(() => ProjectsModule), TypeOrmModule.forFeature([HarnessTrustDecisionEntity, HarnessProjectionStateEntity])],
   providers: [
     HarnessRouter,
     HarnessSecurityService,

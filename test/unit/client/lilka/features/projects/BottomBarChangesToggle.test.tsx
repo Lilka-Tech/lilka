@@ -45,23 +45,23 @@ describe('Work changes bottom-bar toggle', () => {
     );
 
     let toggle = container.querySelector<HTMLButtonElement>('button');
-    expect(toggle?.getAttribute('aria-label')).toBe('Mostrar alterações');
+    expect(toggle?.getAttribute('aria-label')).toBe('Show files and terminals');
     expect(toggle?.getAttribute('aria-pressed')).toBe('false');
     expect(toggle?.querySelector('svg')).not.toBeNull();
     const closedIcon = toggle?.innerHTML;
 
     await act(async () => toggle?.click());
     toggle = container.querySelector<HTMLButtonElement>('button');
-    expect(toggle?.getAttribute('aria-label')).toBe('Ocultar alterações');
+    expect(toggle?.getAttribute('aria-label')).toBe('Hide side panel');
     expect(toggle?.getAttribute('aria-pressed')).toBe('true');
     expect(toggle?.querySelector('svg')).not.toBeNull();
     expect(toggle?.innerHTML).not.toBe(closedIcon);
 
     await act(async () => toggle?.click());
-    expect(container.querySelector('button')?.getAttribute('aria-label')).toBe('Mostrar alterações');
+    expect(container.querySelector('button')?.getAttribute('aria-label')).toBe('Show files and terminals');
   });
 
-  it('does not render Changes when the project has no Git repository', async () => {
+  it('still renders the side panel toggle when the project has no Git repository', async () => {
     await act(async () =>
       root.render(
         <WorkspaceChromeProvider>
@@ -69,7 +69,7 @@ describe('Work changes bottom-bar toggle', () => {
         </WorkspaceChromeProvider>,
       ),
     );
-    expect(container.querySelector('button')).toBeNull();
+    expect(container.querySelector('button')?.getAttribute('aria-label')).toBe('Show files and terminals');
   });
 
   it('does not render Changes for the default home project', async () => {
@@ -81,7 +81,7 @@ describe('Work changes bottom-bar toggle', () => {
       ),
     );
     const toggle = container.querySelector<HTMLButtonElement>('button');
-    expect(toggle?.getAttribute('aria-label')).toBe('Mostrar arquivos');
+    expect(toggle?.getAttribute('aria-label')).toBe('Show files and terminals');
     expect(toggle?.getAttribute('aria-pressed')).toBe('false');
   });
 
@@ -95,14 +95,14 @@ describe('Work changes bottom-bar toggle', () => {
     );
 
     const toggle = container.querySelector<HTMLButtonElement>('button');
-    expect(toggle?.getAttribute('aria-label')).toBe('Mostrar arquivos');
+    expect(toggle?.getAttribute('aria-label')).toBe('Show files and terminals');
 
     await act(async () => toggle?.click());
-    expect(container.querySelector('button')?.getAttribute('aria-label')).toBe('Ocultar arquivos');
+    expect(container.querySelector('button')?.getAttribute('aria-label')).toBe('Hide side panel');
     expect(container.querySelector('button')?.getAttribute('aria-pressed')).toBe('true');
 
     await act(async () => container.querySelector<HTMLButtonElement>('button')?.click());
-    expect(container.querySelector('button')?.getAttribute('aria-label')).toBe('Mostrar arquivos');
+    expect(container.querySelector('button')?.getAttribute('aria-label')).toBe('Show files and terminals');
   });
 });
 

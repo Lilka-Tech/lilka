@@ -29,15 +29,15 @@ describe('ProjectForm minimalist copy', () => {
 
   it('still validates the required name field and surfaces the error via FormField', () => {
     const code = source();
-    expect(code).toContain('Informe um nome para salvar o projeto.');
+    expect(code).toContain("uiText('components.enter.a.name.to.save.the.project.b8b36c')");
     expect(code).toContain('errorText={errors.name}');
   });
 
   it('still keeps labels for every field', () => {
     const code = source();
-    expect(code).toContain('label="Nome do projeto"');
-    expect(code).toContain('>Pasta local</span>');
-    expect(code).toContain('label="TTL de gravações (dias)"');
-    expect(code).toContain('>Descrição</span>');
+    expect(code).toContain("uiText('components.project.name.2d2fe8')");
+    expect(code).toContain("uiText('components.local.folder.d596fa')");
+    expect(code).toContain("uiText('components.recording.ttl.days.5d7fa1')");
+    expect(code).toContain("uiText('components.description.469768')");
   });
 });
