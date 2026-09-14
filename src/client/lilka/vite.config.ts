@@ -3,6 +3,11 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import electron from 'vite-plugin-electron/simple';
 
+// Overridable so an isolated Lilka instance (e.g. website product-tour recordings)
+// can run next to the regular dev server without touching the developer's data.
+const lilkaServer = `http://127.0.0.1:${process.env.LILKA_SERVER_PORT ?? '3000'}`;
+const devServerPort = Number(process.env.LILKA_VITE_PORT ?? 5173);
+
 const config = defineConfig({
   root: 'src/client/lilka',
   plugins: [
@@ -56,10 +61,10 @@ const config = defineConfig({
     },
   },
   server: {
-    port: 5173,
+    port: devServerPort,
     proxy: {
       '/trpc': {
-        target: 'http://127.0.0.1:3000',
+        target: lilkaServer,
         changeOrigin: true,
         timeout: 0,
         proxyTimeout: 0,
@@ -73,15 +78,15 @@ const config = defineConfig({
         },
       },
       '/api/recordings': {
-        target: 'http://127.0.0.1:3000',
+        target: lilkaServer,
         changeOrigin: true,
       },
       '/api/audio-prompts': {
-        target: 'http://127.0.0.1:3000',
+        target: lilkaServer,
         changeOrigin: true,
       },
       '/api/workspace-asset': {
-        target: 'http://127.0.0.1:3000',
+        target: lilkaServer,
         changeOrigin: true,
       },
       '/api/trpc': {
