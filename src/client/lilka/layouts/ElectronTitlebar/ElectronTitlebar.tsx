@@ -4,13 +4,12 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
 import { type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext';
-import { CONSOLE_CATEGORIES, type ConsoleCategoryId, consolePath } from '@/client/lilka/features/console/console-navigation';
 import { RecordingsDropdown } from '@/client/lilka/features/projects/components/ActiveRecordingsMenu';
 import { ProjectSwitcherDropdown } from '@/client/lilka/features/projects/components/ProjectSwitcherDropdown';
 import { projectWorkspacePath, resolveProjectsNavTarget, writeProjectLastTab } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from '@/client/lilka/features/projects/types';
 import { t as uiText } from '@/client/lilka/i18n';
-import { appModeFromPathSegment, appModePath, PROFILE_MENU_SURFACE_ITEMS } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
+import { appModePath, PROFILE_MENU_SURFACE_ITEMS } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
 import { normalizeProjectWorkspaceTab } from '@/client/lilka/lib/routes';
 
 export { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
@@ -18,11 +17,9 @@ export { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
 import { trpc } from '@/client/lilka/service';
 
 interface ElectronTitlebarProps {
-  activeMode: AppMode;
   projectTitle?: string | null;
   projectId?: string | null;
   activeTab: ProjectWorkspaceTab;
-  activeConsoleCategory: ConsoleCategoryId;
 }
 
 const PROJECT_TABS: Array<{ id: ProjectWorkspaceTab; label: string; icon: IconName }> = [
@@ -62,16 +59,8 @@ function activeTabFromPath(pathname: string): ProjectWorkspaceTab {
   return normalizeProjectWorkspaceTab(segment);
 }
 
-function activeConsoleCategoryFromPath(pathname: string): ConsoleCategoryId {
-  const parts = pathname.split('/').filter(Boolean);
-  if (parts[0] !== 'console') return CONSOLE_CATEGORIES[0].id;
-  const match = CONSOLE_CATEGORIES.find((category) => category.id === parts[1]);
-  return match?.id ?? CONSOLE_CATEGORIES[0].id;
-}
-
-export function ElectronTitlebar({ activeMode, projectTitle, projectId, activeTab, activeConsoleCategory }: ElectronTitlebarProps) {
+export function ElectronTitlebar({ projectTitle, projectId, activeTab }: ElectronTitlebarProps) {
   const hasProject = Boolean(projectId);
-  const isConsole = activeMode === 'console';
 
   return (
     <div className="lk-electron-titlebar">
@@ -99,21 +88,6 @@ export function ElectronTitlebar({ activeMode, projectTitle, projectId, activeTa
             </NavLink>
           ))}
         </nav>
-      ) : isConsole ? (
-        <nav className="lk-electron-titlebar__center" aria-label={uiText('components.console.categories.0188d3')}>
-          {CONSOLE_CATEGORIES.map((category) => (
-            <NavLink
-              key={category.id}
-              to={consolePath(category.id)}
-              title={category.label}
-              style={() => ({ ...tabStyle, ...(activeConsoleCategory === category.id ? activeTabStyle : {}) })}
-              aria-current={activeConsoleCategory === category.id ? 'page' : undefined}
-            >
-              <Icon name={category.icon} size="sm" />
-              {category.label}
-            </NavLink>
-          ))}
-        </nav>
       ) : null}
 
       <nav className="lk-electron-titlebar__actions" aria-label={uiText('components.projects.2ae76d')}>
@@ -134,14 +108,11 @@ export function ElectronTitlebar({ activeMode, projectTitle, projectId, activeTa
 }
 
 export function ElectronTitlebarContainer() {
-  const { mode, setMode } = useAppMode();
+  const { setMode } = useAppMode();
   const location = useLocation();
   const navigate = useNavigate();
-  const routeMode = appModeFromPathSegment(location.pathname.split('/').filter(Boolean)[0]);
-  const activeMode = routeMode ?? mode;
   const activeProjectId = useMemo(() => projectIdFromPath(location.pathname), [location.pathname]);
   const activeTab = useMemo(() => activeTabFromPath(location.pathname), [location.pathname]);
-  const activeConsoleCategory = useMemo(() => activeConsoleCategoryFromPath(location.pathname), [location.pathname]);
   const projectQuery = trpc.projectRouter.queryProjectById.useQuery({ id: activeProjectId ?? '' }, { enabled: Boolean(activeProjectId), staleTime: 30_000 });
 
   const goTo = useCallback(
@@ -169,13 +140,5 @@ export function ElectronTitlebarContainer() {
     return () => window.removeEventListener('keydown', handler);
   }, [goTo]);
 
-  return (
-    <ElectronTitlebar
-      activeMode={activeMode}
-      projectTitle={projectQuery.data?.name ?? null}
-      projectId={activeProjectId}
-      activeTab={activeTab}
-      activeConsoleCategory={activeConsoleCategory}
-    />
-  );
+  return <ElectronTitlebar projectTitle={projectQuery.data?.name ?? null} projectId={activeProjectId} activeTab={activeTab} />;
 }

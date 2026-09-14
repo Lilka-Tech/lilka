@@ -2,7 +2,7 @@ import type { IconName } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 
 export type PersonalSettingsSection = 'account' | 'appearance' | 'notifications' | 'agents' | 'voice' | 'memory';
-export type ProjectsHubView = 'projects' | 'notifications' | 'marketplace' | 'settings';
+export type ProjectsHubView = 'projects' | 'notifications' | 'marketplace' | 'console' | 'settings';
 
 export const PERSONAL_SETTINGS_SECTIONS: readonly { id: PersonalSettingsSection; label: string; icon: IconName }[] = [
   { id: 'account', label: uiText('components.account.4d0751'), icon: 'User' },
@@ -19,7 +19,7 @@ export const isPersonalSettingsSection = (value: string | undefined): value is P
   PERSONAL_SETTINGS_SECTIONS.some((section) => section.id === value);
 
 export const parseProjectsHubView = (value: string | null | undefined): ProjectsHubView => {
-  if (value === 'settings' || value === 'notifications' || value === 'marketplace') return value;
+  if (value === 'settings' || value === 'notifications' || value === 'marketplace' || value === 'console') return value;
   return 'projects';
 };
 
@@ -30,9 +30,10 @@ export const parsePersonalSettingsSection = (value: string | null | undefined): 
 export const personalSettingsPath = (section: PersonalSettingsSection = DEFAULT_PERSONAL_SETTINGS_SECTION) =>
   `/projects?view=settings&section=${section}`;
 
-export const projectsHubPath = (view: ProjectsHubView = 'projects', section?: PersonalSettingsSection): string => {
+export const projectsHubPath = (view: ProjectsHubView = 'projects', section?: PersonalSettingsSection | string): string => {
   if (view === 'projects') return '/projects';
   const params = new URLSearchParams({ view });
-  if (view === 'settings') params.set('section', section ?? DEFAULT_PERSONAL_SETTINGS_SECTION);
+  if (view === 'settings') params.set('section', (section as PersonalSettingsSection) ?? DEFAULT_PERSONAL_SETTINGS_SECTION);
+  if (view === 'console' && section) params.set('section', section);
   return `/projects?${params.toString()}`;
 };

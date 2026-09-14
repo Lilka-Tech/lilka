@@ -13,7 +13,7 @@ export interface AppModeNavItem {
 /** All primary app surfaces — used by the command palette and path resolution. */
 export const ALL_APP_MODE_NAV_ITEMS: readonly AppModeNavItem[] = [
   { id: 'projects', label: uiText('components.projects.2ae76d'), icon: 'FolderOpen', path: '/projects' },
-  { id: 'console', label: 'Console', icon: 'Box', path: '/console' },
+  { id: 'console', label: 'Console', icon: 'Box', path: projectsHubPath('console') },
   { id: 'settings', label: uiText('settings.personal.settings.50603a'), icon: 'User', path: personalSettingsPath() },
   { id: 'inbox', label: 'Inbox', icon: 'Bell', path: projectsHubPath('notifications') },
   { id: 'marketplace', label: 'Marketplace', icon: 'Market', path: projectsHubPath('marketplace') },
@@ -21,8 +21,8 @@ export const ALL_APP_MODE_NAV_ITEMS: readonly AppModeNavItem[] = [
 
 /** Console and Marketplace — opened from the profile menu in the titlebar. */
 export const PROFILE_MENU_SURFACE_ITEMS: readonly AppModeNavItem[] = [
-  { id: 'console', label: 'Console', icon: 'Box', path: '/console' },
-  { id: 'marketplace', label: 'Marketplace', icon: 'Market', path: '/marketplace' },
+  { id: 'console', label: 'Console', icon: 'Box', path: projectsHubPath('console') },
+  { id: 'marketplace', label: 'Marketplace', icon: 'Market', path: projectsHubPath('marketplace') },
 ];
 
 /** @deprecated Use PROFILE_MENU_SURFACE_ITEMS. Kept for keyboard shortcut indexing. */

@@ -80,6 +80,20 @@ export const CONSOLE_CATEGORIES: readonly ConsoleCategoryDefinition[] = [
 
 export const DEFAULT_CONSOLE_LOCATION = { category: 'intelligence' as const, section: 'catalog' as const };
 
+/** All console sections flattened, each tagged with its owning category. */
+export const CONSOLE_SECTIONS: readonly (ConsoleSectionDefinition & { category: ConsoleCategoryId })[] = CONSOLE_CATEGORIES.flatMap((category) =>
+  category.sections.map((section) => ({ ...section, category: category.id })),
+);
+
+/** Resolve a section by id alone (embedded hub does not carry the category in the URL). */
+export function findConsoleSection(section: string | undefined): (ConsoleSectionDefinition & { category: ConsoleCategoryId }) | null {
+  return CONSOLE_SECTIONS.find((candidate) => candidate.id === section) ?? null;
+}
+
+export function isConsoleSectionId(value: string | undefined): value is ConsoleSectionId {
+  return CONSOLE_SECTIONS.some((candidate) => candidate.id === value);
+}
+
 export function findConsoleLocation(category: string | undefined, section: string | undefined) {
   const categoryDefinition = CONSOLE_CATEGORIES.find((candidate) => candidate.id === category);
   if (!categoryDefinition) return null;

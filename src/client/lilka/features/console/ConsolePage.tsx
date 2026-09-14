@@ -1,4 +1,4 @@
-import { lazy, type ReactNode, Suspense, useEffect } from 'react';
+import { lazy, type ReactNode, Suspense, useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { ContextNav } from '@/client/lilka/components/shells/ContextNav';
@@ -7,7 +7,16 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { onIdle } from '@/client/lilka/lib/routePrefetch';
 import { OwnershipChip } from './components/OwnershipChip';
-import { type ConsoleSectionId, consolePath, findConsoleLocation, legacyConsolePath, retiredConsoleDestination } from './console-navigation';
+import {
+  CONSOLE_CATEGORIES,
+  type ConsoleSectionId,
+  consolePath,
+  DEFAULT_CONSOLE_LOCATION,
+  findConsoleLocation,
+  findConsoleSection,
+  legacyConsolePath,
+  retiredConsoleDestination,
+} from './console-navigation';
 import { OAuthTab } from './views/AiView/OAuthTab';
 import { UsageTab } from './views/AiView/UsageTab';
 import { ComputerUseTab } from './views/SettingsView/tabs/ComputerUseTab';
@@ -100,6 +109,66 @@ export function ConsolePage() {
           <ConsoleSection section={resolved.section.id} owner={resolved.section.owner} />
         </Suspense>
       </WorkspaceShell>
+    </div>
+  );
+}
+
+/**
+ * Self-contained console surface with its own section state, for rendering
+ * inline (e.g. inside the projects hub) without a separate route or the
+ * titlebar category tabs. Collapses the former category + section levels into
+ * a single grouped ContextNav.
+ */
+export function ConsoleContent({
+  section: controlledSection,
+  onSectionChange,
+  initialSection = DEFAULT_CONSOLE_LOCATION.section,
+}: {
+  section?: ConsoleSectionId;
+  onSectionChange?: (section: ConsoleSectionId) => void;
+  initialSection?: ConsoleSectionId;
+}) {
+  const [internalSection, setInternalSection] = useState<ConsoleSectionId>(initialSection);
+  const section = controlledSection ?? internalSection;
+  const resolved = findConsoleSection(section) ?? findConsoleSection(DEFAULT_CONSOLE_LOCATION.section);
+
+  const handleSelect = (next: ConsoleSectionId) => {
+    onSectionChange?.(next);
+    if (!controlledSection) setInternalSection(next);
+  };
+
+  // Warm sibling Console view chunks during idle so switching sections does not
+  // pay a per-tab chunk download. Idempotent and failure-tolerant.
+  useEffect(() => {
+    const handle = onIdle(() => {
+      for (const load of CONSOLE_VIEW_LOADERS) void load().catch(() => {});
+    });
+    return () => handle.cancel();
+  }, []);
+
+  if (!resolved) return null;
+
+  return (
+    <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'row', overflow: 'hidden' }}>
+      <ContextNav
+        groups={CONSOLE_CATEGORIES.map((category) => ({
+          id: category.id,
+          label: category.label,
+          items: category.sections.map((item) => ({ id: item.id, label: item.label, icon: item.icon })),
+        }))}
+        activeId={resolved.id}
+        onSelect={(next) => handleSelect(next as ConsoleSectionId)}
+        ariaLabel={uiText('components.console.categories.0188d3')}
+      />
+      <Suspense
+        fallback={
+          <InlineStatus compact>
+            {uiText('code.loading.b41988')} {resolved.label}…
+          </InlineStatus>
+        }
+      >
+        <ConsoleSection section={resolved.id} owner={resolved.owner} />
+      </Suspense>
     </div>
   );
 }

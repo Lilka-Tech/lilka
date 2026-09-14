@@ -62,6 +62,19 @@ const countStyle: CSSProperties = {
   opacity: 0.7,
 };
 
+const groupLabelStyle: CSSProperties = {
+  width: '100%',
+  padding: '10px 2px 2px',
+  fontSize: 8.5,
+  fontWeight: 700,
+  letterSpacing: '0.06em',
+  textTransform: 'uppercase',
+  color: 'var(--lk-fg-3)',
+  opacity: 0.75,
+  textAlign: 'center',
+  lineHeight: 1.2,
+};
+
 // --- Types ---
 
 export interface ContextNavItem {
@@ -72,8 +85,16 @@ export interface ContextNavItem {
   status?: 'running' | 'unread';
 }
 
-export interface ContextNavProps {
+export interface ContextNavGroup {
+  id: string;
+  label: string;
   items: ContextNavItem[];
+}
+
+export interface ContextNavProps {
+  items?: ContextNavItem[];
+  /** When provided, items render under category headers. Takes precedence over `items`. */
+  groups?: ContextNavGroup[];
   footerItems?: ContextNavItem[];
   activeId: string;
   onSelect: (id: string) => void;
@@ -86,7 +107,8 @@ export interface ContextNavProps {
 // --- Component ---
 
 export function ContextNav({
-  items,
+  items = [],
+  groups,
   footerItems = [],
   activeId,
   onSelect,
@@ -148,7 +170,16 @@ export function ContextNav({
       aria-label={ariaLabel}
       data-context-nav
     >
-      {items.map(renderItem)}
+      {groups
+        ? groups.map((group) => (
+            <div key={group.id} style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+              <span style={groupLabelStyle} data-group-label>
+                {group.label}
+              </span>
+              {group.items.map(renderItem)}
+            </div>
+          ))
+        : items.map(renderItem)}
       {footerItems.length > 0 && <div style={{ marginTop: 'auto', width: '100%' }}>{footerItems.map(renderItem)}</div>}
       {footer && <div style={{ marginTop: 'auto', width: '100%' }}>{footer}</div>}
     </nav>

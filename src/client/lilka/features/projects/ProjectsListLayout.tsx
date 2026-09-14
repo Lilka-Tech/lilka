@@ -8,28 +8,29 @@ import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import type { AppMode } from '@/client/lilka/contexts/AppModeContext';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
+import { ConsoleContent } from '@/client/lilka/features/console/ConsolePage';
+import { type ConsoleSectionId, isConsoleSectionId } from '@/client/lilka/features/console/console-navigation';
 import { MarketView } from '@/client/lilka/features/console/views/MarketView/MarketView';
 import { InboxBadge } from '@/client/lilka/features/inbox/InboxBadge';
 import { InboxPanel } from '@/client/lilka/features/inbox/InboxPanel';
 import { SettingsContent } from '@/client/lilka/features/settings/SettingsPage';
 import {
   type PersonalSettingsSection,
+  type ProjectsHubView,
   parsePersonalSettingsSection,
   parseProjectsHubView,
   projectsHubPath,
 } from '@/client/lilka/features/settings/settings-navigation';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
 import { t as uiText } from '@/client/lilka/i18n';
-import { appModePath } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
 import { prefetchRouteChunk } from '@/client/lilka/lib/routePrefetch';
 import { trpc } from '@/client/lilka/service';
 import { NewProjectDialog } from './components/NewProjectDialog';
 import { projectWorkspacePath, writeLastActiveProjectId } from './projectWorkspaceStorage';
 import { projectSyncOrchestrator } from './sync/ProjectSyncOrchestrator';
 
-type ProjectsView = 'projects' | 'notifications' | 'marketplace' | 'settings';
+type ProjectsView = ProjectsHubView;
 
 const gridStyle: CSSProperties = {
   display: 'grid',
@@ -198,17 +199,7 @@ function SidebarItem({
   );
 }
 
-function ProjectsSidebar({
-  view,
-  onSelectView,
-  onNewProject,
-  goTo,
-}: {
-  view: ProjectsView;
-  onSelectView: (view: ProjectsView) => void;
-  onNewProject: () => void;
-  goTo: (mode: AppMode) => void;
-}) {
+function ProjectsSidebar({ view, onSelectView, onNewProject }: { view: ProjectsView; onSelectView: (view: ProjectsView) => void; onNewProject: () => void }) {
   return (
     <aside style={sidebarStyle} aria-label={uiText('components.projects.2ae76d')}>
       <div style={headerBarStyle}>
@@ -225,7 +216,7 @@ function ProjectsSidebar({
           badge
         />
         <SidebarItem icon="Market" label="Marketplace" onClick={() => onSelectView('marketplace')} active={view === 'marketplace'} />
-        <SidebarItem icon="Box" label="Console" onClick={() => goTo('console')} />
+        <SidebarItem icon="Box" label="Console" onClick={() => onSelectView('console')} active={view === 'console'} />
 
         <div style={sidebarBottomStyle}>
           <div style={sidebarDividerStyle} />
@@ -250,6 +241,8 @@ export function ProjectsListLayout() {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const view = parseProjectsHubView(searchParams.get('view'));
   const settingsSection = parsePersonalSettingsSection(searchParams.get('section'));
+  const consoleSectionParam = searchParams.get('section') ?? undefined;
+  const consoleSection: ConsoleSectionId | undefined = isConsoleSectionId(consoleSectionParam) ? consoleSectionParam : undefined;
 
   useEffect(() => {
     if (authLoading || !isAuthenticated || !isAuthEnabled || importStartedRef.current) return;
@@ -295,11 +288,9 @@ export function ProjectsListLayout() {
     [navigate, prefetchProject],
   );
 
-  const goTo = useCallback((mode: AppMode) => navigate(appModePath(mode)), [navigate]);
-
   const selectView = useCallback(
     (next: ProjectsView) => {
-      navigate(projectsHubPath(next, settingsSection));
+      navigate(projectsHubPath(next, next === 'settings' ? settingsSection : undefined));
     },
     [navigate, settingsSection],
   );
@@ -307,6 +298,13 @@ export function ProjectsListLayout() {
   const selectSettingsSection = useCallback(
     (section: PersonalSettingsSection) => {
       navigate(projectsHubPath('settings', section));
+    },
+    [navigate],
+  );
+
+  const selectConsoleSection = useCallback(
+    (section: ConsoleSectionId) => {
+      navigate(projectsHubPath('console', section));
     },
     [navigate],
   );
@@ -339,7 +337,7 @@ export function ProjectsListLayout() {
     <WorkspaceShell>
       <ContentShell breadcrumbs={[uiText('components.projects.2ae76d')]} hideHeader title={uiText('components.projects.2ae76d')} constrainWidth={false}>
         <div style={layoutStyle}>
-          <ProjectsSidebar view={view} onSelectView={selectView} onNewProject={() => setCreateOpen(true)} goTo={goTo} />
+          <ProjectsSidebar view={view} onSelectView={selectView} onNewProject={() => setCreateOpen(true)} />
 
           <div style={contentAreaStyle}>
             {view === 'notifications' ? (
@@ -348,6 +346,8 @@ export function ProjectsListLayout() {
               </div>
             ) : view === 'marketplace' ? (
               <MarketView />
+            ) : view === 'console' ? (
+              <ConsoleContent section={consoleSection} onSectionChange={selectConsoleSection} />
             ) : view === 'settings' ? (
               <SettingsContent section={settingsSection} onSectionChange={selectSettingsSection} />
             ) : (

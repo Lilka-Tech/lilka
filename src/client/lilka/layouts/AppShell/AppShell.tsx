@@ -9,13 +9,14 @@ import { WorkspacePreferencesProvider } from '@/client/lilka/contexts/WorkspaceP
 import { LoginPage } from '@/client/lilka/features/account/LoginPage';
 import { BackgroundProvider } from '@/client/lilka/features/appearance/backgrounds/BackgroundContext';
 import { ChatShellProvider } from '@/client/lilka/features/chat/hooks/useChatShellState';
+import { isConsoleSectionId } from '@/client/lilka/features/console/console-navigation';
 import { InboxModal } from '@/client/lilka/features/inbox/InboxModal';
 import { InboxPage } from '@/client/lilka/features/inbox/InboxPage';
 import { INBOX_NOTIFICATIONS_QUERY } from '@/client/lilka/features/inbox/inboxQuery';
 import { RecordingNavigationGuard } from '@/client/lilka/features/projects/components/RecordingNavigationGuard';
 import { RecordingSetupModal } from '@/client/lilka/features/projects/components/RecordingSetupModal';
 import { GlobalRecordingProvider } from '@/client/lilka/features/projects/contexts/GlobalRecordingProvider';
-import { isPersonalSettingsSection, personalSettingsPath } from '@/client/lilka/features/settings/settings-navigation';
+import { isPersonalSettingsSection, personalSettingsPath, projectsHubPath } from '@/client/lilka/features/settings/settings-navigation';
 import { t as uiText } from '@/client/lilka/i18n';
 import { AppModeRail, appModeFromPathSegment } from '@/client/lilka/layouts/AppModeRail/AppModeRail';
 import { AutoUpdateNotice } from '@/client/lilka/layouts/AutoUpdateNotice/AutoUpdateNotice';
@@ -27,7 +28,6 @@ import { trpc } from '@/client/lilka/service';
 // (on hover/focus/idle) and the routed `lazy()` resolve the exact same module
 // request — the bundler dedupes them, so prefetch warms the cache and the
 // routed load becomes instant. See lib/routePrefetch.ts.
-const ConsolePage = lazy(routeChunkLoaders.console);
 const SharedConversationPage = lazy(routeChunkLoaders.sharedConversation);
 const ProjectsPage = lazy(routeChunkLoaders.projects);
 const ProjectWorkspaceLayout = lazy(routeChunkLoaders.projectWorkspace);
@@ -86,6 +86,7 @@ function resolveActiveMode(pathname: string, search: string): AppMode | null {
     if (view === 'settings') return 'settings';
     if (view === 'notifications') return 'inbox';
     if (view === 'marketplace') return 'marketplace';
+    if (view === 'console') return 'console';
     return 'projects';
   }
   const candidate = appModeFromPathSegment(segment);
@@ -95,6 +96,12 @@ function resolveActiveMode(pathname: string, search: string): AppMode | null {
 function LegacySettingsRedirect() {
   const { section } = useParams<{ section?: string }>();
   const target = isPersonalSettingsSection(section) ? personalSettingsPath(section) : personalSettingsPath('account');
+  return <Navigate to={target} replace />;
+}
+
+function LegacyConsoleRedirect() {
+  const { section } = useParams<{ section?: string }>();
+  const target = isConsoleSectionId(section) ? projectsHubPath('console', section) : projectsHubPath('console');
   return <Navigate to={target} replace />;
 }
 
@@ -214,27 +221,9 @@ function AppShellRoutes() {
               }
             />
 
-            {/* Console */}
-            <Route
-              path="/console/:category/:section"
-              element={
-                <FeatureErrorBoundary feature="Console">
-                  <Suspense fallback={<RouteFallback title={uiText('components.opening.console.50fbfb')} />}>
-                    <ConsolePage />
-                  </Suspense>
-                </FeatureErrorBoundary>
-              }
-            />
-            <Route
-              path="/console/*"
-              element={
-                <FeatureErrorBoundary feature="Console">
-                  <Suspense fallback={<RouteFallback title={uiText('components.opening.console.50fbfb')} />}>
-                    <ConsolePage />
-                  </Suspense>
-                </FeatureErrorBoundary>
-              }
-            />
+            {/* Console now lives inside the projects hub (?view=console). Old routes redirect. */}
+            <Route path="/console/:category/:section" element={<LegacyConsoleRedirect />} />
+            <Route path="/console/*" element={<Navigate to={projectsHubPath('console')} replace />} />
             <Route path="/settings/:section" element={<LegacySettingsRedirect />} />
             <Route path="/settings" element={<Navigate to={personalSettingsPath('account')} replace />} />
             <Route
