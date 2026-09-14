@@ -1,8 +1,8 @@
-import { behaviorHookRunCommand, LILKA_SESSION_CONTEXT_COMMAND } from '@/server/shared/constants/behavior-hook-commands';
+import { LILKA_SESSION_CONTEXT_COMMAND } from '@/server/shared/constants/behavior-hook-commands';
 import type { BehaviorHookKey, HookHandler, LifecycleHookEvent } from '@/server/shared/types/lifecycle-hook';
-import { NATIVE_HOOK_CATALOG } from '@/server/shared/types/lifecycle-hook';
+import { HOOKABLE_BEHAVIOR_KEYS, NATIVE_HOOK_CATALOG } from '@/server/shared/types/lifecycle-hook';
 
-export const BEHAVIOR_HOOK_DEFAULTS_VERSION = 'behavior-hooks/2026-09-14.v2';
+export const BEHAVIOR_HOOK_DEFAULTS_VERSION = 'behavior-hooks/2026-09-14.v3';
 
 export type BehaviorHookDefault = {
   enabled?: boolean;
@@ -14,17 +14,20 @@ export type BehaviorHookDefault = {
   timeoutSec?: number;
 };
 
-const MEMORY_ENABLED_EVENTS = new Set(['codex.stop', 'codex.cron']);
+const MEMORY_ENABLED_EVENTS = new Set(['codex.stop', 'codex.cron', 'codex.session-end']);
 const IMPROVEMENT_ENABLED_EVENTS = new Set(['codex.stop', 'codex.cron']);
+const CHRONICLE_ENABLED_EVENTS = new Set(['codex.cron']);
 
 function buildDefaults(behaviorKey: BehaviorHookKey, enabledEvents: Set<string>): Record<string, BehaviorHookDefault> {
   const entries: Record<string, BehaviorHookDefault> = {};
   for (const native of NATIVE_HOOK_CATALOG) {
     if (native.uiOnly) continue;
     const enabled = enabledEvents.has(native.nativeKey);
-    const base: BehaviorHookDefault = { enabled, async: true };
+    const base: BehaviorHookDefault = { enabled, async: native.nativeKey === 'codex.session-end' ? false : true };
     if (native.event === 'Cron') {
-      base.cronExpression = behaviorKey === 'memory-extraction' ? '0 12 * * *' : '0 13 * * *';
+      if (behaviorKey === 'memory-extraction') base.cronExpression = '0 12 * * *';
+      else if (behaviorKey === 'self-improvement') base.cronExpression = '0 13 * * *';
+      else if (behaviorKey === 'chronicle') base.cronExpression = '*/30 * * * *';
     }
     if (native.event === 'PostToolUse') {
       base.matcher = 'Bash|Write|Edit|ApplyPatch|run_terminal_cmd';
@@ -36,6 +39,7 @@ function buildDefaults(behaviorKey: BehaviorHookKey, enabledEvents: Set<string>)
 
 const MEMORY_HOOK_DEFAULTS = buildDefaults('memory-extraction', MEMORY_ENABLED_EVENTS);
 const IMPROVEMENT_HOOK_DEFAULTS = buildDefaults('self-improvement', IMPROVEMENT_ENABLED_EVENTS);
+const CHRONICLE_HOOK_DEFAULTS = buildDefaults('chronicle', CHRONICLE_ENABLED_EVENTS);
 
 const SESSION_CONTEXT_HOOK_DEFAULTS: Record<string, BehaviorHookDefault> = {
   'codex.session-start': {
@@ -49,6 +53,7 @@ const SESSION_CONTEXT_HOOK_DEFAULTS: Record<string, BehaviorHookDefault> = {
 export const BEHAVIOR_HOOK_DEFAULTS: Record<BehaviorHookKey, Record<string, BehaviorHookDefault>> = {
   'memory-extraction': MEMORY_HOOK_DEFAULTS,
   'self-improvement': IMPROVEMENT_HOOK_DEFAULTS,
+  chronicle: CHRONICLE_HOOK_DEFAULTS,
   'session-context': SESSION_CONTEXT_HOOK_DEFAULTS,
 };
 
@@ -58,14 +63,21 @@ export function resolveBehaviorHookDefault(behaviorKey: BehaviorHookKey, nativeK
 
 export function buildDefaultBehaviorHookHandlers(behaviorKey: BehaviorHookKey, nativeKey: string): HookHandler[] {
   const defaults = resolveBehaviorHookDefault(behaviorKey, nativeKey);
-  const command = defaults?.command?.trim() || behaviorHookRunCommand(behaviorKey);
-  const handler: HookHandler = {
-    type: 'command',
-    command,
-    async: defaults?.async ?? true,
-    ...(defaults?.timeoutSec ? { timeoutSec: defaults.timeoutSec } : {}),
-  };
-  return [handler];
+  if (behaviorKey === 'session-context') {
+    const command = defaults?.command?.trim() || LILKA_SESSION_CONTEXT_COMMAND;
+    return [
+      {
+        type: 'command',
+        command,
+        async: defaults?.async ?? false,
+        ...(defaults?.timeoutSec ? { timeoutSec: defaults.timeoutSec } : {}),
+      },
+    ];
+  }
+  if (HOOKABLE_BEHAVIOR_KEYS.includes(behaviorKey)) {
+    return [{ type: 'behavior', async: defaults?.async ?? true }];
+  }
+  return [];
 }
 
 export function resolveBehaviorHookSeed(binding: {
@@ -85,8 +97,14 @@ export function resolveBehaviorHookSeed(binding: {
   };
 }
 
-function handlerCommand(handlers: HookHandler[]): string {
-  return handlers.find((handler) => handler.type === 'command')?.command?.trim() ?? '';
+function isLegacyBehaviorHookHandler(handlers: HookHandler[]): boolean {
+  return handlers.some((handler) => {
+    if (handler.type === 'agency') return true;
+    if (handler.type === 'behavior') return false;
+    if (handler.type !== 'command') return false;
+    const command = handler.command?.trim() ?? '';
+    return command.startsWith('@lilka/behavior-hook run');
+  });
 }
 
 export function shouldMigrateBehaviorHookHandlers(
@@ -95,11 +113,16 @@ export function shouldMigrateBehaviorHookHandlers(
   handlers: HookHandler[] | null | undefined,
 ): boolean {
   if (!nativeKey) return false;
-  const expected = buildDefaultBehaviorHookHandlers(behaviorKey, nativeKey)[0]?.command ?? '';
-  const current = handlerCommand(handlers ?? []);
-  if (!current) return true;
-  if ((handlers ?? []).some((handler) => handler.type === 'agency')) return true;
-  return current !== expected;
+  const current = handlers ?? [];
+  if (!current.length) return true;
+  if (behaviorKey === 'session-context') {
+    const expected = buildDefaultBehaviorHookHandlers(behaviorKey, nativeKey)[0]?.command ?? '';
+    const actual = current.find((handler) => handler.type === 'command')?.command?.trim() ?? '';
+    return !actual || actual !== expected;
+  }
+  if (!HOOKABLE_BEHAVIOR_KEYS.includes(behaviorKey)) return false;
+  if (isLegacyBehaviorHookHandler(current)) return true;
+  return !current.some((handler) => handler.type === 'behavior');
 }
 
 export function applyBehaviorHookDefaults(

@@ -70,6 +70,10 @@ export class SessionContextService {
   }
 
   async clear(conversationId: string): Promise<void> {
+    await this.clearForConversation(conversationId);
+  }
+
+  async clearForConversation(conversationId: string): Promise<void> {
     await this.conversations.update(conversationId, { sessionContext: null, sessionContextCwd: null });
   }
 }

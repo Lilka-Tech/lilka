@@ -13,6 +13,7 @@ export const CreateProjectSchema = z.object({
   harnessRepositoryPath: z.string().nullable().optional(),
   recordingsTtlDays: z.number().int().min(1).nullable().optional(),
   useRtk: z.boolean().optional(),
+  injectMemoryContext: z.boolean().optional(),
 });
 
 export const UpdateProjectSchema = z.object({
@@ -24,6 +25,7 @@ export const UpdateProjectSchema = z.object({
   harnessRepositoryPath: z.string().nullable().optional(),
   recordingsTtlDays: z.number().int().min(1).nullable().optional(),
   useRtk: z.boolean().optional(),
+  injectMemoryContext: z.boolean().optional(),
 });
 
 export const LinkAgencySchema = z.object({
@@ -80,6 +82,7 @@ export const ProjectListItemResponseSchema = z.object({
     .optional(),
   recordingsTtlDays: z.number().int().nullable().optional(),
   useRtk: z.boolean(),
+  injectMemoryContext: z.boolean(),
   /** Null for local-only projects. Remote projects retain their authoritative owner. */
   ownerId: z.string().nullable(),
   remoteId: z.string().nullable(),

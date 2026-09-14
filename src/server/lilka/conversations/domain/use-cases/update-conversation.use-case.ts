@@ -1,6 +1,9 @@
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { LifecycleHookEmitter } from '@/server/lilka/system-behaviors/application/services/lifecycle-hook-emitter.service';
+import { SessionContextService } from '@/server/lilka/system-behaviors/application/services/session-context.service';
 import { type DeepPartial } from 'typeorm';
+import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { MemoryExtractionStatus } from '@/server/shared/enums/memories/memory-extraction-status.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ConversationAutoIngestContract } from '../contracts/conversation-auto-ingest.contract';
@@ -16,6 +19,8 @@ export class UpdateConversationUseCase {
     private readonly conversationRepository: ConversationRepository,
     private readonly targetScope: ConversationTargetScopeService,
     @Optional() private readonly autoIngest?: ConversationAutoIngestContract,
+    @Optional() private readonly lifecycleHooks?: LifecycleHookEmitter,
+    @Optional() private readonly sessionContextService?: SessionContextService,
   ) {}
 
   async execute({ id, ...data }: DeepPartial<ConversationEntity> & { id: UUID }): Promise<ConversationEntity> {
@@ -26,15 +31,28 @@ export class UpdateConversationUseCase {
       data = { ...data, title };
     }
 
+    const prior =
+      data.targetId !== undefined || data.projectId !== undefined || data.kind !== undefined || data.archived !== undefined
+        ? await this.conversationRepository.findConversationById(id)
+        : null;
     if (data.targetId !== undefined || data.projectId !== undefined || data.kind !== undefined) {
-      const current = await this.conversationRepository.findConversationById(id);
       await this.targetScope.assertTarget({
-        kind: data.kind ?? current.kind,
-        targetId: (data.targetId !== undefined ? data.targetId : current.targetId) as string | null | undefined,
-        projectId: (data.projectId !== undefined ? data.projectId : current.projectId) as string | null | undefined,
+        kind: data.kind ?? prior!.kind,
+        targetId: (data.targetId !== undefined ? data.targetId : prior!.targetId) as string | null | undefined,
+        projectId: (data.projectId !== undefined ? data.projectId : prior!.projectId) as string | null | undefined,
       });
     }
     const updated = await this.conversationRepository.updateConversation(id, data);
+
+    if (data.archived === true && prior && !prior.archived && updated.projectId && updated.kind !== ConversationKind.AGENCY) {
+      await this.lifecycleHooks?.emitAndWait({
+        hookEvent: 'SessionEnd',
+        projectId: updated.projectId,
+        conversationId: id,
+        sessionId: id,
+      });
+      await this.sessionContextService?.clear(id);
+    }
 
     // Post-chat hook: when memory extraction completes, opportunistically auto-ingest the
     // conversation into the project's default Knowledge Lab. The contract itself checks the

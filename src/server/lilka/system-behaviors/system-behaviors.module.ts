@@ -18,7 +18,7 @@ import { BehaviorHookService } from './application/services/behavior-hook.servic
 import { LifecycleHookCoalescer } from './application/services/lifecycle-hook-coalescer.service';
 import { LifecycleHookDispatcher } from './application/services/lifecycle-hook-dispatcher.service';
 import { LifecycleHookEmitter } from './application/services/lifecycle-hook-emitter.service';
-import { BehaviorHookRunnerService } from './application/services/behavior-hook-runner.service';
+import { BehaviorAgencyRunnerService } from './application/services/behavior-agency-runner.service';
 import { HookCommandExecutorService } from './application/services/hook-command-executor.service';
 import { LifecycleHookExecutorService } from './application/services/lifecycle-hook-executor.service';
 import { SessionContextCommandService } from './application/services/session-context-command.service';
@@ -50,7 +50,7 @@ import { SystemBehaviorMigrationSeed } from './outbound/seed/system-behavior-mig
     LifecycleHookCoalescer,
     LifecycleHookDispatcher,
     LifecycleHookEmitter,
-    BehaviorHookRunnerService,
+    BehaviorAgencyRunnerService,
     HookCommandExecutorService,
     SessionContextCommandService,
     SessionContextService,

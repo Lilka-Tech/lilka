@@ -34,7 +34,13 @@ import type { ResolvedAgentCapabilities } from '../../domain/services/agent-capa
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
 import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context.formatter';
 import { resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
-import { type InstructionBlock, memoryInstructionBlocks, renderInstructionBlock, resolveSystemMessageMode } from '../../domain/services/instruction-context';
+import {
+  type InstructionBlock,
+  memoryInstructionBlocks,
+  renderInstructionBlock,
+  resolveSystemMessageMode,
+  sessionContextInstructionBlock,
+} from '../../domain/services/instruction-context';
 import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
 import { GitHubCopilotStreamAdapter } from './github-copilot-stream.adapter';
 
@@ -72,10 +78,11 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     role?: 'team-leader' | 'worker';
     userSettings: UserSettingsEntity;
     memoryContext?: MemoryContextBundle;
+    sessionContext?: string;
     abortSignal?: AbortSignal;
     executionContext?: SubagentExecutionContext;
   }): AsyncGenerator<SubagentStreamEvent, SubagentGenerationResult, unknown> {
-    const { parentAgent, model, prompt, systemPrompt, depth, role = 'worker', userSettings, memoryContext } = params;
+    const { parentAgent, model, prompt, systemPrompt, depth, role = 'worker', userSettings, memoryContext, sessionContext } = params;
     const subagentId = randomUUID();
 
     if (depth >= SubagentExecutorAdapter.MAX_DEPTH) {
@@ -98,10 +105,22 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         depth,
         role,
         memoryContext,
+        sessionContext,
         params.abortSignal,
         params.executionContext,
       );
-      const generation = yield* this.processStream(result, subagentId, depth, parentAgent, model, userSettings, params.abortSignal, params.executionContext);
+      const generation = yield* this.processStream(
+        result,
+        subagentId,
+        depth,
+        parentAgent,
+        model,
+        userSettings,
+        params.abortSignal,
+        params.executionContext,
+        memoryContext,
+        sessionContext,
+      );
 
       if (generation.usage && model) {
         const cost = LanguageModelUsageHelper.calculateCost({
@@ -153,10 +172,11 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     depth: number;
     userSettings: UserSettingsEntity;
     memoryContext?: MemoryContextBundle;
+    sessionContext?: string;
     abortSignal?: AbortSignal;
     executionContext?: SubagentExecutionContext;
   }): AsyncGenerator<SubagentStreamEvent, SubagentGenerationResult, unknown> {
-    const { parentAgent, model, objective, suggestedTasks, leaderSystemPrompt, depth, userSettings, memoryContext, abortSignal, executionContext } = params;
+    const { parentAgent, model, objective, suggestedTasks, leaderSystemPrompt, depth, userSettings, memoryContext, sessionContext, abortSignal, executionContext } = params;
     const tasksFormatted = suggestedTasks.map((t, i) => `${i + 1}. ${t}`).join('\n');
     const prompt = `## Objective\n${objective}\n\n## Suggested Tasks\n${tasksFormatted}`;
 
@@ -169,6 +189,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       role: 'team-leader',
       userSettings,
       memoryContext,
+      sessionContext,
       abortSignal,
       executionContext,
     });
@@ -182,6 +203,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     role: 'team-leader' | 'worker',
     resolvedCapabilities: ResolvedAgentCapabilities,
     memoryContext?: MemoryContextBundle,
+    sessionContext?: string,
     abortSignal?: AbortSignal,
     executionContext?: SubagentExecutionContext,
   ): Promise<ToolSet> {
@@ -199,7 +221,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       toolExecutionMode: parentAgent.toolExecutionMode ?? ToolExecutionMode.SYNC,
       skillRefs: this.getSkillRefs(resolvedCapabilities.skills),
       attachedSkills: this.getAttachedSkills(resolvedCapabilities.skills),
-      subagentDiscovery: this.buildSubagentDiscovery(parentAgent, model, userSettings, depth, memoryContext, abortSignal, executionContext),
+      subagentDiscovery: this.buildSubagentDiscovery(parentAgent, model, userSettings, depth, memoryContext, sessionContext, abortSignal, executionContext),
       currentDepth: depth,
       maxDepth: SubagentExecutorAdapter.MAX_DEPTH,
       // Copilot streams reject declaration-only (intercepted) tools; do not expose them there.
@@ -217,6 +239,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     userSettings: UserSettingsEntity,
     depth: number,
     memoryContext?: MemoryContextBundle,
+    sessionContext?: string,
     abortSignal?: AbortSignal,
     executionContext?: SubagentExecutionContext,
   ): SubagentDiscoveryContext {
@@ -248,6 +271,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
                 depth: depth + 1,
                 userSettings,
                 memoryContext,
+                sessionContext,
                 abortSignal,
                 executionContext,
               })
@@ -260,6 +284,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
                 depth: depth + 1,
                 userSettings,
                 memoryContext,
+                sessionContext,
                 abortSignal,
                 executionContext,
               });
@@ -277,6 +302,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     depth: number,
     role: 'team-leader' | 'worker',
     memoryContext?: MemoryContextBundle,
+    sessionContext?: string,
     abortSignal?: AbortSignal,
     executionContext?: SubagentExecutionContext,
   ) {
@@ -289,6 +315,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       role,
       resolvedCapabilities,
       memoryContext,
+      sessionContext,
       abortSignal,
       executionContext,
     );
@@ -302,7 +329,8 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
             source: block.source as InstructionBlock['source'],
           }))
         : [];
-    const instructionBlocks = [...skillBlocks, ...memoryInstructionBlocks(memoryContext)];
+    const sessionBlock = sessionContextInstructionBlock(sessionContext ?? '');
+    const instructionBlocks = [...skillBlocks, ...memoryInstructionBlocks(memoryContext), ...(sessionBlock ? [sessionBlock] : [])];
     if (model.provider?.name === 'github-copilot-account') {
       return {
         fullStream: this.githubCopilotStream.stream({
@@ -362,6 +390,8 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     userSettings: UserSettingsEntity,
     abortSignal?: AbortSignal,
     executionContext?: SubagentExecutionContext,
+    memoryContext?: MemoryContextBundle,
+    sessionContext?: string,
   ): AsyncGenerator<SubagentStreamEvent, SubagentGenerationResult> {
     let accumulatedText = '';
     let usage: DomainLanguageModelUsage | undefined;
@@ -410,6 +440,8 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
           depth,
           abortSignal,
           executionContext,
+          memoryContext,
+          sessionContext,
         );
         accumulatedText += `\n[Subagent result]: ${childResult.text}\n`;
         usage = LanguageModelUsageHelper.add(usage, childResult.usage);
@@ -465,6 +497,8 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     currentDepth: number,
     abortSignal?: AbortSignal,
     executionContext?: SubagentExecutionContext,
+    memoryContext?: MemoryContextBundle,
+    sessionContext?: string,
   ): AsyncGenerator<SubagentStreamEvent, SubagentGenerationResult, unknown> {
     const typedArgs = args as SubagentToolCallArgs;
 
@@ -481,6 +515,8 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         depth: currentDepth + 1,
         role: 'worker',
         userSettings,
+        memoryContext,
+        sessionContext,
         abortSignal,
         executionContext,
       });
@@ -504,6 +540,8 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         leaderSystemPrompt: typedArgs.leaderSystemPrompt,
         depth: currentDepth + 1,
         userSettings,
+        memoryContext,
+        sessionContext,
         abortSignal,
         executionContext,
       });

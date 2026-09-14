@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { CronScheduleField } from '@/client/lilka/components/molecules/CronScheduleField';
-import { inputStyle, textareaStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { t as uiText } from '@/client/lilka/i18n';
 
@@ -17,7 +17,7 @@ export type BehaviorHookView = {
   enabled: boolean;
   matcher?: string | null;
   handlers: Array<{
-    type: 'agency' | 'command' | 'mcp_tool';
+    type: 'agency' | 'behavior' | 'command' | 'mcp_tool';
     workflowMode?: 'simple' | 'complex';
     stepIds?: string[];
     prompt?: string;
@@ -46,33 +46,57 @@ const labelStyle: CSSProperties = { fontSize: 12, fontWeight: 600, color: 'var(-
 
 const hintStyle: CSSProperties = { margin: 0, fontSize: 11.5, lineHeight: 1.45, color: 'var(--lk-fg-3)' };
 
-export function parseHookHandlers(handlers: BehaviorHookView['handlers']): { command: string; async: boolean } {
+export function parseAgencyHookHandlers(handlers: BehaviorHookView['handlers']): { async: boolean } {
+  const behavior = handlers.find((handler) => handler.type === 'behavior');
+  return { async: behavior?.async ?? true };
+}
+
+export function buildAgencyHookHandlers(async: boolean): BehaviorHookView['handlers'] {
+  return [{ type: 'behavior', async }];
+}
+
+export function parseSessionContextHandlers(handlers: BehaviorHookView['handlers']): { command: string; async: boolean } {
   const command = handlers.find((handler) => handler.type === 'command');
   return {
-    command: command?.command ?? '',
+    command: command?.command ?? '@lilka/session-context',
     async: Boolean(command?.async),
   };
 }
 
-export function buildHookHandlers(command: string, async: boolean): BehaviorHookView['handlers'] {
+export function buildSessionContextHandlers(command: string, async: boolean): BehaviorHookView['handlers'] {
   return [{ type: 'command', command: command.trim(), async }];
 }
 
 type BehaviorHookEventPanelProps = {
   hook: BehaviorHookView;
   eventDescription: string;
+  behaviorLabel?: string;
+  mode: 'agency' | 'session-context';
   disabled?: boolean;
   onChange: (next: BehaviorHookView) => void;
   onRestoreDefault?: () => void;
 };
 
-export function BehaviorHookEventPanel({ hook, eventDescription, disabled = false, onChange, onRestoreDefault }: BehaviorHookEventPanelProps) {
-  const { command, async } = parseHookHandlers(hook.handlers);
+export function BehaviorHookEventPanel({
+  hook,
+  eventDescription,
+  behaviorLabel = 'behavior',
+  mode,
+  disabled = false,
+  onChange,
+  onRestoreDefault,
+}: BehaviorHookEventPanelProps) {
+  const agency = parseAgencyHookHandlers(hook.handlers);
+  const session = parseSessionContextHandlers(hook.handlers);
   const showToolFilter = TOOL_FILTER_EVENTS.has(hook.event);
 
-  const updateHandlers = (patch: Partial<{ command: string; async: boolean }>) => {
-    const next = { command, async, ...patch };
-    onChange({ ...hook, handlers: buildHookHandlers(next.command, next.async) });
+  const updateAgencyAsync = (async: boolean) => {
+    onChange({ ...hook, handlers: buildAgencyHookHandlers(async) });
+  };
+
+  const updateSessionHandlers = (patch: Partial<{ command: string; async: boolean }>) => {
+    const next = { ...session, ...patch };
+    onChange({ ...hook, handlers: buildSessionContextHandlers(next.command, next.async) });
   };
 
   return (
@@ -87,6 +111,8 @@ export function BehaviorHookEventPanel({ hook, eventDescription, disabled = fals
           ariaLabel={uiText('projects.enabled.in.this.project.fed7de')}
         />
       </div>
+
+      {mode === 'agency' ? <p style={hintStyle}>{uiText('projects.hook.agency.dispatch.help.a1c030', { behavior: behaviorLabel })}</p> : null}
 
       {hook.event === 'Cron' ? (
         <CronScheduleField
@@ -112,22 +138,25 @@ export function BehaviorHookEventPanel({ hook, eventDescription, disabled = fals
         </label>
       ) : null}
 
-      <label style={{ display: 'grid', gap: 6 }}>
-        <span style={labelStyle}>{uiText('projects.hook.command.a1b2ed')}</span>
-        <textarea
-          style={{ ...textareaStyle, minHeight: 72, fontFamily: 'var(--lk-ff-mono)' }}
-          value={command}
-          placeholder={uiText('projects.hook.command.placeholder.a1c011')}
-          onChange={(event) => updateHandlers({ command: event.target.value })}
-          disabled={disabled}
-        />
-        <p style={hintStyle}>{uiText('projects.hook.command.help.a1c023')}</p>
-      </label>
+      {mode === 'session-context' ? (
+        <label style={{ display: 'grid', gap: 6 }}>
+          <span style={labelStyle}>{uiText('projects.hook.command.a1b2ed')}</span>
+          <input
+            style={inputStyle}
+            value={session.command}
+            readOnly
+            disabled={disabled}
+          />
+          <p style={hintStyle}>{uiText('projects.hook.session.context.help.a1c031')}</p>
+        </label>
+      ) : null}
 
-      <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--lk-fg-2)' }}>
-        <input type="checkbox" checked={async} onChange={(event) => updateHandlers({ async: event.target.checked })} disabled={disabled} />
-        {uiText('projects.hook.run.async.a1b2f0')}
-      </label>
+      {mode === 'agency' ? (
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--lk-fg-2)' }}>
+          <input type="checkbox" checked={agency.async} onChange={(event) => updateAgencyAsync(event.target.checked)} disabled={disabled} />
+          {uiText('projects.hook.run.async.a1b2f0')}
+        </label>
+      ) : null}
 
       {hook.kind === 'native' && onRestoreDefault ? (
         <div>

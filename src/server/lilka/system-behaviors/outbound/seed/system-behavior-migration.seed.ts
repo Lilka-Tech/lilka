@@ -102,7 +102,10 @@ export class SystemBehaviorMigrationSeed implements OnModuleInit {
     await this.ensureBehaviorHookBindings();
     await this.migrateBehaviorHookDefaultPrompts();
     await this.migrateBehaviorHookDefaultsV2();
+    await this.migrateBehaviorHookDefaultsV3();
     await this.migrateConversationSessionContextColumn();
+    await this.migrateChronicleHookBindings();
+    await this.deactivateLegacyChronicleCronTriggers();
   }
 
   async ensureBehaviorHookBindings() {
@@ -320,6 +323,101 @@ export class SystemBehaviorMigrationSeed implements OnModuleInit {
         JSON.stringify({ updated }),
       ]);
       if (updated) this.logger.info({ updated }, 'Migrated behavior hooks to command-only defaults v2');
+    });
+  }
+
+  async migrateBehaviorHookDefaultsV3() {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
+      const migrationId = '20260914-behavior-hook-defaults-v3';
+      if ((await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [migrationId])).length) return;
+      const repo = manager.getRepository(BehaviorHookBindingEntity);
+      const rows = await repo.find({ where: { kind: 'native' } });
+      let updated = 0;
+      for (const row of rows) {
+        if (!row.nativeKey) continue;
+        if (!shouldMigrateBehaviorHookHandlers(row.behaviorKey, row.nativeKey, row.handlers)) continue;
+        const seed = resolveBehaviorHookSeed({
+          behaviorKey: row.behaviorKey,
+          nativeKey: row.nativeKey,
+          event: row.event,
+          kind: row.kind,
+        });
+        row.handlers = applyBehaviorHookDefaults(row, { force: true });
+        if (!row.cronExpression && seed.cronExpression) row.cronExpression = seed.cronExpression;
+        await repo.save(row);
+        updated += 1;
+      }
+      await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
+        migrationId,
+        JSON.stringify({ updated }),
+      ]);
+      if (updated) this.logger.info({ updated }, 'Migrated behavior hooks to direct agency handlers v3');
+    });
+  }
+
+  async migrateChronicleHookBindings() {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
+      const migrationId = '20260914-chronicle-hook-bindings-v1';
+      if ((await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [migrationId])).length) return;
+      const projects: Array<{ id: string }> = await manager.query('SELECT id FROM project_entity');
+      const repo = manager.getRepository(BehaviorHookBindingEntity);
+      let created = 0;
+      for (const project of projects) {
+        for (const [index, native] of NATIVE_HOOK_CATALOG.entries()) {
+          if (native.uiOnly) continue;
+          const existing = await repo.findOne({ where: { projectId: project.id, behaviorKey: 'chronicle', nativeKey: native.nativeKey } });
+          if (existing) continue;
+          const seed = resolveBehaviorHookSeed({
+            behaviorKey: 'chronicle',
+            nativeKey: native.nativeKey,
+            event: native.event,
+            kind: 'native',
+          });
+          await repo.save(
+            repo.create({
+              id: randomUUID(),
+              projectId: project.id,
+              behaviorKey: 'chronicle',
+              event: native.event,
+              kind: 'native',
+              nativeKey: native.nativeKey,
+              name: native.name,
+              description: native.description,
+              enabled: seed.enabled,
+              matcher: seed.matcher ?? null,
+              handlers: seed.handlers,
+              cronExpression: seed.cronExpression,
+              timezone: seed.timezone,
+              sortOrder: index,
+            }),
+          );
+          created += 1;
+        }
+      }
+      await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
+        migrationId,
+        JSON.stringify({ created }),
+      ]);
+      if (created) this.logger.info({ created }, 'Seeded chronicle behavior hook bindings');
+    });
+  }
+
+  async deactivateLegacyChronicleCronTriggers() {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
+      const migrationId = '20260914-deactivate-chronicle-legacy-cron-v1';
+      if ((await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [migrationId])).length) return;
+      await manager.query(
+        `UPDATE trigger_entity SET isActive = 0
+         WHERE type = 'cron' AND behaviorKey = 'chronicle'
+           AND projectId IN (
+             SELECT projectId FROM behavior_hook_binding_entity
+             WHERE behaviorKey = 'chronicle' AND nativeKey = 'codex.cron' AND enabled = 1
+           )`,
+      );
+      await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
+        migrationId,
+        JSON.stringify({ kind: 'data-fix' }),
+      ]);
     });
   }
 

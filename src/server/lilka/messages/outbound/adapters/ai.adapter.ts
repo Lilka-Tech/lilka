@@ -191,7 +191,7 @@ export class AiAdapter implements AiContract {
         workspaceCwd: params.context?.currentPath,
         skillRefs: this.getSkillRefs(resolvedCapabilities.skills),
         attachedSkills: this.getAttachedSkills(resolvedCapabilities.skills),
-        subagentDiscovery: this.buildSubagentDiscovery(agent, models[0], params.userSettings, params.memoryContext, params.abortSignal, {
+        subagentDiscovery: this.buildSubagentDiscovery(agent, models[0], params.userSettings, params.memoryContext, params.sessionContext, params.abortSignal, {
           projectId: params.projectId,
           conversationId: params.conversationId,
         }),
@@ -353,6 +353,8 @@ export class AiAdapter implements AiContract {
           },
           { projectId: params.projectId, conversationId: params.conversationId },
           advisorBindings,
+          params.memoryContext,
+          params.sessionContext,
         );
         yield* this.tryFallbackText(result, state);
         this.assertMeaningfulGeneration(params, agent, state);
@@ -394,6 +396,8 @@ export class AiAdapter implements AiContract {
     onStreamPart?: (part: MessageStreamChunk) => Promise<void>,
     executionContext?: SubagentExecutionContext,
     advisorBindings?: Record<string, { advisorAgentId: string; advisorName: string }>,
+    memoryContext?: MemoryContextBundle,
+    sessionContext?: string,
   ): AsyncGenerator<MessageStreamChunk> {
     for await (const chunk of result.fullStream) {
       if (isContextCompactionActivityEvent(chunk)) {
@@ -425,6 +429,8 @@ export class AiAdapter implements AiContract {
           abortSignal,
           executionContext,
           advisorBindings,
+          memoryContext,
+          sessionContext,
         );
         this.aiStreamMapper.captureSubagentResult(state, subagentResult);
         continue;
@@ -464,6 +470,8 @@ export class AiAdapter implements AiContract {
     abortSignal?: AbortSignal,
     executionContext?: SubagentExecutionContext,
     advisorBindings?: Record<string, { advisorAgentId: string; advisorName: string }>,
+    memoryContext?: MemoryContextBundle,
+    sessionContext?: string,
   ): AsyncGenerator<MessageStreamChunk, SubagentGenerationResult, unknown> {
     const args = input as {
       prompt?: string;
@@ -502,6 +510,8 @@ export class AiAdapter implements AiContract {
             systemPrompt: args.systemPrompt ?? '',
             depth: 1,
             userSettings,
+            memoryContext,
+            sessionContext,
             abortSignal,
             executionContext,
           })
@@ -513,6 +523,8 @@ export class AiAdapter implements AiContract {
             leaderSystemPrompt: args.leaderSystemPrompt ?? '',
             depth: 1,
             userSettings,
+            memoryContext,
+            sessionContext,
             abortSignal,
             executionContext,
           });
@@ -819,6 +831,7 @@ export class AiAdapter implements AiContract {
     model: ModelEntity,
     userSettings: UserSettingsEntity,
     memoryContext?: MemoryContextBundle,
+    sessionContext?: string,
     abortSignal?: AbortSignal,
     executionContext?: SubagentExecutionContext,
   ): SubagentDiscoveryContext {
@@ -850,6 +863,7 @@ export class AiAdapter implements AiContract {
                 depth: 1,
                 userSettings,
                 memoryContext,
+                sessionContext,
                 abortSignal,
                 executionContext,
               })
@@ -862,6 +876,7 @@ export class AiAdapter implements AiContract {
                 depth: 1,
                 userSettings,
                 memoryContext,
+                sessionContext,
                 abortSignal,
                 executionContext,
               });

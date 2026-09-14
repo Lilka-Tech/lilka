@@ -20,10 +20,10 @@ export const LifecycleHookEventSchema = z.enum([
 
 export type LifecycleHookEvent = z.infer<typeof LifecycleHookEventSchema>;
 
-export const BehaviorHookKeySchema = z.enum(['memory-extraction', 'self-improvement', 'session-context']);
+export const BehaviorHookKeySchema = z.enum(['memory-extraction', 'self-improvement', 'chronicle', 'session-context']);
 export type BehaviorHookKey = z.infer<typeof BehaviorHookKeySchema>;
 
-export const HookHandlerTypeSchema = z.enum(['agency', 'command', 'mcp_tool']);
+export const HookHandlerTypeSchema = z.enum(['agency', 'behavior', 'command', 'mcp_tool']);
 export type HookHandlerType = z.infer<typeof HookHandlerTypeSchema>;
 
 export const HookHandlerSchema = z.object({
@@ -110,7 +110,7 @@ export const NATIVE_HOOK_CATALOG: Array<{
   },
 ];
 
-export const BEHAVIOR_HOOK_KEYS: BehaviorHookKey[] = ['memory-extraction', 'self-improvement', 'session-context'];
+export const BEHAVIOR_HOOK_KEYS: BehaviorHookKey[] = ['memory-extraction', 'self-improvement', 'chronicle', 'session-context'];
 
-/** Behaviors whose hooks dispatch async side effects (memory / improvement agencies). */
-export const HOOKABLE_BEHAVIOR_KEYS: BehaviorHookKey[] = ['memory-extraction', 'self-improvement'];
+/** Behaviors whose hooks dispatch the owned agency directly (no shell command). */
+export const HOOKABLE_BEHAVIOR_KEYS: BehaviorHookKey[] = ['memory-extraction', 'self-improvement', 'chronicle'];

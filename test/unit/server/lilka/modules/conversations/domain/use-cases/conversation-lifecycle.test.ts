@@ -19,7 +19,14 @@ describe('conversation lifecycle', () => {
   });
   it('trims rename while retaining identity and other fields', async () => {
     const updateConversation = mock(async (key: string, data: object) => ({ id: key, ...data }));
-    const update = new UpdateConversationUseCase(logger, { updateConversation } as never, {} as never);
+    const update = new UpdateConversationUseCase(
+      logger,
+      {
+        findConversationById: async () => ({ id, archived: false, projectId: null, kind: 'agent' }),
+        updateConversation,
+      } as never,
+      {} as never,
+    );
     expect(await update.execute({ id, title: ' Renamed ', archived: true })).toEqual({ id, title: 'Renamed', archived: true });
   });
   for (const failAt of [null, 'cancel', 'release'] as const) {
@@ -66,4 +73,99 @@ describe('conversation lifecycle', () => {
       }
     });
   }
+
+  it('emits SessionEnd and clears session context when deleting a project conversation', async () => {
+    const projectId = '22222222-2222-4222-8222-222222222222' as const;
+    const hookEvents: Array<{ hookEvent: string; projectId: string; conversationId: string }> = [];
+    const lifecycleHooks = {
+      emitAndWait: async (payload: { hookEvent: string; projectId: string; conversationId: string; sessionId: string }) => {
+        hookEvents.push(payload);
+      },
+    };
+    let clearedConversationId: string | undefined;
+    const sessionContextService = {
+      clear: async (conversationId: string) => {
+        clearedConversationId = conversationId;
+      },
+    };
+    const moduleRef = {
+      get: (token: { name: string }) =>
+        token.name === 'ConversationGenerationRunService'
+          ? { queryActiveByConversationId: async () => null, cancel: async () => {} }
+          : { releaseForConversation: async () => {} },
+    };
+    const repo = {
+      findConversationById: async () => ({ id, projectId, kind: 'agent' }),
+      deleteConversation: async () => ({ id }),
+    };
+    const worktrees = { cleanupOwnedSelection: async () => [] };
+    const deletion = new DeleteConversationUseCase(
+      logger,
+      repo as never,
+      worktrees as never,
+      moduleRef as never,
+      lifecycleHooks as never,
+      sessionContextService as never,
+    );
+
+    await deletion.execute(id);
+
+    expect(hookEvents).toEqual([{ hookEvent: 'SessionEnd', projectId, conversationId: id, sessionId: id }]);
+    expect(clearedConversationId).toBe(id);
+  });
+
+  it('skips SessionEnd when deleting an already archived conversation', async () => {
+    const projectId = '22222222-2222-4222-8222-222222222222' as const;
+    let hookCalled = false;
+    const lifecycleHooks = {
+      emitAndWait: async () => {
+        hookCalled = true;
+      },
+    };
+    const moduleRef = {
+      get: (token: { name: string }) =>
+        token.name === 'ConversationGenerationRunService'
+          ? { queryActiveByConversationId: async () => null, cancel: async () => {} }
+          : { releaseForConversation: async () => {} },
+    };
+    const deletion = new DeleteConversationUseCase(
+      logger,
+      {
+        findConversationById: async () => ({ id, projectId, kind: 'agent', archived: true }),
+        deleteConversation: async () => ({ id }),
+      } as never,
+      { cleanupOwnedSelection: async () => [] } as never,
+      moduleRef as never,
+      lifecycleHooks as never,
+    );
+
+    await deletion.execute(id);
+
+    expect(hookCalled).toBe(false);
+  });
+
+  it('emits SessionEnd when archiving a project conversation', async () => {
+    const projectId = '22222222-2222-4222-8222-222222222222' as const;
+    const hookEvents: string[] = [];
+    const lifecycleHooks = {
+      emitAndWait: async (payload: { hookEvent: string }) => {
+        hookEvents.push(payload.hookEvent);
+      },
+    };
+    const update = new UpdateConversationUseCase(
+      logger,
+      {
+        findConversationById: async () => ({ id, archived: false, projectId, kind: 'agent' }),
+        updateConversation: async (_key: string, data: object) => ({ id, projectId, kind: 'agent', ...data }),
+      } as never,
+      {} as never,
+      undefined,
+      lifecycleHooks as never,
+      { clear: async () => {} } as never,
+    );
+
+    await update.execute({ id, archived: true });
+
+    expect(hookEvents).toEqual(['SessionEnd']);
+  });
 });

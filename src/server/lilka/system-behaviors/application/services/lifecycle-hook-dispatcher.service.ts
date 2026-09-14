@@ -19,12 +19,16 @@ export class LifecycleHookDispatcher {
   ) {}
 
   dispatch(payload: LifecycleHookPayload): void {
+    void this.dispatchAndWait(payload).catch((error) => {
+      this.logger.warn({ hookEvent: payload.hookEvent, error: error instanceof Error ? error.message : String(error) }, 'Lifecycle hook dispatch failed');
+    });
+  }
+
+  async dispatchAndWait(payload: LifecycleHookPayload): Promise<void> {
     if (!this.behaviorHooks || !this.behaviors || !this.executor) return;
     if (payload.hookEvent === 'ComputerHistoryBatch') return;
     const behaviorKeys = payload.behaviorKeys ?? HOOKABLE_BEHAVIOR_KEYS;
-    void this.dispatchAsync(payload, behaviorKeys).catch((error) => {
-      this.logger.warn({ hookEvent: payload.hookEvent, error: error instanceof Error ? error.message : String(error) }, 'Lifecycle hook dispatch failed');
-    });
+    await this.dispatchAsync(payload, behaviorKeys);
   }
 
   private async dispatchAsync(payload: LifecycleHookPayload, behaviorKeys: BehaviorHookKey[]): Promise<void> {

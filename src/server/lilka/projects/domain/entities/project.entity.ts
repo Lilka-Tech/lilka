@@ -96,6 +96,10 @@ export class ProjectEntity {
   @Column({ default: false })
   useRtk!: boolean;
 
+  /** Injeta memória operacional (ai-memory) no contexto dos agentes de chat do projeto. */
+  @Column({ default: true })
+  injectMemoryContext!: boolean;
+
   /** Remotes Git atrelados ao projeto (auto-detectados ou manuais), sincronizados via snapshot. */
   @Column({ type: 'simple-json', nullable: true })
   gitOrigins?: ProjectGitOrigin[] | null;

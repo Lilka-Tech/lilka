@@ -14,16 +14,27 @@ const binding = {
   handlers: [],
 };
 
-it('delegates command hooks to the command executor', async () => {
+it('runs behavior handlers through the agency runner', async () => {
+  const run = mock(async () => {});
+  const executor = new LifecycleHookExecutorService(createPinoLoggerMock() as any, { run } as any);
+  await executor.execute(binding as any, { type: 'behavior', async: true }, { hookEvent: 'Stop', projectId: 'project-1' });
+  expect(run).toHaveBeenCalled();
+});
+
+it('delegates session-context commands to the command executor', async () => {
   const execute = mock(async () => {});
-  const executor = new LifecycleHookExecutorService(createPinoLoggerMock() as any, { execute } as any);
-  await executor.execute(binding as any, { type: 'command', command: '@lilka/behavior-hook run memory-extraction' }, { hookEvent: 'Stop', projectId: 'project-1' });
+  const executor = new LifecycleHookExecutorService(createPinoLoggerMock() as any, undefined, { execute } as any);
+  await executor.execute(
+    { ...binding, behaviorKey: 'session-context' } as any,
+    { type: 'command', command: '@lilka/session-context' },
+    { hookEvent: 'SessionStart', projectId: 'project-1' },
+  );
   expect(execute).toHaveBeenCalled();
 });
 
 it('ignores legacy agency handlers', async () => {
-  const execute = mock(async () => {});
-  const executor = new LifecycleHookExecutorService(createPinoLoggerMock() as any, { execute } as any);
+  const run = mock(async () => {});
+  const executor = new LifecycleHookExecutorService(createPinoLoggerMock() as any, { run } as any);
   await executor.execute(binding as any, { type: 'agency', workflowMode: 'simple', stepIds: ['step-a'] }, { hookEvent: 'Stop', projectId: 'project-1' });
-  expect(execute).not.toHaveBeenCalled();
+  expect(run).not.toHaveBeenCalled();
 });

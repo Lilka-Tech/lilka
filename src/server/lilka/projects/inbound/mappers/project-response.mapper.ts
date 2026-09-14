@@ -26,6 +26,7 @@ export function toProjectListItemResponse(entity: ProjectEntity, workspace?: Git
     harnessDiscovery: entity.harnessDiscovery ?? null,
     recordingsTtlDays: entity.recordingsTtlDays ?? null,
     useRtk: entity.useRtk ?? false,
+    injectMemoryContext: entity.injectMemoryContext ?? true,
     ownerId: entity.ownerId ?? null,
     remoteId: entity.remoteId ?? null,
     gitOrigins: entity.gitOrigins ?? [],

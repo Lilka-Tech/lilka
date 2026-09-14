@@ -85,6 +85,7 @@ import { TypeOrmProjectSnapshotUnitOfWorkAdapter } from './outbound/adapters/typ
 import { TypeOrmProjectSyncMappingRepository } from './outbound/adapters/typeorm-project-sync-mapping.repository';
 import { AssignOrphansToDefaultProjectSeed } from './outbound/seed/assign-orphans-to-default-project.seed';
 import { ProjectGitOriginsMigrationSeed } from './outbound/seed/project-git-origins-migration.seed';
+import { ProjectMemoryInjectionSeed } from './outbound/seed/project-memory-injection.seed';
 import { ProjectRtkPreferenceSeed } from './outbound/seed/project-rtk-preference.seed';
 import { ProjectWorkspaceSnapshotMigrationSeed } from './outbound/seed/project-workspace-snapshot-migration.seed';
 import { ResourceNameUniquenessMigrationSeed } from './outbound/seed/resource-name-uniqueness-migration.seed';
@@ -174,6 +175,7 @@ import { SyncProjectAgencyLinksSeed } from './outbound/seed/sync-project-agency-
     { provide: ConversationProjectContract, useClass: ConversationProjectAdapter },
     AssignOrphansToDefaultProjectSeed,
     ProjectRtkPreferenceSeed,
+    ProjectMemoryInjectionSeed,
     ProjectGitOriginsMigrationSeed,
     ProjectWorkspaceSnapshotMigrationSeed,
     ResourceNameUniquenessMigrationSeed,

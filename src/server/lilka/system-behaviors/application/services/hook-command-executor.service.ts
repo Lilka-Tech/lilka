@@ -2,15 +2,10 @@ import { spawn } from 'node:child_process';
 import { platform } from 'node:os';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import {
-  isSessionContextCommand,
-  parseBehaviorHookRunCommand,
-} from '@/server/shared/constants/behavior-hook-commands';
-import { HOOKABLE_BEHAVIOR_KEYS, type BehaviorHookKey } from '@/server/shared/types/lifecycle-hook';
+import { isSessionContextCommand } from '@/server/shared/constants/behavior-hook-commands';
 import { parseHookCommandOutput } from '@/server/shared/helpers/hook-command-output.helper';
 import type { BehaviorHookBindingEntity } from '@/server/lilka/system-behaviors/domain/entities/behavior-hook-binding.entity';
-import type { BehaviorHookKey, HookHandler, LifecycleHookPayload } from '@/server/shared/types/lifecycle-hook';
-import { BehaviorHookRunnerService } from './behavior-hook-runner.service';
+import type { HookHandler, LifecycleHookPayload } from '@/server/shared/types/lifecycle-hook';
 import { SessionContextCommandService } from './session-context-command.service';
 
 export type HookCommandResult = { stdout: string; exitCode: number };
@@ -20,7 +15,6 @@ export class HookCommandExecutorService {
   constructor(
     @InjectPinoLogger(HookCommandExecutorService.name)
     private readonly logger: PinoLogger,
-    @Optional() private readonly behaviorHookRunner?: BehaviorHookRunnerService,
     @Optional() private readonly sessionContextCommand?: SessionContextCommandService,
   ) {}
 
@@ -32,15 +26,6 @@ export class HookCommandExecutorService {
     const command = (platform() === 'win32' ? handler.commandWindows : handler.command)?.trim() ?? handler.command?.trim();
     if (!command) return { stdout: '', exitCode: 0 };
 
-    const behaviorKey = parseBehaviorHookRunCommand(command);
-    if (behaviorKey) {
-      if (!HOOKABLE_BEHAVIOR_KEYS.includes(behaviorKey as BehaviorHookKey)) {
-        throw new Error(`Unsupported behavior hook command: ${behaviorKey}`);
-      }
-      await this.behaviorHookRunner?.run(binding, behaviorKey as BehaviorHookKey, handler, payload);
-      return { stdout: '', exitCode: 0 };
-    }
-
     if (isSessionContextCommand(command)) {
       const stdout = (await this.sessionContextCommand?.execute(payload)) ?? '';
       const limit = handler.additionalContextLimit ?? 12_000;
@@ -48,7 +33,7 @@ export class HookCommandExecutorService {
     }
 
     if (process.env.LILKA_HOOK_ALLOW_SHELL !== 'true') {
-      throw new Error('Only internal @lilka hook commands are allowed unless LILKA_HOOK_ALLOW_SHELL=true');
+      throw new Error('Only internal @lilka/session-context is allowed unless LILKA_HOOK_ALLOW_SHELL=true');
     }
 
     return this.spawnShell(command, handler, payload, binding);

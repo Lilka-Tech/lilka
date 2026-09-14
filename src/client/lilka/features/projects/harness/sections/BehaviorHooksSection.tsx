@@ -11,7 +11,7 @@ const HOOK_EVENTS = NATIVE_HOOK_CATALOG.filter((entry) => !entry.uiOnly);
 
 type BehaviorHooksSectionProps = {
   projectId: string;
-  behaviorKey: 'memory-extraction' | 'self-improvement';
+  behaviorKey: 'memory-extraction' | 'self-improvement' | 'chronicle';
 };
 
 export function BehaviorHooksSection({ projectId, behaviorKey }: BehaviorHooksSectionProps) {
@@ -120,6 +120,8 @@ export function BehaviorHooksSection({ projectId, behaviorKey }: BehaviorHooksSe
       {selectedHook ? (
         <BehaviorHookEventPanel
           hook={selectedHook}
+          mode="agency"
+          behaviorLabel={behaviorKey.replace(/-/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase())}
           eventDescription={selectedCatalog.description}
           disabled={updateHook.isPending || restoreHook.isPending}
           onChange={updateDraft}

@@ -1,5 +1,9 @@
 import { Injectable, Optional } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { Repository } from 'typeorm';
+import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
@@ -102,7 +106,16 @@ export class GenerateTaskStepMessageUseCase {
     @Optional() private readonly executionJournal?: ExecutionJournalService,
     @Optional() private readonly taskComments?: TaskCommentService,
     @Optional() private readonly knowledgeContext?: KnowledgeContextContract,
+    @Optional() @InjectRepository(ProjectEntity) private readonly projects?: Repository<ProjectEntity>,
   ) {}
+
+  private static readonly EMPTY_MEMORY_CONTEXT: MemoryContextBundle = {};
+
+  private async shouldInjectMemoryContext(projectId?: string | null): Promise<boolean> {
+    if (!projectId || !this.projects) return true;
+    const project = await this.projects.findOne({ where: { id: projectId as never }, select: { injectMemoryContext: true } });
+    return project?.injectMemoryContext ?? true;
+  }
 
   async execute(input: {
     taskId: string;
@@ -243,15 +256,17 @@ export class GenerateTaskStepMessageUseCase {
       protocolNudge: Boolean(input.forceSendTaskHandoff || input.forceCompletionMode),
     });
 
-    // Memory context is built for every agent, ACP included — ACP is an execution backend, not a
-    // memory boundary.
+    const taskProjectId = (input.projectId ?? null) as UUID | null;
+    const injectMemory = await this.shouldInjectMemoryContext(taskProjectId);
     const [memoryContext, preparedKnowledge] = await Promise.all([
-      this.memoryContext.buildContext({
-        userProfileId: privateMemoryPrincipal,
-        projectId: (input.projectId ?? null) as UUID | null,
-        conversationId: null,
-        query: input.input,
-      }),
+      injectMemory
+        ? this.memoryContext.buildContext({
+            userProfileId: privateMemoryPrincipal,
+            projectId: taskProjectId,
+            conversationId: null,
+            query: input.input,
+          })
+        : Promise.resolve(GenerateTaskStepMessageUseCase.EMPTY_MEMORY_CONTEXT),
       prepareKnowledgeContext(this.knowledgeContext, {
         agentId: step.agentId as UUID,
         projectId: (input.projectId ?? null) as UUID | null,

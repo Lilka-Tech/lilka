@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
+import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { Repository } from 'typeorm';
+import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { assertAgentProjectScope } from '@/server/lilka/agents/domain/agent-project-scope';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
@@ -90,7 +94,16 @@ export class GenerateConversationStreamUseCase {
     @Optional() private readonly knowledgeContext?: KnowledgeContextContract,
     @Optional() private readonly contextCheckpoints?: ContextCheckpointService,
     @Optional() private readonly sessionContextService?: SessionContextService,
+    @Optional() @InjectRepository(ProjectEntity) private readonly projects?: Repository<ProjectEntity>,
   ) {}
+
+  private static readonly EMPTY_MEMORY_CONTEXT: MemoryContextBundle = {};
+
+  private async shouldInjectMemoryContext(projectId?: string | null): Promise<boolean> {
+    if (!projectId || !this.projects) return true;
+    const project = await this.projects.findOne({ where: { id: projectId as never }, select: { injectMemoryContext: true } });
+    return project?.injectMemoryContext ?? true;
+  }
 
   async *execute(input: {
     conversationId?: UUID;
@@ -269,15 +282,17 @@ export class GenerateConversationStreamUseCase {
       });
     }
 
-    // Memory context is built for every agent, regardless of backend type.
     const activeProjectId = conversation.projectId ?? input.projectId ?? null;
+    const injectMemory = await this.shouldInjectMemoryContext(activeProjectId);
     const [memoryContext, preparedKnowledge] = await Promise.all([
-      this.memoryContext.buildContext({
-        userProfileId: privateMemoryPrincipal,
-        projectId: activeProjectId,
-        conversationId,
-        query: input.userPrompt,
-      }),
+      injectMemory
+        ? this.memoryContext.buildContext({
+            userProfileId: privateMemoryPrincipal,
+            projectId: activeProjectId,
+            conversationId,
+            query: input.userPrompt,
+          })
+        : Promise.resolve(GenerateConversationStreamUseCase.EMPTY_MEMORY_CONTEXT),
       prepareKnowledgeContext(this.knowledgeContext, { agentId: input.agentId, projectId: activeProjectId, query: input.userPrompt }),
     ]);
     const linkedKnowledgeContext = preparedKnowledge.context;

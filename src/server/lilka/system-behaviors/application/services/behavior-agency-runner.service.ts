@@ -7,9 +7,9 @@ import { BehaviorBindingService } from './behavior-binding.service';
 import { createHookTriggerExecutionEnvelope } from './lifecycle-hook-trigger-envelope';
 
 @Injectable()
-export class BehaviorHookRunnerService {
+export class BehaviorAgencyRunnerService {
   constructor(
-    @InjectPinoLogger(BehaviorHookRunnerService.name)
+    @InjectPinoLogger(BehaviorAgencyRunnerService.name)
     private readonly logger: PinoLogger,
     @Optional() private readonly taskExecution?: TaskExecutionContract,
     @Optional() private readonly binding?: BehaviorBindingService,
@@ -51,7 +51,8 @@ export class BehaviorHookRunnerService {
       this.logger.error({ bindingId: binding.id, error: message }, 'Failed to create agency task for hook');
       throw new Error(message);
     }
-    if (handler.async) this.taskExecution.executeSafely(task.id);
+    const runAsync = handler.async && payload.hookEvent !== 'SessionEnd';
+    if (runAsync) this.taskExecution.executeSafely(task.id);
     else await this.taskExecution.execute(task.id);
   }
 }

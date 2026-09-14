@@ -468,7 +468,7 @@ export class ApplyProjectSnapshotUseCase {
           );
         }
       }
-      if (item.hooks?.length && (item.key === 'memory-extraction' || item.key === 'self-improvement')) {
+      if (item.hooks?.length && (item.key === 'memory-extraction' || item.key === 'self-improvement' || item.key === 'chronicle')) {
         await this.applyBehaviorHooks(projectId, item.key as BehaviorHookKey, item.hooks);
       }
     }
@@ -747,6 +747,7 @@ export class ApplyProjectSnapshotUseCase {
       emoji: snapshot.meta.emoji ?? null,
       description: snapshot.meta.description ?? null,
       useRtk: snapshot.meta.useRtk,
+      injectMemoryContext: snapshot.meta.injectMemoryContext ?? true,
       visibility: snapshot.meta.visibility,
       linkedAgentIds: snapshot.meta.linkedAgentRefs.map((ref) => this.requiredMapping(ids, ref, 'linked agent')),
       linkedAgencyIds: agencyIds,

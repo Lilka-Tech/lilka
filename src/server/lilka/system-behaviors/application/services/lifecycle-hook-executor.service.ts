@@ -5,7 +5,8 @@ import { Repository } from 'typeorm';
 import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import { McpConnectionContract } from '@/server/lilka/mcps/domain/contracts/mcp-connection.contract';
 import type { BehaviorHookBindingEntity } from '@/server/lilka/system-behaviors/domain/entities/behavior-hook-binding.entity';
-import type { HookHandler, LifecycleHookPayload } from '@/server/shared/types/lifecycle-hook';
+import { HOOKABLE_BEHAVIOR_KEYS, type BehaviorHookKey, type HookHandler, type LifecycleHookPayload } from '@/server/shared/types/lifecycle-hook';
+import { BehaviorAgencyRunnerService } from './behavior-agency-runner.service';
 import { HookCommandExecutorService } from './hook-command-executor.service';
 
 @Injectable()
@@ -13,6 +14,7 @@ export class LifecycleHookExecutorService {
   constructor(
     @InjectPinoLogger(LifecycleHookExecutorService.name)
     private readonly logger: PinoLogger,
+    @Optional() private readonly agencyRunner?: BehaviorAgencyRunnerService,
     @Optional() private readonly commandExecutor?: HookCommandExecutorService,
     @Optional() @Inject(McpConnectionContract) private readonly mcpConnection?: McpConnectionContract,
     @Optional() @InjectRepository(McpEntity) private readonly mcps?: Repository<McpEntity>,
@@ -20,8 +22,17 @@ export class LifecycleHookExecutorService {
 
   async execute(binding: BehaviorHookBindingEntity, handler: HookHandler, payload: LifecycleHookPayload): Promise<void> {
     switch (handler.type) {
+      case 'behavior': {
+        const behaviorKey = binding.behaviorKey as BehaviorHookKey;
+        if (!HOOKABLE_BEHAVIOR_KEYS.includes(behaviorKey)) {
+          this.logger.warn({ bindingId: binding.id, behaviorKey }, 'Unsupported behavior hook key');
+          return;
+        }
+        await this.agencyRunner?.run(binding, behaviorKey, handler, payload);
+        return;
+      }
       case 'agency':
-        this.logger.warn({ bindingId: binding.id }, 'Legacy agency hook handler is no longer supported; migrate to command handlers');
+        this.logger.warn({ bindingId: binding.id }, 'Legacy agency hook handler is no longer supported; migrate to behavior handlers');
         return;
       case 'command':
         await this.commandExecutor?.execute(binding, handler, payload);

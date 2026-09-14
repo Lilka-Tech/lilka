@@ -88,6 +88,7 @@ export function SessionContextSection({ projectId }: SessionContextSectionProps)
       </div>
       <BehaviorHookEventPanel
         hook={draft}
+        mode="session-context"
         eventDescription={draft.description}
         disabled={updateHook.isPending || restoreHook.isPending}
         onChange={updateDraft}

@@ -31,9 +31,9 @@ export const en: Record<string, Message> = {
   'projects.workflow.step.number.a1b2d3': 'Step {value0}',
   'projects.behavior.hooks.a1b2f3': 'Lifecycle hooks',
   'projects.behavior.hooks.help.a1b2f4':
-    'Lifecycle events during chat can run a shell command that starts the configured system behavior. Memory and improvement agents use their shared system prompt and tool access — hooks only decide when to run.',
+    'Lifecycle events during chat run the behavior agency configured in Harness. Hooks only decide when each agency runs — prompts, steps, and tools stay in the behavior panel above.',
   'projects.behavior.hooks.codex.help.a1c012':
-    'Lilka agents emit lifecycle events during chat (tool use, turn complete, compaction, etc.). Pick an event and configure the system prompt and/or shell command for memory extraction or self-improvement to run when it fires.',
+    'Lilka agents emit lifecycle events during chat (tool use, turn complete, compaction, etc.). Pick an event and choose when the behavior agency should run.',
   'projects.behavior.hooks.batch.pipeline.a1c015':
     'Scheduled and manual batch runs still use the built-in curation pipeline. Configure reactive behavior per event below.',
   'projects.conversation.title.help.a1c016':
@@ -64,6 +64,17 @@ export const en: Record<string, Message> = {
     'Optional regex on the tool name. Only applies to tool-call events. Leave empty to match every tool.',
   'projects.restore.default.a1c024': 'Restore default',
   'projects.session.context.a1c030': 'Session context',
+  'projects.hook.agency.dispatch.help.a1c030':
+    'When enabled, this event runs the {behavior} agency configured above. Tasks appear in the project task workflow.',
+  'projects.hook.session.context.help.a1c031': 'Reads AGENTS.md from the workspace at session start and injects the output into chat context.',
+  'projects.chat.context.a1c032': 'Chat context',
+  'projects.chat.context.help.a1c033': 'Controls what Lilka injects automatically into project chat agents.',
+  'projects.inject.memory.context.a1c034': 'Inject operational memory',
+  'projects.inject.memory.context.help.a1c035':
+    'Loads relevant ai-memory briefing and pages into every chat turn. Memory extraction still runs through the Memory Extraction behavior hooks.',
+  'projects.behavior.agency.running.a1c036': '{label} is running.',
+  'projects.behavior.agency.running.plural.a1c037': '{label} is running ({count} active tasks).',
+  'projects.memory.extraction.running.label.a1c038': 'Memory extraction',
   'projects.session.context.help.a1c031':
     'Runs once when a chat session starts. Command output is injected into the agent context for that conversation.',
   'console.knowledge.labs.tool.access.help.a1c040':

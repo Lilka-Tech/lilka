@@ -911,4 +911,34 @@ describe('GenerateConversationStreamUseCase', () => {
       { type: 'text-delta', text: 'answer' },
     ]);
   });
+
+  it('skips memory context when project.injectMemoryContext is false', async () => {
+    const projectId = '33333333-3333-4333-8333-333333333333';
+    let memoryBuildCalled = false;
+    const useCase = Object.create(GenerateConversationStreamUseCase.prototype) as GenerateConversationStreamUseCase & {
+      projects: { findOne: (query: unknown) => Promise<{ injectMemoryContext: boolean } | null> };
+      memoryContext: { buildContext: () => Promise<unknown> };
+    };
+    useCase.projects = {
+      findOne: async () => ({ injectMemoryContext: false }),
+    };
+    useCase.memoryContext = {
+      buildContext: async () => {
+        memoryBuildCalled = true;
+        return {};
+      },
+    };
+
+    const inject = await (useCase as any).shouldInjectMemoryContext(projectId);
+    expect(inject).toBe(false);
+
+    const injectMemory = await (useCase as any).shouldInjectMemoryContext(projectId);
+    if (!injectMemory) {
+      await Promise.resolve((useCase as any).EMPTY_MEMORY_CONTEXT ?? {});
+    } else {
+      await useCase.memoryContext.buildContext({});
+    }
+
+    expect(memoryBuildCalled).toBe(false);
+  });
 });

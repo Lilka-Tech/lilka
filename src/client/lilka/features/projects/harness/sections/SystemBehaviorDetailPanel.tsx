@@ -12,6 +12,7 @@ import {
 } from '@/client/lilka/features/projects/harness/sections/ActivityMessagePhrasesField';
 import { BehaviorAgentCard, BehaviorField } from '@/client/lilka/features/projects/harness/sections/BehaviorAgentCard';
 import { BehaviorExecutorSection, behaviorExecutorPromptFields } from '@/client/lilka/features/projects/harness/sections/BehaviorExecutorPicker';
+import { BehaviorAgencyRunningIndicator } from '@/client/lilka/features/projects/harness/sections/BehaviorAgencyRunningIndicator';
 import { BehaviorHooksSection } from '@/client/lilka/features/projects/harness/sections/BehaviorHooksSection';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -24,7 +25,7 @@ const AUTO_SAVE_DELAY_MS = 800;
 
 /** Agency behaviors that persist schedule through a backing cron trigger in Triggers. */
 function behaviorUsesHarnessSchedule(behaviorKey: BehaviorKey): boolean {
-  return behaviorKey === 'chronicle' || behaviorKey === 'self-improvement';
+  return behaviorKey === 'self-improvement';
 }
 
 const workflowHintStyle: CSSProperties = {
@@ -325,6 +326,9 @@ export function SystemBehaviorDetailPanel({
     return (
       <section style={{ display: 'grid', gap: 16, maxWidth: 920 }}>
         {headerActionsTarget ? createPortal(headerActions, headerActionsTarget) : null}
+        {behaviorKey === 'memory-extraction' ? (
+          <BehaviorAgencyRunningIndicator agencyId={behavior.ownedAgencyId} label={uiText('projects.memory.extraction.running.label.a1c038')} />
+        ) : null}
         <BehaviorAgentCard
           name={behavior.name}
           description={behavior.description || uiText('projects.this.behavior.runs.as.an.agency.edit.its.steps.a1b2c7')}
@@ -342,7 +346,7 @@ export function SystemBehaviorDetailPanel({
             />
           </BehaviorField>
           <BehaviorExecutorSection projectId={projectId} prompts={prompts} onChange={setPrompts} />
-          {behaviorKey !== 'conversation-title' && behaviorKey !== 'memory-extraction' && behaviorKey !== 'self-improvement' ? (
+          {behaviorKey !== 'conversation-title' && behaviorKey !== 'self-improvement' ? (
           <div style={{ display: 'grid', gap: 8 }}>
             <div>
               <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg-2)' }}>{uiText('components.workflow.f7cf4e')}</span>
@@ -408,7 +412,7 @@ export function SystemBehaviorDetailPanel({
             {uiText('projects.add.step.a1b2ce')}
           </Button>
           </div>
-          ) : behaviorKey === 'memory-extraction' || behaviorKey === 'self-improvement' ? (
+          ) : behaviorKey === 'self-improvement' ? (
             <p style={workflowHintStyle}>{uiText('projects.behavior.hooks.batch.pipeline.a1c015')}</p>
           ) : behaviorKey === 'conversation-title' ? (
             <p style={workflowHintStyle}>{uiText('projects.conversation.title.help.a1c016')}</p>
@@ -429,7 +433,7 @@ export function SystemBehaviorDetailPanel({
             </InlineStatus>
           ) : null}
         </BehaviorAgentCard>
-        {behaviorKey === 'memory-extraction' || behaviorKey === 'self-improvement' ? (
+        {behaviorKey === 'memory-extraction' || behaviorKey === 'self-improvement' || behaviorKey === 'chronicle' ? (
           <BehaviorHooksSection projectId={projectId} behaviorKey={behaviorKey} />
         ) : null}
       </section>

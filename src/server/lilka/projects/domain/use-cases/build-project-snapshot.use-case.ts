@@ -327,6 +327,7 @@ export class BuildProjectSnapshotUseCase {
         emoji: refreshedProject.emoji ?? null,
         description: refreshedProject.description ?? null,
         useRtk: refreshedProject.useRtk ?? false,
+        injectMemoryContext: refreshedProject.injectMemoryContext ?? true,
         visibility: refreshedProject.visibility,
         linkedAgentRefs: serializedAgents.map((a) => a.ref),
         linkedAgencyRefs: serializedAgencies.map((a) => a.ref),
@@ -338,7 +339,7 @@ export class BuildProjectSnapshotUseCase {
           ((await this.behaviorSettings?.find({ where: { projectId } })) ?? []).map(async (value) => {
             const key = value.behaviorKey as ProjectSnapshot['harness']['behaviors'][number]['key'];
             const hookRows =
-              key === 'memory-extraction' || key === 'self-improvement'
+              key === 'memory-extraction' || key === 'self-improvement' || key === 'chronicle'
                 ? (await this.behaviorHooks?.find({ where: { projectId, behaviorKey: key as BehaviorHookKey }, order: { sortOrder: 'ASC' } })) ?? []
                 : [];
             const modelId = value.prompts.modelId;

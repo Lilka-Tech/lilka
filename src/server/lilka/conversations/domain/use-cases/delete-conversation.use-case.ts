@@ -1,9 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { AcpWarmSessionService } from '@/server/lilka/messages/domain/services/acp-warm-session.service';
 import { ConversationGenerationRunService } from '@/server/lilka/messages/domain/services/conversation-generation-run.service';
+import { LifecycleHookEmitter } from '@/server/lilka/system-behaviors/application/services/lifecycle-hook-emitter.service';
+import { SessionContextService } from '@/server/lilka/system-behaviors/application/services/session-context.service';
 import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
+import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ConversationEntity } from '../entities/conversation.entity';
 import { ConversationRepository } from '../repositories/conversation.repository';
@@ -16,12 +19,24 @@ export class DeleteConversationUseCase {
     private readonly conversationRepository: ConversationRepository,
     private readonly worktrees: WorktreeService,
     private readonly moduleRef: ModuleRef,
+    @Optional() private readonly lifecycleHooks?: LifecycleHookEmitter,
+    @Optional() private readonly sessionContextService?: SessionContextService,
   ) {}
 
   async execute(id: UUID): Promise<ConversationEntity> {
     this.logger.info(`Deleting conversation with id ${id}`);
 
-    await this.conversationRepository.findConversationById(id);
+    const existing = await this.conversationRepository.findConversationById(id);
+    if (existing.projectId && existing.kind !== ConversationKind.AGENCY && !existing.archived) {
+      await this.lifecycleHooks?.emitAndWait({
+        hookEvent: 'SessionEnd',
+        projectId: existing.projectId,
+        conversationId: id,
+        sessionId: id,
+      });
+      await this.sessionContextService?.clear(id);
+    }
+
     // Resolve at execution time: Messages consumes Conversations and owns the
     // running streams. Await cancellation before cascading persisted history.
     const generations = this.moduleRef.get(ConversationGenerationRunService, { strict: false });

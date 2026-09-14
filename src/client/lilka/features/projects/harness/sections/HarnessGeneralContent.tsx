@@ -12,6 +12,7 @@ import { type RecordingTtlValue, recordingsTtlFromDays, recordingsTtlToDays } fr
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { BehaviorAgencyRunningIndicator } from '@/client/lilka/features/projects/harness/sections/BehaviorAgencyRunningIndicator';
 import { SessionContextSection } from '@/client/lilka/features/projects/harness/sections/SessionContextSection';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 
@@ -132,6 +133,8 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
   const utils = trpc.useUtils();
   const navigate = useNavigate();
   const { projectId, project, refetch } = useActiveProject();
+  const behaviorsQuery = trpc.systemBehaviorRouter.querySystemBehaviors.useQuery({ projectId }, { enabled: Boolean(projectId) });
+  const memoryExtractionAgencyId = behaviorsQuery.data?.find((item) => item.key === 'memory-extraction')?.ownedAgencyId ?? null;
   const fieldPrefix = `proj-config-${useId().replace(/:/g, '')}`;
 
   const [name, setName] = useState('');
@@ -139,6 +142,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
   const [localFolderPath, setLocalFolderPath] = useState('');
   const [recordingsTtl, setRecordingsTtl] = useState<RecordingTtlValue>({ kind: 'never' });
   const [useRtk, setUseRtk] = useState(false);
+  const [injectMemoryContext, setInjectMemoryContext] = useState(true);
   const [folderPickerOpen, setFolderPickerOpen] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
@@ -153,6 +157,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
         description.trim() !== (project.description ?? '') ||
         localFolderPath.trim() !== (project.localFolderPath ?? '') ||
         useRtk !== (project.useRtk ?? false) ||
+        injectMemoryContext !== (project.injectMemoryContext ?? true) ||
         recordingsTtlToDays(recordingsTtl) !== (project.recordingsTtlDays ?? null)),
   );
 
@@ -174,6 +179,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
     setLocalFolderPath(project.localFolderPath ?? '');
     setRecordingsTtl(recordingsTtlFromDays(project.recordingsTtlDays));
     setUseRtk(project.useRtk ?? false);
+    setInjectMemoryContext(project.injectMemoryContext ?? true);
     setFormHydrated(true);
     if (updateMutation.isError) updateMutation.reset();
   }, [project, updateMutation]);
@@ -263,6 +269,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
       description.trim() === (project.description ?? '') &&
       localFolderPath.trim() === (project.localFolderPath ?? '') &&
       useRtk === (project.useRtk ?? false) &&
+      injectMemoryContext === (project.injectMemoryContext ?? true) &&
       recordingsTtlToDays(recordingsTtl) === (project.recordingsTtlDays ?? null)
     ) {
       return;
@@ -280,8 +287,9 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
       ...(folderPathChanged ? { localFolderPath: trimmedFolderPath || null } : {}),
       recordingsTtlDays: recordingsTtlToDays(recordingsTtl),
       useRtk,
+      injectMemoryContext,
     });
-  }, [formHydrated, projectId, project, name, description, localFolderPath, recordingsTtl, useRtk, updateMutation]);
+  }, [formHydrated, projectId, project, name, description, localFolderPath, recordingsTtl, useRtk, injectMemoryContext, updateMutation]);
 
   useEffect(() => {
     if (!isDirty) return;
@@ -296,7 +304,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
         saveTimerRef.current = null;
       }
     };
-  }, [isDirty, flushSave, name, description, localFolderPath, recordingsTtl, useRtk]);
+  }, [isDirty, flushSave, name, description, localFolderPath, recordingsTtl, useRtk, injectMemoryContext]);
 
   useEffect(() => {
     return () => {
@@ -594,6 +602,22 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
 
       {projectId ? (
         <div style={harnessGitCardStyle}>
+          <div style={{ display: 'grid', gap: 12 }}>
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg-2)' }}>{uiText('projects.chat.context.a1c032')}</div>
+              <p style={helperStyle}>{uiText('projects.chat.context.help.a1c033')}</p>
+            </div>
+            <Toggle
+              on={injectMemoryContext}
+              label={uiText('projects.inject.memory.context.a1c034')}
+              helpText={uiText('projects.inject.memory.context.help.a1c035')}
+              onChange={setInjectMemoryContext}
+            />
+            <BehaviorAgencyRunningIndicator
+              agencyId={memoryExtractionAgencyId}
+              label={uiText('projects.memory.extraction.running.label.a1c038')}
+            />
+          </div>
           <SessionContextSection projectId={projectId} />
         </div>
       ) : null}

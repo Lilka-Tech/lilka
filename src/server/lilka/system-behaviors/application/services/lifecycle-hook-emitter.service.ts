@@ -9,4 +9,8 @@ export class LifecycleHookEmitter {
   emit(payload: LifecycleHookPayload): void {
     this.dispatcher.dispatch(payload);
   }
+
+  async emitAndWait(payload: LifecycleHookPayload): Promise<void> {
+    await this.dispatcher.dispatchAndWait(payload);
+  }
 }

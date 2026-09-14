@@ -15,6 +15,7 @@ export abstract class SubagentExecutorContract {
     depth: number;
     userSettings: UserSettingsEntity;
     memoryContext?: MemoryContextBundle;
+    sessionContext?: string;
     abortSignal?: AbortSignal;
     executionContext?: SubagentExecutionContext;
   }): AsyncGenerator<SubagentStreamEvent, SubagentGenerationResult, unknown>;
@@ -28,6 +29,7 @@ export abstract class SubagentExecutorContract {
     depth: number;
     userSettings: UserSettingsEntity;
     memoryContext?: MemoryContextBundle;
+    sessionContext?: string;
     abortSignal?: AbortSignal;
     executionContext?: SubagentExecutionContext;
   }): AsyncGenerator<SubagentStreamEvent, SubagentGenerationResult, unknown>;

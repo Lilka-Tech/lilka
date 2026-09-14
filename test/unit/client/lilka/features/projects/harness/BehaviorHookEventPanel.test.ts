@@ -1,13 +1,16 @@
 import { expect, it } from 'bun:test';
-import { buildHookHandlers, parseHookHandlers } from '@/client/lilka/features/projects/harness/sections/BehaviorHookEventPanel';
+import { buildAgencyHookHandlers, buildSessionContextHandlers, parseAgencyHookHandlers } from '@/client/lilka/features/projects/harness/sections/BehaviorHookEventPanel';
 
-it('builds command-only handlers', () => {
-  const handlers = buildHookHandlers('@lilka/behavior-hook run memory-extraction', true);
-  expect(handlers).toEqual([{ type: 'command', command: '@lilka/behavior-hook run memory-extraction', async: true }]);
+it('builds agency-only handlers', () => {
+  const handlers = buildAgencyHookHandlers(true);
+  expect(handlers).toEqual([{ type: 'behavior', async: true }]);
 });
 
-it('parses command handlers without agency prompts', () => {
-  const parsed = parseHookHandlers([{ type: 'command', command: '@lilka/session-context', async: false }]);
-  expect(parsed.command).toBe('@lilka/session-context');
-  expect(parsed.async).toBe(false);
+it('parses agency handlers without command fields', () => {
+  expect(parseAgencyHookHandlers([{ type: 'behavior', async: false }])).toEqual({ async: false });
+});
+
+it('builds session context command handlers', () => {
+  const handlers = buildSessionContextHandlers('@lilka/session-context', false);
+  expect(handlers).toEqual([{ type: 'command', command: '@lilka/session-context', async: false }]);
 });
