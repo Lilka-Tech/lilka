@@ -32,7 +32,7 @@ export class FileReadToolsProvider {
           });
         } catch {}
       }
-      await dir.close();
+      // `for await` closes the handle when iteration finishes; closing again throws ERR_DIR_CLOSED.
       return entries.map((entry) => this.formatDirEntry(entry)).join('\n');
     } catch (error) {
       return this.handleFileError(error);

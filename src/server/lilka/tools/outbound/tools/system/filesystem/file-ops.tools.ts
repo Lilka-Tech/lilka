@@ -145,7 +145,7 @@ export class FileOpsToolsProvider {
                   } catch {}
                 }
               }
-              await dir.close();
+              // `for await` already closed the handle; closing again throws ERR_DIR_CLOSED.
             };
             await searchInDirectory(validatedPath);
             return results.length > 0 ? results.join('\n') : `No matches for "${query}"`;
@@ -185,7 +185,7 @@ export class FileOpsToolsProvider {
                   results.push(fullPath);
                 }
               }
-              await dir.close();
+              // `for await` already closed the handle; closing again throws ERR_DIR_CLOSED.
             };
             await searchInDirectory(validatedPath);
             return results.length > 0 ? results.join('\n') : `No files matching "${pattern}"`;
