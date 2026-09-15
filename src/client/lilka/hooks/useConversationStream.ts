@@ -19,7 +19,20 @@ import { ConversationKind } from '@/server/shared/enums/conversations/conversati
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import type { ConversationContextCheckpoint } from '@/server/shared/types/message-generation.type';
 import type { AgentMsgPart, AgentMsgProps, AgentMsgToolCall } from '../components/molecules/AgentMsg/AgentMsg';
-import { extractStreamErrorMessage, formatStreamRecoveryMessage, formatStructuredInterruptionMessage } from './conversation-stream-errors';
+import {
+  extractStreamErrorMessage,
+  formatStreamRecoveryMessage,
+  formatStructuredInterruptionMessage,
+  isAutoResumableInterruptionCode,
+} from './conversation-stream-errors';
+
+/**
+ * Max automatic resume attempts per interrupted run before falling back to the
+ * manual "Resend" control. Keeps a crash-loop from re-sending forever.
+ */
+const MAX_AUTO_RESUME_ATTEMPTS = 2;
+/** Backoff before an automatic resume, giving the restarted service time to settle. */
+const AUTO_RESUME_BACKOFF_MS = 750;
 
 export type ConversationMessage = ConversationMessageInput;
 
@@ -183,6 +196,12 @@ export function useConversationStream({
     attachments?: ConversationStreamAttachmentInput[];
     command?: ConversationCommandInvocation;
   } | null>(null);
+  // Tracks automatic resume attempts per interrupted run so a restart loop
+  // cannot re-send forever, and so we never auto-resume the same run twice
+  // concurrently from the multiple detection paths (subscribe/settle/attach).
+  const autoResumeAttemptsRef = useRef(0);
+  const autoResumeInFlightRef = useRef(false);
+  const autoResumedRunIdsRef = useRef<Set<string>>(new Set());
   const [queuedCount, setQueuedCount] = useState(0);
   const [queuedMessages, setQueuedMessages] = useState<QueuedConversationMessage[]>([]);
   const [availableAcpCommands, setAvailableAcpCommands] = useState<Array<{ name: string; description: string; inputHint?: string | null }>>([]);
@@ -277,6 +296,9 @@ export function useConversationStream({
     acpUserPromptRef.current = null;
     setHasActiveSubscription(false);
     setHasServerActiveRun(false);
+    autoResumeAttemptsRef.current = 0;
+    autoResumeInFlightRef.current = false;
+    autoResumedRunIdsRef.current = new Set();
   }, [conversationId, resetStreaming]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: These keys intentionally reset or refresh state when the owning context changes.
@@ -322,10 +344,20 @@ export function useConversationStream({
         if (!disposed && mountedRef.current && visibleConversationIdRef.current === conversationId) {
           const latestRun = await trpcClient.messageRouter.queryLatestConversationGeneration.query({ conversationId }).catch(() => null);
           if (latestRun?.status === 'error' && latestRun.error) {
+            const latestErrorCode = typeof latestRun.errorCode === 'string' ? latestRun.errorCode : undefined;
+            if (
+              maybeAutoResumeInterruptedRunRef.current?.({
+                runId: typeof latestRun.runId === 'string' ? latestRun.runId : undefined,
+                errorCode: latestErrorCode,
+                canResend: latestRun.canResend === true,
+              })
+            ) {
+              return;
+            }
             setError(
               new Error(
                 formatStructuredInterruptionMessage(
-                  typeof latestRun.errorCode === 'string' ? latestRun.errorCode : undefined,
+                  latestErrorCode,
                   latestRun.error,
                   typeof latestRun.interruptedBackend === 'string' ? latestRun.interruptedBackend : undefined,
                   typeof latestRun.interruptionTimeoutMs === 'number' ? latestRun.interruptionTimeoutMs : undefined,
@@ -419,6 +451,7 @@ export function useConversationStream({
         replaceSubscription,
         setError,
         setCanResend,
+        maybeAutoResumeInterruptedRun: (autoResumeInput) => maybeAutoResumeInterruptedRunRef.current?.(autoResumeInput) ?? false,
         setStreaming: throttledSetStreaming,
         setAvailableAcpCommands,
         setAcpUserPrompt: replaceAcpUserPrompt,
@@ -532,6 +565,14 @@ export function useConversationStream({
       setError(null);
       setCanResend(false);
       lastSentRef.current = { userPrompt: trimmed, attachments, command };
+      // A fresh user-initiated send restarts the auto-resume budget. An
+      // auto-resume replays `send` while `autoResumeInFlightRef` is set, so we
+      // must NOT reset the budget there — otherwise a restart loop would keep
+      // re-sending forever.
+      if (!autoResumeInFlightRef.current) {
+        autoResumeAttemptsRef.current = 0;
+        autoResumedRunIdsRef.current = new Set();
+      }
       setPendingUserMessage(buildPendingUserMessage(trimmed, attachments));
       const streamState = createStreamUiState();
       const agencySteps: ConversationAgencyStep[] = [];
@@ -628,6 +669,7 @@ export function useConversationStream({
               replaceSubscription,
               setError,
               setCanResend,
+              maybeAutoResumeInterruptedRun: (autoResumeInput) => maybeAutoResumeInterruptedRunRef.current?.(autoResumeInput) ?? false,
               setStreaming: throttledSetStreaming,
               setAvailableAcpCommands,
               setAcpUserPrompt: replaceAcpUserPrompt,
@@ -673,6 +715,55 @@ export function useConversationStream({
     if (!last) return;
     await send(last.userPrompt, last.attachments, last.command);
   }, [send]);
+
+  // Automatically resumes an interrupted generation without user action when the
+  // interruption is a transient environment failure (e.g. the local service was
+  // restarted). Replays the last sent prompt through the same path as the manual
+  // "Resend" control, guarded by a per-run attempt budget and a short backoff so
+  // a crash loop cannot re-send forever. Falls back to surfacing the manual
+  // "Resend" affordance once the budget is exhausted.
+  const maybeAutoResumeInterruptedRun = useCallback(
+    (input: { runId?: string; errorCode?: string; canResend?: boolean }): boolean => {
+      if (!isAutoResumableInterruptionCode(input.errorCode)) return false;
+      if (input.canResend !== true) return false;
+      if (!lastSentRef.current) return false;
+      if (autoResumeInFlightRef.current) return true;
+      // Never auto-resume the same interrupted run twice; the multiple detection
+      // paths (subscribe/settle/attach + the active-run poller) can each observe
+      // the same terminal run.
+      const runId = input.runId;
+      if (runId) {
+        if (autoResumedRunIdsRef.current.has(runId)) return false;
+        autoResumedRunIdsRef.current.add(runId);
+      }
+      if (autoResumeAttemptsRef.current >= MAX_AUTO_RESUME_ATTEMPTS) return false;
+
+      autoResumeAttemptsRef.current += 1;
+      autoResumeInFlightRef.current = true;
+      // Clear the interruption banner so the user sees generation resume rather
+      // than a lingering error + "Resend" button.
+      setCanResend(false);
+      setError(null);
+      setTimeout(() => {
+        void (async () => {
+          try {
+            // A concurrent generation may have been (re)started meanwhile; the
+            // `send` path already guards against duplicate active runs.
+            if (!mountedRef.current || visibleConversationIdRef.current !== conversationId) return;
+            await resend();
+          } finally {
+            autoResumeInFlightRef.current = false;
+          }
+        })();
+      }, AUTO_RESUME_BACKOFF_MS);
+      return true;
+    },
+    [conversationId, resend],
+  );
+  const maybeAutoResumeInterruptedRunRef = useRef(maybeAutoResumeInterruptedRun);
+  useEffect(() => {
+    maybeAutoResumeInterruptedRunRef.current = maybeAutoResumeInterruptedRun;
+  }, [maybeAutoResumeInterruptedRun]);
 
   const drainQueue = useCallback(async () => {
     if (drainingQueueRef.current) return;
@@ -804,6 +895,7 @@ function subscribeConversationGeneration(input: {
   replaceSubscription: (subscription: { unsubscribe: () => void }) => void;
   setError: (error: Error | null) => void;
   setCanResend?: (canResend: boolean) => void;
+  maybeAutoResumeInterruptedRun?: (input: { runId?: string; errorCode?: string; canResend?: boolean }) => boolean;
   setStreaming: (state: ConversationStreamingState | null) => void;
   setAvailableAcpCommands: (commands: Array<{ name: string; description: string; inputHint?: string | null }>) => void;
   setAcpUserPrompt: (prompt: AcpUserPromptState | null) => void;
@@ -906,11 +998,22 @@ function subscribeConversationGeneration(input: {
           if (parsed && parsed.type !== 'error') reduceParsedStreamUiEvent(input.streamState, parsed);
         } else if (p.type === 'generation-interrupted') {
           structuredInterruptionSeen = true;
+          const interruptionCode = typeof p.code === 'string' ? p.code : undefined;
+          if (
+            input.maybeAutoResumeInterruptedRun?.({
+              runId: input.runId,
+              errorCode: interruptionCode,
+              canResend: p.canResend === true,
+            })
+          ) {
+            // Auto-resume scheduled; skip surfacing the interruption banner.
+            return;
+          }
           input.setCanResend?.(p.canResend === true);
           input.setError(
             new Error(
               formatStructuredInterruptionMessage(
-                typeof p.code === 'string' ? p.code : undefined,
+                interruptionCode,
                 typeof p.message === 'string' ? p.message : undefined,
                 typeof p.interruptedBackend === 'string' ? p.interruptedBackend : undefined,
                 typeof p.timeoutMs === 'number' ? p.timeoutMs : undefined,
@@ -980,6 +1083,16 @@ async function settleAfterProviderFinish(input: Parameters<typeof subscribeConve
       if (!runSnapshot || runSnapshot.status === 'pending' || runSnapshot.status === 'running') continue;
 
       if (runSnapshot.status === 'error' && runSnapshot.error) {
+        if (
+          input.maybeAutoResumeInterruptedRun?.({
+            runId: input.runId,
+            errorCode: runSnapshot.errorCode,
+            canResend: runSnapshot.canResend === true,
+          })
+        ) {
+          input.settle();
+          return;
+        }
         input.setCanResend?.(runSnapshot.canResend === true);
         input.setError(
           new Error(
@@ -1014,6 +1127,16 @@ async function recoverSubscriptionOrSettle(input: Parameters<typeof subscribeCon
 
   const runSnapshot = await trpcClient.messageRouter.queryConversationGenerationRun.query({ runId: input.runId }).catch(() => null);
   if (runSnapshot?.status === 'error' && runSnapshot.error) {
+    if (
+      input.maybeAutoResumeInterruptedRun?.({
+        runId: input.runId,
+        errorCode: runSnapshot.errorCode,
+        canResend: runSnapshot.canResend === true,
+      })
+    ) {
+      input.settle();
+      return;
+    }
     input.setCanResend?.(runSnapshot.canResend === true);
     input.setError(
       new Error(

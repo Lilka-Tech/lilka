@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { formatStructuredInterruptionMessage } from '@/client/lilka/hooks/conversation-stream-errors';
+import { formatStructuredInterruptionMessage, isAutoResumableInterruptionCode } from '@/client/lilka/hooks/conversation-stream-errors';
 
 describe('Structured generation errors', () => {
   it('preserves the actionable provider reason when fallback is exhausted', () => {
@@ -35,5 +35,22 @@ describe('Structured generation errors', () => {
     const text = formatStructuredInterruptionMessage('internal_error');
     expect(text).toContain('internal error');
     expect(text).not.toContain('No configured provider');
+  });
+});
+
+describe('Auto-resumable interruption codes', () => {
+  it('auto-resumes a transient local-service restart', () => {
+    expect(isAutoResumableInterruptionCode('runtime_restart')).toBe(true);
+  });
+  it.each([
+    'internal_error',
+    'fallback_exhausted',
+    'stream_idle_timeout',
+    'provider_connection_lost',
+  ])('does not auto-resume the persistent/ambiguous code %s', (code) => {
+    expect(isAutoResumableInterruptionCode(code)).toBe(false);
+  });
+  it.each([undefined, '', 'unknown_code'])('does not auto-resume an unknown or missing code %s', (code) => {
+    expect(isAutoResumableInterruptionCode(code)).toBe(false);
   });
 });
