@@ -104,3 +104,5 @@ Limits are +5% per component; existing absolute limits remain. Current floors me
 - The complete UI also passed 212/212 under the CI process/memory watchdog (8.3 minutes).
 - Cache correction: Bun package downloads and Electron downloads have separate keys; only desktop packaging restores Electron. The pinned cargo-mutants binary is saved immediately after successful installation, so a later test/report failure cannot force another installation.
 - Mutation compilation explicitly enables Cargo incremental compilation, matching the locally validated runs. The Rust setup action otherwise exports `CARGO_INCREMENTAL=0`; test results remain uncached. Hosted timing comparison is pending.
+
+- At `4019f908e`, the hosted Work smoke and optimized search passed. One unrelated plugin-integrity fixture exposed nondeterministic recursive directory enumeration: the same paths arrived in a different order. Both snapshots are now sorted before equality comparison; all four integration cases passed on Linux. File-preservation assertions and marketplace policy remain unchanged.
