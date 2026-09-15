@@ -23,4 +23,14 @@ export class QueryConversationsUseCase {
 
     return conversations;
   }
+
+  async querySideChildren(parentConversationId: UUID): Promise<ConversationEntity[]> {
+    this.logger.info(`Querying side chats for parent ${parentConversationId}`);
+
+    const children = await this.conversationRepository.findSideChildren(parentConversationId);
+
+    this.logger.info(`Side chats queried count=${children.length}`);
+
+    return children;
+  }
 }

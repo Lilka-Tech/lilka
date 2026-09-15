@@ -2,6 +2,18 @@ import { productEnglish } from './en.generated';
 export type Message = string | { one: string; other: string; zero?: string };
 export const en: Record<string, Message> = {
   ...productEnglish,
+  'sideChats.title': 'Side chats',
+  'sideChats.open': 'Side chats',
+  'sideChats.open.aria': 'Open side chats for this conversation',
+  'sideChats.close.aria': 'Close side chats',
+  'sideChats.new': 'New side chat',
+  'sideChats.new.aria': 'Create a new side chat from this conversation',
+  'sideChats.close.tab.aria': 'Close side chat tab',
+  'sideChats.empty.title': 'No side chats yet',
+  'sideChats.empty.description': 'Open a side chat to work in parallel with a copy of this conversation’s context.',
+  'sideChats.loading': 'Loading side chats…',
+  'sideChats.pane.loading': 'Loading side chat…',
+  'sideChats.composer.placeholder': 'Message the side chat…',
   'console.context.injection.a1b2c3': 'Context injection',
   'console.control.what.this.agent.injects.into.its.context.d4e5f6': 'Choose what this agent injects into its context. Both are off by default.',
   'console.inject.skill.markdown.111aaa': 'Inject skill instructions (SKILL.md)',

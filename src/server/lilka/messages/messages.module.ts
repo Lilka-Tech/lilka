@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AcpBindingsModule } from '@/server/lilka/acps/acp-bindings.module';
 import { AgencyCoreModule } from '@/server/lilka/agencies/agencies-core.module';
@@ -102,7 +102,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     CommandsModule,
     SkillsModule,
     FilesystemModule,
-    ConversationsModule,
+    forwardRef(() => ConversationsModule),
     StepsModule,
     SystemBehaviorsModule,
     MemoriesModule,
@@ -175,6 +175,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     AcpWarmSessionService,
     AcpStreamAdapter,
     AcpStreamPort,
+    MessagesRepository,
   ],
 })
 export class MessagesModule {}

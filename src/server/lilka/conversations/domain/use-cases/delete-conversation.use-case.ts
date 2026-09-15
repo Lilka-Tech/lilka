@@ -27,6 +27,19 @@ export class DeleteConversationUseCase {
     this.logger.info(`Deleting conversation with id ${id}`);
 
     const existing = await this.conversationRepository.findConversationById(id);
+
+    // Side chats are hidden children reachable only through this parent; deleting
+    // the parent must not leave them orphaned and unreachable. Cascade-delete them
+    // first so their streams and worktrees are cleaned up through the same path.
+    const sideChildren = await this.conversationRepository.findSideChildren(id);
+    for (const child of sideChildren) {
+      try {
+        await this.execute(child.id);
+      } catch (error) {
+        this.logger.warn(`Failed to delete side chat ${child.id} of parent ${id}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+
     if (existing.projectId && existing.kind !== ConversationKind.AGENCY && !existing.archived) {
       await this.lifecycleHooks?.emitAndWait({
         hookEvent: 'SessionEnd',
@@ -44,9 +57,18 @@ export class DeleteConversationUseCase {
     if (active) await generations.cancel({ runId: active.runId, conversationId: id });
     await this.moduleRef.get(AcpWarmSessionService, { strict: false }).releaseForConversation(id);
     const conversation = await this.conversationRepository.deleteConversation(id);
-    const cleanup = await this.worktrees.cleanupOwnedSelection('conversation', id, conversation.workspaceSelection);
-    for (const preserved of cleanup.filter((entry) => entry.outcome === 'preserved')) {
-      this.logger.warn(`Preserved orphan worktree ${preserved.worktreePath}: ${preserved.reason}`);
+    // Side chats inherit (copy verbatim) the parent's workspaceSelection so they run
+    // in the same worktree as the parent. They are NOT the owner of that worktree —
+    // the parent (and its siblings) still use it. Cleaning it up here would
+    // `git worktree remove` a worktree still in use, discarding the parent's work.
+    // The owning parent handles cleanup when it is itself deleted.
+    if (existing.parentConversationId) {
+      this.logger.info(`Skipping worktree cleanup for side chat ${id}; owned by parent ${existing.parentConversationId}`);
+    } else {
+      const cleanup = await this.worktrees.cleanupOwnedSelection('conversation', id, conversation.workspaceSelection);
+      for (const preserved of cleanup.filter((entry) => entry.outcome === 'preserved')) {
+        this.logger.warn(`Preserved orphan worktree ${preserved.worktreePath}: ${preserved.reason}`);
+      }
     }
 
     this.logger.info(`Conversation with id ${id} deleted`);

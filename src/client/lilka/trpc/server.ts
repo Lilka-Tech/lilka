@@ -23,7 +23,7 @@ import { AppearanceIconIdInputSchema, AppearanceIconListResponseSchema, Appearan
 import { AppearanceThemeIdInputSchema, AppearanceThemeListResponseSchema, AppearanceThemeResponseSchema, DeleteAppearanceThemeResponseSchema, SaveAppearanceThemeInputSchema } from "../../../server/lilka/appearance-themes/inbound/routers/../dtos/appearance-theme.dto";
 import { AppleIntelligenceStatusResponseSchema } from "../../../server/lilka/apple-intelligence/inbound/routers/../dtos/apple-intelligence.dto";
 import { CommandListResponseSchema, CommandResponseSchema, CopyCommandToProjectSchema, CreateCommandSchema, DeleteCommandSchema, QueryCommandByIdSchema, QueryCommandsSchema, UpdateCommandSchema } from "../../../server/lilka/commands/inbound/routers/../dtos/command.dto";
-import { ConversationListResponseSchema, ConversationResponseSchema, CreateConversationSchema, DeleteConversationResponseSchema, DeleteConversationSchema, QueryConversationByIdSchema, QueryConversationsSchema, UpdateConversationSchema } from "../../../server/lilka/conversations/inbound/routers/../dtos/conversation.dto";
+import { ConversationListResponseSchema, ConversationResponseSchema, CreateConversationSchema, CreateSideChatSchema, DeleteConversationResponseSchema, DeleteConversationSchema, QueryConversationByIdSchema, QueryConversationsSchema, QuerySideChildrenSchema, UpdateConversationSchema } from "../../../server/lilka/conversations/inbound/routers/../dtos/conversation.dto";
 import { ExecutionEventDetailInputSchema, ExecutionEventDetailSchema, ExecutionEventsExportSchema, ExecutionEventsPageSchema, ExecutionRunsSchema, ExecutionTraceDetailResponseSchema, ExportExecutionEventsInputSchema, ListExecutionEventsInputSchema, ListExecutionRunsInputSchema, QueryExecutionTraceInputSchema } from "../../../server/lilka/execution-traces/inbound/routers/../dtos/execution-trace.dto";
 import { CopyPathSchema, CreateDirectorySchema, DeleteDirectorySchema, DeleteFileSchema, DiffFilesSchema, DirectoryListingResponseSchema, FilesystemListResponseSchema, FilesystemResponseSchema, GetFileStatSchema, ListDirectorySchema, MovePathSchema, ReadFileSchema, SearchFilesSchema, WriteFileBinarySchema, WriteFileSchema } from "../../../server/lilka/filesystem/inbound/routers/../dtos/filesystem.dto";
 import { CreateWatcherSchema, DeleteWatcherSchema, FilesystemWatcherListResponseSchema, FilesystemWatcherResponseSchema, QueryWatcherByIdSchema, SubscribeFolderChangesSchema, UpdateWatcherSchema } from "../../../server/lilka/filesystem-watcher/inbound/routers/../dtos/filesystem-watcher.dto";
@@ -446,6 +446,14 @@ const appRouter = t.router({
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     createConversation: publicProcedure
       .input(CreateConversationSchema)
+      .output(ConversationResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    querySideChildren: publicProcedure
+      .input(QuerySideChildrenSchema)
+      .output(ConversationListResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    createSideChat: publicProcedure
+      .input(CreateSideChatSchema)
       .output(ConversationResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     updateConversation: publicProcedure

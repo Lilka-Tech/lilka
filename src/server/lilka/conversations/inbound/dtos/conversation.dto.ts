@@ -144,6 +144,7 @@ export const UpdateConversationSchema = z.object({
     .optional(),
   workspaceSelection: WorkspaceSelectionSchema.nullable().optional(),
   archived: z.boolean().optional(),
+  acpOptions: z.record(z.string(), z.unknown()).nullable().optional(),
 });
 
 export const QueryConversationByIdSchema = z.object({
@@ -152,6 +153,15 @@ export const QueryConversationByIdSchema = z.object({
 
 export const QueryConversationsSchema = z.object({
   projectId: UuidSchema.optional(),
+});
+
+export const CreateSideChatSchema = z.object({
+  parentConversationId: UuidSchema,
+  title: z.string().trim().min(1).max(200).optional(),
+});
+
+export const QuerySideChildrenSchema = z.object({
+  parentConversationId: UuidSchema,
 });
 
 export const DeleteConversationSchema = z.object({
@@ -169,6 +179,7 @@ export const ConversationListItemResponseSchema = z.object({
   archived: z.boolean().optional(),
   projectId: z.string().nullable().optional(),
   linkedTaskId: z.string().nullable().optional(),
+  parentConversationId: z.string().nullable().optional(),
   baselineSha: z.string().nullable().optional(),
   workspaceSelection: WorkspaceSelectionSchema.nullable().optional(),
   lastMemoryExtractionAt: z.coerce.date().nullable().optional(),
@@ -180,6 +191,7 @@ export const ConversationListItemResponseSchema = z.object({
   memoryExtractionPolicyVersion: z.string().nullable().optional(),
   memoryExtractionProfileId: z.string().nullable().optional(),
   memoryExtractionProfileVersion: z.number().int().nullable().optional(),
+  acpOptions: z.record(z.string(), z.unknown()).nullable().optional(),
   createdAt: z.date(),
   updatedAt: z.date(),
 });
@@ -199,6 +211,8 @@ export type CreateConversationInput = z.infer<typeof CreateConversationSchema>;
 export type UpdateConversationInput = z.infer<typeof UpdateConversationSchema>;
 export type QueryConversationByIdInput = z.infer<typeof QueryConversationByIdSchema>;
 export type QueryConversationsInput = z.infer<typeof QueryConversationsSchema>;
+export type CreateSideChatInput = z.infer<typeof CreateSideChatSchema>;
+export type QuerySideChildrenInput = z.infer<typeof QuerySideChildrenSchema>;
 export type DeleteConversationInput = z.infer<typeof DeleteConversationSchema>;
 export type ConversationMessageInput = z.infer<typeof ConversationMessageSchema>;
 export type ConversationMessageContentPart = z.infer<typeof ConversationMessageContentPartSchema>;

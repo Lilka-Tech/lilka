@@ -1,0 +1,135 @@
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import type { INestApplication } from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
+import { CreateSideChatUseCase } from '@/server/lilka/conversations/domain/use-cases/create-side-chat.use-case';
+import { DeleteConversationUseCase } from '@/server/lilka/conversations/domain/use-cases/delete-conversation.use-case';
+import { QueryConversationsUseCase } from '@/server/lilka/conversations/domain/use-cases/query-conversations.use-case';
+import { MessagesRepository } from '@/server/lilka/messages/domain/repositories/messages.repository';
+import { MessagesModule } from '@/server/lilka/messages/messages.module';
+import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
+import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
+import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
+import type { UUID } from '@/server/shared/types/uuid';
+import { createTestApp } from '../setup';
+
+/**
+ * Integration coverage for side chats. Booting `MessagesModule` (which imports
+ * `ConversationsModule` and vice-versa via forwardRef) also proves the module
+ * dependency cycle resolves at runtime.
+ */
+describe('side chats integration', () => {
+  let app: INestApplication;
+  let conversations: ConversationRepository;
+  let messages: MessagesRepository;
+  let createSideChat: CreateSideChatUseCase;
+  let queryConversations: QueryConversationsUseCase;
+  let deleteConversation: DeleteConversationUseCase;
+  let agentId: UUID;
+
+  beforeAll(async () => {
+    const created = await createTestApp([MessagesModule]);
+    app = created.app;
+    conversations = app.get(ConversationRepository);
+    messages = app.get(MessagesRepository);
+    createSideChat = app.get(CreateSideChatUseCase);
+    queryConversations = app.get(QueryConversationsUseCase);
+    deleteConversation = app.get(DeleteConversationUseCase);
+    // Seed a real global agent so the side-chat scope revalidation (assertTarget)
+    // resolves the inherited targetId to an existing, unscoped agent.
+    const agent = await app.get(DataSource).getRepository(AgentEntity).save({ name: 'Side Chat Agent', scopeType: AgentScopeType.GLOBAL });
+    agentId = agent.id;
+  });
+
+  afterAll(async () => {
+    await app?.close();
+  });
+
+  async function seedParentWithMessages() {
+    const parent = await conversations.createConversation({
+      title: 'Parent chat',
+      kind: ConversationKind.AGENT,
+      targetId: agentId,
+      targetName: 'Agent',
+    });
+    await messages.createUserConversationMessage(parent.id, [{ type: 'text', text: 'first user message' }]);
+    await messages.createAssistantConversationMessage(parent.id, {
+      text: 'assistant reply',
+      streamParts: [],
+      usage: undefined,
+      finishReason: 'stop',
+      providerMetadata: undefined,
+    });
+    return parent;
+  }
+
+  it('boots the ConversationsModule <-> MessagesModule cycle and resolves the use-case', () => {
+    expect(createSideChat).toBeInstanceOf(CreateSideChatUseCase);
+  });
+
+  it('creates a side chat that inherits the parent agent and snapshots its messages', async () => {
+    const parent = await seedParentWithMessages();
+
+    const child = await createSideChat.execute({ parentConversationId: parent.id });
+
+    expect(child.parentConversationId).toBe(parent.id);
+    expect(child.targetId).toBe(parent.targetId ?? null);
+    expect(child.kind).toBe(parent.kind);
+    // Snapshot copied the two non-excluded parent messages.
+    const childMessages = await messages.findHistoryByConversationId(child.id);
+    expect(childMessages.map((m) => m.role)).toEqual([MessageRole.USER, MessageRole.ASSISTANT]);
+  });
+
+  it('hides side chats from the main list but exposes them via querySideChildren', async () => {
+    const parent = await seedParentWithMessages();
+    const child = await createSideChat.execute({ parentConversationId: parent.id });
+
+    const mainList = await queryConversations.execute();
+    expect(mainList.some((c) => c.id === parent.id)).toBe(true);
+    expect(mainList.some((c) => c.id === child.id)).toBe(false);
+
+    const children = await queryConversations.querySideChildren(parent.id);
+    expect(children.map((c) => c.id)).toContain(child.id);
+  });
+
+  it('keeps the side chat independent from later parent edits (snapshot semantics)', async () => {
+    const parent = await seedParentWithMessages();
+    const child = await createSideChat.execute({ parentConversationId: parent.id });
+    const childBefore = (await messages.findHistoryByConversationId(child.id)).length;
+
+    // A new message on the parent must NOT reach the already-created child.
+    await messages.createUserConversationMessage(parent.id, [{ type: 'text', text: 'later parent message' }]);
+
+    const childAfter = (await messages.findHistoryByConversationId(child.id)).length;
+    expect(childAfter).toBe(childBefore);
+  });
+
+  it('cascade-deletes side chats when the parent is deleted', async () => {
+    const parent = await seedParentWithMessages();
+    const child = await createSideChat.execute({ parentConversationId: parent.id });
+
+    await deleteConversation.execute(parent.id);
+
+    const remaining = await queryConversations.querySideChildren(parent.id);
+    expect(remaining.length).toBe(0);
+    await expect(conversations.findConversationById(child.id)).rejects.toThrow();
+  });
+
+  it('flattens nesting: creating a side chat from an existing side chat reparents to the root', async () => {
+    const parent = await seedParentWithMessages();
+    const child = await createSideChat.execute({ parentConversationId: parent.id });
+    expect(child.parentConversationId).toBe(parent.id);
+
+    // Requesting a side chat FROM the child must attach under the root parent,
+    // never build a child-of-child hierarchy.
+    const grandchild = await createSideChat.execute({ parentConversationId: child.id });
+    expect(grandchild.parentConversationId).toBe(parent.id);
+
+    // The root lists both as siblings; the intermediate child owns none.
+    const rootChildren = await queryConversations.querySideChildren(parent.id);
+    expect(rootChildren.map((c) => c.id).sort()).toEqual([child.id, grandchild.id].sort());
+    const childChildren = await queryConversations.querySideChildren(child.id);
+    expect(childChildren.length).toBe(0);
+  });
+});

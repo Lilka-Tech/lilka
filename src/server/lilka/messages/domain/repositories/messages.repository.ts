@@ -20,4 +20,8 @@ export abstract class MessagesRepository {
   abstract updateMessage(id: UUID, data: DeepPartial<MessageEntity>): Promise<MessageEntity>;
   abstract deleteConversationMessagesFrom(message: MessageEntity): Promise<number>;
   abstract markMessagesExcludedFromContext(ids: UUID[], reason: string): Promise<void>;
+  /** Copies the source conversation's non-excluded messages into the target
+   * conversation, preserving role/content/parts/order. Used to seed a side
+   * chat with a snapshot of its parent's context at creation time. */
+  abstract cloneContextHistoryInto(sourceConversationId: UUID, targetConversationId: UUID): Promise<number>;
 }

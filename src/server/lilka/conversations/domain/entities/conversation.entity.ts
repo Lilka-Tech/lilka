@@ -48,6 +48,13 @@ export class ConversationEntity {
   @Column({ type: 'varchar', nullable: true })
   linkedTaskId?: UUID | null;
 
+  /** When set, this conversation is a "side chat" derived from a parent chat.
+   * Side chats hold a snapshot of the parent's context at creation time and are
+   * hidden from the main conversation list; they are reachable only through the
+   * parent chat's side-chats drawer. */
+  @Column({ type: 'varchar', nullable: true })
+  parentConversationId?: UUID | null;
+
   @Column({ type: 'text', nullable: true })
   baselineSha?: string | null;
 
@@ -88,6 +95,11 @@ export class ConversationEntity {
   /** Workspace path used when sessionContext was last resolved. */
   @Column({ type: 'text', nullable: true })
   sessionContextCwd?: string | null;
+
+  /** Per-conversation ACP config option selections (model, effort, context, mode, …). Independent
+   * from the agent's defaults so each chat keeps its own choices. */
+  @Column({ type: 'simple-json', nullable: true })
+  acpOptions?: Record<string, unknown> | null;
 
   @CreateDateColumn()
   createdAt!: Date;

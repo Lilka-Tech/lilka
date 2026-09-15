@@ -1,6 +1,8 @@
 import lilkaLogo from '@brand/logo-mark.jpeg';
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Button } from '@/client/lilka/components/atoms/Button';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { AgentAgencyPickerValue } from '@/client/lilka/components/molecules/AgentAgencyPicker';
 import { isBuiltInChatAgent, resolveChatAgentSelection } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
 import { GlobalWorkspaceNotice } from '@/client/lilka/components/molecules/GlobalWorkspaceNotice';
@@ -41,6 +43,7 @@ import { type ActiveConversationMenuOptions, ChatSidebar } from './components/Ch
 import { MessagesList } from './components/MessagesList';
 import { RenameDialog } from './components/RenameDialog';
 import { ShareDialog } from './components/ShareDialog';
+import { SideChatsDrawer } from './components/SideChatsDrawer';
 import { pickPreferredConversation } from './conversationPresentation';
 import { type PendingInitialSend, useChatShellState } from './hooks/useChatShellState';
 import { useConversationRouteSelection } from './hooks/useConversationRouteSelection';
@@ -1251,6 +1254,7 @@ function ActiveChatPane({
   const warmAgentId = selectedAssistant?.id ?? null;
   const projectId = projectScope?.projectId ?? conversation.projectId ?? null;
   const [debugOpen, setDebugOpen] = useState(false);
+  const [sideChatsOpen, setSideChatsOpen] = useState(false);
   const workspaceCwd = projectScope?.project.localFolderPath ?? undefined;
   const acpWarm = useAcpWarmSession({
     projectId,
@@ -1463,50 +1467,63 @@ function ActiveChatPane({
   }
 
   return (
-    <ActiveChatPaneWithChanges
-      conversation={conversation}
-      conversationTargetId={conversationTargetId}
-      resolvedTargetName={resolvedTargetName}
-      messages={messages}
-      streaming={streaming}
-      error={error}
-      resend={resend}
-      isLoading={isLoading}
-      send={send}
-      queue={queue}
-      steer={steer}
-      queuedMessages={queuedMessages}
-      updateQueuedMessage={updateQueuedMessage}
-      removeQueuedMessage={removeQueuedMessage}
-      cancel={async () => {
-        reportConversationActivity(conversation.id, 'cancelled');
-        return cancel();
-      }}
-      isGenerating={isGenerating}
-      draftValue={draftValue}
-      onDraftValueChange={onDraftValueChange}
-      draftAttachments={draftAttachments}
-      onDraftAttachmentsChange={onDraftAttachmentsChange}
-      onClearDraft={onClearDraft}
-      onToastInfo={onToastInfo}
-      onToastError={onToastError}
-      selectedAssistant={selectedAssistant}
-      updateConversation={updateConversation}
-      promptFileCandidates={promptFileCandidates}
-      agents={composerAgents}
-      selectedAgentId={activeAgentId}
-      agentStatus={agentStatus}
-      handleComposerAgentChange={handleComposerAgentChange}
-      acpProvider={acpProvider && acpWarm.providerName ? { ...acpProvider, name: acpWarm.providerName } : acpProvider}
-      warmAgentId={warmAgentId}
-      acpWarm={acpWarm}
-      availableAcpCommands={availableAcpCommands}
-      respondToAcpUserPrompt={respondToAcpUserPrompt}
-      projectScope={projectScope}
-      debugOpen={debugOpen}
-      onDebugClose={() => setDebugOpen(false)}
-      agentSetupActions={agentSetupActions}
-    />
+    <>
+      <ActiveChatPaneWithChanges
+        conversation={conversation}
+        conversationTargetId={conversationTargetId}
+        resolvedTargetName={resolvedTargetName}
+        messages={messages}
+        streaming={streaming}
+        error={error}
+        resend={resend}
+        isLoading={isLoading}
+        send={send}
+        queue={queue}
+        steer={steer}
+        queuedMessages={queuedMessages}
+        updateQueuedMessage={updateQueuedMessage}
+        removeQueuedMessage={removeQueuedMessage}
+        cancel={async () => {
+          reportConversationActivity(conversation.id, 'cancelled');
+          return cancel();
+        }}
+        isGenerating={isGenerating}
+        draftValue={draftValue}
+        onDraftValueChange={onDraftValueChange}
+        draftAttachments={draftAttachments}
+        onDraftAttachmentsChange={onDraftAttachmentsChange}
+        onClearDraft={onClearDraft}
+        onToastInfo={onToastInfo}
+        onToastError={onToastError}
+        selectedAssistant={selectedAssistant}
+        updateConversation={updateConversation}
+        promptFileCandidates={promptFileCandidates}
+        agents={composerAgents}
+        selectedAgentId={activeAgentId}
+        agentStatus={agentStatus}
+        handleComposerAgentChange={handleComposerAgentChange}
+        acpProvider={acpProvider && acpWarm.providerName ? { ...acpProvider, name: acpWarm.providerName } : acpProvider}
+        warmAgentId={warmAgentId}
+        acpWarm={acpWarm}
+        availableAcpCommands={availableAcpCommands}
+        respondToAcpUserPrompt={respondToAcpUserPrompt}
+        projectScope={projectScope}
+        debugOpen={debugOpen}
+        onDebugClose={() => setDebugOpen(false)}
+        agentSetupActions={agentSetupActions}
+        onOpenSideChats={() => setSideChatsOpen(true)}
+      />
+      {sideChatsOpen && (
+        <SideChatsDrawer
+          parentConversationId={conversation.id}
+          parentAgentId={selectedAssistant?.id ?? conversationTargetId ?? null}
+          workspaceCwd={workspaceCwd}
+          onClose={() => setSideChatsOpen(false)}
+          onError={onToastError}
+          onInfo={onToastInfo}
+        />
+      )}
+    </>
   );
 }
 
@@ -1554,6 +1571,7 @@ function ActiveChatPaneWithChanges({
   debugOpen,
   onDebugClose,
   agentSetupActions,
+  onOpenSideChats,
 }: {
   conversation: ClientConversationListItem;
   conversationTargetId: string | undefined;
@@ -1612,6 +1630,7 @@ function ActiveChatPaneWithChanges({
     onCreateAgent?: () => void;
     onImportAgent?: () => void;
   };
+  onOpenSideChats?: () => void;
 }) {
   const projectId = projectScope?.projectId ?? null;
   const chatContent = (
@@ -1662,6 +1681,13 @@ function ActiveChatPaneWithChanges({
               ? uiText('chat.loading.the.conversation.s.agent.d95b2e')
               : uiText('chat.the.conversation.s.agent.is.unavailable.select.an.available.60177e')}
           </p>
+        )}
+        {onOpenSideChats && (
+          <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '0 12px 4px' }}>
+            <Button variant="ghost" size="sm" leftIcon={<Icon name="Chat" size="sm" />} onClick={onOpenSideChats} aria-label={uiText('sideChats.open.aria')}>
+              {uiText('sideChats.open')}
+            </Button>
+          </div>
         )}
         <ChatComposer
           value={draftValue}

@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { type DeepPartial, type FindOptionsWhere, type QueryDeepPartialEntity, Repository } from 'typeorm';
+import { type DeepPartial, type FindOptionsWhere, IsNull, type QueryDeepPartialEntity, Repository } from 'typeorm';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
@@ -21,10 +21,12 @@ export class ConversationRepositoryAdapter implements ConversationRepository {
     private readonly logger: PinoLogger,
   ) {}
 
-  async findAll(options?: { limit?: number; offset?: number }): Promise<ConversationEntity[]> {
+  async findAll(options?: { limit?: number; offset?: number; includeChildren?: boolean }): Promise<ConversationEntity[]> {
     this.logger.info('Finding all conversations');
 
     const where: FindOptionsWhere<ConversationEntity> = {};
+    // Side chats are hidden from the main list; only reachable through their parent's drawer.
+    if (!options?.includeChildren) where.parentConversationId = IsNull();
     const conversations = await this.repository.find({
       where,
       order: { updatedAt: 'DESC' },
@@ -37,11 +39,12 @@ export class ConversationRepositoryAdapter implements ConversationRepository {
     return conversations.map((conversation) => this.orderByCreationDate(conversation));
   }
 
-  async findAllByProjectId(projectId: UUID, options?: { limit?: number; offset?: number }): Promise<ConversationEntity[]> {
+  async findAllByProjectId(projectId: UUID, options?: { limit?: number; offset?: number; includeChildren?: boolean }): Promise<ConversationEntity[]> {
     this.logger.info(`Finding conversations for project ${projectId}`);
 
     const where: FindOptionsWhere<ConversationEntity> = {};
     if (projectId) where.projectId = projectId;
+    if (!options?.includeChildren) where.parentConversationId = IsNull();
 
     const conversations = await this.repository.find({
       where,
@@ -51,6 +54,19 @@ export class ConversationRepositoryAdapter implements ConversationRepository {
     });
 
     this.logger.info(`Found ${conversations.length} conversations for project ${projectId}`);
+
+    return conversations.map((conversation) => this.orderByCreationDate(conversation));
+  }
+
+  async findSideChildren(parentConversationId: UUID): Promise<ConversationEntity[]> {
+    this.logger.info(`Finding side chats for parent ${parentConversationId}`);
+
+    const conversations = await this.repository.find({
+      where: { parentConversationId },
+      order: { createdAt: 'ASC' },
+    });
+
+    this.logger.info(`Found ${conversations.length} side chats for parent ${parentConversationId}`);
 
     return conversations.map((conversation) => this.orderByCreationDate(conversation));
   }
