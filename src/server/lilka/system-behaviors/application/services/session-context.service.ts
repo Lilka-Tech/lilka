@@ -1,11 +1,11 @@
 import { Injectable, Optional } from '@nestjs/common';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { InjectRepository } from '@nestjs/typeorm';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import type { LifecycleHookPayload } from '@/server/shared/types/lifecycle-hook';
-import { BehaviorHookService } from './behavior-hook.service';
 import { AgentsMdReaderService } from './agents-md-reader.service';
+import { BehaviorHookService } from './behavior-hook.service';
 
 @Injectable()
 export class SessionContextService {
@@ -50,10 +50,7 @@ export class SessionContextService {
     try {
       merged = (await this.agentsMd.read(input.payload)).trim();
     } catch (error) {
-      this.logger.warn(
-        { error: error instanceof Error ? error.message : String(error) },
-        'Failed to read AGENTS.md for session context',
-      );
+      this.logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'Failed to read AGENTS.md for session context');
     }
     const cwd = input.payload.cwd?.trim() ?? null;
     await this.conversations.update(input.conversationId, { sessionContext: merged || null, sessionContextCwd: cwd });

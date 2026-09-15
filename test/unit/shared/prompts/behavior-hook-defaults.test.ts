@@ -44,9 +44,7 @@ it('seeds session context SessionStart without shell handlers', () => {
 
 it('migrates legacy session-context command handlers', () => {
   expect(
-    shouldMigrateBehaviorHookHandlers('session-context', 'codex.session-start', [
-      { type: 'command', command: '@lilka/session-context', async: false },
-    ]),
+    shouldMigrateBehaviorHookHandlers('session-context', 'codex.session-start', [{ type: 'command', command: '@lilka/session-context', async: false }]),
   ).toBe(true);
 });
 

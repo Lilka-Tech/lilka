@@ -44,7 +44,8 @@ export function GlobalWorkspaceNotice({ surface: _surface }: GlobalWorkspaceNoti
       {projects.length > 0 && (
         <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <span>{uiText('components.open.in.project.d197af')}</span>
-          <select className="lk-select lk-control-compact"
+          <select
+            className="lk-select lk-control-compact"
             defaultValue=""
             aria-label={uiText('components.open.surface.in.project.725034')}
             onChange={(event) => {

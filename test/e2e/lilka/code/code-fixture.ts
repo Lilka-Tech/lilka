@@ -128,7 +128,7 @@ export const test = base.extend<CodeTestFixtures>({
         localStorage.setItem('lilka:coworkChatHidden', 'false');
       });
       const { projectId } = await mockApi.seedProject(`Code E2E ${Date.now()}`, projectDir);
-      await page.goto(`/projects/${projectId}/code`, { waitUntil: 'domcontentloaded' });
+      await page.goto(`/projects/${projectId}/work`, { waitUntil: 'domcontentloaded' });
       await waitForCodeExplorer(page);
       await use();
     },

@@ -144,8 +144,8 @@ export function PluginsView() {
             </Button>
             <label style={{ ...labelStyle, display: 'grid', gap: 6, minWidth: 160 }}>
               <span>{uiText('components.plugin.format.801543')}</span>
-              <select className="lk-select lk-control-compact"
-               
+              <select
+                className="lk-select lk-control-compact"
                 aria-label="Plugin format"
                 value={format}
                 onChange={(event) => {
@@ -180,8 +180,8 @@ export function PluginsView() {
               {gitInspection?.marketplace ? (
                 <div style={{ display: 'grid', gap: 6 }}>
                   <span>{uiText('components.marketplace.detected.choose.the.plugin.9c3daf')}</span>
-                  <select className="lk-select lk-control-compact"
-                   
+                  <select
+                    className="lk-select lk-control-compact"
                     aria-label="Marketplace plugin"
                     value={selectedMarketplacePlugin}
                     onChange={(event) => {
@@ -211,8 +211,8 @@ export function PluginsView() {
                 </div>
               ))}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <select className="lk-select lk-control-compact"
-                 
+                <select
+                  className="lk-select lk-control-compact"
                   aria-label={uiText('console.installation.scope.802827')}
                   value={scope}
                   onChange={(event) => setScope(event.target.value as typeof scope)}
@@ -221,7 +221,12 @@ export function PluginsView() {
                   <option value="project">{uiText('console.project.a29580')}</option>
                 </select>
                 {scope === 'project' ? (
-                  <select className="lk-select lk-control-compact" aria-label="Project" value={projectId} onChange={(event) => setProjectId(event.target.value)}>
+                  <select
+                    className="lk-select lk-control-compact"
+                    aria-label="Project"
+                    value={projectId}
+                    onChange={(event) => setProjectId(event.target.value)}
+                  >
                     <option value="">{uiText('console.select.a.project.4e671f')}</option>
                     {projects.data?.map((project) => (
                       <option key={project.id} value={project.id}>

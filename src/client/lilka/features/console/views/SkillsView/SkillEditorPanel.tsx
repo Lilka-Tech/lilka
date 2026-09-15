@@ -348,7 +348,6 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
                   value={newFilePath}
                   onChange={(event) => setNewFilePath(event.target.value)}
                   placeholder="scripts/run.py"
-                 
                 />
                 <textarea
                   rows={5}

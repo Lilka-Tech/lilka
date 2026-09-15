@@ -6,13 +6,24 @@ import { batchCacheKey, getGitHead, recordBatchResult, shouldSkipBatch } from '.
 
 describe('test-cache', () => {
   let cacheDir: string;
+  const originalCI = process.env.CI;
 
   beforeEach(() => {
+    delete process.env.CI;
     cacheDir = mkdtempSync(join(tmpdir(), 'lilka-test-cache-'));
   });
 
   afterEach(() => {
+    if (originalCI === undefined) delete process.env.CI;
+    else process.env.CI = originalCI;
     rmSync(cacheDir, { force: true, recursive: true });
+  });
+
+  it('never skips cached batches in CI', () => {
+    const batch = { id: 'sample', files: ['sample.test.ts'] };
+    recordBatchResult(batch, 0, 10, cacheDir);
+    process.env.CI = 'true';
+    expect(shouldSkipBatch(batch, cacheDir)).toBe(false);
   });
 
   it('builds a stable cache key from batch id, sorted files, and commit', () => {

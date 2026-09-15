@@ -35,7 +35,7 @@ export async function openAgentDraft(page: Page, agentName = 'Assistente Geral')
   const agent = agents.find((candidate) => candidate.name === agentName) ?? agents[0];
   if (!agent) throw new Error('No agents available in chat e2e server');
   await page.goto(`/projects/${projectId}/chat?agent=${agent.id}`);
-  await page.waitForSelector('textarea:not([disabled])', { timeout: 15_000 });
+  await page.waitForSelector('textarea[aria-label="Message"]:not([disabled])', { timeout: 15_000 });
 }
 
 export interface MockApi {

@@ -1,6 +1,6 @@
-import { Injectable, Optional, type OnModuleInit } from '@nestjs/common';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { Injectable, type OnModuleInit, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
 import { CronJobRegistryContract } from '@/server/lilka/scheduler/domain/contracts/cron-job-registry.contract';
 import type { CronTickEvent } from '@/server/lilka/scheduler/domain/contracts/cron-tick-handler.contract';
@@ -53,7 +53,7 @@ export class BehaviorHookCronService implements OnModuleInit {
   async handleTick(event: CronTickEvent): Promise<void> {
     const bindingId = event.subscriberId.slice('behavior-hook:'.length);
     const binding = await this.repository.findOne({ where: { id: bindingId } });
-    if (!binding?.enabled || binding.event !== 'Cron') return;
+    if (!binding?.enabled || binding.event !== 'Cron' || binding.behaviorKey === 'session-context') return;
 
     const behavior = await this.behaviors?.resolve(binding.behaviorKey, binding.projectId);
     if (!behavior?.enabled) return;
@@ -65,14 +65,15 @@ export class BehaviorHookCronService implements OnModuleInit {
       cronExpression: event.cronExpression,
     };
 
+    await this.executeHandlers(binding, payload);
+  }
+
+  private async executeHandlers(binding: BehaviorHookBindingEntity, payload: LifecycleHookPayload): Promise<void> {
     for (const handler of binding.handlers) {
       try {
         await this.executor?.execute(binding, handler, payload);
       } catch (error) {
-        this.logger.warn(
-          { bindingId: binding.id, error: error instanceof Error ? error.message : String(error) },
-          'Behavior hook cron handler failed',
-        );
+        this.logger.warn({ bindingId: binding.id, error: error instanceof Error ? error.message : String(error) }, 'Behavior hook cron handler failed');
       }
     }
   }

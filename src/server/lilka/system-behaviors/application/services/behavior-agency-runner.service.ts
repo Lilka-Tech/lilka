@@ -1,7 +1,7 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { TaskExecutionContract } from '@/server/lilka/triggers/domain/contracts/task-execution.contract';
 import type { BehaviorHookBindingEntity } from '@/server/lilka/system-behaviors/domain/entities/behavior-hook-binding.entity';
+import { TaskExecutionContract } from '@/server/lilka/triggers/domain/contracts/task-execution.contract';
 import type { BehaviorHookKey, HookHandler, LifecycleHookPayload } from '@/server/shared/types/lifecycle-hook';
 import { BehaviorBindingService } from './behavior-binding.service';
 import { createHookTriggerExecutionEnvelope } from './lifecycle-hook-trigger-envelope';
@@ -16,19 +16,13 @@ export class BehaviorAgencyRunnerService {
   ) {}
 
   async run(binding: BehaviorHookBindingEntity, behaviorKey: BehaviorHookKey, handler: HookHandler, payload: LifecycleHookPayload): Promise<void> {
-    if (!this.taskExecution || !this.binding) return;
+    if (!this.taskExecution || !this.binding || behaviorKey === 'session-context') return;
     const bound = await this.binding.resolve(behaviorKey, binding.projectId);
     if (!bound.agencyId) {
       this.logger.warn({ bindingId: binding.id, behaviorKey }, 'Behavior agency not found for hook');
       return;
     }
-    const lines = [
-      `Lifecycle hook: ${payload.hookEvent}`,
-      payload.conversationId ? `Conversation: ${payload.conversationId}` : null,
-      payload.toolName ? `Tool: ${payload.toolName}` : null,
-      payload.userPrompt ? `User prompt:\n${payload.userPrompt}` : null,
-    ].filter(Boolean);
-    const input = lines.join('\n\n');
+    const input = describeHookPayload(payload);
     const envelope = createHookTriggerExecutionEnvelope({
       hookBindingId: binding.id,
       hookEvent: payload.hookEvent,
@@ -55,4 +49,14 @@ export class BehaviorAgencyRunnerService {
     if (runAsync) this.taskExecution.executeSafely(task.id);
     else await this.taskExecution.execute(task.id);
   }
+}
+
+function describeHookPayload(payload: LifecycleHookPayload): string {
+  const lines = [
+    `Lifecycle hook: ${payload.hookEvent}`,
+    payload.conversationId ? `Conversation: ${payload.conversationId}` : null,
+    payload.toolName ? `Tool: ${payload.toolName}` : null,
+    payload.userPrompt ? `User prompt:\n${payload.userPrompt}` : null,
+  ].filter(Boolean);
+  return lines.join('\n\n');
 }

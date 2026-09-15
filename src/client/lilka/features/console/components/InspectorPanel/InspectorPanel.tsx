@@ -650,7 +650,8 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
             <>
               <Field label={uiText('console.responsible.agent.06aeaf')}>
                 <SelectWrap>
-                  <select className="lk-select lk-control-compact"
+                  <select
+                    className="lk-select lk-control-compact"
                     aria-label={uiText('console.step.agent.e190e8')}
                     value={step.agentId ?? ''}
                     onChange={(event) => updateAgentStep(event.target.value)}
@@ -696,7 +697,8 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
             <>
               <Field label={uiText('console.target.subagency.d753e6')}>
                 <SelectWrap>
-                  <select className="lk-select lk-control-compact"
+                  <select
+                    className="lk-select lk-control-compact"
                     aria-label={uiText('console.step.subagency.d5832d')}
                     value={step.subAgencyId ?? ''}
                     onChange={(event) => updateSubAgencyStep(event.target.value)}
@@ -750,7 +752,8 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
                 </div>
                 <Field label={uiText('console.type.6cc619')}>
                   <SelectWrap>
-                    <select className="lk-select lk-control-compact"
+                    <select
+                      className="lk-select lk-control-compact"
                       aria-label={uiText('console.type.of.branch.to.add.c78984')}
                       value={branchDraft.kind}
                       onChange={(event) => setBranchDraft((current) => ({ ...current, kind: event.target.value as BranchKind }))}
@@ -763,7 +766,8 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
                 {branchDraft.kind === 'agent' ? (
                   <Field label={uiText('components.agent.354b2d')}>
                     <SelectWrap>
-                      <select className="lk-select lk-control-compact"
+                      <select
+                        className="lk-select lk-control-compact"
                         aria-label={uiText('console.agent.for.the.new.branch.420301')}
                         value={branchDraft.agentId}
                         onChange={(event) => setBranchDraft((current) => ({ ...current, agentId: event.target.value }))}
@@ -780,7 +784,8 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
                 ) : (
                   <Field label={uiText('console.subagency.d2f342')}>
                     <SelectWrap>
-                      <select className="lk-select lk-control-compact"
+                      <select
+                        className="lk-select lk-control-compact"
                         aria-label={uiText('console.subagency.for.the.new.branch.675546')}
                         value={branchDraft.subAgencyId}
                         onChange={(event) => setBranchDraft((current) => ({ ...current, subAgencyId: event.target.value }))}
@@ -836,7 +841,8 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
             </div>
             <Field label={uiText('console.type.6cc619')}>
               <SelectWrap>
-                <select className="lk-select lk-control-compact"
+                <select
+                  className="lk-select lk-control-compact"
                   aria-label={uiText('console.new.step.type.bbf9b5')}
                   value={addDraft.kind}
                   onChange={(event) => setAddDraft((current) => ({ ...current, kind: event.target.value as StepKind }))}
@@ -897,7 +903,8 @@ function AddStepFields({
       <>
         <Field label={uiText('components.agent.354b2d')}>
           <SelectWrap>
-            <select className="lk-select lk-control-compact"
+            <select
+              className="lk-select lk-control-compact"
               aria-label={uiText('console.new.step.agent.d7de4b')}
               value={draft.agentId}
               onChange={(event) => setDraft((current) => ({ ...current, agentId: event.target.value }))}
@@ -933,7 +940,8 @@ function AddStepFields({
       <>
         <Field label={uiText('console.subagency.d2f342')}>
           <SelectWrap>
-            <select className="lk-select lk-control-compact"
+            <select
+              className="lk-select lk-control-compact"
               aria-label={uiText('console.new.step.subagency.e749b7')}
               value={draft.subAgencyId}
               onChange={(event) => setDraft((current) => ({ ...current, subAgencyId: event.target.value }))}
@@ -968,7 +976,8 @@ function AddStepFields({
     <>
       <Field label={uiText('components.first.branch.03df54')}>
         <SelectWrap>
-          <select className="lk-select lk-control-compact"
+          <select
+            className="lk-select lk-control-compact"
             aria-label={uiText('console.first.branch.type.abacf5')}
             value={draft.branchKind}
             onChange={(event) => setDraft((current) => ({ ...current, branchKind: event.target.value as BranchKind }))}
@@ -981,7 +990,8 @@ function AddStepFields({
       {draft.branchKind === 'agent' ? (
         <Field label={uiText('components.agent.354b2d')}>
           <SelectWrap>
-            <select className="lk-select lk-control-compact"
+            <select
+              className="lk-select lk-control-compact"
               aria-label={uiText('console.first.branch.agent.8014ca')}
               value={draft.branchAgentId}
               onChange={(event) => setDraft((current) => ({ ...current, branchAgentId: event.target.value }))}
@@ -998,7 +1008,8 @@ function AddStepFields({
       ) : (
         <Field label={uiText('console.subagency.d2f342')}>
           <SelectWrap>
-            <select className="lk-select lk-control-compact"
+            <select
+              className="lk-select lk-control-compact"
               aria-label={uiText('console.first.branch.subagency.dfecaf')}
               value={draft.branchSubAgencyId}
               onChange={(event) => setDraft((current) => ({ ...current, branchSubAgencyId: event.target.value }))}
@@ -1077,7 +1088,8 @@ function ParallelBranchEditor({
       </div>
       <Field label="Executor">
         <SelectWrap>
-          <select className="lk-select lk-control-compact"
+          <select
+            className="lk-select lk-control-compact"
             aria-label={uiText('components.branch.executor.3d76ec')}
             value={value}
             onChange={(event) => onExecutorChange(event.target.value)}
@@ -1182,7 +1194,8 @@ function PipelineEntryPanel({
         </div>
         <Field label={uiText('console.step.type.866c69')}>
           <SelectWrap>
-            <select className="lk-select lk-control-compact"
+            <select
+              className="lk-select lk-control-compact"
               aria-label={uiText('console.new.step.type.bbf9b5')}
               value={draft.kind}
               onChange={(event) => setDraft((current) => ({ ...current, kind: event.target.value as StepKind }))}

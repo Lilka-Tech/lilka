@@ -26,7 +26,7 @@ export function filterBatchesByShard(batches, shardIndex, shardCount) {
   if (!Number.isFinite(shardIndex) || shardIndex < 1 || shardIndex > shardCount) {
     throw new Error(`Invalid shard configuration: index=${shardIndex} count=${shardCount}`);
   }
-  return batches.filter((batch) => batchShardIndex(batch.id, shardCount) === shardIndex);
+  return batches.filter((batch) => (batch.shard ?? batchShardIndex(batch.id, shardCount)) === shardIndex);
 }
 
 /**

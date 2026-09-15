@@ -40,9 +40,9 @@ export class ConversationCompactionService {
     private readonly checkpoints: ContextCheckpointService,
     @InjectPinoLogger(ConversationCompactionService.name)
     private readonly logger: PinoLogger,
-    @Optional() private readonly systemBehaviors?: SystemBehaviorService,
-    @Optional() private readonly executionJournal?: ExecutionJournalService,
-    @Optional() private readonly executionTraces?: ExecutionTraceService,
+    @Optional() private readonly systemBehaviors: SystemBehaviorService | undefined,
+    @Optional() private readonly executionJournal: ExecutionJournalService | undefined,
+    @Optional() private readonly executionTraces: ExecutionTraceService | undefined,
     private readonly moduleRef: ModuleRef,
   ) {}
 

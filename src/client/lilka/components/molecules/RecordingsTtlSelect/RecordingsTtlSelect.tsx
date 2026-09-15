@@ -1,12 +1,12 @@
 import type { CSSProperties } from 'react';
 import { t as uiText } from '@/client/lilka/i18n';
 import {
+  decodeRecordingTtlValue,
+  encodeRecordingTtlValue,
   RECORDING_TTL_AMOUNTS,
   RECORDING_TTL_UNITS,
   type RecordingTtlUnit,
   type RecordingTtlValue,
-  decodeRecordingTtlValue,
-  encodeRecordingTtlValue,
 } from '@/client/lilka/lib/recordingsTtl';
 
 export interface RecordingsTtlSelectProps {
@@ -76,16 +76,7 @@ function formatDurationLabel(amount: number, unit: RecordingTtlUnit): string {
   return uiText(template, { count: amount });
 }
 
-export function RecordingsTtlSelect({
-  id,
-  value,
-  onChange,
-  label,
-  helperText,
-  errorText,
-  disabled = false,
-  selectStyle,
-}: RecordingsTtlSelectProps) {
+export function RecordingsTtlSelect({ id, value, onChange, label, helperText, errorText, disabled = false, selectStyle }: RecordingsTtlSelectProps) {
   const helperId = `${id}-helper`;
   const errorId = `${id}-error`;
   const isError = Boolean(errorText);
@@ -97,7 +88,8 @@ export function RecordingsTtlSelect({
           <span style={labelStyle}>{label}</span>
         </label>
       ) : null}
-      <select className="lk-select lk-control-compact"
+      <select
+        className="lk-select lk-control-compact"
         id={id}
         value={encodeRecordingTtlValue(value)}
         disabled={disabled}

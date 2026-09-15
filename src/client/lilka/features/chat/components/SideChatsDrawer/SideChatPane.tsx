@@ -78,7 +78,6 @@ export function SideChatPane({ conversation, agentId, workspaceCwd, active, onEr
           placeholder={uiText('sideChats.composer.placeholder')}
           generating={isGenerating}
           projectId={typeof conversation.projectId === 'string' ? conversation.projectId : null}
-          acpConversationId={conversation.id}
           onSend={(text, attachments, command) => submit(text, attachments, command, 'send')}
           onQueue={(text, attachments, command) => submit(text, attachments, command, 'queue')}
           onStop={() => void cancel()}

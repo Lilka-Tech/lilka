@@ -21,6 +21,7 @@ import { CloudTenancyBilling1730000001200 } from '@/server/api/database/migratio
 import { PaidMarketplaceSchema1730000001300 } from '@/server/api/database/migrations/1730000001300-PaidMarketplaceSchema';
 import { CloudIntegrityAndCallbacks1730000001400 } from '@/server/api/database/migrations/1730000001400-CloudIntegrityAndCallbacks';
 import { BillingUsageMeterExport1730000001500 } from '@/server/api/database/migrations/1730000001500-BillingUsageMeterExport';
+import { API_MIGRATIONS } from '@/server/api/database/migrations.registry';
 import { MarketplaceModule } from '@/server/api/marketplace/marketplace.module';
 import { TenantEntity } from '@/server/api/tenancy/domain/entities/tenant.entity';
 import { TenantAuditEventEntity } from '@/server/api/tenancy/domain/entities/tenant-audit-event.entity';
@@ -99,6 +100,11 @@ suite('PostgreSQL tenancy and billing contracts', () => {
     expect((await db.query(`SELECT to_regclass('public.billing_usage_meter_export') AS name`))[0].name).toBeNull();
     await db.runMigrations();
     expect((await db.query(`SELECT count(*)::int AS count FROM migrations`))[0].count).toBe(7);
+    // Preserve the incremental migration check, then exercise HTTP against the current schema.
+    await db.destroy();
+    db = new DataSource({ type: 'postgres', url: testDatabaseUrl, ssl: false, entities, migrations: API_MIGRATIONS });
+    await db.initialize();
+    await db.runMigrations();
   });
 
   test('serializes concurrent quota reservations per tenant', async () => {

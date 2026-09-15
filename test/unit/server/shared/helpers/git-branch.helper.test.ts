@@ -27,13 +27,9 @@ describe('parseGitRepositoryBranchListing', () => {
   it('keeps local branches and adds remote-only refs without duplicating locals', () => {
     expect(
       parseGitRepositoryBranchListing(
-        [
-          'refs/heads/main',
-          'refs/heads/feature/test',
-          'refs/remotes/origin/main',
-          'refs/remotes/origin/feature/remote-only',
-          'refs/remotes/origin/HEAD',
-        ].join('\n'),
+        ['refs/heads/main', 'refs/heads/feature/test', 'refs/remotes/origin/main', 'refs/remotes/origin/feature/remote-only', 'refs/remotes/origin/HEAD'].join(
+          '\n',
+        ),
       ),
     ).toEqual(['feature/test', 'main', 'origin/feature/remote-only']);
   });

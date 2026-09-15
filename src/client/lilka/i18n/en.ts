@@ -2,6 +2,11 @@ import { productEnglish } from './en.generated';
 export type Message = string | { one: string; other: string; zero?: string };
 export const en: Record<string, Message> = {
   ...productEnglish,
+  'components.optional.qualifier': '(optional)',
+  'agents.type.llm': 'LLM',
+  'agents.type.acp': 'ACP',
+  'schedule.timezone.example': 'America/Sao_Paulo',
+  'harness.chronicles.count': 'Chronicles ({count})',
   'sideChats.title': 'Side chats',
   'sideChats.open': 'Side chats',
   'sideChats.open.aria': 'Open side chats for this conversation',

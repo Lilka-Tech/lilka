@@ -97,97 +97,85 @@ export async function createCodeE2EServer(): Promise<CodeE2EContext> {
   const app = moduleRef.createNestApplication(new FastifyAdapter());
   const httpAdapter = app.getHttpAdapter();
 
-  httpAdapter.post('/__e2e/fixtures', (req: any, res: any) => {
-    let body = '';
-    req.on('data', (chunk: string) => (body += chunk));
-    req.on('end', () => {
-      const parsed = JSON.parse(body);
-      if (parsed.stepId) {
-        mockAi.registerStepFixture(parsed.stepId, parsed.fixture);
-      } else if (parsed.sequential) {
-        mockAi.registerSequentialFixture(parsed.fixture);
-      } else {
-        mockAi.registerFixture(parsed.agentName, parsed.fixture);
-      }
-      res.statusCode = 200;
-      res.end('ok');
-    });
+  httpAdapter.post('/__e2e/fixtures', async (req: any, res: any) => {
+    const body = JSON.stringify(req.body ?? {});
+    const parsed = JSON.parse(body);
+    if (parsed.stepId) {
+      mockAi.registerStepFixture(parsed.stepId, parsed.fixture);
+    } else if (parsed.sequential) {
+      mockAi.registerSequentialFixture(parsed.fixture);
+    } else {
+      mockAi.registerFixture(parsed.agentName, parsed.fixture);
+    }
+    res.code(200);
+    res.send('ok');
   });
 
-  httpAdapter.post('/__e2e/fixtures/clear', (_req: any, res: any) => {
+  httpAdapter.post('/__e2e/fixtures/clear', async (_req: any, res: any) => {
     mockAi.clearFixtures();
-    clearRuntimeState(app)
+    return clearRuntimeState(app)
       .then(() => {
-        res.statusCode = 200;
-        res.end('ok');
+        res.code(200);
+        res.send('ok');
       })
       .catch((error) => {
-        res.statusCode = 500;
-        res.end(error instanceof Error ? error.message : String(error));
+        res.code(500);
+        res.send(error instanceof Error ? error.message : String(error));
       });
   });
-  httpAdapter.get('/__e2e/generations', (_req: any, res: any) => {
-    res.statusCode = 200;
-    res.setHeader('Content-Type', 'application/json');
-    res.end(JSON.stringify(mockAi.getGenerationLog()));
+  httpAdapter.get('/__e2e/generations', async (_req: any, res: any) => {
+    res.code(200);
+    res.header('Content-Type', 'application/json');
+    res.send(JSON.stringify(mockAi.getGenerationLog()));
   });
 
-  httpAdapter.post('/__e2e/agency/seed', (req: any, res: any) => {
-    let body = '';
-    req.on('data', (chunk: string) => (body += chunk));
-    req.on('end', async () => {
-      try {
-        const seed = JSON.parse(body) as SeedPayload;
-        const result = await seedAgency(app, seed);
-        res.statusCode = 200;
-        res.setHeader('Content-Type', 'application/json');
-        res.end(JSON.stringify(result));
-      } catch (err: any) {
-        res.statusCode = 500;
-        res.end(JSON.stringify({ error: err.message }));
-      }
-    });
+  httpAdapter.post('/__e2e/agency/seed', async (req: any, res: any) => {
+    const body = JSON.stringify(req.body ?? {});
+    try {
+      const seed = JSON.parse(body) as SeedPayload;
+      const result = await seedAgency(app, seed);
+      res.code(200);
+      res.header('Content-Type', 'application/json');
+      res.send(JSON.stringify(result));
+    } catch (err: any) {
+      res.code(500);
+      res.send(JSON.stringify({ error: err.message }));
+    }
   });
 
-  httpAdapter.post('/__e2e/agent/seed', (req: any, res: any) => {
-    let body = '';
-    req.on('data', (chunk: string) => (body += chunk));
-    req.on('end', async () => {
-      try {
-        const { name, projectId } = JSON.parse(body) as { name: string; projectId?: string | null };
-        const agentId = await seedAgent(app, name);
-        if (projectId) await app.get(LinkAgentToProjectUseCase).execute({ projectId, agentId });
-        res.statusCode = 200;
-        res.setHeader('Content-Type', 'application/json');
-        res.end(JSON.stringify({ agentId }));
-      } catch (err: any) {
-        res.statusCode = 500;
-        res.end(JSON.stringify({ error: err.message }));
-      }
-    });
+  httpAdapter.post('/__e2e/agent/seed', async (req: any, res: any) => {
+    const body = JSON.stringify(req.body ?? {});
+    try {
+      const { name, projectId } = JSON.parse(body) as { name: string; projectId?: string | null };
+      const agentId = await seedAgent(app, name);
+      if (projectId) await app.get(LinkAgentToProjectUseCase).execute({ projectId, agentId });
+      res.code(200);
+      res.header('Content-Type', 'application/json');
+      res.send(JSON.stringify({ agentId }));
+    } catch (err: any) {
+      res.code(500);
+      res.send(JSON.stringify({ error: err.message }));
+    }
   });
 
-  httpAdapter.post('/__e2e/project/seed', (req: any, res: any) => {
-    let body = '';
-    req.on('data', (chunk: string) => (body += chunk));
-    req.on('end', async () => {
-      try {
-        const { name, localFolderPath } = JSON.parse(body) as { name: string; localFolderPath: string };
-        const createProject = app.get(CreateProjectUseCase);
-        const [project, error] = await createProject.execute({ name, localFolderPath });
-        if (error || !project) {
-          res.statusCode = 500;
-          res.end(JSON.stringify({ error: error?.message ?? 'Failed to create project' }));
-          return;
-        }
-        res.statusCode = 200;
-        res.setHeader('Content-Type', 'application/json');
-        res.end(JSON.stringify({ projectId: project.id }));
-      } catch (err: any) {
-        res.statusCode = 500;
-        res.end(JSON.stringify({ error: err.message }));
+  httpAdapter.post('/__e2e/project/seed', async (req: any, res: any) => {
+    const body = JSON.stringify(req.body ?? {});
+    try {
+      const { name, localFolderPath } = JSON.parse(body) as { name: string; localFolderPath: string };
+      const createProject = app.get(CreateProjectUseCase);
+      const [project, error] = await createProject.execute({ name, localFolderPath });
+      if (error || !project) {
+        res.code(500);
+        res.send(JSON.stringify({ error: error?.message ?? 'Failed to create project' }));
+        return;
       }
-    });
+      res.code(200);
+      res.header('Content-Type', 'application/json');
+      res.send(JSON.stringify({ projectId: project.id }));
+    } catch (err: any) {
+      res.code(500);
+      res.send(JSON.stringify({ error: err.message }));
+    }
   });
 
   await app.init();

@@ -2,8 +2,8 @@ import { spawn } from 'node:child_process';
 import { platform } from 'node:os';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { parseHookCommandOutput } from '@/server/shared/helpers/hook-command-output.helper';
 import type { BehaviorHookBindingEntity } from '@/server/lilka/system-behaviors/domain/entities/behavior-hook-binding.entity';
+import { parseHookCommandOutput } from '@/server/shared/helpers/hook-command-output.helper';
 import type { HookHandler, LifecycleHookPayload } from '@/server/shared/types/lifecycle-hook';
 
 export type HookCommandResult = { stdout: string; exitCode: number };
@@ -15,11 +15,7 @@ export class HookCommandExecutorService {
     private readonly logger: PinoLogger,
   ) {}
 
-  async executeWithOutput(
-    binding: BehaviorHookBindingEntity,
-    handler: HookHandler,
-    payload: LifecycleHookPayload,
-  ): Promise<HookCommandResult> {
+  async executeWithOutput(binding: BehaviorHookBindingEntity, handler: HookHandler, payload: LifecycleHookPayload): Promise<HookCommandResult> {
     const command = (platform() === 'win32' ? handler.commandWindows : handler.command)?.trim() ?? handler.command?.trim();
     if (!command) return { stdout: '', exitCode: 0 };
 
@@ -37,12 +33,7 @@ export class HookCommandExecutorService {
     }
   }
 
-  private spawnShell(
-    command: string,
-    handler: HookHandler,
-    payload: LifecycleHookPayload,
-    binding: BehaviorHookBindingEntity,
-  ): Promise<HookCommandResult> {
+  private spawnShell(command: string, handler: HookHandler, payload: LifecycleHookPayload, binding: BehaviorHookBindingEntity): Promise<HookCommandResult> {
     const stdinPayload = JSON.stringify({
       hook_event_name: payload.hookEvent,
       session_id: payload.sessionId ?? payload.conversationId ?? null,

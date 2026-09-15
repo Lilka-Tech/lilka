@@ -332,7 +332,7 @@ describe('AcpStreamAdapter', () => {
     expect(context).toContain('Tools (none): none');
   });
 
-  it('skips lilka-workspace when acpToolStrategy is native', async () => {
+  it('uses hybrid workspace tools even for legacy native acpToolStrategy', async () => {
     const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
     const workspaceDispatcher = {
       getSchema: (name: string) =>
@@ -359,7 +359,7 @@ describe('AcpStreamAdapter', () => {
     await drain(adapter.generateStream({ agent, history: [], userPrompt: 'list agencies' }));
 
     const sessionRequest = received.find((message) => message.method === 'session/new');
-    expect(sessionRequest.params.mcpServers.some((server: { name?: string }) => server.name === 'lilka-workspace')).toBe(false);
+    expect(sessionRequest.params.mcpServers.some((server: { name?: string }) => server.name === 'lilka-workspace')).toBe(true);
   });
 
   it('attaches a ready project custom tool to the ACP workspace bridge', async () => {

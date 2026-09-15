@@ -33,10 +33,7 @@ export function finalizeAgencyTaskResponse(
   instruction = 'Task finalized successfully',
   _label: AgencyOutcomeLabel = 'concluído',
 ): MockFixture {
-  return [
-    { type: 'text-delta', text: instruction.slice(0, 80) },
-    { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 } },
-  ];
+  return sendTaskResponse(instruction, _finalStepId, _label);
 }
 
 /** @deprecated Use sendTaskResponse with the inner agency Finalizado step id. */

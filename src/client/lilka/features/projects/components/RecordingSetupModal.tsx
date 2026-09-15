@@ -252,7 +252,8 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
           {/* Project selector */}
           <section>
             <div style={sectionLabelStyle}>{uiText('console.project.a29580')}</div>
-            <select className="lk-select lk-control-compact"
+            <select
+              className="lk-select lk-control-compact"
               value={selectedProjectId}
               onChange={(e) => setSelectedProjectId(e.target.value)}
               aria-label={uiText('components.select.project.3d8174')}

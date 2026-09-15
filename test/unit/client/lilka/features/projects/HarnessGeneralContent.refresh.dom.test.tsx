@@ -40,6 +40,12 @@ const mutation = (options?: { onSuccess?: typeof updateSucceeded }) => ({
 });
 mock.module('@/client/lilka/service', () => ({
   trpc: {
+    taskRouter: { queryTasksByAgency: { useQuery: () => ({ data: [] }) } },
+    systemBehaviorRouter: {
+      querySystemBehaviors: { useQuery: () => ({ data: [] }) },
+      queryBehaviorHooks: { useQuery: () => ({ data: [] }) },
+      updateBehaviorHook: { useMutation: mutation },
+    },
     useUtils: () => ({ invalidate: () => refreshStatus(), harnessRouter: { status: { invalidate: () => refreshStatus() } } }),
     projectRouter: {
       updateProject: {

@@ -108,14 +108,10 @@ export class GitServiceAdapter implements GitServiceContract {
 
   async listLocalBranches(cwd: string): Promise<string[]> {
     const [result, error] = await ResultHelper.execute(async () => {
-      const { stdout, exitCode } = await ExecHelper.execFile(
-        'git',
-        ['for-each-ref', '--sort=refname', '--format=%(refname)', 'refs/heads', 'refs/remotes'],
-        {
-          cwd,
-          timeout: 8000,
-        },
-      );
+      const { stdout, exitCode } = await ExecHelper.execFile('git', ['for-each-ref', '--sort=refname', '--format=%(refname)', 'refs/heads', 'refs/remotes'], {
+        cwd,
+        timeout: 8000,
+      });
       if (exitCode !== null && exitCode !== 0) {
         throw new Error(`Git exited with code ${exitCode}: ${stdout}`);
       }

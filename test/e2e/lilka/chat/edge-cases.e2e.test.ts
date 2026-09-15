@@ -5,7 +5,7 @@ import { expect, openAgentDraft, test } from './chat-fixture';
 const AGENT_NAME = 'Assistente Geral';
 
 function messages(page: Page) {
-  return page.getByRole('region', { name: 'Mensagens da conversa' });
+  return page.getByRole('region', { name: 'Conversation messages' });
 }
 
 test.describe('Conversation Edge Cases', () => {
@@ -18,8 +18,8 @@ test.describe('Conversation Edge Cases', () => {
       { type: 'text-delta', text: 'First response' },
       { type: 'finish', finishReason: 'stop' },
     ]);
-    await page.fill('textarea', 'First message');
-    await page.press('textarea', 'Enter');
+    await page.fill('textarea[aria-label="Message"]', 'First message');
+    await page.press('textarea[aria-label="Message"]', 'Enter');
     await expect(messages(page).getByText('First response').first()).toBeVisible({ timeout: 15000 });
 
     // Send second message in the same conversation
@@ -27,8 +27,8 @@ test.describe('Conversation Edge Cases', () => {
       { type: 'text-delta', text: 'Second response' },
       { type: 'finish', finishReason: 'stop' },
     ]);
-    await page.fill('textarea', 'Second message');
-    await page.press('textarea', 'Enter');
+    await page.fill('textarea[aria-label="Message"]', 'Second message');
+    await page.press('textarea[aria-label="Message"]', 'Enter');
     await expect(messages(page).getByText('Second response').first()).toBeVisible({ timeout: 15000 });
 
     // Both messages should be visible
@@ -44,8 +44,8 @@ test.describe('Conversation Edge Cases', () => {
     fixture.push({ type: 'finish', finishReason: 'stop' });
     await mockApi.registerFixture(AGENT_NAME, fixture);
 
-    await page.fill('textarea', 'Generate long response');
-    await page.press('textarea', 'Enter');
+    await page.fill('textarea[aria-label="Message"]', 'Generate long response');
+    await page.press('textarea[aria-label="Message"]', 'Enter');
 
     // Should eventually complete without timeout
     await expect(messages(page).getByText('word499').first()).toBeVisible({ timeout: 30000 });
@@ -56,8 +56,8 @@ test.describe('Conversation Edge Cases', () => {
       { type: 'text-delta', text: '# Heading\n\nSome **bold** text and `code`.' },
       { type: 'finish', finishReason: 'stop' },
     ]);
-    await page.fill('textarea', 'Give markdown');
-    await page.press('textarea', 'Enter');
+    await page.fill('textarea[aria-label="Message"]', 'Give markdown');
+    await page.press('textarea[aria-label="Message"]', 'Enter');
     await expect(messages(page).getByText('Heading').first()).toBeVisible({ timeout: 15000 });
     await expect(messages(page).locator('strong:has-text("bold")').first()).toBeVisible({ timeout: 5000 });
   });
@@ -74,8 +74,8 @@ test.describe('Conversation Edge Cases', () => {
       { type: 'finish', finishReason: 'stop' },
     ];
     await mockApi.registerFixture(AGENT_NAME, fixture);
-    await page.fill('textarea', 'Use multiple tools');
-    await page.press('textarea', 'Enter');
+    await page.fill('textarea[aria-label="Message"]', 'Use multiple tools');
+    await page.press('textarea[aria-label="Message"]', 'Enter');
     await expect(messages(page).getByText('file_read').first()).toBeVisible({ timeout: 15000 });
     await expect(messages(page).getByText('file_write').first()).toBeVisible({ timeout: 15000 });
     await expect(messages(page).getByText('git_commit').first()).toBeVisible({ timeout: 15000 });
@@ -92,8 +92,8 @@ test.describe('Conversation Edge Cases', () => {
       { type: 'finish', finishReason: 'stop' },
     ];
     await mockApi.registerFixture(AGENT_NAME, fixture);
-    await page.fill('textarea', 'Check file');
-    await page.press('textarea', 'Enter');
+    await page.fill('textarea[aria-label="Message"]', 'Check file');
+    await page.press('textarea[aria-label="Message"]', 'Enter');
     await expect(messages(page).getByText('file_read').first()).toBeVisible({ timeout: 15000 });
     await expect(messages(page).getByText('Done! The file exists.').first()).toBeVisible({ timeout: 15000 });
   });

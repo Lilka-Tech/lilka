@@ -74,28 +74,33 @@ describe('TerminalSessionService', () => {
     const workspace = await mkdtemp(join(tmpdir(), 'lilka-terminal-pty-'));
     const interactiveService = new TerminalSessionService(new BunPtyAdapter(), createPinoLoggerMock() as any);
 
+    const previousShell = process.env.LILKA_TERMINAL_SHELL;
+    process.env.LILKA_TERMINAL_SHELL = '/bin/zsh';
     try {
-      const session = await interactiveService.create({ cols: 80, rows: 24, cwd: workspace, sandboxRoot: workspace });
+      const session = await interactiveService.create({ cols: 80, rows: 24, cwd: workspace, sandboxRoot: workspace, env: { ZDOTDIR: workspace } });
       const output: string[] = [];
-      const iter = interactiveService.subscribeOutput(session.id, undefined, { replay: true });
-
-      const deadline = Date.now() + 2_000;
-      let result = await iter.next();
-      while (!result.done && Date.now() < deadline) {
-        if (result.value?.data) {
-          output.push(result.value.data);
-          if (output.join('').trim().length > 0) break;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 2_000);
+      const iter = interactiveService.subscribeOutput(session.id, controller.signal, { replay: true });
+      const received = (async () => {
+        for await (const event of iter) {
+          output.push(event.data);
+          if (output.join('').includes('lilka-pty-ready')) break;
         }
-        result = await Promise.race([
-          iter.next(),
-          new Promise<IteratorResult<{ sessionId: string; data: string }>>((resolve) => setTimeout(() => resolve({ done: true, value: undefined }), 100)),
-        ]);
+      })();
+      // Explicit output avoids depending on the user's interactive prompt configuration.
+      interactiveService.write(session.id, "printf 'lilka-pty-%s\\n' ready\r");
+      try {
+        await received;
+        expect(output.join('')).toContain('lilka-pty-ready');
+      } finally {
+        clearTimeout(timer);
+        controller.abort();
       }
-
-      await iter.return(undefined);
-      expect(output.join('').trim().length).toBeGreaterThan(0);
     } finally {
       interactiveService.destroyAll();
+      if (previousShell === undefined) delete process.env.LILKA_TERMINAL_SHELL;
+      else process.env.LILKA_TERMINAL_SHELL = previousShell;
     }
   });
 });

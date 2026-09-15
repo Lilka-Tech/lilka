@@ -1,0 +1,178 @@
+name: ci
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+  workflow_dispatch:
+permissions:
+  contents: read
+# Main runs are never interrupted during promotion. Other validation runs supersede older runs.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  impact:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      website: ${{ steps.paths.outputs.website }}
+      desktop: ${{ steps.paths.outputs.desktop }}
+      api: ${{ steps.paths.outputs.api }}
+      native: ${{ steps.paths.outputs.native }}
+      quality: ${{ steps.paths.outputs.quality }}
+      security: ${{ steps.paths.outputs.security }}
+      mutation: ${{ steps.paths.outputs.mutation }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: paths
+        env:
+          CI_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node scripts/ci/impact.mjs
+  quality:
+    needs: impact
+    if: needs.impact.outputs.quality == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-ci
+      - run: bun run generate:check
+      - run: bun run check
+      - run: bun test test/unit/tooling/ci-gates.test.ts
+      - run: bash scripts/ci/test-promotions.sh
+      - name: Validate workflow syntax
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
+          "$(go env GOPATH)/bin/actionlint" -color
+  native:
+    needs: impact
+    if: needs.impact.outputs.desktop == 'true' || needs.impact.outputs.native == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-ci
+        with: {native: 'true'}
+      - run: cargo test --locked --manifest-path src/infrastructure/native/harness-fs/Cargo.toml --target-dir output/native/harness-fs
+      - run: cargo test --locked --manifest-path src/infrastructure/native/test-runner/Cargo.toml --target-dir output/native/test-runner
+  tests:
+    needs: impact
+    if: needs.impact.outputs.desktop == 'true' || needs.impact.outputs.api == 'true' || needs.impact.outputs.native == 'true'
+    uses: ./.github/workflows/test-suite.yml
+  media:
+    needs: impact
+    if: needs.impact.outputs.desktop == 'true' || needs.impact.outputs.native == 'true'
+    uses: ./.github/workflows/media-tests.yml
+  coverage:
+    needs: [impact, tests, cloud]
+    if: always() && (needs.impact.outputs.desktop == 'true' || needs.impact.outputs.api == 'true' || needs.impact.outputs.native == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: tests-*
+          path: coverage-input
+      - if: needs.cloud.result == 'success'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: cloud-coverage
+          path: coverage-input/cloud
+      - run: node scripts/ci/coverage.mjs coverage-input
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: coverage-summary
+          path: reports/coverage/
+          retention-days: 7
+  cloud:
+    needs: impact
+    if: needs.impact.outputs.api == 'true'
+    uses: ./.github/workflows/cloud-security.yml
+  website:
+    needs: impact
+    if: needs.impact.outputs.website == 'true'
+    uses: ./.github/workflows/website-ci.yml
+  desktop:
+    needs: impact
+    if: needs.impact.outputs.desktop == 'true'
+    uses: ./.github/workflows/desktop-release.yml
+    secrets: inherit
+  ui:
+    needs: impact
+    if: needs.impact.outputs.desktop == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      LILKA_UI_SUITE: ${{ github.ref == 'refs/heads/main' && 'full' || 'smoke' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-ci
+        with: {native: 'true'}
+      - run: bun run build:harness-fs
+      - run: bunx playwright install --with-deps chromium
+      - run: bun run test:bounded -- bunx playwright test --config src/infrastructure/repo/playwright.ci.config.ts
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ui-reports
+          path: reports/ui/
+          retention-days: 7
+  security:
+    needs: impact
+    if: needs.impact.outputs.security == 'true'
+    uses: ./.github/workflows/security.yml
+  mutation:
+    needs: impact
+    if: needs.impact.outputs.mutation == 'true'
+    uses: ./.github/workflows/mutation-nightly.yml
+    with:
+      base: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
+  gate:
+    name: CI required
+    if: always()
+    needs: [impact, quality, native, media, coverage, tests, cloud, website, desktop, ui, security, mutation]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: {persist-credentials: false}
+      - env:
+          CI_IMPACT: ${{ toJSON(needs.impact.outputs) }}
+          CI_JOBS: ${{ toJSON(needs) }}
+          IMPACT_RESULT: ${{ needs.impact.result }}
+        run: |
+          test "$IMPACT_RESULT" = success
+          node scripts/ci/gate.mjs
+  deliver:
+    needs: [impact, gate]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.gate.result == 'success'
+    uses: ./.github/workflows/website-deploy.yml
+    with:
+      website: ${{ needs.impact.outputs.website == 'true' }}
+      api: ${{ needs.impact.outputs.api == 'true' }}
+      desktop: ${{ needs.impact.outputs.desktop == 'true' }}
+    secrets: inherit
+  usage:
+    if: always()
+    needs: [gate, deliver]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: {persist-credentials: false}
+      - run: node scripts/ci/job-usage.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

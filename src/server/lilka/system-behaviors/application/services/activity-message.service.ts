@@ -1,10 +1,10 @@
-import { forwardRef, Inject, Injectable, Optional } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { AcpStreamPort } from '@/server/lilka/messages/domain/contracts/acp-stream.port';
 import { ConversationGenerationRunEntity } from '@/server/lilka/messages/domain/entities/conversation-generation-run.entity';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
-import { AcpStreamAdapter } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
@@ -24,7 +24,7 @@ export class ActivityMessageService {
     @InjectDataSource() private readonly db: DataSource,
     private readonly behaviors: SystemBehaviorService,
     private readonly ai: AiPort,
-    @Optional() @Inject(forwardRef(() => AcpStreamAdapter)) private readonly acpStream?: AcpStreamAdapter,
+    @Optional() private readonly acpStream?: AcpStreamPort,
   ) {}
 
   async generate(runId: string): Promise<{ text: string | null; runId: string }> {
@@ -107,7 +107,7 @@ export class ActivityMessageService {
     return signals.slice(-MAX_ACTIVITY_SIGNALS);
   }
 
-  private buildActivityUserPrompt(runId: string, conversationId: string | null, taskPrompt?: string): string {
+  private buildActivityUserPrompt(runId: string, conversationId: string | null, taskPrompt?: string): Promise<string> {
     const signals = this.collectRecentActivity(runId, conversationId);
     return signals.then((items) => {
       const activity = items.length

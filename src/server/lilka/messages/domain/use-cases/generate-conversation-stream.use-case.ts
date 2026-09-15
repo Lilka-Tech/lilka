@@ -4,8 +4,6 @@ import { ModuleRef } from '@nestjs/core';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
-import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
-import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { assertAgentProjectScope } from '@/server/lilka/agents/domain/agent-project-scope';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
@@ -15,14 +13,15 @@ import { JournalPartBuffer } from '@/server/lilka/execution-traces/application/s
 import type { ContextCheckpointEntity } from '@/server/lilka/execution-traces/domain/entities/context-checkpoint.entity';
 import type { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
 import { HarnessCheckpointService } from '@/server/lilka/harness/application/services/harness-checkpoint.service';
+import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { renderMemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
-import { IdleTimerRegistryContract } from '@/server/lilka/triggers/domain/contracts/idle-timer-registry.contract';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { LifecycleHookEmitter } from '@/server/lilka/system-behaviors/application/services/lifecycle-hook-emitter.service';
 import { SessionContextService } from '@/server/lilka/system-behaviors/application/services/session-context.service';
+import { IdleTimerRegistryContract } from '@/server/lilka/triggers/domain/contracts/idle-timer-registry.contract';
 import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
-import type { LifecycleHookEvent } from '@/server/shared/types/lifecycle-hook';
 import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
@@ -30,6 +29,7 @@ import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-pe
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
 import type { ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
+import type { LifecycleHookEvent } from '@/server/shared/types/lifecycle-hook';
 import type {
   AssistantGenerationResult,
   ConversationContextCheckpoint,
@@ -751,7 +751,12 @@ export class GenerateConversationStreamUseCase {
         await this.executionTraces?.closeExecution(conversationTrace.id, this.isAbortError(error) ? 'cancelled' : 'failed', { error }).catch(() => undefined);
       }
       if (projectId && this.isAbortError(error)) {
-        this.fireLifecycleHook({ hookEvent: 'Interrupt', projectId, conversationId: resolvedConversationId ?? undefined, sessionId: resolvedConversationId ?? undefined });
+        this.fireLifecycleHook({
+          hookEvent: 'Interrupt',
+          projectId,
+          conversationId: resolvedConversationId ?? undefined,
+          sessionId: resolvedConversationId ?? undefined,
+        });
       }
       const interruptedGeneration = this.resolvePersistedGeneration(undefined, `${continuationState.partialText}${partialText}`, [
         ...continuationState.partialStreamParts,

@@ -39,12 +39,7 @@ export function describeCronExpression(expression: string | null | undefined, ti
   }
 
   if (dayOfMonth === '*' && month === '*' && dayOfWeek !== '*' && /^\d+$/.test(minute) && /^\d+$/.test(hour)) {
-    const days =
-      dayOfWeek === '1-5'
-        ? [1, 2, 3, 4, 5]
-        : dayOfWeek.includes(',')
-          ? dayOfWeek.split(',').map((part) => Number(part))
-          : [Number(dayOfWeek)];
+    const days = dayOfWeek === '1-5' ? [1, 2, 3, 4, 5] : dayOfWeek.includes(',') ? dayOfWeek.split(',').map((part) => Number(part)) : [Number(dayOfWeek)];
     const labels = days.map((day) => WEEKDAY_LABELS[day] ?? String(day)).filter(Boolean);
     if (labels.length === 1) {
       return uiText('improvements.every.at.08c47c', {

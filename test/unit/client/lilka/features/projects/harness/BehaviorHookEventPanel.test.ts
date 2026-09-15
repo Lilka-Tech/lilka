@@ -9,4 +9,3 @@ it('builds agency-only handlers', () => {
 it('parses agency handlers without command fields', () => {
   expect(parseAgencyHookHandlers([{ type: 'behavior', async: false }])).toEqual({ async: false });
 });
-

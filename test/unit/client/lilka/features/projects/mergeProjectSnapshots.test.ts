@@ -3,6 +3,27 @@ import { applyConflictResolutions, mergeProjectSnapshots } from '@/client/lilka/
 import { EMPTY_PROJECT_SNAPSHOT } from '@/server/shared/schemas/project-snapshot.schema';
 
 describe('mergeProjectSnapshots', () => {
+  it('preserves session hooks and applies an explicit local conflict resolution', () => {
+    const hook = {
+      event: 'SessionStart' as const,
+      kind: 'native' as const,
+      nativeKey: 'codex.session-start',
+      name: 'Session',
+      description: '',
+      enabled: true,
+      handlers: [],
+      sortOrder: 0,
+    };
+    const local = { ...EMPTY_PROJECT_SNAPSHOT, harness: { ...EMPTY_PROJECT_SNAPSHOT.harness, sessionContextHooks: [hook] } };
+    const remote = { ...EMPTY_PROJECT_SNAPSHOT, harness: { ...EMPTY_PROJECT_SNAPSHOT.harness, sessionContextHooks: [{ ...hook, enabled: false }] } };
+    const result = mergeProjectSnapshots(local, remote);
+    expect(result.conflicts).toHaveLength(1);
+    expect(result.merged.harness.sessionContextHooks[0]?.enabled).toBe(false);
+    const resolved = applyConflictResolutions(local, remote, result.conflicts, { [result.conflicts[0].key]: 'local' });
+    expect(resolved.harness.sessionContextHooks).toEqual([hook]);
+    expect(mergeProjectSnapshots(local, EMPTY_PROJECT_SNAPSHOT).merged.harness.sessionContextHooks).toEqual([hook]);
+  });
+
   it('merges memory entries by ref using last-write-wins', () => {
     const local = {
       ...EMPTY_PROJECT_SNAPSHOT,

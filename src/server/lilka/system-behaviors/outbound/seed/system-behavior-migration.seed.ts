@@ -5,14 +5,10 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
-import { SystemBehaviorSettingEntity } from '@/server/lilka/system-behaviors/domain/entities/system-behavior-setting.entity';
 import { BehaviorHookBindingEntity } from '@/server/lilka/system-behaviors/domain/entities/behavior-hook-binding.entity';
+import { SystemBehaviorSettingEntity } from '@/server/lilka/system-behaviors/domain/entities/system-behavior-setting.entity';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
-import {
-  applyBehaviorHookDefaults,
-  resolveBehaviorHookSeed,
-  shouldMigrateBehaviorHookHandlers,
-} from '@/server/shared/prompts/behavior-hook-defaults';
+import { applyBehaviorHookDefaults, resolveBehaviorHookSeed, shouldMigrateBehaviorHookHandlers } from '@/server/shared/prompts/behavior-hook-defaults';
 import { BEHAVIOR_HOOK_KEYS, HOOKABLE_BEHAVIOR_KEYS, NATIVE_HOOK_CATALOG } from '@/server/shared/types/lifecycle-hook';
 import { SYSTEM_BEHAVIOR_DEFINITIONS, type SystemBehaviorKey } from '@/server/shared/types/system-behavior';
 import { behaviorAgentId } from '../../application/services/behavior-prompt';
@@ -472,10 +468,7 @@ export class SystemBehaviorMigrationSeed implements OnModuleInit {
       }
 
       if (addedSessionContext || addedSessionContextCwd) {
-        this.logger.info(
-          { addedSessionContext, addedSessionContextCwd },
-          'Repaired conversation session context columns',
-        );
+        this.logger.info({ addedSessionContext, addedSessionContextCwd }, 'Repaired conversation session context columns');
       }
     });
   }

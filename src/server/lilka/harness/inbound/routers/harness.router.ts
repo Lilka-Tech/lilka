@@ -4,6 +4,7 @@ import {
   AppendHarnessEventInputSchema,
   AppendHarnessEventResponseSchema,
   DecideHarnessTrustInputSchema,
+  EnsureHarnessSharingResponseSchema,
   HarnessStatusResponseSchema,
   InitializeHarnessInputSchema,
   InitializeHarnessResponseSchema,
@@ -14,7 +15,6 @@ import {
   SetHarnessRepositoryResponseSchema,
   SetHarnessSharingInputSchema,
   SetHarnessSharingResponseSchema,
-  EnsureHarnessSharingResponseSchema,
 } from '@/server/lilka/projects/inbound/dtos/project.dto';
 import { type HarnessEventV1, HarnessReconciliationResultSchema } from '@/server/shared/schemas/harness-git.schema';
 

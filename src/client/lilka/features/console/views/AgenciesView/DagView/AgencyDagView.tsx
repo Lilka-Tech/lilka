@@ -793,19 +793,18 @@ function StepCard({
                             )
                           }
                           placeholder={uiText('components.e.g.check.risks.bd54cb')}
-                         
                         />
                       </label>
                       <label style={labelStyle}>
                         {uiText('console.assignee.b1ce0b')}
-                        <select className="lk-select lk-control-compact"
+                        <select
+                          className="lk-select lk-control-compact"
                           value={task.agentId}
                           onChange={(event) =>
                             setParallelTasks((current) =>
                               current.map((item, itemIndex) => (itemIndex === index ? { ...item, agentId: event.target.value } : item)),
                             )
                           }
-                         
                         >
                           <option value="">{uiText('components.select.ba8aed')}</option>
                           {agents.map((agent) => (
@@ -883,10 +882,10 @@ function StepCard({
           </label>
           <label style={labelStyle}>
             {uiText('console.memory.curation.role.10b92e')}
-            <select className="lk-select lk-control-compact"
+            <select
+              className="lk-select lk-control-compact"
               value={curationStage ?? ''}
               onChange={(event) => setCurationStage((event.target.value || null) as StepResponse['curationStage'])}
-             
             >
               <option value="">{uiText('console.not.configured.7cc6b8')}</option>
               <option value="classify">{uiText('components.classify.read.only.edb836')}</option>

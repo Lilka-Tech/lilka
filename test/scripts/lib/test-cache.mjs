@@ -39,6 +39,7 @@ export function batchCacheKey(batch, commit = getGitHead()) {
  * @returns {boolean}
  */
 export function shouldSkipBatch(batch, cacheDir) {
+  if (process.env.CI) return false;
   const commit = getGitHead();
   const key = batchCacheKey(batch, commit);
   const resolved = resolveCacheDir(cacheDir);

@@ -1,11 +1,11 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { InjectRepository } from '@nestjs/typeorm';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
-import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import { McpConnectionContract } from '@/server/lilka/mcps/domain/contracts/mcp-connection.contract';
+import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import type { BehaviorHookBindingEntity } from '@/server/lilka/system-behaviors/domain/entities/behavior-hook-binding.entity';
-import { HOOKABLE_BEHAVIOR_KEYS, type BehaviorHookKey, type HookHandler, type LifecycleHookPayload } from '@/server/shared/types/lifecycle-hook';
+import { type BehaviorHookKey, HOOKABLE_BEHAVIOR_KEYS, type HookHandler, type LifecycleHookPayload } from '@/server/shared/types/lifecycle-hook';
 import { BehaviorAgencyRunnerService } from './behavior-agency-runner.service';
 import { HookCommandExecutorService } from './hook-command-executor.service';
 
@@ -58,7 +58,9 @@ export class LifecycleHookExecutorService {
       await this.mcpConnection!.callTool(mcp.id, handler.tool!.trim(), args);
     };
     if (handler.async) {
-      void run().catch((error) => this.logger.warn({ bindingId: binding.id, error: error instanceof Error ? error.message : String(error) }, 'Async MCP hook failed'));
+      void run().catch((error) =>
+        this.logger.warn({ bindingId: binding.id, error: error instanceof Error ? error.message : String(error) }, 'Async MCP hook failed'),
+      );
       return;
     }
     await run();

@@ -53,6 +53,14 @@ async fn run_batch_once(batch: &Batch, repo_root: &Path) -> Result<(i32, String)
         .arg("test")
         .arg(format!("--concurrency={}", batch.concurrency));
 
+    let report_dir = repo_root.join("reports/test/cases");
+    std::fs::create_dir_all(&report_dir).map_err(|error| error.to_string())?;
+    let report_name = batch.id.replace(['/', ':', '\\'], "_");
+    command.arg("--reporter=junit").arg(format!("--reporter-outfile={}", report_dir.join(format!("{report_name}.xml")).display()));
+    if std::env::var("LILKA_TEST_COVERAGE").as_deref() == Ok("true") {
+        command.arg("--coverage").arg("--coverage-reporter=lcov")
+            .arg(format!("--coverage-dir=reports/test/coverage/{report_name}"));
+    }
     for path in &batch.paths {
         command.arg(path);
     }
@@ -68,8 +76,7 @@ async fn run_batch_once(batch: &Batch, repo_root: &Path) -> Result<(i32, String)
     let mut stderr_output = String::new();
     let stderr_task = read_stream(stderr, "stderr", &mut stderr_output);
 
-    stdout_task.await?;
-    stderr_task.await?;
+    tokio::try_join!(stdout_task, stderr_task)?;
     output.push_str(&stderr_output);
 
     let status = child.wait().await.map_err(|error| format!("failed to wait for batch {}: {error}", batch.id))?;
@@ -120,6 +127,7 @@ pub async fn run_batches(
     let repo_root = std::sync::Arc::new(repo_root.to_path_buf());
     let mut join_set = JoinSet::new();
 
+    let isolated = std::sync::Arc::new(Semaphore::new(1));
     for batch in batches {
         let permit = semaphore
             .clone()
@@ -127,9 +135,13 @@ pub async fn run_batches(
             .await
             .map_err(|error| format!("worker pool closed: {error}"))?;
         let root = repo_root.clone();
+        let isolation = isolated.clone();
 
         join_set.spawn(async move {
             let _permit = permit;
+            let _isolated = if batch.tier == "e2e" || batch.tier == "native-history" {
+                Some(isolation.acquire_owned().await.expect("isolation semaphore open"))
+            } else { None };
             run_batch_with_retry(batch, &root).await
         });
     }
@@ -156,4 +168,29 @@ pub fn start_batch_index_from_env() -> usize {
         .and_then(|value| value.parse().ok())
         .map(|value: usize| value.max(1))
         .unwrap_or(1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::io::AsyncWriteExt;
+
+    #[tokio::test]
+    async fn drains_both_pipes_while_a_writer_exceeds_pipe_capacity() {
+        let (mut stdout_writer, stdout) = tokio::io::duplex(64);
+        let (mut stderr_writer, stderr) = tokio::io::duplex(64);
+        let writer = tokio::spawn(async move {
+            // stderr fills before stdout closes: sequential reads deadlock here.
+            stderr_writer.write_all(&[b'e'; 256]).await.unwrap();
+            stdout_writer.write_all(b"done").await.unwrap();
+        });
+        let mut out = String::new();
+        let mut err = String::new();
+        tokio::time::timeout(std::time::Duration::from_secs(2), async {
+            tokio::try_join!(read_stream(stdout, "stdout", &mut out), read_stream(stderr, "stderr", &mut err)).unwrap();
+            writer.await.unwrap();
+        }).await.expect("both pipes must be drained concurrently");
+        assert_eq!(out, "done");
+        assert_eq!(err.len(), 256);
+    }
 }

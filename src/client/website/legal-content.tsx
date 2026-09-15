@@ -114,8 +114,9 @@ export const legalDocuments: Record<LegalKind, LegalDocument> = {
           <>
             <p>
               The contribution flow uses your GitHub account to publicly record the name you provide, username, PR, date, agreement version, and document hash.
-              The local preparation page does not send or store your name on our servers; you publish the comment on GitHub yourself. Public contributor profiles may
-              appear on the website. Do not publish confidential data in the declaration. Site assets are served by Lilka itself, without requests to Google Fonts.
+              The local preparation page does not send or store your name on our servers; you publish the comment on GitHub yourself. Public contributor
+              profiles may appear on the website. Do not publish confidential data in the declaration. Site assets are served by Lilka itself, without requests
+              to Google Fonts.
             </p>
             <p>
               <a href="/contribute">Read the contributor agreement</a> · <a href="/contributors">Project credits</a>
@@ -144,12 +145,12 @@ export const legalDocuments: Record<LegalKind, LegalDocument> = {
         body: (
           <>
             <p>
-              <strong>Lilka Desktop</strong> stores projects, agents, agencies, memories, conversations, and settings primarily on the local device (including an
-              SQLite database in <code>~/.lilka/</code> and workspace folders you designate).
+              <strong>Lilka Desktop</strong> stores projects, agents, agencies, memories, conversations, and settings primarily on the local device (including
+              an SQLite database in <code>~/.lilka/</code> and workspace folders you designate).
             </p>
             <p>
-              <strong>Work and Harness</strong> organize conversations, files, changes, and shared project resources. Sharing harness via Git replicates only what
-              you publish — credentials, providers, and local paths stay private.
+              <strong>Work and Harness</strong> organize conversations, files, changes, and shared project resources. Sharing harness via Git replicates only
+              what you publish — credentials, providers, and local paths stay private.
             </p>
             <p>
               <strong>Lilka Cloud</strong> (coming soon) will process authorized workloads (runs, webhooks, schedules, artifacts, and logs) on managed
@@ -178,11 +179,12 @@ export const legalDocuments: Record<LegalKind, LegalDocument> = {
                 <strong>Execution:</strong> messages, tool calls, traces, journals, diffs, and task metadata.
               </li>
               <li>
-                <strong>Memory:</strong> entries scoped to <em>user</em>, <em>project</em>, <em>agency</em>, or <em>agent</em>, per policies visible in the product.
+                <strong>Memory:</strong> entries scoped to <em>user</em>, <em>project</em>, <em>agency</em>, or <em>agent</em>, per policies visible in the
+                product.
               </li>
               <li>
-                <strong>Project:</strong> local paths, linked Git repositories, commands, and harness metadata — not the full content of your files unless an agent
-                or workload explicitly accesses them.
+                <strong>Project:</strong> local paths, linked Git repositories, commands, and harness metadata — not the full content of your files unless an
+                agent or workload explicitly accesses them.
               </li>
               <li>
                 <strong>Cloud:</strong> webhook payloads, runs, logs, artifacts, and endpoint configuration.
@@ -208,8 +210,8 @@ export const legalDocuments: Record<LegalKind, LegalDocument> = {
               configured provider, which processes data under its own terms.
             </p>
             <p>
-              MCP integrations, plugins, and third-party services follow their respective providers' policies. Review tool permissions before granting them to an
-              agent.
+              MCP integrations, plugins, and third-party services follow their respective providers' policies. Review tool permissions before granting them to
+              an agent.
             </p>
           </>
         ),
@@ -305,10 +307,10 @@ export const legalDocuments: Record<LegalKind, LegalDocument> = {
         body: (
           <>
             <p>
-              Acceptance comments and authorship history remain on GitHub while available, subject to platform rules and the need to prove rights over incorporated
-              contributions. Requests to correct or reduce exposure on the contributors page go to contact@lilka.tech. Deleting app data does not automatically
-              remove commits or public contribution records. The license for an incorporated contribution does not depend on keeping your name on the contributors
-              page.
+              Acceptance comments and authorship history remain on GitHub while available, subject to platform rules and the need to prove rights over
+              incorporated contributions. Requests to correct or reduce exposure on the contributors page go to contact@lilka.tech. Deleting app data does not
+              automatically remove commits or public contribution records. The license for an incorporated contribution does not depend on keeping your name on
+              the contributors page.
             </p>
             <p>
               <a href="/contribute">Read the contributor agreement</a> · <a href="/contributors">Project credits</a>
@@ -321,8 +323,8 @@ export const legalDocuments: Record<LegalKind, LegalDocument> = {
         title: '1. Principles',
         body: (
           <p>
-            We retain data only as long as needed to operate the product, fulfill contracts, resolve disputes, maintain security, and meet legal obligations. When
-            a period expires, we delete or anonymize according to data type and backup cycles.
+            We retain data only as long as needed to operate the product, fulfill contracts, resolve disputes, maintain security, and meet legal obligations.
+            When a period expires, we delete or anonymize according to data type and backup cycles.
           </p>
         ),
       },
@@ -342,8 +344,8 @@ export const legalDocuments: Record<LegalKind, LegalDocument> = {
         body: (
           <>
             <p>
-              The local database, caches, recordings, and app state remain on the device. Uninstalling Lilka Desktop does not automatically remove project folders
-              or the <code>~/.lilka/</code> directory.
+              The local database, caches, recordings, and app state remain on the device. Uninstalling Lilka Desktop does not automatically remove project
+              folders or the <code>~/.lilka/</code> directory.
             </p>
             <p>
               To delete local data, remove projects in the app, delete associated folders, and optionally delete <code>~/.lilka/</code> manually after backup.
@@ -434,10 +436,10 @@ export const legalDocuments: Record<LegalKind, LegalDocument> = {
         body: (
           <>
             <p>
-              Submitting product contributions follows the contributor agreement, granting permission to incorporate, adapt, distribute, and sublicense the
-              work while preserving authorship. Opening a PR or visiting the site does not replace authenticated acceptance. No PR is merged automatically.
-              Website product tours are recorded from the real Lilka desktop UI with zoom and click overlays; they illustrate capabilities and are not a guarantee
-              of results in your environment. Capabilities depend on installed version, permissions, backend, and chosen model.
+              Submitting product contributions follows the contributor agreement, granting permission to incorporate, adapt, distribute, and sublicense the work
+              while preserving authorship. Opening a PR or visiting the site does not replace authenticated acceptance. No PR is merged automatically. Website
+              product tours are recorded from the real Lilka desktop UI with zoom and click overlays; they illustrate capabilities and are not a guarantee of
+              results in your environment. Capabilities depend on installed version, permissions, backend, and chosen model.
             </p>
             <p>
               <a href="/contribute">Read the contributor agreement</a> · <a href="/contributors">Project credits</a>
@@ -450,8 +452,8 @@ export const legalDocuments: Record<LegalKind, LegalDocument> = {
         title: '1. Acceptance and eligibility',
         body: (
           <p>
-            You must have legal capacity to contract and may use the service only on behalf of organizations you are authorized to represent. By creating an account
-            or installing the app, you represent that information provided is accurate and that you will keep credentials secure.
+            You must have legal capacity to contract and may use the service only on behalf of organizations you are authorized to represent. By creating an
+            account or installing the app, you represent that information provided is accurate and that you will keep credentials secure.
           </p>
         ),
       },
@@ -482,8 +484,8 @@ export const legalDocuments: Record<LegalKind, LegalDocument> = {
         body: (
           <>
             <p>
-              Agents may read files, run commands, call APIs, and modify repositories according to granted capabilities. Outputs may be incorrect, incomplete, or
-              cause unintended effects.
+              Agents may read files, run commands, call APIs, and modify repositories according to granted capabilities. Outputs may be incorrect, incomplete,
+              or cause unintended effects.
             </p>
             <p>
               You are responsible for reviewing permissions, prompts, triggers, memories, and results before production or sensitive data use. Lilka does not
@@ -523,12 +525,12 @@ export const legalDocuments: Record<LegalKind, LegalDocument> = {
         body: (
           <>
             <p>
-              Creators must have rights to what they publish and respect third-party package licenses. Public preview does not expose internal prompts, proprietary
-              skills, or secrets.
+              Creators must have rights to what they publish and respect third-party package licenses. Public preview does not expose internal prompts,
+              proprietary skills, or secrets.
             </p>
             <p>
-              Paid purchases, creator payouts, and specific commercial terms will be governed by additional contract when available. Until then, free installations
-              follow each package's declared license.
+              Paid purchases, creator payouts, and specific commercial terms will be governed by additional contract when available. Until then, free
+              installations follow each package's declared license.
             </p>
           </>
         ),
@@ -562,12 +564,10 @@ export const legalDocuments: Record<LegalKind, LegalDocument> = {
           <>
             <p>
               During developer preview, the service is provided &quot;as is&quot;, without guarantee of continuous availability or error-free operation. To the
-              extent permitted by law, Lilka's total liability is limited to amounts paid for the service in the twelve months before the event giving rise to the
-              claim.
+              extent permitted by law, Lilka's total liability is limited to amounts paid for the service in the twelve months before the event giving rise to
+              the claim.
             </p>
-            <p>
-              Nothing in these terms excludes liabilities that cannot be limited by law, including fraud or consumer rights violations where applicable.
-            </p>
+            <p>Nothing in these terms excludes liabilities that cannot be limited by law, including fraud or consumer rights violations where applicable.</p>
           </>
         ),
       },
@@ -576,8 +576,8 @@ export const legalDocuments: Record<LegalKind, LegalDocument> = {
         title: '10. Termination',
         body: (
           <p>
-            You may stop using Lilka at any time. We may suspend or close accounts that violate these terms or pose risk. After termination, cloud data follows the{' '}
-            <a href="/retention">retention policy</a>.
+            You may stop using Lilka at any time. We may suspend or close accounts that violate these terms or pose risk. After termination, cloud data follows
+            the <a href="/retention">retention policy</a>.
           </p>
         ),
       },

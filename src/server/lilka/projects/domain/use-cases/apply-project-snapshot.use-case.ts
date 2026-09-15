@@ -27,7 +27,6 @@ import { BehaviorHookService } from '@/server/lilka/system-behaviors/application
 import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
 import { BehaviorHookBindingEntity } from '@/server/lilka/system-behaviors/domain/entities/behavior-hook-binding.entity';
 import { SystemBehaviorSettingEntity } from '@/server/lilka/system-behaviors/domain/entities/system-behavior-setting.entity';
-import type { BehaviorHookKey } from '@/server/shared/types/lifecycle-hook';
 import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { CustomToolApprovalEntity, CustomToolPackEntity, CustomToolRevisionEntity } from '@/server/lilka/tools/domain/entities/custom-tool-support.entities';
@@ -45,6 +44,7 @@ import { customToolDigest } from '@/server/shared/helpers/custom-tool-digest.hel
 import { type HarnessRefType } from '@/server/shared/helpers/harness-ref.helper';
 import type { ToolArtifactV1 } from '@/server/shared/schemas/custom-tool.schema';
 import { type ProjectSnapshot, ProjectSnapshotSchema, snapshotExecutionBackendRef } from '@/server/shared/schemas/project-snapshot.schema';
+import type { BehaviorHookKey } from '@/server/shared/types/lifecycle-hook';
 import type { MessageContentPart } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectSnapshotUnitOfWorkContract } from '../contracts/project-snapshot-unit-of-work.contract';

@@ -18,7 +18,6 @@ import { RecordingEntity } from '@/server/lilka/recordings/domain/entities/recor
 import { SkillRepository } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import { BehaviorHookBindingEntity } from '@/server/lilka/system-behaviors/domain/entities/behavior-hook-binding.entity';
 import { SystemBehaviorSettingEntity } from '@/server/lilka/system-behaviors/domain/entities/system-behavior-setting.entity';
-import type { BehaviorHookKey } from '@/server/shared/types/lifecycle-hook';
 import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { CustomToolPackEntity } from '@/server/lilka/tools/domain/entities/custom-tool-support.entities';
@@ -35,6 +34,7 @@ import {
 } from '@/server/shared/helpers/project-snapshot-security.helper';
 import type { ToolArtifactV1 } from '@/server/shared/schemas/custom-tool.schema';
 import { PROJECT_SNAPSHOT_VERSION, type ProjectSnapshot, ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
+import type { BehaviorHookKey } from '@/server/shared/types/lifecycle-hook';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectRepository } from '../repositories/project.repository';
 import { ProjectWorkspaceSnapshotRepository } from '../repositories/project-workspace-snapshot.repository';
@@ -340,7 +340,7 @@ export class BuildProjectSnapshotUseCase {
             const key = value.behaviorKey as ProjectSnapshot['harness']['behaviors'][number]['key'];
             const hookRows =
               key === 'memory-extraction' || key === 'self-improvement' || key === 'chronicle'
-                ? (await this.behaviorHooks?.find({ where: { projectId, behaviorKey: key as BehaviorHookKey }, order: { sortOrder: 'ASC' } })) ?? []
+                ? ((await this.behaviorHooks?.find({ where: { projectId, behaviorKey: key as BehaviorHookKey }, order: { sortOrder: 'ASC' } })) ?? [])
                 : [];
             const modelId = value.prompts.modelId;
             // The behavior model is only portable when it is already carried by the snapshot (an agent

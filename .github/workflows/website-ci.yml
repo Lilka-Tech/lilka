@@ -1,33 +1,33 @@
 name: website-ci
 on:
-  push:
-    branches: [dev]
-  pull_request:
-    branches: [main, dev]
+  workflow_call: {}
 permissions:
   contents: read
-concurrency:
-  group: website-ci-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   validate:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: '1.4.0'
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
+      - uses: ./.github/actions/setup-ci
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - run: bun install --frozen-lockfile
-      - run: bun run check:runtime-policy
       - run: bun run check:website-assets
       - run: bun run test:website
+      - name: Refresh contributor credits for delivery
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/website/sync-contributors.mjs
       - run: bun run build:website
       - name: Validate built routes and local assets
         run: node scripts/website/check-bundle.mjs
+      - run: printf "%s" "$GITHUB_SHA" > dist/website/version.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: website
+          path: dist/website/
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0

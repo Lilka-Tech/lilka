@@ -3,7 +3,7 @@ import { isPersonalSettingsSection, PERSONAL_SETTINGS_SECTIONS, personalSettings
 
 describe('personal settings navigation', () => {
   it('keeps personal settings outside Console routes', () => {
-    for (const section of PERSONAL_SETTINGS_SECTIONS) expect(personalSettingsPath(section.id).startsWith('/settings/')).toBe(true);
+    for (const section of PERSONAL_SETTINGS_SECTIONS) expect(personalSettingsPath(section.id).startsWith('/projects?view=settings&section=')).toBe(true);
   });
 
   it('contains account, private memory and personal preferences', () => {

@@ -417,7 +417,7 @@ export class ExecuteTaskUseCase {
     };
 
     const steps = this.stepPrep.prepareExecutableSteps(agency.steps ?? []);
-    let allRootSteps = steps.filter((step) => !step.parentId).sort((left, right) => left.id.localeCompare(right.id));
+    const allRootSteps = steps.filter((step) => !step.parentId).sort((left, right) => left.id.localeCompare(right.id));
     const finalStepId = this.agencyFinalStepService.resolveFinalStepId(allRootSteps);
     const failStepId = this.agencyFinalStepService.resolveFailStepId(allRootSteps);
     this.graphTopology?.validate(agency);
@@ -425,9 +425,7 @@ export class ExecuteTaskUseCase {
     const hookWorkflow = executionTask.triggerExecution;
     if (hookWorkflow?.workflowMode === 'simple' && hookWorkflow.stepIds?.length) {
       const stepById = new Map(steps.map((step) => [step.id, step]));
-      const selected = hookWorkflow.stepIds
-        .map((id) => stepById.get(id))
-        .filter((step): step is ExecutableAgencyStep => Boolean(step));
+      const selected = hookWorkflow.stepIds.map((id) => stepById.get(id)).filter((step): step is ExecutableAgencyStep => Boolean(step));
       if (selected.length > 0) {
         for (let index = 0; index < selected.length; index += 1) {
           const step = selected[index]!;

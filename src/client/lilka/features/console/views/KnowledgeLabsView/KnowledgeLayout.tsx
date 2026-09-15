@@ -50,7 +50,8 @@ export function KnowledgeLayout({ projectId: lockedProjectId, readOnly = false }
       <WorkspaceShell>
         <div className={styles.compactPicker}>
           {!lockedProjectId ? (
-            <select className="lk-select lk-control-compact"
+            <select
+              className="lk-select lk-control-compact"
               aria-label={uiText('console.knowledge.lab.project.203790')}
               value={projectId ?? ''}
               onChange={(event) => {
@@ -66,7 +67,8 @@ export function KnowledgeLayout({ projectId: lockedProjectId, readOnly = false }
               ))}
             </select>
           ) : null}
-          <select className="lk-select lk-control-compact"
+          <select
+            className="lk-select lk-control-compact"
             aria-label={uiText('console.select.knowledge.lab.bddefb')}
             value={selectedLab?.id ?? ''}
             disabled={labsQuery.isLoading || labsQuery.isError}
@@ -239,7 +241,8 @@ function KnowledgeExplorer({
       createLabel={uiText('console.new.knowledge.lab.8e3c63')}
     >
       {!lockedProject ? (
-        <select className="lk-select lk-control-compact"
+        <select
+          className="lk-select lk-control-compact"
           aria-label={uiText('console.knowledge.lab.project.203790')}
           value={selectedProjectId ?? ''}
           onChange={(event) => onProjectChange(event.target.value)}

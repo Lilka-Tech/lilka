@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { AcpProcessManager, resolveAcpSpawnCwd } from '@/server/lilka/messages/outbound/adapters/acp-process-manager.adapter';
 import { homedir } from 'node:os';
+import { AcpProcessManager, resolveAcpSpawnCwd } from '@/server/lilka/messages/outbound/adapters/acp-process-manager.adapter';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('AcpProcessManager', () => {

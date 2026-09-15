@@ -15,11 +15,7 @@ describe('BehaviorHookCronService', () => {
       cronExpression: '0 9 * * *',
       timezone: 'America/Sao_Paulo',
     };
-    const service = new BehaviorHookCronService(
-      loggerStub,
-      { find: async () => [binding], findOne: async () => null } as any,
-      { update, unregister } as any,
-    );
+    const service = new BehaviorHookCronService(loggerStub, { find: async () => [binding], findOne: async () => null } as any, { update, unregister } as any);
 
     service.syncBinding(binding);
 
@@ -34,11 +30,7 @@ describe('BehaviorHookCronService', () => {
   it('unregisters cron jobs when hook is disabled or missing expression', () => {
     const update = mock(() => {});
     const unregister = mock(() => {});
-    const service = new BehaviorHookCronService(
-      loggerStub,
-      { find: async () => [], findOne: async () => null } as any,
-      { update, unregister } as any,
-    );
+    const service = new BehaviorHookCronService(loggerStub, { find: async () => [], findOne: async () => null } as any, { update, unregister } as any);
 
     service.syncBinding({ id: 'hook-2', event: 'Cron', enabled: false, cronExpression: '0 9 * * *', timezone: null });
     service.syncBinding({ id: 'hook-3', event: 'Cron', enabled: true, cronExpression: null, timezone: null });

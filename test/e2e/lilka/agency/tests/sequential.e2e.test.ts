@@ -1,5 +1,5 @@
 import { expect, test } from '../agency-fixture';
-import { finalizeAgencyTaskResponse, textResponse } from '../helpers/fixture-builders';
+import { finalizeAgencyTaskResponse, sendTaskResponse } from '../helpers/fixture-builders';
 
 test.describe('Agency: Sequential Execution', () => {
   test('executes 3 steps in order, passing output as input to next step', async ({ agencyApi }) => {
@@ -14,8 +14,8 @@ test.describe('Agency: Sequential Execution', () => {
     });
 
     // Register step-level fixtures so each step gets a specific response
-    await agencyApi.registerStepFixture(seed.stepIds.Draft, textResponse('Draft output: initial content'));
-    await agencyApi.registerStepFixture(seed.stepIds.Edit, textResponse('Edited output: polished content'));
+    await agencyApi.registerStepFixture(seed.stepIds.Draft, sendTaskResponse('Draft output: initial content', seed.stepIds.Edit));
+    await agencyApi.registerStepFixture(seed.stepIds.Edit, sendTaskResponse('Edited output: polished content', seed.stepIds.Publish));
     await agencyApi.registerStepFixture(seed.stepIds.Publish, finalizeAgencyTaskResponse(seed.stepIds.Finalizado, 'Published output: final version'));
 
     const { id: taskId } = await agencyApi.createAndStartTask(seed.agencyId, 'Write about AI');

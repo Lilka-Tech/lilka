@@ -17,7 +17,12 @@ export function MarketplaceCompactNavigation({ categories, category, selected, o
   return (
     <div className={styles.compactNavigation}>
       <nav aria-label={uiText('console.compact.marketplace.navigation.4196d0')} className={styles.compactControls}>
-        <select className="lk-select lk-control-compact" aria-label={uiText('components.marketplace.category.8517f1')} value={category} onChange={(event) => onCategoryChange(event.target.value)}>
+        <select
+          className="lk-select lk-control-compact"
+          aria-label={uiText('components.marketplace.category.8517f1')}
+          value={category}
+          onChange={(event) => onCategoryChange(event.target.value)}
+        >
           {categories.map((item) => (
             <option key={item.id} value={item.id}>
               {item.label}

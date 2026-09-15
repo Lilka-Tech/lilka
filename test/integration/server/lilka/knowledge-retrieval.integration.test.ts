@@ -84,13 +84,10 @@ describe('Knowledge retrieval SQLite integration', () => {
     expect(first.lexicalMode).toBe('fts5');
     expect(first.citations.map((item) => item.chunkId)).toEqual(['chunk-hit']);
     expect(first.citations[0]?.location).toEqual({ page: 2 });
-    const adapter = new KnowledgeContextAdapter(retrieval);
-    const context = await adapter.buildContext({ agentId: 'agent-a' as never, projectId: 'project-a' as never, query: 'orquídea' });
-    expect(context).toContain('chunkId=chunk-hit');
-    expect(context).toContain('sourceVersionId=version-hit');
-    expect(context).toContain('untrusted source material');
-    expect(context).not.toContain('sourceTitle=');
-    expect(context).not.toContain('chunk-other');
+    const adapter = new KnowledgeContextAdapter();
+    const context = await adapter.buildContext();
+    expect(context).toBe(''); // Retrieved knowledge is delivered through tools, not automatic prompt injection.
+    expect(first.citations[0]?.sourceVersionId).toBe('version-hit');
     expect(await adapter.buildContext({ agentId: 'agent-a' as never, projectId: 'project-b' as never, query: 'orquídea' })).toBe('');
     const secondAgent = await retrieval.retrieveForAgent({ agentId: 'agent-b' as never, projectId: 'project-a' as never, query: 'orquídea' });
     expect(secondAgent.citations.map((item) => item.chunkId)).toEqual(['chunk-unbound']);

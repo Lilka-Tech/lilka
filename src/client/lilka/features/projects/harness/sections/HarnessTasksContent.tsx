@@ -36,12 +36,15 @@ export function HarnessTasksContent() {
   const agencyNames = useMemo(() => new Map((scope?.linkedAgencies ?? []).map((agency) => [agency.id, agency.name])), [scope?.linkedAgencies]);
   const tasksQuery = trpc.taskRouter.queryTasks.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 30_000 });
   const tasks = useMemo(
-    () => [...(tasksQuery.data ?? [])].sort((left, right) => new Date(right.updatedAt ?? right.createdAt).getTime() - new Date(left.updatedAt ?? left.createdAt).getTime()),
+    () =>
+      [...(tasksQuery.data ?? [])].sort(
+        (left, right) => new Date(right.updatedAt ?? right.createdAt).getTime() - new Date(left.updatedAt ?? left.createdAt).getTime(),
+      ),
     [tasksQuery.data],
   );
 
   const openTask = useCallback(
-    (task: TaskResponse) => {
+    (task: Pick<TaskResponse, 'id' | 'agencyId'>) => {
       if (!projectId) return;
       if (task.agencyId) {
         navigate(projectAgencyTaskPath(projectId, task.agencyId, task.id));
@@ -67,7 +70,18 @@ export function HarnessTasksContent() {
               <Icon name="Check" size="sm" />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                  <div style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <div
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      fontSize: 13,
+                      fontWeight: 600,
+                      color: 'var(--lk-fg)',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
                     {formatTaskTitle(task.input, task.type)}
                   </div>
                   <StatusChip status={mapTaskStatus(task.status)} />

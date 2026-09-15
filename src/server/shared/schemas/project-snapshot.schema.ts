@@ -13,6 +13,7 @@ import { omitLegacyEntityEmoji } from '@/server/shared/helpers/legacy-entity-emo
 import { projectSnapshotByteLength, redactProjectSnapshotValue } from '@/server/shared/helpers/project-snapshot-security.helper';
 import { SkillFilePathPolicy } from '@/server/shared/helpers/skill-file-path-policy';
 import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
+import { HookHandlerSchema, LifecycleHookEventSchema } from '@/server/shared/types/lifecycle-hook';
 import {
   ToolArtifactV1Schema,
   ToolCompatibilitySchema,
@@ -21,7 +22,6 @@ import {
   ToolRefSchema,
   ToolRuntimeNameSchema,
 } from './custom-tool.schema';
-import { HookHandlerSchema, LifecycleHookEventSchema } from '@/server/shared/types/lifecycle-hook';
 import { HarnessReferenceAliasesSchema } from './harness-reference-aliases.schema';
 
 const BehaviorHookSnapshotSchema = z.object({
@@ -694,7 +694,20 @@ export const EMPTY_PROJECT_SNAPSHOT: ProjectSnapshot = {
     linkedAgencyRefs: [],
     gitOrigins: [],
   },
-  harness: { behaviors: [], sessionContextHooks: [], providers: [], models: [], agents: [], agencies: [], commands: [], mcps: [], skills: [], plugins: [], tools: [], toolPacks: [] },
+  harness: {
+    behaviors: [],
+    sessionContextHooks: [],
+    providers: [],
+    models: [],
+    agents: [],
+    agencies: [],
+    commands: [],
+    mcps: [],
+    skills: [],
+    plugins: [],
+    tools: [],
+    toolPacks: [],
+  },
   memories: { profile: null, entries: [], scopeSetting: null },
   conversations: { items: [] },
   tasks: { items: [], comments: [], traces: [] },

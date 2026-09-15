@@ -17,11 +17,11 @@ import { StreamingIndicator, type StreamingPhase } from '../StreamingIndicator';
 import { type AgentMsgPart, type AgentMsgToolCall, buildMarkdownComponents } from './AgentMsg.helpers';
 import { CodeModeHtmlPreview, parseHtmlRenderMarker } from './CodeModeHtmlPreview';
 import {
+  countExecutionActions,
   ExecutionDisclosureContext,
   ExecutionDisclosureDefaultContext,
   ExecutionDisclosureKeysContext,
   ExecutionPresentation,
-  countExecutionActions,
   partDisclosureId,
   partitionExecutionParts,
   ToolPresentationSecretsContext,
@@ -182,9 +182,7 @@ export const AgentMsg = memo(function AgentMsg({
               parts={renderParts}
               streaming={isStreaming}
               awaitingUserPrompt={awaitingUserPrompt}
-              renderParts={(selected, streaming) =>
-                renderPresentedParts(selected, streaming, executionKey ? `${executionKey}:activity` : undefined)
-              }
+              renderParts={(selected, streaming) => renderPresentedParts(selected, streaming, executionKey ? `${executionKey}:activity` : undefined)}
             />
           </ExecutionDisclosureKeysContext.Provider>
         </ToolPresentationSecretsContext.Provider>
@@ -323,12 +321,7 @@ function OrderedParts({
       {activityParts.length > 0 && (
         <ExecutionDisclosureContext.Provider value={activityDisclosureKey}>
           <ExecutionDisclosureDefaultContext.Provider value={isStreaming}>
-            <ExecutionActivityDropdown
-              parts={activityParts}
-              compact={compact}
-              markdownComponents={markdownComponents}
-              isStreaming={isStreaming}
-            />
+            <ExecutionActivityDropdown parts={activityParts} compact={compact} markdownComponents={markdownComponents} isStreaming={isStreaming} />
           </ExecutionDisclosureDefaultContext.Provider>
         </ExecutionDisclosureContext.Provider>
       )}
@@ -477,11 +470,7 @@ function ExecutionActivityDropdown({
       >
         <Icon name="Sparkles" size="sm" />
         <span>{uiText('components.activity.c1076f')}</span>
-        {summaryParts.length > 0 && (
-          <span style={{ color: 'var(--lk-fg-3)', fontWeight: 400 }}>
-            · {summaryParts.join(' · ')}
-          </span>
-        )}
+        {summaryParts.length > 0 && <span style={{ color: 'var(--lk-fg-3)', fontWeight: 400 }}>· {summaryParts.join(' · ')}</span>}
         <span style={{ flex: 1 }} />
         <Icon name="Chev" size="sm" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.12s', flexShrink: 0 }} />
       </button>

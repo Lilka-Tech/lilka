@@ -106,7 +106,7 @@ describe('Changes review flow', () => {
       setValue?.call(textarea, 'Use um nome mais descritivo.');
       textarea.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    const addButton = [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Add to chat'));
+    const addButton = [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.getAttribute('aria-label') === 'Add to chat');
     await act(async () => addButton?.click());
 
     expect(onSendLineComment).toHaveBeenCalledWith(
@@ -236,7 +236,9 @@ describe('Changes review flow', () => {
       setValue?.call(textarea, 'Primeiro comentário');
       textarea.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    await act(async () => [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Add to chat'))?.click());
+    await act(async () =>
+      [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.getAttribute('aria-label') === 'Add to chat')?.click(),
+    );
 
     const marker = container.querySelector<HTMLButtonElement>('[aria-label="Open comment"]');
     expect(marker).not.toBeNull();
@@ -249,7 +251,7 @@ describe('Changes review flow', () => {
       setValue?.call(editArea, 'Comentário atualizado');
       editArea.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    await act(async () => [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Save'))?.click());
+    await act(async () => [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.getAttribute('aria-label') === 'Save')?.click());
     expect(container.querySelector<HTMLButtonElement>('[aria-label="Open comment"]')?.title).toBe('Comentário atualizado');
     expect(updateEvents).toHaveLength(1);
     expect(updateEvents[0]?.comment).toBe('Comentário atualizado');
@@ -258,7 +260,9 @@ describe('Changes review flow', () => {
     expect(submittedId).toBeTruthy();
 
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Open comment"]')?.click());
-    await act(async () => [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Delete'))?.click());
+    await act(async () =>
+      [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.getAttribute('aria-label') === 'Delete')?.click(),
+    );
     expect(container.querySelector('[data-diff-selection-ui="marker"]')).toBeNull();
     expect(removeEvents).toEqual([{ id: submittedId }]);
   });

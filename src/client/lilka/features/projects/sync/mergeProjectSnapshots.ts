@@ -214,6 +214,18 @@ function mergeBehaviors(local: ProjectSnapshot, remote: ProjectSnapshot, conflic
   return [...merged.values()];
 }
 
+function mergeSessionContextHooks(local: ProjectSnapshot, remote: ProjectSnapshot, conflicts: SnapshotSectionConflict[]) {
+  const hooks = new Map((remote.harness.sessionContextHooks ?? []).map((hook) => [hook.nativeKey ?? `${hook.event}:${hook.name}`, hook]));
+  for (const hook of local.harness.sessionContextHooks ?? []) {
+    const key = hook.nativeKey ?? `${hook.event}:${hook.name}`;
+    const other = hooks.get(key);
+    if (!other) hooks.set(key, hook);
+    else if (stableJson(hook) !== stableJson(other))
+      conflicts.push({ section: 'harness', key: `SessionContext:${key}`, label: hook.name, localValue: hook, remoteValue: other });
+  }
+  return [...hooks.values()];
+}
+
 export function mergeProjectSnapshots(local: ProjectSnapshot, remote: ProjectSnapshot): MergeProjectSnapshotsResult {
   const conflicts: SnapshotSectionConflict[] = [];
 
@@ -222,6 +234,7 @@ export function mergeProjectSnapshots(local: ProjectSnapshot, remote: ProjectSna
     meta: mergeMeta(local, remote, conflicts),
     harness: {
       behaviors: mergeBehaviors(local, remote, conflicts),
+      sessionContextHooks: mergeSessionContextHooks(local, remote, conflicts),
       acpProviders: mergeByRef(local.harness.acpProviders ?? [], remote.harness.acpProviders ?? []),
       providers: mergeByRef(local.harness.providers, remote.harness.providers),
       models: mergeByRef(local.harness.models, remote.harness.models),
@@ -272,6 +285,13 @@ export function applyConflictResolutions(
 
     if (conflict.section === 'meta' && conflict.key in next.meta) {
       (next.meta as Record<string, unknown>)[conflict.key] = value;
+      continue;
+    }
+
+    if (conflict.section === 'harness' && conflict.key.startsWith('SessionContext:')) {
+      const hook = value as ProjectSnapshot['harness']['sessionContextHooks'][number];
+      const identity = (item: typeof hook) => item.nativeKey ?? `${item.event}:${item.name}`;
+      next.harness.sessionContextHooks = next.harness.sessionContextHooks.filter((item) => identity(item) !== identity(hook)).concat(hook);
       continue;
     }
 

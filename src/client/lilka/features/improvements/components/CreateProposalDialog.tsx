@@ -208,7 +208,8 @@ export function CreateProposalDialog({ isOpen, projectId, onClose, onSuccess }: 
               <label style={labelStyle} htmlFor={`${idBase}-targetType`}>
                 {uiText('improvements.target.type.732692')}
               </label>
-              <select className="lk-select lk-control-compact"
+              <select
+                className="lk-select lk-control-compact"
                 id={`${idBase}-targetType`}
                 value={targetType}
                 onChange={(e) => {
