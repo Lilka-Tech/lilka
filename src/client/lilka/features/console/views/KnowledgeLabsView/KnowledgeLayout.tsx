@@ -1,15 +1,27 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { ResourceExplorer, ResourceListItem } from '@/client/lilka/components/shells/ResourceExplorer';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { KnowledgeLabCreateDialog } from './KnowledgeLabCreateDialog';
 import { KnowledgeLabDetail } from './KnowledgeLabDetail';
 import styles from './KnowledgeLayout.module.css';
+
+type LabSummary = {
+  id: string;
+  name: string;
+  description?: string | null;
+  projectId: string;
+  sourceCount: number;
+  artifactCount: number;
+  status: string;
+};
 
 export function KnowledgeLayout({ projectId: lockedProjectId, readOnly = false }: { projectId?: string; readOnly?: boolean } = {}) {
   const navigate = useNavigate();
@@ -29,7 +41,7 @@ export function KnowledgeLayout({ projectId: lockedProjectId, readOnly = false }
     },
   });
 
-  const labs = useMemo(() => labsQuery.data ?? [], [labsQuery.data]);
+  const labs = useMemo(() => (labsQuery.data ?? []) as LabSummary[], [labsQuery.data]);
   const selectedLab = useMemo(() => labs.find((lab) => lab.id === selectedLabId) ?? null, [labs, selectedLabId]);
 
   const handleCreate = useCallback(
@@ -45,12 +57,80 @@ export function KnowledgeLayout({ projectId: lockedProjectId, readOnly = false }
     setShowCreate(true);
   }, [createMutation]);
 
+  const openInProject = useCallback((lab: LabSummary) => navigate(`/projects/${lab.projectId}/harness/resources/knowledge`), [navigate]);
+
+  // Console surface: a common catalog-grid listing (matching ACP/Skills), with
+  // each lab offering an "Open in project" action.
+  if (readOnly) {
+    const gridItems: ConsoleCatalogGridItem[] = labs.map((lab) => ({
+      id: lab.id,
+      name: lab.name,
+      description: lab.description ?? undefined,
+      meta: uiText('console.sources.artifacts.3c2933', { value0: lab.sourceCount, value1: lab.artifactCount }),
+      icon: 'Sparkles',
+      searchableText: `${lab.name} ${lab.description ?? ''}`,
+      badges: (
+        <Chip tone={lab.status === 'active' ? 'ok' : 'default'}>
+          {lab.status === 'active' ? uiText('components.active.8263fd') : uiText('components.archived.8d036b')}
+        </Chip>
+      ),
+      footer: (
+        <Button variant="primary" size="sm" onClick={() => openInProject(lab)}>
+          {uiText('console.open.in.project.c56e97')}
+        </Button>
+      ),
+    }));
+
+    return (
+      <WorkspaceShell>
+        <ContentShell
+          breadcrumbs={['Console', 'Knowledge']}
+          title="Knowledge"
+          description={uiText('console.manage.your.knowledge.labs.e57fea')}
+          icon="Sparkles"
+        >
+          <ConsoleCatalogGrid
+            items={gridItems}
+            isLoading={labsQuery.isLoading}
+            errorMessage={labsQuery.isError ? uiText('console.failed.to.load.knowledge.labs.fa8dda') : null}
+            emptyTitle={uiText('console.no.knowledge.labs.ed5c9f')}
+            emptyDescription={uiText('console.select.a.knowledge.lab.to.inspect.it.and.open.9bdb40')}
+            searchPlaceholder={uiText('console.search.knowledge.labs.449b78')}
+            ariaLabel="Knowledge Labs"
+            toolbar={
+              !lockedProjectId ? (
+                <select
+                  className="lk-select lk-control-compact"
+                  aria-label={uiText('console.knowledge.lab.project.203790')}
+                  value={projectId ?? ''}
+                  onChange={(event) => {
+                    setSelectedProjectId(event.target.value);
+                    setSelectedLabId(null);
+                  }}
+                >
+                  {!projects.length ? <option value="">{uiText('console.no.projects.available.16a002')}</option> : null}
+                  {projects.map((project) => (
+                    <option key={project.id} value={project.id}>
+                      {project.name}
+                    </option>
+                  ))}
+                </select>
+              ) : undefined
+            }
+          />
+        </ContentShell>
+      </WorkspaceShell>
+    );
+  }
+
+  // Editable surface (Harness): keep the explorer + detail + create flow.
   return (
     <div className={styles.root}>
       <WorkspaceShell>
         <div className={styles.compactPicker}>
           {!lockedProjectId ? (
-            <select className="lk-select lk-control-compact"
+            <select
+              className="lk-select lk-control-compact"
               aria-label={uiText('console.knowledge.lab.project.203790')}
               value={projectId ?? ''}
               onChange={(event) => {
@@ -66,7 +146,8 @@ export function KnowledgeLayout({ projectId: lockedProjectId, readOnly = false }
               ))}
             </select>
           ) : null}
-          <select className="lk-select lk-control-compact"
+          <select
+            className="lk-select lk-control-compact"
             aria-label={uiText('console.select.knowledge.lab.bddefb')}
             value={selectedLab?.id ?? ''}
             disabled={labsQuery.isLoading || labsQuery.isError}
@@ -88,7 +169,7 @@ export function KnowledgeLayout({ projectId: lockedProjectId, readOnly = false }
               </option>
             ))}
           </select>
-          {!readOnly && projectId ? (
+          {projectId ? (
             <Button size="sm" onClick={openCreate}>
               {uiText('console.new.knowledge.lab.8e3c63')}
             </Button>
@@ -111,7 +192,7 @@ export function KnowledgeLayout({ projectId: lockedProjectId, readOnly = false }
             setSelectedLabId(id);
             setShowCreate(false);
           }}
-          onCreate={readOnly || !projectId ? undefined : openCreate}
+          onCreate={!projectId ? undefined : openCreate}
           projects={projects}
           selectedProjectId={projectId}
           lockedProject={Boolean(lockedProjectId)}
@@ -121,26 +202,7 @@ export function KnowledgeLayout({ projectId: lockedProjectId, readOnly = false }
           }}
         />
 
-        {selectedLab && readOnly ? (
-          <ContentShell
-            hideHeader={Boolean(lockedProjectId)}
-            breadcrumbs={[lockedProjectId ? 'Harness' : 'Console', 'Knowledge', selectedLab.name]}
-            title={selectedLab.name}
-            description={uiText('console.read.only.catalog.edit.sources.and.artifacts.in.the.876cdd')}
-            icon="Sparkles"
-          >
-            <div style={{ display: 'grid', gap: 12 }}>
-              <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>
-                {selectedLab.sourceCount} {uiText('components.sources.772dfd')} {selectedLab.artifactCount} {uiText('components.artifacts.4bfb2a')}
-              </div>
-              <div>
-                <Button variant="primary" onClick={() => navigate(`/projects/${selectedLab.projectId}/harness/resources/knowledge`)}>
-                  {uiText('console.open.in.project.c56e97')}
-                </Button>
-              </div>
-            </div>
-          </ContentShell>
-        ) : selectedLab ? (
+        {selectedLab ? (
           <ContentShell
             hideHeader={Boolean(lockedProjectId)}
             breadcrumbs={[lockedProjectId ? 'Harness' : 'Console', 'Knowledge', selectedLab.name]}
@@ -171,18 +233,14 @@ export function KnowledgeLayout({ projectId: lockedProjectId, readOnly = false }
             <EmptyState
               icon="Sparkles"
               title={uiText('console.no.knowledge.lab.selected.42bd77')}
-              description={
-                readOnly
-                  ? uiText('console.select.a.knowledge.lab.to.inspect.it.and.open.9bdb40')
-                  : uiText('console.select.an.item.in.the.sidebar.or.create.a.f13da1')
-              }
+              description={uiText('console.select.an.item.in.the.sidebar.or.create.a.f13da1')}
               density="fill"
-              actions={readOnly || !projectId ? undefined : [{ label: uiText('console.new.knowledge.lab.8e3c63'), variant: 'primary', onClick: openCreate }]}
+              actions={!projectId ? undefined : [{ label: uiText('console.new.knowledge.lab.8e3c63'), variant: 'primary', onClick: openCreate }]}
             />
           </ContentShell>
         )}
 
-        {showCreate && !readOnly ? (
+        {showCreate ? (
           <KnowledgeLabCreateDialog
             onClose={() => setShowCreate(false)}
             onCreate={handleCreate}
@@ -196,7 +254,7 @@ export function KnowledgeLayout({ projectId: lockedProjectId, readOnly = false }
 }
 
 interface KnowledgeExplorerProps {
-  labs: Array<{ id: string; name: string; sourceCount: number; artifactCount: number; status: string }>;
+  labs: LabSummary[];
   selectedLabId: string | null;
   isLoading: boolean;
   isError: boolean;
@@ -239,7 +297,8 @@ function KnowledgeExplorer({
       createLabel={uiText('console.new.knowledge.lab.8e3c63')}
     >
       {!lockedProject ? (
-        <select className="lk-select lk-control-compact"
+        <select
+          className="lk-select lk-control-compact"
           aria-label={uiText('console.knowledge.lab.project.203790')}
           value={selectedProjectId ?? ''}
           onChange={(event) => onProjectChange(event.target.value)}
