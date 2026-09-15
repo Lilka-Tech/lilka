@@ -1,4 +1,5 @@
 import { type CSSProperties, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import type { ReviewLineCommentPayload } from '@/client/lilka/features/chat/components/ChatComposer/ChatComposer';
@@ -11,8 +12,10 @@ import {
   type DiffSelection,
   isPrintableCommentKey,
   linePinnedRole,
+  normalizeSelection,
   type PinnedDiffComment,
   pointComesBefore,
+  resolveDomPoint,
   type SelectionPoint,
   selectionLineNumber,
   selectionText,
@@ -361,10 +364,10 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
   const [comment, setComment] = useState('');
   const [pinnedComments, setPinnedComments] = useState<PinnedDiffComment[]>([]);
   const [popoverPosition, setPopoverPosition] = useState<{ top: number; left: number } | null>(null);
+  const [addButtonPosition, setAddButtonPosition] = useState<{ top: number; left: number } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const editingPinned = openCommentId && openCommentId !== 'new' ? (pinnedComments.find((entry) => entry.id === openCommentId) ?? null) : null;
   const composerSelection = editingPinned?.selection ?? selection;
-  const selectedText = composerSelection ? selectionText(lines, composerSelection) : '';
   const composerLine = composerSelection ? selectionLineNumber(lines, composerSelection) : 0;
 
   const closeComposer = useCallback(() => {
@@ -372,6 +375,7 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
     setComment('');
     setSelection(null);
     setPopoverPosition(null);
+    setAddButtonPosition(null);
     window.getSelection()?.removeAllRanges();
   }, []);
 
@@ -391,6 +395,7 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
       if (openCommentId) return;
       setSelection(null);
       setPopoverPosition(null);
+      setAddButtonPosition(null);
       window.getSelection()?.removeAllRanges();
     };
     window.addEventListener('lilka:diff-selection-active', clearSelection);
@@ -403,19 +408,7 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
     };
   }, [closeComposer, openCommentId, selectionId]);
 
-  const pointFromDom = useCallback(
-    (node: Node, offset: number): SelectionPoint | null => {
-      const element = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement;
-      const content = element?.closest<HTMLElement>('[data-selection-line]');
-      if (!content || !rootRef.current?.contains(content)) return null;
-      const lineIndex = Number(content.dataset.selectionLine);
-      const range = document.createRange();
-      range.selectNodeContents(content);
-      range.setEnd(node, offset);
-      return { line: lineIndex, offset: Math.max(0, Math.min(lines[lineIndex]?.content.length ?? 0, range.toString().length)) };
-    },
-    [lines],
-  );
+  const pointFromDom = useCallback((node: Node, offset: number): SelectionPoint | null => resolveDomPoint(node, offset, lines, rootRef.current), [lines]);
 
   const pointAtPointer = useCallback(
     (x: number, y: number): SelectionPoint | null => {
@@ -438,7 +431,7 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
   );
 
   useEffect(() => {
-    if (!draggingEdge || !selection) return;
+    if (!draggingEdge) return;
     const move = (event: PointerEvent) => {
       const point = pointAtPointer(event.clientX, event.clientY);
       if (!point) return;
@@ -450,12 +443,14 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
     };
     const stop = () => setDraggingEdge(null);
     window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', stop, { once: true });
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
     return () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
     };
-  }, [draggingEdge, pointAtPointer, selection]);
+  }, [draggingEdge, pointAtPointer]);
 
   const openComposer = useCallback((nextSelection: DiffSelection, initialComment = '', commentId: string | null = 'new') => {
     setSelection(nextSelection);
@@ -470,9 +465,11 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
     const range = nativeSelection.getRangeAt(0);
     const start = pointFromDom(range.startContainer, range.startOffset);
     const end = pointFromDom(range.endContainer, range.endOffset);
-    if (!start || !end || !pointComesBefore(start, end)) return;
+    if (!start || !end) return;
+    const normalized = normalizeSelection(lines, start, end);
+    if (!normalized) return;
     window.dispatchEvent(new CustomEvent('lilka:diff-selection-active', { detail: { id: selectionId } }));
-    setSelection({ start, end });
+    setSelection(normalized);
     setOpenCommentId(null);
     setComment('');
     nativeSelection.removeAllRanges();
@@ -491,20 +488,36 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onSendLineComment, openCommentId, openComposer, selection]);
 
+  // Resolves a rect to anchor selection UI (popover / add button) to. Prefers the
+  // rendered end drag-stick, but falls back to the end line's content span or row
+  // so the UI still appears when the stick is absent — e.g. when the selection ends
+  // on a line clipped by the diff line limit, or before the stick has mounted.
+  const resolveEndAnchorRect = useCallback((endLine: number | null): DOMRect | null => {
+    const root = rootRef.current;
+    if (!root) return null;
+    const stick = root.querySelector('[data-selection-anchor="end"]');
+    if (stick) return stick.getBoundingClientRect();
+    if (endLine === null) return null;
+    const escaped = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(String(endLine)) : String(endLine);
+    const lineSpan = root.querySelector(`[data-selection-line="${escaped}"]`);
+    if (lineSpan) return lineSpan.getBoundingClientRect();
+    const row = root.querySelector(`[data-selection-row="${escaped}"]`);
+    return row ? row.getBoundingClientRect() : null;
+  }, []);
+
   const updatePopoverPosition = useCallback(() => {
     if (!openCommentId || !composerSelection || !rootRef.current) {
       setPopoverPosition(null);
       return;
     }
-    const anchor =
-      rootRef.current.querySelector('[data-selection-anchor="end"]') ?? rootRef.current.querySelector(`[data-pinned-comment-id="${openCommentId}"]`);
-    if (!anchor) {
+    const pinnedAnchor = openCommentId !== 'new' ? rootRef.current.querySelector(`[data-pinned-comment-id="${openCommentId}"]`) : null;
+    const anchorRect = pinnedAnchor ? pinnedAnchor.getBoundingClientRect() : resolveEndAnchorRect(composerSelection.end.line);
+    if (!anchorRect) {
       setPopoverPosition(null);
       return;
     }
-    const anchorRect = anchor.getBoundingClientRect();
     setPopoverPosition(computeDiffCommentPopoverPosition(anchorRect));
-  }, [composerSelection, openCommentId]);
+  }, [composerSelection, openCommentId, resolveEndAnchorRect]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: These keys intentionally reset or refresh state when the owning context changes.
   useLayoutEffect(() => {
@@ -521,6 +534,41 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
       document.removeEventListener('scroll', handleReposition, true);
     };
   }, [openCommentId, updatePopoverPosition]);
+
+  const showAddButton = Boolean(selection) && !openCommentId && Boolean(onSendLineComment);
+
+  const updateAddButtonPosition = useCallback(() => {
+    if (!showAddButton || !selection || !rootRef.current) {
+      setAddButtonPosition(null);
+      return;
+    }
+    const rect = resolveEndAnchorRect(selection.end.line);
+    if (!rect) {
+      setAddButtonPosition(null);
+      return;
+    }
+    const margin = 8;
+    const size = 24;
+    const left = Math.max(margin, Math.min(rect.left + 6, window.innerWidth - size - margin));
+    const top = Math.max(margin, Math.min(rect.bottom + 4, window.innerHeight - size - margin));
+    setAddButtonPosition({ top, left });
+  }, [showAddButton, selection, resolveEndAnchorRect]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reposition whenever the selection or content changes.
+  useLayoutEffect(() => {
+    updateAddButtonPosition();
+  }, [selection, lines, updateAddButtonPosition]);
+
+  useEffect(() => {
+    if (!showAddButton) return;
+    const handleReposition = () => updateAddButtonPosition();
+    window.addEventListener('resize', handleReposition);
+    document.addEventListener('scroll', handleReposition, true);
+    return () => {
+      window.removeEventListener('resize', handleReposition);
+      document.removeEventListener('scroll', handleReposition, true);
+    };
+  }, [showAddButton, updateAddButtonPosition]);
 
   const handlePinnedClick = useCallback(
     (commentId: string) => {
@@ -587,11 +635,19 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
           onPinnedClick={handlePinnedClick}
         />
       ))}
+      {showAddButton && addButtonPosition ? (
+        <AddCommentButton
+          top={addButtonPosition.top}
+          left={addButtonPosition.left}
+          onClick={() => {
+            if (selection) openComposer(selection, '', 'new');
+          }}
+        />
+      ) : null}
       {openCommentId && composerSelection && popoverPosition ? (
         <DiffSelectionCommentPopover
           top={popoverPosition.top}
           left={popoverPosition.left}
-          selectedText={selectedText}
           comment={comment}
           editing={Boolean(editingPinned)}
           filePath={filePath}
@@ -612,6 +668,47 @@ const selectedExcerptStyle: CSSProperties = {
   borderRadius: 2,
   boxDecorationBreak: 'clone',
 };
+
+function AddCommentButton({ top, left, onClick }: { top: number; left: number; onClick: () => void }) {
+  return createPortal(
+    <button
+      type="button"
+      data-diff-selection-ui="add"
+      aria-label={uiText('chat.comment.on.selection.8af6f4')}
+      title={uiText('chat.comment.on.selection.8af6f4')}
+      onPointerDown={(event) => {
+        // Prevent the outside-pointer handler from clearing the selection before
+        // the click resolves, and keep the native selection intact.
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+      onClick={(event) => {
+        event.stopPropagation();
+        onClick();
+      }}
+      style={{
+        position: 'fixed',
+        top,
+        left,
+        zIndex: 10000,
+        display: 'inline-grid',
+        placeItems: 'center',
+        width: 24,
+        height: 24,
+        padding: 0,
+        border: '1px solid color-mix(in oklab, var(--lk-accent) 45%, var(--lk-border))',
+        borderRadius: 999,
+        background: 'var(--lk-accent)',
+        color: 'var(--lk-on-accent, white)',
+        boxShadow: 'var(--lk-sh-2)',
+        cursor: 'pointer',
+      }}
+    >
+      <Icon name="Plus" size="sm" style={{ width: 13, height: 13 }} />
+    </button>,
+    document.body,
+  );
+}
 
 const pinnedExcerptStyle: CSSProperties = {
   background: 'color-mix(in oklab, var(--lk-accent) 12%, transparent)',

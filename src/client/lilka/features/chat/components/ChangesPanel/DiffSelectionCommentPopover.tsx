@@ -10,7 +10,7 @@ const popoverStyle: CSSProperties = {
   width: DIFF_COMMENT_POPOVER_WIDTH,
   maxWidth: 'calc(100vw - 24px)',
   boxSizing: 'border-box',
-  padding: 12,
+  padding: 10,
   border: '1px solid color-mix(in oklab, var(--lk-accent) 28%, var(--lk-border))',
   borderRadius: 10,
   background: 'var(--lk-panel)',
@@ -18,10 +18,39 @@ const popoverStyle: CSSProperties = {
   pointerEvents: 'auto',
 };
 
+const textareaStyle: CSSProperties = {
+  width: '100%',
+  minHeight: 76,
+  maxHeight: 180,
+  resize: 'vertical',
+  boxSizing: 'border-box',
+  padding: '9px 11px',
+  border: '1px solid var(--lk-border)',
+  borderRadius: 8,
+  background: 'var(--lk-bg-2)',
+  color: 'var(--lk-fg)',
+  fontFamily: 'var(--lk-ff-sans)',
+  fontSize: 12,
+  lineHeight: 1.5,
+  outline: 'none',
+};
+
+const iconButtonBaseStyle: CSSProperties = {
+  display: 'inline-grid',
+  placeItems: 'center',
+  width: 30,
+  height: 30,
+  padding: 0,
+  borderRadius: 8,
+  cursor: 'pointer',
+  border: '1px solid var(--lk-border)',
+  background: 'transparent',
+  color: 'var(--lk-fg-2)',
+};
+
 export function DiffSelectionCommentPopover({
   top,
   left,
-  selectedText,
   comment,
   editing,
   filePath,
@@ -33,7 +62,6 @@ export function DiffSelectionCommentPopover({
 }: {
   top: number;
   left: number;
-  selectedText: string;
   comment: string;
   editing: boolean;
   filePath: string;
@@ -44,6 +72,7 @@ export function DiffSelectionCommentPopover({
   onDelete?: () => void;
 }) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const canSubmit = Boolean(comment.trim());
 
   useEffect(() => {
     textareaRef.current?.focus();
@@ -53,56 +82,18 @@ export function DiffSelectionCommentPopover({
 
   const popover = (
     <div data-diff-selection-ui="comment" style={{ ...popoverStyle, top, left }}>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 7,
-          marginBottom: 9,
-          color: 'var(--lk-fg)',
-          fontFamily: 'var(--lk-ff-sans)',
-          fontSize: 11.5,
-          fontWeight: 650,
-        }}
-      >
-        <span
-          style={{
-            width: 22,
-            height: 22,
-            display: 'grid',
-            placeItems: 'center',
-            borderRadius: 6,
-            background: 'var(--lk-accent-soft)',
-            color: 'var(--lk-accent)',
-          }}
-        >
-          <Icon name="Chat" size="sm" />
-        </span>
-        {editing ? uiText('chat.edit.comment.bc6a0d') : uiText('chat.comment.on.selection.8af6f4')}
-      </div>
-      <div
-        style={{
-          marginBottom: 9,
-          padding: '7px 9px',
-          borderLeft: '2px solid var(--lk-accent)',
-          borderRadius: '2px 6px 6px 2px',
-          background: 'color-mix(in oklab, var(--lk-accent) 7%, var(--lk-bg-2))',
-          color: 'var(--lk-fg-2)',
-          fontSize: 10.5,
-          fontFamily: 'var(--lk-ff-mono)',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
-        }}
-        title={selectedText}
-      >
-        “{selectedText}”
-      </div>
       <textarea
         ref={textareaRef}
-        className="lk-input"
         value={comment}
         onInput={(event) => onCommentChange(event.currentTarget.value)}
+        onFocus={(event) => {
+          event.currentTarget.style.borderColor = 'var(--lk-accent)';
+          event.currentTarget.style.boxShadow = '0 0 0 3px color-mix(in oklab, var(--lk-accent) 18%, transparent)';
+        }}
+        onBlur={(event) => {
+          event.currentTarget.style.borderColor = 'var(--lk-border)';
+          event.currentTarget.style.boxShadow = 'none';
+        }}
         onKeyDown={(event) => {
           if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
             event.preventDefault();
@@ -115,30 +106,48 @@ export function DiffSelectionCommentPopover({
         }}
         placeholder={uiText('components.comment.on.the.selected.text.23c41e')}
         aria-label={uiText('chat.comment.on.a03f21', { value0: filePath, value1: line })}
-        style={{
-          width: '100%',
-          minHeight: 68,
-          maxHeight: 160,
-          resize: 'vertical',
-          fontSize: 11.5,
-          lineHeight: 1.45,
-          boxSizing: 'border-box',
-        }}
+        style={textareaStyle}
       />
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, marginTop: 6 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginTop: 8 }}>
         <div>
           {editing && onDelete ? (
-            <button type="button" className="lk-btn lk-ghost lk-sm" onClick={onDelete}>
-              {uiText('chat.delete.8e7c13')}
+            <button
+              type="button"
+              onClick={onDelete}
+              aria-label={uiText('chat.delete.8e7c13')}
+              title={uiText('chat.delete.8e7c13')}
+              style={{ ...iconButtonBaseStyle, borderColor: 'color-mix(in oklab, var(--lk-err) 35%, var(--lk-border))', color: 'var(--lk-err)' }}
+            >
+              <Icon name="Trash" size="sm" />
             </button>
           ) : null}
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button type="button" className="lk-btn lk-ghost lk-sm" onClick={onCancel}>
-            {uiText('components.cancel.c111e0')}
+          <button
+            type="button"
+            onClick={onCancel}
+            aria-label={uiText('components.cancel.c111e0')}
+            title={uiText('components.cancel.c111e0')}
+            style={iconButtonBaseStyle}
+          >
+            <Icon name="X" size="sm" />
           </button>
-          <button type="button" className="lk-btn lk-primary lk-sm" disabled={!comment.trim()} onClick={onSubmit}>
-            {editing ? uiText('chat.save.93bf2d') : uiText('chat.add.to.chat.a253ae')}
+          <button
+            type="button"
+            disabled={!canSubmit}
+            onClick={onSubmit}
+            aria-label={editing ? uiText('chat.save.93bf2d') : uiText('chat.add.to.chat.a253ae')}
+            title={editing ? uiText('chat.save.93bf2d') : uiText('chat.add.to.chat.a253ae')}
+            style={{
+              ...iconButtonBaseStyle,
+              border: '1px solid transparent',
+              background: canSubmit ? 'var(--lk-accent)' : 'color-mix(in oklab, var(--lk-accent) 30%, var(--lk-bg-3))',
+              color: 'var(--lk-on-accent, white)',
+              cursor: canSubmit ? 'pointer' : 'not-allowed',
+              opacity: canSubmit ? 1 : 0.6,
+            }}
+          >
+            <Icon name="Check" size="sm" />
           </button>
         </div>
       </div>
