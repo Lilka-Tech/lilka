@@ -103,7 +103,7 @@ describe('Marketplace plugin integrity before persistence', () => {
     await plugins.setTrust(installed.id, true);
     const before = await db.getRepository(PluginEntity).findOneByOrFail({ id: installed.id });
     const beforeCounts = await counts();
-    const objects = await readdir(join(storageRoot, 'objects'), { recursive: true });
+    const objects = (await readdir(join(storageRoot, 'objects'), { recursive: true })).sort();
     await writeFile(
       join(source, '.codex-plugin/plugin.json'),
       JSON.stringify({ name: 'integrity-fixture', version: '2.0.0', description: 'Must not replace installed metadata' }),
@@ -112,7 +112,7 @@ describe('Marketplace plugin integrity before persistence', () => {
     await expect(catalog.installGitPlugin({ id: entry.id, version: entry.version, scope: 'personal' })).rejects.toThrow(/digest mismatch/);
     expect(await db.getRepository(PluginEntity).findOneByOrFail({ id: installed.id })).toEqual(before);
     expect(await counts()).toEqual(beforeCounts);
-    expect(await readdir(join(storageRoot, 'objects'), { recursive: true })).toEqual(objects);
+    expect((await readdir(join(storageRoot, 'objects'), { recursive: true })).sort()).toEqual(objects);
     expect(await readdir(join(storageRoot, '.staging'))).toEqual([]);
   });
 });
