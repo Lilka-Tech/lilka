@@ -41,7 +41,9 @@ describe('simple worktree UI contract', () => {
     expect(composer).toContain('ReviewCommentAttachment');
     expect(composer).toContain('<ComposerAttachmentChip');
     expect(reviewWorkspace).not.toContain('Integrar agora');
-    expect(reviewWorkspace).toContain('refetchInterval: 10_000');
+    expect(reviewWorkspace).not.toContain('refetchInterval: 10_000');
+    expect(reviewWorkspace).not.toContain('refetchInterval: 15_000');
+    expect(reviewWorkspace).toContain('filesystemWatcherRouter.subscribeFolderChanges.useSubscription');
     expect(bottomBar).toContain("activeTab === 'work'");
     expectLabel(bottomBar, 'Show files and terminals');
     expect(bottomBar).toContain('setCodeSidebarHidden(!codeSidebarHidden)');

@@ -913,7 +913,10 @@ const appRouter = t.router({
     disconnectMcp: publicProcedure
       .input(DisconnectMcpSchema)
       .output(McpResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    subscribeMcps: publicProcedure
+      .output(McpListResponseSchema)
+      .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   historyDeletionRouter: t.router({
     reassess: publicProcedure

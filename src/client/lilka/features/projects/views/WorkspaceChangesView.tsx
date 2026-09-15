@@ -12,7 +12,7 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
   const utils = trpc.useUtils();
   const { scope } = useActiveProject();
   const projectFolderPath = scope?.project.localFolderPath ?? '';
-  const worktrees = trpc.worktreeRouter.listProjectWorktrees.useQuery({ projectId }, { refetchInterval: 15_000 });
+  const worktrees = trpc.worktreeRouter.listProjectWorktrees.useQuery({ projectId });
   const importedLineages = trpc.worktreeRouter.listImportedLineages.useQuery({ projectId });
   const [importedLineageRef, setImportedLineageRef] = useState('');
   const openImportedLineage = trpc.worktreeRouter.openImportedLineage.useMutation({
@@ -76,11 +76,40 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
   );
   const changes = trpc.worktreeRouter.queryWorkspaceChanges.useQuery(
     { projectId, selection: reviewSelection ?? { version: 1, members: [] }, repositoryPath: activeRepository?.repositoryPath },
-    { enabled: Boolean(reviewSelection?.members.length && activeRepository), refetchInterval: 10_000 },
+    { enabled: Boolean(reviewSelection?.members.length && activeRepository) },
   );
   const visibleChanges = (changes.data?.changes ?? []).filter(
     (change) => change.repositoryId === activeRepository?.repositoryPath || change.repositoryRelativePath === activeRepository?.repositoryRelativePath,
   );
+
+  // Replace the previous polling (worktrees 15s / changes 10s) with filesystem-driven
+  // invalidation. A short debounce coalesces bursts of file events into a single refetch.
+  const invalidateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scheduleWorkspaceRefresh = useCallback(() => {
+    if (invalidateTimerRef.current) clearTimeout(invalidateTimerRef.current);
+    invalidateTimerRef.current = setTimeout(() => {
+      invalidateTimerRef.current = null;
+      void utils.worktreeRouter.listProjectWorktrees.invalidate({ projectId });
+      void utils.worktreeRouter.queryWorkspaceChanges.invalidate();
+    }, 250);
+  }, [projectId, utils]);
+  useEffect(() => {
+    return () => {
+      if (invalidateTimerRef.current) clearTimeout(invalidateTimerRef.current);
+    };
+  }, []);
+  // The project root can contain nested repositories and files at any depth; git-status
+  // changes come from nested writes under .git/ (index, refs, …). A recursive watch is
+  // required so those nested events reach the debounced invalidation. The watcher adapter
+  // is built on native fs.watch precisely to make recursive watching cheap and EMFILE-safe.
+  trpc.filesystemWatcherRouter.subscribeFolderChanges.useSubscription(
+    { path: projectFolderPath, recursive: true, projectRoot: projectFolderPath },
+    {
+      enabled: Boolean(projectFolderPath),
+      onData: () => scheduleWorkspaceRefresh(),
+    },
+  );
+
   const activeSession = useMemo(
     () =>
       activeMember && reviewSelection
@@ -198,7 +227,8 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
       </div>
       {importedLineages.data?.length ? (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: '6px 8px', borderTop: '1px solid var(--lk-border)', alignItems: 'center' }}>
-          <select className="lk-select lk-control-compact"
+          <select
+            className="lk-select lk-control-compact"
             aria-label={uiText('components.shared.workspace.32abb4')}
             value={importedLineageRef}
             onChange={(event) => setImportedLineageRef(event.target.value)}

@@ -45,7 +45,20 @@ export function McpLayout() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
 
-  const mcpsQuery = trpc.mcpRouter.queryMcps.useQuery(undefined, { refetchInterval: 5000 });
+  const utils = trpc.useUtils();
+  const mcpsQuery = trpc.mcpRouter.queryMcps.useQuery(undefined);
+  // Live updates replace the previous 5s polling: the backend emits the full list
+  // (with connectionStatus + tools) on any change, and we push it into the query cache.
+  // The subscription output type cannot be statically inferred from a generator procedure,
+  // so onData is received untyped; we cast to the query's own data type at setData. Unlike
+  // `as never`, this cast is shape-checked against queryMcps, so a divergence in the query
+  // schema surfaces as a compile error here.
+  type McpList = NonNullable<(typeof mcpsQuery)['data']>;
+  trpc.mcpRouter.subscribeMcps.useSubscription(undefined, {
+    onData: (list) => {
+      utils.mcpRouter.queryMcps.setData(undefined, list as unknown as McpList);
+    },
+  });
   const servers = (mcpsQuery.data ?? []) as unknown as McpServer[];
 
   const gridItems = useMemo(() => servers.map(toGridItem), [servers]);

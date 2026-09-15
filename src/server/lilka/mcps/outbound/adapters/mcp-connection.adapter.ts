@@ -1,10 +1,11 @@
-import { BadRequestException, Injectable, InternalServerErrorException, type OnApplicationShutdown } from '@nestjs/common';
+import { BadRequestException, Injectable, InternalServerErrorException, type OnApplicationShutdown, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { isRemoteMcpTransport, McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { lazyModule } from '@/server/shared/helpers/lazy-module.helper';
 import type { UUID } from '@/server/shared/types/uuid';
 import { McpConnectionContract, type McpDiscoveredTool } from '../../domain/contracts/mcp-connection.contract';
 import { McpEntity } from '../../domain/entities/mcp.entity';
+import { McpLiveEventService } from '../../domain/services/mcp-live-event.service';
 import { McpSecurityPolicyService } from '../../domain/services/mcp-security-policy.service';
 import { PluginMcpSecretResolverService } from '../../domain/services/plugin-mcp-secret-resolver.service';
 
@@ -33,6 +34,7 @@ export class McpConnectionAdapter implements McpConnectionContract, OnApplicatio
     private readonly logger: PinoLogger,
     private readonly securityPolicy: McpSecurityPolicyService,
     private readonly pluginSecrets: PluginMcpSecretResolverService,
+    @Optional() private readonly liveEvents?: McpLiveEventService,
   ) {}
 
   async connect(mcp: McpEntity): Promise<McpDiscoveredTool[]> {
@@ -115,7 +117,12 @@ export class McpConnectionAdapter implements McpConnectionContract, OnApplicatio
     let closed = false;
     client.onclose = () => {
       closed = true;
-      if (this.clients.get(mcp.id) === client) this.clients.delete(mcp.id);
+      if (this.clients.get(mcp.id) === client) {
+        this.clients.delete(mcp.id);
+        // A spontaneous disconnect (not driven by a mutation) still changes the
+        // observable connection status, so notify live subscribers.
+        this.liveEvents?.publishChanged();
+      }
     };
 
     try {

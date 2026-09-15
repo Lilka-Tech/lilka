@@ -5,6 +5,7 @@ import { McpEntity } from './domain/entities/mcp.entity';
 import { McpRepository } from './domain/repositories/mcp.repository';
 import { McpToolRepository } from './domain/repositories/mcp-tool.repository';
 import { McpLifecycleCoordinator } from './domain/services/mcp-lifecycle-coordinator.service';
+import { McpLiveEventService } from './domain/services/mcp-live-event.service';
 import { McpSecurityPolicyService } from './domain/services/mcp-security-policy.service';
 import { PluginMcpSecretResolverService } from './domain/services/plugin-mcp-secret-resolver.service';
 import { ConnectMcpUseCase } from './domain/use-cases/connect-mcp.use-case';
@@ -27,6 +28,7 @@ import { McpConnectionAdapter } from './outbound/adapters/mcp-connection.adapter
     { provide: McpRepository, useClass: McpRepositoryAdapter },
     McpToolRepository,
     McpLifecycleCoordinator,
+    McpLiveEventService,
     McpSecurityPolicyService,
     PluginMcpSecretResolverService,
     QueryMcpsUseCase,
@@ -57,6 +59,7 @@ import { McpConnectionAdapter } from './outbound/adapters/mcp-connection.adapter
     ExecuteMcpToolUseCase,
     McpConnectionAdapter,
     McpConnectionContract,
+    McpLiveEventService,
   ],
 })
 export class McpsModule {}

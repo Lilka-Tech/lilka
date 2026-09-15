@@ -58,4 +58,36 @@ describe('McpRouter integration', () => {
     expect(deleted.id).toBe(mcpId);
     await expect(mcpRouter.queryMcpById({ id: mcpId })).rejects.toBeInstanceOf(NotFoundException);
   });
+
+  it('emits an initial snapshot then re-emits the full list after a mutation', async () => {
+    const abortController = new AbortController();
+    const subscription = mcpRouter.subscribeMcps({ signal: abortController.signal } as any);
+
+    const snapshot = await subscription.next();
+    expect(snapshot.done).toBe(false);
+    expect(Array.isArray(snapshot.value)).toBe(true);
+    const snapshotCount = (snapshot.value as unknown[]).length;
+
+    // A mutation publishes a change signal, which the subscription turns into a
+    // fresh full-list emission with connectionStatus for each MCP.
+    const nextEvent = subscription.next();
+    const created = await mcpRouter.createMcp({
+      name: 'SubscriptionMCP',
+      transport: 'stdio' as any,
+      command: 'echo',
+      args: ['live'],
+    });
+    const update = await nextEvent;
+
+    expect(update.done).toBe(false);
+    const list = update.value as Array<{ id: string; connectionStatus: string }>;
+    expect(list.length).toBe(snapshotCount + 1);
+    const createdEntry = list.find((mcp) => mcp.id === created.id);
+    expect(createdEntry).toBeDefined();
+    expect(createdEntry?.connectionStatus).toBe('disconnected');
+
+    abortController.abort();
+    await subscription.return?.(undefined);
+    await mcpRouter.deleteMcp({ id: created.id });
+  });
 });
