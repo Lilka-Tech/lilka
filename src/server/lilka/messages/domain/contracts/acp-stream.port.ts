@@ -48,6 +48,7 @@ export type AcpClientCapabilities = {
   fs?: { readTextFile?: boolean; writeTextFile?: boolean };
   terminal?: boolean;
   elicitation?: { form?: Record<string, never> };
+  _meta?: { parameterizedModelPicker?: boolean };
 };
 
 /** Opaque handle to a live ACP connection. Implementations define the internal structure. */

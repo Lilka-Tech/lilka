@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
@@ -69,14 +69,24 @@ export function AcpOptionsBar({ agentId, acpProvider, discovery, warmStatus, onR
   const savedOptions = (agentQuery.data?.acpOptions ?? {}) as Record<string, unknown>;
   const savedKey = JSON.stringify(savedOptions);
   const [values, setValues] = useState<Record<string, unknown>>(savedOptions);
-  // Track the last SERVER snapshot we adopted. We only re-seed local values when the server
-  // data itself changes — never after a local edit — so the user's choice is not overwritten
-  // by a stale query result before the mutation + invalidation round-trips.
-  const [lastServerKey, setLastServerKey] = useState(savedKey);
-  if (savedKey !== lastServerKey) {
-    setLastServerKey(savedKey);
-    setValues(savedOptions);
-  }
+  // Re-seed local values only when the SERVER snapshot itself changes — never on every render —
+  // so a local edit is not overwritten and we do not trigger a render loop. Keeping this in an
+  // effect (keyed on the serialized options) avoids state updates during render.
+  const savedOptionsRef = useRef(savedOptions);
+  savedOptionsRef.current = savedOptions;
+  const lastServerKeyRef = useRef(savedKey);
+  useEffect(() => {
+    if (lastServerKeyRef.current !== savedKey) {
+      lastServerKeyRef.current = savedKey;
+      setValues(savedOptionsRef.current);
+    }
+  }, [savedKey]);
+
+  // Optimistic per-option overrides. A `<select>` bound only to the server's `currentValue` would
+  // visually snap back to the old value while the async `session/set_config_option` round-trips,
+  // making selections feel broken. We record the user's pending choice here so the control reflects
+  // it immediately, then clear it once the refreshed discovery (authoritative) catches up.
+  const [pending, setPending] = useState<Record<string, string | boolean>>({});
 
   const persist = (next: Record<string, unknown>) => {
     setValues(next);
@@ -88,27 +98,60 @@ export function AcpOptionsBar({ agentId, acpProvider, discovery, warmStatus, onR
       .catch(() => {});
   };
 
+  // Builds the coherent option set advertised by the (fresh) discovery, so persisted `acpOptions`
+  // never accumulates stale keys from previously selected models (e.g. keeping Claude's `effort`
+  // after switching to Composer). Each key mirrors the server-confirmed `currentValue`.
+  const coherentOptionsFrom = (result: {
+    configOptions: AcpDiscoveryResultResponse['configOptions'];
+    modes: AcpDiscoveryResultResponse['modes'];
+  }): Record<string, unknown> => {
+    const next: Record<string, unknown> = {};
+    for (const option of result.configOptions ?? []) {
+      if (option.currentValue !== null && option.currentValue !== undefined) next[option.id] = option.currentValue;
+    }
+    if (result.modes?.currentModeId) next.mode = result.modes.currentModeId;
+    return next;
+  };
+
   const update = (key: string, value: string | boolean, kind: 'config' | 'mode' = 'config') => {
-    // Persist the choice on the agent so future warm sessions start with it.
-    persist({ ...values, [key]: value });
-    // Apply it to the *live* session so model-dependent options (reasoning, context window, …)
-    // reload in place — per the ACP spec, session/set_config_option returns the complete,
-    // updated option set. This avoids tearing down and re-warming the session (no loader flicker).
-    if (!warmSessionId) return;
+    // Reflect the choice immediately (optimistic), so the control does not snap back mid-request.
+    setPending((prev) => ({ ...prev, [key]: value }));
+
+    if (!warmSessionId) {
+      // No live session to reconcile against — persist the raw choice so a future warm session adopts it.
+      persist({ ...values, [key]: value });
+      return;
+    }
+    // Apply on the *live* session. The ACP returns the COMPLETE, updated option set for the new
+    // selection (model-dependent params included), which we push to the UI and persist as the
+    // coherent set — so switching models correctly swaps effort/context/thinking/etc.
     void trpcClient.acpRouter.setWarmSessionConfigOption
       .mutate({ warmSessionId, optionId: key, value, kind })
       .then((result) => {
-        onDiscoveryUpdate?.({
+        const discoveryUpdate = {
           ok: result.ok,
           error: result.error ?? null,
           agentCapabilities: null,
           configOptions: result.configOptions,
           modes: result.modes,
           availableCommands: result.availableCommands,
-        });
+        };
+        onDiscoveryUpdate?.(discoveryUpdate);
+        persist(coherentOptionsFrom(discoveryUpdate));
+        // The refreshed discovery is now authoritative; drop all optimistic overrides.
+        setPending({});
       })
-      .catch(() => {});
+      .catch(() => {
+        // The change was rejected (e.g. session busy) — revert the optimistic override.
+        setPending((prev) => {
+          const { [key]: _dropped, ...rest } = prev;
+          return rest;
+        });
+      });
   };
+
+  const displayValue = (option: AcpDiscoveryResultResponse['configOptions'][number]): string | boolean =>
+    option.id in pending ? pending[option.id] : (option.currentValue ?? '');
 
   const configOptions = discovery?.ok ? (discovery.configOptions ?? []) : [];
   const modes = discovery?.ok ? discovery.modes : null;
@@ -144,7 +187,7 @@ export function AcpOptionsBar({ agentId, acpProvider, discovery, warmStatus, onR
                 <input
                   type="checkbox"
                   aria-label={option.name}
-                  checked={Boolean(values[option.id] ?? option.currentValue)}
+                  checked={Boolean(displayValue(option))}
                   onChange={(event) => update(option.id, event.target.checked)}
                 />
                 {option.name}
@@ -156,7 +199,7 @@ export function AcpOptionsBar({ agentId, acpProvider, discovery, warmStatus, onR
                 aria-label={option.name}
                 title={option.name}
                 style={optionSelectStyle}
-                value={String(values[option.id] ?? option.currentValue ?? '')}
+                value={String(displayValue(option) ?? '')}
                 onChange={(event) => update(option.id, event.target.value)}
               >
                 {option.options?.map((item) => (
@@ -173,7 +216,7 @@ export function AcpOptionsBar({ agentId, acpProvider, discovery, warmStatus, onR
               aria-label={uiText('components.acp.mode.4839f9')}
               title={uiText('components.acp.mode.4839f9')}
               style={optionSelectStyle}
-              value={String(values.mode ?? modes.currentModeId)}
+              value={String((typeof pending.mode === 'string' ? pending.mode : undefined) ?? modes.currentModeId ?? '')}
               onChange={(event) => update('mode', event.target.value, 'mode')}
             >
               {modes.availableModes.map((mode) => (

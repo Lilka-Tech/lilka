@@ -272,6 +272,7 @@ describe('AcpStreamAdapter', () => {
     const sessionRequest = received.find((message) => message.method === 'session/new');
     const promptRequest = received.find((message) => message.method === 'session/prompt');
     expect(initializeRequest.params.clientCapabilities.terminal).toBeUndefined();
+    expect(initializeRequest.params.clientCapabilities._meta?.parameterizedModelPicker).toBe(true);
     expect(sessionRequest.params.mcpServers.some((server: { name?: string }) => server.name === 'lilka-workspace')).toBe(true);
     expect(promptRequest.params.prompt[0].text).toContain('Never use the ACP native terminal capability');
     expect(promptRequest.params.prompt[0].text).toContain('run_shell from the lilka-workspace MCP server');
@@ -529,6 +530,7 @@ describe('AcpStreamAdapter', () => {
       fs: { readTextFile: true, writeTextFile: true },
       terminal: true,
       elicitation: { form: {} },
+      _meta: { parameterizedModelPicker: true },
     });
   });
 

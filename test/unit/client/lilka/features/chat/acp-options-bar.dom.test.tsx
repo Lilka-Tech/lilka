@@ -258,3 +258,300 @@ it('sends kind="mode" when changing the legacy modes selector', async () => {
     browser.happyDOM.abort();
   }
 });
+
+it('renders per-model parameter config options (effort/context/thinking) as first-class selectable controls', async () => {
+  const browser = new Window();
+  Object.assign(globalThis, {
+    window: browser,
+    document: browser.document,
+    HTMLElement: browser.HTMLElement,
+    Node: browser.Node,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  setWarmSessionConfigOption.mockClear();
+  const props = {
+    agentId: 'agent-a',
+    projectId: 'project-a',
+    acpProvider: { id: 'provider-a', name: 'Cursor Agent', command: 'cursor-agent' },
+    warmSessionId: 'warm-1',
+    onDiscoveryUpdate: mock(),
+    // Shape returned by Cursor when the client sends clientCapabilities._meta.parameterizedModelPicker:true —
+    // model is a clean base id and each parameter is a first-class config option.
+    discovery: {
+      ok: true,
+      modes: null,
+      configOptions: [
+        {
+          id: 'model',
+          name: 'Model',
+          category: 'model',
+          type: 'select',
+          currentValue: 'claude-fable-5-1',
+          options: [
+            { value: 'claude-fable-5-1', name: 'Claude Fable 5.1' },
+            { value: 'claude-sonnet-5', name: 'Claude Sonnet 5' },
+          ],
+        },
+        {
+          id: 'effort',
+          name: 'Effort',
+          category: 'thought_level',
+          type: 'select',
+          currentValue: 'high',
+          options: [
+            { value: 'low', name: 'Low' },
+            { value: 'medium', name: 'Medium' },
+            { value: 'high', name: 'High' },
+            { value: 'xhigh', name: 'Extra High' },
+            { value: 'max', name: 'Max' },
+          ],
+        },
+      ],
+    },
+    warmStatus: 'ready',
+    onRefresh: mock(),
+  } as any;
+  try {
+    await act(async () =>
+      root.render(
+        <MemoryRouter>
+          <AcpOptionsBar {...props} />
+        </MemoryRouter>,
+      ),
+    );
+
+    // Model is a clean base id (no brackets), effort is its own selectable dropdown.
+    const modelSelect = container.querySelector('select[aria-label="Model"]') as HTMLSelectElement;
+    expect(modelSelect.value).toBe('claude-fable-5-1');
+    const effort = container.querySelector('select[aria-label="Effort"]') as HTMLSelectElement;
+    expect(effort).not.toBeNull();
+    expect(effort.value).toBe('high');
+    expect(Array.from(effort.options).map((option) => option.value)).toEqual(['low', 'medium', 'high', 'xhigh', 'max']);
+
+    // Selecting effort=medium applies it live as a normal config option (no bracket serialization).
+    await act(async () => {
+      effort.value = 'medium';
+      effort.dispatchEvent(new browser.Event('change', { bubbles: true }));
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(setWarmSessionConfigOption).toHaveBeenCalledTimes(1);
+    expect(setWarmSessionConfigOption.mock.calls[0]?.[0]).toEqual({
+      warmSessionId: 'warm-1',
+      optionId: 'effort',
+      value: 'medium',
+      kind: 'config',
+    });
+  } finally {
+    await act(async () => root.unmount());
+    browser.happyDOM.abort();
+  }
+});
+
+it('replaces the parameter controls when the selected model changes (model-specific options)', async () => {
+  const browser = new Window();
+  Object.assign(globalThis, {
+    window: browser,
+    document: browser.document,
+    HTMLElement: browser.HTMLElement,
+    Node: browser.Node,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  setWarmSessionConfigOption.mockClear();
+  // Switching model to Composer 2.5 returns ONLY the `fast` param (no effort/context/thinking).
+  setWarmSessionConfigOption.mockImplementationOnce(async () => ({
+    ok: true,
+    error: null,
+    warmSessionId: 'warm-1',
+    status: 'ready',
+    configOptions: [
+      { id: 'mode', category: 'mode', type: 'select', name: 'Mode', currentValue: 'agent', options: [{ value: 'agent', name: 'Agent' }] },
+      {
+        id: 'model',
+        category: 'model',
+        type: 'select',
+        name: 'Model',
+        currentValue: 'composer-2.5',
+        options: [
+          { value: 'claude-fable-5-1', name: 'Claude Fable 5.1' },
+          { value: 'composer-2.5', name: 'Composer 2.5' },
+        ],
+      },
+      { id: 'fast', category: 'model_config', type: 'boolean', name: 'Fast', currentValue: true },
+    ],
+    modes: null,
+    availableCommands: [],
+  }));
+
+  const claudeDiscovery = {
+    ok: true,
+    modes: null,
+    configOptions: [
+      { id: 'mode', name: 'Mode', category: 'mode', type: 'select', currentValue: 'agent', options: [{ value: 'agent', name: 'Agent' }] },
+      {
+        id: 'model',
+        name: 'Model',
+        category: 'model',
+        type: 'select',
+        currentValue: 'claude-fable-5-1',
+        options: [
+          { value: 'claude-fable-5-1', name: 'Claude Fable 5.1' },
+          { value: 'composer-2.5', name: 'Composer 2.5' },
+        ],
+      },
+      {
+        id: 'effort',
+        name: 'Effort',
+        category: 'thought_level',
+        type: 'select',
+        currentValue: 'high',
+        options: [
+          { value: 'high', name: 'High' },
+          { value: 'medium', name: 'Medium' },
+        ],
+      },
+    ],
+  };
+
+  // The parent (ChatPage) owns discovery; simulate it here so patchDiscovery re-renders the bar.
+  let discovery: any = claudeDiscovery;
+  const renderBar = () =>
+    act(async () =>
+      root.render(
+        <MemoryRouter>
+          <AcpOptionsBar
+            agentId="agent-a"
+            projectId="project-a"
+            acpProvider={{ id: 'p', name: 'Cursor', command: 'cursor-agent' } as any}
+            warmSessionId="warm-1"
+            discovery={discovery}
+            warmStatus="ready"
+            onRefresh={() => {}}
+            onDiscoveryUpdate={(next: any) => {
+              discovery = next;
+            }}
+          />
+        </MemoryRouter>,
+      ),
+    );
+
+  try {
+    await renderBar();
+    // Claude model shows an effort selector.
+    expect(container.querySelector('select[aria-label="Effort"]')).not.toBeNull();
+
+    // Switch model to Composer 2.5.
+    const modelSelect = container.querySelector('select[aria-label="Model"]') as HTMLSelectElement;
+    await act(async () => {
+      modelSelect.value = 'composer-2.5';
+      modelSelect.dispatchEvent(new browser.Event('change', { bubbles: true }));
+    });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    // The parent received Composer's option set; re-render with it (as ChatPage would).
+    await renderBar();
+
+    // Effort must be gone; Composer's `fast` toggle must be present.
+    expect(container.querySelector('select[aria-label="Effort"]')).toBeNull();
+    expect(container.querySelector('input[type="checkbox"][aria-label="Fast"]')).not.toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    browser.happyDOM.abort();
+  }
+});
+
+it('keeps the user selection visible immediately while the config change is in flight (no snap-back)', async () => {
+  const browser = new Window();
+  Object.assign(globalThis, {
+    window: browser,
+    document: browser.document,
+    HTMLElement: browser.HTMLElement,
+    Node: browser.Node,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  setWarmSessionConfigOption.mockClear();
+
+  // A mutation that never resolves during the test — the optimistic value must still stick.
+  let resolveMutation: ((v: unknown) => void) | null = null;
+  const deferred = mock(
+    () =>
+      new Promise((resolve) => {
+        resolveMutation = resolve;
+      }),
+  );
+  setWarmSessionConfigOption.mockImplementationOnce(deferred as any);
+
+  try {
+    await act(async () =>
+      root.render(
+        <MemoryRouter>
+          <AcpOptionsBar
+            agentId="agent-a"
+            projectId="project-a"
+            acpProvider={{ id: 'p', name: 'Cursor', command: 'cursor-agent' } as any}
+            warmSessionId="warm-1"
+            discovery={
+              {
+                ok: true,
+                modes: null,
+                configOptions: [
+                  {
+                    id: 'effort',
+                    name: 'Effort',
+                    category: 'thought_level',
+                    type: 'select',
+                    currentValue: 'high',
+                    options: [
+                      { value: 'low', name: 'Low' },
+                      { value: 'medium', name: 'Medium' },
+                      { value: 'high', name: 'High' },
+                    ],
+                  },
+                ],
+              } as any
+            }
+            warmStatus="ready"
+            onRefresh={() => {}}
+            onDiscoveryUpdate={() => {}}
+          />
+        </MemoryRouter>,
+      ),
+    );
+
+    const effort = container.querySelector('select[aria-label="Effort"]') as HTMLSelectElement;
+    expect(effort.value).toBe('high');
+
+    // Change to medium; the mutation is still pending (unresolved).
+    await act(async () => {
+      effort.value = 'medium';
+      effort.dispatchEvent(new browser.Event('change', { bubbles: true }));
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    // Even though discovery still says currentValue='high' and the request hasn't resolved,
+    // the control must show the user's choice.
+    const effortAfter = container.querySelector('select[aria-label="Effort"]') as HTMLSelectElement;
+    expect(effortAfter.value).toBe('medium');
+    expect(setWarmSessionConfigOption).toHaveBeenCalledTimes(1);
+
+    // Let the deferred mutation resolve to avoid dangling handles.
+    resolveMutation?.({ ok: true, error: null, warmSessionId: 'warm-1', status: 'ready', configOptions: [], modes: null, availableCommands: [] });
+    await act(async () => {
+      await Promise.resolve();
+    });
+  } finally {
+    await act(async () => root.unmount());
+    browser.happyDOM.abort();
+  }
+});

@@ -886,6 +886,11 @@ export class AcpStreamAdapter {
         clientCapabilities: {
           ...clientCapabilities,
           elicitation: { form: {} },
+          // Opt into the ACP "parameterized model picker": agents that support it (Cursor, Claude)
+          // then expose per-model parameters (reasoning effort, context window, thinking, …) as
+          // first-class `session/set_config_option` config options with clean model ids, instead of
+          // baking them into a single opaque `model` value. Agents that don't support it ignore this.
+          _meta: { parameterizedModelPicker: true },
         },
         clientInfo: {
           name: 'lilka',
@@ -1863,7 +1868,7 @@ export class AcpStreamAdapter {
     try {
       const initializeRequest = writeRequest('initialize', {
         protocolVersion: 1,
-        clientCapabilities: {},
+        clientCapabilities: { _meta: { parameterizedModelPicker: true } },
         clientInfo: { name: 'lilka', title: 'Lilka', version: '0.0.0' },
       });
       const initializeResult = await this.readWithTimeout(iterator, initializeRequest, handleClientRequest);

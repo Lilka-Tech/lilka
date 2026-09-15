@@ -1858,7 +1858,9 @@ function EmptyState({
         acpAgentId={selectedAgent}
         acpDiscovery={acpWarm.discovery}
         acpWarmStatus={acpWarm.status}
+        acpWarmSessionId={acpWarm.warmSessionId}
         onAcpRefresh={acpWarm.refresh}
+        onAcpDiscoveryUpdate={acpWarm.patchDiscovery}
         nativeAudioInput={!acpProvider && Boolean(resolvedAgent?.model?.inputModalities?.includes('audio'))}
         projectId={projectScope?.projectId ?? null}
         workspaceControl={workspaceControl}

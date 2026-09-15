@@ -748,7 +748,9 @@ function ActiveAgentChat({
             : null
         }
         acpWarmStatus={isGenerating ? 'busy' : acpWarm.status}
+        acpWarmSessionId={acpWarm.warmSessionId}
         onAcpRefresh={acpWarm.refresh}
+        onAcpDiscoveryUpdate={acpWarm.patchDiscovery}
       />
     </>
   );
