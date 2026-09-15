@@ -235,4 +235,9 @@ export const en: Record<string, Message> = {
   'subscription.paid.features.locked.a1f243': 'Subscribe to Pro to unlock these features.',
   'subscription.status.enabled.a1f244': 'Enabled',
   'subscription.status.locked.a1f245': 'Locked',
+  'components.execution.activity.dropdown.a7e2c1': '{value0} activity details',
+  'components.tools.count.8a1f2b': '{value0} tools',
+  'components.reasoning.count.9b3c4d': '{value0} reasoning',
+  'settings.reasoning.and.tools.are.grouped.in.a.collapsible.activity.dropdown.7f1a2b':
+    'Reasoning and successful tool calls are grouped in a collapsible Activity dropdown during chat. Failures and required actions remain visible. This preference belongs to this profile on this device.',
 };

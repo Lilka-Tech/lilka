@@ -3,18 +3,6 @@ import { Window } from 'happy-dom';
 import { act } from 'react';
 
 mock.module('@/client/lilka/components/molecules/StreamingIndicator', () => ({ StreamingIndicator: () => null }));
-mock.module('@/client/lilka/contexts/ConversationPresentationContext', () => ({
-  ConversationPresentationProvider: ({ children }: { children: React.ReactNode }) => children,
-  useConversationPresentation: () => ({
-    mode: 'detailed',
-    showMetrics: false,
-    setMode: () => {},
-    setShowMetrics: () => {},
-    expansions: {},
-    setExpansions: () => {},
-  }),
-  usePresentationDisclosure: () => [true, () => {}] as const,
-}));
 
 it('shows real call duration and reported files, protects failures and keeps the final response visible', async () => {
   const window = new Window();
@@ -57,7 +45,10 @@ it('shows real call duration and reported files, protects failures and keeps the
     );
     expect(container.textContent).not.toContain('short-secret');
     expect(container.textContent).toContain('failed');
-    await act(async () => container.querySelector<HTMLButtonElement>('[data-tool-call-id="ok"]')?.click());
+    expect(container.textContent).not.toContain('1.50 s');
+    const activityToggle = [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('Activity'));
+    expect(activityToggle).not.toBeUndefined();
+    await act(async () => activityToggle!.click());
     expect(container.textContent).toContain('1.50 s');
     expect(container.textContent).toContain('Reported files: qa.txt (modified)');
     expect(container.querySelector('[data-tool-call-id="ok"]')).not.toBeNull();

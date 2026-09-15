@@ -18,9 +18,12 @@ import { type AgentMsgPart, type AgentMsgToolCall, buildMarkdownComponents } fro
 import { CodeModeHtmlPreview, parseHtmlRenderMarker } from './CodeModeHtmlPreview';
 import {
   ExecutionDisclosureContext,
+  ExecutionDisclosureDefaultContext,
   ExecutionDisclosureKeysContext,
   ExecutionPresentation,
+  countExecutionActions,
   partDisclosureId,
+  partitionExecutionParts,
   ToolPresentationSecretsContext,
   useExecutionDisclosure,
 } from './ExecutionPresentation';
@@ -133,7 +136,7 @@ export const AgentMsg = memo(function AgentMsg({
     () => (executionKey ? new Map(renderParts.map((part, index) => [part, `${executionKey}:${partDisclosureId(part, index)}`])) : undefined),
     [executionKey, renderParts],
   );
-  const renderPresentedParts = (selected: AgentMsgPart[], streaming: boolean) =>
+  const renderPresentedParts = (selected: AgentMsgPart[], streaming: boolean, activityDisclosureKey?: string) =>
     groupByAgent && selected.some((part) => getPartAgentName(part)) ? (
       <AgentPartGroups
         parts={selected}
@@ -142,6 +145,7 @@ export const AgentMsg = memo(function AgentMsg({
         isStreaming={streaming}
         awaitingUserPrompt={awaitingUserPrompt}
         tools={tools}
+        activityDisclosureKey={activityDisclosureKey}
       />
     ) : (
       <OrderedParts
@@ -151,6 +155,7 @@ export const AgentMsg = memo(function AgentMsg({
         isStreaming={streaming}
         awaitingUserPrompt={awaitingUserPrompt}
         tools={tools}
+        activityDisclosureKey={activityDisclosureKey}
       />
     );
   const content = (
@@ -167,7 +172,9 @@ export const AgentMsg = memo(function AgentMsg({
               parts={renderParts}
               streaming={isStreaming}
               awaitingUserPrompt={awaitingUserPrompt}
-              renderParts={renderPresentedParts}
+              renderParts={(selected, streaming) =>
+                renderPresentedParts(selected, streaming, executionKey ? `${executionKey}:activity` : undefined)
+              }
             />
           </ExecutionDisclosureKeysContext.Provider>
         </ToolPresentationSecretsContext.Provider>
@@ -287,6 +294,7 @@ function OrderedParts({
   isStreaming,
   awaitingUserPrompt = false,
   tools,
+  activityDisclosureKey,
 }: {
   parts: AgentMsgPart[];
   compact: boolean;
@@ -294,18 +302,37 @@ function OrderedParts({
   isStreaming: boolean;
   awaitingUserPrompt?: boolean;
   tools?: AgentMsgToolCall[];
+  activityDisclosureKey?: string;
 }) {
   const disclosureKeys = useContext(ExecutionDisclosureKeysContext);
   const inheritedDisclosureKey = useContext(ExecutionDisclosureContext);
+  const { activityParts, foregroundParts } = partitionExecutionParts(parts);
   const { phase, toolName } = deriveStreamingPhase(disclosureKeys ? [...disclosureKeys.keys()] : parts, tools ?? [], awaitingUserPrompt);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--lk-chat-activity-gap, 8px)', minWidth: 0 }}>
-      {parts.map((part, index) => (
+      {activityParts.length > 0 && (
+        <ExecutionDisclosureContext.Provider value={activityDisclosureKey}>
+          <ExecutionDisclosureDefaultContext.Provider value={isStreaming}>
+            <ExecutionActivityDropdown
+              parts={activityParts}
+              compact={compact}
+              markdownComponents={markdownComponents}
+              isStreaming={isStreaming}
+            />
+          </ExecutionDisclosureDefaultContext.Provider>
+        </ExecutionDisclosureContext.Provider>
+      )}
+      {foregroundParts.map((part, index) => (
         <ExecutionDisclosureContext.Provider
           key={partDisclosureId(part, index)}
           value={disclosureKeys?.get(part) ?? (inheritedDisclosureKey ? `${inheritedDisclosureKey}:${partDisclosureId(part, index)}` : undefined)}
         >
-          <PartView part={part} compact={compact} markdownComponents={markdownComponents} isStreaming={isStreaming && index === parts.length - 1} />
+          <PartView
+            part={part}
+            compact={compact}
+            markdownComponents={markdownComponents}
+            isStreaming={isStreaming && index === foregroundParts.length - 1 && part.type === 'text'}
+          />
         </ExecutionDisclosureContext.Provider>
       ))}
       {isStreaming && <StreamingIndicator phase={phase} toolName={toolName} />}
@@ -320,6 +347,7 @@ function AgentPartGroups({
   isStreaming,
   awaitingUserPrompt = false,
   tools,
+  activityDisclosureKey,
 }: {
   parts: AgentMsgPart[];
   compact: boolean;
@@ -327,6 +355,7 @@ function AgentPartGroups({
   isStreaming: boolean;
   awaitingUserPrompt?: boolean;
   tools?: AgentMsgToolCall[];
+  activityDisclosureKey?: string;
 }) {
   const groups = groupPartsByAgent(parts);
   const { phase, toolName } = deriveStreamingPhase(parts, tools ?? [], awaitingUserPrompt);
@@ -368,11 +397,108 @@ function AgentPartGroups({
             >
               {group.name}
             </div>
-            <OrderedParts parts={group.parts} compact={compact} markdownComponents={markdownComponents} isStreaming={false} />
+            <OrderedParts
+              parts={group.parts}
+              compact={compact}
+              markdownComponents={markdownComponents}
+              isStreaming={false}
+              activityDisclosureKey={activityDisclosureKey ? `${activityDisclosureKey}:${group.name}` : undefined}
+            />
           </div>
         ))}
       </div>
       {isStreaming && <StreamingIndicator phase={phase} toolName={toolName} />}
+    </div>
+  );
+}
+
+function ExecutionActivityDropdown({
+  parts,
+  compact,
+  markdownComponents,
+  isStreaming,
+}: {
+  parts: AgentMsgPart[];
+  compact: boolean;
+  markdownComponents: Components;
+  isStreaming: boolean;
+}) {
+  const detailsId = useId();
+  const [open, setOpen] = useExecutionDisclosure(isStreaming);
+  const toolCount = countExecutionActions(parts);
+  const reasoningCount = parts.filter((part) => part.type === 'reasoning').length;
+  const summaryParts = [
+    toolCount > 0 ? uiText('components.tools.count.8a1f2b', { value0: toolCount }) : null,
+    reasoningCount > 0 ? uiText('components.reasoning.count.9b3c4d', { value0: reasoningCount }) : null,
+  ].filter(Boolean);
+  return (
+    <div
+      style={{
+        border: '1px solid var(--lk-border)',
+        borderRadius: 6,
+        background: 'var(--lk-bg-2)',
+        overflow: 'hidden',
+      }}
+    >
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        style={{
+          width: '100%',
+          border: 0,
+          background: 'transparent',
+          color: 'var(--lk-fg-2)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          padding: '6px 8px',
+          textAlign: 'left',
+          cursor: 'pointer',
+          fontFamily: 'var(--lk-ff)',
+          fontSize: 11,
+          fontWeight: 600,
+          minHeight: 44,
+        }}
+        aria-expanded={open}
+        aria-controls={detailsId}
+        aria-label={uiText('components.execution.activity.dropdown.a7e2c1', {
+          value0: open ? uiText('components.hide.4f5841') : uiText('components.show.906dc6'),
+        })}
+      >
+        <Icon name="Sparkles" size="sm" />
+        <span>{uiText('components.activity.c1076f')}</span>
+        {summaryParts.length > 0 && (
+          <span style={{ color: 'var(--lk-fg-3)', fontWeight: 400 }}>
+            · {summaryParts.join(' · ')}
+          </span>
+        )}
+        <span style={{ flex: 1 }} />
+        <Icon name="Chev" size="sm" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.12s', flexShrink: 0 }} />
+      </button>
+      {open && (
+        <div
+          id={detailsId}
+          style={{
+            borderTop: '1px solid var(--lk-border)',
+            padding: 8,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 'var(--lk-chat-activity-gap, 8px)',
+            minWidth: 0,
+          }}
+        >
+          {parts.map((part, index) => (
+            <PartView
+              key={partDisclosureId(part, index)}
+              part={part}
+              compact={compact}
+              markdownComponents={markdownComponents}
+              embedded
+              isStreaming={isStreaming && index === parts.length - 1}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -382,13 +508,15 @@ function PartView({
   compact,
   markdownComponents,
   isStreaming,
+  embedded = false,
 }: {
   part: AgentMsgPart;
   compact: boolean;
   markdownComponents: Components;
   isStreaming?: boolean;
+  embedded?: boolean;
 }) {
-  if (part.type === 'tool-call') return <ToolCallPart toolCall={part.toolCall} />;
+  if (part.type === 'tool-call') return <ToolCallPart toolCall={part.toolCall} embedded={embedded} />;
   if (part.type === 'activity') return <ActivityPart activity={part.activity} />;
   if (part.type === 'acp-user-prompt') {
     if (part.resolved) {
@@ -420,7 +548,7 @@ function PartView({
     }
     return <AcpUserPromptCard prompt={part.prompt} disabled onSubmit={() => undefined} />;
   }
-  if (part.type === 'reasoning') return <ReasoningPart text={part.text} isActive={part.isActive} />;
+  if (part.type === 'reasoning') return <ReasoningPart text={part.text} isActive={part.isActive} embedded={embedded} />;
   return <ResponsePart text={part.text} compact={compact} markdownComponents={markdownComponents} isStreaming={isStreaming} />;
 }
 
@@ -486,67 +614,38 @@ function ResponsePart({
 }) {
   const displayText = stripInlineReasoningTags(text).trim();
   const [completedText, activeLine] = useMemo(() => (isStreaming ? splitAtLastNewline(displayText) : [displayText, '']), [displayText, isStreaming]);
+  if (!displayText) {
+    return <span style={{ color: 'var(--lk-fg-3)' }}>{uiText('components.response.has.no.visible.text.b15d0b')}</span>;
+  }
   return (
     <div
       style={{
-        border: '1px solid var(--lk-border)',
-        background: 'var(--lk-panel)',
-        borderRadius: 8,
-        overflow: 'hidden',
+        fontSize: `calc(${compact ? 12 : 13.5}px * var(--lk-chat-font-scale, 1))`,
+        lineHeight: 1.7,
+        color: 'var(--lk-fg)',
+        minWidth: 0,
+        maxWidth: '100%',
+        overflowWrap: 'anywhere',
       }}
+      dir="auto"
     >
-      <div
-        style={{
-          minHeight: 30,
-          padding: '6px 10px',
-          borderBottom: '1px solid var(--lk-border)',
-          background: 'var(--lk-bg-2)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-          color: 'var(--lk-fg-3)',
-          fontSize: 11,
-          fontWeight: 600,
-        }}
-      >
-        <Icon name="Prompt" size="sm" />
-
-        {uiText('components.response.40f5bf')}
-      </div>
-      <div
-        style={{
-          padding: compact ? '9px 10px' : 'var(--lk-chat-message-padding, 11px 12px)',
-          fontSize: `calc(${compact ? 12 : 13.5}px * var(--lk-chat-font-scale, 1))`,
-          lineHeight: 1.7,
-          color: 'var(--lk-fg)',
-          minWidth: 0,
-          maxWidth: '100%',
-          overflowWrap: 'anywhere',
-        }}
-        dir="auto"
-      >
-        {displayText ? (
-          isStreaming ? (
-            <>
-              {completedText && <MemoizedMarkdown content={completedText} components={markdownComponents} />}
-              {activeLine && (
-                <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-                  {activeLine}
-                </ReactMarkdown>
-              )}
-            </>
-          ) : (
-            <MemoizedMarkdown content={displayText} components={markdownComponents} />
-          )
-        ) : (
-          <span style={{ color: 'var(--lk-fg-3)' }}>{uiText('components.response.has.no.visible.text.b15d0b')}</span>
-        )}
-      </div>
+      {isStreaming ? (
+        <>
+          {completedText && <MemoizedMarkdown content={completedText} components={markdownComponents} />}
+          {activeLine && (
+            <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+              {activeLine}
+            </ReactMarkdown>
+          )}
+        </>
+      ) : (
+        <MemoizedMarkdown content={displayText} components={markdownComponents} />
+      )}
     </div>
   );
 }
 
-function ToolCallPart({ toolCall: rawToolCall }: { toolCall: AgentMsgToolCall }) {
+function ToolCallPart({ toolCall: rawToolCall, embedded = false }: { toolCall: AgentMsgToolCall; embedded?: boolean }) {
   const inheritedSecrets = useContext(ToolPresentationSecretsContext);
   const toolCall = useMemo(() => {
     const secrets = [...inheritedSecrets, ...collectPresentationSecrets(rawToolCall.input)];
@@ -593,6 +692,78 @@ function ToolCallPart({ toolCall: rawToolCall }: { toolCall: AgentMsgToolCall })
       : [];
     return { target: typeof target === 'string' ? target : undefined, files };
   }, [toolCall.input, toolCall.out]);
+  if (embedded) {
+    return (
+      <div
+        style={{
+          border: `1px solid ${failure ? 'color-mix(in oklab, var(--lk-err) 35%, var(--lk-border))' : 'var(--lk-border)'}`,
+          background: failure ? 'var(--lk-err-soft)' : 'var(--lk-panel)',
+          borderRadius: 6,
+          fontFamily: 'var(--lk-ff-mono)',
+          fontSize: 11,
+          overflow: 'hidden',
+        }}
+        data-tool-call-id={toolCall.id}
+      >
+        <div
+          style={{
+            color: 'var(--lk-fg-2)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            padding: '6px 8px',
+            minHeight: 32,
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minWidth: 0, color: tone, flex: '1 1 auto' }}>
+            <Icon name={failure ? 'Flag' : 'Tool'} size="sm" />
+            <b style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={toolName}>
+              {toolName}
+            </b>
+          </span>
+          <span style={{ color: failure ? 'var(--lk-err)' : 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff)', whiteSpace: 'nowrap', flexShrink: 0 }}>{status}</span>
+        </div>
+        <div style={{ padding: '0 8px 6px', display: 'flex', flexWrap: 'wrap', gap: 8, color: 'var(--lk-fg-3)' }}>
+          <span title={uiText('components.interval.between.the.recorded.start.and.completion.events.of.d2fc0b')}>{durationLabel}</span>
+          {toolCall.id && (
+            <span title={toolCall.id}>
+              {uiText('components.call.3d035d')} {toolCall.id.slice(0, 8)}
+            </span>
+          )}
+        </div>
+        {metadata.target && (
+          <div style={{ padding: '0 8px 6px', overflowWrap: 'anywhere', color: 'var(--lk-fg-2)' }}>
+            {uiText('components.target.3b2028')} {metadata.target.slice(0, 180)}
+            {metadata.target.length > 180 ? '…' : ''}
+          </div>
+        )}
+        {metadata.files.length > 0 && (
+          <div style={{ padding: '0 8px 6px', overflowWrap: 'anywhere', color: 'var(--lk-fg-2)' }}>
+            {uiText('components.reported.files.2c73b6')} {metadata.files.slice(0, 2).join(', ')}
+            {metadata.files.length > 2 ? uiText('components.and.more.4e774f', { value0: metadata.files.length - 2 }) : ''}
+          </div>
+        )}
+        <div style={{ borderTop: '1px solid var(--lk-border)', padding: 8, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+          {failure && <ToolRecoveryPanel failure={failure} />}
+          {metadata.files.length > 0 && (
+            <section aria-label={uiText('components.files.involved.072d6f')}>
+              <strong>{uiText('components.files.involved.as.reported.by.the.tool.12b520')}</strong>
+              <ul>
+                {metadata.files.slice(0, 20).map((file) => (
+                  <li key={file} style={{ overflowWrap: 'anywhere' }}>
+                    {file}
+                  </li>
+                ))}
+              </ul>
+              {metadata.files.length > 20 && <span>{uiText('components.limited.to.20.files.see.the.available.output.4c581a')}</span>}
+            </section>
+          )}
+          {hasInput ? <ToolPayloadInspector label={uiText('components.input.73f831')} value={toolCall.input} /> : <AcpToolMetadata toolCall={toolCall} />}
+          {toolCall.out && <ToolPayloadInspector label={uiText('components.output.70db5e')} value={toolCall.out} />}
+        </div>
+      </div>
+    );
+  }
   return (
     <div
       style={{
@@ -770,9 +941,47 @@ function AcpToolMetadata({ toolCall }: { toolCall: AgentMsgToolCall }) {
   );
 }
 
-function ReasoningPart({ text, isActive }: { text: string; isActive?: boolean }) {
+function ReasoningPart({ text, isActive, embedded = false }: { text: string; isActive?: boolean; embedded?: boolean }) {
   const detailsId = useId();
   const [open, setOpen] = useExecutionDisclosure();
+  if (embedded) {
+    return (
+      <div style={{ border: '1px solid var(--lk-border)', borderRadius: 6, background: 'var(--lk-panel)', overflow: 'hidden' }}>
+        <div
+          style={{
+            padding: '6px 8px',
+            fontSize: 11,
+            color: 'var(--lk-fg-3)',
+            fontWeight: 600,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+          }}
+        >
+          <Icon name="Sparkles" size="sm" />
+          {uiText('components.reasoning.b25905')}
+          {isActive ? uiText('components.in.progress.83fcae') : ''}
+        </div>
+        <pre
+          style={{
+            margin: 0,
+            padding: 8,
+            maxHeight: 220,
+            overflowY: 'auto',
+            whiteSpace: 'pre-wrap',
+            overflowWrap: 'anywhere',
+            wordBreak: 'break-word',
+            fontSize: 11,
+            color: 'var(--lk-fg-2)',
+          }}
+          dir="auto"
+          aria-live={isActive ? 'polite' : undefined}
+        >
+          {text || uiText('components.no.reasoning.details.632ad2')}
+        </pre>
+      </div>
+    );
+  }
   return (
     <div style={{ border: '1px solid var(--lk-border)', borderRadius: 6, background: 'var(--lk-bg-2)' }}>
       <button

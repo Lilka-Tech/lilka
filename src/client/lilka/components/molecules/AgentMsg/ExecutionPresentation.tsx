@@ -1,5 +1,5 @@
 import { createContext, type ReactNode, useContext } from 'react';
-import { useConversationPresentation, usePresentationDisclosure } from '@/client/lilka/contexts/ConversationPresentationContext';
+import { usePresentationDisclosure } from '@/client/lilka/contexts/ConversationPresentationContext';
 import { t as uiText } from '@/client/lilka/i18n';
 import { extractStructuredToolErrorMessage } from '@/client/lilka/utils/infer-tool-output-status';
 import type { AgentMsgPart } from './AgentMsg.helpers';
@@ -30,6 +30,15 @@ export function requiresAttention(part: AgentMsgPart): boolean {
 export function countExecutionActions(parts: AgentMsgPart[]): number {
   return new Set(parts.flatMap((part, index) => (part.type === 'tool-call' ? [part.toolCall.id ?? `part:${index}`] : []))).size;
 }
+export function partitionExecutionParts(parts: AgentMsgPart[]): { activityParts: AgentMsgPart[]; foregroundParts: AgentMsgPart[] } {
+  const activityParts: AgentMsgPart[] = [];
+  const foregroundParts: AgentMsgPart[] = [];
+  for (const part of parts) {
+    if (part.type === 'text' || requiresAttention(part)) foregroundParts.push(part);
+    else activityParts.push(part);
+  }
+  return { activityParts, foregroundParts };
+}
 
 export function ExecutionPresentation({
   executionKey,
@@ -50,10 +59,6 @@ export function ExecutionPresentation({
   awaitingUserPrompt: boolean;
   renderParts: (parts: AgentMsgPart[], streaming: boolean) => ReactNode;
 }) {
-  const preference = useConversationPresentation();
-  // Presentation filters preserve the backend sequence. Never partition response
-  // text from reasoning/tools: that places reasoning after its answer.
-  const visibleParts = parts.filter((part) => part.type === 'text' || preference?.mode === 'detailed' || requiresAttention(part));
   return (
     <section
       aria-label={uiText('components.conversation.content.5f3a7f')}
@@ -69,7 +74,7 @@ export function ExecutionPresentation({
           {error}
         </div>
       )}
-      {renderParts(visibleParts, streaming)}
+      {renderParts(parts, streaming)}
       {!streaming && <ExecutionDeliverables key={executionKey} projectId={projectId} parts={parts} status={status} />}
     </section>
   );
