@@ -23,10 +23,12 @@ export function classifyImpact(files, complete = false) {
   }
   return impact;
 }
-export function changedFiles(base, head = 'HEAD') {
+export function changedFiles(base, head = 'HEAD', cwd = process.cwd()) {
   if (!base || /^0+$/.test(base)) return null;
   try {
-    return execFileSync('git', ['diff', '--name-only', '-z', base, head], { encoding: 'utf8' }).split('\0').filter(Boolean);
+    return execFileSync('git', ['diff', '--no-renames', '--name-only', '-z', base, head], { encoding: 'utf8', cwd, stdio: ['ignore', 'pipe', 'ignore'] })
+      .split('\0')
+      .filter(Boolean);
   } catch {
     return null;
   }

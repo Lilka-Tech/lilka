@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { mutationImpact } from '../../../scripts/ci/mutation-impact.mjs';
+import { assertMutation } from '../../../scripts/ci/check-mutation.mjs';
+import { mutationImpact, mutationTargets } from '../../../scripts/ci/mutation-impact.mjs';
 import { assertNativeMutation } from '../../../scripts/ci/native-mutation.mjs';
 
 const report = (summaries: string[]) => ({
@@ -21,4 +22,22 @@ test('mutation runs only impacted modules and falls back to full', () => {
   expect(mutationImpact(['src/client/website/Home.tsx'])).toEqual({ typescript: false, native: false });
   expect(mutationImpact(null)).toEqual({ typescript: true, native: true });
   expect(mutationImpact(['bun.lock'])).toEqual({ typescript: true, native: true });
+});
+
+test('TypeScript mutation rejects missing, failed, unknown and regressed outcomes', () => {
+  const baseline = { 'critical.ts': 50 };
+  const result = (statuses: string[]) => ({ files: { 'critical.ts': { mutants: statuses.map((status) => ({ status })) } } });
+  expect(() => assertMutation(result(['Killed', 'Survived']), baseline)).not.toThrow();
+  for (const status of ['Pending', 'RuntimeError', 'unknown', 'Survived', 'NoCoverage']) {
+    expect(() => assertMutation(result([status]), baseline)).toThrow();
+  }
+  expect(() => assertMutation({ files: {} }, baseline)).toThrow();
+  expect(() => assertMutation(result(['Ignored']), baseline)).toThrow();
+});
+
+test('mutation selects changed persistence or retrieval modules and expands shared changes', () => {
+  expect(mutationTargets(['src/server/lilka/database/sqlite-integrity.service.ts'])).toHaveLength(2);
+  expect(mutationTargets(['test/unit/server/lilka/modules/knowledge-labs/entity.test.ts'])).toHaveLength(3);
+  expect(mutationTargets(['bun.lock'])).toHaveLength(5);
+  expect(mutationTargets(null)).toHaveLength(5);
 });

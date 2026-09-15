@@ -1,5 +1,7 @@
 {
   "src/server/lilka/knowledge-labs/domain/services/entity-extractor.service.ts": 64,
   "src/server/lilka/knowledge-labs/domain/services/knowledge-graph.service.ts": 66,
-  "src/server/lilka/knowledge-labs/domain/services/knowledge-vector-store.service.ts": 61
+  "src/server/lilka/knowledge-labs/domain/services/knowledge-vector-store.service.ts": 61,
+  "src/server/lilka/database/sqlite-integrity.service.ts": 76,
+  "src/server/lilka/database/sqlite-vec.service.ts": 57
 }

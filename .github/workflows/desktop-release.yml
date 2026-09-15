@@ -155,7 +155,8 @@ jobs:
         env:
           RELEASE_TAG: ${{ needs.prepare-version.outputs.tag }}
         run: bun -e 'await Bun.write("release-source.json", JSON.stringify({sha:process.env.GITHUB_SHA,tag:process.env.RELEASE_TAG}))'
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: desktop-${{ runner.os }}
           path: |-
