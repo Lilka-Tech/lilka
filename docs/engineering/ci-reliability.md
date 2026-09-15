@@ -96,3 +96,11 @@ Limits are +5% per component; existing absolute limits remain. Current floors me
 - Final local checks: typecheck, lint, Knip, dependency rules, React Doctor 100, NestJS Doctor 94 and Fallow 66.1 passed without weakening floors; 43 CI-control tests passed. Linux follow-up tests also passed as a non-root user.
 - Git rename regression test verifies both source and destination areas are selected. Missing/malformed impact outputs fail the final gate rather than silently exempting jobs.
 - Same local commands now include native runner tests, PostgreSQL coverage before the coverage gate and validated SBOM generation. Account artifact quota still requires a hosted rerun result before any delivery claim.
+
+## Hosted follow-up at `5c1fdc374`
+- Run: https://github.com/Lilka-Tech/lilka/actions/runs/35017807253. Quality, native tests, website and audit/SBOM passed. PostgreSQL (10), media (22), real API image readiness/rollback and three desktop builds/runtime/budgets passed their validation steps; report uploads still hit the account quota.
+- The fourth shard reproduced an actual search regression under concurrent load: warm queries reached 3.64 seconds against the existing 2-second budget. The fuzzy matcher repeated identical token comparisons. Deduplicating tokens preserves boolean matching and eliminated redundant work; all seven integration cases passed. Four simultaneous copies constrained to two Linux CPUs then passed with every query between 351 and 691 ms. Thresholds were not raised.
+- The UI smoke reloaded directly into an agent URL and asserted the composer before cold startup completed. It now uses the existing readiness helper and selects the agent through Work, matching the validated UI flow.
+- The complete UI also passed 212/212 under the CI process/memory watchdog (8.3 minutes).
+- Cache correction: Bun package downloads and Electron downloads have separate keys; only desktop packaging restores Electron. The pinned cargo-mutants binary is saved immediately after successful installation, so a later test/report failure cannot force another installation.
+- Mutation compilation explicitly enables Cargo incremental compilation, matching the locally validated runs. The Rust setup action otherwise exports `CARGO_INCREMENTAL=0`; test results remain uncached. Hosted timing comparison is pending.

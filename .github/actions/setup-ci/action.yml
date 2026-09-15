@@ -1,6 +1,9 @@
 name: Set up CI dependencies
 description: Pinned Bun and dependency downloads, without caching test outcomes
 inputs:
+  desktop:
+    description: Cache Electron downloads only for desktop packaging
+    default: 'false'
   native:
     description: Cache native compilation inputs and outputs
     default: 'false'
@@ -12,16 +15,21 @@ runs:
         bun-version: '1.4.2'
     - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
+        path: ~/.bun/install/cache
+        key: bun-downloads-${{ runner.os }}-${{ runner.arch }}-1.4.2-${{ hashFiles('bun.lock') }}
+        restore-keys: bun-downloads-${{ runner.os }}-${{ runner.arch }}-1.4.2-
+    - if: inputs.desktop == 'true'
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
         path: |
-          ~/.bun/install/cache
           ~/.cache/electron
           ~/.cache/electron-builder
           ~/Library/Caches/electron
           ~/Library/Caches/electron-builder
           ~/AppData/Local/electron/Cache
           ~/AppData/Local/electron-builder/Cache
-        key: downloads-${{ runner.os }}-${{ runner.arch }}-bun-1.4.2-${{ hashFiles('bun.lock') }}
-        restore-keys: downloads-${{ runner.os }}-${{ runner.arch }}-bun-1.4.2-
+        key: electron-downloads-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
+        restore-keys: electron-downloads-${{ runner.os }}-${{ runner.arch }}-
     - if: inputs.native == 'true'
       uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87
       with:
