@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { finalizeAgencyTaskResponse, sendTaskResponse } from '../../agency/helpers/fixture-builders';
 import { expect, test } from '../code-fixture';
-import { expandExplorerFolder, openExplorerFile } from '../helpers/code-ui';
+import { expandExplorerFolder, openExplorerFile, pickCoworkAgent } from '../helpers/code-ui';
 import { textResponse } from '../helpers/fixture-builders';
 
 test('edits project code and persists it to the workspace', async ({ page, projectDir }) => {
@@ -17,11 +17,9 @@ test('edits project code and persists it to the workspace', async ({ page, proje
 });
 
 test('sends a message, renders its response and attaches a file in Work', async ({ page, mockApi }) => {
-  const { agentId } = await mockApi.seedAgent('CI smoke agent');
+  await mockApi.seedAgent('CI smoke agent');
   await mockApi.registerFixture('CI smoke agent', textResponse('Deterministic CI response'));
-  const target = new URL(page.url());
-  target.searchParams.set('agent', agentId);
-  await page.goto(target.toString());
+  await pickCoworkAgent(page, 'CI smoke agent');
   const message = page.getByRole('textbox', { name: 'Message', exact: true });
   await expect(message).toBeEnabled();
   await message.fill('Deterministic CI message');

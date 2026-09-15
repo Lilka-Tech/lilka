@@ -24,16 +24,23 @@ jobs:
         with:
           native: "true"
       - id: mutants-cache
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.cargo/bin/cargo-mutants
           key: cargo-mutants-${{ runner.os }}-${{ runner.arch }}-25.3.1
       - name: Install cargo-mutants
         run: cargo install --locked cargo-mutants --version 25.3.1
         if: steps.mutants-cache.outputs.cache-hit != 'true'
+      - name: Cache installed mutation tool
+        if: steps.mutants-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cargo/bin/cargo-mutants
+          key: cargo-mutants-${{ runner.os }}-${{ runner.arch }}-25.3.1
       - name: Run mutation suite
         env:
           CI_BASE_SHA: ${{ inputs.base }}
+          CARGO_INCREMENTAL: "1"
           LILKA_TEST_TIMEOUT_MS: "1800000"
           LILKA_TEST_MAX_RSS_MIB: "4096"
         run: bun test/scripts/run-mutation-suite.mjs

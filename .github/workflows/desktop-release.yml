@@ -48,6 +48,7 @@ jobs:
       - uses: ./.github/actions/setup-ci
         with:
           native: "true"
+          desktop: "true"
       - run: bun run check:runtime-policy
       - name: Install Linux native build dependencies
         if: runner.os == 'Linux'
