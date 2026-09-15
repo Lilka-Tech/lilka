@@ -4,7 +4,7 @@ import { LoggerModule } from 'nestjs-pino';
 import { AcpRegistryService } from '@/server/lilka/acps/domain/services/acp-registry.service';
 
 describe('AcpRegistryService', () => {
-  it('includes Kiro as featured custom agent', async () => {
+  it('includes Kiro as a custom agent without featured highlight', async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [LoggerModule.forRoot({ pinoHttp: { level: 'silent' } })],
       providers: [AcpRegistryService],
@@ -13,7 +13,8 @@ describe('AcpRegistryService', () => {
     const service = moduleRef.get(AcpRegistryService);
     const custom = service.getCustomAgents();
 
-    expect(custom.some((agent) => agent.id === 'kiro-cli' && agent.featured)).toBe(true);
+    expect(custom.some((agent) => agent.id === 'kiro-cli')).toBe(true);
+    expect(custom.some((agent) => agent.id === 'kiro-cli' && agent.featured)).toBe(false);
   });
 
   it('resolves npx registry agents into npx command specs', async () => {

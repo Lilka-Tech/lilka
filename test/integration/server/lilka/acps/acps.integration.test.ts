@@ -218,7 +218,7 @@ describe('AcpsModule integration', () => {
     const catalog = await queryAcpRegistry.execute();
 
     expect(catalog.version).toBe('1.0.0-test');
-    expect(catalog.agents.some((agent) => agent.id === 'kiro-cli' && agent.featured)).toBe(true);
+    expect(catalog.agents.some((agent) => agent.id === 'kiro-cli' && !agent.featured)).toBe(true);
     expect(catalog.agents.some((agent) => agent.id === 'codex-acp' && agent.distributionType === 'npx')).toBe(true);
     expect(catalog.agents.find((agent) => agent.id === 'kiro-cli')?.installedProviderId).toBe(installed.id);
     expect(catalog.agents.find((agent) => agent.id === 'codex-acp')?.installedProviderId).toBeUndefined();

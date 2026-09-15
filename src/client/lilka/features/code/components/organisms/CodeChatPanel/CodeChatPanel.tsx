@@ -544,7 +544,9 @@ export function CodeChatPanel({
             acpAgentId={selectedAgent?.id ?? null}
             acpDiscovery={draftAcpWarm.discovery}
             acpWarmStatus={draftAcpWarm.status}
+            acpWarmSessionId={draftAcpWarm.warmSessionId}
             onAcpRefresh={draftAcpWarm.refresh}
+            onAcpDiscoveryUpdate={draftAcpWarm.patchDiscovery}
           />
         </>
       )}

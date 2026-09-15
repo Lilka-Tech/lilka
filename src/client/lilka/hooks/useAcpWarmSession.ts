@@ -19,6 +19,8 @@ export interface UseAcpWarmSessionReturn {
   status: AcpWarmSessionStatus;
   discovery: AcpDiscoveryResultResponse | null;
   refresh: () => void;
+  /** Replaces the current discovery in place (e.g. after a live config-option change) without re-warming. */
+  patchDiscovery: (discovery: AcpDiscoveryResultResponse) => void;
 }
 
 const HEARTBEAT_MS = 30_000;
@@ -45,6 +47,10 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
       void trpcClient.acpRouter.releaseWarmSession.mutate({ warmSessionId: currentId }).catch(() => {});
     }
     setRefreshToken((value) => value + 1);
+  }, []);
+
+  const patchDiscovery = useCallback((next: AcpDiscoveryResultResponse) => {
+    setDiscovery(next);
   }, []);
 
   useEffect(() => {
@@ -149,5 +155,5 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
     return () => window.clearInterval(intervalId);
   }, [warmSessionId, status, refresh]);
 
-  return { warmSessionId, status, discovery, refresh, providerName };
+  return { warmSessionId, status, discovery, refresh, patchDiscovery, providerName };
 }

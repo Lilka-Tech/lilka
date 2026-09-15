@@ -42,12 +42,11 @@
     "build:harness-fs": "bun run src/infrastructure/tooling/build-harness-fs.ts",
     "build:test-runner": "bun run src/infrastructure/tooling/build-test-runner.ts",
     "build:computer-use": "bun run src/infrastructure/tooling/build-computer-use.ts",
-    "capture:website-tours": "bun run test:bounded -- node scripts/website/capture-product-tours.mjs",
-    "record:website-tours": "bun run test:bounded -- node scripts/website/record-website-tours.mjs",
-    "render:website-assets": "node scripts/website/render-all-product-tours.mjs && node scripts/website/render-diagrams.mjs",
-    "check:website-assets": "node scripts/website/check-landing-media.mjs && node scripts/contributions/build-agreement.mjs --check",
+    "demo:website": "bun scripts/website/demo/instance.mjs",
+    "record:website-tours": "bun scripts/website/tours/record.mjs",
+    "check:website-assets": "node scripts/website/tours/check.mjs && node scripts/contributions/build-agreement.mjs --check",
     "test:website": "bun run test:bounded -- bun test test/unit/client/website test/unit/contributions",
-    "build:website": "node scripts/website/check-landing-media.mjs --integrity-only && node scripts/contributions/build-agreement.mjs --check && bunx vite build --config src/client/website/vite.config.ts"
+    "build:website": "node scripts/website/tours/check.mjs --integrity-only && node scripts/contributions/build-agreement.mjs --check && bunx vite build --config src/client/website/vite.config.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.58",

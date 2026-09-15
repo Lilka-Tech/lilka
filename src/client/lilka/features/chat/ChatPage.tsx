@@ -1713,7 +1713,9 @@ function ActiveChatPaneWithChanges({
               : null
           }
           acpWarmStatus={isGenerating ? 'busy' : acpWarm.status}
+          acpWarmSessionId={acpWarm.warmSessionId}
           onAcpRefresh={acpWarm.refresh}
+          onAcpDiscoveryUpdate={acpWarm.patchDiscovery}
           nativeAudioInput={!acpProvider && Boolean(selectedAssistant?.model?.inputModalities?.includes('audio'))}
           contextWindow={{
             conversationId: conversation.id,

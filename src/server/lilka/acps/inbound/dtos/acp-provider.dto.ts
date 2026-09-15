@@ -165,6 +165,13 @@ export const AcpWarmSessionIdSchema = z.object({
   warmSessionId: UuidSchema,
 });
 
+export const SetAcpWarmSessionConfigOptionSchema = z.object({
+  warmSessionId: UuidSchema,
+  optionId: z.string().min(1),
+  value: z.union([z.string(), z.boolean()]),
+  kind: z.enum(['config', 'mode']).default('config'),
+});
+
 export const AcpWarmSessionStatusSchema = z.enum(['warming', 'ready', 'busy', 'error']);
 
 export const AcpWarmSessionResponseSchema = z.object({
@@ -185,4 +192,5 @@ export const ReleaseAcpWarmSessionResponseSchema = z.object({
 
 export type EnsureAcpWarmSessionInput = z.infer<typeof EnsureAcpWarmSessionSchema>;
 export type AcpWarmSessionIdInput = z.infer<typeof AcpWarmSessionIdSchema>;
+export type SetAcpWarmSessionConfigOptionInput = z.infer<typeof SetAcpWarmSessionConfigOptionSchema>;
 export type AcpWarmSessionResponse = z.infer<typeof AcpWarmSessionResponseSchema>;

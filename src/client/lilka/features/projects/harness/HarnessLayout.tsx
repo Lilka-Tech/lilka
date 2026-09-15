@@ -28,6 +28,7 @@ import { HarnessConversationsContent } from './sections/HarnessConversationsCont
 import { HarnessGeneralContent } from './sections/HarnessGeneralContent';
 import { HarnessImprovementsContent } from './sections/HarnessImprovementsContent';
 import { HarnessMemoriesContent } from './sections/HarnessMemoriesContent';
+import { HarnessSubscriptionContent } from './sections/HarnessSubscriptionContent';
 import { HarnessTasksContent } from './sections/HarnessTasksContent';
 import { HarnessTriggersContent } from './sections/HarnessTriggersContent';
 
@@ -394,6 +395,7 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
   improvements: uiText('projects.improvement.manager.proposals.automatic.approval.and.scheduling.through.self.346bdf'),
   general: uiText('projects.project.name.local.folder.and.general.settings.a8cdec'),
   behaviors: uiText('projects.behavior.settings.owned.by.this.project.711b76'),
+  subscription: uiText('subscription.section.description.a1f250'),
 };
 
 function HarnessContentArea({ section, category, sections, onSectionSelect, showSectionPicker = false, toast }: ContentAreaProps) {
@@ -495,6 +497,8 @@ function renderSectionContent(sectionId: string, toast: ContentAreaProps['toast'
       return null; // Handled directly in HarnessContentArea with flush mode
     case 'improvements':
       return <HarnessImprovementsContent />;
+    case 'subscription':
+      return <HarnessSubscriptionContent />;
     case 'general':
       return null;
     case 'behaviors':

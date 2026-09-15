@@ -3,7 +3,6 @@ import type React from 'react';
 import type { CSSProperties } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -201,7 +200,6 @@ export interface TriggersViewProps {
 }
 
 export function TriggersView({ initialTriggerId = null, embedded = false, headerActionsTarget = null }: TriggersViewProps) {
-  const navigate = useNavigate();
   const activeProject = useOptionalActiveProject();
   const projectId = activeProject?.projectId ?? '';
   const utils = trpc.useUtils();
@@ -364,16 +362,6 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
     startCreate();
   }, [hasUnsavedChanges, startCreate, agencies]);
 
-  const openWebhookTriggers = useCallback(() => {
-    const open = () => navigate('/cloud?section=endpoints');
-    if (hasUnsavedChanges) {
-      pendingNavigationRef.current = open;
-      setShowUnsavedDialog(true);
-      return;
-    }
-    open();
-  }, [hasUnsavedChanges, navigate]);
-
   const refreshTriggers = useCallback(() => {
     void utils.triggerRouter.queryTriggers.invalidate({ projectId });
   }, [utils.triggerRouter.queryTriggers, projectId]);
@@ -458,26 +446,6 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
         {/* ─── Left rail: trigger list ─── */}
         <aside className="lk-triggers-rail" style={railStyle} aria-label={uiText('components.trigger.list.84ef3e')}>
           <div style={railListStyle}>
-            <button
-              type="button"
-              onClick={openWebhookTriggers}
-              style={{
-                ...triggerButtonStyle,
-                borderColor: 'var(--lk-border)',
-                background: 'var(--lk-bg-2)',
-              }}
-              aria-label={uiText('components.configure.pro.webhook.trigger.0d005e')}
-            >
-              <Icon name="Web" size="sm" style={{ marginTop: 2, color: 'var(--lk-accent)' }} />
-              <span style={{ display: 'grid', gap: 4, minWidth: 0, flex: 1 }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600 }}>
-                  Webhook <Chip tone="info">Pro</Chip>
-                </span>
-                <span style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', lineHeight: 1.35 }}>
-                  {uiText('console.run.an.agency.through.an.authenticated.url.80862e')}
-                </span>
-              </span>
-            </button>
             {statusMessage && (
               <InlineStatus tone="success" compact>
                 {statusMessage}
@@ -614,7 +582,8 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                     </Field>
                     <Field label={uiText('console.type.6cc619')}>
                       {isCreating || (selected && isEditableTriggerType(form.type)) ? (
-                        <select className="lk-select lk-control-compact"
+                        <select
+                          className="lk-select lk-control-compact"
                           value={form.type}
                           onChange={(event) => setFormValue(setForm, 'type', event.target.value)}
                           style={triggerInputStyle}
@@ -650,7 +619,8 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                             : '',
                       })}
                     >
-                      <select className="lk-select lk-control-compact"
+                      <select
+                        className="lk-select lk-control-compact"
                         value={form.agencyId}
                         onChange={(event) => setFormValue(setForm, 'agencyId', event.target.value)}
                         style={triggerInputStyle}
@@ -689,7 +659,8 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                   {form.type === TriggerType.FILE_WATCH && (
                     <>
                       <Field label={uiText('components.mode.0efb19')}>
-                        <select className="lk-select lk-control-compact"
+                        <select
+                          className="lk-select lk-control-compact"
                           value={form.watchMode}
                           onChange={(event) => setFormValue(setForm, 'watchMode', event.target.value as WatchMode)}
                           style={triggerInputStyle}
@@ -765,7 +736,8 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
 
                   {form.type === TriggerType.AGENCY_TASK_COMPLETE && (
                     <Field label={uiText('console.monitored.agency.required.146768')}>
-                      <select className="lk-select lk-control-compact"
+                      <select
+                        className="lk-select lk-control-compact"
                         value={form.sourceAgencyId}
                         onChange={(event) => setFormValue(setForm, 'sourceAgencyId', event.target.value)}
                         style={triggerInputStyle}

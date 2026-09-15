@@ -13,7 +13,7 @@ import { z } from "zod";
 
 const t = initTRPC.create();
 const publicProcedure = t.procedure;
-import { AcpDiscoveryResultResponseSchema, AcpProviderListResponseSchema, AcpProviderResponseSchema, AcpRegistryCatalogResponseSchema, AcpWarmSessionIdSchema, AcpWarmSessionResponseSchema, CreateAcpProviderSchema, DeleteAcpProviderSchema, DiscoverAcpOptionsSchema, EnsureAcpWarmSessionSchema, InstallFromRegistrySchema, LoginAcpProviderResponseSchema, LoginAcpProviderSchema, QueryAcpProviderByIdSchema, ReleaseAcpWarmSessionResponseSchema, TestAcpProviderResponseSchema, TestAcpProviderSchema, UpdateAcpProviderSchema } from "../../../server/lilka/acps/inbound/routers/../dtos/acp-provider.dto";
+import { AcpDiscoveryResultResponseSchema, AcpProviderListResponseSchema, AcpProviderResponseSchema, AcpRegistryCatalogResponseSchema, AcpWarmSessionIdSchema, AcpWarmSessionResponseSchema, CreateAcpProviderSchema, DeleteAcpProviderSchema, DiscoverAcpOptionsSchema, EnsureAcpWarmSessionSchema, InstallFromRegistrySchema, LoginAcpProviderResponseSchema, LoginAcpProviderSchema, QueryAcpProviderByIdSchema, ReleaseAcpWarmSessionResponseSchema, SetAcpWarmSessionConfigOptionSchema, TestAcpProviderResponseSchema, TestAcpProviderSchema, UpdateAcpProviderSchema } from "../../../server/lilka/acps/inbound/routers/../dtos/acp-provider.dto";
 import { AgencyListResponseSchema, AgencyResponseSchema, CopyAgencyToProjectSchema, DeleteAgencyResponseSchema, DeleteAgencySchema, ImportMarketplacePackageInputSchema, ImportMarketplacePackageOutputSchema, PublishAgencyCloudArtifactResponseSchema, PublishAgencyCloudArtifactSchema, QueryAgenciesByIdsSchema, QueryAgenciesByProjectSchema, QueryAgencyByIdSchema, UpdateAgencySchema } from "../../../server/lilka/agencies/inbound/routers/../dtos/agency.dto";
 import { CreateAgencySchema } from "../../../server/lilka/agencies/inbound/routers/../../domain/dtos/agency.dto";
 import { AgencyVersionListResponseSchema, AgencyVersionResponseSchema, QueryAgencyVersionByIdSchema, QueryAgencyVersionsByAgencyIdSchema, SaveAsNewAgencyVersionSchema, SetCurrentAgencyVersionSchema } from "../../../server/lilka/agency-versions/inbound/routers/../dtos/agency-version.dto";
@@ -126,6 +126,10 @@ const appRouter = t.router({
     heartbeatWarmSession: publicProcedure
       .input(AcpWarmSessionIdSchema)
       .output(ReleaseAcpWarmSessionResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    setWarmSessionConfigOption: publicProcedure
+      .input(SetAcpWarmSessionConfigOptionSchema)
+      .output(AcpWarmSessionResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   agencyRouter: t.router({

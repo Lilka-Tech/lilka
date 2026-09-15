@@ -7,14 +7,13 @@ for (const file of [
   'sitemap.xml',
   'legal/CLA.md',
   'legal/contributor-agreement.json',
-  'assets/fonts/Inter.ttf',
-  'assets/diagrams/section-02-problem.svg',
-  'assets/diagrams/section-06-sharing.svg',
-  'assets/diagrams/section-07-local-cloud.svg',
+  'assets/fonts/IBMPlexSans.woff2',
+  'assets/fonts/IBMPlexMono-Regular.woff2',
+  'assets/fonts/IBMPlexMono-Medium.woff2',
 ])
   if (!existsSync(`${root}/${file}`)) throw new Error(`Missing bundled ${file}`);
-for (const slug of ['section-01-hero', 'section-03-agencies', 'section-04-visibility', 'section-05-permissions'])
-  for (const ext of ['mp4', 'webm', 'webp', 'png']) if (!existsSync(`${root}/assets/motion/${slug}.${ext}`)) throw new Error(`Missing ${slug}.${ext}`);
+for (const scene of ['transparency', 'context', 'agencies', 'permissions'])
+  for (const ext of ['mp4', 'webm', 'jpg', 'json']) if (!existsSync(`${root}/assets/tours/${scene}.${ext}`)) throw new Error(`Missing tour ${scene}.${ext}`);
 const indexHtml = readFileSync(`${root}/index.html`, 'utf8');
 if (!indexHtml.includes('See what your agents actually do')) throw new Error('SEO title missing');
 if (!indexHtml.includes('rel="canonical"')) throw new Error('Canonical link missing from index.html');
@@ -22,4 +21,4 @@ const robots = readFileSync(`${root}/robots.txt`, 'utf8');
 if (!robots.includes('Sitemap: https://lilka.tech/sitemap.xml')) throw new Error('robots.txt sitemap reference missing');
 const sitemap = readFileSync(`${root}/sitemap.xml`, 'utf8');
 if (!sitemap.includes('<loc>https://lilka.tech/</loc>')) throw new Error('sitemap.xml homepage entry missing');
-console.log('Website HTML, SEO files, legal documents, fonts and all motion variants are bundled.');
+console.log('Website HTML, SEO files, legal documents, fonts and all product tours are bundled.');

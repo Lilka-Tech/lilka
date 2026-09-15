@@ -199,6 +199,30 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     return true;
   }
 
+  /**
+   * Applies a config option (or legacy mode) to the live warm session and refreshes its cached
+   * discovery in place. This is how the chat surface loads model-dependent options (reasoning,
+   * context window, …) when the user changes the model, without re-warming the session — so the
+   * options bar never blanks out into the initial loader.
+   */
+  async applyConfigOption(
+    warmSessionId: UUID,
+    change: { optionId: string; value: string | boolean; kind: 'config' | 'mode' },
+  ): Promise<AcpWarmSessionSnapshot> {
+    const entry = this.requireEntry(warmSessionId);
+    if (entry.status !== 'ready' || !entry.connection) {
+      throw new ConflictException(`ACP warm session ${warmSessionId} is not ready (status=${entry.status}).`);
+    }
+    entry.lastHeartbeatAt = Date.now();
+    try {
+      entry.discovery = await this.acpStream.applyConfigOptionOnConnection(entry.connection, change);
+    } catch (error) {
+      this.logger.warn(`ACP warm session applyConfigOption failed warmSessionId="${warmSessionId}": ${this.errorMessage(error)}`);
+      throw error;
+    }
+    return this.toSnapshot(entry);
+  }
+
   async release(warmSessionId: UUID): Promise<void> {
     const entry = this.sessions.get(warmSessionId);
     if (!entry) return;

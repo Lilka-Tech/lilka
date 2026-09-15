@@ -15,6 +15,10 @@ export interface AcpOptionsBarProps {
   discovery: AcpDiscoveryResultResponse | null;
   warmStatus: AcpWarmSessionStatus;
   onRefresh: () => void;
+  /** Live warm session to mutate config options against without re-warming. */
+  warmSessionId?: string | null;
+  /** Replaces the discovery in place after a live config-option change. */
+  onDiscoveryUpdate?: (discovery: AcpDiscoveryResultResponse) => void;
 }
 
 const barStyle: CSSProperties = {
@@ -58,7 +62,7 @@ function warmStatusLabel(status: AcpWarmSessionStatus): string {
  * (model, effort/reasoning mode, and any other discovered config) inline and persists the
  * choice on the Lilka agent's `acpOptions`. On error it shows a fixed hint + reconnect.
  */
-export function AcpOptionsBar({ agentId, acpProvider, discovery, warmStatus, onRefresh }: AcpOptionsBarProps) {
+export function AcpOptionsBar({ agentId, acpProvider, discovery, warmStatus, onRefresh, warmSessionId, onDiscoveryUpdate }: AcpOptionsBarProps) {
   const status = warmStatus === 'warming' ? 'warming' : discovery?.ok === false ? 'error' : warmStatus;
   const utils = trpc.useUtils();
   const agentQuery = trpc.agentRouter.queryAgentById.useQuery({ id: agentId }, { enabled: Boolean(agentId) });
@@ -83,7 +87,28 @@ export function AcpOptionsBar({ agentId, acpProvider, discovery, warmStatus, onR
       })
       .catch(() => {});
   };
-  const update = (key: string, value: string | boolean) => persist({ ...values, [key]: value });
+
+  const update = (key: string, value: string | boolean, kind: 'config' | 'mode' = 'config') => {
+    // Persist the choice on the agent so future warm sessions start with it.
+    persist({ ...values, [key]: value });
+    // Apply it to the *live* session so model-dependent options (reasoning, context window, …)
+    // reload in place — per the ACP spec, session/set_config_option returns the complete,
+    // updated option set. This avoids tearing down and re-warming the session (no loader flicker).
+    if (!warmSessionId) return;
+    void trpcClient.acpRouter.setWarmSessionConfigOption
+      .mutate({ warmSessionId, optionId: key, value, kind })
+      .then((result) => {
+        onDiscoveryUpdate?.({
+          ok: result.ok,
+          error: result.error ?? null,
+          agentCapabilities: null,
+          configOptions: result.configOptions,
+          modes: result.modes,
+          availableCommands: result.availableCommands,
+        });
+      })
+      .catch(() => {});
+  };
 
   const configOptions = discovery?.ok ? (discovery.configOptions ?? []) : [];
   const modes = discovery?.ok ? discovery.modes : null;
@@ -125,7 +150,8 @@ export function AcpOptionsBar({ agentId, acpProvider, discovery, warmStatus, onR
                 {option.name}
               </label>
             ) : (
-              <select className="lk-select lk-control-compact"
+              <select
+                className="lk-select lk-control-compact"
                 key={option.id}
                 aria-label={option.name}
                 title={option.name}
@@ -142,12 +168,13 @@ export function AcpOptionsBar({ agentId, acpProvider, discovery, warmStatus, onR
             ),
           )}
           {modes && (
-            <select className="lk-select lk-control-compact"
+            <select
+              className="lk-select lk-control-compact"
               aria-label={uiText('components.acp.mode.4839f9')}
               title={uiText('components.acp.mode.4839f9')}
               style={optionSelectStyle}
               value={String(values.mode ?? modes.currentModeId)}
-              onChange={(event) => update('mode', event.target.value)}
+              onChange={(event) => update('mode', event.target.value, 'mode')}
             >
               {modes.availableModes.map((mode) => (
                 <option key={mode.id} value={mode.id}>

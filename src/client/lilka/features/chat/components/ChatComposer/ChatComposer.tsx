@@ -232,7 +232,9 @@ export interface ChatComposerProps {
   acpAgentId?: string | null;
   acpDiscovery?: AcpDiscoveryResultResponse | null;
   acpWarmStatus?: AcpWarmSessionStatus;
+  acpWarmSessionId?: string | null;
   onAcpRefresh?: () => void;
+  onAcpDiscoveryUpdate?: (discovery: AcpDiscoveryResultResponse) => void;
   /** Active project ID — forwarded to AttachmentPicker for recordings/harness items. */
   projectId?: string | null;
   workspaceControl?: ReactNode;
@@ -282,7 +284,9 @@ export function ChatComposer({
   acpAgentId = null,
   acpDiscovery = null,
   acpWarmStatus = 'idle',
+  acpWarmSessionId = null,
   onAcpRefresh,
+  onAcpDiscoveryUpdate,
   projectId = null,
   workspaceControl,
   nativeAudioInput = false,
@@ -792,7 +796,9 @@ export function ChatComposer({
                 acpProvider={acpProvider}
                 discovery={acpDiscovery}
                 warmStatus={acpWarmStatus}
+                warmSessionId={acpWarmSessionId}
                 onRefresh={() => onAcpRefresh?.()}
+                onDiscoveryUpdate={onAcpDiscoveryUpdate}
               />
             )}
             <div style={{ flex: 1 }} />

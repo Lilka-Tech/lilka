@@ -1,0 +1,100 @@
+import { sleep } from './lib/stage.mjs';
+
+/**
+ * Each scene drives the real Lilka UI against the seeded demo instance. A scene is 10–15 s, shows
+ * exactly what the landing section claims, and never mutates the demo data.
+ *
+ * `entry` is painted before the screencast starts; `run` then performs the interactions.
+ * `ids` comes from the demo seed (scripts/website/demo/seed.mjs).
+ */
+export const scenes = {
+  /** Section "Transparency": what is loaded for an agent, then what actually got called in a run. */
+  transparency: {
+    entry: (ids) => `/projects/${ids.projectId}/harness/workshop/agents/${ids.agentIds.reviewer}/capabilities`,
+    storage: {},
+    poster: 10,
+    async run(stage) {
+      const { page } = stage;
+      // What is loaded: skills and MCP servers are plain lists, not a black box.
+      await stage.click(page.getByRole('button', { name: 'Expand section Skills' }), { after: 900 });
+      await stage.hover(page.getByText('api-review-checklist').first(), { duration: 600, rest: 900 });
+
+      // What got called: the last run keeps every tool call in the conversation.
+      await stage.click(
+        page
+          .getByRole('link', { name: 'Work', exact: true })
+          .or(page.getByRole('button', { name: 'Work', exact: true }))
+          .first(),
+        { after: 200 },
+      );
+      await stage.settle(600);
+      await stage.click(page.getByRole('button', { name: /Where do invoice totals/ }).first(), { after: 200 });
+      await stage.settle(800);
+      const trail = page.locator('[data-tool-call-id]').first();
+      await stage.scroll(-1_000_000, { duration: 1100, within: trail });
+      await sleep(500);
+      await stage.scroll(380, { duration: 1300, within: trail });
+      const readRange = page.locator('[data-tool-call-id]', { hasText: 'file_read_range' }).first();
+      await stage.click(readRange, { duration: 650, offset: { x: 0.3, y: 0.3 }, after: 1500 });
+      await stage.scroll(240, { duration: 1100, within: readRange });
+      await sleep(1300);
+    },
+  },
+
+  /** Section "Context": the conversation is the record — attachment, reasoning, evidence. */
+  context: {
+    entry: (ids) => `/projects/${ids.projectId}/work?conversation=${ids.conversationId}`,
+    storage: {},
+    poster: 9,
+    async prepare(stage) {
+      await stage.scrollToTop({ within: stage.page.locator('[data-tool-call-id]').first() });
+      await sleep(400);
+    },
+    async run(stage) {
+      const { page } = stage;
+      const trail = page.locator('[data-tool-call-id]').first();
+      await stage.hover(page.getByText('rounding.md', { exact: true }).first(), { duration: 700, rest: 900 });
+      await stage.click(page.getByText('Reasoning', { exact: true }).first(), { duration: 550, after: 1400 });
+      await stage.scroll(420, { duration: 1400, within: trail });
+      await sleep(400);
+      await stage.scroll(1_000_000, { duration: 2400, within: trail });
+      await stage.hover(page.getByText('Evidence', { exact: true }).last(), { duration: 700, rest: 1600 });
+    },
+  },
+
+  /** Section "Agencies": the process is explicit — steps, owners, a review gate that can send work back. */
+  agencies: {
+    entry: (ids) => `/projects/${ids.projectId}/harness/workshop/agencies/${ids.agencyId}/flow`,
+    storage: { 'lilka:workshopExplorerHidden': 'true' },
+    poster: 8,
+    async run(stage) {
+      const { page } = stage;
+      const canvas = page.getByRole('application');
+      const box = await canvas.boundingBox();
+      await stage.moveTo(box.x + box.width * 0.6, box.y + box.height * 0.75, { duration: 700 });
+      // Bring Review to the centre so its inline editor has room to open.
+      await stage.drag(-Math.round(box.width * 0.62), 0, { duration: 1500 });
+      await sleep(600);
+      await stage.click(page.getByText('Review', { exact: true }).first(), { duration: 700, after: 1500 });
+      const retries = page.getByText(/retries/i).first();
+      if (await retries.count()) await stage.hover(retries, { duration: 700, rest: 1200 });
+      await sleep(1200);
+    },
+  },
+
+  /** Section "Permissions": the Commit Agent can commit, cannot delete — per tool, per agent. */
+  permissions: {
+    entry: (ids) => `/projects/${ids.projectId}/harness/workshop/agents/${ids.agentIds.commit}/capabilities`,
+    storage: {},
+    poster: 7,
+    async run(stage) {
+      const { page } = stage;
+      await stage.click(page.getByRole('button', { name: 'Expand section Tools' }), { after: 800 });
+      await stage.click(page.getByRole('button', { name: /^git\b/ }).first(), { duration: 750, offset: { x: 0.2, y: 0.5 }, after: 900 });
+      await stage.hover(page.getByRole('switch', { name: /git_commit/ }).first(), { duration: 750, rest: 1000 });
+      await stage.hover(page.getByRole('switch', { name: /git_push/ }).first(), { duration: 550, rest: 800 });
+      await stage.click(page.getByRole('button', { name: /^filesystem\b/ }).first(), { duration: 750, offset: { x: 0.2, y: 0.5 }, after: 900 });
+      await stage.hover(page.getByRole('switch', { name: /file_delete/ }).first(), { duration: 750, rest: 1600 });
+    },
+  },
+};

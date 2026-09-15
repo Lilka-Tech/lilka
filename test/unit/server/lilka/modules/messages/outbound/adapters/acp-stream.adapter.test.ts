@@ -1643,6 +1643,117 @@ describe('AcpStreamAdapter', () => {
     });
   });
 
+  describe('applyConfigOptionOnConnection', () => {
+    it('applies a config option on a live session and returns the complete updated options from the response', async () => {
+      const respondSessionNewModelOnly = (): ScriptStep => (msg, write) =>
+        write({
+          jsonrpc: '2.0',
+          id: msg.id,
+          result: {
+            sessionId: 's1',
+            configOptions: [
+              {
+                id: 'model',
+                name: 'Model',
+                category: 'model',
+                type: 'select',
+                currentValue: 'gpt-4',
+                options: [
+                  { value: 'gpt-4', name: 'GPT-4' },
+                  { value: 'fable', name: 'Claude Fable 5.1' },
+                ],
+              },
+            ],
+          },
+        });
+      // Per the ACP spec, session/set_config_option responds with the COMPLETE, updated option
+      // set, letting the agent surface model-dependent options (e.g. a reasoning selector).
+      const respondSetConfigOptionWithNewOptions = (): ScriptStep => (msg, write) =>
+        write({
+          jsonrpc: '2.0',
+          id: msg.id,
+          result: {
+            configOptions: [
+              {
+                id: 'model',
+                name: 'Model',
+                category: 'model',
+                type: 'select',
+                currentValue: 'fable',
+                options: [
+                  { value: 'gpt-4', name: 'GPT-4' },
+                  { value: 'fable', name: 'Claude Fable 5.1' },
+                ],
+              },
+              {
+                id: 'reasoning',
+                name: 'Reasoning',
+                category: 'thought_level',
+                type: 'select',
+                currentValue: 'high',
+                options: [
+                  { value: 'low', name: 'Low' },
+                  { value: 'high', name: 'High' },
+                ],
+              },
+            ],
+          },
+        });
+
+      const { process, received } = createScriptedAgent([respondOk(), respondSessionNewModelOnly(), respondSetConfigOptionWithNewOptions()]);
+      const adapter = createAcpStreamAdapter({ processManager: createProcessManager(process) });
+      // No saved acpOptions, so warmup performs only initialize + session/new.
+      const connection = (await adapter.openConnection({ agent: createAgent({ acpOptions: {} }) })) as any;
+
+      const before = adapter.toDiscoveryResult(connection);
+      expect(before.configOptions.map((option: any) => option.id)).toEqual(['model']);
+
+      const updated = await adapter.applyConfigOptionOnConnection(connection, { optionId: 'model', value: 'fable', kind: 'config' });
+
+      // The live request carries the new value.
+      const setConfigOptionRequest = received.find((message) => message.method === 'session/set_config_option');
+      expect(setConfigOptionRequest.params).toEqual({ sessionId: 's1', configId: 'model', type: 'id', value: 'fable' });
+
+      // The refreshed discovery now exposes the model-specific reasoning option, and reflects the new model.
+      expect(updated.configOptions.map((option: any) => option.id)).toEqual(['model', 'reasoning']);
+      expect(updated.configOptions.find((option: any) => option.id === 'model')?.currentValue).toBe('fable');
+      // The connection cache is updated in place (no re-warm).
+      expect(adapter.toDiscoveryResult(connection).configOptions.some((option: any) => option.id === 'reasoning')).toBe(true);
+
+      await adapter.closeConnection(connection, { closeSession: false, killProcess: true });
+    });
+
+    it('sends session/set_mode and updates the current mode for the legacy modes surface', async () => {
+      const respondSessionNewModesOnly = (): ScriptStep => (msg, write) =>
+        write({
+          jsonrpc: '2.0',
+          id: msg.id,
+          result: {
+            sessionId: 's1',
+            modes: {
+              currentModeId: 'ask',
+              availableModes: [
+                { id: 'ask', name: 'Ask' },
+                { id: 'code', name: 'Code' },
+              ],
+            },
+          },
+        });
+
+      const { process, received } = createScriptedAgent([respondOk(), respondSessionNewModesOnly(), respondOk()]);
+      const adapter = createAcpStreamAdapter({ processManager: createProcessManager(process) });
+      const connection = (await adapter.openConnection({ agent: createAgent({ acpOptions: {} }) })) as any;
+
+      const updated = await adapter.applyConfigOptionOnConnection(connection, { optionId: 'mode', value: 'code', kind: 'mode' });
+
+      const setModeRequest = received.find((message) => message.method === 'session/set_mode');
+      expect(setModeRequest.params).toEqual({ sessionId: 's1', modeId: 'code' });
+      expect(updated.modes?.currentModeId).toBe('code');
+
+      await adapter.closeConnection(connection, { closeSession: false, killProcess: true });
+    });
+  });
+
   describe('discoverOptions', () => {
     it('performs the initialize + session/new handshake and returns the parsed configOptions/modes without sending a real prompt', async () => {
       const { process, received } = createScriptedAgent([

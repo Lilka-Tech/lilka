@@ -28,6 +28,7 @@ import type {
   InstallFromRegistryInput,
   LoginAcpProviderInput,
   QueryAcpProviderByIdInput,
+  SetAcpWarmSessionConfigOptionInput,
   TestAcpProviderInput,
   TestAcpProviderResponse,
   UpdateAcpProviderInput,
@@ -48,6 +49,7 @@ import {
   LoginAcpProviderSchema,
   QueryAcpProviderByIdSchema,
   ReleaseAcpWarmSessionResponseSchema,
+  SetAcpWarmSessionConfigOptionSchema,
   TestAcpProviderResponseSchema,
   TestAcpProviderSchema,
   UpdateAcpProviderSchema,
@@ -225,6 +227,15 @@ export class AcpRouter {
   })
   async heartbeatWarmSession(@Input() data: AcpWarmSessionIdInput): Promise<{ ok: boolean }> {
     return { ok: this.acpWarmSession.heartbeat(data.warmSessionId) };
+  }
+
+  @Mutation({
+    input: SetAcpWarmSessionConfigOptionSchema,
+    output: AcpWarmSessionResponseSchema,
+  })
+  async setWarmSessionConfigOption(@Input() data: SetAcpWarmSessionConfigOptionInput): Promise<AcpWarmSessionResponse> {
+    this.logger.info(`Setting ACP warm session config option warmSessionId="${data.warmSessionId}" optionId="${data.optionId}" kind="${data.kind}"`);
+    return this.acpWarmSession.applyConfigOption(data.warmSessionId, { optionId: data.optionId, value: data.value, kind: data.kind });
   }
 }
 

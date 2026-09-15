@@ -32,7 +32,7 @@ describe('ACP registry E2E', () => {
     const kiro = registry.agents.find((agent: { id: string }) => agent.id === 'kiro-cli');
     expect(kiro).toBeDefined();
     expect(kiro.name).toBe('Kiro');
-    expect(kiro.featured).toBe(true);
+    expect(kiro.featured).toBe(false);
     expect(kiro.distributionType).toBe('path');
   });
 

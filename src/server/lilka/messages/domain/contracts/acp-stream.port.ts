@@ -114,5 +114,9 @@ export abstract class AcpStreamPort {
   abstract openConnection(params: OpenAcpConnectionParams): Promise<AcpLiveConnectionHandle>;
   abstract closeConnection(connection: AcpLiveConnectionHandle, options?: { closeSession?: boolean; killProcess?: boolean }): Promise<void>;
   abstract toDiscoveryResult(connection: AcpLiveConnectionHandle): AcpDiscoveryResult;
+  abstract applyConfigOptionOnConnection(
+    connection: AcpLiveConnectionHandle,
+    change: { optionId: string; value: string | boolean; kind: 'config' | 'mode' },
+  ): Promise<AcpDiscoveryResult>;
   abstract generateStream(params: AcpGenerateStreamParams): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult | undefined, unknown>;
 }

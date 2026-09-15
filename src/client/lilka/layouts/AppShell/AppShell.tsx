@@ -34,7 +34,6 @@ const ProjectWorkspaceLayout = lazy(routeChunkLoaders.projectWorkspace);
 const LogsPage = lazy(routeChunkLoaders.logs);
 const MarketPage = lazy(routeChunkLoaders.marketplace);
 const ConnectorsPage = lazy(routeChunkLoaders.connectors);
-const CloudPage = lazy(routeChunkLoaders.cloud);
 // LoginPage é um formulário puro e pequeno (sem fetch); importar estático evita o
 // atraso do chunk lazy + Suspense fallback ("Abrindo login") no primeiro acesso.
 
@@ -265,16 +264,9 @@ function AppShellRoutes() {
                 </FeatureErrorBoundary>
               }
             />
-            <Route
-              path="/cloud"
-              element={
-                <FeatureErrorBoundary feature="Lilka Cloud">
-                  <Suspense fallback={<RouteFallback title={uiText('components.opening.lilka.cloud.62ac68')} />}>
-                    <CloudPage />
-                  </Suspense>
-                </FeatureErrorBoundary>
-              }
-            />
+            {/* Lilka Cloud console retired — managed from the harness Subscription settings section. */}
+            <Route path="/cloud" element={<Navigate to="/projects" replace />} />
+            <Route path="/cloud/*" element={<Navigate to="/projects" replace />} />
             <Route
               path="/login"
               element={

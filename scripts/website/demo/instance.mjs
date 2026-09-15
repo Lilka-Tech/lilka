@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { isPortOpen, sleep, waitForPort } from '../lib/electron-capture.mjs';
+import { isPortOpen, sleep, waitForPort } from './ports.mjs';
 import { seedDemo } from './seed.mjs';
 import { createTrpc } from './trpc.mjs';
 
@@ -99,4 +99,18 @@ export async function startDemoInstance(options = {}) {
     await stop();
     throw error;
   }
+}
+
+// CLI: `bun scripts/website/demo/instance.mjs [--fresh]` keeps the instance up until Ctrl-C.
+if (import.meta.main) {
+  const instance = await startDemoInstance({ fresh: process.argv.includes('--fresh') || process.env.LILKA_DEMO_FRESH === '1' });
+  process.stdout.write(`[demo] ready: ${instance.viteUrl}/projects/${instance.ids.projectId}/work (API :${instance.serverPort}, data ${instance.root})\n`);
+  process.stdout.write('[demo] press Ctrl-C to stop\n');
+  const shutdown = async () => {
+    await instance.stop();
+    process.exit(0);
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+  await new Promise(() => {});
 }

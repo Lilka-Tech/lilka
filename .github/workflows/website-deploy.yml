@@ -63,7 +63,7 @@ jobs:
           curl --fail --silent --show-error --retry 5 --retry-delay 3 https://lilka.tech/contributors > /dev/null
           curl --fail --silent --show-error --retry 5 --retry-delay 3 https://lilka.tech/robots.txt | grep --quiet 'Sitemap: https://lilka.tech/sitemap.xml'
           curl --fail --silent --show-error --retry 5 --retry-delay 3 https://lilka.tech/sitemap.xml | grep --quiet '<loc>https://lilka.tech/</loc>'
-          curl --fail --silent --show-error --range 0-31 https://lilka.tech/assets/motion/section-01-hero.mp4 > /dev/null
+          curl --fail --silent --show-error --range 0-31 https://lilka.tech/assets/tours/transparency.mp4 > /dev/null
 
   remote-api:
     runs-on: [self-hosted, linux, x64, lilka-vps]

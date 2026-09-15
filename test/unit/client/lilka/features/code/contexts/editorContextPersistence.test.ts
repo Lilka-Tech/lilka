@@ -32,6 +32,20 @@ describe('EditorContext persistence', () => {
     expect(parseStoredEditorState('{invalid')).toEqual({ openFiles: [], activeFilePath: null, openTerminals: [] });
   });
 
+  it('re-derives language from the path so stale/invalid ids never survive', () => {
+    // Uma tab .tsx pode ter sido persistida com o id invalido "typescriptreact"
+    // (que o Monaco nao reconhece). Ao carregar, deve virar "typescript".
+    const state = parseStoredEditorState(
+      JSON.stringify({
+        openFiles: [{ type: 'file', path: '/project/main.tsx', language: 'typescriptreact', isDirty: false }],
+        activeFilePath: '/project/main.tsx',
+      }),
+    );
+
+    expect(state.openFiles).toHaveLength(1);
+    expect(state.openFiles[0]?.language).toBe('typescript');
+  });
+
   it('restores persisted terminal tabs for the same project surface', () => {
     const state = parseStoredEditorState(
       JSON.stringify({

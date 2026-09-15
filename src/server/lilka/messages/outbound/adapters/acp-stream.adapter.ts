@@ -22,6 +22,7 @@ import {
 } from '@/server/lilka/messages/domain/services/acp-user-prompt-conversion';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
+import { LifecycleHookEmitter } from '@/server/lilka/system-behaviors/application/services/lifecycle-hook-emitter.service';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
 import { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
@@ -60,7 +61,6 @@ import { AcpProcessManager } from './acp-process-manager.adapter';
 import { AcpSessionUpdateMapper } from './acp-session-update.mapper';
 import { AcpToolInputTracker } from './acp-tool-input-tracker';
 import { AcpWorkspaceBridge } from './acp-workspace-bridge';
-import { LifecycleHookEmitter } from '@/server/lilka/system-behaviors/application/services/lifecycle-hook-emitter.service';
 import { resolveAcpToolStrategy } from './resolve-acp-tool-strategy';
 
 type JsonRpcRequest = {
@@ -995,6 +995,71 @@ export class AcpStreamAdapter {
 
   toDiscoveryResult(connection: AcpLiveConnection): AcpDiscoveryResult {
     return connection.discovery;
+  }
+
+  /**
+   * Applies a single config option (or legacy mode) to an already-open live session and returns
+   * the refreshed discovery. Per the ACP spec, `session/set_config_option` responds with the
+   * *complete* updated `configOptions` list, which lets Agents reflect dependent changes — e.g.
+   * switching the model surfaces that model's reasoning/context options. We therefore parse the
+   * response (and any `config_option_update` notification received while awaiting it) and store it
+   * back on `connection.discovery`, so the chat surface can update options in place without
+   * tearing down and re-warming the session.
+   */
+  async applyConfigOptionOnConnection(
+    connection: AcpLiveConnection,
+    change: { optionId: string; value: string | boolean; kind: 'config' | 'mode' },
+  ): Promise<AcpDiscoveryResult> {
+    const { sessionId, iterator, writeRequest, handleClientRequest, discovery } = connection;
+    const notification: { options: AcpConfigOption[] | null } = { options: null };
+    const onSessionUpdate = (update: unknown) => {
+      const parsed = this.parseConfigOptionUpdate(update);
+      if (parsed) notification.options = parsed;
+    };
+
+    if (change.kind === 'mode') {
+      const request = writeRequest('session/set_mode', { sessionId, modeId: String(change.value) });
+      await this.readUntilResponse(iterator, request, handleClientRequest, onSessionUpdate);
+      // Legacy modes have no config-options response; reflect the new current mode locally.
+      const nextModes: AcpSessionModeState | null = discovery.modes ? { ...discovery.modes, currentModeId: String(change.value) } : discovery.modes;
+      connection.discovery = { ...discovery, modes: nextModes };
+      return connection.discovery;
+    }
+
+    const existing = discovery.configOptions.find((option) => option.id === change.optionId);
+    const request = writeRequest(
+      'session/set_config_option',
+      this.buildSetConfigOptionParams(
+        sessionId,
+        existing ?? { id: change.optionId, name: change.optionId, type: typeof change.value === 'boolean' ? 'boolean' : 'select' },
+        change.value,
+      ),
+    );
+    const response = await this.readUntilResponse(iterator, request, handleClientRequest, onSessionUpdate);
+
+    // The response is authoritative and carries the complete config-option state; fall back to a
+    // notification-provided state, then to a locally patched value if the agent returned nothing.
+    const responseOptions = this.parseConfigOptions(response);
+    const nextConfigOptions =
+      responseOptions.length > 0
+        ? responseOptions
+        : notification.options && notification.options.length > 0
+          ? notification.options
+          : discovery.configOptions.map((option) => (option.id === change.optionId ? { ...option, currentValue: change.value } : option));
+
+    connection.discovery = {
+      ...discovery,
+      configOptions: nextConfigOptions,
+      // If the ACP now exposes a config-mode option, prefer it over the legacy modes surface.
+      modes: this.hasConfigModeOption(nextConfigOptions) ? null : discovery.modes,
+    };
+    return connection.discovery;
+  }
+
+  private parseConfigOptionUpdate(update: unknown): AcpConfigOption[] | null {
+    const record = this.asRecord(update);
+    if (record?.sessionUpdate !== 'config_option_update') return null;
+    return this.parseConfigOptions(record);
   }
 
   private async readUntilResponsePaused(

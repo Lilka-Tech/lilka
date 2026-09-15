@@ -174,8 +174,8 @@ export class CapabilityCatalogService {
             : 'NOT_SELECTED'
           : (readiness?.reasonCode ?? 'PROJECT_TOOL_NOT_READY'),
         reason: selectable
-          ? `${selected ? 'Associada' : 'Disponível'} neste projeto · v${tool.version ?? 'sem versão'} · ${tool.status}.`
-          : (readiness?.reason ?? `Indisponível para associação: estado ${tool.status}; revise executor, runtime e aprovação da revisão.`),
+          ? `${selected ? 'Linked' : 'Available'} in this project · v${tool.version ?? 'unversioned'} · ${tool.status}.`
+          : (readiness?.reason ?? `Cannot be linked: status ${tool.status}; review the executor, runtime and revision approval.`),
         permission: { kind: 'tool', id: tool.id },
         protocolEffect: customTransport,
         revision: { version: tool.version, digest: tool.digest, status: readiness?.status ?? tool.status },
@@ -258,12 +258,12 @@ export class CapabilityCatalogService {
         effective,
         reasonCode: !isLlmCapable ? 'ADVISOR_NOT_LLM' : effective ? 'EFFECTIVE_IN_AGENT_CONTEXT' : selected ? 'SELECTED_MODE_INACTIVE' : 'NOT_SELECTED',
         reason: !isLlmCapable
-          ? 'Agente ACP-only não pode ser consultado como advisor (sem modelo Lilka).'
+          ? 'An ACP-only agent cannot be consulted as an advisor (no Lilka model).'
           : effective
-            ? 'Incluída no conjunto efetivo: o agente pode consultar este advisor.'
+            ? 'Included in the effective set: the agent can consult this advisor.'
             : selected
-              ? 'Selecionada, mas só fica efetiva no modo de ferramentas direto (DIRECT).'
-              : 'Disponível no catálogo, mas não selecionada para este agente.',
+              ? 'Selected, but only effective in direct tool mode (DIRECT).'
+              : 'Available in the catalog, but not selected for this agent.',
         permission: { kind: 'advisor', id: advisor.id },
         protocolEffect: 'native-tool',
       });
@@ -332,14 +332,14 @@ export class CapabilityCatalogService {
   }): string {
     if (input.effective)
       return input.isAcp
-        ? 'A permissão selecionada é disponibilizada pela estratégia ACP configurada (protocolo nativo ou bridge MCP).'
-        : 'Incluída no conjunto efetivo para a configuração atual do agente.';
-    if (input.instruction) return 'Instrução interna enviada pelo runtime quando o modo progressivo correspondente está ativo.';
-    if (input.discovery) return 'Proxy automático; só fica efetivo quando há capacidades autorizadas em modo progressivo.';
-    if (input.skill) return 'Tool derivada de uma skill anexada; não possui permissão individual.';
-    if (input.background) return 'Helper automático disponível somente no modo de execução assíncrono.';
-    if (input.selectable && !input.selected) return 'Disponível no catálogo, mas não selecionada para este agente.';
-    return 'Visível para transparência, mas não efetiva neste contexto.';
+        ? 'The selected permission is exposed through the configured ACP strategy (native protocol or MCP bridge).'
+        : 'Included in the effective set for the current agent configuration.';
+    if (input.instruction) return 'Internal instruction sent by the runtime when the matching progressive mode is active.';
+    if (input.discovery) return 'Automatic proxy; only effective when authorized capabilities exist in progressive mode.';
+    if (input.skill) return 'Tool derived from an attached skill; it has no individual permission.';
+    if (input.background) return 'Automatic helper available only in asynchronous execution mode.';
+    if (input.selectable && !input.selected) return 'Available in the catalog, but not selected for this agent.';
+    return 'Visible for transparency, but not effective in this context.';
   }
 
   private sanitizeSchema(schema: ToolParametersSchema): ToolParametersSchema | undefined {

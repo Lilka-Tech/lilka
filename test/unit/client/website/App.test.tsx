@@ -4,6 +4,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { App } from '@/client/website/App';
 import { landingCopy, landingSectionOrder } from '@/client/website/copy/landing.en';
+import { runLedger } from '@/client/website/copy/run-ledger.generated';
+import { tourScenes } from '@/client/website/landing-media';
 
 const ORIGINAL_ENV = {
   app: process.env.VITE_LILKA_APP_URL,
@@ -42,24 +44,40 @@ describe('website App links', () => {
     const positions = landingSectionOrder.map((id) => html.indexOf(`id="${id}"`));
     expect(positions.every((position) => position >= 0)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
-    expect(html).toContain('Product tour');
     expect((html.match(/<video/g) || []).length).toBe(4);
+    for (const scene of tourScenes) {
+      expect(html).toContain(`src="/assets/tours/${scene}.mp4"`);
+      expect(html).toContain(`poster="/assets/tours/${scene}.jpg"`);
+    }
     expect(html).toContain('type="video/webm"');
     expect(html).toContain('playsInline=""');
+    expect(html).toContain(landingCopy.tourNote);
     expect(html).toContain(landingCopy.transparency.plugins.emphasis);
     expect(html).toContain('Your agent doesn');
     expect(html).toContain('need a group chat');
     expect(html).toContain(landingCopy.cloud.badge);
-    expect(html).not.toContain('window-chrome');
+    expect(html).not.toContain('assets/motion/');
     expect(html).not.toContain('id="remotion"');
   });
 
-  it('bundles product tour metadata for landing videos', async () => {
-    const metadata = await Bun.file(
-      new URL('../../../../src/client/website/public/assets/motion/section-01-hero.json', import.meta.url),
-    ).text();
-    expect(metadata).toContain('"source": "product tour"');
-    expect(metadata).toContain('render-product-tour.mjs');
+  it('opens with the real run ledger from the demo conversation', () => {
+    const html = renderHome();
+    expect(runLedger.calls.length).toBeGreaterThan(5);
+    expect(runLedger.calls.every((call) => call.durationMs > 0 && call.offsetMs >= 0)).toBe(true);
+    expect(html).toContain(runLedger.title);
+    expect(html).toContain(runLedger.calls[0].tool);
+    expect(html).toContain(landingCopy.hero.ledger.summary(runLedger.calls.length, runLedger.totalSeconds));
+    expect(html).toContain(landingCopy.hero.ledger.verdictLabel);
+  });
+
+  it('bundles provenance metadata for every product tour', async () => {
+    for (const scene of tourScenes) {
+      const metadata = JSON.parse(await Bun.file(new URL(`../../../../src/client/website/public/assets/tours/${scene}.json`, import.meta.url)).text());
+      expect(metadata.source).toBe('real UI screencast');
+      expect(metadata.generator).toBe('scripts/website/tours/record.mjs');
+      expect(metadata.durationSeconds).toBeGreaterThan(6);
+      expect(Object.keys(metadata.sha256).sort()).toEqual(['mp4', 'poster', 'webm']);
+    }
   });
 
   it('provides narrative navigation and a cloud notify link', () => {
@@ -125,7 +143,7 @@ describe('website App links', () => {
     expect(document).toContain('<title>Lilka — See what your agents actually do</title>');
     expect(document).toContain('name="description" content="Design, run, and improve AI agents with full visibility');
     expect(document).toContain('property="og:title" content="Lilka — See what your agents actually do"');
-    expect(document).toContain('property="og:image" content="https://lilka.tech/assets/motion/section-01-hero.png"');
+    expect(document).toContain('property="og:image" content="https://lilka.tech/assets/tours/transparency.jpg"');
     expect(document).toContain('rel="canonical" href="https://lilka.tech/"');
     expect(document).toContain('name="twitter:card" content="summary_large_image"');
     expect(document).toContain('href="/sitemap.xml"');

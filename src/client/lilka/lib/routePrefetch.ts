@@ -49,9 +49,6 @@ export const importMarketPage = () =>
 export const importConnectorsPage = () =>
   import('@/client/lilka/features/connectors/ConnectorsPage.js').then((m) => ({ default: m.ConnectorsPage }) as DefaultExport<typeof m.ConnectorsPage>);
 
-export const importCloudPage = () =>
-  import('@/client/lilka/features/cloud/CloudPage.js').then((m) => ({ default: m.CloudPage }) as DefaultExport<typeof m.CloudPage>);
-
 // --- Project workspace surfaces (routed in ProjectWorkspaceLayout) ---
 export const importProjectWorkPage = () =>
   import('@/client/lilka/features/projects/views/ProjectWorkPage.js').then((m) => ({ default: m.ProjectWorkPage }) as DefaultExport<typeof m.ProjectWorkPage>);
@@ -69,7 +66,6 @@ export const routeChunkLoaders = {
   settings: importSettingsPage,
   marketplace: importMarketPage,
   connectors: importConnectorsPage,
-  cloud: importCloudPage,
   logs: importLogsPage,
   sharedConversation: importSharedConversationPage,
 } as const;

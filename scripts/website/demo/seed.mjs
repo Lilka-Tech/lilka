@@ -145,7 +145,12 @@ description: Review checklist for billing changes.
 
 const mcpBlueprints = [
   { name: 'GitHub', transport: 'streamable-http', url: 'https://api.githubcopilot.com/mcp/' },
-  { name: 'Postgres (read-only)', transport: 'stdio', command: 'npx', args: ['-y', '@modelcontextprotocol/server-postgres', 'postgresql://localhost/northwind'] },
+  {
+    name: 'Postgres (read-only)',
+    transport: 'stdio',
+    command: 'npx',
+    args: ['-y', '@modelcontextprotocol/server-postgres', 'postgresql://localhost/northwind'],
+  },
 ];
 
 const preferredFreeModels = ['nvidia/nemotron-3-super-120b-a12b:free', 'nex-agi/nex-n2.5-pro:free', 'cohere/north-mini-code:free'];
@@ -156,7 +161,11 @@ async function pickFreeToolModel(apiKey) {
     const response = await fetch('https://openrouter.ai/api/v1/models', { headers: { authorization: `Bearer ${apiKey}` } });
     const { data } = await response.json();
     const free = data.filter((model) => model.id.endsWith(':free') && (model.supported_parameters ?? []).includes('tools'));
-    return preferredFreeModels.find((slug) => free.some((model) => model.id === slug)) ?? free.sort((a, b) => (b.context_length ?? 0) - (a.context_length ?? 0))[0]?.id ?? preferredFreeModels[0];
+    return (
+      preferredFreeModels.find((slug) => free.some((model) => model.id === slug)) ??
+      free.sort((a, b) => (b.context_length ?? 0) - (a.context_length ?? 0))[0]?.id ??
+      preferredFreeModels[0]
+    );
   } catch {
     return preferredFreeModels[0];
   }
@@ -183,7 +192,7 @@ async function configureAcp(trpc, log) {
   }
 }
 
-async function configureModel(trpc, log) {
+export async function configureModel(trpc, log) {
   const providers = await trpc.query('providerRouter.queryProviders');
   const zen = providers.find((provider) => provider.name === 'opencode');
   const zenKey = process.env.LILKA_DEMO_ZEN_KEY ?? process.env.opencode_zen_api_key ?? process.env.OPENCODE_ZEN_API_KEY;
@@ -193,7 +202,13 @@ async function configureModel(trpc, log) {
     const models = await trpc.query('modelRouter.queryModelsByProvider', { providerId: zen.id });
     const model =
       models.find((candidate) => candidate.name === preferred) ??
-      (await trpc.mutate('modelRouter.createModel', { providerId: zen.id, name: preferred, supportsTools: true, supportsStreaming: true, contextWindow: 128_000 }));
+      (await trpc.mutate('modelRouter.createModel', {
+        providerId: zen.id,
+        name: preferred,
+        supportsTools: true,
+        supportsStreaming: true,
+        contextWindow: 128_000,
+      }));
     log(`model: ${model.name} (${zen.name})`);
     return model;
   }
@@ -205,7 +220,13 @@ async function configureModel(trpc, log) {
     const models = await trpc.query('modelRouter.queryModelsByProvider', { providerId: openrouter.id });
     let model = models.find((candidate) => candidate.name === preferred);
     if (!model) {
-      model = await trpc.mutate('modelRouter.createModel', { providerId: openrouter.id, name: preferred, supportsTools: true, supportsStreaming: true, contextWindow: 128_000 });
+      model = await trpc.mutate('modelRouter.createModel', {
+        providerId: openrouter.id,
+        name: preferred,
+        supportsTools: true,
+        supportsStreaming: true,
+        contextWindow: 128_000,
+      });
     }
     log(`model: ${model.name} (${openrouter.name})`);
     return model;
@@ -228,13 +249,14 @@ export async function seedDemo({ trpc, root, log = () => {} }) {
   });
   log(`project: ${project.id}`);
 
+  // The Collector runs the recorded conversation, so it gets the paid ACP agent. The other agents stay on a
+  // hosted model: native tool permissions (the "permissions" scene) only render for internal agents.
   const acp = await configureAcp(trpc, log);
-  const model = acp ? null : await configureModel(trpc, log);
-  const execution = acp
-    ? { type: 'acp', acpProviderId: acp.id, executionSequence: [{ type: 'acp', id: acp.id, registryId: acp.registryId }] }
-    : model
-      ? { type: 'internal', modelId: model.id, executionSequence: [{ type: 'model', id: model.id }] }
-      : { type: 'internal' };
+  const model = await configureModel(trpc, log);
+  const acpExecution = acp ? { type: 'acp', acpProviderId: acp.id, executionSequence: [{ type: 'acp', id: acp.id, registryId: acp.registryId }] } : null;
+  const modelExecution = model ? { type: 'internal', modelId: model.id, executionSequence: [{ type: 'model', id: model.id }] } : null;
+  const executionFor = (blueprint) =>
+    (blueprint.key === 'collector' ? (acpExecution ?? modelExecution) : (modelExecution ?? acpExecution)) ?? { type: 'internal' };
 
   const tools = await trpc.query('toolRouter.queryTools');
   const toolByName = new Map(tools.map((tool) => [tool.name, tool]));
@@ -258,9 +280,18 @@ export async function seedDemo({ trpc, root, log = () => {} }) {
   const agents = {};
   for (const blueprint of agentBlueprints) {
     const toolCallPermissions = [
-      ...blueprint.tools.map((name) => toolByName.get(name)).filter(Boolean).map((tool) => ({ kind: 'tool', toolId: tool.id })),
-      ...blueprint.skills.map((name) => skills[name]).filter(Boolean).map((skill) => ({ kind: 'skill', skillId: skill.id })),
-      ...blueprint.mcps.map((name) => mcps[name]).filter(Boolean).map((mcp) => ({ kind: 'mcp', mcpId: mcp.id })),
+      ...blueprint.tools
+        .map((name) => toolByName.get(name))
+        .filter(Boolean)
+        .map((tool) => ({ kind: 'tool', toolId: tool.id })),
+      ...blueprint.skills
+        .map((name) => skills[name])
+        .filter(Boolean)
+        .map((skill) => ({ kind: 'skill', skillId: skill.id })),
+      ...blueprint.mcps
+        .map((name) => mcps[name])
+        .filter(Boolean)
+        .map((mcp) => ({ kind: 'mcp', mcpId: mcp.id })),
     ];
     const agent = await trpc.mutate('agentRouter.createAgent', {
       name: blueprint.name,
@@ -268,7 +299,7 @@ export async function seedDemo({ trpc, root, log = () => {} }) {
       systemPrompt: `${blueprint.systemPrompt}\n\n${languageRule}`,
       scopeType: 'project',
       scopeProjectId: project.id,
-      ...execution,
+      ...executionFor(blueprint),
       temperature: 0.2,
       toolCallPermissions,
     });
@@ -285,10 +316,22 @@ export async function seedDemo({ trpc, root, log = () => {} }) {
   await trpc.mutate('projectRouter.linkAgency', { projectId: project.id, agencyId: agency.id }).catch(() => undefined);
 
   const stepDefinitions = [
-    { key: 'collect', name: 'Collect evidence', description: 'Read the files, tests and history the task touches. Output: evidence list with paths.', agent: 'collector' },
+    {
+      key: 'collect',
+      name: 'Collect evidence',
+      description: 'Read the files, tests and history the task touches. Output: evidence list with paths.',
+      agent: 'collector',
+    },
     { key: 'plan', name: 'Plan', description: 'Numbered steps with acceptance criteria. Money rounding changes are flagged for review.', agent: 'planner' },
     { key: 'execute', name: 'Execute', description: 'Apply the plan one step at a time. Run the test suite after each change.', agent: 'executor' },
-    { key: 'review', name: 'Review', description: 'Diff versus plan. Approve, or send back to Execute with findings.', agent: 'reviewer', stepKind: 'quality_gate', maxRetries: 3 },
+    {
+      key: 'review',
+      name: 'Review',
+      description: 'Diff versus plan. Approve, or send back to Execute with findings.',
+      agent: 'reviewer',
+      stepKind: 'quality_gate',
+      maxRetries: 3,
+    },
     { key: 'ship', name: 'Commit', description: 'Conventional Commit for the approved diff. No push, no deletes.', agent: 'commit' },
   ];
   const steps = {};
@@ -336,12 +379,13 @@ export async function seedDemo({ trpc, root, log = () => {} }) {
   return ids;
 }
 
-async function runDemoConversation(trpc, ids, log) {
+export async function runDemoConversation(trpc, ids, log) {
   const run = await trpc.mutate('messageRouter.startConversationGeneration', {
     agentId: ids.agentIds.collector,
     projectId: ids.projectId,
     kind: 'agent',
-    surface: 'code',
+    // The Work view lists `chat` conversations; `code` ones only show up inside the code panel.
+    surface: 'chat',
     title: 'Where do invoice totals get rounded?',
     userPrompt:
       'Where do we round invoice totals, and is the tax service consistent with the rule in docs/rounding.md? Quote the exact lines, then give a short verdict.',
