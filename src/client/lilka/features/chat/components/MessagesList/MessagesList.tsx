@@ -3,7 +3,14 @@ import { type CSSProperties, Fragment, type ReactNode, useMemo, useRef } from 'r
 import { type AcpUserPromptAnswer, AcpUserPromptCard, type AcpUserPromptOutcome } from '@/client/lilka/components/molecules/AcpUserPromptCard/index';
 import { AgencyFlowInline } from '@/client/lilka/components/molecules/AgencyFlowInline';
 import { buildEntry } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
-import { AgentMsg, type AgentMsgPart, type AgentMsgProps, type AgentMsgToolCall } from '@/client/lilka/components/molecules/AgentMsg';
+import {
+  AgentMsg,
+  type AgentMsgPart,
+  type AgentMsgProps,
+  type AgentMsgToolCall,
+  MessageCommentContext,
+  type ResponseCommentWrapper,
+} from '@/client/lilka/components/molecules/AgentMsg';
 import { messageContentToText } from '@/client/lilka/components/molecules/MessageContent';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
 import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
@@ -15,6 +22,7 @@ import { extractStructuredToolErrorMessage, inferToolOutputStatus } from '@/clie
 import { mergeToolCallInput } from '@/client/lilka/utils/tool-payload';
 import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { ConversationContextCheckpoint } from '@/server/shared/types/message-generation.type';
+import { MessageSelectionLayer } from './MessageSelectionLayer';
 
 export interface MessagesListProps {
   conversation: ConversationResponse;
@@ -197,6 +205,24 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
     return cache;
   }, [conversation.messages]);
 
+  // Stable comment-wrapper per assistant message. Building the wrapper inline in the
+  // render map would create a fresh function on every render, invalidating the
+  // MessageCommentContext consumers (every ResponsePart) each streaming tick. We
+  // memoize one stable wrapper per message id, keyed by conversation id, so the
+  // Provider value is referentially stable across renders.
+  const commentWrapperByMessageId = useMemo(() => {
+    const map = new Map<string, ResponseCommentWrapper>();
+    for (const msg of conversation.messages) {
+      if (msg.role !== 'assistant') continue;
+      map.set(msg.id, ({ source, children }) => (
+        <MessageSelectionLayer source={source} conversationId={conversation.id} messageId={msg.id}>
+          {children}
+        </MessageSelectionLayer>
+      ));
+    }
+    return map;
+  }, [conversation.id, conversation.messages]);
+
   // Auto-scroll respects when the user has scrolled up (see useAutoScroll).
 
   const liveAgencySteps = streaming?.agencySteps.length ? streaming.agencySteps.map((step) => step.name) : (agencySteps ?? []);
@@ -344,33 +370,35 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
                         ))}
                       </div>
                     )}
-                    <AgentMsg
-                      projectId={conversation.projectId}
-                      executionKey={`${conversation.projectId ?? 'global'}:${conversation.id}:${msg.generationRunId ?? msg.id}`}
-                      executionStatus={
-                        msg.lifecycleStatus === 'failed'
-                          ? 'error'
-                          : msg.lifecycleStatus === 'accepted'
-                            ? 'pending'
-                            : msg.lifecycleStatus === 'generating'
-                              ? 'running'
-                              : msg.lifecycleStatus === 'legacy'
-                                ? undefined
-                                : msg.lifecycleStatus
-                      }
-                      agentName={messageAgent.name}
-                      agentColor={messageAgent.color}
-                      agentAvatar={messageAgent.avatar}
-                      body={msg.content}
-                      tools={tools}
-                      parts={parts}
-                      handoff={msg.handoff}
-                      usage={msg.usage as AgentMsgProps['usage']}
-                      generationMetrics={msg.providerMetadata?.lilkaGenerationMetrics}
-                      duration={messageRecordedDuration(msg)}
-                      groupByAgent={conversation.kind === 'agency'}
-                      hideIdentity={conversation.kind !== 'agency'}
-                    />
+                    <MessageCommentContext.Provider value={streaming && i === lastAssistantIndex ? null : (commentWrapperByMessageId.get(msg.id) ?? null)}>
+                      <AgentMsg
+                        projectId={conversation.projectId}
+                        executionKey={`${conversation.projectId ?? 'global'}:${conversation.id}:${msg.generationRunId ?? msg.id}`}
+                        executionStatus={
+                          msg.lifecycleStatus === 'failed'
+                            ? 'error'
+                            : msg.lifecycleStatus === 'accepted'
+                              ? 'pending'
+                              : msg.lifecycleStatus === 'generating'
+                                ? 'running'
+                                : msg.lifecycleStatus === 'legacy'
+                                  ? undefined
+                                  : msg.lifecycleStatus
+                        }
+                        agentName={messageAgent.name}
+                        agentColor={messageAgent.color}
+                        agentAvatar={messageAgent.avatar}
+                        body={msg.content}
+                        tools={tools}
+                        parts={parts}
+                        handoff={msg.handoff}
+                        usage={msg.usage as AgentMsgProps['usage']}
+                        generationMetrics={msg.providerMetadata?.lilkaGenerationMetrics}
+                        duration={messageRecordedDuration(msg)}
+                        groupByAgent={conversation.kind === 'agency'}
+                        hideIdentity={conversation.kind !== 'agency'}
+                      />
+                    </MessageCommentContext.Provider>
                   </div>
                 );
               }

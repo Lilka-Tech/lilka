@@ -1,3 +1,3 @@
-export type { AgentMsgPart, AgentMsgProps, AgentMsgToolCall } from './AgentMsg';
-export { AgentMsg, AgentMsgPartsList } from './AgentMsg';
+export type { AgentMsgPart, AgentMsgProps, AgentMsgToolCall, ResponseCommentWrapper } from './AgentMsg';
+export { AgentMsg, AgentMsgPartsList, MessageCommentContext } from './AgentMsg';
 export { toAgentMsgToolCall } from './AgentMsg.helpers';

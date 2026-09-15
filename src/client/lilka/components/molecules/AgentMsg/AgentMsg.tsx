@@ -1,4 +1,4 @@
-import { memo, useContext, useId, useMemo, useState } from 'react';
+import { createContext, memo, type ReactNode, useContext, useId, useMemo, useState } from 'react';
 import type { Components } from 'react-markdown';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -31,6 +31,16 @@ import { GenerationMetricsView } from './GenerationMetricsView';
 import { ToolPayloadInspector } from './ToolPayloadInspector';
 
 export type { AgentMsgPart, AgentMsgToolCall } from './AgentMsg.helpers';
+
+/**
+ * Lets a host feature (features/chat) inject a "comment on this response" wrapper
+ * around a rendered agent response without AgentMsg importing feature code
+ * (forbidden by the atoms/molecules layering rule). The feature provides a render
+ * function that wraps the response body given its markdown source; when null,
+ * commenting is disabled (e.g. streaming responses or non-conversation contexts).
+ */
+export type ResponseCommentWrapper = (args: { source: string; children: ReactNode }) => ReactNode;
+export const MessageCommentContext = createContext<ResponseCommentWrapper | null>(null);
 
 export interface AgentMsgProps {
   /** Display name (header bold). */
@@ -612,12 +622,13 @@ function ResponsePart({
   markdownComponents: Components;
   isStreaming?: boolean;
 }) {
+  const commentWrapper = useContext(MessageCommentContext);
   const displayText = stripInlineReasoningTags(text).trim();
   const [completedText, activeLine] = useMemo(() => (isStreaming ? splitAtLastNewline(displayText) : [displayText, '']), [displayText, isStreaming]);
   if (!displayText) {
     return <span style={{ color: 'var(--lk-fg-3)' }}>{uiText('components.response.has.no.visible.text.b15d0b')}</span>;
   }
-  return (
+  const body = (
     <div
       style={{
         fontSize: `calc(${compact ? 12 : 13.5}px * var(--lk-chat-font-scale, 1))`,
@@ -643,6 +654,9 @@ function ResponsePart({
       )}
     </div>
   );
+  // Commenting is only offered on finalized responses (wrapper is null while streaming).
+  if (!commentWrapper || isStreaming) return body;
+  return <>{commentWrapper({ source: displayText, children: body })}</>;
 }
 
 function ToolCallPart({ toolCall: rawToolCall, embedded = false }: { toolCall: AgentMsgToolCall; embedded?: boolean }) {
