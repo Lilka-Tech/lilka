@@ -64,13 +64,12 @@ const countStyle: CSSProperties = {
 
 const groupLabelStyle: CSSProperties = {
   width: '100%',
-  padding: '10px 2px 4px',
+  padding: '6px 2px 2px',
   fontSize: 9,
   fontWeight: 700,
   letterSpacing: '0.07em',
   textTransform: 'uppercase',
-  color: 'var(--lk-fg-2)',
-  opacity: 0.9,
+  color: 'var(--lk-accent)',
   textAlign: 'center',
   lineHeight: 1.2,
 };
@@ -81,12 +80,6 @@ const groupStyle: CSSProperties = {
   flexDirection: 'column',
   alignItems: 'center',
   gap: 4,
-};
-
-const groupDividerStyle: CSSProperties = {
-  marginTop: 10,
-  paddingTop: 6,
-  borderTop: '1px solid var(--lk-border)',
 };
 
 // --- Types ---
@@ -185,8 +178,8 @@ export function ContextNav({
       data-context-nav
     >
       {groups
-        ? groups.map((group, index) => (
-            <div key={group.id} style={index === 0 ? groupStyle : { ...groupStyle, ...groupDividerStyle }}>
+        ? groups.map((group) => (
+            <div key={group.id} style={groupStyle}>
               <span style={groupLabelStyle} data-group-label>
                 {group.label}
               </span>
