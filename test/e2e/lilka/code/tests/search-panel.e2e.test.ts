@@ -5,7 +5,7 @@ test.describe('Code: File search field', () => {
   test('finds files by content and opens a match', async ({ page }) => {
     const searchInput = fileSearchInput(page);
     await searchInput.fill('hello world');
-    await expect(page.getByRole('listbox', { name: 'Arquivos encontrados' })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole('listbox', { name: 'Files found' })).toBeVisible({ timeout: 10_000 });
     await expect(page.getByRole('option', { name: /main\.ts/ })).toBeVisible({ timeout: 10_000 });
 
     await page.getByRole('option', { name: /main\.ts/ }).click();
@@ -16,8 +16,8 @@ test.describe('Code: File search field', () => {
   test('search with no results shows empty state', async ({ page }) => {
     const searchInput = fileSearchInput(page);
     await searchInput.fill('xyznonexistent123');
-    await expect(page.getByRole('listbox', { name: 'Arquivos encontrados' })).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByText('Nenhum arquivo encontrado')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole('listbox', { name: 'Files found' })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText('No files found')).toBeVisible({ timeout: 10_000 });
   });
 
   test('search finds README content', async ({ page }) => {

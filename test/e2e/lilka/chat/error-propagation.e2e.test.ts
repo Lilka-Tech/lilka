@@ -57,8 +57,8 @@ test.describe('Model Fallback & Error Propagation', () => {
     await mockApi.registerFixture(AGENT_NAME, fixture);
     await page.fill('textarea[aria-label="Message"]', 'Read then fail');
     await page.press('textarea[aria-label="Message"]', 'Enter');
-    await page.waitForTimeout(5000);
-    // Should show the tool-call part at minimum
+    await messages(page).getByRole('button', { name: 'Show activity details' }).click();
+    // The failed call remains available in the activity details.
     await expect(messages(page).getByText('file_read').first()).toBeVisible({ timeout: 15000 });
   });
 });

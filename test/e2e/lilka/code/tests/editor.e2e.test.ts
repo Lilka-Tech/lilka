@@ -66,11 +66,7 @@ test.describe('Code: Monaco Editor', () => {
 
     writeFileSync(path.join(projectDir, 'src/main.ts'), 'export function updated() { return "changed"; }\n');
 
-    await expect(page.locator('.view-lines').getByText('updated')).toBeAttached({ timeout: 15_000 });
-    // Changes can take focus after a disk write; returning to Files shows the refreshed editor.
-    await page.getByRole('toolbar', { name: 'Side panel view' }).getByRole('button', { name: 'Files', exact: true }).click();
-    await editorTabBar(page).getByText('main.ts', { exact: true }).click();
-    await expect(page.locator('.view-lines').getByText('updated')).toBeVisible();
+    await expect(page.locator('.view-lines').getByText('updated')).toBeVisible({ timeout: 15_000 });
   });
 
   test('double-click file in explorer opens it (not just preview)', async ({ page }) => {

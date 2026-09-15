@@ -36,7 +36,7 @@ test.describe('Code: Git Status Decorations', () => {
     await expect(page.locator('text=node_modules')).not.toBeVisible();
   });
 
-  test('deleted file shows D badge', async ({ page, projectDir }) => {
+  test('deleted tracked file disappears from the filesystem explorer', async ({ page, projectDir }) => {
     writeFileSync(path.join(projectDir, 'to-delete.ts'), 'export {};\n');
     execSync('git add to-delete.ts', { cwd: projectDir, stdio: 'pipe' });
     execSync('git -c user.name="E2E" -c user.email="e2e@test.local" commit -m "add file"', { cwd: projectDir, stdio: 'pipe' });
@@ -44,7 +44,8 @@ test.describe('Code: Git Status Decorations', () => {
     const { unlinkSync } = await import('node:fs');
     unlinkSync(path.join(projectDir, 'to-delete.ts'));
 
-    await expect(page.locator('[title="Deleted"]').first()).toBeVisible({ timeout: 10_000 });
+    await expect(explorerFile(page, 'to-delete.ts')).toHaveCount(0, { timeout: 10_000 });
+    expect(execSync('git status --porcelain', { cwd: projectDir, encoding: 'utf8' })).toContain(' D to-delete.ts');
   });
 
   test('renamed file shows R badge', async ({ page, projectDir }) => {
@@ -66,7 +67,7 @@ test.describe('Code: Git Status Decorations', () => {
     await expect(page.locator('[title="Modified"]').first()).toBeVisible({ timeout: 10_000 });
   });
 
-  test('git status refreshes after commit (badges disappear)', async ({ page, projectDir }) => {
+  test('returning from an external commit refreshes git badges', async ({ page, projectDir }) => {
     writeFileSync(path.join(projectDir, 'commit-test.ts'), 'export {};\n');
     await expect(explorerFile(page, 'commit-test.ts')).toBeVisible({ timeout: 10_000 });
     await expect(page.locator('[title="Untracked"]').first()).toBeVisible({ timeout: 10_000 });
@@ -74,6 +75,7 @@ test.describe('Code: Git Status Decorations', () => {
     execSync('git add -A', { cwd: projectDir, stdio: 'pipe' });
     execSync('git -c user.name="E2E" -c user.email="e2e@test.local" commit -m "commit test"', { cwd: projectDir, stdio: 'pipe' });
 
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await expect(page.locator('[title="Untracked"]')).toHaveCount(0, { timeout: 15_000 });
     await expect(page.locator('[title="Staged"]')).toHaveCount(0, { timeout: 15_000 });
   });

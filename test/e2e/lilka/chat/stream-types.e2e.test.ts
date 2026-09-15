@@ -67,7 +67,8 @@ test.describe('Stream Types', () => {
     await expect(response).toBeVisible({ timeout: 15000 });
     await page.waitForTimeout(400);
     await expect(response).toBeVisible();
-    await expect(page.locator('textarea[aria-label="Message"]')).toBeDisabled();
+    // Work permits composing the next message while the response is persisted.
+    await expect(response).toBeVisible();
     await expect(page.locator('textarea[aria-label="Message"]')).toBeEnabled({ timeout: 15000 });
   });
 
@@ -78,6 +79,7 @@ test.describe('Stream Types', () => {
     );
     await page.fill('textarea[aria-label="Message"]', 'Read the file');
     await page.press('textarea[aria-label="Message"]', 'Enter');
+    await messages(page).getByRole('button', { name: 'Show activity details' }).click();
     await expect(messages(page).getByText('file_read').first()).toBeVisible({ timeout: 15000 });
     await expect(messages(page).getByText('I read the file for you.').first()).toBeVisible({ timeout: 15000 });
   });

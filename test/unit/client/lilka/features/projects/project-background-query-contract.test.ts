@@ -24,7 +24,7 @@ describe('project background query contract', () => {
   });
 
   it('does not poll all project conversations for memory automation status', () => {
-    const automation = read('src/client/lilka/features/memories/hooks/useMemoryAutomationInfo.ts');
+    const automation = read('src/client/lilka/features/memories/components/MemoryScopePanel.tsx');
 
     expect(automation).not.toContain('refetchInterval: 5_000');
   });

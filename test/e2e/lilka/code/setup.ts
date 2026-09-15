@@ -147,7 +147,7 @@ export async function createCodeE2EServer(): Promise<CodeE2EContext> {
     const body = JSON.stringify(req.body ?? {});
     try {
       const { name, projectId } = JSON.parse(body) as { name: string; projectId?: string | null };
-      const agentId = await seedAgent(app, name);
+      const agentId = await seedAgent(app, name, projectId);
       if (projectId) await app.get(LinkAgentToProjectUseCase).execute({ projectId, agentId });
       res.code(200);
       res.header('Content-Type', 'application/json');
@@ -249,16 +249,19 @@ async function ensureModelId(app: INestApplication): Promise<string> {
 }
 
 // Creates (or reuses) a model-backed agent so the Cowork chat can converse with it.
-async function seedAgent(app: INestApplication, name: string): Promise<string> {
+async function seedAgent(app: INestApplication, name: string, projectId?: string | null): Promise<string> {
   const { DataSource } = await import('typeorm');
   const ds = app.get(DataSource);
   const agentRepo = ds.getRepository('AgentEntity');
-  const existing = await agentRepo.findOne({ where: { name } });
+  const existing = (await agentRepo.find({ where: { name } })).find(
+    (agent: { scopeProjectId?: string | null }) => (agent.scopeProjectId ?? null) === (projectId ?? null),
+  );
   if (existing) return existing.id;
 
   const modelId = await ensureModelId(app);
   const agent = (await app.get(CreateAgentUseCase).execute({
     name,
+    ...(projectId ? { scopeType: 'project', scopeProjectId: projectId } : {}),
     description: `E2E agent ${name}`,
     systemPrompt: `You are ${name}`,
     modelId,
@@ -270,23 +273,8 @@ async function seedAgency(app: INestApplication, seed: SeedPayload): Promise<See
   const { DataSource } = await import('typeorm');
   const ds = app.get(DataSource);
 
-  const modelId = await ensureModelId(app);
-
-  const agentRepo = ds.getRepository('AgentEntity');
-  const createAgent = app.get(CreateAgentUseCase);
   const agentIds: Record<string, string> = {};
-  for (const agentName of seed.agents) {
-    let agent = await agentRepo.findOne({ where: { name: agentName } });
-    if (!agent) {
-      agent = (await createAgent.execute({
-        name: agentName,
-        description: `E2E agent ${agentName}`,
-        systemPrompt: `You are ${agentName}`,
-        modelId,
-      })) as unknown as { id: string };
-    }
-    agentIds[agentName] = agent.id;
-  }
+  for (const agentName of seed.agents) agentIds[agentName] = await seedAgent(app, agentName, seed.projectId);
 
   const createAgency = app.get(CreateAgencyUseCase);
   const agency = await createAgency.execute({
@@ -310,17 +298,22 @@ async function seedAgency(app: INestApplication, seed: SeedPayload): Promise<See
     stepIds[stepInput.name] = step.id;
   }
 
-  const stepRepo = ds.getRepository('StepEntity');
-  for (const stepInput of seed.steps) {
-    const stepIndex = seed.steps.indexOf(stepInput);
-    const nextNames = stepInput.allowedNextStepNames ?? (stepIndex < seed.steps.length - 1 ? [seed.steps[stepIndex + 1].name] : []);
-    if (nextNames.length) {
-      const allowedNextStepIds = nextNames.map((name) => stepIds[name]).filter((id): id is string => !!id);
-      if (allowedNextStepIds.length) {
-        await stepRepo.update(stepIds[stepInput.name], { allowedNextStepIds });
-      }
-    }
-  }
+  await linkSeedSteps(ds.getRepository('StepEntity'), seed.steps, stepIds);
 
+  const { AgencyFinalStepService } = await import('@/server/lilka/steps/domain/services/agency-final-step.service');
+  stepIds.Finalizado = (await app.get(AgencyFinalStepService).ensureFinalStep(agency.id)).id;
   return { agencyId: agency.id, agentIds, stepIds };
+}
+
+async function linkSeedSteps(
+  stepRepo: { update: (id: string, data: { allowedNextStepIds: string[] }) => Promise<unknown> },
+  steps: SeedPayload['steps'],
+  stepIds: Record<string, string>,
+) {
+  for (const [index, step] of steps.entries()) {
+    const next = steps[index + 1];
+    const names = step.allowedNextStepNames ?? (next ? [next.name] : []);
+    const allowedNextStepIds = names.map((name) => stepIds[name]).filter((id): id is string => Boolean(id));
+    if (allowedNextStepIds.length) await stepRepo.update(stepIds[step.name], { allowedNextStepIds });
+  }
 }

@@ -1,5 +1,5 @@
 import { expect, test } from '../agency-fixture';
-import { finalizeAgencyTaskResponse, textResponse } from '../helpers/fixture-builders';
+import { finalizeAgencyTaskResponse, sendTaskResponse, textResponse } from '../helpers/fixture-builders';
 
 test.describe('Agency: Step Repetition (numberOfReexecutions)', () => {
   test('step executes N times when numberOfReexecutions is set', async ({ agencyApi }) => {
@@ -44,7 +44,7 @@ test.describe('Agency: Step Repetition (numberOfReexecutions)', () => {
     });
 
     await agencyApi.registerStepFixture(seed.stepIds.Refine, textResponse('Refinement pass 1'));
-    await agencyApi.registerStepFixture(seed.stepIds.Refine, textResponse('Refinement pass 2'));
+    await agencyApi.registerStepFixture(seed.stepIds.Refine, sendTaskResponse('Refinement pass 2', seed.stepIds.Summarize));
     await agencyApi.registerStepFixture(seed.stepIds.Summarize, finalizeAgencyTaskResponse(seed.stepIds.Finalizado, 'Summary done'));
 
     const { id: taskId } = await agencyApi.createAndStartTask(seed.agencyId, 'Refine and summarize');

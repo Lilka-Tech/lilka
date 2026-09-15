@@ -145,6 +145,7 @@ const modeGroupStyle: CSSProperties = {
 function filesGroupStyle(expandToFill: boolean): CSSProperties {
   return {
     ...groupShellStyle,
+    overflow: 'visible',
     flex: expandToFill ? '1 1 0' : '0 1 auto',
     minWidth: expandToFill ? 180 : 0,
     maxWidth: expandToFill ? '100%' : undefined,

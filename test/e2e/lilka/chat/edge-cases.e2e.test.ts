@@ -76,6 +76,7 @@ test.describe('Conversation Edge Cases', () => {
     await mockApi.registerFixture(AGENT_NAME, fixture);
     await page.fill('textarea[aria-label="Message"]', 'Use multiple tools');
     await page.press('textarea[aria-label="Message"]', 'Enter');
+    await messages(page).getByRole('button', { name: 'Show activity details' }).click();
     await expect(messages(page).getByText('file_read').first()).toBeVisible({ timeout: 15000 });
     await expect(messages(page).getByText('file_write').first()).toBeVisible({ timeout: 15000 });
     await expect(messages(page).getByText('git_commit').first()).toBeVisible({ timeout: 15000 });
@@ -94,6 +95,7 @@ test.describe('Conversation Edge Cases', () => {
     await mockApi.registerFixture(AGENT_NAME, fixture);
     await page.fill('textarea[aria-label="Message"]', 'Check file');
     await page.press('textarea[aria-label="Message"]', 'Enter');
+    await messages(page).getByRole('button', { name: 'Show activity details' }).click();
     await expect(messages(page).getByText('file_read').first()).toBeVisible({ timeout: 15000 });
     await expect(messages(page).getByText('Done! The file exists.').first()).toBeVisible({ timeout: 15000 });
   });

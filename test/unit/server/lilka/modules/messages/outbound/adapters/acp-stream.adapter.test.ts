@@ -865,6 +865,7 @@ describe('AcpStreamAdapter', () => {
     const workspaceDir = makeTempDir('acp-adapter-test-');
     const sourceFilePath = join(workspaceDir, 'note.txt');
     const writeTargetPath = join(workspaceDir, 'output.txt');
+    const nativeTerminalAvailable = globalThis.process.platform === 'darwin';
     const printScriptPath = join(workspaceDir, 'print-term-output.js');
     writeFileSync(sourceFilePath, 'original content', 'utf-8');
     writeFileSync(printScriptPath, "process.stdout.write('term-output');", 'utf-8');
@@ -884,39 +885,43 @@ describe('AcpStreamAdapter', () => {
           params: { sessionId: 's1', path: writeTargetPath, content: `echo of: ${msg.result.content}` },
         });
       },
-      (_msg, write) => {
-        write({
-          jsonrpc: '2.0',
-          id: 102,
-          method: 'terminal/create',
-          params: { sessionId: 's1', command: 'node', args: [printScriptPath] },
-        });
-      },
-      (msg, write, stepCtx) => {
-        stepCtx.terminalIdA = msg.result.terminalId;
-        write({ jsonrpc: '2.0', id: 103, method: 'terminal/wait_for_exit', params: { sessionId: 's1', terminalId: stepCtx.terminalIdA } });
-      },
-      (_msg, write, stepCtx) => {
-        write({ jsonrpc: '2.0', id: 104, method: 'terminal/output', params: { sessionId: 's1', terminalId: stepCtx.terminalIdA } });
-      },
-      (msg, write, stepCtx) => {
-        stepCtx.terminalOutput = msg.result.output;
-        write({ jsonrpc: '2.0', id: 105, method: 'terminal/release', params: { sessionId: 's1', terminalId: stepCtx.terminalIdA } });
-      },
-      (_msg, write) => {
-        write({ jsonrpc: '2.0', id: 106, method: 'terminal/create', params: { sessionId: 's1', command: 'sleep', args: ['2'] } });
-      },
-      (msg, write, stepCtx) => {
-        stepCtx.terminalIdB = msg.result.terminalId;
-        write({ jsonrpc: '2.0', id: 107, method: 'terminal/kill', params: { sessionId: 's1', terminalId: stepCtx.terminalIdB } });
-      },
-      (_msg, write, stepCtx) => {
-        write({ jsonrpc: '2.0', id: 108, method: 'terminal/wait_for_exit', params: { sessionId: 's1', terminalId: stepCtx.terminalIdB } });
-      },
-      (msg, write, stepCtx) => {
-        stepCtx.terminalBExitStatus = msg.result;
-        write({ jsonrpc: '2.0', id: 109, method: 'terminal/release', params: { sessionId: 's1', terminalId: stepCtx.terminalIdB } });
-      },
+      ...(nativeTerminalAvailable
+        ? ([
+            (_msg, write) => {
+              write({
+                jsonrpc: '2.0',
+                id: 102,
+                method: 'terminal/create',
+                params: { sessionId: 's1', command: 'node', args: [printScriptPath] },
+              });
+            },
+            (msg, write, stepCtx) => {
+              stepCtx.terminalIdA = msg.result.terminalId;
+              write({ jsonrpc: '2.0', id: 103, method: 'terminal/wait_for_exit', params: { sessionId: 's1', terminalId: stepCtx.terminalIdA } });
+            },
+            (_msg, write, stepCtx) => {
+              write({ jsonrpc: '2.0', id: 104, method: 'terminal/output', params: { sessionId: 's1', terminalId: stepCtx.terminalIdA } });
+            },
+            (msg, write, stepCtx) => {
+              stepCtx.terminalOutput = msg.result.output;
+              write({ jsonrpc: '2.0', id: 105, method: 'terminal/release', params: { sessionId: 's1', terminalId: stepCtx.terminalIdA } });
+            },
+            (_msg, write) => {
+              write({ jsonrpc: '2.0', id: 106, method: 'terminal/create', params: { sessionId: 's1', command: 'sleep', args: ['2'] } });
+            },
+            (msg, write, stepCtx) => {
+              stepCtx.terminalIdB = msg.result.terminalId;
+              write({ jsonrpc: '2.0', id: 107, method: 'terminal/kill', params: { sessionId: 's1', terminalId: stepCtx.terminalIdB } });
+            },
+            (_msg, write, stepCtx) => {
+              write({ jsonrpc: '2.0', id: 108, method: 'terminal/wait_for_exit', params: { sessionId: 's1', terminalId: stepCtx.terminalIdB } });
+            },
+            (msg, write, stepCtx) => {
+              stepCtx.terminalBExitStatus = msg.result;
+              write({ jsonrpc: '2.0', id: 109, method: 'terminal/release', params: { sessionId: 's1', terminalId: stepCtx.terminalIdB } });
+            },
+          ] satisfies ScriptStep[])
+        : []),
       (_msg, write) => {
         write({
           jsonrpc: '2.0',
@@ -959,8 +964,10 @@ describe('AcpStreamAdapter', () => {
     await drain(adapter.generateStream({ agent, history: [], userPrompt: 'run it', workspaceCwd: workspaceDir, projectId: 'project-rtk' }));
 
     expect(readFileSync(writeTargetPath, 'utf-8')).toBe('echo of: original content');
-    expect(ctx.terminalOutput).toBe('term-output');
-    expect(ctx.terminalBExitStatus.exitCode === null || ctx.terminalBExitStatus.exitCode !== 0 || ctx.terminalBExitStatus.signal).toBeTruthy();
+    if (nativeTerminalAvailable) {
+      expect(ctx.terminalOutput).toBe('term-output');
+      expect(ctx.terminalBExitStatus.exitCode === null || ctx.terminalBExitStatus.exitCode !== 0 || ctx.terminalBExitStatus.signal).toBeTruthy();
+    }
     expect(ctx.permissionOutcome).toEqual({ outcome: 'selected', optionId: 'opt-allow' });
 
     expect(received.every((m) => m.error === undefined || m.method !== undefined)).toBe(true);
@@ -1885,6 +1892,10 @@ describe('AcpStreamAdapter', () => {
 });
 
 describe('ACP native terminal filesystem sandbox', () => {
+  it.skipIf(process.platform === 'darwin')('blocks terminal execution when a filesystem sandbox is unavailable', () => {
+    const workspace = makeTempDir('lilka-acp-workspace-');
+    expect(() => createSandboxedTerminalCommand('node', ['-e', 'process.exit(0)'], workspace)).toThrow('terminal execution was blocked');
+  });
   it.skipIf(process.platform !== 'darwin')('allows workspace writes and rejects writes outside the project boundary', () => {
     const workspace = makeTempDir('lilka-acp-workspace-');
     const outside = join(makeTempDir('lilka-acp-outside-'), 'escaped.txt');

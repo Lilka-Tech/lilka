@@ -33,18 +33,12 @@ export async function openExplorerFile(page: Page, fileName: string): Promise<vo
 }
 
 export function codeChatPanel(page: Page) {
-  return page.locator('#code-chat-panel');
+  return page.getByRole('main', { name: /^Project chat:/ });
 }
 
 export async function ensureCodeChatOpen(page: Page): Promise<void> {
-  const panel = codeChatPanel(page);
-  if (!(await panel.isVisible().catch(() => false))) {
-    const showCowork = page.getByRole('button', { name: 'Mostrar painel do Cowork' });
-    if (await showCowork.isVisible().catch(() => false)) await showCowork.click();
-    const newChat = page.getByRole('button', { name: 'Novo chat' });
-    if (await newChat.isVisible().catch(() => false)) await newChat.click();
-  }
-  await panel.waitFor({ state: 'visible', timeout: 10_000 });
+  await page.getByRole('button', { name: 'Conversations', exact: true }).click();
+  await codeChatPanel(page).waitFor({ state: 'visible', timeout: 10_000 });
 }
 
 export function editorTabBar(page: Page) {
@@ -63,13 +57,9 @@ export async function pickCoworkAgent(page: Page, agentName: string): Promise<vo
   await page.reload();
   await waitForCodeExplorer(page);
   await ensureCodeChatOpen(page);
-  await page.getByRole('button', { name: 'Iniciar novo trabalho' }).click();
-  await page.getByRole('button', { name: 'Selecionar modo Chat' }).click();
-  await page
-    .getByRole('menuitem')
-    .filter({ has: page.getByText(agentName, { exact: true }) })
-    .first()
-    .click();
+  await codeChatPanel(page)
+    .getByRole('combobox', { name: /^Agent:/ })
+    .selectOption({ label: agentName });
   await expect(codeChatPanel(page).locator('textarea')).toBeEnabled({ timeout: 10_000 });
 }
 

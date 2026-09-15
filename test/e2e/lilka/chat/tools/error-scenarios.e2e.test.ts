@@ -36,6 +36,7 @@ test.describe('Error Scenarios', () => {
     await mockApi.registerFixture(AGENT_NAME, fixture);
     await page.fill('textarea[aria-label="Message"]', 'Read then write');
     await page.press('textarea[aria-label="Message"]', 'Enter');
+    await messages(page).getByRole('button', { name: 'Show activity details' }).click();
     await expect(messages(page).getByText('file_read').first()).toBeVisible({ timeout: 15000 });
     await expect(messages(page).getByText('file_write').first()).toBeVisible({ timeout: 15000 });
     await expect(messages(page).getByText('The first file was read but writing failed.').first()).toBeVisible({ timeout: 15000 });

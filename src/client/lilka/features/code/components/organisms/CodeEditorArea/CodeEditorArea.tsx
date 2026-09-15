@@ -205,7 +205,31 @@ export function CodeEditorArea({
     }
   }, [activeTabKey, auxiliaryActive, permanentExplorerTab, setActiveTab, visibleFileTabs.length]);
 
-  const processedWorkspaceVersionRef = useRef<number | null>(null);
+  const processedWorkspaceChangeRef = useRef<CodeWorkspaceChange | null>(null);
+  const [observedWorkspaceChange, setObservedWorkspaceChange] = useState(workspaceChange);
+  useEffect(() => setObservedWorkspaceChange(workspaceChange), [workspaceChange]);
+  // The explorer only watches its root. Watch the visible editor's parent so a
+  // nested file refreshes without recursively watching the whole project.
+  const activeFileDirectory = activeFilePath?.replace(/[/\\][^/\\]+$/, '') ?? projectRoot;
+  trpc.filesystemWatcherRouter.subscribeFolderChanges.useSubscription(
+    {
+      path: activeFileDirectory,
+      recursive: false,
+      projectRoot: workspaceBoundaryRoot,
+    },
+    {
+      enabled: Boolean(activeFilePath && activeIsMonaco && !auxiliaryActive && !isScratchDocumentPath(activeFilePath)),
+      onData: (event: unknown) => {
+        const changedPaths = (event as { changedPaths?: unknown } | null)?.changedPaths;
+        if (!Array.isArray(changedPaths)) return;
+        const paths = changedPaths.filter((path): path is string => typeof path === 'string');
+        setObservedWorkspaceChange((current) => ({
+          version: (current?.version ?? 0) + 1,
+          changedPaths: paths,
+        }));
+      },
+    },
+  );
   const closeAllChordPendingRef = useRef(false);
   const closeAllChordTimerRef = useRef<number | null>(null);
   const fileIconFor = useFileSystemIconResolver('code');
@@ -286,10 +310,10 @@ export function CodeEditorArea({
   }, [activeFilePath, activeIsMonaco, getContent, monacoOpen, openFiles, resolveFilesystemPath, workspaceBoundaryRoot]);
 
   useEffect(() => {
-    if (!workspaceChange) return;
-    if (processedWorkspaceVersionRef.current === workspaceChange.version) return;
-    processedWorkspaceVersionRef.current = workspaceChange.version;
-    const changedPaths = new Set(workspaceChange.changedPaths);
+    if (!observedWorkspaceChange) return;
+    if (processedWorkspaceChangeRef.current === observedWorkspaceChange) return;
+    processedWorkspaceChangeRef.current = observedWorkspaceChange;
+    const changedPaths = new Set(observedWorkspaceChange.changedPaths);
     for (const file of openFiles) {
       // Inactive tabs are labels only. A filesystem change must not turn them
       // into background file reads after Cowork is opened.
@@ -329,7 +353,7 @@ export function CodeEditorArea({
     replaceFileContent,
     resolveFilesystemPath,
     workspaceBoundaryRoot,
-    workspaceChange,
+    observedWorkspaceChange,
   ]);
 
   const handleReloadFromDisk = useCallback(

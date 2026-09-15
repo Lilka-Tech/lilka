@@ -11,6 +11,9 @@ RUN bun build --target=bun --outdir=./dist \
     --external @nestjs/websockets \
     --external @nestjs/microservices \
     --external @fastify/view \
+    --external @nestjs/platform-express \
+    --external class-transformer \
+    --external class-validator \
     ./src/server/api/main.ts \
     ./src/server/api/migrate.ts
 
