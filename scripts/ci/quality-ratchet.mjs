@@ -25,44 +25,11 @@ export function assertQualityBaseline(current, baseline) {
       throw new Error(`${tool} score regressed: ${score} < ${baseline.scores?.[tool]}`);
   const remaining = new Map();
   for (const key of baseline.diagnostics) remaining.set(key, (remaining.get(key) ?? 0) + 1);
-  const unmatched = [];
+  const added = [];
   for (const key of current.diagnostics) {
     const count = remaining.get(key) ?? 0;
-    if (!count) unmatched.push(key);
+    if (!count) added.push(key);
     else remaining.set(key, count - 1);
   }
-  const added = unmatched.filter((key) => !consumeComplexityImprovement(key, remaining));
   if (added.length) throw new Error(`New quality violations:\n${added.join('\n')}`);
-}
-
-const complexitySeverity = { moderate: 0, high: 1, critical: 2 };
-const complexityDimensions = {
-  cyclomatic: ['cyclomatic'],
-  cognitive: ['cognitive'],
-  crap: ['crap'],
-  both: ['cyclomatic', 'cognitive'],
-  cyclomatic_crap: ['cyclomatic', 'crap'],
-  cognitive_crap: ['cognitive', 'crap'],
-  all: ['cyclomatic', 'cognitive', 'crap'],
-};
-
-function complexityFinding(key) {
-  const [file, name, severity, exceeded, ...extra] = key.split('|');
-  const dimensions = complexityDimensions[exceeded];
-  if (extra.length || !dimensions || complexitySeverity[severity] === undefined) return null;
-  return { identity: `${file}|${name}`, severity: complexitySeverity[severity], dimensions };
-}
-
-function isComplexityImprovement(current, previous) {
-  if (!current || !previous || current.identity !== previous.identity) return false;
-  if (current.severity > previous.severity) return false;
-  return current.dimensions.every((dimension) => previous.dimensions.includes(dimension));
-}
-
-function consumeComplexityImprovement(key, remaining) {
-  const current = complexityFinding(key);
-  const match = [...remaining].find(([previous, count]) => count > 0 && isComplexityImprovement(current, complexityFinding(previous)));
-  if (!match) return false;
-  remaining.set(match[0], match[1] - 1);
-  return true;
 }

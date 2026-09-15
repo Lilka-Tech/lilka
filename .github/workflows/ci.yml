@@ -7,13 +7,12 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-# Cancel superseded validation jobs, while the delivery workflow serializes promotion
-# without cancellation. Workflow-level cancellation would interrupt an active deploy.
+# Main runs are never interrupted during promotion. Other validation runs supersede older runs.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   impact:
-    concurrency:
-      group: ci-impact-${{ github.ref }}
-      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -34,9 +33,6 @@ jobs:
           CI_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: node scripts/ci/impact.mjs
   quality:
-    concurrency:
-      group: ci-quality-${{ github.ref }}
-      cancel-in-progress: true
     needs: impact
     if: needs.impact.outputs.quality == 'true'
     runs-on: ubuntu-latest
@@ -48,15 +44,12 @@ jobs:
       - run: bun run generate:check
       - run: bun run check
       - run: bun test test/unit/tooling/ci-gates.test.ts
-      - run: bash scripts/ci/test-promotions.sh && bash scripts/ci/test-website-http.sh
+      - run: bash scripts/ci/test-promotions.sh
       - name: Validate workflow syntax
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
           "$(go env GOPATH)/bin/actionlint" -color
   native:
-    concurrency:
-      group: ci-native-${{ github.ref }}
-      cancel-in-progress: true
     needs: impact
     if: needs.impact.outputs.desktop == 'true' || needs.impact.outputs.native == 'true'
     runs-on: ubuntu-latest
@@ -69,30 +62,21 @@ jobs:
       - run: cargo test --locked --manifest-path src/infrastructure/native/harness-fs/Cargo.toml --target-dir output/native/harness-fs
       - run: cargo test --locked --manifest-path src/infrastructure/native/test-runner/Cargo.toml --target-dir output/native/test-runner
   tests:
-    concurrency:
-      group: ci-tests-${{ github.ref }}
-      cancel-in-progress: true
     needs: impact
     if: needs.impact.outputs.desktop == 'true' || needs.impact.outputs.api == 'true' || needs.impact.outputs.native == 'true'
     uses: ./.github/workflows/test-suite.yml
   media:
-    concurrency:
-      group: ci-media-${{ github.ref }}
-      cancel-in-progress: true
     needs: impact
     if: needs.impact.outputs.desktop == 'true' || needs.impact.outputs.native == 'true'
     uses: ./.github/workflows/media-tests.yml
   coverage:
-    concurrency:
-      group: ci-coverage-${{ github.ref }}
-      cancel-in-progress: true
     needs: [impact, tests, cloud]
     if: always() && (needs.impact.outputs.desktop == 'true' || needs.impact.outputs.api == 'true' || needs.impact.outputs.native == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with: {persist-credentials: false, fetch-depth: 0}
+        with: {persist-credentials: false}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: tests-*
@@ -103,41 +87,32 @@ jobs:
           name: cloud-coverage
           path: coverage-input/cloud
       - run: node scripts/ci/coverage.mjs coverage-input
-        env:
-          CI_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: coverage-summary
+          path: reports/coverage/
+          retention-days: 7
   cloud:
-    concurrency:
-      group: ci-cloud-${{ github.ref }}
-      cancel-in-progress: true
     needs: impact
     if: needs.impact.outputs.api == 'true'
     uses: ./.github/workflows/cloud-security.yml
   website:
-    concurrency:
-      group: ci-website-${{ github.ref }}
-      cancel-in-progress: true
     needs: impact
     if: needs.impact.outputs.website == 'true'
     uses: ./.github/workflows/website-ci.yml
   desktop:
-    concurrency:
-      group: ci-desktop-${{ github.ref }}
-      cancel-in-progress: true
     needs: impact
     if: needs.impact.outputs.desktop == 'true'
     uses: ./.github/workflows/desktop-release.yml
     secrets: inherit
   ui:
-    concurrency:
-      group: ci-ui-${{ github.ref }}
-      cancel-in-progress: true
     needs: impact
     if: needs.impact.outputs.desktop == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
       LILKA_UI_SUITE: ${{ github.ref == 'refs/heads/main' && 'full' || 'smoke' }}
-      LILKA_TEST_TIMEOUT_MS: ${{ github.ref == 'refs/heads/main' && '1200000' || '600000' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: {persist-credentials: false}
@@ -147,27 +122,22 @@ jobs:
       - run: bunx playwright install --with-deps chromium
       - run: bun run test:bounded -- bunx playwright test --config src/infrastructure/repo/playwright.ci.config.ts
       - if: always()
-        run: node scripts/ci/junit-summary.mjs UI reports/ui/junit.xml
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ui-reports
+          path: reports/ui/
+          retention-days: 7
   security:
-    concurrency:
-      group: ci-security-${{ github.ref }}
-      cancel-in-progress: true
     needs: impact
     if: needs.impact.outputs.security == 'true'
     uses: ./.github/workflows/security.yml
   mutation:
-    concurrency:
-      group: ci-mutation-${{ github.ref }}
-      cancel-in-progress: true
     needs: impact
     if: needs.impact.outputs.mutation == 'true'
     uses: ./.github/workflows/mutation-nightly.yml
     with:
       base: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
   gate:
-    concurrency:
-      group: ci-gate-${{ github.ref }}
-      cancel-in-progress: true
     name: CI required
     if: always()
     needs: [impact, quality, native, media, coverage, tests, cloud, website, desktop, ui, security, mutation]

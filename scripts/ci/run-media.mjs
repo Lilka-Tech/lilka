@@ -12,7 +12,6 @@ for (const [index, file] of files.entries()) {
       '--config=src/infrastructure/repo/bunfig.toml',
       'test',
       '--concurrency=1',
-      '--timeout=30000',
       '--reporter=junit',
       `--reporter-outfile=reports/media/${index}.xml`,
       file,

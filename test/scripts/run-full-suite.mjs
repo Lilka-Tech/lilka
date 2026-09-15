@@ -4,14 +4,7 @@ import { resolve } from 'node:path';
 import { assignShards } from '../../scripts/ci/balance-shards.mjs';
 import { writeTestManifest } from './generate-test-manifest.mjs';
 import { collectTestFiles } from './lib/test-scan.mjs';
-import { includeTestBatch } from './lib/test-tiers.mjs';
 import { filterBatchesByShard, readShardConfig, runBatchPool } from './lib/test-worker-pool.mjs';
-
-// Bun 1.4.2 does not apply this custom config's timeout to spawned tests.
-// Pass the existing budget explicitly; individual test budgets still take precedence.
-const testTimeout = Bun.TOML.parse(readFileSync('src/infrastructure/repo/bunfig.toml', 'utf8')).test.timeout;
-if (!Number.isSafeInteger(testTimeout) || testTimeout <= 0) throw new Error('Invalid configured test timeout');
-process.env.LILKA_TEST_CASE_TIMEOUT_MS = String(testTimeout);
 
 const MANIFEST_PATH = resolve('test/test-manifest.json');
 const TEST_RUNNER_BINARY = resolve('output/native/test-runner/release', process.platform === 'win32' ? 'lilka-test-runner.exe' : 'lilka-test-runner');
@@ -95,13 +88,10 @@ const { shardIndex, shardCount } = readShardConfig();
 const mediaTests = new Set(JSON.parse(readFileSync('scripts/ci/media-tests.json', 'utf8')));
 const selectedManifest = {
   ...manifest,
-  batches: manifest.batches.filter((batch) =>
-    includeTestBatch(batch, {
-      excludePostgres: process.env.LILKA_TEST_EXCLUDE_POSTGRES === 'true',
-      excludeMedia: process.env.LILKA_TEST_EXCLUDE_MEDIA === 'true',
-      excludeBenchmark: process.env.LILKA_TEST_EXCLUDE_BENCHMARK === 'true',
-      mediaTests,
-    }),
+  batches: manifest.batches.filter(
+    (batch) =>
+      (process.env.LILKA_TEST_EXCLUDE_POSTGRES !== 'true' || batch.tier !== 'postgres') &&
+      (process.env.LILKA_TEST_EXCLUDE_MEDIA !== 'true' || !batch.files.some((file) => mediaTests.has(file))),
   ),
 };
 selectedManifest.batches = assignShards(selectedManifest.batches, JSON.parse(readFileSync('test/fixtures/ci/batch-durations.json', 'utf8')), shardCount);

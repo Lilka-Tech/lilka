@@ -5,6 +5,7 @@ import { assertNativeMutation } from '../../scripts/ci/native-mutation.mjs';
 
 const repoRoot = process.cwd();
 const manifestPath = 'src/infrastructure/native/harness-fs/Cargo.toml';
+const targetDir = 'output/native/harness-fs';
 const outputDir = resolve('reports/mutation/harness-fs');
 
 function run(command, args, allowedExits = [0]) {
@@ -36,25 +37,7 @@ requireCargoMutants();
 
 console.log('[harness-fs-mutation] Running cargo mutants…');
 rmSync(outputDir, { recursive: true, force: true });
-// Local ignored .cargo/mutants.toml files must not alter CI coverage or break parsing.
-run(
-  'cargo',
-  [
-    'mutants',
-    '--no-config',
-    '--manifest-path',
-    manifestPath,
-    '--jobs',
-    '4',
-    '--timeout-multiplier',
-    '4',
-    '--minimum-test-timeout',
-    '120',
-    '--output',
-    outputDir,
-  ],
-  [0, 2],
-);
+run('cargo', ['mutants', '--manifest-path', manifestPath, '--target-dir', targetDir, '--jobs', '4', '--output', outputDir], [0, 2]);
 const baseline = JSON.parse(readFileSync('src/infrastructure/repo/native-mutation-baseline.json', 'utf8'));
 if (process.platform !== baseline.platform) throw new Error('Native mutation baseline requires Linux; use the Linux CI environment');
 const report = JSON.parse(readFileSync(resolve(outputDir, 'mutants.out/outcomes.json'), 'utf8'));

@@ -18,6 +18,5 @@ jobs:
         with: {persist-credentials: false}
       - uses: ./.github/actions/setup-ci
       - run: bun audit --production --audit-level=high
-      - run: bun run test:bounded -- bun scripts/ci/sbom.mjs cloud-sbom.json
-      - name: Publish SBOM in job logs
-        run: bun scripts/publish-ci-sbom.mjs cloud-sbom.json
+      - run: bun run test:bounded -- bunx --bun @cyclonedx/cdxgen@11.11.0 -t bun -o cloud-sbom.json
+      - run: bun scripts/publish-ci-sbom.mjs cloud-sbom.json

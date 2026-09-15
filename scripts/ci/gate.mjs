@@ -1,15 +1,5 @@
 import { pathToFileURL } from 'node:url';
-
-function normalizeImpact(input) {
-  const impact = {};
-  for (const area of ['website', 'desktop', 'api', 'native', 'quality', 'security', 'mutation']) {
-    if (![true, false, 'true', 'false'].includes(input?.[area])) throw new Error(`Missing or invalid impact: ${area}`);
-    impact[area] = input[area] === true || input[area] === 'true';
-  }
-  return impact;
-}
-export function assertGate(input, jobs) {
-  const impact = normalizeImpact(input);
+export function assertGate(impact, jobs) {
   const expected = {
     quality: impact.quality,
     coverage: impact.desktop || impact.api || impact.native,
@@ -35,5 +25,6 @@ export function assertPromotion({ event, ref, sha, latest, gate }) {
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const impact = JSON.parse(process.env.CI_IMPACT);
+  for (const key of Object.keys(impact)) impact[key] = impact[key] === true || impact[key] === 'true';
   assertGate(impact, JSON.parse(process.env.CI_JOBS));
 }

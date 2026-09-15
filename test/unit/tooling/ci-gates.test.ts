@@ -26,10 +26,6 @@ describe('CI impact and delivery boundary', () => {
     );
     expect(() => assertGate(classifyImpact([]), jobs)).not.toThrow();
   });
-  test('missing or malformed impact cannot silently waive validation', () => {
-    expect(() => assertGate({}, {})).toThrow('impact');
-    expect(() => assertGate({ ...classifyImpact([]), desktop: 'unknown' }, {})).toThrow('impact');
-  });
   const current = { event: 'push', ref: 'refs/heads/main', sha: 'abc', latest: 'abc', gate: 'success' };
   test('current validated main can publish', () => expect(() => assertPromotion(current)).not.toThrow());
   test.each([

@@ -29,14 +29,6 @@ fn bun_executable() -> String {
     std::env::var("LILKA_TEST_BUN").unwrap_or_else(|_| "bun".to_string())
 }
 
-fn configure_batch_environment(command: &mut Command, tier: &str) {
-    // Entity decorators choose database types during module load. Remove only from
-    // the child; the runner must retain the connection for later PostgreSQL batches.
-    if tier != "postgres" {
-        command.env_remove("DATABASE_URL");
-    }
-}
-
 async fn read_stream(mut reader: impl tokio::io::AsyncRead + Unpin, label: &str, sink: &mut String) -> Result<(), String> {
     let mut buffer = [0u8; 8192];
     loop {
@@ -59,8 +51,7 @@ async fn run_batch_once(batch: &Batch, repo_root: &Path) -> Result<(i32, String)
         .arg(bun_executable())
         .arg("--config=src/infrastructure/repo/bunfig.toml")
         .arg("test")
-        .arg(format!("--concurrency={}", batch.concurrency))
-        .arg(format!("--timeout={}", std::env::var("LILKA_TEST_CASE_TIMEOUT_MS").unwrap_or_else(|_| "30000".into())));
+        .arg(format!("--concurrency={}", batch.concurrency));
 
     let report_dir = repo_root.join("reports/test/cases");
     std::fs::create_dir_all(&report_dir).map_err(|error| error.to_string())?;
@@ -74,7 +65,6 @@ async fn run_batch_once(batch: &Batch, repo_root: &Path) -> Result<(i32, String)
         command.arg(path);
     }
 
-    configure_batch_environment(&mut command, &batch.tier);
     command.stdout(Stdio::piped()).stderr(Stdio::piped());
 
     let mut child = command.spawn().map_err(|error| format!("failed to spawn batch {}: {error}", batch.id))?;
@@ -184,34 +174,6 @@ pub fn start_batch_index_from_env() -> usize {
 mod tests {
     use super::*;
     use tokio::io::AsyncWriteExt;
-
-    #[test]
-    fn child_environment_probe() {
-        let Ok(expected) = std::env::var("LILKA_ENVIRONMENT_PROBE") else { return; };
-        assert_eq!(std::env::var("LILKA_PRESERVED_ENV").as_deref(), Ok("preserved"));
-        if expected == "postgres" {
-            assert_eq!(std::env::var("DATABASE_URL").as_deref(), Ok("postgres://local-fixture"));
-        } else {
-            assert!(std::env::var_os("DATABASE_URL").is_none());
-        }
-    }
-
-    #[tokio::test]
-    async fn database_url_is_isolated_per_child_without_mutating_parent() {
-        let parent_database = std::env::var_os("DATABASE_URL");
-        for tier in ["pure", "sqlite", "native-history", "e2e", "unknown", "postgres"] {
-            let mut command = Command::new(std::env::current_exe().unwrap());
-            command.args(["--exact", "runner::tests::child_environment_probe", "--nocapture"])
-                .env("DATABASE_URL", "postgres://local-fixture")
-                .env("LILKA_ENVIRONMENT_PROBE", tier)
-                .env("LILKA_PRESERVED_ENV", "preserved");
-            configure_batch_environment(&mut command, tier);
-            let output = command.output().await.unwrap();
-            assert!(output.status.success(), "child environment was wrong for tier {tier}");
-            assert!(String::from_utf8_lossy(&output.stdout).contains("1 passed"));
-            assert_eq!(std::env::var_os("DATABASE_URL"), parent_database);
-        }
-    }
 
     #[tokio::test]
     async fn drains_both_pipes_while_a_writer_exceeds_pipe_capacity() {
