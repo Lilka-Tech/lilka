@@ -72,16 +72,21 @@ export class ProjectHarnessService {
   }
 
   async status(projectId: string) {
-    const { harnessRoot, mode } = await this.location.resolve(projectId);
+    const { harnessRoot, mode, project } = await this.location.resolve(projectId);
     const status = await this.gitStatus.inspect(harnessRoot, mode);
+    // Surface the explicit opt-in flag so callers (e.g. the runtime→journal
+    // checkpoint boundary) can gate journaling on sharing consent without a
+    // second project lookup.
+    const sharingEnabled = Boolean(project.harnessSharingEnabled);
     if (!status.configured || status.state === 'incompatible' || status.state === 'error')
-      return { ...status, provenanceMismatch: false, reconciliation: null };
+      return { ...status, sharingEnabled, provenanceMismatch: false, reconciliation: null };
     const manifest = await this.filesystem.readManifest(harnessRoot);
     const originReview = await this.getOriginReview(harnessRoot, projectId);
     const provenanceMismatch = false; // Sharing consent covers the complete portable Harness.
     const reconciliation = await this.reconciliation.inspect(harnessRoot, projectId);
     return {
       ...status,
+      sharingEnabled,
       provenanceMismatch,
       originReview,
       manifestVersion: manifest.schemaVersion,
