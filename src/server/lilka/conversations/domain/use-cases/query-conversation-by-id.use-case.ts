@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
+import { compactStreamPartsForRead } from '@/server/lilka/messages/domain/services/stream-part-coalescence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ConversationEntity } from '../entities/conversation.entity';
 import { ConversationRepository } from '../repositories/conversation.repository';
@@ -20,6 +21,11 @@ export class QueryConversationByIdUseCase {
     this.logger.info(`Querying conversation with id ${id}`);
 
     const conversation = await this.conversationRepository.findConversationById(id);
+    for (const message of conversation.messages ?? []) {
+      if (message.streamParts?.length) {
+        message.streamParts = compactStreamPartsForRead(message.streamParts);
+      }
+    }
     const resolved = await this.conversationLinkedTaskService.ensureLinkedTask(conversation);
     const contextCheckpoints = (await this.contextCheckpoints.findByOwner('conversation', id))
       .filter((checkpoint) => checkpoint.status === 'completed' && Boolean(checkpoint.summary?.trim()))

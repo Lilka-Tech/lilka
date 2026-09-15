@@ -311,16 +311,7 @@ export function useConversationStream({
 
     const attachActiveRun = async () => {
       if (!surfaceActiveRef.current || subscriptionRef.current) return;
-      // The conversation query may still contain the pre-navigation snapshot
-      // (for example, the user message without the assistant reply). Refresh
-      // it independently of active-run discovery so a run that completed
-      // while this surface was hidden becomes visible immediately.
-      void utils.conversationRouter.queryConversationById.invalidate({
-        id: conversationId,
-      });
-      const activeRun = await queryActiveConversationGenerationWithRetry(conversationId, () => {
-        return surfaceActiveRef.current && !disposed && mountedRef.current && visibleConversationIdRef.current === conversationId && !subscriptionRef.current;
-      });
+      const activeRun = await trpcClient.messageRouter.queryActiveConversationGeneration.query({ conversationId }).catch(() => null);
       if (
         disposed ||
         subscriptionRef.current ||
@@ -329,9 +320,6 @@ export function useConversationStream({
         (activeRun.status !== 'pending' && activeRun.status !== 'running')
       ) {
         if (!disposed && mountedRef.current && visibleConversationIdRef.current === conversationId) {
-          void utils.conversationRouter.queryConversationById.invalidate({
-            id: conversationId,
-          });
           const latestRun = await trpcClient.messageRouter.queryLatestConversationGeneration.query({ conversationId }).catch(() => null);
           if (latestRun?.status === 'error' && latestRun.error) {
             setError(
@@ -785,7 +773,7 @@ export function useConversationStream({
     isGenerating,
     error,
     resend: canResend && lastSentRef.current ? resend : null,
-    isLoading: conversation.isLoading,
+    isLoading: conversation.isLoading && (conversation.data?.messages?.length ?? 0) === 0,
     send,
     queue,
     steer,
@@ -978,17 +966,6 @@ function subscribeConversationGeneration(input: {
 }
 
 const TERMINAL_RUN_POLL_DELAYS_MS = [0, 50, 100, 200, 400, 800, 1600] as const;
-const ACTIVE_RUN_RETRY_DELAYS_MS = [0, 100, 300, 700] as const;
-
-async function queryActiveConversationGenerationWithRetry(conversationId: string, shouldContinue: () => boolean) {
-  for (const delayMs of ACTIVE_RUN_RETRY_DELAYS_MS) {
-    if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
-    if (!shouldContinue()) return null;
-    const activeRun = await trpcClient.messageRouter.queryActiveConversationGeneration.query({ conversationId }).catch(() => null);
-    if (activeRun?.status === 'pending' || activeRun?.status === 'running') return activeRun;
-  }
-  return null;
-}
 
 async function settleAfterProviderFinish(input: Parameters<typeof subscribeConversationGeneration>[0]): Promise<void> {
   if (input.terminalPollingRef.current) return;

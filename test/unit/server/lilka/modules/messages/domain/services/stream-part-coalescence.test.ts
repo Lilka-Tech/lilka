@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'bun:test';
-import { appendNarrativeText, mergePersistableStreamParts, mergeReasoningStreamParts } from '@/server/lilka/messages/domain/services/stream-part-coalescence';
+import {
+  appendNarrativeText,
+  compactStreamPartsForRead,
+  filterRedundantToolInputDeltas,
+  mergePersistableStreamParts,
+  mergeReasoningStreamParts,
+  mergeTextStreamParts,
+} from '@/server/lilka/messages/domain/services/stream-part-coalescence';
 
 describe('stream-part-coalescence', () => {
   test('merges consecutive reasoning deltas', () => {
@@ -35,5 +42,44 @@ describe('stream-part-coalescence', () => {
       { type: 'text-delta', text: 'final' },
     ]);
     expect(merged.map((part) => part.type)).toEqual(['reasoning-delta', 'tool-call', 'text-delta']);
+  });
+
+  test('merges consecutive text deltas', () => {
+    const merged = mergeTextStreamParts([
+      { type: 'text-delta', text: 'hello ' },
+      { type: 'text-delta', text: 'world' },
+      { type: 'tool-call', toolCallId: '1', toolName: 'Read', input: {} },
+      { type: 'text', text: 'after' },
+    ]);
+    expect(merged).toEqual([
+      { type: 'text-delta', text: 'hello world' },
+      { type: 'tool-call', toolCallId: '1', toolName: 'Read', input: {} },
+      { type: 'text-delta', text: 'after' },
+    ]);
+  });
+
+  test('drops tool-input-delta once the tool call input is finalized', () => {
+    const filtered = filterRedundantToolInputDeltas([
+      { type: 'tool-input-delta', toolCallId: '1', inputTextDelta: '{"path":' },
+      { type: 'tool-input-delta', toolCallId: '1', inputTextDelta: '"a.ts"}' },
+      { type: 'tool-call', toolCallId: '1', toolName: 'Read', input: { path: 'a.ts' } },
+    ]);
+    expect(filtered.map((part) => part.type)).toEqual(['tool-call']);
+  });
+
+  test('compactStreamPartsForRead coalesces historical text and tool-input noise', () => {
+    const compacted = compactStreamPartsForRead([
+      { type: 'text-delta', text: 'a' },
+      { type: 'text-delta', text: 'b' },
+      { type: 'tool-input-delta', toolCallId: '1', inputTextDelta: '{"path":"a.ts"}' },
+      { type: 'tool-call', toolCallId: '1', toolName: 'Read', input: { path: 'a.ts' } },
+      { type: 'reasoning-delta', text: 'x' },
+      { type: 'reasoning-delta', text: 'y' },
+    ]);
+    expect(compacted).toEqual([
+      { type: 'text-delta', text: 'ab' },
+      { type: 'tool-call', toolCallId: '1', toolName: 'Read', input: { path: 'a.ts' } },
+      { type: 'reasoning-delta', text: 'xy' },
+    ]);
   });
 });

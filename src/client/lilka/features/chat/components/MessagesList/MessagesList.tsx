@@ -559,7 +559,7 @@ function hydrateAgentMsgPartsFromStreamParts(streamParts: NonNullable<Conversati
     const part = raw as Record<string, unknown>;
     const type = typeof part.type === 'string' ? part.type : '';
 
-    if (type === 'text-delta') {
+    if (type === 'text-delta' || type === 'text') {
       const text = typeof part.text === 'string' ? part.text : '';
       if (!text) continue;
       if (!currentText && text.trim().length === 0) continue;
