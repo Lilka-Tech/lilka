@@ -23,6 +23,7 @@ import { ConversationRouter } from './inbound/routers/conversation.router';
 import { ConversationRepositoryAdapter } from './outbound/adapters/conversation.repository.adapter';
 import { ConversationAcpOptionsMigrationSeed } from './outbound/seed/conversation-acp-options-migration.seed';
 import { ConversationMemoryExtractionMigrationSeed } from './outbound/seed/conversation-memory-extraction-migration.seed';
+import { ConversationParentMigrationSeed } from './outbound/seed/conversation-parent-migration.seed';
 
 @Module({
   imports: [
@@ -46,6 +47,7 @@ import { ConversationMemoryExtractionMigrationSeed } from './outbound/seed/conve
     DeleteConversationUseCase,
     ConversationMemoryExtractionMigrationSeed,
     ConversationAcpOptionsMigrationSeed,
+    ConversationParentMigrationSeed,
   ],
   exports: [
     ConversationTargetScopeService,
