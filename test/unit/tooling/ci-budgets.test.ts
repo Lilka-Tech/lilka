@@ -13,3 +13,8 @@ test('lcov counts executed lines and functions', () =>
     api: { lines: 0.8, functions: 0.5 },
   }));
 test('mutation score regression fails via surviving-mutant budget', () => expect(() => assertBudget({ survivors: 3 }, { survivors: 2 })).toThrow());
+
+test('coverage rejects invalid baselines and impossible measured values', () => {
+  expect(() => assertCoverage({ api: { lines: 0.8, functions: 0.8 } }, { api: { lines: Number.NaN, functions: 0.8 } })).toThrow();
+  expect(() => assertCoverage({ api: { lines: 1.1, functions: 0.8 } }, { api: { lines: 0.8, functions: 0.8 } })).toThrow();
+});

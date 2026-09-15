@@ -1,6 +1,7 @@
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { assertCoverage } from './budgets.mjs';
+import { checkChangedCoverage } from './changed-coverage.mjs';
+import { readCoverage } from './lcov.mjs';
 
 const roots = {
   generation: 'src/server/lilka/messages/',
@@ -9,28 +10,7 @@ const roots = {
   marketplace: 'src/server/api/marketplace/',
   billing: 'src/server/api/billing/',
 };
-function files(dir) {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? files(join(dir, e.name)) : e.name === 'lcov.info' ? [join(dir, e.name)] : [],
-  );
-}
-const combined = new Map();
-for (const file of files(process.argv[2] ?? 'reports/test/coverage'))
-  for (const record of readFileSync(file, 'utf8').split('end_of_record')) {
-    const source = record.match(/^SF:(.+)$/m)?.[1]?.replaceAll('\\', '/');
-    if (!source) continue;
-    const normalized = source.includes('/src/') ? source.slice(source.indexOf('/src/') + 1) : source;
-    const entry = combined.get(normalized) ?? { lines: new Map(), functionsFound: 0, functionsHit: 0 };
-    for (const line of record.split('\n')) {
-      const data = line.match(/^DA:(\d+),(\d+)/);
-      if (data) entry.lines.set(data[1], Math.max(entry.lines.get(data[1]) ?? 0, +data[2]));
-      const found = line.match(/^FNF:(\d+)/);
-      if (found) entry.functionsFound = Math.max(entry.functionsFound, +found[1]);
-      const hit = line.match(/^FNH:(\d+)/);
-      if (hit) entry.functionsHit = Math.max(entry.functionsHit, +hit[1]);
-    }
-    combined.set(normalized, entry);
-  }
+const combined = readCoverage(process.argv[2] ?? 'reports/test/coverage');
 const metrics = {};
 for (const [module, root] of Object.entries(roots)) {
   const entries = [...combined].filter(([file]) => file.startsWith(root)).map(([, value]) => value);
@@ -43,4 +23,9 @@ for (const [module, root] of Object.entries(roots)) {
 mkdirSync('reports/coverage', { recursive: true });
 writeFileSync('reports/coverage/current.json', JSON.stringify(metrics, null, 2) + '\n');
 console.log(JSON.stringify(metrics, null, 2));
-if (!process.argv.includes('--measure-only')) assertCoverage(metrics, JSON.parse(readFileSync('src/infrastructure/repo/coverage-baseline.json', 'utf8')));
+const platform = process.argv.find((arg) => arg.startsWith('--baseline-platform='))?.split('=')[1] ?? process.platform;
+if (!['linux', 'darwin', 'win32'].includes(platform)) throw new Error('Invalid coverage platform');
+if (!process.argv.includes('--measure-only'))
+  assertCoverage(metrics, JSON.parse(readFileSync(`src/infrastructure/repo/coverage-baselines/${platform}.json`, 'utf8')));
+
+if (!process.argv.includes('--measure-only')) checkChangedCoverage(combined, process.env.CI_BASE_SHA);

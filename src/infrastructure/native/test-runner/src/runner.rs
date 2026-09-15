@@ -51,7 +51,8 @@ async fn run_batch_once(batch: &Batch, repo_root: &Path) -> Result<(i32, String)
         .arg(bun_executable())
         .arg("--config=src/infrastructure/repo/bunfig.toml")
         .arg("test")
-        .arg(format!("--concurrency={}", batch.concurrency));
+        .arg(format!("--concurrency={}", batch.concurrency))
+        .arg(format!("--timeout={}", std::env::var("LILKA_TEST_CASE_TIMEOUT_MS").unwrap_or_else(|_| "30000".into())));
 
     let report_dir = repo_root.join("reports/test/cases");
     std::fs::create_dir_all(&report_dir).map_err(|error| error.to_string())?;

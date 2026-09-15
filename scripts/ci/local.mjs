@@ -3,7 +3,7 @@ import { classifyImpact } from './impact.mjs';
 
 const complete = process.argv.includes('--full');
 const base = process.argv.find((a) => a.startsWith('--base='))?.slice(7) ?? 'HEAD';
-const diff = spawnSync('git', ['diff', '--name-only', '-z', base], { encoding: 'utf8' });
+const diff = spawnSync('git', ['diff', '--no-renames', '--name-only', '-z', base], { encoding: 'utf8' });
 const changed = diff.status === 0 ? diff.stdout.split('\0').filter(Boolean) : null;
 // Include uncommitted and untracked work: HEAD alone cannot validate the current checkout.
 const untracked = spawnSync('git', ['ls-files', '--others', '--exclude-standard', '-z'], { encoding: 'utf8' });
@@ -29,13 +29,26 @@ if (impact.desktop || impact.api || impact.native) {
     LILKA_TEST_EXCLUDE_MEDIA: 'true',
     LILKA_TEST_COVERAGE: 'true',
   });
-  run('node', ['scripts/ci/coverage.mjs']);
 }
-if (impact.desktop || impact.native) run('bun', ['scripts/ci/run-media.mjs']);
+if (impact.desktop || impact.native) {
+  run('cargo', ['test', '--locked', '--manifest-path', 'src/infrastructure/native/test-runner/Cargo.toml', '--target-dir', 'output/native/test-runner']);
+  run('bun', ['scripts/ci/run-media.mjs']);
+}
 if (impact.api) {
   run('bun', ['run', 'db:migrate']);
-  run('bun', ['test', '--concurrency=1', 'test/integration/server/cloud', 'test/integration/server/marketplace/postgres-tenancy-billing.integration.test.ts']);
+  run('bun', [
+    'test',
+    '--concurrency=1',
+    '--timeout=30000',
+    '--coverage',
+    '--coverage-reporter=lcov',
+    '--coverage-dir=reports/test/coverage/postgres',
+    'test/integration/server/cloud',
+    'test/integration/server/marketplace/postgres-tenancy-billing.integration.test.ts',
+  ]);
 }
+
+if (impact.desktop || impact.api || impact.native) run('node', ['scripts/ci/coverage.mjs'], { CI_BASE_SHA: changed === null ? '' : base });
 
 if (impact.website) {
   run('bun', ['run', 'check:website-assets']);
@@ -47,7 +60,10 @@ if (impact.desktop)
     LILKA_UI_SUITE: complete ? 'full' : 'smoke',
     CI: 'true',
   });
-if (impact.security) run('bun', ['audit', '--production', '--audit-level=high']);
+if (impact.security) {
+  run('bun', ['audit', '--production', '--audit-level=high']);
+  run('bun', ['scripts/ci/sbom.mjs', 'reports/security/sbom.json']);
+}
 if (impact.mutation) run('bun', ['run', 'test:mutation']);
 
 if (complete && impact.desktop) {

@@ -50,6 +50,7 @@ function spawnBatch(batch) {
       '--config=src/infrastructure/repo/bunfig.toml',
       'test',
       `--concurrency=${batch.concurrency}`,
+      `--timeout=${process.env.LILKA_TEST_CASE_TIMEOUT_MS ?? 30000}`,
       ...batch.paths,
     ];
 

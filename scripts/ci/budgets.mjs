@@ -8,7 +8,8 @@ export function assertCoverage(current, baseline) {
   for (const [module, metrics] of Object.entries(baseline)) {
     for (const key of ['lines', 'functions']) {
       const value = current[module]?.[key];
-      if (!Number.isFinite(value) || value < metrics[key]) throw new Error(`${module} ${key} coverage regressed or is missing`);
+      if (!Number.isFinite(metrics[key]) || metrics[key] < 0 || metrics[key] > 1 || !Number.isFinite(value) || value > 1 || value < metrics[key])
+        throw new Error(`${module} ${key} coverage regressed or is missing`);
     }
   }
 }

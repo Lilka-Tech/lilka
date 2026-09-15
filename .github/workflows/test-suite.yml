@@ -36,7 +36,11 @@ jobs:
       - run: bun run test:manifest
       - run: bun test/scripts/run-full-suite.mjs
       - if: always()
+        run: bun scripts/ci/compact-coverage.mjs reports/test/coverage
+      - if: always()
         run: bun scripts/ci/test-summary.mjs
+      - if: always()
+        run: node scripts/ci/junit-summary.mjs "JavaScript tests" reports/test/cases
       - name: Preserve validation evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

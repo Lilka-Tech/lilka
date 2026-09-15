@@ -6,6 +6,12 @@ import { writeTestManifest } from './generate-test-manifest.mjs';
 import { collectTestFiles } from './lib/test-scan.mjs';
 import { filterBatchesByShard, readShardConfig, runBatchPool } from './lib/test-worker-pool.mjs';
 
+// Bun 1.4.2 does not apply this custom config's timeout to spawned tests.
+// Pass the existing budget explicitly; individual test budgets still take precedence.
+const testTimeout = Bun.TOML.parse(readFileSync('src/infrastructure/repo/bunfig.toml', 'utf8')).test.timeout;
+if (!Number.isSafeInteger(testTimeout) || testTimeout <= 0) throw new Error('Invalid configured test timeout');
+process.env.LILKA_TEST_CASE_TIMEOUT_MS = String(testTimeout);
+
 const MANIFEST_PATH = resolve('test/test-manifest.json');
 const TEST_RUNNER_BINARY = resolve('output/native/test-runner/release', process.platform === 'win32' ? 'lilka-test-runner.exe' : 'lilka-test-runner');
 
