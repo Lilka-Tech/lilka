@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import type { ProjectRepository } from '@/server/api/projects/domain/repositories/project.repository';
+import { ProjectRepository } from '@/server/api/projects/domain/repositories/project.repository';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { CloudProjectMembershipContract, type CloudProjectMinRole } from '../domain/contracts/cloud-project-membership.contract';
 
