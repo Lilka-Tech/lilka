@@ -150,10 +150,14 @@ export function BehaviorAgentCard({
   );
 }
 
-export function BehaviorField({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+export function BehaviorField({ label, hint, labelAction, children }: { label: string; hint?: string; labelAction?: ReactNode; children: ReactNode }) {
   return (
+    // biome-ignore lint/a11y/noLabelWithoutControl: groups the field's control(s); the label text describes them.
     <label style={fieldGroupStyle}>
-      <span style={fieldLabelStyle}>{label}</span>
+      <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+        <span style={fieldLabelStyle}>{label}</span>
+        {labelAction}
+      </span>
       {children}
       {hint ? <span style={fieldHintStyle}>{hint}</span> : null}
     </label>
