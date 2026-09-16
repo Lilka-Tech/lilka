@@ -248,53 +248,6 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     return superseded;
   }
 
-  async cloneContextHistoryInto(sourceConversationId: UUID, targetConversationId: UUID): Promise<number> {
-    this.logger.info(`Cloning context history: ${JSON.stringify({ sourceConversationId, targetConversationId })}`);
-
-    const source = await this.messageRepo.find({
-      where: { conversationId: sourceConversationId, contextExcluded: false },
-      order: { createdAt: 'ASC' },
-    });
-
-    if (source.length === 0) {
-      this.logger.info(`No messages to clone from ${sourceConversationId}`);
-      return 0;
-    }
-
-    // Detach identity/lineage so clones are independent rows owned by the child
-    // conversation. Preserve the content the agent actually uses as context
-    // (role/content/parts/usage). Re-space createdAt monotonically from the first
-    // source message so ordering is deterministic even when several source rows
-    // share an identical timestamp (the query already yields insertion order).
-    const baseTime = source[0]?.createdAt?.getTime() ?? Date.now();
-    const clones = source.map((message, index) =>
-      this.messageRepo.create({
-        role: message.role,
-        actorUserId: message.actorUserId ?? null,
-        content: message.content,
-        streamParts: message.streamParts ?? null,
-        usage: message.usage ?? null,
-        finishReason: message.finishReason ?? null,
-        providerMetadata: message.providerMetadata ?? null,
-        input: message.input ?? null,
-        output: message.output ?? null,
-        contextExcluded: false,
-        conversationId: targetConversationId,
-        conversation: { id: targetConversationId },
-        createdAt: new Date(baseTime + index),
-        firstPartAt: message.firstPartAt ?? null,
-        completedAt: message.completedAt ?? null,
-        persistedAt: new Date(),
-        lifecycleStatus: 'completed',
-      }),
-    );
-
-    await runSerializedRepositoryWrite(this.messageRepo, () => this.messageRepo.save(clones));
-
-    this.logger.info(`Cloned ${clones.length} messages into ${targetConversationId}`);
-    return clones.length;
-  }
-
   async markMessagesExcludedFromContext(ids: UUID[], reason: string): Promise<void> {
     const uniqueIds = [...new Set(ids)];
     if (uniqueIds.length === 0) return;

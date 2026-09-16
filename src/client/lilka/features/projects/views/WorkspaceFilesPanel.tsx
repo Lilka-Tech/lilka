@@ -1,4 +1,5 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { CodeExplorerToolbarControls } from '@/client/lilka/features/code/components/molecules/CodeExplorerToolbar';
 import { CodeEditorArea, type CodeWorkspaceChange, EXPLORER_TAB_KEY } from '@/client/lilka/features/code/components/organisms/CodeEditorArea';
 import { CodeExplorer } from '@/client/lilka/features/code/components/organisms/CodeExplorer';
@@ -10,8 +11,10 @@ import { resolveWorkSurfaceFromFocus } from '@/client/lilka/features/projects/ho
 import { t as uiText } from '@/client/lilka/i18n';
 import { WORK_NEW_BLANK_EDITOR_EVENT, WORK_NEW_TERMINAL_EVENT } from '@/client/lilka/lib/events';
 import { trpc, trpcClient } from '@/client/lilka/service';
+import type { UUID } from '@/server/shared/types/uuid';
 import { type ReviewAuxiliaryView, ReviewPanelViewToggle } from './ReviewPanelViewToggle';
 import { ReviewTerminalPanel } from './ReviewTerminalPanel';
+import { SideChatsPanel } from './SideChatsPanel';
 
 const explorerShellStyle: CSSProperties = {
   flex: 1,
@@ -37,11 +40,27 @@ const panelBarStyle: CSSProperties = {
 function WorkspaceFilesPanelContent({ showChangesOption }: { showChangesOption: boolean }) {
   const { projectRoot, projectRootStatus, workspaceBoundaryRoot, projectId } = useProject();
   const { openFile, openTerminal, setActiveTab, openScratchDocument } = useEditor();
+  const [searchParams] = useSearchParams();
+  const activeConversationId = searchParams.get('conversation');
   const [workspaceChange, setWorkspaceChange] = useState<CodeWorkspaceChange | null>(null);
   const [auxiliaryView, setAuxiliaryView] = useState<ReviewAuxiliaryView>('files');
   useEffect(() => {
     if (!showChangesOption && auxiliaryView === 'changes') setAuxiliaryView('files');
   }, [showChangesOption, auxiliaryView]);
+  // Side chats require a parent conversation; leaving the sidechats view when
+  // there is no active conversation avoids an orphaned, empty panel.
+  useEffect(() => {
+    if (!activeConversationId && auxiliaryView === 'sidechats') setAuxiliaryView('files');
+  }, [activeConversationId, auxiliaryView]);
+
+  const parentConversationQuery = trpc.conversationRouter.queryConversationById.useQuery(
+    { id: (activeConversationId ?? '') as UUID },
+    { enabled: Boolean(activeConversationId) },
+  );
+  const parentAgentId = useMemo(() => {
+    const targetId = (parentConversationQuery.data as { targetId?: unknown } | undefined)?.targetId;
+    return typeof targetId === 'string' ? targetId : null;
+  }, [parentConversationQuery.data]);
   const [explorerResetKey, setExplorerResetKey] = useState(0);
   const terminalCounter = useRef(0);
   const worktrees = trpc.worktreeRouter.listProjectWorktrees.useQuery({ projectId: projectId ?? '' }, { enabled: Boolean(projectId) });
@@ -178,12 +197,31 @@ function WorkspaceFilesPanelContent({ showChangesOption }: { showChangesOption: 
         >
           <ReviewTerminalPanel visible={auxiliaryView === 'terminal'} onRequestCreateTerminal={handleNewTerminal} />
         </div>
+        {activeConversationId ? (
+          <div
+            style={{
+              flex: 1,
+              minHeight: 0,
+              minWidth: 0,
+              display: auxiliaryView === 'sidechats' ? 'flex' : 'none',
+            }}
+          >
+            <SideChatsPanel
+              parentConversationId={activeConversationId}
+              parentAgentId={parentAgentId}
+              workspaceCwd={projectRoot}
+              visible={auxiliaryView === 'sidechats'}
+            />
+          </div>
+        ) : null}
       </div>
       <div style={panelBarStyle} role="group" aria-label={uiText('projects.side.panel.view.f35076')}>
         <ReviewPanelViewToggle
           view={auxiliaryView}
           onViewChange={setAuxiliaryView}
           showChangesOption={showChangesOption}
+          showSideChatsOption={Boolean(activeConversationId)}
+          onSideChatsClick={() => setAuxiliaryView('sidechats')}
           filesToolbarContent={<CodeExplorerToolbarControls onOpenFile={handleExplorerOpenFile} compact />}
           onNavigateToFilesRoot={navigateToFilesRoot}
           expandToFill

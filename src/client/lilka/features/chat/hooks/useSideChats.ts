@@ -75,13 +75,17 @@ export function useSideChats(parentConversationId: string | null): UseSideChatsR
     if (!parentConversationId) return null;
     const created = await createMutation.mutateAsync({ parentConversationId: parentConversationId as UUID });
     const childId = created.id;
+    // Prime the per-conversation cache so the pane mounts instantly (no extra
+    // round-trip): the user should be able to start typing immediately.
+    utils.conversationRouter.queryConversationById.setData({ id: childId as UUID }, created);
     setOpenTabIds((prev) => {
       const next = prev.includes(childId) ? prev : [...prev, childId];
       persistTabs(parentConversationId, next);
       return next;
     });
     setActiveTabId(childId);
-    await utils.conversationRouter.querySideChildren.invalidate({ parentConversationId: parentConversationId as UUID });
+    // Refresh the side-children list in the background; the tab is already open.
+    void utils.conversationRouter.querySideChildren.invalidate({ parentConversationId: parentConversationId as UUID });
     if (created.projectId) projectSyncOrchestrator.markDirtyAndSchedule(created.projectId);
     return childId;
   }, [parentConversationId, createMutation, persistTabs, utils]);

@@ -134,21 +134,27 @@ function clampLocalOffset(span: TextNodeSpan, anchorSource: number, map: Rendere
   return span.length;
 }
 
-/** Wraps [start, end) of `node`'s text in a highlight <mark>, returning it. */
+/** Wraps [start, end) of `node`'s text in an invisible anchor <mark>, returning it.
+ * The wrap is only used to anchor the comment balloon; it must NOT visually alter
+ * the text (no highlight background), so a commented passage does not look like an
+ * active text selection. */
 function wrapTextRange(doc: Document, node: Text, start: number, end: number): HTMLElement {
   const range = doc.createRange();
   range.setStart(node, start);
   range.setEnd(node, end);
   const mark = doc.createElement('mark');
   mark.setAttribute(HIGHLIGHT_ATTR, '');
-  mark.style.background = 'color-mix(in oklab, var(--lk-accent) 18%, transparent)';
+  mark.style.background = 'transparent';
   mark.style.color = 'inherit';
-  mark.style.borderRadius = '2px';
   range.surroundContents(mark);
   return mark;
 }
 
 function appendMarker(doc: Document, afterMark: HTMLElement, comment: PinnedMessageComment, onClick: (id: string) => void, markerLabel?: string): void {
+  const root = afterMark.closest('[data-message-selection-root]') as HTMLElement | null;
+  const host = root ?? (afterMark.parentElement as HTMLElement | null);
+  if (!host) return;
+
   const marker = doc.createElement('button');
   marker.type = 'button';
   marker.setAttribute(MARKER_ATTR, '');
@@ -156,13 +162,22 @@ function appendMarker(doc: Document, afterMark: HTMLElement, comment: PinnedMess
   marker.setAttribute('data-diff-selection-ui', 'marker');
   marker.setAttribute('aria-label', markerLabel ?? 'Open comment');
   marker.title = comment.comment;
+
+  // Float the balloon at the right edge of the message, vertically aligned with the
+  // commented passage — so it sits to the RIGHT of the text instead of over it.
+  const hostRect = host.getBoundingClientRect();
+  const markRect = afterMark.getBoundingClientRect();
+  const top = Math.max(0, markRect.top - hostRect.top + host.scrollTop);
+
   marker.style.cssText = [
-    'position:relative',
+    'position:absolute',
+    'right:-2px',
+    `top:${top}px`,
+    'z-index:3',
     'display:inline-grid',
     'place-items:center',
     'width:18px',
     'height:18px',
-    'margin-left:4px',
     'padding:0',
     'border:1px solid color-mix(in oklab, var(--lk-accent) 45%, var(--lk-border))',
     'border-radius:999px',
@@ -170,12 +185,15 @@ function appendMarker(doc: Document, afterMark: HTMLElement, comment: PinnedMess
     'color:var(--lk-on-accent, white)',
     'box-shadow:var(--lk-sh-2)',
     'cursor:pointer',
-    'vertical-align:text-bottom',
   ].join(';');
-  marker.textContent = '💬';
+
+  // Match the diff balloon icon (lucide MessageSquare / Icon name="Chat").
+  marker.innerHTML =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+
   marker.addEventListener('click', (event) => {
     event.stopPropagation();
     onClick(comment.id);
   });
-  afterMark.parentNode?.insertBefore(marker, afterMark.nextSibling);
+  host.appendChild(marker);
 }

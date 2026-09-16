@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
+import type { UUID } from '@/server/shared/types/uuid';
 import { BrokerReviewWorkspace } from './BrokerReviewWorkspace';
 import { type ReviewAuxiliaryView, ReviewPanelViewToggle } from './ReviewPanelViewToggle';
 import { WorkspaceChangesBar } from './WorkspaceChangesBar';
@@ -11,6 +13,8 @@ import { selectProjectWorkspace, toWorkspaceSelectionInput } from './workspace-s
 export function WorkspaceChangesView({ projectId, showChangesOption = true }: { projectId: string; showChangesOption?: boolean }) {
   const utils = trpc.useUtils();
   const { scope } = useActiveProject();
+  const [searchParams] = useSearchParams();
+  const activeConversationId = searchParams.get('conversation');
   const projectFolderPath = scope?.project.localFolderPath ?? '';
   const worktrees = trpc.worktreeRouter.listProjectWorktrees.useQuery({ projectId });
   const importedLineages = trpc.worktreeRouter.listImportedLineages.useQuery({ projectId });
@@ -128,6 +132,19 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
   }, [auxiliaryView, showChangesOption]);
 
   useEffect(() => {
+    if (!activeConversationId && auxiliaryView === 'sidechats') setAuxiliaryView('files');
+  }, [activeConversationId, auxiliaryView]);
+
+  const parentConversationQuery = trpc.conversationRouter.queryConversationById.useQuery(
+    { id: (activeConversationId ?? '') as UUID },
+    { enabled: Boolean(activeConversationId) },
+  );
+  const parentAgentId = useMemo(() => {
+    const targetId = (parentConversationQuery.data as { targetId?: unknown } | undefined)?.targetId;
+    return typeof targetId === 'string' ? targetId : null;
+  }, [parentConversationQuery.data]);
+
+  useEffect(() => {
     if (!activeSession) return;
     setReviewSessions((current) => {
       const existing = current.find((session) => session.key === activeSession.key);
@@ -213,6 +230,8 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
               }
               auxiliaryView={auxiliaryView}
               onAuxiliaryViewChange={setAuxiliaryView}
+              parentConversationId={isActive ? activeConversationId : null}
+              parentAgentId={isActive ? parentAgentId : null}
               onRefreshChanges={() => void changes.refetch()}
               onRegisterNavigateToFilesRoot={(handler) => {
                 if (isActive) navigateToFilesRootRef.current = handler;
@@ -290,6 +309,8 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
             view={auxiliaryView}
             onViewChange={(view) => setAuxiliaryView(view)}
             showChangesOption={showChangesOption}
+            showSideChatsOption={Boolean(activeConversationId)}
+            onSideChatsClick={() => setAuxiliaryView('sidechats')}
             filesToolbarSlotRef={handleFilesToolbarSlotRef}
             onNavigateToFilesRoot={() => navigateToFilesRootRef.current?.()}
             expandToFill

@@ -230,6 +230,8 @@ export interface ChatComposerProps {
   onAttachmentsChange?: (attachments: ChatComposerAttachment[]) => void;
   acpProvider?: { id: string; name: string; command: string } | null;
   acpAgentId?: string | null;
+  /** Conversation whose ACP option selections persist independently (per chat). */
+  acpConversationId?: string | null;
   acpDiscovery?: AcpDiscoveryResultResponse | null;
   acpWarmStatus?: AcpWarmSessionStatus;
   acpWarmSessionId?: string | null;
@@ -282,6 +284,7 @@ export function ChatComposer({
   onAttachmentsChange,
   acpProvider = null,
   acpAgentId = null,
+  acpConversationId = null,
   acpDiscovery = null,
   acpWarmStatus = 'idle',
   acpWarmSessionId = null,
@@ -533,7 +536,13 @@ export function ChatComposer({
   };
 
   const removeAttachment = (id: string) => {
+    const removed = attachments.find((a) => a.id === id);
     handleAttachmentsChange(attachments.filter((a) => a.id !== id));
+    // Removing a review-comment chip must also clear its balloon/highlight in the
+    // diff and agent-response selection layers, which listen for this event.
+    if (removed && isReviewCommentAttachment(removed)) {
+      window.dispatchEvent(new CustomEvent('lilka:work:remove-review-from-chat', { detail: { id } }));
+    }
   };
 
   const requiresAgentSelection = Boolean(onAgentChange);
@@ -699,6 +708,24 @@ export function ChatComposer({
               setAssistIndex(0);
               resizeTextarea(e.target);
             }}
+            onPaste={(event) => {
+              const files = Array.from(event.clipboardData.items)
+                .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+                .map((item) => item.getAsFile())
+                .filter((file): file is File => file !== null);
+              if (!files.length) return;
+              event.preventDefault();
+              handleAttachmentsSelected(
+                files.map((file) => ({
+                  id: crypto.randomUUID(),
+                  name: file.name || 'clipboard.png',
+                  extension: file.name.split('.').pop() || 'png',
+                  size: file.size,
+                  file,
+                  mimeType: file.type,
+                })),
+              );
+            }}
             onKeyDown={handleKeyDown}
             placeholder={
               requiresAgentSelection && (!selectedAgentId || agents.length === 0) ? uiText('chat.choose.an.agent.to.get.started.a3a41e') : placeholder
@@ -793,6 +820,7 @@ export function ChatComposer({
               <AcpOptionsBar
                 projectId={projectId}
                 agentId={acpAgentId}
+                conversationId={acpConversationId}
                 acpProvider={acpProvider}
                 discovery={acpDiscovery}
                 warmStatus={acpWarmStatus}

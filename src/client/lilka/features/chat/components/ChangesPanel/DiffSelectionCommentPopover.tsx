@@ -1,8 +1,26 @@
-import { type CSSProperties, useEffect, useRef } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { useActiveParentConversationId, useSideChatTargets } from '@/client/lilka/features/chat/sideChatTargets';
 import { t as uiText } from '@/client/lilka/i18n';
 import { DIFF_COMMENT_POPOVER_WIDTH } from './diffSelectionModel';
+
+/** Where a selection comment should be delivered. */
+export type CommentTarget = { kind: 'main' } | { kind: 'side'; conversationId: string } | { kind: 'side-new' };
+
+const selectStyle: CSSProperties = {
+  width: '100%',
+  height: 30,
+  boxSizing: 'border-box',
+  padding: '0 8px',
+  border: '1px solid var(--lk-border)',
+  borderRadius: 8,
+  background: 'var(--lk-bg-2)',
+  color: 'var(--lk-fg)',
+  fontFamily: 'var(--lk-ff-sans)',
+  fontSize: 12,
+  marginBottom: 8,
+};
 
 const popoverStyle: CSSProperties = {
   position: 'fixed',
@@ -55,6 +73,7 @@ export function DiffSelectionCommentPopover({
   editing,
   filePath,
   line,
+  parentConversationId,
   onCommentChange,
   onCancel,
   onSubmit,
@@ -66,13 +85,29 @@ export function DiffSelectionCommentPopover({
   editing: boolean;
   filePath: string;
   line: number;
+  /** Active conversation whose side chats are offered as targets (null: main only). */
+  parentConversationId?: string | null;
   onCommentChange: (value: string) => void;
   onCancel: () => void;
-  onSubmit: () => void;
+  onSubmit: (target: CommentTarget) => void;
   onDelete?: () => void;
 }) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const canSubmit = Boolean(comment.trim());
+  const activeParent = useActiveParentConversationId();
+  const resolvedParent = parentConversationId ?? activeParent;
+  const sideChats = useSideChatTargets(resolvedParent);
+  // Target value encoding: 'main' | 'new' | a side chat conversation id.
+  const [targetValue, setTargetValue] = useState<string>('main');
+  // The picker is available both for new comments and when editing (to move a
+  // comment to a different chat). It only needs an active parent conversation.
+  const showTargetPicker = Boolean(resolvedParent);
+
+  const resolveTarget = (): CommentTarget => {
+    if (targetValue === 'main') return { kind: 'main' };
+    if (targetValue === 'new') return { kind: 'side-new' };
+    return { kind: 'side', conversationId: targetValue };
+  };
 
   useEffect(() => {
     textareaRef.current?.focus();
@@ -82,6 +117,22 @@ export function DiffSelectionCommentPopover({
 
   const popover = (
     <div data-diff-selection-ui="comment" style={{ ...popoverStyle, top, left }}>
+      {showTargetPicker ? (
+        <select
+          aria-label={uiText('sideChats.send.target.aria')}
+          value={targetValue}
+          onChange={(event) => setTargetValue(event.target.value)}
+          style={selectStyle}
+        >
+          <option value="main">{uiText('sideChats.send.to.main')}</option>
+          {sideChats.map((target) => (
+            <option key={target.id} value={target.id}>
+              {uiText('sideChats.send.to.side', { value0: target.title })}
+            </option>
+          ))}
+          <option value="new">{uiText('sideChats.send.to.new')}</option>
+        </select>
+      ) : null}
       <textarea
         ref={textareaRef}
         value={comment}
@@ -97,7 +148,7 @@ export function DiffSelectionCommentPopover({
         onKeyDown={(event) => {
           if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
             event.preventDefault();
-            onSubmit();
+            onSubmit(resolveTarget());
           }
           if (event.key === 'Escape') {
             event.preventDefault();
@@ -135,7 +186,7 @@ export function DiffSelectionCommentPopover({
           <button
             type="button"
             disabled={!canSubmit}
-            onClick={onSubmit}
+            onClick={() => onSubmit(resolveTarget())}
             aria-label={editing ? uiText('chat.save.93bf2d') : uiText('chat.add.to.chat.a253ae')}
             title={editing ? uiText('chat.save.93bf2d') : uiText('chat.add.to.chat.a253ae')}
             style={{

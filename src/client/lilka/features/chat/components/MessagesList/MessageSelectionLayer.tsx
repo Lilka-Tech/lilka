@@ -1,7 +1,9 @@
 import { type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import type { CommentTarget } from '@/client/lilka/features/chat/components/ChangesPanel/DiffSelectionCommentPopover';
 import { DiffSelectionCommentPopover } from '@/client/lilka/features/chat/components/ChangesPanel/DiffSelectionCommentPopover';
+import { dispatchReviewComment } from '@/client/lilka/features/chat/sideChatTargets';
 import { t as uiText } from '@/client/lilka/i18n';
 import {
   computeMessageCommentPopoverPosition,
@@ -22,7 +24,6 @@ export function messageCommentPath(conversationId: string, messageId: string): s
   return `message:${conversationId}:${messageId}`;
 }
 
-const ADD_EVENT = 'lilka:work:add-review-to-chat';
 const UPDATE_EVENT = 'lilka:work:update-review-to-chat';
 const REMOVE_EVENT = 'lilka:work:remove-review-from-chat';
 const ACTIVE_EVENT = 'lilka:message-selection-active';
@@ -79,6 +80,9 @@ export function MessageSelectionLayer({ source, conversationId, messageId, child
   // Client rect of the last captured selection (see captureSelection), used to
   // anchor the "+" add button after the native range is cleared.
   const selectionRectRef = useRef<DOMRect | null>(null);
+  // Ids currently being "moved" to another chat; our own REMOVE broadcast for
+  // these must not drop the local balloon (we re-add to the new target).
+  const movingIdsRef = useRef<Set<string>>(new Set());
   const [selection, setSelection] = useState<MessageCommentAnchor | null>(null);
   const [openCommentId, setOpenCommentId] = useState<string | null>(null);
   const [comment, setComment] = useState('');
@@ -125,9 +129,10 @@ export function MessageSelectionLayer({ source, conversationId, messageId, child
     if (start === null || end === null) return;
     const normalized = normalizeMessageSelection(source, start, end);
     if (!normalized) return;
-    // Capture the selection's client rect *before* clearing the native range, so the
-    // "+" button anchors to the selected passage rather than falling back to the
-    // whole block. getClientRects() may be empty in headless DOM — tolerate null.
+    // Capture the selection's client rect so the add button can anchor to the
+    // selected passage. Keep the native selection intact (do NOT clear it) so the
+    // browser's selection highlight and drag handles stay visible while the user
+    // decides to comment.
     const rects = range.getClientRects();
     const capturedRect = rects[rects.length - 1] ?? range.getBoundingClientRect() ?? null;
     selectionRectRef.current = capturedRect && (capturedRect.width > 0 || capturedRect.height > 0) ? capturedRect : null;
@@ -135,7 +140,6 @@ export function MessageSelectionLayer({ source, conversationId, messageId, child
     setSelection(normalized);
     setOpenCommentId(null);
     setComment('');
-    nativeSelection.removeAllRanges();
   }, [disabled, selectionId, source]);
 
   const openComposer = useCallback((anchor: MessageCommentAnchor, initialComment = '', commentId: string | null = 'new') => {
@@ -150,6 +154,19 @@ export function MessageSelectionLayer({ source, conversationId, messageId, child
       const activeId = (event as CustomEvent<{ id?: string }>).detail?.id;
       if (activeId === selectionId) return;
       closeComposer();
+    };
+    const handleExternalRemove = (event: Event) => {
+      const removedId = (event as CustomEvent<{ id?: string }>).detail?.id;
+      if (!removedId) return;
+      // Skip our own "move" broadcasts — the balloon must stay anchored here.
+      if (movingIdsRef.current.has(removedId)) {
+        movingIdsRef.current.delete(removedId);
+        return;
+      }
+      // A comment removed elsewhere (e.g. the composer chip's X) must drop its
+      // balloon/highlight here too.
+      setPinned((current) => (current.some((entry) => entry.id === removedId) ? current.filter((entry) => entry.id !== removedId) : current));
+      if (openCommentId === removedId) closeComposer();
     };
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
@@ -166,10 +183,12 @@ export function MessageSelectionLayer({ source, conversationId, messageId, child
     };
     window.addEventListener(ACTIVE_EVENT, clearOnOther);
     window.addEventListener('keydown', handleEscape);
+    window.addEventListener(REMOVE_EVENT, handleExternalRemove);
     document.addEventListener('pointerdown', handleOutsidePointer);
     return () => {
       window.removeEventListener(ACTIVE_EVENT, clearOnOther);
       window.removeEventListener('keydown', handleEscape);
+      window.removeEventListener(REMOVE_EVENT, handleExternalRemove);
       document.removeEventListener('pointerdown', handleOutsidePointer);
     };
   }, [closeComposer, openCommentId, selectionId]);
@@ -249,21 +268,26 @@ export function MessageSelectionLayer({ source, conversationId, messageId, child
       setAddButtonPosition(null);
       return;
     }
-    // Anchor to the rect captured at selection time (the native range is cleared on
-    // capture). Fall back to a live selection rect, then to the block itself.
-    let rect: DOMRect | null = selectionRectRef.current;
-    if (!rect) {
-      const nativeSelection = window.getSelection();
-      if (nativeSelection && nativeSelection.rangeCount > 0) {
-        const rects = nativeSelection.getRangeAt(0).getClientRects();
+    // Prefer the live selection rect (the native selection is intentionally kept
+    // visible); fall back to the rect captured at selection time, then the block.
+    let rect: DOMRect | null = null;
+    const nativeSelection = window.getSelection();
+    if (nativeSelection && nativeSelection.rangeCount > 0 && !nativeSelection.isCollapsed) {
+      const range = nativeSelection.getRangeAt(0);
+      rect = range.getBoundingClientRect();
+      if (!rect || (rect.width === 0 && rect.height === 0)) {
+        const rects = range.getClientRects();
         rect = rects[rects.length - 1] ?? null;
       }
     }
+    if (!rect) rect = selectionRectRef.current;
     if (!rect) rect = root.getBoundingClientRect();
     const margin = 8;
     const size = 24;
-    const left = Math.max(margin, Math.min(rect.right + 6, window.innerWidth - size - margin));
-    const top = Math.max(margin, Math.min(rect.bottom + 4, window.innerHeight - size - margin));
+    // Center the button horizontally under the selection, just below its bottom edge.
+    const centerX = rect.left + rect.width / 2 - size / 2;
+    const left = Math.max(margin, Math.min(centerX, window.innerWidth - size - margin));
+    const top = Math.max(margin, Math.min(rect.bottom + 6, window.innerHeight - size - margin));
     setAddButtonPosition({ top, left });
   }, [selection, showAddButton]);
 
@@ -271,20 +295,30 @@ export function MessageSelectionLayer({ source, conversationId, messageId, child
     updateAddButtonPosition();
   }, [updateAddButtonPosition]);
 
-  const handleSubmit = () => {
+  const handleSubmit = (target: CommentTarget = { kind: 'main' }) => {
     const trimmed = comment.trim();
     if (!trimmed || !composerAnchor) return;
     const selectedText = selectionTextFromSource(source, composerAnchor);
 
     if (editingPinned) {
       setPinned((current) => current.map((entry) => (entry.id === editingPinned.id ? { ...entry, comment: trimmed, selectedText } : entry)));
-      window.dispatchEvent(new CustomEvent(UPDATE_EVENT, { detail: { id: editingPinned.id, filePath, line: 0, content: selectedText, comment: trimmed } }));
+      if (target.kind === 'main') {
+        // Update in place on the main chat draft.
+        window.dispatchEvent(new CustomEvent(UPDATE_EVENT, { detail: { id: editingPinned.id, filePath, line: 0, content: selectedText, comment: trimmed } }));
+      } else {
+        // Move to a different chat: drop it from other drafts, then re-add to the
+        // target with the same id so the balloon stays anchored here. Mark the id
+        // as "moving" so our own REMOVE listener does not drop the local balloon.
+        movingIdsRef.current.add(editingPinned.id);
+        window.dispatchEvent(new CustomEvent(REMOVE_EVENT, { detail: { id: editingPinned.id } }));
+        void dispatchReviewComment(target, conversationId, { id: editingPinned.id, filePath, line: 0, content: selectedText, comment: trimmed });
+      }
       closeComposer();
       return;
     }
 
     const id = crypto.randomUUID();
-    window.dispatchEvent(new CustomEvent(ADD_EVENT, { detail: { id, filePath, line: 0, content: selectedText, comment: trimmed } }));
+    void dispatchReviewComment(target, conversationId, { id, filePath, line: 0, content: selectedText, comment: trimmed });
     setPinned((current) => [...current, { id, anchor: composerAnchor, selectedText, comment: trimmed }]);
     closeComposer();
   };
@@ -346,6 +380,7 @@ export function MessageSelectionLayer({ source, conversationId, messageId, child
           editing={Boolean(editingPinned)}
           filePath={filePath}
           line={0}
+          parentConversationId={conversationId}
           onCommentChange={setComment}
           onCancel={closeComposer}
           onSubmit={handleSubmit}

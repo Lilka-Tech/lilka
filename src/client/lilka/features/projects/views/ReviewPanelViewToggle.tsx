@@ -2,12 +2,14 @@ import type { CSSProperties, ReactNode, Ref } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 
-export type ReviewAuxiliaryView = 'changes' | 'files' | 'terminal';
+export type ReviewAuxiliaryView = 'changes' | 'files' | 'terminal' | 'sidechats';
 
 export function ReviewPanelViewToggle({
   view,
   onViewChange,
   showChangesOption = true,
+  showSideChatsOption = false,
+  onSideChatsClick,
   filesToolbarContent,
   filesToolbarSlotRef,
   onNavigateToFilesRoot,
@@ -16,6 +18,8 @@ export function ReviewPanelViewToggle({
   view: ReviewAuxiliaryView;
   onViewChange: (view: ReviewAuxiliaryView) => void;
   showChangesOption?: boolean;
+  showSideChatsOption?: boolean;
+  onSideChatsClick?: () => void;
   filesToolbarContent?: ReactNode;
   filesToolbarSlotRef?: Ref<HTMLDivElement>;
   onNavigateToFilesRoot?: () => void;
@@ -27,7 +31,7 @@ export function ReviewPanelViewToggle({
       onViewChange('files');
       return;
     }
-    if (view === 'terminal') {
+    if (view === 'terminal' || view === 'sidechats') {
       onNavigateToFilesRoot?.();
     }
     onViewChange('changes');
@@ -38,7 +42,7 @@ export function ReviewPanelViewToggle({
       onNavigateToFilesRoot?.();
       return;
     }
-    if (view === 'terminal') {
+    if (view === 'terminal' || view === 'sidechats') {
       onNavigateToFilesRoot?.();
     }
     onViewChange('files');
@@ -46,6 +50,11 @@ export function ReviewPanelViewToggle({
 
   const handleTerminalClick = () => {
     if (view !== 'terminal') onViewChange('terminal');
+  };
+
+  const handleSideChatsClick = () => {
+    onSideChatsClick?.();
+    if (view !== 'sidechats') onViewChange('sidechats');
   };
 
   return (
@@ -75,7 +84,7 @@ export function ReviewPanelViewToggle({
           <button
             type="button"
             className="lk-btn lk-ghost"
-            style={modeButtonStyle(view === 'terminal', false)}
+            style={modeButtonStyle(view === 'terminal', showSideChatsOption)}
             onClick={handleTerminalClick}
             aria-pressed={view === 'terminal'}
             aria-label="Terminal"
@@ -83,6 +92,19 @@ export function ReviewPanelViewToggle({
           >
             <Icon name="Terminal" size="sm" />
           </button>
+          {showSideChatsOption ? (
+            <button
+              type="button"
+              className="lk-btn lk-ghost"
+              style={modeButtonStyle(view === 'sidechats', false)}
+              onClick={handleSideChatsClick}
+              aria-pressed={view === 'sidechats'}
+              aria-label={uiText('sideChats.title')}
+              title={uiText('sideChats.title')}
+            >
+              <Icon name="Chat" size="sm" />
+            </button>
+          ) : null}
         </div>
         <div style={filesGroupStyle(expandToFill)}>
           <button
