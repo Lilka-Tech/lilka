@@ -18,6 +18,8 @@ import {
   type PinnedMessageComment,
   type RenderedSourceMap,
 } from './markdownSelectionModel';
+import { collectTextNodeSpans } from './messageHighlightSpans';
+import type { TextNodeSpan } from './messageHighlightSpans';
 
 const HIGHLIGHT_ATTR = 'data-message-comment-highlight';
 const MARKER_ATTR = 'data-message-comment-marker';
@@ -81,41 +83,6 @@ export function applyMessageHighlights(root: HTMLElement, source: string, pinned
       appendMarker(doc, lastMark, comment, onMarkerClick, markerLabel);
     }
   }
-}
-
-type TextNodeSpan = {
-  node: Text;
-  /** Rendered offset where this node's text starts. */
-  startRendered: number;
-  length: number;
-  startSource: number;
-  endSource: number;
-};
-
-/** Walks text nodes once, recording each node's rendered span and source span. */
-function collectTextNodeSpans(root: HTMLElement, doc: Document, map: RenderedSourceMap): TextNodeSpan[] {
-  const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  const spans: TextNodeSpan[] = [];
-  let renderedCursor = 0;
-  let current = walker.nextNode();
-  while (current) {
-    // Skip text already inside our own marker spans.
-    if (!current.parentElement?.closest(`[${MARKER_ATTR}]`)) {
-      const node = current as Text;
-      const length = node.textContent?.length ?? 0;
-      const startRendered = renderedCursor;
-      renderedCursor += length;
-      spans.push({
-        node,
-        startRendered,
-        length,
-        startSource: lookupRenderedToSource(map, startRendered, 'start'),
-        endSource: lookupRenderedToSource(map, startRendered + length, 'end'),
-      });
-    }
-    current = walker.nextNode();
-  }
-  return spans;
 }
 
 /**

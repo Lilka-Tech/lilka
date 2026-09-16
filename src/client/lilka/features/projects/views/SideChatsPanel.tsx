@@ -3,7 +3,11 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { SideChatPane, SideChatPaneLoading } from '@/client/lilka/features/chat/components/SideChatsDrawer/SideChatPane';
 import { useSideChats } from '@/client/lilka/features/chat/hooks/useSideChats';
-import { publishSideChatTargets, registerSideChatCreateHandler } from '@/client/lilka/features/chat/sideChatTargets';
+import {
+  publishSideChatTargets,
+  registerSideChatCreateHandler,
+  registerSideChatOpenTabHandler,
+} from '@/client/lilka/features/chat/sideChatTargets';
 import { EDITOR_TAB_WIDTH } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabMetrics';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -85,22 +89,38 @@ export function SideChatsPanel({ parentConversationId, parentAgentId, workspaceC
   // created, so it does not flicker between the loading text and the create CTA.
   const isPreparingFirst = isLoading || isCreating || (visible && children.length === 0 && autoCreateGuardRef.current === parentConversationId);
 
-  // Publish the available side chats (and a create handler) so the selection
-  // comment popover can offer "send to side chat" / "new side chat" targets.
+  const openTabIdsKey = openTabIds.join(',');
+
+  // Publish only open side-chat tabs so closed tabs are not offered as targets.
+  // Drive the list from openTabIds (not children ∩ openTabIds) so tabs stay visible
+  // in the picker while the side-children query is catching up after create.
   useEffect(() => {
+    const childById = new Map(children.map((child) => [String(child.id), child]));
     publishSideChatTargets(
       parentConversationId,
-      children.map((child) => ({ id: String(child.id), title: child.title ?? uiText('sideChats.title') })),
+      openTabIds.map((tabId) => ({
+        id: tabId,
+        title: childById.get(tabId)?.title ?? uiText('sideChats.title'),
+      })),
     );
-  }, [parentConversationId, children]);
+  }, [parentConversationId, children, openTabIdsKey]);
+
+  useEffect(() => () => publishSideChatTargets(null, []), []);
 
   useEffect(() => {
     registerSideChatCreateHandler(async (parent) => {
       if (parent !== parentConversationId) return null;
       return createSideChat();
     });
-    return () => registerSideChatCreateHandler(null);
-  }, [parentConversationId, createSideChat]);
+    registerSideChatOpenTabHandler(async (parent, childId) => {
+      if (parent !== parentConversationId) return;
+      openTab(childId);
+    });
+    return () => {
+      registerSideChatCreateHandler(null);
+      registerSideChatOpenTabHandler(null);
+    };
+  }, [parentConversationId, createSideChat, openTab]);
 
   const handleTabKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>, tabId: string) => {
     if (event.key === 'Enter' || event.key === ' ') {

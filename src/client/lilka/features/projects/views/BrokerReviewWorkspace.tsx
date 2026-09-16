@@ -17,6 +17,7 @@ import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspa
 import type { ReviewAuxiliaryView } from './ReviewPanelViewToggle';
 import { ReviewTerminalPanel } from './ReviewTerminalPanel';
 import { resolveReviewFilePath } from './reviewWorkspacePaths';
+import { registerSideChatPanelActivator } from '@/client/lilka/features/chat/sideChatTargets';
 import { SideChatsPanel } from './SideChatsPanel';
 
 export interface BrokerReviewWorkspaceProps {
@@ -103,6 +104,13 @@ function BrokerReviewWorkspaceContent({
   );
 
   const activateFiles = useCallback(() => onAuxiliaryViewChange('files'), [onAuxiliaryViewChange]);
+
+  useEffect(() => {
+    registerSideChatPanelActivator((parentId) => {
+      if (parentConversationId === parentId) onAuxiliaryViewChange('sidechats');
+    });
+    return () => registerSideChatPanelActivator(null);
+  }, [onAuxiliaryViewChange, parentConversationId]);
 
   const navigateToFilesRoot = useCallback(() => {
     onAuxiliaryViewChange('files');

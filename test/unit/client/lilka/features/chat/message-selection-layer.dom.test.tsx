@@ -4,6 +4,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import {
   __resetPinnedCommentStore,
+  MessageSelectableSegment,
   MessageSelectionLayer,
   messageCommentPath,
 } from '@/client/lilka/features/chat/components/MessagesList/MessageSelectionLayer';
@@ -65,8 +66,10 @@ describe('MessageSelectionLayer', () => {
   const render = () =>
     act(async () =>
       root.render(
-        <MessageSelectionLayer source={source} conversationId="conv-1" messageId="msg-1">
-          <p>{source}</p>
+        <MessageSelectionLayer conversationId="conv-1" parentConversationId="conv-1" messageId="msg-1">
+          <MessageSelectableSegment source={source}>
+            <p>{source}</p>
+          </MessageSelectableSegment>
         </MessageSelectionLayer>,
       ),
     );
@@ -86,6 +89,8 @@ describe('MessageSelectionLayer', () => {
     selectRange(4, 9);
     const rootEl = container.querySelector<HTMLElement>('[data-message-selection-root]');
     await act(async () => rootEl?.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
+    expect(container.querySelector('[data-message-active-selection]')?.textContent).toBe('quick');
+    expect(container.querySelectorAll('[data-message-selection-stick]').length).toBe(2);
     await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'N', bubbles: true })));
 
     const textarea = document.querySelector<HTMLTextAreaElement>('textarea');
@@ -161,10 +166,12 @@ describe('MessageSelectionLayer', () => {
     const md = 'alpha bravo charlie';
     await act(async () =>
       root.render(
-        <MessageSelectionLayer source={md} conversationId="conv-x" messageId="msg-x">
-          <p>
-            alpha <strong>bravo</strong> charlie
-          </p>
+        <MessageSelectionLayer conversationId="conv-x" parentConversationId="conv-x" messageId="msg-x">
+          <MessageSelectableSegment source={md}>
+            <p>
+              alpha <strong>bravo</strong> charlie
+            </p>
+          </MessageSelectableSegment>
         </MessageSelectionLayer>,
       ),
     );
@@ -193,6 +200,119 @@ describe('MessageSelectionLayer', () => {
     expect(marks.length).toBeGreaterThanOrEqual(2);
     expect([...marks].map((m) => m.textContent).join('')).toContain('bravo');
     expect(container.querySelectorAll('[data-message-comment-marker]').length).toBe(1);
+  });
+
+  it('captures plain multi-line reasoning text', async () => {
+    const reasoning = 'line one\nline two\nline three';
+    await act(async () =>
+      root.render(
+        <MessageSelectionLayer conversationId="conv-r" parentConversationId="conv-r" messageId="msg-r">
+          <MessageSelectableSegment source={reasoning} segmentKey="reasoning:0">
+            <div style={{ whiteSpace: 'pre-wrap' }}>{reasoning}</div>
+          </MessageSelectableSegment>
+        </MessageSelectionLayer>,
+      ),
+    );
+
+    const textNode = container.querySelector('[data-message-selection-segment="reasoning:0"] div')?.firstChild;
+    const range = document.createRange();
+    range.setStart(textNode!, 9);
+    range.setEnd(textNode!, 16);
+    window.getSelection()?.removeAllRanges();
+    window.getSelection()?.addRange(range);
+    await act(async () => document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
+
+    expect(container.querySelector('[data-message-active-selection]')?.textContent).toBe('line tw');
+    expect(container.querySelectorAll('[data-message-selection-stick]').length).toBe(2);
+  });
+
+  it('clears active selection when clicking outside the layer', async () => {
+    await render();
+    selectRange(4, 9);
+    await act(async () => document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
+    expect(container.querySelector('[data-message-active-selection]')).not.toBeNull();
+
+    const outside = document.createElement('button');
+    outside.textContent = 'outside';
+    document.body.appendChild(outside);
+    await act(async () => outside.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })));
+    expect(container.querySelector('[data-message-active-selection]')).toBeNull();
+    expect(container.querySelectorAll('[data-message-selection-stick]').length).toBe(0);
+    outside.remove();
+  });
+
+  it('keeps resize sticks mounted while dragging', async () => {
+    await render();
+    selectRange(4, 9);
+    await act(async () => document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
+    const endStick = container.querySelector('[data-selection-anchor="end"]') as HTMLElement;
+    expect(endStick).not.toBeNull();
+
+    await act(async () => {
+      endStick.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 100, clientY: 100 }));
+      window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 220, clientY: 100 }));
+    });
+    expect(container.querySelectorAll('[data-message-selection-stick]').length).toBe(2);
+    expect(container.querySelector('[data-message-active-selection]')).not.toBeNull();
+
+    await act(async () => window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
+    expect(container.querySelectorAll('[data-message-selection-stick]').length).toBe(2);
+  });
+
+  it('captures tool payload text when a floating label is present', async () => {
+    const payload = '{\n  "path": "README.md"\n}';
+    await act(async () =>
+      root.render(
+        <MessageSelectionLayer conversationId="conv-tool" parentConversationId="conv-tool" messageId="msg-tool">
+          <MessageSelectableSegment source={payload} segmentKey="tool:1:input">
+            <div style={{ position: 'relative' }}>
+              <span data-message-selection-chrome aria-hidden="true">Input</span>
+              <pre>{payload}</pre>
+            </div>
+          </MessageSelectableSegment>
+        </MessageSelectionLayer>,
+      ),
+    );
+
+    const textNode = container.querySelector('pre')?.firstChild;
+    const range = document.createRange();
+    range.setStart(textNode!, 5);
+    range.setEnd(textNode!, 9);
+    window.getSelection()?.removeAllRanges();
+    window.getSelection()?.addRange(range);
+    await act(async () => document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
+
+    expect(container.querySelector('[data-message-active-selection]')?.textContent).toBe('path');
+    expect(container.querySelectorAll('[data-message-selection-stick]').length).toBe(2);
+  });
+
+  it('captures a selection that spans reasoning and response segments', async () => {
+    await act(async () =>
+      root.render(
+        <MessageSelectionLayer conversationId="conv-span" parentConversationId="conv-span" messageId="msg-span">
+          <MessageSelectableSegment source="THINKING" segmentKey="reasoning:0">
+            <div>THINKING</div>
+          </MessageSelectableSegment>
+          <MessageSelectableSegment source="FINAL ANSWER" segmentKey="text:1">
+            <p>FINAL ANSWER</p>
+          </MessageSelectableSegment>
+        </MessageSelectionLayer>,
+      ),
+    );
+
+    const thinkingNode = container.querySelector('[data-message-selection-segment="reasoning:0"] div')?.firstChild;
+    const answerNode = container.querySelector('[data-message-selection-segment="text:1"] p')?.firstChild;
+    const range = document.createRange();
+    range.setStart(thinkingNode!, 2);
+    range.setEnd(answerNode!, 5);
+    window.getSelection()?.removeAllRanges();
+    window.getSelection()?.addRange(range);
+    await act(async () => document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
+
+    expect(container.textContent).toContain('INKING');
+    expect(container.textContent).toContain('FINAL');
+    expect(container.querySelectorAll('[data-message-active-selection]').length).toBeGreaterThanOrEqual(2);
+    expect(container.querySelectorAll('[data-message-selection-stick]').length).toBe(2);
   });
 
   it('re-hydrates the persistent highlight after the layer remounts', async () => {

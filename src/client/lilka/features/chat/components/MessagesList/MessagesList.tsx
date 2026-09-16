@@ -22,7 +22,15 @@ import { extractStructuredToolErrorMessage, inferToolOutputStatus } from '@/clie
 import { mergeToolCallInput } from '@/client/lilka/utils/tool-payload';
 import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { ConversationContextCheckpoint } from '@/server/shared/types/message-generation.type';
-import { MessageSelectionLayer } from './MessageSelectionLayer';
+import { ConversationTransitionDivider } from '@/client/lilka/components/molecules/ConversationTransitionDivider';
+import {
+  conversationTransitionAriaLabel,
+  conversationTransitionLabel,
+  providerFallbackAriaLabel,
+  providerFallbackLabel,
+} from '@/client/lilka/features/chat/conversation-transition-label';
+import type { ConversationTransition } from '@/server/shared/types/conversation-transition.type';
+import { MessageSelectableSegment, MessageSelectionLayer } from './MessageSelectionLayer';
 
 export interface MessagesListProps {
   conversation: ConversationResponse;
@@ -35,37 +43,30 @@ export interface MessagesListProps {
   onEditUserMessage?: (messageId: string, newText: string) => void | Promise<void>;
 }
 
-const fallbackBadgeStyle: CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
+const transitionStackStyle: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
   gap: 4,
-  padding: '10px 12px',
-  borderRadius: 6,
-  background: 'var(--lk-bg-2)',
-  border: '1px solid var(--lk-border)',
-  color: 'var(--lk-fg-2)',
-  fontSize: 11,
-  fontWeight: 500,
-  fontFamily: 'var(--lk-ff)',
+  width: '100%',
 };
 
-function FallbackBadge({ from, to }: { from: string; to: string; providerType: 'model' | 'acp'; reason?: string }) {
+function ProviderFallbackDivider({ from, to, providerType, reason }: { from: string; to: string; providerType: 'model' | 'acp'; reason?: string }) {
+  const resolvedFrom = from || uiText('chat.source.unavailable.f95147');
+  const resolvedTo = to || uiText('chat.destination.unavailable.ab6c48');
   return (
-    <div style={fallbackBadgeStyle} role="note" aria-label={uiText('components.fallback.used.d3596c')}>
-      <span style={{ opacity: 0.7 }}>⚡</span>
-      <span>
-        {uiText('components.fallback.used.4e39bc')} {from || uiText('chat.source.unavailable.f95147')} → {to || uiText('chat.destination.unavailable.ab6c48')}
-      </span>
-    </div>
+    <ConversationTransitionDivider ariaLabel={providerFallbackAriaLabel()} info={reason}>
+      {providerFallbackLabel({ from: resolvedFrom, to: resolvedTo, providerType, reason })}
+    </ConversationTransitionDivider>
   );
 }
 
-const fallbackBadgesContainerStyle: CSSProperties = {
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: 6,
-  marginLeft: 38,
-};
+function PersistedTransitionDivider({ transition }: { transition: ConversationTransition }) {
+  return (
+    <ConversationTransitionDivider ariaLabel={conversationTransitionAriaLabel(transition)} info={transition.reason}>
+      {conversationTransitionLabel(transition)}
+    </ConversationTransitionDivider>
+  );
+}
 
 const listStyle: CSSProperties = {
   width: '100%',
@@ -211,18 +212,18 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
   // MessageCommentContext consumers (every ResponsePart) each streaming tick. We
   // memoize one stable wrapper per message id, keyed by conversation id, so the
   // Provider value is referentially stable across renders.
-  const commentWrapperByMessageId = useMemo(() => {
+  const segmentWrapperByMessageId = useMemo(() => {
     const map = new Map<string, ResponseCommentWrapper>();
     for (const msg of conversation.messages) {
       if (msg.role !== 'assistant') continue;
-      map.set(msg.id, ({ source, children }) => (
-        <MessageSelectionLayer source={source} conversationId={conversation.id} messageId={msg.id}>
+      map.set(msg.id, ({ source, children, segmentKey }) => (
+        <MessageSelectableSegment segmentKey={segmentKey} source={source}>
           {children}
-        </MessageSelectionLayer>
+        </MessageSelectableSegment>
       ));
     }
     return map;
-  }, [conversation.id, conversation.messages]);
+  }, [conversation.messages]);
 
   // Auto-scroll respects when the user has scrolled up (see useAutoScroll).
 
@@ -256,6 +257,30 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
     }
     return result;
   }, [contextCheckpoints]);
+  const transitionsByAnchor = useMemo(() => {
+    const grouped = new Map<string, ConversationTransition[]>();
+    for (const transition of conversation.transitions ?? []) {
+      const anchor = transition.afterMessageId ?? '__start__';
+      const existing = grouped.get(anchor) ?? [];
+      existing.push(transition);
+      grouped.set(anchor, existing);
+    }
+    return grouped;
+  }, [conversation.transitions]);
+
+  const renderTransitionsAfter = (anchorMessageId: string | null) => {
+    const key = anchorMessageId ?? '__start__';
+    const transitions = transitionsByAnchor.get(key) ?? [];
+    if (transitions.length === 0) return null;
+    return (
+      <div style={transitionStackStyle}>
+        {transitions.map((transition) => (
+          <PersistedTransitionDivider key={transition.id} transition={transition} />
+        ))}
+      </div>
+    );
+  };
+
   const unanchoredCheckpoints = contextCheckpoints.filter(
     (checkpoint) => !checkpoint.coveredUntilMessageId || !conversation.messages.some((message) => message.id === checkpoint.coveredUntilMessageId),
   );
@@ -286,6 +311,8 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
             />
           )}
 
+          {renderTransitionsAfter(null)}
+
           {conversation.messages.map((msg, i) => {
             const checkpointEvents = checkpointsByAnchor.get(msg.id) ?? [];
             const degradedEvents = degradedBeforeMessage.get(msg.id) ?? [];
@@ -300,6 +327,7 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
                   {hasVisibleBody && (
                     <UserMsg
                       text={visibleContent}
+                      authorName={msg.authorName ?? null}
                       createdAt={msg.createdAt}
                       editableText={editableText}
                       onEdit={onEditUserMessage ? (next) => onEditUserMessage(msg.id, next) : undefined}
@@ -336,16 +364,27 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
                   // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
                   <div key={`a-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                     {persistedFallbacks && persistedFallbacks.length > 0 && (
-                      <div style={fallbackBadgesContainerStyle}>
+                      <div style={transitionStackStyle}>
                         {persistedFallbacks.map((event, fi) => (
                           // biome-ignore lint/suspicious/noArrayIndexKey: fallback events are append-only per message
-                          <FallbackBadge key={`fb-${fi}`} from={event.from} to={event.to} providerType={event.providerType} reason={event.reason} />
+                          <ProviderFallbackDivider
+                            key={`fb-${fi}`}
+                            from={event.from}
+                            to={event.to}
+                            providerType={event.providerType}
+                            reason={event.reason}
+                          />
                         ))}
                       </div>
                     )}
-                    <MessageCommentContext.Provider value={streaming && i === lastAssistantIndex ? null : (commentWrapperByMessageId.get(msg.id) ?? null)}>
-                      <AgentMsg
-                        projectId={conversation.projectId}
+                    <MessageSelectionLayer
+                      conversationId={conversation.id}
+                      parentConversationId={conversation.parentConversationId ?? conversation.id}
+                      messageId={msg.id}
+                      disabled={streaming && i === lastAssistantIndex}
+                    >
+                      <MessageCommentContext.Provider value={streaming && i === lastAssistantIndex ? null : (segmentWrapperByMessageId.get(msg.id) ?? null)}>
+                        <AgentMsg
                         executionKey={`${conversation.projectId ?? 'global'}:${conversation.id}:${msg.generationRunId ?? msg.id}`}
                         executionStatus={
                           msg.lifecycleStatus === 'failed'
@@ -371,13 +410,15 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
                         duration={messageRecordedDuration(msg)}
                         groupByAgent={conversation.kind === 'agency'}
                         hideIdentity={conversation.kind !== 'agency'}
-                      />
-                    </MessageCommentContext.Provider>
+                        />
+                      </MessageCommentContext.Provider>
+                    </MessageSelectionLayer>
                   </div>
                 );
               }
             }
-            if (!messageNode && checkpointEvents.length === 0 && degradedEvents.length === 0) return null;
+            const transitionsAfter = renderTransitionsAfter(msg.id);
+            if (!messageNode && checkpointEvents.length === 0 && degradedEvents.length === 0 && !transitionsAfter) return null;
             return (
               <Fragment key={msg.id}>
                 {degradedEvents.map((checkpoint) => (
@@ -387,6 +428,7 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
                 {checkpointEvents.map((checkpoint) => (
                   <ContextCheckpointDivider key={checkpoint.id} checkpoint={checkpoint} />
                 ))}
+                {transitionsAfter}
               </Fragment>
             );
           })}
@@ -404,15 +446,20 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
           {streaming && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {streaming.fallbackEvents.length > 0 && (
-                <div style={fallbackBadgesContainerStyle}>
+                <div style={transitionStackStyle}>
                   {streaming.fallbackEvents.map((event, index) => (
                     // biome-ignore lint/suspicious/noArrayIndexKey: fallback events are append-only during stream
-                    <FallbackBadge key={`fallback-${index}`} from={event.from} to={event.to} providerType={event.providerType} reason={event.reason} />
+                    <ProviderFallbackDivider
+                      key={`fallback-${index}`}
+                      from={event.from}
+                      to={event.to}
+                      providerType={event.providerType}
+                      reason={event.reason}
+                    />
                   ))}
                 </div>
               )}
               <AgentMsg
-                projectId={conversation.projectId}
                 executionKey={streaming.runId ? `${conversation.projectId ?? 'global'}:${conversation.id}:${streaming.runId}` : undefined}
                 executionStatus="running"
                 progress={streaming.progress}

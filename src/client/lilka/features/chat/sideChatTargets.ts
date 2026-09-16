@@ -24,6 +24,10 @@ interface SideChatTargetsState {
 let state: SideChatTargetsState = { parentConversationId: null, targets: [] };
 const listeners = new Set<() => void>();
 let createRequestHandler: ((parentConversationId: string) => Promise<string | null>) | null = null;
+let openTabHandler: ((parentConversationId: string, childId: string) => Promise<void>) | null = null;
+let panelActivator: ((parentConversationId: string) => void) | null = null;
+
+const pendingCommentsByConversation = new Map<string, ReviewCommentDetail[]>();
 
 function emit(): void {
   for (const listener of listeners) listener();
@@ -43,10 +47,27 @@ export function registerSideChatCreateHandler(handler: ((parentConversationId: s
   createRequestHandler = handler;
 }
 
+/** Publisher: opens (or activates) an existing side-chat tab before routing a comment. */
+export function registerSideChatOpenTabHandler(handler: ((parentConversationId: string, childId: string) => Promise<void>) | null): void {
+  openTabHandler = handler;
+}
+
+/** Publisher: reveals the side-chats auxiliary panel for the given parent. */
+export function registerSideChatPanelActivator(handler: ((parentConversationId: string) => void) | null): void {
+  panelActivator = handler;
+}
+
 /** Consumer: creates a new side chat for the given parent, returning its id. */
 export async function requestNewSideChat(parentConversationId: string): Promise<string | null> {
+  panelActivator?.(parentConversationId);
   if (!createRequestHandler) return null;
   return createRequestHandler(parentConversationId);
+}
+
+async function ensureSideChatTabOpen(parentConversationId: string, childId: string): Promise<void> {
+  panelActivator?.(parentConversationId);
+  if (!openTabHandler) return;
+  await openTabHandler(parentConversationId, childId);
 }
 
 function subscribe(listener: () => void): () => void {
@@ -84,6 +105,34 @@ export interface ReviewCommentDetail {
   line: number;
   content: string;
   comment: string;
+  targetConversationId?: string;
+}
+
+/** Queues a comment for a side chat that may not have mounted its listener yet. */
+export function enqueuePendingSideChatComment(conversationId: string, detail: ReviewCommentDetail): void {
+  const current = pendingCommentsByConversation.get(conversationId) ?? [];
+  if (current.some((entry) => entry.id === detail.id)) return;
+  pendingCommentsByConversation.set(conversationId, [...current, detail]);
+}
+
+/** Drains queued comments for a side chat when its pane mounts. */
+export function drainPendingSideChatComments(conversationId: string): ReviewCommentDetail[] {
+  const pending = pendingCommentsByConversation.get(conversationId) ?? [];
+  pendingCommentsByConversation.delete(conversationId);
+  return pending;
+}
+
+/** Clears a queued comment after it was delivered live to an already-mounted pane. */
+export function ackPendingSideChatComment(conversationId: string, commentId: string): void {
+  const pending = pendingCommentsByConversation.get(conversationId);
+  if (!pending?.length) return;
+  const next = pending.filter((entry) => entry.id !== commentId);
+  if (next.length === 0) pendingCommentsByConversation.delete(conversationId);
+  else pendingCommentsByConversation.set(conversationId, next);
+}
+
+async function waitForSideChatPane(): Promise<void> {
+  await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 }
 
 /**
@@ -92,7 +141,7 @@ export interface ReviewCommentDetail {
  *  - main: no target id (ChatPage delivers to the main/active chat draft).
  *  - side: the side chat's conversation id (its pane picks it up).
  *  - side-new: creates a new side chat first, then targets it. Requires an
- *    active parent conversation; falls back to main when creation is unavailable.
+ *    active parent conversation; does not fall back to main when creation fails.
  */
 export async function dispatchReviewComment(
   target: { kind: 'main' } | { kind: 'side'; conversationId: string } | { kind: 'side-new' },
@@ -100,13 +149,19 @@ export async function dispatchReviewComment(
   detail: ReviewCommentDetail,
 ): Promise<void> {
   let targetConversationId: string | undefined;
+
   if (target.kind === 'side') {
+    if (parentConversationId) await ensureSideChatTabOpen(parentConversationId, target.conversationId);
     targetConversationId = target.conversationId;
-  } else if (target.kind === 'side-new' && parentConversationId) {
+    await waitForSideChatPane();
+  } else if (target.kind === 'side-new') {
+    if (!parentConversationId) return;
     targetConversationId = (await requestNewSideChat(parentConversationId)) ?? undefined;
-    // The freshly created side chat's pane mounts on the next render; wait two
-    // frames so its event listeners are attached before we dispatch the comment.
-    if (targetConversationId) await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(null))));
+    if (!targetConversationId) return;
+    await waitForSideChatPane();
   }
-  window.dispatchEvent(new CustomEvent(ADD_EVENT, { detail: { ...detail, targetConversationId } }));
+
+  const payload = { ...detail, targetConversationId };
+  if (targetConversationId) enqueuePendingSideChatComment(targetConversationId, payload);
+  window.dispatchEvent(new CustomEvent(ADD_EVENT, { detail: payload }));
 }

@@ -3,7 +3,7 @@ import { Window } from 'happy-dom';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { AgentMsg, MessageCommentContext } from '@/client/lilka/components/molecules/AgentMsg';
-import { MessageSelectionLayer } from '@/client/lilka/features/chat/components/MessagesList/MessageSelectionLayer';
+import { MessageSelectableSegment, MessageSelectionLayer } from '@/client/lilka/features/chat/components/MessagesList/MessageSelectionLayer';
 
 let root: Root;
 let container: HTMLDivElement;
@@ -41,21 +41,54 @@ describe('AgentMsg comment wrapper wiring', () => {
   it('wraps a finalized response in the selection layer via context', async () => {
     await act(async () =>
       root.render(
-        <MessageCommentContext.Provider
-          value={({ source, children }) => (
-            <MessageSelectionLayer source={source} conversationId="c1" messageId="m1">
-              {children}
-            </MessageSelectionLayer>
-          )}
-        >
-          <AgentMsg agentName="Scout" agentColor="#123456" agentAvatar="S" body={'Hello **world** from the agent.'} hideIdentity />
-        </MessageCommentContext.Provider>,
+        <MessageSelectionLayer conversationId="c1" parentConversationId="c1" messageId="m1">
+          <MessageCommentContext.Provider
+            value={({ source, children, segmentKey }) => (
+              <MessageSelectableSegment source={source} segmentKey={segmentKey}>{children}</MessageSelectableSegment>
+            )}
+          >
+            <AgentMsg agentName="Scout" agentColor="#123456" agentAvatar="S" body={'Hello **world** from the agent.'} hideIdentity />
+          </MessageCommentContext.Provider>
+        </MessageSelectionLayer>,
       ),
     );
     // The response text is rendered and wrapped by the selection layer.
     expect(container.querySelector('[data-message-selection-root]')).not.toBeNull();
     expect(container.textContent).toContain('Hello');
     expect(container.textContent).toContain('world');
+  });
+
+  it('wraps foreground tool headers and payloads in the selection layer', async () => {
+    await act(async () =>
+      root.render(
+        <MessageSelectionLayer conversationId="c1" parentConversationId="c1" messageId="m1">
+          <MessageCommentContext.Provider
+            value={({ source, children, segmentKey }) => (
+              <MessageSelectableSegment source={source} segmentKey={segmentKey}>{children}</MessageSelectableSegment>
+            )}
+          >
+            <AgentMsg
+            agentName="Scout"
+            agentColor="#123456"
+            agentAvatar="S"
+            body=""
+            hideIdentity
+            awaitingUserPrompt
+            awaitingToolCallId="t1"
+            parts={[
+              {
+                type: 'tool-call',
+                toolCall: { id: 't1', name: 'shell', input: '{"cmd":"ls -la"}', out: '{"files":[]}' },
+              },
+            ]}
+          />
+          </MessageCommentContext.Provider>
+        </MessageSelectionLayer>,
+      ),
+    );
+
+    expect(container.querySelectorAll('[data-message-selection-root]').length).toBe(1);
+    expect(container.textContent).toContain('Tool Call');
   });
 
   it('does not wrap when no comment context is provided', async () => {

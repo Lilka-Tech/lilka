@@ -14,6 +14,7 @@ import { trpc, trpcClient } from '@/client/lilka/service';
 import type { UUID } from '@/server/shared/types/uuid';
 import { type ReviewAuxiliaryView, ReviewPanelViewToggle } from './ReviewPanelViewToggle';
 import { ReviewTerminalPanel } from './ReviewTerminalPanel';
+import { registerSideChatPanelActivator } from '@/client/lilka/features/chat/sideChatTargets';
 import { SideChatsPanel } from './SideChatsPanel';
 
 const explorerShellStyle: CSSProperties = {
@@ -52,6 +53,12 @@ function WorkspaceFilesPanelContent({ showChangesOption }: { showChangesOption: 
   useEffect(() => {
     if (!activeConversationId && auxiliaryView === 'sidechats') setAuxiliaryView('files');
   }, [activeConversationId, auxiliaryView]);
+  useEffect(() => {
+    registerSideChatPanelActivator((parentId) => {
+      if (activeConversationId === parentId) setAuxiliaryView('sidechats');
+    });
+    return () => registerSideChatPanelActivator(null);
+  }, [activeConversationId]);
 
   const parentConversationQuery = trpc.conversationRouter.queryConversationById.useQuery(
     { id: (activeConversationId ?? '') as UUID },
