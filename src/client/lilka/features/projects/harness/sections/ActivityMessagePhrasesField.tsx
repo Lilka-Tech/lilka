@@ -83,9 +83,17 @@ export function ActivityMessagePhrasesField({ label, value, onChange }: Activity
           </div>
         ))}
         <div>
-          <Button type="button" size="sm" variant="ghost" onClick={addLine}>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            iconOnly
+            aria-label={uiText('projects.add.option.a1b2ef')}
+            title={uiText('projects.add.option.a1b2ef')}
+            onClick={addLine}
+            style={{ minHeight: 28, height: 28, width: 28, border: '1px solid var(--lk-border)' }}
+          >
             <Icon name="Plus" size="sm" />
-            {uiText('projects.add.option.a1b2ef')}
           </Button>
         </div>
       </div>
