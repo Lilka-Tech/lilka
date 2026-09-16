@@ -31,6 +31,8 @@ export interface MessagesListProps {
   /** Optional ordered list of step names for agencies (used by `AgencyFlowInline`). */
   agencySteps?: string[];
   onRespondToAcpUserPrompt?: (input: { outcome: AcpUserPromptOutcome; answers?: AcpUserPromptAnswer[] }) => void | Promise<void>;
+  /** Edits a past user message: truncates everything after it and resends the edited text. */
+  onEditUserMessage?: (messageId: string, newText: string) => void | Promise<void>;
 }
 
 const fallbackBadgeStyle: CSSProperties = {
@@ -102,31 +104,6 @@ const emptyMessageLogoStyle: CSSProperties = {
   opacity: 0.9,
 };
 
-const attachmentListStyle: CSSProperties = {
-  marginLeft: 38,
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: 6,
-  minWidth: 0,
-};
-
-const attachmentChipStyle: CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 4,
-  maxWidth: 'min(100%, 360px)',
-  padding: '3px 8px',
-  background: 'var(--lk-bg-2)',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 999,
-  fontSize: 10.5,
-  color: 'var(--lk-fg-2)',
-  fontFamily: 'var(--lk-ff-mono)',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-};
-
 export function messageRecordedDuration(message: ConversationResponse['messages'][number]): string | undefined {
   const start = message.generationStartedAt ?? message.firstPartAt;
   const end = message.completedAt ?? message.failedAt ?? message.cancelledAt;
@@ -137,8 +114,32 @@ export function messageRecordedDuration(message: ConversationResponse['messages'
   return typeof message.durationMs === 'number' && message.durationMs >= 0 ? `${(message.durationMs / 1000).toFixed(1)}s` : undefined;
 }
 
-export function semanticMessageContent(content: ConversationResponse['messages'][number]['content']) {
-  return content;
+export function semanticMessageContent(
+  content: ConversationResponse['messages'][number]['content'],
+  attachments: ConversationResponse['messages'][number]['attachments'] = [],
+): ConversationResponse['messages'][number]['content'] {
+  if (!attachments.length) return content;
+  const parts = typeof content === 'string' ? (content.trim() ? [{ type: 'text' as const, text: content }] : []) : [...content];
+  for (const attachment of attachments) {
+    const path = typeof attachment.path === 'string' ? attachment.path : undefined;
+    const duplicate = parts.some(
+      (part) =>
+        part.type !== 'text' &&
+        (part.attachmentId === attachment.id ||
+          (path ? part.path === path : part.name === attachment.name && (part.mimeType ?? part.mediaType) === attachment.mimeType)),
+    );
+    if (duplicate) continue;
+    parts.push({
+      type: attachment.mimeType.startsWith('image/') ? 'image' : 'file',
+      attachmentId: attachment.id,
+      name: attachment.name,
+      mimeType: attachment.mimeType,
+      size: attachment.size,
+      path,
+      ...(typeof attachment.dataUrl === 'string' ? { dataUrl: attachment.dataUrl } : {}),
+    });
+  }
+  return parts;
 }
 
 /**
@@ -153,7 +154,7 @@ export function semanticMessageContent(content: ConversationResponse['messages']
  * label. Documented as a gap; a single top-of-thread strip is the defensible
  * minimum until that metadata lands.
  */
-export function MessagesList({ conversation, streaming, agencySteps, onRespondToAcpUserPrompt }: MessagesListProps) {
+export function MessagesList({ conversation, streaming, agencySteps, onRespondToAcpUserPrompt, onEditUserMessage }: MessagesListProps) {
   const readability = conversationReadabilityStyle(useConversationReadability().preference);
   const streamingPartsCount = streaming?.parts.length ?? 0;
   const streamingAgencyStepsCount = streaming?.agencySteps.length ?? 0;
@@ -290,47 +291,19 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
             const degradedEvents = degradedBeforeMessage.get(msg.id) ?? [];
             let messageNode: ReactNode = null;
             if (msg.role === 'user') {
-              const visibleContent = semanticMessageContent(msg.content);
+              const visibleContent = semanticMessageContent(msg.content, msg.attachments);
               const hasVisibleBody = typeof visibleContent === 'string' ? visibleContent.trim().length > 0 : visibleContent.length > 0;
+              const editableText = typeof visibleContent === 'string' ? visibleContent : messageContentToText(msg.content);
               messageNode = (
                 // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
                 <div key={`u-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {hasVisibleBody && <UserMsg text={visibleContent} />}
-                  {msg.attachments && msg.attachments.length > 0 && (
-                    <fieldset
-                      style={{
-                        ...attachmentListStyle,
-                        marginBlock: 0,
-                        padding: 0,
-                        border: 0,
-                      }}
-                    >
-                      <legend
-                        style={{
-                          position: 'absolute',
-                          width: 1,
-                          height: 1,
-                          overflow: 'hidden',
-                          clip: 'rect(0 0 0 0)',
-                        }}
-                      >
-                        {uiText('components.message.attachments.5385c4')}
-                      </legend>
-                      {msg.attachments.map((att) => (
-                        <span key={att.id} title={`${att.name} · ${att.mimeType} · ${(att.size / 1024).toFixed(1)} KB`} style={attachmentChipStyle}>
-                          <span aria-hidden="true">📎</span>
-                          <span
-                            style={{
-                              minWidth: 0,
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                            }}
-                          >
-                            {att.name}
-                          </span>
-                        </span>
-                      ))}
-                    </fieldset>
+                  {hasVisibleBody && (
+                    <UserMsg
+                      text={visibleContent}
+                      createdAt={msg.createdAt}
+                      editableText={editableText}
+                      onEdit={onEditUserMessage ? (next) => onEditUserMessage(msg.id, next) : undefined}
+                    />
                   )}
                 </div>
               );

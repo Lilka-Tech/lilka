@@ -4,8 +4,6 @@ import { ModuleRef } from '@nestjs/core';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
-import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
-import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { assertAgentProjectScope } from '@/server/lilka/agents/domain/agent-project-scope';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
@@ -15,14 +13,15 @@ import { JournalPartBuffer } from '@/server/lilka/execution-traces/application/s
 import type { ContextCheckpointEntity } from '@/server/lilka/execution-traces/domain/entities/context-checkpoint.entity';
 import type { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
 import { HarnessCheckpointService } from '@/server/lilka/harness/application/services/harness-checkpoint.service';
+import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { renderMemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
-import { IdleTimerRegistryContract } from '@/server/lilka/triggers/domain/contracts/idle-timer-registry.contract';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { LifecycleHookEmitter } from '@/server/lilka/system-behaviors/application/services/lifecycle-hook-emitter.service';
 import { SessionContextService } from '@/server/lilka/system-behaviors/application/services/session-context.service';
+import { IdleTimerRegistryContract } from '@/server/lilka/triggers/domain/contracts/idle-timer-registry.contract';
 import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
-import type { LifecycleHookEvent } from '@/server/shared/types/lifecycle-hook';
 import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
@@ -30,6 +29,7 @@ import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-pe
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
 import type { ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
+import type { LifecycleHookEvent } from '@/server/shared/types/lifecycle-hook';
 import type {
   AssistantGenerationResult,
   ConversationContextCheckpoint,
@@ -58,6 +58,7 @@ import { resolveEffectiveContextWindow } from '../services/context-window-policy
 import { FallbackContinuationService, type FallbackContinuationState } from '../services/fallback-continuation.service';
 import { isInternalPersistenceError } from '../services/internal-persistence-error';
 import { LocalAttachmentResolverService } from '../services/local-attachment-resolver.service';
+import { ObservedGenerationMetrics } from '../services/observed-generation-metrics';
 import { PromptDirectiveResolverService } from '../services/prompt-directive-resolver.service';
 import { StreamIdlePauseTracker } from '../services/stream-idle-pause-tracker.service';
 import { StreamIdleTimeoutError, withStreamIdleTimeout } from '../services/stream-idle-timeout';
@@ -121,9 +122,12 @@ export class GenerateConversationStreamUseCase {
     context?: WorkspaceContext;
     abortSignal?: AbortSignal;
     warmSessionId?: UUID;
+    editFromMessageId?: UUID;
     accountUserId?: UUID;
     generationRunId?: UUID;
+    requestStartedAt?: number;
   }): AsyncGenerator<MessageStreamChunk, string, unknown> {
+    const observedMetrics = new ObservedGenerationMetrics(Date.now, input.requestStartedAt);
     this.logger.info(
       `Generating conversation message stream: ${JSON.stringify({
         conversationId: input.conversationId,
@@ -296,6 +300,24 @@ export class GenerateConversationStreamUseCase {
       prepareKnowledgeContext(this.knowledgeContext, { agentId: input.agentId, projectId: activeProjectId, query: input.userPrompt }),
     ]);
     const linkedKnowledgeContext = preparedKnowledge.context;
+    // Editing a past user message resends an edited prompt: supersede that
+    // message and everything after it (marks them context-excluded/superseded)
+    // so the conversation is effectively truncated to just before the edit,
+    // then a fresh user message + generation continue from there.
+    if (input.editFromMessageId && conversationId) {
+      try {
+        const editAnchor = await this.messagesRepository.findById(input.editFromMessageId);
+        if (editAnchor.conversationId === conversationId) {
+          const superseded = await this.messagesRepository.deleteConversationMessagesFrom(editAnchor);
+          this.logger.info(`Edit truncation superseded ${superseded} message(s) from ${input.editFromMessageId} in ${conversationId}`);
+        }
+      } catch (error) {
+        this.logger.warn(
+          { error: error instanceof Error ? error.message : String(error), editFromMessageId: input.editFromMessageId },
+          'Edit truncation skipped: anchor message not found',
+        );
+      }
+    }
     const userMessage = await this.messagesRepository.createUserConversationMessage(
       conversationId,
       parsedPrompt,
@@ -424,6 +446,10 @@ export class GenerateConversationStreamUseCase {
                 agent,
                 history: backendContext.history,
                 userPrompt: await resolveAcpPrompt(),
+                images: parsedPrompt.flatMap((part) => {
+                  if (part.type !== 'file' || !part.mediaType.startsWith('image/') || !part.dataUrl) return [];
+                  return [{ mimeType: part.mediaType, data: part.dataUrl.slice(part.dataUrl.indexOf(',') + 1) }];
+                }),
                 workspaceCwd: effectiveContext?.currentPath,
                 projectId: conversation.projectId ?? input.projectId,
                 abortSignal: attemptSignal,
@@ -518,6 +544,7 @@ export class GenerateConversationStreamUseCase {
             completedGeneration = yield* this.streamCollector.forward(
               guardedStream,
               async (chunk) => {
+                observedMetrics.capture(chunk);
                 await journalState.buffer?.append(chunk);
                 if (this.shouldTrackPartialStreamPart(chunk)) {
                   partialStreamParts.push(chunk as StoredStreamPart);
@@ -626,7 +653,11 @@ export class GenerateConversationStreamUseCase {
       if (!generation) {
         throw lastError instanceof Error ? lastError : new Error(`All execution backends failed for agent ${agent.id}`);
       }
-      generation.providerMetadata = { ...(generation.providerMetadata ?? {}), agent: { id: agent.id, name: agent.name } };
+      generation.providerMetadata = {
+        ...(generation.providerMetadata ?? {}),
+        lilkaGenerationMetrics: observedMetrics.result(generation.providerMetadata?.lilkaGenerationMetrics),
+        agent: { id: agent.id, name: agent.name },
+      };
       yield { type: 'generation-progress', phase: 'finalizing' };
       const citationValidation = this.knowledgeContext?.validateResponse?.(preparedKnowledge, generation.text);
       if (citationValidation && (citationValidation.valid.length || citationValidation.invalid.length)) {
@@ -751,13 +782,19 @@ export class GenerateConversationStreamUseCase {
         await this.executionTraces?.closeExecution(conversationTrace.id, this.isAbortError(error) ? 'cancelled' : 'failed', { error }).catch(() => undefined);
       }
       if (projectId && this.isAbortError(error)) {
-        this.fireLifecycleHook({ hookEvent: 'Interrupt', projectId, conversationId: resolvedConversationId ?? undefined, sessionId: resolvedConversationId ?? undefined });
+        this.fireLifecycleHook({
+          hookEvent: 'Interrupt',
+          projectId,
+          conversationId: resolvedConversationId ?? undefined,
+          sessionId: resolvedConversationId ?? undefined,
+        });
       }
       const interruptedGeneration = this.resolvePersistedGeneration(undefined, `${continuationState.partialText}${partialText}`, [
         ...continuationState.partialStreamParts,
         ...partialStreamParts,
       ]);
       if (!assistantPersisted && resolvedConversationId && interruptedGeneration) {
+        interruptedGeneration.providerMetadata = { ...interruptedGeneration.providerMetadata, lilkaGenerationMetrics: observedMetrics.result() };
         const failedMessage = await this.messagesRepository.createAssistantConversationMessage(
           resolvedConversationId,
           interruptedGeneration,
@@ -899,7 +936,7 @@ export class GenerateConversationStreamUseCase {
       .map((part) => {
         if (part.type === 'text') return part.text.trim();
         if (part.textPreview?.trim()) return part.textPreview.trim();
-        return part.name || part.path ? `[Arquivo: ${part.name ?? part.path}]` : '';
+        return part.name || part.path ? `[Arquivo: ${part.name ?? part.path}${part.path ? ` · ${part.path}` : ''}]` : '';
       })
       .filter(Boolean)
       .join('\n\n');

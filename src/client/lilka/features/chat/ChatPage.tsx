@@ -1576,7 +1576,7 @@ function ActiveChatPaneWithChanges({
   error: any;
   resend: (() => Promise<void>) | null;
   isLoading: boolean;
-  send: (text: string, attachments?: ConversationStreamAttachmentInput[], command?: CommandInvocation) => Promise<void>;
+  send: (text: string, attachments?: ConversationStreamAttachmentInput[], command?: CommandInvocation, options?: { editFromMessageId?: string }) => Promise<void>;
   queue: (text: string, attachments?: ConversationStreamAttachmentInput[], command?: CommandInvocation) => Promise<void>;
   steer: (queuedMessageId: string) => Promise<void>;
   queuedMessages: import('@/client/lilka/hooks/useConversationStream').QueuedConversationMessage[];
@@ -1653,6 +1653,7 @@ function ActiveChatPaneWithChanges({
           }
           streaming={streaming}
           onRespondToAcpUserPrompt={respondToAcpUserPrompt}
+          onEditUserMessage={(messageId, nextText) => void send(nextText, undefined, undefined, { editFromMessageId: messageId })}
         />
 
         {error && (
