@@ -439,26 +439,24 @@ function ExecutionActivityDropdown({
   const detailsId = useId();
   const [open, setOpen] = useExecutionDisclosure(isStreaming);
   const [hovered, setHovered] = useState(false);
+  // The key this activity dropdown was given; child parts get their own derived
+  // keys so each tool/reasoning toggles independently (not with the whole group).
+  const activityKey = useContext(ExecutionDisclosureContext);
   const progress = useContext(ConversationProgressContext);
   const projectId = progress?.projectId ?? null;
   const behaviors = trpc.systemBehaviorRouter.querySystemBehaviors.useQuery(projectId ? { projectId } : undefined, { staleTime: 60_000 });
   const behavior = behaviors.data?.find((item) => item.key === 'streaming-status');
   const mode = behavior?.prompts?.mode === 'fixed' ? 'fixed' : 'agent';
-  // Fixed mode: use the configured "activity summary" preset for the header.
-  // Otherwise fall back to a phase-based phrase (agent mode shows the persisted
-  // AI summary when available — see summaryOverride below).
+  // The header always shows a short activity summary — never a phase phrase, so a
+  // raw tool name/command can never leak into it. Source: the persisted AI
+  // summary (agent mode, when available), otherwise the configured "activity
+  // summary" preset (or its default).
   const summaryPresets = resolveStreamingStatusPhrases(
     'generating',
     behavior?.prompts?.activitySummary ? { generating: behavior.prompts.activitySummary } : undefined,
   );
-  const hasTools = parts.some((part) => part.type === 'tool-call');
-  const hasReasoning = parts.some((part) => part.type === 'reasoning');
-  const phase: StreamingPhase = hasTools ? 'tool-calling' : hasReasoning ? 'reasoning' : 'generating';
-  const phasePhrases = resolveStreamingStatusPhrases(phase, behavior?.enabled === false ? undefined : behavior?.prompts);
   const persistedSummary = useContext(ActivitySummaryContext);
-  // Fixed mode → configured "activity summary" preset. Agent mode → the persisted
-  // AI summary when available, else a phase-based phrase while it is not ready.
-  const phrase = (mode === 'fixed' ? summaryPresets[0] : persistedSummary?.trim() || phasePhrases[0]) ?? uiText('components.activity.c1076f');
+  const phrase = ((mode === 'agent' ? persistedSummary?.trim() : '') || summaryPresets[0]) ?? uiText('components.activity.c1076f');
   return (
     <div style={{ minWidth: 0 }}>
       <button
@@ -521,16 +519,22 @@ function ExecutionActivityDropdown({
             minWidth: 0,
           }}
         >
-          {parts.map((part, index) => (
-            <PartView
-              key={partDisclosureId(part, index)}
-              part={part}
-              compact={compact}
-              markdownComponents={markdownComponents}
-              embedded
-              isStreaming={isStreaming && index === parts.length - 1}
-            />
-          ))}
+          {parts.map((part, index) => {
+            const partKey = activityKey ? `${activityKey}:${partDisclosureId(part, index)}` : undefined;
+            return (
+              <ExecutionDisclosureContext.Provider key={partDisclosureId(part, index)} value={partKey}>
+                <ExecutionDisclosureDefaultContext.Provider value={false}>
+                  <PartView
+                    part={part}
+                    compact={compact}
+                    markdownComponents={markdownComponents}
+                    embedded
+                    isStreaming={isStreaming && index === parts.length - 1}
+                  />
+                </ExecutionDisclosureDefaultContext.Provider>
+              </ExecutionDisclosureContext.Provider>
+            );
+          })}
         </div>
       )}
     </div>
@@ -954,18 +958,9 @@ function ReasoningPart({ text, isActive, embedded = false }: { text: string; isA
   if (embedded) {
     return (
       <div style={{ minWidth: 0 }}>
-        <div
-          style={{
-            fontSize: 10.5,
-            color: 'var(--lk-fg-3)',
-            fontWeight: 600,
-            textTransform: 'uppercase',
-            letterSpacing: '0.04em',
-            marginBottom: 3,
-          }}
-        >
-          {uiText('components.reasoning.b25905')}
-          {isActive ? ` · ${uiText('components.in.progress.83fcae')}` : ''}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--lk-fg-3)', marginBottom: 3 }}>
+          <Icon name="Brain" size="sm" aria-label={uiText('components.reasoning.b25905')} style={{ flexShrink: 0, opacity: 0.8 }} />
+          {isActive ? <span style={{ fontSize: 10.5 }}>{uiText('components.in.progress.83fcae')}</span> : null}
         </div>
         <div
           style={{
