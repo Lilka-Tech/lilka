@@ -17,11 +17,11 @@ import { StreamingIndicator, type StreamingPhase } from '../StreamingIndicator';
 import { type AgentMsgPart, type AgentMsgToolCall, buildMarkdownComponents } from './AgentMsg.helpers';
 import { CodeModeHtmlPreview, parseHtmlRenderMarker } from './CodeModeHtmlPreview';
 import {
+  countExecutionActions,
   ExecutionDisclosureContext,
   ExecutionDisclosureDefaultContext,
   ExecutionDisclosureKeysContext,
   ExecutionPresentation,
-  countExecutionActions,
   partDisclosureId,
   partitionExecutionParts,
   ToolPresentationSecretsContext,
@@ -182,9 +182,7 @@ export const AgentMsg = memo(function AgentMsg({
               parts={renderParts}
               streaming={isStreaming}
               awaitingUserPrompt={awaitingUserPrompt}
-              renderParts={(selected, streaming) =>
-                renderPresentedParts(selected, streaming, executionKey ? `${executionKey}:activity` : undefined)
-              }
+              renderParts={(selected, streaming) => renderPresentedParts(selected, streaming, executionKey ? `${executionKey}:activity` : undefined)}
             />
           </ExecutionDisclosureKeysContext.Provider>
         </ToolPresentationSecretsContext.Provider>
@@ -213,7 +211,7 @@ export const AgentMsg = memo(function AgentMsg({
         </div>
       )}
 
-      <GenerationMetricsView telemetry={generationMetrics} usage={usage} duration={duration} streaming={isStreaming} />
+      <GenerationMetricsView outputText={displayBody} telemetry={generationMetrics} usage={usage} duration={duration} streaming={isStreaming} />
     </>
   );
 
@@ -323,12 +321,7 @@ function OrderedParts({
       {activityParts.length > 0 && (
         <ExecutionDisclosureContext.Provider value={activityDisclosureKey}>
           <ExecutionDisclosureDefaultContext.Provider value={isStreaming}>
-            <ExecutionActivityDropdown
-              parts={activityParts}
-              compact={compact}
-              markdownComponents={markdownComponents}
-              isStreaming={isStreaming}
-            />
+            <ExecutionActivityDropdown parts={activityParts} compact={compact} markdownComponents={markdownComponents} isStreaming={isStreaming} />
           </ExecutionDisclosureDefaultContext.Provider>
         </ExecutionDisclosureContext.Provider>
       )}
@@ -477,11 +470,7 @@ function ExecutionActivityDropdown({
       >
         <Icon name="Sparkles" size="sm" />
         <span>{uiText('components.activity.c1076f')}</span>
-        {summaryParts.length > 0 && (
-          <span style={{ color: 'var(--lk-fg-3)', fontWeight: 400 }}>
-            · {summaryParts.join(' · ')}
-          </span>
-        )}
+        {summaryParts.length > 0 && <span style={{ color: 'var(--lk-fg-3)', fontWeight: 400 }}>· {summaryParts.join(' · ')}</span>}
         <span style={{ flex: 1 }} />
         <Icon name="Chev" size="sm" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.12s', flexShrink: 0 }} />
       </button>
@@ -685,27 +674,6 @@ function ToolCallPart({ toolCall: rawToolCall, embedded = false }: { toolCall: A
   const tone = failure ? 'var(--lk-err)' : toolCall.status === 'done' || toolCall.out ? 'var(--lk-ok)' : 'var(--lk-info)';
   const htmlRender = useMemo(() => parseHtmlRenderMarker(toolCall.out), [toolCall.out]);
   const hasInput = hasMeaningfulToolPayload(toolCall.input);
-  const metadata = useMemo(() => {
-    let input: Record<string, unknown> = {};
-    let output: Record<string, unknown> = {};
-    try {
-      input = JSON.parse(toolCall.input) ?? {};
-    } catch {}
-    try {
-      output = JSON.parse(toolCall.out ?? '{}') ?? {};
-    } catch {}
-    const target = [input.path, input.filePath, input.file, input.url, input.command].find((value) => typeof value === 'string');
-    const files = Array.isArray(output.files)
-      ? output.files.flatMap((file) =>
-          typeof file === 'string'
-            ? [file]
-            : file && typeof file === 'object' && typeof file.path === 'string'
-              ? [`${file.path}${typeof file.change === 'string' ? ` (${file.change})` : ''}`]
-              : [],
-        )
-      : [];
-    return { target: typeof target === 'string' ? target : undefined, files };
-  }, [toolCall.input, toolCall.out]);
   if (embedded) {
     return (
       <div
@@ -745,33 +713,8 @@ function ToolCallPart({ toolCall: rawToolCall, embedded = false }: { toolCall: A
             </span>
           )}
         </div>
-        {metadata.target && (
-          <div style={{ padding: '0 8px 6px', overflowWrap: 'anywhere', color: 'var(--lk-fg-2)' }}>
-            {uiText('components.target.3b2028')} {metadata.target.slice(0, 180)}
-            {metadata.target.length > 180 ? '…' : ''}
-          </div>
-        )}
-        {metadata.files.length > 0 && (
-          <div style={{ padding: '0 8px 6px', overflowWrap: 'anywhere', color: 'var(--lk-fg-2)' }}>
-            {uiText('components.reported.files.2c73b6')} {metadata.files.slice(0, 2).join(', ')}
-            {metadata.files.length > 2 ? uiText('components.and.more.4e774f', { value0: metadata.files.length - 2 }) : ''}
-          </div>
-        )}
         <div style={{ borderTop: '1px solid var(--lk-border)', padding: 8, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
           {failure && <ToolRecoveryPanel failure={failure} />}
-          {metadata.files.length > 0 && (
-            <section aria-label={uiText('components.files.involved.072d6f')}>
-              <strong>{uiText('components.files.involved.as.reported.by.the.tool.12b520')}</strong>
-              <ul>
-                {metadata.files.slice(0, 20).map((file) => (
-                  <li key={file} style={{ overflowWrap: 'anywhere' }}>
-                    {file}
-                  </li>
-                ))}
-              </ul>
-              {metadata.files.length > 20 && <span>{uiText('components.limited.to.20.files.see.the.available.output.4c581a')}</span>}
-            </section>
-          )}
           {hasInput ? <ToolPayloadInspector label={uiText('components.input.73f831')} value={toolCall.input} /> : <AcpToolMetadata toolCall={toolCall} />}
           {toolCall.out && <ToolPayloadInspector label={uiText('components.output.70db5e')} value={toolCall.out} />}
         </div>
@@ -842,18 +785,6 @@ function ToolCallPart({ toolCall: rawToolCall, embedded = false }: { toolCall: A
           </span>
         )}
       </div>
-      {metadata.target && (
-        <div style={{ padding: '0 8px 6px', overflowWrap: 'anywhere', color: 'var(--lk-fg-2)' }}>
-          {uiText('components.target.3b2028')} {metadata.target.slice(0, 180)}
-          {metadata.target.length > 180 ? '…' : ''}
-        </div>
-      )}
-      {metadata.files.length > 0 && (
-        <div style={{ padding: '0 8px 6px', overflowWrap: 'anywhere', color: 'var(--lk-fg-2)' }}>
-          {uiText('components.reported.files.2c73b6')} {metadata.files.slice(0, 2).join(', ')}
-          {metadata.files.length > 2 ? uiText('components.and.more.4e774f', { value0: metadata.files.length - 2 }) : ''}
-        </div>
-      )}
       {open && htmlRender && (
         <details open={htmlOpen} onToggle={(event) => setHtmlOpen(event.currentTarget.open)} style={{ borderTop: '1px solid var(--lk-border)' }}>
           <summary
@@ -874,19 +805,6 @@ function ToolCallPart({ toolCall: rawToolCall, embedded = false }: { toolCall: A
       {open && (
         <div id={detailsId} style={{ borderTop: '1px solid var(--lk-border)', padding: 8, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
           {failure && <ToolRecoveryPanel failure={failure} />}
-          {metadata.files.length > 0 && (
-            <section aria-label={uiText('components.files.involved.072d6f')}>
-              <strong>{uiText('components.files.involved.as.reported.by.the.tool.12b520')}</strong>
-              <ul>
-                {metadata.files.slice(0, 20).map((file) => (
-                  <li key={file} style={{ overflowWrap: 'anywhere' }}>
-                    {file}
-                  </li>
-                ))}
-              </ul>
-              {metadata.files.length > 20 && <span>{uiText('components.limited.to.20.files.see.the.available.output.4c581a')}</span>}
-            </section>
-          )}
           {hasInput ? <ToolPayloadInspector label={uiText('components.input.73f831')} value={toolCall.input} /> : <AcpToolMetadata toolCall={toolCall} />}
           {toolCall.out && <ToolPayloadInspector label={uiText('components.output.70db5e')} value={toolCall.out} />}
         </div>
