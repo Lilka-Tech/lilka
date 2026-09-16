@@ -1,16 +1,13 @@
-import type { CSSProperties } from 'react';
 import { useCallback, useEffect, useMemo } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
 import { type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { RecordingsDropdown } from '@/client/lilka/features/projects/components/ActiveRecordingsMenu';
 import { ProjectSwitcherDropdown } from '@/client/lilka/features/projects/components/ProjectSwitcherDropdown';
-import { projectWorkspacePath, resolveProjectsNavTarget, writeProjectLastTab } from '@/client/lilka/features/projects/projectWorkspaceStorage';
-import type { ProjectWorkspaceTab } from '@/client/lilka/features/projects/types';
+import { resolveProjectsNavTarget } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { t as uiText } from '@/client/lilka/i18n';
 import { appModePath, PROFILE_MENU_SURFACE_ITEMS } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
-import { normalizeProjectWorkspaceTab } from '@/client/lilka/lib/routes';
 
 export { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
 
@@ -19,76 +16,19 @@ import { trpc } from '@/client/lilka/service';
 interface ElectronTitlebarProps {
   projectTitle?: string | null;
   projectId?: string | null;
-  activeTab: ProjectWorkspaceTab;
 }
-
-const PROJECT_TABS: Array<{ id: ProjectWorkspaceTab; label: string; icon: IconName }> = [
-  { id: 'work', label: 'Work', icon: 'Chat' },
-  { id: 'harness', label: 'Harness', icon: 'FolderOpen' },
-];
-
-const tabStyle: CSSProperties = {
-  height: 28,
-  padding: '0 10px',
-  borderRadius: 6,
-  border: '1px solid transparent',
-  background: 'transparent',
-  color: 'var(--lk-fg-3)',
-  fontSize: 12,
-  fontWeight: 600,
-  cursor: 'pointer',
-  textDecoration: 'none',
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 6,
-};
-
-const activeTabStyle: CSSProperties = {
-  background: 'var(--lk-accent-soft)',
-  color: 'var(--lk-accent)',
-  border: '1px solid color-mix(in oklab, var(--lk-accent) 42%, transparent)',
-};
 
 function projectIdFromPath(pathname: string): string | null {
   const parts = pathname.split('/').filter(Boolean);
   return parts[0] === 'projects' && parts[1] ? parts[1] : null;
 }
 
-function activeTabFromPath(pathname: string): ProjectWorkspaceTab {
-  const segment = pathname.split('/').filter(Boolean)[2];
-  return normalizeProjectWorkspaceTab(segment);
-}
-
-export function ElectronTitlebar({ projectTitle, projectId, activeTab }: ElectronTitlebarProps) {
-  const hasProject = Boolean(projectId);
-
+export function ElectronTitlebar({ projectTitle, projectId }: ElectronTitlebarProps) {
   return (
     <div className="lk-electron-titlebar">
       <nav className="lk-electron-titlebar__nav lk-electron-titlebar__nav--primary" aria-label={uiText('console.project.a29580')}>
         <ProjectSwitcherDropdown currentProjectId={projectId} currentProjectName={projectTitle} />
       </nav>
-
-      {hasProject && projectId ? (
-        <nav className="lk-electron-titlebar__center" aria-label={uiText('layouts.project.areas.f115be')}>
-          {PROJECT_TABS.map((tab) => (
-            <NavLink
-              key={tab.id}
-              to={projectWorkspacePath(projectId, tab.id)}
-              title={
-                tab.id === 'work'
-                  ? uiText('layouts.work.chat.run.and.monitor.ba894a')
-                  : uiText('layouts.harness.manage.resources.and.configure.the.project.5be38b')
-              }
-              style={() => ({ ...tabStyle, ...(activeTab === tab.id ? activeTabStyle : {}) })}
-              onClick={() => writeProjectLastTab(projectId, tab.id)}
-              aria-current={activeTab === tab.id ? 'page' : undefined}
-            >
-              <Icon name={tab.icon} size="sm" />
-              {tab.label}
-            </NavLink>
-          ))}
-        </nav>
-      ) : null}
 
       <nav className="lk-electron-titlebar__actions" aria-label={uiText('components.projects.2ae76d')}>
         <RecordingsDropdown />
@@ -112,7 +52,6 @@ export function ElectronTitlebarContainer() {
   const location = useLocation();
   const navigate = useNavigate();
   const activeProjectId = useMemo(() => projectIdFromPath(location.pathname), [location.pathname]);
-  const activeTab = useMemo(() => activeTabFromPath(location.pathname), [location.pathname]);
   const projectQuery = trpc.projectRouter.queryProjectById.useQuery({ id: activeProjectId ?? '' }, { enabled: Boolean(activeProjectId), staleTime: 30_000 });
 
   const goTo = useCallback(
@@ -140,5 +79,5 @@ export function ElectronTitlebarContainer() {
     return () => window.removeEventListener('keydown', handler);
   }, [goTo]);
 
-  return <ElectronTitlebar projectTitle={projectQuery.data?.name ?? null} projectId={activeProjectId} activeTab={activeTab} />;
+  return <ElectronTitlebar projectTitle={projectQuery.data?.name ?? null} projectId={activeProjectId} />;
 }
